@@ -1,0 +1,3 @@
+src/components/community/__tests__/spaceLayers.test.ts
+src/components/community/__tests__/spaceTreeLayers.test.tsx
+src/components/community/__tests__/spaceTreeLeft.test.tsx
