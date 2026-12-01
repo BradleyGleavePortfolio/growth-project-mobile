@@ -105,13 +105,14 @@ function CoachPill(): React.ReactElement {
   );
 }
 
-/** The groups for the list: spaces and people from the first page, messages from every page (none twice), my blocks out. */
-function itemsOf(pages: CommunityGroupSearch[] | undefined, blocked: ReadonlySet<string>): Item[] {
+/** The groups for the list: spaces and people from the first page, messages from every page (none twice), my blocks out.
+ * Messages only while the space chat is on: it is where a member's words are reported (REPORT-ANY-M, owner #200-S4). */
+function itemsOf(pages: CommunityGroupSearch[] | undefined, blocked: ReadonlySet<string>, chat: boolean): Item[] {
   if (!pages || pages.length === 0) return [];
   const spaces = pages[0].spaces;
   const people = pages[0].people.filter((p) => !blocked.has(p.id));
   const seen = new Set<string>();
-  const messages = pages.flatMap((p) => p.messages).filter((m) => {
+  const messages = (chat ? pages : []).flatMap((p) => p.messages).filter((m) => {
     if (blocked.has(m.author.id) || seen.has(m.id)) return false;
     seen.add(m.id);
     return true;
@@ -145,7 +146,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     meta: { persist: false },
   });
   const blocked = useBlockedUsersStore((st) => st.blocked);
-  const items = useMemo(() => itemsOf(search.data?.pages, new Set(blocked.map((b) => b.id))), [search.data, blocked]);
+  const items = useMemo(() => itemsOf(search.data?.pages, new Set(blocked.map((b) => b.id)), featureFlags.communitySpaceChat), [search.data, blocked]);
 
   const openSpace = (cohortId: string, name: string, messageId?: string) => {
     if (featureFlags.communitySpaceChat) navigation.navigate('CommunitySpaceChat', messageId ? { cohortId, messageId } : { cohortId });
@@ -156,7 +157,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     if (r.isError) void HapticService.error();
   };
   const more = () => {
-    if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage();
+    if (featureFlags.communitySpaceChat && search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage();
   };
 
   const row = ({ item }: { item: Item }): React.ReactElement => {

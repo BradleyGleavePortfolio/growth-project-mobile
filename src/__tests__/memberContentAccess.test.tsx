@@ -294,7 +294,9 @@ const REGISTRY: Surface[] = [
     how: 'the server (COMMUNITY-SEARCH-BE) leaves out a block either way, a ban, a departure, left spaces and deleted rows; on the phone my block from the block store drops that person\'s row and messages at once with no new read (a useBlockedUsersStore filter at render); results are never saved to the phone (meta.persist false)',
     proof: { by: 'suite', file: 'screens/community/__tests__/CoachCommunitySearch.test.tsx', titles: [
       'KT-2: a person I block from another screen leaves PEOPLE and MESSAGES at once, with no new read',
-    ] } },
+    ] },
+    // A message opens its space chat (its Report); a person opens my DM with her (its Report); MESSAGES only while the space chat is on.
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx', 'screens/community/CommunityDmThreadScreen.tsx'] } },
   { file: 'components/community/VoiceNotesSection.tsx', kind: 'list', what: 'the voice notes of a space',
     how: 'server read only; removed notes draw "Removed by Coach {name}" from the server\'s removed_by',
     proof: cacheGap('voiceKeys.feedRoot', 'voice-feed', 'the cached voice feed keeps a blocked author\'s notes until the next read') },

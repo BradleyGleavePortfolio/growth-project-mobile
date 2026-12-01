@@ -308,13 +308,15 @@ describe('S3: every row opens its place', () => {
     expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunityDmThread', params: { recipientId: AVERY, name: 'Avery' } }));
   });
 
-  it('with the space chat off a space opens its page; with DMs off a person is not a button (no dead tap)', async () => {
+  it('with the space chat off a space opens its page and no message is shown (their Report is in the chat); with DMs off a person is not a button (no dead tap)', async () => {
     mockFlags.communitySpaceChat = false;
     mockFlags.communityDm = false;
     serve(base({ [SEARCH_URL]: RESULT }));
     const view = await mount();
     await openAndType(view);
     await waitFor(() => expect(view.getByTestId(`coach-search-space-${uuid(21)}`)).toBeTruthy());
+    expect(view.queryByText('Messages')).toBeNull();
+    expect(view.queryAllByTestId(/^coach-search-message-/)).toHaveLength(0);
     await act(async () => { fireEvent.press(view.getByTestId(`coach-search-space-${uuid(21)}`)); });
     expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachCommunityCohortDetail', params: { cohortId: uuid(21), cohortName: 'Food questions' } }));
     await act(async () => { ref.goBack(); });
