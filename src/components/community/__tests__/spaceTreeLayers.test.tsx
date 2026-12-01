@@ -211,9 +211,12 @@ describe('COMMUNITY-TREE-LAYERS-M drawer (x1): the same tree, and Jump finds spa
 
   it('x1: Jump keeps a match inside a section under its section headers, and a section\'s own name keeps all of it', async () => {
     await openDrawer();
-    await act(async () => { fireEvent.changeText(screen.getByTestId('space-list-jump'), 'week'); });
-    expect(sectionKeys()).toEqual(['space-section-spaces', 'space-section-s-spring', 'space-section-s-weekly']);
-    expect(rowKeys()).toEqual(['space-row-c-week3', 'space-row-c-week1', 'space-row-c-week2']);
+    await act(async () => { fireEvent.changeText(screen.getByTestId('space-list-jump'), 'week 2'); });
+    expect(sectionKeys()).toEqual(['space-section-s-spring', 'space-section-s-weekly']);
+    expect(rowKeys()).toEqual(['space-row-c-week2']);
+    await act(async () => { fireEvent.changeText(screen.getByTestId('space-list-jump'), 'week 3'); });
+    expect(sectionKeys()).toEqual(['space-section-spaces']);
+    expect(rowKeys()).toEqual(['space-row-c-week3']);
     await act(async () => { fireEvent.changeText(screen.getByTestId('space-list-jump'), 'spring'); });
     expect(sectionKeys()).toEqual(['space-section-s-spring', 'space-section-s-weekly']);
     expect(rowKeys()).toEqual(['space-row-c-program', 'space-row-c-week1', 'space-row-c-week2', 'space-row-c-food']);

@@ -84,7 +84,10 @@ describe('COMMUNITY-TREE-LAYERS-M spaceLayers: the coach\'s sections and nesting
   it('filterSections (the drawer\'s Jump field) keeps matching spaces with the sections above them; a section\'s own name keeps all of it', () => {
     const tree = layerSpaces(SECTIONS, SPACES, toRow);
     const all: SpaceSection[] = [{ key: 'spaces', title: 'Spaces', rows: tree.top }, ...tree.sections];
-    expect(shape(filterSections(all, 'week'))).toBe('Spaces[Week 3], Spring 8-week program[Weekly check-ins[Week 1, Week 2]]');
+    expect(shape(filterSections(all, 'week 2'))).toBe('Spring 8-week program[Weekly check-ins[Week 2]]');
+    expect(shape(filterSections(all, 'week 3'))).toBe('Spaces[Week 3]');
+    // "Spring 8-week program" holds "week": the section's own name keeps all of it, beside the top-level match.
+    expect(shape(filterSections(all, 'week'))).toBe('Spaces[Week 3], Spring 8-week program[Program chat, Weekly check-ins[Week 1, Week 2], Food questions]');
     expect(shape(filterSections(all, 'SPRING'))).toBe('Spring 8-week program[Program chat, Weekly check-ins[Week 1, Week 2], Food questions]');
     expect(shape(filterSections(all, 'check-ins'))).toBe('Spring 8-week program[Weekly check-ins[Week 1, Week 2]]');
     // Today's own headers (Spaces, Direct messages) filter by row, as before: their title is not a match.
