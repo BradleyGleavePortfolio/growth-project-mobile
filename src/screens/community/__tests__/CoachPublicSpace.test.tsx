@@ -241,8 +241,8 @@ describe('v4: Before {space} goes public', () => {
     serve();
     const view = await mountHome();
     await toPublic(view, kind);
-    await press(view, 'new-space-create');
-    await press(view, 'new-space-create');
+    // Two taps before the first answer: one create.
+    await act(async () => { fireEvent.press(view.getByTestId('new-space-create')); fireEvent.press(view.getByTestId('new-space-create')); });
     const creates = calls(`/community/workspaces/${WS}/cohorts`);
     expect(creates).toHaveLength(1);
     expect(creates[0][1]).toStrictEqual({ name: 'Food on the go', kind, visibility: 'public' });
@@ -261,8 +261,9 @@ describe('v4: Before {space} goes public', () => {
     await toPublic(view);
     await press(view, 'new-space-create');
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    // alertCoachFailure's words (a server problem, with a support reference that differs per failure).
     const f = describeCommunityFailure(axiosErr(500), 'moderate');
-    expect(Alert.alert).toHaveBeenCalledWith(f.title, f.message);
+    expect(Alert.alert).toHaveBeenCalledWith(f.title, expect.stringContaining('because of a server problem'));
     expect(title(view).props.children).toBe('Public on TGP');
     expect(view.getByText('Before Food on the go goes public')).toBeTruthy();
     expect(view.queryByTestId('public-invite-sheet')).toBeNull();
@@ -287,7 +288,8 @@ describe('p1: the invite sheet', () => {
     expect(within(sheet(view)).getByText('Invite to Morning Mobility')).toBeTruthy();
     expect(view.getByTestId('public-invite-count').props.children).toBe('41 people joined from this link.');
     expect(calls(`/community/cohorts/${MORNING}/invite-link`)).toHaveLength(1);
-    await press(view, 'public-invite-scrim');
+    // The scrim is a sighted tap only (the sheet is the accessibility modal), so it is a hidden element to the queries.
+    await act(async () => { fireEvent.press(view.getByTestId('public-invite-scrim', { includeHiddenElements: true })); });
     expect(view.queryByTestId('public-invite-sheet')).toBeNull();
     await press(view, `coach-home-space-${MORNING}`);
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CommunitySpaceChat'));
@@ -350,7 +352,7 @@ describe('p1: the invite sheet', () => {
     await press(view, 'public-invite-reset');
     await act(async () => { alertButtons()[1].onPress?.(); });
     const f = describeCommunityFailure(axiosErr(500), 'moderate');
-    await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith(f.title, f.message));
+    await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith(f.title, expect.stringContaining('because of a server problem')));
     expect(view.getByTestId('public-invite-link').props.children).toBe('app.trygrowthproject.com/s/K7Q2MX');
   });
 

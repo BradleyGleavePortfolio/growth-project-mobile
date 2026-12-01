@@ -13,7 +13,7 @@ jest.mock('../../services/api', () => ({
 }));
 
 /* eslint-disable @typescript-eslint/no-var-requires */
-const { coachPublicSpacesApi, publicSpaceUrl, shownLink } = require('../coachPublicSpacesApi');
+const { coachInviteLinksApi, publicSpaceUrl, shownLink } = require('../coachInviteLinksApi');
 const { coachCommunityApi } = require('../coachCommunityApi');
 const { CommunityApiError } = require('../apiCall');
 /* eslint-enable @typescript-eslint/no-var-requires */
@@ -32,7 +32,7 @@ beforeEach(() => {
 describe('the invite link calls', () => {
   it('opening the link asks POST /community/cohorts/:id/invite-link once and returns the invite', async () => {
     mockPost.mockResolvedValueOnce({ data: invite('Tok_abc-123', 41) });
-    const got = await coachPublicSpacesApi.inviteLink(SPACE);
+    const got = await coachInviteLinksApi.inviteLink(SPACE);
     expect(mockPost).toHaveBeenCalledTimes(1);
     const [url, body, config] = mockPost.mock.calls[0];
     expect(url).toBe(`/community/cohorts/${SPACE}/invite-link`);
@@ -43,7 +43,7 @@ describe('the invite link calls', () => {
 
   it('Reset asks POST /community/cohorts/:id/invite-link/reset and returns the new invite', async () => {
     mockPost.mockResolvedValueOnce({ data: invite('Fresh_tok', 0) });
-    const got = await coachPublicSpacesApi.resetInviteLink(SPACE);
+    const got = await coachInviteLinksApi.resetInviteLink(SPACE);
     const [url, body] = mockPost.mock.calls[0];
     expect(url).toBe(`/community/cohorts/${SPACE}/invite-link/reset`);
     expect(body).toStrictEqual({});
@@ -57,12 +57,12 @@ describe('the invite link calls', () => {
     ['no envelope', { token: 't', joined_count: 1 }],
   ])('%s is a contract error, never a link', async (_name, data) => {
     mockPost.mockResolvedValueOnce({ data });
-    await expect(coachPublicSpacesApi.inviteLink(SPACE)).rejects.toEqual(expect.objectContaining({ kind: 'contract' }));
+    await expect(coachInviteLinksApi.inviteLink(SPACE)).rejects.toEqual(expect.objectContaining({ kind: 'contract' }));
   });
 
   it('a refusal keeps its status (a 404 for a space the coach cannot read)', async () => {
     mockPost.mockRejectedValueOnce(Object.assign(new Error('HTTP 404'), { isAxiosError: true, response: { status: 404, data: {} } }));
-    const err = await coachPublicSpacesApi.inviteLink(SPACE).catch((e: unknown) => e);
+    const err = await coachInviteLinksApi.inviteLink(SPACE).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(CommunityApiError);
     expect(err).toEqual(expect.objectContaining({ status: 404 }));
   });
