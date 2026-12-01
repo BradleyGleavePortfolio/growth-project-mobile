@@ -1,0 +1,3 @@
+src/screens/client/calendar/__tests__/missedDayCalendarPair.test.tsx
+src/__tests__/fr917CalendarPairing.screen.test.tsx
+src/screens/client/calendar/__tests__/calendarWeek.test.tsx
