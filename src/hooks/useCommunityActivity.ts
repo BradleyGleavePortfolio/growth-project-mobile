@@ -45,7 +45,7 @@ export function useMarkActivityRead() {
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: activityKeys.all });
       const before = qc.getQueriesData<InfiniteData<ActivityPage>>({ queryKey: activityKeys.all });
-      qc.setQueriesData<InfiniteData<ActivityPage>>({ queryKey: activityKeys.all }, (old) => old && {
+      qc.setQueriesData<InfiniteData<ActivityPage>>({ queryKey: ['none'] }, (old) => old && {
         ...old,
         pages: old.pages.map((p) => ({ ...p, unread_count: 0, items: p.items.map((i) => (i.unread ? { ...i, unread: false } : i)) })),
       });
