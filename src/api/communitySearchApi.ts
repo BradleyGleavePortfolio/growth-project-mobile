@@ -164,4 +164,51 @@ export const communitySearchApi = {
       }),
     );
   },
+
+  /**
+   * COACH-COMMUNITY-SEARCH-M: one read of the three groups (spaces, people, messages) for a word, from the same route
+   * with `scope=community` (COMMUNITY-SEARCH-BE). The caller never sends an empty word.
+   */
+  async searchGroups(workspaceId: string, q: string, cursor?: string): Promise<CommunityGroupSearch> {
+    const params: Record<string, string> = { q: q.trim().slice(0, SEARCH_QUERY_MAX_LEN), scope: 'community' };
+    if (cursor) params.cursor = cursor;
+    return call(CommunityGroupSearchSchema, () =>
+      api.get(`/community/workspaces/${workspaceId}/search`, { params, timeout: SEARCH_REQUEST_TIMEOUT_MS }),
+    );
+  },
 };
+
+// ─── Search across one community: spaces, people, messages (COACH-COMMUNITY-SEARCH-M) ─────────────────────────────
+// The groups the Search page draws (C6CHAT-S-V2 c10), from the same route with `scope=community` (COMMUNITY-SEARCH-BE).
+// First names only; an excerpt, never a whole message; `nextCursor` pages the messages.
+
+export const CommunityGroupSearchSchema = z
+  .object({
+    version: z.literal(1),
+    query: z.string(),
+    spaces: z.array(
+      z.object({ cohortId: z.string(), name: z.string(), kind: z.string(), memberCount: z.number() }).strict(),
+    ),
+    people: z.array(
+      z.object({ userId: z.string(), name: z.string(), role: z.string(), spaceName: z.string().nullable() }).strict(),
+    ),
+    messages: z.array(
+      z
+        .object({
+          id: z.string(),
+          cohortId: z.string(),
+          cohortName: z.string(),
+          parentMessageId: z.string().nullable(),
+          authorId: z.string(),
+          authorName: z.string(),
+          authorRole: z.string(),
+          excerpt: z.string(),
+          createdAt: z.string(),
+        })
+        .strict(),
+    ),
+    nextCursor: z.string().nullable(),
+    tookMs: z.number(),
+  })
+  .strict();
+export type CommunityGroupSearch = z.infer<typeof CommunityGroupSearchSchema>;

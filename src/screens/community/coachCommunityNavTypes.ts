@@ -45,6 +45,8 @@ export type CoachCommunityStackParamList = {
   CoachCommunityDmNew: undefined;
   /** D10-BUILD-COMMUNITY: New space (name and kind, then who can join); registered with the S v2 Home only. */
   CoachCommunityNewSpace: undefined;
+  /** COACH-COMMUNITY-SEARCH-M: Search across the community (c10); registered with the S v2 Home and communitySearch. */
+  CoachCommunitySearch: undefined;
 };
 
 /** Loosely-typed nav prop used by the screens (matches the codebase pattern). */

@@ -45,6 +45,7 @@ import { forestPop as fp, layout, lightTokens, typography } from '../../theme/to
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
+import CoachSearchButton from './CoachSearchButton';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
@@ -246,6 +247,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
               <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3} style={s.name}>{name}</Text>
             </>
           )}
+          {loading ? null : <CoachSearchButton />}
         </View>
       </View>
       <View style={s.body}>{body}</View>
