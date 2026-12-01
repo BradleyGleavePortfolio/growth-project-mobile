@@ -14,8 +14,8 @@
  * page would draw (R9: never useCoachDashboard), so a client in my block store leaves the number at once by the Inbox
  * page's own rule, and dropAuthorFromCoachInbox (a block or a ban) drops that author's rows with no new read; loading
  * more pages on the Inbox never raises it. The masthead is the community's own name by the client Home's read, and
- * "Community" until it answers, when it fails, or with no workspace; the monogram is drawn as the client Home draws it
- * (CommunityHomeScreen.tsx: once the page's own read is in, with the letter of the name shown). A failed queue, inbox
+ * "Community" until it answers, when it fails, or with no workspace, on up to two lines as k01 draws it (203-D70 op 1);
+ * the letter tile holds no letter until the name has answered (no "C" first). A failed queue, inbox
  * or name read leaves only that number or the name out; a pull re-reads them all.
  *
  * States: the first spaces read with nothing cached is the still s01 skeleton; a failed read with nothing to show keeps
@@ -60,15 +60,15 @@ const TAGS: Record<string, Tag> = {
 const tagOf = (c: CoachCohort): Tag | null => (c.visibility ? TAGS[c.visibility] ?? null : null);
 const FRESH_MS = 2000;
 
-function Row({ icon, title, sub, count, chevron, line, onPress, label, testID }: {
-  icon: IconName; title: string; sub?: string; count?: number; chevron?: boolean; line?: boolean; onPress: () => void; label: string; testID: string;
+function Row({ icon, title, sub, subGreen, count, chevron, line, onPress, label, testID }: {
+  icon: IconName; title: string; sub?: string; subGreen?: boolean; count?: number; chevron?: boolean; line?: boolean; onPress: () => void; label: string; testID: string;
 }): React.ReactElement {
   return (
     <HapticPressable intent="light" onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.row, line && s.line]} testID={testID}>
       <Ionicons name={icon} size={24} color={fp.forest} />
       <View style={s.rowText}>
         <Text style={s.rowTitle}>{title}</Text>
-        {sub ? <Text style={s.rowSub}>{sub}</Text> : null}
+        {sub ? <Text style={[s.rowSub, subGreen && s.subGreen]}>{sub}</Text> : null}
       </View>
       {count ? (
         <View style={s.badge} testID={`${testID}-badge`}>
@@ -131,7 +131,8 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const activity = useActivityCount();
   const loading = cohorts.isLoading;
   const failed = !loading && cohorts.data === undefined;
-  const name = (!failed && workspace.data?.name.trim()) || 'Community';
+  const named = (!failed && workspace.data?.name.trim()) || '';
+  const name = named || 'Community';
 
   const openSpace = (c: CoachCohort) => {
     if (c.id.startsWith('optimistic:')) return; // useCreateCohort's provisional row: the server's row opens
@@ -154,7 +155,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
 
   const rows = (
     <>
-      <Row icon="flag-outline" title="Reports" sub={!reports ? undefined : reports === 1 ? '1 report waiting' : `${reports} reports waiting`} count={reports ?? 0}
+      <Row icon="flag-outline" title="Reports" sub={!reports ? undefined : reports === 1 ? '1 report waiting' : `${reports} reports waiting`} subGreen count={reports ?? 0}
         line={!featureFlags.communityDm} onPress={() => navigation.navigate('CoachCommunityModeration')} testID="coach-home-reports"
         label={reports === null ? 'Reports' : reports === 0 ? 'Open community reports, none waiting' : `Open community reports, ${reports} waiting for review`} />
       <CoachDmEntry band />
@@ -248,8 +249,8 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
             </>
           ) : (
             <>
-              {failed ? null : <Monogram name={name} />}
-              <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3} style={s.name}>{name}</Text>
+              {failed ? null : <Monogram name={named} />}
+              <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.3} style={s.name}>{name}</Text>
             </>
           )}
         </View>
@@ -276,6 +277,7 @@ const s = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 16.5, fontWeight: '600', color: fp.ink },
   rowSub: { fontFamily: 'Inter_400Regular', fontSize: 13.5, color: fp.n700 },
+  subGreen: { color: fp.brand400 },
   header: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, marginTop: 8 },
   headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: fp.forest },
   space: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8, paddingHorizontal: 14, borderLeftWidth: 4, borderLeftColor: 'transparent' },
