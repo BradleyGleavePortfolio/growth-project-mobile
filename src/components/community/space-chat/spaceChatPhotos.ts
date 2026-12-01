@@ -6,7 +6,8 @@
  *     author data leaves the phone (203-D8). The picker and the options are required at the pick, never at load: the
  *     options' file holds the food log's store and its sign-out listeners. No permission is asked (the grid needs none).
  *   - The checks are m#992's (mealPhoto.ts:131-147): the written file's real size 1 to 10,485,760 bytes, rounded sides
- *     1 to 10,000, image/jpeg (the server's limits, mealPhotoApi.ts:9-10). Anything else is deleted and told.
+ *     1 to 10,000, image/jpeg (the server's limits, mealPhotoApi.ts:9-10). Anything else is deleted and told; a
+ *     screenshot (a PNG) with words of its own (owner 203-D69 op 1): screenshots themselves are v1.1.
  *   - A good photo is a row at once (Sending…) and goes out one at a time, oldest first: an upload link, one upload and
  *     the photo message (spaceChatPhotoApi), under one Idempotency-Key for the row's whole life. A try runs only the
  *     steps the row still needs. A photo message already sent with a key is sent again with that same key first (the
@@ -66,6 +67,9 @@ const subs = new Set<() => void>();
 
 const OFFLINE = new CommunityApiError('network', 0, 'offline', { isAxiosError: true });
 const UNUSABLE = { response: { status: 422, data: { code: 'community.image.not_jpeg' } } };
+// FIX-SCM4-1 (owner 203-D69 op 1, #ALM-E52): every iPhone screenshot is a PNG, and the picker hands a PNG back as a PNG
+// (expo-image-picker 56.0.25 ImageUtils.swift:130-132), so the type alone names it.
+const SCREENSHOT_LINE = "Screenshots can't be posted yet. Choose a photo instead.";
 const tell = (err: unknown) => {
   const f = describeCommunityFailure(err, 'send_photo');
   Alert.alert(f.title, f.message);
@@ -233,6 +237,11 @@ export async function pickSpacePhoto(cohortId: string, userId: string | null, is
     const width = Math.round(asset.width);
     const height = Math.round(asset.height);
     if (gen !== g) { forget(asset.uri); return; }
+    if (asset.mimeType === 'image/png') {
+      forget(asset.uri);
+      Alert.alert(describeCommunityFailure(OFFLINE, 'send_photo').title, SCREENSHOT_LINE);
+      return;
+    }
     if (asset.mimeType !== 'image/jpeg' || !within(size, MEAL_PHOTO_MAX_BYTES)
       || !within(width, MEAL_PHOTO_MAX_SIDE) || !within(height, MEAL_PHOTO_MAX_SIDE)) {
       forget(asset.uri);
