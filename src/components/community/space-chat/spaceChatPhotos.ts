@@ -238,7 +238,6 @@ export async function pickSpacePhoto(cohortId: string, userId: string | null, is
     const height = Math.round(asset.height);
     if (gen !== g) { forget(asset.uri); return; }
     if (asset.mimeType === 'image/png') {
-      forget(asset.uri);
       Alert.alert(describeCommunityFailure(OFFLINE, 'send_photo').title, SCREENSHOT_LINE);
       return;
     }
