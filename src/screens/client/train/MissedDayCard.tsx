@@ -94,7 +94,7 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
         </View>
         <Text maxFontSizeMultiplier={1.3} style={[typography.eyebrow, s.flex, { color: sc.textMuted }]}>{c.over(weekday(day), plan.name)}</Text>
       </View>
-      <Text accessibilityRole="header" style={[typography.h2, s.title, { color: sc.textPrimary }]}>{c.title}</Text>
+      <Text accessibilityRole="header" style={[typography.h3, s.title, { color: sc.textPrimary }]}>{c.title}</Text>
       <Text style={[typography.body, { color: sc.textPrimary }]}>{c.body}</Text>
       <View style={s.actions}>
         {moveTo ? (
@@ -128,7 +128,8 @@ function Action({ label, onPress, disabled, quiet, testID }: {
 }
 
 const s = StyleSheet.create({
-  card: { marginHorizontal: layout.gutter, marginBottom: 24, paddingHorizontal: 16, paddingVertical: 20, borderRadius: radius.card },
+  // Measured from C2_missed at 390 pt: 16 pt inside the card, the serif title at 20 pt, labels at 15 pt, 16 pt to what follows.
+  card: { marginHorizontal: layout.gutter, marginBottom: 16, padding: 16, borderRadius: radius.card },
   over: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1, minWidth: 0 },
   title: { marginTop: 10, marginBottom: 4 },
@@ -138,7 +139,7 @@ const s = StyleSheet.create({
     minHeight: layout.touchMin, borderWidth: 1.5, borderRadius: radius.button, paddingHorizontal: 14, paddingVertical: 8,
     alignItems: 'center', justifyContent: 'center',
   },
-  buttonText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20, textAlign: 'center' },
+  buttonText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20, textAlign: 'center' },
   dim: { opacity: 0.6 },
   problem: { marginTop: 12 },
 });
