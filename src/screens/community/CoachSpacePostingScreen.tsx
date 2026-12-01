@@ -78,7 +78,7 @@ export default function CoachSpacePostingScreen(): React.ReactElement {
     sending.current = true;
     setSaving(true);
     try {
-      if (spaceBody) await saveSpace.mutateAsync(spaceBody);
+      await saveSpace.mutateAsync(spaceBody ?? { posting_policy: entry?.postingPolicy ?? "all" });
       if (dmChanged && dm !== null) await saveCommunity.mutateAsync({ dm_enabled_default: dm });
       void HapticService.success();
       navigation.goBack();
