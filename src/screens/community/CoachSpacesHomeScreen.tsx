@@ -38,6 +38,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { Monogram } from '../../components/community/SpaceTree';
+import PublicInviteSheet from '../../components/community/coach/PublicInviteSheet';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { featureFlags } from '../../config/featureFlags';
@@ -46,11 +47,9 @@ import { communityKeys, useCommunityMe, useCommunityWorkspace } from '../../hook
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, lightTokens, typography } from '../../theme/tokens';
-import type { CoachCommunityNav } from './coachCommunityNavTypes';
+import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
-import PublicInviteSheet from '../../components/community/coach/PublicInviteSheet';
-import type { CoachCommunityRoute } from './coachCommunityNavTypes';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
