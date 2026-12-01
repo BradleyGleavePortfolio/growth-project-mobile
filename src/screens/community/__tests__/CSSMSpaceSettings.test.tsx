@@ -174,12 +174,14 @@ async function openPosting(): Promise<View> {
   const view = await openSettings();
   await press(view, 'space-settings-row-post');
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachSpacePosting'));
-  await waitFor(() => expect(view.getByTestId('posting-switch-dm').props.value).toBe(true));
+  await waitFor(() => expect(sw(view, 'posting-switch-dm').props.value).toBe(true));
   return view;
 }
 const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
 const type = (view: View, id: string, text: string) => act(async () => { fireEvent.changeText(view.getByTestId(id), text); });
-const flip = (view: View, id: string, on: boolean) => act(async () => { fireEvent(view.getByTestId(id), 'valueChange', on); });
+/** The switch itself is hidden from screen readers (its row is the switch), so it is found with the hidden elements. */
+const sw = (view: View, id: string) => view.getByTestId(id, { includeHiddenElements: true });
+const flip = (view: View, id: string, on: boolean) => act(async () => { fireEvent(sw(view, id), 'valueChange', on); });
 const disabled = (view: View, id: string) => view.getByTestId(id).props.accessibilityState?.disabled === true;
 
 beforeEach(() => {
@@ -353,7 +355,7 @@ describe('P1: Posting as k05 draws it', () => {
     expect(view.getByTestId('posting-coach').props.accessibilityRole).toBe('radio');
     expect(view.getByText('Only you post. Members react and reply in threads.')).toBeTruthy();
     expect(view.getByText('Threads')).toBeTruthy();
-    expect(view.getByTestId('posting-switch-replies').props.value).toBe(true);
+    expect(sw(view, 'posting-switch-replies').props.value).toBe(true);
     expect(view.getByText('Community')).toBeTruthy();
     expect(view.getByText('Members can message each other')).toBeTruthy();
     expect(view.queryByText('Off unless you turn it on.')).toBeNull();
@@ -366,7 +368,7 @@ describe('P1: Posting as k05 draws it', () => {
     expect(view.getByTestId('posting-all').props.accessibilityState).toEqual({ checked: true });
     expect(view.queryByText('Only you post. Members react and reply in threads.')).toBeNull();
     expect(view.queryByText('Threads')).toBeNull();
-    expect(view.queryByTestId('posting-switch-replies')).toBeNull();
+    expect(view.queryByTestId('posting-switch-replies', { includeHiddenElements: true })).toBeNull();
   });
 });
 
@@ -421,7 +423,7 @@ describe('P2: Posting saves only what changed', () => {
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
     expect(ref.getCurrentRoute()?.name).toBe('CoachSpacePosting');
     expect(view.getByTestId('posting-all').props.accessibilityState).toEqual({ checked: true });
-    expect(view.getByTestId('posting-switch-dm').props.value).toBe(false);
+    expect(sw(view, 'posting-switch-dm').props.value).toBe(false);
     fail = false;
     mockPatch.mockClear();
     await press(view, 'posting-save');
@@ -468,7 +470,7 @@ describe('P3: each switch row is its own 56 pt target', () => {
     expect(row.props.accessibilityState).toEqual({ checked: true });
     expect(row.props.accessibilityLabel).toBe('Members can message each other');
     await press(view, 'posting-switch-dm-row');
-    expect(view.getByTestId('posting-switch-dm').props.value).toBe(false);
+    expect(sw(view, 'posting-switch-dm').props.value).toBe(false);
     expect(view.getByTestId('posting-switch-dm-row').props.accessibilityState).toEqual({ checked: false });
     expect(disabled(view, 'posting-save')).toBe(false);
   });
