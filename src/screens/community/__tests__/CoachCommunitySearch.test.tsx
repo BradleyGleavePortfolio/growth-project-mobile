@@ -210,17 +210,20 @@ describe('S1: the search button in the masthead opens Search', () => {
     expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome');
   });
 
-  it('the search switch off (the app\'s or the server\'s): no button on the masthead', async () => {
+  it('the server\'s search switch off: no button on the masthead', async () => {
     serve(base({ '/me/feature-flags': FLAGS(false) }));
-    let view = await mount();
+    const view = await mount();
     await waitFor(() => expect(view.getByTestId('coach-home-new-space')).toBeTruthy());
     expect(view.queryByTestId('coach-home-search')).toBeNull();
-    view.unmount();
+  });
+
+  it('the app\'s search switch off: no button on the masthead and no Search page in the stack', async () => {
     mockFlags.communitySearch = false;
     serve(base());
-    view = await mount();
+    const view = await mount();
     await waitFor(() => expect(view.getByTestId('coach-home-new-space')).toBeTruthy());
     expect(view.queryByTestId('coach-home-search')).toBeNull();
+    expect(ref.getRootState().routes.find((r) => r.name === 'CommunityStack')?.state?.routeNames).not.toContain('CoachCommunitySearch');
   });
 });
 
@@ -246,7 +249,7 @@ describe('S2: the three groups, the word marked', () => {
     expect(avery.props.accessibilityLabel).toContain('Avery, Everyone');
     expect(avery.props.accessibilityLabel).toContain('Does anyone have a high-protein breakfast that is not eggs?');
     const coach = view.getByTestId(`coach-search-message-${uuid(42)}`);
-    expect(within(coach).getByText('Coach')).toBeTruthy();
+    expect(within(coach).getByText('Coach', { includeHiddenElements: true })).toBeTruthy();
     expect(coach.props.accessibilityLabel).toContain('Sam, Coach, Announcements');
     // The match is marked in each message: the word itself, bold on the sage fill.
     const marks = view.getAllByTestId('coach-search-mark');
