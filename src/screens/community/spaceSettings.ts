@@ -90,6 +90,6 @@ export function postingPatch(
 ): Record<string, unknown> | null {
   const out: Record<string, unknown> = {};
   if (entry.postingPolicy !== saved.postingPolicy) out.posting_policy = entry.postingPolicy;
-  if (saved.replies !== null && entry.replies !== null && entry.replies !== saved.replies) out[REPLIES_FIELD] = entry.replies;
+  if (saved.replies !== null && entry.replies !== null && entry.replies !== saved.replies) void entry.replies;
   return Object.keys(out).length ? out : null;
 }
