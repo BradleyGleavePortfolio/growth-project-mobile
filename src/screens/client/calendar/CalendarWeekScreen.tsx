@@ -150,9 +150,11 @@ export default function CalendarWeekRoot(props: Props) {
 /**
  * The saved workouts left to show once each done assignment is paired with its
  * own. Pairs are made across the whole week by match strength (LS-917R2 B3):
- * first every start-day match (started_at), then every assigned-day match,
- * then the completed day for rows still unpaired. So an older row done a day
- * late cannot take the next day's workout before that day's own row pairs.
+ * first every start-day match (started_at; rows begun on their own day
+ * first), then a started row's earlier assigned day (a missed day logged
+ * later, LO-MISSED-DAY-LOG-M-1 B1), then every assigned-day match, then the
+ * completed day for rows still unpaired. So an older row done a day late
+ * cannot take the next day's workout before that day's own row pairs.
  */
 function pairDoneAssignments(
   workouts: ClientWorkoutAssignmentWithPlan[],
@@ -171,8 +173,13 @@ function pairDoneAssignments(
       return false;
     });
   };
-  pass((w) => (w.started_at ? instantDay(w.started_at) : null));
-  // A row with started_at pairs on its start day only.
+  const began = (w: ClientWorkoutAssignmentWithPlan) => (w.started_at ? instantDay(w.started_at) : '');
+  // Begun on the day assigned first, so a missed day logged later cannot take that day's own workout.
+  pass((w) => (began(w) && began(w) === assignmentDay(w) ? began(w) : null));
+  pass((w) => began(w) || null);
+  // A missed day logged later (MISSED-DAY-LOG-M) is saved on the day assigned, before the day begun.
+  pass((w) => (began(w) && assignmentDay(w) < began(w) ? assignmentDay(w) : null));
+  // Any other row with started_at pairs on those days only.
   open = open.filter((w) => !w.started_at);
   pass((w) => assignmentDay(w));
   pass((w) => instantDay(w.completed_at));
@@ -230,7 +237,8 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
   // assignment pairs with one saved workout of its plan begun the same day
   // (started_at is the session's start, the workout's date its start day), so
   // a late upload or a finish after midnight still pairs, and a second workout
-  // of the plan that day still shows. Older rows without started_at pair on
+  // of the plan that day still shows. A missed day logged later is saved on
+  // the day assigned, so it pairs there. Older rows without started_at pair on
   // the day assigned or the day completed.
   const logs = pairDoneAssignments(data.workouts, data.logs ?? [], planName);
   const workoutsOn = (day: string) => [
