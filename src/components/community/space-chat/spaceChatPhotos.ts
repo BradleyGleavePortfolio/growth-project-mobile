@@ -233,15 +233,15 @@ export async function pickSpacePhoto(cohortId: string, userId: string | null, is
     }
     const asset = result.canceled ? null : result.assets?.[0];
     if (!asset) return;
-    const size = await sizeOf(asset.uri);
-    const width = Math.round(asset.width);
-    const height = Math.round(asset.height);
-    if (gen !== g) { forget(asset.uri); return; }
     if (asset.mimeType === 'image/png') {
       forget(asset.uri);
       Alert.alert(describeCommunityFailure(OFFLINE, 'send_photo').title, SCREENSHOT_LINE);
       return;
     }
+    const size = await sizeOf(asset.uri);
+    const width = Math.round(asset.width);
+    const height = Math.round(asset.height);
+    if (gen !== g) { forget(asset.uri); return; }
     if (asset.mimeType !== 'image/jpeg' || !within(size, MEAL_PHOTO_MAX_BYTES)
       || !within(width, MEAL_PHOTO_MAX_SIDE) || !within(height, MEAL_PHOTO_MAX_SIDE)) {
       forget(asset.uri);
