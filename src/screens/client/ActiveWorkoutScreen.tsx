@@ -48,7 +48,7 @@ import {
   resumedSessionRouteParams,
   routineSessionExercises,
 } from '../../utils/workout/workoutLogging';
-import { workoutStartDay } from '../../utils/workout/workoutDay';
+import { workoutSaveDay } from '../../utils/workout/workoutDay';
 import { catalogKey } from '../../utils/workout/exerciseId';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 // Offline-first write path (audit fix H-5: comments were left
@@ -155,6 +155,9 @@ export default function ActiveWorkoutScreen() {
   // Set by the Workouts tab "Resume workout" card: adopt the saved session
   // without asking again.
   const resumeRequested = (route.params as { resume?: boolean }).resume === true;
+  // MISSED-DAY-LOG-M: "Log it for {day}" on the Train card opens the logger for a missed day; the workout is saved on
+  // that day (workoutSaveDay), in the saved session too. A reopened saved workout keeps its own (restore below).
+  const logDayRef = useRef<string | undefined>(route.params.logDay || undefined);
   // Per-R15 the persisted session key is scoped to the current user
   // (`active_workout_session:<userId>`). The user id resolves
   // asynchronously on cold start (useCurrentUser reads from MMKV/Async),
@@ -412,7 +415,11 @@ export default function ActiveWorkoutScreen() {
           return;
         }
         if (carried) navigation.setParams(carried);
+        // MISSED-DAY-LOG-M: another saved workout comes back with its own day, never the day this one was opened for.
+        if (carried) logDayRef.current = carried.logDay;
       }
+      // The same workout opened from the card for a day takes that day; else it keeps the day it was saved with.
+      if (!logDayRef.current) logDayRef.current = session.logDay || undefined;
       adoptPersistedSession(session, isStale);
       setHydrated(true);
     })();
@@ -513,6 +520,7 @@ export default function ActiveWorkoutScreen() {
       routineName,
       exercisesJson,
       assignmentId,
+      ...(logDayRef.current ? { logDay: logDayRef.current } : {}),
       idempotencyKey: idempotencyKeyRef.current,
       sessionExercises,
       workoutNotes,
@@ -898,8 +906,9 @@ export default function ActiveWorkoutScreen() {
           const workoutPayload = {
             // The server keeps a calendar date (@db.Date): the client's own
             // local day the workout began, so finishing after midnight keeps
-            // the start day (the shared rule in utils/workout/workoutDay).
-            date: workoutStartDay(sessionStartMsRef.current),
+            // the start day (the shared rule in utils/workout/workoutDay); or
+            // the missed day she logs it for (MISSED-DAY-LOG-M).
+            date: workoutSaveDay(sessionStartMsRef.current, logDayRef.current),
             workout_name: routineName || 'Workout',
             workout_type: 'strength',
             duration_minutes: durationMinutes,
@@ -1171,6 +1180,7 @@ export default function ActiveWorkoutScreen() {
                     routineName,
                     exercisesJson,
                     assignmentId,
+                    ...(logDayRef.current ? { logDay: logDayRef.current } : {}),
                     idempotencyKey: idempotencyKeyRef.current,
                     sessionExercises,
                     workoutNotes,
