@@ -1,0 +1,3 @@
+src/screens/community/__tests__/coachSpaceTree.test.ts
+src/screens/community/__tests__/CSLLayers.test.tsx
+src/screens/community/__tests__/D10CCoachHome.test.tsx
