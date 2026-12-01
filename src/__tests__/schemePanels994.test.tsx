@@ -317,7 +317,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
   ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'state tint (a day cell that holds a workout)'],
   ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
-  ['screens/community/CoachSpaceAccessScreen.tsx', 3, 'icon tile (a member\'s letter), skeleton'],
+  ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 5, 'chip (the Clients and Package tags), icon tile, skeleton'],
   ['screens/community/CommunityHomeScreen.tsx', 3, 'icon tile, skeleton'],
   ['screens/community/CommunitySpaceChatScreen.tsx', 2, "icon circle (the closed note's ring), hairline (the closed bar's top line)"],

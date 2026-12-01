@@ -15,9 +15,9 @@
  * menu: the server has nothing to remove (community-cohort-members.service.ts remove, 404).
  *
  * KT-2: a person in my block store leaves the list and the count at once (useBlockedUsersStore), with no new read.
- * States: the s01 still skeleton ("Loading your community"); s03's words and Try again when the space or its roster
- * does not load (an error tick when the retry fails too). The package names come from the coach's own package list;
- * a name it does not hold is left out, never guessed.
+ * States: the s01 still skeleton ("Loading your community"); s03 (its cloud tile, words and Try again, as the Home
+ * draws it) when the space or its roster does not load (an error tick when the retry fails too). The package names
+ * come from the coach's own package list; a name it does not hold is left out, never guessed.
  */
 import React, { useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -126,8 +126,11 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
   } else if (!detail.data) {
     body = (
       <View style={s.error} testID="space-access-error">
+        <View style={s.errorTile}>
+          <Ionicons name="cloud-offline-outline" size={30} color={fp.forest} />
+        </View>
         <Text style={s.errorText}>Your community did not load. Check your connection, then try again.</Text>
-        <PrimaryButton label="Try again" onPress={() => void retry()} testID="space-access-retry" />
+        <PrimaryButton label="Try again" onPress={() => void retry()} style={s.retry} testID="space-access-retry" />
       </View>
     );
   } else {
@@ -229,8 +232,10 @@ const s = StyleSheet.create({
   loading: { gap: 12, marginTop: 16 },
   skCard: { height: 112, borderRadius: 16, backgroundColor: fp.sage },
   skRow: { height: 56, borderRadius: 12, backgroundColor: fp.sage },
-  error: { gap: 12, marginTop: 24 },
-  errorText: { ...typography.body, color: fp.ink },
+  error: { alignItems: 'center', paddingTop: 40, gap: 16 },
+  errorTile: { width: 64, height: 64, borderRadius: 16, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center' },
+  errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
+  retry: { alignSelf: 'stretch' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 16 },
   sheet: { borderRadius: 16, backgroundColor: fp.surface, overflow: 'hidden' },
   sheetItem: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 20 },
