@@ -238,18 +238,15 @@ describe('K1: Space settings as k03 draws it', () => {
     expect(view.queryByText('Every client starts here. Rename it any time.')).toBeNull();
   });
 
-  it('Visibility reads the space: a package space, a public space, and none for a members space', async () => {
-    serve({ [`/community/cohorts/${ANN}`]: space({ visibility: 'package', package_ids: ['pkg-1'] }) });
-    let view = await openSettings();
-    expect(view.getByTestId('space-settings-row-visibility').props.accessibilityLabel).toBe('Visibility, Included with a package');
-    view.unmount();
-    serve({ [`/community/cohorts/${ANN}`]: space({ visibility: 'public' }) });
-    view = await openSettings();
-    expect(view.getByTestId('space-settings-row-visibility').props.accessibilityLabel).toBe('Visibility, Public on TGP');
-    view.unmount();
-    serve({ [`/community/cohorts/${ANN}`]: space({ visibility: 'members' }) });
-    view = await openSettings();
-    expect(view.getByTestId('space-settings-row-visibility').props.accessibilityLabel).toBe('Visibility');
+  // One render per case: a second stack rendered in the same case after unmount() never becomes ready in this harness.
+  it.each([
+    ['package', 'Visibility, Included with a package'],
+    ['public', 'Visibility, Public on TGP'],
+    ['members', 'Visibility'],
+  ])('Visibility reads the space: %s reads "%s"', async (visibility, label) => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ visibility, package_ids: visibility === 'package' ? ['pkg-1'] : [] }) });
+    const view = await openSettings();
+    expect(view.getByTestId('space-settings-row-visibility').props.accessibilityLabel).toBe(label);
   });
 
   it('one client reads "1 client"; All members reads on Who can post', async () => {
@@ -303,20 +300,16 @@ describe('K3: Save changes', () => {
     expect(mockHaptics.success).toHaveBeenCalledTimes(1);
   });
 
-  it('the description alone, and a cleared description as ""', async () => {
+  it.each([
+    ['Wins and news.', 'Wins and news.'],
+    ['   ', ''],
+  ])('the description alone: %j is sent as %j', async (typed, sent) => {
     serve();
-    let view = await openSettings();
-    await type(view, 'space-settings-description', 'Wins and news.');
+    const view = await openSettings();
+    await type(view, 'space-settings-description', typed);
     await press(view, 'space-settings-save');
     await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
-    expect(mockPatch.mock.calls[0][1]).toEqual({ description: 'Wins and news.' });
-    view.unmount();
-    mockPatch.mockClear();
-    view = await openSettings();
-    await type(view, 'space-settings-description', '   ');
-    await press(view, 'space-settings-save');
-    await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
-    expect(mockPatch.mock.calls[0][1]).toEqual({ description: '' });
+    expect(mockPatch.mock.calls[0][1]).toEqual({ description: sent });
   });
 
   it('a name already used says "space" and keeps every entry; one PATCH per tap', async () => {

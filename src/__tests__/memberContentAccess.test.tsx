@@ -463,6 +463,7 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'api/messagesApi.ts', kinds: ['composer'], why: 'wire wrapper (sendReply); block / unblock report to blockSync', passes: true },
   { file: 'api/messagingV2Api.ts', kinds: ['composer', 'list'], why: 'wire wrapper and schema (FR-911R2: the scan now reads its threadBase / msgUrl paths, so sendMessage is a send)', passes: true },
   { file: 'api/coachCommunityApi.ts', kinds: ['list'], why: 'wire wrapper', passes: true },
+  { file: 'api/coachSpaceSettingsApi.ts', kinds: ['list'], why: 'wire wrapper (COACH-SPACE-SETTINGS-M, CSSM-OP1)', passes: true },
   { file: 'services/messageOutbox.ts', kinds: ['composer'], why: 'sends what a registered chat queued; it draws nothing', passes: true },
   { file: 'hooks/useCommunity.ts', kinds: ['composer', 'list'], why: 'query and send hooks the registered community screens call', passes: true },
   { file: 'hooks/useMessageOutbox.ts', kinds: ['composer'], why: 'queue hook of the registered coaching chats', passes: true },
