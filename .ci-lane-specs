@@ -1,0 +1,10 @@
+src/api/__tests__/CoachInviteLinksApi.test.ts
+src/screens/community
+src/components/community
+src/navigation
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/memberContentAccess.composers.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/keyboardSafeSheets.test.tsx
+src/api/__tests__/D10CCreateBody.test.ts
+scripts/__tests__/routeContract.test.js
