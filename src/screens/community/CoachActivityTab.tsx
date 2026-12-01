@@ -49,7 +49,7 @@ export function useActivityCount(): { count: number | null; refetch: () => void 
   let count: number | null = null;
   if (pages && pages.length > 0) {
     const hidden = new Set(pages.flatMap((p) => p.items).filter((i) => i.unread && blockedIds.has(i.actor.id)).map((i) => i.id)).size;
-    count = Math.max(0, pages[0].unread_count - hidden);
+    count = Math.max(0, pages[0].unread_count);
   }
   return { count, refetch: () => void feed.refetch() };
 }
