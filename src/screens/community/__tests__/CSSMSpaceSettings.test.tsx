@@ -145,9 +145,11 @@ function patchOk() {
 const patches = (url: string) => mockPatch.mock.calls.filter(([u]) => u === url);
 
 const Root = createNativeStackNavigator();
-const ref = createNavigationContainerRef<ParamListBase>();
+/** A fresh container ref per render: a ref kept from an unmounted container still answers with its old route. */
+let ref = createNavigationContainerRef<ParamListBase>();
 type View = Awaited<ReturnType<typeof render>>;
 async function openStack(): Promise<View> {
+  ref = createNavigationContainerRef<ParamListBase>();
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: Infinity }, mutations: { retry: false } } });
   const view = await render(
     <QueryClientProvider client={qc}>
@@ -432,5 +434,49 @@ describe('P2: Posting saves only what changed', () => {
     await press(view, 'posting-save');
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityCohortDetail'));
     expect(mockPatch.mock.calls.map(([u, b]) => [u, b])).toEqual([[`/community/workspaces/${WS}`, { dm_enabled_default: false }]]);
+  });
+});
+
+describe('S3: with Who has access registered (COACH-SPACE-ACCESS-M), Visibility opens it', () => {
+  it('the row is a button with a chevron and opens CoachSpaceAccess { cohortId, cohortName }', async () => {
+    serve();
+    /* eslint-disable @typescript-eslint/no-var-requires */
+    const Settings = require('../CoachSpaceSettingsScreen').default;
+    const { Text } = require('react-native');
+    /* eslint-enable @typescript-eslint/no-var-requires */
+    const Stack = createNativeStackNavigator();
+    ref = createNavigationContainerRef<ParamListBase>();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: Infinity }, mutations: { retry: false } } });
+    const view = await render(
+      <QueryClientProvider client={qc}>
+        <NavigationContainer ref={ref}>
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="CoachCommunityCohortDetail" component={Settings} initialParams={{ cohortId: ANN, cohortName: 'Announcements' }} />
+            <Stack.Screen name="CoachSpaceAccess" component={() => <Text>Who has access</Text>} />
+          </Stack.Navigator>
+        </NavigationContainer>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(view.getByTestId('space-settings-name').props.value).toBe('Announcements'));
+    const row = view.getByTestId('space-settings-row-visibility');
+    expect(row.props.accessibilityRole).toBe('button');
+    expect(view.getByTestId('space-settings-row-visibility-chevron')).toBeTruthy();
+    await press(view, 'space-settings-row-visibility');
+    await waitFor(() => expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachSpaceAccess', params: { cohortId: ANN, cohortName: 'Announcements' } })));
+  });
+});
+
+describe('P3: each switch row is its own 56 pt target', () => {
+  it('a tap anywhere on "Members can message each other" turns it off; the row is the switch for VoiceOver', async () => {
+    serve();
+    const view = await openPosting();
+    const row = view.getByTestId('posting-switch-dm-row');
+    expect(row.props.accessibilityRole).toBe('switch');
+    expect(row.props.accessibilityState).toEqual({ checked: true });
+    expect(row.props.accessibilityLabel).toBe('Members can message each other');
+    await press(view, 'posting-switch-dm-row');
+    expect(view.getByTestId('posting-switch-dm').props.value).toBe(false);
+    expect(view.getByTestId('posting-switch-dm-row').props.accessibilityState).toEqual({ checked: false });
+    expect(disabled(view, 'posting-save')).toBe(false);
   });
 });
