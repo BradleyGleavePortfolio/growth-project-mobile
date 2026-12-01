@@ -151,7 +151,7 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         name="CoachCommunityCohortDetail"
         // COACH-SPACE-SETTINGS-M (S1): with the S v2 Home, a space's page is Space settings (k03); the coach chat's info
         // button and the Home's space row open it. Both switches off: the K2 roster page, as before.
-        component={spacesHome ? CoachSpaceSettingsScreen : CoachCommunityCohortDetailScreen}
+        component={CoachCommunityCohortDetailScreen}
         // K2: the page draws the cohort's name as its serif title.
         options={spacesHome ? { headerShown: false } : {
           title: 'Cohort',
