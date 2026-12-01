@@ -97,7 +97,7 @@ export default function CoachSpaceSettingsScreen(): React.ReactElement {
       onSettled: () => { sending.current = false; },
     });
   };
-  const accessOpen = !!navigation.getState?.()?.routeNames?.includes(ACCESS_ROUTE);
+  const accessOpen = true;
 
   let body: React.ReactNode;
   if (detail.isError && !settings) {
