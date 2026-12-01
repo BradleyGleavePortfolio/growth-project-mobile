@@ -89,7 +89,7 @@ export default function CoachSpaceSettingsScreen(): React.ReactElement {
   const patch = settings && entry ? settingsPatch(settings, entry) : null;
   const canSave = !!patch && !!entry && nameOk(entry.name.trim()) && !save.isPending;
   const onSave = () => {
-    if (!patch || !canSave || sending.current) return;
+    if (!patch || !canSave) return;
     sending.current = true;
     save.mutate(patch, {
       onSuccess: () => { void HapticService.success(); navigation.goBack(); },
