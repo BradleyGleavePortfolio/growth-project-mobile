@@ -350,6 +350,8 @@ export function useCreateCohort(): UseMutationResult<
         // D10-BUILD-COMMUNITY: the new space's tag shows at once.
         ...(input.kind ? { kind: input.kind } : {}),
         ...(input.visibility ? { visibility: input.visibility } : {}),
+        // COACH-SPACE-LAYERS-M: and it sits in its section at once.
+        ...(input.parent_id ? { parent_id: input.parent_id } : {}),
       };
       qc.setQueryData<CoachCohort[]>(coachCommunityKeys.cohorts(), [
         optimistic,

@@ -158,17 +158,24 @@ export const CoachCohortSchema = z
     /** D10-BUILD-COMMUNITY: the server's kind and visibility, as plain strings so an unknown value never fails the list. */
     kind: z.string().optional(),
     visibility: z.string().optional(),
+    /** COACH-SPACE-LAYERS-M (b#1272 CONTRACT 7325950774): the section it sits in (null: the top level), and its order
+     *  among the rows with the same parent_id. A server without layers sends neither. */
+    parent_id: z.string().nullable().optional(),
+    sort_order: z.number().optional(),
   })
   .passthrough();
 export type CoachCohort = z.infer<typeof CoachCohortSchema>;
 
 /**
- * D10-BUILD-COMMUNITY: what a coach may choose for a new space (CreateCohortDto); never 'public', 'members' or 'section'.
+ * D10-BUILD-COMMUNITY: what a coach may choose for a new space (CreateCohortDto); never 'public' or 'members'.
  * package_ids go only with 'package' (FIX-D10C-1: the server refuses them beside any other visibility).
+ * COACH-SPACE-LAYERS-M: a Section is a kind too, and parent_id (a section from his own list) puts it inside one; sent
+ * only when he picked one, so a top-level body keeps its keys.
  */
+type NewSpaceKind = 'chat' | 'announcement' | 'section';
 export type CreateCohortInput =
-  | { name: string; kind?: 'chat' | 'announcement'; visibility?: 'clients'; package_ids?: never }
-  | { name: string; kind?: 'chat' | 'announcement'; visibility: 'package'; package_ids: string[] };
+  | { name: string; kind?: NewSpaceKind; visibility?: 'clients'; package_ids?: never; parent_id?: string }
+  | { name: string; kind?: NewSpaceKind; visibility: 'package'; package_ids: string[]; parent_id?: string };
 
 /** The coach's cohorts (tenant-scoped). */
 export const CoachCohortListSchema = z
