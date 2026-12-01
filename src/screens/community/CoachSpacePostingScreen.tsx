@@ -35,13 +35,15 @@ function Radio({ policy, on, onPress }: { policy: PostingPolicy; on: boolean; on
   );
 }
 
+/** The whole row is the switch's target (56 pt high, the row's width), so the small native switch is never the only one. */
 function Toggle({ title, value, onChange, testID }: { title: string; value: boolean; onChange: (v: boolean) => void; testID: string }): React.ReactElement {
   return (
-    <View style={s.row}>
+    <HapticPressable intent="light" onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}
+      accessibilityLabel={title} style={s.row} testID={`${testID}-row`}>
       <Text style={s.rowTitle}>{title}</Text>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={title} testID={testID}
+      <Switch value={value} onValueChange={onChange} testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         trackColor={{ false: fp.sageLine, true: fp.forest }} thumbColor={neutral[0]} ios_backgroundColor={fp.sageLine} />
-    </View>
+    </HapticPressable>
   );
 }
 

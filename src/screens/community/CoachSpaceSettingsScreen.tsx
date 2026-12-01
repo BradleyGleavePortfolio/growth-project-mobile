@@ -29,7 +29,8 @@ import {
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-/** COACH-SPACE-ACCESS-M's page (k04); until it is registered the Visibility row is a plain row (S3). */
+/** COACH-SPACE-ACCESS-M's page (k04; m#1054's A1: CoachSpaceAccess { cohortId, cohortName? }); until it is registered
+ * the Visibility row is a plain row (S3). */
 export const ACCESS_ROUTE = 'CoachSpaceAccess';
 /** main's name_taken sentence with this page's word, "space" (New space's D10C-W6). */
 const NAME_TAKEN = 'You already used this name for a space. Choose a different name.';
@@ -129,7 +130,7 @@ export default function CoachSpaceSettingsScreen(): React.ReactElement {
           style={[s.field, s.area]} textAlignVertical="top" testID="space-settings-description" />
         <View style={s.rule} />
         <Row icon="people-outline" title="Visibility" value={visibilityLabel(settings.visibility)} testID="space-settings-row-visibility"
-          onPress={accessOpen ? () => navigation.navigate(ACCESS_ROUTE, { cohortId }) : undefined} />
+          onPress={accessOpen ? () => navigation.navigate(ACCESS_ROUTE, { cohortId, cohortName: settings.name }) : undefined} />
         <Row icon="megaphone-outline" title="Who can post" value={postingLabel(settings.postingPolicy)} testID="space-settings-row-post"
           onPress={() => navigation.navigate('CoachSpacePosting', { cohortId })} />
         <Row icon="people-outline" title="Members" value={clientsLabel(settings.clients)} testID="space-settings-row-members"
