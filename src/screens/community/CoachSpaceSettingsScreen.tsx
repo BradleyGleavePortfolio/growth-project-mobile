@@ -60,7 +60,7 @@ function Row({ icon, title, value, onPress, testID }: { icon: IconName; title: s
     <>
       <Ionicons name={icon} size={22} color={fp.forest} />
       <Text style={s.rowTitle}>{title}</Text>
-      {value ? <Text style={s.rowValue} numberOfLines={1}>{value}</Text> : <View style={s.rowFill} />}
+      {value ? <Text style={s.rowValue}>{value}</Text> : <View style={s.rowFill} />}
       {onPress ? <Ionicons name="chevron-forward" size={20} color={fp.n700} testID={`${testID}-chevron`} /> : null}
     </>
   );
@@ -166,7 +166,8 @@ const s = StyleSheet.create({
   tagLine: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 20, color: fp.n700, paddingTop: 4 },
   rule: { height: 1, backgroundColor: fp.sageLine, marginTop: 16, marginBottom: 4 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
-  rowTitle: { fontFamily: 'Inter_400Regular', fontSize: 17, color: fp.ink },
+  // At 320 pt and 130% text the title and its value each wrap at a space rather than cut a word (no ellipsis).
+  rowTitle: { flexShrink: 1, fontFamily: 'Inter_400Regular', fontSize: 17, color: fp.ink },
   rowValue: { flex: 1, textAlign: 'right', fontFamily: 'Inter_400Regular', fontSize: 16, color: fp.brand400 },
   rowFill: { flex: 1 },
   loading: { marginTop: 48 },
