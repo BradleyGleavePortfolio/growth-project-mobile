@@ -45,6 +45,10 @@ export type CoachCommunityStackParamList = {
   CoachCommunityDmNew: undefined;
   /** D10-BUILD-COMMUNITY: New space (name and kind, then who can join); registered with the S v2 Home only. */
   CoachCommunityNewSpace: undefined;
+  /** COACH-SPACE-SETTINGS-M: Posting (k05) for one space; registered with the S v2 Home only. */
+  CoachSpacePosting: { cohortId: string };
+  /** COACH-SPACE-SETTINGS-M: the K2 roster page (invite, remove) from Space settings' Members row; S v2 Home only. */
+  CoachSpaceMembers: { cohortId: string; cohortName?: string };
 };
 
 /** Loosely-typed nav prop used by the screens (matches the codebase pattern). */

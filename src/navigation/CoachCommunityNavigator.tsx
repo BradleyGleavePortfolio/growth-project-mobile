@@ -36,6 +36,8 @@ import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
 import CoachCommunityCohortsScreen from '../screens/community/CoachCommunityCohortsScreen';
 import CoachCommunityCohortDetailScreen from '../screens/community/CoachCommunityCohortDetailScreen';
+import CoachSpaceSettingsScreen from '../screens/community/CoachSpaceSettingsScreen';
+import CoachSpacePostingScreen from '../screens/community/CoachSpacePostingScreen';
 import CommunitySpaceChatScreen from '../screens/community/CommunitySpaceChatScreen';
 import CoachCommunityPostDetailScreen from '../screens/community/CoachCommunityPostDetailScreen';
 import CoachCommunityModerationScreen from '../screens/community/CoachCommunityModerationScreen';
@@ -56,6 +58,7 @@ const K2_ROUTES: ReadonlySet<string> = new Set([
   'CoachCommunityInbox',
   'CoachCommunityCohorts',
   'CoachCommunityCohortDetail',
+  'CoachSpaceMembers',
 ]);
 
 export function coachCommunityScreenLayout({
@@ -146,15 +149,26 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
       />
       <CoachCommunityStack.Screen
         name="CoachCommunityCohortDetail"
-        component={CoachCommunityCohortDetailScreen}
+        // COACH-SPACE-SETTINGS-M (S1): with the S v2 Home, a space's page is Space settings (k03); the coach chat's info
+        // button and the Home's space row open it. Both switches off: the K2 roster page, as before.
+        component={spacesHome ? CoachSpaceSettingsScreen : CoachCommunityCohortDetailScreen}
         // K2: the page draws the cohort's name as its serif title.
-        options={{
+        options={spacesHome ? { headerShown: false } : {
           title: 'Cohort',
           headerTitle: '',
           headerShadowVisible: false,
           headerStyle: { backgroundColor: tokenColors.bone },
         }}
       />
+      {spacesHome ? <CoachCommunityStack.Screen name="CoachSpacePosting" component={CoachSpacePostingScreen} options={{ headerShown: false }} /> : null}
+      {/* COACH-SPACE-SETTINGS-M (S1): Space settings' Members row opens the K2 roster page (invite and remove), as before. */}
+      {spacesHome ? (
+        <CoachCommunityStack.Screen
+          name="CoachSpaceMembers"
+          component={CoachCommunityCohortDetailScreen}
+          options={{ title: 'Members', headerTitle: '', headerShadowVisible: false, headerStyle: { backgroundColor: tokenColors.bone } }}
+        />
+      ) : null}
       {featureFlags.communitySpaceChat ? <CoachCommunityStack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} options={{ headerShown: false }} /> : null}
       <CoachCommunityStack.Screen
         name="CoachCommunityPostDetail"
