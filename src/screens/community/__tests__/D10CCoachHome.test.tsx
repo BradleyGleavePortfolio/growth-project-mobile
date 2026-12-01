@@ -562,7 +562,12 @@ describe('203-D70: the name on two lines, the Reports line green, no letter unti
     expect(flat(one).color).toBe(fp.brand400);
   });
   it('D70 (3): the tile holds no letter while the name loads, then the name\'s own letter once it answers; never "C"', async () => {
-    serve(base({ [WS_URL]: PENDING }));
+    serve(base());
+    // The workspace answers only when the case says so (the name arriving after the spaces, as on a first open).
+    const inner = mockGet.getMockImplementation() as (url: string, cfg?: unknown) => unknown;
+    let answer: (v: unknown) => void = () => undefined;
+    const later = new Promise((r) => { answer = r; });
+    mockGet.mockImplementation(async (url: string, cfg?: unknown) => (url === WS_URL ? { data: await later, headers: {} } : inner(url, cfg)));
     const view = await mount();
     await ready(view);
     await waitFor(() => expect(mockGet.mock.calls.some(([url]) => url === WS_URL)).toBe(true));
@@ -570,8 +575,7 @@ describe('203-D70: the name on two lines, the Reports line green, no letter unti
     expect(letterTiles(view)).toEqual(['']);
     expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
     expect(view.getByRole('header', { name: 'Community' })).toBeTruthy();
-    http[WS_URL] = { name: 'Sam\u2019s Strength Club' };
-    await act(async () => { await view.getByTestId('coach-home-list').props.refreshControl.props.onRefresh(); });
+    await act(async () => { answer({ name: 'Sam\u2019s Strength Club' }); });
     await waitFor(() => expect(view.getByRole('header', { name: 'Sam\u2019s Strength Club' })).toBeTruthy());
     expect(letterTiles(view)).toEqual(['S']);
     expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
