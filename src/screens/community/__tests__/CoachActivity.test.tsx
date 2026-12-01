@@ -382,6 +382,8 @@ describe('A6: Mark all as read', () => {
     mockPost.mockRejectedValue(axiosErr(503));
     const view = await mount();
     await openActivity(view);
+    // The read after the refusal never answers, so only the phone's own copy can bring the dots back.
+    http[ACTIVITY] = PENDING;
     await act(async () => { fireEvent.press(view.getByTestId('coach-activity-mark-all')); });
     await waitFor(() => expect(mockHaptics.error).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(view.queryAllByTestId(/^coach-activity-dot-/, { includeHiddenElements: true })).toHaveLength(2));
