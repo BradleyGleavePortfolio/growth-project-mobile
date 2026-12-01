@@ -293,8 +293,8 @@ const s = StyleSheet.create({
   rowSub: { fontFamily: 'Inter_400Regular', fontSize: 13.5, color: fp.n700 },
   header: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, marginTop: 8 },
   headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: fp.forest },
-  // A section's header: SPACES's look, a row's height (k01), the fresh edge's room, its tag at the end.
-  section: { minHeight: 48, marginTop: 4, borderLeftWidth: 4, borderLeftColor: 'transparent' },
+  // A section's header: SPACES's look, a row's height (k01), the fresh edge's room, its tag at the end in line with a space's.
+  section: { minHeight: 48, marginTop: 4, paddingRight: 14, borderLeftWidth: 4, borderLeftColor: 'transparent' },
   sectionName: { flex: 1 },
   space: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8, paddingHorizontal: 14, borderLeftWidth: 4, borderLeftColor: 'transparent' },
   fresh: { borderLeftColor: fp.leaf },
