@@ -33,7 +33,6 @@ import { LightTheme } from '../theme/ThemeProvider';
 import CoachCommunityHomeScreen from '../screens/community/CoachCommunityHomeScreen';
 import CoachSpacesHomeScreen from '../screens/community/CoachSpacesHomeScreen';
 import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
-import CoachCommunitySearchScreen from '../screens/community/CoachCommunitySearchScreen';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
 import CoachCommunityCohortsScreen from '../screens/community/CoachCommunityCohortsScreen';
 import CoachCommunityCohortDetailScreen from '../screens/community/CoachCommunityCohortDetailScreen';
@@ -46,6 +45,7 @@ import CommunityVoiceNoteDetail from '../screens/community/CommunityVoiceNoteDet
 import CoachDmListScreen from '../screens/community/coach-dm/CoachDmListScreen';
 import CoachDmThreadScreen from '../screens/community/coach-dm/CoachDmThreadScreen';
 import CoachDmNewScreen from '../screens/community/coach-dm/CoachDmNewScreen';
+import CoachCommunitySearchScreen from '../screens/community/CoachCommunitySearchScreen';
 import type { CoachCommunityStackParamList } from '../screens/community/coachCommunityNavTypes';
 
 const CoachCommunityStack =
@@ -123,10 +123,6 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         })}
       />
       {spacesHome ? <CoachCommunityStack.Screen name="CoachCommunityNewSpace" component={CoachNewSpaceScreen} options={{ headerShown: false }} /> : null}
-      {/* COACH-COMMUNITY-SEARCH-M: Search (c10), opened from the S v2 Home's masthead; behind the app's search switch. */}
-      {spacesHome && featureFlags.communitySearch ? (
-        <CoachCommunityStack.Screen name="CoachCommunitySearch" component={CoachCommunitySearchScreen} options={{ headerShown: false }} />
-      ) : null}
       <CoachCommunityStack.Screen
         name="CoachCommunityInbox"
         component={CoachCommunityInboxScreen}
@@ -216,6 +212,10 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
           component={CoachDmNewScreen}
           options={{ headerShown: false }}
         />
+      ) : null}
+      {/* COACH-COMMUNITY-SEARCH-M: Search (c10), opened from the S v2 Home's masthead; behind the app's search switch. */}
+      {spacesHome && featureFlags.communitySearch ? (
+        <CoachCommunityStack.Screen name="CoachCommunitySearch" component={CoachCommunitySearchScreen} options={{ headerShown: false }} />
       ) : null}
     </CoachCommunityStack.Navigator>
   );

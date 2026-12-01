@@ -33,6 +33,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { ForestStatusBar } from '../../components/StatusBarBand';
+import CoachSearchButton from './CoachSearchButton';
 import { Monogram } from '../../components/community/SpaceTree';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -45,7 +46,6 @@ import { forestPop as fp, layout, lightTokens, typography } from '../../theme/to
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
-import CoachSearchButton from './CoachSearchButton';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
