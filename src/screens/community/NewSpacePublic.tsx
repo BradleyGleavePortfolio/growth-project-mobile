@@ -3,11 +3,11 @@
  *
  * PUBLIC_CARD is step 2's third card (C6S2-S-30, -31). PublicBefore is v4, "Before {space} goes public": what a person
  * who is not yet a member sees, in a deep card (the space name and description; the coach's name, photo and business;
- * how many members it has; and, for the owner's #C6S2-PUBLIC-PREVIEW answer "they see everything - cant post anything
- * until the make an account?", everything posted in the space, posting only after joining), then a pale card (first
- * names only: fullNamesFor gives full names only inside a space open to all of a coach's clients; reports reach the
- * coach's Community reports), then "You get a TGP invite link next." The fourth line's words are proposed (the row:
- * "v4's checklist line changes to match the owner's preview answer (words only, #203-E15)").
+ * how many members it has; the coach's posts, replies only after joining), then a pale card (first names only:
+ * fullNamesFor gives full names only inside a space open to all of a coach's clients; reports reach the coach's
+ * Community reports), then "You get a TGP invite link next." The fourth line is the drawn C6S2-S-43: the owner's pick
+ * #ALM-E54 ("public space preview - style 1", PICK #ALM-P5) confirms the #C6S2-PUBLIC-PREVIEW reading as option 1 (a
+ * stranger sees the coach's posts with reply counts only, no member named), so the row's planned word change is not owed.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -24,7 +24,7 @@ const SEES = [
   'The space name and description',
   'Your name, photo and business',
   'How many members it has',
-  'Everything posted in the space. They can post after they join.',
+  'Your posts. Replies show after someone joins.',
 ] as const;
 
 export function PublicBefore({ name }: { name: string }): React.ReactElement {

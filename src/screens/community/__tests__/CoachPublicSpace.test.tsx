@@ -147,8 +147,9 @@ const calls = (url: string) => mockPost.mock.calls.filter(([u]) => u === url);
 const Root = createNativeStackNavigator();
 const ref = createNavigationContainerRef<ParamListBase>();
 type View = Awaited<ReturnType<typeof render>>;
+let qc: QueryClient;
 async function mountHome(): Promise<View> {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: Infinity }, mutations: { retry: false } } });
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: Infinity }, mutations: { retry: false } } });
   const view = await render(
     <QueryClientProvider client={qc}>
       <NavigationContainer ref={ref}>
@@ -218,7 +219,7 @@ describe('v4: Before {space} goes public', () => {
       'The space name and description',
       'Your name, photo and business',
       'How many members it has',
-      'Everything posted in the space. They can post after they join.',
+      'Your posts. Replies show after someone joins.',
     ]);
     expect(view.getByText('Members see first names only.')).toBeTruthy();
     expect(view.getByText('Reports from this space reach your Community reports.')).toBeTruthy();
@@ -313,6 +314,17 @@ describe('p1: the invite sheet', () => {
     expect(mockCopy).toHaveBeenCalledWith(`${SITE}/s/K7Q2MX`);
     expect(within(view.getByTestId('public-invite-copy')).getByText('Copied')).toBeTruthy();
     expect(mockHaptics.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('KT-13: the link is never written to the phone (persist false) and leaves memory when the sheet closes', async () => {
+    serve();
+    const view = await mountHome();
+    await openMorning(view);
+    const invites = () => qc.getQueryCache().findAll().filter((q) => JSON.stringify(q.queryKey).includes('publicInvite'));
+    expect(invites()).toHaveLength(1);
+    expect(invites()[0].meta).toEqual(expect.objectContaining({ persist: false }));
+    await act(async () => { fireEvent.press(view.getByTestId('public-invite-scrim', { includeHiddenElements: true })); });
+    await waitFor(() => expect(invites()).toHaveLength(0));
   });
 
   it('Share link hands the whole link to the share sheet, and nothing else', async () => {
