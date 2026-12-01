@@ -78,8 +78,7 @@ export function settingsPatch(
   const name = entry.name.trim();
   const description = entry.description.trim();
   const out: { name?: string; description?: string } = {};
-  if (name !== saved.name) out.name = name;
-  if (description !== saved.description.trim()) out.description = description;
+  if (name !== saved.name || description !== saved.description.trim()) { out.name = name; out.description = description; }
   return Object.keys(out).length ? out : null;
 }
 
