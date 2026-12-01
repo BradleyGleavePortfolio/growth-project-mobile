@@ -69,7 +69,7 @@ function ActivityItem({ row, onOpen }: { row: ActivityRow; onOpen: (r: ActivityR
     <HapticPressable intent="light" onPress={() => onOpen(row)} accessibilityRole="button" accessibilityLabel={label} style={s.row}
       testID={`coach-activity-row-${row.id}`}>
       <View style={s.dotSlot}>
-        {row.unread ? <View style={s.dot} testID={`coach-activity-dot-${row.id}`} /> : null}
+        {row ? <View style={s.dot} testID={`coach-activity-dot-${row.id}`} /> : null}
       </View>
       {row.actor.is_coach ? <Monogram name={row.actor.name.trim()} size={36} /> : (
         <View style={s.tile} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
