@@ -394,6 +394,26 @@ describe('V8: the total line on Pick packages', () => {
     expect(disabled(view, 'new-space-create')).toBe(false);
   });
 
+  it('V8: a count read again that fails takes the line away, never an old number', async () => {
+    serve({ [REACH_URL]: { count: 1 } });
+    const view = await openCreateAtPackages();
+    await press(view, 'new-space-pkg-pkg-strength');
+    await waitFor(() => expect(view.getByText('1 client gets access now. Access ends when their package ends.')).toBeTruthy());
+    http[REACH_URL] = axiosErr(503);
+    // Half a minute on: Strength's count is old (usePackageReach's staleTime), so going back to it reads it again.
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
+    try {
+      await press(view, 'new-space-pkg-pkg-spring');
+      await waitFor(() => expect(view.queryByTestId('new-space-reach')).toBeNull());
+      await press(view, 'new-space-pkg-pkg-spring');
+      await waitFor(() => expect(reachCalls()).toEqual([{ package_ids: 'pkg-strength' }, { package_ids: 'pkg-spring,pkg-strength' }, { package_ids: 'pkg-strength' }]));
+      await waitFor(() => expect(view.queryByTestId('new-space-reach')).toBeNull());
+      expect(view.queryByText('1 client gets access now. Access ends when their package ends.')).toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('V8: Change visibility shows the line for the space\'s current packages at once', async () => {
     serve({ [REACH_URL]: { count: 24 } });
     const view = await openChange();
