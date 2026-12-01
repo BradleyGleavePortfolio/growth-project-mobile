@@ -11,6 +11,7 @@
  * coachId is ever threaded through these hooks.
  */
 import {
+  keepPreviousData,
   useQuery,
   useInfiniteQuery,
   useMutation,
@@ -32,6 +33,7 @@ import {
   type CoachInboxPage,
   type CoachCohort,
   type CreateCohortInput,
+  type CohortAccessInput,
   type CoachCohortDetail,
   type CoachCohortMember,
   type CoachFlaggedItem,
@@ -425,6 +427,38 @@ export function useRemoveMember(
       qc.invalidateQueries({ queryKey: coachCommunityKeys.cohort(cohortId) });
       qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
     },
+  });
+}
+
+/**
+ * COACH-SPACE-ACCESS-M: save who may join a space (Change visibility). No optimistic write: the page shows the server's
+ * answer. The space (Who has access) and the list (the Home's tag) read again either way.
+ */
+export function useUpdateCohortAccess(
+  cohortId: string,
+): UseMutationResult<CoachCohort, unknown, CohortAccessInput> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CohortAccessInput) => coachCommunityApi.updateCohortAccess(cohortId, input),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: coachCommunityKeys.cohort(cohortId) });
+      qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
+    },
+  });
+}
+
+/**
+ * COACH-SPACE-ACCESS-M: the total line's number for the picked packages (the ids sorted, so a set is one read). None
+ * picked reads nothing. While a new set is read the last number stays (placeholder); a failed read gives no number.
+ */
+export function usePackageReach(packageIds: readonly string[]): UseQueryResult<number> {
+  const ids = [...packageIds].sort();
+  return useQuery({
+    queryKey: [...coachCommunityKeys.all, 'reach', ids.join(',')],
+    queryFn: () => coachCommunityApi.getPackageReach(ids),
+    enabled: ids.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   });
 }
 
