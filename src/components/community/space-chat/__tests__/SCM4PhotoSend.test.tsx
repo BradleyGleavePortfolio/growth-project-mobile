@@ -196,8 +196,9 @@ describe('SCM4 T2: the pick', () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
+  // FIX-SCM4-1 (owner 203-D69 op 1, #ALM-E52): a PNG (every iPhone screenshot) has words of its own, below; every
+  // other refusal keeps these.
   it.each([
-    ['a PNG', { mimeType: 'image/png' }, SIZE],
     ['a HEIC the picker passed through', { mimeType: 'image/heic' }, SIZE],
     ['a GIF', { mimeType: 'image/gif' }, SIZE],
     ['a WEBP', { mimeType: 'image/webp' }, SIZE],
@@ -213,6 +214,32 @@ describe('SCM4 T2: the pick', () => {
     expect(mockDelete).toHaveBeenCalledWith(FILE, { idempotent: true });
     expect(rows()).toEqual([]);
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // FIX-SCM4-1: the owner's words for a screenshot (203-D69 op 1, #ALM-E52). The picker hands a PNG back as a PNG
+  // (expo-image-picker 56.0.25 ImageUtils.swift:130-132), so the type alone names it, before its size or sides.
+  it.each([
+    ['a screenshot (PNG)', { mimeType: 'image/png' }, SIZE],
+    ['a screenshot (PNG) one byte over 10,485,760', { mimeType: 'image/png' }, 10_485_761],
+    ['a screenshot (PNG) with a side of 10,001', { mimeType: 'image/png', height: 10_001 }, SIZE],
+  ])('SCM4 T2 (203-D69): %s: deleted, one alert "Photo not sent" / "Screenshots can\'t be posted yet. Choose a photo instead.", no row, nothing sent', async (_n, over, size) => {
+    await pick(over, size);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith('Photo not sent', "Screenshots can't be posted yet. Choose a photo instead.");
+    expect(mockDelete).toHaveBeenCalledWith(FILE, { idempotent: true });
+    expect(rows()).toEqual([]);
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(mockUpload).not.toHaveBeenCalled();
+  });
+
+  it('SCM4 T2 (203-D69): a screenshot does not stop the next photo: a JPEG picked after it sends', async () => {
+    await pick({ mimeType: 'image/png' });
+    await pick({ uri: FILE2 });
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(rows()).toHaveLength(1);
+    expect(photoSends()).toHaveLength(1);
+    expect(mockDelete).toHaveBeenCalledWith(FILE, { idempotent: true });
+    expect(mockDelete).not.toHaveBeenCalledWith(FILE2, expect.anything());
   });
 
   it('SCM4 T2: at the limits (10,485,760 bytes, a side of 10,000) the photo goes', async () => {
