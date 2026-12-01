@@ -24,7 +24,10 @@ jest.mock('../hooks/useCurrentUser', () => ({
 let mockRouteParams: Record<string, unknown> = {};
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
-const mockSetParams = jest.fn();
+// As the navigator does: the params set are the route's params from the next render on.
+const mockSetParams = jest.fn((next: Record<string, unknown>) => {
+  mockRouteParams = { ...mockRouteParams, ...next };
+});
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   const ReactLib = jest.requireActual('react');
