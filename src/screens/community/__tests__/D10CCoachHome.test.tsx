@@ -169,6 +169,23 @@ function iconsIn(scope: unknown, out: unknown[] = []): unknown[] {
   for (const child of node.children ?? []) iconsIn(child, out);
   return out;
 }
+/** 203-D70 (3): each letter tile drawn (SpaceTree's Monogram: a 44 pt forest tile with a brand400 edge) and the letter in it. */
+function letterTiles(view: { toJSON: () => unknown }): string[] {
+  const out: string[] = [];
+  const textOf = (n: unknown): string => (typeof n === 'string' ? n
+    : n && typeof n === 'object' && !Array.isArray(n) ? ((n as { children?: unknown[] | null }).children ?? []).map(textOf).join('')
+      : Array.isArray(n) ? n.map(textOf).join('') : '');
+  const walk = (n: unknown): void => {
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    const node = n as { type?: string; props?: { style?: unknown }; children?: unknown[] | null } | null;
+    if (!node || typeof node !== 'object') return;
+    const st = (StyleSheet.flatten(node.props?.style as never) ?? {}) as Record<string, unknown>;
+    if (node.type === 'View' && st.backgroundColor === fp.forest && st.borderColor === fp.brand400 && st.width === 44) { out.push(textOf(node)); return; }
+    (node.children ?? []).forEach(walk);
+  };
+  walk(view.toJSON());
+  return out;
+}
 const ready = async (view: Awaited<ReturnType<typeof mount>>) => waitFor(() => expect(view.getByTestId('coach-home-new-space')).toBeTruthy());
 
 beforeEach(() => {
@@ -419,8 +436,9 @@ describe('H6 name: the community\'s name in the masthead', () => {
     const view = await mount();
     await ready(view);
     const head = await waitFor(() => view.getByRole('header', { name: 'Northside Strength Club' }));
-    expect(head.props.numberOfLines).toBe(1);
+    expect(head.props.numberOfLines).toBe(2);
     expect(view.getByText('N', { includeHiddenElements: true })).toBeTruthy();
+    expect(letterTiles(view)).toEqual(['N']);
     expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
     const wsReads = () => mockGet.mock.calls.filter(([url]) => url === WS_URL).length;
     const before = wsReads();
@@ -429,31 +447,36 @@ describe('H6 name: the community\'s name in the masthead', () => {
     await waitFor(() => expect(wsReads()).toBe(before + 1));
     await waitFor(() => expect(view.getByRole('header', { name: 'Northside Strength' })).toBeTruthy());
   });
-  it('H6: "Community" and its monogram while the name loads, as the client Home draws them', async () => {
+  it('H6: "Community" while the name loads, and the letter tile with no letter in it (203-D70 (3))', async () => {
     serve(base({ [WS_URL]: PENDING }));
     const view = await mount();
     await ready(view);
     await waitFor(() => expect(mockGet.mock.calls.some(([url]) => url === WS_URL)).toBe(true));
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(view.getByRole('header', { name: 'Community' })).toBeTruthy();
-    expect(view.getByText('C', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
+    expect(letterTiles(view)).toEqual(['']);
     expect(qc.getQueryState(['community', 'workspace', WS])?.fetchStatus).toBe('fetching');
   });
-  it('H6: "Community" with its monogram when the workspace read fails', async () => {
+  it('H6: "Community" and the letter tile with no letter when the workspace read fails (203-D70 (3))', async () => {
     serve(base({ [WS_URL]: axiosErr(503) }));
     const view = await mount();
     await ready(view);
     await waitFor(() => expect(mockGet.mock.calls.some(([url]) => url === WS_URL)).toBe(true));
-    await waitFor(() => expect(view.getByText('C', { includeHiddenElements: true })).toBeTruthy());
+    await waitFor(() => expect(qc.getQueryState(['community', 'workspace', WS])?.status).toBe('error'));
     expect(view.getByRole('header', { name: 'Community' })).toBeTruthy();
+    expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
+    expect(letterTiles(view)).toEqual(['']);
   });
-  it('H6: "Community" with its monogram and no workspace read when there is no workspace', async () => {
+  it('H6: "Community", the letter tile with no letter and no workspace read when there is no workspace (203-D70 (3))', async () => {
     serve(base({ '/community/me': { ...ME, feature_flag_state: 'disabled', workspace_id: null } }));
     const view = await mount();
     await ready(view);
     await waitFor(() => expect(mockGet.mock.calls.some(([url]) => url === '/community/me')).toBe(true));
-    await waitFor(() => expect(view.getByText('C', { includeHiddenElements: true })).toBeTruthy());
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(view.getByRole('header', { name: 'Community' })).toBeTruthy();
+    expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
+    expect(letterTiles(view)).toEqual(['']);
     expect(mockGet.mock.calls.some(([url]) => String(url).startsWith(WS_URL) && url !== LIST_URL)).toBe(false);
   });
 });
@@ -510,6 +533,55 @@ describe('E1 and P1: the new row', () => {
   });
 });
 
+// FIX-D10C-2 (owner 203-D70 option 1, #ALM-E52): the masthead's name wraps to two lines as k01 draws it at 130%, the
+// Reports line is k01's green, and the letter tile holds no letter until the community's name has answered.
+describe('203-D70: the name on two lines, the Reports line green, no letter until the name', () => {
+  it('D70 (1): a long community name may take two lines beside Back and the tile, as k01 draws it at 130%', async () => {
+    const long = 'Sam\u2019s Strength Club and the Saturday Morning Run Crew';
+    serve(base({ [WS_URL]: { name: long } }));
+    const view = await mount();
+    await ready(view);
+    const head = await waitFor(() => view.getByRole('header', { name: long }));
+    expect(head.props.numberOfLines).toBe(2);
+    expect(flat(head)).toEqual(expect.objectContaining({ flex: 1, fontSize: 28, lineHeight: 36 }));
+    expect(head.props.maxFontSizeMultiplier).toBe(1.3);
+    expect(letterTiles(view)).toEqual(['S']);
+  });
+  it('D70 (2): "{n} reports waiting" is k01\'s green (fp.brand400); the Inbox and Events lines stay grey (fp.n700)', async () => {
+    serve(base({ [FLAGGED_URL]: reports(2), [INBOX_URL]: THREE }));
+    const view = await mount();
+    await ready(view);
+    const line = await waitFor(() => within(view.getByTestId('coach-home-reports')).getByText('2 reports waiting'));
+    expect(flat(line)).toEqual(expect.objectContaining({ color: fp.brand400, fontFamily: 'Inter_400Regular', fontSize: 13.5 }));
+    expect(fp.brand400).toBe('#4D7059');
+    expect(flat(within(view.getByTestId('coach-home-inbox')).getByText('Unread in your inbox')).color).toBe(fp.n700);
+    expect(flat(within(view.getByTestId('coach-home-events')).getByText('Schedule and manage live sessions')).color).toBe(fp.n700);
+    http[FLAGGED_URL] = reports(1);
+    await act(async () => { await view.getByTestId('coach-home-list').props.refreshControl.props.onRefresh(); });
+    const one = await waitFor(() => within(view.getByTestId('coach-home-reports')).getByText('1 report waiting'));
+    expect(flat(one).color).toBe(fp.brand400);
+  });
+  it('D70 (3): the tile holds no letter while the name loads, then the name\'s own letter once it answers; never "C"', async () => {
+    serve(base());
+    // The workspace answers only when the case says so (the name arriving after the spaces, as on a first open).
+    const inner = mockGet.getMockImplementation() as (url: string, cfg?: unknown) => unknown;
+    let answer: (v: unknown) => void = () => undefined;
+    const later = new Promise((r) => { answer = r; });
+    mockGet.mockImplementation(async (url: string, cfg?: unknown) => (url === WS_URL ? { data: await later, headers: {} } : inner(url, cfg)));
+    const view = await mount();
+    await ready(view);
+    await waitFor(() => expect(mockGet.mock.calls.some(([url]) => url === WS_URL)).toBe(true));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(letterTiles(view)).toEqual(['']);
+    expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
+    expect(view.getByRole('header', { name: 'Community' })).toBeTruthy();
+    await act(async () => { answer({ name: 'Sam\u2019s Strength Club' }); });
+    await waitFor(() => expect(view.getByRole('header', { name: 'Sam\u2019s Strength Club' })).toBeTruthy());
+    expect(letterTiles(view)).toEqual(['S']);
+    expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
+  });
+});
+
 describe('H5: Direct messages, Events and Back follow their switches', () => {
   it('communityDm on: the Studio band (full width, square, hairlines, the scheme card); it opens the DM list', async () => {
     serve(base({ [LIST_URL]: { threads: [] } }));
@@ -563,15 +635,16 @@ describe('H5: Direct messages, Events and Back follow their switches', () => {
     await act(async () => { fireEvent.press(back); });
     expect(ref.getCurrentRoute()?.name).toBe('Messages');
   });
-  it('the masthead: deep forest to the top edge, the monogram and "Community" in one serif line', async () => {
+  it('the masthead: deep forest to the top edge, the letter tile and "Community" in serif on up to two lines (203-D70)', async () => {
     serve(base());
     const view = await mount();
     await ready(view);
     const name = view.getByRole('header', { name: 'Community' });
-    expect(name.props.numberOfLines).toBe(1);
+    expect(name.props.numberOfLines).toBe(2);
     expect(flat(name)).toEqual(expect.objectContaining({ color: fp.onDeep, fontFamily: 'CormorantGaramond_400Regular' }));
     expect(flat(view.getByTestId('coach-home')).backgroundColor).toBe(fp.surface);
-    expect(view.getByText('C', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.queryByText('C', { includeHiddenElements: true })).toBeNull();
+    expect(letterTiles(view)).toEqual(['']);
   });
 });
 
