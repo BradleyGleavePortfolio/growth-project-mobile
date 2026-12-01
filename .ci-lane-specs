@@ -1,0 +1,11 @@
+src/utils/workout
+src/screens/client/train
+src/screens/client/__tests__
+src/__tests__
+src/ui/charts
+src/components/workout/__tests__
+src/theme/__tests__
+src/screens/client/progress
+src/screens/client/habits
+src/screens/coach/client-detail
+src/screens/client/active-workout
