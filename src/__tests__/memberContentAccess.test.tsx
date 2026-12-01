@@ -489,6 +489,8 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'screens/community/CoachNewSpaceScreen.tsx', kinds: ['composer', 'list'], why: "coach admin: a new space's name" },
   { file: 'screens/community/CoachCommunityCohortDetailScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: invites and the roster the coach needs to remove a member' },
   { file: 'screens/community/CoachCommunityEventsScreen.tsx', kinds: ['composer', 'list'], why: 'coach admin: event details; the coach\'s own events' },
+  // COACH-SPACE-SETTINGS-M (CSSM-OP1, for the operator's grant, as D10C-OP2 for New space): Space settings' two text boxes.
+  { file: 'screens/community/CoachSpaceSettingsScreen.tsx', kinds: ['composer'], why: 'coach admin: his own space\'s name and description' },
   { file: 'screens/settings/RomanChatsConfirmSheet.tsx', kinds: ['composer'], why: 'Roman (the assistant), not a member' },
   { file: 'screens/community/CoachCommunityModerationScreen.tsx', kinds: ['list'], why: 'moderation: the coach must see reported words to remove them (the removal path itself)' },
   { file: 'screens/coach/CommunityReportsEntry.tsx', kinds: ['list'], why: 'moderation: the count of reports waiting' },
@@ -626,6 +628,8 @@ const NOT_CONTENT: Record<string, string> = {
   'coachCommunityApi.getCohorts': 'coach admin: the coach\'s own spaces (names)',
   'coachCommunityApi.getCohortDetail': 'coach admin: a space and its roster, which the coach needs to invite or remove a member',
   'coachCommunityApi.getCoachEmptyStates': 'which empty states to draw (flags only)',
+  // COACH-SPACE-SETTINGS-M (CSSM-OP1, for the operator's grant): Posting's community switch.
+  'coachSpaceSettingsApi.getCommunitySettings': 'coach admin: his own community\'s member messages switch (dm_enabled_default); no member\'s words or rows',
 };
 
 const notContent = (o: Origin) =>
