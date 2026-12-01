@@ -98,7 +98,7 @@ export default function CoachActivityTab(): React.ReactElement {
   const rows = useMemo(() => {
     const seen = new Set<string>();
     return (feed.data?.pages ?? []).flatMap((p) => p.items).filter((r) => {
-      if (seen.has(r.id) || blockedIds.has(r.actor.id)) return false;
+      if (seen.has(r.id)) return false;
       seen.add(r.id);
       return true;
     });
