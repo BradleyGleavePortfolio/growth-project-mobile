@@ -1,0 +1,271 @@
+/**
+ * MISSED-DAY-CARD-M (row MISSED-DAY-M, frame C2_missed, behind clientTrainV2): the missed-day card under Train's
+ * masthead, its three buttons, the calm line for a failed or offline save, the re-read after a save, Train never
+ * showing the same missed workout twice, and the strip's struck-through day letter.
+ * Week of Monday 2026-11-23; today is Wednesday 2026-11-25 (TrainHead takes `today`).
+ */
+import React from 'react';
+import { StyleSheet, Text } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { TrainDay, TrainHead, featuredWorkout, type TrainWorkout } from '../TrainToday';
+
+const mockNavigate = jest.fn();
+const mockUpdate = jest.fn();
+jest.mock('@react-navigation/native', () => {
+  const ReactLib = jest.requireActual('react');
+  return {
+    useNavigation: () => ({ navigate: mockNavigate }),
+    useFocusEffect: (cb: () => undefined | (() => void)) => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      ReactLib.useEffect(() => cb(), []);
+    },
+  };
+});
+jest.mock('../../../../api/workoutBuilderApi', () => {
+  const actual = jest.requireActual('../../../../api/workoutBuilderApi');
+  return { ...actual, workoutBuilderApi: { ...actual.workoutBuilderApi, updateMyAssignment: (...a: unknown[]) => mockUpdate(...a) } };
+});
+jest.mock('../../../../components/workout/RefusedWorkoutCard', () => () => null);
+jest.mock('../../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'coach', name: 'Sam Rivera' }] }) }));
+jest.mock('../../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => ({ names: { bench: 'Bench press', squat: 'Back squat' }, loading: false }) }));
+jest.mock('../../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
+jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true] }));
+
+const WED = '2026-11-25';
+const exercise = (order: number, id: string) => ({
+  exercise_external_id: id, order, sets: 3, reps_or_duration_seconds: 8, weight_lbs: 135, rest_seconds: 90, superset_group_id: null, notes: null,
+});
+const day = (id: string, date: string, plan: string, extra: Record<string, unknown> = {}) => ({
+  id, workout_plan_id: `p-${id}`, client_id: 'c1', assigned_by_coach_id: 'coach', scheduled_for: `${date}T00:00:00.000Z`,
+  completed_at: null, skipped_at: null, post_rpe: null, post_notes: null, snapshot_source: true,
+  snapshot: { plan_name: plan, plan_type: 'strength' },
+  workout_plan: { id: `p-${id}`, name: plan, type: 'strength', duration_estimate_minutes: 50, exercises: [] },
+  exercises: [exercise(1, id === 'mon' ? 'bench' : 'squat')],
+  ...extra,
+}) as unknown as TrainWorkout;
+const mon = day('mon', '2026-11-23', 'Upper body');
+const wed = day('wed', WED, 'Full body A');
+const fri = day('fri', '2026-11-27', 'Lower body');
+const week = [mon, wed, fri];
+
+let client: QueryClient;
+beforeEach(() => {
+  mockNavigate.mockReset();
+  mockUpdate.mockReset();
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  jest.spyOn(client, 'invalidateQueries');
+});
+
+const head = (rows: TrainWorkout[], props: { on?: boolean; state?: 'loading' | 'failed' | 'ready' } = {}) => render(
+  <QueryClientProvider client={client}>
+    <TrainHead on={props.on ?? true} rows={rows} today={WED} state={props.state ?? 'ready'}><Text>Workouts</Text></TrainHead>
+  </QueryClientProvider>,
+);
+
+/** testIDs and text in screen order (top to bottom), the order a screen reader moves through. */
+function screenOrder(view: { toJSON: () => unknown }): string[] {
+  const seen: string[] = [];
+  const step = (node: unknown): void => {
+    if (typeof node === 'string') { seen.push(node); return; }
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(step); return; }
+    const n = node as { props?: Record<string, unknown>; children?: unknown[] };
+    if (typeof n.props?.testID === 'string') seen.push(n.props.testID);
+    (n.children ?? []).forEach(step);
+  };
+  step(view.toJSON());
+  return seen;
+}
+
+const deferred = () => {
+  let resolve!: (v: unknown) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+};
+
+describe('MISSED-DAY-CARD-M: the card draws as C2_missed', () => {
+  it('shows the latest open missed day this week under the masthead, with its words and three buttons in reading order', async () => {
+    const view = await head(week);
+    expect(view.getByTestId('missed-day-card')).toBeTruthy();
+    expect(view.getByText('Monday · Upper body')).toBeTruthy();
+    const order = screenOrder(view);
+    const want = [
+      'train-masthead', 'missed-day-card', 'Monday · Upper body', 'Missed, and that is fine.',
+      'One missed day does not undo the week. Choose what happens to it.', 'Move to Thursday', 'Log it for Monday', 'Leave it',
+    ].map((m) => order.indexOf(m));
+    expect(want.every((i) => i >= 0)).toBe(true);
+    expect([...want].sort((a, b) => a - b)).toEqual(want);
+    for (const name of ['Move to Thursday', 'Log it for Monday', 'Leave it']) expect(view.getByRole('button', { name })).toBeTruthy();
+    expect(view.getByRole('header', { name: 'Missed, and that is fine.' })).toBeTruthy();
+  });
+
+  it('shows one card at a time: the later of two missed days', async () => {
+    const tue = day('tue', '2026-11-24', 'Pull day');
+    const view = await head([mon, tue, wed]);
+    expect(view.getByText('Tuesday · Pull day')).toBeTruthy();
+    expect(view.queryByText('Monday · Upper body')).toBeNull();
+    expect(view.getAllByTestId('missed-day-card')).toHaveLength(1);
+  });
+
+  it('offers no Move when every day from tomorrow to Sunday has a workout; Log it and Leave it stay', async () => {
+    const full = ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'].map((d, i) => day(`d${i}`, d, 'Later'));
+    const view = await head([mon, wed, ...full]);
+    expect(view.queryByText(/^Move to /)).toBeNull();
+    expect(view.getByText('Log it for Monday')).toBeTruthy();
+    expect(view.getByText('Leave it')).toBeTruthy();
+  });
+
+  it.each([
+    ['the switch is off', week, { on: false }],
+    ['the week is still loading', week, { state: 'loading' as const }],
+    ['nothing before today is open', [day('mon', '2026-11-23', 'Upper body', { completed_at: '2026-11-23T18:00:00.000Z' }), wed], {}],
+    ['the open day was left', [day('mon', '2026-11-23', 'Upper body', { skipped_at: '2026-11-24T08:00:00.000Z' }), wed], {}],
+    ['the open day is last week', [day('sun', '2026-11-22', 'Upper body'), wed], {}],
+  ])('shows no card when %s', async (_why, rows, props) => {
+    const view = await head(rows as TrainWorkout[], props);
+    expect(view.queryByTestId('missed-day-card')).toBeNull();
+    expect(view.queryByText('Missed, and that is fine.')).toBeNull();
+  });
+});
+
+describe('MISSED-DAY-CARD-M: the three buttons', () => {
+  it('Log it for Monday opens the logger with the workout and the missed day, and writes nothing itself', async () => {
+    const view = await head(week);
+    await fireEvent.press(view.getByText('Log it for Monday'));
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    const [screen, params] = mockNavigate.mock.calls[0];
+    expect(screen).toBe('ActiveWorkout');
+    expect(params).toEqual(expect.objectContaining({ routineId: 'p-mon', routineName: 'Upper body', assignmentId: 'mon', logDay: '2026-11-23' }));
+    expect(JSON.parse(params.exercises)).toEqual([expect.objectContaining({ exerciseId: 'bench', exerciseName: 'Bench press' })]);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('Move to Thursday moves her own day, then reads the week again; the card goes', async () => {
+    mockUpdate.mockResolvedValueOnce({ data: { id: 'mon', scheduled_for: '2026-11-26T00:00:00.000Z' } });
+    const view = await head(week);
+    await fireEvent.press(view.getByText('Move to Thursday'));
+    await waitFor(() => expect(view.queryByTestId('missed-day-card')).toBeNull());
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockUpdate).toHaveBeenCalledWith('mon', { scheduled_for: '2026-11-26' });
+    expect(client.invalidateQueries).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['assignments'] }));
+  });
+
+  it('Leave it leaves the day (skip), then reads the week again; the card goes and does not come back', async () => {
+    mockUpdate.mockResolvedValueOnce({ data: { id: 'mon', skipped_at: '2026-11-25T09:00:00.000Z' } });
+    const view = await head(week);
+    await fireEvent.press(view.getByText('Leave it'));
+    await waitFor(() => expect(view.queryByTestId('missed-day-card')).toBeNull());
+    expect(mockUpdate).toHaveBeenCalledWith('mon', { skip: true });
+    expect(client.invalidateQueries).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['assignments'] }));
+    await view.rerender(
+      <QueryClientProvider client={client}>
+        <TrainHead on rows={[day('mon', '2026-11-23', 'Upper body', { skipped_at: '2026-11-25T09:00:00.000Z' }), wed, fri]} today={WED} state="ready">
+          <Text>Workouts</Text>
+        </TrainHead>
+      </QueryClientProvider>,
+    );
+    expect(view.queryByTestId('missed-day-card')).toBeNull();
+  });
+
+  it('after a save, the next missed day this week takes the card once the week is read again', async () => {
+    const tue = day('tue', '2026-11-24', 'Pull day');
+    mockUpdate.mockResolvedValueOnce({ data: { id: 'tue' } });
+    const view = await head([mon, tue, wed]);
+    await fireEvent.press(view.getByText('Leave it'));
+    await waitFor(() => expect(view.queryByText('Tuesday · Pull day')).toBeNull());
+    await view.rerender(
+      <QueryClientProvider client={client}>
+        <TrainHead on rows={[mon, day('tue', '2026-11-24', 'Pull day', { skipped_at: '2026-11-25T09:00:00.000Z' }), wed]} today={WED} state="ready">
+          <Text>Workouts</Text>
+        </TrainHead>
+      </QueryClientProvider>,
+    );
+    expect(view.getByText('Monday · Upper body')).toBeTruthy();
+  });
+
+  it('takes one tap at a time: while a save runs the buttons are busy and a second tap sends nothing', async () => {
+    const pending = deferred();
+    mockUpdate.mockReturnValueOnce(pending.promise);
+    const view = await head(week);
+    await fireEvent.press(view.getByText('Move to Thursday'));
+    await fireEvent.press(view.getByText('Leave it'));
+    await fireEvent.press(view.getByText('Move to Thursday'));
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(view.getByRole('button', { name: 'Leave it' }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    await act(async () => { pending.resolve({ data: {} }); });
+  });
+});
+
+describe('MISSED-DAY-CARD-M: a failed or offline save shows one calm line, no queue', () => {
+  it.each([
+    ['offline (no answer)', { message: 'Network Error', isAxiosError: true }, 'That did not save. Check your connection, then try again.'],
+    ['the server failed', { response: { status: 500, data: {} }, isAxiosError: true }, 'That did not save. Try again in a moment.'],
+  ])('%s: the card stays with one line, nothing is queued or retried, and a new tap tries again', async (_why, error, line) => {
+    mockUpdate.mockRejectedValueOnce(error);
+    const view = await head(week);
+    await fireEvent.press(view.getByText('Leave it'));
+    expect(await view.findByText(line)).toBeTruthy();
+    expect(view.getByTestId('missed-day-card')).toBeTruthy();
+    expect(view.getAllByText(/^That did not save\./)).toHaveLength(1);
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(client.invalidateQueries).not.toHaveBeenCalled();
+    mockUpdate.mockResolvedValueOnce({ data: {} });
+    await fireEvent.press(view.getByText('Move to Thursday'));
+    await waitFor(() => expect(view.queryByTestId('missed-day-card')).toBeNull());
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it('a day already finished or left elsewhere (409) is read again with no line', async () => {
+    mockUpdate.mockRejectedValueOnce({ response: { status: 409, data: {} }, isAxiosError: true });
+    const view = await head(week);
+    await fireEvent.press(view.getByText('Move to Thursday'));
+    await waitFor(() => expect(view.queryByTestId('missed-day-card')).toBeNull());
+    expect(view.queryByText(/^That did not save\./)).toBeNull();
+    expect(client.invalidateQueries).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['assignments'] }));
+  });
+});
+
+describe('MISSED-DAY-CARD-M: Train shows the missed workout once', () => {
+  const dayView = (rows: TrainWorkout[]) => render(
+    <QueryClientProvider client={client}>
+      <TrainDay workout={featuredWorkout(rows, WED)} hasAny={rows.length > 0} state="ready" coachless={false} coachId="coach" userId="c1"
+        onStart={jest.fn()} onRetry={jest.fn()} today={WED} />
+    </QueryClientProvider>,
+  );
+
+  it('with nothing open today or later, the day under the card does not repeat the missed workout', async () => {
+    const view = await dayView([mon]);
+    expect(view.queryByTestId('train-day')).toBeNull();
+    expect(view.queryByText('Upper body')).toBeNull();
+  });
+
+  it("with a workout today, today's workout leads under the card as before", async () => {
+    const view = await dayView(week);
+    expect(view.getByTestId('train-day')).toBeTruthy();
+    expect(view.getByText('Full body A')).toBeTruthy();
+  });
+
+  it('a missed day from last week is still offered by the day as before (the card is this week only)', async () => {
+    const view = await dayView([day('sun', '2026-11-22', 'Upper body')]);
+    expect(view.getByText('Upper body')).toBeTruthy();
+  });
+});
+
+describe('MISSED-DAY-CARD-M: the strip draws the Missed mark', () => {
+  const letterStyle = (view: Awaited<ReturnType<typeof head>>, letter: string) => StyleSheet.flatten(view.getAllByText(letter, { includeHiddenElements: true })[0].props.style);
+
+  it("strikes through a missed day's letter and no other", async () => {
+    const view = await head(week);
+    expect(letterStyle(view, 'M')).toEqual(expect.objectContaining({ textDecorationLine: 'line-through' }));
+    expect(letterStyle(view, 'W').textDecorationLine).toBeUndefined();
+    expect(letterStyle(view, 'F').textDecorationLine).toBeUndefined();
+    expect(view.getByTestId('train-day-0').props.accessibilityLabel).toBe('23, missed');
+  });
+
+  it('a day she left reads missed and is struck through too', async () => {
+    const view = await head([day('mon', '2026-11-23', 'Upper body', { skipped_at: '2026-11-24T08:00:00.000Z' }), wed]);
+    expect(letterStyle(view, 'M')).toEqual(expect.objectContaining({ textDecorationLine: 'line-through' }));
+  });
+});
