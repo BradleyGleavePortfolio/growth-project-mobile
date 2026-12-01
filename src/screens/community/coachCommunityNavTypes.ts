@@ -11,8 +11,11 @@ import type {
 } from '@react-navigation/native';
 
 export type CoachCommunityStackParamList = {
-  /** Top-level coach landing: unread inbox, active cohorts, flagged today. */
-  CoachCommunityHome: undefined;
+  /**
+   * Top-level coach landing: unread inbox, active cohorts, flagged today. COACH-PUBLIC-SPACE-M: `invite` opens the
+   * invite sheet for a public space New space just created (the S v2 Home reads it once and clears it).
+   */
+  CoachCommunityHome: { invite?: { cohortId: string; name: string } } | undefined;
   /** Aggregated unanswered items across the coach's cohorts. */
   CoachCommunityInbox: undefined;
   /** List of the coach's cohorts with a create-cohort FAB. */
