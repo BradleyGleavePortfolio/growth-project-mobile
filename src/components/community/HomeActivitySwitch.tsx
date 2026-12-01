@@ -63,8 +63,9 @@ export default function HomeActivitySwitch({ value, onChange, count, idPrefix }:
 const s = StyleSheet.create({
   track: { flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: fp.forest },
   pill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 9, backgroundColor: fp.leaf },
-  seg: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8 },
+  // Tight sides so "Activity" and "99+" fit whole in half of a 320 pt track at 130% text.
+  seg: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 },
   label: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20, flexShrink: 1 },
-  badge: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: fp.leaf, alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 24, minHeight: 24, borderRadius: 12, paddingHorizontal: 5, backgroundColor: fp.leaf, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 16, color: fp.ink },
 });
