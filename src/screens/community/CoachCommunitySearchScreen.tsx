@@ -24,6 +24,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
+import { useStatusBarBand } from '../../components/StatusBarBand';
 import SearchBar from '../../components/community/SearchBar';
 import SearchEmptyState from '../../components/community/SearchEmptyState';
 import { Monogram } from '../../components/community/SpaceTree';
@@ -122,6 +123,7 @@ function itemsOf(pages: CommunityGroupSearch[] | undefined, blocked: ReadonlySet
 export default function CoachCommunitySearchScreen(): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
   const insets = useSafeAreaInsets();
+  useStatusBarBand(fp.surface); // c10: the strip under the clock is the page's own colour
   const me = useCommunityMe();
   const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
   const [input, setInput] = useState('');
@@ -282,7 +284,7 @@ const s = StyleSheet.create({
   title: { flex: 1, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontSize: 18, lineHeight: 24, fontWeight: '600', color: fp.ink },
   fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
   field: { flex: 1, minHeight: layout.touchMin, gap: 10, paddingHorizontal: 14, paddingVertical: 0, borderRadius: 12, borderWidth: 1.5, borderColor: fp.forest, backgroundColor: fp.surface },
-  input: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 17, color: fp.ink, paddingVertical: 10 },
+  input: { flex: 1, minWidth: 0, minHeight: layout.touchMin, fontFamily: 'Inter_400Regular', fontSize: 17, color: fp.ink, paddingVertical: 0 },
   cancel: { minHeight: layout.touchMin, justifyContent: 'center' },
   cancelText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, fontWeight: '600', color: fp.forest },
   body: { flex: 1 },
