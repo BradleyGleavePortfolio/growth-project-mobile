@@ -493,7 +493,7 @@ describe('KT-2: Activity never shows or counts a person I block', () => {
     expect(activityReads().length).toBe(reads);
   });
 
-  it('KT-2: on the Home tab too, a block drops that person\'s unread rows from the number before any re-read', async () => {
+  it('KT-2: on the Home tab too, a block drops the unread rows of that person from the number before any re-read', async () => {
     serve(base(page([MENTION_RILEY, REPLY_MAYA])));
     const view = await mount();
     await ready(view);

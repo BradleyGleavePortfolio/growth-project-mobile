@@ -291,6 +291,24 @@ const REGISTRY: Surface[] = [
     ] } },
   { file: 'screens/community/CoachCommunityPostDetailScreen.tsx', kind: 'list', what: 'a post and its comments, coach side', how: 'server read only',
     proof: cacheGap('coachCommunityKeys.post', 'coach-post-detail', 'the cached post detail keeps a blocked member\'s words until the next read') },
+  // COACH-COMMUNITY-ACTIVITY-M: the coach Home's Activity tab and the number on its segment. The wire and the query hook
+  // stop nothing (exports: []), so every file that reads through them is named; the tab applies the block rule.
+  ...((): Surface[] => {
+    const file = 'screens/community/__tests__/CoachActivity.test.tsx';
+    const ROWS = 'KT-2: a member I block from another screen leaves the Activity rows and the count at once, with no new read';
+    const COUNT = 'KT-2: on the Home tab too, a block drops the unread rows of that person from the number before any re-read';
+    return [
+      { file: 'api/communityActivityApi.ts', kind: 'list', what: 'the Activity wire (GET /community/me/activity: who replied, mentioned or posted where, with an excerpt)',
+        how: 'the server leaves out blocks, bans, removed and departed people and spaces I left (COMMUNITY-ACTIVITY-BE); a row this build cannot read is left out; the row stops nothing (exports: [])',
+        proof: { by: 'suite', file, titles: ['a kind this build does not know, or a row without its space or person, is not drawn; the page still shows'] }, exports: [] },
+      { file: 'hooks/useCommunityActivity.ts', kind: 'list', what: 'the Activity queries (one per filter) and Mark all as read',
+        how: 'never saved to the phone (meta persist false), so a restart or another account shows nothing from before; the row stops nothing (exports: [])',
+        proof: { by: 'suite', file, titles: ['the read asks for the filter and a page size, and never saves the Activity to the phone'] }, exports: [] },
+      { file: 'screens/community/CoachActivityTab.tsx', kind: 'list', what: 'the coach\'s Activity rows (who, where, an excerpt) and the unread number on the Activity segment',
+        how: 'a person in my block store leaves the rows and the number at once (a useBlockedUsersStore filter at render), with no new read; the server leaves out the rest',
+        proof: { by: 'suite', file, titles: [ROWS, COUNT] }, exports: ['default', 'useActivityCount'] },
+    ];
+  })(),
   { file: 'screens/client/CommunityScreen.tsx', kind: 'list', what: 'the wins feed (other members\' wins)', how: 'kept in screen state; no block filter',
     proof: gap('screens/client/CommunityScreen.tsx:CommunityScreen', 'block (cache after a block), ban', 'the wins feed has no block-store filter, so a person I just blocked keeps their wins on screen until the next read', { lacks: /useBlockedUsersStore|blockedIds/ }) },
   { file: 'screens/notifications/NotificationCenterScreen.tsx', kind: 'list', what: 'notification rows (titles and bodies, which can quote a message)',

@@ -45,6 +45,8 @@ import { forestPop as fp, layout, lightTokens, typography } from '../../theme/to
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
+import HomeActivitySwitch, { type HomeTab } from '../../components/community/HomeActivitySwitch';
+import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
@@ -124,6 +126,9 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const unread = firstPage.filter((i) => !blockedIds.has(i.client_user_id)).length;
   const fresh = useFreshIds(cohorts.data);
   const [open, setOpen] = useState(true);
+  // COACH-COMMUNITY-ACTIVITY-M: Home or Activity (k01, c11), Home first on every open; the Activity segment's number.
+  const [tab, setTab] = useState<HomeTab>('home');
+  const activity = useActivityCount();
   const loading = cohorts.isLoading;
   const failed = !loading && cohorts.data === undefined;
   const name = (!failed && workspace.data?.name.trim()) || 'Community';
@@ -140,6 +145,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     void me.refetch();
     if (workspaceId != null) void workspace.refetch();
     void qc.invalidateQueries({ queryKey: [...communityKeys.all, 'dms'] });
+    activity.refetch();
   };
   const retry = async () => {
     const r = await cohorts.refetch();
@@ -247,8 +253,12 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
             </>
           )}
         </View>
+        <View style={s.switchRow}>
+          {loading ? <View style={s.skTrack} testID="coach-home-switch-loading" />
+            : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" />}
+        </View>
       </View>
-      <View style={s.body}>{body}</View>
+      <View style={s.body}>{tab === 'activity' && !loading ? <CoachActivityTab /> : body}</View>
     </View>
   );
 }
@@ -292,4 +302,6 @@ const s = StyleSheet.create({
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16 },
   skIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
+  switchRow: { marginTop: 14 },
+  skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.forest },
 });
