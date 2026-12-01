@@ -328,7 +328,8 @@ describe('V4 and V5: step 3 for a space', () => {
 describe('V6: a refused save', () => {
   it('V6: says why (the shared community words), keeps the choice and turns Save changes on again', async () => {
     serve();
-    const err = axiosErr(400);
+    // A 404 (the space is gone): the shared words carry no per-call reference.
+    const err = axiosErr(404);
     mockPost.mockReset().mockRejectedValue(err);
     const view = await openChange();
     await press(view, 'new-space-clients');

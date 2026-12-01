@@ -276,7 +276,8 @@ describe('A5 and A6: Remove from the row menu', () => {
 
   it('A5: a refused remove says why (the shared community words) and the row comes back', async () => {
     serve();
-    const err = axiosErr(500);
+    // A 404 (the person is no longer in the space): the shared words carry no per-call reference.
+    const err = axiosErr(404);
     mockDelete.mockReset().mockRejectedValue(err);
     const view = await openAccess();
     await loaded(view);
