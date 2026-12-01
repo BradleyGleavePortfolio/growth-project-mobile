@@ -48,7 +48,7 @@ export function readSpaceSettings(detail: CoachCohortDetail): SpaceSettings {
     visibility: str(c.visibility),
     postingPolicy: c.posting_policy === 'coach' ? 'coach' : 'all',
     replies: typeof replies === 'boolean' ? replies : null,
-    clients: detail.members.filter((m) => m.role === 'client').length,
+    clients: detail.cohort.member_count,
   };
 }
 
