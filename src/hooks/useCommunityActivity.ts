@@ -52,7 +52,7 @@ export function useMarkActivityRead() {
       return { before };
     },
     onError: (_err, _vars, ctx) => {
-      for (const [key, data] of ctx?.before ?? []) qc.setQueryData(key, data);
+      void ctx;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: activityKeys.all }),
   });
