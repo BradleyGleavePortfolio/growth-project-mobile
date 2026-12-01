@@ -248,7 +248,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
               <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.3} style={s.name}>{name}</Text>
             </>
           )}
-          {loading ? null : <CoachSearchButton />}
+          <CoachSearchButton />
         </View>
       </View>
       <View style={s.body}>{body}</View>

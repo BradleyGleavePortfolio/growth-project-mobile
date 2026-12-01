@@ -3,9 +3,9 @@
  * button in the coach's Community masthead opens Search across his community. Drawn by the real coach Community stack
  * with every switch on ([R27]); the cases flip one switch at a time.
  *
- * The server half is COMMUNITY-SEARCH-BE (it extends GET /community/workspaces/:id/search with the three groups the page
- * draws). Until its CONTRACT comment lands these cases serve the shape this PR's PLAN states (scope=community; spaces,
- * people, messages, nextCursor for more messages); the PR aligns to the CONTRACT and says what changed.
+ * The server half is COMMUNITY-SEARCH-BE (b#1273: GET /community/workspaces/:id/search?view=groups answers version 2,
+ * the three groups the page draws). These cases serve the version 2 shape its spec pins at 6f16117b (PLAN 7326094216);
+ * when its CONTRACT comment lands the fixtures follow it and the PR says what changed.
  *
  * Only the HTTP edge (services/api), the theme, icons (a host element carrying its props), the device store, the signed-in
  * coach, haptics, the one-time terms gate and the stack's other pages (labelled leaves) are stubbed. Ids, names and words
@@ -113,15 +113,15 @@ const SAM = 'coach-sam';
 const TODAY_0802 = new Date(2026, 11, 1, 8, 2).toISOString();
 const LAST_MONDAY = new Date(2026, 10, 30, 17, 40).toISOString();
 const RESULT = {
-  version: 1,
+  version: 2,
   query: 'breakfast',
-  spaces: [{ cohortId: uuid(21), name: 'Food questions', kind: 'chat', memberCount: 18 }],
-  people: [{ userId: AVERY, name: 'Avery', role: 'member', spaceName: 'Everyone' }],
+  spaces: [{ id: uuid(21), name: 'Food questions', kind: 'chat', visibility: 'package', memberCount: 18 }],
+  people: [{ id: AVERY, name: 'Avery', isCoach: false, spaceId: uuid(22), spaceName: 'Everyone' }],
   messages: [
-    { id: uuid(41), cohortId: uuid(22), cohortName: 'Everyone', parentMessageId: null, authorId: AVERY, authorName: 'Avery', authorRole: 'member',
-      excerpt: 'Does anyone have a high-protein breakfast that is not eggs?', createdAt: TODAY_0802 },
-    { id: uuid(42), cohortId: uuid(23), cohortName: 'Announcements', parentMessageId: null, authorId: SAM, authorName: 'Sam', authorRole: 'coach',
-      excerpt: 'Aim for about 30 g of protein at breakfast.', createdAt: LAST_MONDAY },
+    { id: uuid(41), spaceId: uuid(22), spaceName: 'Everyone', kind: 'text', author: { id: AVERY, name: 'Avery', isCoach: false },
+      text: 'Does anyone have a high-protein breakfast that is not eggs?', highlights: [[32, 41]], parentMessageId: null, createdAt: TODAY_0802 },
+    { id: uuid(42), spaceId: uuid(23), spaceName: 'Announcements', kind: 'text', author: { id: SAM, name: 'Sam', isCoach: true },
+      text: 'Aim for about 30 g of protein at breakfast.', highlights: [[33, 42]], parentMessageId: null, createdAt: LAST_MONDAY },
   ],
   nextCursor: null,
   tookMs: 12,
@@ -228,7 +228,7 @@ describe('S1: the search button in the masthead opens Search', () => {
 });
 
 describe('S2: the three groups, the word marked', () => {
-  it('one read for the typed word (scope community), then SPACES, PEOPLE and MESSAGES as c10 draws them', async () => {
+  it('one read for the typed word (view groups), then SPACES, PEOPLE and MESSAGES as c10 draws them', async () => {
     serve(base({ [SEARCH_URL]: RESULT }));
     const view = await mount();
     await openAndType(view, 'breakf');
@@ -236,8 +236,8 @@ describe('S2: the three groups, the word marked', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
     await waitFor(() => expect(view.getByText('Food questions')).toBeTruthy());
     expect(searchCalls().map(([, cfg]) => cfg.params)).toEqual([
-      expect.objectContaining({ q: 'breakf', scope: 'community' }),
-      expect.objectContaining({ q: 'breakfast', scope: 'community' }),
+      expect.objectContaining({ q: 'breakf', view: 'groups' }),
+      expect.objectContaining({ q: 'breakfast', view: 'groups' }),
     ]);
     expect(view.getAllByRole('header').map((h) => h.props.children)).toEqual(expect.arrayContaining(['Spaces', 'People', 'Messages']));
     const space = view.getByTestId(`coach-search-space-${uuid(21)}`);
@@ -251,7 +251,7 @@ describe('S2: the three groups, the word marked', () => {
     const coach = view.getByTestId(`coach-search-message-${uuid(42)}`);
     expect(within(coach).getByText('Coach', { includeHiddenElements: true })).toBeTruthy();
     expect(coach.props.accessibilityLabel).toContain('Sam, Coach, Announcements');
-    // The match is marked in each message: the word itself, bold on the sage fill.
+    // The server's ranges are marked in each message: the word itself, bold on the pale green fill.
     const marks = view.getAllByTestId('coach-search-mark');
     expect(marks.map((m) => m.props.children)).toEqual(['breakfast', 'breakfast']);
     expect(flat(marks[0])).toEqual(expect.objectContaining({ backgroundColor: fp.sage }));
@@ -269,6 +269,16 @@ describe('S2: the three groups, the word marked', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('the server\'s ranges mark the words (a longer form too); a range past the end or out of order hides no word', async () => {
+    const odd = { ...RESULT.messages[0], id: uuid(45), text: 'Breakfasts and breakfast', highlights: [[15, 24], [0, 10], [30, 40]] };
+    serve(base({ [SEARCH_URL]: { ...RESULT, messages: [odd] } }));
+    const view = await mount();
+    await openAndType(view);
+    const row = await waitFor(() => view.getByTestId(`coach-search-message-${uuid(45)}`));
+    expect(within(row).getAllByTestId('coach-search-mark').map((m) => m.props.children)).toEqual(['Breakfasts', 'breakfast']);
+    expect(row.props.accessibilityLabel).toContain('Breakfasts and breakfast');
   });
 });
 
@@ -381,7 +391,7 @@ describe('S5: KT-2, KT-10, KT-13', () => {
   });
 
   it('KT-10: more messages load at the end of the list (the server\'s cursor), none twice', async () => {
-    const page2 = { ...NONE, messages: [{ ...RESULT.messages[0], id: uuid(44), excerpt: 'A breakfast burrito works.' }, RESULT.messages[1]], nextCursor: null };
+    const page2 = { ...NONE, messages: [{ ...RESULT.messages[0], id: uuid(44), text: 'A breakfast burrito works.', highlights: [[2, 11]] }, RESULT.messages[1]], nextCursor: null };
     serve(base({ [SEARCH_URL]: (p?: Record<string, string>) => (p?.cursor === 'c2' ? page2 : { ...RESULT, nextCursor: 'c2' }) }));
     const view = await mount();
     await openAndType(view);

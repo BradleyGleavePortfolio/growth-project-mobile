@@ -3,8 +3,8 @@
  * client; the coach page uses the same layout): opened by the search button on the coach's Community masthead (k01).
  *
  * Top to bottom: Back and the title; the field with Cancel (both leave the page); then, for the typed word (after a
- * 300 ms pause), SPACES, PEOPLE and MESSAGES as the server returns them (COMMUNITY-SEARCH-BE: the same route with
- * scope=community), the word marked in each message. A group with no rows is left out.
+ * 300 ms pause), SPACES, PEOPLE and MESSAGES as the server returns them (COMMUNITY-SEARCH-BE, b#1273: the same route with
+ * view=groups, version 2), the word marked in each message. A group with no rows is left out.
  *
  * Taps: a space opens its chat (its page with the space chat off, as the Home's rows); a message opens its space chat at
  * the message (a reply at its first message); a person opens the coach's DM with her (the row's ruling; with DMs off
@@ -70,15 +70,18 @@ export function whenOf(iso: string, now = new Date()): string {
   return `${part({ month: 'short' }, 'month')} ${part({ day: 'numeric' }, 'day')}`;
 }
 
-/** The text with every match of the word marked (bold on the pale green fill), as c10 marks it in a message. */
-function Marked({ text, word }: { text: string; word: string }): React.ReactElement {
+/** The words with each range the server matched marked (bold on the pale green fill), as c10 marks the match. Ranges
+ * out of order, overlapping or past the end are put in order and clipped, so a bad range never hides a word. */
+function Marked({ text, highlights }: { text: string; highlights: Array<[number, number]> }): React.ReactElement {
   const parts: React.ReactNode[] = [];
-  const re = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
   let last = 0;
-  for (let m = re.exec(text); m && m[0].length > 0; m = re.exec(text)) {
-    if (m.index > last) parts.push(text.slice(last, m.index));
-    parts.push(<Text key={m.index} style={s.mark} testID="coach-search-mark">{m[0]}</Text>);
-    last = m.index + m[0].length;
+  for (const [a, b] of [...highlights].sort((x, y) => x[0] - y[0])) {
+    const start = Math.max(a, last);
+    const end = Math.min(b, text.length);
+    if (end <= start) continue;
+    if (start > last) parts.push(text.slice(last, start));
+    parts.push(<Text key={start} style={s.mark} testID="coach-search-mark">{text.slice(start, end)}</Text>);
+    last = end;
   }
   parts.push(text.slice(last));
   return <Text style={s.excerpt}>{parts}</Text>;
@@ -106,16 +109,16 @@ function CoachPill(): React.ReactElement {
 function itemsOf(pages: CommunityGroupSearch[] | undefined, blocked: ReadonlySet<string>): Item[] {
   if (!pages || pages.length === 0) return [];
   const spaces = pages[0].spaces;
-  const people = pages[0].people.filter((p) => !blocked.has(p.userId));
+  const people = pages[0].people.filter((p) => !blocked.has(p.id));
   const seen = new Set<string>();
   const messages = pages.flatMap((p) => p.messages).filter((m) => {
-    if (blocked.has(m.authorId) || seen.has(m.id)) return false;
+    if (blocked.has(m.author.id) || seen.has(m.id)) return false;
     seen.add(m.id);
     return true;
   });
   const out: Item[] = [];
-  if (spaces.length > 0) out.push({ key: 'h-spaces', type: 'head', title: 'Spaces' }, ...spaces.map((space) => ({ key: `s-${space.cohortId}`, type: 'space' as const, space })));
-  if (people.length > 0) out.push({ key: 'h-people', type: 'head', title: 'People' }, ...people.map((person) => ({ key: `p-${person.userId}`, type: 'person' as const, person })));
+  if (spaces.length > 0) out.push({ key: 'h-spaces', type: 'head', title: 'Spaces' }, ...spaces.map((space) => ({ key: `s-${space.id}`, type: 'space' as const, space })));
+  if (people.length > 0) out.push({ key: 'h-people', type: 'head', title: 'People' }, ...people.map((person) => ({ key: `p-${person.id}`, type: 'person' as const, person })));
   if (messages.length > 0) out.push({ key: 'h-messages', type: 'head', title: 'Messages' }, ...messages.map((message) => ({ key: `m-${message.id}`, type: 'message' as const, message })));
   return out;
 }
@@ -163,10 +166,11 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     if (item.type === 'space') {
       const { space } = item;
       return (
-        <HapticPressable intent="light" onPress={() => openSpace(space.cohortId, space.name)} accessibilityRole="button"
-          accessibilityLabel={`${space.name}, ${membersLabel(space.memberCount)}`} style={s.row} testID={`coach-search-space-${space.cohortId}`}>
+        <HapticPressable intent="light" onPress={() => openSpace(space.id, space.name)} accessibilityRole="button"
+          accessibilityLabel={`${space.name}, ${membersLabel(space.memberCount)}`} style={s.row} testID={`coach-search-space-${space.id}`}>
           <View style={s.glyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {space.kind === 'announcement' ? <Ionicons name="megaphone-outline" size={22} color={fp.forest} /> : <Text style={s.hash}>#</Text>}
+            {space.visibility === 'public' ? <Ionicons name="globe-outline" size={22} color={fp.forest} />
+              : space.kind === 'announcement' ? <Ionicons name="megaphone-outline" size={22} color={fp.forest} /> : <Text style={s.hash}>#</Text>}
           </View>
           <View style={s.text}>
             <Text style={s.name}>{space.name}</Text>
@@ -177,42 +181,42 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     }
     if (item.type === 'person') {
       const { person } = item;
-      const coach = person.role === 'coach';
+      const coach = person.isCoach;
       const label = [person.name, coach ? 'Coach' : null, person.spaceName].filter(Boolean).join(', ');
       const body = (
         <>
           <Face name={person.name} coach={coach} />
           <View style={s.text}>
             <Text style={s.who}>{person.name}</Text>
-            {person.spaceName ? <Text style={s.sub}>{person.spaceName}</Text> : null}
+            <Text style={s.sub}>{person.spaceName}</Text>
           </View>
         </>
       );
       if (!featureFlags.communityDm) {
-        return <View accessible accessibilityLabel={label} style={s.row} testID={`coach-search-person-${person.userId}`}>{body}</View>;
+        return <View accessible accessibilityLabel={label} style={s.row} testID={`coach-search-person-${person.id}`}>{body}</View>;
       }
       return (
-        <HapticPressable intent="light" onPress={() => navigation.navigate('CommunityDmThread', { recipientId: person.userId, name: person.name })}
-          accessibilityRole="button" accessibilityLabel={label} style={s.row} testID={`coach-search-person-${person.userId}`}>
+        <HapticPressable intent="light" onPress={() => navigation.navigate('CommunityDmThread', { recipientId: person.id, name: person.name })}
+          accessibilityRole="button" accessibilityLabel={label} style={s.row} testID={`coach-search-person-${person.id}`}>
           {body}
         </HapticPressable>
       );
     }
     const { message } = item;
-    const coach = message.authorRole === 'coach';
+    const { author } = message;
     const when = whenOf(message.createdAt);
     return (
-      <HapticPressable intent="light" onPress={() => openSpace(message.cohortId, message.cohortName, message.parentMessageId ?? message.id)}
+      <HapticPressable intent="light" onPress={() => openSpace(message.spaceId, message.spaceName, message.parentMessageId ?? message.id)}
         accessibilityRole="button" testID={`coach-search-message-${message.id}`} style={[s.row, s.top]}
-        accessibilityLabel={[message.authorName, coach ? 'Coach' : null, message.cohortName, when, message.excerpt].filter(Boolean).join(', ')}>
-        <Face name={message.authorName} coach={coach} />
+        accessibilityLabel={[author.name, author.isCoach ? 'Coach' : null, message.spaceName, when, message.text].filter(Boolean).join(', ')}>
+        <Face name={author.name} coach={author.isCoach} />
         <View style={s.text}>
           <View style={s.byline}>
-            <Text style={s.who}>{message.authorName}</Text>
-            {coach ? <CoachPill /> : null}
-            <Text style={s.meta}>{`${message.cohortName} · ${when}`}</Text>
+            <Text style={s.who}>{author.name}</Text>
+            {author.isCoach ? <CoachPill /> : null}
+            <Text style={s.meta}>{`${message.spaceName} · ${when}`}</Text>
           </View>
-          <Marked text={message.excerpt} word={word} />
+          <Marked text={message.text} highlights={message.highlights} />
         </View>
       </HapticPressable>
     );
