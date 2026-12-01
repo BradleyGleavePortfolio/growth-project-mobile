@@ -39,14 +39,14 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { featureFlags } from '../../config/featureFlags';
 import { coachCommunityKeys, useCoachCohorts, useCoachFlagged, useCoachInbox } from '../../hooks/useCoachCommunity';
 import { communityKeys, useCommunityMe, useCommunityWorkspace } from '../../hooks/useCommunity';
+import HomeActivitySwitch, { type HomeTab } from '../../components/community/HomeActivitySwitch';
+import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, lightTokens, typography } from '../../theme/tokens';
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
-import HomeActivitySwitch, { type HomeTab } from '../../components/community/HomeActivitySwitch';
-import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
@@ -120,15 +120,15 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const me = useCommunityMe();
   const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
   const workspace = useCommunityWorkspace(workspaceId);
+  // COACH-COMMUNITY-ACTIVITY-M: Home or Activity (k01, c11), Home first on every open; the Activity segment's number.
+  const [tab, setTab] = useState<HomeTab>('home');
+  const activity = useActivityCount();
   const reports = Array.isArray(flagged.data) ? flagged.data.length : null;
   const firstPage = inbox.data ? qc.getQueryData<InfiniteData<CoachInboxPage>>(coachCommunityKeys.inbox())?.pages[0]?.items ?? [] : [];
   const blockedIds = new Set(blocked.map((b) => b.id));
   const unread = firstPage.filter((i) => !blockedIds.has(i.client_user_id)).length;
   const fresh = useFreshIds(cohorts.data);
   const [open, setOpen] = useState(true);
-  // COACH-COMMUNITY-ACTIVITY-M: Home or Activity (k01, c11), Home first on every open; the Activity segment's number.
-  const [tab, setTab] = useState<HomeTab>('home');
-  const activity = useActivityCount();
   const loading = cohorts.isLoading;
   const failed = !loading && cohorts.data === undefined;
   const named = (!failed && workspace.data?.name.trim()) || '';
@@ -230,6 +230,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
       </ScrollView>
     );
   }
+  if (tab === 'activity' && !loading) body = <CoachActivityTab />;
 
   return (
     <View style={s.page} testID="coach-home">
@@ -259,7 +260,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
             : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" />}
         </View>
       </View>
-      <View style={s.body}>{tab === 'activity' && !loading ? <CoachActivityTab /> : body}</View>
+      <View style={s.body}>{body}</View>
     </View>
   );
 }
