@@ -1426,6 +1426,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'navigation/CoachNavigator.tsx': NO_WORDS('the coach bell count'),
   'screens/community/CommunityComposerScreen.tsx': NO_WORDS('reads only to decide open or closed'),
   'screens/community/coach-dm/CoachDmEntryRow.tsx': NO_WORDS('"{n} conversations", a count'),
+  'screens/community/CoachSpacesHomeScreen.tsx': NO_WORDS('the Reports and Inbox counts, his community\'s name and his own spaces\' names; no member\'s words'),
   'screens/community/coach-dm/coachDm.tsx': NO_WORDS('the DM list read hook'),
   'screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx': NO_WORDS('a total unread count'),
   'screens/coach/home-v11/useCoachHomeV11.ts': NO_WORDS('unread counts'),
