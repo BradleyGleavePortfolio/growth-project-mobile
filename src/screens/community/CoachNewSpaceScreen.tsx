@@ -15,12 +15,15 @@
  * side slots sized to their content, and a card's title column fits "Announcement" (LS-D10C-1 B2 and its class).
  * The page is the app's page colour, Sunlit sand (the Screen wrapper's own bgPrimary, owner #203-E86), so the strip
  * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Section, Inside, the depth line,
- * Public on TGP, "You can change this later." and v3's total line.
+ * "You can change this later." and v3's total line.
+ * COACH-PUBLIC-SPACE-M: v2's third card, Public on TGP, opens v4 ("Before {space} goes public", NewSpacePublic.tsx),
+ * whose Create public space makes { name, kind, visibility: 'public' } and goes back to the Home with its invite sheet
+ * open for the new space (the Home's `invite` param).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, usePreventRemove } from '@react-navigation/native';
+import { StackActions, useNavigation, usePreventRemove } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
@@ -31,8 +34,9 @@ import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../api/packagesApi';
 import { forestPop as fp, layout, neutral, schemeCard, typography } from '../../theme/tokens';
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
+import { PUBLIC_CARD, PublicBefore } from './NewSpacePublic';
 
-type Step = 'name' | 'who' | 'packages';
+type Step = 'name' | 'who' | 'packages' | 'public';
 type Kind = NonNullable<CreateCohortInput['kind']>;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Packages = { state: 'idle' | 'loading' | 'failed' } | { state: 'ready'; rows: CoachPackage[] };
@@ -82,9 +86,10 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   const [packages, setPackages] = useState<Packages>({ state: 'idle' });
   const sending = useRef(false);
   const [leaving, setLeaving] = useState(false);
+  const invite = useRef<{ cohortId: string; name: string } | null>(null);
   const trimmed = name.trim();
   const named = Array.from(trimmed).length >= NAME_MIN;
-  const stepBack = () => setStep(step === 'packages' ? 'who' : 'name');
+  const stepBack = () => setStep(step === 'packages' || step === 'public' ? 'who' : 'name');
   // The top bar's two side slots take their content's width (Close or Back, the counter) and the wider of the two on
   // both sides, so the title stays centred and the counter keeps one line at any text size; the title wraps at a space.
   const [side, setSide] = useState(0);
@@ -93,7 +98,11 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   // Android's Back and the iPhone edge swipe step back like the top bar while v2 or v3 is open. After a Create the
   // hold is off first (leaving), then the page goes back once, so nothing holds the Create's goBack.
   usePreventRemove(step !== 'name' && !leaving, stepBack);
-  useEffect(() => { if (leaving) navigation.goBack(); }, [leaving, navigation]);
+  useEffect(() => {
+    if (!leaving) return;
+    if (invite.current) navigation.dispatch(StackActions.popTo('CoachCommunityHome', { invite: invite.current }));
+    else navigation.goBack();
+  }, [leaving, navigation]);
 
   const loadPackages = async () => {
     setPackages({ state: 'loading' });
@@ -116,8 +125,9 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
     if (sending.current || create.isPending || leaving) return;
     sending.current = true;
     create.mutate(input, {
-      onSuccess: () => {
+      onSuccess: (row) => {
         void HapticService.success();
+        if (input.visibility === 'public') invite.current = { cohortId: row.id, name: row.name };
         setLeaving(true);
       },
       onError: alertCreateFailure,
@@ -125,8 +135,8 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
     });
   };
 
-  const counter = step === 'packages' ? null : `${step === 'name' ? 1 : 2} of 2`;
-  const title = step === 'name' ? 'New space' : step === 'who' ? 'Visibility' : 'Included with a package';
+  const counter = step === 'packages' || step === 'public' ? null : `${step === 'name' ? 1 : 2} of 2`;
+  const title = step === 'name' ? 'New space' : step === 'who' ? 'Visibility' : step === 'public' ? PUBLIC_CARD.title : 'Included with a package';
   const header = (
     <View style={s.bar}>
       <View style={[s.side, { minWidth: side }]} onLayout={fitSide}>
@@ -150,6 +160,9 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   ) : step === 'who' ? (
     <PrimaryButton label="Create space" disabled={busy} loading={busy} testID="new-space-create"
       onPress={() => send({ name: trimmed, kind, visibility: 'clients' })} />
+  ) : step === 'public' ? (
+    <PrimaryButton label="Create public space" disabled={busy} loading={busy} testID="new-space-create"
+      onPress={() => send({ name: trimmed, kind, visibility: 'public' })} />
   ) : (
     <PrimaryButton label="Create space" disabled={busy || picked.length === 0} loading={busy} testID="new-space-create"
       onPress={() => send({ name: trimmed, kind, visibility: 'package', package_ids: picked })} />
@@ -183,9 +196,13 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
             <Option icon="people-outline" title="All my clients" line="Every client you coach now. Access ends when they stop being your client."
               on role="radio" onPress={() => undefined} testID="new-space-clients" />
           </View>
+          <Option icon="globe-outline" title={PUBLIC_CARD.title} line={PUBLIC_CARD.line} on={false} role="button" chevron
+            onPress={() => setStep('public')} testID="new-space-public" />
         </View>
       </>
     );
+  } else if (step === 'public') {
+    body = <PublicBefore name={trimmed} />;
   } else {
     body = (
       <>
