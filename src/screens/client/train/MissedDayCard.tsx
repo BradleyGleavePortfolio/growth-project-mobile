@@ -12,9 +12,10 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { workoutBuilderApi, type MyAssignmentDayChange } from '../../../api/workoutBuilderApi';
+import type { WorkoutStackParamList } from '../../../navigation/ClientNavigator';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, shadows, typography } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -41,7 +42,7 @@ const status = (err: unknown) => (err as { response?: { status?: number } } | nu
 
 export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkout>; today: string }) {
   const sc = useTheme().semanticColors;
-  const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
   const queryClient = useQueryClient();
   // The row a save changed, as it was then: hidden until the week read again shows it moved or left.
   const [saved, setSaved] = useState<{ id: string; day: string } | null>(null);
@@ -80,8 +81,7 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
     const start = params();
     if (!start || busyRef.current) return;
     void HapticService.mediumImpact();
-    const withDay = { ...start, logDay: day };
-    navigation.navigate('ActiveWorkout', withDay);
+    navigation.navigate('ActiveWorkout', { ...start, logDay: day });
   };
 
   return (
