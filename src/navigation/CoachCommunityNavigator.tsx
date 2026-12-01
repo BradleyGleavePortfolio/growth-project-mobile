@@ -59,6 +59,7 @@ const K2_ROUTES: ReadonlySet<string> = new Set([
   'CoachCommunityCohorts',
   'CoachCommunityCohortDetail',
   'CoachSpaceMembers',
+  'CoachSpacePosting',
 ]);
 
 export function coachCommunityScreenLayout({
