@@ -126,6 +126,14 @@ packages). The create goes through `useCreateCohort` with exactly the keys the
 coach chose. On v2 and v3 the top bar's Back, Android's Back and the iPhone edge
 swipe step back one step with the entries kept (`usePreventRemove`, which
 native-stack can hold against the swipe); Close on v1 and a Create leave once. With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
-is unchanged. Search, Activity, layers, public spaces and the welcome card are
+is unchanged. Search, Activity, public spaces and the welcome card are
 left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
+
+Layers (COACH-SPACE-LAYERS-M, k01, v1, v2; the server's `parent_id` and `sort_order`): SPACES draws the coach's tree
+(`coachSpaceTree.ts`): a section is a header (chevron, name in capitals, its tag) that folds its own rows, a nested row
+steps in 18 pt per level, and a tag shows on a section, a top-level space and a nested row whose visibility is not its
+section's. A row whose section is missing, is not a section or loops back sits at the top level, so no listed space is
+hidden. New space's v1 adds Section and INSIDE (`CoachInsideSheet.tsx`, the l3 Move sheet's look; only sections a new
+space can sit in, at most 3 levels); v2 starts on the section's visibility; Create sends `parent_id` only when a section
+is picked. Tests: `CSLLayers.test.tsx`, `coachSpaceTree.test.ts`.
