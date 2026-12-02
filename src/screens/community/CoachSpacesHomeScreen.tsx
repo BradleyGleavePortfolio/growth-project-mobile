@@ -175,7 +175,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
         ))}
       </View>
     );
-  } else if (cohorts.data && isFirstRun(me.data)) {
+  } else if (cohorts.data) {
     // COACH-COMMUNITY-WELCOME-M (S2_d1_first): the coach's first open, while the server's first_run holds.
     body = <CoachWelcomeHome spaces={cohorts.data} rows={rows} onOpen={openSpace} onRefresh={refresh} refreshing={cohorts.isRefetching} />;
   } else {
