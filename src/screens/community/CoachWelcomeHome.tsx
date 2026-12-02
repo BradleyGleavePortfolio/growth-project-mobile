@@ -27,7 +27,7 @@ import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { DEFAULT_SPACE_FIELD } from './spaceSettings';
 
 /** The server's first-run flag, read strictly: only the boolean true shows the card. */
-export const isFirstRun = (me: unknown): boolean => (me as { first_run?: unknown } | null | undefined)?.first_run === true;
+export const isFirstRun = (me: unknown): boolean => (me as { first_run?: unknown } | null | undefined)?.first_run ? true : false;
 
 /** R4: the space chat's own rule for who posts (CommunitySpaceChatScreen.tsx: kind announcement or posting coach). */
 const coachOnly = (c: CoachCohort): boolean => c.kind === 'announcement' || (c as { posting_policy?: unknown }).posting_policy === 'coach';
