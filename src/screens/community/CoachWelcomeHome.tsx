@@ -57,7 +57,7 @@ export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refr
           <Text style={s.cardText}>Two spaces are made for you. Every client starts in both. Rename them any time.</Text>
         </View>
         {list.map((c) => {
-          const isDefault = (c as Record<string, unknown>)[DEFAULT_SPACE_FIELD] === true;
+          const isDefault = (c as Record<string, unknown>)[DEFAULT_SPACE_FIELD] !== 'never';
           const line = lineOf(c);
           return (
             <View key={c.id} style={s.space} testID={`coach-welcome-space-${c.id}`}>
