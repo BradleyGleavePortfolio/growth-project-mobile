@@ -150,11 +150,12 @@ export default function CalendarWeekRoot(props: Props) {
 /**
  * The saved workouts left to show once each done assignment is paired with its
  * own. Pairs are made across the whole week by match strength (LS-917R2 B3):
- * first every start-day match (started_at; rows begun on their own day
- * first), then a started row's earlier assigned day (a missed day logged
- * later, LO-MISSED-DAY-LOG-M-1 B1), then every assigned-day match, then the
- * completed day for rows still unpaired. So an older row done a day late
- * cannot take the next day's workout before that day's own row pairs.
+ * first rows begun on their own day, then the other started rows as one
+ * match on the start day or an earlier assigned day (a missed day logged
+ * later, LO-MISSED-DAY-LOG-M-1 B1, LS-MISSED-DAY-LOG-M-2 B1), then every
+ * assigned-day match, then the completed day for rows still unpaired. So an
+ * older row done a day late cannot take the next day's workout before that
+ * day's own row pairs.
  */
 function pairDoneAssignments(
   workouts: ClientWorkoutAssignmentWithPlan[],
@@ -176,9 +177,24 @@ function pairDoneAssignments(
   const began = (w: ClientWorkoutAssignmentWithPlan) => (w.started_at ? instantDay(w.started_at) : '');
   // Begun on the day assigned first, so a missed day logged later cannot take that day's own workout.
   pass((w) => (began(w) && began(w) === assignmentDay(w) ? began(w) : null));
-  pass((w) => began(w) || null);
-  // A missed day logged later (MISSED-DAY-LOG-M) is saved on the day assigned, before the day begun.
-  pass((w) => (began(w) && assignmentDay(w) < began(w) ? assignmentDay(w) : null));
+  // The other started rows pair as a small match (LS-MISSED-DAY-LOG-M-2 B1). Each tries its start day, then the
+  // day assigned when that is earlier (a missed day logged later is saved there, MISSED-DAY-LOG-M). A workout
+  // another row holds moves that row to its own other day, so missed days made up one behind all pair.
+  const held = new Map<ApiWorkoutSession, ClientWorkoutAssignmentWithPlan>();
+  const daysOf = (w: ClientWorkoutAssignmentWithPlan) =>
+    [began(w), assignmentDay(w) < began(w) ? assignmentDay(w) : ''].filter(Boolean);
+  // Each call tries every saved workout at most once (tried), so it ends.
+  const take = (w: ClientWorkoutAssignmentWithPlan, tried: Set<ApiWorkoutSession>): boolean =>
+    daysOf(w).some((day) => left.some((l) => {
+      if (tried.has(l) || l.workout_name !== planName(w) || workoutDay(l) !== day) return false;
+      tried.add(l);
+      const holder = held.get(l);
+      if (holder && !take(holder, tried)) return false;
+      held.set(l, w);
+      return true;
+    }));
+  open.forEach((w) => { if (w.started_at) take(w, new Set()); });
+  held.forEach((_w, l) => left.splice(left.indexOf(l), 1));
   // Any other row with started_at pairs on those days only.
   open = open.filter((w) => !w.started_at);
   pass((w) => assignmentDay(w));
