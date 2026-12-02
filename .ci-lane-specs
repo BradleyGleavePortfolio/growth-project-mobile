@@ -1,0 +1,2 @@
+src/screens/client/calendar/__tests__/
+src/__tests__/fr917CalendarPairing.screen.test.tsx
