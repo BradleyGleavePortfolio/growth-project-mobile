@@ -1,0 +1,15 @@
+src/__tests__
+src/components/community
+src/screens/community
+src/api
+src/hooks/__tests__/useApi.weeklyVolume.test.ts
+src/hooks/__tests__/useCommunity.test.tsx
+src/hooks/__tests__/usePostRemovalPing.test.tsx
+src/hooks/__tests__/useVoiceRemovalPing.test.tsx
+src/hooks/__tests__/voiceFindCatchUp.test.tsx
+src/navigation/__tests__/coachCommunityFlagOff.test.ts
+src/navigation/__tests__/coachCommunityK2Light.test.tsx
+src/navigation/__tests__/communityFlagOff.test.ts
+src/navigation/__tests__/communitySpaceChatFlag.test.tsx
+src/navigation/__tests__/dmFormerPushM.test.tsx
+src/screenshots/__tests__/screenshotClientHome.test.tsx
