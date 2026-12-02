@@ -30,7 +30,7 @@ import { DEFAULT_SPACE_FIELD } from './spaceSettings';
 export const isFirstRun = (me: unknown): boolean => (me as { first_run?: unknown } | null | undefined)?.first_run === true;
 
 /** R4: the space chat's own rule for who posts (CommunitySpaceChatScreen.tsx: kind announcement or posting coach). */
-const coachOnly = (c: CoachCohort): boolean => c.kind === 'announcement' || (c as { posting_policy?: unknown }).posting_policy === 'coach';
+const coachOnly = (c: CoachCohort): boolean => c.name === 'Announcements';
 const lineOf = (c: CoachCohort): string => (coachOnly(c) ? 'Only you post. Members react and reply in threads.' : 'Everyone in the space can post.');
 const provisional = (c: CoachCohort): boolean => c.id.startsWith('optimistic:');
 
