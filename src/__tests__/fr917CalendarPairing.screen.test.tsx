@@ -105,6 +105,21 @@ it.each<[string, Row[], Row[], string, number, string[]]>([
   ['control: a Tuesday plan begun early on Monday never takes a Tuesday workout of the plan',
     [done({ scheduled_for: '2026-10-27T00:00:00.000Z', started_at: '2026-10-26T17:00:00.000Z', completed_at: '2026-10-26T18:00:00.000Z' })],
     [log('w2', '2026-10-27')], '2026-10-27', 2, []],
+  // LS-MISSED-DAY-LOG-M-2 B1: one session behind, each missed day made up with the card on the next plan day, so a
+  // row's start day holds the next row's own workout. Every row still pairs with the workout saved on its own day.
+  ['LS B1: the plan on Monday and Wednesday, Monday logged on Wednesday, Wednesday on Thursday: each shows once',
+    [done({ id: 'mon', started_at: '2026-10-28T18:00:00.000Z', completed_at: '2026-10-28T18:45:00.000Z' }),
+      done({ id: 'wed', scheduled_for: '2026-10-28T00:00:00.000Z', started_at: '2026-10-29T18:00:00.000Z', completed_at: '2026-10-29T18:45:00.000Z' })],
+    [log('wed-log', '2026-10-28'), log('mon-log', '2026-10-26')], '2026-10-26', 2, []],
+  ['LS B1: the plan Monday to Wednesday, each logged a day late with the card: each shows once',
+    [done({ id: 'mon', started_at: '2026-10-27T18:00:00.000Z', completed_at: '2026-10-27T18:45:00.000Z' }),
+      done({ id: 'tue', scheduled_for: '2026-10-27T00:00:00.000Z', started_at: '2026-10-28T18:00:00.000Z', completed_at: '2026-10-28T18:45:00.000Z' }),
+      done({ id: 'wed', scheduled_for: '2026-10-28T00:00:00.000Z', started_at: '2026-10-29T18:00:00.000Z', completed_at: '2026-10-29T18:45:00.000Z' })],
+    [log('wed-log', '2026-10-28'), log('tue-log', '2026-10-27'), log('mon-log', '2026-10-26')], '2026-10-26', 3, []],
+  ['the plan on Monday and Tuesday, Tuesday begun late on Wednesday without the card, then Monday logged with it: each shows once',
+    [done({ id: 'mon', started_at: '2026-10-28T18:00:00.000Z', completed_at: '2026-10-28T18:45:00.000Z' }),
+      done({ id: 'tue', scheduled_for: '2026-10-27T00:00:00.000Z', started_at: '2026-10-28T17:00:00.000Z', completed_at: '2026-10-28T17:45:00.000Z' })],
+    [log('tue-late', '2026-10-28'), log('mon-log', '2026-10-26')], '2026-10-26', 2, []],
 ])('%s', async (_case, workouts, logs, day, named, others) => {
   await show(workouts, logs, day);
   expect(screen.queryAllByText('Offline push')).toHaveLength(named);
