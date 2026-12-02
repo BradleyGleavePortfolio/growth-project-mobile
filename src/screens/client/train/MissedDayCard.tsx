@@ -9,11 +9,11 @@
  * Move and Leave are online writes with no queue: a failed or offline save shows one calm line and the buttons stay.
  * After a save the week is read again; the card hides that row until the read lands.
  */
-import React, { useRef, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { useQueryClient } from '@tanstack/react-query';
+import { QueryClientContext } from '@tanstack/react-query';
 import { workoutBuilderApi, type MyAssignmentDayChange } from '../../../api/workoutBuilderApi';
 import type { WorkoutStackParamList } from '../../../navigation/ClientNavigator';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -43,7 +43,9 @@ const status = (err: unknown) => (err as { response?: { status?: number } } | nu
 export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkout>; today: string }) {
   const sc = useTheme().semanticColors;
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
-  const queryClient = useQueryClient();
+  // The app always mounts a QueryClientProvider; screen tests that draw Train without one still draw the card (as
+  // useFeatureFlags and ActiveWorkoutScreen read it), so the re-read is skipped only where there is no cache.
+  const queryClient = useContext(QueryClientContext);
   // The row a save changed, as it was then: hidden until the week read again shows it moved or left.
   const [saved, setSaved] = useState<{ id: string; day: string } | null>(null);
   const [problem, setProblem] = useState<{ id: string; line: string } | null>(null);
@@ -75,7 +77,7 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
       setBusy(false);
     }
     setSaved(row);
-    void queryClient.invalidateQueries({ queryKey: ['assignments'] });
+    void queryClient?.invalidateQueries({ queryKey: ['assignments'] });
   };
   const log = () => {
     const start = params();

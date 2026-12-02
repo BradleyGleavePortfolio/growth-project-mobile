@@ -83,6 +83,8 @@ const SAVES_AND_READS: Array<[file: string, what: string, uses: RegExp]> = [
   ['src/offline/models/WorkoutLog.ts', 'legacy queued row: date is the local day it was logged', /date: instantDay\(/],
   ['src/components/coach/ai-entry/ClientCopyBar.tsx', "coach assigns a client copy: scheduled_for is the coach's local today", /scheduled_for: getTodayString\(\)/],
   ['src/screens/coach/programs/ProgramAssignScreen.tsx', 'program start day (local picker) and the assigned span shown back', /assignmentDay\(r\.first_scheduled_for\)/],
+  // MISSED-DAY-CARD-M: Move on Train's missed-day card saves her own workout on the first free day this week.
+  ['src/screens/client/train/MissedDayCard.tsx', "missed-day card's Move: scheduled_for is the free day moveDayFor finds by assigned day", /scheduled_for: moveTo/],
   // Client reads
   ['src/utils/workout/workoutDoneToday.ts', 'done today (Home, Train)', /workoutDay\(r\)/],
   ['src/screens/client/HomeScreen.tsx', 'Home: done today', /isWorkoutDoneToday\(rows, getTodayString\(\)\)/],
@@ -102,6 +104,7 @@ const SAVES_AND_READS: Array<[file: string, what: string, uses: RegExp]> = [
   // FOOD-DAY-STYLEC-M: the Style C food day shows today's workout from Train on its timeline.
   ['src/components/log/FoodDayView.tsx', "food day: today's workout from Train is the assignment for the shown day", /assignmentDay\(w\) === p\.selectedDate/],
   ['src/utils/workout/nextAssignment.ts', "Train's Today and the plan card's Next: the open workout by its assigned day", /assignmentDay\(a\)/],
+  ['src/utils/workout/missedDay.ts', "Train's missed-day card: the missed day this week and Move's free day, by assigned day", /assignmentDay\(a\)/],
   ['src/hooks/useApi.ts', 'weekly volume: workouts this week', /workoutDay\(/],
   // Coach reads
   ['src/utils/workout/workoutLogging.ts', "coach view: each session's recorded day", /day: workoutDay\(s\)/],
@@ -297,6 +300,7 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
+  'src/screens/client/train/MissedDayCard.tsx': [['scheduled_for: moveTo', "Move's save: moveTo is a calendar day from moveDayFor (missedDay.ts, listed above), counted by assignmentDay"]],
   'src/screens/client/calendar/CalendarWeekScreen.tsx': [["row.date.slice(0, 10) === day", 'a check-in day, not a workout'], ['styles.date', 'a style name'], ['date: { ...typography.h3', 'a style name']],
   'src/screens/client/progress/progressV2.ts': [['dayX(l.date)', 'weigh-in days'], ['log.date === today', 'a weigh-in day'], ['dayX(log.date)', 'a weigh-in day'], ['monthDay(log.date)', 'a weigh-in day']],
   'src/screens/client/progress/weekReview.ts': [['inWeek(d.date, week)', 'a food day'], ['inWeek(c.date, week)', 'a check-in day'], ['r.date <= week.end', 'a weigh-in day'], ['c.date.slice(0, 10) === day', 'a check-in day'], ['foodDays.map((d) => d.date.slice(0, 10))', 'food days'], ['inWeek(w.date, week)', 'a weigh-in day']],
