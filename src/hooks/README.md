@@ -17,7 +17,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 | --- | --- |
 | `useCurrentUser.ts` | Reads `user_data` from AsyncStorage. Listens to `authEvents` so logout / login re-runs the read. Tags Sentry with the user id (never the email). |
 | `useIdentity.ts` | `useFoundingNumber` and `useCircleStats` — both degrade to `null` data on any failure. |
-| `useSettings.ts` | Client settings on this phone (AsyncStorage `gp_client_settings`); every mounted hook sees a save. Fasting alerts default on. When the phone has no water goal saved, the goal saved to the profile (`water_goal_oz`, `GET /profile`) is taken instead of the 100 oz starter goal: one read per app session, retried on the next load after a failure or while signed out. |
+| `useSettings.ts` | Client settings on this phone (AsyncStorage `gp_client_settings`); every mounted hook sees a save. Fasting alerts default on. When the phone has no water goal saved, the goal saved to the profile (`water_goal_oz`, `GET /profile`) is taken instead of the 100 oz starter goal: one read per app session, retried on the next load after a failure or while signed out. `signOut()` (services/authActions) removes the key on every sign-out and starts that read again, so the next person on the phone starts from the defaults and her own profile's goal (SETTINGS-SIGNOUT-M). |
 | `usePreferences.ts` | Reads / writes the `/users/me/preferences` surface (Psych #4 personalisation toggles). |
 
 ### React Query layer
@@ -33,7 +33,7 @@ React hooks shared across screens. Two flavours: thin `useQuery` / `useMutation`
 | File | What it does |
 | --- | --- |
 | `useFoodBrowse.ts` | "Recent" and "frequent" food rows for the Log search modal — derived from `logApi.getDaily`. Keeps state local to the hook. |
-| `useMacroTargets.ts` | Resolves the current user's macro targets (profile + override). |
+| `useMacroTargets.ts` | Resolves the current user's macro targets (profile + override) from `GET /me/macros/current`, with a per-user cache. Reads the target again when she returns to the app from the background (not on an inactive blip) and when her screen (the Food tab, Home) gains focus, so a target her coach changed shows without a restart (TARGETS-REFRESH-M); one read at a time per account, shared by every mounted reader; a failed read keeps the target on screen. Tests: [useMacroTargets.refresh.test.tsx](__tests__/useMacroTargets.refresh.test.tsx). |
 
 ### Platform
 

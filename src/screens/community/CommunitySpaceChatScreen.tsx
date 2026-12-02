@@ -13,10 +13,10 @@
  *     count, FR-871R6 Opus B3), so a banned member never gets a box to type in (owner 10-22 ban ruling).
  *   - Announcements (a coach-posting space): members get no composer, only "Only your coach posts here."; the coach
  *     posts as usual. A member who chooses Reply on the coach's post gets the field until the reply is sent or cancelled.
- *   - SC-M3 (agent 184, owner #167-5 TEXT-REPLIES): press and hold a row for the sheet (Reply, Copy; SpaceMessageSheet).
+ *   - SC-M3 (agent 184, owner #167-5 TEXT-REPLIES): press and hold a row for SpaceMessageSheet (Reply, Copy, Report, Block).
  *     Reply puts ReplyComposer above the field (no mic while it is set) and the text goes with parent_message_id; a
- *     reply draws its quote (SpaceReplyQuote), which scrolls to the message when it is loaded here. Report, Block and
- *     Delete stay on the row's own ••• (SafetyMenu, unchanged).
+ *     reply draws its quote (SpaceReplyQuote), which scrolls to the message when it is loaded here. REPORT-ANY-M: Report
+ *     and Block run the row's own SafetyMenu flow once the sheet has gone; Delete and the coach's Remove stay on the •••.
  *     FR-909: reply mode and the sheet follow the message (useSpaceChat): a removal, a delete, a block or a closed space
  *     ends reply mode and closes the sheet, Copy reads the message as it is when it runs, and a member's reply refused
  *     for its words in Announcements keeps the field until it is back in it (LO-909 B2).
@@ -56,6 +56,9 @@ import SpaceChatComposer from '../../components/community/space-chat/SpaceChatCo
 import SpaceChatMic from '../../components/community/space-chat/SpaceChatMic';
 import SpaceInfoSheet from '../../components/community/space-chat/SpaceInfoSheet';
 import SpaceMessageSheet from '../../components/community/space-chat/SpaceMessageSheet';
+import SafetyMenu, { type SafetyMenuHandle } from '../../components/community/SafetyMenu';
+import { markVoiceNoteReported, useReportedVoiceNotes } from '../../components/community/VoiceReportedFold';
+import { formatDuration } from '../../components/community/voiceFormat';
 import { firstLine, photoLine, quoteOf, quoteOfTarget, voiceLine } from '../../components/community/space-chat/SpaceReplyQuote';
 import type { SpaceReplyTarget } from '../../components/community/space-chat/spaceChatOutbox';
 import * as Clipboard from 'expo-clipboard';
@@ -65,6 +68,8 @@ import type { VoiceOutboxItem } from '../../hooks/useVoiceOutbox';
 import SpaceChatRow, { DayLine, HashGlyph, MenuGlyph, NewMessagesLine, SMALL_GREY, spaceDay } from '../../components/community/space-chat/SpaceChatRow';
 import { isCoachRemoved, spaceRemovedLine } from '../../components/community/space-chat/removed/SpaceRemovedPlaceholder';
 import { useSpaceChat, type PendingRow } from '../../components/community/space-chat/useSpaceChat';
+import SpaceChatPlus from '../../components/community/space-chat/SpaceChatPlus';
+import { discardSpacePhoto, retrySpacePhoto, useSpacePhotos, type SpacePhotoRow } from '../../components/community/space-chat/spaceChatPhotos';
 import { type SpaceMessage } from '../../components/community/space-chat/spaceChatApi';
 import { CLOSED_LINE, ConversationClosedLine, useServerAnswered } from '../../components/messaging/ConversationClosed';
 import { describeCommunityFailure } from '../../api/communityErrors';
@@ -85,6 +90,7 @@ type Item =
   | { type: 'msg'; key: string; m: SpaceMessage }
   | { type: 'local'; key: string; r: PendingRow }
   | { type: 'voice'; key: string; v: VoiceOutboxItem; at: string }
+  | { type: 'photo'; key: string; p: SpacePhotoRow }
   | { type: 'day'; key: string; label: string }
   | { type: 'new'; key: string };
 /** LEAVE-MUTE-M: the stream as drawn, with the leave and thread lines (leaveMute.ts weaveStream). */
@@ -135,6 +141,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   // SC-M2: voice notes into this space (m#848's outbox, sent with this space's id) while communityVoiceNotes is on.
   const voiceOn = featureFlags.communityVoiceNotes && !!cohort?.workspace_id && !!client?.id;
   const voice = useSpaceVoiceOutbox(voiceOn ? cohort?.workspace_id ?? null : null, client?.id ?? null, cohortId);
+  // SC-M4: her photos into this space (iPhone), in memory only, until the server list carries them.
+  const photos = useSpacePhotos(cohortId, client?.id ?? null, isOnline, chat.messages, chat.noAccess);
 
   const myName = useMemo(() => chat.messages.find((m) => m.sender_user_id === client?.id)?.sender?.name
     ?? client?.name ?? [client?.firstName, client?.lastName].filter(Boolean).join(' '), [chat.messages, client]);
@@ -146,6 +154,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       ...chat.pending.filter((r) => r.state !== 'sent' || !chat.messages.some((m) => m.id === r.serverId))
         .map((r) => ({ at: r.createdAt, item: { type: 'local', key: r.localId, r } as Item, mine: true })),
       ...voice.rows.map(({ v, at }) => ({ at, item: { type: 'voice', key: v.id, v, at } as Item, mine: true })),
+      ...photos.rows.filter((p) => p.state !== 'sent' || !chat.messages.some((m) => m.id === p.serverId))
+        .map((p) => ({ at: p.createdAt, item: { type: 'photo', key: p.id, p } as Item, mine: true })),
     ].sort((a, b) => a.at.localeCompare(b.at));
     const lastRead = chat.readCursor?.last_read_at ?? null;
     const out: Item[] = [];
@@ -161,7 +171,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       out.push(row.item);
     }
     return out.reverse();
-  }, [chat.messages, chat.pending, chat.readCursor, client?.id, voice.rows]);
+  }, [chat.messages, chat.pending, chat.readCursor, client?.id, voice.rows, photos.rows]);
 
   // LEAVE-MUTE-M: the stream as drawn: "{name} left" between messages (in the loaded range, R9), the Muted mark, a left
   // thread's later replies folded (R8) unless opened here. Every place and scroll below reads this list.
@@ -329,6 +339,16 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         />
       );
     }
+    if (item.type === 'photo') {
+      const p = item.p;
+      return (
+        <SpaceChatRow
+          id={p.id} name={myName} isCoach={isCoachViewer} createdAt={p.createdAt} body={null} image={{ url: p.uri, width: p.width, height: p.height }}
+          authorId={client?.id ?? ''} state={p.state} onRetry={() => retrySpacePhoto(p.id)} onDiscard={() => discardSpacePhoto(p.id)}
+          viewerUserId={client?.id} offline={!isOnline}
+        />
+      );
+    }
     if (item.type === 'voice') {
       const v = item.v;
       return (
@@ -354,7 +374,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         onRemove={isCoachViewer ? () => chat.removeForEveryone(m.id, m.voice_note?.id) : undefined}
         removed={spaceRemovedLine(m, client?.id)} onSafety={safetyRoute ? () => navigation.navigate('CommunitySafety') : undefined}
         quote={quoteOf(m.parent ?? null)} onQuote={parentId ? () => jump(parentId) : undefined}
-        onHold={answer || copy ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
+        onHold={answer || copy || m.sender_user_id !== client?.id ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
       />
     );
@@ -378,6 +398,22 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const [info, setInfo] = useState(false);
   const heldNow = held && live(held) ? held : undefined;
   const heldReply = heldNow ? replyTo(heldNow) : null;
+  // REPORT-ANY-M (#200-S4, c04): the sheet's Report and Block run the held row's own SafetyMenu flows. gone() clears
+  // held before a row's action, so the message is kept here from the tap until another is chosen or it leaves (a block,
+  // a removal, a closed space), and one SafetyMenu with no •••, given the row's own props, runs them (SafetyMenu's way in).
+  const reportedIds = useReportedVoiceNotes();
+  const reportIdOf = (m: SpaceMessage) => (m.voice_note ? m.voice_note.id : m.id);
+  const heldTheirs = heldNow && heldNow.sender_user_id !== client?.id ? heldNow : undefined;
+  const heldCoach = !!heldTheirs && (!!heldTheirs.sender?.is_coach || heldTheirs.sender_user_id === client?.coach_id);
+  const [safety, setSafety] = useState<{ id: string; to: 'reasons' | 'block'; n: number } | null>(null);
+  const safetyMenu = useRef<SafetyMenuHandle>(null);
+  const safetyOf = (m: SpaceMessage, to: 'reasons' | 'block') => () => setSafety((was) => ({ id: m.id, to, n: (was?.n ?? 0) + 1 }));
+  const safetyFound = safety ? chat.messages.find((m) => m.id === safety.id) : undefined;
+  const safetyNow = safetyFound && live(safetyFound) && !chat.noAccess ? safetyFound : undefined;
+  useEffect(() => {
+    if (safety?.to === 'block') safetyMenu.current?.block();
+    else if (safety) safetyMenu.current?.open('reasons');
+  }, [safety]);
   // LO-909 B2: a member's reply refused for its words keeps the field (Announcements) until it is back in it.
   const refusedReply = chat.pending.some((r) => r.state === 'failed' && r.reason === 'rejected' && !!r.reply && !r.reply.gone);
   // FR-871R6 (m#879 Opus B1 / Sol B879-1): the member's tab bar steps aside here (ClientNavigator), so the dock and its
@@ -561,6 +597,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             onReply={setReply}
             suggestion={isCoachViewer && cohort && items.length === 0 && !reply ? welcomeLine(cohort.name) : undefined}
             trailing={voiceOn && !reply ? <SpaceChatMic cohortName={cohort?.name ?? ''} userId={client?.id ?? ''} coach={isCoachViewer} onSend={voice.send} /> : undefined}
+            leading={Platform.OS === 'ios' && canPost ? (reply ? <View /> : <SpaceChatPlus onPick={photos.pick} />) : undefined}
           />
         ) : admitted ? (
           <View style={[s.band, lineInset]} testID="space-chat-hint" accessible accessibilityRole="text" accessibilityLabel={COACH_ONLY_LINE}>
@@ -576,7 +613,24 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       ) : null}
       {heldNow ? (
         <SpaceMessageSheet onClose={() => setHeld(null)} onCopy={copyOf(heldNow)}
-          onReply={heldReply ? () => setReply(heldReply) : undefined} {...threadRows(heldNow)} />
+          onReply={heldReply ? () => setReply(heldReply) : undefined}
+          onReport={heldTheirs && !reportedIds.has(reportIdOf(heldTheirs)) ? safetyOf(heldTheirs, 'reasons') : undefined}
+          onBlock={heldTheirs && heldTheirs.sender_user_id && !heldCoach ? safetyOf(heldTheirs, 'block') : undefined}
+          blockName={heldTheirs ? heldTheirs.sender?.name?.trim() || 'this member' : undefined} {...threadRows(heldNow)} />
+      ) : null}
+      {safety && safetyNow ? (
+        <SafetyMenu
+          key={`${safetyNow.id}-${safety.n}`} ref={safetyMenu} trigger={false}
+          targetType="message" targetId={safetyNow.id} authorUserId={safetyNow.sender_user_id} authorName={safetyNow.sender?.name ?? ''}
+          viewerUserId={client?.id}
+          viewerCoachId={safetyNow.sender?.is_coach && safetyNow.sender_user_id !== client?.id ? safetyNow.sender_user_id : client?.coach_id}
+          contentNoun={safetyNow.voice_note ? 'voice note' : 'message'}
+          context={{ name: safetyNow.sender?.name ?? '', detail: safetyNow.voice_note ? `voice note · ${formatDuration(safetyNow.voice_note.duration_ms)}`
+            : safetyNow.kind === 'image' ? photoLine(safetyNow.body) : (safetyNow.body ?? '') }}
+          reported={reportedIds.has(reportIdOf(safetyNow))} onReported={() => markVoiceNoteReported(reportIdOf(safetyNow))}
+          onRemove={isCoachViewer ? () => chat.removeForEveryone(safetyNow.id, safetyNow.voice_note?.id) : undefined}
+          onBlocked={chat.dropAuthor} testID={`space-chat-report-${safetyNow.id}`}
+        />
       ) : null}
     </SafeAreaView>
   );
