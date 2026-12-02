@@ -28,9 +28,9 @@ function useRefetchOnReconnect(refetch: (o: { cancelRefetch: boolean }) => unkno
 export function useActivityFeed(filter: ActivityFilter) {
   const q = useInfiniteQuery({
     queryKey: activityKeys.feed(filter),
-    queryFn: ({ pageParam }) => communityActivityApi.listActivity({ filter, cursor: pageParam }),
+    queryFn: ({ pageParam }) => communityActivityApi.listActivity({ filter, before: pageParam }),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last: ActivityPage) => last.next_cursor ?? undefined,
+    getNextPageParam: (last: ActivityPage) => last.next_before ?? undefined,
     staleTime: 30_000,
     meta: { persist: false },
   });

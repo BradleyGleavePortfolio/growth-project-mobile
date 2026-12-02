@@ -517,33 +517,35 @@ ROWS.push(
 
 // ─── K: the coach's Activity (GET /community/me/activity) ────────────────────────────────────────────────────────────
 
-// COACH-COMMUNITY-ACTIVITY-M (C6CHAT-S-V2 c11): the Activity tab under the coach Home's switch. COMMUNITY-ACTIVITY-BE has
-// no CONTRACT yet: the row shape is the one the PR body names (communityActivityApi.ts RowSchema). Each page holds a
+// COACH-COMMUNITY-ACTIVITY-M (C6CHAT-S-V2 c11): the Activity tab under the coach Home's switch, at COMMUNITY-ACTIVITY-BE's
+// row shape (b#1276 PLAN, community-activity.dto.ts ActivityItem: the row's id is its message's id). Each page holds a
 // neighbour row first, in another space at another message, so a tap that opens the wrong row's ids fails.
-const activityRow = (id: string, kind: string, cohortId: string, cohortName: string, messageId: string, actor: object) => ({
-  id, kind, created_at: CREATED, unread: true, cohort_id: cohortId, cohort_name: cohortName, message_id: messageId, actor,
-  excerpt: 'See you at the session',
+const activityRow = (messageId: string, kind: string, cohortId: string, cohortName: string, actor: object) => ({
+  id: messageId, kind, created_at: CREATED, unread: true, workspace_id: uuid(169),
+  space: { id: cohortId, name: cohortName, kind: kind === 'announcement' ? 'announcement' : 'chat' },
+  message: { kind: 'text', excerpt: 'See you at the session', voice_duration_ms: null },
+  thread_message_id: null, actor: { avatar_url: null, ...actor },
 });
-const ACTIVITY_NEIGHBOUR = activityRow(uuid(170), 'reply', COHORT_2, 'Summer block', uuid(171), { id: CLIENT_2, name: 'Sam', is_coach: false });
+const ACTIVITY_NEIGHBOUR = activityRow(uuid(171), 'reply', COHORT_2, 'Summer block', { id: CLIENT_2, name: 'Sam', is_coach: false });
 const coachActivityRow = (id: string, title: string, kind: string, actor: object): Row => ({
   id, title, role: 'coach', host: COACH_COMMUNITY_HOST,
   http: {
     '/community/me/activity': {
-      items: [ACTIVITY_NEIGHBOUR, activityRow(uuid(172), kind, COHORT, 'Spring block', uuid(173), actor)],
-      next_cursor: null, unread_count: 2, mentions: true,
+      filter: 'all', items: [ACTIVITY_NEIGHBOUR, activityRow(uuid(173), kind, COHORT, 'Spring block', actor)],
+      next_before: null, unread_count: 2, mentions: true,
     },
   },
   screen: () => {
     const CoachActivityTab = require('../screens/community/CoachActivityTab').default;
     return <CoachActivityTab />;
   },
-  tap: { testID: `coach-activity-row-${uuid(172)}` },
+  tap: { testID: `coach-activity-row-${uuid(173)}` },
   expected: spaceChat(COHORT, uuid(173)),
 });
 ROWS.push(
   coachActivityRow('K1', 'coach activity: a reply opens its space chat at that message', 'reply', { id: CLIENT, name: 'Dana', is_coach: false }),
   coachActivityRow('K2', 'coach activity: a mention opens its space chat at that message', 'mention', { id: CLIENT, name: 'Dana', is_coach: false }),
-  coachActivityRow('K3', 'coach activity: a coach post opens its space chat at that message', 'coach_post', { id: COACH_USER, name: 'Kim', is_coach: true }),
+  coachActivityRow('K3', 'coach activity: a coach post in Announcements opens its space chat at that message', 'announcement', { id: COACH_USER, name: 'Kim', is_coach: true }),
 );
 
 /** community-event.dto.ts:168-195 CommunityEventSchema. */

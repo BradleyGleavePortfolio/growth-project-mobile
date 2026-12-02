@@ -5,7 +5,9 @@
  *
  * Only the HTTP edge (services/api), the theme, icons (a host element carrying its props), the device store, the
  * signed-in coach, haptics, the one-time terms gate and the stack's other pages (labelled leaves) are stubbed. The
- * server answers at COMMUNITY-ACTIVITY-BE's shape (GET /community/me/activity, POST /community/me/activity/read).
+ * server answers at COMMUNITY-ACTIVITY-BE's shape (b#1276 PLAN and community-activity.dto.ts: GET /community/me/activity
+ * { filter, items, next_before, unread_count }, a row { id (the message), kind, created_at, unread, workspace_id,
+ * space, message, thread_message_id, actor }; POST /community/me/activity/read).
  * Ids, names, words in the rows and counts are made up.
  */
 import React from 'react';
@@ -113,16 +115,22 @@ const MAYA = uuid(301);
 const RILEY = uuid(302);
 const NOAH = uuid(303);
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
-const row = (n: number, kind: string, actor: { id: string; name: string; is_coach?: boolean }, extra: Record<string, unknown> = {}) => ({
-  id: uuid(100 + n), kind, created_at: minutesAgo(n * 7), unread: true,
-  cohort_id: uuid(12), cohort_name: 'Everyone', message_id: uuid(200 + n),
-  actor: { is_coach: false, ...actor }, excerpt: `Words of row ${n}`, ...extra,
-});
+// A row as the server sends it; `cohort_id`, `cohort_name` and `excerpt` in extra fill its space and message.
+const row = (n: number, kind: string, actor: { id: string; name: string; is_coach?: boolean }, extra: Record<string, unknown> = {}) => {
+  const { cohort_id = uuid(12), cohort_name = 'Everyone', excerpt = `Words of row ${n}`, voice, ...rest } = extra;
+  return {
+    id: uuid(200 + n), kind, created_at: minutesAgo(n * 7), unread: true, workspace_id: WS,
+    space: { id: cohort_id, name: cohort_name, kind: cohort_name === 'Announcements' ? 'announcement' : 'chat' },
+    message: voice ? { kind: 'voice', excerpt: null, voice_duration_ms: 12_000 } : { kind: 'text', excerpt, voice_duration_ms: null },
+    thread_message_id: kind === 'reply' ? uuid(400 + n) : null,
+    actor: { is_coach: false, avatar_url: null, ...actor }, ...rest,
+  };
+};
 const REPLY_MAYA = row(1, 'reply', { id: MAYA, name: 'Maya' }, { excerpt: 'Cottage cheese with fruit. Very filling.' });
 const REPLY_NOAH = row(2, 'reply', { id: NOAH, name: 'Noah' }, { unread: false, created_at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
 const MENTION_RILEY = row(3, 'mention', { id: RILEY, name: 'Riley' }, { excerpt: 'What did you add to the oats?' });
-const POST_SAM = row(4, 'coach_post', { id: 'coach-sam', name: 'Sam', is_coach: true }, { cohort_id: uuid(11), cohort_name: 'Announcements', excerpt: 'Week 3 starts Monday' });
-const page = (items: unknown[], extra: Record<string, unknown> = {}) => ({ items, next_cursor: null, unread_count: items.filter((i) => (i as { unread: boolean }).unread).length, ...extra });
+const POST_SAM = row(4, 'announcement', { id: 'coach-sam', name: 'Sam', is_coach: true }, { cohort_id: uuid(11), cohort_name: 'Announcements', excerpt: 'Week 3 starts Monday' });
+const page = (items: unknown[], extra: Record<string, unknown> = {}) => ({ filter: 'all', items, next_before: null, unread_count: items.filter((i) => (i as { unread: boolean }).unread).length, ...extra });
 
 const axiosErr = (status: number) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: {} } });
 const PENDING = Symbol('pending');
@@ -292,10 +300,20 @@ describe('A3: the rows (c11)', () => {
   });
 
   it('a kind this build does not know, or a row without its space or person, is not drawn; the page still shows', async () => {
-    serve(base(page([REPLY_MAYA, row(5, 'reaction', { id: RILEY, name: 'Riley' }), row(6, 'reply', { id: NOAH, name: 'Noah' }, { cohort_id: null }), { id: uuid(107), kind: 'reply' }])));
+    serve(base(page([REPLY_MAYA, row(5, 'reaction', { id: RILEY, name: 'Riley' }), row(6, 'reply', { id: NOAH, name: 'Noah' }, { cohort_id: null }), { id: uuid(107), kind: 'reply' }, row(8, 'reply', { id: NOAH, name: ' ' })])));
     const view = await mount();
     await openActivity(view);
     expect(rowIds(view)).toEqual([REPLY_MAYA.id]);
+  });
+
+  it('a voice message has no excerpt: the row says who and where, and the time, with no second line', async () => {
+    const VOICE = row(7, 'reply', { id: RILEY, name: 'Riley' }, { voice: true });
+    serve(base(page([VOICE])));
+    const view = await mount();
+    await openActivity(view);
+    const r = view.getByTestId(`coach-activity-row-${VOICE.id}`);
+    expect(r.props.accessibilityLabel).toBe(`Riley replied in a thread you are in, ${inboxRowTime(VOICE.created_at, new Date(), true)}, new`);
+    expect(within(r).queryByText(/Words of row/)).toBeNull();
   });
 });
 
@@ -342,7 +360,7 @@ describe('A5: a tap opens the space chat at the message', () => {
     const view = await mount();
     await openActivity(view);
     await act(async () => { fireEvent.press(view.getByTestId(`coach-activity-row-${REPLY_MAYA.id}`)); });
-    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: uuid(12), messageId: REPLY_MAYA.message_id } }));
+    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: uuid(12), messageId: REPLY_MAYA.id } }));
   });
 
   it('communitySpaceChat off (communityHomeV2 on): the space\'s page, CoachCommunityCohortDetail { cohortId, cohortName }', async () => {
@@ -460,14 +478,14 @@ describe('A8: a failed read says so, with Try again', () => {
 describe('A9: page two', () => {
   it('the end of the list reads the next page with its cursor once; its rows follow; the count stays the server\'s', async () => {
     const second = page([REPLY_NOAH], { unread_count: 1 });
-    serve(base((c: Config) => (c?.params?.cursor === 'c2' ? second : page([REPLY_MAYA], { next_cursor: 'c2' }))));
+    serve(base((c: Config) => (c?.params?.before === 'c2' ? second : page([REPLY_MAYA], { next_before: 'c2' }))));
     const view = await mount();
     const list = await openActivity(view);
     await act(async () => { list.props.onEndReached?.(); });
     await waitFor(() => expect(rowIds(view)).toEqual([REPLY_MAYA.id, REPLY_NOAH.id]));
-    expect(activityReads().filter(([, c]) => (c as Config)?.params?.cursor === 'c2')).toHaveLength(1);
+    expect(activityReads().filter(([, c]) => (c as Config)?.params?.before === 'c2')).toHaveLength(1);
     await act(async () => { list.props.onEndReached?.(); });
-    expect(activityReads().filter(([, c]) => (c as Config)?.params?.cursor === 'c2')).toHaveLength(1);
+    expect(activityReads().filter(([, c]) => (c as Config)?.params?.before === 'c2')).toHaveLength(1);
     expect(within(view.getByTestId('coach-home-tab-activity-count')).getByText('1')).toBeTruthy();
   });
 
@@ -477,7 +495,8 @@ describe('A9: page two', () => {
     await openActivity(view);
     const [url, config] = activityReads('all')[0];
     expect(url).toBe(ACTIVITY);
-    expect((config as Config)?.params).toEqual(expect.objectContaining({ filter: 'all', limit: '20' }));
+    // Only keys the server reads: it answers 400 community.activity.invalid_query to any other (b#1276 spec).
+    expect((config as Config)?.params).toEqual({ filter: 'all', limit: '20' });
     const queries = qc.getQueryCache().findAll().filter((q) => JSON.stringify(q.queryKey).includes('activity'));
     expect(queries.length).toBeGreaterThan(0);
     for (const q of queries) expect(q.meta).toEqual(expect.objectContaining({ persist: false }));

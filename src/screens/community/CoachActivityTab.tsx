@@ -57,7 +57,7 @@ export function useActivityCount(): { count: number | null; refetch: () => void 
 function titleOf(r: ActivityRow): string {
   const name = r.actor.name.trim();
   if (r.kind === 'mention') return `${name} mentioned you in ${r.cohort_name}`;
-  if (r.kind === 'coach_post') return `${name} posted in ${r.cohort_name}`;
+  if (r.kind === 'announcement') return `${name} posted in ${r.cohort_name}`;
   return `${name} replied in a thread you are in`;
 }
 
