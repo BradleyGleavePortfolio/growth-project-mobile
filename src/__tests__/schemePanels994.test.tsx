@@ -323,6 +323,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/coach-dm/coachDm.tsx', 1, 'hairline'],
   ['screens/community/CoachSpacePostingScreen.tsx', 1, 'track (a switch that is off)'],
   ['screens/community/CoachSpaceSettingsScreen.tsx', 3, 'chip (the Default space tag), hairline on a white field, hairline (the rule above the rows)'],
+  ['screens/community/CoachWelcomeHome.tsx', 1, 'chip (the Default space tag)'],
   ['screens/day-one/NotificationsScreen.tsx', 1, 'icon circle'],
   ['theme/ThemeProvider.tsx', 1, 'token type'],
   ['theme/index.ts', 3, 'token alias'],
