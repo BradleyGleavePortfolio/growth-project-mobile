@@ -527,3 +527,24 @@ describe('KT-2: Activity never shows or counts a person I block', () => {
     expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity');
   });
 });
+
+describe('LS-B1 (LS-COACH-COMMUNITY-ACTIVITY-M-1): back from a row it opened, the Activity reads again', () => {
+  it('LS-B1: a row opened and read in its space chat loses its dot and the count on the way back, with no pull', async () => {
+    // b#1276: a row is unread while it is newer than the person's read line in its space, so reading the space chat
+    // reads its Activity rows. The fake server says so once the coach has opened the chat.
+    let readInChat = false;
+    serve(base(() => page([{ ...REPLY_MAYA, unread: !readInChat }, REPLY_NOAH])));
+    const view = await mount();
+    await openActivity(view);
+    await waitFor(() => expect(view.getByTestId(`coach-activity-dot-${REPLY_MAYA.id}`)).toBeTruthy());
+    expect(within(view.getByTestId('coach-home-tab-activity-count')).getByText('1')).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByTestId(`coach-activity-row-${REPLY_MAYA.id}`)); });
+    expect(ref.getCurrentRoute()?.name).toBe('CommunitySpaceChat');
+    readInChat = true;
+    await act(async () => { ref.goBack(); });
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome');
+    await waitFor(() => expect(view.queryByTestId(`coach-activity-dot-${REPLY_MAYA.id}`)).toBeNull());
+    expect(view.queryByTestId('coach-home-tab-activity-count')).toBeNull();
+    expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity');
+  });
+});
