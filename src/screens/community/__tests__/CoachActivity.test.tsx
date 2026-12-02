@@ -369,9 +369,12 @@ describe('A6: Mark all as read', () => {
     expect(mockHaptics.selection).toHaveBeenCalledTimes(2);
     expect(mockPost).toHaveBeenCalledTimes(1);
     expect(mockPost.mock.calls[0][0]).toBe(READ_ALL);
-    expect(view.queryAllByTestId(/^coach-activity-dot-/, { includeHiddenElements: true })).toHaveLength(0);
+    // The POST has no answer yet. react-query draws a cache change on its next timer (notifyManager's setTimeout 0),
+    // which act() can return before: wait for the page, still before any answer.
+    await waitFor(() => expect(view.queryAllByTestId(/^coach-activity-dot-/, { includeHiddenElements: true })).toHaveLength(0));
     expect(view.queryByTestId('coach-home-tab-activity-count')).toBeNull();
     expect(view.queryByTestId('coach-activity-mark-all')).toBeNull();
+    expect(mockPost).toHaveBeenCalledTimes(1);
     http[ACTIVITY] = page([{ ...MENTION_RILEY, unread: false }, { ...REPLY_MAYA, unread: false }, REPLY_NOAH]);
     await act(async () => { answer({ data: { unread_count: 0 }, headers: {} }); });
     await waitFor(() => expect(view.queryAllByTestId(/^coach-activity-dot-/, { includeHiddenElements: true })).toHaveLength(0));

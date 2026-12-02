@@ -54,6 +54,10 @@ export function useMarkActivityRead() {
     onError: (_err, _vars, ctx) => {
       for (const [key, data] of ctx?.before ?? []) qc.setQueryData(key, data);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: activityKeys.all }),
+    // The re-read is not returned: react-query waits for a promise returned here before it ends the mark, so a slow or
+    // hanging re-read would hold the error tick and keep Mark all as read pending.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: activityKeys.all });
+    },
   });
 }
