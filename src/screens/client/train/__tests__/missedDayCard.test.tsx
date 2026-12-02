@@ -169,6 +169,15 @@ describe('MISSED-DAY-CARD-M: the three buttons', () => {
     expect(view.queryByTestId('missed-day-card')).toBeNull();
   });
 
+  it('draws and saves where no query cache is mounted (screen tests draw Train that way); only the re-read is skipped', async () => {
+    mockUpdate.mockResolvedValueOnce({ data: { id: 'mon', skipped_at: '2026-11-25T09:00:00.000Z' } });
+    const view = await render(<TrainHead on rows={week} today={WED} state="ready"><Text>Workouts</Text></TrainHead>);
+    expect(view.getByText('Monday · Upper body')).toBeTruthy();
+    await fireEvent.press(view.getByText('Leave it'));
+    await waitFor(() => expect(view.queryByTestId('missed-day-card')).toBeNull());
+    expect(mockUpdate).toHaveBeenCalledWith('mon', { skip: true });
+  });
+
   it('after a save, the next missed day this week takes the card once the week is read again', async () => {
     const tue = day('tue', '2026-11-24', 'Pull day');
     mockUpdate.mockResolvedValueOnce({ data: { id: 'tue' } });
