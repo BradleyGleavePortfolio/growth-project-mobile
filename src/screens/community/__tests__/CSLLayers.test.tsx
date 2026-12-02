@@ -4,8 +4,9 @@
  * /community/cohorts rows carry parent_id and sort_order, and the create body takes parent_id. The create goes through the
  * real useCreateCohort and coachCommunityApi.createCohort, so each case reads the exact POST body the server gets.
  *
- * FIX-CSLM-1 (OPERATOR RULING 7360908084): L8 (C3, a space made inside a folded section is in view on return), S8 (LS C1,
- * the picker's levels as l3 draws them) and S9 (LO N1 / LS C2, no Section inside a second-level section).
+ * FIX-CSLM-1 (OPERATOR RULING 7360908084): L8 and L9 (C3, a space made inside a folded section, or with SPACES folded,
+ * is in view on return), S8 (LS C1, the picker's levels as l3 draws them) and S9 (LO N1 / LS C2, no Section inside a
+ * second-level section).
  *
  * Stubbed as in D10CCoachHome.test.tsx: the HTTP edge, the theme, icons, the device store, the signed-in coach, haptics,
  * the terms gate and the stack's other pages. Names, ids and counts are made up.
@@ -294,6 +295,26 @@ describe('the Home (k01): sections, nesting and tags', () => {
     expect(view.getByTestId(`coach-home-section-${uuid(15)}`).props.accessibilityState).toEqual({ expanded: true });
     expect(view.getByTestId(`coach-home-section-${uuid(18)}`).props.accessibilityState).toEqual({ expanded: false });
     expect(view.queryByTestId(`coach-home-space-${uuid(19)}`)).toBeNull();
+  });
+
+  it('L9 (FIX-CSLM-1 C3, its class): with SPACES folded, a space made at the top level is in view on return', async () => {
+    serve();
+    mockPost.mockReset().mockImplementation(async (_url: string, body: { name: string }) => {
+      http['/community/cohorts'] = { cohorts: [...LAYERS, space(40, body.name, { sort_order: 9 })] };
+      return created(body.name);
+    });
+    const view = await openHome();
+    await press(view, 'coach-home-spaces');
+    expect(view.queryAllByTestId(/^coach-home-(space|section)-/)).toHaveLength(0);
+    await press(view, 'coach-home-new-space');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
+    await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Food on the go'); });
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Visibility'));
+    await press(view, 'new-space-create');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    await waitFor(() => expect(view.getByTestId(`coach-home-space-${uuid(40)}`)).toBeTruthy());
+    expect(view.getByTestId('coach-home-spaces').props.accessibilityState).toEqual({ expanded: true });
   });
 });
 
