@@ -1,0 +1,17 @@
+src/screens/client/calendar/__tests__/
+src/__tests__/fr917CalendarPairing.screen.test.tsx
+src/__tests__/fr917r2CalendarThree.screen.test.tsx
+src/__tests__/fr917r4MonthCover.screen.test.tsx
+src/__tests__/fr917r4MonthMarks.screen.test.tsx
+src/__tests__/ls917CalendarReplay.screen.test.tsx
+src/__tests__/ls917r3CalendarGoal.screen.test.tsx
+src/__tests__/ls917r4MonthGeometry.screen.test.tsx
+src/__tests__/ls917r4MonthHistory.screen.test.tsx
+src/__tests__/ls917r4MonthPagingRetry.screen.test.tsx
+src/__tests__/ls917r4MonthStatus.screen.test.tsx
+src/__tests__/workoutDayRule.test.ts
+src/config/__tests__/clientCalendarV2.test.ts
+src/screens/client/__tests__/LO927R2.refreshTint.btest.test.tsx
+src/__tests__/missedDayLog.screen.test.tsx
+src/api/__tests__/workoutBuilderApi.updateMyAssignment.test.ts
+scripts/__tests__/routeContract.test.js
