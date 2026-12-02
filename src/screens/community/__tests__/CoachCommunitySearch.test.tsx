@@ -37,6 +37,10 @@ jest.mock('../../../config/featureFlags', () => {
   for (const [k, v] of Object.entries(actual.featureFlags)) mockFlags[k] = typeof v === 'boolean' ? true : v;
   return { ...actual, featureFlags: mockFlags };
 });
+// The server's switches are this file's own GET /me/feature-flags answer (FLAGS below) in every job. The "All switches
+// on" job answers that read all on unless a test file mocks featureFlagsApi itself (.github/all-switches-on/
+// switchesOn.setup.js, ownMockWins.check.js), and the server switch-off case needs its own answer to be read.
+jest.mock('../../../api/featureFlagsApi', () => jest.requireActual('../../../api/featureFlagsApi'));
 const mockTheme = () => {
   const tokens = jest.requireActual('../../../theme/tokens');
   return { colors: jest.requireActual('../../../constants/colors').default, tokens: tokens.default, semanticColors: tokens.lightTokens, colorScheme: 'light', isDark: false };
@@ -98,6 +102,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
 const { useBlockedUsersStore } = require('../../../store/blockedUsersStore');
 const { forestPop: fp } = require('../../../theme/tokens');
+const { SERVER_FEATURE_FLAG_KEYS } = require('../../../api/featureFlagsApi');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -106,7 +111,11 @@ const SEARCH_URL = `/community/workspaces/${WS}/search`;
 const ME = { feature_flag_state: 'enabled', workspace_id: WS, membership: null,
   unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
   flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false } };
-const FLAGS = (on: boolean) => ({ flags: { community_search: on }, evaluated_at: '2026-12-01T12:00:00.000Z' });
+// Every server switch the phone reads is on ([R27]); a case turns community_search off.
+const FLAGS = (on: boolean) => ({
+  flags: { ...Object.fromEntries((SERVER_FEATURE_FLAG_KEYS as readonly string[]).map((k) => [k, true])), community_search: on },
+  evaluated_at: '2026-12-01T12:00:00.000Z',
+});
 const AVERY = uuid(31);
 const SAM = 'coach-sam';
 // The phone's clock is pinned in the cases that read times: Tuesday 1 December 2026, 14:00 in the phone's zone.
