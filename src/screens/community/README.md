@@ -134,6 +134,9 @@ Layers (COACH-SPACE-LAYERS-M, k01, v1, v2; the server's `parent_id` and `sort_or
 (`coachSpaceTree.ts`): a section is a header (chevron, name in capitals, its tag) that folds its own rows, a nested row
 steps in 18 pt per level, and a tag shows on a section, a top-level space and a nested row whose visibility is not its
 section's. A row whose section is missing, is not a section or loops back sits at the top level, so no listed space is
-hidden. New space's v1 adds Section and INSIDE (`CoachInsideSheet.tsx`, the l3 Move sheet's look; only sections a new
-space can sit in, at most 3 levels); v2 starts on the section's visibility; Create sends `parent_id` only when a section
-is picked. Tests: `CSLLayers.test.tsx`, `coachSpaceTree.test.ts`.
+hidden; a new row opens SPACES and the sections above it, so a space made inside a folded section is in view on return.
+New space's v1 adds Section and INSIDE (`CoachInsideSheet.tsx`, the l3 Move sheet's look; only sections a new space can
+sit in, at most 3 levels; Section is not offered inside a second-level section, where it could hold nothing); inside a
+package section v2 opens the package pick; Create sends `parent_id` only when a section is picked. The K2 Cohorts list
+(`CoachCommunityCohortsScreen.tsx`, which a space chat's "Open space list" and "Back to spaces" open) leaves sections
+out, as the client's tree does. Tests: `CSLLayers.test.tsx`, `coachSpaceTree.test.ts`, `CSLCohortsListSections.test.tsx`.

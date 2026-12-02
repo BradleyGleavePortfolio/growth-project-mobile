@@ -1,7 +1,8 @@
 /**
  * COACH-SPACE-LAYERS-M: New space's Inside picker, in the look of C6CHAT-S-V2 l3's Move sheet (the row's ruling): one
  * white sheet with 24 pt top corners and a grab (SpaceMessageSheet's), the "Put it inside" eyebrow, then radio rows with a
- * folder, Top level first and each section a space can sit in (coachSpaceTree.insideChoices) indented 18 pt a level. A
+ * folder, Top level first and each section a space can sit in (coachSpaceTree.insideChoices): a top-level section level
+ * with Top level, a second-level one stepped in 18 pt (l3 draws them so; FIX-CSLM-1, LS C1). A
  * pick closes the sheet; so do the scrim, Android's Back and the screen reader's escape. It reads the area's bottom inset
  * only (screenAreaCensus.test.ts lists Modals that read a top).
  */
@@ -45,7 +46,7 @@ export default function CoachInsideSheet({ choices, value, onPick, onClose }: {
           <Text style={s.eyebrow} accessibilityRole="header">Put it inside</Text>
           <ScrollView style={s.list} accessibilityRole="radiogroup">
             {option(null, TOP_LEVEL, 1)}
-            {choices.map((r) => option(r.cohort.id, r.cohort.name, r.level + 1))}
+            {choices.map((r) => option(r.cohort.id, r.cohort.name, r.level))}
           </ScrollView>
         </View>
       </View>
