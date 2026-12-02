@@ -10,11 +10,12 @@
  * the terms gate, the clipboard and the stack's other pages. Names, ids and tokens are made up.
  */
 import React from 'react';
-import { Alert, Share, type AlertButton } from 'react-native';
+import { Alert, Share, StyleSheet, type AlertButton } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { schemeCard } from '../../../theme/tokens';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -226,6 +227,25 @@ describe('v4: Before {space} goes public', () => {
     expect(view.getByText('You get a TGP invite link next.')).toBeTruthy();
     expect(within(view.getByTestId('new-space-create')).getByText('Create public space')).toBeTruthy();
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  // The scheme (203-D40 op 1, owner #203-E91 "into the scheme"): every light panel is the one shared cream card, never
+  // a pale green fill. v4 draws its second card on sage (drawn before the Sunlit sand page); the app draws the cream card.
+  it("the second card is the scheme's one panel, the cream card with the forest edge: never pale green", async () => {
+    serve();
+    const view = await mountHome();
+    await toPublic(view);
+    type Up = { props: { style?: unknown }; parent: Up | null };
+    let at: Up | null = view.getByText('Members see first names only.') as unknown as Up;
+    let card: Record<string, unknown> = {};
+    for (; at; at = at.parent) {
+      card = (StyleSheet.flatten(at.props.style as never) ?? {}) as Record<string, unknown>;
+      if (typeof card.backgroundColor === 'string') break;
+    }
+    expect(card).toMatchObject(schemeCard);
+    for (const value of Object.values(card)) {
+      if (typeof value === 'string') expect(['#E0EBE4', '#C9D8CD', '#D6E4DA']).not.toContain(value.toUpperCase());
+    }
   });
 
   it('Back returns to Visibility with the name kept; the Home is not reached', async () => {
