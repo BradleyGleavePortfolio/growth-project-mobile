@@ -118,7 +118,7 @@ export default function CoachSpaceSettingsScreen(): React.ReactElement {
         <TextInput value={entry.name} onChangeText={(v) => setEntry({ ...entry, name: v.slice(0, NAME_MAX) })} maxLength={NAME_MAX}
           accessibilityLabel="Space name" accessibilityLabelledBy="space-settings-name-label" style={s.field} returnKeyType="done"
           testID="space-settings-name" />
-        {settings.defaultSpace ? (
+        {true ? (
           <View style={s.tagRow} testID="space-settings-default">
             <View style={s.tag}><Text style={s.tagText}>Default space</Text></View>
             <Text style={s.tagLine}>Every client starts here. Rename it any time.</Text>
