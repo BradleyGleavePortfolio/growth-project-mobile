@@ -215,7 +215,7 @@ describe('LEAVE-MUTE-M thread rows in the hold sheet (D2b, Style 1)', () => {
     const r = await open();
     await r.findByTestId('space-chat-row-m1');
     await hold(r, 'm1');
-    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Cancel']);
+    expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Leave thread', 'Report this content', 'Block Maya Ortiz', 'Cancel']);
     await pick(r, 'cancel');
     await hold(r, 'm3');
     expect(sheetRows(r)).not.toContain('Mute thread');
@@ -244,14 +244,14 @@ describe('LEAVE-MUTE-M thread rows in the hold sheet (D2b, Style 1)', () => {
     let r = await open();
     await r.findByTestId('space-chat-row-m1');
     await hold(r, 'm1');
-    await waitFor(() => expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Unmute thread', 'Leave thread', 'Cancel']));
+    await waitFor(() => expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Unmute thread', 'Leave thread', 'Report this content', 'Block Maya Ortiz', 'Cancel']));
     await r.unmount();
     client.clear();
     threadStates = [{ thread_message_id: 'm1', state: 'left', since: '2026-11-27T14:50:00.000Z' }];
     r = await open();
     await r.findByTestId('space-chat-row-m1');
     await hold(r, 'm1');
-    await waitFor(() => expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Follow thread', 'Cancel']));
+    await waitFor(() => expect(sheetRows(r)).toEqual(['Reply', 'Copy', 'Mute thread', 'Follow thread', 'Report this content', 'Block Maya Ortiz', 'Cancel']));
   });
 
   it('L12: no thread rows in a left space', async () => {

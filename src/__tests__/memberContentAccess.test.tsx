@@ -1479,6 +1479,8 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'screens/coach/client-detail/useNudgeGate.ts': NO_WORDS('reads counts only to gate the nudge'),
   'components/community/space-chat/spaceChatApi.ts': NO_WORDS('the wire; draws nothing'),
   'components/community/space-chat/spaceMembers.ts': NO_WORDS('people\'s names and roles for Space info, none of their words'),
+  'components/community/space-chat/spaceLeaveMuteApi.ts': NO_WORDS('the leave and mute wire; draws nothing'),
+  'components/community/space-chat/useSpaceLeaveMute.ts': NO_WORDS('"{name} left" lines (people\'s names) and her own thread and notification settings, none of anyone\'s words'),
   // Navigators: their parts' own.
   'navigation/CommunityNavigator.tsx': { by: 'via' },
   'navigation/CoachCommunityNavigator.tsx': { by: 'via' },
