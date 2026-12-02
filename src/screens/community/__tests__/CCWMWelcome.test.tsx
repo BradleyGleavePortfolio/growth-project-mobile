@@ -328,19 +328,17 @@ describe('W5: New space and the spaces open as on the Home', () => {
     expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace');
   });
 
-  it('R5: a space\'s name opens its chat (communitySpaceChat on) or its page (off)', async () => {
+  // One mount per case: a second mount inside one case leaves the first navigation container behind for the next case.
+  it.each([
+    ['on: its chat', true, { name: 'CommunitySpaceChat', params: { cohortId: uuid(12) } }],
+    ['off: its page', false, { name: 'CoachCommunityCohortDetail', params: { cohortId: uuid(12), cohortName: 'Everyone' } }],
+  ])('R5: a space\'s name opens as on the Home, communitySpaceChat %s', async (_what, chat, route) => {
+    mockFlags.communitySpaceChat = chat;
     serve(base());
-    let view = await mount();
+    const view = await mount();
     await welcome(view);
     await act(async () => { fireEvent.press(view.getByTestId(`coach-welcome-open-${uuid(12)}`)); });
-    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: uuid(12) } }));
-    view.unmount();
-    mockFlags.communitySpaceChat = false;
-    serve(base());
-    view = await mount();
-    await welcome(view);
-    await act(async () => { fireEvent.press(view.getByTestId(`coach-welcome-open-${uuid(12)}`)); });
-    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachCommunityCohortDetail', params: { cohortId: uuid(12), cohortName: 'Everyone' } }));
+    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining(route));
   });
 });
 
