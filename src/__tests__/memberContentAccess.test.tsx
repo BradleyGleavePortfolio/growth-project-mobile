@@ -318,13 +318,17 @@ const REGISTRY: Surface[] = [
     return [
       { file: 'api/communityActivityApi.ts', kind: 'list', what: 'the Activity wire (GET /community/me/activity: who replied, mentioned or posted where, with an excerpt)',
         how: 'the server leaves out blocks, bans, removed and departed people and spaces I left (COMMUNITY-ACTIVITY-BE); a row this build cannot read is left out; the row stops nothing (exports: [])',
-        proof: { by: 'suite', file, titles: ['a kind this build does not know, or a row without its space or person, is not drawn; the page still shows'] }, exports: [] },
+        proof: { by: 'suite', file, titles: ['a kind this build does not know, or a row without its space or person, is not drawn; the page still shows'] }, exports: [],
+        report: { by: 'none', why: 'the wire; it draws nothing (CoachActivityTab.tsx draws its rows)' } },
       { file: 'hooks/useCommunityActivity.ts', kind: 'list', what: 'the Activity queries (one per filter) and Mark all as read',
         how: 'never saved to the phone (meta persist false), so a restart or another account shows nothing from before; the row stops nothing (exports: [])',
-        proof: { by: 'suite', file, titles: ['the read asks for the filter and a page size, and never saves the Activity to the phone'] }, exports: [] },
+        proof: { by: 'suite', file, titles: ['the read asks for the filter and a page size, and never saves the Activity to the phone'] }, exports: [],
+        report: { by: 'none', why: 'the Activity read hooks and Mark all as read; they draw nothing' } },
       { file: 'screens/community/CoachActivityTab.tsx', kind: 'list', what: 'the coach\'s Activity rows (who, where, an excerpt) and the unread number on the Activity segment',
         how: 'a person in my block store leaves the rows and the number at once (a useBlockedUsersStore filter at render), with no new read; the server leaves out the rest',
-        proof: { by: 'suite', file, titles: [ROWS, COUNT] }, exports: ['default', 'useActivityCount'] },
+        proof: { by: 'suite', file, titles: [ROWS, COUNT] }, exports: ['default', 'useActivityCount'],
+        // A row opens its space chat at that message, where the message has its own Report (rowRoutes K1 to K3).
+        report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx'] } },
     ];
   })(),
   { file: 'screens/client/CommunityScreen.tsx', kind: 'list', what: 'the wins feed (other members\' wins)', how: 'kept in screen state; no block filter',
