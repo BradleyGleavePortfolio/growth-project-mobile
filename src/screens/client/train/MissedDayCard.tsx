@@ -7,9 +7,10 @@
  * - Log it for {day}: opens the logger for that day (m#1048 saves the workout on it; the done call marks the day done).
  * - Leave it: leaves the day (PATCH skip), so the card does not come back.
  * Move and Leave are online writes with no queue: a failed or offline save shows one calm line and the buttons stay.
- * After a save the week is read again; the card hides that row until the read lands.
+ * After a save the week is read again. Every save holds until the read shows it (FIX-MDC-1): a moved row on its new
+ * day, a left row left, so the next missed day's Move never offers a day a save just filled.
  */
-import React, { useContext, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
@@ -40,26 +41,47 @@ const c = MISSED_COPY;
 const weekday = (day: string) => dayStart(day)?.toLocaleDateString('en-US', { weekday: 'long' }) ?? '';
 const status = (err: unknown) => (err as { response?: { status?: number } } | null)?.response?.status;
 
+/** A save the week read does not show yet: the row's id and day when saved, its new day (null: left), and when. */
+type Kept = { id: string; day: string; to: string | null; at: string };
+/** The read still shows the row as it was when saved (that day, still open), so the save is not in it yet. */
+const unread = (r: TrainWorkout, k: Kept) => r.id === k.id && assignmentDay(r) === k.day && !r.completed_at && !r.skipped_at;
+/** The week as her saves left it: a moved row on its new day, a left row left. */
+const withSaves = (rows: ReadonlyArray<TrainWorkout>, kept: ReadonlyArray<Kept>) => rows.map((r) => {
+  const k = kept.find((x) => unread(r, x));
+  return !k ? r : k.to ? { ...r, scheduled_for: k.to } : { ...r, skipped_at: k.at };
+});
+
 export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkout>; today: string }) {
   const sc = useTheme().semanticColors;
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
   // The app always mounts a QueryClientProvider; screen tests that draw Train without one still draw the card (as
   // useFeatureFlags and ActiveWorkoutScreen read it), so the re-read is skipped only where there is no cache.
   const queryClient = useContext(QueryClientContext);
-  // The row a save changed, as it was then: hidden until the week read again shows it moved or left.
-  const [saved, setSaved] = useState<{ id: string; day: string } | null>(null);
+  // Every save (LO C1 = LS C1), held until the week read shows it; then the read wins and the save is dropped (as it is
+  // when the read shows a newer change made elsewhere).
+  const [kept, setKept] = useState<ReadonlyArray<Kept>>([]);
   const [problem, setProblem] = useState<{ id: string; line: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const missed = missedDayThisWeek(rows.filter((r) => !(r.id === saved?.id && assignmentDay(r) === saved.day)), today);
+  // Run on each new read and each new save: a save the read already shows (even one read before the save's answer
+  // came back) is dropped at once, so it can never hide that row again.
+  useEffect(() => {
+    setKept((all) => {
+      const still = all.filter((k) => rows.some((r) => unread(r, k)));
+      return still.length === all.length ? all : still;
+    });
+  }, [rows, kept]);
+  const week = withSaves(rows, kept);
+  const missed = missedDayThisWeek(week, today);
   const { plan, loading, params } = useWorkoutStart(missed);
   if (!missed || !plan) return null;
   const day = assignmentDay(missed);
-  const moveTo = moveDayFor(rows, today);
+  const moveTo = moveDayFor(week, today);
 
   const write = async (change: MyAssignmentDayChange) => {
     if (busyRef.current) return;
     const row = { id: missed.id, day };
+    let to = change.scheduled_for ?? null;
     busyRef.current = true;
     setBusy(true);
     setProblem(null);
@@ -72,11 +94,13 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
         setProblem({ id: row.id, line: c.failed(err) });
         return;
       }
+      to = null; // done or left already: it holds as left until the read says which
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
-    setSaved(row);
+    const at = new Date().toISOString();
+    setKept((all) => [...all.filter((k) => k.id !== row.id), { ...row, to, at }]);
     void queryClient?.invalidateQueries({ queryKey: ['assignments'] });
   };
   const log = () => {
