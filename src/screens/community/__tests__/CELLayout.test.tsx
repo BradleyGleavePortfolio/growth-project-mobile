@@ -1,5 +1,5 @@
 /**
- * COACH-EDIT-LAYOUT-M E1 to E14: Edit layout (C6CHAT-S-V2 k01's Edit layout, l1 and l3), drawn by the real coach
+ * COACH-EDIT-LAYOUT-M E1 to E15: Edit layout (C6CHAT-S-V2 k01's Edit layout, l1 and l3), drawn by the real coach
  * Community stack with every switch on ([R27]); the server is mocked at b#1272's CONTRACT (7325950774): GET
  * /community/cohorts rows carry parent_id and sort_order, and PATCH /community/workspaces/:id/layout takes { spaces: [{ id,
  * parent_id, sort_order }] } and answers every live space. Done goes through the real coachCommunityApi.saveLayout, so
@@ -467,5 +467,14 @@ describe('the rows, the foot and the sheet laid out as drawn (l1, l3)', () => {
     expect(view.getByTestId('move-sheet-title').props.children).toBe('Move Everyone');
     expect(handle).not.toHaveBeenCalled();
     expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('E15: on a narrow phone Move up and Move down take a second line rather than cut a word (l3 at 130%)', async () => {
+    serve();
+    const view = await openEdit();
+    await moveTo(view, 17);
+    // l3 at 130% draws "Move down" over two lines in its half; one line cut it to "Move do..." at 320 pt.
+    const label = (id: string, words: string) => within(view.getByTestId(id)).getByText(words).props.numberOfLines;
+    expect([label('move-sheet-up', 'Move up'), label('move-sheet-down', 'Move down')]).toEqual([2, 2]);
   });
 });
