@@ -20,12 +20,15 @@ export default function CoachSearchButton(): React.ReactElement | null {
   if (!featureFlags.communitySearch || !flags.community_search) return null;
   return (
     <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunitySearch')} accessibilityRole="button"
-      accessibilityLabel="Search" style={s.button} testID="coach-home-search">
+      accessibilityLabel="Search" containerStyle={s.hold} style={s.button} testID="coach-home-search">
       <Ionicons name="search-outline" size={24} color={fp.onDeep} />
     </HapticPressable>
   );
 }
 
 const s = StyleSheet.create({
+  // LO N2: the masthead row puts it after the name; marginLeft 'auto' holds it on the right while Home loads (the
+  // skeleton name does not flex). On the outer view, the row's flex child (HapticPressable wraps the Pressable).
+  hold: { marginLeft: 'auto' },
   button: { width: 48, height: 48, borderRadius: 12, backgroundColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
 });

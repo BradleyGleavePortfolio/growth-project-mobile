@@ -7,15 +7,18 @@
  * view=groups, version 2), the word marked in each message. A group with no rows is left out.
  *
  * Taps: a space opens its chat (its page with the space chat off, as the Home's rows); a message opens its space chat at
- * the message (a reply at its first message); a person opens the coach's DM with her (the row's ruling; with DMs off
- * the row is not a button). States: nothing under the field until a word is typed; the skeleton while it reads (no
- * spinner, spoken "Searching"); "No matches" when nothing matched; the failed words with Try again (an error tick when
- * the retry fails too), also when the community read failed. More messages load at the end of the list (the server's
- * cursor, none twice).
+ * the message's own row, a reply too (the space chat draws each reply as its own row; LS C1); a person opens the coach's
+ * DM with her (the row's ruling; with DMs off the row is not a button). States: nothing under the field until a word is
+ * typed; the skeleton while it reads (no spinner, spoken "Searching"); "No matches" when nothing matched; the failed
+ * words with Try again (an error tick when the retry fails too), also when the community read failed or answered with
+ * no community for this coach (LS C3: Try again then reads /community/me again). More messages load at the end of the
+ * list (the server's cursor, none twice).
  *
  * KT-2 (its REGISTRY row in memberContentAccess.test.tsx): the server leaves out blocks either way, bans, departures,
  * left spaces and deleted rows; a person I block drops from PEOPLE and MESSAGES at once, with no new read. KT-13: the
- * results are never saved to the phone (meta.persist false).
+ * results are never saved to the phone (meta.persist false). LS C2: the key has its own root, ['community',
+ * 'coachSearch', ...], never under Find's ['community', 'search'] (Find's helpers read every page under that root as
+ * Find's own shape).
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
@@ -137,7 +140,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     return () => clearTimeout(t);
   }, [input]);
   const search = useInfiniteQuery({
-    queryKey: ['community', 'search', 'coach', workspaceId ?? '∅', word],
+    queryKey: ['community', 'coachSearch', workspaceId, word],
     enabled: workspaceId !== null && word.length > 0,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => communitySearchApi.searchGroups(workspaceId as string, word, pageParam),
@@ -153,7 +156,14 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     else navigation.navigate('CoachCommunityCohortDetail', { cohortId, cohortName: name });
   };
   const retry = async () => {
-    const r = me.data ? await search.refetch() : await me.refetch();
+    if (workspaceId === null) {
+      // No community read yet, or one that answered with no community for this coach: read /community/me again (the
+      // search read waits on its workspace), and tick the error when it still has none.
+      const r = await me.refetch();
+      if (r.isError || !(r.data?.feature_flag_state === 'enabled' && r.data.workspace_id)) void HapticService.error();
+      return;
+    }
+    const r = await search.refetch();
     if (r.isError) void HapticService.error();
   };
   const more = () => {
@@ -207,7 +217,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     const { author } = message;
     const when = whenOf(message.createdAt);
     return (
-      <HapticPressable intent="light" onPress={() => openSpace(message.spaceId, message.spaceName, message.parentMessageId ?? message.id)}
+      <HapticPressable intent="light" onPress={() => openSpace(message.spaceId, message.spaceName, message.id)}
         accessibilityRole="button" testID={`coach-search-message-${message.id}`} style={[s.row, s.top]}
         accessibilityLabel={[author.name, author.isCoach ? 'Coach' : null, message.spaceName, when, message.text].filter(Boolean).join(', ')}>
         <Face name={author.name} coach={author.isCoach} />
@@ -225,6 +235,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
 
   let body: React.ReactNode = null;
   const meFailed = !me.data && me.isError;
+  const off = !!me.data && workspaceId === null; // /community/me answered with no community for this coach (LS C3)
   const reading = !meFailed && (me.isLoading || search.isLoading);
   if (word.length === 0) body = null;
   else if (reading) {
@@ -238,7 +249,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
         ))}
       </View>
     );
-  } else if (meFailed || (search.isError && !search.data)) {
+  } else if (meFailed || off || (search.isError && !search.data)) {
     body = (
       <View style={s.failed} testID="coach-search-error">
         <View style={s.failedTile}>
