@@ -63,7 +63,7 @@ export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refr
             <View key={c.id} style={s.space} testID={`coach-welcome-space-${c.id}`}>
               <HapticPressable intent="light" onPress={() => onOpen(c)} accessibilityRole="button"
                 accessibilityLabel={[c.name, isDefault ? 'Default space' : null, line].filter(Boolean).join(', ')}
-                containerStyle={s.openWrap} style={s.open} testID={`coach-welcome-open-${c.id}`}>
+                style={[s.open, { flex: 1 }]} testID={`coach-welcome-open-${c.id}`}>
                 <View style={s.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   {c.visibility === 'public' ? <Ionicons name="globe-outline" size={22} color={fp.forest} />
                     : c.kind === 'announcement' ? <Ionicons name="megaphone-outline" size={22} color={fp.forest} />
