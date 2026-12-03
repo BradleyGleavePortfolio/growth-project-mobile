@@ -1,0 +1,10 @@
+src/components/community/space-chat
+src/components/community/__tests__/spaceChatVoice.test.tsx
+src/components/community/__tests__/spaceChatVoiceStates.test.tsx
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
+src/navigation/__tests__/communitySpaceChatFlag.test.tsx
+src/components/messaging/__tests__
+src/api/__tests__/messagingV2Api.test.ts
+src/screens/coach/__tests__/CoachInboxV2.test.tsx
+src/screens/client/__tests__/MessagesInboxScreen
+src/screenshots/__tests__/screenshotClientHome.test.tsx
