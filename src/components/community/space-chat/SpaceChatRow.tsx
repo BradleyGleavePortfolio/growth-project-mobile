@@ -99,17 +99,29 @@ function MessageBody(p: SpaceChatRowProps & { folded: boolean }): React.ReactEle
   }
   const text = p.body ? <Text style={s.body} importantForAccessibility="no" accessibilityElementsHidden>{p.body}</Text> : null;
   if (p.image === undefined) return text;
-  // LS-938R2 B2: the photo at its own shape (kept between tall and wide), its caption under it.
-  const shape = p.image ? Math.min(2, Math.max(0.5, p.image.width / Math.max(1, p.image.height))) : 4 / 3;
   return (
     <>
-      <View style={[s.photo, { aspectRatio: shape }]} testID={`space-chat-photo-${p.id}`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        {p.image?.url ? (
-          <Image source={{ uri: p.image.url }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors testID={`space-chat-photo-image-${p.id}`} />
-        ) : <Ionicons name="image-outline" size={28} color={SMALL_GREY} />}
-      </View>
+      <SpacePhoto image={p.image} testID={`space-chat-photo-${p.id}`} imageTestID={`space-chat-photo-image-${p.id}`} />
       {text}
     </>
+  );
+}
+
+/**
+ * LS-938R2 B2: the photo at its own shape (kept between tall and wide); a link the server could not sign is the empty
+ * frame. Hidden from screen readers: the host says "Photo". COACH-MEAL-PHOTO-M (203-D8): shared with the coach's food
+ * review, which passes onError to re-read an expired link.
+ */
+export function SpacePhoto({ image, testID, imageTestID, onError }: {
+  image: { url: string | null; width: number; height: number } | null; testID: string; imageTestID: string; onError?: () => void;
+}): React.ReactElement {
+  const shape = image ? Math.min(2, Math.max(0.5, image.width / Math.max(1, image.height))) : 4 / 3;
+  return (
+    <View style={[s.photo, { aspectRatio: shape }]} testID={testID} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {image?.url ? (
+        <Image source={{ uri: image.url }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors testID={imageTestID} {...(onError ? { onError } : {})} />
+      ) : <Ionicons name="image-outline" size={28} color={SMALL_GREY} />}
+    </View>
   );
 }
 
