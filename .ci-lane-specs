@@ -1,0 +1,3 @@
+src/screens/community/__tests__/CELLayout.test.tsx
+src/screens/community/__tests__/coachLayout.test.ts
+src/__tests__/schemePanels994.test.tsx
