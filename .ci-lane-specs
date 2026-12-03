@@ -1,0 +1,12 @@
+src/components/community/__tests__/spaceLayers.test.ts
+src/components/community/__tests__/spaceTreeLayers.test.tsx
+src/components/community/__tests__/spaceTreeLeft.test.tsx
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx
+src/screens/community/__tests__/formerCoachHome.test.tsx
+src/screens/community/__tests__/FIXDFH1.firstRender.test.tsx
+src/screens/community/__tests__/LSDFH1.coldFirstRender.btest.test.tsx
+src/screens/community/__tests__/loDfh1.firstRender.btest.test.tsx
+src/screens/community/__tests__/leaveMuteSpace.test.tsx
+src/__tests__/lsObrSpaceDrawerWindowTop.btest.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/api/__tests__/communityApi.test.ts
