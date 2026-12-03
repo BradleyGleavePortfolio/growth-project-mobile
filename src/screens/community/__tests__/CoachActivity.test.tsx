@@ -75,6 +75,27 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
+// FIX-CCAM-1 (the race case only): the space chat's leaf also marks the space read the way CommunitySpaceChatScreen
+// does, through the real useSpaceChat markRead once its read cursor has answered.
+const mockChatReads = { on: false };
+function mockChatLeaf(label: string) {
+  const R = require('react');
+  const { Text: Label } = require('react-native');
+  const Marker = ({ cohortId, messageId }: { cohortId: string; messageId: string }) => {
+    const { useSpaceChat } = require('../../../components/community/space-chat/useSpaceChat');
+    const chat = useSpaceChat(cohortId, 'coach-sam', true, true);
+    const sent = R.useRef(false);
+    R.useEffect(() => {
+      if (sent.current || !chat.readCursor) return;
+      sent.current = true;
+      void chat.markRead(messageId);
+    }, [chat, messageId]);
+    return null;
+  };
+  return ({ route }: { route: { params: { cohortId: string; messageId?: string } } }) => R.createElement(R.Fragment, null,
+    R.createElement(Label, null, label),
+    mockChatReads.on && route.params.messageId ? R.createElement(Marker, { cohortId: route.params.cohortId, messageId: route.params.messageId }) : null);
+}
 // Every other page of the stack is a labelled leaf (read from the navigator's own import lines).
 {
   const fs = jest.requireActual('fs');
@@ -85,10 +106,11 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
     if (modulePath.endsWith('/CoachSpacesHomeScreen')) continue;
     const label = modulePath.split('/').pop() as string;
     const keep = modulePath.endsWith('/CoachCommunityInboxScreen') ? `../../../${modulePath}` : null;
+    const chat = modulePath.endsWith('/CommunitySpaceChatScreen');
     jest.doMock(`../../../${modulePath}`, () => ({
       ...(keep ? jest.requireActual(keep) : {}),
       __esModule: true,
-      default: () => require('react').createElement(require('react-native').Text, null, label),
+      default: chat ? mockChatLeaf(label) : () => require('react').createElement(require('react-native').Text, null, label),
     }));
   }
 }
@@ -191,6 +213,7 @@ beforeEach(() => {
   mockPost.mockReset();
   Object.values(mockHaptics).forEach((f) => f.mockReset());
   useBlockedUsersStore.setState({ blocked: [] });
+  mockChatReads.on = false;
 });
 
 describe('A1: the Home and Activity switch in the masthead (k01)', () => {
@@ -255,7 +278,8 @@ describe('A2: the count on the Activity segment', () => {
     http[ACTIVITY] = page([REPLY_MAYA], { unread_count: 140 });
     await act(async () => { await view.getByTestId('coach-home-list').props.refreshControl.props.onRefresh(); });
     await waitFor(() => expect(within(view.getByTestId('coach-home-tab-activity-count')).getByText('99+')).toBeTruthy());
-    expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity, 140 new');
+    // FIX-CCAM-1 (LO C3, ruling 7361380502): from 99 up the number is "99 or more" (the server caps its count at 99).
+    expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity, 99 or more new');
   });
 
   it('a failed Activity read leaves only the number out: the switch, the rows and the spaces stay', async () => {
@@ -546,5 +570,106 @@ describe('LS-B1 (LS-COACH-COMMUNITY-ACTIVITY-M-1): back from a row it opened, th
     await waitFor(() => expect(view.queryByTestId(`coach-activity-dot-${REPLY_MAYA.id}`)).toBeNull());
     expect(view.queryByTestId('coach-home-tab-activity-count')).toBeNull();
     expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity');
+  });
+});
+
+describe('FIX-CCAM-1 (a) (LS-B1, ruling 7361380502): the Home switch\'s number reads again on the way back too', () => {
+  it('a space opened from Home and read there takes its rows out of the number on the way back, with no pull', async () => {
+    let readInChat = false;
+    serve(base(() => page([{ ...MENTION_RILEY, unread: !readInChat }, { ...REPLY_MAYA, unread: !readInChat }, REPLY_NOAH])));
+    const view = await mount();
+    await ready(view);
+    await waitFor(() => expect(within(view.getByTestId('coach-home-tab-activity-count')).getByText('2')).toBeTruthy());
+    expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity, 2 new');
+    const reads = activityReads('all').length;
+    await act(async () => { fireEvent.press(view.getByTestId(`coach-home-space-${uuid(12)}`)); });
+    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: uuid(12) } }));
+    // Opening the page is not a read of the Activity: only coming back is.
+    expect(activityReads('all').length).toBe(reads);
+    readInChat = true;
+    await act(async () => { ref.goBack(); });
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome');
+    await waitFor(() => expect(view.queryByTestId('coach-home-tab-activity-count')).toBeNull());
+    expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity');
+    expect(activityReads('all').length).toBe(reads + 1);
+  });
+});
+
+describe('FIX-CCAM-1 (b) (LO C2, ruling 7361380502): Mark all as read shows while the number is above 0 or any loaded row is unread', () => {
+  it('only rows of a Mute-all space are unread (the server counts 0): no number, the dot, and Mark all as read reads them', async () => {
+    // b#1276: a space on Mute all keeps its rows unread but leaves them out of unread_count.
+    serve(base(page([MENTION_RILEY, REPLY_NOAH], { unread_count: 0 })));
+    mockPost.mockResolvedValue({ data: { unread_count: 0 }, headers: {} });
+    const view = await mount();
+    await openActivity(view);
+    expect(rowIds(view)).toEqual([MENTION_RILEY.id, REPLY_NOAH.id]);
+    expect(view.getByTestId(`coach-activity-dot-${MENTION_RILEY.id}`, { includeHiddenElements: true })).toBeTruthy();
+    expect(view.queryByTestId('coach-home-tab-activity-count')).toBeNull();
+    const mark = view.getByTestId('coach-activity-mark-all');
+    expect(within(mark).getByText('Mark all as read')).toBeTruthy();
+    http[ACTIVITY] = page([{ ...MENTION_RILEY, unread: false }, REPLY_NOAH], { unread_count: 0 });
+    await act(async () => { fireEvent.press(mark); });
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(mockPost.mock.calls[0][0]).toBe(READ_ALL);
+    await waitFor(() => expect(view.queryAllByTestId(/^coach-activity-dot-/, { includeHiddenElements: true })).toHaveLength(0));
+    expect(view.queryByTestId('coach-activity-mark-all')).toBeNull();
+  });
+
+  it('the number\'s read failed: on Replies with an unread row loaded, Mark all as read shows', async () => {
+    serve(base((c: Config) => (c?.params?.filter === 'replies' ? page([REPLY_MAYA, REPLY_NOAH], { filter: 'replies' }) : axiosErr(503))));
+    const view = await mount();
+    await ready(view);
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-tab-activity')); });
+    await waitFor(() => view.getByTestId('coach-activity-error'));
+    await act(async () => { fireEvent.press(view.getByTestId('coach-activity-chip-replies')); });
+    await waitFor(() => expect(rowIds(view)).toEqual([REPLY_MAYA.id, REPLY_NOAH.id]));
+    expect(view.queryByTestId('coach-home-tab-activity-count')).toBeNull();
+    expect(view.getByTestId('coach-activity-mark-all')).toBeTruthy();
+  });
+});
+
+describe('FIX-CCAM-1 (c) (LO C3, ruling 7361380502): the server caps its count at 99, so 99 is "99+"', () => {
+  it('99: the badge draws "99+" and reads "Activity, 99 or more new"; 98: "98" and "Activity, 98 new"', async () => {
+    serve(base(page([REPLY_MAYA], { unread_count: 99 })));
+    const view = await mount();
+    await ready(view);
+    await waitFor(() => expect(within(view.getByTestId('coach-home-tab-activity-count')).getByText('99+')).toBeTruthy());
+    expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity, 99 or more new');
+    http[ACTIVITY] = page([REPLY_MAYA], { unread_count: 98 });
+    await act(async () => { await view.getByTestId('coach-home-list').props.refreshControl.props.onRefresh(); });
+    await waitFor(() => expect(within(view.getByTestId('coach-home-tab-activity-count')).getByText('98')).toBeTruthy());
+    expect(view.getByTestId('coach-home-tab-activity').props.accessibilityLabel).toBe('Activity, 98 new');
+  });
+});
+
+describe('FIX-CCAM-1 race: Back while the space chat\'s read mark is still on its way', () => {
+  it('the focus re-read answers before the server takes the read; the read mark settling reads the Activity again', async () => {
+    const CHAT = uuid(12);
+    let readInChat = false;
+    serve(base(() => page([{ ...REPLY_MAYA, unread: !readInChat }, REPLY_NOAH]), {
+      [`/community/cohorts/${CHAT}/messages`]: { messages: [], next_before: null },
+      [`/community/cohorts/${CHAT}/read`]: { last_read_at: null, last_read_message_id: null },
+    }));
+    let land: () => void = () => undefined;
+    mockPost.mockImplementation((url: string) => (url === `/community/cohorts/${CHAT}/read`
+      ? new Promise((r) => { land = () => { readInChat = true; r({ data: {}, headers: {} }); }; })
+      : Promise.resolve({ data: {}, headers: {} })));
+    mockChatReads.on = true;
+    const view = await mount();
+    await openActivity(view);
+    await act(async () => { fireEvent.press(view.getByTestId(`coach-activity-row-${REPLY_MAYA.id}`)); });
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith(`/community/cohorts/${CHAT}/read`, { message_id: REPLY_MAYA.id }));
+    const before = activityReads('all').length;
+    await act(async () => { ref.goBack(); });
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome');
+    // The page reads again on focus and that read answers first: the server has not taken the read, so the dot stays.
+    await waitFor(() => expect(activityReads('all').length).toBeGreaterThan(before));
+    await waitFor(() => expect(qc.isFetching({ queryKey: ['community', 'activity'] })).toBe(0));
+    expect(view.getByTestId(`coach-activity-dot-${REPLY_MAYA.id}`, { includeHiddenElements: true })).toBeTruthy();
+    const afterFocus = activityReads('all').length;
+    await act(async () => { land(); });
+    await waitFor(() => expect(view.queryByTestId(`coach-activity-dot-${REPLY_MAYA.id}`, { includeHiddenElements: true })).toBeNull());
+    expect(activityReads('all').length).toBeGreaterThan(afterFocus);
+    expect(view.queryByTestId('coach-home-tab-activity-count')).toBeNull();
   });
 });
