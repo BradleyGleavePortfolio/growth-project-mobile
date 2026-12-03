@@ -191,6 +191,8 @@ async function openEdit(): Promise<View> {
   await waitFor(() => expect(view.getByTestId('coach-home-edit-layout')).toBeTruthy());
   await press(view, 'coach-home-edit-layout');
   await waitFor(() => expect(view.getAllByTestId(/^edit-layout-row-/).length).toBe(ORDER.length));
+  // The Home's Edit layout button has its own light tap (softImpact): each case counts from the open page.
+  Object.values(mockHaptics).forEach((f) => f.mockClear());
   return view;
 }
 const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
