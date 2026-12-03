@@ -115,15 +115,18 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
     </View>
   );
 
+  // Side by side each button takes half the line; stacked, each the full width (a flex: 1 wrapper in a column would
+  // collapse to no height).
+  const half = stack ? undefined : s.fill;
   const footer = (
     <View style={[s.foot, stack && s.footStack]}>
       <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityNewSpace', { kind: 'section' })} accessibilityRole="button"
-        accessibilityLabel="New section" style={s.footButton} testID="edit-layout-new-section">
+        accessibilityLabel="New section" containerStyle={half} style={s.footButton} testID="edit-layout-new-section">
         <Ionicons name="layers-outline" size={22} color={fp.forest} />
         <Text style={s.footText}>New section</Text>
       </HapticPressable>
       <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityNewSpace')} accessibilityRole="button"
-        accessibilityLabel="New space" style={s.footButton} testID="edit-layout-new-space">
+        accessibilityLabel="New space" containerStyle={half} style={s.footButton} testID="edit-layout-new-space">
         <Ionicons name="add" size={24} color={fp.forest} />
         <Text style={s.footText}>New space</Text>
       </HapticPressable>
@@ -161,7 +164,7 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
       const shut = folded.has(c.id);
       const what = isSection(c) ? (
         <HapticPressable intent="light" onPress={() => fold(c.id)} accessibilityRole="button" accessibilityLabel={label}
-          accessibilityState={{ expanded: !shut }} style={[s.what, left]} testID={`edit-layout-section-${c.id}`}>
+          accessibilityState={{ expanded: !shut }} containerStyle={s.fill} style={[s.what, left]} testID={`edit-layout-section-${c.id}`}>
           <View style={s.icon}><Ionicons name={shut ? 'chevron-forward' : 'chevron-down'} size={16} color={fp.forest} /></View>
           <View style={s.words}>
             <Text style={s.sectionName}>{c.name}</Text>
@@ -241,6 +244,8 @@ const s = StyleSheet.create({
   doneText: { fontFamily: 'Inter_600SemiBold', fontSize: 18, color: fp.forest },
   off: { opacity: 0.4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
+  // HapticPressable lays its style out inside an animated wrapper; containerStyle gives the wrapper the row's room.
+  fill: { flex: 1 },
   what: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   icon: { width: 24, alignItems: 'center' },
   words: { flex: 1, gap: 4, alignItems: 'flex-start' },
@@ -256,7 +261,7 @@ const s = StyleSheet.create({
   },
   footStack: { flexDirection: 'column' },
   footButton: {
-    flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 14,
+    minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 14,
     borderWidth: 1.5, borderColor: fp.forest, paddingHorizontal: 12, paddingVertical: 8,
   },
   footText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest, flexShrink: 1, textAlign: 'center' },

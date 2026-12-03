@@ -9,7 +9,7 @@
  * bottom inset only (screenAreaCensus.test.ts lists Modals that read a top).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, Text, View, findNodeHandle } from 'react-native';
+import { AccessibilityInfo, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, findNodeHandle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
@@ -41,6 +41,8 @@ export default function CoachMoveSheet({ space, now, targets, canUp, canDown, on
   const [picked, setPicked] = useState<string | null>(now);
   const title = useRef<Text>(null);
   useEffect(() => {
+    // react-native-web throws from findNodeHandle (importJourneyUI.tsx); the web preview does not move focus.
+    if (Platform.OS === 'web') return;
     const tag = title.current && findNodeHandle(title.current);
     if (tag) AccessibilityInfo.setAccessibilityFocus(tag);
   }, []);
@@ -64,7 +66,7 @@ export default function CoachMoveSheet({ space, now, targets, canUp, canDown, on
   };
   const step = (label: string, icon: Arrow, enabled: boolean, onPress: () => void, testID: string) => (
     <HapticPressable intent="light" accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !enabled }}
-      disabled={!enabled} onPress={() => { void HapticService.selection(); onPress(); }} style={[s.step, !enabled && s.off]} testID={testID}>
+      disabled={!enabled} onPress={() => { void HapticService.selection(); onPress(); }} containerStyle={s.half} style={[s.step, !enabled && s.off]} testID={testID}>
       <Ionicons name={icon} size={20} color={fp.forest} />
       <Text style={s.stepText} numberOfLines={1}>{label}</Text>
     </HapticPressable>
@@ -114,7 +116,9 @@ const s = StyleSheet.create({
   radioOn: { borderColor: fp.forest },
   dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: fp.forest },
   steps: { flexDirection: 'row', gap: 12 },
-  step: { flex: 1, minHeight: layout.touchMin + 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, borderWidth: 1.5, borderColor: fp.forest, paddingHorizontal: 8 },
+  // HapticPressable's wrapper takes the half (containerStyle); the button fills it.
+  half: { flex: 1 },
+  step: { minHeight: layout.touchMin + 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, borderWidth: 1.5, borderColor: fp.forest, paddingHorizontal: 8 },
   off: { opacity: 0.4 },
   stepText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest, flexShrink: 1 },
   // l3 draws the line on sage; a panel is the scheme's one cream card (203-D40, schemePanels994.test.tsx).
