@@ -300,7 +300,10 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
-  'src/screens/client/train/MissedDayCard.tsx': [['scheduled_for: moveTo', "Move's save: moveTo is a calendar day from moveDayFor (missedDay.ts, listed above), counted by assignmentDay"]],
+  'src/screens/client/train/MissedDayCard.tsx': [
+    ['scheduled_for: moveTo', "Move's save: moveTo is a calendar day from moveDayFor (missedDay.ts, listed above), counted by assignmentDay"],
+    ['scheduled_for: k.to', "a Move held until the week read shows it (FIX-MDC-1): k.to is the day that save sent, read back by assignmentDay"],
+  ],
   'src/screens/client/calendar/CalendarWeekScreen.tsx': [["row.date.slice(0, 10) === day", 'a check-in day, not a workout'], ['styles.date', 'a style name'], ['date: { ...typography.h3', 'a style name']],
   'src/screens/client/progress/progressV2.ts': [['dayX(l.date)', 'weigh-in days'], ['log.date === today', 'a weigh-in day'], ['dayX(log.date)', 'a weigh-in day'], ['monthDay(log.date)', 'a weigh-in day']],
   'src/screens/client/progress/weekReview.ts': [['inWeek(d.date, week)', 'a food day'], ['inWeek(c.date, week)', 'a check-in day'], ['r.date <= week.end', 'a weigh-in day'], ['c.date.slice(0, 10) === day', 'a check-in day'], ['foodDays.map((d) => d.date.slice(0, 10))', 'food days'], ['inWeek(w.date, week)', 'a weigh-in day']],
