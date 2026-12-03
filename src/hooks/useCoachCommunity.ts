@@ -23,6 +23,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
+import { useCommunityMe } from './useCommunity';
 import {
   coachCommunityApi,
   CoachCommunityApiError,
@@ -450,13 +451,17 @@ export function useUpdateCohortAccess(
 /**
  * COACH-SPACE-ACCESS-M: the total line's number for the picked packages (the ids sorted, so a set is one read). None
  * picked reads nothing. While a new set is read the last number stays (placeholder); a failed read gives no number.
+ * The route names the coach's workspace: the one /community/me already holds for Spaces Home (same query, no new
+ * read); until it is known, or with the community switched off, nothing is read and there is no number.
  */
 export function usePackageReach(packageIds: readonly string[]): UseQueryResult<number> {
   const ids = [...packageIds].sort();
+  const me = useCommunityMe();
+  const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
   return useQuery({
-    queryKey: [...coachCommunityKeys.all, 'reach', ids.join(',')],
-    queryFn: () => coachCommunityApi.getPackageReach(ids),
-    enabled: ids.length > 0,
+    queryKey: [...coachCommunityKeys.all, 'reach', workspaceId, ids.join(',')],
+    queryFn: () => coachCommunityApi.getPackageReach(workspaceId as string, ids),
+    enabled: workspaceId !== null && ids.length > 0,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });

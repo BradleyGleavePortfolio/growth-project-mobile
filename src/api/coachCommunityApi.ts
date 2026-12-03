@@ -589,10 +589,13 @@ const CohortAdminWireSchema = z
 
 /**
  * COACH-SPACE-ACCESS-M: how many different clients of this coach a set of his packages opens a space to, counted by
- * the access rule's package part (COMMUNITY-PACKAGE-REACH-BE). The route and shape follow that row's CONTRACT.
+ * the access rule's package part. COMMUNITY-PACKAGE-REACH-BE's CONTRACT (b#1277, comment 7360510188): GET
+ * /community/workspaces/:workspaceId/package-reach?package_ids=<id>,<id> (the coach's own workspace), 200
+ * { client_count } and nothing else; 400 community.cohort.invalid_packages when an id is not one of his live packages.
  */
-export const PACKAGE_REACH_PATH = '/community/package-reach';
-const PackageReachWireSchema = z.object({ count: z.number().int().nonnegative() }).passthrough();
+export const packageReachPath = (workspaceId: string): string =>
+  `/community/workspaces/${workspaceId}/package-reach`;
+const PackageReachWireSchema = z.object({ client_count: z.number().int().nonnegative() }).passthrough();
 
 /** GET /community/me, the field used here: src/community/dto/community-me.dto.ts:27. */
 const MeWorkspaceWireSchema = z
@@ -945,12 +948,12 @@ export const coachCommunityApi = {
     ).then((r) => toCohort(r.cohort));
   },
 
-  /** COACH-SPACE-ACCESS-M: the total line's number for these packages (PACKAGE_REACH_PATH). */
-  async getPackageReach(packageIds: readonly string[]): Promise<number> {
+  /** COACH-SPACE-ACCESS-M: the total line's number for these packages in the coach's workspace (packageReachPath). */
+  async getPackageReach(workspaceId: string, packageIds: readonly string[]): Promise<number> {
     const r = await call(PackageReachWireSchema, () =>
-      api.get<unknown>(PACKAGE_REACH_PATH, { params: { package_ids: packageIds.join(',') } }),
+      api.get<unknown>(packageReachPath(workspaceId), { params: { package_ids: packageIds.join(',') } }),
     );
-    return r.count;
+    return r.client_count;
   },
 
   /** GET /community/moderation/flagged — the flagged-content review queue. */
