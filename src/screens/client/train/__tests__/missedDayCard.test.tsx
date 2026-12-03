@@ -281,6 +281,18 @@ describe('MISSED-DAY-CARD-M: every save holds until the week read shows it', () 
     expect(view.getByText('Move to Thursday')).toBeTruthy();
   });
 
+  it('a save the read already shows when its answer comes back is dropped at once: when the coach sets Tuesday back, its card returns', async () => {
+    const pending = deferred();
+    mockUpdate.mockReturnValueOnce(pending.promise);
+    const view = await head(two);
+    await fireEvent.press(view.getByText('Move to Thursday'));
+    await read(view, [mon, day('tue', '2026-11-26', 'Pull day'), wed, fri]); // a read lands before the save's answer, already showing it
+    await act(async () => { pending.resolve({ data: {} }); });
+    expect(view.getByText('Monday · Upper body')).toBeTruthy();
+    await read(view, [mon, tue, wed, fri]); // the coach sets it back to Tuesday
+    expect(view.getByText('Tuesday · Pull day')).toBeTruthy();
+  });
+
   it("a newer change in the read wins over a save: the coach put Tuesday on Saturday, so Monday's Move offers Thursday", async () => {
     mockUpdate.mockResolvedValueOnce({ data: {} });
     const view = await moveTuesday();
