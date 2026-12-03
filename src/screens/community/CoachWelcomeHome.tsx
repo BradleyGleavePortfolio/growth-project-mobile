@@ -90,7 +90,6 @@ export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refr
           );
         })}
         <View style={s.rows}>{rows}</View>
-      </ScrollView>
       <View style={s.footer} testID="coach-welcome-footer">
         {featureFlags.communitySpaceChat && announcements ? (
           <PrimaryButton label="Write a welcome announcement" wrap testID="coach-welcome-write"
@@ -102,6 +101,7 @@ export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refr
           <Text style={s.newSpaceText}>New space</Text>
         </HapticPressable>
       </View>
+      </ScrollView>
     </View>
   );
 }
