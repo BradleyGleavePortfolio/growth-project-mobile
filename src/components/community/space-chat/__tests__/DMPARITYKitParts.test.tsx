@@ -24,8 +24,10 @@ jest.mock('../../../HapticPressable', () => {
   const { Pressable } = jest.requireActual('react-native');
   return {
     __esModule: true,
-    default: ({ children, onPress, testID, accessibilityLabel }: { children?: React.ReactNode; onPress?: () => void; testID?: string; accessibilityLabel?: string }) =>
-      ReactActual.createElement(Pressable, { onPress, testID, accessibilityLabel }, children),
+    default: ({ children, onPress, testID, accessibilityLabel, accessibilityState, disabled }: {
+      children?: React.ReactNode; onPress?: () => void; testID?: string; accessibilityLabel?: string;
+      accessibilityState?: { disabled?: boolean }; disabled?: boolean;
+    }) => ReactActual.createElement(Pressable, { onPress, testID, accessibilityLabel, accessibilityState, disabled }, children),
   };
 });
 const mockDrafts: Record<string, string> = {};

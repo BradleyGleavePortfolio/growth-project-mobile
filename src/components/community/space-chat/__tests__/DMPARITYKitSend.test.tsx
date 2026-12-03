@@ -63,7 +63,7 @@ const transport = () => ({
   createPhoto: jest.fn(async () => ({ id: 'srv-photo' })),
 }) satisfies ChatTransport;
 let offs: (() => void)[] = [];
-const register = (prefix: 'dm' | 'cc', t: ChatTransport) => { offs.push(registerChatTransport(prefix, t)); return t; };
+const register = <T extends ChatTransport>(prefix: 'dm' | 'cc', t: T): T => { offs.push(registerChatTransport(prefix, t)); return t; };
 
 let alert: jest.SpyInstance;
 beforeEach(() => {
