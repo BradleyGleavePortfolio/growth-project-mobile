@@ -31,8 +31,15 @@ afterEach(() => {
 
 describe('B-IOSREV-1: iOS camera and photo-library purpose strings', () => {
   test.each([
-    ['NSCameraUsageDescription', /camera only when you choose to take a photo/],
-    ['NSPhotoLibraryUsageDescription', /photo library only when you choose a photo/],
+    // DM-PARITY-STORE-STRINGS-M (owner 203-D79 op 1): each line names both uses, to its end; "a chat", not "a support chat".
+    [
+      'NSCameraUsageDescription',
+      /camera only when you choose to take a photo: a photo of a meal to keep with your food log, or a photo to send in a chat\.$/,
+    ],
+    [
+      'NSPhotoLibraryUsageDescription',
+      /photo library only when you choose a photo: a photo of a meal to keep with your food log, or a photo to send in a chat\.$/,
+    ],
     ['NSPhotoLibraryAddUsageDescription', /only when you choose Save Image/],
   ])('%s is present and names its purpose', (key, purpose) => {
     const text = app.ios.infoPlist[key];
