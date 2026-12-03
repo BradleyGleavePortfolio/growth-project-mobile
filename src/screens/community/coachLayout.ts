@@ -124,15 +124,30 @@ export function moveTargets(rows: readonly TreeRow[], id: string): TreeRow[] {
   );
 }
 
+/** Whether `ids` is `was` with some spaces taken out and the rest in the same order. */
+function keptOrder(ids: readonly string[], was: readonly string[]): boolean {
+  let at = 0;
+  for (const id of ids) {
+    while (at < was.length && was[at] !== id) at += 1;
+    if (at === was.length) return false;
+    at += 1;
+  }
+  return true;
+}
+
 /**
- * What Done sends: every space whose section or place differs from the server's, each place renumbered 0, 1, 2 within
- * its section. A space not sent keeps its section and order (the CONTRACT), and an unchanged one already holds its new
- * number, so the server ends with exactly the draft. Nothing moved: nothing to send.
+ * What Done sends. The server numbers spaces across the whole community (b#1272 adds a new one after the highest), so
+ * a section's numbers rise but are not 0, 1, 2. A section that kept its spaces in their order (or only lost some) sends
+ * nothing: a space not sent keeps its section and number (the CONTRACT). In a section that changed, each space is
+ * numbered 0, 1, 2 by its place and sent unless it already holds that section and number, so the server ends with
+ * exactly the draft. Nothing moved: nothing to send.
  */
 export function layoutChanges(list: readonly CoachCohort[], draft: LayoutDraft): LayoutRow[] {
   const byId = new Map(saved(list).map((c) => [c.id, c]));
+  const server = draftOf(list);
   const out: LayoutRow[] = [];
   for (const [parent, ids] of draft) {
+    if (keptOrder(ids, server.get(parent) ?? [])) continue;
     ids.forEach((id, i) => {
       const c = byId.get(id);
       if (c && ((c.parent_id ?? null) !== parent || c.sort_order !== i)) out.push({ id, parent_id: parent, sort_order: i });
