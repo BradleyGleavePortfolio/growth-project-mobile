@@ -178,12 +178,15 @@ describe('MISSED-DAY-CARD-M: the three buttons', () => {
     expect(mockUpdate).toHaveBeenCalledWith('mon', { skip: true });
   });
 
-  it('after a save, the next missed day this week takes the card once the week is read again', async () => {
+  it('after a save, the next missed day this week takes the card at once, before the week is read again, and keeps it after the read', async () => {
     const tue = day('tue', '2026-11-24', 'Pull day');
     mockUpdate.mockResolvedValueOnce({ data: { id: 'tue' } });
     const view = await head([mon, tue, wed]);
     await fireEvent.press(view.getByText('Leave it'));
     await waitFor(() => expect(view.queryByText('Tuesday · Pull day')).toBeNull());
+    // Before the read: Monday's card, and Tuesday (left where it was) does not take Thursday.
+    expect(view.getByText('Monday · Upper body')).toBeTruthy();
+    expect(view.getByText('Move to Thursday')).toBeTruthy();
     await view.rerender(
       <QueryClientProvider client={client}>
         <TrainHead on rows={[mon, day('tue', '2026-11-24', 'Pull day', { skipped_at: '2026-11-25T09:00:00.000Z' }), wed]} today={WED} state="ready">
@@ -191,7 +194,10 @@ describe('MISSED-DAY-CARD-M: the three buttons', () => {
         </TrainHead>
       </QueryClientProvider>,
     );
+    // After the read: the same card.
     expect(view.getByText('Monday · Upper body')).toBeTruthy();
+    expect(view.getByText('Move to Thursday')).toBeTruthy();
+    expect(view.queryByText('Tuesday · Pull day')).toBeNull();
   });
 
   it('takes one tap at a time: while a save runs the buttons are busy and a second tap sends nothing', async () => {
@@ -204,6 +210,91 @@ describe('MISSED-DAY-CARD-M: the three buttons', () => {
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     expect(view.getByRole('button', { name: 'Leave it' }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
     await act(async () => { pending.resolve({ data: {} }); });
+  });
+});
+
+/**
+ * FIX-MDC-1 (LO C1 = LS C1, OPERATOR RULING 7365482316): two missed days this week, Monday and Tuesday; today Wednesday
+ * with its own workout; Friday taken. Every save holds until the week read shows it, so the card never works from
+ * the week as it was before a save: Move never offers a day a save just filled, and a day a save moved never comes back.
+ */
+describe('MISSED-DAY-CARD-M: every save holds until the week read shows it', () => {
+  const tue = day('tue', '2026-11-24', 'Pull day');
+  const two = [mon, tue, wed, fri];
+  // The week as Train reads it again. A read that fails keeps the rows Train had and stays ready
+  // (WorkoutScreen's trainState is 'failed' only with no rows), so the card is drawn again from the same rows.
+  const read = (view: Awaited<ReturnType<typeof head>>, rows: TrainWorkout[]) => view.rerender(
+    <QueryClientProvider client={client}>
+      <TrainHead on rows={rows} today={WED} state="ready"><Text>Workouts</Text></TrainHead>
+    </QueryClientProvider>,
+  );
+  const moveTuesday = async () => {
+    const view = await head(two);
+    expect(view.getByText('Tuesday · Pull day')).toBeTruthy();
+    await fireEvent.press(view.getByText('Move to Thursday'));
+    expect(await view.findByText('Monday · Upper body')).toBeTruthy();
+    return view;
+  };
+
+  it("P1: after Tuesday moves to Thursday, Monday's card offers the next free day (Saturday), not Thursday, and a tap sends that day", async () => {
+    mockUpdate.mockResolvedValueOnce({ data: {} }).mockResolvedValueOnce({ data: {} });
+    const view = await moveTuesday();
+    expect(view.queryByText('Move to Thursday')).toBeNull();
+    await fireEvent.press(view.getByText('Move to Saturday'));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
+    expect(mockUpdate.mock.calls).toEqual([['tue', { scheduled_for: '2026-11-26' }], ['mon', { scheduled_for: '2026-11-28' }]]);
+  });
+
+  it("P2: after Tuesday moves and Monday is left before the read, Tuesday's card stays hidden", async () => {
+    mockUpdate.mockResolvedValueOnce({ data: {} }).mockResolvedValueOnce({ data: {} });
+    const view = await moveTuesday();
+    await fireEvent.press(view.getByText('Leave it'));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(view.queryByText('Monday · Upper body')).toBeNull());
+    expect(view.queryByText('Tuesday · Pull day')).toBeNull();
+    expect(view.queryByTestId('missed-day-card')).toBeNull();
+    expect(mockUpdate.mock.calls).toEqual([['tue', { scheduled_for: '2026-11-26' }], ['mon', { skip: true }]]);
+  });
+
+  it('P3: a week read that fails after the saves keeps both saves applied', async () => {
+    mockUpdate.mockResolvedValueOnce({ data: {} }).mockResolvedValueOnce({ data: {} });
+    const view = await moveTuesday();
+    await read(view, [...two]); // the read fails: the same rows again
+    expect(view.getByText('Monday · Upper body')).toBeTruthy();
+    expect(view.queryByText('Move to Thursday')).toBeNull();
+    expect(view.getByText('Move to Saturday')).toBeTruthy();
+    await fireEvent.press(view.getByText('Leave it'));
+    await waitFor(() => expect(view.queryByTestId('missed-day-card')).toBeNull());
+    await read(view, [...two]); // fails again
+    expect(view.queryByTestId('missed-day-card')).toBeNull();
+    expect(view.queryByText('Tuesday · Pull day')).toBeNull();
+  });
+
+  it('once the read shows a save, the read wins again: when the coach later sets Tuesday back, its card returns', async () => {
+    mockUpdate.mockResolvedValueOnce({ data: {} });
+    const view = await moveTuesday();
+    await read(view, [mon, day('tue', '2026-11-26', 'Pull day'), wed, fri]); // the read shows Tuesday on Thursday
+    expect(view.getByText('Monday · Upper body')).toBeTruthy();
+    expect(view.getByText('Move to Saturday')).toBeTruthy();
+    await read(view, [mon, tue, wed, fri]); // the coach sets it back to Tuesday
+    expect(view.getByText('Tuesday · Pull day')).toBeTruthy();
+    expect(view.getByText('Move to Thursday')).toBeTruthy();
+  });
+
+  it("a newer change in the read wins over a save: the coach put Tuesday on Saturday, so Monday's Move offers Thursday", async () => {
+    mockUpdate.mockResolvedValueOnce({ data: {} });
+    const view = await moveTuesday();
+    await read(view, [mon, day('tue', '2026-11-28', 'Pull day'), wed, fri]);
+    expect(view.getByText('Monday · Upper body')).toBeTruthy();
+    expect(view.getByText('Move to Thursday')).toBeTruthy();
+  });
+
+  it("a day already done or left elsewhere (409) holds as left, not as the move she asked for: Monday's Move still offers Thursday", async () => {
+    mockUpdate.mockRejectedValueOnce({ response: { status: 409, data: {} }, isAxiosError: true });
+    const view = await moveTuesday();
+    expect(view.queryByText(/^That did not save\./)).toBeNull();
+    expect(view.getByText('Move to Thursday')).toBeTruthy();
+    expect(client.invalidateQueries).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['assignments'] }));
   });
 });
 
