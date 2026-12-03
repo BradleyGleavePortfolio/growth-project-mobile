@@ -60,7 +60,7 @@ const TAGS: Record<string, Tag> = {
   package: { label: 'Package', icon: 'cube-outline', tone: 'pale' },
   public: { label: 'Public', icon: 'globe-outline', tone: 'deep' },
 };
-const tagOf = (c: CoachCohort): Tag | null => (c.visibility ? TAGS[c.visibility] ?? null : null);
+export const tagOf = (c: CoachCohort): Tag | null => (c.visibility ? TAGS[c.visibility] ?? null : null);
 const FRESH_MS = 2000;
 
 function Row({ icon, title, sub, subGreen, count, chevron, line, onPress, label, testID }: {
@@ -83,7 +83,7 @@ function Row({ icon, title, sub, subGreen, count, chevron, line, onPress, label,
   );
 }
 
-function SpaceTag({ tag }: { tag: Tag }): React.ReactElement {
+export function SpaceTag({ tag }: { tag: Tag }): React.ReactElement {
   const deep = tag.tone === 'deep';
   return (
     <View style={[s.tag, s[tag.tone]]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="coach-home-tag">
@@ -200,11 +200,19 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
           </View>
         ) : (
           <>
-            <HapticPressable intent="light" onPress={() => { void HapticService.selection(); setOpen(!open); }} accessibilityRole="button"
-              accessibilityLabel="Spaces" accessibilityState={{ expanded: open }} style={s.header} testID="coach-home-spaces">
-              <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={16} color={fp.forest} />
-              <Text style={s.headText}>Spaces</Text>
-            </HapticPressable>
+            <View style={s.spacesBar}>
+              <HapticPressable intent="light" onPress={() => { void HapticService.selection(); setOpen(!open); }} accessibilityRole="button"
+                accessibilityLabel="Spaces" accessibilityState={{ expanded: open }} style={[s.header, s.spacesHead]} testID="coach-home-spaces">
+                <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={16} color={fp.forest} />
+                <Text style={s.headText}>Spaces</Text>
+              </HapticPressable>
+              {/* COACH-EDIT-LAYOUT-M (k01): Edit layout opens l1. */}
+              <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityEditLayout')} accessibilityRole="button"
+                accessibilityLabel="Edit layout" style={s.editLayout} testID="coach-home-edit-layout">
+                <Ionicons name="layers-outline" size={22} color={fp.forest} />
+                <Text style={s.editLayoutText} numberOfLines={1}>Edit layout</Text>
+              </HapticPressable>
+            </View>
             {open ? visibleRows(tree, folded).map((r) => {
               const c = r.cohort;
               const tag = showsTag(r) ? tagOf(c) : null;
@@ -295,6 +303,11 @@ const s = StyleSheet.create({
   subGreen: { color: fp.brand400 },
   header: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, marginTop: 8 },
   headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: fp.forest },
+  // COACH-EDIT-LAYOUT-M: SPACES and k01's Edit layout share one line, Edit layout at its end.
+  spacesBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  spacesHead: { marginTop: 0, flexShrink: 1 },
+  editLayout: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
+  editLayoutText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest },
   // A section's header: SPACES's look, a row's height (k01), the fresh edge's room, its tag at the end in line with a space's.
   section: { minHeight: 48, marginTop: 4, paddingRight: 14, borderLeftWidth: 4, borderLeftColor: 'transparent' },
   sectionName: { flex: 1 },

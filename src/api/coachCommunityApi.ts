@@ -722,6 +722,27 @@ function isInboxNotCoach(err: unknown): boolean {
   return data?.code === INBOX_NOT_COACH_CODE;
 }
 
+/**
+ * COACH-EDIT-LAYOUT-M: one space's place in PATCH /community/workspaces/:id/layout (b#1272 CONTRACT 7325950774):
+ * exactly these three keys (the server refuses any other), parent_id always present (null: the top level).
+ */
+export type LayoutRow = { id: string; parent_id: string | null; sort_order: number };
+/** The 200: every live space after the save, by sort_order. */
+const LayoutWireSchema = z
+  .object({
+    spaces: z.array(
+      z
+        .object({
+          id: z.string().uuid(),
+          parent_id: z.string().uuid().nullable(),
+          sort_order: z.number().int(),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+export type LayoutSaved = z.infer<typeof LayoutWireSchema>['spaces'];
+
 export const coachCommunityApi = {
   /**
    * The coach landing counts, built on the phone (the server has no dashboard
@@ -979,6 +1000,23 @@ export const coachCommunityApi = {
         idempotentHeaders(),
       ),
     ).then((r) => ({ memberNotice: r.member_notice ?? null }));
+  },
+
+  /**
+   * COACH-EDIT-LAYOUT-M: PATCH /community/workspaces/:workspaceId/layout (b#1272 CONTRACT 7325950774), Edit layout's
+   * Done: the spaces whose section or order changed, in one call (1 to 200 rows). The coach or owner only (a client
+   * gets 403 community.cohort.not_coach); 400 community.layout.unknown_space, invalid_parent or too_deep when the
+   * layout changed elsewhere. A move keeps each space's visibility (server rule). The caller passes the workspace id
+   * of GET /community/me (createCohort's source), so a save reads nothing else. Idempotent (R19).
+   */
+  saveLayout(workspaceId: string, spaces: LayoutRow[]): Promise<LayoutSaved> {
+    return call(LayoutWireSchema, () =>
+      api.patch<unknown>(
+        `/community/workspaces/${workspaceId}/layout`,
+        { spaces: spaces.map(({ id, parent_id, sort_order }) => ({ id, parent_id, sort_order })) },
+        idempotentHeaders(),
+      ),
+    ).then((r) => r.spaces);
   },
 };
 

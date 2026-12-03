@@ -86,7 +86,7 @@ function Option({ icon, title, line, on, role, chevron, onPress, testID }: {
   );
 }
 
-export default function CoachNewSpaceScreen(): React.ReactElement {
+export default function CoachNewSpaceScreen({ route }: { route?: { params?: { kind?: 'section' } } }): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
   const create = useCreateCohort();
   const cohorts = useCoachCohorts();
@@ -125,6 +125,9 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
       void HapticService.error();
     }
   };
+  // COACH-EDIT-LAYOUT-M: Edit layout's New section opens this page with Section picked, before the first paint.
+  const asked = route?.params?.kind;
+  React.useLayoutEffect(() => { if (asked === 'section') setKind('section'); }, [asked]);
   const openPackages = () => {
     setStep('packages');
     if (packages.state === 'idle' || packages.state === 'failed') void loadPackages();

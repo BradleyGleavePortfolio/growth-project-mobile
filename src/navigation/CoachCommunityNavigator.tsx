@@ -40,6 +40,7 @@ import CommunitySpaceChatScreen from '../screens/community/CommunitySpaceChatScr
 import CoachCommunityPostDetailScreen from '../screens/community/CoachCommunityPostDetailScreen';
 import CoachCommunityModerationScreen from '../screens/community/CoachCommunityModerationScreen';
 import CoachCommunityEventsScreen from '../screens/community/CoachCommunityEventsScreen';
+import CoachEditLayoutScreen from '../screens/community/CoachEditLayoutScreen';
 import CommunityWearablePromptsScreen from '../screens/community/CommunityWearablePromptsScreen';
 import CommunityVoiceNoteDetail from '../screens/community/CommunityVoiceNoteDetail';
 import CoachDmListScreen from '../screens/community/coach-dm/CoachDmListScreen';
@@ -180,6 +181,8 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
           options={{ headerShown: false }}
         />
       ) : null}
+      {/* COACH-EDIT-LAYOUT-M: Edit layout, opened from the S v2 Home's SPACES line; the page draws its own bar. */}
+      {spacesHome ? <CoachCommunityStack.Screen name="CoachCommunityEditLayout" component={CoachEditLayoutScreen} options={{ headerShown: false }} /> : null}
       {/* VOICE-INBOX: a voice row in the inbox opens its note here. FR-865R4 (Sol R3 B7): the page draws its own deep
           Studio bar with Back (frame 05b), so the stack draws none over it. */}
       {featureFlags.communityVoiceNotes ? (
