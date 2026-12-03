@@ -63,7 +63,7 @@ export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refr
             <View key={c.id} style={s.space} testID={`coach-welcome-space-${c.id}`}>
               <HapticPressable intent="light" onPress={() => onOpen(c)} accessibilityRole="button"
                 accessibilityLabel={[c.name, isDefault ? 'Default space' : null, line].filter(Boolean).join(', ')}
-                style={s.open} testID={`coach-welcome-open-${c.id}`}>
+                containerStyle={s.openWrap} style={s.open} testID={`coach-welcome-open-${c.id}`}>
                 <View style={s.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                   {c.visibility === 'public' ? <Ionicons name="globe-outline" size={22} color={fp.forest} />
                     : c.kind === 'announcement' ? <Ionicons name="megaphone-outline" size={22} color={fp.forest} />
@@ -113,7 +113,9 @@ const s = StyleSheet.create({
   eyebrow: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase', color: fp.gold },
   cardText: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 23, color: fp.onDeep },
   space: { flexDirection: 'row', alignItems: 'flex-start', paddingRight: 4 },
-  open: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingLeft: 16 },
+  // HapticPressable lays out its animated wrapper only through containerStyle: the wrapper takes the row's room beside Rename.
+  openWrap: { flex: 1 },
+  open: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingLeft: 16 },
   icon: { width: 24, minHeight: 24, alignItems: 'center', justifyContent: 'center' },
   hash: { fontFamily: 'Inter_400Regular', fontSize: 22, lineHeight: 24, color: fp.forest },
   text: { flex: 1, alignItems: 'flex-start', gap: 6 },
