@@ -28,7 +28,8 @@ export default function CoachSearchButton(): React.ReactElement | null {
 
 const s = StyleSheet.create({
   // LO N2: the masthead row puts it after the name; marginLeft 'auto' holds it on the right while Home loads (the
-  // skeleton name does not flex). On the outer view, the row's flex child (HapticPressable wraps the Pressable).
+  // loading name bar is 55% wide and only gives way when the row is full). On the outer view, the row's flex child
+  // (HapticPressable wraps the Pressable).
   hold: { marginLeft: 'auto' },
   button: { width: 48, height: 48, borderRadius: 12, backgroundColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
 });

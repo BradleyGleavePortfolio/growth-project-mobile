@@ -292,7 +292,8 @@ const s = StyleSheet.create({
   errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
   skTile: { width: 44, height: 44, borderRadius: 12, backgroundColor: fp.forest },
-  skName: { height: 22, width: '55%', borderRadius: 8, backgroundColor: fp.forest },
+  // LO N2: the loading name bar gives way, so the search button after it stays on screen at 320 pt.
+  skName: { height: 22, width: '55%', flexShrink: 1, borderRadius: 8, backgroundColor: fp.forest },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16 },
   skIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
