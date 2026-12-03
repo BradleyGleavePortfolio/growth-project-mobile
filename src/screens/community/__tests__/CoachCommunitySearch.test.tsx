@@ -212,6 +212,33 @@ function heldRight(button: Node): boolean {
   if (flat(kids[at]).marginLeft === 'auto') return true;
   return kids.slice(0, at).some((k) => Number(flat(k).flex ?? 0) > 0 || Number(flat(k).flexGrow ?? 0) > 0);
 }
+/** LO N2 at 320 pt (the renders' finding): the masthead row's children that cannot give way, with the row's gaps, fit
+ * inside the row (the screen less the masthead's side padding), so the button is never pushed past the right edge.
+ * A child gives way with flex or flexShrink; a width in % is of the row; a child with no width of its own (the
+ * pressable's outer view) counts the first width drawn inside it. */
+function fitsRow(button: Node, screen: number): boolean {
+  let row: Node | null = button.parent;
+  while (row && !(isHost(row) && flat(row).flexDirection === 'row')) row = row.parent;
+  if (!row) return false;
+  let pad = 0;
+  for (let n: Node | null = row.parent; n; n = n.parent) if (isHost(n) && flat(n).paddingHorizontal != null) { pad = Number(flat(n).paddingHorizontal); break; }
+  const inner = screen - 2 * pad;
+  const widthOf = (k: Node): number => {
+    const w = flat(k).width;
+    if (typeof w === 'string' && w.endsWith('%')) return (inner * parseFloat(w)) / 100;
+    if (typeof w === 'number') return w;
+    for (const c of hostKids(k)) { const cw = widthOf(c); if (cw) return cw; }
+    return 0;
+  };
+  const kids = hostKids(row);
+  let sum = Number(flat(row).gap ?? 0) * (kids.length - 1);
+  for (const k of kids) {
+    const st = flat(k);
+    if (Number(st.flex ?? 0) > 0 || Number(st.flexShrink ?? 0) > 0) continue;
+    sum += widthOf(k);
+  }
+  return sum <= inner;
+}
 /** Opens Search from the masthead and types a word (past the 300 ms wait). */
 async function openAndType(view: View, word = 'breakfast') {
   const button = await waitFor(() => view.getByTestId('coach-home-search'));
@@ -504,10 +531,12 @@ describe('S6: fix round 1 (OPERATOR RULING 7361035778)', () => {
     const button = await waitFor(() => loading.getByTestId('coach-home-search'));
     expect(loading.queryByTestId('coach-home-new-space')).toBeNull();
     expect(heldRight(button)).toBe(true);
+    expect(fitsRow(button, 320)).toBe(true); // the loading name bar gives way, so the button stays on screen at 320 pt
     loading.unmount();
     serve(base());
     const loaded = await mount();
     await waitFor(() => expect(loaded.getByTestId('coach-home-new-space')).toBeTruthy());
     expect(heldRight(loaded.getByTestId('coach-home-search'))).toBe(true);
+    expect(fitsRow(loaded.getByTestId('coach-home-search'), 320)).toBe(true);
   });
 });
