@@ -17,6 +17,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const RN = require('react-native') as typeof import('react-native');
+// COACH-LAYOUT-DRAG-M: the grips' gestures and the rows' slide, stubbed as CELDrag.test.tsx drives them.
+jest.mock('react-native-gesture-handler', () => require('../testSupport/gestureHandlerMock'));
+jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
