@@ -449,13 +449,15 @@ describe('KT-9: the total line reads COMMUNITY-PACKAGE-REACH-BE as its CONTRACT 
 
   it('KT-9: on Pick packages the read goes to the coach\'s workspace from /community/me (no new read of it) and the line shows client_count', async () => {
     serve({ [REACH_URL]: { client_count: 12 } });
+    const paths = () => [...new Set(mockGet.mock.calls.map(([u]) => String(u).split('?')[0]))];
     const view = await openCreateAtPackages();
+    const before = paths();
     await press(view, 'new-space-pkg-pkg-strength');
     await press(view, 'new-space-pkg-pkg-spring');
     await waitFor(() => expect(view.getByText('12 clients get access now. Access ends when their package ends.')).toBeTruthy());
     expect(reachCalls()).toEqual([{ package_ids: 'pkg-strength' }, { package_ids: 'pkg-spring,pkg-strength' }]);
-    // Every read the stack made is one the server serves; /community/me is read once, by Spaces Home.
-    expect(mockGet.mock.calls.map(([u]) => String(u).split('?')[0]).filter((u) => !(u in http))).toEqual([]);
+    // The picks add the reach read and nothing else; /community/me is read once in all, by Spaces Home.
+    expect(paths().filter((u) => !before.includes(u))).toEqual([REACH_URL]);
     expect(mockGet.mock.calls.filter(([u]) => u === '/community/me')).toHaveLength(1);
   });
 
