@@ -39,7 +39,7 @@ const wrap = (el: React.ReactElement) => (
 );
 const flat = (style: unknown) => (StyleSheet.flatten(style as object) ?? {}) as { aspectRatio?: number };
 /** The host node with this testID in a rendered tree. */
-function find(node: Json | Json[] | string | null, testID: string): Json | null {
+function find(node: Json | (Json | string)[] | string | null, testID: string): Json | null {
   if (!node || typeof node === 'string') return null;
   if (Array.isArray(node)) return node.reduce<Json | null>((hit, n) => hit ?? find(n, testID), null);
   if (node.props.testID === testID) return node;

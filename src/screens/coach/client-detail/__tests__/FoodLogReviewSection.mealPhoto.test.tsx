@@ -28,7 +28,7 @@ jest.mock('@expo/vector-icons', () => {
 
 type Json = { type: string; props: Record<string, unknown>; children: (Json | string)[] | null };
 /** The host node whose own children hold the node with this testID. */
-function holder(node: Json | Json[] | string | null, testID: string): Json | null {
+function holder(node: Json | (Json | string)[] | string | null, testID: string): Json | null {
   if (!node || typeof node === 'string') return null;
   if (Array.isArray(node)) return node.reduce<Json | null>((hit, n) => hit ?? holder(n, testID), null);
   if (node.children?.some((c) => typeof c !== 'string' && c.props.testID === testID)) return node;
