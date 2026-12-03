@@ -25,7 +25,6 @@ export interface RecordedFoodEntry {
     fat_g: number;
   };
   /** The meal's photo; null or absent when it has none (or an older server). */
-  photo?: CoachMealPhoto | null;
 }
 
 interface FoodTimelinePage {
