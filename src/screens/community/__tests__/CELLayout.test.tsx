@@ -137,7 +137,7 @@ function serve(cohorts: Row[] = LAYERS()) {
     return { data: http[key](), headers: {} };
   });
   // The server applies the rows it is sent (a space not sent keeps its place) and answers every live space.
-  mockPatch.mockImplementation(async (_url: string, body: { spaces: Omit<Row, 'name'>[] }) => {
+  mockPatch.mockImplementation(async (_url: string, body: { spaces: Pick<Row, 'id' | 'parent_id' | 'sort_order'>[] }) => {
     served = served.map((c) => {
       const r = body.spaces.find((x) => x.id === c.id);
       return r ? { ...c, parent_id: r.parent_id, sort_order: r.sort_order } : c;
