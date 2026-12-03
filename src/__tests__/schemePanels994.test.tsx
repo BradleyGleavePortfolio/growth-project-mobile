@@ -318,7 +318,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'state tint (a day cell that holds a workout)'],
   ['screens/community/CoachEditLayoutScreen.tsx', 3, "icon tile, skeleton (COACH-EDIT-LAYOUT-M, the Home's s01 and s03)"],
   ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab (COACH-SPACE-LAYERS-M, the Inside picker)'],
-  ['screens/community/CoachMoveSheet.tsx', 1, 'sheet grab (COACH-EDIT-LAYOUT-M, the Move sheet)'],
+  ['screens/community/CoachMoveSheet.tsx', 2, 'sheet grab, comment (COACH-EDIT-LAYOUT-M, the Move sheet)'],
   ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 5, 'chip (the Clients and Package tags), icon tile, skeleton'],
   ['screens/community/CommunityHomeScreen.tsx', 3, 'icon tile, skeleton'],
