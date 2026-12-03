@@ -1,0 +1,5 @@
+src/screens/community/__tests__/coachLayoutDrag.test.ts
+src/screens/community/__tests__/CELDrag.test.tsx
+src/screens/community/__tests__/CELLayout.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/screens/community/__tests__/CSLLayers.test.tsx
