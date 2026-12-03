@@ -786,9 +786,13 @@ const COACH_SEARCH_HTTP = {
         text: 'Squat day', highlights: [[0, 5]], parentMessageId: null, createdAt: CREATED },
       { id: uuid(161), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT, name: 'Dana', isCoach: false },
         text: 'My squat felt heavy', highlights: [[3, 8]], parentMessageId: null, createdAt: CREATED },
-      // A reply: it opens its space chat at its first message.
+      // A reply: the space chat draws it as its own row, so it opens there at its own id (LS C1), not at uuid(163).
       { id: uuid(162), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT, name: 'Dana', isCoach: false },
         text: 'Same squat here', highlights: [[5, 10]], parentMessageId: uuid(163), createdAt: CREATED },
+      // A reply whose thread's first message is gone (its author deleted it; the space chat leaves it out): it still
+      // opens at its own row.
+      { id: uuid(164), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT_2, name: 'Eli', isCoach: false },
+        text: 'Squat form check?', highlights: [[0, 5]], parentMessageId: uuid(165), createdAt: CREATED },
     ],
   },
 };
@@ -805,7 +809,8 @@ ROWS.push(
   coachSearchRow('S1', 'coach search: space row', `coach-search-space-${COHORT_2}`, opens('CommunitySpaceChat', { cohortId: COHORT_2 })),
   coachSearchRow('S2', 'coach search: person row opens the coach\'s DM with her', `coach-search-person-${CLIENT}`, opens('CommunityDmThread', { recipientId: CLIENT, name: 'Dana' })),
   coachSearchRow('S3', 'coach search: message row', `coach-search-message-${uuid(161)}`, spaceChat(COHORT, uuid(161))),
-  coachSearchRow('S4', 'coach search: a reply opens at its first message', `coach-search-message-${uuid(162)}`, spaceChat(COHORT, uuid(163))),
+  coachSearchRow('S4', 'coach search: a reply opens at its own row', `coach-search-message-${uuid(162)}`, spaceChat(COHORT, uuid(162))),
+  coachSearchRow('S5', 'coach search: a reply whose thread\'s first message is gone opens at its own row', `coach-search-message-${uuid(164)}`, spaceChat(COHORT, uuid(164))),
 );
 
 const SEARCH_HTTP = (flags: Record<string, boolean>, results: object[]) => ({
@@ -1341,7 +1346,7 @@ describe('completeness guards', () => {
       'screens/community/CommunityDmListScreen.tsx': ['F8'],
       'screens/community/coach-dm/CoachDmListScreen.tsx': ['F8c'],
       'screens/community/CommunityFindScreen.tsx': ['F9', 'F10', 'F11', 'F12', 'F13a', 'F13b'],
-      'screens/community/CoachCommunitySearchScreen.tsx': ['S1', 'S2', 'S3', 'S4'],
+      'screens/community/CoachCommunitySearchScreen.tsx': ['S1', 'S2', 'S3', 'S4', 'S5'],
       'screens/community/CommunityChallengesScreen.tsx': ['F14'],
       'screens/community/CommunityClassroomScreen.tsx': ['F15'],
       'screens/community/CommunityWearablePromptsScreen.tsx': ['W3'],

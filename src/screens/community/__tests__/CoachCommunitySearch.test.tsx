@@ -17,6 +17,7 @@ import { NavigationContainer, createNavigationContainerRef, type ParamListBase }
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { RemovablePost } from '../../../api/communityRemovedRows';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -103,6 +104,8 @@ const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavig
 const { useBlockedUsersStore } = require('../../../store/blockedUsersStore');
 const { forestPop: fp } = require('../../../theme/tokens');
 const { SERVER_FEATURE_FLAG_KEYS } = require('../../../api/featureFlagsApi');
+const { refreshPostQueries, settleRemovedPost } = require('../../../hooks/useCommunity');
+const { communitySearchKeys } = require('../../../hooks/useCommunitySearch');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -136,6 +139,14 @@ const RESULT = {
   tookMs: 12,
 };
 const NONE = { ...RESULT, spaces: [], people: [], messages: [] };
+// The community is off for this coach: /community/me answers, with no workspace (LS C3, LO N4).
+const ME_OFF = { ...ME, feature_flag_state: 'disabled', workspace_id: null };
+// A Hall post a coach removed (REMOVED-BY-M3's placeholder), for main's settleRemovedPost (LS C2).
+const REMOVED_POST = {
+  id: uuid(51), workspace_id: WS, cohort_id: null, author_user_id: AVERY, author_name: 'Avery', title: null, body: null,
+  scope: 'hall', type: 'text', pinned: false, created_at: TODAY_0802, updated_at: TODAY_0802, deleted: true, reactions: [],
+  removed_at: TODAY_0802, removed_by: { role: 'coach', user_id: SAM, name: 'Sam' },
+} as unknown as RemovablePost;
 
 const axiosErr = (status: number) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: {} } });
 const PENDING = Symbol('pending');
@@ -158,6 +169,7 @@ const base = (extra: Record<string, Answer> = {}) => ({
   '/community/cohorts': { cohorts: [] }, ...extra,
 });
 const searchCalls = () => mockGet.mock.calls.filter(([url]) => url === SEARCH_URL);
+const meReads = () => mockGet.mock.calls.filter(([url]) => url === '/community/me').length;
 
 const Root = createNativeStackNavigator();
 const ref = createNavigationContainerRef<ParamListBase>();
@@ -181,6 +193,25 @@ async function mount() {
 }
 type View = Awaited<ReturnType<typeof mount>>;
 const flat = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.props.style as never) ?? {}) as Record<string, unknown>;
+/** The coach's cached search reads, found by what they hold (a version 2 page), whatever their key. */
+const coachPages = () => qc.getQueryCache().getAll()
+  .filter((q) => (q.state.data as { pages?: Array<{ version?: unknown }> } | undefined)?.pages?.[0]?.version === 2);
+type Node = ReturnType<View['getByTestId']>;
+const isHost = (n: Node) => typeof n.type === 'string';
+const hostKids = (n: Node): Node[] => n.children.flatMap((c) => (typeof c === 'string' ? [] : isHost(c) ? [c] : hostKids(c)));
+/** LO N2: the button sits at the right end of its masthead row: the row's own child that holds it has marginLeft
+ * 'auto', or a child before it grows (flex). Read on the drawn (host) tree, so it holds for a spacer or a margin. */
+function heldRight(button: Node): boolean {
+  let row: Node | null = button.parent;
+  while (row && !(isHost(row) && flat(row).flexDirection === 'row')) row = row.parent;
+  if (!row) return false;
+  const kids = hostKids(row);
+  const holds = (k: Node) => { for (let n: Node | null = button; n; n = n.parent) if (n === k) return true; return false; };
+  const at = kids.findIndex(holds);
+  if (at < 0) return false;
+  if (flat(kids[at]).marginLeft === 'auto') return true;
+  return kids.slice(0, at).some((k) => Number(flat(k).flex ?? 0) > 0 || Number(flat(k).flexGrow ?? 0) > 0);
+}
 /** Opens Search from the masthead and types a word (past the 300 ms wait). */
 async function openAndType(view: View, word = 'breakfast') {
   const button = await waitFor(() => view.getByTestId('coach-home-search'));
@@ -292,7 +323,7 @@ describe('S2: the three groups, the word marked', () => {
 });
 
 describe('S3: every row opens its place', () => {
-  it('a space opens its chat; a message opens its space chat at the message; a reply at its first message', async () => {
+  it('a space opens its chat; a message opens its space chat at the message; a reply at its own row (LS C1)', async () => {
     const reply = { ...RESULT.messages[0], id: uuid(43), parentMessageId: uuid(40) };
     serve(base({ [SEARCH_URL]: { ...RESULT, messages: [...RESULT.messages, reply] } }));
     const view = await mount();
@@ -305,7 +336,7 @@ describe('S3: every row opens its place', () => {
     expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: uuid(22), messageId: uuid(41) } }));
     await act(async () => { ref.goBack(); });
     await act(async () => { fireEvent.press(view.getByTestId(`coach-search-message-${uuid(43)}`)); });
-    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: uuid(22), messageId: uuid(40) } }));
+    expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpaceChat', params: { cohortId: uuid(22), messageId: uuid(43) } }));
   });
 
   it('a person opens my DM with her (the brief\'s rule)', async () => {
@@ -418,8 +449,65 @@ describe('S5: KT-2, KT-10, KT-13', () => {
     const view = await mount();
     await openAndType(view);
     await waitFor(() => expect(view.getByText('Food questions')).toBeTruthy());
-    const saved = qc.getQueryCache().findAll({ queryKey: ['community', 'search', 'coach'] });
+    const saved = coachPages();
     expect(saved.length).toBeGreaterThan(0);
     for (const q of saved) expect(q.meta?.persist).toBe(false);
+  });
+});
+
+describe('S6: fix round 1 (OPERATOR RULING 7361035778)', () => {
+  it('LS C2 (class-first): with a cached coach search for "post", settleRemovedPost does not throw and leaves the coach page as it was; Find\'s helpers never touch it', async () => {
+    serve(base({ [SEARCH_URL]: { ...RESULT, query: 'post' } }));
+    const view = await mount();
+    await openAndType(view, 'post');
+    await waitFor(() => expect(view.getByText('Food questions')).toBeTruthy());
+    const pages = coachPages();
+    expect(pages).toHaveLength(1);
+    const before = pages[0].state.data;
+    const reads = searchCalls().length;
+    // Main's Find helpers match Find's key root by prefix; the coach's read is never under it.
+    expect(() => settleRemovedPost(qc, REMOVED_POST)).not.toThrow();
+    await act(async () => { await refreshPostQueries(qc); });
+    expect(coachPages()).toHaveLength(1);
+    expect(coachPages()[0].state.data).toBe(before);
+    expect(searchCalls()).toHaveLength(reads);
+    expect(qc.getQueryCache().findAll({ queryKey: communitySearchKeys.all })).toHaveLength(0);
+    expect(view.getByText('Food questions')).toBeTruthy();
+  });
+
+  it('LS C3 / LO N4: community off for this coach (/community/me answered, no workspace): a typed word shows main\'s failed words, never No matches; Try again reads /community/me again', async () => {
+    let off = true;
+    serve(base({ '/community/me': () => (off ? ME_OFF : ME), [SEARCH_URL]: RESULT }));
+    const view = await mount();
+    await openAndType(view, 'kale');
+    await waitFor(() => expect(view.getByText('Search failed. Please try again.')).toBeTruthy());
+    expect(view.queryByText('No matches')).toBeNull();
+    expect(view.queryByTestId('coach-search-none')).toBeNull();
+    expect(searchCalls()).toHaveLength(0);
+    // Still off on the next read: the same failed words, the error tick, and no search read.
+    const before = meReads();
+    await act(async () => { fireEvent.press(view.getByTestId('coach-search-retry')); });
+    await waitFor(() => expect(meReads()).toBeGreaterThan(before));
+    await waitFor(() => expect(mockHaptics.error).toHaveBeenCalledTimes(1));
+    expect(view.getByText('Search failed. Please try again.')).toBeTruthy();
+    expect(searchCalls()).toHaveLength(0);
+    // On once more: Try again reads /community/me, then searches.
+    off = false;
+    await act(async () => { fireEvent.press(view.getByTestId('coach-search-retry')); });
+    await waitFor(() => expect(view.getByText('Food questions')).toBeTruthy());
+    expect(searchCalls()).toHaveLength(1);
+  });
+
+  it('LO N2: while Home loads, the search button holds its place on the right (and stays there once the name lands)', async () => {
+    serve(base({ '/community/cohorts': PENDING }));
+    const loading = await mount();
+    const button = await waitFor(() => loading.getByTestId('coach-home-search'));
+    expect(loading.queryByTestId('coach-home-new-space')).toBeNull();
+    expect(heldRight(button)).toBe(true);
+    loading.unmount();
+    serve(base());
+    const loaded = await mount();
+    await waitFor(() => expect(loaded.getByTestId('coach-home-new-space')).toBeTruthy());
+    expect(heldRight(loaded.getByTestId('coach-home-search'))).toBe(true);
   });
 });
