@@ -92,7 +92,7 @@ export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refr
         <View style={s.rows}>{rows}</View>
       </ScrollView>
       <View style={s.footer} testID="coach-welcome-footer">
-        {featureFlags.communitySpaceChat && announcements ? (
+        {announcements ? (
           <PrimaryButton label="Write a welcome announcement" wrap testID="coach-welcome-write"
             onPress={() => navigation.navigate('CommunitySpaceChat', { cohortId: announcements.id })} />
         ) : null}
