@@ -310,6 +310,63 @@ describe('MISSED-DAY-CARD-M: every save holds until the week read shows it', () 
   });
 });
 
+/**
+ * FIX-MDC-2 (LO C1 = LS C1 round 2, OPERATOR RULING 7386717563): a save is kept by the day the week read shows, not
+ * the day a kept save put it on. Tuesday is missed; on Wednesday she moves it to Thursday, and every read fails until
+ * Friday, so on Friday the card shows the moved workout as Thursday's (as the server has it). A second save on that
+ * row must hold too: Tuesday's card must not come back with Move and Leave it.
+ */
+describe('MISSED-DAY-CARD-M: a second save on a kept row holds until the week read shows it', () => {
+  const tue = day('tue', '2026-11-24', 'Pull day');
+  const FRI = '2026-11-27';
+  const on = (rows: TrainWorkout[], today: string) => (
+    <QueryClientProvider client={client}>
+      <TrainHead on rows={rows} today={today} state="ready"><Text>Workouts</Text></TrainHead>
+    </QueryClientProvider>
+  );
+  /** Wednesday: Tuesday moves to Thursday. Friday: the read still fails, so the card shows Thursday's workout. */
+  const movedThenFriday = async () => {
+    mockUpdate.mockResolvedValue({ data: {} });
+    const view = await render(on([tue], WED));
+    await fireEvent.press(view.getByText('Move to Thursday'));
+    await waitFor(() => expect(view.queryByTestId('missed-day-card')).toBeNull());
+    await view.rerender(on([tue], FRI)); // Friday; every read since failed (the same rows)
+    expect(view.getByText('Thursday · Pull day')).toBeTruthy();
+    return view;
+  };
+
+  it('A7: a kept Move whose day has passed, moved again before any read shows it: the old missed day does not come back', async () => {
+    const view = await movedThenFriday();
+    await fireEvent.press(view.getByText('Move to Saturday'));
+    await waitFor(() => expect(view.queryByText('Thursday · Pull day')).toBeNull());
+    expect(view.queryByText('Tuesday · Pull day')).toBeNull();
+    expect(view.queryByTestId('missed-day-card')).toBeNull();
+    expect(mockUpdate.mock.calls).toEqual([['tue', { scheduled_for: '2026-11-26' }], ['tue', { scheduled_for: '2026-11-28' }]]);
+  });
+
+  it('A7b: after those two Moves, and another failed read, no Leave it is offered that could skip the workout she has just moved twice', async () => {
+    const view = await movedThenFriday();
+    await fireEvent.press(view.getByText('Move to Saturday'));
+    await waitFor(() => expect(view.queryByText('Thursday · Pull day')).toBeNull());
+    await view.rerender(on([tue], FRI)); // the read fails again
+    expect(view.queryByText('Leave it')).toBeNull();
+    expect(view.queryByText(/^Move to /)).toBeNull();
+    expect(mockUpdate).not.toHaveBeenCalledWith('tue', { skip: true });
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it("J: Leave it on a kept Move whose day has passed, with every read failing: the skip holds and Tuesday's card does not come back", async () => {
+    const view = await movedThenFriday();
+    await fireEvent.press(view.getByText('Leave it'));
+    await waitFor(() => expect(view.queryByText('Thursday · Pull day')).toBeNull());
+    expect(view.queryByText('Tuesday · Pull day')).toBeNull();
+    expect(view.queryByTestId('missed-day-card')).toBeNull();
+    await view.rerender(on([tue], FRI)); // the read fails again
+    expect(view.queryByTestId('missed-day-card')).toBeNull();
+    expect(mockUpdate.mock.calls).toEqual([['tue', { scheduled_for: '2026-11-26' }], ['tue', { skip: true }]]);
+  });
+});
+
 describe('MISSED-DAY-CARD-M: a failed or offline save shows one calm line, no queue', () => {
   it.each([
     ['offline (no answer)', { message: 'Network Error', isAxiosError: true }, 'That did not save. Check your connection, then try again.'],
