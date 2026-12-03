@@ -768,7 +768,7 @@ ROWS.push(
 
 // COACH-COMMUNITY-SEARCH-M: the coach's Search across his community (C6CHAT-S-V2 c10), opened from the masthead. The
 // answer is version 2 of the same route with view=groups (COMMUNITY-SEARCH-BE, b#1273: community-search-groups.spec.ts
-// :55-78 at e2ec0a0a), first names. Each group holds a neighbour first, so a tap that opens the wrong row's ids fails.
+// :55-78 at e2ec0a0a), names as the server shows the coach. Each group holds a neighbour first, so a tap that opens the wrong row's ids fails.
 const COACH_SEARCH_HTTP = {
   '/community/me': { ...ME('coach'), membership: null },
   [`/community/workspaces/${WS}/search`]: {
@@ -789,15 +789,26 @@ const COACH_SEARCH_HTTP = {
       // A reply: the space chat draws it as its own row, so it opens there at its own id (LS C1), not at uuid(163).
       { id: uuid(162), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT, name: 'Dana', isCoach: false },
         text: 'Same squat here', highlights: [[5, 10]], parentMessageId: uuid(163), createdAt: CREATED },
-      // A reply whose thread's first message is gone (its author deleted it; the space chat leaves it out): it still
-      // opens at its own row.
+    ],
+  },
+};
+// S5's answer: only messages, so both rows sit in the list's first window. The neighbour is a reply too. The second
+// reply's thread has lost its first message (its author deleted it; the space chat leaves it out), so only the reply's
+// own row is there to open at.
+const COACH_SEARCH_GONE_HTTP = {
+  ...COACH_SEARCH_HTTP,
+  [`/community/workspaces/${WS}/search`]: {
+    version: 2, query: 'squat', nextCursor: null, tookMs: 4, spaces: [], people: [],
+    messages: [
+      { id: uuid(162), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT, name: 'Dana', isCoach: false },
+        text: 'Same squat here', highlights: [[5, 10]], parentMessageId: uuid(163), createdAt: CREATED },
       { id: uuid(164), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT_2, name: 'Eli', isCoach: false },
         text: 'Squat form check?', highlights: [[0, 5]], parentMessageId: uuid(165), createdAt: CREATED },
     ],
   },
 };
-const coachSearchRow = (id: string, title: string, testID: string, expected: Expected): Row => ({
-  id, title, role: 'coach', host: COACH_COMMUNITY_HOST, http: COACH_SEARCH_HTTP,
+const coachSearchRow = (id: string, title: string, testID: string, expected: Expected, http: Row['http'] = COACH_SEARCH_HTTP): Row => ({
+  id, title, role: 'coach', host: COACH_COMMUNITY_HOST, http,
   screen: () => {
     const CoachCommunitySearchScreen = require('../screens/community/CoachCommunitySearchScreen').default;
     return <CoachCommunitySearchScreen />;
@@ -810,7 +821,7 @@ ROWS.push(
   coachSearchRow('S2', 'coach search: person row opens the coach\'s DM with her', `coach-search-person-${CLIENT}`, opens('CommunityDmThread', { recipientId: CLIENT, name: 'Dana' })),
   coachSearchRow('S3', 'coach search: message row', `coach-search-message-${uuid(161)}`, spaceChat(COHORT, uuid(161))),
   coachSearchRow('S4', 'coach search: a reply opens at its own row', `coach-search-message-${uuid(162)}`, spaceChat(COHORT, uuid(162))),
-  coachSearchRow('S5', 'coach search: a reply whose thread\'s first message is gone opens at its own row', `coach-search-message-${uuid(164)}`, spaceChat(COHORT, uuid(164))),
+  coachSearchRow('S5', 'coach search: a reply whose thread\'s first message is gone opens at its own row', `coach-search-message-${uuid(164)}`, spaceChat(COHORT, uuid(164)), COACH_SEARCH_GONE_HTTP),
 );
 
 const SEARCH_HTTP = (flags: Record<string, boolean>, results: object[]) => ({
