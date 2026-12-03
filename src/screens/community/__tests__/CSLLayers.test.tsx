@@ -4,6 +4,10 @@
  * /community/cohorts rows carry parent_id and sort_order, and the create body takes parent_id. The create goes through the
  * real useCreateCohort and coachCommunityApi.createCohort, so each case reads the exact POST body the server gets.
  *
+ * FIX-CSLM-1 (OPERATOR RULING 7360908084): L8 and L9 (C3, a space made inside a folded section, or with SPACES folded,
+ * is in view on return), S8 (LS C1, the picker's levels as l3 draws them) and S9 (LO N1 / LS C2, no Section inside a
+ * second-level section).
+ *
  * Stubbed as in D10CCoachHome.test.tsx: the HTTP edge, the theme, icons, the device store, the signed-in coach, haptics,
  * the terms gate and the stack's other pages. Names, ids and counts are made up.
  */
@@ -264,6 +268,54 @@ describe('the Home (k01): sections, nesting and tags', () => {
     expect(tree(view)).toEqual(old.map((c) => `coach-home-${c.kind === 'section' ? 'section' : 'space'}-${c.id}`));
     expect(view.getByTestId(`coach-home-space-${uuid(14)}`).props.accessibilityLabel).toBe('Program chat, Package');
   });
+
+  it('L8 (FIX-CSLM-1 C3): a space made inside a folded section is in view on return; a fold elsewhere stays', async () => {
+    serve();
+    // The server lists the new space in the section it was made in.
+    mockPost.mockReset().mockImplementation(async (_url: string, body: { name: string; parent_id?: string }) => {
+      http['/community/cohorts'] = { cohorts: [...LAYERS, space(40, body.name, { visibility: 'package', parent_id: body.parent_id ?? null, sort_order: 9 })] };
+      return created(body.name);
+    });
+    const view = await openHome();
+    for (const n of [15, 13, 18]) await press(view, `coach-home-section-${uuid(n)}`);
+    expect(tree(view)).toEqual(TREE.filter((id) => ![14, 15, 16, 21, 17, 19].some((n) => id.endsWith(uuid(n)))));
+    await press(view, 'coach-home-new-space');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
+    await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Food on the go'); });
+    await pickInside(view, 15);
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(view.getByTestId('new-space-pkg-pkg-spring')).toBeTruthy());
+    await press(view, 'new-space-pkg-pkg-spring');
+    await press(view, 'new-space-create');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    const made = await waitFor(() => view.getByTestId(`coach-home-space-${uuid(40)}`));
+    expect(flat(made).paddingLeft).toBe(50);
+    // Its section and the section above it are open again; Open to all stays folded.
+    expect(view.getByTestId(`coach-home-section-${uuid(13)}`).props.accessibilityState).toEqual({ expanded: true });
+    expect(view.getByTestId(`coach-home-section-${uuid(15)}`).props.accessibilityState).toEqual({ expanded: true });
+    expect(view.getByTestId(`coach-home-section-${uuid(18)}`).props.accessibilityState).toEqual({ expanded: false });
+    expect(view.queryByTestId(`coach-home-space-${uuid(19)}`)).toBeNull();
+  });
+
+  it('L9 (FIX-CSLM-1 C3, its class): with SPACES folded, a space made at the top level is in view on return', async () => {
+    serve();
+    mockPost.mockReset().mockImplementation(async (_url: string, body: { name: string }) => {
+      http['/community/cohorts'] = { cohorts: [...LAYERS, space(40, body.name, { sort_order: 9 })] };
+      return created(body.name);
+    });
+    const view = await openHome();
+    await press(view, 'coach-home-spaces');
+    expect(view.queryAllByTestId(/^coach-home-(space|section)-/)).toHaveLength(0);
+    await press(view, 'coach-home-new-space');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
+    await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Food on the go'); });
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Visibility'));
+    await press(view, 'new-space-create');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    await waitFor(() => expect(view.getByTestId(`coach-home-space-${uuid(40)}`)).toBeTruthy());
+    expect(view.getByTestId('coach-home-spaces').props.accessibilityState).toEqual({ expanded: true });
+  });
 });
 
 describe('New space (v1, v2): Section, Inside and the smart default', () => {
@@ -374,5 +426,34 @@ describe('New space (v1, v2): Section, Inside and the smart default', () => {
     await press(view, 'new-space-create');
     const cached = qc.getQueryData<{ id: string; parent_id?: string | null }[]>(coachCommunityKeys.cohorts()) ?? [];
     expect(cached.find((c) => c.id === 'optimistic:Food on the go')).toEqual(expect.objectContaining({ parent_id: uuid(20), kind: 'chat', visibility: 'clients' }));
+  });
+
+  it('S8 (FIX-CSLM-1, LS C1): the picker draws Top level and the top-level sections level, a second-level section one step (18 pt) in, as l3', async () => {
+    serve();
+    const view = await openNewSpace();
+    await press(view, 'new-space-inside');
+    await waitFor(() => expect(view.getByTestId('new-space-inside-sheet')).toBeTruthy());
+    const left = (id: string) => flat(view.getByTestId(`new-space-inside-${id}`)).paddingLeft;
+    expect([left('top'), ...[13, 18, 20].map((n) => left(uuid(n))), left(uuid(15))]).toEqual([0, 0, 0, 0, 18]);
+  });
+
+  it('S9 (FIX-CSLM-1, LO N1 / LS C2): inside a second-level section Section is not offered (it could hold nothing); a picked Section falls back to Chat space', async () => {
+    serve();
+    const view = await openNewSpace();
+    await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Food on the go'); });
+    await press(view, 'new-space-kind-section');
+    await pickInside(view, 15);
+    expect(view.queryByTestId('new-space-kind-section')).toBeNull();
+    expect(view.getByTestId('new-space-kind-chat').props.accessibilityState).toEqual({ checked: true });
+    expect(view.getByTestId('new-space-kind-announcement').props.accessibilityState).toEqual({ checked: false });
+    // A top-level section can still hold a section.
+    await pickInside(view, 13);
+    expect(view.getByTestId('new-space-kind-section').props.accessibilityState).toEqual({ checked: false });
+    await pickInside(view, 15);
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(view.getByTestId('new-space-pkg-pkg-spring')).toBeTruthy());
+    await press(view, 'new-space-pkg-pkg-spring');
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({ name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring'], parent_id: uuid(15) });
   });
 });

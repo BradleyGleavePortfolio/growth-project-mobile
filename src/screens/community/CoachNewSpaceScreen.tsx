@@ -22,7 +22,8 @@
  * can sit up to 3 levels deep."; Create sends parent_id only when a section is picked. Step 2 starts on the section's own
  * visibility (v2's smart default): inside a package section Next opens the package pick, with v2 one Back away; else
  * All my clients as before. A section that left the list since (deleted elsewhere) reads as Top level; the server's
- * layout refusals say main's 409 sentence.
+ * layout refusals say main's 409 sentence. Inside a second-level section Section is not offered (FIX-CSLM-1): it would
+ * sit at the third level and hold nothing; a Section picked before falls back to Chat space.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
@@ -39,7 +40,7 @@ import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../api/pa
 import { forestPop as fp, layout, neutral, schemeCard, typography } from '../../theme/tokens';
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import CoachInsideSheet, { TOP_LEVEL } from './CoachInsideSheet';
-import { insideChoices } from './coachSpaceTree';
+import { MAX_LEVEL, insideChoices } from './coachSpaceTree';
 
 type Step = 'name' | 'who' | 'packages';
 type Kind = NonNullable<CreateCohortInput['kind']>;
@@ -93,11 +94,18 @@ export default function CoachNewSpaceScreen({ route }: { route?: { params?: { ki
   const choices = useMemo(() => insideChoices(cohorts.data ?? []), [cohorts.data]);
   const [parentId, setParentId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const parent = choices.find((r) => r.cohort.id === parentId)?.cohort ?? null;
+  const parentRow = choices.find((r) => r.cohort.id === parentId) ?? null;
+  const parent = parentRow?.cohort ?? null;
   const inside = parent ? { parent_id: parent.id } : {};
+  // LO N1 / LS C2 (FIX-CSLM-1): a section inside a second-level section would sit at the third level, where nothing can
+  // go inside it, so Section is offered only at the top level or inside a top-level section.
+  const sectionFits = (row: { level: number } | null) => (row?.level ?? 0) < MAX_LEVEL - 1;
+  const kinds = sectionFits(parentRow) ? KINDS : KINDS.filter((k) => k.kind !== 'section');
   const [step, setStep] = useState<Step>('name');
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<Kind>('chat');
+  const [chosenKind, setKind] = useState<Kind>('chat');
+  // A Section picked before such a section was put in INSIDE is Chat space (the first kind); so is one whose section moved.
+  const kind: Kind = chosenKind === 'section' && !sectionFits(parentRow) ? 'chat' : chosenKind;
   const [picks, setPicks] = useState<string[]>([]);
   const [packages, setPackages] = useState<Packages>({ state: 'idle' });
   const sending = useRef(false);
@@ -193,7 +201,7 @@ export default function CoachNewSpaceScreen({ route }: { route?: { params?: { ki
           onSubmitEditing={() => { if (named) next(); }} testID="new-space-name" />
         <Text style={s.eyebrow}>Kind</Text>
         <View accessibilityRole="radiogroup" style={s.options}>
-          {KINDS.map((k) => (
+          {kinds.map((k) => (
             <Option key={k.kind} icon={k.icon} title={k.title} line={k.line} on={kind === k.kind} role="radio"
               onPress={() => { if (kind !== k.kind) void HapticService.selection(); setKind(k.kind); }} testID={`new-space-kind-${k.kind}`} />
           ))}
@@ -208,7 +216,11 @@ export default function CoachNewSpaceScreen({ route }: { route?: { params?: { ki
         <Text style={s.depth}>Spaces can sit up to 3 levels deep.</Text>
         {picking ? (
           <CoachInsideSheet choices={choices} value={parent?.id ?? null} onClose={() => setPicking(false)}
-            onPick={(id) => { setParentId(id); setPicking(false); }} />
+            onPick={(id) => {
+              if (chosenKind === 'section' && !sectionFits(choices.find((r) => r.cohort.id === id) ?? null)) setKind('chat');
+              setParentId(id);
+              setPicking(false);
+            }} />
         ) : null}
       </>
     );

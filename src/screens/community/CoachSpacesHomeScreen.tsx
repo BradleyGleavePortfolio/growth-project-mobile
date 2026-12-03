@@ -11,7 +11,9 @@
  *
  * Layers (COACH-SPACE-LAYERS-M, k01): SPACES is the coach's tree (coachSpaceTree.ts): a section is a header (its chevron,
  * its name in capitals, its tag) that folds its own rows; each level steps in 18 pt; a tag shows on sections and
- * top-level spaces, and on a nested row unlike its section. A section opens nothing (it has no chat of its own).
+ * top-level spaces, and on a nested row unlike its section. A section opens nothing (it has no chat of its own). A new
+ * row opens SPACES and the sections above it, so a space made inside a folded section is in view on return (FIX-CSLM-1,
+ * C3).
  *
  * Counts and the name (D10C-OP1, its KT-2 REGISTRY row in memberContentAccess.test.tsx): Reports shows the report
  * queue's length (CommunityReportsEntry's read); Inbox shows the rows of the inbox's first server page that the Inbox
@@ -135,6 +137,15 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     void HapticService.selection();
     setFolded((f) => { const n = new Set(f); if (!n.delete(id)) n.add(id); return n; });
   };
+  // C3 (FIX-CSLM-1): a row the Home has not drawn before (a space just made in New space) opens SPACES and the sections
+  // above it, so a space made inside a folded section is in view on return; every other fold stays.
+  useEffect(() => {
+    const made = tree.filter((r) => fresh.has(r.cohort.id));
+    if (made.length === 0) return;
+    setOpen(true);
+    const up = new Set(made.flatMap((r) => r.ancestors));
+    setFolded((f) => ([...f].some((id) => up.has(id)) ? new Set([...f].filter((id) => !up.has(id))) : f));
+  }, [fresh, tree]);
   const loading = cohorts.isLoading;
   const failed = !loading && cohorts.data === undefined;
   const named = (!failed && workspace.data?.name.trim()) || '';
