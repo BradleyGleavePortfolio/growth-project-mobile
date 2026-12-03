@@ -2,8 +2,9 @@
  * HomeActivitySwitch (COACH-COMMUNITY-ACTIVITY-M; C6CHAT-S-V2 k01, c01 and c11): Home and Activity under the community's
  * name, on the masthead's forest track. The client Home's segment (CommunityHomeScreen.tsx) with a count: the leaf
  * pill slides 180 ms with a selection tick, and Reduce Motion moves it at once; the Activity count is a leaf badge
- * ("99+" over 99), drawn beside the word (on the selected pill it reads as the number alone, as c11 draws it). A screen
- * reader hears a tab list: "Home" and "Activity" or "Activity, {n} new". The pill is drawn from the first frame, so the
+ * ("99+" from 99 up: the server caps its count at 99, FIX-CCAM-1 LO C3), drawn beside the word (on the selected pill it
+ * reads as the number alone, as c11 draws it). A screen reader hears a tab list: "Home" and "Activity",
+ * "Activity, {n} new" or, from 99 up, "Activity, 99 or more new". The pill is drawn from the first frame, so the
  * selected tab never shows without it.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -28,6 +29,7 @@ export default function HomeActivitySwitch({ value, onChange, count, idPrefix }:
     else Animated.timing(x, { toValue: at, duration: 180, easing: Easing.bezier(...motion.easing.decel), useNativeDriver: true }).start();
   }, [at, reduce, x]);
   const n = count && count > 0 ? count : 0;
+  const capped = n >= 99; // the server's count stops at 99, so 99 may be more
   return (
     <View accessibilityRole="tablist" style={s.track} testID={`${idPrefix}-switch`} onLayout={(e) => setW((e.nativeEvent.layout.width - 8) / TABS.length)}>
       <Animated.View style={[s.pill, w > 0 ? { width: w, transform: [{ translateX: x }] } : { width: '50%', left: value === 'home' ? 4 : '50%' }]}
@@ -37,7 +39,7 @@ export default function HomeActivitySwitch({ value, onChange, count, idPrefix }:
           key={t}
           accessibilityRole="tab"
           accessibilityState={{ selected: t === value }}
-          accessibilityLabel={t === 'activity' && n > 0 ? `Activity, ${n} new` : LABEL[t]}
+          accessibilityLabel={t === 'activity' && n > 0 ? (capped ? 'Activity, 99 or more new' : `Activity, ${n} new`) : LABEL[t]}
           onPress={() => {
             if (t === value) return;
             void HapticService.selection();
@@ -51,7 +53,7 @@ export default function HomeActivitySwitch({ value, onChange, count, idPrefix }:
           </Text>
           {t === 'activity' && n > 0 ? (
             <View style={s.badge} testID={`${idPrefix}-tab-activity-count`}>
-              <Text style={s.badgeText} maxFontSizeMultiplier={1.3}>{n > 99 ? '99+' : n}</Text>
+              <Text style={s.badgeText} maxFontSizeMultiplier={1.3}>{capped ? '99+' : n}</Text>
             </View>
           ) : null}
         </Pressable>
