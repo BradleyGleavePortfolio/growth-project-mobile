@@ -1,0 +1,3 @@
+src/components/community/space-chat/__tests__/DMPARITYKitSend.test.tsx
+src/components/community/space-chat/__tests__/DMPARITYKitParts.test.tsx
+src/components/community/space-chat/__tests__/DMPARITYSpaceUnchanged.test.tsx
