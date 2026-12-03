@@ -14,7 +14,7 @@ import { Alert, Share, StyleSheet, type AlertButton } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, dehydrate, type Query } from '@tanstack/react-query';
 import { schemeCard } from '../../../theme/tokens';
 
 const mockGet = jest.fn();
@@ -74,6 +74,16 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 }));
 const mockCopy = jest.fn(async (_text: string) => true);
 jest.mock('expo-clipboard', () => ({ setStringAsync: (t: string) => mockCopy(t) }));
+// The app persister's own save rule (services/queryClient.ts shouldDehydrateQuery), as createIdentityPersistence hands
+// it to the library; the subscription itself is a stub, so nothing is written.
+let mockSaveRule: ((query: Query) => boolean) | undefined;
+jest.mock('@tanstack/react-query-persist-client', () => ({
+  ...jest.requireActual('@tanstack/react-query-persist-client'),
+  persistQueryClientSubscribe: (options: { dehydrateOptions?: { shouldDehydrateQuery?: typeof mockSaveRule } }) => {
+    mockSaveRule = options.dehydrateOptions?.shouldDehydrateQuery;
+    return () => undefined;
+  },
+}));
 {
   const fs = jest.requireActual('fs');
   const path = jest.requireActual('path');
@@ -94,6 +104,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: (t: string) => mockCopy(t) 
 /* eslint-disable @typescript-eslint/no-var-requires */
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
 const { describeCommunityFailure } = require('../../../api/communityErrors');
+const { createIdentityPersistence } = require('../../../services/queryClient');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -119,8 +130,22 @@ const answer = (a: Answer) => {
   const value = typeof a === 'function' ? (a as () => unknown)() : a;
   if (value instanceof Error) throw value;
   if (value === PENDING) return new Promise(() => undefined);
+  if (value instanceof Promise) return value.then((data) => ({ data, headers: {} }));
   return { data: value, headers: {} };
 };
+/** An answer that waits until the test lets it land (land() also lets everything it sets off run, renders included:
+ * the query library tells its observers on a later timer turn). */
+function held(value: unknown) {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  return {
+    answer: () => gate.then(() => value),
+    land: () => act(async () => {
+      release();
+      for (let turn = 0; turn < 3; turn += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    }),
+  };
+}
 function serve(extraPosts: Record<string, Answer> = {}) {
   http = { '/community/me': ME, [`/community/workspaces/${WS}/dms`]: { threads: [] }, '/community/cohorts': { cohorts: SPACES } };
   posts = {
@@ -176,6 +201,16 @@ async function toPublic(view: View, kind: 'chat' | 'announcement' = 'chat') {
   await waitFor(() => expect(title(view).props.children).toBe('Public on TGP'));
 }
 const sheet = (view: View) => view.getByTestId('public-invite-sheet');
+const linkEntries = () => qc.getQueryCache().findAll({ queryKey: ['coachCommunity', 'publicInvite'] });
+/** The keys the app would save to the phone from this cache now, through its own persister's rule. */
+async function savedKeys(): Promise<string[]> {
+  const persistence = createIdentityPersistence('coach-sam', { client: qc });
+  await persistence.restore(); // nothing saved yet: it subscribes, handing over the save rule
+  persistence.retire();
+  await persistence.drain();
+  if (!mockSaveRule) throw new Error('the app persister handed over no save rule');
+  return dehydrate(qc, { shouldDehydrateQuery: mockSaveRule }).queries.map((q) => JSON.stringify(q.queryKey));
+}
 const alertButtons = (): AlertButton[] => (Alert.alert as jest.Mock).mock.calls.at(-1)?.[2] ?? [];
 
 beforeEach(() => {
@@ -345,6 +380,49 @@ describe('p1: the invite sheet', () => {
     expect(invites()[0].meta).toEqual(expect.objectContaining({ persist: false }));
     await act(async () => { fireEvent.press(view.getByTestId('public-invite-scrim', { includeHiddenElements: true })); });
     await waitFor(() => expect(invites()).toHaveLength(0));
+  });
+
+  // LS C1 (OPERATOR RULING 7365330869): the coach confirms Reset, then closes the sheet before the reply lands. The
+  // late reply must not make a new entry for the link: one without persist false and with the default lifetime would
+  // be saved to the phone with the rest of the cache.
+  it('KT-13: a Reset reply that lands after the sheet closed leaves nothing for the link, in memory or on the phone', async () => {
+    const reply = held(invite(MORNING, 'Fresh_2', 0));
+    serve({ [`/community/cohorts/${MORNING}/invite-link/reset`]: reply.answer });
+    const view = await mountHome();
+    await openMorning(view);
+    await press(view, 'public-invite-reset');
+    await act(async () => { alertButtons()[1].onPress?.(); });
+    await waitFor(() => expect(calls(`/community/cohorts/${MORNING}/invite-link/reset`)).toHaveLength(1));
+    await act(async () => { fireEvent.press(view.getByTestId('public-invite-scrim', { includeHiddenElements: true })); });
+    expect(view.queryByTestId('public-invite-sheet')).toBeNull();
+    await waitFor(() => expect(linkEntries()).toHaveLength(0));
+    await reply.land();
+    await waitFor(() => expect(qc.getMutationCache().getAll().map((m) => m.state.status)).toEqual(['success']));
+    expect(linkEntries()).toHaveLength(0);
+    const saved = await savedKeys();
+    expect(saved.length).toBeGreaterThan(0); // the rule still saves the rest of the cache
+    expect(saved.filter((key) => key.includes('publicInvite'))).toEqual([]);
+  });
+
+  // LO N1: a read of the link still on its way when Reset is confirmed is stopped first, so its older answer cannot
+  // land after the new link and put the dead one back.
+  it('a read still on its way when Reset is confirmed cannot put the old link back', async () => {
+    let read: ReturnType<typeof held> | null = null;
+    serve({ [`/community/cohorts/${MORNING}/invite-link`]: () => (read ? read.answer() : invite(MORNING, 'K7Q2MX', 41)) });
+    const view = await mountHome();
+    await openMorning(view);
+    // Another read of the link starts (a refetch of the key) and is held; it answers with the link as it was.
+    read = held(invite(MORNING, 'K7Q2MX', 41));
+    await act(async () => { void qc.refetchQueries({ queryKey: ['coachCommunity', 'publicInvite'] }); });
+    await waitFor(() => expect(calls(`/community/cohorts/${MORNING}/invite-link`)).toHaveLength(2));
+    await press(view, 'public-invite-reset');
+    await act(async () => { alertButtons()[1].onPress?.(); });
+    await waitFor(() => expect(view.getByTestId('public-invite-link').props.children).toBe('app.trygrowthproject.com/s/Fresh_2'));
+    await read.land();
+    expect(view.getByTestId('public-invite-link').props.children).toBe('app.trygrowthproject.com/s/Fresh_2');
+    expect(linkEntries().map((q) => (q.state.data as { token?: string } | undefined)?.token)).toEqual(['Fresh_2']);
+    await press(view, 'public-invite-copy');
+    expect(mockCopy).toHaveBeenLastCalledWith(`${SITE}/s/Fresh_2`);
   });
 
   it('Share link hands the whole link to the share sheet, and nothing else', async () => {
