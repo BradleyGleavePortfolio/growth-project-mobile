@@ -210,6 +210,9 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
       void qc.invalidateQueries({ queryKey: communityKeys.me() });
       // FR-871R6 (Sol B879-6): the coach's space list reads its own cache; its count drops with the read too.
       void qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
+      // FIX-CCAM-1 (ruling 7361380502): the read reads this space's Activity rows (b#1276), so the Activity and its
+      // number read again (activityKeys.all), also when Back was pressed before this mark landed.
+      void qc.invalidateQueries({ queryKey: ['community', 'activity'] });
       return true;
     }, () => false);
   }, [cohortId, read.isError, qc]);

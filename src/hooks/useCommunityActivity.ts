@@ -4,8 +4,13 @@
  *   never shows rows from before a block, a ban or a sign-out; it reads again when the phone comes back online.
  * - Mark all as read clears every dot and the count in every cached filter at once, puts them back if the server
  *   refuses, and reads again either way.
+ * - FIX-CCAM-1 (LS-B1, ruling 7361380502): every focus of the page after its first reads the Activity again (the rows
+ *   and the Home switch's number), so a space read in its chat loses its dots and its count on the way back with no
+ *   pull. The first focus is the mount, which reads anyway. The space chat's read mark reads it again too when it
+ *   settles (useSpaceChat markRead), for a Back pressed while that mark is still on its way.
  */
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { communityActivityApi, type ActivityFilter, type ActivityPage } from '../api/communityActivityApi';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
@@ -25,7 +30,22 @@ function useRefetchOnReconnect(refetch: (o: { cancelRefetch: boolean }) => unkno
   }, [online, refetch]);
 }
 
+/** Reads every Activity query again on each focus of the page after its first (the first is the mount's own read). */
+function useReadAgainOnFocus(): void {
+  const qc = useQueryClient();
+  const first = useRef(true);
+  useFocusEffect(useCallback(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    // cancelRefetch false: the hooks of one page each ask on the same focus, and they share one read.
+    void qc.invalidateQueries({ queryKey: activityKeys.all }, { cancelRefetch: false });
+  }, [qc]));
+}
+
 export function useActivityFeed(filter: ActivityFilter) {
+  useReadAgainOnFocus();
   const q = useInfiniteQuery({
     queryKey: activityKeys.feed(filter),
     queryFn: ({ pageParam }) => communityActivityApi.listActivity({ filter, before: pageParam }),
