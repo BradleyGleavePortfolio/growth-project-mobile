@@ -5,7 +5,9 @@
  * Top to bottom: the chips (All activity, Mentions once the server serves it, Replies: the row, "The Mentions chip
  * stays hidden until COMMUNITY-MENTIONS ships"); the rows in the server's order (a leaf dot with a moss edge while
  * unread, the person's letter (the coach's own tile for a coach), what happened where, a two-line excerpt and the
- * time); "Mark all as read" while anything is unread. A tap opens the space chat at that message (the space's page
+ * time); "Mark all as read" while the count is above 0 or any loaded row is unread (FIX-CCAM-1, LO C2: a space on Mute
+ * all keeps its rows unread but out of the server's count, and the count's own read can fail while a filter's rows
+ * show). A tap opens the space chat at that message (the space's page
  * with the chat off). The count on the Activity segment is useActivityCount: the server's unread count of the first
  * page of All activity.
  *
@@ -178,7 +180,7 @@ export default function CoachActivityTab(): React.ReactElement {
       keyExtractor={(r) => r.id}
       renderItem={({ item }) => <ActivityItem row={item} onOpen={open} />}
       ListHeaderComponent={chips}
-      ListFooterComponent={count ? (
+      ListFooterComponent={count || rows.some((r) => r.unread) ? (
         <HapticPressable intent="light" onPress={markAll} accessibilityRole="button" accessibilityLabel="Mark all as read" style={s.markAll}
           testID="coach-activity-mark-all">
           <Text style={s.markAllText}>Mark all as read</Text>
