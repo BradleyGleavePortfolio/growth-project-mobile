@@ -1,0 +1,6 @@
+src/components/messaging/__tests__/ccKindsPhoto.test.tsx
+src/components/messaging/__tests__/ccKindsPhotoInboxes.test.tsx
+src/components/messaging/__tests__/threadV2.test.ts
+src/api/__tests__/messagingV2Api.test.ts
+src/screens/coach/__tests__/CoachInboxV2.test.tsx
+src/screens/client/__tests__/MessagesInboxScreen.test.tsx
