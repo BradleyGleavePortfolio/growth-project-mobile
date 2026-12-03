@@ -174,6 +174,14 @@ function iconsIn(scope: unknown, out: unknown[] = []): unknown[] {
   for (const child of node.children ?? []) iconsIn(child, out);
   return out;
 }
+/** HapticPressable's animated wrapper (the nearest ancestor carrying the press transform): the box the row lays out. */
+function pressWrapper(node: unknown): Record<string, unknown> {
+  for (let p = (node as { parent?: unknown } | null)?.parent as { props?: { style?: unknown }; parent?: unknown } | null; p; p = p.parent as typeof p) {
+    const f = StyleSheet.flatten(p.props?.style as never) as Record<string, unknown> | undefined;
+    if (f && 'transform' in f) return f;
+  }
+  throw new Error('no animated wrapper');
+}
 /** Is `node` inside the element with this testID? */
 function inside(node: unknown, testID: string): boolean {
   for (let p = (node as { parent?: unknown } | null)?.parent as { props?: { testID?: string }; parent?: unknown } | null; p; p = p.parent as typeof p) {
@@ -250,6 +258,18 @@ describe('W1: while the server says first_run, the Home is d1', () => {
     expect(inside(view.getByTestId('coach-welcome-new-space'), 'coach-welcome-footer')).toBe(true);
     expect(flat(view.getByTestId('coach-welcome-new-space'))).toEqual(expect.objectContaining({ borderColor: fp.forest }));
     expect(Number(flat(view.getByTestId('coach-welcome-new-space')).minHeight)).toBeGreaterThanOrEqual(44);
+  });
+
+  it('each space\'s open part takes the row\'s room beside Rename, so a long line wraps and Rename stays on screen (320 and 390 pt)', async () => {
+    serve(base());
+    const view = await mount();
+    await welcome(view);
+    for (const id of [uuid(11), uuid(12)]) {
+      // The press wrapper is the row's child: it must flex, or it grows to the line's full width and pushes Rename off.
+      expect(pressWrapper(view.getByTestId(`coach-welcome-open-${id}`)).flex).toBe(1);
+      // Rename keeps its own width.
+      expect(pressWrapper(view.getByTestId(`coach-welcome-rename-${id}`)).flex).toBeUndefined();
+    }
   });
 });
 
