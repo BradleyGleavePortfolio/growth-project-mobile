@@ -3,7 +3,10 @@
  * choice, C6CHAT-S-V2 v2 and v3, edit-mode titles by #203-E15) and the two parts this row adds to New space itself:
  * "You can change this later." under step 2 (v2) and the total line on Pick packages (v3, its number from
  * COMMUNITY-PACKAGE-REACH-BE). The real coach Community stack with every switch on ([R27]); the save goes through
- * the real coachCommunityApi, so each case reads the exact PATCH body the server gets.
+ * the real coachCommunityApi, so each case reads the exact PATCH body the server gets. KT-9 (FIX-CSAM-1): the total
+ * line's read is served here exactly as that row's CONTRACT (b#1277) gives it: GET
+ * /community/workspaces/:workspaceId/package-reach?package_ids=<id>,<id>, 200 { client_count }, 400
+ * community.cohort.invalid_packages in the house error shape.
  *
  * Stubbed as in D10CNewSpace.test.tsx: the HTTP edge, the theme, icons, the device store, the signed-in coach, haptics,
  * the terms gate and the stack's other pages. Names, ids, packages and dates are made up.
@@ -91,6 +94,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 /* eslint-disable @typescript-eslint/no-var-requires */
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
 const { describeCommunityFailure } = require('../../../api/communityErrors');
+const { coachCommunityApi, CoachCommunityApiError } = require('../../../api/coachCommunityApi');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -147,7 +151,12 @@ function serve(extra: Record<string, Answer> = {}) {
     return { data: value, headers: {} };
   });
 }
-const REACH_URL = '/community/package-reach';
+/** COMMUNITY-PACKAGE-REACH-BE CONTRACT (b#1277): the coach's own workspace (the one /community/me names) in the path. */
+const REACH_URL = `/community/workspaces/${WS}/package-reach`;
+/** That CONTRACT's 400 when any id is not one of the coach's live packages (the house error envelope). */
+const invalidPackages = () => Object.assign(new Error('HTTP 400'), { isAxiosError: true, response: { status: 400, data: {
+  statusCode: 400, code: 'community.cohort.invalid_packages', message: 'Pick packages you sell.', error: 'bad_request',
+  timestamp: '2026-12-03T00:00:00.000Z', path: REACH_URL, request_id: 'req-1' } } });
 const reachCalls = () => mockGet.mock.calls.filter(([u]) => u === REACH_URL).map(([, config]) => (config as { params?: Record<string, unknown> })?.params);
 const patched = () => mockPost.mock.calls.filter(([u]) => u === COHORT_URL).map(([, body]) => body);
 const saved = (visibility: string, packageIds: string[] = []) => ({ data: { cohort: { ...cohort(visibility, packageIds), feature_flag_state: undefined } } });
@@ -367,7 +376,7 @@ describe('V8: the total line on Pick packages', () => {
   it('V8: no line with nothing picked; with picks, the server\'s count of clients for exactly those packages, read again on each change', async () => {
     serve({ [REACH_URL]: () => {
       const ids = String((mockGet.mock.calls[mockGet.mock.calls.length - 1][1] as { params: { package_ids: string } }).params.package_ids);
-      return { count: ids === 'pkg-spring' ? 24 : 36 };
+      return { client_count: ids === 'pkg-spring' ? 24 : 36 };
     } });
     const view = await openCreateAtPackages();
     expect(view.queryByTestId('new-space-reach')).toBeNull();
@@ -384,7 +393,7 @@ describe('V8: the total line on Pick packages', () => {
   });
 
   it('V8: one client reads "1 client gets access now."; a failed count shows no line and Create stays on', async () => {
-    serve({ [REACH_URL]: { count: 1 } });
+    serve({ [REACH_URL]: { client_count: 1 } });
     const view = await openCreateAtPackages();
     await press(view, 'new-space-pkg-pkg-strength');
     await waitFor(() => expect(view.getByText('1 client gets access now. Access ends when their package ends.')).toBeTruthy());
@@ -395,7 +404,7 @@ describe('V8: the total line on Pick packages', () => {
   });
 
   it('V8: a count read again that fails takes the line away, never an old number', async () => {
-    serve({ [REACH_URL]: { count: 1 } });
+    serve({ [REACH_URL]: { client_count: 1 } });
     const view = await openCreateAtPackages();
     await press(view, 'new-space-pkg-pkg-strength');
     await waitFor(() => expect(view.getByText('1 client gets access now. Access ends when their package ends.')).toBeTruthy());
@@ -415,10 +424,62 @@ describe('V8: the total line on Pick packages', () => {
   });
 
   it('V8: Change visibility shows the line for the space\'s current packages at once', async () => {
-    serve({ [REACH_URL]: { count: 24 } });
+    serve({ [REACH_URL]: { client_count: 24 } });
     const view = await openChange();
     await toPackages(view);
     await waitFor(() => expect(view.getByText('24 clients get access now. Access ends when their package ends.')).toBeTruthy());
     expect(reachCalls()).toEqual([{ package_ids: 'pkg-spring' }]);
+  });
+});
+
+describe('KT-9: the total line reads COMMUNITY-PACKAGE-REACH-BE as its CONTRACT gives it (b#1277)', () => {
+  it('KT-9: getPackageReach asks GET /community/workspaces/<workspace>/package-reach with package_ids comma-joined and returns client_count', async () => {
+    mockGet.mockResolvedValueOnce({ data: { client_count: 7 }, headers: {} });
+    await expect(coachCommunityApi.getPackageReach(WS, ['pkg-strength', 'pkg-spring'])).resolves.toBe(7);
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet).toHaveBeenCalledWith(REACH_URL, { params: { package_ids: 'pkg-strength,pkg-spring' } });
+  });
+
+  it('KT-9: getPackageReach takes the old { count } reply as a failed read (contract), never a number', async () => {
+    mockGet.mockResolvedValueOnce({ data: { count: 7 }, headers: {} });
+    const read = coachCommunityApi.getPackageReach(WS, ['pkg-spring']);
+    await expect(read).rejects.toBeInstanceOf(CoachCommunityApiError);
+    await expect(read).rejects.toMatchObject({ kind: 'contract' });
+  });
+
+  it('KT-9: on Pick packages the read goes to the coach\'s workspace from /community/me (no new read of it) and the line shows client_count', async () => {
+    serve({ [REACH_URL]: { client_count: 12 } });
+    const view = await openCreateAtPackages();
+    await press(view, 'new-space-pkg-pkg-strength');
+    await press(view, 'new-space-pkg-pkg-spring');
+    await waitFor(() => expect(view.getByText('12 clients get access now. Access ends when their package ends.')).toBeTruthy());
+    expect(reachCalls()).toEqual([{ package_ids: 'pkg-strength' }, { package_ids: 'pkg-spring,pkg-strength' }]);
+    // Every read the stack made is one the server serves; /community/me is read once, by Spaces Home.
+    expect(mockGet.mock.calls.map(([u]) => String(u).split('?')[0]).filter((u) => !(u in http))).toEqual([]);
+    expect(mockGet.mock.calls.filter(([u]) => u === '/community/me')).toHaveLength(1);
+  });
+
+  it('KT-9: a reply in the old { count } shape is a failed read: no line, Create stays on', async () => {
+    serve({ [REACH_URL]: { count: 24 } });
+    const view = await openCreateAtPackages();
+    await press(view, 'new-space-pkg-pkg-spring');
+    await waitFor(() => expect(reachCalls()).toEqual([{ package_ids: 'pkg-spring' }]));
+    await act(async () => { await Promise.resolve(); });
+    expect(view.queryByTestId('new-space-reach')).toBeNull();
+    expect(view.queryByText(/clients? gets? access now/)).toBeNull();
+    expect(disabled(view, 'new-space-create')).toBe(false);
+  });
+
+  it('KT-9: a 400 community.cohort.invalid_packages hides the line, never an old number; Create stays on', async () => {
+    serve({ [REACH_URL]: { client_count: 1 } });
+    const view = await openCreateAtPackages();
+    await press(view, 'new-space-pkg-pkg-strength');
+    await waitFor(() => expect(view.getByText('1 client gets access now. Access ends when their package ends.')).toBeTruthy());
+    http[REACH_URL] = invalidPackages();
+    await press(view, 'new-space-pkg-pkg-spring');
+    await waitFor(() => expect(reachCalls()).toEqual([{ package_ids: 'pkg-strength' }, { package_ids: 'pkg-spring,pkg-strength' }]));
+    await waitFor(() => expect(view.queryByTestId('new-space-reach')).toBeNull());
+    expect(view.queryByText('1 client gets access now. Access ends when their package ends.')).toBeNull();
+    expect(disabled(view, 'new-space-create')).toBe(false);
   });
 });
