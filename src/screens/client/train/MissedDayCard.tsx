@@ -80,7 +80,7 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
 
   const write = async (change: MyAssignmentDayChange) => {
     if (busyRef.current) return;
-    const row = { id: missed.id, day };
+    const row = { id: missed.id, day: assignmentDay(rows.find((r) => r.id === missed.id) ?? missed) }; // kept by the day the read shows
     let to = assignmentDay(change) || null; // the day Move saves; null for Leave it
     busyRef.current = true;
     setBusy(true);
