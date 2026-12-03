@@ -26,6 +26,7 @@ import {
   dayStart,
   instantDay,
   workoutDay,
+  workoutSaveDay,
   workoutStartDay,
 } from '../utils/workout/workoutDay';
 
@@ -48,6 +49,12 @@ describe('the day rule (Pacific time)', () => {
     ['an unreadable value is no day', () => calendarDay('not a day'), ''],
     ['no value is no day', () => instantDay(undefined), ''],
     ['a workout begun at 23:50 keeps its start day', () => workoutStartDay(Date.parse('2026-10-25T23:50:00-07:00')), '2026-10-25'],
+    // MISSED-DAY-LOG-M: "Log it for Monday" saves the missed day she chose; nothing else moves the saved day.
+    ['a workout logged for a missed day is saved on that day', () => workoutSaveDay(Date.parse('2026-10-28T18:00:00-07:00'), '2026-10-26'), '2026-10-26'],
+    ['a workout with no chosen day is saved on the day it began', () => workoutSaveDay(Date.parse('2026-10-25T23:50:00-07:00'), undefined), '2026-10-25'],
+    ['a chosen day after the day it began is never saved', () => workoutSaveDay(Date.parse('2026-10-28T18:00:00-07:00'), '2026-10-29'), '2026-10-28'],
+    ['a chosen day that is not a calendar day is never saved', () => workoutSaveDay(Date.parse('2026-10-28T18:00:00-07:00'), 'Monday'), '2026-10-28'],
+    ['a chosen day that does not exist is never saved', () => workoutSaveDay(Date.parse('2026-10-28T18:00:00-07:00'), '2026-02-30'), '2026-10-28'],
     ['a workout counts on its date, not when it was stored', () => workoutDay({ date: '2026-10-25', created_at: '2026-10-26T07:30:00.000Z' }), '2026-10-25'],
     ['a workout date sent as UTC midnight is not the day before', () => workoutDay({ date: '2026-10-26T00:00:00.000Z' }), '2026-10-26'],
     ['a workout without a date counts on the local day it was stored', () => workoutDay({ date: null, created_at: '2026-10-26T03:00:00.000Z' }), '2026-10-25'],
@@ -72,7 +79,7 @@ describe('the day rule (Pacific time)', () => {
 // line that proves the file goes through the rule.
 const SAVES_AND_READS: Array<[file: string, what: string, uses: RegExp]> = [
   // Saves
-  ['src/screens/client/ActiveWorkoutScreen.tsx', 'Finish save: date is the local day the workout began', /date: workoutStartDay\(/],
+  ['src/screens/client/ActiveWorkoutScreen.tsx', 'Finish save: date is the missed day she logs it for (MISSED-DAY-LOG-M), else the local day the workout began', /date: workoutSaveDay\(/],
   ['src/offline/models/WorkoutLog.ts', 'legacy queued row: date is the local day it was logged', /date: instantDay\(/],
   ['src/components/coach/ai-entry/ClientCopyBar.tsx', "coach assigns a client copy: scheduled_for is the coach's local today", /scheduled_for: getTodayString\(\)/],
   ['src/screens/coach/programs/ProgramAssignScreen.tsx', 'program start day (local picker) and the assigned span shown back', /assignmentDay\(r\.first_scheduled_for\)/],
@@ -135,7 +142,7 @@ const NOT_A_WORKOUT_DAY: Record<string, Array<[line: string, why: string]>> = {
 // call on the same line never excuses another raw parse.
 const DAY_FIELDS = new Set(['date', 'scheduled_for', 'created_at', 'completed_at', 'started_at', 'logged_at']);
 const PRESENCE_FIELDS = new Set(['completed_at', 'skipped_at', 'started_at']);
-const RULES = new Set(['workoutDay', 'assignmentDay', 'workoutStartDay', 'calendarDay', 'dayStart', 'instantDay']);
+const RULES = new Set(['workoutDay', 'assignmentDay', 'workoutStartDay', 'workoutSaveDay', 'calendarDay', 'dayStart', 'instantDay']);
 const RAW_PARSERS = new Set(['Date', 'Date.parse', 'bucketDateLocal', 'localCalendarDate']);
 const CUTS = new Set(['slice', 'substring', 'split']);
 
