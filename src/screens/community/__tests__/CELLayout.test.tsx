@@ -1,5 +1,5 @@
 /**
- * COACH-EDIT-LAYOUT-M E1 to E10: Edit layout (C6CHAT-S-V2 k01's Edit layout, l1 and l3), drawn by the real coach
+ * COACH-EDIT-LAYOUT-M E1 to E11: Edit layout (C6CHAT-S-V2 k01's Edit layout, l1 and l3), drawn by the real coach
  * Community stack with every switch on ([R27]); the server is mocked at b#1272's CONTRACT (7325950774): GET
  * /community/cohorts rows carry parent_id and sort_order, and PATCH /community/workspaces/:id/layout takes { spaces: [{ id,
  * parent_id, sort_order }] } and answers every live space. Done goes through the real coachCommunityApi.saveLayout, so
@@ -314,6 +314,27 @@ describe('Done', () => {
     ] });
     expect(mockHaptics.success).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(homeTree(view)).toEqual([12, 11, 13, 14, 15, 16, 21, 18, 19, 20, 17].map(uuid)));
+  });
+
+  it('E11: the server numbers spaces across the community (b#1272): nothing moved sends nothing; Move up sends one section', async () => {
+    const n: Record<number, number> = { 11: 0, 12: 1, 13: 2, 18: 3, 20: 4, 14: 5, 15: 6, 16: 7, 21: 8, 17: 9, 19: 10 };
+    serve(LAYERS().map((c) => ({ ...c, sort_order: n[Number(c.id.slice(0, 8))] })));
+    const view = await openEdit();
+    expect(rows(view)).toEqual(ORDER.map(uuid));
+    await press(view, 'edit-layout-done');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    expect(mockPatch).not.toHaveBeenCalled();
+    await openEdit(view);
+    await menuFor(view, 17);
+    await press(view, 'edit-layout-menu-up');
+    await press(view, 'edit-layout-done');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    expect(patchBody()).toStrictEqual({ spaces: [
+      { id: uuid(14), parent_id: uuid(13), sort_order: 0 },
+      { id: uuid(17), parent_id: uuid(13), sort_order: 1 },
+      { id: uuid(15), parent_id: uuid(13), sort_order: 2 },
+    ] });
+    await waitFor(() => expect(homeTree(view)).toEqual([11, 12, 13, 14, 17, 15, 16, 21, 18, 19, 20].map(uuid)));
   });
 
   it('E6: nothing moved (or moved back): Done sends nothing and goes back', async () => {

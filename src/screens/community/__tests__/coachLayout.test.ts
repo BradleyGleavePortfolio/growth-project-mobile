@@ -120,22 +120,61 @@ describe('U5: what Done sends', () => {
       { id: uuid(11), parent_id: null, sort_order: 1 },
     ]);
   });
-  it('a move to the top level sends a null parent and renumbers what it left', () => {
+  it('a move to the top level sends a null parent; the section it left keeps its order and sends nothing', () => {
     const d = moveInto(draftOf(K01), uuid(14), null);
-    expect(layoutChanges(K01, d)).toStrictEqual([
-      { id: uuid(14), parent_id: null, sort_order: 4 },
-      { id: uuid(15), parent_id: uuid(13), sort_order: 0 },
-      { id: uuid(17), parent_id: uuid(13), sort_order: 1 },
-    ]);
+    expect(layoutChanges(K01, d)).toStrictEqual([{ id: uuid(14), parent_id: null, sort_order: 4 }]);
   });
-  it('a row the server sent without its number is sent with one', () => {
+  it('a row the server sent without its number: nothing in a section that did not change, its number in one that did', () => {
     const list = K01.map((c) => (c.id === uuid(19) ? { ...c, sort_order: undefined } : c));
-    expect(layoutChanges(list, draftOf(list))).toStrictEqual([{ id: uuid(19), parent_id: uuid(18), sort_order: 0 }]);
+    expect(layoutChanges(list, draftOf(list))).toEqual([]);
+    expect(layoutChanges(list, moveInto(draftOf(list), uuid(12), uuid(18)))).toStrictEqual([
+      { id: uuid(19), parent_id: uuid(18), sort_order: 0 },
+      { id: uuid(12), parent_id: uuid(18), sort_order: 1 },
+    ]);
   });
   it('applyDraft gives every saved row its draft section and place', () => {
     const d = moveInto(draftOf(K01), uuid(17), uuid(18));
     const food = applyDraft(K01, d).find((c) => c.id === uuid(17));
     expect(food).toEqual(expect.objectContaining({ parent_id: uuid(18), sort_order: 1, visibility: 'package' }));
+  });
+});
+
+// b#1272 numbers a new space after the highest number in the whole community (nextSortOrder), so the numbers inside a
+// section are rising but not 0, 1, 2. The tree is the same as K01.
+const SERVER_NUMBER: Record<string, number> = Object.fromEntries(
+  ([[11, 0], [12, 1], [13, 2], [18, 3], [14, 5], [15, 6], [17, 7], [19, 8], [16, 9], [21, 10]] as const).map(([n, o]) => [uuid(n), o]),
+);
+const K01G = K01.map((c) => ({ ...c, sort_order: SERVER_NUMBER[c.id] }));
+/** The server applying what Done sends (a space not sent keeps its section and number). */
+const saveOn = (list: CoachCohort[], draft = draftOf(list)) => {
+  const sent = new Map(layoutChanges(list, draft).map((r) => [r.id, r]));
+  return list.map((c) => { const r = sent.get(c.id); return r ? { ...c, parent_id: r.parent_id, sort_order: r.sort_order } : c; });
+};
+
+describe('U8: the server numbers spaces across the whole community', () => {
+  it('nothing moved (or moved back): nothing to send', () => {
+    expect(draftRows(K01G, draftOf(K01G)).map((r) => r.cohort.id)).toEqual(draftRows(K01, draftOf(K01)).map((r) => r.cohort.id));
+    expect(layoutChanges(K01G, draftOf(K01G))).toEqual([]);
+    expect(layoutChanges(K01G, moveBy(moveBy(draftOf(K01G), uuid(17), -1), uuid(17), 1))).toEqual([]);
+  });
+  it('Move up sends the rows of that one section, numbered 0, 1, 2, and nothing from any other section', () => {
+    expect(layoutChanges(K01G, moveBy(draftOf(K01G), uuid(17), -1))).toStrictEqual([
+      { id: uuid(14), parent_id: uuid(13), sort_order: 0 },
+      { id: uuid(17), parent_id: uuid(13), sort_order: 1 },
+      { id: uuid(15), parent_id: uuid(13), sort_order: 2 },
+    ]);
+  });
+  it('a space moved out of a section: only that space is sent', () => {
+    expect(layoutChanges(K01G, moveInto(draftOf(K01G), uuid(19), null))).toStrictEqual([{ id: uuid(19), parent_id: null, sort_order: 4 }]);
+  });
+  it('the server, applying only what is sent, ends with exactly the draft', () => {
+    let d = moveBy(draftOf(K01G), uuid(17), -1);
+    d = moveInto(d, uuid(16), uuid(13));
+    d = moveBy(d, uuid(12), 1);
+    d = moveInto(d, uuid(21), null);
+    const after = saveOn(K01G, d);
+    expect(coachSpaceTree(after).map((r) => [r.cohort.id, r.parent?.id ?? null])).toEqual(draftRows(K01G, d).map((r) => [r.cohort.id, r.parent?.id ?? null]));
+    expect(layoutChanges(after, draftOf(after))).toEqual([]);
   });
 });
 
