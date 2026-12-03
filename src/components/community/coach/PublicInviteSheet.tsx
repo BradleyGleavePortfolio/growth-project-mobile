@@ -49,7 +49,8 @@ export default function PublicInviteSheet({ cohortId, name, onClose }: PublicInv
   });
   const reset = useMutation({
     mutationFn: () => coachInviteLinksApi.resetInviteLink(cohortId),
-    onSuccess: (next: PublicInvite) => qc.setQueryData(inviteKey(cohortId), next),
+    // A read of the link still in flight could land after the new one and put the dead link back: stop it first.
+    onMutate: () => qc.cancelQueries({ queryKey: inviteKey(cohortId), exact: true }),
     onError: (err: unknown) => {
       const f = describeCommunityFailure(err, 'moderate');
       Alert.alert(f.title, f.message);
@@ -79,12 +80,17 @@ export default function PublicInviteSheet({ cohortId, name, onClose }: PublicInv
     if (off) return;
     Share.share({ message: url }).catch(() => undefined);
   };
+  // The new link goes only into the sheet's own entry (persist false, gcTime 0), from this call's own onSuccess, which
+  // does not run once the sheet has closed. A reply that lands later writes nothing: a new entry would carry neither.
+  const showNewLink = (next: PublicInvite) => {
+    if (qc.getQueryCache().find({ queryKey: inviteKey(cohortId), exact: true })) qc.setQueryData(inviteKey(cohortId), next);
+  };
   const askReset = () => {
     if (off) return;
     void HapticService.warning();
     Alert.alert('Reset link', 'The old link stops working.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Reset link', style: 'destructive', onPress: () => { setCopied(false); reset.mutate(); } },
+      { text: 'Reset link', style: 'destructive', onPress: () => { setCopied(false); reset.mutate(undefined, { onSuccess: showNewLink }); } },
     ]);
   };
 
