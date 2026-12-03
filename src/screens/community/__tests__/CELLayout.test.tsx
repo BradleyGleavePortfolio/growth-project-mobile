@@ -1,5 +1,5 @@
 /**
- * COACH-EDIT-LAYOUT-M E1 to E11: Edit layout (C6CHAT-S-V2 k01's Edit layout, l1 and l3), drawn by the real coach
+ * COACH-EDIT-LAYOUT-M E1 to E14: Edit layout (C6CHAT-S-V2 k01's Edit layout, l1 and l3), drawn by the real coach
  * Community stack with every switch on ([R27]); the server is mocked at b#1272's CONTRACT (7325950774): GET
  * /community/cohorts rows carry parent_id and sort_order, and PATCH /community/workspaces/:id/layout takes { spaces: [{ id,
  * parent_id, sort_order }] } and answers every live space. Done goes through the real coachCommunityApi.saveLayout, so
@@ -14,6 +14,9 @@ import { NavigationContainer, createNavigationContainerRef, type ParamListBase }
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const RN = require('react-native') as typeof import('react-native');
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -177,6 +180,16 @@ const press = (view: View, id: string) => act(async () => { fireEvent.press(view
 const scrim = (view: View) => act(async () => { fireEvent.press(view.getByTestId('move-sheet-scrim', { includeHiddenElements: true })); });
 const what = (view: View, n: number) => view.getByTestId(new RegExp(`^edit-layout-(space|section)-${uuid(n)}$`));
 const flat = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.props.style as never) ?? {}) as Record<string, unknown>;
+type Host = { parent: Host | null; props: { style?: unknown } };
+// HapticPressable draws its style on the pressable inside an animated wrapper (the nearest host ancestor carrying the
+// press transform); only its containerStyle lays the wrapper out in the row (HapticPressable.containerStyle196.test.tsx).
+const wrapper = (node: unknown): Record<string, unknown> => {
+  for (let p = (node as Host).parent; p; p = p.parent) {
+    const f = StyleSheet.flatten(p.props.style as never) as Record<string, unknown> | undefined;
+    if (f && 'transform' in f) return f;
+  }
+  throw new Error('no animated wrapper');
+};
 const rows = (view: View) => view.getAllByTestId(/^edit-layout-row-/).map((n) => (n.props.testID as string).slice('edit-layout-row-'.length));
 const homeTree = (view: View) => view.getAllByTestId(/^coach-home-(space|section)-/).map((n) => (n.props.testID as string).replace(/^coach-home-(space|section)-/, ''));
 const menuFor = async (view: View, n: number) => {
@@ -411,5 +424,48 @@ describe('New section and New space (l1 foot)', () => {
     mockGet.mockImplementation(ok);
     await press(view, 'edit-layout-retry');
     await waitFor(() => expect(rows(view)).toEqual(ORDER.map(uuid)));
+  });
+});
+
+describe('the rows, the foot and the sheet laid out as drawn (l1, l3)', () => {
+  it("E12: a section's options sit at the row's end as a space's do, and New section and New space share the foot (l1)", async () => {
+    serve();
+    const view = await openEdit();
+    // A space's name is a plain View that fills the row; a section's is a button, so its wrapper must fill it too.
+    expect(flat(what(view, 12)).flex).toBe(1);
+    expect([wrapper(what(view, 13)).flex, wrapper(what(view, 15)).flex, wrapper(what(view, 18)).flex]).toEqual([1, 1, 1]);
+    expect([wrapper(view.getByTestId('edit-layout-new-section')).flex, wrapper(view.getByTestId('edit-layout-new-space')).flex]).toEqual([1, 1]);
+    // Move up and Move down share the sheet's Position line (l3).
+    await moveTo(view, 17);
+    expect([wrapper(view.getByTestId('move-sheet-up')).flex, wrapper(view.getByTestId('move-sheet-down')).flex]).toEqual([1, 1]);
+  });
+
+  it('E13: at 130% text on a 390 pt phone New section sits over New space, each the full width (l1 at 130%)', async () => {
+    jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1.3 });
+    serve();
+    const view = await openEdit();
+    const section = view.getByTestId('edit-layout-new-section');
+    expect([wrapper(section).flex, wrapper(view.getByTestId('edit-layout-new-space')).flex]).toEqual([undefined, undefined]);
+    let foot = (section as unknown as Host).parent;
+    while (foot && !('borderTopWidth' in ((StyleSheet.flatten(foot.props.style as never) ?? {}) as object))) foot = foot.parent;
+    expect(flat(foot as Host).flexDirection).toBe('column');
+  });
+
+  it("E14: the Move sheet's title takes the screen reader's focus on a phone; the web preview skips the native-only call", async () => {
+    serve();
+    const view = await openEdit();
+    const focus = jest.spyOn(RN.AccessibilityInfo, 'setAccessibilityFocus').mockImplementation(() => undefined);
+    const handle = jest.spyOn(RN, 'findNodeHandle').mockReturnValue(42);
+    await moveTo(view, 17);
+    expect(focus).toHaveBeenCalledWith(42);
+    await scrim(view);
+    // react-native-web throws from findNodeHandle (as importJourneyUI.tsx says); the sheet opens with no call.
+    jest.replaceProperty(RN.Platform, 'OS', 'web');
+    focus.mockClear();
+    handle.mockReset().mockImplementation(() => { throw new Error('findNodeHandle is not supported on web'); });
+    await moveTo(view, 12);
+    expect(view.getByTestId('move-sheet-title').props.children).toBe('Move Everyone');
+    expect(handle).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
   });
 });
