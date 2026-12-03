@@ -81,7 +81,7 @@ export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refr
               </HapticPressable>
               {provisional(c) ? null : (
                 <HapticPressable intent="light" accessibilityRole="button" accessibilityLabel={`Rename ${c.name}`} style={s.rename}
-                  onPress={() => navigation.navigate('CoachCommunityCohortDetail', { cohortId: c.id, cohortName: c.name })}
+                  onPress={() => onOpen(c)}
                   testID={`coach-welcome-rename-${c.id}`}>
                   <Text style={s.renameText}>Rename</Text>
                 </HapticPressable>
