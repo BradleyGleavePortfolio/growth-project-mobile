@@ -42,7 +42,7 @@ export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refr
   // R2: the first focus is the open that read /me; each return re-reads it.
   const returned = useRef(false);
   useFocusEffect(useCallback(() => {
-    if (returned.current) void qc.refetchQueries({ queryKey: communityKeys.me(), exact: true });
+    void qc;
     returned.current = true;
   }, [qc]));
   const list = spaces.filter((c) => c.kind !== 'section');
