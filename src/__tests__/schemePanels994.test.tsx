@@ -278,6 +278,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
   ['components/community/space-chat/SpaceInfoSheet.tsx', 1, 'sheet grab (m#944, Space info)'],
   ['components/community/space-chat/SpaceMessageSheet.tsx', 1, 'sheet grab'],
+  ['components/community/space-chat/SpaceChatPlus.tsx', 1, 'sheet grab (SC-M4, Add to your message)'],
   ['components/log/FoodDayView.tsx', 1, 'icon circle'],
   ['components/messaging/ConversationClosed.tsx', 2, 'hairline, comment'],
   ['components/messaging/MessageActionSheet.tsx', 2, 'sheet grab, comment'],
