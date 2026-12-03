@@ -68,7 +68,8 @@ export default function CoachMoveSheet({ space, now, targets, canUp, canDown, on
     <HapticPressable intent="light" accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !enabled }}
       disabled={!enabled} onPress={() => { void HapticService.selection(); onPress(); }} containerStyle={s.half} style={[s.step, !enabled && s.off]} testID={testID}>
       <Ionicons name={icon} size={20} color={fp.forest} />
-      <Text style={s.stepText} numberOfLines={1}>{label}</Text>
+      {/* l3 at 130% draws "Move down" over two lines in its half; one line would cut the word on a 320 pt phone. */}
+      <Text style={s.stepText} numberOfLines={2}>{label}</Text>
     </HapticPressable>
   );
 
