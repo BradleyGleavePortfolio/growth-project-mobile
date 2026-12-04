@@ -14,6 +14,9 @@
  * subject when it starts for a user, and every send carries its publisher: the binding of its sign-in (subject and auth
  * epoch, services/accountBinding.ts) and the session generation it was read at (services/sessionFence.ts). The request
  * interceptor checks both against the credential it reads (services/api.ts), as a voice note's hops do.
+ * DM-PARITY-KIT-PROPS-M (owner 203-D67): a row's `cohortId` is a chat key (one-to-one/chatTransports.ts). A key with no
+ * prefix is a space and is sent as above; a `dm:` / `cc:` key goes to the transport its chat registered, with the chat id
+ * alone, and waits (never the space's way) until that transport is registered.
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
@@ -30,6 +33,7 @@ import { sessionGeneration, sessionWritesSettled } from '../../../services/sessi
 import { crisisFlagInError, crisisLineOwner, crisisLineReaches, showCrisisLineFor, withCrisisLine } from '../../../lib/communityCrisisLine';
 import { isNoAccess, spaceChatApi, type SpacePublisher } from './spaceChatApi';
 import type { ReplyTarget } from '../../messaging/ReplyComposer';
+import { chatRoute, onChatTransport, refusalOf, type ChatRefusal } from './one-to-one/chatTransports';
 
 /** SC-M3: what a reply answers. FR-909: its author and time, so a block or a removal finds it; `gone` once it went. */
 export interface SpaceReplyTarget extends ReplyTarget { authorId?: string; at?: string; gone?: boolean }
@@ -60,7 +64,7 @@ let bound: SpacePublisher | null = null;
 let stopNet: (() => void) | null = null;
 const subs = new Set<() => void>();
 const onSent = new Set<(cohortId: string) => void>();
-const onRefused = new Set<(cohortId: string) => void>();
+const onRefused = new Set<(cohortId: string, refusal: ChatRefusal) => void>();
 // CRISIS-TEXT-SPACE-M (R5): the local ids of refused rows whose one alert already showed with the 911 / 988 line, so the
 // box shows none. In memory only (never on a row, saved, logged or sent); an id leaves with its row (set) or at a rebind.
 const told = new Set<string>();
@@ -100,6 +104,12 @@ async function publisher(g: number): Promise<SpacePublisher | null> {
   return bound && bindingIsCurrent(bound.binding) && bound.session === sessionGeneration() ? bound : null;
 }
 
+/** DM-PARITY-KIT-PROPS-M: a space key always; a 1:1 key once its chat's transport is registered. */
+const sendable = (key: string): boolean => {
+  const route = chatRoute(key);
+  return !route || !!route.transport;
+};
+
 /** One send at a time, oldest first, so a space reads in the order the texts were written; resolves when it ends. */
 function flush(): Promise<void> {
   if (running !== gen) flushing = drain();
@@ -111,8 +121,9 @@ async function drain(): Promise<void> {
   running = g;
   try {
     for (;;) {
-      const next = rows.filter((r) => r.state === 'waiting').sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+      const next = rows.filter((r) => r.state === 'waiting' && sendable(r.cohortId)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
       if (!next || !online || gen !== g) break;
+      const route = chatRoute(next.cohortId);
       patch(next.localId, { state: 'sending' });
       const under = await publisher(g);
       if (gen !== g) break;
@@ -123,10 +134,13 @@ async function drain(): Promise<void> {
       let owner: string | null = null; // CRISIS-TEXT-SPACE-M: who wrote it, read as the send starts
       try { owner = crisisLineOwner(); } catch { /* an unreadable user cache: no line, the queue as today */ }
       try {
-        const sent = await spaceChatApi.send(next.cohortId, next.body, next.key, next.reply?.id, under);
+        const sent = route?.transport
+          ? await route.transport.send(route.chatId, next.body, next.key, next.reply?.id, under)
+          : await spaceChatApi.send(next.cohortId, next.body, next.key, next.reply?.id, under);
         if (gen !== g) break;
         patch(next.localId, { state: 'sent', serverId: sent.id });
         onSent.forEach((fn) => fn(next.cohortId));
+        route?.transport?.reread?.(next.cohortId);
       } catch (err) {
         if (gen !== g) break;
         // B3: its sign-in ended on the way (the send was called back, or never left): it goes again under the next
@@ -151,7 +165,11 @@ async function drain(): Promise<void> {
         patch(next.localId, { state: dropped ? 'waiting' : 'failed', reason });
         // SC-M3: a reply's 404 can be its message gone (the server answers both alike): Not sent here, and the next
         // read of the list says whether the space closed.
-        if (reason === 'closed' && !next.reply) onRefused.forEach((fn) => fn(next.cohortId));
+        if (reason === 'closed' && !next.reply) {
+          const why = refusalOf(err);
+          onRefused.forEach((fn) => fn(next.cohortId, why));
+          route?.transport?.onRefused?.(next.cohortId, why);
+        }
       }
     }
   } finally {
@@ -235,6 +253,8 @@ async function sendSpaceOutboxBeforeSignOut(userId: string): Promise<void> {
   await flush();
 }
 registerSignOutQueue('space-texts', { count: spaceOutboxLength, send: sendSpaceOutboxBeforeSignOut });
+// DM-PARITY-KIT-PROPS-M: a 1:1 chat's transport registering sends what waited for it.
+onChatTransport(() => { void flush(); });
 
 export const spaceOutbox = {
   add(cohortId: string, body: string, reply?: SpaceReplyTarget): void {
@@ -270,8 +290,11 @@ export const spaceOutbox = {
     onSent.add(fn);
     return () => { onSent.delete(fn); };
   },
-  /** A send the server refused with 403 / 404: the person is no longer let into that space. */
-  onRefused(fn: (cohortId: string) => void): () => void {
+  /**
+   * A send the server refused with 403 / 404: the person is no longer let into that space (or that 1:1 chat). The
+   * listener hears the chat key and the refusal's status, code and message (DM-PARITY-KIT-PROPS-M).
+   */
+  onRefused(fn: (cohortId: string, refusal: ChatRefusal) => void): () => void {
     onRefused.add(fn);
     return () => { onRefused.delete(fn); };
   },
