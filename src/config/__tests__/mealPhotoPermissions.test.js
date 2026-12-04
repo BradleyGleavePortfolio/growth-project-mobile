@@ -4,14 +4,17 @@
  * resolved config and the real plugin at the pinned version (56.0.25). The plugin reads photosPermission,
  * cameraPermission and microphonePermission (plugin/build/withImagePicker.js:48-66); `false` writes no microphone line
  * and blocks RECORD_AUDIO.
+ *
+ * DM-PARITY-STORE-STRINGS-M (owner 203-D79 op 1): in both lines, and so in the plugin entry, "a support chat" became
+ * "a chat", so the lines also cover the 1:1 chats the DM-PARITY rows bring photos to.
  */
 const app = require('../../../app.json').expo;
 const configure = require('../../../app.config');
 
 const CAMERA =
-  'TGP Fitness uses the camera only when you choose to take a photo: a photo of a meal to keep with your food log, or a photo to send in a support chat.';
+  'TGP Fitness uses the camera only when you choose to take a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.';
 const LIBRARY =
-  'TGP Fitness opens your photo library only when you choose a photo: a photo of a meal to keep with your food log, or a photo to send in a support chat.';
+  'TGP Fitness opens your photo library only when you choose a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.';
 const RECORD_AUDIO = 'android.permission.RECORD_AUDIO';
 // 203-D35 op 1: nothing on Android uses the camera in v1 (the Photo tile is iPhone only), so the build blocks it.
 const ANDROID_CAMERA = 'android.permission.CAMERA';
