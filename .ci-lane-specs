@@ -1,0 +1,9 @@
+src/components/community
+src/screens/community
+src/__tests__/rowRoutes.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/fontsLoaded.guard.test.ts
+src/api
+src/hooks
+src/navigation
+scripts/__tests__/routeContract.test.js
