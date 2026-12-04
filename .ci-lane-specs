@@ -1,0 +1,4 @@
+src/screens/community/__tests__/SpaceRepliesOffHoldTable.test.tsx
+src/screens/community/__tests__/LO1068OwnPostThreadRows.btest.test.tsx
+src/screens/community/__tests__/LS1068.B1OwnPhotoThreadRows.btest.test.tsx
+src/screens/community/__tests__/SpaceRepliesOffChat.test.tsx
