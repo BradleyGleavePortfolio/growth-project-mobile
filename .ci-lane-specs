@@ -1,0 +1,2 @@
+src/screens/community/__tests__/CSLLayers.test.tsx
+src/hooks/__tests__/coachReconnect.test.tsx
