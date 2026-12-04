@@ -3,12 +3,14 @@
  * sections, drawn on the Home page or, `deep`, in the space-list drawer. One
  * reader (useSpaceTree) feeds both, so they never disagree.
  *
- * Today's API has no layers (B-LAYERS) and no threads (B4), so the spaces
- * are one flat Spaces section in the server's order. Each space carries the
- * server's unread count (SC-BE2 `unread_count`, 99 = "99+"; m#871 Sol B5);
- * an older server sends none and the row has no badge. Section-kind spaces hold
- * other spaces, so they wait for B-LAYERS. The coach row is the C3 coach
- * thread with its real unread count.
+ * Spaces holds her top-level spaces; then come the coach's own sections
+ * (COMMUNITY-TREE-LAYERS-M, spaceLayers: parent_id and sort_order from
+ * B-LAYERS), each folding, its rows one step in, inner sections nested, and a
+ * folded one says what is new under it ("{n} new", c01). An older server sends
+ * no layers: one flat Spaces section in the server's order. No threads yet (B4).
+ * Each space carries the server's unread count (SC-BE2 `unread_count`, 99 =
+ * "99+"; m#871 Sol B5); an older server sends none and the row has no badge.
+ * The coach row is the C3 coach thread with its real unread count.
  * `dmsEnd` (DM-FORMER-HOME-M) draws one node at the end of Direct messages, folding with it: Home passes her former coach's card; the drawer passes none.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -28,6 +30,7 @@ import { forestPop as fp, layout, typography } from '../../theme/tokens';
 import type { CommunityNav } from '../../screens/community/communityNavTypes';
 import { LeftSpaceRow } from './SpaceLeftRows';
 import { splitCohorts } from './space-chat/leaveMute';
+import { foldCount, isSection, layerSpaces } from './spaceLayers';
 
 export type SpaceTarget =
   | { kind: 'space'; id: string }
@@ -36,7 +39,10 @@ export type SpaceTarget =
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export interface SpaceRow { key: string; label: string; icon: IconName | '#'; meta?: string; chip?: string; badge?: number; target: SpaceTarget; left?: boolean }
-export interface SpaceSection { key: string; title: string; rows: SpaceRow[] }
+/** A header and what it holds. `layer`: one of the coach's own sections (COMMUNITY-TREE-LAYERS-M), whose rows sit one
+ *  step in and which may hold inner sections. */
+export interface SpaceSection { key: string; title: string; rows: SpaceItem[]; layer?: boolean }
+export type SpaceItem = SpaceRow | SpaceSection;
 
 /** SC-BE2 caps a space's count at 99, meaning 99 or more: drawn "99+" like any count over 99. */
 const spaceBadge = (n: number | undefined) => (n != null && n >= 99 ? 100 : n);
@@ -79,9 +85,12 @@ export function useSpaceTree() {
   });
 
   // LEAVE-MUTE-M: one list read with include_left; the spaces she left go under "Spaces you left" (after Direct messages).
-  const rows = splitCohorts((cohorts.data?.cohorts ?? []).filter((c) => c.kind !== 'section'));
-  const spaces: SpaceRow[] = rows.in
-    .map((c): SpaceRow => ({ key: c.id, label: c.name, icon: c.kind === 'announcement' ? 'megaphone-outline' : '#', badge: spaceBadge(c.unread_count), target: { kind: 'space', id: c.id } }));
+  // COMMUNITY-TREE-LAYERS-M: the spaces she is in sit in the coach's sections; those in none stay under Spaces.
+  const list = cohorts.data?.cohorts ?? [];
+  const rows = splitCohorts(list.filter((c) => c.kind !== 'section'));
+  const layers = layerSpaces(list.filter((c) => c.kind === 'section'), rows.in,
+    (c): SpaceRow => ({ key: c.id, label: c.name, icon: c.kind === 'announcement' ? 'megaphone-outline' : '#', badge: spaceBadge(c.unread_count), target: { kind: 'space', id: c.id } }));
+  const spaces: SpaceRow[] = layers.top;
   if (coachId) spaces.push({ key: 'leaderboard', label: 'Leaderboard', icon: 'podium-outline', chip: 'Private', target: { kind: 'route', name: 'Leaderboard' } });
   if (featureFlags.communityClassroom) spaces.push({ key: 'classroom', label: 'Classroom', icon: 'book-outline', target: { kind: 'route', name: 'CommunityClassroom' } });
   // FR-880R2 (owner 10-23 "Dissapear", Sol B2): a closed coaching chat, either person's block, leaves Community Home
@@ -93,6 +102,7 @@ export function useSpaceTree() {
     : [];
   const sections: SpaceSection[] = [
     { key: 'spaces', title: 'Spaces', rows: spaces },
+    ...layers.sections,
     { ...DMS, rows: dms },
   ].filter((sec) => sec.rows.length > 0);
   if (rows.left.length) sections.push({ key: 'left', title: 'Spaces you left', rows: rows.left.map((c): SpaceRow => ({ key: c.id, label: c.name, icon: '#', left: true, target: { kind: 'space', id: c.id } })) });
@@ -137,6 +147,10 @@ export function Monogram({ name, size = 44 }: { name: string; size?: number }): 
   );
 }
 
+/** One step in per level of the coach's layers (c01, x1); the server keeps layers to 3 levels (#C6S2-LAYERS-DEPTH),
+ *  and a deeper row (a bad link) draws at the third level's step. */
+const STEP = 18;
+const indent = (depth: number) => ({ paddingLeft: 16 + Math.min(depth, 2) * STEP });
 const PAGE = { head: fp.forest, text: fp.ink, meta: fp.brand400, icon: fp.forest, chipBg: fp.sage, chipText: fp.forest };
 const DEEP = { head: fp.onDeepMuted, text: fp.onDeep, meta: fp.onDeepMuted, icon: fp.onDeepMuted, chipBg: fp.forest, chipText: fp.onDeepMuted };
 
@@ -151,74 +165,76 @@ export function SpaceTree({ sections, deep = false, activeId, onOpen, dmsEnd }: 
   const c = deep ? DEEP : PAGE;
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const drawn = dmsEnd && !sections.some((sec) => sec.key === DMS.key) ? [...sections, { ...DMS, rows: [] }] : sections;
-  return (
-    <View>
-      {drawn.map((sec) => {
-        const open = !closed[sec.key];
-        return (
-          <View key={sec.key}>
-            <HapticPressable
-              intent="light"
-              onPress={() => setClosed((m) => ({ ...m, [sec.key]: open }))}
-              accessibilityRole="button"
-              accessibilityLabel={sec.title}
-              accessibilityState={{ expanded: open }}
-              style={s.header}
-              testID={`space-section-${sec.key}`}
-            >
-              <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={16} color={c.head} />
-              <Text style={[s.headText, { color: c.head }]}>{sec.title}</Text>
-            </HapticPressable>
-            {open
-              ? sec.rows.map((r) => {
-                  const active = r.target.kind === 'space' && r.target.id === activeId;
-                  const badge = r.badge ?? 0;
-                  if (r.left && r.target.kind === 'space') return <LeftSpaceRow key={r.key} id={r.target.id} label={r.label} deep={deep} onOpen={() => onOpen(r.target)} />;
-                  return (
-                    <HapticPressable
-                      key={r.key}
-                      intent="light"
-                      onPress={() => onOpen(r.target)}
-                      accessibilityRole="button"
-                      accessibilityLabel={[r.label, r.meta, r.chip, badge > 0 ? `${badge > 99 ? '99+' : badge} new` : null].filter(Boolean).join(', ')}
-                      accessibilityState={{ selected: active }}
-                      style={[s.row, active && s.active]}
-                      testID={`space-row-${r.key}`}
-                    >
-                      <View style={s.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                        {r.icon === '#' ? <Text style={[s.hash, { color: c.icon }]}>#</Text> : <Ionicons name={r.icon} size={20} color={c.icon} />}
-                      </View>
-                      <Text numberOfLines={1} style={[s.label, { color: c.text }, badge > 0 && s.bold]}>
-                        {r.label}
-                        {r.meta ? <Text style={[s.meta, { color: c.meta }]}>{` · ${r.meta}`}</Text> : null}
-                      </Text>
-                      {r.chip ? (
-                        <View style={[s.chip, { backgroundColor: c.chipBg }]}>
-                          <Text style={[s.chipText, { color: c.chipText }]}>{r.chip}</Text>
-                        </View>
-                      ) : null}
-                      {badge > 0 ? (
-                        <View style={[s.badge, !deep && s.badgeEdge]} testID={`space-row-${r.key}-badge`}>
-                          <Text style={s.badgeText} maxFontSizeMultiplier={1.3}>{badge > 99 ? '99+' : badge}</Text>
-                        </View>
-                      ) : null}
-                    </HapticPressable>
-                  );
-                })
-              : null}
-            {open && sec.key === DMS.key ? dmsEnd : null}
+  const row = (r: SpaceRow, depth: number): React.ReactElement => {
+    const active = r.target.kind === 'space' && r.target.id === activeId;
+    const badge = r.badge ?? 0;
+    if (r.left && r.target.kind === 'space') return <LeftSpaceRow key={r.key} id={r.target.id} label={r.label} deep={deep} onOpen={() => onOpen(r.target)} />;
+    return (
+      <HapticPressable
+        key={r.key}
+        intent="light"
+        onPress={() => onOpen(r.target)}
+        accessibilityRole="button"
+        accessibilityLabel={[r.label, r.meta, r.chip, badge > 0 ? `${badge > 99 ? '99+' : badge} new` : null].filter(Boolean).join(', ')}
+        accessibilityState={{ selected: active }}
+        style={[s.row, indent(depth), active && s.active]}
+        testID={`space-row-${r.key}`}
+      >
+        <View style={s.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {r.icon === '#' ? <Text style={[s.hash, { color: c.icon }]}>#</Text> : <Ionicons name={r.icon} size={20} color={c.icon} />}
+        </View>
+        <Text numberOfLines={1} style={[s.label, { color: c.text }, badge > 0 && s.bold]}>
+          {r.label}
+          {r.meta ? <Text style={[s.meta, { color: c.meta }]}>{` · ${r.meta}`}</Text> : null}
+        </Text>
+        {r.chip ? (
+          <View style={[s.chip, { backgroundColor: c.chipBg }]}>
+            <Text style={[s.chipText, { color: c.chipText }]}>{r.chip}</Text>
           </View>
-        );
-      })}
-    </View>
-  );
+        ) : null}
+        {badge > 0 ? (
+          <View style={[s.badge, !deep && s.badgeEdge]} testID={`space-row-${r.key}-badge`}>
+            <Text style={s.badgeText} maxFontSizeMultiplier={1.3}>{badge > 99 ? '99+' : badge}</Text>
+          </View>
+        ) : null}
+      </HapticPressable>
+    );
+  };
+  const section = (sec: SpaceSection, depth: number): React.ReactElement => {
+    const open = !closed[sec.key];
+    // A coach's section, folded, says what is new under it (c01: "Weekly check-ins, 2 new").
+    const n = sec.layer && !open ? foldCount(sec) : 0;
+    const fold = n > 0 ? `${n > 99 ? '99+' : n} new` : null;
+    const inner = sec.layer ? depth + 1 : depth;
+    return (
+      <View key={sec.key}>
+        <HapticPressable
+          intent="light"
+          onPress={() => setClosed((m) => ({ ...m, [sec.key]: open }))}
+          accessibilityRole="button"
+          accessibilityLabel={fold ? `${sec.title}, ${fold}` : sec.title}
+          accessibilityState={{ expanded: open }}
+          style={[s.header, indent(depth)]}
+          testID={`space-section-${sec.key}`}
+        >
+          <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={16} color={c.head} />
+          <Text style={[s.headText, { color: c.head }]}>{sec.title}</Text>
+          {fold ? <Text style={[s.fold, { color: c.meta }]}>{fold}</Text> : null}
+        </HapticPressable>
+        {open ? sec.rows.map((item) => (isSection(item) ? section(item, inner) : row(item, inner))) : null}
+        {open && sec.key === DMS.key ? dmsEnd : null}
+      </View>
+    );
+  };
+  return <View>{drawn.map((sec) => section(sec, 0))}</View>;
 }
 
 const s = StyleSheet.create({
   tile: { borderRadius: 12, backgroundColor: fp.forest, borderWidth: 1, borderColor: fp.brand400, alignItems: 'center', justifyContent: 'center' },
   letter: { fontFamily: 'CormorantGaramond_400Regular', color: fp.gold },
   header: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, marginTop: 8 },
-  headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4 },
+  headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, flex: 1 },
+  fold: { ...typography.bodySmall },
   row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderLeftWidth: 4, borderLeftColor: 'transparent' },
   active: { backgroundColor: fp.forest, borderLeftColor: fp.leaf },
   icon: { width: 24, alignItems: 'center' },
