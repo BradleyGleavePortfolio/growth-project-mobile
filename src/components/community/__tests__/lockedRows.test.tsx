@@ -12,6 +12,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StyleSheet } from 'react-native';
+import { forestPop, schemeCard, schemeCardOutline } from '../../../theme/tokens';
 
 const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
@@ -194,6 +195,15 @@ describe('LOCKED-SECTIONS-M s3_tap: a tap opens the row in place, one line and t
     expect(screen.getByTestId('space-section-l-summer').props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
   });
 
+  it('the open card is a panel, so on the page it is the shared cream card with its forest edge (owner #203-E91 "into the scheme"), never pale green', async () => {
+    await mount(<CommunityHomeScreen />);
+    await fireEvent.press(await screen.findByTestId('space-section-l-summer'));
+    const style = StyleSheet.flatten(screen.getByTestId('locked-open-l-summer').props.style) as Record<string, unknown>;
+    expect(style).toMatchObject(schemeCard);
+    expect(style).toMatchObject(schemeCardOutline);
+    expect(Object.values(style)).not.toContain(forestPop.sage);
+  });
+
   it('s3_tap_space: "Ask Sam in your messages if you\'d like to join." and Message Sam, which opens her chat with Sam; never the space, and no read', async () => {
     await mount(<CommunityHomeScreen />);
     const calls = await screen.findByTestId('space-row-l-calls');
@@ -319,6 +329,15 @@ describe('LOCKED-SECTIONS-M drawer (x1): the same locked rows, in the drawer\'s 
     await fireEvent.press(screen.getByTestId('locked-way-l-summer'));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'ClientPackages' }));
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('x1: the open card in the drawer is its deep forest, with no pale green and no cream', async () => {
+    await openDrawer();
+    await fireEvent.press(screen.getByTestId('space-section-l-summer'));
+    const style = StyleSheet.flatten(screen.getByTestId('locked-open-l-summer').props.style) as Record<string, unknown>;
+    expect(style.backgroundColor).toBe(forestPop.forest);
+    expect(Object.values(style)).not.toContain(forestPop.sage);
+    expect(Object.values(style)).not.toContain(schemeCard.backgroundColor);
   });
 
   it('x1: Jump finds a locked section and a locked space by name', async () => {

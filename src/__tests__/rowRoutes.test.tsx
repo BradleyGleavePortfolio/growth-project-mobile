@@ -667,6 +667,25 @@ const homeRow = (id: string, title: string, key: string, expected: Expected): Ro
   id, title, role: 'client', host: CLIENT_COMMUNITY_HOST, http: HOME_HTTP,
   screen: () => <CommunityHomeScreen />, tap: { testID: `space-row-${key}` }, expected,
 });
+/** A client's Community Home with one locked space (GET /community/cohorts `locked`, b#1282 CONTRACT); the card is opened
+ * by a first tap on the row, then the way-in button inside it is the tapped row. */
+const lockedWayRow = (id: string, title: string, stubId: string, lock_reason: object, expected: Expected): Row => ({
+  id, title, role: 'client', host: CLIENT_COMMUNITY_HOST,
+  http: {
+    ...HOME_HTTP,
+    '/community/cohorts': {
+      ...HOME_HTTP['/community/cohorts'],
+      locked: [{ id: stubId, name: 'Small group calls', kind: 'chat', parent_id: null, sort_order: 9, lock_reason }],
+    },
+  },
+  screen: () => <CommunityHomeScreen />,
+  beforeTap: (view) => {
+    if (!view.queryByTestId(`locked-way-${stubId}`)) fireEvent.press(view.getByTestId(`space-row-${stubId}`));
+    expect(view.getByTestId(`locked-way-${stubId}`)).toBeTruthy();
+  },
+  tap: { testID: `locked-way-${stubId}` },
+  expected,
+});
 /** community-posts.service.ts:89-107 postView. */
 const post = (id: string, title: string | null, body: string | null, extra: object = {}) => ({
   id, workspace_id: WS, cohort_id: null, author_user_id: CLIENT_2, author_name: 'Sam', title, body,
@@ -705,6 +724,11 @@ ROWS.push(
   homeRow('F2', 'SpaceTree coach row', 'coach', opens('Home', { screen: 'Messages' })),
   homeRow('F3', 'SpaceTree Leaderboard row', 'leaderboard', opens('Leaderboard')),
   homeRow('F4', 'SpaceTree Classroom row', 'classroom', opens('CommunityClassroom')),
+  // LOCKED-SECTIONS-M: a locked row opens a card in place (no read, no navigate); its way-in button is the row that
+  // navigates. The stubs are the b#1282 CONTRACT shape: a top-level `locked` list beside `cohorts`.
+  lockedWayRow('F20', 'SpaceTree locked row, package way in', uuid(310), { kind: 'package', packages: [{ id: uuid(311), name: 'Strength plan' }] },
+    opens('MoreTab', { screen: 'ClientPackages' })),
+  lockedWayRow('F21', 'SpaceTree locked row, coach way in', uuid(312), { kind: 'chosen' }, opens('Home', { screen: 'Messages' })),
   {
     id: 'F5', title: 'space post row', role: 'client', host: CLIENT_COMMUNITY_HOST,
     http: { '/community/me': ME('client'), [POSTS_URL]: { posts: [post(uuid(70), 'first', 'one'), post(uuid(71), 'second', 'two')], next_before: null } },
@@ -1334,7 +1358,7 @@ describe('completeness guards', () => {
     const kinds = [...union.matchAll(/kind: '(\w+)'/g)].map((m) => m[1]);
     // Every quoted name in each name: union, wherever it sits (a repeated capture group keeps only its last match).
     const routeNames = [...union.matchAll(/name: ([^;}]+)/g)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((q) => q[1]));
-    const targetRow: Record<string, string> = { space: 'F1', coach: 'F2', Leaderboard: 'F3', CommunityClassroom: 'F4' };
+    const targetRow: Record<string, string> = { space: 'F1', coach: 'F2', packages: 'F20', Leaderboard: 'F3', CommunityClassroom: 'F4' };
     notInTable([...kinds.filter((k) => k !== 'route'), ...routeNames].filter((k) => !(k in targetRow) || !rowIds.has(targetRow[k])));
   });
 
