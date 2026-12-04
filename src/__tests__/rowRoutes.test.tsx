@@ -515,6 +515,39 @@ ROWS.push(
   },
 );
 
+// ─── K: the coach's Activity (GET /community/me/activity) ────────────────────────────────────────────────────────────
+
+// COACH-COMMUNITY-ACTIVITY-M (C6CHAT-S-V2 c11): the Activity tab under the coach Home's switch, at COMMUNITY-ACTIVITY-BE's
+// row shape (b#1276 PLAN, community-activity.dto.ts ActivityItem: the row's id is its message's id). Each page holds a
+// neighbour row first, in another space at another message, so a tap that opens the wrong row's ids fails.
+const activityRow = (messageId: string, kind: string, cohortId: string, cohortName: string, actor: object) => ({
+  id: messageId, kind, created_at: CREATED, unread: true, workspace_id: uuid(169),
+  space: { id: cohortId, name: cohortName, kind: kind === 'announcement' ? 'announcement' : 'chat' },
+  message: { kind: 'text', excerpt: 'See you at the session', voice_duration_ms: null },
+  thread_message_id: null, actor: { avatar_url: null, ...actor },
+});
+const ACTIVITY_NEIGHBOUR = activityRow(uuid(171), 'reply', COHORT_2, 'Summer block', { id: CLIENT_2, name: 'Sam', is_coach: false });
+const coachActivityRow = (id: string, title: string, kind: string, actor: object): Row => ({
+  id, title, role: 'coach', host: COACH_COMMUNITY_HOST,
+  http: {
+    '/community/me/activity': {
+      filter: 'all', items: [ACTIVITY_NEIGHBOUR, activityRow(uuid(173), kind, COHORT, 'Spring block', actor)],
+      next_before: null, unread_count: 2, mentions: true,
+    },
+  },
+  screen: () => {
+    const CoachActivityTab = require('../screens/community/CoachActivityTab').default;
+    return <CoachActivityTab />;
+  },
+  tap: { testID: `coach-activity-row-${uuid(173)}` },
+  expected: spaceChat(COHORT, uuid(173)),
+});
+ROWS.push(
+  coachActivityRow('K1', 'coach activity: a reply opens its space chat at that message', 'reply', { id: CLIENT, name: 'Dana', is_coach: false }),
+  coachActivityRow('K2', 'coach activity: a mention opens its space chat at that message', 'mention', { id: CLIENT, name: 'Dana', is_coach: false }),
+  coachActivityRow('K3', 'coach activity: a coach post in Announcements opens its space chat at that message', 'announcement', { id: COACH_USER, name: 'Kim', is_coach: true }),
+);
+
 /** community-event.dto.ts:168-195 CommunityEventSchema. */
 function eventRow(id: string, title: string) {
   return {
@@ -1321,6 +1354,19 @@ describe('completeness guards', () => {
     notInTable(COACH_MOD_TARGET_TYPES.filter((t) => !seen.has(t)));
   });
 
+  it('every ACTIVITY_KINDS value has a row', () => {
+    const { ACTIVITY_KINDS } = require('../api/communityActivityApi') as { ACTIVITY_KINDS: readonly string[] };
+    expect(ACTIVITY_KINDS.length).toBeGreaterThan(0);
+    const seen = new Set<string>();
+    for (const row of ROWS) {
+      const page = row.http['/community/me/activity'] as { items?: { kind: string; id: string }[] } | undefined;
+      // Only the tapped row counts: the neighbour is there to catch a tap on the wrong row.
+      const tapped = 'testID' in row.tap ? row.tap.testID : '';
+      for (const item of page?.items ?? []) if (tapped === `coach-activity-row-${item.id}`) seen.add(item.kind);
+    }
+    notInTable(ACTIVITY_KINDS.filter((k) => !seen.has(k)));
+  });
+
   it('every search kind and SpaceTarget kind has a row', () => {
     const seenSearch = new Set<string>();
     for (const row of ROWS) {
@@ -1353,6 +1399,7 @@ describe('completeness guards', () => {
       'screens/community/CoachCommunityCohortsScreen.tsx': ['C5'],
       'screens/community/CoachCommunityCohortDetailScreen.tsx': ['C6'],
       'screens/community/CoachCommunityEventsScreen.tsx': ['C7'],
+      'screens/community/CoachActivityTab.tsx': ['K1', 'K2', 'K3'],
       'screens/community/CommunitySpaceScreen.tsx': ['F5', 'F6', 'F7', 'W4'],
       'screens/community/CommunityDmListScreen.tsx': ['F8'],
       'screens/community/coach-dm/CoachDmListScreen.tsx': ['F8c'],
