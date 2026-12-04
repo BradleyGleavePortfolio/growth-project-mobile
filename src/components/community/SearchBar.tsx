@@ -5,7 +5,7 @@
  * doctrine). Debouncing is the screen's responsibility; this is a pure input.
  */
 import React from 'react';
-import { View, TextInput, Pressable, Platform, StyleSheet } from 'react-native';
+import { View, TextInput, Pressable, Platform, StyleSheet, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
 import { spacing, radius } from '../../theme/tokens';
@@ -15,6 +15,16 @@ export interface SearchBarProps {
   onChangeText: (text: string) => void;
   placeholder?: string;
   testID?: string;
+  /** COACH-COMMUNITY-SEARCH-M (c10): the coach's Search draws the field its own way; every one is optional. */
+  style?: StyleProp<ViewStyle>;
+  inputStyle?: StyleProp<TextStyle>;
+  icon?: { size: number; color: string };
+  accessibilityLabel?: string;
+  inputTestID?: string;
+  autoFocus?: boolean;
+  maxLength?: number;
+  /** false: no clear button (c10 draws none; Cancel sits beside the field). */
+  clearable?: boolean;
 }
 
 export default function SearchBar({
@@ -22,6 +32,14 @@ export default function SearchBar({
   onChangeText,
   placeholder,
   testID,
+  style,
+  inputStyle,
+  icon,
+  accessibilityLabel,
+  inputTestID,
+  autoFocus,
+  maxLength,
+  clearable = true,
 }: SearchBarProps): React.ReactElement {
   const { semanticColors } = useTheme();
   return (
@@ -29,12 +47,13 @@ export default function SearchBar({
       style={[
         styles.container,
         { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
+        style,
       ]}
       testID={testID ?? 'community-search-bar'}
     >
-      <Ionicons name="search-outline" size={18} color={semanticColors.textMuted} />
+      <Ionicons name="search-outline" size={icon?.size ?? 18} color={icon?.color ?? semanticColors.textMuted} />
       <TextInput
-        style={[styles.input, { color: semanticColors.textPrimary }]}
+        style={[styles.input, { color: semanticColors.textPrimary }, inputStyle]}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder ?? 'Search posts, lessons, events'}
@@ -42,10 +61,12 @@ export default function SearchBar({
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
-        accessibilityLabel="Search the community"
-        testID="community-search-input"
+        autoFocus={autoFocus}
+        maxLength={maxLength}
+        accessibilityLabel={accessibilityLabel ?? 'Search the community'}
+        testID={inputTestID ?? 'community-search-input'}
       />
-      {value.length > 0 ? (
+      {clearable && value.length > 0 ? (
         <Pressable
           onPress={() => onChangeText('')}
           accessibilityRole="button"
