@@ -13,6 +13,10 @@
  * (string[], null, or absent before that server row deploys); the panel's number is client_count from
  * COMMUNITY-PACKAGE-REACH-BE (b#1277, CONTRACT 7360510188): GET /community/workspaces/:workspaceId/package-reach.
  *
+ * FIX-CSLM-3 (OPERATOR RULING 7426891877, LO B1 = LS C1): a package section's ticks stay in it. LO's B-TEST (the top
+ * level; a clients section) and X1 to X3, every other way out of a package section: INSIDE moved, the section deleted
+ * elsewhere or no longer a package section on any step, All my clients on step 2, and back inside the same section.
+ *
  * Stubbed as in D10CCoachHome.test.tsx: the HTTP edge, the theme, icons, the device store, the signed-in coach, haptics,
  * the terms gate and the stack's other pages. Names, ids and counts are made up.
  */
@@ -658,6 +662,119 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
     expect(postBody()).toStrictEqual({
       name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-strength'],
       ...(parentId ? { parent_id: parentId } : {}),
+    });
+  });
+
+  // FIX-CSLM-3 (OPERATOR RULING 7426891877: LO B1 = LS C1, and its class): every other way out of a package section once
+  // its packages were ticked. The ticks are that section's, so when the space no longer goes inside it (INSIDE moved, the
+  // section deleted elsewhere, or no longer a package section) the package pick opens with none ticked, or drops them if
+  // it is open, no panel counts them, and Create sends none of them. Each case starts on the pick inside Spring 8-week
+  // program with its two packages ticked and counted.
+  const SEEDED = withIds({ [SPRING]: ['pkg-spring', 'pkg-checkin'] });
+  const DELETED = SEEDED.filter((r) => r.id !== SPRING);
+  const NOT_PACKAGE = SEEDED.map((r) => (r.id === SPRING ? { ...r, visibility: 'clients' } : r));
+  /** The list as the server now gives it, read again while New space is open. */
+  const listNow = (rows: unknown[]) => act(async () => {
+    http['/community/cohorts'] = { cohorts: rows };
+    await qc.refetchQueries({ queryKey: coachCommunityKeys.cohorts() });
+  });
+  async function toStep2(view: View) {
+    await press(view, 'new-space-back');
+    await waitFor(() => expect(title(view)).toBe('Visibility'));
+  }
+  async function toStep1(view: View) {
+    await toStep2(view);
+    await press(view, 'new-space-back');
+    await waitFor(() => expect(title(view)).toBe('New space'));
+  }
+  async function nextThenPackage(view: View) {
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Visibility'));
+    await press(view, 'new-space-package');
+  }
+  it.each<[string, (view: View) => Promise<void>, string | undefined]>([
+    ['Back, INSIDE moved to a public section, Next', async (view) => {
+      await toStep1(view);
+      await pickInside(view, 18);
+      await nextThenPackage(view);
+    }, uuid(18)],
+    ['the section deleted elsewhere while step 1 is open, Next', async (view) => {
+      await toStep1(view);
+      await listNow(DELETED);
+      await waitFor(() => expect(view.getByTestId('new-space-inside').props.accessibilityLabel).toBe('Inside, Top level'));
+      await nextThenPackage(view);
+    }, undefined],
+    ['the section deleted elsewhere while step 2 is open', async (view) => {
+      await toStep2(view);
+      await listNow(DELETED);
+      await press(view, 'new-space-package');
+    }, undefined],
+    ['the section deleted elsewhere while the pick is open', async () => {
+      await listNow(DELETED);
+    }, undefined],
+    ['the section no longer a package section while step 1 is open, Next', async (view) => {
+      await toStep1(view);
+      await listNow(NOT_PACKAGE);
+      await nextThenPackage(view);
+    }, SPRING],
+    ['the section no longer a package section while step 2 is open', async (view) => {
+      await toStep2(view);
+      await listNow(NOT_PACKAGE);
+      await press(view, 'new-space-package');
+    }, SPRING],
+    ['the section no longer a package section while the pick is open', async () => {
+      await listNow(NOT_PACKAGE);
+    }, SPRING],
+  ])('FIX-CSLM-3 X1: out of a package section (%s): the package pick has none of its ticks, and Create sends none of them', async (_case, leave, parentId) => {
+    serveTicks(SEEDED, async () => ({ client_count: 36 }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(36))).toBeTruthy());
+    await leave(view);
+    await waitFor(() => expect(title(view)).toBe('Included with a package'));
+    await waitFor(() => expect(view.getByTestId('new-space-pkg-pkg-checkin')).toBeTruthy());
+    await waitFor(() => expect(ticked(view)).toEqual([]));
+    expect(view.queryByTestId('new-space-reach')).toBeNull();
+    await press(view, 'new-space-create');
+    expect(mockPost).not.toHaveBeenCalled();
+    await press(view, 'new-space-pkg-pkg-strength');
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({
+      name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-strength'],
+      ...(parentId ? { parent_id: parentId } : {}),
+    });
+  });
+
+  it("FIX-CSLM-3 X2: a visibility change on step 2 (All my clients, Create) sends none of the package section's packages", async () => {
+    serveTicks(SEEDED, async () => ({ client_count: 36 }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    await toStep2(view);
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({ name: 'Food on the go', kind: 'chat', visibility: 'clients', parent_id: SPRING });
+  });
+
+  it('FIX-CSLM-3 X3: back inside the same package section after leaving it, Next ticks its packages again', async () => {
+    serveTicks(SEEDED, async () => ({ client_count: 36 }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    await press(view, 'new-space-pkg-pkg-spring');
+    expect(ticked(view)).toEqual(['pkg-checkin']);
+    await toStep1(view);
+    await pickInside(view, 'top');
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Visibility'));
+    await press(view, 'new-space-back');
+    await waitFor(() => expect(title(view)).toBe('New space'));
+    await pickInside(view, 13);
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Included with a package'));
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({
+      name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring', 'pkg-checkin'], parent_id: SPRING,
     });
   });
 });
