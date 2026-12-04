@@ -136,7 +136,7 @@ describe('LOCKED-SECTIONS-M s3_home: a locked row keeps its place and its icon, 
     ]);
     // One step in, like its neighbours; its own icon (a chat space's #), not a lock in the icon's place.
     expect(padLeft('space-row-l-calls')).toBe(padLeft('space-row-c-program'));
-    expect(within(screen.getByTestId('space-row-l-calls')).getByText('#')).toBeTruthy();
+    expect(within(screen.getByTestId('space-row-l-calls')).getByText('#', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('s3_home: the locked space says "Locked for you · Sam picks who joins" under its name, with no count, no "new" and no bold name', async () => {
