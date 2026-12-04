@@ -494,6 +494,19 @@ const REGISTRY: Surface[] = [
             ] }, exports: ['useSpacePhotos', 'pickSpacePhoto', 'retrySpacePhoto', 'discardSpacePhoto', 'spacePhotoBusy'] },
         ];
       })(),
+      // DM-PARITY-KIT-BODY-M (agent 203, owner 203-D67): the body the four 1:1 chats will share, copied once from the space
+      // screen. It reads nothing: it draws the rows its chat hands it. No screen draws it yet (the next rows, one each).
+      ...((): Surface[] => {
+        const body = 'components/community/space-chat/one-to-one/__tests__/OneToOneChat.test.tsx';
+        const CLOSED = 'KT-2: a closed chat draws no box, the closed bar in its place said once, and keeps her rows on the phone as Not sent';
+        const SAFETY = 'KT-2: Report and Block from the sheet run the held row\'s SafetyMenu with the chat\'s place and transport, and a block goes to the chat (onBlocked)';
+        return [
+          { file: 'components/community/space-chat/one-to-one/OneToOneChat.tsx', kind: 'list', what: 'a 1:1 chat\'s stream (the messages and her rows on the phone its chat hands it, quotes, the hold sheet)',
+            how: 'draws only the rows its chat hands it (the chat applies a block, a ban and a departure); closed, it draws no box and no sheet, the closed bar in their place, and keeps her rows on the phone as Not sent; Report and Block run SafetyMenu with the chat\'s place and transport, and a block goes to the chat (onBlocked)',
+            proof: { by: 'suite', file: body, titles: [CLOSED, SAFETY] },
+            report: { by: 'suite', file: body, titles: [SAFETY, 'the ••• on each row is SafetyMenu with the chat\'s place and transport; Delete only on her own row'] } },
+        ];
+      })(),
     ];
   })(),
   // FR-911R2 (LO-911R2 B1): a KNOWN GAP row no longer stops the scan, so the files that draw a gap part are named; each

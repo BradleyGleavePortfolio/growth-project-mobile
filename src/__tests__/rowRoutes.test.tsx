@@ -1288,6 +1288,8 @@ describe('completeness guards', () => {
       // m#945: present once the space chat lands.
       'screens/community/CommunitySpaceChatScreen.tsx': 'the messages of one space chat (rows inside one conversation)',
       'screens/community/coach-dm/CoachDmThreadScreen.tsx': 'the bubbles of one coach DM thread (rows inside one conversation)',
+      // DM-PARITY-KIT-BODY-M: the body the 1:1 chats will share (no screen draws it yet).
+      'components/community/space-chat/one-to-one/OneToOneChat.tsx': 'the messages of one 1:1 chat (rows inside one conversation)',
     };
     const SURFACES: Record<string, string[]> = {
       'screens/community/CoachCommunityInboxScreen.tsx': ['A1', 'A2', 'A3', 'A4', 'A5'],
