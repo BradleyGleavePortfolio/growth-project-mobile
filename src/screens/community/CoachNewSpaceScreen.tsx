@@ -30,8 +30,8 @@
  * carries none: null, [], or a server without that field). Only a section other than the last one resets the ticks, so
  * Back and Next keep his own changes. Under the packages, the panel says how many clients the ticked packages open the
  * space to now ("{n} clients get access now. Access ends when their package ends.", client_count from b#1277 through
- * usePackageReach); with none ticked, while a count is read, or when it fails or the phone is offline, no panel and no
- * number, and the pick and Create work as before.
+ * usePackageReach); with none ticked, while a count is read, or when it fails, no panel and no number, and the pick and
+ * Create work as before. Offline, a number already read stays on screen for the same set; a set never read shows none.
  *
  * FIX-CSLM-3 (OPERATOR RULING 7426891877, LO B1 = LS C1): the ticks stay in their package section. Next with the space
  * put anywhere else, or that section deleted elsewhere or no longer a package section, clears them, so the pick opens

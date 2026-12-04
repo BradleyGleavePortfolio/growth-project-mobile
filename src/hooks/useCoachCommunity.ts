@@ -435,8 +435,9 @@ export function useRemoveMember(
  * FIX-CSLM-2: the package pick's panel number for exactly the picked packages (the ids sorted, so a set is one read).
  * None picked reads nothing. The route names the coach's workspace: the one /community/me already holds for Spaces
  * Home (same query, no new read); until it is known, or with the community switched off, nothing is read. No earlier
- * set's number stands in while a new set is read, and the count is never saved to the phone, so a phone that cannot
- * reach the server shows no number; the read reloads once the phone is back online.
+ * set's number stands in while a new set is read, and the count is never saved to the phone. Offline, a number already
+ * read stays on screen for the same set (from memory), and a set never read shows none; the read reloads once the phone
+ * is back online.
  */
 export function usePackageReach(packageIds: readonly string[]): UseQueryResult<number> {
   const ids = [...packageIds].sort();
