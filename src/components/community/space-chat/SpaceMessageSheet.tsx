@@ -12,10 +12,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetHairline } from './SpaceStreamLines';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, forestPop as fp, neutral, radius, semantic, spacing, withAlpha } from '../../../theme/tokens';
 
 export interface SpaceMessageSheetProps {
+  /** LEAVE-MUTE-M (D2b, Style 1 s1_L8): the held message's thread as the server keeps it for her (null: neither). */
+  thread?: 'muted' | 'left' | null;
+  /** Mute thread (LM-01), or Unmute thread (LM-02) on a muted one; given only on a thread's first message. */
+  onMuteThread?: () => void;
+  /** Leave thread (LM-03), or Follow thread (LM-04) on a left one. */
+  onLeaveThread?: () => void;
   onReply?: () => void;
   onCopy?: () => void;
   /** REPORT-ANY-M: SafetyMenu's Report (its words, icon and spoken label), for another person's message. */
@@ -26,7 +33,7 @@ export interface SpaceMessageSheetProps {
   onClose: () => void;
 }
 
-export default function SpaceMessageSheet({ onReply, onCopy, onReport, onBlock, blockName, onClose }: SpaceMessageSheetProps): React.ReactElement {
+export default function SpaceMessageSheet({ onReply, onCopy, onReport, onBlock, blockName, onClose, thread, onMuteThread, onLeaveThread }: SpaceMessageSheetProps): React.ReactElement {
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(true);
   const after = useRef<(() => void) | null>(null);
@@ -57,6 +64,12 @@ export default function SpaceMessageSheet({ onReply, onCopy, onReport, onBlock, 
           <View style={s.grab} />
           {onReply ? row('return-up-back-outline', 'Reply', onReply, 'reply') : null}
           {onCopy ? row('copy-outline', 'Copy', onCopy, 'copy') : null}
+          {onMuteThread || onLeaveThread ? <SheetHairline /> : null}
+          {onMuteThread ? (thread === 'muted' ? row('notifications-outline', 'Unmute thread', onMuteThread, 'unmute-thread')
+            : row('notifications-off-outline', 'Mute thread', onMuteThread, 'mute-thread')) : null}
+          {onLeaveThread ? (thread === 'left' ? row('enter-outline', 'Follow thread', onLeaveThread, 'follow-thread')
+            : row('exit-outline', 'Leave thread', onLeaveThread, 'leave-thread')) : null}
+          {(onMuteThread || onLeaveThread) && (onReport || (onBlock && blockName)) ? <SheetHairline /> : null}
           {onReport ? row('flag-outline', 'Report', onReport, 'report', 'Report this content') : null}
           {onBlock && blockName ? row('remove-circle-outline', `Block ${blockName}`, onBlock, 'block', undefined, semantic.danger.fg) : null}
           <TouchableOpacity onPress={() => close()} accessibilityRole="button" accessibilityLabel="Cancel" style={s.cancel} testID="space-chat-sheet-cancel">
