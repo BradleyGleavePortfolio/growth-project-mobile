@@ -3,6 +3,7 @@
  * "Your inbox loads when you reconnect." React Native has no browser online
  * event, so React Query never refetches on reconnect by itself: every coach
  * read must reload once when the phone comes back online.
+ * FIX-CSLM-2: the package pick's reach count is a coach read too (its workspace from the /community/me read).
  */
 import React from 'react';
 import NetInfo from '@react-native-community/netinfo';
@@ -21,7 +22,9 @@ import {
   useCoachFlagged,
   useCoachInbox,
   useCoachPostDetail,
+  usePackageReach,
 } from '../useCoachCommunity';
+import { communityKeys } from '../useCommunity';
 
 jest.mock('../../api/coachCommunityApi', () => {
   const actual = jest.requireActual('../../api/coachCommunityApi');
@@ -35,6 +38,7 @@ jest.mock('../../api/coachCommunityApi', () => {
       getFlagged: jest.fn(),
       getCoachPostDetail: jest.fn(),
       getCoachEmptyStates: jest.fn(),
+      getPackageReach: jest.fn(),
     },
   };
 });
@@ -60,6 +64,7 @@ const READS: Array<[string, () => Read, string, unknown]> = [
   ['reported posts', () => useCoachFlagged(), 'getFlagged', []],
   ['post', () => useCoachPostDetail('p1'), 'getCoachPostDetail', { id: 'p1' }],
   ['Roman copy after a failure', () => useCoachEmptyStates(), 'getCoachEmptyStates', roman],
+  ['package reach count', () => usePackageReach(['pkg-a']), 'getPackageReach', 36],
 ];
 
 let qc: QueryClient;
@@ -69,6 +74,8 @@ function wrapper({ children }: { children: React.ReactNode }): React.ReactElemen
 
 beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The coach's workspace, as Spaces Home already holds it (usePackageReach reads no /community/me of its own).
+  qc.setQueryData(communityKeys.me(), { feature_flag_state: 'enabled', workspace_id: 'ws-1' });
 });
 
 afterEach(() => {

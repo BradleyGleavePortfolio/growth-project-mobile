@@ -8,6 +8,11 @@
  * is in view on return), S8 (LS C1, the picker's levels as l3 draws them) and S9 (LO N1 / LS C2, no Section inside a
  * second-level section).
  *
+ * FIX-CSLM-2 (203-D73, owner #ALM-E59; OPERATOR NOTE 7387264141): P1 to P7, the v3 frame "Inside a package section,
+ * Next opens the package pick". The list rows carry package_ids as COACH-LIST-PACKAGE-IDS-BE gives them to the coach
+ * (string[], null, or absent before that server row deploys); the panel's number is client_count from
+ * COMMUNITY-PACKAGE-REACH-BE (b#1277, CONTRACT 7360510188): GET /community/workspaces/:workspaceId/package-reach.
+ *
  * Stubbed as in D10CCoachHome.test.tsx: the HTTP edge, the theme, icons, the device store, the signed-in coach, haptics,
  * the terms gate and the stack's other pages. Names, ids and counts are made up.
  */
@@ -455,5 +460,172 @@ describe('New space (v1, v2): Section, Inside and the smart default', () => {
     await press(view, 'new-space-pkg-pkg-spring');
     await press(view, 'new-space-create');
     expect(postBody()).toStrictEqual({ name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring'], parent_id: uuid(15) });
+  });
+});
+
+describe('FIX-CSLM-2: inside a package section the package pick comes ticked, and the panel counts', () => {
+  const REACH = `/community/workspaces/${WS}/package-reach`;
+  const PKGS3 = [...PACKAGES, pkg('pkg-checkin', 'Check-in coaching')];
+  const SPRING = uuid(13);
+  const WEEKLY = uuid(15);
+  const PANEL = (n: number) => `${n} ${n === 1 ? 'client gets' : 'clients get'} access now. Access ends when their package ends.`;
+  const net = jest.requireMock('@react-native-community/netinfo') as { __setState: (next: { isConnected: boolean }) => void };
+  /** LAYERS with package_ids on the rows named (a key left out of `ids` keeps the row without the field). */
+  const withIds = (ids: Record<string, unknown>) =>
+    LAYERS.map((r) => (r.id in ids ? { ...r, package_ids: ids[r.id] } : r));
+  /** The server: the coach's list with these rows, three live packages, and the reach count from `answer`. */
+  function serveTicks(rows: unknown[], answer: (ids: string) => Promise<unknown> = async () => { throw axiosErr(404); }) {
+    serve(rows);
+    http['/v1/coach/packages'] = { packages: PKGS3 };
+    const base = mockGet.getMockImplementation() as (url: string, config?: unknown) => Promise<unknown>;
+    mockGet.mockImplementation(async (url: string, config?: { params?: { package_ids?: string } }) =>
+      (url === REACH ? { data: await answer(config?.params?.package_ids ?? ''), headers: {} } : base(url, config)));
+  }
+  const reachReads = () => mockGet.mock.calls.filter(([url]) => url === REACH).map(([, c]) => (c as { params: { package_ids: string } }).params.package_ids);
+  const ticked = (view: View) => ['pkg-spring', 'pkg-strength', 'pkg-checkin']
+    .filter((id) => (view.getByTestId(`new-space-pkg-${id}`).props.accessibilityState as { checked: boolean }).checked);
+  async function toPicks(view: View, inside: number) {
+    await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Food on the go'); });
+    await pickInside(view, inside);
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Included with a package'));
+    await waitFor(() => expect(view.getByTestId('new-space-pkg-pkg-checkin')).toBeTruthy());
+  }
+  afterEach(async () => { await act(async () => net.__setState({ isConnected: true })); });
+
+  it("P1: Next opens the package pick with that section's packages ticked (package_ids on its list row); Create sends them", async () => {
+    serveTicks(withIds({ [SPRING]: ['pkg-spring', 'pkg-checkin', 'pkg-gone'] }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    // pkg-gone is not one of his live packages: it is neither drawn nor sent.
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    expect(view.queryByTestId('new-space-pkg-pkg-gone')).toBeNull();
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({
+      name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring', 'pkg-checkin'], parent_id: SPRING,
+    });
+  });
+
+  it.each([
+    ['null (not his to see)', null],
+    ['[] (a section with no packages)', []],
+    ['absent (a server before COACH-LIST-PACKAGE-IDS-BE)', undefined],
+    ['a string, not a list', 'pkg-spring'],
+    ['a list that is not of ids', [1, 2]],
+  ])('P2: package_ids %s: the Home still lists every row, and the package pick opens with none ticked', async (_case, value) => {
+    serveTicks(value === undefined ? LAYERS : withIds({ [SPRING]: value }));
+    const view = await openHome();
+    await waitFor(() => expect(tree(view)).toEqual(TREE));
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-new-space')); });
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
+    await toPicks(view, 13);
+    expect(ticked(view)).toEqual([]);
+    expect(view.queryByTestId('new-space-reach')).toBeNull();
+    expect(reachReads()).toEqual([]);
+    await press(view, 'new-space-create');
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("P3: the panel reads client_count (b#1277) for exactly the ticked packages, in the drawn words, a live region; a new pick reads again; none ticked, no panel", async () => {
+    const counts: Record<string, number> = { 'pkg-checkin,pkg-spring': 36, 'pkg-spring': 1 };
+    serveTicks(withIds({ [SPRING]: ['pkg-spring', 'pkg-checkin'] }), async (ids) => ({ client_count: counts[ids] }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    await waitFor(() => expect(view.getByTestId('new-space-reach')).toBeTruthy());
+    expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(36))).toBeTruthy();
+    expect(view.getByTestId('new-space-reach').props.accessibilityLiveRegion).toBe('polite');
+    expect(mockGet).toHaveBeenCalledWith(REACH, { params: { package_ids: 'pkg-checkin,pkg-spring' } });
+    await press(view, 'new-space-pkg-pkg-checkin');
+    await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(1))).toBeTruthy());
+    expect(view.queryByText(PANEL(36))).toBeNull();
+    await press(view, 'new-space-pkg-pkg-spring');
+    expect(view.queryByTestId('new-space-reach')).toBeNull();
+    expect(reachReads()).toEqual(['pkg-checkin,pkg-spring', 'pkg-spring']);
+  });
+
+  it.each([
+    ['a server failure (500)', () => axiosErr(500)],
+    ['a refused set (400 community.cohort.invalid_packages)', () => axiosErr(400, { error: 'bad_request', code: 'community.cohort.invalid_packages' })],
+    ['a reply of another shape', null],
+  ])('P4: a failed count (%s) keeps the pick usable and shows no number', async (_case, fail) => {
+    serveTicks(withIds({ [SPRING]: ['pkg-spring', 'pkg-checkin'] }), async () => {
+      if (fail) throw fail();
+      return { count: 36 };
+    });
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    await waitFor(() => expect(reachReads()).toEqual(['pkg-checkin,pkg-spring']));
+    await act(async () => { await Promise.resolve(); });
+    expect(view.queryByTestId('new-space-reach')).toBeNull();
+    expect(view.queryByText(/get access now/)).toBeNull();
+    await press(view, 'new-space-pkg-pkg-strength');
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-strength', 'pkg-checkin']);
+    expect(view.queryByText(/get access now/)).toBeNull();
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({
+      name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring', 'pkg-strength', 'pkg-checkin'], parent_id: SPRING,
+    });
+  });
+
+  it('P5: offline, the count cannot be read: the pick stays usable with no number; back online it reads again and shows it', async () => {
+    let online = true;
+    serveTicks(withIds({ [SPRING]: ['pkg-spring', 'pkg-checkin'] }), async () => {
+      if (!online) throw Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
+      return { client_count: 36 };
+    });
+    const view = await openNewSpace();
+    online = false;
+    await act(async () => net.__setState({ isConnected: false }));
+    await toPicks(view, 13);
+    await waitFor(() => expect(reachReads().length).toBe(1));
+    await act(async () => { await Promise.resolve(); });
+    expect(view.queryByText(/get access now/)).toBeNull();
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    await press(view, 'new-space-pkg-pkg-checkin');
+    expect(ticked(view)).toEqual(['pkg-spring']);
+    await press(view, 'new-space-pkg-pkg-checkin');
+    expect(view.queryByText(/get access now/)).toBeNull();
+    online = true;
+    await act(async () => net.__setState({ isConnected: true }));
+    await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(36))).toBeTruthy());
+  });
+
+  it("P6: the ticks follow the section: Back and Next keep the coach's own changes; another package section brings its own packages", async () => {
+    serveTicks(withIds({ [SPRING]: ['pkg-spring'], [WEEKLY]: ['pkg-strength'] }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    expect(ticked(view)).toEqual(['pkg-spring']);
+    await press(view, 'new-space-pkg-pkg-spring');
+    await press(view, 'new-space-pkg-pkg-checkin');
+    await press(view, 'new-space-back');
+    await press(view, 'new-space-back');
+    await waitFor(() => expect(title(view)).toBe('New space'));
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Included with a package'));
+    expect(ticked(view)).toEqual(['pkg-checkin']);
+    await press(view, 'new-space-back');
+    await press(view, 'new-space-back');
+    await pickInside(view, 15);
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Included with a package'));
+    expect(ticked(view)).toEqual(['pkg-strength']);
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({
+      name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-strength'], parent_id: WEEKLY,
+    });
+  });
+
+  it('P7: at the top level nothing comes ticked; picks made there still give the panel', async () => {
+    serveTicks(withIds({ [SPRING]: ['pkg-spring', 'pkg-checkin'] }), async (ids) => ({ client_count: ids === 'pkg-strength' ? 31 : 0 }));
+    const view = await openNewSpace();
+    await act(async () => { fireEvent.changeText(view.getByTestId('new-space-name'), 'Food on the go'); });
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Visibility'));
+    await press(view, 'new-space-package');
+    await waitFor(() => expect(view.getByTestId('new-space-pkg-pkg-checkin')).toBeTruthy());
+    expect(ticked(view)).toEqual([]);
+    expect(view.queryByTestId('new-space-reach')).toBeNull();
+    await press(view, 'new-space-pkg-pkg-strength');
+    await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(31))).toBeTruthy());
   });
 });
