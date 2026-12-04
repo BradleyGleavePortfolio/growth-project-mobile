@@ -137,6 +137,10 @@ section's. A row whose section is missing, is not a section or loops back sits a
 hidden; a new row opens SPACES and the sections above it, so a space made inside a folded section is in view on return.
 New space's v1 adds Section and INSIDE (`CoachInsideSheet.tsx`, the l3 Move sheet's look; only sections a new space can
 sit in, at most 3 levels; Section is not offered inside a second-level section, where it could hold nothing); inside a
-package section v2 opens the package pick; Create sends `parent_id` only when a section is picked. The K2 Cohorts list
+package section v2 opens the package pick with the section's packages ticked (its `package_ids` from the coach's list,
+COACH-LIST-PACKAGE-IDS-BE; none when the row carries none or a server sends no such field), and a panel under the
+packages gives "{n} clients get access now. Access ends when their package ends." from `usePackageReach`
+(COMMUNITY-PACKAGE-REACH-BE's `client_count`; no panel with none ticked, while it reads, or when the count fails or the
+phone is offline); Create sends `parent_id` only when a section is picked. The K2 Cohorts list
 (`CoachCommunityCohortsScreen.tsx`, which a space chat's "Open space list" and "Back to spaces" open) leaves sections
 out, as the client's tree does. Tests: `CSLLayers.test.tsx`, `coachSpaceTree.test.ts`, `CSLCohortsListSections.test.tsx`.

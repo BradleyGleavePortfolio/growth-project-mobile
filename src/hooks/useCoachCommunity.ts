@@ -22,6 +22,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
+import { useCommunityMe } from './useCommunity';
 import {
   coachCommunityApi,
   CoachCommunityApiError,
@@ -428,6 +429,29 @@ export function useRemoveMember(
       qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
     },
   });
+}
+
+/**
+ * FIX-CSLM-2: the package pick's panel number for exactly the picked packages (the ids sorted, so a set is one read).
+ * None picked reads nothing. The route names the coach's workspace: the one /community/me already holds for Spaces
+ * Home (same query, no new read); until it is known, or with the community switched off, nothing is read. No earlier
+ * set's number stands in while a new set is read, and the count is never saved to the phone, so a phone that cannot
+ * reach the server shows no number; the read reloads once the phone is back online.
+ */
+export function usePackageReach(packageIds: readonly string[]): UseQueryResult<number> {
+  const ids = [...packageIds].sort();
+  const me = useCommunityMe();
+  const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
+  const on = workspaceId !== null && ids.length > 0;
+  const q = useQuery({
+    queryKey: [...coachCommunityKeys.all, 'reach', workspaceId, ids.join(',')],
+    queryFn: () => coachCommunityApi.getPackageReach(workspaceId as string, ids),
+    enabled: on,
+    staleTime: 30_000,
+    meta: { persist: false },
+  });
+  useRefetchOnReconnect(q.refetch, on);
+  return q;
 }
 
 /** Variables for useModerateFlagged. */

@@ -14,8 +14,8 @@
  * to the phone. Every word draws whole at 320 pt and 130% text: the top bar's title wraps at a space between two equal
  * side slots sized to their content, and a card's title column fits "Announcement" (LS-D10C-1 B2 and its class).
  * The page is the app's page colour, Sunlit sand (the Screen wrapper's own bgPrimary, owner #203-E86), so the strip
- * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Public on TGP, "You can change
- * this later." and v3's total line.
+ * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Public on TGP and "You can
+ * change this later.".
  *
  * Layers (COACH-SPACE-LAYERS-M, v1 and v2): the third kind, Section; INSIDE, a row that opens the picker
  * (CoachInsideSheet, l3's look) with Top level and the sections a space can sit in from the Home's own list, and "Spaces
@@ -24,6 +24,14 @@
  * All my clients as before. A section that left the list since (deleted elsewhere) reads as Top level; the server's
  * layout refusals say main's 409 sentence. Inside a second-level section Section is not offered (FIX-CSLM-1): it would
  * sit at the third level and hold nothing; a Section picked before falls back to Chat space.
+ *
+ * FIX-CSLM-2 (203-D73, owner #ALM-E59; the v3 frame "Inside a package section, Next opens the package pick"): the pick
+ * opens with the section's packages ticked (package_ids on its list row, COACH-LIST-PACKAGE-IDS-BE; none when the row
+ * carries none: null, [], or a server without that field). Only a section other than the last one resets the ticks, so
+ * Back and Next keep his own changes. Under the packages, the panel says how many clients the ticked packages open the
+ * space to now ("{n} clients get access now. Access ends when their package ends.", client_count from b#1277 through
+ * usePackageReach); with none ticked, while a count is read, or when it fails or the phone is offline, no panel and no
+ * number, and the pick and Create work as before.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
@@ -33,7 +41,7 @@ import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { useCoachCohorts, useCreateCohort } from '../../hooks/useCoachCommunity';
+import { useCoachCohorts, useCreateCohort, usePackageReach } from '../../hooks/useCoachCommunity';
 import type { CreateCohortInput } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../api/packagesApi';
@@ -54,6 +62,9 @@ const NAME_TAKEN = 'You already used this name for a space. Choose a different n
 /** The server's layout refusals (b#1272: the section went, or a fourth level): main's 409 sentence (communityErrors.ts). */
 const LAYOUT_CHANGED = 'This changed while you were looking at it. Refresh, then try again.';
 const LAYOUT_CODES = ['community.layout.invalid_parent', 'community.layout.too_deep'];
+/** v3's panel (C6S2-S-37, the v3 frame's words), one client in the singular (as m#1054's row gives it, #203-E15). */
+const reachLine = (n: number) =>
+  `${n} ${n === 1 ? 'client gets' : 'clients get'} access now. Access ends when their package ends.`;
 
 /** alertCoachFailure's alert, word for word, except a name already used and a layout refusal. */
 function alertCreateFailure(err: unknown): void {
@@ -107,6 +118,8 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   // A Section picked before such a section was put in INSIDE is Chat space (the first kind); so is one whose section moved.
   const kind: Kind = chosenKind === 'section' && !sectionFits(parentRow) ? 'chat' : chosenKind;
   const [picks, setPicks] = useState<string[]>([]);
+  // FIX-CSLM-2: the package section whose packages were last put in the picks.
+  const [ticksFrom, setTicksFrom] = useState<string | null>(null);
   const [packages, setPackages] = useState<Packages>({ state: 'idle' });
   const sending = useRef(false);
   const [leaving, setLeaving] = useState(false);
@@ -137,14 +150,21 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
     setStep('packages');
     if (packages.state === 'idle' || packages.state === 'failed') void loadPackages();
   };
-  // v2's smart default: inside a package section the visibility step starts on the package pick.
+  // v2's smart default: inside a package section the visibility step starts on the package pick, with the section's
+  // packages ticked (FIX-CSLM-2); a section other than the last one brings its own, so Back and Next keep his changes.
   const next = () => {
     void HapticService.selection();
-    if (parent?.visibility === 'package') openPackages();
-    else setStep('who');
+    if (parent?.visibility === 'package') {
+      if (ticksFrom !== parent.id) {
+        setPicks(parent.package_ids ?? []);
+        setTicksFrom(parent.id);
+      }
+      openPackages();
+    } else setStep('who');
   };
   const live = packages.state === 'ready' ? packages.rows : [];
   const picked = live.filter((p) => picks.includes(p.id)).map((p) => p.id);
+  const reach = usePackageReach(step === 'packages' ? picked : []);
 
   const send = (input: CreateCohortInput) => {
     if (sending.current || create.isPending || leaving) return;
@@ -272,6 +292,12 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
             );
           })}
         </View>
+        {picked.length > 0 && typeof reach.data === 'number' && !reach.isError ? (
+          <View style={[s.total, schemeCard]} accessible accessibilityLiveRegion="polite" testID="new-space-reach">
+            <Ionicons name="cube-outline" size={20} color={fp.forest} />
+            <Text style={s.totalText}>{reachLine(reach.data)}</Text>
+          </View>
+        ) : null}
       </>
     );
   }
@@ -316,4 +342,6 @@ const s = StyleSheet.create({
   pkg: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
   check: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: fp.brand400, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: fp.forest, borderColor: fp.forest },
+  total: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16 },
+  totalText: { ...typography.body, flex: 1, color: fp.ink },
 });
