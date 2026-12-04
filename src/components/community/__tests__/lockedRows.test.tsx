@@ -5,8 +5,8 @@
  * tap folds it. The way in is a page that already exists: her coach's packages (ClientPackages) or her chat with the
  * coach. A locked row never shows a count, a "new" line or a mute mark, never opens the space and never reads it.
  * GOAL: tgp-agent-context alm/mock-locked-sections @ a86ede09, handoffs/op-almalfi/mockups/LOCKED-SECTIONS/ (s3_home,
- * s3_tap_section, s3_tap_space). The server half is LOCKED-SECTIONS-BE (a locked stub in GET /community/cohorts); the
- * answers below are made up in the shape its CONTRACT gives. Words are proposals (LSM-1..LSM-8, owner rule 137-2).
+ * s3_tap_section, s3_tap_space). The server half is LOCKED-SECTIONS-BE (b#1282; its CONTRACT, comment 7422710243: a
+ * top-level `locked` array of stubs in GET /community/cohorts); the answers below are made up in that shape. Words are proposals (LSM-1..LSM-8, owner rule 137-2).
  */
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -331,51 +331,54 @@ describe('LOCKED-SECTIONS-M drawer (x1): the same locked rows, in the drawer\'s 
   });
 });
 
-describe('LOCKED-SECTIONS-M the wire: the locked stub in GET /community/cohorts', () => {
+describe('LOCKED-SECTIONS-M the wire: `locked` in GET /community/cohorts (LOCKED-SECTIONS-BE CONTRACT 7422710243)', () => {
   const ws = '00000001-0000-4000-8000-000000000000';
   const id = (n: number) => `00000002-0000-4000-8000-00000000000${n}`;
   const wireRow = (n: number, name: string, extra: Record<string, unknown> = {}) => ({ ...row(id(n), name, null, n), workspace_id: ws, ...extra });
-  /** The stub on the wire (LOCKED-SECTIONS-BE CONTRACT): its place and its reason; never posts, members or counts. */
-  const wireStub = (n: number, name: string, kind: string, reason: Record<string, unknown>, parent_id: string | null = null) => ({
-    id: id(n), name, kind, parent_id, sort_order: n, locked: true, locked_reason: reason,
+  /** A stub as the CONTRACT gives it: exactly id, name, kind, parent_id, sort_order and lock_reason. */
+  const wireStub = (n: number, name: string, kind: string, lock_reason: Record<string, unknown>, parent_id: string | null = null) => ({
+    id: id(n), name, kind, parent_id, sort_order: n, lock_reason,
   });
+  const PKG = { kind: 'package', packages: [{ id: 'pkg_1', name: '12-week cut plan' }, { id: 'pkg_2', name: 'Summer bundle' }] };
+  const real = () => (jest.requireActual('../../../api/communityApi') as typeof import('../../../api/communityApi')).communityApi;
 
-  it('getCohorts keeps locked stubs out of the list every reader uses, and hands them on apart with their place and reason', async () => {
-    const { communityApi } = jest.requireActual('../../../api/communityApi') as typeof import('../../../api/communityApi');
-    mockApi.get.mockResolvedValueOnce({ data: { feature_flag_state: 'enabled', cohorts: [
-      wireRow(1, 'Everyone'),
-      wireStub(2, 'Summer Cut', 'section', { type: 'package', package_names: ['12-week cut plan'] }),
-      wireStub(3, 'Small group calls', 'chat', { type: 'coach_picks' }, id(1)),
+  it('getCohorts reads the top-level `locked` stubs apart from `cohorts`, with their place and reason; `cohorts` is unchanged', async () => {
+    mockApi.get.mockResolvedValueOnce({ data: { feature_flag_state: 'enabled', cohorts: [wireRow(1, 'Everyone')], locked: [
+      wireStub(2, 'Summer Cut', 'section', PKG),
+      wireStub(3, 'Small group calls', 'chat', { kind: 'chosen' }, id(1)),
     ] } });
-    const list = await communityApi.getCohorts({ includeLeft: true });
+    const list = await real().getCohorts({ includeLeft: true });
+    expect(mockApi.get).toHaveBeenCalledWith('/community/cohorts', { params: { include_left: 1 } });
     expect(list.cohorts.map((c) => c.name)).toEqual(['Everyone']);
     expect(list.locked).toEqual([
-      { id: id(2), name: 'Summer Cut', kind: 'section', parent_id: null, sort_order: 2, reason: { kind: 'package', packages: ['12-week cut plan'] } },
+      { id: id(2), name: 'Summer Cut', kind: 'section', parent_id: null, sort_order: 2, reason: { kind: 'package', packages: ['12-week cut plan', 'Summer bundle'] } },
       { id: id(3), name: 'Small group calls', kind: 'chat', parent_id: id(1), sort_order: 3, reason: { kind: 'coach' } },
     ]);
   });
 
   it('a stub never carries a count onto the phone, and a bad or unknown stub is dropped without failing the list', async () => {
-    const { communityApi } = jest.requireActual('../../../api/communityApi') as typeof import('../../../api/communityApi');
-    mockApi.get.mockResolvedValueOnce({ data: { feature_flag_state: 'enabled', cohorts: [
-      wireRow(1, 'Everyone'),
-      { ...wireStub(2, 'Summer Cut', 'section', { type: 'package', package_names: ['12-week cut plan'] }), member_count: 40, unread_count: 7, description: 'x' },
-      wireStub(3, 'Mystery', 'chat', { type: 'invite_only' }),
-      wireStub(4, 'No plan named', 'chat', { type: 'package', package_names: [] }),
-      { ...wireStub(5, 'No name', 'chat', { type: 'coach_picks' }), name: 5 },
+    mockApi.get.mockResolvedValueOnce({ data: { feature_flag_state: 'enabled', cohorts: [wireRow(1, 'Everyone')], locked: [
+      { ...wireStub(2, 'Summer Cut', 'section', PKG), member_count: 40, unread_count: 7, description: 'x', my_role: 'client' },
+      wireStub(3, 'Mystery', 'chat', { kind: 'invite_only' }),
+      wireStub(4, 'No plan named', 'chat', { kind: 'package', packages: [] }),
+      { ...wireStub(5, 'No name', 'chat', { kind: 'chosen' }), name: 5 },
+      'not a stub',
     ] } });
-    const list = await communityApi.getCohorts({ includeLeft: true });
+    const list = await real().getCohorts({ includeLeft: true });
     expect(list.cohorts.map((c) => c.name)).toEqual(['Everyone']);
     expect(list.locked).toEqual([
-      { id: id(2), name: 'Summer Cut', kind: 'section', parent_id: null, sort_order: 2, reason: { kind: 'package', packages: ['12-week cut plan'] } },
+      { id: id(2), name: 'Summer Cut', kind: 'section', parent_id: null, sort_order: 2, reason: { kind: 'package', packages: ['12-week cut plan', 'Summer bundle'] } },
     ]);
   });
 
-  it('an older server sends no stubs: the list is as before and nothing is locked', async () => {
-    const { communityApi } = jest.requireActual('../../../api/communityApi') as typeof import('../../../api/communityApi');
+  it('an older server, or a coach\'s answer, sends no `locked` (or not a list): the list is as before and nothing is locked', async () => {
     mockApi.get.mockResolvedValueOnce({ data: { feature_flag_state: 'enabled', cohorts: [wireRow(1, 'Everyone'), wireRow(2, 'Announcements', { kind: 'announcement' })] } });
-    const list = await communityApi.getCohorts({ includeLeft: true });
+    const list = await real().getCohorts({ includeLeft: true });
     expect(list.cohorts.map((c) => c.name)).toEqual(['Everyone', 'Announcements']);
     expect(list.locked ?? []).toEqual([]);
+    mockApi.get.mockResolvedValueOnce({ data: { feature_flag_state: 'enabled', cohorts: [wireRow(1, 'Everyone')], locked: { id: id(2) } } });
+    const odd = await real().getCohorts();
+    expect(odd.cohorts.map((c) => c.name)).toEqual(['Everyone']);
+    expect(odd.locked ?? []).toEqual([]);
   });
 });
