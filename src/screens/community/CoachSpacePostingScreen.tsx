@@ -1,12 +1,11 @@
 /**
  * CoachSpacePostingScreen (COACH-SPACE-SETTINGS-M; C6CHAT-S-V2 k05, S2_k05_posting): who can post in a space, from
  * Space settings' Who can post row. WHO CAN POST: All members or Only you (a radio group; under Only you, the
- * announcement line). THREADS: Replies in threads, drawn only when the server sends the space's switch
- * (COACH-SPACE-SETTINGS-BE). COMMUNITY: Members can message each other, the community's dm_enabled_default (one switch
- * for the whole community, as the drawing's section says); k05's "Off unless you turn it on." is not drawn (S4:
- * 203-D11, member messages are on by default). Save changes sends only what changed: the space's PATCH, then the
- * community's; a failure says why and keeps every entry, and the next Save sends only what is still unsaved. A save
- * that lands goes back (S5).
+ * announcement line, which follows Replies in threads: 203-D72 op 1). THREADS: Replies in threads, drawn only when the
+ * server sends the space's switch (COACH-SPACE-SETTINGS-BE). k05's COMMUNITY part (Members can message each other) is
+ * not drawn: members messaging each other is an app default, not the coach's (owner 203-D80, #ALM-E59), so this page
+ * never reads or writes the community. Save changes sends only what changed, in one PATCH of the space; a failure says
+ * why and keeps every entry. A save that lands goes back (S5).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, View } from 'react-native';
@@ -16,14 +15,12 @@ import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { useCoachCohortDetail } from '../../hooks/useCoachCommunity';
-import { useCommunitySettings, useSaveCommunity, useSaveSpace } from '../../hooks/useCoachSpaceSettings';
+import { useSaveSpace } from '../../hooks/useCoachSpaceSettings';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { forestPop as fp, neutral, typography } from '../../theme/tokens';
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { SettingsBar, alertSaveFailure } from './CoachSpaceSettingsScreen';
-import { postingLabel, postingPatch, readSpaceSettings, type PostingPolicy } from './spaceSettings';
-
-const ONLY_YOU_LINE = 'Only you post. Members react and reply in threads.';
+import { onlyYouLine, postingLabel, postingPatch, readSpaceSettings, type PostingPolicy } from './spaceSettings';
 
 function Radio({ policy, on, onPress }: { policy: PostingPolicy; on: boolean; onPress: () => void }): React.ReactElement {
   return (
@@ -53,11 +50,8 @@ export default function CoachSpacePostingScreen(): React.ReactElement {
   const cohortId = (route.params as { cohortId?: string } | undefined)?.cohortId ?? '';
   const detail = useCoachCohortDetail(cohortId);
   const settings = detail.data ? readSpaceSettings(detail.data) : null;
-  const community = useCommunitySettings(settings?.workspaceId ?? null);
   const saveSpace = useSaveSpace(cohortId);
-  const saveCommunity = useSaveCommunity(settings?.workspaceId ?? null);
   const [entry, setEntry] = useState<{ postingPolicy: PostingPolicy; replies: boolean | null } | null>(null);
-  const [dm, setDm] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
   useEffect(() => {
@@ -66,20 +60,15 @@ export default function CoachSpacePostingScreen(): React.ReactElement {
       setEntry({ postingPolicy: r.postingPolicy, replies: r.replies });
     }
   }, [detail.data, entry]);
-  useEffect(() => {
-    if (community.data && dm === null) setDm(community.data.dmEnabledDefault);
-  }, [community.data, dm]);
 
   const spaceBody = settings && entry ? postingPatch(settings, entry) : null;
-  const dmChanged = !!community.data && dm !== null && dm !== community.data.dmEnabledDefault;
-  const canSave = (!!spaceBody || dmChanged) && !saving;
+  const canSave = !!spaceBody && !saving;
   const onSave = async () => {
-    if (!canSave || sending.current) return;
+    if (!spaceBody || !canSave || sending.current) return;
     sending.current = true;
     setSaving(true);
     try {
-      if (spaceBody) await saveSpace.mutateAsync(spaceBody);
-      if (dmChanged && dm !== null) await saveCommunity.mutateAsync({ dm_enabled_default: dm });
+      await saveSpace.mutateAsync(spaceBody);
       void HapticService.success();
       navigation.goBack();
     } catch (err) {
@@ -111,22 +100,11 @@ export default function CoachSpacePostingScreen(): React.ReactElement {
           <Radio policy="all" on={entry.postingPolicy === 'all'} onPress={() => pick('all')} />
           <Radio policy="coach" on={entry.postingPolicy === 'coach'} onPress={() => pick('coach')} />
         </View>
-        {entry.postingPolicy === 'coach' ? <Text style={s.line}>{ONLY_YOU_LINE}</Text> : null}
+        {entry.postingPolicy === 'coach' ? <Text style={s.line}>{onlyYouLine(entry.replies)}</Text> : null}
         {entry.replies !== null ? (
           <>
             <Text style={s.eyebrow} accessibilityRole="header">Threads</Text>
             <Toggle title="Replies in threads" value={entry.replies} onChange={(v) => setEntry({ ...entry, replies: v })} testID="posting-switch-replies" />
-          </>
-        ) : null}
-        {dm !== null ? (
-          <>
-            <Text style={s.eyebrow} accessibilityRole="header">Community</Text>
-            <Toggle title="Members can message each other" value={dm} onChange={setDm} testID="posting-switch-dm" />
-          </>
-        ) : community.isError ? (
-          <>
-            <Text style={s.eyebrow} accessibilityRole="header">Community</Text>
-            <PrimaryButton label="Try again" onPress={() => void community.refetch()} testID="posting-community-retry" />
           </>
         ) : null}
       </>
