@@ -11,6 +11,9 @@
  * Calls 1 and 3 go out bound to the sign-in that picked the photo (FIX-938 B3, as spaceChatApi.send): the request
  * interceptor checks the binding and the session generation against the credential it reads, and the next auth change
  * cancels them. The upload link, the key and the file are never logged, reported or kept.
+ * DM-PARITY-KIT-PROPS-M (owner 203-D67): `cohortId` is a chat key (one-to-one/chatTransports.ts). Calls 1 and 3 of a
+ * `dm:` / `cc:` key go to the transport its chat registered, with the chat id alone; with no such transport (or no photo
+ * call on it) they are refused as a "later" (the row reads Not sent), never sent the space's way. Call 2 is the same.
  */
 import { z } from 'zod';
 import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
@@ -18,7 +21,8 @@ import api, { type BoundRequestConfig } from '../../../services/api';
 import { call } from '../../../api/apiCall';
 import { boundRequestSignal } from '../../../services/accountBinding';
 import { crisisLineOwner, showCrisisLineFor } from '../../../lib/communityCrisisLine';
-import { SpaceMessageSchema, type SpaceMessage, type SpacePublisher } from './spaceChatApi';
+import { SpaceMessageSchema, type SpacePublisher } from './spaceChatApi';
+import { chatRoute } from './one-to-one/chatTransports';
 
 const LinkSchema = z.object({ upload_url: z.string(), key: z.string(), expires_at: z.string() }).passthrough();
 const SentSchema = z.object({ message: SpaceMessageSchema }).passthrough();
@@ -28,10 +32,13 @@ export interface SpacePhotoLink { url: string; key: string; expiresAt: number }
 
 const bound = (by: SpacePublisher, signal: AbortSignal): BoundRequestConfig =>
   ({ accountBinding: by.binding, _sessionGeneration: by.session, signal } as BoundRequestConfig);
+const NO_TRANSPORT = 'no transport for this chat';
 
 export const spaceChatPhotoApi = {
   /** Call 1: a signed upload for one JPEG of `sizeBytes` in this space. */
   issueUploadLink(cohortId: string, sizeBytes: number, by: SpacePublisher): Promise<SpacePhotoLink> {
+    const to = chatRoute(cohortId);
+    if (to) return to.transport?.issueUploadLink ? to.transport.issueUploadLink(to.chatId, sizeBytes, by) : Promise.reject(new Error(NO_TRANSPORT));
     const b = boundRequestSignal(by.binding);
     return call(
       LinkSchema,
@@ -52,7 +59,9 @@ export const spaceChatPhotoApi = {
     return status >= 200 && status < 300;
   },
   /** Call 3: the photo message. CRISIS-TEXT-M's reader runs on the answer, for the account that sent it. */
-  create(cohortId: string, photo: { key: string; width: number; height: number }, idempotencyKey: string, by: SpacePublisher): Promise<SpaceMessage> {
+  create(cohortId: string, photo: { key: string; width: number; height: number }, idempotencyKey: string, by: SpacePublisher): Promise<{ id: string }> {
+    const to = chatRoute(cohortId);
+    if (to) return to.transport?.createPhoto ? to.transport.createPhoto(to.chatId, photo, idempotencyKey, by) : Promise.reject(new Error(NO_TRANSPORT));
     const b = boundRequestSignal(by.binding);
     const owner = crisisLineOwner();
     return call(
