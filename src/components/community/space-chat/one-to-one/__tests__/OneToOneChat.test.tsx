@@ -275,7 +275,7 @@ describe('quotes, the hold sheet, Copy, Report and Block (the space screen :266-
     }
   });
 
-  it('KT-2: Report and Block from the sheet run the held row\'s SafetyMenu with the chat\'s place and transport, and a block goes to the chat (onBlocked)', async () => {
+  it("KT-2: Report and Block from the sheet run the held row's SafetyMenu with the chat's place and transport, and a block goes to the chat (onBlocked)", async () => {
     const onBlocked = jest.fn();
     const r = await draw({ messages: [msg('m7', '2026-10-22T10:15:00.000Z', PEER), ...PAGE()], onBlocked, place: 'coach' });
     await hold(r, 'm7');
@@ -288,7 +288,7 @@ describe('quotes, the hold sheet, Copy, Report and Block (the space screen :266-
     await waitFor(() => expect(mockDoors).toEqual([{ id: 'm7', to: 'reasons' }, { id: 'm7', to: 'block' }]));
   });
 
-  it('the ••• on each row is SafetyMenu with the chat\'s place and transport; Delete only on her own row', async () => {
+  it("the ••• on each row is SafetyMenu with the chat's place and transport; Delete only on her own row", async () => {
     const onDelete = jest.fn(async () => undefined);
     const r = await draw({ onDelete });
     expect(r.getByTestId('space-chat-menu-m3')).toBeTruthy();
