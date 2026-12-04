@@ -45,6 +45,7 @@ import CommunityVoiceNoteDetail from '../screens/community/CommunityVoiceNoteDet
 import CoachDmListScreen from '../screens/community/coach-dm/CoachDmListScreen';
 import CoachDmThreadScreen from '../screens/community/coach-dm/CoachDmThreadScreen';
 import CoachDmNewScreen from '../screens/community/coach-dm/CoachDmNewScreen';
+import CoachCommunitySearchScreen from '../screens/community/CoachCommunitySearchScreen';
 import type { CoachCommunityStackParamList } from '../screens/community/coachCommunityNavTypes';
 
 const CoachCommunityStack =
@@ -211,6 +212,10 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
           component={CoachDmNewScreen}
           options={{ headerShown: false }}
         />
+      ) : null}
+      {/* COACH-COMMUNITY-SEARCH-M: Search (c10), opened from the S v2 Home's masthead; behind the app's search switch. */}
+      {spacesHome && featureFlags.communitySearch ? (
+        <CoachCommunityStack.Screen name="CoachCommunitySearch" component={CoachCommunitySearchScreen} options={{ headerShown: false }} />
       ) : null}
     </CoachCommunityStack.Navigator>
   );

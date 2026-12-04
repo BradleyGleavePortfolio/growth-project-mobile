@@ -33,6 +33,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { ForestStatusBar } from '../../components/StatusBarBand';
+import CoachSearchButton from './CoachSearchButton';
 import { Monogram } from '../../components/community/SpaceTree';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -247,6 +248,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
               <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.3} style={s.name}>{name}</Text>
             </>
           )}
+          <CoachSearchButton />
         </View>
       </View>
       <View style={s.body}>{body}</View>
@@ -290,7 +292,8 @@ const s = StyleSheet.create({
   errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
   skTile: { width: 44, height: 44, borderRadius: 12, backgroundColor: fp.forest },
-  skName: { height: 22, width: '55%', borderRadius: 8, backgroundColor: fp.forest },
+  // LO N2: the loading name bar gives way, so the search button after it stays on screen at 320 pt.
+  skName: { height: 22, width: '55%', flexShrink: 1, borderRadius: 8, backgroundColor: fp.forest },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16 },
   skIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
