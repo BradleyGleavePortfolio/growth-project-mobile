@@ -1,0 +1,8 @@
+src/screens/community/__tests__/LS1052R2.B1MembersBackLabel.btest.test.tsx
+src/screens/community/__tests__/CSSMSpaceSettings.test.tsx
+src/navigation/__tests__/CSSMK2Light.test.tsx
+src/navigation/__tests__/coachCommunityHeaders868.test.ts
+src/navigation/__tests__/D10CCoachHomeSwitch.test.tsx
+src/navigation/__tests__/coachCommunityK2Light.test.tsx
+src/navigation/__tests__/coachCommunityFlagOff.test.ts
+src/navigation/__tests__/communitySpaceChatFlag.test.tsx
