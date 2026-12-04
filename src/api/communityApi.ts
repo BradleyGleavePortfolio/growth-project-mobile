@@ -217,9 +217,10 @@ export type CommunityCohortSummary = z.infer<
 >;
 
 /**
- * LOCKED-SECTIONS-M (PICK #ALM-P4, owner #203-E135; LOCKED-SECTIONS-BE): a space or section she cannot open, as the
- * list names it: its place in the tree and why (the packages that open it, or her coach picks who joins). Nothing else
- * of a stub is kept: never posts, members, counts or a last message.
+ * LOCKED-SECTIONS-M (PICK #ALM-P4, owner #203-E135; LOCKED-SECTIONS-BE CONTRACT, b#1282 comment 7422710243): a space or
+ * section she cannot open, from the answer's top-level `locked` array (never inside `cohorts`): its place in the tree
+ * and why (the packages that open it, oldest first, or her coach picks who joins). Only these fields are kept: never
+ * posts, members, counts or a last message.
  */
 export interface CommunityLockedRow {
   id: string;
@@ -236,34 +237,34 @@ const LockedStubSchema = z.object({
   kind: z.string().optional(),
   parent_id: z.string().nullable().optional().catch(undefined),
   sort_order: z.number().int().optional().catch(undefined),
-  locked_reason: z.union([
-    z.object({ type: z.literal('package'), package_names: z.array(z.string().min(1)).min(1) }),
-    z.object({ type: z.literal('coach_picks') }),
+  lock_reason: z.union([
+    z.object({ kind: z.literal('package'), packages: z.array(z.object({ name: z.string().min(1) })).min(1) }),
+    z.object({ kind: z.literal('chosen') }),
   ]),
 });
-const isStub = (raw: unknown): boolean => typeof raw === 'object' && raw !== null && (raw as { locked?: unknown }).locked === true;
 
 /** A stub read into the phone's shape; a bad one, or one with a reason the phone does not know, is null (not drawn). */
 function readLocked(raw: unknown): CommunityLockedRow | null {
   const r = LockedStubSchema.safeParse(raw);
   if (!r.success) return null;
-  const { id, name, kind, parent_id, sort_order, locked_reason: why } = r.data;
-  return { id, name, kind, parent_id, sort_order, reason: why.type === 'package' ? { kind: 'package', packages: why.package_names } : { kind: 'coach' } };
+  const { id, name, kind, parent_id, sort_order, lock_reason: why } = r.data;
+  return { id, name, kind, parent_id, sort_order, reason: why.kind === 'package' ? { kind: 'package', packages: why.packages.map((p) => p.name) } : { kind: 'coach' } };
 }
 
-/** The list with its stubs taken out of `cohorts`, so every reader of `cohorts` sees only spaces she can open. */
-function splitLocked(data: unknown): unknown {
-  const rows = (data as { cohorts?: unknown } | null)?.cohorts;
-  if (!Array.isArray(rows)) return data;
-  const locked = rows.filter(isStub).map(readLocked).filter((r): r is CommunityLockedRow => r !== null);
-  return { ...(data as object), cohorts: rows.filter((r) => !isStub(r)), locked };
+/** The answer with its `locked` stubs read (absent from an older server or a coach's answer: none). A bad stub, or a
+ *  `locked` that is not a list, never fails the list. */
+function readLockedList(data: unknown): unknown {
+  if (typeof data !== 'object' || data === null) return data;
+  const raw = (data as { locked?: unknown }).locked;
+  const locked = Array.isArray(raw) ? raw.map(readLocked).filter((r): r is CommunityLockedRow => r !== null) : [];
+  return { ...data, locked };
 }
 
 export const CommunityCohortListResponseSchema = z
   .object({
     feature_flag_state: FlagState,
     cohorts: z.array(CommunityCohortSummarySchema),
-    // LOCKED-SECTIONS-M: filled by getCohorts (splitLocked), already read; absent or empty from an older server.
+    // LOCKED-SECTIONS-M: read by getCohorts (readLockedList); empty from an older server or a coach's answer.
     locked: z.array(z.custom<CommunityLockedRow>()).optional(),
   })
   .passthrough();
@@ -430,12 +431,12 @@ export const communityApi = {
    * GET /community/cohorts — caller's cohort summaries (server-scoped). LEAVE-MUTE-M (b#1168): the one list read
    * (useCommunityCohorts) asks includeLeft, ?include_left=1, so the spaces she left come too, each with left_at set (null,
    * or absent from an older server, = in the space); every reader splits them through leaveMute.ts (isLeft, splitCohorts).
-   * LOCKED-SECTIONS-M: a locked stub never reaches `cohorts`; it comes apart as `locked` (splitLocked).
+   * LOCKED-SECTIONS-M: the answer's `locked` stubs come apart from `cohorts`, already read (readLockedList).
    */
   getCohorts(opts: { includeLeft?: boolean } = {}): Promise<CommunityCohortListResponse> {
     return call(CommunityCohortListResponseSchema, async () => {
       const res = await (opts.includeLeft ? api.get<unknown>('/community/cohorts', { params: { include_left: 1 } }) : api.get<unknown>('/community/cohorts'));
-      return { data: splitLocked(res.data) };
+      return { data: readLockedList(res.data) };
     });
   },
 
