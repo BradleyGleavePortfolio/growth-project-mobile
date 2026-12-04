@@ -31,7 +31,7 @@ import SpaceReplyQuote, { PHOTO_WORD, photoLine, spokenQuote, type SpaceQuote } 
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { brand, colors, forestPop as fp, neutral, radius, spacing, typography, voiceShades } from '../../../theme/tokens';
 import type { SpaceMessage } from './spaceChatApi';
-import { REJECTED_WORDS, type PendingState } from './spaceChatOutbox';
+import { REJECTED_WORDS, REPLIES_OFF_LINE, type PendingState } from './spaceChatOutbox';
 
 /** Owner #168-13 GREY-TEXT op 1: every small grey text on this page is #2C2C2C (12.1:1 on bone #F7EED9). */
 export const SMALL_GREY = colors.graphite;
@@ -76,6 +76,8 @@ export interface SpaceChatRowProps {
   state?: PendingState;
   /** FR-871R6 (Sol B871-2): the server refused this text for its words; no Try again (it cannot pass), the reason. */
   rejected?: boolean;
+  /** SPACE-REPLIES-OFF-CHAT-M: a reply refused because the space takes no replies now; no Try again, its one line. */
+  repliesOff?: boolean;
   onRetry?: () => void;
   onDiscard?: () => void;
   viewerUserId?: string | null;
@@ -256,12 +258,12 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
           <MessageBody {...p} folded={reported && !local} />
           {p.card?.node ?? null}
           {p.drafted?.node ?? null}
-          {p.state === 'failed' && p.rejected ? (
-            <Text style={s.reason} testID={`space-chat-rejected-${p.id}`}>{REJECTED_WORDS.message}</Text>
+          {p.state === 'failed' && (p.rejected || p.repliesOff) ? (
+            <Text style={s.reason} testID={`space-chat-${p.rejected ? 'rejected' : 'replies-off'}-${p.id}`}>{p.rejected ? REJECTED_WORDS.message : REPLIES_OFF_LINE}</Text>
           ) : null}
           {p.state === 'failed' && !p.voice ? (
             <View style={s.actions}>
-              {p.rejected ? null : (
+              {p.rejected || p.repliesOff ? null : (
                 <TouchableOpacity onPress={p.onRetry} accessibilityRole="button" accessibilityLabel="Try again" style={s.again} testID={`space-chat-retry-${p.id}`}>
                   <Ionicons name="refresh" size={16} color={fp.onDeep} />
                   <Text style={s.againText}>Try again</Text>
