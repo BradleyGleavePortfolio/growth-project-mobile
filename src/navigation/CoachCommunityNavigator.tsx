@@ -155,7 +155,7 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         component={spacesHome ? CoachSpaceSettingsScreen : CoachCommunityCohortDetailScreen}
         // K2: the page draws the cohort's name as its serif title. Space settings draws its own bar; its title stays for the
         // Back item of a page opened from it under the stack's bar (Members), never the route name (FIX-CSSM-2, LS B1).
-        options={spacesHome ? { headerShown: false, title: 'Space settings' } : {
+        options={spacesHome ? { headerShown: false } : {
           title: 'Cohort',
           headerTitle: '',
           headerShadowVisible: false,
