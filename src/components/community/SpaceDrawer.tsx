@@ -2,7 +2,8 @@
  * SpaceListButton + drawer (C6-M1S; C6CHAT-S-V2 x1): "Open space list" on a
  * space page opens a deep forest drawer with the same tree as Community Home;
  * the open space has a leaf edge. "Jump to a space or person" filters the rows
- * by name on the phone. It slides in 250 ms (decel); with Reduce Motion it
+ * by name on the phone (a match inside the coach's sections keeps the sections
+ * above it). It slides in 250 ms (decel); with Reduce Motion it
  * fades. A tap on the scrim or the system Back closes it. The open state lives
  * here, so the space page under it never re-renders.
  */
@@ -15,6 +16,7 @@ import HapticPressable from '../HapticPressable';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { forestPop as fp, layout, lightTokens, motion, typography } from '../../theme/tokens';
 import { Monogram, SpaceTree, useOpenSpaceTarget, useSpaceTree, type SpaceTarget } from './SpaceTree';
+import { filterSections } from './spaceLayers';
 
 /** `icon`: the space chat's deep header passes 05b's drawn glyph (FX-871, FR-871); light headers keep the forest icon.
  * `label` (SPACE-STATES-M, a closed space's Back to spaces): the same drawer behind an underlined forest text link. */
@@ -62,10 +64,7 @@ function SpaceDrawer({ onClose }: { onClose: () => void }): React.ReactElement {
     openTarget(t);
   };
 
-  const q = query.trim().toLowerCase();
-  const sections = q
-    ? tree.sections.map((sec) => ({ ...sec, rows: sec.rows.filter((r) => r.label.toLowerCase().includes(q)) })).filter((sec) => sec.rows.length > 0)
-    : tree.sections;
+  const sections = query.trim() ? filterSections(tree.sections, query) : tree.sections;
   const slide = reduce ? 0 : shown.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
 
   return (
