@@ -1,6 +1,6 @@
 /**
  * Style C v2 progress marks (MOCK-C1V2 index-v2 sections 4-7): the week ring,
- * the day mark and the personal-best star. They only draw: the caller passes
+ * the day mark, the strip's day letter and the personal-best star. They only draw: the caller passes
  * every spoken label, so no wording lives here. Grounds: light (page, white and
  * sage cards) by default; `onDark` on surface.masthead (Today, Summary, the
  * History "This week" card, the Best ever and star tiles); `onBand` on
@@ -173,6 +173,29 @@ export function DayMark({ state, day, label, onDark, event, testID }: DayMarkPro
   );
 }
 
+export interface DayLetterProps {
+  /** The day's letter over its DayMark (M, T, W...). Hidden from screen readers: the DayMark's label says the day. */
+  letter: string;
+  state: DayState;
+  onDark?: boolean;
+}
+
+/**
+ * The strip's day letter. MISSED-DAY-CARD-M: a missed day's letter is struck through; with DayMark's dashed ring it is
+ * the drawn Missed mark (index-v2 section 5: "missed is a dashed ring with the day letter struck through").
+ */
+export function DayLetter({ letter, state, onDark }: DayLetterProps) {
+  const m = marks(useTheme().semanticColors, onDark);
+  return (
+    <Text
+      maxFontSizeMultiplier={1.3} importantForAccessibility="no" aria-hidden
+      style={[typography.caption, { color: m.muted }, state === 'missed' && styles.struck]}
+    >
+      {letter}
+    </Text>
+  );
+}
+
 export interface PeakStarProps {
   size?: number;
   /** Spoken label when the star stands alone ("New best" once approved). Omit it when words sit beside the star. */
@@ -201,4 +224,5 @@ export function PeakStar({ size = 16, label, onDark, event, testID }: PeakStarPr
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   day: { ...typography.bodyMd, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  struck: { textDecorationLine: 'line-through' },
 });
