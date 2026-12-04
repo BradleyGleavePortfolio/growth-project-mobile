@@ -30,7 +30,7 @@ import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { communityKeys, useCommunityCohorts, useCommunityMe, useCommunityWorkspace } from '../../hooks/useCommunity';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { startSpaceOutbox } from './space-chat/spaceChatOutbox';
-import { colors, forestPop as fp, layout, typography } from '../../theme/tokens';
+import { colors, forestPop as fp, layout, schemeCard, schemeCardOutline, typography } from '../../theme/tokens';
 import type { CommunityNav } from '../../screens/community/communityNavTypes';
 import type { CommunityLockedRow } from '../../api/communityApi';
 import { LeftSpaceRow } from './SpaceLeftRows';
@@ -192,15 +192,17 @@ export function Monogram({ name, size = 44 }: { name: string; size?: number }): 
  *  and a deeper row (a bad link) draws at the third level's step. */
 const STEP = 18;
 const indent = (depth: number) => ({ paddingLeft: 16 + Math.min(depth, 2) * STEP });
-// LOCKED-SECTIONS-M (GOAL s3): the reason in n700 (6.9:1 on the page) with "Locked for you" in charcoal; the open row
-// a sage card with an outline button (GOAL .btn.s); in the drawer the same in its deep colours (GOAL .btn.sd).
+// LOCKED-SECTIONS-M (GOAL s3): the reason in n700 (6.9:1 on the page) with "Locked for you" in charcoal. The open row
+// is a panel, so on the page it is the shared cream card with its forest edge (owner #203-E91 "into the scheme"; the
+// GOAL draws it pale green) with an outline button (GOAL .btn.s); in the drawer, its deep forest (GOAL .btn.sd).
 const PAGE = {
   head: fp.forest, text: fp.ink, meta: fp.brand400, icon: fp.forest, chipBg: fp.sage, chipText: fp.forest,
-  why: fp.n700, whyLead: colors.charcoal, card: fp.sage, cardText: fp.ink, wayBg: fp.surface, wayEdge: fp.forest, wayText: fp.forest,
+  why: fp.n700, whyLead: colors.charcoal, card: { borderWidth: StyleSheet.hairlineWidth, ...schemeCardOutline, ...schemeCard },
+  cardText: fp.ink, wayBg: fp.surface, wayEdge: fp.forest, wayText: fp.forest,
 };
 const DEEP = {
   head: fp.onDeepMuted, text: fp.onDeep, meta: fp.onDeepMuted, icon: fp.onDeepMuted, chipBg: fp.forest, chipText: fp.onDeepMuted,
-  why: fp.onDeepMuted, whyLead: fp.onDeep, card: fp.forest, cardText: fp.onDeep, wayBg: 'transparent', wayEdge: fp.onDeepMuted, wayText: fp.onDeep,
+  why: fp.onDeepMuted, whyLead: fp.onDeep, card: { backgroundColor: fp.forest }, cardText: fp.onDeep, wayBg: 'transparent', wayEdge: fp.onDeepMuted, wayText: fp.onDeep,
 };
 /** Where a row's name and a header's title start, so a locked row's open card lines up under them (GOAL xcard). */
 const rowTextLeft = (depth: number) => 4 + indent(depth).paddingLeft + 24 + 12;
@@ -231,7 +233,7 @@ export function SpaceTree({ sections, deep = false, activeId, onOpen, dmsEnd }: 
   const card = (key: string, lock: SpaceLock, section: boolean, left: number) => {
     const line = LOCKED.line(lock, section);
     return (
-      <View style={[s.card, { marginLeft: left, backgroundColor: c.card }]} testID={`locked-open-${key}`}>
+      <View style={[s.card, c.card, { marginLeft: left }]} testID={`locked-open-${key}`}>
         {line ? <Text style={[s.cardLine, { color: c.cardText }]}>{line}</Text> : null}
         <HapticPressable
           intent="light"
@@ -393,9 +395,10 @@ const s = StyleSheet.create({
   why: { flexDirection: 'row', alignItems: 'flex-start', gap: 5, marginTop: 3 },
   whyIcon: { marginTop: 2 },
   whyText: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 13, lineHeight: 18 },
-  whyLead: { fontFamily: 'Inter_700Bold' },
+  // The GOAL's 700 is a face the app does not load (fontsLoaded guard): the app's bold, 600, as s.bold.
+  whyLead: { fontFamily: 'Inter_600SemiBold' },
   card: { marginRight: 16, marginBottom: 10, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
   cardLine: { ...typography.bodySmall },
   way: { minHeight: layout.touchMin, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5 },
-  wayText: { fontFamily: 'Inter_700Bold', fontSize: 15, lineHeight: 20 },
+  wayText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20 },
 });
