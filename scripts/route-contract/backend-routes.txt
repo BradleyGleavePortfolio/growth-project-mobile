@@ -1,4 +1,4 @@
-# backend-main f47013f4407db27939feec4c6d0d204db9b3d4d2
+# backend-main 508d30f387202543a175afc76b12e77068b65b30
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -233,6 +233,7 @@ GET /api/community/workspaces/:id/dms
 GET /api/community/workspaces/:id/dms/:id/messages
 GET /api/community/workspaces/:id/events
 GET /api/community/workspaces/:id/moderation/queue
+GET /api/community/workspaces/:id/package-reach
 GET /api/community/workspaces/:id/posts
 GET /api/community/workspaces/:id/search
 GET /api/community/workspaces/:id/voice-notes

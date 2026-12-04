@@ -22,6 +22,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
+import { useCommunityMe } from './useCommunity';
 import {
   coachCommunityApi,
   CoachCommunityApiError,
@@ -350,6 +351,8 @@ export function useCreateCohort(): UseMutationResult<
         // D10-BUILD-COMMUNITY: the new space's tag shows at once.
         ...(input.kind ? { kind: input.kind } : {}),
         ...(input.visibility ? { visibility: input.visibility } : {}),
+        // COACH-SPACE-LAYERS-M: and it sits in its section at once.
+        ...(input.parent_id ? { parent_id: input.parent_id } : {}),
       };
       qc.setQueryData<CoachCohort[]>(coachCommunityKeys.cohorts(), [
         optimistic,
@@ -426,6 +429,30 @@ export function useRemoveMember(
       qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
     },
   });
+}
+
+/**
+ * FIX-CSLM-2: the package pick's panel number for exactly the picked packages (the ids sorted, so a set is one read).
+ * None picked reads nothing. The route names the coach's workspace: the one /community/me already holds for Spaces
+ * Home (same query, no new read); until it is known, or with the community switched off, nothing is read. No earlier
+ * set's number stands in while a new set is read, and the count is never saved to the phone. Offline, a number already
+ * read stays on screen for the same set (from memory), and a set never read shows none; the read reloads once the phone
+ * is back online.
+ */
+export function usePackageReach(packageIds: readonly string[]): UseQueryResult<number> {
+  const ids = [...packageIds].sort();
+  const me = useCommunityMe();
+  const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
+  const on = workspaceId !== null && ids.length > 0;
+  const q = useQuery({
+    queryKey: [...coachCommunityKeys.all, 'reach', workspaceId, ids.join(',')],
+    queryFn: () => coachCommunityApi.getPackageReach(workspaceId as string, ids),
+    enabled: on,
+    staleTime: 30_000,
+    meta: { persist: false },
+  });
+  useRefetchOnReconnect(q.refetch, on);
+  return q;
 }
 
 /** Variables for useModerateFlagged. */

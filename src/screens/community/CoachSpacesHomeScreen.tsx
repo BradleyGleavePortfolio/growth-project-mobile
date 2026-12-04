@@ -6,8 +6,14 @@
  * Top to bottom: the deep masthead (Back with coachTabsV2, the monogram and "Community"); Reports, Direct messages,
  * Inbox and Events as rows (Inbox and Events are not drawn in k01: R2 keeps them so they stay one tap away); SPACES,
  * the coach's spaces in the server's order with who each is for (Clients, Package, Public; a 'members' or unknown
- * value draws no tag, R3); "+ New space". Search, Activity, layers, public invites and the welcome card are left out
+ * value draws no tag, R3); "+ New space". Search, Activity, public invites and the welcome card are left out
  * (R4; each its own v1 row, 203-D62, #203-E124).
+ *
+ * Layers (COACH-SPACE-LAYERS-M, k01): SPACES is the coach's tree (coachSpaceTree.ts): a section is a header (its chevron,
+ * its name in capitals, its tag) that folds its own rows; each level steps in 18 pt; a tag shows on sections and
+ * top-level spaces, and on a nested row unlike its section. A section opens nothing (it has no chat of its own). A new
+ * row opens SPACES and the sections above it, so a space made inside a folded section is in view on return (FIX-CSLM-1,
+ * C3).
  *
  * Counts and the name (D10C-OP1, its KT-2 REGISTRY row in memberContentAccess.test.tsx): Reports shows the report
  * queue's length (CommunityReportsEntry's read); Inbox shows the rows of the inbox's first server page that the Inbox
@@ -25,7 +31,7 @@
  * to the list inside the 2 s never keeps it). The create's provisional row draws at once but opens nothing until the
  * server's row replaces it.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -46,6 +52,7 @@ import { forestPop as fp, layout, lightTokens, typography } from '../../theme/to
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
+import { INDENT, MAX_LEVEL, coachSpaceTree, isSection, showsTag, visibleRows } from './coachSpaceTree';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
@@ -125,6 +132,21 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const unread = firstPage.filter((i) => !blockedIds.has(i.client_user_id)).length;
   const fresh = useFreshIds(cohorts.data);
   const [open, setOpen] = useState(true);
+  const tree = useMemo(() => coachSpaceTree(cohorts.data ?? []), [cohorts.data]);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const fold = (id: string) => {
+    void HapticService.selection();
+    setFolded((f) => { const n = new Set(f); if (!n.delete(id)) n.add(id); return n; });
+  };
+  // C3 (FIX-CSLM-1): a row the Home has not drawn before (a space just made in New space) opens SPACES and the sections
+  // above it, so a space made inside a folded section is in view on return; every other fold stays.
+  useEffect(() => {
+    const made = tree.filter((r) => fresh.has(r.cohort.id));
+    if (made.length === 0) return;
+    setOpen(true);
+    const up = new Set(made.flatMap((r) => r.ancestors));
+    setFolded((f) => ([...f].some((id) => up.has(id)) ? new Set([...f].filter((id) => !up.has(id))) : f));
+  }, [fresh, tree]);
   const loading = cohorts.isLoading;
   const failed = !loading && cohorts.data === undefined;
   const named = (!failed && workspace.data?.name.trim()) || '';
@@ -195,13 +217,27 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
               <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={16} color={fp.forest} />
               <Text style={s.headText}>Spaces</Text>
             </HapticPressable>
-            {open ? (cohorts.data ?? []).filter((c) => c.kind !== 'section').map((c) => {
-              const tag = tagOf(c);
+            {open ? visibleRows(tree, folded).map((r) => {
+              const c = r.cohort;
+              const tag = showsTag(r) ? tagOf(c) : null;
+              const left = { paddingLeft: 14 + INDENT * (Math.min(r.level, MAX_LEVEL) - 1) };
+              if (isSection(c)) {
+                const shut = folded.has(c.id);
+                return (
+                  <HapticPressable key={c.id} intent="light" onPress={() => fold(c.id)} accessibilityRole="button"
+                    accessibilityLabel={[c.name, tag?.label].filter(Boolean).join(', ')} accessibilityState={{ expanded: !shut }}
+                    style={[s.header, s.section, left, fresh.has(c.id) && s.fresh]} testID={`coach-home-section-${c.id}`}>
+                    <Ionicons name={shut ? 'chevron-forward' : 'chevron-down'} size={16} color={fp.forest} />
+                    <Text style={[s.headText, s.sectionName]}>{c.name}</Text>
+                    {tag ? <SpaceTag tag={tag} /> : null}
+                  </HapticPressable>
+                );
+              }
               const isPublic = c.visibility === 'public';
               return (
                 <HapticPressable key={c.id} intent="light" onPress={() => openSpace(c)} accessibilityRole="button"
                   accessibilityLabel={[c.name, tag?.label, isPublic ? membersLabel(c.member_count) : null].filter(Boolean).join(', ')}
-                  style={[s.space, fresh.has(c.id) && s.fresh]} testID={`coach-home-space-${c.id}`}>
+                  style={[s.space, left, fresh.has(c.id) && s.fresh]} testID={`coach-home-space-${c.id}`}>
                   <View style={s.spaceIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                     {isPublic ? <Ionicons name="globe-outline" size={22} color={fp.forest} />
                       : c.kind === 'announcement' ? <Ionicons name="megaphone-outline" size={22} color={fp.forest} />
@@ -272,6 +308,9 @@ const s = StyleSheet.create({
   subGreen: { color: fp.brand400 },
   header: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, marginTop: 8 },
   headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, color: fp.forest },
+  // A section's header: SPACES's look, a row's height (k01), the fresh edge's room, its tag at the end in line with a space's.
+  section: { minHeight: 48, marginTop: 4, paddingRight: 14, borderLeftWidth: 4, borderLeftColor: 'transparent' },
+  sectionName: { flex: 1 },
   space: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8, paddingHorizontal: 14, borderLeftWidth: 4, borderLeftColor: 'transparent' },
   fresh: { borderLeftColor: fp.leaf },
   badge: { minWidth: 28, height: 28, borderRadius: 14, paddingHorizontal: 7, backgroundColor: fp.leaf, borderWidth: 1.5, borderColor: fp.moss, alignItems: 'center', justifyContent: 'center' },

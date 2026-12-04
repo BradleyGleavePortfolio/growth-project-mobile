@@ -16,7 +16,7 @@
  * contract). A CompletionToast confirms a successful create (G11). Touch
  * targets are >= 44pt.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -78,7 +78,9 @@ export default function CoachCommunityCohortsScreen(): React.ReactElement {
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState('');
 
-  const data = cohorts.data ?? [];
+  // COACH-SPACE-LAYERS-M B1 (OPERATOR RULING 7360908084): a section holds spaces and has no chat of its own, so this
+  // list (the page a space chat's "Open space list" and "Back to spaces" open) never offers one to open, as SpaceTree.tsx.
+  const data = useMemo(() => (cohorts.data ?? []).filter((c) => c.kind !== 'section'), [cohorts.data]);
   const isEmpty = !cohorts.isLoading && !cohorts.isError && data.length === 0;
   const trimmed = name.trim();
   // CreateCohortDto: 2 to 120 characters once trimmed (the field stops at 120).

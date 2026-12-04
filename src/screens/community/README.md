@@ -126,6 +126,23 @@ packages). The create goes through `useCreateCohort` with exactly the keys the
 coach chose. On v2 and v3 the top bar's Back, Android's Back and the iPhone edge
 swipe step back one step with the entries kept (`usePreventRemove`, which
 native-stack can hold against the swipe); Close on v1 and a Create leave once. With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
-is unchanged. Search, Activity, layers, public spaces and the welcome card are
+is unchanged. Search, Activity, public spaces and the welcome card are
 left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
+
+Layers (COACH-SPACE-LAYERS-M, k01, v1, v2; the server's `parent_id` and `sort_order`): SPACES draws the coach's tree
+(`coachSpaceTree.ts`): a section is a header (chevron, name in capitals, its tag) that folds its own rows, a nested row
+steps in 18 pt per level, and a tag shows on a section, a top-level space and a nested row whose visibility is not its
+section's. A row whose section is missing, is not a section or loops back sits at the top level, so no listed space is
+hidden; a new row opens SPACES and the sections above it, so a space made inside a folded section is in view on return.
+New space's v1 adds Section and INSIDE (`CoachInsideSheet.tsx`, the l3 Move sheet's look; only sections a new space can
+sit in, at most 3 levels; Section is not offered inside a second-level section, where it could hold nothing); inside a
+package section v2 opens the package pick with the section's packages ticked (its `package_ids` from the coach's list,
+COACH-LIST-PACKAGE-IDS-BE; none when the row carries none or a server sends no such field; they stay in that section:
+Next with the space anywhere else, or the section deleted elsewhere or no longer a package section, clears them), and a
+panel under the packages gives "{n} clients get access now. Access ends when their package ends." from
+`usePackageReach` (COMMUNITY-PACKAGE-REACH-BE's `client_count`; no panel with none ticked, while it reads, or when the
+count fails; offline, a number already read stays on screen for the same set, and a set never read shows none); Create
+sends `parent_id` only when a section is picked. The K2 Cohorts list
+(`CoachCommunityCohortsScreen.tsx`, which a space chat's "Open space list" and "Back to spaces" open) leaves sections
+out, as the client's tree does. Tests: `CSLLayers.test.tsx`, `coachSpaceTree.test.ts`, `CSLCohortsListSections.test.tsx`.

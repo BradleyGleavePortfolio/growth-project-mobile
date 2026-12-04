@@ -158,17 +158,27 @@ export const CoachCohortSchema = z
     /** D10-BUILD-COMMUNITY: the server's kind and visibility, as plain strings so an unknown value never fails the list. */
     kind: z.string().optional(),
     visibility: z.string().optional(),
+    /** COACH-SPACE-LAYERS-M (b#1272 CONTRACT 7325950774): the section it sits in (null: the top level), and its order
+     *  among the rows with the same parent_id. A server without layers sends neither. */
+    parent_id: z.string().nullable().optional(),
+    sort_order: z.number().optional(),
+    /** FIX-CSLM-2 (COACH-LIST-PACKAGE-IDS-BE): a space's or section's packages, to its coach only (null to anyone else,
+     *  [] when it has none). Absent from a server without that row, and read as null when it is not a list of ids. */
+    package_ids: z.array(z.string()).nullable().optional(),
   })
   .passthrough();
 export type CoachCohort = z.infer<typeof CoachCohortSchema>;
 
 /**
- * D10-BUILD-COMMUNITY: what a coach may choose for a new space (CreateCohortDto); never 'public', 'members' or 'section'.
+ * D10-BUILD-COMMUNITY: what a coach may choose for a new space (CreateCohortDto); never 'public' or 'members'.
  * package_ids go only with 'package' (FIX-D10C-1: the server refuses them beside any other visibility).
+ * COACH-SPACE-LAYERS-M: a Section is a kind too, and parent_id (a section from his own list) puts it inside one; sent
+ * only when he picked one, so a top-level body keeps its keys.
  */
+type NewSpaceKind = 'chat' | 'announcement' | 'section';
 export type CreateCohortInput =
-  | { name: string; kind?: 'chat' | 'announcement'; visibility?: 'clients'; package_ids?: never }
-  | { name: string; kind?: 'chat' | 'announcement'; visibility: 'package'; package_ids: string[] };
+  | { name: string; kind?: NewSpaceKind; visibility?: 'clients'; package_ids?: never; parent_id?: string }
+  | { name: string; kind?: NewSpaceKind; visibility: 'package'; package_ids: string[]; parent_id?: string };
 
 /** The coach's cohorts (tenant-scoped). */
 export const CoachCohortListSchema = z
@@ -544,6 +554,12 @@ const CohortSummaryWireSchema = z
     workspace_id: z.string().uuid(),
     name: z.string(),
     member_count: z.number().int().nonnegative(),
+    /**
+     * FIX-CSLM-2: the coach's own rows carry their package ids (COACH-LIST-PACKAGE-IDS-BE: string[], or null for anyone
+     * but the coach). Until that server row deploys the field is absent; a value of any other shape reads as null, so
+     * it never fails the list and New space ticks none.
+     */
+    package_ids: z.array(z.string()).nullable().optional().catch(null),
   })
   .passthrough();
 
@@ -569,6 +585,16 @@ const CohortAdminWireSchema = z
     created_at: z.string(),
   })
   .passthrough();
+
+/**
+ * FIX-CSLM-2: how many different clients of this coach a set of his packages opens a space to now, counted by the
+ * access rule's package part. COMMUNITY-PACKAGE-REACH-BE's CONTRACT (b#1277, comment 7360510188): GET
+ * /community/workspaces/:workspaceId/package-reach?package_ids=<id>,<id> (the coach's own workspace), 200
+ * { client_count } and nothing else; 400 community.cohort.invalid_packages when an id is not one of his live packages.
+ */
+export const packageReachPath = (workspaceId: string): string =>
+  `/community/workspaces/${workspaceId}/package-reach`;
+const PackageReachWireSchema = z.object({ client_count: z.number().int().nonnegative() }).passthrough();
 
 /** GET /community/me, the field used here: src/community/dto/community-me.dto.ts:27. */
 const MeWorkspaceWireSchema = z
@@ -909,6 +935,14 @@ export const coachCommunityApi = {
     return call(z.unknown(), () =>
       api.delete<unknown>(`/community/cohorts/${cohortId}/members/${userId}`),
     ).then(() => undefined);
+  },
+
+  /** FIX-CSLM-2: the package pick's panel number for these packages in the coach's workspace (packageReachPath). */
+  async getPackageReach(workspaceId: string, packageIds: readonly string[]): Promise<number> {
+    const r = await call(PackageReachWireSchema, () =>
+      api.get<unknown>(packageReachPath(workspaceId), { params: { package_ids: packageIds.join(',') } }),
+    );
+    return r.client_count;
   },
 
   /** GET /community/moderation/flagged — the flagged-content review queue. */
