@@ -367,6 +367,26 @@ describe('her rows on the phone, and a closed chat (the space screen :331-362, :
     }
   });
 
+  // OPERATOR RULING 7427335938 (the B): closed, a server row gets a menu that draws nothing (never no menu at all, which
+  // would bring the space's own SafetyMenu with place 'space'), and no hold.
+  it("KT-2: closed, the other person's rows have no ••• and no SafetyMenu at all, and a hold neither buzzes nor opens the sheet", async () => {
+    const buzz = jest.spyOn(HapticService, 'mediumImpact');
+    try {
+      const r = await draw({ closed: true });
+      for (const id of ['m3', 'm1']) {
+        expect(r.getByTestId(`space-chat-row-${id}`)).toBeTruthy();
+        expect(r.queryByTestId(`space-chat-menu-${id}`)).toBeNull();
+        expect(mockMenus.filter((m) => m.targetId === id)).toEqual([]);
+        await hold(r, id);
+      }
+      expect(buzz).not.toHaveBeenCalled();
+      expect(r.queryByTestId('space-chat-sheet')).toBeNull();
+      expect(mockMenus.filter((m) => m.targetId === 'm3' || m.targetId === 'm1')).toEqual([]);
+    } finally {
+      buzz.mockRestore();
+    }
+  });
+
   it('spoken: a photo row says Photo, a voice row its note, a row on its way Sending…, a waiting row offline Waiting to send', async () => {
     mockNet.isOnline = false;
     mockNet.reachable = false;
