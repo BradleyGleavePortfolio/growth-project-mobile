@@ -40,6 +40,8 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { featureFlags } from '../../config/featureFlags';
 import { coachCommunityKeys, useCoachCohorts, useCoachFlagged, useCoachInbox } from '../../hooks/useCoachCommunity';
 import { communityKeys, useCommunityMe, useCommunityWorkspace } from '../../hooks/useCommunity';
+import HomeActivitySwitch, { type HomeTab } from '../../components/community/HomeActivitySwitch';
+import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, lightTokens, typography } from '../../theme/tokens';
@@ -119,6 +121,9 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const me = useCommunityMe();
   const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
   const workspace = useCommunityWorkspace(workspaceId);
+  // COACH-COMMUNITY-ACTIVITY-M: Home or Activity (k01, c11), Home first on every open; the Activity segment's number.
+  const [tab, setTab] = useState<HomeTab>('home');
+  const activity = useActivityCount();
   const reports = Array.isArray(flagged.data) ? flagged.data.length : null;
   const firstPage = inbox.data ? qc.getQueryData<InfiniteData<CoachInboxPage>>(coachCommunityKeys.inbox())?.pages[0]?.items ?? [] : [];
   const blockedIds = new Set(blocked.map((b) => b.id));
@@ -142,6 +147,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     void me.refetch();
     if (workspaceId != null) void workspace.refetch();
     void qc.invalidateQueries({ queryKey: [...communityKeys.all, 'dms'] });
+    activity.refetch();
   };
   const retry = async () => {
     const r = await cohorts.refetch();
@@ -225,6 +231,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
       </ScrollView>
     );
   }
+  if (tab === 'activity' && !loading) body = <CoachActivityTab />;
 
   return (
     <View style={s.page} testID="coach-home">
@@ -249,6 +256,10 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
             </>
           )}
           <CoachSearchButton />
+        </View>
+        <View style={s.switchRow}>
+          {loading ? <View style={s.skTrack} testID="coach-home-switch-loading" />
+            : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" />}
         </View>
       </View>
       <View style={s.body}>{body}</View>
@@ -297,4 +308,6 @@ const s = StyleSheet.create({
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16 },
   skIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
+  switchRow: { marginTop: 14 },
+  skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.forest },
 });
