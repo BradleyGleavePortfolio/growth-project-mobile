@@ -70,10 +70,13 @@ let mockRole = 'client';
 let mockRealSafety = false;
 // FR-871R7: the space's purpose on the member-readable list (SC-PURPOSE-BE, backend#1178); undefined = the field is absent.
 let mockPurpose: unknown;
+// MERGEUP-CCBH-1: a chat space one can leave (LEAVE-MUTE-M), listed only where a case asks for it.
+let mockChatSpace = false;
 const cohorts = () => [
   { id: 'c-every', workspace_id: 'ws', name: 'Everyone', is_default: true, kind: 'default', member_count: 1000, my_role: mockRole,
     ...(mockPurpose === undefined ? {} : { description: mockPurpose }) },
   { id: 'c-ann', workspace_id: 'ws', name: 'Announcements', is_default: false, kind: 'announcement', posting_policy: 'coach', member_count: 24, my_role: mockRole },
+  ...(mockChatSpace ? [{ id: 'c-chat', workspace_id: 'ws', name: 'Morning crew', is_default: false, kind: 'chat', member_count: 14, my_role: mockRole, left_at: null }] : []),
 ];
 const mockCohorts = { failed: false, refetch: jest.fn() };
 jest.mock('../../../hooks/useCommunity', () => ({
@@ -2540,5 +2543,67 @@ describe('COACH-CHAT-BACK-HOME-M: the coach\'s Back to spaces and space list lan
     mockDispatch.mockClear();
     await fireEvent.press(r.getByTestId(testID));
     expect(landing(pages)).toEqual(lands);
+  });
+
+  // MERGEUP-CCBH-1 (OPERATOR RULING, Dupont #203-E129/E131): the third coach call of the class, Leave space (m#1033), lands
+  // where the two buttons do once the server has answered; a member's Leave still goes to her Community tab. The bell
+  // offers Leave space only on a row whose my_role is a member's (canLeave, leaveMute.ts) and the server sends a coach's
+  // rows as coach or owner (and answers 409 community.space.cannot_leave to the space's coach), so today no coach is
+  // offered it (leaveMuteSpace.test.tsx L2). These rows give the coach's stack a member's row: the one state in which
+  // the coach branch of the call runs.
+  describe('Leave space', () => {
+    const LEFT_AT = '2026-12-04T19:30:00.000Z';
+    let alert: jest.SpyInstance;
+    beforeEach(() => {
+      alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      mockChatSpace = true;
+      mockParams.current = { cohortId: 'c-chat' };
+      mockApi.post.mockImplementation(async (url: string) => {
+        if (url.endsWith('/leave')) return { data: { cohort_id: 'c-chat', left_at: LEFT_AT } };
+        if (url.endsWith('/join')) return { data: { cohort_id: 'c-chat', left_at: null } };
+        return { data: { ok: true } };
+      });
+    });
+    afterEach(() => {
+      alert.mockRestore();
+      mockChatSpace = false;
+    });
+    // The bell's Leave space, then the confirm's Leave space; done once the server's answer has moved the page.
+    const leave = async (r: Awaited<ReturnType<typeof open>>) => {
+      await fireEvent.press(await r.findByTestId('space-chat-bell'));
+      const menu = within(await r.findByTestId('space-bell-menu'));
+      mockNavigate.mockClear();
+      mockDispatch.mockClear();
+      await fireEvent.press(menu.getByLabelText('Leave space'));
+      await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+      const buttons = alert.mock.calls[0][2] as Array<{ text: string; onPress?: () => void }>;
+      await act(async () => { buttons.find((b) => b.text === 'Leave space')?.onPress?.(); });
+      await waitFor(() => expect(mockNavigate.mock.calls.length + mockDispatch.mock.calls.length).toBe(1));
+      expect(mockApi.post.mock.calls.filter(([u]) => u === '/community/cohorts/c-chat/leave')).toHaveLength(1);
+    };
+
+    it.each(STACKS)('the coach\'s stack, chat %s: he lands on his Community Home (no second Home), and Home\'s "You left" toast with Undo is handed over as before', async (_how, pages, lands) => {
+      mockRole = 'client';
+      mockUser = { id: 'coach-1', name: 'Sam Okafor', coach_id: '' };
+      mockStack.routes = [...COACH_PAGES];
+      const r = await open();
+      await leave(r);
+      expect(landing(pages)).toEqual(lands);
+      // The toast the client's Home hosts (SpaceLeftToastHost) is set before the tap: popTo keeps it and its Undo.
+      const { SpaceLeftToastHost } = require('../../../components/community/space-chat/SpaceToast');
+      const home = await render(<QueryClientProvider client={client}><SpaceLeftToastHost /></QueryClientProvider>);
+      const toast = await home.findByTestId('space-left-toast');
+      expect(within(toast).getByText('You left Morning crew.')).toBeTruthy();
+      await fireEvent.press(within(toast).getByText('Undo'));
+      await waitFor(() => expect(mockApi.post.mock.calls.filter(([u]) => u === '/community/cohorts/c-chat/join')).toHaveLength(1));
+      await waitFor(() => expect(home.queryByTestId('space-left-toast')).toBeNull());
+    });
+
+    it('a member in her Community tab: she still goes to CommunityTab (the client branch, unchanged)', async () => {
+      const r = await open();
+      await leave(r);
+      expect(mockNavigate).toHaveBeenCalledWith('CommunityTab');
+      expect(mockDispatch).not.toHaveBeenCalled();
+    });
   });
 });
