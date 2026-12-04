@@ -1,0 +1,9 @@
+src/components/community/space-chat/
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/memberContentAccess.composers.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
+src/components/community/__tests__/SafetyMenu.test.tsx
+src/__tests__/reportAnyM.space.test.tsx
+src/screens/community/__tests__/leaveMuteSpace.test.tsx
