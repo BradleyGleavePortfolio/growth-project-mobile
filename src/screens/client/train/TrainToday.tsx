@@ -69,9 +69,9 @@ const CAP = 1.3;
 
 export type TrainState = 'loading' | 'failed' | 'ready';
 export type StartParams = { routineId: string; routineName: string; exercises: string; assignmentId: string };
-interface Row extends Pick<ClientWorkoutAssignmentWithPlan, 'scheduled_for' | 'completed_at'> { skipped_at?: string | null }
-/** GET /assignments/me also returns the coach's day note and the day the client skipped (C1V2-C1, backend main). */
-export interface TrainWorkout extends ClientWorkoutAssignmentWithPlan { client_note?: string | null; skipped_at?: string | null }
+type Row = Pick<ClientWorkoutAssignmentWithPlan, 'scheduled_for' | 'completed_at' | 'skipped_at'>;
+/** GET /assignments/me: the coach's day note and the day the client skipped are on the shared type (C1V2-C1, backend main). */
+export type TrainWorkout = ClientWorkoutAssignmentWithPlan;
 /** One coach-approved change as the server sends it: the sets before it and the coach's reason, null when not saved. */
 type Change = { order: number; sets_before?: number | null; client_reason?: string | null };
 
