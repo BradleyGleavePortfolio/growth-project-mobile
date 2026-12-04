@@ -541,6 +541,10 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
     await press(view, 'new-space-pkg-pkg-spring');
     expect(view.queryByTestId('new-space-reach')).toBeNull();
     expect(reachReads()).toEqual(['pkg-checkin,pkg-spring', 'pkg-spring']);
+    // KT-13: a count is never saved to the phone, so a later offline open cannot show an old number.
+    const kept = qc.getQueryCache().findAll({ queryKey: [...coachCommunityKeys.all, 'reach'] });
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.map((q) => q.meta?.persist)).toEqual(kept.map(() => false));
   });
 
   it.each([
