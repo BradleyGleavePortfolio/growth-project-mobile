@@ -1,0 +1,3 @@
+src/components/community/space-chat/one-to-one/__tests__/OneToOneChat.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/rowRoutes.test.tsx
