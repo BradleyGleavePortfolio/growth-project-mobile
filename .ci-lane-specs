@@ -1,0 +1,16 @@
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
+src/screens/community/__tests__/FIX945R5Landing.test.tsx
+src/navigation/__tests__/D10CCoachHomeSwitch.test.tsx
+src/screens/community/__tests__/leaveMuteSpace.test.tsx
+src/screens/community/__tests__/leaveMuteThreads.test.tsx
+src/screens/community/__tests__/FIX945R4SpaceStates.test.tsx
+src/screens/community/__tests__/LS945R5NewestRetarget.btest.test.tsx
+src/screens/community/__tests__/LS945RouteRetarget.btest.test.tsx
+src/screens/community/__tests__/SCM4PhotoRows.test.tsx
+src/screens/community/__tests__/SCM4PlusWhere.test.tsx
+src/screens/community/__tests__/STRIP945TopStrip.test.tsx
+src/__tests__/crisisTextSpaceM.table.test.tsx
+src/__tests__/reportAnyM.space.test.tsx
+src/services/__tests__/pushTapStack.test.tsx
+src/navigation/__tests__/coachRowChatPushM.test.tsx
+src/screens/community/__tests__/LSD10C1.B1SwipeBack.btest.test.tsx
