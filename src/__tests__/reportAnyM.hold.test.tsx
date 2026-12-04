@@ -720,14 +720,22 @@ describe('WALK: every file that draws SafetyMenu binds the shared hold on the sa
   const SRC = path.resolve(__dirname, '..');
   // SpaceChatRow's hold is the screen's sheet (SC1); the space chat screen's own SafetyMenu is the report menu that
   // sheet opens (no •••, SC7). The DM thread's header menu (DM3) sits in a file that binds the hold on its messages.
-  const NAMED = new Set(['components/community/space-chat/SpaceChatRow.tsx', 'screens/community/CommunitySpaceChatScreen.tsx']);
+  // OPERATOR RULING 7427335938 (DM-PARITY-KIT-BODY-M, agent 203): the 1:1 body is the space chat's stream copied once,
+  // so it is the same: its hold is the sheet (Report and Block run the held row's SafetyMenu), its •••s are SpaceChatRow's,
+  // and a closed chat's rows have neither. Its suite (one-to-one/__tests__/OneToOneChat.test.tsx) guards that hold:
+  // "hold: the space sheet's rows (Reply, Copy, Report, Block {name}, Cancel), no thread rows, and the row lit; no Block
+  // on her coach", "KT-2: Report and Block from the sheet run the held row's SafetyMenu with the chat's place and
+  // transport, and a block goes to the chat (onBlocked)" and "KT-2: closed, the other person's rows have no ••• and no
+  // SafetyMenu at all, and a hold neither buzzes nor opens the sheet".
+  const NAMED = new Set(['components/community/space-chat/SpaceChatRow.tsx', 'screens/community/CommunitySpaceChatScreen.tsx',
+    'components/community/space-chat/one-to-one/OneToOneChat.tsx']);
   const DEFINES = new Set(['components/community/SafetyMenu.tsx', 'components/community/SafetyHold.tsx']);
   const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
     const p = path.join(dir, d.name);
     if (d.isDirectory()) return d.name === '__tests__' || d.name === 'node_modules' ? [] : walk(p);
     return /\.tsx?$/.test(d.name) && !/\.test\.tsx?$/.test(d.name) ? [p] : [];
   });
-  it('each one uses useSafetyHolds, binds the hold and hands each SafetyMenu its handle, or is one of the two named exceptions', () => {
+  it('each one uses useSafetyHolds, binds the hold and hands each SafetyMenu its handle, or is a named exception', () => {
     const hosts = walk(SRC).map((f) => [path.relative(SRC, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')] as const)
       .filter(([rel, text]) => !DEFINES.has(rel) && /<SafetyMenu\b/.test(text));
     expect(hosts.length).toBeGreaterThanOrEqual(10);
