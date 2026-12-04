@@ -62,5 +62,7 @@ export type RouteParams = {
     routineName: string;
     exercises: string;
     assignmentId?: string;
+    /** MISSED-DAY-LOG-M: "Log it for {day}": the missed day ("YYYY-MM-DD") the workout is saved on. */
+    logDay?: string;
   };
 };
