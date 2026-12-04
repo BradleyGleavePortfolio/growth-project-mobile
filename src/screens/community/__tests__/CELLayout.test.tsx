@@ -7,6 +7,11 @@
  *
  * Stubbed as in CSLLayers.test.tsx: the HTTP edge, the theme, icons, the device store, the signed-in coach, haptics,
  * the terms gate and the stack's other pages. Names, ids and counts are made up.
+ *
+ * FIX-CELM-1 (ruling 7420864780): the jest preset's Platform is iOS, so React Native's own Modal runs here in place of
+ * the preset's stand-in, and `uikit` plays UIKit after each step (LO B1): a Modal set to hide stays on screen until it
+ * is reported gone (onDismiss), a Modal that comes up is reported shown (onShow), and a Modal asked to present while
+ * another is still going fails the test, as UIKit refuses that present for good. F1 to F7 are the fix round's rows.
  */
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
@@ -18,6 +23,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const RN = require('react-native') as typeof import('react-native');
 
+// React Native's own Modal, so a Modal set to hide stays on screen until iOS reports it gone (see uikit below).
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('react-native/Libraries/Modal/Modal'));
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockPatch = jest.fn();
@@ -174,10 +181,49 @@ async function openEdit(view?: View): Promise<View> {
   await waitFor(() => expect(v.getAllByTestId(/^edit-layout-row-/).length).toBeGreaterThan(0));
   return v;
 }
-const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
-// The sheet is accessibilityViewIsModal, so a screen reader never reaches the scrim behind it (it escapes instead); a
-// finger still taps it.
-const scrim = (view: View) => act(async () => { fireEvent.press(view.getByTestId('move-sheet-scrim', { includeHiddenElements: true })); });
+/**
+ * The Modal hosts on screen (React Native's own Modal draws one RCTModalHostView each). On iOS a host set to visible
+ * false stays until onDismiss; `shown` holds the hosts UIKit has presented.
+ */
+type ModalHost = { props: { identifier: number; visible?: boolean; onDismiss: () => void; onShow?: () => void } };
+const hosts = (view: View): ModalHost[] =>
+  view.container.queryAll((n) => typeof n.props.identifier === 'number' && typeof n.props.onDismiss === 'function') as unknown as ModalHost[];
+const shown = new Set<number>();
+/** Hosts on their way out (hidden, not yet reported gone) and hosts asked to present that UIKit has not shown yet. */
+const going = (view: View) => hosts(view).filter((m) => m.props.visible !== true);
+const coming = (view: View) => hosts(view).filter((m) => m.props.visible === true && !shown.has(m.props.identifier));
+/** UIKit ends a dismissal: each going host is reported gone. */
+async function reportGone(view: View) {
+  for (const m of going(view)) {
+    shown.delete(m.props.identifier);
+    await act(async () => { m.props.onDismiss(); });
+  }
+}
+/** UIKit ends a presentation: each coming host is reported shown. */
+async function reportShown(view: View) {
+  for (const m of coming(view)) {
+    shown.add(m.props.identifier);
+    await act(async () => { m.props.onShow?.(); });
+  }
+}
+/** UIKit after a step: a present asked while another Modal is going is refused (the test fails); else both settle. */
+async function uikit(view: View) {
+  for (let i = 0; i < 6; i += 1) {
+    const [out, up] = [going(view), coming(view)];
+    if (out.length > 0 && up.length > 0) throw new Error('UIKit refuses: a Modal was asked to present while another was still going');
+    if (out.length === 0 && up.length === 0) return;
+    await reportGone(view);
+    await reportShown(view);
+  }
+}
+/**
+ * A tap with no time for UIKit to finish anything. `finger`: a finger reaches a button a screen reader cannot (the page
+ * beside a sheet sliding away, or a sheet's scrim, which accessibilityViewIsModal hides from a screen reader).
+ */
+const tap = (view: View, id: string, finger = false) =>
+  act(async () => { fireEvent.press(view.getByTestId(id, finger ? { includeHiddenElements: true } : undefined)); });
+const press = async (view: View, id: string) => { await tap(view, id); await uikit(view); };
+const scrim = async (view: View) => { await tap(view, 'move-sheet-scrim', true); await uikit(view); };
 const what = (view: View, n: number) => view.getByTestId(new RegExp(`^edit-layout-(space|section)-${uuid(n)}$`));
 const flat = (node: { props: { style?: unknown } }) => (StyleSheet.flatten(node.props.style as never) ?? {}) as Record<string, unknown>;
 type Host = { parent: Host | null; props: { style?: unknown } };
@@ -209,6 +255,7 @@ const patchBody = () => {
 };
 
 beforeEach(() => {
+  shown.clear();
   for (const k of Object.keys(mockFlags)) if (typeof mockFlags[k] === 'boolean') mockFlags[k] = true;
   mockGet.mockReset();
   mockPost.mockReset();
@@ -278,10 +325,12 @@ describe('the Move sheet (l3)', () => {
     expect(now.props.accessibilityState).toEqual({ checked: true });
     expect(view.getByTestId('move-sheet-top').props.accessibilityState).toEqual({ checked: false });
     expect(view.getByTestId('move-sheet-note').props.children).toBe('Food questions keeps its own visibility: Included with a package.');
-    // A section with two levels goes only where it stays within 3 levels, never into itself.
+    // A section with two levels goes only where it stays within 3 levels, never into itself. FIX-CELM-1 (LS C2): the
+    // section it holds (Deep) counts as two levels, so the level-1 sections Open to all and Coaching corner would put
+    // Deep at level 3 with no room; only Top level and its own section now are offered.
     await scrim(view);
     await moveTo(view, 15);
-    expect(view.getAllByTestId(/^move-sheet-(top|\d)/).map((n) => n.props.testID)).toEqual(['move-sheet-top', `move-sheet-${uuid(13)}`, `move-sheet-${uuid(18)}`, `move-sheet-${uuid(20)}`]);
+    expect(view.getAllByTestId(/^move-sheet-(top|\d)/).map((n) => n.props.testID)).toEqual(['move-sheet-top', `move-sheet-${uuid(13)}`]);
   });
 
   it('E4: Move here puts it last in the picked place and closes; Move up and Move down in the sheet act at once', async () => {
@@ -362,24 +411,50 @@ describe('Done', () => {
     expect(mockPatch).not.toHaveBeenCalled();
   });
 
-  it.each(['community.layout.unknown_space', 'community.layout.invalid_parent', 'community.layout.too_deep'])(
-    'E7: a layout refusal (%s) says the layout changed, keeps the draft and stays',
+  // FIX-CELM-1 (LO C1 = LS C4, ruling 7420864780): E7 said "Refresh, then try again." and kept the draft; the page had no
+  // refresh. A refusal that means the layout changed elsewhere now re-reads the spaces and shows the server's layout.
+  it.each(['community.layout.unknown_space', 'community.layout.invalid_parent'])(
+    'E7: a layout refusal (%s) re-reads the spaces, shows the latest layout and says so; the page stays',
     async (code) => {
       serve();
-      mockPatch.mockReset().mockRejectedValue(axiosErr(400, { error: 'Bad Request', code }));
+      // Meanwhile, on another phone: Everyone was deleted and Program chat moved to the top level, last.
+      mockPatch.mockReset().mockImplementation(async () => {
+        served = served.filter((c) => c.id !== uuid(12)).map((c) => (c.id === uuid(14) ? { ...c, parent_id: null, sort_order: 9 } : c));
+        throw axiosErr(400, { error: 'Bad Request', code });
+      });
       const view = await openEdit();
-      await moveTo(view, 17);
-      await press(view, 'move-sheet-top');
-      await press(view, 'move-sheet-here');
+      await menuFor(view, 17);
+      await press(view, 'edit-layout-menu-up');
+      const reads = mockGet.mock.calls.filter(([url]) => String(url).split('?')[0] === '/community/cohorts').length;
       await press(view, 'edit-layout-done');
       await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
-      expect((Alert.alert as jest.Mock).mock.calls[0][1]).toBe('This changed while you were looking at it. Refresh, then try again.');
+      expect((Alert.alert as jest.Mock).mock.calls[0][1]).toBe('This changed while you were looking at it. The latest layout is shown now.');
+      expect(mockGet.mock.calls.filter(([url]) => String(url).split('?')[0] === '/community/cohorts').length).toBe(reads + 1);
+      // The draft is the server's layout now: Food questions back in its place, Everyone gone, Program chat at the top.
+      expect(rows(view)).toEqual([11, 13, 15, 16, 21, 17, 18, 19, 20, 14].map(uuid));
       expect(mockHaptics.error).toHaveBeenCalledTimes(1);
       expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityEditLayout');
-      expect(rows(view)).toEqual([11, 12, 13, 14, 15, 16, 21, 18, 19, 20, 17].map(uuid));
       expect(view.getByTestId('edit-layout-done').props.accessibilityState).toEqual({ disabled: false, busy: false });
+      // Done with nothing moved since goes back with no second call.
+      await press(view, 'edit-layout-done');
+      await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+      expect(mockPatch).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('E7b: too_deep says the drawn depth line (S2_v1_new), keeps every move and stays (LO C3)', async () => {
+    serve();
+    mockPatch.mockReset().mockRejectedValue(axiosErr(400, { error: 'Bad Request', code: 'community.layout.too_deep' }));
+    const view = await openEdit();
+    await menuFor(view, 17);
+    await press(view, 'edit-layout-menu-up');
+    await press(view, 'edit-layout-done');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect((Alert.alert as jest.Mock).mock.calls[0][1]).toBe('Spaces can sit up to 3 levels deep.');
+    expect(rows(view)).toEqual([11, 12, 13, 14, 17, 15, 16, 21, 18, 19, 20].map(uuid));
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityEditLayout');
+    expect(view.getByTestId('edit-layout-done').props.accessibilityState).toEqual({ disabled: false, busy: false });
+  });
 
   it("E8: Back without Done sends nothing and drops the draft", async () => {
     serve();
@@ -476,5 +551,164 @@ describe('the rows, the foot and the sheet laid out as drawn (l1, l3)', () => {
     // l3 at 130% draws "Move down" over two lines in its half; one line cut it to "Move do..." at 320 pt.
     const label = (id: string, words: string) => within(view.getByTestId(id)).getByText(words).props.numberOfLines;
     expect([label('move-sheet-up', 'Move up'), label('move-sheet-down', 'Move down')]).toEqual([2, 2]);
+  });
+});
+
+describe('FIX-CELM-1 (ruling 7420864780): one Modal at a time on an iPhone (LO B1, LO C2 and their class)', () => {
+  const sheetHere = async (v: View) => { await moveTo(v, 17); await tap(v, 'move-sheet-here'); };
+  const sheetScrim = async (v: View) => { await moveTo(v, 17); await tap(v, 'move-sheet-scrim', true); };
+  const sheetEscape = async (v: View) => {
+    await moveTo(v, 17);
+    await act(async () => { fireEvent(v.getByTestId('move-sheet', { includeHiddenElements: true }), 'accessibilityEscape'); });
+  };
+  const menuUp = async (v: View) => { await menuFor(v, 17); await tap(v, 'edit-layout-menu-up'); };
+  const menuScrim = async (v: View) => { await menuFor(v, 17); await tap(v, 'edit-layout-menu-scrim', true); };
+  const options = (v: View) => tap(v, `edit-layout-options-${uuid(12)}`, true);
+  // Each way a Modal of this page goes away, then (with it still going) the tap that opens the next one. A finger can
+  // reach the page as a sheet slides down; a fade covers it, but a second tap or switch control can land.
+  const ways: ReadonlyArray<readonly [string, (v: View) => Promise<void>, (v: View) => Promise<void>]> = [
+    ['Move to: the menu fades while the Move sheet waits (B1)', (v) => menuFor(v, 12), (v) => tap(v, 'edit-layout-menu-move-to')],
+    ['Move here, then Options (C2)', sheetHere, options],
+    ["the sheet's scrim, then Options (C2)", sheetScrim, options],
+    ["the screen reader's escape on the sheet, then Options (C2)", sheetEscape, options],
+    ['Move up from the menu, then Options again', menuUp, options],
+    ["the menu's scrim, then Options again", menuScrim, options],
+  ];
+  it.each(ways)('F1 %s: nothing presents while a Modal is going; once it has gone, the next one shows', async (_name, before, next) => {
+    serve();
+    const view = await openEdit();
+    await before(view);
+    const out = going(view);
+    await next(view);
+    // One Modal is still going (the menu fading or the sheet sliding away), and nothing is asked to present meanwhile.
+    expect([going(view).length, coming(view).length]).toEqual([1, 0]);
+    expect(out.every((m) => m.props.visible !== true)).toBe(true);
+    // iOS reports it gone; the next one comes up, for the row tapped.
+    await uikit(view);
+    if (view.queryByTestId('edit-layout-menu')) await press(view, 'edit-layout-menu-move-to');
+    await waitFor(() => expect(view.getByTestId('move-sheet-title').props.children).toBe('Move Everyone'));
+  });
+
+  it('F1 on Android (no onDismiss there): Move to opens the Move sheet at once, and Options right after Move here opens the menu', async () => {
+    jest.replaceProperty(RN.Platform, 'OS', 'android');
+    serve();
+    const view = await openEdit();
+    await menuFor(view, 12);
+    await tap(view, 'edit-layout-menu-move-to');
+    expect(view.getByTestId('move-sheet-title').props.children).toBe('Move Everyone');
+    await tap(view, 'move-sheet-here');
+    await tap(view, `edit-layout-options-${uuid(17)}`, true);
+    expect(view.getByTestId('edit-layout-menu')).toBeTruthy();
+  });
+
+  it("F2 (LO N2): the Move sheet's title takes the screen reader's focus once iOS has shown the sheet (onShow), not on mount", async () => {
+    serve();
+    const view = await openEdit();
+    const focus = jest.spyOn(RN.AccessibilityInfo, 'setAccessibilityFocus').mockImplementation(() => undefined);
+    jest.spyOn(RN, 'findNodeHandle').mockReturnValue(42);
+    await menuFor(view, 17);
+    await tap(view, 'edit-layout-menu-move-to');
+    await reportGone(view);
+    await waitFor(() => expect(view.getByTestId('move-sheet-title', { includeHiddenElements: true })).toBeTruthy());
+    expect(focus).not.toHaveBeenCalled();
+    await reportShown(view);
+    expect(focus).toHaveBeenCalledWith(42);
+  });
+});
+
+describe('FIX-CELM-1: New space from Edit layout fits the draft (LO C3)', () => {
+  const insideOptions = (view: View) => view.getAllByTestId(/^new-space-inside-(top|\d)/).map((n) => n.props.testID as string);
+
+  it("F5: New section and New space pass each section's level in the draft", async () => {
+    serve();
+    const view = await openEdit();
+    // Coaching corner, an empty top-level section, into Open to all: level 2 in the draft, still level 1 on the server.
+    await moveTo(view, 20);
+    await press(view, `move-sheet-${uuid(18)}`);
+    await press(view, 'move-sheet-here');
+    const levels = { [uuid(13)]: 1, [uuid(15)]: 2, [uuid(21)]: 3, [uuid(18)]: 1, [uuid(20)]: 2 };
+    await press(view, 'edit-layout-new-section');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
+    expect(ref.getCurrentRoute()?.params).toEqual({ kind: 'section', levels });
+    // Inside Coaching corner a space fits (level 3) but a section would not (level 3, no room): Section goes.
+    await press(view, 'new-space-inside');
+    await press(view, `new-space-inside-${uuid(20)}`);
+    expect(view.queryByTestId('new-space-kind-section')).toBeNull();
+    expect(view.getByTestId('new-space-kind-chat').props.accessibilityState).toEqual({ checked: true });
+    await press(view, 'new-space-back');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityEditLayout'));
+    await press(view, 'edit-layout-new-space');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace'));
+    expect(ref.getCurrentRoute()?.params).toEqual({ levels });
+  });
+
+  it('F5b: given the draft levels, New space offers only parents with room in the draft and on the server', async () => {
+    serve();
+    const view = await openHome();
+    // Weekly check-ins is level 2 on the server, 3 in the draft; Coaching corner level 1 on the server, 2 in the draft.
+    await act(async () => {
+      ref.navigate('CommunityStack', { screen: 'CoachCommunityNewSpace', params: { levels: { [uuid(15)]: 3, [uuid(20)]: 2 } } });
+    });
+    await waitFor(() => expect(view.getByTestId('new-space-inside')).toBeTruthy());
+    await press(view, 'new-space-inside');
+    expect(insideOptions(view)).toEqual(['new-space-inside-top', ...[13, 18, 20].map((n) => `new-space-inside-${uuid(n)}`)]);
+    await press(view, `new-space-inside-${uuid(20)}`);
+    expect(view.queryByTestId('new-space-kind-section')).toBeNull();
+    // From the Home (no draft) nothing changes: Weekly check-ins is offered, and Section inside Coaching corner.
+    await act(async () => { ref.goBack(); });
+    await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityNewSpace' }); });
+    await waitFor(() => expect(view.getByTestId('new-space-inside')).toBeTruthy());
+    await press(view, 'new-space-inside');
+    expect(insideOptions(view)).toEqual(['new-space-inside-top', ...[13, 15, 18, 20].map((n) => `new-space-inside-${uuid(n)}`)]);
+    await press(view, `new-space-inside-${uuid(20)}`);
+    expect(view.getByTestId('new-space-kind-section')).toBeTruthy();
+  });
+});
+
+describe('FIX-CELM-1: the foot and Done (LS C1, LS C3)', () => {
+  const footOf = (view: View) => {
+    let foot = (view.getByTestId('edit-layout-new-section') as unknown as Host).parent;
+    while (foot && !('borderTopWidth' in ((StyleSheet.flatten(foot.props.style as never) ?? {}) as object))) foot = foot.parent;
+    return flat(foot as Host);
+  };
+  it.each([[320, 'column'], [360, 'column'], [390, 'row']])(
+    'F6 (LS C1): at %i pt and 100%% text the foot is a %s: "New section" never wraps in a half (l1 draws 390 side by side)',
+    async (width, direction) => {
+      jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: width as number, height: 800, scale: 3, fontScale: 1 });
+      serve();
+      const view = await openEdit();
+      expect(footOf(view).flexDirection ?? 'row').toBe(direction);
+    },
+  );
+
+  it('F7 (LS C3): while Done saves, the row options, New section and New space are off; a save that ends off the page leaves Done ready', async () => {
+    serve();
+    const ok = mockPatch.getMockImplementation() as (url: string, body: unknown) => Promise<unknown>;
+    let answer: () => void = () => undefined;
+    mockPatch.mockImplementation((url: string, body: unknown) => new Promise((resolve) => { answer = () => resolve(ok(url, body)); }));
+    const view = await openEdit();
+    await menuFor(view, 12);
+    await press(view, 'edit-layout-menu-up');
+    await tap(view, 'edit-layout-done');
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
+    const off = () => [`edit-layout-options-${uuid(12)}`, `edit-layout-options-${uuid(13)}`, 'edit-layout-new-section', 'edit-layout-new-space']
+      .map((id) => view.getByTestId(id).props.accessibilityState?.disabled === true);
+    expect(off()).toEqual([true, true, true, true]);
+    await press(view, `edit-layout-options-${uuid(17)}`);
+    expect(view.queryByTestId('edit-layout-menu')).toBeNull();
+    await press(view, 'edit-layout-new-space');
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityEditLayout');
+    // Something else takes the coach off the page mid-save (a notification, say): the save ends there, with no Back.
+    await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachCommunityNewSpace' }); });
+    await act(async () => { answer(); });
+    await waitFor(() => expect(mockHaptics.success).toHaveBeenCalledTimes(1));
+    await act(async () => { ref.goBack(); });
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityEditLayout'));
+    expect(view.getByTestId('edit-layout-done').props.accessibilityState).toEqual({ disabled: false, busy: false });
+    expect(off()).toEqual([false, false, false, false]);
+    // The move is saved, so Done now goes back with no second call.
+    await press(view, 'edit-layout-done');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    expect(mockPatch).toHaveBeenCalledTimes(1);
   });
 });

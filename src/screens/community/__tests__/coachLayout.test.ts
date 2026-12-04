@@ -96,14 +96,53 @@ describe('U4: Move to offers only places within 3 levels', () => {
     expect(targets(17)).toEqual(['Spring 8-week program', 'Weekly check-ins', 'Open to all']);
     expect(targets(11)).toEqual(['Spring 8-week program', 'Weekly check-ins', 'Open to all']);
   });
-  it('a section with two levels: only level-1 sections, never itself or a section inside it', () => {
-    expect(targets(15)).toEqual(['Spring 8-week program', 'Open to all']);
+  // FIX-CELM-1 (LS C2): Weekly check-ins holds Deep, a section, which counts as two levels (it needs room for a space), so
+  // Weekly check-ins fits no section but the one it is in now; Open to all would put Deep at level 3.
+  it('a section holding a section: only its own section now, never itself or a section inside it', () => {
+    expect(targets(15)).toEqual(['Spring 8-week program']);
   });
   it('a section holding three levels: nowhere but the top level', () => {
     expect(targets(13)).toEqual([]);
   });
-  it('a section with nothing inside it: any section but a level-3 one', () => {
+  it('a section with nothing inside it (Deep, already at level 3): the level-1 sections, and its own section now', () => {
     expect(targets(21)).toEqual(['Spring 8-week program', 'Weekly check-ins', 'Open to all']);
+  });
+});
+
+/**
+ * FIX-CELM-1 (LS C2, ruling 7420864780): a section counts as two levels in moveTargets, one rule with New space (no
+ * section at level 3, FIX-CSLM-1): a section needs room for a space inside it. Every section in what moves keeps that
+ * room wherever it lands. Its own section now stays on offer, so the sheet's "(now)" row is always there.
+ */
+describe('U9: a section keeps room for a space inside it (LS C2)', () => {
+  const LIST = [
+    ...K01,
+    row(20, 'Coaching corner', { kind: 'section', sort_order: 4 }),
+    row(22, 'Outer', { kind: 'section', sort_order: 5 }),
+    row(23, 'Inner', { kind: 'section', parent_id: uuid(22), sort_order: 0 }),
+  ];
+  const rows = draftRows(LIST, draftOf(LIST));
+  const targets = (n: number) => moveTargets(rows, uuid(n)).map((r) => r.cohort.name);
+  it('an empty top-level section goes only into a level-1 section, never a level-2 one', () => {
+    expect(targets(20)).toEqual(['Spring 8-week program', 'Open to all', 'Outer']);
+  });
+  it('a section holding only an empty section fits in no section (its inner section would sit at level 3)', () => {
+    expect(targets(22)).toEqual([]);
+  });
+  it('a space still goes into a level-2 section', () => {
+    expect(targets(19)).toEqual(['Spring 8-week program', 'Weekly check-ins', 'Open to all', 'Coaching corner', 'Outer', 'Inner']);
+  });
+  it('wherever anything lands, a section sits at level 2 at most and a space at level 3 at most (its own place aside)', () => {
+    for (const self of rows) {
+      const now = parentOf(draftOf(LIST), self.cohort.id);
+      for (const to of moveTargets(rows, self.cohort.id)) {
+        if (to.cohort.id === now) continue;
+        const moved = draftRows(LIST, moveInto(draftOf(LIST), self.cohort.id, to.cohort.id));
+        for (const r of moved.filter((m) => m.cohort.id === self.cohort.id || m.ancestors.includes(self.cohort.id))) {
+          expect([r.cohort.name, r.level <= (r.cohort.kind === 'section' ? 2 : 3)]).toEqual([r.cohort.name, true]);
+        }
+      }
+    }
   });
 });
 
