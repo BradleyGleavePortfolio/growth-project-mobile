@@ -36,9 +36,12 @@ const mockFlags = { communitySpaceChat: true, communityVoiceNotes: true };
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: mockFlags }));
 const mockParams: { current: Record<string, unknown> } = { current: { cohortId: 'c-every' } };
 const mockNavigate = jest.fn();
+// COACH-CHAT-BACK-HOME-M: stack actions the page dispatches, built by the installed StackActions.
+const mockDispatch = jest.fn();
 const mockStack = { routes: ['CommunityTab', 'CommunitySpaceChat'], focused: true };
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), getState: () => ({ routeNames: mockStack.routes }) }),
+  StackActions: jest.requireActual('@react-navigation/native').StackActions,
+  useNavigation: () => ({ navigate: mockNavigate, dispatch: mockDispatch, goBack: jest.fn(), getState: () => ({ routeNames: mockStack.routes }) }),
   useRoute: () => ({ params: mockParams.current }),
   useIsFocused: () => mockStack.focused,
 }));
@@ -123,6 +126,8 @@ const Screen = require('../CommunitySpaceChatScreen').default;
 // Required here, after the stand-ins above exist (both reach services/api or the device cache when loaded).
 const { resetReportedVoiceNotes } = require('../../../components/community/VoiceReportedFold');
 const { coachCommunityKeys } = require('../../../hooks/useCoachCommunity');
+// COACH-CHAT-BACK-HOME-M: the installed router, through the declared package (as FIX945R5Landing.test.tsx does).
+const { CommonActions, StackActions, StackRouter } = jest.requireActual<typeof import('@react-navigation/native')>('@react-navigation/native');
 
 const msg = (id: string, at: string, who: { id: string; name: string; is_coach?: boolean }, extra: Record<string, unknown> = {}) => ({
   id, cohort_id: 'c-every', sender_user_id: who.id, body: `body ${id}`, kind: 'text', created_at: at, updated_at: at,
@@ -152,6 +157,7 @@ beforeEach(() => {
   mockCohorts.failed = false;
   mockCohorts.refetch.mockReset();
   mockNavigate.mockReset();
+  mockDispatch.mockReset();
   mockFlags.communityVoiceNotes = true;
   mockVoice.items = [];
   mockVoice.retry.mockReset();
@@ -271,7 +277,7 @@ it('coach header: the space list and the info button (members, invites, removals
   await fireEvent.press(r.getByLabelText('Space info'));
   expect(mockNavigate).toHaveBeenCalledWith('CoachCommunityCohortDetail', { cohortId: 'c-every', cohortName: 'Everyone' });
   await fireEvent.press(r.getByLabelText('Open space list'));
-  expect(mockNavigate).toHaveBeenLastCalledWith('CoachCommunityCohorts');
+  expect(mockDispatch).toHaveBeenLastCalledWith(StackActions.popTo('CoachCommunityHome'));
 });
 
 it('while the space loads there is no composer (a banned member never gets a box), and no read mark', async () => {
@@ -2414,7 +2420,7 @@ describe('SPACE-STATES-M: style 2, the Slot band', () => {
     expect(announce).toHaveBeenCalledWith('This conversation is closed');
     if (coach) {
       await fireEvent.press(r.getByTestId('space-chat-back'));
-      expect(mockNavigate).toHaveBeenCalledWith('CoachCommunityCohorts');
+      expect(mockDispatch).toHaveBeenCalledWith(StackActions.popTo('CoachCommunityHome'));
     }
     announce.mockRestore();
   });
@@ -2477,5 +2483,62 @@ describe('SPACE-STATES-M: style 2, the Slot band', () => {
     await r.findByTestId('space-chat-row-m3');
     expect(r.queryByTestId('space-chat-start')).toBeNull();
     expect(r.queryByTestId('space-chat-suggestion')).toBeNull();
+  });
+});
+
+// COACH-CHAT-BACK-HOME-M (V1_PRS_LEFT 203-D62): in the coach's space chat, Back to spaces and the space list button land
+// on his Community Home, the first page of the coach Community stack since m#1022: never the old K2 cohort list, never a
+// second Home on top. The tap the page makes is played on the installed StackRouter, so each row proves where he lands.
+describe('COACH-CHAT-BACK-HOME-M: the coach\'s Back to spaces and space list land on his Community Home', () => {
+  type Stack = Parameters<ReturnType<typeof StackRouter>['getStateForAction']>[0];
+  // The coach Community stack's pages (CoachCommunityNavigator.tsx), its Home first: this suite's fixture with the Home.
+  const COACH_PAGES = ['CoachCommunityHome', 'CoachCommunityNewSpace', 'CoachCommunityInbox', 'CoachCommunityCohorts', 'CoachCommunityCohortDetail', 'CommunitySpaceChat'];
+  // The one tap since the mocks were cleared, played from the chat on top of `pages`: the pages after it, up to the one
+  // in front; a page the tap added (not one already in the stack) reads "<name> (new)".
+  const landing = (pages: string[]) => {
+    const router = StackRouter({ initialRouteName: pages[0] });
+    const options = { routeNames: COACH_PAGES, routeParamList: {}, routeGetIdList: {} };
+    const state = pages.slice(1).reduce(
+      (s, name) => router.getStateForAction(s, StackActions.push(name), options) as Stack,
+      router.getInitialState(options) as Stack,
+    );
+    const taps = [
+      ...mockNavigate.mock.calls.map(([name, params, opts]) => CommonActions.navigate(name, params, opts)),
+      ...mockDispatch.mock.calls.map(([action]) => action),
+    ];
+    expect(taps).toHaveLength(1);
+    const chat = state.routes[state.index];
+    expect(chat.name).toBe('CommunitySpaceChat');
+    const next = router.getStateForAction(state, { source: chat.key, ...taps[0] }, options) as Stack | null;
+    return next && next.routes.slice(0, next.index + 1).map((r) => (state.routes.some((o) => o.key === r.key) ? r.name : `${r.name} (new)`));
+  };
+  const BUTTONS: Array<[string, string]> = [
+    ['Back to spaces (a closed space)', 'space-chat-back'],
+    ['the space list button (Open space list)', 'space-chat-spaces'],
+  ];
+  const STACKS: Array<[string, string[], string[]]> = [
+    ['opened from his Home', ['CoachCommunityHome', 'CommunitySpaceChat'], ['CoachCommunityHome']],
+    ['through the K2 list and a space page', ['CoachCommunityHome', 'CoachCommunityCohorts', 'CoachCommunityCohortDetail', 'CommunitySpaceChat'], ['CoachCommunityHome']],
+    ['from his inbox', ['CoachCommunityHome', 'CoachCommunityInbox', 'CommunitySpaceChat'], ['CoachCommunityHome']],
+    ['a push tap: the chat alone, no Home in the stack', ['CommunitySpaceChat'], ['CoachCommunityHome (new)']],
+  ];
+  const ROWS = BUTTONS.flatMap(([button, testID]) => STACKS.map(([how, pages, lands]) => [button, how, testID, pages, lands] as [string, string, string, string[], string[]]));
+
+  it.each(ROWS)('%s, chat %s: the tap lands on his Community Home (the one in the stack, or a new one in the chat\'s place)', async (_button, _how, testID, pages, lands) => {
+    mockRole = 'owner';
+    mockUser = { id: 'coach-1', name: 'Sam Okafor', coach_id: '' };
+    mockStack.routes = [...COACH_PAGES];
+    if (testID === 'space-chat-back') {
+      mockApi.get.mockImplementation(async (url: string) => {
+        if (url === '/community/voice-consent') return { data: { seen: true, seen_at: '2026-10-20T10:00:00.000Z' } };
+        throw fail(404);
+      });
+    }
+    const r = await open();
+    await r.findByTestId(testID === 'space-chat-back' ? 'space-chat-no-access' : 'space-chat-row-m3');
+    mockNavigate.mockClear();
+    mockDispatch.mockClear();
+    await fireEvent.press(r.getByTestId(testID));
+    expect(landing(pages)).toEqual(lands);
   });
 });
