@@ -1,0 +1,8 @@
+src/screens/community
+src/hooks/__tests__
+src/api/__tests__
+src/navigation/__tests__
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+scripts/__tests__/routeContract.test.js
