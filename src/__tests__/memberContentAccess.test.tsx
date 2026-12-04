@@ -289,6 +289,15 @@ const REGISTRY: Surface[] = [
     proof: cacheGap('communityKeys.today', 'today', 'a pinned post by a person I just blocked stays in the cached today read until the next read') },
   { file: 'screens/community/CommunityFindScreen.tsx', kind: 'list', what: 'community search rows', how: 'server read only; searches are kept in the cache to show again',
     proof: cacheGap('communitySearchKeys', 'search', 'a saved search keeps a blocked author\'s rows in the cache and shows them again') },
+  // COACH-COMMUNITY-SEARCH-M (203-D62): the coach's Search across his community (c10), opened from the masthead.
+  { file: 'screens/community/CoachCommunitySearchScreen.tsx', kind: 'list', what: 'the coach\'s community search: spaces, people (names as the server shows the coach) and message excerpts',
+    how: 'the server (COMMUNITY-SEARCH-BE) leaves out a block either way, a ban, a departure, left spaces and deleted rows; on the phone my block from the block store drops that person\'s row and messages at once with no new read (a useBlockedUsersStore filter at render); results are never saved to the phone (meta.persist false)',
+    proof: { by: 'suite', file: 'screens/community/__tests__/CoachCommunitySearch.test.tsx', titles: [
+      'KT-2: a person I block from another screen leaves PEOPLE and MESSAGES at once, with no new read',
+    ] },
+    // A message opens its space chat (its Report); a person opens my DM with her, the coach's DM thread (its Report,
+    // REPORT_PATHS); MESSAGES only while the space chat is on.
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx', 'screens/community/coach-dm/CoachDmThreadScreen.tsx'] } },
   { file: 'components/community/VoiceNotesSection.tsx', kind: 'list', what: 'the voice notes of a space',
     how: 'server read only; removed notes draw "Removed by Coach {name}" from the server\'s removed_by',
     proof: cacheGap('voiceKeys.feedRoot', 'voice-feed', 'the cached voice feed keeps a blocked author\'s notes until the next read') },
