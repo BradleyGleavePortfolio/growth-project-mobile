@@ -240,7 +240,7 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 2 (b#1275 item 3): no Reply anywhere whi
     expect(actionsOf(r, /^jo b\., .*\. body m3$/)).toEqual(['copy']);
     expect(actionsOf(r, /^Dana Reyes, .*\. body m5$/)).toEqual(['copy']);
     // The reply already there: drawn with its quote, its words and Go to message; no Reply on it either.
-    expect(r.getByText('Count me in')).toBeTruthy();
+    expect(r.getByText('Count me in', { includeHiddenElements: true })).toBeTruthy(); // the words; the row's label says them
     expect(actionsOf(r, /^Replying to Sam Okafor: body m1\. jo b\., .*\. Count me in$/)).toEqual(['copy', 'quote']);
     await hold(r, 'm1');
     expect(r.queryByTestId('space-chat-sheet-reply')).toBeNull();
