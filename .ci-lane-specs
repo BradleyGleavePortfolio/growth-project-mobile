@@ -1,0 +1,13 @@
+src/screens/community/
+src/components/community/
+src/__tests__/crisisTextSpaceM
+src/__tests__/memberContentAccess
+src/__tests__/reportAnyM
+src/__tests__/rowRoutes
+src/__tests__/schemePanels994
+src/__tests__/screenAreaCensus
+src/__tests__/fontsLoaded
+src/services/__tests__/LO942SignOutSpaceQueue
+src/services/__tests__/LS938TextOutboxAccount
+src/services/__tests__/LS942SpaceSignOut
+src/screens/coach/client-detail/__tests__/FoodLogReviewSection.mealPhoto
