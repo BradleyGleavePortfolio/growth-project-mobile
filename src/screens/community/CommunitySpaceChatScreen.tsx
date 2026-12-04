@@ -375,6 +375,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       );
     }
     const m = item.m;
+    // FIX-SROC-1 (LO-1068 B1 = LS-1068 B1): the hold also opens on a thread's first message (threadRows' own test), so
+    // the viewer's own photo or voice post keeps Mute thread and Leave thread while replies are off.
     const answer = replyTo(m);
     const copy = copyOf(m);
     const parentId = m.parent && !m.parent.gone && loaded.has(m.parent.id) ? m.parent.id : null;
@@ -388,11 +390,11 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         onRemove={isCoachViewer ? () => chat.removeForEveryone(m.id, m.voice_note?.id) : undefined}
         removed={spaceRemovedLine(m, client?.id)} onSafety={safetyRoute ? () => navigation.navigate('CommunitySafety') : undefined}
         quote={quoteOf(m.parent ?? null)} onQuote={parentId ? () => jump(parentId) : undefined}
-        onHold={answer || copy || m.sender_user_id !== client?.id ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
+        onHold={answer || copy || m.sender_user_id !== client?.id || (admitted && !left && !isReply(m) && !m.deleted) ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
       />
     );
-  }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm]);
+  }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm, admitted, left]);
 
   const loading = chat.list.isLoading || cohorts.isLoading;
   // Offline with nothing kept: say so at once rather than spin through the retries.
