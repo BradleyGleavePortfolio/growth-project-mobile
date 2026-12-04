@@ -1,0 +1,14 @@
+src/screens/community/
+src/navigation/
+src/api/coachCommunityApi
+src/api/__tests__/D10CCreateBody
+src/api/__tests__/communityErrors
+src/hooks/__tests__/useCommunity
+src/hooks/__tests__/coach
+src/hooks/__tests__/useCoach
+src/components/community/
+src/__tests__/schemePanels994
+src/__tests__/memberContentAccess
+src/__tests__/screenAreaCensus
+src/__tests__/rowRoutes
+scripts/__tests__/routeContract
