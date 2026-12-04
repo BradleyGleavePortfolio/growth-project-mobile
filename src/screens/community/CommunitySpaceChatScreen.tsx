@@ -13,6 +13,13 @@
  *     count, FR-871R6 Opus B3), so a banned member never gets a box to type in (owner 10-22 ban ruling).
  *   - Announcements (a coach-posting space): members get no composer, only "Only your coach posts here."; the coach
  *     posts as usual. A member who chooses Reply on the coach's post gets the field until the reply is sent or cancelled.
+ *     SPACE-REPLIES-OFF-CHAT-M (203-D71 op 1): "Who can post" (posting_policy) decides, for every kind of space, as the
+ *     server's assertCanPost does: an Announcements space set to All members gives members the composer. A server that
+ *     sends no posting_policy keeps the kind's rule.
+ *   - SPACE-REPLIES-OFF-CHAT-M (b#1275 CONTRACT 7360258456 item 3): while the space's Replies in threads is off
+ *     (replies_enabled false; absent reads as on) there is no Reply anywhere here, for the coach too, and a read that
+ *     turns it off ends reply mode; replies already there stay readable. A reply refused with 403
+ *     community.space.replies_off is Not sent with its one line (no Try again) and the space list is read again.
  *   - SC-M3 (agent 184, owner #167-5 TEXT-REPLIES): press and hold a row for SpaceMessageSheet (Reply, Copy, Report, Block).
  *     Reply puts ReplyComposer above the field (no mic while it is set) and the text goes with parent_message_id; a
  *     reply draws its quote (SpaceReplyQuote), which scrolls to the message when it is loaded here. REPORT-ANY-M: Report
@@ -129,7 +136,11 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const cohort = cohorts.data?.cohorts.find((c) => c.id === cohortId);
   const chat = useSpaceChat(cohortId, client?.id ?? null, isOnline, focused);
   const isCoachViewer = cohort?.my_role === 'coach' || cohort?.my_role === 'owner';
-  const coachOnly = cohort?.kind === 'announcement' || (cohort as { posting_policy?: string } | undefined)?.posting_policy === 'coach';
+  // SPACE-REPLIES-OFF-CHAT-M (203-D71 op 1): who may post follows "Who can post" for every kind; none sent: the kind's rule.
+  const policy = (cohort as { posting_policy?: unknown } | undefined)?.posting_policy;
+  const coachOnly = policy === 'coach' || (policy !== 'all' && cohort?.kind === 'announcement');
+  // b#1275: the space's Replies in threads; absent (an older server) reads as on.
+  const repliesOn = (cohort as { replies_enabled?: unknown } | undefined)?.replies_enabled !== false;
   // LEAVE-MUTE-M (b#1168): a space she left stays readable (the server still lets her read it) with no box and no bell.
   const left = isLeft(cohort);
   // Only once the server has let this person in on this visit (no 404 / 403): never while loading, never on a page
@@ -266,6 +277,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   // SC-M3: the row whose sheet is open and the message a reply answers (reply mode; both kept by useSpaceChat, FR-909),
   // the row a quote just scrolled to.
   const { reply, setReply, held, setHeld } = chat;
+  // SPACE-REPLIES-OFF-CHAT-M: a read that turns replies off ends reply mode (and the composer cannot set it, below).
+  useEffect(() => { if (!repliesOn && reply) setReply(null); }, [repliesOn, reply, setReply]);
   const [lit, setLit] = useState<string | null>(null);
   useEffect(() => {
     if (!lit) return undefined;
@@ -284,10 +297,11 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   }, [messageId]);
   // What Reply answers: the row, or on a reply the first message of its thread (the server keeps one level, as a Slack
   // thread does). None where the server would refuse it: a message gone, a space this person is not let into, and in a
-  // space only the coach posts in, a member's own top-level row (members answer the coach's posts there).
+  // space only the coach posts in, a member's own top-level row (members answer the coach's posts there), and any row
+  // while the space's replies are off (SPACE-REPLIES-OFF-CHAT-M: the row's action and the sheet's Reply both read this).
   // FR-909: with who wrote it and when, so a block or a removal ends reply mode.
   const replyTo = useCallback((m: SpaceMessage): SpaceReplyTarget | null => {
-    if (!admitted || left || m.deleted) return null;
+    if (!admitted || left || !repliesOn || m.deleted) return null;
     if (m.parent || m.parent_message_id) {
       const q = quoteOf(m.parent ?? null);
       const root = m.parent ? chat.messages.find((x) => x.id === m.parent?.id) : undefined;
@@ -298,7 +312,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     const body = m.kind === 'voice' ? voiceLine(m.voice_note?.duration_ms ?? 0)
       : m.kind === 'image' ? photoLine(m.body) : firstLine(m.body);
     return { id: m.id, authorLabel: m.sender?.name ?? '', body, authorId: m.sender_user_id, at: m.created_at };
-  }, [admitted, left, coachOnly, isCoachViewer, chat.messages]);
+  }, [admitted, left, repliesOn, coachOnly, isCoachViewer, chat.messages]);
   const { readable } = chat;
   const copyOf = useCallback((m: SpaceMessage) => (m.kind === 'text' && m.body && !m.deleted ? () => {
     const body = readable(m.id)?.body;
@@ -334,7 +348,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         <SpaceChatRow
           id={r.localId} name={myName} isCoach={isCoachViewer} createdAt={r.createdAt} body={r.body}
           authorId={client?.id ?? ''} state={r.state} onRetry={() => chat.retry(r)} onDiscard={() => chat.removeLocal(r.localId)}
-          viewerUserId={client?.id} offline={!isOnline} rejected={r.reason === 'rejected'}
+          viewerUserId={client?.id} offline={!isOnline} rejected={r.reason === 'rejected'} repliesOff={r.reason === 'replies_off'}
           quote={r.reply ? quoteOfTarget(r.reply) : null}
         />
       );
@@ -416,6 +430,11 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   }, [safety]);
   // LO-909 B2: a member's reply refused for its words keeps the field (Announcements) until it is back in it.
   const refusedReply = chat.pending.some((r) => r.state === 'failed' && r.reason === 'rejected' && !!r.reply && !r.reply.gone);
+  // SPACE-REPLIES-OFF-CHAT-M: a reply refused because the space takes no replies now: the space list is read again when
+  // such a row appears, so Reply goes.
+  const repliesRefused = chat.pending.filter((r) => r.state === 'failed' && r.reason === 'replies_off').map((r) => r.localId).join();
+  const rereadSpaces = cohorts.refetch;
+  useEffect(() => { if (repliesRefused) void rereadSpaces(); }, [repliesRefused, rereadSpaces]);
   // FR-871R6 (m#879 Opus B1 / Sol B879-1): the member's tab bar steps aside here (ClientNavigator), so the dock and its
   // lines keep clear of the home indicator / Android navigation bar themselves, in their own colour; with the keyboard
   // up the dock sits on the keyboard (no double gap). The coach's tab bar steps aside too (CoachNavigator, FIN-871R6 m#879 B2).
@@ -530,7 +549,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             {cohort ? (
               <View style={s.start} accessible testID="space-chat-start">
                 <View style={s.startTile}>
-                  {coachOnly ? <Ionicons name="megaphone-outline" size={24} color={fp.onDeep} />
+                  {cohort.kind === 'announcement' || coachOnly ? <Ionicons name="megaphone-outline" size={24} color={fp.onDeep} />
                     : <HashGlyph color={fp.onDeep} />}
                 </View>
                 <Text style={s.startTitle}>{startLine(cohort.name)}</Text>
@@ -595,7 +614,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             onSend={(body) => { chat.send(body, reply ?? undefined); setReply(null); }}
             bottomInset={dockInset}
             reply={reply}
-            onReply={setReply}
+            onReply={repliesOn ? setReply : undefined}
             suggestion={isCoachViewer && cohort && items.length === 0 && !reply ? welcomeLine(cohort.name) : undefined}
             trailing={voiceOn && !reply ? <SpaceChatMic cohortName={cohort?.name ?? ''} userId={client?.id ?? ''} coach={isCoachViewer} onSend={voice.send} /> : undefined}
             leading={Platform.OS === 'ios' && canPost ? (reply ? <View /> : <SpaceChatPlus onPick={photos.pick} />) : undefined}
