@@ -1,0 +1,9 @@
+src/components/community
+src/screens/community
+src/api
+src/hooks
+src/__tests__/memberContentAccess
+src/__tests__/rowRoutes
+src/__tests__/crisisTextSpaceM
+src/navigation/__tests__
+src/services/__tests__
