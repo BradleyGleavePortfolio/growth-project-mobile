@@ -1,0 +1,14 @@
+src/screens/community/__tests__/CELLayout.test.tsx
+src/screens/community/__tests__/CELLayout.btestLO1.test.tsx
+src/screens/community/__tests__/coachLayout.test.ts
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/memberContentAccess.test.tsx
+src/navigation/__tests__/D10CCoachHomeSwitch.test.tsx
+src/navigation/__tests__/coachCommunityFlagOff.test.ts
+src/screens/community/__tests__/CSLLayers.test.tsx
+src/screens/community/__tests__/D10CCoachHome.test.tsx
+src/screens/community/__tests__/D10CNewSpace.test.tsx
+src/screens/community/__tests__/LOD10C1.B1.test.tsx
+src/screens/community/__tests__/LS938R2InboxKinds.btest.test.tsx
+src/screens/community/__tests__/LSD10C1.B1SwipeBack.btest.test.tsx
