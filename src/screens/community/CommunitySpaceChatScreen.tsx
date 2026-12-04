@@ -448,7 +448,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       { text: 'Cancel', style: 'cancel' },
       { text: LEAVE_SPACE, style: 'destructive', onPress: () => lm.leave(() => {
         showLeftToast(cohortId, name);
-        navigation.navigate(coachStack ? 'CoachCommunityCohorts' : 'CommunityTab');
+        if (coachStack) navigation.dispatch(StackActions.popTo('CoachCommunityHome'));
+        else navigation.navigate('CommunityTab');
       }) },
     ]);
   };
