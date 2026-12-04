@@ -159,6 +159,9 @@ export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
       place={place} transport={transport} refreshAfterBlock={refreshAfterBlock} testID={x.testID}
     />
   ), [viewer, place, transport, onDelete, onBlocked, refreshAfterBlock]);
+  // Closed, a server row has no ••• and no hold (OPERATOR RULING 7427335938): a menu that draws nothing, never none at
+  // all, which would bring the space's own SafetyMenu (place 'space', no transport).
+  const noMenu = useCallback(() => null, []);
 
   const renderItem = useCallback(({ item }: { item: OneToOneItem }) => {
     if (item.type === 'day') return <DayLine label={item.label} />;
@@ -206,13 +209,13 @@ export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
         createdAt={m.created_at} body={m.body} voice={m.voice_note} authorId={m.sender_user_id}
         image={m.kind === 'image' ? m.image ?? null : undefined}
         viewerUserId={viewer.id} viewerCoachId={viewer.coachId} offline={!isOnline}
-        menu={menuOf(m)} removed={spaceRemovedLine(m, viewer.id)}
+        menu={closed ? noMenu : menuOf(m)} removed={spaceRemovedLine(m, viewer.id)}
         quote={quoteOf(m.parent ?? null)} onQuote={parentId ? () => jump(parentId) : undefined}
-        onHold={answer || copy || m.sender_user_id !== viewer.id ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
+        onHold={!closed && (answer || copy || m.sender_user_id !== viewer.id) ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
       />
     );
-  }, [myName, viewer, closed, isOnline, pending.voice, replyTo, copyOf, loaded, jump, menuOf, held, lit, setReply]);
+  }, [myName, viewer, closed, isOnline, pending.voice, replyTo, copyOf, loaded, jump, menuOf, noMenu, held, lit, setReply]);
 
   // The sheet's Report and Block run the held row's own SafetyMenu flows (no •••), kept from the tap until another is
   // chosen or the row leaves (a block, a delete, a closed chat).
