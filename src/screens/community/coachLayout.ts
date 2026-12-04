@@ -113,14 +113,19 @@ export function moveInto(draft: LayoutDraft, id: string, parent: string | null):
 /**
  * The sections a space can move into, in tree order: never itself or a section inside it, and only where everything
  * it holds stays within MAX_LEVEL levels. The top level always takes it.
+ *
+ * FIX-CELM-1 (LS C2): a section counts as two levels, since it must keep room for a space inside it (New space offers no
+ * section at the third level, FIX-CSLM-1: one rule for both paths), and so does every section it holds. Its own section
+ * now stays on offer, where the sheet marks it "(now)".
  */
 export function moveTargets(rows: readonly TreeRow[], id: string): TreeRow[] {
   const self = rows.find((r) => r.cohort.id === id);
   if (!self) return [];
-  const below = rows.filter((r) => r.ancestors.includes(id));
-  const height = 1 + Math.max(0, ...below.map((r) => r.level - self.level));
+  const moved = [self, ...rows.filter((r) => r.ancestors.includes(id))];
+  const height = Math.max(...moved.map((r) => r.level - self.level + (isSection(r.cohort) ? 2 : 1)));
   return rows.filter(
-    (r) => isSection(r.cohort) && r.cohort.id !== id && !r.ancestors.includes(id) && r.level + height <= MAX_LEVEL,
+    (r) => isSection(r.cohort) && r.cohort.id !== id && !r.ancestors.includes(id)
+      && (r.cohort.id === self.parent?.id || r.level + height <= MAX_LEVEL),
   );
 }
 
