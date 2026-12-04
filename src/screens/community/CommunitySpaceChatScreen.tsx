@@ -49,7 +49,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useIsFocused, useNavigation, useRoute, type NavigationProp, type ParamListBase, type RouteProp } from '@react-navigation/native';
+import { StackActions, useIsFocused, useNavigation, useRoute, type NavigationProp, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import { useStatusBarBandWhile } from '../../components/StatusBarBand';
 import { SpaceListButton } from '../../components/community/SpaceDrawer';
 import SpaceChatComposer from '../../components/community/space-chat/SpaceChatComposer';
@@ -401,7 +401,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
     AccessibilityInfo.announceForAccessibility?.(CLOSED_LINE);
   }, [chat.noAccess]);
   const backToSpaces = coachStack ? (
-    <TouchableOpacity onPress={() => navigation.navigate('CoachCommunityCohorts')} accessibilityRole="button" accessibilityLabel={BACK_TO_SPACES} style={s.backLink} testID="space-chat-back">
+    <TouchableOpacity onPress={() => navigation.dispatch(StackActions.popTo('CoachCommunityHome'))} accessibilityRole="button" accessibilityLabel={BACK_TO_SPACES} style={s.backLink} testID="space-chat-back">
       <Text style={s.backLabel}>{BACK_TO_SPACES}</Text>
     </TouchableOpacity>
   ) : <SpaceListButton label={BACK_TO_SPACES} testID="space-chat-back" />;
@@ -411,7 +411,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
       <View style={s.header}>
         <View style={s.icon}>
           {coachStack ? (
-            <TouchableOpacity onPress={() => navigation.navigate('CoachCommunityCohorts')} accessibilityRole="button" accessibilityLabel="Open space list" style={s.icon} testID="space-chat-spaces">
+            <TouchableOpacity onPress={() => navigation.dispatch(StackActions.popTo('CoachCommunityHome'))} accessibilityRole="button" accessibilityLabel="Open space list" style={s.icon} testID="space-chat-spaces">
               <MenuGlyph color={fp.onDeep} />
             </TouchableOpacity>
           ) : <SpaceListButton icon={<MenuGlyph color={fp.onDeep} />} />}
