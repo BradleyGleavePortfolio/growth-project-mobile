@@ -632,4 +632,32 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
     await press(view, 'new-space-pkg-pkg-strength');
     await waitFor(() => expect(within(view.getByTestId('new-space-reach')).getByText(PANEL(31))).toBeTruthy());
   });
+  // LO-1053R3 B1: the ticks are the section's (owner #ALM-E59: "inside a package section"), so they stay in it. Visiting a
+  // package section's pick and then putting the space at the top level, or in a section that is not a package section,
+  // must not carry that section's packages, ticked and counted, into the new place's package pick.
+  it.each<[string, number | 'top', string | undefined]>([
+    ['the top level', 'top', undefined],
+    ['a clients section', 20, uuid(20)],
+  ])("LO-1053R3 B1: a package section's ticks stay in it: the package pick at %s opens with none ticked", async (_case, inside, parentId) => {
+    serveTicks(withIds({ [SPRING]: ['pkg-spring', 'pkg-checkin'] }), async () => ({ client_count: 36 }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    await press(view, 'new-space-back');
+    await press(view, 'new-space-back');
+    await waitFor(() => expect(title(view)).toBe('New space'));
+    await pickInside(view, inside);
+    await press(view, 'new-space-next');
+    await waitFor(() => expect(title(view)).toBe('Visibility'));
+    await press(view, 'new-space-package');
+    await waitFor(() => expect(view.getByTestId('new-space-pkg-pkg-checkin')).toBeTruthy());
+    expect(ticked(view)).toEqual([]);
+    expect(view.queryByTestId('new-space-reach')).toBeNull();
+    await press(view, 'new-space-pkg-pkg-strength');
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({
+      name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-strength'],
+      ...(parentId ? { parent_id: parentId } : {}),
+    });
+  });
 });
