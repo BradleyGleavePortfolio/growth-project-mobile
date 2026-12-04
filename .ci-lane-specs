@@ -1,0 +1,3 @@
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
+src/screens/community/__tests__/FIX945R5Landing.test.tsx
+src/navigation/__tests__/D10CCoachHomeSwitch.test.tsx
