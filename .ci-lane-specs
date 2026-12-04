@@ -1,0 +1,7 @@
+src/config/__tests__/mealPhotoPermissions.test.js
+src/config/__tests__/storeReviewPermissions.test.js
+src/config/__tests__/iosPrivacyManifest.test.js
+src/config/__tests__/calendarPermissionsBlocked.test.js
+src/config/__tests__/androidHealthConnectConfig.test.js
+scripts/__tests__/validateAppConfig.test.js
+scripts/__tests__/validateAppConfigUpdates.test.js
