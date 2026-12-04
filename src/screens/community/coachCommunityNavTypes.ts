@@ -45,8 +45,12 @@ export type CoachCommunityStackParamList = {
   CommunityDmThread: { recipientId: string; name?: string };
   /** New message: pick one of the coach's active clients. */
   CoachCommunityDmNew: undefined;
-  /** D10-BUILD-COMMUNITY: New space (name and kind, then who can join); registered with the S v2 Home only. */
-  CoachCommunityNewSpace: undefined;
+  /**
+   * D10-BUILD-COMMUNITY: New space (name and kind, then who can join); registered with the S v2 Home only. From Edit
+   * layout (COACH-EDIT-LAYOUT-M): `kind: 'section'` for New section, and `levels`, each section's level in the coach's
+   * draft (FIX-CELM-1: LS N1 types them, LO C3 adds levels).
+   */
+  CoachCommunityNewSpace: { kind?: 'section'; levels?: Record<string, number> } | undefined;
 };
 
 /** Loosely-typed nav prop used by the screens (matches the codebase pattern). */

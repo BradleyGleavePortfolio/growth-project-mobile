@@ -8,14 +8,16 @@
  *
  * Moves change a draft only (coachLayout.ts). Done saves the whole layout in one PATCH
  * /community/workspaces/:id/layout (b#1272 CONTRACT 7325950774) with only the rows that changed, puts the saved
- * order in the Home's list and goes back; with nothing moved it goes back with no call. A refused save keeps the draft
- * and says why (a layout refusal in main's 409 sentence, as New space). The server keeps each space's visibility.
+ * order in the Home's list and goes back; with nothing moved it goes back with no call. A refusal because the layout
+ * changed elsewhere re-reads the spaces and shows the server's layout; too_deep keeps the draft and says the depth line;
+ * any other failure keeps the draft and says why. While Done saves, the row options and the foot are off (FIX-CELM-1).
+ * The server keeps each space's visibility.
  * Leaving another way (the edge swipe, Android's Back) drops the draft. Dragging, its grips and its hint line are
  * COACH-LAYOUT-DRAG-M's. The first read with nothing cached is the Home's still skeleton; a failed read the Home's s03
  * words and Try again.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,7 +32,7 @@ import { communityApi } from '../../api/communityApi';
 import { coachCommunityApi, type CoachCohort } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { forestPop as fp, layout, lightTokens, radius, typography, withAlpha } from '../../theme/tokens';
-import type { CoachCommunityNav } from './coachCommunityNavTypes';
+import type { CoachCommunityNav, CoachCommunityStackParamList } from './coachCommunityNavTypes';
 import { SpaceTag, tagOf } from './CoachSpacesHomeScreen';
 import CoachMoveSheet from './CoachMoveSheet';
 import { INDENT, MAX_LEVEL, isSection, showsTag, visibleRows } from './coachSpaceTree';
@@ -38,9 +40,16 @@ import {
   canMoveBy, draftOf, draftRows, layoutChanges, moveBy, moveInto, moveTargets, parentOf, reconcile, type LayoutDraft,
 } from './coachLayout';
 
-/** The server's layout refusals (b#1272): main's 409 sentence (communityErrors.ts), as New space says them. */
-const LAYOUT_CHANGED = 'This changed while you were looking at it. Refresh, then try again.';
-const LAYOUT_CODES = ['community.layout.unknown_space', 'community.layout.invalid_parent', 'community.layout.too_deep'];
+/**
+ * The server's layout refusals (b#1272). FIX-CELM-1 (OPERATOR RULING 7420864780, LO C1 = LS C4): unknown_space and
+ * invalid_parent mean the layout changed elsewhere, so the page re-reads the spaces, starts the draft again from the
+ * server's layout and says so (the operator's words, #203-E15). LO C3: too_deep says New space's depth line (S2_v1_new).
+ */
+const LAYOUT_SHOWN = 'This changed while you were looking at it. The latest layout is shown now.';
+const CHANGED_CODES = ['community.layout.unknown_space', 'community.layout.invalid_parent'];
+const TOO_DEEP = 'community.layout.too_deep';
+const DEPTH_LINE = 'Spaces can sit up to 3 levels deep.';
+type NewSpaceParams = NonNullable<CoachCommunityStackParamList['CoachCommunityNewSpace']>;
 
 export default function CoachEditLayoutScreen(): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
@@ -55,16 +64,51 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   const rows = useMemo(() => (list && draft ? draftRows(list, draft) : []), [list, draft]);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [menu, setMenu] = useState<string | null>(null);
-  const [moving, setMoving] = useState<string | null>(null);
+  // The Move sheet's space; on iOS `open` is false while the sheet slides away (it stays until its onDismiss).
+  const [moving, setMoving] = useState<{ space: CoachCohort; open: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
+  // FIX-CELM-1 (LO B1, LO C2): iOS shows one Modal at a time and none while another is still closing (RenewalHome,
+  // SpaceChatPlus): a closed Modal is going until its onDismiss (iOS only), and a step that opens the next one waits for
+  // it. Elsewhere there is no onDismiss and a closed Modal is gone at once.
+  const going = useRef(false);
+  const after = useRef<(() => void) | null>(null);
+  useEffect(() => () => { after.current = null; }, []);
+  const gone = () => {
+    going.current = false;
+    const next = after.current;
+    after.current = null;
+    next?.();
+  };
+  const whenGone = (next: () => void) => { if (going.current) after.current = next; else next(); };
+  const closing = (next?: () => void) => {
+    if (Platform.OS !== 'ios') { next?.(); return; }
+    going.current = true;
+    after.current = next ?? null;
+  };
+  const closeMenu = (next?: () => void) => {
+    if (menu === null) return;
+    setMenu(null);
+    closing(next);
+  };
+  const closeSheet = () => {
+    if (!moving?.open) return;
+    if (Platform.OS === 'ios') setMoving({ ...moving, open: false });
+    else setMoving(null);
+    closing();
+  };
   const [side, setSide] = useState(0);
   const fitSide = (e: LayoutChangeEvent) => { const w = e.nativeEvent.layout.width; setSide((v) => (w > v ? w : v)); };
-  // l1 at 130% text and at 320 pt: New section over New space.
-  const stack = (width - 44) / 2 < 150 * fontScale;
+  // l1 at 130% text, at 320 pt and at 360 pt (LS C1, FIX-CELM-1): New section over New space. "New section" with its
+  // icon needs about 170 pt of its half at 100% text; side by side at 390 pt as l1 draws.
+  const stack = (width - 44) / 2 < 170 * fontScale;
   const loading = cohorts.isLoading;
   const failed = !loading && list === undefined;
   const cohortOf = (id: string | null) => rows.find((r) => r.cohort.id === id)?.cohort ?? null;
+  // LO C3 (FIX-CELM-1): New section and New space get each section's level in the draft, so they offer only a parent with
+  // room there as well as on the server.
+  const levels = useMemo(() => Object.fromEntries(rows.filter((r) => isSection(r.cohort)).map((r) => [r.cohort.id, r.level])), [rows]);
+  const newSpace = (params: NewSpaceParams) => navigation.navigate('CoachCommunityNewSpace', params);
 
   const fold = (id: string) => {
     void HapticService.selection();
@@ -94,11 +138,25 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
       void HapticService.success();
       if (navigation.isFocused()) navigation.goBack();
     } catch (err) {
-      sending.current = false;
-      setSaving(false);
       void HapticService.error();
       const f = describeCommunityFailure(err, 'moderate');
-      Alert.alert(f.title, f.code !== null && LAYOUT_CODES.includes(f.code) ? LAYOUT_CHANGED : f.message);
+      if (f.code === TOO_DEEP) Alert.alert(f.title, DEPTH_LINE);
+      else if (f.code !== null && CHANGED_CODES.includes(f.code)) {
+        try {
+          await qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() }, { throwOnError: true });
+          const fresh = qc.getQueryData<CoachCohort[]>(coachCommunityKeys.cohorts());
+          if (fresh) setDraft(draftOf(fresh));
+          Alert.alert(f.title, LAYOUT_SHOWN);
+        } catch (readErr) {
+          // The re-read failed too: the draft stays and the alert says why the read failed.
+          const r = describeCommunityFailure(readErr, 'moderate');
+          Alert.alert(r.title, r.message);
+        }
+      } else Alert.alert(f.title, f.message);
+    } finally {
+      // LS C3 (FIX-CELM-1): however the save ends (back, refused, failed, or ended off this page), Done is ready again.
+      sending.current = false;
+      setSaving(false);
     }
   };
 
@@ -118,15 +176,18 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
   // Side by side each button takes half the line; stacked, each the full width (a flex: 1 wrapper in a column would
   // collapse to no height).
   const half = stack ? undefined : s.fill;
+  // LS C3 (FIX-CELM-1): while Done saves, New section, New space and the row options are off.
   const footer = (
     <View style={[s.foot, stack && s.footStack]}>
-      <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityNewSpace', { kind: 'section' })} accessibilityRole="button"
-        accessibilityLabel="New section" containerStyle={half} style={s.footButton} testID="edit-layout-new-section">
+      <HapticPressable intent="light" onPress={() => newSpace({ kind: 'section', levels })} disabled={saving} accessibilityRole="button"
+        accessibilityLabel="New section" accessibilityState={{ disabled: saving }} containerStyle={half} style={[s.footButton, saving && s.off]}
+        testID="edit-layout-new-section">
         <Ionicons name="layers-outline" size={22} color={fp.forest} />
         <Text style={s.footText}>New section</Text>
       </HapticPressable>
-      <HapticPressable intent="light" onPress={() => navigation.navigate('CoachCommunityNewSpace')} accessibilityRole="button"
-        accessibilityLabel="New space" containerStyle={half} style={s.footButton} testID="edit-layout-new-space">
+      <HapticPressable intent="light" onPress={() => newSpace({ levels })} disabled={saving} accessibilityRole="button"
+        accessibilityLabel="New space" accessibilityState={{ disabled: saving }} containerStyle={half} style={[s.footButton, saving && s.off]}
+        testID="edit-layout-new-space">
         <Ionicons name="add" size={24} color={fp.forest} />
         <Text style={s.footText}>New space</Text>
       </HapticPressable>
@@ -187,8 +248,9 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
       return (
         <View key={c.id} style={s.row} testID={`edit-layout-row-${c.id}`}>
           {what}
-          <HapticPressable intent="light" onPress={() => setMenu(c.id)} accessibilityRole="button" accessibilityLabel={`Options for ${c.name}`}
-            style={s.options} testID={`edit-layout-options-${c.id}`}>
+          <HapticPressable intent="light" onPress={() => whenGone(() => setMenu(c.id))} disabled={saving} accessibilityRole="button"
+            accessibilityLabel={`Options for ${c.name}`} accessibilityState={{ disabled: saving }} style={[s.options, saving && s.off]}
+            testID={`edit-layout-options-${c.id}`}>
             <Ionicons name="ellipsis-horizontal" size={22} color={fp.forest} />
           </HapticPressable>
         </View>
@@ -203,31 +265,32 @@ export default function CoachEditLayoutScreen(): React.ReactElement {
     </HapticPressable>
   );
   const menuSpace = cohortOf(menu);
-  const movingSpace = cohortOf(moving);
 
   return (
     <>
       <Screen header={header} footer={footer} contentStyle={s.content} testID="edit-layout">{body}</Screen>
       {/* The row menu, the K2 cohort page's sheet (CoachCommunityCohortDetailScreen): a card over a scrim. */}
-      <Modal visible={menuSpace != null} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
+      <Modal visible={menuSpace != null} transparent animationType="fade" onRequestClose={() => closeMenu()} onDismiss={gone}>
         <View style={[s.sheetRoot, { paddingBottom: 16 + bottom }]}>
-          <Pressable onPress={() => setMenu(null)} accessibilityRole="button" accessibilityLabel="Close"
+          <Pressable onPress={() => closeMenu()} accessibilityRole="button" accessibilityLabel="Close"
             style={[StyleSheet.absoluteFill, s.scrim]} testID="edit-layout-menu-scrim" />
           {menuSpace && draft ? (
             <View style={s.sheet} testID="edit-layout-menu">
-              {item('Move to', true, () => { setMenu(null); setMoving(menuSpace.id); }, 'edit-layout-menu-move-to')}
-              {item('Move up', canMoveBy(draft, menuSpace.id, -1), () => { setMenu(null); step(menuSpace.id, -1); }, 'edit-layout-menu-up')}
-              {item('Move down', canMoveBy(draft, menuSpace.id, 1), () => { setMenu(null); step(menuSpace.id, 1); }, 'edit-layout-menu-down')}
+              {/* LO B1: on iOS the Move sheet comes up once the menu has gone. */}
+              {item('Move to', true, () => closeMenu(() => setMoving({ space: menuSpace, open: true })), 'edit-layout-menu-move-to')}
+              {item('Move up', canMoveBy(draft, menuSpace.id, -1), () => { closeMenu(); step(menuSpace.id, -1); }, 'edit-layout-menu-up')}
+              {item('Move down', canMoveBy(draft, menuSpace.id, 1), () => { closeMenu(); step(menuSpace.id, 1); }, 'edit-layout-menu-down')}
             </View>
           ) : null}
         </View>
       </Modal>
-      {movingSpace && draft ? (
-        <CoachMoveSheet space={movingSpace} now={parentOf(draft, movingSpace.id)} targets={moveTargets(rows, movingSpace.id)}
-          canUp={canMoveBy(draft, movingSpace.id, -1)} canDown={canMoveBy(draft, movingSpace.id, 1)}
-          onUp={() => step(movingSpace.id, -1)} onDown={() => step(movingSpace.id, 1)}
-          onMove={(parent) => { setDraft(moveInto(draft, movingSpace.id, parent)); setMoving(null); }}
-          onClose={() => setMoving(null)} />
+      {moving && draft ? (
+        <CoachMoveSheet key={moving.space.id} open={moving.open} space={moving.space} now={parentOf(draft, moving.space.id)}
+          targets={moveTargets(rows, moving.space.id)}
+          canUp={canMoveBy(draft, moving.space.id, -1)} canDown={canMoveBy(draft, moving.space.id, 1)}
+          onUp={() => step(moving.space.id, -1)} onDown={() => step(moving.space.id, 1)}
+          onMove={(parent) => { setDraft(moveInto(draft, moving.space.id, parent)); closeSheet(); }}
+          onClose={closeSheet} onGone={() => { setMoving(null); gone(); }} />
       ) : null}
     </>
   );

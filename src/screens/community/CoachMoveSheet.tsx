@@ -7,8 +7,12 @@
  * at once among its siblings; the cream line says its visibility stays; Move here puts it last in the picked section
  * and closes. The scrim, Android's Back and the screen reader's escape close it with nothing moved. It reads the area's
  * bottom inset only (screenAreaCensus.test.ts lists Modals that read a top).
+ *
+ * FIX-CELM-1 (OPERATOR RULING 7420864780): on iOS the page keeps the sheet while it slides away (`open` false) until
+ * the Modal reports it gone (onGone, LO C2), and the title takes the screen reader's focus once the sheet is on screen
+ * (onShow), not as it mounts mid slide-in (LO N2).
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AccessibilityInfo, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, findNodeHandle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +27,9 @@ import { keepsVisibilityLine } from './coachLayout';
 
 type Arrow = 'arrow-up' | 'arrow-down';
 
-export default function CoachMoveSheet({ space, now, targets, canUp, canDown, onUp, onDown, onMove, onClose }: {
+export default function CoachMoveSheet({ open, space, now, targets, canUp, canDown, onUp, onDown, onMove, onClose, onGone }: {
+  /** False while it slides away (iOS); the page drops it at onGone. */
+  open: boolean;
   space: CoachCohort;
   /** Its section now, or null at the top level. */
   now: string | null;
@@ -36,16 +42,18 @@ export default function CoachMoveSheet({ space, now, targets, canUp, canDown, on
   /** Move here: the picked section, or null for the top level. */
   onMove: (parent: string | null) => void;
   onClose: () => void;
+  /** iOS: the sheet has gone (the Modal's onDismiss). */
+  onGone: () => void;
 }): React.ReactElement {
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<string | null>(now);
   const title = useRef<Text>(null);
-  useEffect(() => {
+  const focusTitle = () => {
     // react-native-web throws from findNodeHandle (importJourneyUI.tsx); the web preview does not move focus.
     if (Platform.OS === 'web') return;
     const tag = title.current && findNodeHandle(title.current);
     if (tag) AccessibilityInfo.setAccessibilityFocus(tag);
-  }, []);
+  };
   const line = keepsVisibilityLine(space);
 
   const option = (id: string | null, name: string, level: number) => {
@@ -74,7 +82,7 @@ export default function CoachMoveSheet({ space, now, targets, canUp, canDown, on
   );
 
   return (
-    <Modal transparent visible animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal transparent visible={open} animationType="slide" statusBarTranslucent onRequestClose={onClose} onShow={focusTitle} onDismiss={onGone}>
       <View style={s.scrim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="move-sheet-scrim" />
         <View style={[s.sheet, { paddingBottom: insets.bottom + spacing.md }]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="move-sheet">

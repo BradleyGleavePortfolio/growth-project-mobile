@@ -38,9 +38,9 @@ import type { CreateCohortInput } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../api/packagesApi';
 import { forestPop as fp, layout, neutral, schemeCard, typography } from '../../theme/tokens';
-import type { CoachCommunityNav } from './coachCommunityNavTypes';
+import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
 import CoachInsideSheet, { TOP_LEVEL } from './CoachInsideSheet';
-import { MAX_LEVEL, insideChoices } from './coachSpaceTree';
+import { MAX_LEVEL, insideChoices, type TreeRow } from './coachSpaceTree';
 
 type Step = 'name' | 'who' | 'packages';
 type Kind = NonNullable<CreateCohortInput['kind']>;
@@ -87,11 +87,18 @@ function Option({ icon, title, line, on, role, chevron, onPress, testID }: {
   );
 }
 
-export default function CoachNewSpaceScreen({ route }: { route?: { params?: { kind?: 'section' } } }): React.ReactElement {
+export default function CoachNewSpaceScreen({ route }: { route?: CoachCommunityRoute<'CoachCommunityNewSpace'> }): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
   const create = useCreateCohort();
   const cohorts = useCoachCohorts();
-  const choices = useMemo(() => insideChoices(cohorts.data ?? []), [cohorts.data]);
+  // FIX-CELM-1 (LO C3): from Edit layout, `levels` is each section's level in the coach's draft. A parent needs room at
+  // the deeper of its draft and server levels, for a space and for a section alike.
+  const levels = route?.params?.levels;
+  const roomOf = (row: TreeRow | null) => (row ? Math.max(row.level, levels?.[row.cohort.id] ?? 0) : 0);
+  const choices = useMemo(
+    () => insideChoices(cohorts.data ?? []).filter((r) => Math.max(r.level, levels?.[r.cohort.id] ?? 0) < MAX_LEVEL),
+    [cohorts.data, levels],
+  );
   const [parentId, setParentId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const parentRow = choices.find((r) => r.cohort.id === parentId) ?? null;
@@ -99,7 +106,7 @@ export default function CoachNewSpaceScreen({ route }: { route?: { params?: { ki
   const inside = parent ? { parent_id: parent.id } : {};
   // LO N1 / LS C2 (FIX-CSLM-1): a section inside a second-level section would sit at the third level, where nothing can
   // go inside it, so Section is offered only at the top level or inside a top-level section.
-  const sectionFits = (row: { level: number } | null) => (row?.level ?? 0) < MAX_LEVEL - 1;
+  const sectionFits = (row: TreeRow | null) => roomOf(row) < MAX_LEVEL - 1;
   const kinds = sectionFits(parentRow) ? KINDS : KINDS.filter((k) => k.kind !== 'section');
   const [step, setStep] = useState<Step>('name');
   const [name, setName] = useState('');
