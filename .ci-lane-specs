@@ -1,0 +1,9 @@
+src/screens/community
+src/hooks/__tests__
+src/api/__tests__
+src/api/coachCommunityApi.test.ts
+src/navigation/__tests__
+src/__tests__/schemePanels994
+src/__tests__/memberContentAccess
+src/__tests__/screenAreaCensus
+scripts/__tests__/routeContract
