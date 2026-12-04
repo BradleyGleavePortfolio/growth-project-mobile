@@ -32,6 +32,10 @@
  * space to now ("{n} clients get access now. Access ends when their package ends.", client_count from b#1277 through
  * usePackageReach); with none ticked, while a count is read, or when it fails or the phone is offline, no panel and no
  * number, and the pick and Create work as before.
+ *
+ * FIX-CSLM-3 (OPERATOR RULING 7426891877, LO B1 = LS C1): the ticks stay in their package section. Next with the space
+ * put anywhere else, or that section deleted elsewhere or no longer a package section, clears them, so the pick opens
+ * with none ticked and Create sends none of them; back inside the section, Next ticks its packages again.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
@@ -160,8 +164,18 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
         setTicksFrom(parent.id);
       }
       openPackages();
-    } else setStep('who');
+    } else {
+      // FIX-CSLM-3 (LO B1 = LS C1): a package section's ticks stay in it, so a space put anywhere else starts with none.
+      if (ticksFrom !== null) { setPicks([]); setTicksFrom(null); }
+      setStep('who');
+    }
   };
+  // FIX-CSLM-3, the same clear when the list takes that section away while it is still INSIDE, on any step (deleted
+  // elsewhere, or no longer a package section): that needs no Next.
+  const sectionGone = ticksFrom !== null && parentId === ticksFrom && parent?.visibility !== 'package';
+  useEffect(() => {
+    if (sectionGone) { setPicks([]); setTicksFrom(null); }
+  }, [sectionGone]);
   const live = packages.state === 'ready' ? packages.rows : [];
   const picked = live.filter((p) => picks.includes(p.id)).map((p) => p.id);
   const reach = usePackageReach(step === 'packages' ? picked : []);
