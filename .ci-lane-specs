@@ -1,0 +1,6 @@
+src/screens/community
+src/hooks/__tests__
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/navigation/__tests__
+--forceExit
