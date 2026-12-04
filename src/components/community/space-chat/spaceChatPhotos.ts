@@ -19,6 +19,9 @@
  *   - Nothing is saved: the rows live in memory for the signed-in person, and each picked file is deleted when its row
  *     leaves for any reason or after a pick that made no row. A sign-out wipes them all; it counts them first
  *     (services/signOutQueues, 'space-photos'). A send keeps going when the page or the space is left.
+ *   - DM-PARITY-KIT-PROPS-M (owner 203-D67): a row's `cohortId` is a chat key (one-to-one/chatTransports.ts). A 1:1 key's
+ *     list is read again through its chat's transport. The pick's lock is per lane: every space shares one (as before),
+ *     and each 1:1 chat has its own, so a pick in one never blocks a pick in another.
  */
 import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
@@ -39,6 +42,7 @@ import { sessionGeneration, sessionWritesSettled } from '../../../services/sessi
 import { spaceChatKey } from './useSpaceChat';
 import { spaceChatPhotoApi, type SpacePhotoLink } from './spaceChatPhotoApi';
 import type { SpaceMessage, SpacePublisher } from './spaceChatApi';
+import { chatRoute } from './one-to-one/chatTransports';
 
 export type SpacePhotoState = 'sending' | 'failed' | 'sent';
 /** What the screen draws (SpaceChatRow: the local file at its own shape, the head word from the state). */
@@ -59,7 +63,9 @@ let gen = 0;
 let running = -1;
 let flushing: Promise<void> = Promise.resolve();
 let online = true;
-let busy = false;
+// The lanes with a pick open (Photo library to the end of its checks): 'space' for every space, else the 1:1 chat key.
+const busy = new Set<string>();
+const laneOf = (chatKey: string): string => (chatRoute(chatKey) ? chatKey : 'space');
 // The app's query client, from the last screen that held the hook: a send's answer reads the space's list again
 // even after the page was left (the list is in front again on the next visit anyway).
 let lists: QueryClient | null = null;
@@ -94,7 +100,11 @@ function drop(ids: ReadonlySet<string>): void {
   gone.forEach((r) => { wires.delete(r.id); forget(r.uri); });
   set(rows.filter((r) => !ids.has(r.id)));
 }
-const reread = (r: SpacePhotoRow) => { void lists?.invalidateQueries({ queryKey: spaceChatKey(r.userId, r.cohortId) }); };
+const reread = (r: SpacePhotoRow) => {
+  const to = chatRoute(r.cohortId);
+  if (to) to.transport?.reread?.(r.cohortId);
+  else void lists?.invalidateQueries({ queryKey: spaceChatKey(r.userId, r.cohortId) });
+};
 
 /** The sign-in a row goes out under: the one that picked it while it holds, else a later one of the same account. */
 async function publisher(w: Wire, g: number): Promise<SpacePublisher | null> {
@@ -209,13 +219,17 @@ const sizeOf = async (uri: string): Promise<number> => {
 };
 const within = (n: number, max: number) => n >= 1 && n <= max;
 
-/** True from Photo library to the end of the pick's checks: a second tap starts nothing (B.5). */
-export const spacePhotoBusy = (): boolean => busy;
+/**
+ * True from Photo library to the end of the pick's checks: a second tap starts nothing (B.5). With no chat key (or a
+ * space's) it reads the spaces' lane; a 1:1 chat key reads that chat's own lane.
+ */
+export const spacePhotoBusy = (chatKey = ''): boolean => busy.has(laneOf(chatKey));
 
 /** Photo library: the phone's grid, the checks, then a row that sends at once. Offline: told, the grid stays shut. */
 export async function pickSpacePhoto(cohortId: string, userId: string | null, isOnline: boolean): Promise<void> {
-  if (busy || !userId) return;
-  busy = true;
+  const lane = laneOf(cohortId);
+  if (busy.has(lane) || !userId) return;
+  busy.add(lane);
   const g = gen;
   try {
     if (!isOnline) { tell(OFFLINE); return; }
@@ -257,7 +271,7 @@ export async function pickSpacePhoto(cohortId: string, userId: string | null, is
     set([...rows, { id, userId, cohortId, uri: asset.uri, width, height, createdAt: new Date().toISOString(), state: 'sending' }]);
     void flush();
   } finally {
-    busy = false;
+    busy.delete(lane);
   }
 }
 
@@ -275,7 +289,7 @@ export function discardSpacePhoto(id: string): void {
 // Only a sign-out wipes them ('login' is the same account reading its session again, LO-938R2 B1).
 function wipe(): void {
   gen += 1;
-  busy = false;
+  busy.clear();
   lists = null;
   drop(new Set(rows.map((r) => r.id)));
   wires.clear();
