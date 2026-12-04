@@ -1,0 +1,17 @@
+src/components/community
+src/api
+src/hooks
+src/navigation
+src/screens/community
+src/__tests__/rowRoutes.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/fontsLoaded.guard.test.ts
+src/__tests__/memberContentAccess
+src/__tests__/crisisText
+src/__tests__/reportAnyM.space
+src/__tests__/keyboardSafeSheets
+src/__tests__/sendOnce
+src/__tests__/quietLuxuryDoctrine
+src/__tests__/screenAreaCensus
+src/__tests__/lsObrSpaceDrawerWindowTop
+src/__tests__/LO956R1
