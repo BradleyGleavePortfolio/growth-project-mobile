@@ -115,8 +115,30 @@ export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
 function Body(p: OneToOneChatProps): React.ReactElement {
   const { messages, pending, viewer, place, transport, closed = false, canPost = true, focused = true, canReply = true } = p;
   const isOnline = isEffectivelyOnline(useNetworkStatus());
+  // FIX-KBM-1 (LS-1066 B1): a message's words go with it, as in a space (useSpaceChat.ts:120-137, FR-909). It is gone once
+  // its row comes back deleted or removed, a row quotes it as gone, or a read leaves it out: newer than the oldest row
+  // loaded, or with the whole chat loaded (a read that let her in on this visit, canPost, with no older page). A message
+  // older than the rows loaded is never gone for that alone. Then reply mode on it ends, her reply on the phone quotes
+  // "Message removed", and the outbox keeps only its id for this chat. A closed chat keeps its rows, and so their words.
+  const whole = canPost && !p.loading && !p.failure && !p.list.hasNextPage;
+  const isGone = useMemo(() => {
+    const gone = new Set<string>();
+    const shown = new Set<string>();
+    let oldest = '';
+    for (const m of messages) {
+      shown.add(m.id);
+      if (m.deleted) gone.add(m.id);
+      if (m.parent?.gone) gone.add(m.parent.id);
+      if (!oldest || m.created_at < oldest) oldest = m.created_at;
+    }
+    return (t: SpaceReplyTarget) => !!t.gone || gone.has(t.id) || (!shown.has(t.id) && (whole || (!!t.at && !!oldest && t.at > oldest)));
+  }, [messages, whole]);
+  const texts = useMemo(() => pending.texts.map((r) => (r.reply && !r.reply.gone && isGone(r.reply)
+    ? { ...r, reply: { id: r.reply.id, body: '', authorLabel: '', gone: true } } : r)), [pending.texts, isGone]);
+  const { chatKey } = p;
+  useEffect(() => { spaceOutbox.forget((r) => r.cohortId === chatKey && !!r.reply && isGone(r.reply)); }, [pending.texts, isGone, chatKey]);
   const s1 = useOneToOneStream({
-    messages, texts: pending.texts, photos: pending.photos ?? [], voices: pending.voice?.rows ?? [], viewerId: viewer.id,
+    messages, texts, photos: pending.photos ?? [], voices: pending.voice?.rows ?? [], viewerId: viewer.id,
     readCursor: p.readCursor ?? null, readSettled: p.readSettled ?? true, openAt: p.openAt, list: p.list, focused, closed,
     markRead: p.markRead,
   });
@@ -126,8 +148,7 @@ function Body(p: OneToOneChatProps): React.ReactElement {
   // The message a reply answers and the row whose sheet is open, only while that message is still readable here.
   const [reply, setReplyState] = useState<SpaceReplyTarget | null>(null);
   const [heldId, setHeld] = useState<string | null>(null);
-  const gone = useCallback((id: string) => closed || messages.some((m) => m.id === id && m.deleted), [closed, messages]);
-  const replying = reply && !reply.gone && !gone(reply.id) ? reply : null;
+  const replying = reply && !closed && !isGone(reply) ? reply : null;
   const held = heldId && !closed ? messages.find((m) => m.id === heldId && !m.deleted) : undefined;
   useEffect(() => { if (reply && !replying) setReplyState(null); }, [reply, replying]);
   useEffect(() => { if (heldId && !held) setHeld(null); }, [heldId, held]);
