@@ -99,6 +99,7 @@ const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavig
 const { coachCommunityKeys } = require('../../../hooks/useCoachCommunity');
 const { forestPop: fp } = require('../../../theme/tokens');
 const { DEFAULT_SPACE_FIELD, REPLIES_FIELD } = require('../spaceSettings');
+const { featureFlagsKeys } = require('../../../hooks/useFeatureFlags');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -437,13 +438,19 @@ describe('W9: VoiceOver reads the page in the drawing\'s order, with the drawing
     expect(open.props.accessibilityRole).toBe('button');
     expect(open.props.accessibilityLabel).toBe(`Announcements, Default space, ${ONLY_YOU}`);
     expect(view.getByTestId(`coach-welcome-open-${uuid(12)}`).props.accessibilityLabel).toBe(`Everyone, Default space, ${EVERYONE}`);
-    const order = view.getAllByRole('button').map((b) => b.props.testID as string).filter((id) => /^coach-(welcome|home)-/.test(id));
-    expect(order).toEqual([
+    // B2: main's masthead Search button (CoachSearchButton) reads first, only while it draws: the app's switch and the
+    // server's community_search, read from the flags query once it settles (off in the normal run, on under All switches on).
+    await waitFor(() => expect(['success', 'error']).toContain(qc.getQueryState(featureFlagsKeys.all)?.status));
+    const flags = (qc.getQueryData(featureFlagsKeys.all) as { flags?: Record<string, unknown> } | undefined)?.flags;
+    const search = mockFlags.communitySearch === true && flags?.community_search === true;
+    const order = () => view.getAllByRole('button').map((b) => b.props.testID as string).filter((id) => /^coach-(welcome|home)-/.test(id));
+    await waitFor(() => expect(order()).toEqual([
+      ...(search ? ['coach-home-search'] : []),
       `coach-welcome-open-${uuid(11)}`, `coach-welcome-rename-${uuid(11)}`,
       `coach-welcome-open-${uuid(12)}`, `coach-welcome-rename-${uuid(12)}`,
       'coach-home-reports', 'coach-home-inbox', 'coach-home-events',
       'coach-welcome-write', 'coach-welcome-new-space',
-    ]);
+    ]));
   });
 
   it('every target is at least 44 pt tall', async () => {
