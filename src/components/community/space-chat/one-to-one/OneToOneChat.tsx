@@ -40,6 +40,8 @@ import { spaceOutbox, type PendingRow, type PendingState, type SpaceReplyTarget 
 import { discardSpacePhoto, retrySpacePhoto, type SpacePhotoRow } from '../spaceChatPhotos';
 import { live, useOneToOneStream, type OneToOneItem, type OneToOneList } from './useOneToOneStream';
 import { colors, forestPop as fp, radius, spacing, typography } from '../../../../theme/tokens';
+import api from '../../../../services/api';
+export const mutRead = () => api.get('/community/workspaces/ws/posts');
 
 export type { OneToOneList } from './useOneToOneStream';
 
@@ -209,7 +211,7 @@ export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
         createdAt={m.created_at} body={m.body} voice={m.voice_note} authorId={m.sender_user_id}
         image={m.kind === 'image' ? m.image ?? null : undefined}
         viewerUserId={viewer.id} viewerCoachId={viewer.coachId} offline={!isOnline}
-        menu={closed ? noMenu : menuOf(m)} removed={spaceRemovedLine(m, viewer.id)}
+        menu={closed ? undefined : menuOf(m)} removed={spaceRemovedLine(m, viewer.id)}
         quote={quoteOf(m.parent ?? null)} onQuote={parentId ? () => jump(parentId) : undefined}
         onHold={!closed && (answer || copy || m.sender_user_id !== viewer.id) ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
