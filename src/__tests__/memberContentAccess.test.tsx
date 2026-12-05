@@ -289,6 +289,15 @@ const REGISTRY: Surface[] = [
     proof: cacheGap('communityKeys.today', 'today', 'a pinned post by a person I just blocked stays in the cached today read until the next read') },
   { file: 'screens/community/CommunityFindScreen.tsx', kind: 'list', what: 'community search rows', how: 'server read only; searches are kept in the cache to show again',
     proof: cacheGap('communitySearchKeys', 'search', 'a saved search keeps a blocked author\'s rows in the cache and shows them again') },
+  // COACH-COMMUNITY-SEARCH-M (203-D62): the coach's Search across his community (c10), opened from the masthead.
+  { file: 'screens/community/CoachCommunitySearchScreen.tsx', kind: 'list', what: 'the coach\'s community search: spaces, people (names as the server shows the coach) and message excerpts',
+    how: 'the server (COMMUNITY-SEARCH-BE) leaves out a block either way, a ban, a departure, left spaces and deleted rows; on the phone my block from the block store drops that person\'s row and messages at once with no new read (a useBlockedUsersStore filter at render); results are never saved to the phone (meta.persist false)',
+    proof: { by: 'suite', file: 'screens/community/__tests__/CoachCommunitySearch.test.tsx', titles: [
+      'KT-2: a person I block from another screen leaves PEOPLE and MESSAGES at once, with no new read',
+    ] },
+    // A message opens its space chat (its Report); a person opens my DM with her, the coach's DM thread (its Report,
+    // REPORT_PATHS); MESSAGES only while the space chat is on.
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx', 'screens/community/coach-dm/CoachDmThreadScreen.tsx'] } },
   { file: 'components/community/VoiceNotesSection.tsx', kind: 'list', what: 'the voice notes of a space',
     how: 'server read only; removed notes draw "Removed by Coach {name}" from the server\'s removed_by',
     proof: cacheGap('voiceKeys.feedRoot', 'voice-feed', 'the cached voice feed keeps a blocked author\'s notes until the next read') },
@@ -309,6 +318,28 @@ const REGISTRY: Surface[] = [
     ] } },
   { file: 'screens/community/CoachCommunityPostDetailScreen.tsx', kind: 'list', what: 'a post and its comments, coach side', how: 'server read only',
     proof: cacheGap('coachCommunityKeys.post', 'coach-post-detail', 'the cached post detail keeps a blocked member\'s words until the next read') },
+  // COACH-COMMUNITY-ACTIVITY-M: the coach Home's Activity tab and the number on its segment. The wire and the query hook
+  // stop nothing (exports: []), so every file that reads through them is named; the tab applies the block rule.
+  ...((): Surface[] => {
+    const file = 'screens/community/__tests__/CoachActivity.test.tsx';
+    const ROWS = 'KT-2: a member I block from another screen leaves the Activity rows and the count at once, with no new read';
+    const COUNT = 'KT-2: on the Home tab too, a block drops the unread rows of that person from the number before any re-read';
+    return [
+      { file: 'api/communityActivityApi.ts', kind: 'list', what: 'the Activity wire (GET /community/me/activity: who replied, mentioned or posted where, with an excerpt)',
+        how: 'the server leaves out blocks, bans, removed and departed people and spaces I left (COMMUNITY-ACTIVITY-BE); a row this build cannot read is left out; the row stops nothing (exports: [])',
+        proof: { by: 'suite', file, titles: ['a kind this build does not know, or a row without its space or person, is not drawn; the page still shows'] }, exports: [],
+        report: { by: 'none', why: 'the wire; it draws nothing (CoachActivityTab.tsx draws its rows)' } },
+      { file: 'hooks/useCommunityActivity.ts', kind: 'list', what: 'the Activity queries (one per filter) and Mark all as read',
+        how: 'never saved to the phone (meta persist false), so a restart or another account shows nothing from before; the row stops nothing (exports: [])',
+        proof: { by: 'suite', file, titles: ['the read asks for the filter and a page size, and never saves the Activity to the phone'] }, exports: [],
+        report: { by: 'none', why: 'the Activity read hooks and Mark all as read; they draw nothing' } },
+      { file: 'screens/community/CoachActivityTab.tsx', kind: 'list', what: 'the coach\'s Activity rows (who, where, an excerpt) and the unread number on the Activity segment',
+        how: 'a person in my block store leaves the rows and the number at once (a useBlockedUsersStore filter at render), with no new read; the server leaves out the rest',
+        proof: { by: 'suite', file, titles: [ROWS, COUNT] }, exports: ['default', 'useActivityCount'],
+        // A row opens its space chat at that message, where the message has its own Report (rowRoutes K1 to K3).
+        report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx'] } },
+    ];
+  })(),
   { file: 'screens/client/CommunityScreen.tsx', kind: 'list', what: 'the wins feed (other members\' wins)', how: 'kept in screen state; no block filter',
     proof: gap('screens/client/CommunityScreen.tsx:CommunityScreen', 'block (cache after a block), ban', 'the wins feed has no block-store filter, so a person I just blocked keeps their wins on screen until the next read', { lacks: /useBlockedUsersStore|blockedIds/ }) },
   { file: 'screens/notifications/NotificationCenterScreen.tsx', kind: 'list', what: 'notification rows (titles and bodies, which can quote a message)',
@@ -398,8 +429,8 @@ const REGISTRY: Surface[] = [
         proof: { by: 'suite', file, titles: [BLOCK, BLOCK_UNHELD, READ, READ_HELD, SEND] } },
       // FIX-942 (LO-942 N2): the row claims only what SEND proves; the account binding is proven in
       // spaceChatOutbox.account.test.ts and LO938R2SameAccountLogin, the sign-out in LO942 / LS942SpaceSignOut.
-      { file: 'components/community/space-chat/spaceChatOutbox.ts', kind: 'composer', what: 'the space chat text outbox (texts queued on the phone, sent one at a time)',
-        how: 'a 403 / 404 fails the row as closed (never sent again) and tells the open space',
+      { file: 'components/community/space-chat/spaceChatOutbox.ts', kind: 'composer', what: 'the space chat text outbox (texts queued on the phone, sent one at a time; a chat key with no prefix is a space, a dm: / cc: key goes to its 1:1 chat\'s registered transport and waits until one is registered)',
+        how: 'a 403 / 404 fails the row as closed (never sent again) and tells the open space (or the 1:1 chat\'s transport)',
         proof: { by: 'suite', file, titles: [SEND] }, exports: ['spaceOutbox', 'startSpaceOutbox', 'setSpaceOutboxOnline'] },
       { file: 'components/community/space-chat/useSpaceVoiceOutbox.ts', kind: 'composer', what: 'the space chat\'s voice notes on the voice outbox (useVoiceOutbox)',
         how: 'holds only my own notes for this space and sends into this space only; the record entry is drawn only by the space chat while the space is open',
@@ -432,6 +463,30 @@ const REGISTRY: Surface[] = [
         proof: { by: 'suite', file: 'components/community/space-chat/__tests__/spaceMembersKT2.test.tsx', titles: [
           'KT-2: the people of a space are asked for only while enabled (the server let me in), and never kept on the disk',
         ] }, exports: ['useSpaceMembers', 'listSpaceMembers'] },
+      // LEAVE-MUTE-M (agent 203, b#1168): a space's left list ("{name} left"), her thread states and notification setting
+      // (lists), and her own leave, join, thread and notification choices (no member words, but the scan counts a member
+      // API's non-read methods as sends). The wire (spaceLeaveMuteApi) stops nothing, as spaceChatApi's row; the hook
+      // applies the rules and stops here.
+      ...((): Surface[] => {
+        const space = 'screens/community/__tests__/leaveMuteSpace.test.tsx';
+        const LINES = 'L10: the lines from GET .../left sit between messages by time, in range only; a block takes the line of that person at once; a rejoin keeps it';
+        const CLOSED = 'L8: a left space the server now refuses (404 on the read): the closed band, not the left band (closed beats left)';
+        const SECOND = 'L15: sign out and in as another member: no notification setting, left list or left space of the first account is shown';
+        const REFUSED = 'L6: a leave refused (%s) says so and leaves the space as it was';
+        const JOIN = 'L7: a left space opened from the tree: its rows, the band with LM-14 and Join again where the box was, no box and no bell; Join again posts once and the box comes back after the answer';
+        const API_HOW = { list: 'the server leaves blocked (both ways), banned and gone people out of GET .../left and answers 404 to a space she cannot read',
+          composer: 'her own choices only (leave, join, a thread\'s state, her notification setting), no member words; the server answers 404 to a space she cannot read and 409 to a leave it does not allow' };
+        const HOOK_HOW = { list: 'read only while the server lets her read the space (admitted; a 403 / 404 closes it and draws no line); my block (useSpaceChat dropAuthor) takes the line of that person at once; the lines draw only between loaded messages; kept in memory only (meta persist: false) under keys holding her user id, so a sign-out or another account shows none',
+          composer: 'offered only where the server lets her read the space and allows it (no Leave in Announcements or her coach\'s space, no box or thread rows in a left or closed space); every choice waits for the server, a refusal (404, 409, offline) changes nothing and says so' };
+        return (['list', 'composer'] as const).flatMap((kind): Surface[] => [
+          { file: 'components/community/space-chat/spaceLeaveMuteApi.ts', kind, what: 'the leave and mute wire (who left a space, her thread states and notification setting; leave, join, mute)',
+            how: `${API_HOW[kind]}; the row stops nothing (exports: []), so every caller is named`,
+            proof: { by: 'suite', file: space, titles: kind === 'list' ? [LINES, CLOSED] : [REFUSED, CLOSED] }, exports: [] },
+          { file: 'components/community/space-chat/useSpaceLeaveMute.ts', kind, what: 'one space\'s "{name} left" lines, thread states and notification setting, and her choices about them, for the space chat',
+            how: HOOK_HOW[kind],
+            proof: { by: 'suite', file: space, titles: kind === 'list' ? [LINES, CLOSED, SECOND] : [REFUSED, JOIN, CLOSED] }, exports: ['useSpaceLeaveMute'] },
+        ]);
+      })(),
       // Part 4: the screen. Its box and mic are the parts above (SpaceChatComposer, SpaceChatMic), drawn only once the
       // server let the viewer in: 'while the space loads there is no composer (a banned member never gets a box), and no
       // read mark' and 'Opus B3: a send refused with 403 closes the page; the text stays on the device, not sent again'
@@ -1455,6 +1510,8 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'screens/coach/client-detail/useNudgeGate.ts': NO_WORDS('reads counts only to gate the nudge'),
   'components/community/space-chat/spaceChatApi.ts': NO_WORDS('the wire; draws nothing'),
   'components/community/space-chat/spaceMembers.ts': NO_WORDS('people\'s names and roles for Space info, none of their words'),
+  'components/community/space-chat/spaceLeaveMuteApi.ts': NO_WORDS('the leave and mute wire; draws nothing'),
+  'components/community/space-chat/useSpaceLeaveMute.ts': NO_WORDS('"{name} left" lines (people\'s names) and her own thread and notification settings, none of anyone\'s words'),
   // Navigators: their parts' own.
   'navigation/CommunityNavigator.tsx': { by: 'via' },
   'navigation/CoachCommunityNavigator.tsx': { by: 'via' },

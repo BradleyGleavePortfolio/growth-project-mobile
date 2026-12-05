@@ -1,4 +1,4 @@
-# backend-main be7f52c2f5a19226bbe1ba852416b5facd1d47b5
+# backend-main 0050ccc4515d2b88826c82d67283f9885f11d36f
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -215,6 +215,7 @@ GET /api/community/events/:id
 GET /api/community/feed
 GET /api/community/leaderboard
 GET /api/community/me
+GET /api/community/me/activity
 GET /api/community/me/coach-inbox
 GET /api/community/messages/:id
 GET /api/community/moderation/flagged
@@ -501,6 +502,7 @@ PATCH /api/community/events/:id
 PATCH /api/community/messages/:id
 PATCH /api/community/moderation/items/:id
 PATCH /api/community/posts/:id
+PATCH /api/community/workspaces/:id/layout
 PATCH /api/habits/:id
 PATCH /api/lists/items/:id
 PATCH /api/me/foods/saved-meals/:id
@@ -641,6 +643,7 @@ POST /api/community/cohorts/:id/read
 POST /api/community/events/:id/reflect
 POST /api/community/events/:id/replay
 POST /api/community/events/:id/rsvp
+POST /api/community/me/activity/read
 POST /api/community/messages/:id/reactions
 POST /api/community/moderation/reports
 POST /api/community/posts/:id/comments
