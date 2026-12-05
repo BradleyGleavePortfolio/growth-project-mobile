@@ -6,7 +6,9 @@
  * coach. A locked row never shows a count, a "new" line or a mute mark, never opens the space and never reads it.
  * GOAL: tgp-agent-context alm/mock-locked-sections @ a86ede09, handoffs/op-almalfi/mockups/LOCKED-SECTIONS/ (s3_home,
  * s3_tap_section, s3_tap_space). The server half is LOCKED-SECTIONS-BE (b#1282; its CONTRACT, comment 7422710243: a
- * top-level `locked` array of stubs in GET /community/cohorts); the answers below are made up in that shape. Words are proposals (LSM-1..LSM-8, owner rule 137-2).
+ * top-level `locked` array of stubs in GET /community/cohorts); the answers below are made up in that shape. The drawn
+ * words LSM-1 to LSM-5, LSM-7 and LSM-8 are owner-approved as drawn (#203-E136); the spoken labels and hint wait for the
+ * owner's word pass (owner rule 137-2).
  */
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';

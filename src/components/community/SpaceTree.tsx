@@ -58,7 +58,8 @@ const firstWord = (v: unknown) => (typeof v === 'string' ? (v.trim().split(/\s+/
 /** The Direct messages section's key and title, for useSpaceTree's sections and SpaceTree's `dmsEnd`. */
 const DMS = { key: 'dms', title: 'Direct messages' };
 
-/** LOCKED-SECTIONS-M words, Style 3 as drawn (owner rule 137-2: LSM-1..LSM-8, proposals until the owner's word pass). */
+/** LOCKED-SECTIONS-M words, Style 3 as drawn: LSM-1 to LSM-5, LSM-7 and LSM-8 owner-approved as drawn (#203-E136); the
+ *  spoken hint, and the spoken labels built below, wait for the owner's word pass (owner rule 137-2). */
 export const LOCKED = {
   title: 'Locked for you', // LSM-1
   hint: 'Shows how to join',
