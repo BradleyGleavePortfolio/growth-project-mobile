@@ -54,7 +54,6 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
     retry: false,
     staleTime: 0,
     gcTime: 0,
-    meta: { persist: false },
   });
   const [join, setJoin] = useState<JoinState>({ kind: 'idle' });
   const busy = useRef(false);
