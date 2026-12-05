@@ -426,3 +426,17 @@ describe('no keyboard view of its own (rule 2: each 1:1 screen keeps its Keyboar
     expect(text).not.toMatch(/Keyboard\.addListener|keyboardWillShow|keyboardDidShow|useKeyboard/);
   });
 });
+
+// LO-1066 B1 (B-TEST, review only; agent 203, LO lens): OPERATOR RULING 7427335938 took a closed chat's hold and ••• off
+// its server rows, so nothing dead is offered there. The row's spoken Copy action is the same class: closed, it must copy
+// what it says, or not be offered at all.
+describe('LO-1066 B1 (B-TEST): a closed chat offers no Copy that does nothing', () => {
+  it("closed: a row's Copy action (VoiceOver, TalkBack) copies its text, or the row offers none", async () => {
+    const r = await draw({ closed: true });
+    const who = within(r.getByTestId('space-chat-row-m3')).getByLabelText(/body m3$/);
+    const offered = ((who.props.accessibilityActions ?? []) as Array<{ name: string }>).map((a) => a.name);
+    if (!offered.includes('copy')) return;
+    await fireEvent(who, 'accessibilityAction', { nativeEvent: { actionName: 'copy' } });
+    await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith('body m3'));
+  });
+});
