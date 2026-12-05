@@ -683,7 +683,7 @@ export default function ClientMessagesScreen(): React.ReactElement {
   const { flags } = useFeatureFlags();
   const [v2Refused, setV2Refused] = useState(false);
   const onV2Off = useCallback(() => setV2Refused(true), []);
-  const spaceRows = flags.messaging_core_v2 === true && flags.messaging_space_rows_off === false && !v2Refused;
+  const spaceRows = flags.messaging_core_v2 === true && !v2Refused;
   return spaceRows ? <CoachSpaceRows onV2Off={onV2Off} /> : <TodayClientMessagesScreen />;
 }
 
