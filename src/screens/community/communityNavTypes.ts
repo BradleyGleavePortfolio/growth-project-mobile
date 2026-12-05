@@ -23,6 +23,8 @@ export type CommunityStackParamList = {
    * memory only; join '1' is a stranger's Join carried across sign-up by the router, never by a link.
    */
   PublicSpacePreview: { token: string; join?: string };
+  /** PUBLIC-SPACE-JOIN-M: a client with no coach starts here, at the public spaces she joined (b#1271). */
+  CommunityPublicSpaces: undefined;
   /** Single community event detail (v2-3). */
   CommunityEventDetail: { eventId: string };
   /** DM inbox. */

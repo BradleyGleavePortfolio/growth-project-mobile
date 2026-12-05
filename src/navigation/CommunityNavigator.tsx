@@ -50,6 +50,7 @@ import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
 import type { CommunityStackParamList } from '../screens/community/communityNavTypes';
 import { CoachOnlyGate, COMMUNITY_LOCK_BODY, COMMUNITY_LOCK_TITLE } from '../components/coachless/JoinCoachState';
+import { useCoachlessClient } from '../hooks/useCoachlessClient';
 import PublicSpacePreviewScreen from '../screens/community/PublicSpacePreviewScreen';
 import { CoachlessSpacesScreen, useCoachlessPublicSpaces } from '../components/community/public/CoachlessPublicSpaces';
 
@@ -62,22 +63,32 @@ const CommunityStack = createNativeStackNavigator<CommunityStackParamList>();
  * instead (a community belongs to a coach), before any terms or feed.
  */
 export default function CommunityNavigator({ route }: { route?: { params?: unknown } }): React.ReactElement {
-  // PUBLIC-SPACE-JOIN-M: a client with no coach reaches a public space's preview and the public spaces she joined (her
-  // only spaces, b#1271), still behind the terms; with neither, the coach lock as before.
-  const coachless = useCoachlessPublicSpaces(route?.params);
-  if (coachless) {
-    return (
-      <CommunityTermsGate>
-        <CommunityNavigatorStack coachless />
-      </CommunityTermsGate>
-    );
-  }
+  // PUBLIC-SPACE-JOIN-M: only a client with no coach can have public spaces for her Community (b#1271); a client with a
+  // coach never mounts that read.
+  const coachless = useCoachlessClient();
+  return coachless ? <CoachlessCommunity tabParams={route?.params} /> : <CoachCommunity />;
+}
+
+function CoachCommunity(): React.ReactElement {
   return (
     <CoachOnlyGate title={COMMUNITY_LOCK_TITLE} body={COMMUNITY_LOCK_BODY} testID="community-coach-lock">
       <CommunityTermsGate>
         <CommunityNavigatorStack />
       </CommunityTermsGate>
     </CoachOnlyGate>
+  );
+}
+
+/**
+ * PUBLIC-SPACE-JOIN-M: a client with no coach reaches a public space's preview and the public spaces she joined (her
+ * only spaces), still behind the terms; with neither, the coach lock as before.
+ */
+function CoachlessCommunity({ tabParams }: { tabParams: unknown }): React.ReactElement {
+  if (!useCoachlessPublicSpaces(tabParams)) return <CoachCommunity />;
+  return (
+    <CommunityTermsGate>
+      <CommunityNavigatorStack coachless />
+    </CommunityTermsGate>
   );
 }
 
@@ -89,13 +100,12 @@ function CommunityNavigatorStack({ coachless = false }: { coachless?: boolean })
         contentStyle: { backgroundColor: colors.bone },
       }}
     >
+      {/* PUBLIC-SPACE-JOIN-M: a client with no coach starts at the public spaces she joined (the first screen is the root). */}
+      {coachless ? <CommunityStack.Screen name="CommunityPublicSpaces" component={CoachlessSpacesScreen} /> : null}
       {/* C6-M1S: the Forest Pop Community Home replaces today's shell while communityHomeV2 is on. FX-871 (Sol B1, m#871):
           communitySpaceChat selects it too, so every space opens through SpaceTree's one opener as a chat (today's shell
           shows a space inline and its Today page opens the old space page). */}
-      <CommunityStack.Screen
-        name="CommunityTab"
-        component={coachless ? CoachlessSpacesScreen : featureFlags.communityHomeV2 || featureFlags.communitySpaceChat ? CommunityHomeScreen : CommunityTabScreen}
-      />
+      <CommunityStack.Screen name="CommunityTab" component={featureFlags.communityHomeV2 || featureFlags.communitySpaceChat ? CommunityHomeScreen : CommunityTabScreen} />
       {/* PUBLIC-SPACE-JOIN-M: a public space link's preview (one per link, getId), full screen (ClientNavigator). */}
       <CommunityStack.Screen name="PublicSpacePreview" component={PublicSpacePreviewScreen} getId={({ params }) => params?.token} />
       <CommunityStack.Screen name="CommunityToday" component={CommunityTodayScreen} />
