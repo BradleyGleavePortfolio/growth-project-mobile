@@ -390,7 +390,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         onRemove={isCoachViewer ? () => chat.removeForEveryone(m.id, m.voice_note?.id) : undefined}
         removed={spaceRemovedLine(m, client?.id)} onSafety={safetyRoute ? () => navigation.navigate('CommunitySafety') : undefined}
         quote={quoteOf(m.parent ?? null)} onQuote={parentId ? () => jump(parentId) : undefined}
-        onHold={answer || copy || m.sender_user_id !== client?.id || (admitted && !left && !isReply(m) && !m.deleted) ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
+        onHold={answer || copy || m.sender_user_id !== client?.id || (admitted && !isReply(m) && !m.deleted) ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
       />
     );
