@@ -5,9 +5,10 @@
  * (one-to-one/chatTransports.ts), registered here once for every DM thread: kept on the phone per signed-in user, sent
  * one at a time, oldest first, each with its own Idempotency-Key reused on every retry and Try again (it replaces
  * useSendDm's optimistic insert, useCommunity.ts:272-315, which kept nothing). The thread's read is useDmMessages, as
- * before (communityKeys.dmMessages, so the DM list, the push, the ping and a block refresh it as they did); it is read
- * again every 10 s while the thread is in front and when the community ping refreshes community/me (useSpaceChat.ts:44,
- * :79-85); realtime is off in production, so this is how a new message arrives on an open thread.
+ * before (communityKeys.dmMessages), so the DM list, the push, a block and the community ping (onCommunityPing: a DM
+ * event or an unknown one reads it again; other known events do not, REFINE-985R3 A3) refresh it as they did; it is also
+ * read again every 10 s while the thread is in front (the space chat's refetchInterval, useSpaceChat.ts:44): realtime is
+ * off in production, so this is how a new message arrives on an open thread with no push.
  * A send refused with 403 / 404 is told to the open thread through the transport's onRefused (its status, code and
  * message), where the screen closes the thread (useConversationClosed's close) or says why (describeCommunityFailure).
  * Any other refusal the row's Not sent does not explain (not offline, not its words, not its sign-in) is said too, as the
@@ -16,7 +17,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { communityKeys, useCommunityMe, useDmMessages } from './useCommunity';
+import { communityKeys, useDmMessages } from './useCommunity';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
 import { dmChatApi } from '../api/dmChatApi';
 import { describeCommunityFailure } from '../api/communityErrors';
@@ -79,14 +80,6 @@ export function useDmChat(workspaceId: string, recipientId: string, userId: stri
     const every = setInterval(() => { void qc.invalidateQueries({ queryKey: key }); }, DM_POLL_MS);
     return () => clearInterval(every);
   }, [focused, workspaceId, recipientId, qc, key]);
-  // The community ping (realtime, or community/me read again on its 60 s floor) reads the thread again.
-  const me = useCommunityMe();
-  const lastPing = useRef(me.dataUpdatedAt);
-  useEffect(() => {
-    if (me.dataUpdatedAt === lastPing.current) return;
-    lastPing.current = me.dataUpdatedAt;
-    void qc.invalidateQueries({ queryKey: key });
-  }, [me.dataUpdatedAt, qc, key]);
 
   const chat = dmChatKey(workspaceId, recipientId);
   const isOnline = isEffectivelyOnline(useNetworkStatus());
