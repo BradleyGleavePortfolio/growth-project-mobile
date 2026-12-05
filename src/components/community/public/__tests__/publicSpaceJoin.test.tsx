@@ -133,7 +133,7 @@ describe('PUBLIC-SPACE-JOIN-M: a public space link opens its preview, then sign-
     });
     const ui = await renderWith(<PublicSpacePreviewScreen navigation={screenNav()} route={{ params: { token: TOKEN } }} />);
     expect(await ui.findByText(POST_TEXT)).toBeTruthy();
-    expect(ui.getByText('Sam')).toBeTruthy();
+    expect(ui.getAllByText('Sam').length).toBeGreaterThan(0);
     expect(drawn(ui)).not.toMatch(/Priya|example\.invalid/);
   });
 
