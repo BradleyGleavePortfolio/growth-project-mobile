@@ -779,4 +779,37 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
       name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring', 'pkg-checkin'], parent_id: SPRING,
     });
   });
+
+  // LS-1053R4 B1 (round 4): on the pick, when the list takes the section away, the screen draws once with the new place
+  // (Top level, or the section as it now is) and the section's ticks still in the picks; the clear is an update made in a
+  // passive effect, which React draws in a later task. A tap handled between the two (a touch is handled ahead of that
+  // task) is answered by the frame in between: there Create must be off, and a package ticked there must be the only tick.
+  // Inside one act scope React holds the effect's update exactly so, and the tap lands on the frame in between.
+  it.each<[string, unknown[], string, string | undefined]>([
+    ['the section deleted elsewhere, a Create tap', DELETED, 'new-space-create', undefined],
+    ['the section no longer a package section, a Create tap', NOT_PACKAGE, 'new-space-create', SPRING],
+    ['the section deleted elsewhere, a package ticked', DELETED, 'new-space-pkg-pkg-strength', undefined],
+    ['the section no longer a package section, a package ticked', NOT_PACKAGE, 'new-space-pkg-pkg-strength', SPRING],
+  ])("LS-1053R4 B1: on the pick, %s before the clear is drawn: none of the section's ticks is sent or kept", async (_case, rows, tap, parentId) => {
+    serveTicks(SEEDED, async () => ({ client_count: 36 }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    await act(async () => {
+      http['/community/cohorts'] = { cohorts: rows };
+      await qc.refetchQueries({ queryKey: coachCommunityKeys.cohorts() });
+      // React Query tells the screen on its next tick, and the screen draws the new list at once (a store update).
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      fireEvent.press(view.getByTestId(tap));
+    });
+    expect(mockPost.mock.calls.map(([, body]) => body)).toEqual([]);
+    const only = tap === 'new-space-create' ? [] : ['pkg-strength'];
+    await waitFor(() => expect(ticked(view)).toEqual(only));
+    if (only.length === 0) await press(view, 'new-space-pkg-pkg-strength');
+    await press(view, 'new-space-create');
+    expect(postBody()).toStrictEqual({
+      name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-strength'],
+      ...(parentId ? { parent_id: parentId } : {}),
+    });
+  });
 });
