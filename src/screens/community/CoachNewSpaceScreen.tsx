@@ -174,7 +174,7 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   // elsewhere, or no longer a package section): that needs no Next.
   const sectionGone = ticksFrom !== null && parentId === ticksFrom && parent?.visibility !== 'package';
   useEffect(() => {
-    if (sectionGone) { setPicks([]); setTicksFrom(null); }
+    if (sectionGone) { /* MB (LO-1053R4 mutation): the effect clears nothing */ }
   }, [sectionGone]);
   const live = packages.state === 'ready' ? packages.rows : [];
   const picked = live.filter((p) => picks.includes(p.id)).map((p) => p.id);
