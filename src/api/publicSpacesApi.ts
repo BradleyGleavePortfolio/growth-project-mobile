@@ -62,7 +62,7 @@ export const publicSpacesApi = {
  */
 export function isDeadLink(err: unknown): boolean {
   if (!(err instanceof CommunityApiError)) return false;
-  if (err.status === 404 || err.status === 400) return true;
+  if (err.status === 400) return true;
   const code = (err.cause as { response?: { data?: { code?: unknown } } } | undefined)?.response?.data?.code;
   return err.status === 403 && code === 'community.space.join_banned';
 }
