@@ -195,7 +195,7 @@ describe('N1: v1, the name and the kind', () => {
     expect(view.getByTestId('new-space-name').props.value).toHaveLength(120);
   });
 
-  it('Chat space is picked first; the two kinds are a radio group with their words; no Section card', async () => {
+  it('Chat space is picked first; the kinds are a radio group with their words; Section is the third (COACH-SPACE-LAYERS-M)', async () => {
     serve();
     const view = await openNewSpace();
     const chat = view.getByTestId('new-space-kind-chat');
@@ -205,8 +205,8 @@ describe('N1: v1, the name and the kind', () => {
     expect(chat.props.accessibilityLabel).toBe('Chat space, Everyone in the space can post.');
     expect(announce.props.accessibilityLabel).toBe('Announcement space, Only you post. Members react and reply in threads.');
     expect(announce.props.accessibilityState).toEqual({ checked: false });
-    expect(view.queryByText('Section')).toBeNull();
-    expect(view.queryByText(/levels deep/)).toBeNull();
+    expect(view.getByTestId('new-space-kind-section').props.accessibilityState).toEqual({ checked: false });
+    expect(view.getByText('Spaces can sit up to 3 levels deep.')).toBeTruthy();
     await press(view, 'new-space-kind-announcement');
     expect(view.getByTestId('new-space-kind-announcement').props.accessibilityState).toEqual({ checked: true });
     expect(mockHaptics.selection).toHaveBeenCalledTimes(1);

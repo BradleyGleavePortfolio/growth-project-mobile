@@ -39,6 +39,8 @@ export type CoachCommunityStackParamList = {
    * Registered only behind `featureFlags.communityVoiceNotes`.
    */
   CommunityVoiceNoteDetail: { voiceNoteId: string; excerpt?: string };
+  /** COACH-EDIT-LAYOUT-M: Edit layout (C6CHAT-S-V2 l1), from the Home's SPACES line; registered with the S v2 Home only. */
+  CoachCommunityEditLayout: undefined;
   /** COACH-DM-M: the coach's community DM list (behind featureFlags.communityDm). */
   CoachCommunityDmList: undefined;
   /** One client's DM thread; `name` is the roster name for a first paint (the screen reads the roster too). */

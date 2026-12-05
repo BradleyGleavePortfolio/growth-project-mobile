@@ -202,6 +202,8 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['a selected kind or visibility card in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.card, on && s.cardOn, on && schemeCard]}', 'PANEL'],
   ['a picked package row in New space', 'screens/community/CoachNewSpaceScreen.tsx', 'style={[s.pkg, on && s.cardOn, on && schemeCard]}', 'PANEL'],
   ['the card of the exercise in progress', 'screens/client/active-workout/ExerciseCard.tsx', 'borderWidth: 1,\n    ...schemeCardOutline,\n    ...schemeCard,', 'PANEL'],
+  // COACH-EDIT-LAYOUT-M: l3's visibility line on the Move sheet (C6CHAT-S-V2 drew it on sage) is a panel.
+  ['the visibility line on the Move sheet', 'screens/community/CoachMoveSheet.tsx', 'style={[s.note, schemeCard]}', 'PANEL'],
   // MERGEUP-994 (operator ruling, Almalfi): the two panels main added after this PR's base (m#986, m#989).
   ['the Since week 1 tile on an exercise\'s history', 'screens/client/workouts/exerciseHistoryStyleC.tsx', '[s.tile, schemeCard]} testID="exercise-history-since"', 'PANEL'],
   ["the client's check-in box on Roman's draft sheet", 'screens/coach/client-detail/CheckInDraftSheet.tsx', '...(light ? schemeCard : { backgroundColor: sem.bgSurface })', 'PANEL'],
@@ -314,6 +316,9 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/payments/CoachPackagesListScreen.tsx', 1, 'chip'],
   ['screens/coach/programs/ProgramAssignScreen.tsx', 3, 'avatar tile, comment'],
   ['screens/coach/programs/ProgramEditorScreen.tsx', 1, 'state tint (a day cell that holds a workout)'],
+  ['screens/community/CoachEditLayoutScreen.tsx', 3, "icon tile, skeleton (COACH-EDIT-LAYOUT-M, the Home's s01 and s03)"],
+  ['screens/community/CoachInsideSheet.tsx', 1, 'sheet grab (COACH-SPACE-LAYERS-M, the Inside picker)'],
+  ['screens/community/CoachMoveSheet.tsx', 2, 'sheet grab, comment (COACH-EDIT-LAYOUT-M, the Move sheet)'],
   ['screens/community/CoachNewSpaceScreen.tsx', 4, 'hairline on a white card (an unpicked kind, visibility or package card), icon tile, skeleton'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 5, 'chip (the Clients and Package tags), icon tile, skeleton'],
   ['screens/community/CoachActivityTab.tsx', 5, 'chip (an unpicked filter chip\'s outline), icon tile (a person\'s letter, the failed read), skeleton'],
