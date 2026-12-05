@@ -1,4 +1,4 @@
-# backend-main f47013f4407db27939feec4c6d0d204db9b3d4d2
+# backend-main 54ee46577f914f879ad199fca9bc26d05f429adb
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -215,6 +215,7 @@ GET /api/community/events/:id
 GET /api/community/feed
 GET /api/community/leaderboard
 GET /api/community/me
+GET /api/community/me/activity
 GET /api/community/me/coach-inbox
 GET /api/community/messages/:id
 GET /api/community/moderation/flagged
@@ -233,6 +234,7 @@ GET /api/community/workspaces/:id/dms
 GET /api/community/workspaces/:id/dms/:id/messages
 GET /api/community/workspaces/:id/events
 GET /api/community/workspaces/:id/moderation/queue
+GET /api/community/workspaces/:id/package-reach
 GET /api/community/workspaces/:id/posts
 GET /api/community/workspaces/:id/search
 GET /api/community/workspaces/:id/voice-notes
@@ -640,6 +642,7 @@ POST /api/community/cohorts/:id/read
 POST /api/community/events/:id/reflect
 POST /api/community/events/:id/replay
 POST /api/community/events/:id/rsvp
+POST /api/community/me/activity/read
 POST /api/community/messages/:id/reactions
 POST /api/community/moderation/reports
 POST /api/community/posts/:id/comments
