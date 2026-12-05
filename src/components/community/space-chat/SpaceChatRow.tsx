@@ -14,6 +14,10 @@
  * SC-M3 (agent 184): a reply carries its quote above its content (SpaceReplyQuote). A press and hold on a server row
  * opens the screen's sheet (Reply, Copy) and lights the row while it is open; screen readers get Reply, Copy and Go to
  * message as the row's actions, and hear the quote first in its one label.
+ * DM-PARITY-KIT-PROPS-M (owner 203-D67): for the 1:1 chats, optional `menu` (drawn in place of the SafetyMenu •••),
+ * `edited` / `pinned` (the Style B thread's "Pinned" and "Edited" by the time, spoken after the message), `card` /
+ * `drafted` (slots under the message, said after it) and `voiceKey` (what a reported voice note is kept under). A space
+ * passes none of them and draws and says exactly what it did.
  */
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, TouchableOpacity, View, type AccessibilityActionEvent } from 'react-native';
@@ -41,6 +45,17 @@ export function tileFor(authorId: string): Tile {
   for (let i = 0; i < authorId.length; i += 1) h = (h * 31 + authorId.charCodeAt(i)) | 0;
   return TILES[Math.abs(h) % TILES.length];
 }
+
+/** DM-PARITY-KIT-PROPS-M: what a 1:1 chat's `menu` is told about the row. */
+export interface SpaceRowMenu {
+  isOwn: boolean;
+  reported: boolean;
+  onReported: () => void;
+  context: { name: string; detail: string };
+  testID: string;
+}
+/** DM-PARITY-KIT-PROPS-M: a slot under the message and what it says after the message. */
+export interface SpaceRowSlot { node: React.ReactNode; spoken?: string }
 
 export interface SpaceChatRowProps {
   id: string;
@@ -70,6 +85,16 @@ export interface SpaceChatRowProps {
   /** FR-871R6 (m#887 Opus B1): Remove for everyone, for the space's coach on someone else's row (owner #174-4). */
   onRemove?: () => Promise<void>;
   onBlocked?: (userId: string) => void;
+  /** DM-PARITY-KIT-PROPS-M: a 1:1 chat's own menu, drawn in place of the SafetyMenu (a space has none: the SafetyMenu). */
+  menu?: (m: SpaceRowMenu) => React.ReactNode;
+  /** DM-PARITY-KIT-PROPS-M: the Style B thread's marks by the time ("Pinned", "Edited"), said after the message. */
+  edited?: boolean;
+  pinned?: boolean;
+  /** DM-PARITY-KIT-PROPS-M: a shared card and a drafted reply under the message, each said after it. */
+  card?: SpaceRowSlot | null;
+  drafted?: SpaceRowSlot | null;
+  /** DM-PARITY-KIT-PROPS-M: the id a reported voice note is kept under (a space's: its voice note id). */
+  voiceKey?: string;
   /** The coach removed this row (b#1165): its one line for this viewer; no content and no menu are drawn. */
   removed?: SpaceRemovedLine | null;
   /** The author's link from a removed row to Community safety (left out where that page is not on the stack). */
@@ -99,17 +124,29 @@ function MessageBody(p: SpaceChatRowProps & { folded: boolean }): React.ReactEle
   }
   const text = p.body ? <Text style={s.body} importantForAccessibility="no" accessibilityElementsHidden>{p.body}</Text> : null;
   if (p.image === undefined) return text;
-  // LS-938R2 B2: the photo at its own shape (kept between tall and wide), its caption under it.
-  const shape = p.image ? Math.min(2, Math.max(0.5, p.image.width / Math.max(1, p.image.height))) : 4 / 3;
   return (
     <>
-      <View style={[s.photo, { aspectRatio: shape }]} testID={`space-chat-photo-${p.id}`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        {p.image?.url ? (
-          <Image source={{ uri: p.image.url }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors testID={`space-chat-photo-image-${p.id}`} />
-        ) : <Ionicons name="image-outline" size={28} color={SMALL_GREY} />}
-      </View>
+      <SpacePhoto image={p.image} testID={`space-chat-photo-${p.id}`} imageTestID={`space-chat-photo-image-${p.id}`} />
       {text}
     </>
+  );
+}
+
+/**
+ * LS-938R2 B2: the photo at its own shape (kept between tall and wide); a link the server could not sign is the empty
+ * frame. Hidden from screen readers: the host says "Photo". COACH-MEAL-PHOTO-M (203-D8): shared with the coach's food
+ * review, which passes onError to re-read an expired link.
+ */
+export function SpacePhoto({ image, testID, imageTestID, onError }: {
+  image: { url: string | null; width: number; height: number } | null; testID: string; imageTestID: string; onError?: () => void;
+}): React.ReactElement {
+  const shape = image ? Math.min(2, Math.max(0.5, image.width / Math.max(1, image.height))) : 4 / 3;
+  return (
+    <View style={[s.photo, { aspectRatio: shape }]} testID={testID} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {image?.url ? (
+        <Image source={{ uri: image.url }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors testID={imageTestID} {...(onError ? { onError } : {})} />
+      ) : <Ionicons name="image-outline" size={28} color={SMALL_GREY} />}
+    </View>
   );
 }
 
@@ -130,10 +167,12 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   // done for this viewer (per account, across restarts: the voice unit's store, which keeps ids only). A reported
   // voice note folds (B-06b); a reported text keeps its place (a text fold needs words from the owner).
   const reportedIds = useReportedVoiceNotes();
-  const reportId = p.voice ? p.voice.id : p.id;
+  const reportId = p.voice ? p.voiceKey ?? p.voice.id : p.id;
   const reported = reportedIds.has(reportId);
   const said = p.removed ? p.removed.text : p.image !== undefined ? [PHOTO_WORD, p.body].filter(Boolean).join('. ') : p.body;
-  const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${said ? `. ${said}` : ''}`;
+  const slots = p.removed ? '' : [p.card?.spoken, p.drafted?.spoken].filter(Boolean).map((x) => `. ${x}`).join('');
+  const marks = `${p.edited ? ' Edited.' : ''}${p.pinned ? ' Pinned.' : ''}`;
+  const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${said ? `. ${said}` : ''}${slots}${marks ? `.${marks}` : ''}`;
   // A row on the phone, a removed one or a voice note folded for its reporter has nothing to answer or copy.
   const open = !local && !p.removed && !(p.voice && reported);
   const acts = open ? { reply: p.onReply, copy: p.onCopy, quote: p.onQuote } : {};
@@ -143,6 +182,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   const hold = open && p.onHold ? () => { void HapticService.mediumImpact(); p.onHold?.(); } : undefined;
   const Root = hold ? Pressable : View;
   const noun = p.voice ? 'voice note' : 'message';
+  const context = { name: p.name, detail: p.voice ? `voice note · ${formatDuration(p.voice.duration_ms)}` : p.image !== undefined ? photoLine(p.body) : (p.body ?? '') };
   const confirmDiscard = () => Alert.alert(`Delete this ${noun}?`, undefined, [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Delete', style: 'destructive', onPress: p.onDiscard },
@@ -161,6 +201,8 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
           onAccessibilityAction={act} onLayout={(e) => setWrapped(e.nativeEvent.layout.height > 24)}>
           <Text style={s.name}>{p.name}</Text>
           {p.isCoach ? <Text style={s.mark}>Coach</Text> : null}
+          {p.pinned ? <Text style={s.time}>Pinned</Text> : null}
+          {p.edited ? <Text style={s.time}>Edited</Text> : null}
           {shown === 'waiting' && !p.voice ? (
             // The voice card's marks to the point (SpaceVoiceNote.tsx s.played, s.wifiOff, s.strike), hidden: the label says them.
             <View style={s.waiting} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID={`space-chat-waiting-${p.id}`}>
@@ -183,7 +225,9 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
           <TouchableOpacity onPress={confirmDiscard} accessibilityRole="button" accessibilityLabel={`Delete this ${noun}`} hitSlop={8} style={s.more} testID={`space-chat-local-menu-${p.id}`}>
             <Ionicons name="ellipsis-horizontal" size={18} color={SMALL_GREY} />
           </TouchableOpacity>
-        ) : p.removed ? null : (
+        ) : p.removed ? null : p.menu ? (
+          p.menu({ isOwn, reported, onReported: () => markVoiceNoteReported(reportId), context, testID: `space-chat-menu-${p.id}` })
+        ) : (
           <SafetyMenu
             targetType="message"
             targetId={p.id}
@@ -192,7 +236,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
             viewerUserId={p.viewerUserId}
             viewerCoachId={p.isCoach && !isOwn ? p.authorId : p.viewerCoachId}
             contentNoun={p.voice ? 'voice note' : 'message'}
-            context={{ name: p.name, detail: p.voice ? `voice note · ${formatDuration(p.voice.duration_ms)}` : p.image !== undefined ? photoLine(p.body) : (p.body ?? '') }}
+            context={context}
             reported={reported}
             onReported={() => markVoiceNoteReported(reportId)}
             onDelete={isOwn ? p.onDelete : undefined}
@@ -210,6 +254,8 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
         <View style={[s.content, p.voice ? s.voiceCard : wrapped ? s.untucked : null]} testID={`space-chat-content-${p.id}`}>
           {p.quote ? <SpaceReplyQuote id={p.id} quote={p.quote} onPress={p.onQuote} /> : null}
           <MessageBody {...p} folded={reported && !local} />
+          {p.card?.node ?? null}
+          {p.drafted?.node ?? null}
           {p.state === 'failed' && p.rejected ? (
             <Text style={s.reason} testID={`space-chat-rejected-${p.id}`}>{REJECTED_WORDS.message}</Text>
           ) : null}
