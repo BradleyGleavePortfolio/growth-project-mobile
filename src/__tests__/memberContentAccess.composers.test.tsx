@@ -218,9 +218,10 @@ const DM_STATES: Host['states'] = {
 
 const HOSTS: Host[] = [
   {
-    file: 'screens/community/CommunityDmThreadScreen.tsx', label: 'community DM',
+    // DM-PARITY-DM-M: the composer is useDmChat (the 1:1 body's box); its host, the DM thread, is what is drawn.
+    file: 'hooks/useDmChat.ts', label: 'community DM',
     draw: () => { mockParams.current = { recipientId: THEM, participantLabel: 'Jordan Lee' }; return <CommunityDmThreadScreen />; },
-    controls: ['community-dmthread-composer-field', 'community-dmthread-composer-send'], closedMarks: ['community-dmthread-closed'],
+    controls: ['space-chat-composer-field', 'space-chat-composer-send'], closedMarks: ['community-dmthread-closed'],
     access: () => [mockWire.listDmMessages], pendingCloses: 'they blocked me',
     states: DM_STATES,
     notApplicable: { 'a coach removed the post': NOT_A_POST_NA },

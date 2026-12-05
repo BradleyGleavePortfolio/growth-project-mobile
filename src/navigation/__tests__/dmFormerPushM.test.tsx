@@ -312,7 +312,7 @@ describe('a. S1 by each way in: his thread on the locked page, the tab spent, Ba
       await waitFor(() => expect(threadOpen(view)).toBe(true));
       expect(focusedTab(ref)).toBe('CommunityTab');
       expect(spent(ref)).toBe(true);
-      await waitFor(() => expect(view.getByText('Same time next Saturday?')).toBeTruthy());
+      await waitFor(() => expect(view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
       if (visited) await androidBack();
       else await fireEvent.press(view.getByTestId('former-thread-back'));
       expect(onPage(view)).toBe(true);
@@ -346,12 +346,12 @@ describe('a. S1 by each way in: his thread on the locked page, the tab spent, Ba
 });
 
 describe('b. the same as her press on his card', () => {
-  const seen = (ref: Ref, view: View) => ({ tab: focusedTab(ref), spent: spent(ref), stack: stackOf(ref), thread: threadOpen(view), page: onPage(view), text: view.queryByText('Same time next Saturday?') !== null });
+  const seen = (ref: Ref, view: View) => ({ tab: focusedTab(ref), spent: spent(ref), stack: stackOf(ref), thread: threadOpen(view), page: onPage(view), text: view.queryByText('Same time next Saturday?', { includeHiddenElements: true }) !== null });
   it('after the notification, the screen and the tab equal those after pressing his card on a fresh mount', async () => {
     const first = await launch();
     await lockScreenTap();
     await waitFor(() => expect(threadOpen(first.view)).toBe(true));
-    await waitFor(() => expect(first.view.getByText('Same time next Saturday?')).toBeTruthy());
+    await waitFor(() => expect(first.view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
     const byTap = seen(first.ref, first.view);
     await first.view.unmount();
     push.__resetPushTapRouterForTests();
@@ -359,7 +359,7 @@ describe('b. the same as her press on his card', () => {
     const second = await launch();
     await openTab(second.ref, 'CommunityTab');
     await fireEvent.press(await waitFor(() => second.view.getByTestId('community-coach-lock-former')));
-    await waitFor(() => expect(second.view.getByText('Same time next Saturday?')).toBeTruthy());
+    await waitFor(() => expect(second.view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
     expect(seen(second.ref, second.view)).toEqual(byTap);
     expect(byTap).toEqual({ tab: 'CommunityTab', spent: true, stack: undefined, thread: true, page: false, text: true });
   });
@@ -485,7 +485,7 @@ describe('g. S7: no saved terms agreement on this phone', () => {
     await lockScreenTap();
     await waitFor(() => expect(view.getByTestId('community-terms-gate')).toBeTruthy());
     expect(spent(ref)).toBe(true);
-    expect(view.queryByText('Same time next Saturday?')).toBeNull();
+    expect(view.queryByText('Same time next Saturday?', { includeHiddenElements: true })).toBeNull();
     await fireEvent.press(view.getByTestId('community-terms-back'));
     expect(hasCard(view)).toBe(true);
     await fireEvent.press(view.getByTestId('community-coach-lock-former'));
@@ -507,7 +507,7 @@ describe('h. S8, S9 and S10', () => {
   it('S8: his thread open and his next notification: the same thread, one copy, nothing re-mounted', async () => {
     const { ref, view } = await launch();
     await lockScreenTap();
-    await waitFor(() => expect(view.getByText('Same time next Saturday?')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
     const reads = mockGet.mock.calls.filter((c) => c[0] === mayaMsgs).length;
     const masthead = view.getByTestId('former-thread-masthead');
     await lockScreenTap();
@@ -526,7 +526,7 @@ describe('h. S8, S9 and S10', () => {
     await waitFor(() => expect(spent(ref)).toBe(true));
     await settle();
     expect(threadOpen(view)).toBe(true);
-    expect(view.getByText('Same time next Saturday?')).toBeTruthy();
+    expect(view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it.each([
@@ -652,7 +652,7 @@ describe('k. S13 to S17 with a coach (unchanged; R4): his thread over the tab\'s
     serve({ '/community/me': COACHED_ME(), [`/community/workspaces/${WS}/dms/${LEE}/messages`]: { messages: [msg(910, LEE, CLIENT, 'See you Monday.')] } });
     const { ref, view } = await launch();
     await lockScreenTap(LEE);
-    await waitFor(() => expect(view.getByText('See you Monday.')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('See you Monday.', { includeHiddenElements: true })).toBeTruthy());
     expect(stackOf(ref)).toEqual(['CommunityTab', 'CommunityDmThread']);
     expect(threadOpen(view)).toBe(false);
   });
@@ -676,7 +676,7 @@ describe('k. S13 to S17 with a coach (unchanged; R4): his thread over the tab\'s
     await settle();
     const { ref, view } = await launch();
     await waitFor(() => expect(threadOpen(view)).toBe(true));
-    await waitFor(() => expect(view.getByTestId('community-dmthread-composer')).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId('space-chat-composer')).toBeTruthy());
     expect(stackOf(ref)).toEqual(['CommunityTab', 'CommunityDmThread']);
   });
 

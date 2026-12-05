@@ -141,7 +141,7 @@ it('LO-985R2 B1: a reply that reaches the phone only as the realtime ping (no pu
     </QueryClientProvider>,
   );
   try {
-    await waitFor(() => expect(view.getByTestId(`dm-message-${FIRST.id}`)).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId(`space-chat-row-${FIRST.id}`)).toBeTruthy());
     expect(mockPings.size).toBeGreaterThan(0);
     const meReads = mockGet.mock.calls.filter((c) => String(c[0]).split('?')[0] === ME_URL).length;
 
@@ -151,7 +151,7 @@ it('LO-985R2 B1: a reply that reaches the phone only as the realtime ping (no pu
     // The ping reached the app (its re-read of /community/me went out) ...
     await waitFor(() => expect(mockGet.mock.calls.filter((c) => String(c[0]).split('?')[0] === ME_URL).length).toBeGreaterThan(meReads));
     // ... and the reply is drawn in the thread she has open.
-    await waitFor(() => expect(view.queryByTestId(`dm-message-${REPLY.id}`)).not.toBeNull(), { timeout: 12_000 });
+    await waitFor(() => expect(view.queryByTestId(`space-chat-row-${REPLY.id}`)).not.toBeNull(), { timeout: 12_000 });
   } finally {
     await view.unmount();
   }

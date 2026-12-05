@@ -99,6 +99,7 @@ jest.mock('../../../hooks/useCommunity', () => ({
   usePostComments: () => mockHooks.comments,
   useDmThreads: () => mockHooks.dmThreads,
   useDmMessages: () => mockHooks.dmMessages,
+  communityKeys: jest.requireActual('../../../hooks/useCommunity').communityKeys, // DM-PARITY-DM-M: the thread's re-read
   useCommunityBadge: () => mockHooks.badge,
   useCreatePost: () => ({ mutate: mockMutate, isPending: false }),
   useAddComment: () => ({ mutateAsync: mockMutate, isPending: false }),
@@ -123,7 +124,11 @@ import CommunitySpaceScreen from '../CommunitySpaceScreen';
 import CommunityThreadScreen from '../CommunityThreadScreen';
 import CommunityDmListScreen from '../CommunityDmListScreen';
 import CommunityDmThreadScreen from '../CommunityDmThreadScreen';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CommunityComposerScreen from '../CommunityComposerScreen';
+
+// DM-PARITY-DM-M: the DM thread's 1:1 body keeps its rows on the outbox and reads again through the query client.
+const withQuery = (el: React.ReactElement) => <QueryClientProvider client={new QueryClient()}>{el}</QueryClientProvider>;
 
 beforeEach(() => {
   mockNavigate.mockReset();
@@ -173,7 +178,7 @@ describe('Community screens — render', () => {
 
   it('CommunityDmThreadScreen renders', async () => {
     mockRouteParams.current = { recipientId: 'coach-1', participantLabel: 'Coach' };
-    const { getByTestId } = await render(<CommunityDmThreadScreen />);
+    const { getByTestId } = await render(withQuery(<CommunityDmThreadScreen />));
     expect(getByTestId('community-dmthread-screen')).toBeTruthy();
   });
 
@@ -224,7 +229,7 @@ describe('Community empty states — Roman copy + primary action (NOT spinner)',
 
   it('DM thread empty renders an empty state with a primary action', async () => {
     mockRouteParams.current = { recipientId: 'coach-1' };
-    const { getByTestId } = await render(<CommunityDmThreadScreen />);
+    const { getByTestId } = await render(withQuery(<CommunityDmThreadScreen />));
     expect(getByTestId('community-dmthread-empty')).toBeTruthy();
     expect(getByTestId('community-dmthread-empty-action')).toBeTruthy();
   });

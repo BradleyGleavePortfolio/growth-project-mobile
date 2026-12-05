@@ -7,6 +7,7 @@ import React from 'react';
 import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockDisk = new Map<string, string>();
 jest.mock('../../../storage/mmkv', () => ({
@@ -34,6 +35,32 @@ jest.mock('expo-status-bar', () => ({ StatusBar: ({ style }: { style: string }) 
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me-1', firstName: 'Dana', coach_id: 'coach-7' }) }));
 const mockSendAsync = jest.fn();
 const mockSendMutate = jest.fn();
+// DM-PARITY-DM-M: the thread's texts go through the space chat outbox (the dm: transport) to dmChatApi.send's POST, as
+// the account that queued them; mockSendAsync stands in for that POST (its words and key), the read stays useDmMessages.
+jest.mock('../../../services/api', () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(async () => ({ data: {} })),
+    post: (_url: string, body: { body: string }, cfg: { headers: Record<string, string> }) =>
+      mockSendAsync({ body: body.body, idempotencyKey: cfg.headers['Idempotency-Key'] }),
+  },
+}));
+jest.mock('../../../services/accountBinding', () => ({
+  ...jest.requireActual('../../../services/accountBinding'),
+  captureAccountBinding: jest.fn(async () => ({ subject: 'client', epoch: 1 })),
+  bindingIsCurrent: jest.fn(() => true),
+  isAccountChangedError: jest.fn(() => false),
+  boundRequestSignal: jest.fn(() => ({ signal: undefined, done: () => undefined })),
+}));
+jest.mock('../../../services/sessionFence', () => ({
+  ...jest.requireActual('../../../services/sessionFence'),
+  sessionGeneration: () => 1,
+  sessionWritesSettled: async () => undefined,
+}));
+jest.mock('../../../hooks/useNetworkStatus', () => ({
+  useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }),
+  isEffectivelyOnline: jest.requireActual('../../../hooks/useNetworkStatus').isEffectivelyOnline,
+}));
 const mockPostMutate = jest.fn();
 let mockReadError: unknown = null;
 let mockMessages: unknown[] = [];
@@ -45,6 +72,7 @@ let mockCoachName: { name: string | null; settled: boolean } = { name: 'Sam Rive
 const mockCoachNameFor = jest.fn();
 jest.mock('../../../hooks/useCommunity', () => ({
   useCommunityMe: () => ({ data: mockMe, isLoading: false, isError: false, isSuccess: true }),
+  communityKeys: jest.requireActual('../../../hooks/useCommunity').communityKeys, // DM-PARITY-DM-M: the thread's re-read
   useDmMessages: (ws: string, to: string) => {
     mockDmTo(to);
     return mockReadPending || !ws // no space: the real query is disabled, so it is pending
@@ -74,11 +102,15 @@ const axiosErr = (status: number, data: Record<string, unknown>) => ({ isAxiosEr
 const BLOCKED_BY_YOU = axiosErr(403, { error: 'forbidden', code: 'community.dm.blocked_by_you', message: 'You blocked this member.' });
 const NOT_FOUND = axiosErr(404, { error: 'not_found', code: 'community.dm.not_found', message: 'This conversation is not available.' });
 const BLOCKED_BY_THEM = axiosErr(403, { error: 'forbidden', code: 'community.dm.blocked_by_them' });
-const FIELD = 'community-dmthread-composer-field';
+const FIELD = 'space-chat-composer-field';
 const block = (id: string) => useBlockedUsersStore.setState({ blocked: [{ id, displayName: 'Jordan', blockedAt: '2026-10-22T00:00:00Z' }] });
 
+let qc = new QueryClient();
+/** DM-PARITY-DM-M: the 1:1 body reads again and keeps its rows through the query client. */
+const withQuery = (el: React.ReactElement) => <QueryClientProvider client={qc}>{el}</QueryClientProvider>;
 let alertSpy: jest.SpyInstance;
 beforeEach(async () => {
+  qc = new QueryClient();
   mockReadError = null;
   mockMessages = [];
   mockReadPending = false;
@@ -99,7 +131,7 @@ afterEach(() => jest.restoreAllMocks());
 describe('community DM', () => {
   const open = () => {
     mockParams.current = { recipientId: 'member-2', participantLabel: 'Jordan Lee' };
-    return render(<CommunityDmThreadScreen />);
+    return render(withQuery(<CommunityDmThreadScreen />));
   };
 
   it('FR-872 (Opus C2): a DM read that is out or failed says so, with Try again on a failure; no box either way', async () => {
@@ -119,7 +151,7 @@ describe('community DM', () => {
     mockParams.current = { recipientId: 'member-2', participantLabel: 'Jordan Lee' };
     const phone = (dm: boolean) => (
       <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>
-        {dm ? <CommunityDmThreadScreen /> : null}
+        {dm ? withQuery(<CommunityDmThreadScreen />) : null}
         <StatusBarBand />
       </SafeAreaInsetsContext.Provider>
     );
@@ -173,11 +205,11 @@ describe('community DM', () => {
     mockReadError = BLOCKED_BY_THEM;
     mockParams.current = { recipientId: 'coach-7' };
     // COACH-DM-CLIENT-M: the header now says my coach's name, so BAM-2b does too; not known, both still say "Coach".
-    expect((await render(<CommunityDmThreadScreen />)).getByText('Sam Rivera has blocked you')).toBeTruthy();
+    expect((await render(withQuery(<CommunityDmThreadScreen />))).getByText('Sam Rivera has blocked you')).toBeTruthy();
     mockCoachName = { name: null, settled: true };
-    expect((await render(<CommunityDmThreadScreen />)).getByText('Coach has blocked you')).toBeTruthy();
+    expect((await render(withQuery(<CommunityDmThreadScreen />))).getByText('Coach has blocked you')).toBeTruthy();
     mockParams.current = { recipientId: 'member-2' };
-    const view = await render(<CommunityDmThreadScreen />);
+    const view = await render(withQuery(<CommunityDmThreadScreen />));
     expect(view.getByText('This conversation is closed')).toBeTruthy();
     expect(view.queryByText(/has blocked you/)).toBeNull();
   });
@@ -189,7 +221,7 @@ describe('community DM', () => {
     const view = await open();
     expect(announce).not.toHaveBeenCalled();
     await fireEvent.changeText(view.getByTestId(FIELD), 'Hi');
-    await act(async () => { fireEvent.press(view.getByTestId('community-dmthread-composer-send')); });
+    await act(async () => { fireEvent.press(view.getByTestId('space-chat-composer-send')); });
     await waitFor(() => expect(view.getByTestId('community-dmthread-closed')).toBeTruthy());
     expect(announce).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith(view.getByTestId('community-dmthread-closed').props.accessibilityLabel);
@@ -199,7 +231,7 @@ describe('community DM', () => {
     mockSendAsync.mockRejectedValueOnce(BLOCKED_BY_YOU);
     const view = await open();
     await fireEvent.changeText(view.getByTestId(FIELD), 'Hey, are you coming');
-    await act(async () => { fireEvent.press(view.getByTestId('community-dmthread-composer-send')); });
+    await act(async () => { fireEvent.press(view.getByTestId('space-chat-composer-send')); });
     await waitFor(() => expect(view.getByTestId('community-dmthread-closed')).toBeTruthy());
     expect(view.queryByTestId(FIELD)).toBeNull();
     expect(alertSpy).not.toHaveBeenCalled();
@@ -225,7 +257,7 @@ describe('community DM', () => {
     mockSendAsync.mockRejectedValueOnce(new Error('Network Error'));
     const view = await open();
     await fireEvent.changeText(view.getByTestId(FIELD), 'Hi');
-    await act(async () => { fireEvent.press(view.getByTestId('community-dmthread-composer-send')); });
+    await act(async () => { fireEvent.press(view.getByTestId('space-chat-composer-send')); });
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
     expect(view.getByTestId(FIELD)).toBeTruthy();
     expect(view.queryByTestId('community-dmthread-closed')).toBeNull();

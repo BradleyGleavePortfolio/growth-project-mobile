@@ -93,7 +93,7 @@ const MEMBER = uuid(30);
 const NOW = Date.now();
 const COACH_URL = '/v1/clients/me/coach';
 const msgsUrl = (other: string) => `/community/workspaces/${WS}/dms/${other}/messages`;
-const FIELD = 'community-dmthread-composer-field';
+const FIELD = 'space-chat-composer-field';
 const ME = {
   feature_flag_state: 'enabled', workspace_id: WS,
   membership: { id: uuid(40), role: 'client', notify_level: 'live', dm_enabled_effective: true, last_read_message_at: null, joined_at: new Date(NOW - 86_400_000).toISOString() },
@@ -163,7 +163,7 @@ describe('REFINE-985: the bar (05b .mast :20, .mt :22, .mtt :23, .mts :24; c08 .
 
     serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(MEMBER)]: { messages: [msg(905, MEMBER, CLIENT, 'Nice run')] } });
     const member = await open({ recipientId: MEMBER });
-    await waitFor(() => expect(member.getByText('Nice run')).toBeTruthy());
+    await waitFor(() => expect(member.getByText('Nice run', { includeHiddenElements: true })).toBeTruthy());
     expect(member.queryByText('Your coach')).toBeNull();
     expect(member.queryByTestId('community-dmthread-header-tile', { includeHiddenElements: true })).toBeNull();
   });
@@ -182,20 +182,20 @@ describe('REFINE-985: the messages (c08 bubbles; 05b .mx :41, "More actions" :13
   it('h, j: bubbles in c08\'s numbers (the text stays 15/21: 05b .mx is 15/21.75, under 1 pt)', async () => {
     serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(COACH)]: { messages: NAMED } });
     const view = await open({ recipientId: COACH });
-    await waitFor(() => expect(view.getByText('Keep Friday easy.')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Keep Friday easy.', { includeHiddenElements: true })).toBeTruthy());
     const theirs = view.getByTestId(`bubble-dm-message-${uuid(901)}`);
     const mine = view.getByTestId(`bubble-dm-message-${uuid(900)}`);
     expect(css(theirs)).toMatchObject({ maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderBottomLeftRadius: 6, borderWidth: 1, backgroundColor: '#FFFFFF', borderColor: fp.sageLine });
     expect(css(mine)).toMatchObject({ maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderBottomRightRadius: 6, borderWidth: 0, backgroundColor: fp.forest });
-    expect(css(within(theirs).getByText('Keep Friday easy.'))).toMatchObject({ fontSize: 15, lineHeight: 21 });
+    expect(css(within(theirs).getByText('Keep Friday easy.', { includeHiddenElements: true }))).toMatchObject({ fontSize: 15, lineHeight: 21 });
   });
 
   it('k: each message\'s Report mark sits at its top, 05b\'s #5A5A56 at 22 pt', async () => {
     serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(COACH)]: { messages: NAMED } });
     const view = await open({ recipientId: COACH });
-    await waitFor(() => expect(mockMenus[`dm-message-safety-${uuid(901)}`]).toBeTruthy());
-    expect(mockMenus[`dm-message-safety-${uuid(901)}`]).toMatchObject({ triggerColor: fp.n700, triggerSize: 22 });
-    let row = view.getByTestId(`dm-message-safety-${uuid(901)}`).parent;
+    await waitFor(() => expect(mockMenus[`space-chat-menu-${uuid(901)}`]).toBeTruthy());
+    expect(mockMenus[`space-chat-menu-${uuid(901)}`]).toMatchObject({ triggerColor: fp.n700, triggerSize: 22 });
+    let row = view.getByTestId(`space-chat-menu-${uuid(901)}`).parent;
     while (row && !(typeof row.type === 'string' && css(row).flexDirection === 'row')) row = row.parent;
     expect(row && css(row).alignItems).toBe('flex-start');
   });
@@ -206,11 +206,11 @@ describe('REFINE-985: the dock (05b .comp :47, .field :48; Send in c08\'s colour
     serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(COACH)]: { messages: NAMED } });
     const view = await open({ recipientId: COACH });
     await waitFor(() => expect(view.getByTestId(FIELD)).toBeTruthy());
-    expect(css(view.getByTestId('community-dmthread-composer'))).toMatchObject({ backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E2E6E1', paddingTop: 8, paddingBottom: 8, paddingHorizontal: 10, gap: 6, alignItems: 'center' });
+    expect(css(view.getByTestId('space-chat-composer'))).toMatchObject({ backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E2E6E1', paddingTop: 8, paddingBottom: 8, paddingHorizontal: 10, gap: 6, alignItems: 'center' });
     const field = view.getByTestId(FIELD);
     expect(css(field)).toMatchObject({ minHeight: 44, borderRadius: 22, borderWidth: 1, borderColor: '#C9D0CA', paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 15, lineHeight: 19.5, backgroundColor: '#FFFFFF' });
     expect(field.props.placeholderTextColor).toBe(fp.n700);
-    const send = () => view.getByTestId('community-dmthread-composer-send');
+    const send = () => view.getByTestId('space-chat-composer-send');
     expect(css(send())).toMatchObject({ width: 44, height: 44, borderRadius: 22, backgroundColor: fp.sage });
     expect(send().props.accessibilityState).toMatchObject({ disabled: true });
     expect(css(within(send()).getByTestId('icon-arrow-up'))).toMatchObject({ color: fp.brand400, fontSize: 20 });

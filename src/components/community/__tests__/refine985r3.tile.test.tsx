@@ -138,7 +138,7 @@ afterEach(() => queryClient.clear());
 
 const open = async () => {
   const view = await render(<QueryClientProvider client={queryClient}><CommunityDmThreadScreen /></QueryClientProvider>);
-  await waitFor(() => expect(view.getByTestId(`dm-message-${uuid(900)}`)).toBeTruthy());
+  await waitFor(() => expect(view.getByTestId(`space-chat-row-${uuid(900)}`)).toBeTruthy());
   return view;
 };
 

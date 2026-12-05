@@ -30,6 +30,24 @@ jest.mock('../services/api', () => ({
   __esModule: true,
   default: { post: (...a: unknown[]) => mockPost(...a), get: (...a: unknown[]) => mockGet(...a) },
 }));
+// DM-PARITY-DM-M: the DM thread's texts go through the space chat outbox, which sends only as the signed-in account
+// that queued them: a stand-in sign-in, and the phone online.
+jest.mock('../services/accountBinding', () => ({
+  ...jest.requireActual('../services/accountBinding'),
+  captureAccountBinding: jest.fn(async () => ({ subject: 'client', epoch: 1 })),
+  bindingIsCurrent: jest.fn(() => true),
+  isAccountChangedError: jest.fn(() => false),
+  boundRequestSignal: jest.fn(() => ({ signal: undefined, done: () => undefined })),
+}));
+jest.mock('../services/sessionFence', () => ({
+  ...jest.requireActual('../services/sessionFence'),
+  sessionGeneration: () => 1,
+  sessionWritesSettled: async () => undefined,
+}));
+jest.mock('../hooks/useNetworkStatus', () => ({
+  ...jest.requireActual('../hooks/useNetworkStatus'),
+  useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }),
+}));
 jest.mock('../services/secureStorage', () => ({ secureStorage: { getItem: jest.fn(async () => 'test-token') } }));
 jest.mock('../utils/logger', () => ({ logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn(), debug: jest.fn() } }));
 jest.mock('../services/sentry', () => ({ captureError: jest.fn(), setSentryUser: jest.fn() }));
@@ -70,6 +88,7 @@ const { logger } = require('../utils/logger');
 const sentry = require('../services/sentry');
 const analytics = require('../lib/analytics');
 const CommunityDmThreadScreen = require('../screens/community/CommunityDmThreadScreen').default;
+const { REJECTED_WORDS } = require('../components/community/space-chat/spaceChatOutbox');
 const CommunityComposerScreen = require('../screens/community/CommunityComposerScreen').default;
 const CommunityThreadScreen = require('../screens/community/CommunityThreadScreen').default;
 const CommunityChallengeDetailScreen = require('../screens/community/CommunityChallengeDetailScreen').default;
@@ -147,6 +166,10 @@ type Row = {
   ended: (v: View) => Promise<void>;
   /** The box still holds the words after a refusal (the draft is kept). */
   kept: (v: View, words: string) => void;
+  /** DM-PARITY-DM-M: a place on the space chat's outbox says the space chat's refusal words (default: the server's). */
+  refused?: string;
+  /** DM-PARITY-DM-M: a place on the space chat's outbox sends a text that got no answer again by Try again (its row). */
+  again?: (v: View) => Promise<void>;
 };
 
 const fieldValue = (v: View, testID: string) => v.getByTestId(testID).props.value as string;
@@ -224,11 +247,11 @@ const ROWS: Row[] = [
     open: async () => {
       mockParams.current = { recipientId: COACH, participantLabel: 'Sam Rivera' };
       const v = await render(withQuery(<CommunityDmThreadScreen />));
-      await waitFor(() => expect(v.getByTestId('community-dmthread-composer-field')).toBeTruthy());
+      await waitFor(() => expect(v.getByTestId('space-chat-composer-field')).toBeTruthy());
       return v;
     },
-    fill: (v, words) => type(v, 'community-dmthread-composer-field', words),
-    send: (v) => press(v, 'community-dmthread-composer-send'),
+    fill: (v, words) => type(v, 'space-chat-composer-field', words),
+    send: (v) => press(v, 'space-chat-composer-send'),
     answer: (flag, words) => ({
       message: {
         id: '77777777-7777-4777-8777-777777777777', thread_id: `${WS}:dm`, sender_user_id: ME,
@@ -238,8 +261,15 @@ const ROWS: Row[] = [
     }),
     body: (words) => ({ body: words }),
     refusalShows: 'alert',
-    ended: async (v) => { await waitFor(() => expect(fieldValue(v, 'community-dmthread-composer-field')).toBe('')); },
-    kept: (v, words) => expect(fieldValue(v, 'community-dmthread-composer-field')).toBe(words),
+    ended: async (v) => { await waitFor(() => expect(fieldValue(v, 'space-chat-composer-field')).toBe('')); },
+    kept: (v, words) => expect(fieldValue(v, 'space-chat-composer-field')).toBe(words),
+    // DM-PARITY-DM-M: the thread is on the shared 1:1 body and the space chat's outbox: a refusal says the space chat's
+    // words (REJECTED_WORDS, the box takes the text back), and a text with no answer is sent again by its row's Try again.
+    refused: REJECTED_WORDS.message,
+    again: async (v) => {
+      await waitFor(() => expect(v.getByLabelText('Try again')).toBeTruthy());
+      await act(async () => { fireEvent.press(v.getByLabelText('Try again')); });
+    },
   },
   {
     place: 'post thread reply (S5)',
@@ -477,7 +507,7 @@ describe('CRISIS-TEXT-M: the poster of flagged community text sees the 911 / 988
       const v = await row.open();
       await row.fill(v, WORDS);
       await row.send(v);
-      const joined = `${LINE}\n\n${REFUSED}`;
+      const joined = `${LINE}\n\n${row.refused ?? REFUSED}`;
       if (row.refusalShows === 'alert') {
         await waitFor(() => expect(alertSpy()).toHaveBeenCalledTimes(1));
         expect(alertSpy().mock.calls[0]).toEqual(['Please rephrase', joined]);
@@ -499,7 +529,7 @@ describe('CRISIS-TEXT-M: the poster of flagged community text sees the 911 / 988
     await row.send(v);
     if (row.refusalShows === 'alert') {
       await waitFor(() => expect(alertSpy()).toHaveBeenCalledTimes(1));
-      expect(alertSpy().mock.calls[0]).toEqual(['Please rephrase', REFUSED]);
+      expect(alertSpy().mock.calls[0]).toEqual(['Please rephrase', row.refused ?? REFUSED]);
     } else {
       await waitFor(() => expect(row.inlineText?.(v)).toBe(REFUSED));
     }
@@ -522,8 +552,11 @@ describe('CRISIS-TEXT-M: the poster of flagged community text sees the 911 / 988
       await row.send(v);
       await waitFor(() => expect(writesTo(row.path)).toHaveLength(1));
       if (row.place.startsWith('composer')) await waitFor(() => expect(alertSpy()).toHaveBeenCalledTimes(1)); // offline
-      await row.fill(v, WORDS); // still in the box, or restored after the failure
-      await row.send(v);
+      if (row.again) await row.again(v); // its row, still on the phone
+      else {
+        await row.fill(v, WORDS); // still in the box, or restored after the failure
+        await row.send(v);
+      }
       await waitFor(() => expect(lineAlerts()).toHaveLength(1));
       const [first, again] = writesTo(row.path);
       expect(keyOf(first)).toEqual(expect.stringMatching(UUID));
@@ -682,7 +715,7 @@ describe('CRISIS-TEXT-M: the poster of flagged community text sees the 911 / 988
         : Promise.reject(NO_ANSWER));
     mockParams.current = { recipientId: COACH, participantLabel: 'Sam Rivera' };
     const v = await render(withQuery(<CommunityDmThreadScreen />));
-    await waitFor(() => expect(v.getByText(WORDS)).toBeTruthy());
+    await waitFor(() => expect(v.getByText(WORDS, { includeHiddenElements: true })).toBeTruthy()); // a row speaks its words in its label
     expect(lineAlerts()).toHaveLength(0);
     await v.unmount();
   });

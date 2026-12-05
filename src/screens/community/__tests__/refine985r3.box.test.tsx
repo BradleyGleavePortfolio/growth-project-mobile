@@ -100,7 +100,7 @@ const ME = {
   unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
   flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false },
 };
-const FIELD = 'community-dmthread-composer-field';
+const FIELD = 'space-chat-composer-field';
 const WORDS = 'Type a message...';
 
 let messages: unknown[];

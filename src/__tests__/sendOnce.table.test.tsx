@@ -32,9 +32,22 @@ jest.mock('../services/api', () => ({
   default: { post: (...a: unknown[]) => mockPost(...a), get: (...a: unknown[]) => mockGet(...a) },
 }));
 jest.mock('../services/secureStorage', () => ({ secureStorage: { getItem: jest.fn(async () => 'test-token') } }));
-jest.mock('../services/accountBinding', () => ({
-  ...jest.requireActual('../services/accountBinding'),
-  captureAccountBinding: async () => null,
+// DM-PARITY-DM-M: the DM thread's texts go through the space chat outbox, which sends only as a signed-in account; the
+// DM row turns a stand-in sign-in on (mockSignedIn) and every other row sends unbound as before.
+const mockSignedIn = { on: false };
+jest.mock('../services/accountBinding', () => {
+  const actual = jest.requireActual('../services/accountBinding');
+  const ours = (b: { epoch?: number } | null | undefined) => !!b && b.epoch === -1;
+  return {
+    ...actual,
+    captureAccountBinding: async () => (mockSignedIn.on ? { subject: 'me-1', epoch: -1 } : null),
+    bindingIsCurrent: (b: { epoch?: number } | null | undefined) => ours(b) || actual.bindingIsCurrent(b),
+    boundRequestSignal: (b: { epoch?: number }) => (ours(b) ? { signal: undefined, done: () => undefined } : actual.boundRequestSignal(b)),
+  };
+});
+jest.mock('../hooks/useNetworkStatus', () => ({
+  ...jest.requireActual('../hooks/useNetworkStatus'),
+  useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }),
 }));
 jest.mock('../api/romanApi', () => ({
   ...jest.requireActual('../api/romanApi'),
@@ -126,7 +139,7 @@ type Row = {
   /** The server row this mirrors (backend test/send-once.table.spec.ts `write`). */
   write: string;
   /** The member's resend. */
-  resend: 'Send again' | 'Publish again' | 'Retry';
+  resend: 'Send again' | 'Publish again' | 'Retry' | 'Try again';
   /** Where the key is kept and where it travels. */
   phone: string[];
   open: () => Promise<View>;
@@ -140,11 +153,12 @@ type Row = {
   body: (words: string) => Record<string, unknown>;
   /** This row's write at the wire (the path its first request is held on). */
   path: RegExp;
-  /** Where its draft lasts: on the device (Back and a restart keep it) or in the screen (it ends when the screen closes). */
-  lasts: 'device' | 'screen';
+  /** Where its draft lasts: on the device (Back and a restart keep it) or in the screen (it ends when the screen closes);
+   * outbox: the words and key are kept with the queued text on the device (DM-PARITY-DM-M), and Try again sends it. */
+  lasts: 'device' | 'screen' | 'outbox';
 };
 
-const DM_FIELD = 'community-dmthread-composer-field';
+const DM_FIELD = 'space-chat-composer-field';
 const THREAD_FIELD = 'community-thread-composer-field';
 const CHALLENGE_FIELD = 'community-challenge-composer-field';
 const ROMAN_INPUT = 'roman-composer-input';
@@ -152,25 +166,29 @@ const ROMAN_INPUT = 'roman-composer-input';
 const SEND_ONCE_PHONE_TABLE: Row[] = [
   {
     write: 'POST /community/workspaces/:workspaceId/dms/:recipientId/messages',
-    resend: 'Send again',
+    resend: 'Try again',
     phone: [
-      'src/screens/community/CommunityDmThreadScreen.tsx (the thread draft keeps its words and key on the device: lib/chatDrafts)',
-      'src/components/community/ComposerInput.tsx (Send again sends the kept key; a refusal the key cannot fix drops it)',
-      'src/api/communityApi.ts sendDm (the key as the Idempotency-Key header; body { body })',
+      'src/screens/community/CommunityDmThreadScreen.tsx (DM-PARITY-DM-M: the shared 1:1 body; useDmChat queues her text on the space chat outbox under dm:)',
+      'src/components/community/space-chat/spaceChatOutbox.ts (the queued text keeps its words and key on the device; Try again sends the same key; new words are a new row and a new key)',
+      'src/api/dmChatApi.ts send (the key as the Idempotency-Key header; body { body })',
     ],
     open: async () => {
+      mockSignedIn.on = true;
       mockParams.current = { recipientId: 'coach-7', participantLabel: 'Sam Rivera' };
       const v = await render(withQuery(<CommunityDmThreadScreen />));
       await waitFor(() => expect(v.getByTestId(DM_FIELD)).toBeTruthy());
       return v;
     },
     fill: (v, words) => type(v, DM_FIELD, words),
-    send: (v) => press(v, 'community-dmthread-composer-send'),
-    again: (v) => press(v, 'community-dmthread-composer-send'),
+    send: (v) => press(v, 'space-chat-composer-send'),
+    again: async (v) => {
+      await waitFor(() => expect(v.getByLabelText('Try again')).toBeTruthy()); // no answer: Not sent, Try again
+      await act(async () => { fireEvent.press(v.getByLabelText('Try again')); });
+    },
     wire: () => postsTo(/\/community\/workspaces\/[^/]+\/dms\/coach-7\/messages$/),
     body: (words) => ({ body: words }),
     path: /\/community\/workspaces\/[^/]+\/dms\/coach-7\/messages$/,
-    lasts: 'device',
+    lasts: 'outbox',
   },
   {
     write: 'POST /community/workspaces/:workspaceId/posts',
@@ -389,6 +407,7 @@ beforeEach(async () => {
     },
   });
   authEvents.emit('logout'); // no draft (or key) left over from the row before
+  mockSignedIn.on = false;
   await waitFor(() => expect([...mockDisk.keys()]).toEqual([]));
 });
 afterEach(() => {
@@ -460,6 +479,21 @@ describe('SEND-ONCE-PHONE table: the five writes the member can send again', () 
       await row.send(v);
       await waitFor(() => expect(row.wire()).toHaveLength(1));
       const [first] = row.wire();
+      if (row.lasts === 'outbox') {
+        // DM-PARITY-DM-M: on the device with its queued text by then; Back and a reopen keep it, and once the first
+        // send ends with no answer, Try again sends the same words with the same key.
+        await waitFor(() => expect([...mockDisk.values()].some((d) => d.includes(String(first.key)) && d.includes('Same words'))).toBe(true));
+        await v.unmount();
+        v = await row.open();
+        await hold.answer();
+        await row.again(v);
+        await waitFor(() => expect(row.wire()).toHaveLength(2));
+        const again = row.wire()[1];
+        expect(again.body).toEqual(row.body('Same words'));
+        expect(again.key).toBe(first.key); // a key minted again for the same queued text fails here
+        await v.unmount();
+        return;
+      }
       if (row.lasts === 'device') {
         await waitFor(() => expect([...mockDisk.values()].some((d) => d.includes(String(first.key)))).toBe(true));
         await v.unmount(); // Back, then the chat opens again while the first send has no answer yet

@@ -250,19 +250,20 @@ describe('the thread (Style 3 S3_thread: a Style C page)', () => {
   it('reads the former coach\'s community (from /me, no new route param) and draws the masthead, not 05b\'s bar', async () => {
     serve({ ...BASE, '/community/me': ME, [mayaMsgs]: MAYA_MSGS });
     const view = await openThread(MAYA);
-    await waitFor(() => expect(view.getByText('Same time next Saturday?')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
     expect(mockGet.mock.calls.map((c) => c[0])).toContain(mayaMsgs);
     const mast = view.getByTestId('former-thread-masthead');
     expect(within(mast).getByText('Former coach')).toBeTruthy();
     expect(within(mast).getByText('Maya Brooks')).toBeTruthy();
     expect(view.queryByTestId('community-dmthread-header')).toBeNull();
-    // S3 .sep: the oldest message opens its day, above it in one cell (an inverted cell lays siblings out column-reverse).
-    const cell = view.getByTestId(`dm-cell-${uuid(900)}`);
-    expect(cell.children[0]).toBe(view.getByTestId(`dm-day-${uuid(900)}`));
-    expect(within(cell).getByText('Thanks for keeping my spot.')).toBeTruthy();
-    expect(view.getByTestId('community-dmthread-composer')).toBeTruthy();
+    // S3 .sep: the oldest message opens its day, its day line drawn above it (DM-PARITY-DM-M: the 1:1 body's stream is
+    // inverted, so the day line is the next item after the oldest message).
+    const keys = (view.getByTestId('space-chat-list').props.data as { key: string }[]).map((i) => i.key);
+    expect(keys[keys.indexOf(uuid(900)) + 1]).toMatch(/^day-/);
+    expect(within(view.getByTestId(`space-chat-row-${uuid(900)}`)).getByText('Thanks for keeping my spot.', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByTestId('space-chat-composer')).toBeTruthy();
     // 203-D51: her old coach is not her coach now, so each of Maya's messages keeps Report and Block.
-    expect(mockMenus[`dm-message-safety-${uuid(901)}`]).toMatchObject({ authorUserId: MAYA, authorName: 'Maya Brooks', viewerCoachId: LEE });
+    expect(mockMenus[`space-chat-menu-${uuid(901)}`]).toMatchObject({ authorUserId: MAYA, authorName: 'Maya Brooks', viewerCoachId: LEE });
     await fireEvent.press(view.getByTestId('former-thread-back'));
     expect(mockNav.goBack).toHaveBeenCalled();
   });
@@ -275,7 +276,7 @@ describe('the thread (Style 3 S3_thread: a Style C page)', () => {
     expect(within(page).getByText(FORMER_CLOSED_LINE)).toBeTruthy();
     expect(within(page).getByText('Your coach')).toBeTruthy();
     await waitFor(() => expect(within(page).getByText('Lee Tanaka')).toBeTruthy());
-    expect(view.queryByTestId('community-dmthread-composer')).toBeNull();
+    expect(view.queryByTestId('space-chat-composer')).toBeNull();
     expect(view.queryByTestId('former-thread-about')).toBeNull();
     // W13 (OPERATOR RULING 7213408207 item 3): the row says its visible words in reading order.
     expect(view.getByTestId('former-thread-closed-coach').props.accessibilityLabel).toBe('Your coach, Lee Tanaka');
@@ -287,7 +288,7 @@ describe('the thread (Style 3 S3_thread: a Style C page)', () => {
     serve({ ...BASE, '/community/me': ME, [mayaMsgs]: MAYA_MSGS });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const view = await openThread(MAYA);
-    await waitFor(() => expect(view.getByText('Same time next Saturday?')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
     await fireEvent.press(view.getByTestId('former-thread-about'));
     const sheet = view.getByTestId('former-sheet');
     expect(within(sheet).getByText(formerReachLine('Maya Brooks'))).toBeTruthy();
@@ -314,7 +315,7 @@ describe('the thread (Style 3 S3_thread: a Style C page)', () => {
   it('Report in the sheet reports her old coach\'s latest message with the reasons list', async () => {
     serve({ ...BASE, '/community/me': ME, [mayaMsgs]: MAYA_MSGS });
     const view = await openThread(MAYA);
-    await waitFor(() => expect(view.getByText('Same time next Saturday?')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
     await fireEvent.press(view.getByTestId('former-thread-about'));
     await fireEvent.press(view.getByTestId('former-sheet-report'));
     expect(view.getByText('Why are you reporting this?')).toBeTruthy();
@@ -339,10 +340,10 @@ describe('no coach now (ALM-D5, S3_nocoach)', () => {
     const card = await waitFor(() => view.getByTestId('community-coach-lock-former'));
     await waitFor(() => expect(within(card).getByText('Active 12m ago')).toBeTruthy());
     await fireEvent.press(card);
-    await waitFor(() => expect(view.getByText('Same time next Saturday?')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
     expect(within(view.getByTestId('terms-gate')).getByTestId('former-thread-masthead')).toBeTruthy();
     expect(mockGet.mock.calls.map((c) => c[0])).toContain(mayaMsgs);
-    expect(view.getByTestId('community-dmthread-composer')).toBeTruthy(); // open: the server answered for this pair
+    expect(view.getByTestId('space-chat-composer')).toBeTruthy(); // open: the server answered for this pair
     await fireEvent.press(view.getByTestId('former-thread-back'));
     expect(view.getByText(COMMUNITY_LOCK_TITLE)).toBeTruthy();
     expect(mockNav.goBack).not.toHaveBeenCalled();
@@ -528,7 +529,7 @@ describe('FIX-DMFR-M-1 C1-C6 and the words (OPERATOR RULING 7213408207 items 2-4
     const view = await lock();
     await fireEvent.press(await waitFor(() => view.getByTestId('community-coach-lock-former')));
     await waitFor(() => expect(view.getByTestId(page)).toBeTruthy());
-    expect(view.queryByText('Same time next Saturday?')).toBeNull(); // nothing of the thread before the terms
+    expect(view.queryByText('Same time next Saturday?', { includeHiddenElements: true })).toBeNull(); // nothing of the thread before the terms
     await fireEvent.press(view.getByTestId('community-terms-back'));
     expect(view.getByText(COMMUNITY_LOCK_TITLE)).toBeTruthy();
     expect(view.getByTestId('community-coach-lock-former')).toBeTruthy();
@@ -553,14 +554,14 @@ describe('FIX-DMFR-M-1 C1-C6 and the words (OPERATOR RULING 7213408207 items 2-4
   ])('C3: an open thread closes when /me read again no longer lists her old coach: %s', async (_n, refusal, line) => {
     serve({ ...BASE, '/community/me': ME, [mayaMsgs]: MAYA_MSGS });
     const view = await openThread(MAYA);
-    await waitFor(() => expect(view.getByTestId('community-dmthread-composer')).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId('space-chat-composer')).toBeTruthy());
     const reads = () => mockGet.mock.calls.filter((c) => c[0].split('?')[0] === mayaMsgs).length;
     const before = reads();
     serve({ ...BASE, '/community/me': { ...ME, former_coach_dms: [] }, [mayaMsgs]: () => { throw refusal(); } });
     await act(async () => { await qc.invalidateQueries({ queryKey: ['community', 'me'] }); }); // the 60 s read of /me
     const page = await waitFor(() => view.getByTestId('former-thread-closed'));
-    expect(view.queryByTestId('community-dmthread-composer')).toBeNull();
-    expect(view.queryByText('Same time next Saturday?')).toBeNull();
+    expect(view.queryByTestId('space-chat-composer')).toBeNull();
+    expect(view.queryByText('Same time next Saturday?', { includeHiddenElements: true })).toBeNull();
     expect(within(view.getByTestId('former-thread-masthead')).getByText('Maya Brooks')).toBeTruthy(); // the page is kept
     await waitFor(() => expect(within(page).getByText(line)).toBeTruthy());
     expect(reads()).toBe(before + 1); // the thread read once more, in her former community
@@ -570,12 +571,12 @@ describe('FIX-DMFR-M-1 C1-C6 and the words (OPERATOR RULING 7213408207 items 2-4
   it('C3: her coach now (she joined him again) is not a closed thread', async () => {
     serve({ ...BASE, '/community/me': ME, [mayaMsgs]: MAYA_MSGS });
     const view = await openThread(MAYA);
-    await waitFor(() => expect(view.getByTestId('community-dmthread-composer')).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId('space-chat-composer')).toBeTruthy());
     mockUser = { id: CLIENT, role: 'student', name: 'Dana Cruz', firstName: 'Dana', coach_id: MAYA };
     serve({ ...BASE, '/community/me': { ...ME, workspace_id: WS2 }, [mayaMsgs]: MAYA_MSGS });
     await act(async () => { await qc.invalidateQueries({ queryKey: ['community', 'me'] }); });
     expect(view.queryByTestId('former-thread-closed')).toBeNull();
-    expect(view.getByTestId('community-dmthread-composer')).toBeTruthy();
+    expect(view.getByTestId('space-chat-composer')).toBeTruthy();
   });
 
   it.each([
@@ -644,7 +645,7 @@ describe('FIX-DMFR-M-1 C1-C6 and the words (OPERATOR RULING 7213408207 items 2-4
   it('W12 (operator, ruling item 3): the three dots say "About this conversation"', async () => {
     serve({ ...BASE, '/community/me': ME, [mayaMsgs]: MAYA_MSGS });
     const view = await openThread(MAYA);
-    await waitFor(() => expect(view.getByText('Same time next Saturday?')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Same time next Saturday?', { includeHiddenElements: true })).toBeTruthy());
     expect(view.getByTestId('former-thread-about').props.accessibilityLabel).toBe('About this conversation');
   });
 
