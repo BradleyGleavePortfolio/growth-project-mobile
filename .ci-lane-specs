@@ -1,0 +1,8 @@
+--forceExit
+src/navigation/__tests__/LS1067.lockedWayInYouStack.btest.test.tsx
+src/components/community/__tests__/LS1067.lockedAfterWayIn.btest.test.tsx
+src/navigation/__tests__/FIXLSM1.wayInStacks.test.tsx
+src/components/community/__tests__/FIXLSM1.lockedReRead.test.tsx
+src/components/community/__tests__/lockedRows.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx
