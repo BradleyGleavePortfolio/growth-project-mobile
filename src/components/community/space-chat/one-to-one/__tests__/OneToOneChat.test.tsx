@@ -426,3 +426,44 @@ describe('no keyboard view of its own (rule 2: each 1:1 screen keeps its Keyboar
     expect(text).not.toMatch(/Keyboard\.addListener|keyboardWillShow|keyboardDidShow|useKeyboard/);
   });
 });
+
+// LO-1066 B1 (B-TEST, review only; agent 203, LO lens): OPERATOR RULING 7427335938 took a closed chat's hold and ••• off
+// its server rows, so nothing dead is offered there. The row's spoken Copy action is the same class: closed, it must copy
+// what it says, or not be offered at all.
+describe('LO-1066 B1 (B-TEST): a closed chat offers no Copy that does nothing', () => {
+  it("closed: a row's Copy action (VoiceOver, TalkBack) copies its text, or the row offers none", async () => {
+    const r = await draw({ closed: true });
+    const who = within(r.getByTestId('space-chat-row-m3')).getByLabelText(/body m3$/);
+    const offered = ((who.props.accessibilityActions ?? []) as Array<{ name: string }>).map((a) => a.name);
+    if (!offered.includes('copy')) return;
+    await fireEvent(who, 'accessibilityAction', { nativeEvent: { actionName: 'copy' } });
+    await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith('body m3'));
+  });
+});
+
+// LO-1066 B2 (B-TEST, review only; agent 203, LO lens): the space screen mounts its chat once per space
+// (CommunitySpaceChatScreen.tsx:111-117 at 2457a096, FIX-945R4 LS-945 B1: "Another space is a new mount of everything
+// below, as a fresh open"), and a push tap keeps the chat route already in front (pushTapRouter.ts:438-440). The body
+// takes the chat's key, so another chat handed to it is a fresh open: no reply, sheet, place or read mark of the last one.
+describe('LO-1066 B2 (B-TEST): another chat handed to the body is a fresh open', () => {
+  it("a new chatKey starts over: the last chat's reply mode goes, and the new chat's newest row seen is marked read", async () => {
+    const toIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+    try {
+      const markRead = jest.fn(async () => true);
+      const r = await draw({ markRead });
+      await see(r, 'm3', 'new-line', 'm2');
+      await waitFor(() => expect(markRead).toHaveBeenCalledWith('m3'));
+      await hold(r, 'm3');
+      await fireEvent.press(r.getByTestId('space-chat-sheet-reply'));
+      expect(r.getByLabelText('Cancel reply')).toBeTruthy();
+      // A push for another chat: the screen hands the body that chat (its key, rows and read cursor).
+      const other = [msg('n2', '2026-10-22T09:40:00.000Z', PEER), msg('n1', '2026-10-22T08:30:00.000Z', ME)];
+      await r.redraw({ chatKey: 'dm:t-2', messages: other, readCursor: { last_read_at: '2026-10-22T09:00:00.000Z' }, markRead });
+      expect(r.queryByLabelText('Cancel reply')).toBeNull();
+      await see(r, 'n2', 'new-line', 'n1');
+      await waitFor(() => expect(markRead).toHaveBeenCalledWith('n2'));
+    } finally {
+      toIndex.mockRestore();
+    }
+  });
+});
