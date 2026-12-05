@@ -37,7 +37,7 @@ const repliesOf = (c: CoachCohort): boolean | null => {
   return typeof replies === 'boolean' ? replies : null;
 };
 // B1: a coach-only line follows Replies in threads (onlyYouLine, 203-D72 op 1).
-const lineOf = (c: CoachCohort): string => (coachOnly(c) ? onlyYouLine(repliesOf(c)) : 'Everyone in the space can post.');
+const lineOf = (c: CoachCohort): string => (coachOnly(c) ? 'Only you post. Members react and reply in threads.' : 'Everyone in the space can post.');
 const provisional = (c: CoachCohort): boolean => c.id.startsWith('optimistic:');
 
 export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refreshing }: {
