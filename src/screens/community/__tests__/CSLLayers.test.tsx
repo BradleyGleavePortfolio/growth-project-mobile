@@ -25,7 +25,7 @@ import { Alert, StyleSheet } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, defaultScheduler, notifyManager } from '@tanstack/react-query';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -784,7 +784,9 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
   // (Top level, or the section as it now is) and the section's ticks still in the picks; the clear is an update made in a
   // passive effect, which React draws in a later task. A tap handled between the two (a touch is handled ahead of that
   // task) is answered by the frame in between: there Create must be off, and a package ticked there must be the only tick.
-  // Inside one act scope React holds the effect's update exactly so, and the tap lands on the frame in between.
+  // Inside one act scope React holds the effect's update exactly so, and the tap lands on the frame in between. React Query
+  // tells the screen in the same task here (its own next-tick notice would let any other timer draw first, which made
+  // two of these rows depend on timer order in CI lane 47452231567), so nothing can draw between the new list and the tap.
   it.each<[string, unknown[], string, string | undefined]>([
     ['the section deleted elsewhere, a Create tap', DELETED, 'new-space-create', undefined],
     ['the section no longer a package section, a Create tap', NOT_PACKAGE, 'new-space-create', SPRING],
@@ -797,10 +799,14 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
     expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
     await act(async () => {
       http['/community/cohorts'] = { cohorts: rows };
-      await qc.refetchQueries({ queryKey: coachCommunityKeys.cohorts() });
-      // React Query tells the screen on its next tick, and the screen draws the new list at once (a store update).
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      fireEvent.press(view.getByTestId(tap));
+      notifyManager.setScheduler((run) => run());
+      try {
+        // The list is read again; the screen is told as the reply lands and draws the new list at once (a store update).
+        await qc.refetchQueries({ queryKey: coachCommunityKeys.cohorts() });
+      } finally {
+        notifyManager.setScheduler(defaultScheduler);
+      }
+      await fireEvent.press(view.getByTestId(tap));
     });
     expect(mockPost.mock.calls.map(([, body]) => body)).toEqual([]);
     const only = tap === 'new-space-create' ? [] : ['pkg-strength'];
