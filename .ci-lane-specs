@@ -1,0 +1,8 @@
+src/screens/community/__tests__/
+src/components/community/__tests__/
+src/components/messaging/__tests__/
+src/navigation/__tests__/
+src/services/__tests__/
+src/__tests__/crisisTextSpaceM
+src/__tests__/reportAnyM
+src/__tests__/schemePanels994
