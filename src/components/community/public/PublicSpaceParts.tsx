@@ -146,8 +146,8 @@ export function PublicSpaceLoading(): React.ReactElement {
   );
 }
 
-/** S1_F01: the deep header runs to the top edge; the band is the deep colour while this page has the focus. */
-function useDeepBandWhileFocused(): void {
+/** S1_F01: the deep header runs to the top edge; the band is the deep colour while this page (or p4 over it) has the focus. */
+export function useDeepBandWhileFocused(): void {
   const navigation = useContext(NavigationContext);
   const [focused, setFocused] = useState(() => navigation?.isFocused?.() ?? true);
   useEffect(() => {

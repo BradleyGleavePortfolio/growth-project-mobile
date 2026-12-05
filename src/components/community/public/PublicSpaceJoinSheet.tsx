@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { holdPublicSpaceJoin } from '../../../services/pushTapRouter';
 import { colors, forestPop } from '../../../theme/tokens';
+import { useDeepBandWhileFocused } from './PublicSpaceParts';
 
 interface Props {
   navigation: { navigate(name: string, params?: object): void; goBack(): void };
@@ -17,6 +18,7 @@ interface Props {
 
 export default function PublicSpaceJoinSheet({ navigation, route }: Props): React.ReactElement {
   const insets = useSafeAreaInsets();
+  useDeepBandWhileFocused();
   const { token, name } = route.params;
   const go = useCallback((screen: 'CreateAccount' | 'Login') => {
     holdPublicSpaceJoin(token);
