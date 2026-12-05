@@ -12,7 +12,8 @@
  *   - The hold sheet (:614-634): Report and Block run the held row's SafetyMenu (no •••), with the same place and
  *     transport; no Block on the viewer's coach (SafetyMenu's rule).
  *   - Closed (:432-436, :570-574): the Studio closed bar where the box was, the keyboard down and the bar said once; her
- *     rows still on the phone stay where they are as Not sent (a waiting row cannot go out now), never vanishing.
+ *     rows still on the phone stay where they are as Not sent (a waiting row cannot go out now), never vanishing, with
+ *     Delete and no Try again (FIX-KBM-1: the server refuses it while closed).
  *   - No keyboard view and no keyboard listener: each 1:1 screen keeps its own KeyboardAvoidingView with
  *     useScreenAreaKeyboardOffset (screenAreaCensus) and hands the bottom inset to keep clear (bottomInset).
  * Space only, not copied: the header, the leave and thread lines and rows, the coach-only band and the welcome chip,
@@ -105,11 +106,40 @@ export interface OneToOneChatProps {
 const shownState = <S extends PendingState | SpacePhotoRow['state'] | VoiceOutboxItem['status']>(state: S, closed: boolean): S | 'failed' =>
   (closed && state === 'waiting' ? 'failed' : state);
 
+/** FIX-KBM-1 (LO-1066 B2): another chat handed to the body is a fresh open, as a space is mounted once per space
+ *  (CommunitySpaceChatScreen.tsx:108-114): a push tap keeps the chat's route and swaps its params (pushTapRouter.ts:438-440),
+ *  so the chat's key starts every piece of per-chat state over (reply, the sheet, the opening place, the read mark, the pill). */
 export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
+  return <Body key={p.chatKey} {...p} />;
+}
+
+function Body(p: OneToOneChatProps): React.ReactElement {
   const { messages, pending, viewer, place, transport, closed = false, canPost = true, focused = true, canReply = true } = p;
   const isOnline = isEffectivelyOnline(useNetworkStatus());
+  // FIX-KBM-1 (LS-1066 B1): a message's words go with it, as in a space (useSpaceChat.ts:120-137, FR-909). It is gone once
+  // its row comes back deleted or removed, a row quotes it as gone, or a read leaves it out: newer than the oldest row
+  // loaded, or with the whole chat loaded (a read that let her in on this visit, canPost, with no older page). A message
+  // older than the rows loaded is never gone for that alone. Then reply mode on it ends, her reply on the phone quotes
+  // "Message removed", and the outbox keeps only its id for this chat. A closed chat keeps its rows, and so their words.
+  const whole = canPost && !p.loading && !p.failure && !p.list.hasNextPage;
+  const isGone = useMemo(() => {
+    const gone = new Set<string>();
+    const shown = new Set<string>();
+    let oldest = '';
+    for (const m of messages) {
+      shown.add(m.id);
+      if (m.deleted) gone.add(m.id);
+      if (m.parent?.gone) gone.add(m.parent.id);
+      if (!oldest || m.created_at < oldest) oldest = m.created_at;
+    }
+    return (t: SpaceReplyTarget) => !!t.gone || gone.has(t.id) || (!shown.has(t.id) && (whole || (!!t.at && !!oldest && t.at > oldest)));
+  }, [messages, whole]);
+  const texts = useMemo(() => pending.texts.map((r) => (r.reply && !r.reply.gone && isGone(r.reply)
+    ? { ...r, reply: { id: r.reply.id, body: '', authorLabel: '', gone: true } } : r)), [pending.texts, isGone]);
+  const { chatKey } = p;
+  useEffect(() => { spaceOutbox.forget((r) => r.cohortId === chatKey && !!r.reply && isGone(r.reply)); }, [pending.texts, isGone, chatKey]);
   const s1 = useOneToOneStream({
-    messages, texts: pending.texts, photos: pending.photos ?? [], voices: pending.voice?.rows ?? [], viewerId: viewer.id,
+    messages, texts, photos: pending.photos ?? [], voices: pending.voice?.rows ?? [], viewerId: viewer.id,
     readCursor: p.readCursor ?? null, readSettled: p.readSettled ?? true, openAt: p.openAt, list: p.list, focused, closed,
     markRead: p.markRead,
   });
@@ -119,8 +149,7 @@ export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
   // The message a reply answers and the row whose sheet is open, only while that message is still readable here.
   const [reply, setReplyState] = useState<SpaceReplyTarget | null>(null);
   const [heldId, setHeld] = useState<string | null>(null);
-  const gone = useCallback((id: string) => closed || messages.some((m) => m.id === id && m.deleted), [closed, messages]);
-  const replying = reply && !reply.gone && !gone(reply.id) ? reply : null;
+  const replying = reply && !closed && !isGone(reply) ? reply : null;
   const held = heldId && !closed ? messages.find((m) => m.id === heldId && !m.deleted) : undefined;
   useEffect(() => { if (reply && !replying) setReplyState(null); }, [reply, replying]);
   useEffect(() => { if (heldId && !held) setHeld(null); }, [heldId, held]);
@@ -143,10 +172,11 @@ export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
       : m.kind === 'image' ? photoLine(m.body) : firstLine(m.body);
     return { id: m.id, authorLabel: m.sender?.name ?? '', body, authorId: m.sender_user_id, at: m.created_at };
   }, [canReply, canPost, closed, messages]);
-  const copyOf = useCallback((m: SpaceMessage) => (m.kind === 'text' && m.body && !m.deleted ? () => {
+  // Closed, no Copy at all (FIX-KBM-1, LO-1066 B1): it would read nothing (now answers none), so it would do nothing.
+  const copyOf = useCallback((m: SpaceMessage) => (!closed && m.kind === 'text' && m.body && !m.deleted ? () => {
     const body = now.current(m.id)?.body;
     if (body) void Clipboard.setStringAsync(body).then(() => HapticService.success(), () => undefined);
-  } : undefined), []);
+  } : undefined), [closed]);
 
   // The row's •••: SafetyMenu with this chat's place and transport (Delete on her own rows, Report and Block on theirs).
   const { onDelete, onBlocked, refreshAfterBlock } = p;
@@ -171,7 +201,7 @@ export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
       return (
         <SpaceChatRow
           id={r.localId} name={myName} isCoach={viewer.isCoach} createdAt={r.createdAt} body={r.body}
-          authorId={viewer.id} state={shownState(r.state, closed)} onRetry={() => spaceOutbox.retry(r.localId)} onDiscard={() => spaceOutbox.discard(r.localId)}
+          authorId={viewer.id} state={shownState(r.state, closed)} retry={!closed} onRetry={() => spaceOutbox.retry(r.localId)} onDiscard={() => spaceOutbox.discard(r.localId)}
           viewerUserId={viewer.id} offline={!isOnline} rejected={r.reason === 'rejected'}
           quote={r.reply ? quoteOfTarget(r.reply) : null}
         />
@@ -182,7 +212,7 @@ export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
       return (
         <SpaceChatRow
           id={x.id} name={myName} isCoach={viewer.isCoach} createdAt={x.createdAt} body={null} image={{ url: x.uri, width: x.width, height: x.height }}
-          authorId={viewer.id} state={x.state} onRetry={() => retrySpacePhoto(x.id)} onDiscard={() => discardSpacePhoto(x.id)}
+          authorId={viewer.id} state={x.state} retry={!closed} onRetry={() => retrySpacePhoto(x.id)} onDiscard={() => discardSpacePhoto(x.id)}
           viewerUserId={viewer.id} offline={!isOnline}
         />
       );
