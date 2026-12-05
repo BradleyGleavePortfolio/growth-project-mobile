@@ -172,10 +172,11 @@ function Body(p: OneToOneChatProps): React.ReactElement {
       : m.kind === 'image' ? photoLine(m.body) : firstLine(m.body);
     return { id: m.id, authorLabel: m.sender?.name ?? '', body, authorId: m.sender_user_id, at: m.created_at };
   }, [canReply, canPost, closed, messages]);
-  const copyOf = useCallback((m: SpaceMessage) => (m.kind === 'text' && m.body && !m.deleted ? () => {
+  // Closed, no Copy at all (FIX-KBM-1, LO-1066 B1): it would read nothing (now answers none), so it would do nothing.
+  const copyOf = useCallback((m: SpaceMessage) => (!closed && m.kind === 'text' && m.body && !m.deleted ? () => {
     const body = now.current(m.id)?.body;
     if (body) void Clipboard.setStringAsync(body).then(() => HapticService.success(), () => undefined);
-  } : undefined), []);
+  } : undefined), [closed]);
 
   // The row's •••: SafetyMenu with this chat's place and transport (Delete on her own rows, Report and Block on theirs).
   const { onDelete, onBlocked, refreshAfterBlock } = p;
