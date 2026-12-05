@@ -50,17 +50,13 @@ jest.mock('../../../services/api', () => ({
     sendClientMessage: (...a: unknown[]) => mockLegacySend(...a),
   },
 }));
-jest.mock('../../../services/realtime', () => ({ subscribeToMessages: () => () => undefined }));
+jest.mock('../../../services/realtime', () => ({ subscribeToMessages: () => () => undefined, onRealtimeAuthRefresh: () => undefined }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', name: 'Sam Okafor', firstName: 'Sam' }) }));
 jest.mock('../../../hooks/useBlockedUsersHydration', () => ({ useBlockedUsersHydration: () => ({ serverHydrationComplete: true }) }));
 const mockFlags: { flags: Record<string, boolean | undefined> } = { flags: {} };
 jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => mockFlags }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
-jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 47, right: 0, bottom: 34, left: 0 }),
-  SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   return {
@@ -92,6 +88,7 @@ jest.mock('../../../components/community/SafetyMenu', () => {
 const api = require('../../../services/api').default as Record<'get' | 'post' | 'put' | 'patch' | 'delete', jest.Mock>;
 const ClientMessagesScreen = require('../ClientMessagesScreen').default as React.ComponentType;
 const { authEvents } = require('../../../utils/authEvents') as typeof import('../../../utils/authEvents');
+const { useBlockedUsersStore } = require('../../../store/blockedUsersStore') as typeof import('../../../store/blockedUsersStore');
 const { COMMUNITY_WIRE_REASON, communityReportWire } = require('../../../api/ccChatTransport') as typeof import('../../../api/ccChatTransport');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
@@ -104,6 +101,15 @@ const axiosErr = (status: number, data: Record<string, unknown> = {}) =>
   Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data } });
 const store = () => (jest.requireMock('expo-secure-store') as { __store: Map<string, string> }).__store;
 const sends = () => api.post.mock.calls.filter(([u]) => u === BASE);
+/** The next send (POST to the thread, not its read mark) fails with `err`; every other call as before. */
+const failNextSend = (err: unknown) => {
+  const before = api.post.getMockImplementation();
+  let used = false;
+  api.post.mockImplementation(async (url: string, ...rest: unknown[]) => {
+    if (url === BASE && !used) { used = true; throw err; }
+    return before?.(url, ...rest);
+  });
+};
 const menuFor = (id: string) => [...mockMenus].reverse().find((m) => m.targetId === id && m.trigger !== false);
 
 let alert: jest.SpyInstance;
@@ -113,6 +119,7 @@ beforeEach(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
   mockFlags.flags = { messaging_core_v2: true, messaging_space_rows_off: false };
   mockMenus.length = 0;
+  useBlockedUsersStore.setState({ blocked: [] }); // a Block in one case never closes the next one's chat
   Object.keys(mockHeaders).forEach((k) => delete mockHeaders[k]);
   mockRows.length = 0;
   mockRows.push(
@@ -184,10 +191,11 @@ describe('DM-PARITY-CC-COACH-M: the space outbox under a cc: key', () => {
     expect(alert).not.toHaveBeenCalledWith('Failed to send', expect.anything());
   });
   it('Not sent, then Try again: the same key goes again (never a second message)', async () => {
-    api.post.mockImplementationOnce(async () => { throw axiosErr(500); });
+    failNextSend(axiosErr(500));
     const r = await draw();
     await type(r, 'one message only');
-    const retry = await waitFor(() => r.getByLabelText('Try again'));
+    expect(r.getByTestId(/^space-chat-failed-/).props.children).toBe('Not sent');
+    const retry = r.getByTestId(/^space-chat-retry-/);
     await fireEvent.press(retry);
     await settle();
     expect(sends()).toHaveLength(2);
@@ -196,12 +204,12 @@ describe('DM-PARITY-CC-COACH-M: the space outbox under a cc: key', () => {
     expect((sends()[1][2] as { headers: Record<string, string> }).headers['Idempotency-Key']).toBe(first);
   });
   it('the client blocked me (403 BLOCKED on send): the chat closes, the row stays as Not sent, no box', async () => {
-    api.post.mockImplementationOnce(async () => { throw axiosErr(403, { error: 'BLOCKED', message: 'blocked' }); });
+    failNextSend(axiosErr(403, { error: 'BLOCKED', message: 'Messages cannot be sent to blocked users' }));
     const r = await draw();
     await type(r, 'are you there');
     await waitFor(() => expect(r.getByTestId('space-chat-no-access')).toBeTruthy());
     expect(r.queryByTestId('space-chat-composer-field')).toBeNull();
-    expect(r.getByLabelText('Try again')).toBeTruthy();
+    expect(r.getByTestId(/^space-chat-failed-/).props.children).toBe('Not sent');
   });
 });
 
@@ -282,7 +290,9 @@ describe('DM-PARITY-CC-COACH-M: the menu (SafetyMenu, place coach, the coaching 
     const r = await draw();
     const m = menuFor('c1');
     expect(m?.onDelete).toEqual(expect.any(Function));
-    mockRows.splice(1, 1, row({ id: 'c1', sender_id: 'coach-1', body: null, deleted: true, created_at: at(3) }));
+    const tombstone = row({ id: 'c1', sender_id: 'coach-1', body: null, deleted: true, created_at: at(3) });
+    api.delete.mockResolvedValue({ data: tombstone }); // the server answers a delete with the row, gone
+    mockRows.splice(1, 1, tombstone);
     await act(async () => { await (m?.onDelete as () => Promise<void>)(); });
     await settle();
     expect(api.delete).toHaveBeenCalledWith(`${BASE}/c1`, expect.anything());
