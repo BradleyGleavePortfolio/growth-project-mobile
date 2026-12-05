@@ -426,3 +426,239 @@ describe('no keyboard view of its own (rule 2: each 1:1 screen keeps its Keyboar
     expect(text).not.toMatch(/Keyboard\.addListener|keyboardWillShow|keyboardDidShow|useKeyboard/);
   });
 });
+
+// LO-1066 B1 (B-TEST, review only; agent 203, LO lens): OPERATOR RULING 7427335938 took a closed chat's hold and ••• off
+// its server rows, so nothing dead is offered there. The row's spoken Copy action is the same class: closed, it must copy
+// what it says, or not be offered at all.
+describe('LO-1066 B1 (B-TEST): a closed chat offers no Copy that does nothing', () => {
+  it("closed: a row's Copy action (VoiceOver, TalkBack) copies its text, or the row offers none", async () => {
+    const r = await draw({ closed: true });
+    const who = within(r.getByTestId('space-chat-row-m3')).getByLabelText(/body m3$/);
+    const offered = ((who.props.accessibilityActions ?? []) as Array<{ name: string }>).map((a) => a.name);
+    if (!offered.includes('copy')) return;
+    await fireEvent(who, 'accessibilityAction', { nativeEvent: { actionName: 'copy' } });
+    await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith('body m3'));
+  });
+});
+
+// LO-1066 B2 (B-TEST, review only; agent 203, LO lens): the space screen mounts its chat once per space
+// (CommunitySpaceChatScreen.tsx:111-117 at 2457a096, FIX-945R4 LS-945 B1: "Another space is a new mount of everything
+// below, as a fresh open"), and a push tap keeps the chat route already in front (pushTapRouter.ts:438-440). The body
+// takes the chat's key, so another chat handed to it is a fresh open: no reply, sheet, place or read mark of the last one.
+describe('LO-1066 B2 (B-TEST): another chat handed to the body is a fresh open', () => {
+  it("a new chatKey starts over: the last chat's reply mode goes, and the new chat's newest row seen is marked read", async () => {
+    const toIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+    try {
+      const markRead = jest.fn(async () => true);
+      const r = await draw({ markRead });
+      await see(r, 'm3', 'new-line', 'm2');
+      await waitFor(() => expect(markRead).toHaveBeenCalledWith('m3'));
+      await hold(r, 'm3');
+      await fireEvent.press(r.getByTestId('space-chat-sheet-reply'));
+      expect(r.getByLabelText('Cancel reply')).toBeTruthy();
+      // A push for another chat: the screen hands the body that chat (its key, rows and read cursor).
+      const other = [msg('n2', '2026-10-22T09:40:00.000Z', PEER), msg('n1', '2026-10-22T08:30:00.000Z', ME)];
+      await r.redraw({ chatKey: 'dm:t-2', messages: other, readCursor: { last_read_at: '2026-10-22T09:00:00.000Z' }, markRead });
+      expect(r.queryByLabelText('Cancel reply')).toBeNull();
+      await see(r, 'n2', 'new-line', 'n1');
+      await waitFor(() => expect(markRead).toHaveBeenCalledWith('n2'));
+    } finally {
+      toIndex.mockRestore();
+    }
+  });
+});
+
+// FIX-KBM-1 (OPERATOR RULING 7441886972, class-first): each class the round-1 B came from, one table each.
+describe('FIX-KBM-1 class (a): another chat handed to the body starts every piece of per-chat state over (B1)', () => {
+  // The next chat, as a push tap hands it to the open screen (pushTapRouter.ts:438-440 keeps the route, swaps params).
+  const NEXT_READ = { last_read_at: '2026-10-22T09:00:00.000Z' };
+  const next = (newest = msg('n2', '2026-10-22T09:40:00.000Z', PEER)) => ({
+    chatKey: 'dm:t-2', draftKey: 'dm:ws:t-2', messages: [newest, msg('n1', '2026-10-22T08:30:00.000Z', ME)], readCursor: NEXT_READ,
+  });
+  const rows: Array<[string, (r: R, toIndex: jest.SpyInstance, markRead: jest.Mock) => Promise<void>, (r: R, toIndex: jest.SpyInstance, markRead: jest.Mock) => Promise<void>]> = [
+    ['reply mode (the last chat\'s quoted words and parent id)', async (r) => {
+      await hold(r, 'm3');
+      await fireEvent.press(r.getByTestId('space-chat-sheet-reply'));
+      expect(r.getByLabelText('Cancel reply')).toBeTruthy();
+    }, async (r) => {
+      expect(r.queryByLabelText('Cancel reply')).toBeNull();
+      expect(r.queryByText(/body m3/, { includeHiddenElements: true })).toBeNull();
+    }],
+    ['the read mark (a ref: the newest time marked)', async (r, _t, markRead) => {
+      await see(r, 'm3', 'new-line', 'm2');
+      await waitFor(() => expect(markRead).toHaveBeenCalledWith('m3'));
+    }, async (r, _t, markRead) => {
+      await see(r, 'n2', 'new-line', 'n1');
+      await waitFor(() => expect(markRead).toHaveBeenCalledWith('n2'));
+    }],
+    ['the opening place (a ref: this visit), at the new chat\'s New line', async (r, toIndex) => {
+      await waitFor(() => expect(toIndex).toHaveBeenCalledWith({ index: keys(r).indexOf('new-line'), viewPosition: 0.5, animated: false }));
+      toIndex.mockClear();
+    }, async (r, toIndex) => {
+      await waitFor(() => expect(toIndex).toHaveBeenCalledWith({ index: keys(r).indexOf('new-line'), viewPosition: 0.5, animated: false }));
+      expect(keys(r)).toEqual(['n2', 'new-line', 'n1', 'day-2026-10-22T08:30:00.000Z']);
+    }],
+    ['the pill (a ref: the newest row before), so a newer chat brings none on its own', async (r) => {
+      await see(r, 'm2', 'm1');
+    }, async (r) => {
+      await act(async () => undefined);
+      expect(r.queryByTestId('space-chat-pill')).toBeNull();
+    }],
+    ['the held sheet', async (r) => {
+      await hold(r, 'm3');
+      expect(r.getByTestId('space-chat-sheet')).toBeTruthy();
+    }, async (r) => {
+      expect(r.queryByTestId('space-chat-sheet')).toBeNull();
+    }],
+    ['the box (its draft and outbox key are the new chat\'s)', async (r) => {
+      await fireEvent.changeText(r.getByTestId('space-chat-composer-field'), 'Half a thought');
+    }, async (r) => {
+      expect(r.getByTestId('space-chat-composer-field').props.value).toBe('');
+    }],
+  ];
+  it.each(rows)('a new chatKey starts over: %s', async (_name, before, after) => {
+    const toIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+    try {
+      const markRead = jest.fn(async () => true);
+      const r = await draw({ markRead, draftKey: 'dm:ws:t-1' });
+      await before(r, toIndex, markRead);
+      // The pill row: the next chat's newest row is newer than this chat's, by the other person, while m3 was never seen.
+      const newest = _name.startsWith('the pill') ? msg('n9', '2026-10-22T11:00:00.000Z', PEER) : undefined;
+      await r.redraw({ ...next(newest), markRead });
+      await after(r, toIndex, markRead);
+    } finally {
+      toIndex.mockRestore();
+    }
+  });
+});
+
+describe('FIX-KBM-1 class (b): every way a message leaves the chat takes its words with it, as a space does (useSpaceChat.ts:120-137, B2)', () => {
+  const JO = (extra: Record<string, unknown> = {}) => msg('m7', '2026-10-22T10:15:00.000Z', PEER, extra);
+  const BEFORE = () => [JO(), ...PAGE()];
+  const [m3, m2, m1] = PAGE();
+  const targetOf = (id: string) => {
+    const m = BEFORE().find((x) => x.id === id)!;
+    return { id, authorLabel: m.sender?.name ?? '', body: `body ${id}`, authorId: m.sender_user_id, at: m.created_at };
+  };
+  // Her reply to that message, still on the phone (Not sent), with the words it was written against.
+  const replyOnPhone = (id: string) => ({ localId: 'l-1', key: 'l-1', cohortId: 'dm:t-1', body: 'On it', createdAt: '2026-10-22T10:20:00.000Z', state: 'failed' as const, reply: targetOf(id) });
+  const more = list({ hasNextPage: true, pageCount: 1 });
+  const LEAVES = 'reply mode on it ends, a reply on the phone keeps none of its words, and its 1:1 outbox row forgets them';
+  const ways: Array<{ way: string; id: string; after: Props['messages']; list: Props['list']; herDelete?: boolean; stays?: boolean }> = [
+    { way: 'her delete for both (her row leaves; older rows still to load)', id: 'm2', after: [JO(), m3, m1], list: more, herDelete: true },
+    { way: "the other person's delete for both (his row comes back deleted)", id: 'm7', after: [JO({ deleted: true, body: null }), ...PAGE()], list: more },
+    { way: 'a moderation hide (the coach removes it: it comes back removed)', id: 'm7', after: [JO({ deleted: true, body: null, removed_by: { role: 'coach', user_id: 'coach-1', name: 'Sam Okafor' } }), ...PAGE()], list: more },
+    { way: 'a moderation hide (left out, and the server quotes it as gone)', id: 'm1',
+      after: [msg('m8', '2026-10-22T10:25:00.000Z', PEER, { parent_message_id: 'm1', parent: { id: 'm1', gone: true } }), JO(), m3, m2], list: more },
+    { way: 'a whole re-read without it (the whole chat loaded)', id: 'm1', after: [JO(), m3, m2], list: list() },
+    { way: 'control: a message older than the rows loaded, with older rows still to load', id: 'm1', after: [JO(), m3, m2], list: more, stays: true },
+  ];
+  it.each(ways.map((w) => ({ ...w, then: w.stays ? 'it is not gone for that alone: reply mode, the quote\'s words and the outbox row stay' : LEAVES })))('$way: $then', async (w) => {
+    const forget = jest.spyOn(spaceOutbox, 'forget');
+    try {
+      const onDelete = jest.fn(async () => undefined);
+      const pending = { texts: [replyOnPhone(w.id)] };
+      const r = await draw({ messages: BEFORE(), pending, onDelete, canPost: true });
+      const quoteRow = () => within(r.getByTestId('space-chat-row-l-1'));
+      expect(quoteRow().getByText(`body ${w.id}`, { includeHiddenElements: true })).toBeTruthy();
+      await hold(r, w.id);
+      await fireEvent.press(r.getByTestId('space-chat-sheet-reply'));
+      expect(r.getByLabelText('Cancel reply')).toBeTruthy();
+      if (w.herDelete) {
+        await (mockMenus.filter((m) => m.testID === `space-chat-menu-${w.id}`).pop()!.onDelete as () => Promise<void>)();
+        expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: w.id }));
+      }
+      forget.mockClear();
+      await r.redraw({ messages: w.after, list: w.list, pending, onDelete, canPost: true });
+      await act(async () => undefined);
+      const row = (cohortId: string) => ({ ...replyOnPhone(w.id), cohortId });
+      const forgot = (cohortId: string) => forget.mock.calls.some(([f]) => f(row(cohortId)));
+      if (w.stays) {
+        expect(r.getByLabelText('Cancel reply')).toBeTruthy();
+        expect(quoteRow().getByText(`body ${w.id}`, { includeHiddenElements: true })).toBeTruthy();
+        expect(forgot('dm:t-1')).toBe(false);
+        return;
+      }
+      await waitFor(() => expect(r.queryByLabelText('Cancel reply')).toBeNull());
+      expect(quoteRow().getByText('Message removed', { includeHiddenElements: true })).toBeTruthy();
+      expect(quoteRow().queryByText(`body ${w.id}`, { includeHiddenElements: true })).toBeNull();
+      expect(forgot('dm:t-1')).toBe(true);
+      expect(forgot('dm:t-9')).toBe(false); // another chat's row is not this chat's to forget
+    } finally {
+      forget.mockRestore();
+    }
+  });
+});
+
+describe('FIX-KBM-1 class (c): closed, no row offers an action the server will refuse or that does nothing (B3, B4)', () => {
+  const waiting = { localId: 'l-1', key: 'l-1', cohortId: 'dm:t-1', body: 'Queued words', createdAt: '2026-10-22T10:10:00.000Z', state: 'waiting' as const };
+  const refused = { ...waiting, localId: 'l-2', key: 'l-2', body: 'Refused words', createdAt: '2026-10-22T10:11:00.000Z', state: 'failed' as const, reason: 'closed' as const };
+  const photo = { id: 'p-1', userId: 'me-1', cohortId: 'dm:t-1', uri: 'file:///p.jpg', width: 800, height: 600, createdAt: '2026-10-22T10:12:00.000Z', state: 'failed' as const };
+  // Server rows: the other person's (m3, m1), hers (m2), and hers answering m1 (m4, its quote goes to m1).
+  const rows = () => [
+    msg('m4', '2026-10-22T10:30:00.000Z', ME, { parent_message_id: 'm1', parent: { id: 'm1', gone: false, kind: 'text', sender_name: 'Sam Okafor', snippet: 'body m1' } }),
+    ...PAGE(),
+  ];
+  const SERVER = ['m4', 'm3', 'm2', 'm1'];
+  const ON_PHONE = ['l-1', 'l-2', 'p-1'];
+  const spokenActions = (r: R, id: string) => {
+    const who = within(r.getByTestId(`space-chat-row-${id}`)).getByLabelText(new RegExp(`body ${id}$`));
+    return ((who.props.accessibilityActions ?? []) as Array<{ name: string }>).map((a) => a.name);
+  };
+  const closedChat = () => draw({ closed: true, messages: rows(), pending: { texts: [waiting, refused], photos: [photo] }, onDelete: jest.fn(async () => undefined) });
+  const actions: Array<[string, (r: R) => Promise<void>]> = [
+    ['Try again on her text and photo rows (the server refuses it while closed)', async (r) => {
+      for (const id of ON_PHONE) expect(r.queryByTestId(`space-chat-retry-${id}`)).toBeNull();
+      expect(r.queryByLabelText('Try again')).toBeNull();
+    }],
+    ['the spoken Copy on any server row (it copies nothing while closed)', async (r) => {
+      for (const id of SERVER) expect(spokenActions(r, id)).not.toContain('copy');
+    }],
+    ['the spoken Reply on any server row (no box to reply in)', async (r) => {
+      for (const id of SERVER) expect(spokenActions(r, id)).not.toContain('reply');
+    }],
+    ['the hold and its sheet on any server row', async (r) => {
+      const buzz = jest.spyOn(HapticService, 'mediumImpact');
+      try {
+        for (const id of SERVER) await hold(r, id);
+        expect(buzz).not.toHaveBeenCalled();
+        expect(r.queryByTestId('space-chat-sheet')).toBeNull();
+      } finally {
+        buzz.mockRestore();
+      }
+    }],
+    ['the ••• on any server row (Report, Block, Delete for both)', async (r) => {
+      for (const id of SERVER) expect(r.queryByTestId(`space-chat-menu-${id}`)).toBeNull();
+    }],
+    ['kept: Not sent and Delete on her own rows still on the phone, and Delete works', async (r) => {
+      const discard = jest.spyOn(spaceOutbox, 'discard').mockImplementation(() => undefined);
+      try {
+        for (const id of ON_PHONE) {
+          expect(r.getByTestId(`space-chat-failed-${id}`).props.children).toBe('Not sent');
+          expect(r.getByTestId(`space-chat-discard-${id}`)).toBeTruthy();
+          expect(r.getByTestId(`space-chat-local-menu-${id}`)).toBeTruthy();
+        }
+        await fireEvent.press(r.getByTestId('space-chat-discard-l-2'));
+        expect(discard).toHaveBeenCalledWith('l-2');
+      } finally {
+        discard.mockRestore();
+      }
+    }],
+    ['kept: Go to message on a quote (it only moves the list, and lights the row)', async (r) => {
+      const toIndex = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+      try {
+        expect(spokenActions(r, 'm4')).toContain('quote');
+        const who = within(r.getByTestId('space-chat-row-m4')).getByLabelText(/body m4$/);
+        await fireEvent(who, 'accessibilityAction', { nativeEvent: { actionName: 'quote' } });
+        expect(bg(r, 'm1')).toBe(voiceShades.leafWash);
+      } finally {
+        toIndex.mockRestore();
+      }
+    }],
+  ];
+  it.each(actions)('closed: %s', async (_name, check) => {
+    const r = await closedChat();
+    expect(r.getByTestId('space-chat-no-access')).toBeTruthy();
+    await check(r);
+  });
+});
