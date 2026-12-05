@@ -166,7 +166,7 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
       openPackages();
     } else {
       // FIX-CSLM-3 (LO B1 = LS C1): a package section's ticks stay in it, so a space put anywhere else starts with none.
-      if (ticksFrom !== null) { setPicks([]); setTicksFrom(null); }
+      // MA (LO-1053R4 mutation): no clear in next()
       setStep('who');
     }
   };
