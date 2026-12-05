@@ -220,6 +220,26 @@ describe('DM-PARITY-CC-COACH-M: reading', () => {
     expect(k.indexOf('new-line')).toBe(k.indexOf('m2') - 1);
     expect(k.indexOf('new-line')).toBeGreaterThan(k.indexOf('c1'));
   });
+  it('KT-10: a full first page (100) lets the list read the page before its oldest row, and that page joins the stream', async () => {
+    mockRows.length = 0;
+    for (let i = 0; i < 100; i += 1) {
+      mockRows.push(row({ id: `p${i}`, sender_id: 'client-1', body: `row ${i}`, created_at: new Date(Date.UTC(2026, 11, 4, 16, 0, i)).toISOString(), read_at: at(59) }));
+    }
+    const older = row({ id: 'older-1', sender_id: 'client-1', body: 'from page two', created_at: at(0), read_at: at(59) });
+    const first = mockGetClientMessages.getMockImplementation();
+    mockGetClientMessages.mockImplementation(async (..._a: unknown[]) => ((_a[1] as { before?: string } | undefined)?.before
+      ? { data: { messages: [older] }, headers: {} } : { data: { messages: mockRows }, headers: { ...mockHeaders } }));
+    try {
+      const r = await draw();
+      expect(keys(r)).not.toContain('older-1');
+      await act(async () => { r.getByTestId('space-chat-list').props.onEndReached(); });
+      await settle();
+      expect(mockGetClientMessages).toHaveBeenCalledWith('client-1', { before: mockRows[0].created_at, limit: 100 });
+      expect(keys(r)).toContain('older-1');
+    } finally {
+      if (first) mockGetClientMessages.mockImplementation(first);
+    }
+  });
   it('my own unread messages never draw the New line (only the client\'s read_at counts)', async () => {
     mockRows.length = 0;
     mockRows.push(
