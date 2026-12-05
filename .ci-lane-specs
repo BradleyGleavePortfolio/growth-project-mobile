@@ -1,0 +1,6 @@
+src/components/community/space-chat/one-to-one/__tests__/OneToOneChat.test.tsx
+src/__tests__/reportAnyM.hold.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+--forceExit
