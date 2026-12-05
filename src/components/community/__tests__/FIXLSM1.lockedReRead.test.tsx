@@ -175,6 +175,13 @@ describe('FIX-LSM-1 (a): her Community Home back in front re-reads the one list 
     expect(within(screen.getByTestId('space-section-l-summer')).getByText('Locked for you · With 12-week cut plan')).toBeTruthy();
   });
 
+  it('her Home first drawing a locked row reads the list once: a return is what reads it again, not the lock itself', async () => {
+    await mount();
+    expect(within(await screen.findByTestId('space-section-l-summer')).getByText('Locked for you · With 12-week cut plan')).toBeTruthy();
+    await settle();
+    expect(mockReads).toBe(1);
+  });
+
   it('back in front with nothing locked: no read', async () => {
     mockLocked = [];
     await mount();
