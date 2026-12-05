@@ -272,56 +272,85 @@ afterEach(() => {
 
 // ─── H6: a member's direct messages ────────────────────────────────────────────────────────────────────────────────
 describe('H6 DM1-DM3: a member\'s direct message thread', () => {
+  // DM-PARITY-DM-M (agent 203): the thread draws the shared 1:1 body (OneToOneChat, place dm). Its hold is the space
+  // sheet (OPERATOR RULING 7427335938): the sheet's Report and Block run a SafetyMenu for the held row with the •••'s own
+  // props, so the hold still offers what the ••• offers and sends the same report. The row's words are spoken in the
+  // row's one label (name, time, words).
   const thread = (other: string, words: string, mine: string) => [dm(901, other, CLIENT, words), dm(900, CLIENT, other, mine, ago(120_000))];
   const open = async (other: string, words: string, mine = 'On my way') => {
     serve({ '/community/me': meAnswer(), '/v1/clients/me/coach': { id: COACH, name: 'Alex Morgan' }, [dmUrl(other)]: { messages: thread(other, words, mine) } });
     mockParams = { recipientId: other, participantLabel: other === COACH ? undefined : 'Jo Park' };
     const v = await mount(<CommunityDmThreadScreen />);
-    await v.findByText(words);
+    await v.findByTestId(`space-chat-row-${uuid(901)}`);
     return v;
   };
+  const row = (v: View, n: number) => () => v.getByTestId(`space-chat-row-${uuid(n)}`);
+  const SHEET = ['report', 'block'] as const;
+  /** The hold's rows that report or block (the 1:1 sheet's), then the sheet put away. */
+  const holdRows = async (v: View, finger: () => ReturnType<View['getByText']>) => {
+    await fireEvent(finger(), 'longPress');
+    expect(v.queryByTestId('space-chat-sheet')).not.toBeNull();
+    const rows = SHEET.filter((r) => v.queryByTestId(`space-chat-sheet-${r}`) !== null);
+    await fireEvent.press(v.getByTestId('space-chat-sheet-cancel'));
+    return rows;
+  };
+  /** The •••'s rows, then the hold's. */
+  const doors = async (v: View, tid: string, finger: () => ReturnType<View['getByText']>) => {
+    await fireEvent.press(v.getByTestId(tid));
+    expect(sheetUp(v, tid)).toBe(true);
+    const dots = rowsOf(v, tid);
+    await close(v, tid);
+    tap.mockClear();
+    return { dots, hold: await holdRows(v, finger) };
+  };
 
-  it('DM1 ONE-MENU: holding her coach\'s message opens that message\'s ••• sheet: Report, no Block (never her coach); one medium tap', async () => {
+  it('DM1 ONE-MENU: holding her coach\'s message opens the 1:1 sheet: Report, no Block (never her coach), as its •••; one medium tap', async () => {
     const v = await open(COACH, 'Keep Friday easy.');
-    const tid = `dm-message-safety-${uuid(901)}`;
-    const { dots, hold } = await bothDoors(v, tid, () => v.getByText('Keep Friday easy.'));
+    const tid = `space-chat-menu-${uuid(901)}`;
+    const { dots, hold } = await doors(v, tid, row(v, 901));
     expect(dots).toEqual(['report']);
     expect(hold).toEqual(dots);
     expect(tap).toHaveBeenCalledTimes(1);
   });
 
-  it('DM1 ONE-MENU: holding another member\'s message opens its ••• sheet: Report and Block Jo Park', async () => {
+  it('DM1 ONE-MENU: holding another member\'s message opens the 1:1 sheet: Report and Block Jo Park, as its •••', async () => {
     const v = await open(MEMBER, 'See you at the track');
-    const tid = `dm-message-safety-${uuid(901)}`;
-    const { dots, hold } = await bothDoors(v, tid, () => v.getByText('See you at the track'));
+    const tid = `space-chat-menu-${uuid(901)}`;
+    const { dots, hold } = await doors(v, tid, row(v, 901));
     expect(dots).toEqual(['report', 'block']);
     expect(hold).toEqual(dots);
-    await fireEvent(v.getByText('See you at the track'), 'longPress');
-    expect(within(v.getByTestId(`${tid}-sheet`)).getByLabelText('Block Jo Park')).toBeTruthy();
+    await fireEvent(row(v, 901)(), 'longPress');
+    expect(within(v.getByTestId('space-chat-sheet')).getByLabelText('Block Jo Park')).toBeTruthy();
   });
 
   it('DM1 ONE-MENU: a former coach (not her coach now) is any member here: Report and Block, by either door', async () => {
     const v = await open(FORMER, 'Good luck with the new plan');
-    const tid = `dm-message-safety-${uuid(901)}`;
-    const { dots, hold } = await bothDoors(v, tid, () => v.getByText('Good luck with the new plan'));
+    const tid = `space-chat-menu-${uuid(901)}`;
+    const { dots, hold } = await doors(v, tid, row(v, 901));
     expect(dots).toEqual(['report', 'block']);
     expect(hold).toEqual(dots);
   });
 
   it('DM1: Report from the hold sends exactly the body the ••• sends: that message, the reason, nothing else', async () => {
     const v = await open(MEMBER, 'See you at the track');
-    const tid = `dm-message-safety-${uuid(901)}`;
-    const finger = () => v.getByText('See you at the track');
-    const byDots = await reportBy(v, tid, 'dots', finger);
-    const byHold = await reportBy(v, tid, 'hold', finger);
+    const tid = `space-chat-menu-${uuid(901)}`;
+    const byDots = await reportBy(v, tid, 'dots', row(v, 901));
+    resetReportedVoiceNotes(); // the sheet offers Report again (the ••• marked the message reported)
+    mockPost.mockClear();
+    await fireEvent(row(v, 901)(), 'longPress');
+    await fireEvent.press(v.getByTestId('space-chat-sheet-report'));
+    await fireEvent.press(within(v.getByTestId(`space-chat-report-${uuid(901)}-sheet`)).getByLabelText(SPAM));
+    await waitFor(() => expect(reportsSent()).toHaveLength(1));
+    const byHold = reportsSent();
     expect(byHold).toEqual([{ target_type: 'message', target_id: uuid(901), reason: 'spam' }]);
     expect(byHold).toEqual(byDots);
     expect(alert).toHaveBeenLastCalledWith('Report sent', expect.any(String));
   });
 
-  it('DM2: her own message has no ••• and holds nothing', async () => {
+  it('DM2: her own message has no ••• and its hold offers no Report and no Block', async () => {
     const v = await open(MEMBER, 'See you at the track', 'Running late today');
-    await holdsNothing(v, () => v.getByText('Running late today'));
+    expect(v.queryByTestId(`space-chat-menu-${uuid(900)}`)).toBeNull();
+    expect(await holdRows(v, row(v, 900))).toEqual([]);
   });
 
   it('DM3: the header ••• is unchanged: it opens its own sheet for the newest message from the other person', async () => {
@@ -335,14 +364,14 @@ describe('H6 DM1-DM3: a member\'s direct message thread', () => {
 
   it('A11Y: with the hold bound, the message\'s words and its ••• are each still reached, the ••• with its own label', async () => {
     const v = await open(MEMBER, 'See you at the track');
-    expect(v.getByText('See you at the track')).toBeTruthy(); // not hidden from a screen reader
-    expect(within(v.getByTestId(`dm-cell-${uuid(901)}`)).getByLabelText('Report or block Jo Park')).toBeTruthy();
-    // The touchable that holds the words (the nearest one that takes the touch) is never one accessible element: that
-    // would fold the words and their ••• into one stop (m5). The test renderer draws host views only, so it is found by
-    // its touch handlers; at the base there is none.
-    let n = v.getByText('See you at the track').parent;
-    while (n && typeof n.props.onResponderGrant !== 'function') n = n.parent;
-    expect(n?.props.accessible).not.toBe(true);
+    const held = v.getByTestId(`space-chat-row-${uuid(901)}`);
+    // The row speaks its words in its one label; the ••• inside it is its own stop with its own label.
+    expect(v.getByLabelText(/^Jo Park, .*\. See you at the track$/)).toBeTruthy();
+    expect(within(held).getByTestId(`space-chat-menu-${uuid(901)}`)).toBeTruthy();
+    expect(within(held).getByLabelText('Report or block Jo Park')).toBeTruthy();
+    // The touchable that takes the hold is never one accessible element: that would fold the words and their ••• into
+    // one stop (m5).
+    expect(held.props.accessible).not.toBe(true);
   });
 });
 
@@ -574,8 +603,9 @@ describe('H12 VN1-VN2: voice notes, with the owner\'s line (R6, #ALM-E29)', () =
     serve({ '/community/me': meAnswer(), '/v1/clients/me/coach': { id: COACH, name: 'Alex Morgan' }, [dmUrl(MEMBER)]: { messages: [dm(901, MEMBER, CLIENT, 'See you at the track')] } });
     mockParams = { recipientId: MEMBER, participantLabel: 'Jo Park' };
     const v = await mount(<CommunityDmThreadScreen />);
-    await fireEvent(await v.findByText('See you at the track'), 'longPress');
-    await fireEvent.press(v.getByTestId(`dm-message-safety-${uuid(901)}-report`));
+    await fireEvent(await v.findByTestId(`space-chat-row-${uuid(901)}`), 'longPress');
+    await fireEvent.press(v.getByTestId('space-chat-sheet-report')); // the 1:1 sheet's Report (H6)
+    expect(within(v.getByTestId(`space-chat-report-${uuid(901)}-sheet`)).getByLabelText(SPAM)).toBeTruthy();
     expect(v.queryByText(VOICE_NOTE_HEARD_LINE)).toBeNull();
   });
 });
@@ -719,15 +749,25 @@ describe('H5: a past conversation with Roman (R4)', () => {
 describe('WALK: every file that draws SafetyMenu binds the shared hold on the same item', () => {
   const SRC = path.resolve(__dirname, '..');
   // SpaceChatRow's hold is the screen's sheet (SC1); the space chat screen's own SafetyMenu is the report menu that
-  // sheet opens (no •••, SC7). The DM thread's header menu (DM3) sits in a file that binds the hold on its messages.
-  const NAMED = new Set(['components/community/space-chat/SpaceChatRow.tsx', 'screens/community/CommunitySpaceChatScreen.tsx']);
+  // sheet opens (no •••, SC7).
+  // OPERATOR RULING 7427335938 (DM-PARITY-KIT-BODY-M, agent 203): the 1:1 body is the space chat's stream copied once,
+  // so it is the same: its hold is the sheet (Report and Block run the held row's SafetyMenu), its •••s are SpaceChatRow's,
+  // and a closed chat's rows have neither. Its suite (one-to-one/__tests__/OneToOneChat.test.tsx) guards that hold:
+  // "hold: the space sheet's rows (Reply, Copy, Report, Block {name}, Cancel), no thread rows, and the row lit; no Block
+  // on her coach", "KT-2: Report and Block from the sheet run the held row's SafetyMenu with the chat's place and
+  // transport, and a block goes to the chat (onBlocked)" and "KT-2: closed, the other person's rows have no ••• and no
+  // SafetyMenu at all, and a hold neither buzzes nor opens the sheet".
+  // DM-PARITY-DM-M (agent 203): the client's DM thread now draws that body, so its messages hold to the sheet too; its
+  // own SafetyMenu is the header ••• (DM3), which has no item to hold. H6 above guards both doors.
+  const NAMED = new Set(['components/community/space-chat/SpaceChatRow.tsx', 'screens/community/CommunitySpaceChatScreen.tsx',
+    'components/community/space-chat/one-to-one/OneToOneChat.tsx', 'screens/community/CommunityDmThreadScreen.tsx']);
   const DEFINES = new Set(['components/community/SafetyMenu.tsx', 'components/community/SafetyHold.tsx']);
   const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
     const p = path.join(dir, d.name);
     if (d.isDirectory()) return d.name === '__tests__' || d.name === 'node_modules' ? [] : walk(p);
     return /\.tsx?$/.test(d.name) && !/\.test\.tsx?$/.test(d.name) ? [p] : [];
   });
-  it('each one uses useSafetyHolds, binds the hold and hands each SafetyMenu its handle, or is one of the two named exceptions', () => {
+  it('each one uses useSafetyHolds, binds the hold and hands each SafetyMenu its handle, or is a named exception', () => {
     const hosts = walk(SRC).map((f) => [path.relative(SRC, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')] as const)
       .filter(([rel, text]) => !DEFINES.has(rel) && /<SafetyMenu\b/.test(text));
     expect(hosts.length).toBeGreaterThanOrEqual(10);

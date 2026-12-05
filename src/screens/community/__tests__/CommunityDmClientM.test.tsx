@@ -96,7 +96,7 @@ const ago = (ms: number) => new Date(NOW - ms).toISOString();
 const COACH_URL = '/v1/clients/me/coach';
 const LIST_URL = `/community/workspaces/${WS}/dms`;
 const msgsUrl = (other: string) => `/community/workspaces/${WS}/dms/${other}/messages`;
-const FIELD = 'community-dmthread-composer-field';
+const FIELD = 'space-chat-composer-field';
 const PENDING = Symbol('pending');
 const NOT_FOUND = Symbol('404');
 
@@ -237,23 +237,26 @@ describe('the client\'s DM thread', () => {
     serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(COACH)]: { messages: [msg(900, COACH, CLIENT, 'See you Monday')] } });
     const view = await open({ recipientId: COACH });
     await waitFor(() => expect(bar(view).getByText('Alex Morgan')).toBeTruthy());
-    await waitFor(() => expect(view.getByTestId(`dm-message-safety-${uuid(900)}`)).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId(`space-chat-menu-${uuid(900)}`)).toBeTruthy());
     expect(menu(view, 'community-dmthread-safety')).toBe('menu:Alex Morgan');
-    expect(menu(view, `dm-message-safety-${uuid(900)}`)).toBe('menu:Alex Morgan');
-    expect(view.queryByText(/^Coach$|menu:Coach/)).toBeNull();
+    expect(menu(view, `space-chat-menu-${uuid(900)}`)).toBe('menu:Alex Morgan');
+    // DM-PARITY-DM-M: the 1:1 body marks her coach's rows "Coach" beside his name, as a space does; neither the bar nor a
+    // menu says "Coach" for his name.
+    expect(bar(view).queryByText(/^Coach$/)).toBeNull();
+    expect(view.queryByText(/menu:Coach/)).toBeNull();
   });
 
   it('case 11: my coach\'s name not known: the bar reads "Coach", as today', async () => {
     serve({ '/community/me': ME, [COACH_URL]: NOT_FOUND, [msgsUrl(COACH)]: { messages: [] } });
     const view = await open({ recipientId: COACH });
-    await waitFor(() => expect(view.getByText('Start the conversation')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Say hello')).toBeTruthy()); // open (DM-PARITY-DM-M: the empty thread's words)
     expect(bar(view).getByText('Coach')).toBeTruthy();
   });
 
   it('case 11: a member reached with a name: that name, and no coach\'s name is read', async () => {
     serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(MEMBER)]: { messages: [msg(901, MEMBER, CLIENT, 'Nice run')] } });
     const view = await open({ recipientId: MEMBER, participantLabel: 'Jordan Lee' });
-    await waitFor(() => expect(view.getByTestId(`dm-message-safety-${uuid(901)}`)).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId(`space-chat-menu-${uuid(901)}`)).toBeTruthy());
     expect(bar(view).getByText('Jordan Lee')).toBeTruthy();
     expect(menu(view, 'community-dmthread-safety')).toBe('menu:Jordan Lee');
     expect(coachCalls()).toBe(0);
@@ -262,7 +265,7 @@ describe('the client\'s DM thread', () => {
   it('case 11: a member (or a former coach) reached with no name: "Direct message", never "Coach"', async () => {
     serve({ '/community/me': ME, [COACH_URL]: { id: COACH, name: 'Alex Morgan' }, [msgsUrl(FORMER_COACH)]: { messages: [msg(902, FORMER_COACH, CLIENT, 'Hi')] } });
     const view = await open({ recipientId: FORMER_COACH });
-    await waitFor(() => expect(view.getByTestId(`dm-message-safety-${uuid(902)}`)).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId(`space-chat-menu-${uuid(902)}`)).toBeTruthy());
     expect(bar(view).getByText('Direct message')).toBeTruthy();
     expect(menu(view, 'community-dmthread-safety')).toBe('menu:Direct message');
     expect(view.queryByText(/^Coach$|menu:Coach|Alex Morgan/)).toBeNull();

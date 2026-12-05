@@ -3,10 +3,14 @@
  * CommunityDmThreadScreen and ComposerInput keep half-typed text with that DM on the device. It is back after leaving
  * and opening the DM again and after the app closed (device copy, memory empty); another DM stays empty; a failed send
  * puts the text back; a sent message and a sign-out leave the box empty.
+ * DM-PARITY-DM-M: the box is the shared 1:1 body's (the same kept draft, dm:<workspace>:<person>); a text sent goes to
+ * the space chat outbox, so a failed one stays in the thread as Not sent (kept on the device) instead of going back into
+ * the box, and Try again sends it.
  */
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockDisk = new Map<string, string>();
 jest.mock('../../../storage/mmkv', () => ({
@@ -31,12 +35,42 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me-1', firstName: 'Dana' }) }));
 const mockSend = jest.fn();
+// DM-PARITY-DM-M: the thread's texts go through the space chat outbox (the dm: transport) to dmChatApi.send's POST, as
+// the account that queued them; mockSend stands in for that POST (its words and key), the read stays useDmMessages.
+jest.mock('../../../services/api', () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(async () => ({ data: {} })),
+    post: async (_url: string, body: { body: string }, cfg: { headers: Record<string, string> }) => {
+      await mockSend({ body: body.body, idempotencyKey: cfg.headers['Idempotency-Key'] });
+      return { data: { message: { id: '00000001-0000-4000-8000-000000000000', thread_id: 't-1', sender_user_id: '00000002-0000-4000-8000-000000000000',
+        recipient_user_id: '00000003-0000-4000-8000-000000000000', body: body.body, created_at: '2026-11-03T18:00:00.000Z', deleted: false } }, headers: {} };
+    },
+  },
+}));
+jest.mock('../../../services/accountBinding', () => ({
+  ...jest.requireActual('../../../services/accountBinding'),
+  captureAccountBinding: jest.fn(async () => ({ subject: 'client', epoch: 1 })),
+  bindingIsCurrent: jest.fn(() => true),
+  isAccountChangedError: jest.fn(() => false),
+  boundRequestSignal: jest.fn(() => ({ signal: undefined, done: () => undefined })),
+}));
+jest.mock('../../../services/sessionFence', () => ({
+  ...jest.requireActual('../../../services/sessionFence'),
+  sessionGeneration: () => 1,
+  sessionWritesSettled: async () => undefined,
+}));
+jest.mock('../../../hooks/useNetworkStatus', () => ({
+  useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }),
+  isEffectivelyOnline: jest.requireActual('../../../hooks/useNetworkStatus').isEffectivelyOnline,
+}));
 let mockWorkspace: string | null = 'ws-1';
 jest.mock('../../../hooks/useCommunity', () => ({
   // No workspace yet = /community/me still loading (FX-872: the DM read waits for it, so nothing is answered yet).
   useCommunityMe: () => (mockWorkspace
     ? { data: { workspace_id: mockWorkspace }, isLoading: false, isError: false, isSuccess: true }
     : { data: undefined, isLoading: true, isError: false, isSuccess: false }),
+  communityKeys: jest.requireActual('../../../hooks/useCommunity').communityKeys, // DM-PARITY-DM-M: the thread's re-read
   useDmMessages: (ws: string) => (ws
     ? { data: [], isLoading: false, isError: false, isSuccess: true, isFetchedAfterMount: true, isStale: false }
     : { data: undefined, isLoading: true, isError: false, isSuccess: false, isFetchedAfterMount: false, isStale: true }),
@@ -50,14 +84,17 @@ const CommunityDmThreadScreen = require('../CommunityDmThreadScreen').default;
 const { authEvents } = require('../../../utils/authEvents');
 const { CHAT_DRAFT_KEY_PREFIX } = require('../../../lib/chatDrafts');
 
-const FIELD = 'community-dmthread-composer-field';
+const FIELD = 'space-chat-composer-field';
+let qc = new QueryClient();
+const thread = () => <QueryClientProvider client={qc}><CommunityDmThreadScreen /></QueryClientProvider>;
 const open = async (recipientId: string) => {
   mockParams.current = { recipientId, participantLabel: 'Jordan Lee' };
-  return render(<CommunityDmThreadScreen />);
+  return render(thread());
 };
 const boxOf = (r: Awaited<ReturnType<typeof render>>): string => r.getByTestId(FIELD).props.value;
 
 beforeEach(async () => {
+  qc = new QueryClient();
   mockWorkspace = 'ws-1';
   mockSend.mockReset().mockResolvedValue({ id: 'dm-1' });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -92,23 +129,26 @@ it('no box while the community workspace loads; the kept text is there once it o
   const r = await open('coach-1');
   expect(r.queryByTestId(FIELD)).toBeNull(); // closed until the server says open
   mockWorkspace = 'ws-1';
-  await r.rerender(<CommunityDmThreadScreen />);
+  await r.rerender(thread());
   expect(boxOf(r)).toBe('Quick q');
   await r.unmount();
   expect(boxOf(await open('coach-1'))).toBe('Quick q');
 });
 
-it('a failed send puts the text back and it is still there after leaving; a sent message leaves the box empty', async () => {
+it('a failed send keeps the text on the phone (Not sent, the box empty) and it is still there after leaving; Try again sends it', async () => {
   mockSend.mockRejectedValueOnce(new Error('Network Error'));
   const a = await open('coach-1');
   await fireEvent.changeText(a.getByTestId(FIELD), 'Hey, loved the new plan');
-  await act(async () => { fireEvent.press(a.getByTestId('community-dmthread-composer-send')); });
-  await waitFor(() => expect(boxOf(a)).toBe('Hey, loved the new plan'));
+  await act(async () => { fireEvent.press(a.getByTestId('space-chat-composer-send')); });
+  await waitFor(() => expect(a.getByLabelText(/^Dana, Not sent\. Hey, loved the new plan$/)).toBeTruthy());
+  expect(boxOf(a)).toBe('');
+  await waitFor(() => expect([...mockDisk.values()].join()).toContain('Hey, loved the new plan'));
   await a.unmount();
   const b = await open('coach-1');
-  expect(boxOf(b)).toBe('Hey, loved the new plan');
-  await act(async () => { fireEvent.press(b.getByTestId('community-dmthread-composer-send')); });
-  expect(mockSend).toHaveBeenLastCalledWith({ body: 'Hey, loved the new plan', idempotencyKey: expect.any(String) });
+  await waitFor(() => expect(b.getByLabelText(/^Dana, Not sent\. Hey, loved the new plan$/)).toBeTruthy());
+  await act(async () => { fireEvent.press(b.getByLabelText('Try again')); });
+  await waitFor(() => expect(mockSend).toHaveBeenLastCalledWith({ body: 'Hey, loved the new plan', idempotencyKey: expect.any(String) }));
+  expect(mockSend.mock.calls[1][0]).toEqual(mockSend.mock.calls[0][0]); // the same words with the same key
   expect(boxOf(b)).toBe('');
   await b.unmount();
   expect(boxOf(await open('coach-1'))).toBe('');

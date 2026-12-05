@@ -25,7 +25,9 @@
  *     nothing typeable unless useConversationClosed says open, ConversationClosedLine in its place; a list drops a
  *     blocked person's rows, previews and counts at once through src/lib/blockSync.ts or a useBlockedUsersStore
  *     filter), then register it in REGISTRY with a proof. If it cannot apply a rule yet, ask the operator for a
- *     KNOWN GAP row. Never add a KNOWN GAP row or an EXEMPT row yourself to make this pass.
+ *     KNOWN GAP row. Never add a KNOWN GAP row or an EXEMPT row yourself to make this pass. A PLACE_BY_PROPS row
+ *     (FR-911R3 F2: a registered place that draws only the rows its chat hands it) is the operator's alone too
+ *     (OPERATOR RULING 7427335938): never add one yourself.
  *   - a behavior case failed: a registered surface stopped applying a rule. Apply the rule again; never loosen the case.
  *   - "KNOWN GAP ... still holds" / "still lacks": a known gap case asserts the leak as it is today. Red means you fixed
  *     the gap (delete its KNOWN GAP row so the rule is enforced from now on) or broke the harness (fix the harness).
@@ -134,8 +136,10 @@ const cacheGap = (key: string, cache: string, why: string) => gap(`lib/blockSync
 
 const REGISTRY: Surface[] = [
   // ── Composers ──
-  { file: 'screens/community/CommunityDmThreadScreen.tsx', kind: 'composer', what: 'a member DM: typed text (ComposerInput -> useSendDm)',
-    how: 'useConversationClosed(recipient, [thread read, send]) + ConversationClosedLine; my block from the block store, theirs and a ban or departure from the read refusal (community.dm.blocked_by_them / dm.not_found / workspace.no_access); nothing editable before the read answers (useServerAnswered)',
+  // DM-PARITY-DM-M (agent 203): the client's DM thread's box is the shared 1:1 body's (OneToOneChat, place dm); the words
+  // go through useDmChat to the space chat text outbox under dm: (dmChatApi.send). The composers harness draws the screen.
+  { file: 'hooks/useDmChat.ts', kind: 'composer', what: 'a member DM: typed text (the 1:1 body\'s box in CommunityDmThreadScreen -> useDmChat -> the text outbox under dm:)',
+    how: 'CommunityDmThreadScreen asks useConversationClosed(recipient, [thread read, send refusal]) + ConversationClosedLine; my block from the block store, theirs and a ban or departure from the read refusal or the dm: transport\'s refusal (community.dm.blocked_by_them / dm.not_found / workspace.no_access); nothing editable before the read answers (useServerAnswered)',
     proof: { by: 'composers' } },
   { file: 'screens/community/CommunityComposerScreen.tsx', kind: 'composer', what: 'a new post in a space, or a first message to my coach (TextInput -> useCreatePost / useSendDm)',
     how: 'useConversationClosed(dm recipient or null, [posts or dm read, send]); ready = useServerAnswered(gate read) && workspace; closed draws the line and no field',
@@ -150,7 +154,7 @@ const REGISTRY: Surface[] = [
     how: 'useConversationClosed(null, [detail, notes]); a ban, a departure or a challenge gone (challenge.not_found) closes the notes box',
     proof: { by: 'composers' } },
   { file: 'components/community/ComposerInput.tsx', kind: 'composer', what: 'the shared typed-text box of the community composers',
-    how: 'drawn only by a host that asked useConversationClosed', proof: { by: 'host', host: 'screens/community/CommunityDmThreadScreen.tsx' } },
+    how: 'drawn only by a host that asked useConversationClosed', proof: { by: 'host', host: 'screens/community/CommunityThreadScreen.tsx' } },
   { file: 'components/community/ChallengeProgressSheet.tsx', kind: 'composer', what: 'my challenge progress value',
     how: 'opened only from the challenge screen', proof: { by: 'host', host: 'screens/community/CommunityChallengeDetailScreen.tsx' } },
   { file: 'components/community/VoiceNotesSection.tsx', kind: 'composer', what: 'the voice note record entry of a space',
@@ -271,8 +275,10 @@ const REGISTRY: Surface[] = [
     exports: ['useSpaceTree', 'SpaceTree'] },
   { file: 'navigation/CoachNavigator.tsx', kind: 'list', what: 'the coach bell count',
     how: 'useCoachNotificationUnreadCount re-reads on a block or unblock (its effect depends on the block store)', proof: { by: 'state', id: 'coach-bell-source' } },
-  { file: 'screens/community/CommunityDmThreadScreen.tsx', kind: 'list', what: 'the DM messages',
-    how: 'closed draws none of the other person\'s words (closed branch replaces the list)', proof: { by: 'composers' } },
+  { file: 'screens/community/CommunityDmThreadScreen.tsx', kind: 'list', what: 'the DM messages (the shared 1:1 body, place dm)',
+    how: 'closed draws none of the other person\'s words (closed branch replaces the list; her own rows on the phone stay as Not sent)',
+    proof: { by: 'suite', file: 'screens/community/__tests__/DMPARITYDmThread.test.tsx', titles: [
+      'CLOSE: a send refused as blocked by them closes the thread through close(err): no box, the BLOCK-TELL line, her text kept as Not sent'] } },
   { file: 'screens/community/CommunityComposerScreen.tsx', kind: 'list', what: 'reads posts or the coach DM only to decide open or closed (draws no member words)',
     how: 'same gate as its composer', proof: { by: 'composers' } },
   { file: 'screens/client/MessagesScreen.tsx', kind: 'list', what: 'the coaching thread messages', how: 'filterOutBlocked over the shown messages; closed draws no message text',
@@ -523,6 +529,40 @@ const REGISTRY: Surface[] = [
               'SCM4 T4: the plain 404 never reads as a closed space',
               'sends nothing more, wipes the rows, deletes the file and cancels the bound call',
             ] }, exports: ['useSpacePhotos', 'pickSpacePhoto', 'retrySpacePhoto', 'discardSpacePhoto', 'spacePhotoBusy'] },
+        ];
+      })(),
+      // DM-PARITY-KIT-BODY-M (agent 203, owner 203-D67): the body the four 1:1 chats will share, copied once from the space
+      // screen. It reads nothing: it draws the rows its chat hands it. No screen draws it yet (the next rows, one each).
+      // OPERATOR RULING 7427335938: its row stops nothing (exports: []), so every file that draws it is named and needs its
+      // own row; F2 reads it through PLACE_BY_PROPS.
+      ...((): Surface[] => {
+        const body = 'components/community/space-chat/one-to-one/__tests__/OneToOneChat.test.tsx';
+        const CLOSED = 'KT-2: a closed chat draws no box, the closed bar in its place said once, and keeps her rows on the phone as Not sent';
+        const SAFETY = 'KT-2: Report and Block from the sheet run the held row\'s SafetyMenu with the chat\'s place and transport, and a block goes to the chat (onBlocked)';
+        return [
+          { file: 'components/community/space-chat/one-to-one/OneToOneChat.tsx', kind: 'list', what: 'a 1:1 chat\'s stream (the messages and her rows on the phone its chat hands it, quotes, the hold sheet)',
+            how: 'draws only the rows its chat hands it (the chat applies a block, a ban and a departure); closed, it draws no box and no sheet, the closed bar in their place, and keeps her rows on the phone as Not sent; Report and Block run SafetyMenu with the chat\'s place and transport, and a block goes to the chat (onBlocked); the row stops nothing (exports: []), so every file that draws it is named',
+            proof: { by: 'suite', file: body, titles: [CLOSED, SAFETY] },
+            report: { by: 'suite', file: body, titles: [SAFETY, 'the ••• on each row is SafetyMenu with the chat\'s place and transport; Delete only on her own row'] },
+            exports: [] },
+        ];
+      })(),
+      // DM-PARITY-DM-M (agent 203): the client's DM thread on the 1:1 body. The send and the hook's read stop nothing
+      // (exports: []): the screen that draws them closes (useConversationClosed, fed the read and the dm: transport's
+      // refusal) and is named on its own list row above; the hook's composer row is with the composers.
+      ...((): Surface[] => {
+        const file = 'screens/community/__tests__/DMPARITYDmThread.test.tsx';
+        const KEY = 'OUTBOX: offline, a text waits on the phone (Waiting to send, no request); back online it goes once with its Idempotency-Key, and Try again after a failure reuses that key';
+        const CLOSE = 'CLOSE: a send refused as blocked by them closes the thread through close(err): no box, the BLOCK-TELL line, her text kept as Not sent';
+        const CLOSE_ME = 'CLOSE: a send refused as blocked by me closes the thread through close(err): no box, the BLOCK-TELL line, her text kept as Not sent';
+        return [
+          { file: 'api/dmChatApi.ts', kind: 'composer', what: 'the community DM send for the 1:1 body (a queued text with its row\'s Idempotency-Key)',
+            how: 'the server refuses a send with 403 / 404, which the dm: transport hands the thread (close(err)); the row stops nothing (exports: []), so every caller is named on its own',
+            proof: { by: 'suite', file, titles: [KEY, CLOSE] }, exports: [] },
+          { file: 'hooks/useDmChat.ts', kind: 'list',
+            what: 'the client\'s DM thread on the 1:1 body: its read (useDmMessages, again every 10 s while in front and on the ping) and her texts through the outbox under dm:',
+            how: 'hands the thread the server\'s rows and her own on the phone; a refused send goes to the thread (onRefused), which closes; the row stops nothing (exports: []), so the screen that draws it is named',
+            proof: { by: 'suite', file, titles: [CLOSE, CLOSE_ME] }, exports: [] },
         ];
       })(),
     ];
@@ -1450,7 +1490,7 @@ const NO_WORDS = (what: string): ReportPath => ({ by: 'none', why: what });
 const REPORT_PATHS: Record<string, ReportPath> = {
   // The surfaces that offer Report themselves (a hold, a •••).
   'screens/community/CommunityDmThreadScreen.tsx': { by: 'suite', file: HOLD, titles: [
-    'DM1 ONE-MENU: holding another member\'s message opens its ••• sheet: Report and Block Jo Park',
+    'DM1 ONE-MENU: holding another member\'s message opens the 1:1 sheet: Report and Block Jo Park, as its •••',
     'DM3: the header ••• is unchanged: it opens its own sheet for the newest message from the other person'] },
   'screens/community/coach-dm/CoachDmThreadScreen.tsx': { by: 'suite', file: HOLD, titles: [
     'CD1 ONE-MENU: holding the client\'s message opens its ••• sheet (Report, Block Jordan) and reports the same body'] },
@@ -1491,6 +1531,7 @@ const REPORT_PATHS: Record<string, ReportPath> = {
     'screens/community/CommunitySpaceChatScreen.tsx'] },
   // Parts drawn only inside a surface above.
   'components/community/space-chat/useSpaceChat.ts': { by: 'host', host: 'screens/community/CommunitySpaceChatScreen.tsx' },
+  'hooks/useDmChat.ts': { by: 'host', host: 'screens/community/CommunityDmThreadScreen.tsx' },
   'components/community/space-chat/SpaceVoiceNote.tsx': { by: 'host', host: 'screens/community/CommunitySpaceChatScreen.tsx' },
   // No one's words, photo or voice.
   'components/home/HomeHeaderActions.tsx': NO_WORDS('"Message {coach}" and an unread count'),
@@ -2184,6 +2225,15 @@ const SIGN_BY_NAME: Record<string, string> = {
   useCommunityBadge: 'my own unread totals (communityApi.getMe, NOT_CONTENT); a count sign so a new badge reader is named',
   useVoiceCatchUp: 'refetches the voice feed query it is handed; the read is useVoiceFeed',
 };
+/**
+ * OPERATOR RULING 7427335938 (FR-911R3 F2, DM-PARITY-KIT-BODY-M, agent 203): a registered place that reads and sends
+ * nothing of its own, because its chat hands it the rows, says why here, as SIGN_BY_NAME does for a sign. Its row keeps
+ * a suite proof and stops nothing (exports: []), so every file that draws it is named and needs its own row; it goes
+ * stale the day its file reaches a member route itself. These rows are the operator's alone (the header).
+ */
+const PLACE_BY_PROPS: Record<string, string> = {
+  'components/community/space-chat/one-to-one/OneToOneChat.tsx': 'the 1:1 body: it draws only the rows its chat hands it; each chat that draws it reads its own rows and has its own row',
+};
 describe('FR-911R3 F2: every sign and every registered place is named by what it reaches', () => {
   it('each sign\'s own body reaches a member route (or SIGN_BY_NAME says why it is a sign by name)', () => {
     const ctx = scanCtx({}, { byName: false });
@@ -2200,13 +2250,38 @@ describe('FR-911R3 F2: every sign and every registered place is named by what it
   });
   it('each registered place is named by its own reads and sends, not by a sign or its file name', () => {
     const ctx = scanCtx({}, { byName: false, byPlace: false });
-    const missed = REGISTRY.filter((s) => s.proof.by !== 'host' && s.proof.by !== 'via' && !classify(s.file, read(s.file), ctx)[s.kind]);
+    const missed = REGISTRY.filter((s) => s.proof.by !== 'host' && s.proof.by !== 'via' && !PLACE_BY_PROPS[s.file] && !classify(s.file, read(s.file), ctx)[s.kind]);
     expect(missed.map((s) => `${s.kind} ${s.file}`)).toEqual([]);
+  });
+  it('a PLACE_BY_PROPS row is a registered place with a suite proof, stops nothing (exports: []) and reaches no member route of its own', () => {
+    const ctx = scanCtx({}, { byName: false, byPlace: false });
+    const problems: string[] = [];
+    for (const file of Object.keys(PLACE_BY_PROPS)) {
+      const rows = REGISTRY.filter((s) => s.file === file);
+      if (!rows.length) problems.push(`${file}: PLACE_BY_PROPS row of no registered place`);
+      for (const s of rows) {
+        if (s.proof.by !== 'suite') problems.push(`${file}: its ${s.kind} row needs a suite proof`);
+        if (!Array.isArray(s.exports) || s.exports.length) problems.push(`${file}: its ${s.kind} row must stop nothing (exports: []), so each file that draws it is named`);
+        if (classify(file, read(file), ctx)[s.kind]) problems.push(`${file}: reaches a member route itself, so its PLACE_BY_PROPS row is stale`);
+      }
+    }
+    expect(problems).toEqual([]);
   });
   it('control: with signs and file names off, a plain screen and a settings read are not named', () => {
     const ctx = scanCtx({}, { byName: false, byPlace: false });
     const text = "import api from '../../services/api';\nexport const read = () => api.get('/notifications/preferences');\n";
     expect(classify('screens/client/FR911R3Plain.tsx', text, ctx)).toEqual({ composer: false, list: false });
+  });
+  it('control (OPERATOR RULING 7427335938): a file that reads rows from the query cache and draws the body is named a list', () => {
+    // Out of MEMBER_PLACE, no route of its own: the same file without the body is named nothing, so the body names it.
+    const file = 'screens/client/FR911BodyHost.tsx';
+    const head = "import React from 'react';\nimport { useQueryClient } from '@tanstack/react-query';\n";
+    const rows = "  const rows = useQueryClient().getQueryData<never[]>(['fr911-body', 't-1']) ?? [];\n";
+    const bare = `${head}import { Text } from 'react-native';\nexport default function FR911BodyHost() {\n${rows}  return <Text>{rows.length}</Text>;\n}\n`;
+    const drawn = `${head}import OneToOneChat from '../../components/community/space-chat/one-to-one/OneToOneChat';\n`
+      + `export default function FR911BodyHost() {\n${rows}  return <OneToOneChat messages={rows} pending={{ texts: [] }} viewer={{ id: 'me', name: 'Me', isCoach: false }} onSend={() => undefined} place="dm" transport={{}} />;\n}\n`;
+    expect(classify(file, bare, scanCtx())).toEqual({ composer: false, list: false });
+    expect(classify(file, drawn, scanCtx()).list).toBe(true);
   });
 });
 

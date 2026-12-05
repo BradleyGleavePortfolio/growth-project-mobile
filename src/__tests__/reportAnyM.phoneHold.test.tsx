@@ -434,14 +434,16 @@ const openSpace = async () => {
   await v.findByText('Saturday long run');
   return v;
 };
-const SITES: [string, () => Promise<View>, string, string][] = [
-  ['DM1 another member\'s DM', async () => {
+// DM-PARITY-DM-M (agent 203): the client's DM thread draws the shared 1:1 body, whose hold is the sheet (OPERATOR RULING
+// 7427335938): its Report and Block run a SafetyMenu for the held row with the •••'s props. Its own cases below.
+const DM1: [string, () => Promise<View>, string, string] = ['DM1 another member\'s DM', async () => {
     serve({ '/community/me': meAnswer(), '/v1/clients/me/coach': { id: COACH, name: 'Alex Morgan' }, [dmUrl(MEMBER)]: { messages: [dm(901, MEMBER, CLIENT, 'See you at the track')] } });
     mockParams = { recipientId: MEMBER, participantLabel: 'Jo Park' };
     const v = await mount(<CommunityDmThreadScreen />);
-    await v.findByText('See you at the track');
+    await v.findByTestId(`space-chat-row-${uuid(901)}`);
     return v;
-  }, 'See you at the track', `dm-message-safety-${uuid(901)}`],
+  }, 'See you at the track', `space-chat-menu-${uuid(901)}`];
+const SITES: [string, () => Promise<View>, string, string][] = [
   ['CD1 the client\'s message in the coach\'s DM', async () => {
     const JORDAN = uuid(31);
     mockUser = { id: COACH, role: 'coach', name: 'Sam Rivera', firstName: 'Sam', coach_id: null };
@@ -484,6 +486,18 @@ describe('PH4: every other hold site, pressed as a phone (the class of B1)', () 
   it.each(SITES)('PH4 %s: a hold where the finger lands opens that item\'s own ••• sheet, the same rows', async (_site, open, words, tid) => {
     const v = await open();
     const { dots, hold } = await dotsThenHold(v, tid, () => v.getByText(words));
+    expect(hold).toEqual(dots);
+    expect(hold.length).toBeGreaterThan(0);
+  });
+  it('PH4 DM1 another member\'s DM: a hold where the finger lands opens the 1:1 sheet with the •••\'s rows', async () => {
+    const [, open, , tid] = DM1;
+    const v = await open();
+    await fireEvent.press(v.getByTestId(tid));
+    const dots = rowsOf(v, tid);
+    await close(v, tid);
+    await userEvent.setup().longPress(v.getByTestId(`space-chat-row-${uuid(901)}`), { duration: 600 });
+    expect(v.getByTestId('space-chat-sheet')).toBeTruthy();
+    const hold = (['report', 'block'] as const).filter((r) => v.queryByTestId(`space-chat-sheet-${r}`) !== null);
     expect(hold).toEqual(dots);
     expect(hold.length).toBeGreaterThan(0);
   });
@@ -548,9 +562,13 @@ describe('VN-LINE2: the voice note line in the reasons step reads to a client vi
   });
 
   it('VN-LINE2: a text report shows no voice note line', async () => {
-    const [, open, words, tid] = SITES[0];
+    const [, open] = DM1;
     const v = await open();
-    expect(await readsLine(v, tid, 'hold', () => v.getByText(words))).toBe(false);
+    await userEvent.setup().longPress(v.getByTestId(`space-chat-row-${uuid(901)}`), { duration: 600 });
+    await fireEvent.press(v.getByTestId('space-chat-sheet-report'));
+    const reasons = within(v.getByTestId(`space-chat-report-${uuid(901)}-sheet`)); // the sheet's Report, for that row
+    expect(reasons.getByLabelText('Spam or scams')).toBeTruthy(); // the reasons step is up
+    expect(reasons.queryByText(VOICE_NOTE_HEARD_LINE)).toBeNull();
   });
 });
 

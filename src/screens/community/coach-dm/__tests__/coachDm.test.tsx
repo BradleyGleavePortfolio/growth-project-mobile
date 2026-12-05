@@ -634,7 +634,7 @@ describe('12. the client\'s DM thread', () => {
         </NavigationContainer>
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(view.getByTestId(`dm-message-${uuid(905)}`)).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId(`space-chat-row-${uuid(905)}`)).toBeTruthy());
     expect(view.queryByText(clock(CONVERSATION[0].created_at))).toBeNull();
     expect(view.queryByText('Today')).toBeNull();
     expect(view.queryByText('Yesterday')).toBeNull();

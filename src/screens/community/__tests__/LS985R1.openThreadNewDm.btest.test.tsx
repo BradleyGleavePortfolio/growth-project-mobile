@@ -190,7 +190,7 @@ describe('LS-985R1 B1: a DM that arrives while the client has that thread open',
         <CommunityDmThreadScreen />
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(view.getByTestId(`dm-message-${FIRST.id}`)).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId(`space-chat-row-${FIRST.id}`)).toBeTruthy());
     expect(mockPings.size).toBeGreaterThan(0);
     const meReads = reads(ME_URL);
 
@@ -207,7 +207,7 @@ describe('LS-985R1 B1: a DM that arrives while the client has that thread open',
     let told = false;
     try {
       await waitFor(() => {
-        drawn = view.queryByTestId(`dm-message-${REPLY.id}`) !== null;
+        drawn = view.queryByTestId(`space-chat-row-${REPLY.id}`) !== null;
         told = foregroundBannerStore.getState().banner !== null;
         expect(drawn || told).toBe(true);
       }, { timeout: 12_000 }); // long enough for a fix that polls the open thread

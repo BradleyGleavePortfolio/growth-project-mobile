@@ -72,7 +72,7 @@ describe('community DM while the community read is out', () => {
     expect(u.getByText(LOADING)).toBeTruthy();
     expect(u.getByTestId('community-dmthread-state').props.accessibilityState).toEqual({ busy: true });
     expect(u.queryByLabelText('Try again')).toBeNull();
-    expect(u.queryByTestId('community-dmthread-composer')).toBeNull();
+    expect(u.queryByTestId('space-chat-composer')).toBeNull();
     expect(u.queryByTestId('community-dmthread-empty')).toBeNull();
     expect(mockList).not.toHaveBeenCalled();
   });
@@ -85,7 +85,7 @@ describe('community DM while the community read is out', () => {
     expect(mockGetMe).toHaveBeenCalledTimes(3);
     expect(u.getByTestId('community-dmthread-state').props.accessibilityState).toEqual({ busy: false });
     expect(u.getByLabelText('Try again')).toBeTruthy();
-    expect(u.queryByTestId('community-dmthread-composer')).toBeNull();
+    expect(u.queryByTestId('space-chat-composer')).toBeNull();
     expect(u.queryByTestId('community-dmthread-closed')).toBeNull();
   }, 15000);
 
@@ -97,7 +97,7 @@ describe('community DM while the community read is out', () => {
     await act(async () => { await fireEvent.press(u.getByLabelText('Try again')); });
     await waitFor(() => expect(mockList).toHaveBeenCalledWith('ws-1', 'member-2'));
     expect(await u.findByTestId('community-dmthread-empty')).toBeTruthy();
-    expect(u.getByTestId('community-dmthread-composer')).toBeTruthy();
+    expect(u.getByTestId('space-chat-composer')).toBeTruthy();
     expect(u.queryByText(FAILED)).toBeNull();
   }, 15000);
 
@@ -107,7 +107,7 @@ describe('community DM while the community read is out', () => {
     expect(await u.findByTestId('community-dmthread-closed')).toBeTruthy();
     expect(u.queryByText(FAILED)).toBeNull();
     expect(u.queryByText(LOADING)).toBeNull();
-    expect(u.queryByTestId('community-dmthread-composer')).toBeNull();
+    expect(u.queryByTestId('space-chat-composer')).toBeNull();
   });
 });
 
@@ -147,7 +147,7 @@ describe('frame 05b header', () => {
   const { forestPop } = jest.requireActual('../../../theme/tokens');
   it.each([
     ['closed (no space)', { ...ME, workspace_id: null }, 'community-dmthread-closed'],
-    ['open', ME, 'community-dmthread-composer'],
+    ['open', ME, 'space-chat-composer'],
   ])('%s: a deep-forest bar with Back and a light title', async (_l, me, marker) => {
     mockGoBack.mockClear();
     mockGetMe.mockResolvedValue(me);
@@ -163,7 +163,7 @@ describe('frame 05b header', () => {
     await fireEvent.press(u.getByLabelText('Back'));
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     if (marker === 'community-dmthread-closed') {
-      expect(u.queryByTestId('community-dmthread-composer')).toBeNull();
+      expect(u.queryByTestId('space-chat-composer')).toBeNull();
       expect(u.queryByLabelText(/voice|record|attach|add/i)).toBeNull();
     }
   });

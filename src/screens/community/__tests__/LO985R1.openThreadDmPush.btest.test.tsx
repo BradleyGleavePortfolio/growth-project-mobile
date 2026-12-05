@@ -131,7 +131,7 @@ it('LO-985R1 B1: a DM that arrives while its thread is open is shown (the banner
   const receive = mockAddReceived.mock.calls[mockAddReceived.mock.calls.length - 1][0] as (n: unknown) => void;
 
   const view = await render(<QueryClientProvider client={queryClient}><CommunityDmThreadScreen /></QueryClientProvider>);
-  await waitFor(() => expect(view.getByText('Quick question about Monday')).toBeTruthy());
+  await waitFor(() => expect(view.getByText('Quick question about Monday', { includeHiddenElements: true })).toBeTruthy());
   const before = messagesReads();
 
   // The coach replies: the server's DM push (community-dms.service.ts:236, kind community_dm_received, no actionScreen).
@@ -152,7 +152,7 @@ it('LO-985R1 B1: a DM that arrives while its thread is open is shown (the banner
   // Shown: the banner holds it, or the open thread read its messages again and draws the reply.
   await waitFor(() => {
     const bannerShown = foregroundBannerStore.getState().banner !== null;
-    const replyInThread = messagesReads() > before && view.queryByText('Yes, 9am works') !== null;
+    const replyInThread = messagesReads() > before && view.queryByText('Yes, 9am works', { includeHiddenElements: true }) !== null;
     expect({ bannerShown, replyInThread }).not.toEqual({ bannerShown: false, replyInThread: false });
   }, { timeout: 2000 });
 

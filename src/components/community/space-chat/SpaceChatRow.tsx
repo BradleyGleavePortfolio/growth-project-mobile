@@ -76,6 +76,9 @@ export interface SpaceChatRowProps {
   state?: PendingState;
   /** FR-871R6 (Sol B871-2): the server refused this text for its words; no Try again (it cannot pass), the reason. */
   rejected?: boolean;
+  /** DM-PARITY-KIT-BODY-M (FIX-KBM-1, B3): false where Try again cannot work (a closed 1:1 chat, whose server refuses it);
+   *  Not sent and Delete stay. A space passes none and draws exactly what it did. */
+  retry?: boolean;
   onRetry?: () => void;
   onDiscard?: () => void;
   viewerUserId?: string | null;
@@ -261,7 +264,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
           ) : null}
           {p.state === 'failed' && !p.voice ? (
             <View style={s.actions}>
-              {p.rejected ? null : (
+              {p.rejected || p.retry === false ? null : (
                 <TouchableOpacity onPress={p.onRetry} accessibilityRole="button" accessibilityLabel="Try again" style={s.again} testID={`space-chat-retry-${p.id}`}>
                   <Ionicons name="refresh" size={16} color={fp.onDeep} />
                   <Text style={s.againText}>Try again</Text>

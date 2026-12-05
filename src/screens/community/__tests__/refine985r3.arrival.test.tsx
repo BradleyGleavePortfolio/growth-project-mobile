@@ -27,6 +27,24 @@ jest.mock('../../../services/api', () => ({
   },
   coachApi: {},
 }));
+// DM-PARITY-DM-M: the DM thread's texts go through the space chat outbox, which sends only as the signed-in account
+// that queued them: a stand-in sign-in, and the phone online.
+jest.mock('../../../services/accountBinding', () => ({
+  ...jest.requireActual('../../../services/accountBinding'),
+  captureAccountBinding: jest.fn(async () => ({ subject: 'client', epoch: 1 })),
+  bindingIsCurrent: jest.fn(() => true),
+  isAccountChangedError: jest.fn(() => false),
+  boundRequestSignal: jest.fn(() => ({ signal: undefined, done: () => undefined })),
+}));
+jest.mock('../../../services/sessionFence', () => ({
+  ...jest.requireActual('../../../services/sessionFence'),
+  sessionGeneration: () => 1,
+  sessionWritesSettled: async () => undefined,
+}));
+jest.mock('../../../hooks/useNetworkStatus', () => ({
+  ...jest.requireActual('../../../hooks/useNetworkStatus'),
+  useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }),
+}));
 jest.mock('../../../config/featureFlags', () => {
   const actual = jest.requireActual('../../../config/featureFlags');
   const on: Record<string, unknown> = {};
@@ -210,12 +228,12 @@ afterEach(async () => {
 const wrap = (ui: React.ReactNode) => <QueryClientProvider client={queryClient}><Badge />{ui}</QueryClientProvider>;
 async function mountThread() {
   const view = await render(wrap(<CommunityDmThreadScreen />));
-  await waitFor(() => expect(view.getByTestId(`dm-message-${FIRST.id}`)).toBeTruthy());
+  await waitFor(() => expect(view.getByTestId(`space-chat-row-${FIRST.id}`)).toBeTruthy());
   expect(mockPings.size).toBeGreaterThan(0);
   return view;
 }
 type View = Awaited<ReturnType<typeof mountThread>>;
-const drawn = (view: View, id: string) => view.queryAllByTestId(`dm-message-${id}`).length;
+const drawn = (view: View, id: string) => view.queryAllByTestId(`space-chat-row-${id}`).length;
 
 // ─── A. Arrival ──────────────────────────────────────────────────────────────────────────────────────────────────────
 describe('A. every way a DM reaches the phone while its thread is open', () => {
@@ -356,7 +374,7 @@ describe('B. a re-read that fails takes nothing off the screen', () => {
     expect(view.queryByText('Say hello')).toBeNull();
     expect(view.queryByText('Start the conversation')).toBeNull();
     expect(view.queryByTestId('community-dmthread-empty')).toBeNull();
-    expect(view.queryByTestId('community-dmthread-composer')).not.toBeNull();
+    expect(view.queryByTestId('space-chat-composer')).not.toBeNull();
   };
 
   it.each([
@@ -389,7 +407,7 @@ describe('B. a re-read that fails takes nothing off the screen', () => {
     await settle(200);
     expect(view.queryByText('Say hello')).not.toBeNull();
     expect(view.queryByText('Start the conversation')).not.toBeNull();
-    expect(view.queryByTestId('community-dmthread-composer')).not.toBeNull();
+    expect(view.queryByTestId('space-chat-composer')).not.toBeNull();
     await view.unmount();
   }, 40_000);
 
@@ -402,7 +420,7 @@ describe('B. a re-read that fails takes nothing off the screen', () => {
       const closedLine = () => {
         expect(view.queryByTestId('community-dmthread-closed')).not.toBeNull();
         expect(view.queryByText('Loading messages…')).toBeNull();
-        expect(view.queryByTestId('community-dmthread-composer')).toBeNull();
+        expect(view.queryByTestId('space-chat-composer')).toBeNull();
       };
       for (const trigger of [() => ping({ event: 'community.message.created' }), () => appState('active')]) {
         const before = reads(MSGS_URL);
@@ -457,10 +475,10 @@ describe('C. over time', () => {
     mockPost.mockImplementation((url: string) => (String(url).endsWith('/messages')
       ? new Promise((r) => { answerPost = r; })
       : Promise.resolve({ data: {}, headers: {} })));
-    const field = () => view.getByTestId('community-dmthread-composer-field');
+    const field = () => view.getByTestId('space-chat-composer-field');
     await act(async () => { fireEvent.changeText(field(), 'On my way'); });
     await settle();
-    await act(async () => { fireEvent.press(view.getByTestId('community-dmthread-composer-send')); });
+    await act(async () => { fireEvent.press(view.getByTestId('space-chat-composer-send')); });
     await settle(100);
     await act(async () => { fireEvent.changeText(field(), 'One more thing'); }); // a draft typed while the send is out
     // The server has the coach's reply and not yet her row: the ping's re-read lands inside her send.
@@ -473,7 +491,7 @@ describe('C. over time', () => {
     await waitFor(() => expect(drawn(view, MINE.id)).toBe(1), { timeout: 8000 });
     await settle(300);
     for (const m of [MINE, REPLY, SECOND, FIRST]) expect(drawn(view, m.id)).toBe(1);
-    expect(view.queryAllByTestId(/^dm-message-optimistic:/).length).toBe(0); // no second copy of her message
+    expect(view.queryAllByTestId(/^space-chat-row-/).length).toBe(4); // no second copy of her message (her row on the phone left)
     expect((field().props as { value?: string }).value).toBe('One more thing');
     expect(mockPost.mock.calls.filter((c) => String(c[0]).endsWith('/messages')).length).toBe(1);
     await view.unmount();
