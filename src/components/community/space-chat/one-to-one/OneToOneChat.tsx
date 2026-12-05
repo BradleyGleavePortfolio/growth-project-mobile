@@ -105,7 +105,14 @@ export interface OneToOneChatProps {
 const shownState = <S extends PendingState | SpacePhotoRow['state'] | VoiceOutboxItem['status']>(state: S, closed: boolean): S | 'failed' =>
   (closed && state === 'waiting' ? 'failed' : state);
 
+/** FIX-KBM-1 (LO-1066 B2): another chat handed to the body is a fresh open, as a space is mounted once per space
+ *  (CommunitySpaceChatScreen.tsx:108-114): a push tap keeps the chat's route and swaps its params (pushTapRouter.ts:438-440),
+ *  so the chat's key starts every piece of per-chat state over (reply, the sheet, the opening place, the read mark, the pill). */
 export default function OneToOneChat(p: OneToOneChatProps): React.ReactElement {
+  return <Body key={p.chatKey} {...p} />;
+}
+
+function Body(p: OneToOneChatProps): React.ReactElement {
   const { messages, pending, viewer, place, transport, closed = false, canPost = true, focused = true, canReply = true } = p;
   const isOnline = isEffectivelyOnline(useNetworkStatus());
   const s1 = useOneToOneStream({
