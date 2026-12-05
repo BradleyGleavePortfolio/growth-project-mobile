@@ -129,3 +129,17 @@ native-stack can hold against the swipe); Close on v1 and a Create leave once. W
 is unchanged. Search, Activity, layers, public spaces and the welcome card are
 left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
+
+## Public on TGP, the coach's half (COACH-PUBLIC-SPACE-M)
+
+New space's step 2 has a third card, Public on TGP (C6CHAT-S-V2 v2). It opens
+"Before {space} goes public" (v4, `NewSpacePublic.tsx`): what a person who is not
+yet a member sees, then Create public space, which sends `{ name, kind, visibility:
+'public' }` and goes back to the Home with the invite sheet open for the new space.
+The sheet (`components/community/coach/PublicInviteSheet.tsx`, p1) shows the
+space's one link (the public site's `/s/<token>`, from `coachInviteLinksApi`),
+how many people joined from it, Copy link, Share link and Reset link (the old link
+stops working). A public space's Public tag on the Home opens the same sheet, and
+its row offers it as a VoiceOver action. The token is read on each open and never
+written to disk. Tests: `CoachPublicSpace.test.tsx`,
+`api/__tests__/CoachInviteLinksApi.test.ts`.
