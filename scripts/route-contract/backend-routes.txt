@@ -1,4 +1,4 @@
-# backend-main 54ee46577f914f879ad199fca9bc26d05f429adb
+# backend-main 0050ccc4515d2b88826c82d67283f9885f11d36f
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -502,6 +502,7 @@ PATCH /api/community/events/:id
 PATCH /api/community/messages/:id
 PATCH /api/community/moderation/items/:id
 PATCH /api/community/posts/:id
+PATCH /api/community/workspaces/:id/layout
 PATCH /api/habits/:id
 PATCH /api/lists/items/:id
 PATCH /api/me/foods/saved-meals/:id
