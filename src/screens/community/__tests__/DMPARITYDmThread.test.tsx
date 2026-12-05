@@ -290,10 +290,7 @@ describe('DM-PARITY-DM-M: the client\'s DM thread on the shared 1:1 body', () =>
     expect(v.queryByTestId('community-dmthread-closed')).toBeNull();
   });
 
-  it.each([
-    ['blocked_by_them', 'Jo Park has blocked you'],
-    ['blocked_by_you', 'You blocked them. Unblock in Settings'],
-  ])('CLOSE: a send refused %s closes the thread through close(err): no box, BLOCK-TELL\'s line, her text kept as Not sent', async (side, line) => {
+  const closesOn = async (side: string, line: string) => {
     serve({ [ME_URL]: ME, [urlOf(WS, PEER)]: { messages: PEER_THREAD } });
     mockParams = { recipientId: PEER, participantLabel: 'Jo Park' };
     const v = await mount();
@@ -314,6 +311,12 @@ describe('DM-PARITY-DM-M: the client\'s DM thread on the shared 1:1 body', () =>
     expect(w.getByLabelText('Try again')).toBeTruthy();
     expect(await w.findByLabelText(line)).toBeTruthy();
     expect(w.queryByTestId('space-chat-composer-field')).toBeNull();
+  };
+  it('CLOSE: a send refused as blocked by them closes the thread through close(err): no box, the BLOCK-TELL line, her text kept as Not sent', async () => {
+    await closesOn('blocked_by_them', 'Jo Park has blocked you');
+  });
+  it('CLOSE: a send refused as blocked by me closes the thread through close(err): no box, the BLOCK-TELL line, her text kept as Not sent', async () => {
+    await closesOn('blocked_by_you', 'You blocked them. Unblock in Settings');
   });
 
   it('CLOSE: a 403 that is not a closed thread (DMs turned off) keeps it open and says why (describeCommunityFailure)', async () => {
@@ -376,13 +379,17 @@ describe('DM-PARITY-DM-M: the client\'s DM thread on the shared 1:1 body', () =>
   it('POLL: realtime off, the open thread is read every 10 s while in front', async () => {
     serve({ [ME_URL]: ME, [urlOf(WS, PEER)]: { messages: PEER_THREAD } });
     mockParams = { recipientId: PEER, participantLabel: 'Jo Park' };
+    const timers = jest.spyOn(global, 'setInterval');
     const v = await mount();
     await v.findByTestId(`space-chat-row-${uuid(202)}`);
-    const q = qc.getQueryCache().find({ queryKey: ['community', 'dm', WS, PEER] });
-    expect(q?.observers.map((o) => o.options.refetchInterval)).toContain(10_000);
-    // A new message on the next read is drawn with no push and no ping.
+    const every = timers.mock.calls.filter(([, ms]) => ms === 10_000);
+    expect(every).toHaveLength(1);
+    // A new message on the next tick's read is drawn with no push and no ping.
     http[urlOf(WS, PEER)] = { messages: [msg(204, PEER, CLIENT, 'Lap two now', '2026-11-03T18:20:00.000Z'), ...PEER_THREAD] };
-    await act(async () => { await q?.fetch(); });
+    const reads = mockGet.mock.calls.filter(([u]) => u === urlOf(WS, PEER)).length;
+    await act(async () => { (every[0][0] as () => void)(); });
     await waitFor(() => expect(items(v)[0].m?.body).toBe('Lap two now'));
+    expect(mockGet.mock.calls.filter(([u]) => u === urlOf(WS, PEER)).length).toBe(reads + 1);
+    timers.mockRestore();
   });
 });

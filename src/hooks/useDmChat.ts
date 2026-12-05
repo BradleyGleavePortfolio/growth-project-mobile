@@ -4,10 +4,10 @@
  * space. Its texts go through the space chat's persisted outbox (spaceChatOutbox.ts) under the `dm:` transport
  * (one-to-one/chatTransports.ts), registered here once for every DM thread: kept on the phone per signed-in user, sent
  * one at a time, oldest first, each with its own Idempotency-Key reused on every retry and Try again (it replaces
- * useSendDm's optimistic insert, useCommunity.ts:272-315, which kept nothing). The thread is read every 10 s while it is
- * in front and again when the community ping refreshes community/me (useSpaceChat.ts:44, :79-85); realtime is off in
- * production, so this is how a new message arrives on an open thread. The read keeps the thread's cache entry
- * (communityKeys.dmMessages), so the DM list, the push, the ping and a block refresh it as before.
+ * useSendDm's optimistic insert, useCommunity.ts:272-315, which kept nothing). The thread's read is useDmMessages, as
+ * before (communityKeys.dmMessages, so the DM list, the push, the ping and a block refresh it as they did); it is read
+ * again every 10 s while the thread is in front and when the community ping refreshes community/me (useSpaceChat.ts:44,
+ * :79-85); realtime is off in production, so this is how a new message arrives on an open thread.
  * A send refused with 403 / 404 is told to the open thread through the transport's onRefused (its status, code and
  * message), where the screen closes the thread (useConversationClosed's close) or says why (describeCommunityFailure).
  * Any other refusal the row's Not sent does not explain (not offline, not its words, not its sign-in) is said too, as the
@@ -15,8 +15,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { communityKeys, useCommunityMe } from './useCommunity';
+import { useQueryClient } from '@tanstack/react-query';
+import { communityKeys, useCommunityMe, useDmMessages } from './useCommunity';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
 import { dmChatApi } from '../api/dmChatApi';
 import { describeCommunityFailure } from '../api/communityErrors';
@@ -25,6 +25,9 @@ import { bindingIsCurrent, isAccountChangedError } from '../services/accountBind
 import { isNoAccess } from '../components/community/space-chat/spaceChatApi';
 import { chatKey, registerChatTransport, type ChatRefusal, type ChatTransport } from '../components/community/space-chat/one-to-one/chatTransports';
 import { setSpaceOutboxOnline, spaceOutbox, startSpaceOutbox, useSpaceOutbox } from '../components/community/space-chat/spaceChatOutbox';
+
+/** How often an open thread in front is read again (the space chat's refetchInterval, useSpaceChat.ts:44). */
+export const DM_POLL_MS = 10_000;
 
 /** The outbox key of one DM thread: `dm:<workspace id>:<the other person's id>` (ids hold no colon). */
 export const dmChatKey = (workspaceId: string, recipientId: string): string => chatKey('dm', `${workspaceId}:${recipientId}`);
@@ -69,12 +72,13 @@ export function useNavFocused(nav: Nav): boolean {
 export function useDmChat(workspaceId: string, recipientId: string, userId: string | null, focused: boolean, onRefused: (err: unknown) => void) {
   const qc = useQueryClient();
   const key = useMemo(() => communityKeys.dmMessages(workspaceId || '∅', recipientId || '∅'), [workspaceId, recipientId]);
-  const messages = useQuery({
-    queryKey: key,
-    queryFn: () => dmChatApi.list(workspaceId, recipientId),
-    enabled: !!workspaceId && !!recipientId,
-    refetchInterval: focused ? 10_000 : false,
-  });
+  const messages = useDmMessages(workspaceId, recipientId);
+  // Read again every 10 s while the thread is in front (never behind another screen).
+  useEffect(() => {
+    if (!focused || !workspaceId || !recipientId) return undefined;
+    const every = setInterval(() => { void qc.invalidateQueries({ queryKey: key }); }, DM_POLL_MS);
+    return () => clearInterval(every);
+  }, [focused, workspaceId, recipientId, qc, key]);
   // The community ping (realtime, or community/me read again on its 60 s floor) reads the thread again.
   const me = useCommunityMe();
   const lastPing = useRef(me.dataUpdatedAt);
