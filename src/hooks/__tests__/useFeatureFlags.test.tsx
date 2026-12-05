@@ -30,6 +30,7 @@ jest.mock('../../api/featureFlagsApi', () => ({
     'coachless_home',
     'coach_payment_actions',
     'roman_crisis_alert',
+    'messaging_space_rows_off',
   ],
 }));
 
@@ -74,6 +75,7 @@ describe('useFeatureFlags — fail-safe OFF', () => {
       coachless_home: false,
       coach_payment_actions: false,
       roman_crisis_alert: false,
+      messaging_space_rows_off: false,
     });
   });
 
@@ -92,6 +94,7 @@ describe('useFeatureFlags — fail-safe OFF', () => {
       coachless_home: false,
       coach_payment_actions: false,
       roman_crisis_alert: false,
+      messaging_space_rows_off: false,
     });
   });
 });
@@ -119,6 +122,7 @@ describe('useFeatureFlags — server resolution', () => {
       coachless_home: false,
       coach_payment_actions: false,
       roman_crisis_alert: false,
+      messaging_space_rows_off: false,
     });
   });
 
@@ -159,6 +163,15 @@ describe('useFeatureFlags — server resolution', () => {
 
     await waitFor(() => expect(result.current.flags.coach_payment_actions).toBe(true));
     expect(result.current.flags.coachless_home).toBe(false);
+  });
+
+  it('reads messaging_space_rows_off from the server map (the coaching chat rollback switch, DM-PARITY-CC-COACH-M)', async () => {
+    api.getFeatureFlags.mockResolvedValue(resp({ messaging_space_rows_off: true }));
+    const { Wrapper } = makeWrapper();
+    const { result } = await renderHook(() => useFeatureFlags(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.flags.messaging_space_rows_off).toBe(true));
+    expect(result.current.flags.messaging_core_v2).toBe(false);
   });
 
   it('reads roman_crisis_alert from the server map (crisis sentence, CRISISAPP-M)', async () => {
