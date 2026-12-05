@@ -97,6 +97,7 @@ export function useFeatureFlags(): UseFeatureFlagsResult {
     // A failed refresh reads off even after an earlier true (FIX725): while the
     // read fails the app cannot tell that the coach-alert claim is still true.
     roman_crisis_alert: !query.isError && resolve(data, 'roman_crisis_alert'),
+    messaging_space_rows_off: resolve(data, 'messaging_space_rows_off'),
   };
 
   return {
