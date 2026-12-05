@@ -25,7 +25,9 @@
  *     nothing typeable unless useConversationClosed says open, ConversationClosedLine in its place; a list drops a
  *     blocked person's rows, previews and counts at once through src/lib/blockSync.ts or a useBlockedUsersStore
  *     filter), then register it in REGISTRY with a proof. If it cannot apply a rule yet, ask the operator for a
- *     KNOWN GAP row. Never add a KNOWN GAP row or an EXEMPT row yourself to make this pass.
+ *     KNOWN GAP row. Never add a KNOWN GAP row or an EXEMPT row yourself to make this pass. A PLACE_BY_PROPS row
+ *     (FR-911R3 F2: a registered place that draws only the rows its chat hands it) is the operator's alone too
+ *     (OPERATOR RULING 7427335938): never add one yourself.
  *   - a behavior case failed: a registered surface stopped applying a rule. Apply the rule again; never loosen the case.
  *   - "KNOWN GAP ... still holds" / "still lacks": a known gap case asserts the leak as it is today. Red means you fixed
  *     the gap (delete its KNOWN GAP row so the rule is enforced from now on) or broke the harness (fix the harness).
@@ -501,6 +503,22 @@ const REGISTRY: Surface[] = [
               'SCM4 T4: the plain 404 never reads as a closed space',
               'sends nothing more, wipes the rows, deletes the file and cancels the bound call',
             ] }, exports: ['useSpacePhotos', 'pickSpacePhoto', 'retrySpacePhoto', 'discardSpacePhoto', 'spacePhotoBusy'] },
+        ];
+      })(),
+      // DM-PARITY-KIT-BODY-M (agent 203, owner 203-D67): the body the four 1:1 chats will share, copied once from the space
+      // screen. It reads nothing: it draws the rows its chat hands it. No screen draws it yet (the next rows, one each).
+      // OPERATOR RULING 7427335938: its row stops nothing (exports: []), so every file that draws it is named and needs its
+      // own row; F2 reads it through PLACE_BY_PROPS.
+      ...((): Surface[] => {
+        const body = 'components/community/space-chat/one-to-one/__tests__/OneToOneChat.test.tsx';
+        const CLOSED = 'KT-2: a closed chat draws no box, the closed bar in its place said once, and keeps her rows on the phone as Not sent';
+        const SAFETY = 'KT-2: Report and Block from the sheet run the held row\'s SafetyMenu with the chat\'s place and transport, and a block goes to the chat (onBlocked)';
+        return [
+          { file: 'components/community/space-chat/one-to-one/OneToOneChat.tsx', kind: 'list', what: 'a 1:1 chat\'s stream (the messages and her rows on the phone its chat hands it, quotes, the hold sheet)',
+            how: 'draws only the rows its chat hands it (the chat applies a block, a ban and a departure); closed, it draws no box and no sheet, the closed bar in their place, and keeps her rows on the phone as Not sent; Report and Block run SafetyMenu with the chat\'s place and transport, and a block goes to the chat (onBlocked); the row stops nothing (exports: []), so every file that draws it is named',
+            proof: { by: 'suite', file: body, titles: [CLOSED, SAFETY] },
+            report: { by: 'suite', file: body, titles: [SAFETY, 'the ••• on each row is SafetyMenu with the chat\'s place and transport; Delete only on her own row'] },
+            exports: [] },
         ];
       })(),
     ];
@@ -2162,6 +2180,15 @@ const SIGN_BY_NAME: Record<string, string> = {
   useCommunityBadge: 'my own unread totals (communityApi.getMe, NOT_CONTENT); a count sign so a new badge reader is named',
   useVoiceCatchUp: 'refetches the voice feed query it is handed; the read is useVoiceFeed',
 };
+/**
+ * OPERATOR RULING 7427335938 (FR-911R3 F2, DM-PARITY-KIT-BODY-M, agent 203): a registered place that reads and sends
+ * nothing of its own, because its chat hands it the rows, says why here, as SIGN_BY_NAME does for a sign. Its row keeps
+ * a suite proof and stops nothing (exports: []), so every file that draws it is named and needs its own row; it goes
+ * stale the day its file reaches a member route itself. These rows are the operator's alone (the header).
+ */
+const PLACE_BY_PROPS: Record<string, string> = {
+  'components/community/space-chat/one-to-one/OneToOneChat.tsx': 'the 1:1 body: it draws only the rows its chat hands it; each chat that draws it reads its own rows and has its own row',
+};
 describe('FR-911R3 F2: every sign and every registered place is named by what it reaches', () => {
   it('each sign\'s own body reaches a member route (or SIGN_BY_NAME says why it is a sign by name)', () => {
     const ctx = scanCtx({}, { byName: false });
@@ -2178,13 +2205,38 @@ describe('FR-911R3 F2: every sign and every registered place is named by what it
   });
   it('each registered place is named by its own reads and sends, not by a sign or its file name', () => {
     const ctx = scanCtx({}, { byName: false, byPlace: false });
-    const missed = REGISTRY.filter((s) => s.proof.by !== 'host' && s.proof.by !== 'via' && !classify(s.file, read(s.file), ctx)[s.kind]);
+    const missed = REGISTRY.filter((s) => s.proof.by !== 'host' && s.proof.by !== 'via' && !PLACE_BY_PROPS[s.file] && !classify(s.file, read(s.file), ctx)[s.kind]);
     expect(missed.map((s) => `${s.kind} ${s.file}`)).toEqual([]);
+  });
+  it('a PLACE_BY_PROPS row is a registered place with a suite proof, stops nothing (exports: []) and reaches no member route of its own', () => {
+    const ctx = scanCtx({}, { byName: false, byPlace: false });
+    const problems: string[] = [];
+    for (const file of Object.keys(PLACE_BY_PROPS)) {
+      const rows = REGISTRY.filter((s) => s.file === file);
+      if (!rows.length) problems.push(`${file}: PLACE_BY_PROPS row of no registered place`);
+      for (const s of rows) {
+        if (s.proof.by !== 'suite') problems.push(`${file}: its ${s.kind} row needs a suite proof`);
+        if (!Array.isArray(s.exports) || s.exports.length) problems.push(`${file}: its ${s.kind} row must stop nothing (exports: []), so each file that draws it is named`);
+        if (classify(file, read(file), ctx)[s.kind]) problems.push(`${file}: reaches a member route itself, so its PLACE_BY_PROPS row is stale`);
+      }
+    }
+    expect(problems).toEqual([]);
   });
   it('control: with signs and file names off, a plain screen and a settings read are not named', () => {
     const ctx = scanCtx({}, { byName: false, byPlace: false });
     const text = "import api from '../../services/api';\nexport const read = () => api.get('/notifications/preferences');\n";
     expect(classify('screens/client/FR911R3Plain.tsx', text, ctx)).toEqual({ composer: false, list: false });
+  });
+  it('control (OPERATOR RULING 7427335938): a file that reads rows from the query cache and draws the body is named a list', () => {
+    // Out of MEMBER_PLACE, no route of its own: the same file without the body is named nothing, so the body names it.
+    const file = 'screens/client/FR911BodyHost.tsx';
+    const head = "import React from 'react';\nimport { useQueryClient } from '@tanstack/react-query';\n";
+    const rows = "  const rows = useQueryClient().getQueryData<never[]>(['fr911-body', 't-1']) ?? [];\n";
+    const bare = `${head}import { Text } from 'react-native';\nexport default function FR911BodyHost() {\n${rows}  return <Text>{rows.length}</Text>;\n}\n`;
+    const drawn = `${head}import OneToOneChat from '../../components/community/space-chat/one-to-one/OneToOneChat';\n`
+      + `export default function FR911BodyHost() {\n${rows}  return <OneToOneChat messages={rows} pending={{ texts: [] }} viewer={{ id: 'me', name: 'Me', isCoach: false }} onSend={() => undefined} place="dm" transport={{}} />;\n}\n`;
+    expect(classify(file, bare, scanCtx())).toEqual({ composer: false, list: false });
+    expect(classify(file, drawn, scanCtx()).list).toBe(true);
   });
 });
 
