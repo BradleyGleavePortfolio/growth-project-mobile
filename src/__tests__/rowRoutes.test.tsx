@@ -721,14 +721,14 @@ ROWS.push(
   homeRow('F1', 'SpaceTree space row', COHORT_2, SPACE_CHAT_SHIPPED
     ? opens('CommunitySpaceChat', { cohortId: COHORT_2 })
     : spaceGap(COHORT_2)),
-  homeRow('F2', 'SpaceTree coach row', 'coach', opens('Home', { screen: 'Messages' })),
+  homeRow('F2', 'SpaceTree coach row', 'coach', opens('Home', { screen: 'Messages', initial: false })),
   homeRow('F3', 'SpaceTree Leaderboard row', 'leaderboard', opens('Leaderboard')),
   homeRow('F4', 'SpaceTree Classroom row', 'classroom', opens('CommunityClassroom')),
   // LOCKED-SECTIONS-M: a locked row opens a card in place (no read, no navigate); its way-in button is the row that
   // navigates. The stubs are the b#1282 CONTRACT shape: a top-level `locked` list beside `cohorts`.
   lockedWayRow('F20', 'SpaceTree locked row, package way in', uuid(310), { kind: 'package', packages: [{ id: uuid(311), name: 'Strength plan' }] },
-    opens('MoreTab', { screen: 'ClientPackages' })),
-  lockedWayRow('F21', 'SpaceTree locked row, coach way in', uuid(312), { kind: 'chosen' }, opens('Home', { screen: 'Messages' })),
+    opens('MoreTab', { screen: 'ClientPackages', initial: false })),
+  lockedWayRow('F21', 'SpaceTree locked row, coach way in', uuid(312), { kind: 'chosen' }, opens('Home', { screen: 'Messages', initial: false })),
   {
     id: 'F5', title: 'space post row', role: 'client', host: CLIENT_COMMUNITY_HOST,
     http: { '/community/me': ME('client'), [POSTS_URL]: { posts: [post(uuid(70), 'first', 'one'), post(uuid(71), 'second', 'two')], next_before: null } },

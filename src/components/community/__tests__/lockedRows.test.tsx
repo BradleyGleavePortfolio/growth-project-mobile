@@ -188,7 +188,7 @@ describe('LOCKED-SECTIONS-M s3_tap: a tap opens the row in place, one line and t
     expect(way.props.accessibilityRole).toBe('button');
     expect(screen.getByTestId('space-section-l-summer').props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }));
     await fireEvent.press(way);
-    expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'ClientPackages' });
+    expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'ClientPackages', initial: false });
     // A second tap on the row folds it.
     await fireEvent.press(screen.getByTestId('space-section-l-summer'));
     expect(screen.queryByTestId('locked-open-l-summer')).toBeNull();
@@ -219,7 +219,7 @@ describe('LOCKED-SECTIONS-M s3_tap: a tap opens the row in place, one line and t
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(reads()).toEqual(before);
     await fireEvent.press(screen.getByTestId('locked-way-l-calls'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
     expect(mockNavigate).not.toHaveBeenCalledWith('CommunitySpaceChat', expect.anything());
     expect(mockNavigate).not.toHaveBeenCalledWith('CommunitySpace', expect.anything());
     await fireEvent.press(screen.getByTestId('space-row-l-calls'));
@@ -244,7 +244,7 @@ describe('LOCKED-SECTIONS-M s3_tap: a tap opens the row in place, one line and t
     await fireEvent.press(vip);
     expect(within(screen.getByTestId('locked-open-l-vip')).getByText("Ask Sam in your messages if you'd like to join.")).toBeTruthy();
     await fireEvent.press(screen.getByTestId('locked-way-l-vip'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
   });
 
   it('a section opened by more than one package names the first the server lists (the packages page shows them all)', async () => {
@@ -327,7 +327,7 @@ describe('LOCKED-SECTIONS-M drawer (x1): the same locked rows, in the drawer\'s 
     await fireEvent.press(screen.getByTestId('space-section-l-summer'));
     expect(mockReplace).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('locked-way-l-summer'));
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'ClientPackages' }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'ClientPackages', initial: false }));
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
