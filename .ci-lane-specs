@@ -1,0 +1,12 @@
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/navigation/__tests__/D10CCoachHomeSwitch.test.tsx
+src/screens/community/__tests__/CCWMWelcome.test.tsx
+src/screens/community/__tests__/CSSMSpaceSettings.test.tsx
+src/screens/community/__tests__/CoachActivity.test.tsx
+src/screens/community/__tests__/CoachCommunitySearch.test.tsx
+src/screens/community/__tests__/D10CCoachHome.test.tsx
+src/screens/community/__tests__/D10CNewSpace.test.tsx
+src/screens/community/__tests__/LOD10C1.B1.test.tsx
+src/screens/community/__tests__/LS1052R2.B1MembersBackLabel.btest.test.tsx
+src/screens/community/__tests__/LSD10C1.B1SwipeBack.btest.test.tsx
