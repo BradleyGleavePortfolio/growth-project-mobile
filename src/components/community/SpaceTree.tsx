@@ -102,7 +102,7 @@ export function useSpaceTree() {
   const wasFocused = useRef(focused);
   const holdsLock = (cohorts.data?.locked?.length ?? 0) > 0;
   useEffect(() => {
-    const back = focused && !wasFocused.current;
+    const back = focused;
     wasFocused.current = focused;
     if (back && holdsLock) void qc.invalidateQueries({ queryKey: communityKeys.cohorts() });
   }, [qc, focused, holdsLock]);
