@@ -14,6 +14,7 @@ const mockReplace = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, replace: mockReplace, goBack: jest.fn() }),
   useRoute: () => ({ params: { space: 'cohort', cohortId: 'c-everyone' } }),
+  useIsFocused: () => true, // useSpaceTree reads the list again when its screen is back in front (FIX-LSM-1)
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
@@ -126,7 +127,7 @@ describe('Community Home', () => {
     await fireEvent.press(screen.getByTestId('space-row-classroom'));
     expect(mockNavigate).toHaveBeenLastCalledWith('CommunityClassroom');
     await fireEvent.press(await screen.findByTestId('space-row-coach'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenLastCalledWith('Home', { screen: 'Messages', initial: false });
     await fireEvent.press(screen.getByTestId('community-home-search'));
     expect(mockNavigate).toHaveBeenLastCalledWith('CommunityFind');
     await fireEvent.press(screen.getByTestId('community-home-safety'));
@@ -205,7 +206,7 @@ describe('Space list drawer', () => {
     await fireEvent.press(screen.getByLabelText('Open space list'));
     await fireEvent.changeText(screen.getByLabelText('Jump to a space or person'), 'sam');
     await fireEvent.press(await screen.findByTestId('space-row-coach'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
   });
 });
 
