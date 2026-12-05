@@ -18,6 +18,13 @@ export type CommunityStackParamList = {
   CommunitySpaceChat: { cohortId: string; messageId?: string };
   /** Single thread / post detail. */
   CommunityThread: { postId: string };
+  /**
+   * PUBLIC-SPACE-JOIN-M: a coach's public space opened by its link (Style 1 preview, then Join). The token is held in
+   * memory only; join '1' is a stranger's Join carried across sign-up by the router, never by a link.
+   */
+  PublicSpacePreview: { token: string; join?: string };
+  /** PUBLIC-SPACE-JOIN-M: a client with no coach starts here, at the public spaces she joined (b#1271). */
+  CommunityPublicSpaces: undefined;
   /** Single community event detail (v2-3). */
   CommunityEventDetail: { eventId: string };
   /** DM inbox. */

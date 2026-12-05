@@ -941,6 +941,8 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
             tabBarIcon: ({ color }) => <CommunityTabBarIcon color={color} />,
             // FR-871R5 (m#879 Opus B2): the space chat is full screen (GOAL 05b); its composer sits at the bottom edge.
             ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
+            // PUBLIC-SPACE-JOIN-M: so is a public space's preview, its Join bar pinned at the bottom edge (S1_F05).
+            ...(getFocusedRouteNameFromRoute(route) === 'PublicSpacePreview' ? { tabBarStyle: { display: 'none' as const } } : {}),
           })}
         />
       )}
