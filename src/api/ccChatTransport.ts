@@ -90,6 +90,6 @@ export function registerCcChatTransport(): void {
 
 /** SafetyMenu's report and block in the coaching chat. */
 export const ccSafetyTransport: SafetyMenuTransport = {
-  report: ({ target_id, reason }) => api.post('/messages/report', { messageId: target_id, ...communityReportWire(reason) }),
+  report: ({ target_id, reason }) => api.post('/messages/report', { messageId: target_id, reason }),
   block: (userId) => messagesModerationApi.block(userId),
 };
