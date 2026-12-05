@@ -382,7 +382,6 @@ const COMMUNITY_SPACES_QUERY_KEY = ["community", "cohorts"] as const;
  *  and so is the list of the spaces it opens (FIX-LSM-1, LO-1067 C1: a row locked to a package leaves "Locked for you"). */
 export const plansChanged = (): void => {
   void queryClient.invalidateQueries({ queryKey: YOUR_PLANS_QUERY_KEY });
-  void queryClient.invalidateQueries({ queryKey: COMMUNITY_SPACES_QUERY_KEY });
 };
 
 export async function listClientPlans(): Promise<ClientPlan[]> {
