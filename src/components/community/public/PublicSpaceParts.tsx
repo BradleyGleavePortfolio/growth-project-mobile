@@ -83,7 +83,7 @@ export function PublicSpacePostRow({ post, coach, locked }: { post: PublicSpaceP
       <CoachMark coach={coach} size={40} />
       <View style={styles.postBody}>
         <View style={styles.postMeta}>
-          <Text style={styles.postName}>{coach.first_name}</Text>
+          <Text style={styles.postName}>{(post as { author_name?: string }).author_name ?? coach.first_name}</Text>
           <View style={styles.coachTag}><Text style={styles.coachTagText}>Coach</Text></View>
           <Text style={styles.postTime}>{post.pinned ? 'Pinned' : postTime(post.created_at)}</Text>
         </View>

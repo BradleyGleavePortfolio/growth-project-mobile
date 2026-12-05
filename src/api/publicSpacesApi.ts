@@ -21,7 +21,7 @@ const PublicSpacePostSchema = z.object({
   pinned: z.boolean(),
   reply_count: z.number().int().nonnegative(),
   reactions: z.record(z.string(), z.number().int().nonnegative()),
-});
+}).passthrough();
 
 export const PublicSpacePreviewSchema = z.object({
   space: z.object({ name: z.string(), description: z.string().nullable(), member_count: z.number().int().nonnegative() }),
