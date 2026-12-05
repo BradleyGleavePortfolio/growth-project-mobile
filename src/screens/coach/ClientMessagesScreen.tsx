@@ -699,7 +699,7 @@ const CC_PAGE_LIMIT = 100;
 
 /** The thread's rows as the shared body draws them: names, tiles and the Coach mark from the screen (the rows carry ids only). */
 function toSpaceMessage(m: Message, clientId: string, clientName: string, me: string, myName: string): SpaceMessage {
-  const author = m.sender_id ?? (m.sender_role === 'client' ? clientId : '');
+  const author = m.sender_id && m.sender_role !== 'coach' ? m.sender_id : clientId;
   const nameOf = (id: string | null | undefined) => (id === clientId ? clientName : id && id === me ? myName : '');
   const q = m.v2?.reply_to;
   return {
