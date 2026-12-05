@@ -81,6 +81,21 @@ jest.mock('../../../hooks/useCurrentUser', () => ({
 }));
 const mockHaptics = { selection: jest.fn(), success: jest.fn(), error: jest.fn(), warning: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), heavyImpact: jest.fn(), lightImpact: jest.fn() };
 jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: mockHaptics }));
+// LO-1053R4 B1: each Create the screen commits, as a tap would reach it. React Native's Pressable takes a new onPress
+// at commit (react-native/Libraries/Pressability/usePressability.js: pressability.configure in useInsertionEffect), so
+// this records it at the same moment; the real button still draws. Off unless a test sets mockCreateCommit.
+let mockCreateCommit: (c: { disabled: boolean; onPress: () => void }) => void = () => undefined;
+jest.mock('../../../ui/buttons/PrimaryButton', () => {
+  const R = jest.requireActual('react');
+  const actual = jest.requireActual('../../../ui/buttons/PrimaryButton');
+  function PrimaryButton(p: { testID?: string; disabled?: boolean; loading?: boolean; onPress: () => void }) {
+    R.useInsertionEffect(() => {
+      if (p.testID === 'new-space-create') mockCreateCommit({ disabled: Boolean(p.disabled || p.loading), onPress: p.onPress });
+    });
+    return R.createElement(actual.PrimaryButton, p);
+  }
+  return { ...actual, PrimaryButton };
+});
 jest.mock('../../../components/community/CommunityTermsGate', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => children,
@@ -778,5 +793,32 @@ describe('FIX-CSLM-2: inside a package section the package pick comes ticked, an
     expect(postBody()).toStrictEqual({
       name: 'Food on the go', kind: 'chat', visibility: 'package', package_ids: ['pkg-spring', 'pkg-checkin'], parent_id: SPRING,
     });
+  });
+
+  // LO-1053R4 B1 (round 4, the one-frame window FIX ROUND 3 lists): on the pick, the new list draws first and the effect
+  // clears the ticks after it. The list's render is a sync render, its passive effect runs at the end of that commit, and
+  // the effect's clear renders in a later, normal-priority task; a tap that reaches the phone meanwhile is dispatched
+  // first (RuntimeScheduler: events at ImmediatePriority). So every Create committed with the new list is one a tap can
+  // reach, and none of them may send the section's ticks.
+  it.each<[string, unknown[]]>([
+    ['deleted elsewhere', DELETED],
+    ['no longer a package section', NOT_PACKAGE],
+  ])("LO-1053R4 B1: the section %s while the pick is open: no Create a tap can reach once the new list draws sends its ticks", async (_case, rows) => {
+    serveTicks(SEEDED, async () => ({ client_count: 36 }));
+    const view = await openNewSpace();
+    await toPicks(view, 13);
+    expect(ticked(view)).toEqual(['pkg-spring', 'pkg-checkin']);
+    const key = coachCommunityKeys.cohorts();
+    const before = qc.getQueryData(key);
+    const reachable: (() => void)[] = [];
+    mockCreateCommit = (c) => { if (qc.getQueryData(key) !== before && !c.disabled) reachable.push(c.onPress); };
+    try {
+      await listNow(rows);
+    } finally {
+      mockCreateCommit = () => undefined;
+    }
+    await waitFor(() => expect(ticked(view)).toEqual([]));
+    for (const tap of reachable) await act(async () => { tap(); });
+    expect(mockPost.mock.calls.map(([, body]) => body)).toEqual([]);
   });
 });
