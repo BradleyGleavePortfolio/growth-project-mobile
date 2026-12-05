@@ -291,6 +291,15 @@ const REGISTRY: Surface[] = [
     proof: cacheGap('communityKeys.today', 'today', 'a pinned post by a person I just blocked stays in the cached today read until the next read') },
   { file: 'screens/community/CommunityFindScreen.tsx', kind: 'list', what: 'community search rows', how: 'server read only; searches are kept in the cache to show again',
     proof: cacheGap('communitySearchKeys', 'search', 'a saved search keeps a blocked author\'s rows in the cache and shows them again') },
+  // COACH-COMMUNITY-SEARCH-M (203-D62): the coach's Search across his community (c10), opened from the masthead.
+  { file: 'screens/community/CoachCommunitySearchScreen.tsx', kind: 'list', what: 'the coach\'s community search: spaces, people (names as the server shows the coach) and message excerpts',
+    how: 'the server (COMMUNITY-SEARCH-BE) leaves out a block either way, a ban, a departure, left spaces and deleted rows; on the phone my block from the block store drops that person\'s row and messages at once with no new read (a useBlockedUsersStore filter at render); results are never saved to the phone (meta.persist false)',
+    proof: { by: 'suite', file: 'screens/community/__tests__/CoachCommunitySearch.test.tsx', titles: [
+      'KT-2: a person I block from another screen leaves PEOPLE and MESSAGES at once, with no new read',
+    ] },
+    // A message opens its space chat (its Report); a person opens my DM with her, the coach's DM thread (its Report,
+    // REPORT_PATHS); MESSAGES only while the space chat is on.
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx', 'screens/community/coach-dm/CoachDmThreadScreen.tsx'] } },
   { file: 'components/community/VoiceNotesSection.tsx', kind: 'list', what: 'the voice notes of a space',
     how: 'server read only; removed notes draw "Removed by Coach {name}" from the server\'s removed_by',
     proof: cacheGap('voiceKeys.feedRoot', 'voice-feed', 'the cached voice feed keeps a blocked author\'s notes until the next read') },
@@ -311,6 +320,28 @@ const REGISTRY: Surface[] = [
     ] } },
   { file: 'screens/community/CoachCommunityPostDetailScreen.tsx', kind: 'list', what: 'a post and its comments, coach side', how: 'server read only',
     proof: cacheGap('coachCommunityKeys.post', 'coach-post-detail', 'the cached post detail keeps a blocked member\'s words until the next read') },
+  // COACH-COMMUNITY-ACTIVITY-M: the coach Home's Activity tab and the number on its segment. The wire and the query hook
+  // stop nothing (exports: []), so every file that reads through them is named; the tab applies the block rule.
+  ...((): Surface[] => {
+    const file = 'screens/community/__tests__/CoachActivity.test.tsx';
+    const ROWS = 'KT-2: a member I block from another screen leaves the Activity rows and the count at once, with no new read';
+    const COUNT = 'KT-2: on the Home tab too, a block drops the unread rows of that person from the number before any re-read';
+    return [
+      { file: 'api/communityActivityApi.ts', kind: 'list', what: 'the Activity wire (GET /community/me/activity: who replied, mentioned or posted where, with an excerpt)',
+        how: 'the server leaves out blocks, bans, removed and departed people and spaces I left (COMMUNITY-ACTIVITY-BE); a row this build cannot read is left out; the row stops nothing (exports: [])',
+        proof: { by: 'suite', file, titles: ['a kind this build does not know, or a row without its space or person, is not drawn; the page still shows'] }, exports: [],
+        report: { by: 'none', why: 'the wire; it draws nothing (CoachActivityTab.tsx draws its rows)' } },
+      { file: 'hooks/useCommunityActivity.ts', kind: 'list', what: 'the Activity queries (one per filter) and Mark all as read',
+        how: 'never saved to the phone (meta persist false), so a restart or another account shows nothing from before; the row stops nothing (exports: [])',
+        proof: { by: 'suite', file, titles: ['the read asks for the filter and a page size, and never saves the Activity to the phone'] }, exports: [],
+        report: { by: 'none', why: 'the Activity read hooks and Mark all as read; they draw nothing' } },
+      { file: 'screens/community/CoachActivityTab.tsx', kind: 'list', what: 'the coach\'s Activity rows (who, where, an excerpt) and the unread number on the Activity segment',
+        how: 'a person in my block store leaves the rows and the number at once (a useBlockedUsersStore filter at render), with no new read; the server leaves out the rest',
+        proof: { by: 'suite', file, titles: [ROWS, COUNT] }, exports: ['default', 'useActivityCount'],
+        // A row opens its space chat at that message, where the message has its own Report (rowRoutes K1 to K3).
+        report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx'] } },
+    ];
+  })(),
   { file: 'screens/client/CommunityScreen.tsx', kind: 'list', what: 'the wins feed (other members\' wins)', how: 'kept in screen state; no block filter',
     proof: gap('screens/client/CommunityScreen.tsx:CommunityScreen', 'block (cache after a block), ban', 'the wins feed has no block-store filter, so a person I just blocked keeps their wins on screen until the next read', { lacks: /useBlockedUsersStore|blockedIds/ }) },
   { file: 'screens/notifications/NotificationCenterScreen.tsx', kind: 'list', what: 'notification rows (titles and bodies, which can quote a message)',

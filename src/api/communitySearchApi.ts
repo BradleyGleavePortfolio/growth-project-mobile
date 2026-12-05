@@ -164,4 +164,54 @@ export const communitySearchApi = {
       }),
     );
   },
+
+  /**
+   * COACH-COMMUNITY-SEARCH-M: one read of the three groups (spaces, people, messages) for a word, from the same route
+   * with `view=groups` (COMMUNITY-SEARCH-BE, version 2). The caller never sends an empty word.
+   */
+  async searchGroups(workspaceId: string, q: string, cursor?: string): Promise<CommunityGroupSearch> {
+    const params: Record<string, string> = { q: q.trim().slice(0, SEARCH_QUERY_MAX_LEN), view: 'groups' };
+    if (cursor) params.cursor = cursor;
+    return call(CommunityGroupSearchSchema, () =>
+      api.get(`/community/workspaces/${workspaceId}/search`, { params, timeout: SEARCH_REQUEST_TIMEOUT_MS }),
+    );
+  },
 };
+
+// ─── Search across one community: spaces, people, messages (COACH-COMMUNITY-SEARCH-M) ─────────────────────────────
+// The groups the Search page draws (C6CHAT-S-V2 c10), from the same route with `view=groups` (COMMUNITY-SEARCH-BE,
+// b#1273: version 2). Spaces and people come on the first page only; `nextCursor` pages the messages (newest first).
+// A message carries its words as plain text with the matched ranges (`highlights`, [start, end) in the text).
+
+const SearchPersonSchema = z.object({ id: z.string(), name: z.string(), isCoach: z.boolean() }).strict();
+
+export const CommunityGroupSearchSchema = z
+  .object({
+    version: z.literal(2),
+    query: z.string().optional(),
+    spaces: z.array(
+      z
+        .object({ id: z.string(), name: z.string(), kind: z.string(), visibility: z.string(), memberCount: z.number() })
+        .strict(),
+    ),
+    people: z.array(SearchPersonSchema.extend({ spaceId: z.string(), spaceName: z.string() }).strict()),
+    messages: z.array(
+      z
+        .object({
+          id: z.string(),
+          spaceId: z.string(),
+          spaceName: z.string(),
+          kind: z.string(),
+          author: SearchPersonSchema,
+          text: z.string(),
+          highlights: z.array(z.tuple([z.number(), z.number()])),
+          parentMessageId: z.string().nullable(),
+          createdAt: z.string(),
+        })
+        .strict(),
+    ),
+    nextCursor: z.string().nullable(),
+    tookMs: z.number().optional(),
+  })
+  .strict();
+export type CommunityGroupSearch = z.infer<typeof CommunityGroupSearchSchema>;

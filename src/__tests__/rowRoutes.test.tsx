@@ -515,6 +515,39 @@ ROWS.push(
   },
 );
 
+// ─── K: the coach's Activity (GET /community/me/activity) ────────────────────────────────────────────────────────────
+
+// COACH-COMMUNITY-ACTIVITY-M (C6CHAT-S-V2 c11): the Activity tab under the coach Home's switch, at COMMUNITY-ACTIVITY-BE's
+// row shape (b#1276 PLAN, community-activity.dto.ts ActivityItem: the row's id is its message's id). Each page holds a
+// neighbour row first, in another space at another message, so a tap that opens the wrong row's ids fails.
+const activityRow = (messageId: string, kind: string, cohortId: string, cohortName: string, actor: object) => ({
+  id: messageId, kind, created_at: CREATED, unread: true, workspace_id: uuid(169),
+  space: { id: cohortId, name: cohortName, kind: kind === 'announcement' ? 'announcement' : 'chat' },
+  message: { kind: 'text', excerpt: 'See you at the session', voice_duration_ms: null },
+  thread_message_id: null, actor: { avatar_url: null, ...actor },
+});
+const ACTIVITY_NEIGHBOUR = activityRow(uuid(171), 'reply', COHORT_2, 'Summer block', { id: CLIENT_2, name: 'Sam', is_coach: false });
+const coachActivityRow = (id: string, title: string, kind: string, actor: object): Row => ({
+  id, title, role: 'coach', host: COACH_COMMUNITY_HOST,
+  http: {
+    '/community/me/activity': {
+      filter: 'all', items: [ACTIVITY_NEIGHBOUR, activityRow(uuid(173), kind, COHORT, 'Spring block', actor)],
+      next_before: null, unread_count: 2, mentions: true,
+    },
+  },
+  screen: () => {
+    const CoachActivityTab = require('../screens/community/CoachActivityTab').default;
+    return <CoachActivityTab />;
+  },
+  tap: { testID: `coach-activity-row-${uuid(173)}` },
+  expected: spaceChat(COHORT, uuid(173)),
+});
+ROWS.push(
+  coachActivityRow('K1', 'coach activity: a reply opens its space chat at that message', 'reply', { id: CLIENT, name: 'Dana', is_coach: false }),
+  coachActivityRow('K2', 'coach activity: a mention opens its space chat at that message', 'mention', { id: CLIENT, name: 'Dana', is_coach: false }),
+  coachActivityRow('K3', 'coach activity: a coach post in Announcements opens its space chat at that message', 'announcement', { id: COACH_USER, name: 'Kim', is_coach: true }),
+);
+
 /** community-event.dto.ts:168-195 CommunityEventSchema. */
 function eventRow(id: string, title: string) {
   return {
@@ -764,6 +797,64 @@ ROWS.push(
     tap: { testID: `coach-dm-row-${CLIENT}` },
     expected: opens('CommunityDmThread', { recipientId: CLIENT, name: 'Dana Cruz' }),
   },
+);
+
+// COACH-COMMUNITY-SEARCH-M: the coach's Search across his community (C6CHAT-S-V2 c10), opened from the masthead. The
+// answer is version 2 of the same route with view=groups (COMMUNITY-SEARCH-BE, b#1273: community-search-groups.spec.ts
+// :55-78 at e2ec0a0a), names as the server shows the coach. Each group holds a neighbour first, so a tap that opens the wrong row's ids fails.
+const COACH_SEARCH_HTTP = {
+  '/community/me': { ...ME('coach'), membership: null },
+  [`/community/workspaces/${WS}/search`]: {
+    version: 2, query: 'squat', nextCursor: null, tookMs: 4,
+    spaces: [
+      { id: COHORT, name: 'Spring block', kind: 'chat', visibility: 'clients', memberCount: 2 },
+      { id: COHORT_2, name: 'Squat club', kind: 'chat', visibility: 'package', memberCount: 5 },
+    ],
+    people: [
+      { id: CLIENT_2, name: 'Eli', isCoach: false, spaceId: COHORT, spaceName: 'Spring block' },
+      { id: CLIENT, name: 'Dana', isCoach: false, spaceId: COHORT, spaceName: 'Spring block' },
+    ],
+    messages: [
+      { id: uuid(160), spaceId: COHORT_2, spaceName: 'Squat club', kind: 'text', author: { id: CLIENT_2, name: 'Eli', isCoach: false },
+        text: 'Squat day', highlights: [[0, 5]], parentMessageId: null, createdAt: CREATED },
+      { id: uuid(161), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT, name: 'Dana', isCoach: false },
+        text: 'My squat felt heavy', highlights: [[3, 8]], parentMessageId: null, createdAt: CREATED },
+      // A reply: the space chat draws it as its own row, so it opens there at its own id (LS C1), not at uuid(163).
+      { id: uuid(162), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT, name: 'Dana', isCoach: false },
+        text: 'Same squat here', highlights: [[5, 10]], parentMessageId: uuid(163), createdAt: CREATED },
+    ],
+  },
+};
+// S5's answer: only messages, so both rows sit in the list's first window. The neighbour is a reply too. The second
+// reply's thread has lost its first message (its author deleted it; the space chat leaves it out), so only the reply's
+// own row is there to open at.
+const COACH_SEARCH_GONE_HTTP = {
+  ...COACH_SEARCH_HTTP,
+  [`/community/workspaces/${WS}/search`]: {
+    version: 2, query: 'squat', nextCursor: null, tookMs: 4, spaces: [], people: [],
+    messages: [
+      { id: uuid(162), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT, name: 'Dana', isCoach: false },
+        text: 'Same squat here', highlights: [[5, 10]], parentMessageId: uuid(163), createdAt: CREATED },
+      { id: uuid(164), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: CLIENT_2, name: 'Eli', isCoach: false },
+        text: 'Squat form check?', highlights: [[0, 5]], parentMessageId: uuid(165), createdAt: CREATED },
+    ],
+  },
+};
+const coachSearchRow = (id: string, title: string, testID: string, expected: Expected, http: Row['http'] = COACH_SEARCH_HTTP): Row => ({
+  id, title, role: 'coach', host: COACH_COMMUNITY_HOST, http,
+  screen: () => {
+    const CoachCommunitySearchScreen = require('../screens/community/CoachCommunitySearchScreen').default;
+    return <CoachCommunitySearchScreen />;
+  },
+  beforeTap: (view) => fireEvent.changeText(view.getByTestId('coach-search-input'), 'squat'),
+  tap: { testID }, expected,
+});
+ROWS.push(
+  coachSearchRow('S1', 'coach search: space row', `coach-search-space-${COHORT_2}`, opens('CommunitySpaceChat', { cohortId: COHORT_2 })),
+  coachSearchRow('S2', 'coach search: person row opens the coach\'s DM with her', `coach-search-person-${CLIENT}`, opens('CommunityDmThread', { recipientId: CLIENT, name: 'Dana' })),
+  coachSearchRow('S3', 'coach search: message row', `coach-search-message-${uuid(161)}`, spaceChat(COHORT, uuid(161))),
+  coachSearchRow('S4', 'coach search: a reply opens at its own row', `coach-search-message-${uuid(162)}`, spaceChat(COHORT, uuid(162))),
+  coachSearchRow('S5', 'coach search: a reply whose thread\'s first message is gone opens at its own row', `coach-search-message-${uuid(164)}`, spaceChat(COHORT, uuid(164)), COACH_SEARCH_GONE_HTTP),
 );
 
 const SEARCH_HTTP = (flags: Record<string, boolean>, results: object[]) => ({
@@ -1263,6 +1354,19 @@ describe('completeness guards', () => {
     notInTable(COACH_MOD_TARGET_TYPES.filter((t) => !seen.has(t)));
   });
 
+  it('every ACTIVITY_KINDS value has a row', () => {
+    const { ACTIVITY_KINDS } = require('../api/communityActivityApi') as { ACTIVITY_KINDS: readonly string[] };
+    expect(ACTIVITY_KINDS.length).toBeGreaterThan(0);
+    const seen = new Set<string>();
+    for (const row of ROWS) {
+      const page = row.http['/community/me/activity'] as { items?: { kind: string; id: string }[] } | undefined;
+      // Only the tapped row counts: the neighbour is there to catch a tap on the wrong row.
+      const tapped = 'testID' in row.tap ? row.tap.testID : '';
+      for (const item of page?.items ?? []) if (tapped === `coach-activity-row-${item.id}`) seen.add(item.kind);
+    }
+    notInTable(ACTIVITY_KINDS.filter((k) => !seen.has(k)));
+  });
+
   it('every search kind and SpaceTarget kind has a row', () => {
     const seenSearch = new Set<string>();
     for (const row of ROWS) {
@@ -1298,10 +1402,12 @@ describe('completeness guards', () => {
       'screens/community/CoachCommunityCohortsScreen.tsx': ['C5'],
       'screens/community/CoachCommunityCohortDetailScreen.tsx': ['C6'],
       'screens/community/CoachCommunityEventsScreen.tsx': ['C7'],
+      'screens/community/CoachActivityTab.tsx': ['K1', 'K2', 'K3'],
       'screens/community/CommunitySpaceScreen.tsx': ['F5', 'F6', 'F7', 'W4'],
       'screens/community/CommunityDmListScreen.tsx': ['F8'],
       'screens/community/coach-dm/CoachDmListScreen.tsx': ['F8c'],
       'screens/community/CommunityFindScreen.tsx': ['F9', 'F10', 'F11', 'F12', 'F13a', 'F13b'],
+      'screens/community/CoachCommunitySearchScreen.tsx': ['S1', 'S2', 'S3', 'S4', 'S5'],
       'screens/community/CommunityChallengesScreen.tsx': ['F14'],
       'screens/community/CommunityClassroomScreen.tsx': ['F15'],
       'screens/community/CommunityWearablePromptsScreen.tsx': ['W3'],
