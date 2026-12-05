@@ -1,0 +1,4 @@
+--forceExit
+src/screens/community/__tests__/SpaceRepliesOffHoldTable
+src/screens/community/__tests__/LO1068OwnPostThreadRows
+src/screens/community/__tests__/LS1068.B1OwnPhotoThreadRows
