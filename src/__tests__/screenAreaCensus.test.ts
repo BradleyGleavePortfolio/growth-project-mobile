@@ -61,7 +61,7 @@ type KeyboardRow = [Kind | Kind[], number, string];
 const KEYBOARD: Record<string, KeyboardRow> = {
   'ui/layout/Screen.tsx': ['SCREEN', 1, 'the shared page wrapper; a Screen drawn in a Modal passes inModal (offset 0)'],
   'screens/client/MessagesScreen.tsx': ['SCREEN', 1, "the client's coach thread"],
-  'screens/coach/ClientMessagesScreen.tsx': ['SCREEN', 1, "the coach's client thread"],
+  'screens/coach/ClientMessagesScreen.tsx': ['SCREEN', 2, "the coach's client thread: today's screen and the space rows (DM-PARITY-CC-COACH-M), each its own"],
   'screens/community/CommunityThreadScreen.tsx': ['SCREEN', 1, 'a community thread'],
   'screens/community/coach-dm/CoachDmThreadScreen.tsx': ['SCREEN', 1, "the coach's DM thread"],
   'screens/community/CommunityComposerScreen.tsx': ['SCREEN', 1, 'a new post or message'],

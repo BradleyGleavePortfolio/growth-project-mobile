@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -48,6 +48,14 @@ import {
 import { useThreadV2 } from '../../hooks/useThreadV2';
 import { messagingV2Api, toMessagingError, type ThreadScope } from '../../api/messagingV2Api';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
+import { isEffectivelyOnline, useNetworkStatus } from '../../hooks/useNetworkStatus';
+import { MESSAGE_BODY_MAX } from '../../api/messagingV2Api';
+import { ccCoachChatKey, ccSafetyTransport, registerCcChatTransport } from '../../api/ccChatTransport';
+import type { OneToOneList } from '../../components/community/space-chat/one-to-one/OneToOneChat';
+import type { SpaceMessage } from '../../components/community/space-chat/spaceChatApi';
+import { setSpaceOutboxOnline, spaceOutbox, startSpaceOutbox, useSpaceOutbox } from '../../components/community/space-chat/spaceChatOutbox';
+import { replyQuoteText } from '../../components/messaging/threadV2';
 
 interface Message {
   id: string;
@@ -64,7 +72,7 @@ interface Message {
 // Realtime drives most refreshes; this is just a backstop. Was 15s.
 const FALLBACK_POLL_MS = 60000;
 
-export default function ClientMessagesScreen() {
+function TodayClientMessagesScreen() {
   const keyboardOffset = useScreenAreaKeyboardOffset();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -662,3 +670,303 @@ const makeStyles = (colors: ThemeColors) =>
   },
   sendBtnDisabled: { backgroundColor: colors.surface },
   });
+
+// ─── DM-PARITY-CC-COACH-M ────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * DM-PARITY-CC-COACH-M (owner 203-D67, #ALM-E56: "DM's should be as close to spaces as possible ... make it exactly like
+ * its already made in other spaces"): the coach's coaching chat on the shared 1:1 body (space-chat/one-to-one, place
+ * 'coach'), only while messaging_core_v2 is on and the rollback switch messaging_space_rows_off (DM-PARITY-CC-SWITCH-BE,
+ * b#1279) is read as off. The switch on, v2 off (or refused by the server), or a flag map that does not carry the switch:
+ * today's screen above, unchanged.
+ */
+export default function ClientMessagesScreen(): React.ReactElement {
+  const { flags } = useFeatureFlags();
+  const [v2Refused, setV2Refused] = useState(false);
+  const onV2Off = useCallback(() => setV2Refused(true), []);
+  const spaceRows = flags.messaging_core_v2 === true && flags.messaging_space_rows_off === false && !v2Refused;
+  return spaceRows ? <CoachSpaceRows onV2Off={onV2Off} /> : <TodayClientMessagesScreen />;
+}
+
+type OneToOneChatModule = typeof import('../../components/community/space-chat/one-to-one/OneToOneChat');
+/** The shared body, loaded only when the space rows draw: it brings the space chat's modules, which today's screen never loads. */
+const loadOneToOneChat = (): OneToOneChatModule['default'] =>
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  (require('../../components/community/space-chat/one-to-one/OneToOneChat') as OneToOneChatModule).default;
+
+/** A space's poll while the chat is in front (useSpaceChat.ts); realtime still refreshes at once. */
+const SPACE_ROWS_POLL_MS = 10000;
+const CC_PAGE_LIMIT = 100;
+
+/** The thread's rows as the shared body draws them: names, tiles and the Coach mark from the screen (the rows carry ids only). */
+function toSpaceMessage(m: Message, clientId: string, clientName: string, me: string, myName: string): SpaceMessage {
+  const author = m.sender_id ?? (m.sender_role === 'client' ? clientId : '');
+  const nameOf = (id: string | null | undefined) => (id === clientId ? clientName : id && id === me ? myName : '');
+  const q = m.v2?.reply_to;
+  return {
+    id: m.id,
+    cohort_id: clientId,
+    sender_user_id: author,
+    body: m.body || null,
+    kind: 'text',
+    created_at: m.created_at,
+    deleted: !!m.v2?.deleted,
+    parent_message_id: m.parent_message_id ?? q?.id ?? null,
+    sender: { id: author, name: m.sender_role === 'client' ? clientName : nameOf(author), avatar_url: null, is_coach: m.sender_role === 'coach' },
+    // The quote as the server sends it; a message deleted or out of reach is the space's "Message removed".
+    parent: q
+      ? q.kind === 'deleted' || q.kind === 'unavailable'
+        ? { id: q.id, gone: true }
+        : { id: q.id, gone: false, kind: q.has_image ? 'image' : 'text', sender_name: nameOf(q.sender_id), snippet: q.kind === 'voice' ? replyQuoteText(q) : q.preview }
+      : null,
+  };
+}
+
+/** The read line the space draws its New messages line from: the newest client message the coach has read (read_at). */
+function coachReadCursor(list: Message[]): { last_read_at: string | null } {
+  const theirs = list.filter((m) => m.sender_role === 'client' && !m.v2?.deleted);
+  const read = theirs.filter((m) => !!m.read_at).map((m) => m.created_at).sort();
+  if (read.length) return { last_read_at: read[read.length - 1] };
+  // Nothing of theirs read yet: the line goes above their first message on the page.
+  return { last_read_at: theirs.length ? new Date(new Date(theirs[0].created_at).getTime() - 1).toISOString() : null };
+}
+
+function CoachSpaceRows({ onV2Off }: { onV2Off: () => void }): React.ReactElement {
+  const keyboardOffset = useScreenAreaKeyboardOffset();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useScreenInsets();
+  const headerTop = { paddingTop: insets.top + layout.statusBarGap };
+  const route = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>();
+  const navigation = useNavigation<NativeStackNavigationProp<ClientsStackParamList>>();
+  const { clientId, clientName, initialDraft } = route.params;
+  const currentUser = useCurrentUser();
+  const me = currentUser?.id ?? '';
+  const myName = currentUser?.name || currentUser?.firstName || '';
+  // The coach's kept reply (and a passed draft) under the box's own key: the space box reads the same draft (coach:<id>).
+  useUnsentReply(clientId, initialDraft);
+  const key = ccCoachChatKey(clientId);
+  const scope: ThreadScope = useMemo(() => ({ role: 'coach', clientId }), [clientId]);
+
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [hasMoreOlder, setHasMoreOlder] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [pageCount, setPageCount] = useState(1);
+  const [answered, setAnswered] = useState(false);
+  const [threadClosed, setThreadClosed] = useState(false);
+  const coachingRow = useCoachingRow('coach', clientId);
+  const { closed, open, close } = useConversationClosed(clientId, [], answered && coachingRow.settled, threadClosed || coachingRow.row?.closed);
+  useChatClosureHeard(currentUser?.id, clientId, answered && coachingRow.settled, closed);
+  const [muteMenu, setMuteMenu] = useState(false);
+  const [openAt, setOpenAt] = useState<string | undefined>(undefined);
+  const blockStore = useBlockedUsersStore();
+  const blockedIds = useMemo(() => blockStore.blocked.map((b) => b.id), [blockStore.blocked]);
+  const { serverHydrationComplete } = useBlockedUsersHydration(currentUser?.id);
+
+  const firstRead = useRef(true);
+  const loadNewest = useCallback(async (): Promise<Message[]> => {
+    try {
+      const res = await coachApi.getClientMessages(clientId, { limit: CC_PAGE_LIMIT });
+      setThreadClosed(closedByHeader(res));
+      setAnswered(true);
+      const list = normalizeList(res.data, clientId);
+      setMessages((prev) => mergeById(prev, list));
+      if (firstRead.current) {
+        firstRead.current = false;
+        setHasMoreOlder(list.length >= CC_PAGE_LIMIT);
+      }
+      setFailure(null);
+      return list;
+    } catch (err) {
+      setFailure(toMessagingError(err).userMessage);
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  }, [clientId]);
+  const loadOlder = useCallback(async () => {
+    if (loadingOlder || !hasMoreOlder || messages.length === 0) return;
+    setLoadingOlder(true);
+    try {
+      const res = await coachApi.getClientMessages(clientId, { before: messages[0].created_at, limit: CC_PAGE_LIMIT });
+      const page = normalizeList(res.data, clientId);
+      setMessages((prev) => mergeById(page, prev));
+      setHasMoreOlder(page.length >= CC_PAGE_LIMIT);
+      setPageCount((n) => n + 1);
+    } catch {
+      /* the next scroll tries again */
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [clientId, loadingOlder, hasMoreOlder, messages]);
+
+  const onThreadChanged = useCallback(() => {
+    void loadNewest();
+  }, [loadNewest]);
+  const thread = useThreadV2(scope, onThreadChanged);
+  // A server that refuses v2 (503 messaging.feature_disabled) gets today's screen.
+  useEffect(() => {
+    if (!thread.enabled) onV2Off();
+  }, [thread.enabled, onV2Off]);
+
+  // Read marks as today: up to the newest client message in the page just read, so the cross-pillar count clears.
+  const markRead = useCallback(async (list: Message[]) => {
+    const lastIncoming = [...list].reverse().find((m) => m.sender_role === 'client');
+    if (!lastIncoming) return;
+    try {
+      await messagingV2Api.markReadUpTo(scope, lastIncoming.id);
+    } catch {
+      /* no-op */
+    }
+  }, [scope]);
+
+  // The New messages line is drawn from the read line as it stood when the chat opened (marks on open move it).
+  const [readCursor, setReadCursor] = useState<{ last_read_at: string | null } | null>(null);
+  const refresh = thread.refresh;
+  useFocusEffect(
+    useCallback(() => {
+      setReadCursor(null);
+      void loadNewest().then((list) => {
+        setReadCursor(coachReadCursor(list));
+        return markRead(list);
+      });
+      const refetchAndRead = () => {
+        void loadNewest().then(markRead);
+      };
+      const unsub = me
+        ? subscribeToMessages(me, refetchAndRead, () => {
+            void loadNewest();
+            void refresh();
+          })
+        : () => {};
+      const poll = setInterval(refetchAndRead, SPACE_ROWS_POLL_MS);
+      return () => {
+        unsub();
+        clearInterval(poll);
+      };
+    }, [loadNewest, markRead, me, refresh]),
+  );
+
+  // The space outbox under this chat's cc: key: written offline it waits, Not sent keeps Try again (the same key).
+  useEffect(() => registerCcChatTransport(), []);
+  useEffect(() => startSpaceOutbox(me || null), [me]);
+  const isOnline = isEffectivelyOnline(useNetworkStatus());
+  useEffect(() => setSpaceOutboxOnline(isOnline), [isOnline]);
+  useEffect(() => spaceOutbox.onSent((k) => {
+    if (k === key) void loadNewest();
+  }), [key, loadNewest]);
+  // A send refused with 403 / 404: the client blocked me (or the chat is gone): closed at once, then read again.
+  useEffect(() => spaceOutbox.onRefused((k, why) => {
+    if (k !== key) return;
+    close({ status: why.status, code: why.code, userMessage: why.message });
+    void loadNewest();
+  }), [key, close, loadNewest]);
+  const texts = useSpaceOutbox(key);
+  // A sent row leaves once the list carries it (by its id, or by its key when the answer had no id this build reads).
+  useEffect(() => spaceOutbox.settle(new Set(messages.flatMap((m) => [m.id, m.v2?.client_message_id ?? '']).filter(Boolean))), [messages]);
+  const onSend = useCallback((body: string, reply?: Parameters<typeof spaceOutbox.add>[2]) => spaceOutbox.add(key, body, reply), [key]);
+
+  const onDelete = useCallback(async (m: SpaceMessage) => {
+    try {
+      const row = await messagingV2Api.deleteMessage(scope, m.id);
+      setMessages((prev) => mergeById(prev, [normalizeMessage(row, clientId)]));
+      void refresh();
+    } catch (err) {
+      thread.report('Message not deleted', err);
+    }
+  }, [scope, clientId, refresh, thread]);
+
+  // The space's dock: the bottom safe area while the keyboard is down (the keyboard view below takes it when up).
+  const [keyboardUp, setKeyboardUp] = useState(false);
+  useEffect(() => {
+    const up = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardUp(true));
+    const down = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardUp(false));
+    return () => {
+      up.remove();
+      down.remove();
+    };
+  }, []);
+
+  const shown = useMemo(() => {
+    if (closed || !serverHydrationComplete) return []; // FX-872: a closed chat shows no message text
+    return filterOutBlocked(messages, blockedIds).slice().reverse().map((m) => toSpaceMessage(m, clientId, clientName, me, myName));
+  }, [closed, serverHydrationComplete, messages, blockedIds, clientId, clientName, me, myName]);
+  const list: OneToOneList = { hasNextPage: hasMoreOlder, isFetchingNextPage: loadingOlder, pageCount, fetchNextPage: loadOlder };
+  const OneToOneChat = loadOneToOneChat();
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={keyboardOffset}
+    >
+      <View style={[styles.chatHeader, headerTop]} testID="coach-thread-header">
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('ContactView', { contactId: clientId, displayName: clientName, role: 'client' })}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${clientName} contact details`}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          style={styles.chatHeaderInfo}
+        >
+          <View style={styles.chatAvatar}>
+            <Text style={styles.chatAvatarText}>{clientName.split(' ').map((n) => n[0]).join('')}</Text>
+          </View>
+          <View>
+            <Text style={styles.chatHeaderName}>{clientName}</Text>
+            <Text style={styles.chatHeaderStatus}>Client · Tap for details</Text>
+          </View>
+        </TouchableOpacity>
+        <MuteBell muted={thread.muted} onPress={() => setMuteMenu(true)} />
+      </View>
+      {!closed ? <PinnedBar pins={thread.pins} onOpen={setOpenAt} /> : null}
+      <OneToOneChat
+        chatKey={key}
+        messages={shown}
+        pending={{ texts }}
+        viewer={{ id: me, name: myName, isCoach: true, coachId: null }}
+        openAt={openAt}
+        onSend={onSend}
+        transport={ccSafetyTransport}
+        place="coach"
+        list={list}
+        readCursor={readCursor}
+        readSettled={readCursor !== null || !!failure}
+        closed={closed}
+        canPost={open}
+        onDelete={onDelete}
+        refreshAfterBlock={async () => { await loadNewest(); }}
+        draftKey={`coach:${clientId}`}
+        maxLength={MESSAGE_BODY_MAX}
+        bottomInset={keyboardUp ? 0 : insets.bottom}
+        loading={loading || !serverHydrationComplete}
+        failure={failure ? { message: failure, onRetry: () => void loadNewest().then(markRead) } : null}
+        empty={open ? (
+          <View style={styles.chatEmpty}>
+            <Ionicons name="chatbubbles-outline" size={40} color={colors.textMuted} />
+            <Text style={styles.chatEmptyText}>Start a conversation with {clientName.split(' ')[0]}</Text>
+          </View>
+        ) : null}
+      />
+      <ThreadV2Menus
+        thread={{ ...thread, editing: null }}
+        target={null}
+        isMine={false}
+        onClose={() => undefined}
+        onReply={() => undefined}
+        onCopy={() => undefined}
+        onReport={() => undefined}
+        muteOpen={muteMenu}
+        onMuteClose={() => setMuteMenu(false)}
+      />
+    </KeyboardAvoidingView>
+  );
+}

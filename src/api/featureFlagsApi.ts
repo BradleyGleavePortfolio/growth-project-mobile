@@ -62,6 +62,9 @@ export const SERVER_FEATURE_FLAG_KEYS = [
   // the Trust Center and Roman chats add the crisis sentence after the
   // safety-reply exception (lib/romanCrisisSentence). Every role.
   'roman_crisis_alert',
+  // DM-PARITY-CC-SWITCH-BE (b#1279, FEATURE_MESSAGING_SPACE_ROWS_OFF): the coaching chat's rollback switch. ON shows
+  // today's coaching chat screens instead of the space-style rows (DM-PARITY-CC-COACH-M). Every role.
+  'messaging_space_rows_off',
 ] as const;
 export type ServerFeatureFlagKey = (typeof SERVER_FEATURE_FLAG_KEYS)[number];
 
