@@ -4,10 +4,12 @@
  * the cream coach card (schemeCard), the coach's posts with reactions as counts, the pinned Join bar. Nothing here
  * takes a member: the preview's data has no member field (publicSpacesApi drops any).
  */
-import React from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NavigationContext } from '@react-navigation/native';
+import { useStatusBarBandWhile } from '../../StatusBarBand';
 import { colors, forestPop, schemeCard } from '../../../theme/tokens';
 import type { PublicSpacePost, PublicSpacePreview } from '../../../api/publicSpacesApi';
 
@@ -19,6 +21,7 @@ const SEMIBOLD = 'Inter_600SemiBold';
 /** The space header (S1_F01): Close, the globe and the name, the member count. Loading and the error pages: Close only. */
 export function PublicSpaceHeader({ space, onClose }: { space?: PublicSpacePreview['space']; onClose: () => void }): React.ReactElement {
   const insets = useSafeAreaInsets();
+  useDeepBandWhileFocused();
   return (
     <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
       <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={4} style={styles.close} testID="public-space-close">
@@ -143,6 +146,19 @@ export function PublicSpaceLoading(): React.ReactElement {
   );
 }
 
+/** S1_F01: the deep header runs to the top edge; the band is the deep colour while this page has the focus. */
+function useDeepBandWhileFocused(): void {
+  const navigation = useContext(NavigationContext);
+  const [focused, setFocused] = useState(() => navigation?.isFocused?.() ?? true);
+  useEffect(() => {
+    if (typeof navigation?.addListener !== 'function') return undefined;
+    const offFocus = navigation.addListener('focus', () => setFocused(true));
+    const offBlur = navigation.addListener('blur', () => setFocused(false));
+    return () => { offFocus(); offBlur(); };
+  }, [navigation]);
+  useStatusBarBandWhile(forestPop.deep, focused);
+}
+
 /** The pinned bar: one forest button, its line under it; or, joined, the box that opens the space (p5). */
 export function PublicSpaceBar({ label, onPress, busy, note, error, testID }: {
   label: string;
@@ -154,7 +170,7 @@ export function PublicSpaceBar({ label, onPress, busy, note, error, testID }: {
 }): React.ReactElement {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) + 10 }]}>
       {error ? (
         <View style={styles.errorRow} accessibilityRole="alert">
           <Ionicons name="alert-circle-outline" size={17} color={colors.error} />
@@ -227,7 +243,7 @@ const styles = StyleSheet.create({
   skeletonMark: { width: 32, height: 32, borderRadius: 8, backgroundColor: colors.cream },
   skeletonLines: { flex: 1, gap: 10, paddingTop: 4 },
   skeletonLine: { height: 10, borderRadius: 5, backgroundColor: colors.cream },
-  bar: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.stone, backgroundColor: forestPop.surface, paddingHorizontal: 16, paddingTop: 12, gap: 8 },
+  bar: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.stone, backgroundColor: forestPop.surface, paddingHorizontal: 20, paddingTop: 11, gap: 8 },
   errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   errorText: { flex: 1, color: colors.ink, fontFamily: REGULAR, fontSize: 14, lineHeight: 20 },
   button: { minHeight: 52, borderRadius: 12, backgroundColor: forestPop.forest, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
