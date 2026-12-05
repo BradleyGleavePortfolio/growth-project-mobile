@@ -4,15 +4,16 @@
  *     coachCommunityApi.getCohortDetail returns it, every server field kept) and its roster. A field the server does
  *     not send reads as absent, so its part is not drawn (never a guess).
  *   - The two COACH-SPACE-SETTINGS-BE fields (the stored default-space flag; the Replies in threads switch) are named
- *     here only (DEFAULT_SPACE_FIELD, REPLIES_FIELD), so its CONTRACT aligns them in one place.
+ *     here only (DEFAULT_SPACE_FIELD, REPLIES_FIELD), under b#1275 CONTRACT 7360258456's names (ruling 7360514962).
+ *   - Members messaging each other is an app default, not the coach's (owner 203-D80): nothing here reads the community.
  *   - The words of each row value are the drawings' (S2_k03_rename, S2_k05_posting) and today's app (New space v2).
  */
 import type { CoachCohortDetail } from '../../api/coachCommunityApi';
 
 /** COACH-SPACE-SETTINGS-BE (1): Announcements and Everyone, both made at setup, read as default spaces. */
-export const DEFAULT_SPACE_FIELD = 'default_space';
+export const DEFAULT_SPACE_FIELD = 'is_default_space';
 /** COACH-SPACE-SETTINGS-BE (2): Replies in threads, per space; the send route honours it. */
-export const REPLIES_FIELD = 'replies_in_threads';
+export const REPLIES_FIELD = 'replies_enabled';
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 120;
@@ -22,7 +23,6 @@ export type PostingPolicy = 'all' | 'coach';
 
 export type SpaceSettings = {
   id: string;
-  workspaceId: string | null;
   name: string;
   description: string;
   defaultSpace: boolean;
@@ -41,7 +41,6 @@ export function readSpaceSettings(detail: CoachCohortDetail): SpaceSettings {
   const replies = c[REPLIES_FIELD];
   return {
     id: detail.cohort.id,
-    workspaceId: str(c.workspace_id),
     name: detail.cohort.name,
     description: str(c.description) ?? '',
     defaultSpace: c[DEFAULT_SPACE_FIELD] === true,
@@ -61,6 +60,10 @@ export function visibilityLabel(visibility: string | null): string | null {
 }
 
 export const postingLabel = (p: PostingPolicy): string => (p === 'coach' ? 'Only you' : 'All members');
+
+/** The line under Only you (203-D72 op 1, owner-approved words): it follows Replies in threads; no switch reads as on. */
+export const onlyYouLine = (replies: boolean | null): string =>
+  replies === false ? 'Only you post. Members react.' : 'Only you post. Members react and reply in threads.';
 
 export const clientsLabel = (n: number): string => `${n} ${n === 1 ? 'client' : 'clients'}`;
 

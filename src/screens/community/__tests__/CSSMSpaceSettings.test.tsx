@@ -5,9 +5,11 @@
  * row with the chat off) opens Space settings; the old roster page is CoachSpaceMembers, opened by the Members row.
  * Each save goes through the real API module, so each case reads the exact PATCH the server gets.
  *
- * The server is mocked at COACH-SPACE-SETTINGS-BE's row text (its CONTRACT is aligned in spaceSettings.ts when it lands):
- * GET /community/cohorts/:id (today's fields plus the default-space flag and the replies switch), its roster, GET
- * /community/workspaces/:id (dm_enabled_default), PATCH /community/cohorts/:id and PATCH /community/workspaces/:id.
+ * The server is mocked at COACH-SPACE-SETTINGS-BE's CONTRACT (b#1275, 7360258456): GET /community/cohorts/:id (today's
+ * fields plus is_default_space and replies_enabled), its roster, and PATCH /community/cohorts/:id. FIX-CSSM-1 (owner
+ * 203-D80, #ALM-E59): members messaging each other is an app default, not the coach's switch, so these pages never read
+ * or write the community (/community/workspaces/:id); the mock still answers that route, so a page that asked would show.
+ * 203-D72 op 1: the line under Only you follows Replies in threads.
  * Stubbed as in D10CNewSpace.test.tsx: the HTTP edge, the theme, icons, the device store, the signed-in coach, haptics,
  * the terms gate and the stack's other pages. Names and counts are made up.
  */
@@ -15,8 +17,9 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { describeCommunityFailure } from '../../../api/communityErrors';
 
 const mockGet = jest.fn();
 const mockPatch = jest.fn();
@@ -106,13 +109,20 @@ const SPACES = [
   { id: ANN, workspace_id: WS, name: 'Announcements', member_count: 3, kind: 'announcement', visibility: 'clients', unread_count: 0 },
   { id: uuid(12), workspace_id: WS, name: 'Everyone', member_count: 3, kind: 'chat', visibility: 'clients', unread_count: 0 },
 ];
-/** GET /community/cohorts/:id for the coach (community-cohort.dto.ts CommunityCohortResponseSchema, plus the BE row's two fields). */
+/** GET /community/cohorts/:id for the coach (community-cohort.dto.ts CommunityCohortResponseSchema, plus b#1275's two
+ * fields under their CONTRACT names, is_default_space and replies_enabled). */
 const space = (extra: Record<string, unknown> = {}) => ({
   feature_flag_state: 'enabled', id: ANN, workspace_id: WS, name: 'Announcements', is_default: true, kind: 'announcement',
   posting_policy: 'coach', visibility: 'clients', description: 'Updates from Sam. Reply in a thread.', package_ids: [],
-  member_count: 3, created_at: '2026-11-01T00:00:00.000Z', my_membership: null, default_space: true, replies_in_threads: true,
+  member_count: 3, created_at: '2026-11-01T00:00:00.000Z', my_membership: null, is_default_space: true, replies_enabled: true,
   ...extra,
 });
+/** 203-D72 op 1 (owner-approved words): the line under Only you, with Replies in threads on and off. */
+const LINE_REPLIES_ON = 'Only you post. Members react and reply in threads.';
+const LINE_REPLIES_OFF = 'Only you post. Members react.';
+/** The community route: no page here may ask for it (203-D80). Its own /dms list is the Home's, not this. */
+const COMMUNITY_URL = `/community/workspaces/${WS}`;
+const communityCalls = (mock: jest.Mock) => mock.mock.calls.filter(([u]) => String(u).split('?')[0] === COMMUNITY_URL);
 const member = (n: number, role: 'student' | 'coach', name: string) => ({
   user_id: uuid(n), display_name: name, role, status: 'active', email: null, joined_at: '2026-11-01T00:00:00.000Z',
 });
@@ -135,14 +145,14 @@ function serve(extra: Record<string, Answer> = {}) {
     return { data: value, headers: {} };
   });
 }
-/** PATCH answers: the cohort's admin view (community-cohort.dto.ts CommunityCohortAdminSchema) or the workspace. */
+/** PATCH answers: the cohort's admin view (community-cohort.dto.ts CommunityCohortAdminSchema); the workspace branch stays
+ * as a tripwire (203-D80: no page here may write it). */
 function patchOk() {
   mockPatch.mockImplementation(async (url: string, body: Record<string, unknown>) => {
     if (url === `/community/workspaces/${WS}`) return { data: { workspace: { ...WORKSPACE, ...body } } };
     return { data: { cohort: { ...space(), ...body } } };
   });
 }
-const patches = (url: string) => mockPatch.mock.calls.filter(([u]) => u === url);
 
 const Root = createNativeStackNavigator();
 /** A fresh container ref per render: a ref kept from an unmounted container still answers with its old route. */
@@ -174,7 +184,14 @@ async function openPosting(): Promise<View> {
   const view = await openSettings();
   await press(view, 'space-settings-row-post');
   await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachSpacePosting'));
-  await waitFor(() => expect(sw(view, 'posting-switch-dm').props.value).toBe(true));
+  await waitFor(() => expect(view.getByTestId('posting-coach')).toBeTruthy());
+  return view;
+}
+/** Posting opened straight from the route, so its own read is the first one (no Space settings before it). */
+async function openPostingDirect(): Promise<View> {
+  const view = await openStack();
+  await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachSpacePosting', params: { cohortId: ANN } }); });
+  await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachSpacePosting'));
   return view;
 }
 const press = (view: View, id: string) => act(async () => { fireEvent.press(view.getByTestId(id)); });
@@ -234,7 +251,14 @@ describe('K1: Space settings as k03 draws it', () => {
   });
 
   it('a space that is not a default space has no tag and no line', async () => {
-    serve({ [`/community/cohorts/${ANN}`]: space({ default_space: false, is_default: false }) });
+    serve({ [`/community/cohorts/${ANN}`]: space({ is_default_space: false, is_default: false }) });
+    const view = await openSettings();
+    expect(view.queryByText('Default space')).toBeNull();
+    expect(view.queryByText('Every client starts here. Rename it any time.')).toBeNull();
+  });
+
+  it("the tag reads the CONTRACT's is_default_space, never the provisional default_space", async () => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ is_default_space: undefined, default_space: true }) });
     const view = await openSettings();
     expect(view.queryByText('Default space')).toBeNull();
     expect(view.queryByText('Every client starts here. Rename it any time.')).toBeNull();
@@ -344,8 +368,8 @@ describe('K3: Save changes', () => {
   });
 });
 
-describe('P1: Posting as k05 draws it', () => {
-  it('Who can post, Threads and Community with their choices; the line under Only you; no "Off unless you turn it on." (S4)', async () => {
+describe('P1: Posting as k05 draws it, less the Community part (203-D80)', () => {
+  it('Who can post and Threads with their choices; the line under Only you; no Community heading, no member messages switch, no "Off unless you turn it on." (S4)', async () => {
     serve();
     const view = await openPosting();
     expect(view.getByTestId('posting-title').props.children).toBe('Posting');
@@ -353,26 +377,108 @@ describe('P1: Posting as k05 draws it', () => {
     expect(view.getByTestId('posting-all').props.accessibilityState).toEqual({ checked: false });
     expect(view.getByTestId('posting-coach').props.accessibilityState).toEqual({ checked: true });
     expect(view.getByTestId('posting-coach').props.accessibilityRole).toBe('radio');
-    expect(view.getByText('Only you post. Members react and reply in threads.')).toBeTruthy();
+    expect(view.getByText(LINE_REPLIES_ON)).toBeTruthy();
     expect(view.getByText('Threads')).toBeTruthy();
     expect(sw(view, 'posting-switch-replies').props.value).toBe(true);
-    expect(view.getByText('Community')).toBeTruthy();
-    expect(view.getByText('Members can message each other')).toBeTruthy();
+    expect(view.queryByText('Community')).toBeNull();
+    expect(view.queryByText('Members can message each other')).toBeNull();
+    expect(view.queryByTestId('posting-switch-dm', { includeHiddenElements: true })).toBeNull();
+    expect(view.queryByTestId('posting-switch-dm-row')).toBeNull();
     expect(view.queryByText('Off unless you turn it on.')).toBeNull();
     expect(disabled(view, 'posting-save')).toBe(true);
   });
 
   it('All members hides the Only you line; a server with no replies switch shows no Threads part', async () => {
-    serve({ [`/community/cohorts/${ANN}`]: space({ posting_policy: 'all', replies_in_threads: undefined }) });
+    serve({ [`/community/cohorts/${ANN}`]: space({ posting_policy: 'all', replies_enabled: undefined }) });
     const view = await openPosting();
     expect(view.getByTestId('posting-all').props.accessibilityState).toEqual({ checked: true });
-    expect(view.queryByText('Only you post. Members react and reply in threads.')).toBeNull();
+    expect(view.queryByText(LINE_REPLIES_ON)).toBeNull();
+    expect(view.queryByText(LINE_REPLIES_OFF)).toBeNull();
+    expect(view.queryByText('Threads')).toBeNull();
+    expect(view.queryByTestId('posting-switch-replies', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it("the Threads part reads the CONTRACT's replies_enabled, never the provisional replies_in_threads", async () => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ replies_enabled: undefined, replies_in_threads: false }) });
+    const view = await openPosting();
     expect(view.queryByText('Threads')).toBeNull();
     expect(view.queryByTestId('posting-switch-replies', { includeHiddenElements: true })).toBeNull();
   });
 });
 
-describe('P2: Posting saves only what changed', () => {
+describe('D80: members messaging each other is an app default, not the coach\'s switch (owner 203-D80, #ALM-E59)', () => {
+  it('Posting makes no request to /community/workspaces/:id: no read when it opens, no write when it saves', async () => {
+    serve();
+    const view = await openSettings();
+    mockGet.mockClear();
+    await press(view, 'space-settings-row-post');
+    await waitFor(() => expect(view.getByTestId('posting-coach')).toBeTruthy());
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(communityCalls(mockGet)).toEqual([]);
+    await press(view, 'posting-all');
+    await flip(view, 'posting-switch-replies', false);
+    await press(view, 'posting-save');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityCohortDetail'));
+    expect(communityCalls(mockGet)).toEqual([]);
+    expect(communityCalls(mockPatch)).toEqual([]);
+    expect(mockPatch.mock.calls.map(([u]) => u)).toEqual([`/community/cohorts/${ANN}`]);
+  });
+
+  it('a community read that would fail draws nothing on Posting: no Community heading and no second Try again', async () => {
+    serve({ [COMMUNITY_URL]: axiosErr(500) });
+    const view = await openPosting();
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(view.queryByText('Community')).toBeNull();
+    expect(view.queryByTestId('posting-community-retry')).toBeNull();
+    expect(view.queryByText('Try again')).toBeNull();
+  });
+});
+
+describe('D72: the line under Only you follows Replies in threads (203-D72 op 1)', () => {
+  it.each([
+    [true, LINE_REPLIES_ON, LINE_REPLIES_OFF],
+    [false, LINE_REPLIES_OFF, LINE_REPLIES_ON],
+  ])('saved Replies in threads %s reads "%s"', async (replies, shown, hidden) => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ replies_enabled: replies }) });
+    const view = await openPosting();
+    expect(sw(view, 'posting-switch-replies').props.value).toBe(replies);
+    expect(view.getByText(shown)).toBeTruthy();
+    expect(view.queryByText(hidden)).toBeNull();
+  });
+
+  it('the line follows the switch before a save: on, off, on again', async () => {
+    serve();
+    const view = await openPosting();
+    expect(view.getByText(LINE_REPLIES_ON)).toBeTruthy();
+    await flip(view, 'posting-switch-replies', false);
+    expect(view.getByText(LINE_REPLIES_OFF)).toBeTruthy();
+    expect(view.queryByText(LINE_REPLIES_ON)).toBeNull();
+    await press(view, 'posting-switch-replies-row');
+    expect(view.getByText(LINE_REPLIES_ON)).toBeTruthy();
+    expect(view.queryByText(LINE_REPLIES_OFF)).toBeNull();
+  });
+
+  it('saved off, turned on before a save: the line says members reply in threads', async () => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ replies_enabled: false }) });
+    const view = await openPosting();
+    expect(view.getByText(LINE_REPLIES_OFF)).toBeTruthy();
+    await flip(view, 'posting-switch-replies', true);
+    expect(view.getByText(LINE_REPLIES_ON)).toBeTruthy();
+    expect(view.queryByText(LINE_REPLIES_OFF)).toBeNull();
+  });
+
+  it('with Replies in threads off, All members still shows no line; Only you brings the short line back', async () => {
+    serve({ [`/community/cohorts/${ANN}`]: space({ replies_enabled: false }) });
+    const view = await openPosting();
+    await press(view, 'posting-all');
+    expect(view.queryByText(LINE_REPLIES_OFF)).toBeNull();
+    expect(view.queryByText(LINE_REPLIES_ON)).toBeNull();
+    await press(view, 'posting-coach');
+    expect(view.getByText(LINE_REPLIES_OFF)).toBeTruthy();
+  });
+});
+
+describe('P2: Posting saves only what changed, to the space only', () => {
   it('All members: one PATCH of the space with { posting_policy: "all" }, then back', async () => {
     serve();
     const view = await openPosting();
@@ -386,49 +492,68 @@ describe('P2: Posting saves only what changed', () => {
     expect(mockPatch.mock.calls[0][2].headers['Idempotency-Key']).toEqual(expect.any(String));
   });
 
-  it('Replies in threads off: { replies_in_threads: false } on the space', async () => {
+  it('Replies in threads off: { replies_enabled: false } on the space', async () => {
     serve();
     const view = await openPosting();
     await flip(view, 'posting-switch-replies', false);
     await press(view, 'posting-save');
     await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
-    expect(mockPatch.mock.calls[0]).toEqual([`/community/cohorts/${ANN}`, { replies_in_threads: false }, expect.anything()]);
+    expect(mockPatch.mock.calls[0]).toEqual([`/community/cohorts/${ANN}`, { replies_enabled: false }, expect.anything()]);
   });
 
-  it('Members can message each other off: one PATCH of the community with { dm_enabled_default: false }, none of the space', async () => {
+  it('both changed: one PATCH of the space with both keys, and nothing to the community', async () => {
     serve();
     const view = await openPosting();
-    await flip(view, 'posting-switch-dm', false);
+    await press(view, 'posting-all');
+    await flip(view, 'posting-switch-replies', false);
     await press(view, 'posting-save');
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityCohortDetail'));
-    expect(patches(`/community/workspaces/${WS}`)).toEqual([[`/community/workspaces/${WS}`, { dm_enabled_default: false }, expect.anything()]]);
-    expect(patches(`/community/cohorts/${ANN}`)).toHaveLength(0);
+    expect(mockPatch.mock.calls.map(([u, b]) => [u, b])).toEqual([[`/community/cohorts/${ANN}`, { posting_policy: 'all', replies_enabled: false }]]);
   });
 
-  it('both changed and the community part fails: it says so, stays with the entries, and a second Save sends only the community part', async () => {
+  it('a save that fails says so and stays with the entries; the next Save sends the same body once', async () => {
     serve();
     let fail = true;
-    mockPatch.mockImplementation(async (url: string, body: Record<string, unknown>) => {
-      if (url === `/community/workspaces/${WS}`) {
-        if (fail) throw axiosErr(500);
-        return { data: { workspace: { ...WORKSPACE, ...body } } };
-      }
-      http[`/community/cohorts/${ANN}`] = space(body);
+    mockPatch.mockImplementation(async (_url: string, body: Record<string, unknown>) => {
+      if (fail) throw axiosErr(500);
       return { data: { cohort: { ...space(), ...body } } };
     });
     const view = await openPosting();
     await press(view, 'posting-all');
-    await flip(view, 'posting-switch-dm', false);
+    await flip(view, 'posting-switch-replies', false);
     await press(view, 'posting-save');
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
     expect(ref.getCurrentRoute()?.name).toBe('CoachSpacePosting');
     expect(view.getByTestId('posting-all').props.accessibilityState).toEqual({ checked: true });
-    expect(sw(view, 'posting-switch-dm').props.value).toBe(false);
+    expect(sw(view, 'posting-switch-replies').props.value).toBe(false);
     fail = false;
     mockPatch.mockClear();
     await press(view, 'posting-save');
     await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityCohortDetail'));
-    expect(mockPatch.mock.calls.map(([u, b]) => [u, b])).toEqual([[`/community/workspaces/${WS}`, { dm_enabled_default: false }]]);
+    expect(mockPatch.mock.calls.map(([u, b]) => [u, b])).toEqual([[`/community/cohorts/${ANN}`, { posting_policy: 'all', replies_enabled: false }]]);
+  });
+});
+
+describe('P4: Posting that cannot read its space (LO N3 = LS C5, the part that still applies)', () => {
+  it('says "Space not loaded" with the load_space reason line above Try again, which reads again', async () => {
+    /** No response at all (offline): a reason line with no support reference, so the words are fixed. */
+    const offline = () => Object.assign(new Error('Network Error'), { isAxiosError: true });
+    let fail = true;
+    serve({ [`/community/cohorts/${ANN}`]: () => (fail ? offline() : space()) });
+    const view = await openPostingDirect();
+    await waitFor(() => expect(view.getByTestId('posting-failed')).toBeTruthy());
+    const why = describeCommunityFailure(offline(), 'load_space');
+    expect(why.title).toBe('Space not loaded');
+    expect(why.message).toBe('You appear to be offline. Check your connection, then try again.');
+    expect(view.getByText('Space not loaded')).toBeTruthy();
+    expect(view.getByText(why.message)).toBeTruthy();
+    const words = within(view.getByTestId('posting-failed')).getAllByText(/\S/).map((n) => ([] as unknown[]).concat(n.props.children).join(''));
+    expect(words.indexOf('Space not loaded')).toBeGreaterThan(-1);
+    expect(words.indexOf(why.message)).toBeGreaterThan(words.indexOf('Space not loaded'));
+    expect(words.indexOf(why.message)).toBeLessThan(words.indexOf('Try again'));
+    fail = false;
+    await press(view, 'posting-retry');
+    await waitFor(() => expect(view.getByTestId('posting-coach')).toBeTruthy());
   });
 });
 
@@ -462,16 +587,16 @@ describe('S3: with Who has access registered (COACH-SPACE-ACCESS-M), Visibility 
 });
 
 describe('P3: each switch row is its own 56 pt target', () => {
-  it('a tap anywhere on "Members can message each other" turns it off; the row is the switch for VoiceOver', async () => {
+  it('a tap anywhere on "Replies in threads" turns it off; the row is the switch for VoiceOver', async () => {
     serve();
     const view = await openPosting();
-    const row = view.getByTestId('posting-switch-dm-row');
+    const row = view.getByTestId('posting-switch-replies-row');
     expect(row.props.accessibilityRole).toBe('switch');
     expect(row.props.accessibilityState).toEqual({ checked: true });
-    expect(row.props.accessibilityLabel).toBe('Members can message each other');
-    await press(view, 'posting-switch-dm-row');
-    expect(sw(view, 'posting-switch-dm').props.value).toBe(false);
-    expect(view.getByTestId('posting-switch-dm-row').props.accessibilityState).toEqual({ checked: false });
+    expect(row.props.accessibilityLabel).toBe('Replies in threads');
+    await press(view, 'posting-switch-replies-row');
+    expect(sw(view, 'posting-switch-replies').props.value).toBe(false);
+    expect(view.getByTestId('posting-switch-replies-row').props.accessibilityState).toEqual({ checked: false });
     expect(disabled(view, 'posting-save')).toBe(false);
   });
 });

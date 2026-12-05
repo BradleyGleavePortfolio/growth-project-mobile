@@ -502,7 +502,6 @@ const EXEMPT: { file: string; kinds: Kind[]; why: string; passes?: true; exports
   { file: 'api/messagesApi.ts', kinds: ['composer'], why: 'wire wrapper (sendReply); block / unblock report to blockSync', passes: true },
   { file: 'api/messagingV2Api.ts', kinds: ['composer', 'list'], why: 'wire wrapper and schema (FR-911R2: the scan now reads its threadBase / msgUrl paths, so sendMessage is a send)', passes: true },
   { file: 'api/coachCommunityApi.ts', kinds: ['list'], why: 'wire wrapper', passes: true },
-  { file: 'api/coachSpaceSettingsApi.ts', kinds: ['list'], why: 'wire wrapper (COACH-SPACE-SETTINGS-M, CSSM-OP1)', passes: true },
   { file: 'services/messageOutbox.ts', kinds: ['composer'], why: 'sends what a registered chat queued; it draws nothing', passes: true },
   { file: 'hooks/useCommunity.ts', kinds: ['composer', 'list'], why: 'query and send hooks the registered community screens call', passes: true },
   { file: 'hooks/useMessageOutbox.ts', kinds: ['composer'], why: 'queue hook of the registered coaching chats', passes: true },
@@ -668,8 +667,6 @@ const NOT_CONTENT: Record<string, string> = {
   'coachCommunityApi.getCohorts': 'coach admin: the coach\'s own spaces (names)',
   'coachCommunityApi.getCohortDetail': 'coach admin: a space and its roster, which the coach needs to invite or remove a member',
   'coachCommunityApi.getCoachEmptyStates': 'which empty states to draw (flags only)',
-  // COACH-SPACE-SETTINGS-M (CSSM-OP1, for the operator's grant): Posting's community switch.
-  'coachSpaceSettingsApi.getCommunitySettings': 'coach admin: his own community\'s member messages switch (dm_enabled_default); no member\'s words or rows',
 };
 
 const notContent = (o: Origin) =>

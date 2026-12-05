@@ -153,8 +153,9 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         // COACH-SPACE-SETTINGS-M (S1): with the S v2 Home, a space's page is Space settings (k03); the coach chat's info
         // button and the Home's space row open it. Both switches off: the K2 roster page, as before.
         component={spacesHome ? CoachSpaceSettingsScreen : CoachCommunityCohortDetailScreen}
-        // K2: the page draws the cohort's name as its serif title.
-        options={spacesHome ? { headerShown: false } : {
+        // K2: the page draws the cohort's name as its serif title. Space settings draws its own bar; its title stays for the
+        // Back item of a page opened from it under the stack's bar (Members), never the route name (FIX-CSSM-2, LS B1).
+        options={spacesHome ? { headerShown: false, title: 'Space settings' } : {
           title: 'Cohort',
           headerTitle: '',
           headerShadowVisible: false,
