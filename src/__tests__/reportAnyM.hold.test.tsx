@@ -727,8 +727,7 @@ describe('WALK: every file that draws SafetyMenu binds the shared hold on the sa
   // on her coach", "KT-2: Report and Block from the sheet run the held row's SafetyMenu with the chat's place and
   // transport, and a block goes to the chat (onBlocked)" and "KT-2: closed, the other person's rows have no ••• and no
   // SafetyMenu at all, and a hold neither buzzes nor opens the sheet".
-  const NAMED = new Set(['components/community/space-chat/SpaceChatRow.tsx', 'screens/community/CommunitySpaceChatScreen.tsx',
-    'components/community/space-chat/one-to-one/OneToOneChat.tsx']);
+  const NAMED = new Set(['components/community/space-chat/SpaceChatRow.tsx', 'screens/community/CommunitySpaceChatScreen.tsx']);
   const DEFINES = new Set(['components/community/SafetyMenu.tsx', 'components/community/SafetyHold.tsx']);
   const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
     const p = path.join(dir, d.name);

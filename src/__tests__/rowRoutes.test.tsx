@@ -1289,7 +1289,6 @@ describe('completeness guards', () => {
       'screens/community/CommunitySpaceChatScreen.tsx': 'the messages of one space chat (rows inside one conversation)',
       'screens/community/coach-dm/CoachDmThreadScreen.tsx': 'the bubbles of one coach DM thread (rows inside one conversation)',
       // DM-PARITY-KIT-BODY-M: the body the 1:1 chats will share (no screen draws it yet).
-      'components/community/space-chat/one-to-one/OneToOneChat.tsx': 'the messages of one 1:1 chat (rows inside one conversation)',
       'components/community/space-chat/one-to-one/useOneToOneStream.ts': 'the stream of one 1:1 chat, for its list (rows inside one conversation)',
     };
     const SURFACES: Record<string, string[]> = {

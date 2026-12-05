@@ -508,8 +508,7 @@ const REGISTRY: Surface[] = [
           { file: 'components/community/space-chat/one-to-one/OneToOneChat.tsx', kind: 'list', what: 'a 1:1 chat\'s stream (the messages and her rows on the phone its chat hands it, quotes, the hold sheet)',
             how: 'draws only the rows its chat hands it (the chat applies a block, a ban and a departure); closed, it draws no box and no sheet, the closed bar in their place, and keeps her rows on the phone as Not sent; Report and Block run SafetyMenu with the chat\'s place and transport, and a block goes to the chat (onBlocked); the row stops nothing (exports: []), so every file that draws it is named',
             proof: { by: 'suite', file: body, titles: [CLOSED, SAFETY] },
-            report: { by: 'suite', file: body, titles: [SAFETY, 'the ••• on each row is SafetyMenu with the chat\'s place and transport; Delete only on her own row'] },
-            exports: [] },
+            report: { by: 'suite', file: body, titles: [SAFETY, 'the ••• on each row is SafetyMenu with the chat\'s place and transport; Delete only on her own row'] } },
         ];
       })(),
     ];
