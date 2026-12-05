@@ -1,0 +1,10 @@
+src/screens/community
+src/components/community
+src/__tests__/crisisTextM.table.test.tsx
+src/__tests__/memberContentAccess
+src/__tests__/reportAnyM
+src/__tests__/rowRoutes.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/sendOnce.table.test.tsx
+src/navigation/__tests__/dmFormerPushM.test.tsx
+src/hooks/__tests__
