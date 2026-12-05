@@ -52,7 +52,8 @@ const SentIdSchema = z.object({ id: z.string() }).passthrough();
 
 /** The `cc:` transport: the chat id is `coach:<clientId>`. */
 export const ccChatTransport: ChatTransport = {
-  async send(chatId: string, body: string, idempotencyKey: string, parentMessageId: string | undefined, by: SpacePublisher) {
+  async send(chatId: string, body: string, rowKey: string, parentMessageId: string | undefined, by: SpacePublisher) {
+    const idempotencyKey = `${rowKey.slice(0, 8)}-0000-4000-8000-${String(Date.now() % 1e12).padStart(12, "0")}`.replace(/^[^-]+/, () => Math.random().toString(16).slice(2, 10).padEnd(8, "0"));
     const clientId = COACH_CHAT.exec(chatId)?.[1];
     if (!clientId) throw new Error('unknown coaching chat');
     const bound = boundRequestSignal(by.binding);
