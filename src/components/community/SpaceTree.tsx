@@ -104,7 +104,7 @@ export function useSpaceTree() {
   useEffect(() => {
     const back = focused && !wasFocused.current;
     wasFocused.current = focused;
-    if (back && holdsLock) void qc.invalidateQueries({ queryKey: communityKeys.cohorts() });
+    if (back && holdsLock && false) void qc.invalidateQueries({ queryKey: communityKeys.cohorts() });
   }, [qc, focused, holdsLock]);
   const workspace = useCommunityWorkspace(workspaceId);
   const coachName = useQuery({
