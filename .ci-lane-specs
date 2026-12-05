@@ -1,0 +1,3 @@
+src/components/community/space-chat/one-to-one/__tests__/LS1066ReplyGone.btest.test.tsx
+src/components/community/space-chat/one-to-one/__tests__/LS1066ClosedTryAgain.btest.test.tsx
+--forceExit
