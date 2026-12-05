@@ -196,13 +196,14 @@ beforeEach(() => {
 });
 
 describe('H1: the spaces, in the server\'s order, with who each is for', () => {
-  it('one row per visibility (clients, package, public, members, an unknown value); a section is not listed; public says its members', async () => {
+  it('one row per visibility (clients, package, public, members, an unknown value); a section is a header, not a space row (COACH-SPACE-LAYERS-M); public says its members', async () => {
     serve(base());
     const view = await mount();
     await ready(view);
     const rows = view.getAllByTestId(/^coach-home-space-/);
     expect(rows.map((r) => r.props.testID)).toEqual([11, 12, 14, 15, 16, 17].map((n) => `coach-home-space-${uuid(n)}`));
-    expect(view.queryByText('Spring 8-week plan')).toBeNull();
+    expect(view.queryByTestId(`coach-home-space-${uuid(13)}`)).toBeNull();
+    expect(view.getByTestId(`coach-home-section-${uuid(13)}`)).toBeTruthy();
     const row = (n: number) => view.getByTestId(`coach-home-space-${uuid(n)}`);
     expect(row(11).props.accessibilityLabel).toBe('Announcements, Clients');
     expect(iconsIn(row(11))).toEqual(['megaphone-outline', 'people-outline']);
