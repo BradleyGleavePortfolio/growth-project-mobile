@@ -24,14 +24,20 @@ import { communityKeys } from '../../hooks/useCommunity';
 import type { CoachCohort } from '../../api/coachCommunityApi';
 import { forestPop as fp, layout, radius } from '../../theme/tokens';
 import type { CoachCommunityNav } from './coachCommunityNavTypes';
-import { DEFAULT_SPACE_FIELD } from './spaceSettings';
+import { DEFAULT_SPACE_FIELD, REPLIES_FIELD, onlyYouLine } from './spaceSettings';
 
 /** The server's first-run flag, read strictly: only the boolean true shows the card. */
 export const isFirstRun = (me: unknown): boolean => (me as { first_run?: unknown } | null | undefined)?.first_run === true;
 
 /** R4: the space chat's own rule for who posts (CommunitySpaceChatScreen.tsx: kind announcement or posting coach). */
 const coachOnly = (c: CoachCohort): boolean => c.kind === 'announcement' || (c as { posting_policy?: unknown }).posting_policy === 'coach';
-const lineOf = (c: CoachCohort): string => (coachOnly(c) ? 'Only you post. Members react and reply in threads.' : 'Everyone in the space can post.');
+/** Replies in threads as Posting reads it (spaceSettings.ts readSpaceSettings): a boolean, else null (no switch). */
+const repliesOf = (c: CoachCohort): boolean | null => {
+  const replies = (c as Record<string, unknown>)[REPLIES_FIELD];
+  return typeof replies === 'boolean' ? replies : null;
+};
+// B1: a coach-only line follows Replies in threads (onlyYouLine, 203-D72 op 1).
+const lineOf = (c: CoachCohort): string => (coachOnly(c) ? onlyYouLine(repliesOf(c)) : 'Everyone in the space can post.');
 const provisional = (c: CoachCohort): boolean => c.id.startsWith('optimistic:');
 
 export default function CoachWelcomeHome({ spaces, rows, onOpen, onRefresh, refreshing }: {
