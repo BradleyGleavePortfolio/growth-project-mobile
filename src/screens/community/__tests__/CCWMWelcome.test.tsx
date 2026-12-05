@@ -98,7 +98,7 @@ jest.mock('../../../components/community/CommunityTermsGate', () => ({
 const CoachCommunityNavigator = require('../../../navigation/CoachCommunityNavigator').default;
 const { coachCommunityKeys } = require('../../../hooks/useCoachCommunity');
 const { forestPop: fp } = require('../../../theme/tokens');
-const { DEFAULT_SPACE_FIELD } = require('../spaceSettings');
+const { DEFAULT_SPACE_FIELD, REPLIES_FIELD } = require('../spaceSettings');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -462,5 +462,48 @@ describe('W10: the masthead stays the Home\'s', () => {
     const view = await mount();
     await welcome(view);
     await waitFor(() => expect(view.getByRole('header', { name: 'Community' })).toBeTruthy());
+  });
+});
+
+describe('W11: B1, a coach-only space\'s line, drawn and spoken, follows Replies in threads (203-D72 op 1)', () => {
+  // The server sends replies_enabled on every list row; the phone keeps it untyped (CoachCohort is a passthrough), so
+  // the line reads it as Posting does: only the boolean false is off; true, null, another value or no field read as on.
+  const SHORT = 'Only you post. Members react.';
+  const ANN_ID = uuid(11);
+  const CHAT_ID = uuid(21);
+  const COACH_CHAT = space(21, 'Coach notes', { posting_policy: 'coach', [DEFAULT_SPACE_FIELD]: true });
+  it.each([
+    ['announcements, replies off', ANN_ID, { [REPLIES_FIELD]: false }, SHORT],
+    ['a chat where only the coach posts, replies off', CHAT_ID, { [REPLIES_FIELD]: false }, SHORT],
+    ['announcements, replies on', ANN_ID, { [REPLIES_FIELD]: true }, ONLY_YOU],
+    ['announcements, replies null', ANN_ID, { [REPLIES_FIELD]: null }, ONLY_YOU],
+    ['announcements, no replies field', ANN_ID, {}, ONLY_YOU],
+    ['announcements, replies the string "false"', ANN_ID, { [REPLIES_FIELD]: 'false' }, ONLY_YOU],
+    ['a chat where all post, replies off', uuid(12), { [REPLIES_FIELD]: false }, EVERYONE],
+    ['a chat where all post, replies on', uuid(12), { [REPLIES_FIELD]: true }, EVERYONE],
+  ])('%s', async (_what, id, replies, line) => {
+    const rows = [ANN, COACH_CHAT, ALL].map((c) => (c.id === id ? { ...c, ...replies } : c));
+    serve(base({ '/community/cohorts': { cohorts: rows } }));
+    const view = await mount();
+    await welcome(view);
+    const row = view.getByTestId(`coach-welcome-space-${id}`);
+    expect(within(row).getByText(line)).toBeTruthy();
+    for (const other of [SHORT, ONLY_YOU, EVERYONE].filter((l) => l !== line)) expect(within(row).queryByText(other)).toBeNull();
+    const name = rows.find((c) => c.id === id)?.name;
+    expect(view.getByTestId(`coach-welcome-open-${id}`).props.accessibilityLabel).toBe(`${name}, Default space, ${line}`);
+  });
+
+  it('a Replies-off save re-reads the list: the card stays up and the line and its label follow', async () => {
+    serve(base({ '/community/cohorts': { cohorts: [{ ...ANN, [REPLIES_FIELD]: true }, ALL] } }));
+    const view = await mount();
+    await welcome(view);
+    expect(within(view.getByTestId(`coach-welcome-space-${ANN_ID}`)).getByText(ONLY_YOU)).toBeTruthy();
+    // What the save does (useCoachSpaceSettings.ts useSaveSpace): the server now says off; the coach's list reads again.
+    http['/community/cohorts'] = { cohorts: [{ ...ANN, [REPLIES_FIELD]: false }, ALL] };
+    await act(async () => { await qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() }); });
+    await waitFor(() => expect(within(view.getByTestId(`coach-welcome-space-${ANN_ID}`)).getByText(SHORT)).toBeTruthy());
+    expect(within(view.getByTestId(`coach-welcome-space-${ANN_ID}`)).queryByText(ONLY_YOU)).toBeNull();
+    expect(view.getByTestId(`coach-welcome-open-${ANN_ID}`).props.accessibilityLabel).toBe(`Announcements, Default space, ${SHORT}`);
+    expect(view.getByTestId('coach-welcome-card')).toBeTruthy();
   });
 });
