@@ -7,10 +7,13 @@
  *   - A space or section whose parent is not a section in her list (one she cannot see, a bad link, a loop) sits at the
  *     top level, so nothing the server lets her read is dropped.
  *   - A section with no space under it is not drawn: its header would open nothing.
+ *   - LOCKED-SECTIONS-M (Style 3): a section she cannot open (`lock`) is drawn in its place with nothing under it. A
+ *     locked row inside it is its own lock again and is not drawn; a row she can open inside it sits at the top level,
+ *     as one whose section she lacks.
  */
-import type { SpaceItem, SpaceRow, SpaceSection } from './SpaceTree';
+import type { SpaceItem, SpaceLock, SpaceRow, SpaceSection } from './SpaceTree';
 
-type Layered = { id: string; name: string; parent_id?: string | null; sort_order?: number };
+type Layered = { id: string; name: string; parent_id?: string | null; sort_order?: number; lock?: SpaceLock };
 
 const rank = (c: Layered) => c.sort_order ?? Number.MAX_SAFE_INTEGER;
 const inCoachOrder = <T extends Layered>(list: readonly T[]): T[] => [...list].sort((a, b) => rank(a) - rank(b));
@@ -24,15 +27,20 @@ export function layerSpaces<T extends Layered>(
   toRow: (space: T) => SpaceRow,
 ): { top: SpaceRow[]; sections: SpaceSection[] } {
   const sectionIds = new Set(sections.map((s) => s.id));
+  const holds = new Set(sections.filter((s) => !s.lock).map((s) => s.id));
+  const shut = new Set(sections.filter((s) => s.lock).map((s) => s.id));
   const under = new Map<string, T[]>();
   const roots: T[] = [];
+  const covered = new Set<string>();
   for (const c of [...sections, ...spaces]) {
-    if (c.parent_id != null && sectionIds.has(c.parent_id)) under.set(c.parent_id, [...(under.get(c.parent_id) ?? []), c]);
+    if (c.parent_id != null && holds.has(c.parent_id)) under.set(c.parent_id, [...(under.get(c.parent_id) ?? []), c]);
+    else if (c.lock && c.parent_id != null && shut.has(c.parent_id)) covered.add(c.id);
     else roots.push(c);
   }
-  const placed = new Set<string>();
+  const placed = new Set<string>(covered);
   const build = (s: T): SpaceSection | null => {
     placed.add(s.id);
+    if (s.lock) return { key: s.id, title: s.name, rows: [], layer: true, lock: s.lock };
     const rows: SpaceItem[] = [];
     for (const c of inCoachOrder(under.get(s.id) ?? [])) {
       if (placed.has(c.id)) continue; // a loop of sections: each is drawn once, where it is first reached
