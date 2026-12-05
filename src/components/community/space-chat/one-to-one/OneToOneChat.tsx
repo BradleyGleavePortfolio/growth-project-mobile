@@ -12,7 +12,8 @@
  *   - The hold sheet (:614-634): Report and Block run the held row's SafetyMenu (no •••), with the same place and
  *     transport; no Block on the viewer's coach (SafetyMenu's rule).
  *   - Closed (:432-436, :570-574): the Studio closed bar where the box was, the keyboard down and the bar said once; her
- *     rows still on the phone stay where they are as Not sent (a waiting row cannot go out now), never vanishing.
+ *     rows still on the phone stay where they are as Not sent (a waiting row cannot go out now), never vanishing, with
+ *     Delete and no Try again (FIX-KBM-1: the server refuses it while closed).
  *   - No keyboard view and no keyboard listener: each 1:1 screen keeps its own KeyboardAvoidingView with
  *     useScreenAreaKeyboardOffset (screenAreaCensus) and hands the bottom inset to keep clear (bottomInset).
  * Space only, not copied: the header, the leave and thread lines and rows, the coach-only band and the welcome chip,
@@ -199,7 +200,7 @@ function Body(p: OneToOneChatProps): React.ReactElement {
       return (
         <SpaceChatRow
           id={r.localId} name={myName} isCoach={viewer.isCoach} createdAt={r.createdAt} body={r.body}
-          authorId={viewer.id} state={shownState(r.state, closed)} onRetry={() => spaceOutbox.retry(r.localId)} onDiscard={() => spaceOutbox.discard(r.localId)}
+          authorId={viewer.id} state={shownState(r.state, closed)} retry={!closed} onRetry={() => spaceOutbox.retry(r.localId)} onDiscard={() => spaceOutbox.discard(r.localId)}
           viewerUserId={viewer.id} offline={!isOnline} rejected={r.reason === 'rejected'}
           quote={r.reply ? quoteOfTarget(r.reply) : null}
         />
@@ -210,7 +211,7 @@ function Body(p: OneToOneChatProps): React.ReactElement {
       return (
         <SpaceChatRow
           id={x.id} name={myName} isCoach={viewer.isCoach} createdAt={x.createdAt} body={null} image={{ url: x.uri, width: x.width, height: x.height }}
-          authorId={viewer.id} state={x.state} onRetry={() => retrySpacePhoto(x.id)} onDiscard={() => discardSpacePhoto(x.id)}
+          authorId={viewer.id} state={x.state} retry={!closed} onRetry={() => retrySpacePhoto(x.id)} onDiscard={() => discardSpacePhoto(x.id)}
           viewerUserId={viewer.id} offline={!isOnline}
         />
       );
