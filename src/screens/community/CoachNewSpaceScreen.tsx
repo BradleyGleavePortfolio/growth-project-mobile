@@ -176,8 +176,10 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   useEffect(() => {
     if (sectionGone) { setPicks([]); setTicksFrom(null); }
   }, [sectionGone]);
+  // LO-1053R4 fix probe: a render with the section gone already draws and sends none of its ticks.
+  const ticks = sectionGone ? [] : picks;
   const live = packages.state === 'ready' ? packages.rows : [];
-  const picked = live.filter((p) => picks.includes(p.id)).map((p) => p.id);
+  const picked = live.filter((p) => ticks.includes(p.id)).map((p) => p.id);
   const reach = usePackageReach(step === 'packages' ? picked : []);
 
   const send = (input: CreateCohortInput) => {
@@ -290,12 +292,12 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
         ) : null}
         <View style={s.options}>
           {live.map((p) => {
-            const on = picks.includes(p.id);
+            const on = ticks.includes(p.id);
             const count = p.statsAvailable ? `${p.subscriberCount} active ${p.subscriberCount === 1 ? 'client' : 'clients'}` : null;
             return (
               <HapticPressable key={p.id} intent="light" accessibilityRole="checkbox" accessibilityState={{ checked: on }}
                 accessibilityLabel={[p.title, count].filter(Boolean).join(', ')} style={[s.pkg, on && s.cardOn, on && schemeCard]}
-                onPress={() => { void HapticService.selection(); setPicks(on ? picks.filter((id) => id !== p.id) : [...picks, p.id]); }}
+                onPress={() => { void HapticService.selection(); setPicks(on ? ticks.filter((id) => id !== p.id) : [...ticks, p.id]); }}
                 testID={`new-space-pkg-${p.id}`}>
                 <View style={s.cardText}>
                   <Text style={s.cardTitle} numberOfLines={2}>{p.title}</Text>
