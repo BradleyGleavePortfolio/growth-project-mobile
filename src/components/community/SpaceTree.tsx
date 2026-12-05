@@ -21,7 +21,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { useIsFocused, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import api from '../../services/api';
 import HapticPressable from '../HapticPressable';
 import { featureFlags } from '../../config/featureFlags';
@@ -94,6 +94,17 @@ export function useSpaceTree() {
     seenUnread.current = spaceUnread;
     if (!first) void qc.invalidateQueries({ queryKey: communityKeys.cohorts() });
   }, [qc, spaceUnread]);
+  // FIX-LSM-1 (LS-1067 B2): a way in (a purchase, the coach adding her) opens a locked row on the server, and nothing
+  // else reads the list on her way back. So when her Home (or the drawer's screen) is in front again while the list
+  // holds a locked row, the one list is read again: once per return, no poll, and no read when nothing is locked.
+  const focused = useIsFocused();
+  const wasFocused = useRef(focused);
+  const holdsLock = (cohorts.data?.locked?.length ?? 0) > 0;
+  useEffect(() => {
+    const back = focused && !wasFocused.current;
+    wasFocused.current = focused;
+    if (back && holdsLock) void qc.invalidateQueries({ queryKey: communityKeys.cohorts() });
+  }, [qc, focused, holdsLock]);
   const workspace = useCommunityWorkspace(workspaceId);
   const coachName = useQuery({
     queryKey: ['community', 'home', 'coach-name', coachId],

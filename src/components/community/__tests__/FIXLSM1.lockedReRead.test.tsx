@@ -190,7 +190,8 @@ describe('FIX-LSM-1 (a): her Community Home back in front re-reads the one list 
 
 describe('FIX-LSM-1 (b): a package purchase that finishes re-reads the one list at once', () => {
   it('she takes See Sam\'s packages and buys the package: the list is read again before she is back, and Summer Cut is hers', async () => {
-    await mount();
+    // renderHook below renders on its own, so `screen` moves to it: Home is read through its own render.
+    const home = await mount();
     await takeWayIn();
     const before = mockReads;
     // The server takes the payment: the purchase is in force and Summer Cut is hers.
@@ -205,13 +206,21 @@ describe('FIX-LSM-1 (b): a package purchase that finishes re-reads the one list 
 
     // Still on the packages page: the list has been read again already.
     await waitFor(() => expect(mockReads).toBe(before + 1));
-    expect(screen.getByText('the packages page')).toBeTruthy();
+    expect(home.getByText('the packages page')).toBeTruthy();
 
     // Back on Community: Summer Cut is open to her, and nothing is locked, so no further read.
     await act(async () => { ref.navigate('CommunityTab'); });
-    await waitFor(() => expect(screen.getByTestId('space-row-c-cut-chat')).toBeTruthy());
+    await waitFor(() => expect(home.getByTestId('space-row-c-cut-chat')).toBeTruthy());
     await settle();
     expect(mockReads).toBe(before + 1);
-    expect(screen.queryByText(/Locked for you/)).toBeNull();
+    expect(home.queryByText(/Locked for you/)).toBeNull();
+  });
+
+  it('plansChanged outdates Your plans and the very key the list is read under (useCommunity.ts communityKeys.cohorts())', () => {
+    const { communityKeys } = jest.requireActual('../../../hooks/useCommunity') as typeof import('../../../hooks/useCommunity');
+    const { plansChanged, YOUR_PLANS_QUERY_KEY } = require('../../../lib/packagePayment') as typeof import('../../../lib/packagePayment');
+    const outdated = jest.spyOn(queryClient, 'invalidateQueries');
+    plansChanged();
+    expect(outdated.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([YOUR_PLANS_QUERY_KEY, communityKeys.cohorts()]);
   });
 });

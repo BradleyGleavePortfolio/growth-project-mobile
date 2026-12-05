@@ -19,6 +19,7 @@ const mockReplace = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, replace: mockReplace, goBack: jest.fn() }),
   useRoute: () => ({ params: { cohortId: 'c-every' } }),
+  useIsFocused: () => true, // useSpaceTree reads the list again when its screen is back in front (FIX-LSM-1)
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
