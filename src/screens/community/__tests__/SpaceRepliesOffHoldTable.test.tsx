@@ -7,8 +7,13 @@
  *   - Copy: a text row only.
  *   - Mute thread and Leave thread (LEAVE-MUTE-M D2b): a thread's first message, whatever the replies switch says.
  *   - Report and Block (REPORT-ANY-M): someone else's row, as today.
- * A row with none of them opens nothing, and a row the coach removed opens nothing. The viewer is a member in an open chat
- * space (Who can post: All members), so Reply is there on every live row while replies are on.
+ * A row with none of them opens nothing, and a row the coach removed opens nothing. The viewer is a member: in an open chat
+ * space (Who can post: All members), where Reply is on every live row while replies are on; and in a space only the coach
+ * posts in (rows from before the coach switched Who can post), where her own and other members' first messages have no
+ * Reply even with replies on (members answer the coach's posts there), so her own photo or voice post kept no hold before
+ * this fix either; and in a space she left (LEAVE-MUTE-M), which keeps no Reply and no thread rows, as today. A reply
+ * answers its thread in a coach-only space as in an open one, and a removed row opens nothing anywhere, so the other two
+ * spaces repeat only the first messages.
  */
 import React from 'react';
 import { Alert, Platform } from 'react-native';
@@ -95,6 +100,7 @@ const JO = { id: 'u-2', name: 'jo b.' };
 // The coach's first message: the thread every reply in the table answers.
 const ROOT = msg('m1', '2026-10-22T08:00:00.000Z', COACH);
 
+type Space = 'open' | 'coach-only' | 'left';
 type Kind = 'text' | 'photo' | 'voice';
 type Author = 'own' | 'other';
 type Place = 'top-level' | 'reply';
@@ -146,42 +152,58 @@ const SHEET_ROW = /^space-chat-sheet-(reply|copy|mute-thread|unmute-thread|leave
 const opened = (r: Awaited<ReturnType<typeof open>>) => (r.queryByTestId('space-chat-sheet')
   ? r.queryAllByTestId(SHEET_ROW).map((n) => String(n.props.testID).replace('space-chat-sheet-', '')).join(' ') : 'nothing');
 
-// kind | author | place | live or removed | what the hold opens with replies on | with replies off
-const TABLE: Array<[Kind, Author, Place, Life, string, string]> = [
-  ['text', 'own', 'top-level', 'live', 'reply copy mute-thread leave-thread', 'copy mute-thread leave-thread'],
-  ['text', 'other', 'top-level', 'live', 'reply copy mute-thread leave-thread report block', 'copy mute-thread leave-thread report block'],
+// space | kind | author | place | live or removed | what the hold opens with replies on | with replies off
+const TABLE: Array<[Space, Kind, Author, Place, Life, string, string]> = [
+  ['open', 'text', 'own', 'top-level', 'live', 'reply copy mute-thread leave-thread', 'copy mute-thread leave-thread'],
+  ['open', 'text', 'other', 'top-level', 'live', 'reply copy mute-thread leave-thread report block', 'copy mute-thread leave-thread report block'],
   // LO-1068 B1 = LS-1068 B1: the viewer's own photo and voice note keep Mute thread and Leave thread while replies are off.
-  ['photo', 'own', 'top-level', 'live', 'reply mute-thread leave-thread', 'mute-thread leave-thread'],
-  ['photo', 'other', 'top-level', 'live', 'reply mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
-  ['voice', 'own', 'top-level', 'live', 'reply mute-thread leave-thread', 'mute-thread leave-thread'],
-  ['voice', 'other', 'top-level', 'live', 'reply mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
-  ['text', 'own', 'reply', 'live', 'reply copy', 'copy'],
-  ['text', 'other', 'reply', 'live', 'reply copy report block', 'copy report block'],
-  ['photo', 'own', 'reply', 'live', 'reply', 'nothing'],
-  ['photo', 'other', 'reply', 'live', 'reply report block', 'report block'],
-  ['voice', 'own', 'reply', 'live', 'reply', 'nothing'],
-  ['voice', 'other', 'reply', 'live', 'reply report block', 'report block'],
-  ['text', 'own', 'top-level', 'removed', 'nothing', 'nothing'],
-  ['text', 'other', 'top-level', 'removed', 'nothing', 'nothing'],
-  ['photo', 'own', 'top-level', 'removed', 'nothing', 'nothing'],
-  ['photo', 'other', 'top-level', 'removed', 'nothing', 'nothing'],
-  ['voice', 'own', 'top-level', 'removed', 'nothing', 'nothing'],
-  ['voice', 'other', 'top-level', 'removed', 'nothing', 'nothing'],
-  ['text', 'own', 'reply', 'removed', 'nothing', 'nothing'],
-  ['text', 'other', 'reply', 'removed', 'nothing', 'nothing'],
-  ['photo', 'own', 'reply', 'removed', 'nothing', 'nothing'],
-  ['photo', 'other', 'reply', 'removed', 'nothing', 'nothing'],
-  ['voice', 'own', 'reply', 'removed', 'nothing', 'nothing'],
-  ['voice', 'other', 'reply', 'removed', 'nothing', 'nothing'],
+  ['open', 'photo', 'own', 'top-level', 'live', 'reply mute-thread leave-thread', 'mute-thread leave-thread'],
+  ['open', 'photo', 'other', 'top-level', 'live', 'reply mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
+  ['open', 'voice', 'own', 'top-level', 'live', 'reply mute-thread leave-thread', 'mute-thread leave-thread'],
+  ['open', 'voice', 'other', 'top-level', 'live', 'reply mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
+  ['open', 'text', 'own', 'reply', 'live', 'reply copy', 'copy'],
+  ['open', 'text', 'other', 'reply', 'live', 'reply copy report block', 'copy report block'],
+  ['open', 'photo', 'own', 'reply', 'live', 'reply', 'nothing'],
+  ['open', 'photo', 'other', 'reply', 'live', 'reply report block', 'report block'],
+  ['open', 'voice', 'own', 'reply', 'live', 'reply', 'nothing'],
+  ['open', 'voice', 'other', 'reply', 'live', 'reply report block', 'report block'],
+  ['open', 'text', 'own', 'top-level', 'removed', 'nothing', 'nothing'],
+  ['open', 'text', 'other', 'top-level', 'removed', 'nothing', 'nothing'],
+  ['open', 'photo', 'own', 'top-level', 'removed', 'nothing', 'nothing'],
+  ['open', 'photo', 'other', 'top-level', 'removed', 'nothing', 'nothing'],
+  ['open', 'voice', 'own', 'top-level', 'removed', 'nothing', 'nothing'],
+  ['open', 'voice', 'other', 'top-level', 'removed', 'nothing', 'nothing'],
+  ['open', 'text', 'own', 'reply', 'removed', 'nothing', 'nothing'],
+  ['open', 'text', 'other', 'reply', 'removed', 'nothing', 'nothing'],
+  ['open', 'photo', 'own', 'reply', 'removed', 'nothing', 'nothing'],
+  ['open', 'photo', 'other', 'reply', 'removed', 'nothing', 'nothing'],
+  ['open', 'voice', 'own', 'reply', 'removed', 'nothing', 'nothing'],
+  ['open', 'voice', 'other', 'reply', 'removed', 'nothing', 'nothing'],
+  // A member in a space only the coach posts in: no Reply on a first message by a member, whatever the replies switch says.
+  // Her own photo and voice post had no hold at 62bc4f89 (nor on main): the same gate as the B, closed by the same fix.
+  ['coach-only', 'text', 'own', 'top-level', 'live', 'copy mute-thread leave-thread', 'copy mute-thread leave-thread'],
+  ['coach-only', 'text', 'other', 'top-level', 'live', 'copy mute-thread leave-thread report block', 'copy mute-thread leave-thread report block'],
+  ['coach-only', 'photo', 'own', 'top-level', 'live', 'mute-thread leave-thread', 'mute-thread leave-thread'],
+  ['coach-only', 'photo', 'other', 'top-level', 'live', 'mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
+  ['coach-only', 'voice', 'own', 'top-level', 'live', 'mute-thread leave-thread', 'mute-thread leave-thread'],
+  ['coach-only', 'voice', 'other', 'top-level', 'live', 'mute-thread leave-thread report block', 'mute-thread leave-thread report block'],
+  // A space she left (LEAVE-MUTE-M): readable, no Reply and no thread rows, as today; her own photo or voice post opens nothing.
+  ['left', 'text', 'own', 'top-level', 'live', 'copy', 'copy'],
+  ['left', 'text', 'other', 'top-level', 'live', 'copy report block', 'copy report block'],
+  ['left', 'photo', 'own', 'top-level', 'live', 'nothing', 'nothing'],
+  ['left', 'photo', 'other', 'top-level', 'live', 'report block', 'report block'],
+  ['left', 'voice', 'own', 'top-level', 'live', 'nothing', 'nothing'],
+  ['left', 'voice', 'other', 'top-level', 'live', 'report block', 'report block'],
 ];
-const CASES = TABLE.flatMap(([kind, author, place, life, on, off]) => [
-  [kind, author, place, life, 'on', on] as const,
-  [kind, author, place, life, 'off', off] as const,
+const CASES = TABLE.flatMap(([space, kind, author, place, life, on, off]) => [
+  [space, kind, author, place, life, 'on', on] as const,
+  [space, kind, author, place, life, 'off', off] as const,
 ]);
 
 describe('FIX-SROC-1 class-first: what press and hold opens on every kind of row, with replies on and off', () => {
-  it.each(CASES)('%s, %s, %s, %s; replies %s: the hold opens %s', async (kind, author, place, life, replies, want) => {
-    mockSpace = { replies_enabled: replies === 'on' };
+  it.each(CASES)('%s space; %s, %s, %s, %s; replies %s: the hold opens %s', async (space, kind, author, place, life, replies, want) => {
+    mockSpace = { posting_policy: space === 'coach-only' ? 'coach' : 'all', replies_enabled: replies === 'on',
+      ...(space === 'left' ? { left_at: '2026-10-22T10:30:00.000Z' } : {}) };
     page = [rowOf(kind, author, place, life), ROOT];
     const r = await open();
     expect(!!r.queryByTestId('space-chat-removed-x')).toBe(life === 'removed');
