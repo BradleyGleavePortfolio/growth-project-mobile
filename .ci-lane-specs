@@ -1,0 +1,9 @@
+src/components/community/public/__tests__/
+src/services/__tests__/pushTapRouter.test.ts
+src/services/__tests__/pushTapStack.test.tsx
+src/navigation/__tests__/
+src/screens/auth/__tests__/
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/rootNavigatorIncomingLinks155.test.tsx
+src/hooks/__tests__/useCommunity.test.tsx
