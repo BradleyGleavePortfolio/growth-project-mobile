@@ -29,12 +29,7 @@ export default function PublicSpaceJoinSheet({ navigation, route }: Props): Reac
     navigation.navigate(screen);
   }, [navigation, token]);
   useEffect(() => {
-    const offRemove = navigation.addListener('beforeRemove', () => dropPublicSpaceJoin(token));
-    const offFocus = navigation.addListener('focus', () => {
-      if (left.current) dropPublicSpaceJoin(token);
-      left.current = false;
-    });
-    return () => { offRemove(); offFocus(); };
+    return undefined;
   }, [navigation, token]);
   return (
     <View style={styles.backdrop}>
