@@ -50,9 +50,8 @@ import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
 import type { CommunityStackParamList } from '../screens/community/communityNavTypes';
 import { CoachOnlyGate, COMMUNITY_LOCK_BODY, COMMUNITY_LOCK_TITLE } from '../components/coachless/JoinCoachState';
-import { useCoachlessClient } from '../hooks/useCoachlessClient';
 import PublicSpacePreviewScreen from '../screens/community/PublicSpacePreviewScreen';
-import { CoachlessSpacesScreen, useCoachlessPublicSpaces } from '../components/community/public/CoachlessPublicSpaces';
+import { CoachlessSpacesScreen } from '../components/community/public/CoachlessPublicSpaces';
 
 const CommunityStack = createNativeStackNavigator<CommunityStackParamList>();
 
@@ -62,14 +61,7 @@ const CommunityStack = createNativeStackNavigator<CommunityStackParamList>();
  * Owner 2026-10-09 00:0x: a client with no coach sees "Join a coach" here
  * instead (a community belongs to a coach), before any terms or feed.
  */
-export default function CommunityNavigator({ route }: { route?: { params?: unknown } }): React.ReactElement {
-  // PUBLIC-SPACE-JOIN-M: only a client with no coach can have public spaces for her Community (b#1271); a client with a
-  // coach never mounts that read.
-  const coachless = useCoachlessClient();
-  return coachless ? <CoachlessCommunity tabParams={route?.params} /> : <CoachCommunity />;
-}
-
-function CoachCommunity(): React.ReactElement {
+export default function CommunityNavigator(): React.ReactElement {
   return (
     <CoachOnlyGate title={COMMUNITY_LOCK_TITLE} body={COMMUNITY_LOCK_BODY} testID="community-coach-lock">
       <CommunityTermsGate>
@@ -80,11 +72,11 @@ function CoachCommunity(): React.ReactElement {
 }
 
 /**
- * PUBLIC-SPACE-JOIN-M: a client with no coach reaches a public space's preview and the public spaces she joined (her
- * only spaces), still behind the terms; with neither, the coach lock as before.
+ * PUBLIC-SPACE-JOIN-M: Community's stack for a client with no coach who joined a public space or opened one's link
+ * (b#1271; the Community tab's root, CommunityTabRoot, picks it): her public spaces at its root, still behind the
+ * terms. With neither she meets the coach lock above, as before.
  */
-function CoachlessCommunity({ tabParams }: { tabParams: unknown }): React.ReactElement {
-  if (!useCoachlessPublicSpaces(tabParams)) return <CoachCommunity />;
+export function CoachlessCommunityNavigator(): React.ReactElement {
   return (
     <CommunityTermsGate>
       <CommunityNavigatorStack coachless />
