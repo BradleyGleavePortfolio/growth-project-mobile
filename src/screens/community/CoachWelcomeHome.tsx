@@ -32,7 +32,7 @@ export const isFirstRun = (me: unknown): boolean => (me as { first_run?: unknown
 /** R4: who posts, as the space chat reads it (CommunitySpaceChatScreen.tsx, 203-D71 op 1): Who can post; none sent: the kind's rule. */
 const coachOnly = (c: CoachCohort): boolean => {
   const policy = (c as { posting_policy?: unknown }).posting_policy;
-  return policy === 'coach' || (policy !== 'all' && c.kind === 'announcement');
+  return policy === 'coach';
 };
 /** Replies in threads as Posting reads it (spaceSettings.ts readSpaceSettings): a boolean, else null (no switch). */
 const repliesOf = (c: CoachCohort): boolean | null => {
