@@ -551,6 +551,14 @@ export function holdPublicSpaceJoin(token: string): void {
   pending = { screen: '', path: `s/${encodeURIComponent(token)}`, ownerUserId: sessionUserId(session), waitForSignIn: true, join: true };
 }
 
+/**
+ * FIX-1072-1 (F2): the stranger left p4's straight path another way (p4 or the signed-out preview removed, or p4 shown
+ * again after sign-up or sign-in was left): drop this link's held Join, and nothing else (clearPendingPushTap drops any).
+ */
+export function dropPublicSpaceJoin(token: string): void {
+  if (pending?.join && pending.path === `s/${encodeURIComponent(token)}`) pending = null;
+}
+
 /** Drop a held tap (kept for callers; setPushSession signedOut does this). */
 export function clearPendingPushTap(): void {
   pending = null;

@@ -38,7 +38,7 @@ jest.mock('../../../coachless/JoinCoachState', () => {
     JoinCoachState: ({ title }: { title: string }) => <T>{title}</T>,
   };
 });
-jest.mock('../../../../hooks/useCommunity', () => ({ useCommunityCohorts: () => mockCohorts }));
+jest.mock('../../../../hooks/useCommunity', () => ({ communityKeys: jest.requireActual('../../../../hooks/useCommunity').communityKeys, useCommunityCohorts: () => mockCohorts }));
 
 const ROUTER = '../../../../services/pushTapRouter';
 const LINKS = '../../../../navigation/incomingLinks';
@@ -93,7 +93,7 @@ function fakeRoot(routeNames: string[]) {
 }
 
 function screenNav() {
-  return { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), canGoBack: () => true, setParams: jest.fn(), reset: jest.fn() };
+  return { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), canGoBack: () => true, setParams: jest.fn(), reset: jest.fn(), addListener: jest.fn(() => jest.fn()), getParent: () => ({ setParams: jest.fn() }) };
 }
 
 function newClient(): QueryClient {

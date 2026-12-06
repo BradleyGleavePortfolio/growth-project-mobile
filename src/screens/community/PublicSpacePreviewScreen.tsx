@@ -11,9 +11,12 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isDeadLink, PUBLIC_SPACE_TOKEN, publicSpacesApi } from '../../api/publicSpacesApi';
-import { clearPendingPushTap } from '../../services/pushTapRouter';
+import type { CommunityCohortListResponse } from '../../api/communityApi';
+import { communityKeys } from '../../hooks/useCommunity';
+import { isLeft } from '../../components/community/space-chat/leaveMute';
+import { clearPendingPushTap, dropPublicSpaceJoin } from '../../services/pushTapRouter';
 import { colors, forestPop } from '../../theme/tokens';
 import {
   PublicSpaceBar, PublicSpaceBox, PublicSpaceCoachCard, PublicSpaceHeader, PublicSpaceLoading, PublicSpaceNote, PublicSpacePostRow,
@@ -31,6 +34,10 @@ interface PreviewNavigation {
   canGoBack(): boolean;
   setParams(params: object): void;
   reset(state: { index: number; routes: { name: string }[] }): void;
+  /** Signed out only: the preview removed drops this link's held Join (FIX-1072-1 F2). */
+  addListener(type: 'beforeRemove', callback: () => void): () => void;
+  /** Signed in with join '1' only: the Community tab's route, whose params carried the held Join. */
+  getParent(): { setParams(params: object): void } | undefined;
 }
 
 interface Props {
@@ -39,7 +46,10 @@ interface Props {
   signedOut?: boolean;
 }
 
-type JoinState = { kind: 'idle' | 'joining' | 'failed' | 'dead' } | { kind: 'joined'; cohortId: string };
+type JoinState =
+  | { kind: 'idle' | 'failed' | 'dead' }
+  | { kind: 'joining'; then: 'p5' | 'space' }
+  | { kind: 'joined'; cohortId: string };
 
 const NOTE_SIGNED_OUT = 'Joining is free. Members see first names only.';
 const JOIN_FAILED = 'You didn’t join yet. Check your connection, then try again.';
@@ -56,28 +66,54 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
     gcTime: 0,
     meta: { persist: false },
   });
+  const queryClient = useQueryClient();
+  const refetchPreview = preview.refetch;
   const [join, setJoin] = useState<JoinState>({ kind: 'idle' });
   const busy = useRef(false);
   const auto = useRef(false);
+  const fromTab = useRef(false);
   const mounted = useRef(true);
   useEffect(() => () => void (mounted.current = false), []);
+  // F2: the stranger left the straight path through p4 (this preview removed): the held Join is dropped.
+  useEffect(
+    () => (signedOut ? navigation.addListener('beforeRemove', () => dropPublicSpaceJoin(token)) : undefined),
+    [navigation, signedOut, token],
+  );
 
   const openSpace = useCallback((cohortId: string) => navigation.replace('CommunitySpaceChat', { cohortId }), [navigation]);
   const runJoin = useCallback(async (then: 'p5' | 'space') => {
     if (busy.current) return;
     busy.current = true;
-    setJoin({ kind: 'joining' });
+    auto.current = true;
+    setJoin({ kind: 'joining', then });
     try {
-      const joined = await publicSpacesApi.join(token);
+      let cohortId: string;
+      try {
+        cohortId = (await publicSpacesApi.join(token)).cohort_id;
+      } catch (err) {
+        if (mounted.current) setJoin({ kind: isDeadLink(err) ? 'dead' : 'failed' });
+        return;
+      }
+      // F1: the space list and this preview are read again before the space opens or p5 shows. A read that fails
+      // keeps what was there (TanStack keeps data on a failed read), and never shows F06, F10 or F11.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: communityKeys.cohorts(), refetchType: 'all' }),
+        mounted.current ? refetchPreview() : undefined,
+      ]).catch(() => undefined);
+      // F2: the tab's screen param is let go only once the list holds the space (the tab then shows it, not the lock).
+      if (fromTab.current) {
+        const listed = queryClient.getQueryData<CommunityCohortListResponse>(communityKeys.cohorts())?.cohorts ?? [];
+        if (listed.some((c) => c.id === cohortId && !isLeft(c))) {
+          navigation.getParent()?.setParams({ screen: undefined, params: undefined, initial: undefined });
+        }
+      }
       if (!mounted.current) return;
-      if (then === 'space') openSpace(joined.cohort_id);
-      setJoin({ kind: 'joined', cohortId: joined.cohort_id });
-    } catch (err) {
-      if (mounted.current) setJoin({ kind: isDeadLink(err) ? 'dead' : 'failed' });
+      if (then === 'space') openSpace(cohortId);
+      else setJoin({ kind: 'joined', cohortId });
     } finally {
       busy.current = false;
     }
-  }, [token, openSpace]);
+  }, [token, openSpace, queryClient, refetchPreview, navigation]);
 
   const data = preview.data;
   const member = !signedOut && data?.viewer?.is_member === true;
@@ -89,10 +125,13 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
       void runJoin('space');
     } else if (route.params?.join === '1') {
       auto.current = true;
+      fromTab.current = true;
       navigation.setParams({ join: undefined });
+      // F2: the tab's params lose join '1' as the Join starts, so no later navigator re-creation can run it again.
+      navigation.getParent()?.setParams({ params: { token } });
       void runJoin('p5');
     }
-  }, [signedOut, data, member, route.params?.join, runJoin, navigation]);
+  }, [signedOut, data, member, route.params?.join, runJoin, navigation, token]);
 
   const close = useCallback(() => {
     if (signedOut) clearPendingPushTap();
@@ -101,7 +140,10 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
     else navigation.navigate('CommunityTab');
   }, [navigation, signedOut]);
 
-  const dead = !valid || join.kind === 'dead' || (preview.isError && isDeadLink(preview.error));
+  // F1: once a Join answered or is running, a failed read (the re-read after it) never replaces the page.
+  const readFailed = preview.isError && join.kind !== 'joining' && join.kind !== 'joined';
+  const p5 = join.kind === 'joined' || (join.kind === 'joining' && join.then === 'p5');
+  const dead = !valid || join.kind === 'dead' || (readFailed && isDeadLink(preview.error));
   if (dead) {
     return (
       <View style={styles.page}>
@@ -121,7 +163,7 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
       </View>
     );
   }
-  if (preview.isError) {
+  if (readFailed) {
     return (
       <View style={styles.page}>
         <PublicSpaceHeader onClose={close} />
@@ -133,7 +175,7 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
       </View>
     );
   }
-  if (!data || (member && join.kind !== 'failed')) {
+  if (!data || (member && join.kind !== 'failed' && !p5)) {
     return (
       <View style={styles.page}>
         <PublicSpaceHeader onClose={close} />

@@ -4,15 +4,15 @@
  * that signs in lands back in the same space and joins it once (pushTapRouter.holdPublicSpaceJoin: memory only, that
  * account only). A transparent page of the auth stack, never a <Modal>.
  */
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { holdPublicSpaceJoin } from '../../../services/pushTapRouter';
+import { dropPublicSpaceJoin, holdPublicSpaceJoin } from '../../../services/pushTapRouter';
 import { colors, forestPop } from '../../../theme/tokens';
 import { useDeepBandWhileFocused } from './PublicSpaceParts';
 
 interface Props {
-  navigation: { navigate(name: string, params?: object): void; goBack(): void };
+  navigation: { navigate(name: string, params?: object): void; goBack(): void; addListener(type: 'beforeRemove' | 'focus', cb: () => void): () => void };
   route: { params: { token: string; name: string } };
 }
 
@@ -20,9 +20,21 @@ export default function PublicSpaceJoinSheet({ navigation, route }: Props): Reac
   const insets = useSafeAreaInsets();
   useDeepBandWhileFocused();
   const { token, name } = route.params;
+  // FIX-1072-1 (F2): the held Join lives on the straight path only. p4 removed, or p4 shown again after sign-up or
+  // sign-in was left, drops it; sign-in unmounts the auth stack with no event, so an unmount never drops it (c5).
+  const left = useRef(false);
   const go = useCallback((screen: 'CreateAccount' | 'Login') => {
     holdPublicSpaceJoin(token);
+    left.current = true;
     navigation.navigate(screen);
+  }, [navigation, token]);
+  useEffect(() => {
+    const offRemove = navigation.addListener('beforeRemove', () => dropPublicSpaceJoin(token));
+    const offFocus = navigation.addListener('focus', () => {
+      if (left.current) dropPublicSpaceJoin(token);
+      left.current = false;
+    });
+    return () => { offRemove(); offFocus(); };
   }, [navigation, token]);
   return (
     <View style={styles.backdrop}>
