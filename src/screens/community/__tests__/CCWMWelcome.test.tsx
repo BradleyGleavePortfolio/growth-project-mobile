@@ -489,6 +489,7 @@ describe('W11: B1, a coach-only space\'s line, drawn and spoken, follows Replies
     ['announcements, no replies field', ANN_ID, {}, ONLY_YOU],
     ['announcements, replies the string "false"', ANN_ID, { [REPLIES_FIELD]: 'false' }, ONLY_YOU],
     ['announcements, replies 0', ANN_ID, { [REPLIES_FIELD]: 0 }, ONLY_YOU],
+    ['announcements on All members, replies off (Who can post wins)', ANN_ID, { posting_policy: 'all', [REPLIES_FIELD]: false }, EVERYONE],
     ['a chat where all post, replies off', uuid(12), { [REPLIES_FIELD]: false }, EVERYONE],
     ['a chat where all post, replies on', uuid(12), { [REPLIES_FIELD]: true }, EVERYONE],
   ])('%s', async (_what, id, replies, line) => {
