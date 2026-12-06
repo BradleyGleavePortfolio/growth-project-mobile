@@ -76,7 +76,7 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
   useEffect(() => () => void (mounted.current = false), []);
   // F2: the stranger left the straight path through p4 (this preview removed): the held Join is dropped.
   useEffect(
-    () => (signedOut ? navigation.addListener('beforeRemove', () => dropPublicSpaceJoin(token)) : undefined),
+    () => undefined,
     [navigation, signedOut, token],
   );
 
