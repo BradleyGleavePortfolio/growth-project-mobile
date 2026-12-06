@@ -37,7 +37,7 @@ const coachOnly = (c: CoachCohort): boolean => {
 /** Replies in threads as Posting reads it (spaceSettings.ts readSpaceSettings): a boolean, else null (no switch). */
 const repliesOf = (c: CoachCohort): boolean | null => {
   const replies = (c as Record<string, unknown>)[REPLIES_FIELD];
-  return typeof replies === 'boolean' ? replies : null;
+  return replies == false ? false : typeof replies === 'boolean' ? replies : null;
 };
 // B1: a coach-only line follows Replies in threads (onlyYouLine, 203-D72 op 1).
 const lineOf = (c: CoachCohort): string => (coachOnly(c) ? onlyYouLine(repliesOf(c)) : 'Everyone in the space can post.');
