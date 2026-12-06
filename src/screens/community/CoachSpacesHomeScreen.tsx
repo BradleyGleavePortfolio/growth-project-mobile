@@ -24,17 +24,22 @@
  * space) carries a leaf left edge for 2 s, with no fill and no fade (one timer per set of new rows, so another change
  * to the list inside the 2 s never keeps it). The create's provisional row draws at once but opens nothing until the
  * server's row replaces it.
+ *
+ * COACH-PUBLIC-SPACE-M: a public space's Public tag opens its invite sheet (PublicInviteSheet, C6CHAT-S-V2 p1), and
+ * its row offers the same as a VoiceOver action ("Invite to {space}"); the row itself still opens the space. After
+ * New space's Create public space, the Home opens the sheet for the new space from its `invite` param, once.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import CoachSearchButton from './CoachSearchButton';
 import { Monogram } from '../../components/community/SpaceTree';
+import PublicInviteSheet from '../../components/community/coach/PublicInviteSheet';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { featureFlags } from '../../config/featureFlags';
@@ -45,7 +50,7 @@ import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, lightTokens, typography } from '../../theme/tokens';
-import type { CoachCommunityNav } from './coachCommunityNavTypes';
+import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
 
@@ -130,6 +135,14 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const unread = firstPage.filter((i) => !blockedIds.has(i.client_user_id)).length;
   const fresh = useFreshIds(cohorts.data);
   const [open, setOpen] = useState(true);
+  const route = useRoute<CoachCommunityRoute<'CoachCommunityHome'>>();
+  const [inviting, setInviting] = useState<{ cohortId: string; name: string } | null>(null);
+  const invite = route.params?.invite;
+  useEffect(() => {
+    if (!invite) return;
+    setInviting(invite);
+    navigation.setParams({ invite: undefined });
+  }, [invite, navigation]);
   const loading = cohorts.isLoading;
   const failed = !loading && cohorts.data === undefined;
   const named = (!failed && workspace.data?.name.trim()) || '';
@@ -204,9 +217,13 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
             {open ? (cohorts.data ?? []).filter((c) => c.kind !== 'section').map((c) => {
               const tag = tagOf(c);
               const isPublic = c.visibility === 'public';
+              const invitable = isPublic && !c.id.startsWith('optimistic:');
+              const inviteTo = () => setInviting({ cohortId: c.id, name: c.name });
               return (
                 <HapticPressable key={c.id} intent="light" onPress={() => openSpace(c)} accessibilityRole="button"
                   accessibilityLabel={[c.name, tag?.label, isPublic ? membersLabel(c.member_count) : null].filter(Boolean).join(', ')}
+                  accessibilityActions={invitable ? [{ name: 'invite', label: `Invite to ${c.name}` }] : undefined}
+                  onAccessibilityAction={invitable ? (e) => { if (e.nativeEvent.actionName === 'invite') inviteTo(); } : undefined}
                   style={[s.space, fresh.has(c.id) && s.fresh]} testID={`coach-home-space-${c.id}`}>
                   <View style={s.spaceIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                     {isPublic ? <Ionicons name="globe-outline" size={22} color={fp.forest} />
@@ -217,7 +234,12 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
                     <Text numberOfLines={1} style={s.spaceName}>{c.name}</Text>
                     {isPublic ? <Text style={s.members}>{membersLabel(c.member_count)}</Text> : null}
                   </View>
-                  {tag ? <SpaceTag tag={tag} /> : null}
+                  {tag && invitable ? (
+                    <HapticPressable intent="light" onPress={inviteTo} accessibilityRole="button" accessibilityLabel={`Invite to ${c.name}`}
+                      style={s.invite} testID={`coach-home-invite-${c.id}`}>
+                      <SpaceTag tag={tag} />
+                    </HapticPressable>
+                  ) : tag ? <SpaceTag tag={tag} /> : null}
                 </HapticPressable>
               );
             }) : null}
@@ -263,6 +285,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
         </View>
       </View>
       <View style={s.body}>{body}</View>
+      {inviting ? <PublicInviteSheet cohortId={inviting.cohortId} name={inviting.name} onClose={() => setInviting(null)} /> : null}
     </View>
   );
 }
@@ -296,6 +319,7 @@ const s = StyleSheet.create({
   pale: { backgroundColor: fp.sage },
   deep: { backgroundColor: fp.deep },
   tagText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, lineHeight: 16 },
+  invite: { minHeight: layout.touchMin, justifyContent: 'center' },
   newSpace: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 17, marginTop: 4 },
   newSpaceText: { fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.forest },
   error: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 40, gap: 16 },
