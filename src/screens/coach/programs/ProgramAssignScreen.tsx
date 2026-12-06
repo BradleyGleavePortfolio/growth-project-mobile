@@ -167,6 +167,12 @@ export default function ProgramAssignScreen({
     },
     { label: "Next Monday", value: toIsoDate(nextMonday(today)) },
   ];
+  // SUNDAY-PILLS-M: on a Sunday Tomorrow and Next Monday share a date, so one pill is chosen: the tapped one while its
+  // date is the start date, else the last pill with that date (Next Monday by default). The date sent stays startDate.
+  const [tappedPill, setTappedPill] = useState<string | null>(null);
+  const chosenPill =
+    quickDates.find((d) => d.label === tappedPill && d.value === startDate)?.label ??
+    quickDates.filter((d) => d.value === startDate).pop()?.label;
 
   const failedIds = useMemo(
     () =>
@@ -321,7 +327,7 @@ export default function ProgramAssignScreen({
               </Text>
               <View style={styles.row}>
                 {quickDates.map((d) => {
-                  const chosen = startDate === d.value;
+                  const chosen = d.label === chosenPill;
                   return (
                     <Pressable
                       key={d.label}
@@ -329,7 +335,9 @@ export default function ProgramAssignScreen({
                       accessibilityLabel={d.label}
                       accessibilityState={{ selected: chosen }}
                       onPress={() => {
-                        if (!running) setStartDate(d.value);
+                        if (running) return;
+                        setTappedPill(d.label);
+                        setStartDate(d.value);
                       }}
                       style={[styles.pill, chosen && styles.pillChosen]}
                     >
@@ -342,7 +350,10 @@ export default function ProgramAssignScreen({
               </View>
               <TextInput
                 value={startDate}
-                onChangeText={setStartDate}
+                onChangeText={(text) => {
+                  setTappedPill(null);
+                  setStartDate(text);
+                }}
                 editable={!running}
                 placeholder="YYYY-MM-DD"
                 placeholderTextColor={mast.muted}
