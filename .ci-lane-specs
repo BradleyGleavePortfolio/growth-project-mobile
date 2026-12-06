@@ -1,0 +1,15 @@
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/memberContentAccess.composers.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts
+src/components/community/__tests__/CommunityTermsGate.test.tsx
+src/components/community/public/__tests__/publicSpaceJoin.test.tsx
+src/navigation/__tests__/communitySpaceChatFlag.test.tsx
+src/navigation/__tests__/clientTabLabels.test.tsx
+src/services/__tests__/pushTapStack.test.tsx
+src/navigation/__tests__/dmFormerPushM.test.tsx
+src/screens/client/__tests__/StyleLogging.r3.flow.test.tsx
+src/screens/client/__tests__/LS987R3.b1.workoutPlansReach.test.tsx
+src/components/log/__tests__/SavedMealsTab.kitchenDoor.test.tsx
+src/entitlements/dunning/__tests__/dunningOwnLogging135.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/schemePanels994.test.tsx
