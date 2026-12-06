@@ -104,7 +104,7 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
       if (fromTab.current) {
         const listed = queryClient.getQueryData<CommunityCohortListResponse>(communityKeys.cohorts())?.cohorts ?? [];
         if (listed.some((c) => c.id === cohortId && !isLeft(c))) {
-          navigation.getParent()?.setParams({ screen: undefined, params: undefined, initial: undefined });
+          navigation.getParent()?.setParams({ screen: undefined, initial: undefined });
         }
       }
       if (!mounted.current) return;
@@ -128,7 +128,6 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
       fromTab.current = true;
       navigation.setParams({ join: undefined });
       // F2: the tab's params lose join '1' as the Join starts, so no later navigator re-creation can run it again.
-      navigation.getParent()?.setParams({ params: { token } });
       void runJoin('p5');
     }
   }, [signedOut, data, member, route.params?.join, runJoin, navigation, token]);
