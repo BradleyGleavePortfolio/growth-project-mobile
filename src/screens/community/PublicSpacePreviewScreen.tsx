@@ -141,7 +141,7 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
   }, [navigation, signedOut]);
 
   // F1: once a Join answered or is running, a failed read (the re-read after it) never replaces the page.
-  const readFailed = preview.isError && join.kind !== 'joining' && join.kind !== 'joined';
+  const readFailed = preview.isError;
   const p5 = join.kind === 'joined' || (join.kind === 'joining' && join.then === 'p5');
   const dead = !valid || join.kind === 'dead' || (readFailed && isDeadLink(preview.error));
   if (dead) {
