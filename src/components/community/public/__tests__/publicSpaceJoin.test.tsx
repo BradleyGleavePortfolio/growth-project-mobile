@@ -358,8 +358,10 @@ describe('PUBLIC-SPACE-JOIN-M: a public space link opens its preview, then sign-
     const own = fs.readFileSync(path.resolve(__dirname, '../CoachlessCommunityNavigator.tsx'), 'utf8');
     expect(own).toMatch(/export default function CoachlessCommunityNavigator\(\): React\.ReactElement \{\s*return \(\s*<CommunityTermsGate>\s*<CoachlessStack\.Navigator[^>]*>\s*<CoachlessStack\.Screen name="CommunityTab" component=\{CoachlessSpacesScreen\} \/>[\s\S]*<\/CoachlessStack\.Navigator>\s*<\/CommunityTermsGate>/);
     expect([...own.matchAll(/<CoachlessStack\.Screen name="(\w+)"/g)].map((m) => m[1])).toEqual(['CommunityTab', 'PublicSpacePreview', 'CommunitySpaceChat', 'CommunitySafety']);
+    // the tab's line as main has it (communityFlagOff.test.ts reads it as text); the name it mounts is this root
     const client = fs.readFileSync(path.resolve(__dirname, '../../../../navigation/ClientNavigator.tsx'), 'utf8');
-    expect(client).toMatch(/name="CommunityTab"\s*component=\{CommunityTabRoot\}/);
+    expect(client).toMatch(/^import CommunityNavigator from '\.\.\/components\/community\/public\/CommunityTabRoot';$/m);
+    expect(client).toMatch(/name="CommunityTab"\s+component=\{CommunityNavigator\}/);
   });
 
   it('c9 F11: the read fails (offline, 5xx, 503), Try again', async () => {
