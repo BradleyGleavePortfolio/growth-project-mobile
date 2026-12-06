@@ -30,10 +30,7 @@ import { DEFAULT_SPACE_FIELD, REPLIES_FIELD, onlyYouLine } from './spaceSettings
 export const isFirstRun = (me: unknown): boolean => (me as { first_run?: unknown } | null | undefined)?.first_run === true;
 
 /** R4: who posts, as the space chat reads it (CommunitySpaceChatScreen.tsx, 203-D71 op 1): Who can post; none sent: the kind's rule. */
-const coachOnly = (c: CoachCohort): boolean => {
-  const policy = (c as { posting_policy?: unknown }).posting_policy;
-  return policy === 'coach' || (policy !== 'all' && c.kind === 'announcement');
-};
+const coachOnly = (c: CoachCohort): boolean => c.kind === 'announcement' || (c as { posting_policy?: unknown }).posting_policy === 'coach';
 /** Replies in threads as Posting reads it (spaceSettings.ts readSpaceSettings): a boolean, else null (no switch). */
 const repliesOf = (c: CoachCohort): boolean | null => {
   const replies = (c as Record<string, unknown>)[REPLIES_FIELD];
