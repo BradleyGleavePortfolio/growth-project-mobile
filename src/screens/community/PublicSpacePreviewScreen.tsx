@@ -98,7 +98,6 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
       // keeps what was there (TanStack keeps data on a failed read), and never shows F06, F10 or F11.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: communityKeys.cohorts(), refetchType: 'all' }),
-        mounted.current ? refetchPreview() : undefined,
       ]).catch(() => undefined);
       // F2: the tab's screen param is let go only once the list holds the space (the tab then shows it, not the lock).
       if (fromTab.current) {
