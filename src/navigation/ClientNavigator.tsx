@@ -153,8 +153,9 @@ import { useTheme } from '../theme/ThemeProvider';
 // featureFlags.communityTab (default OFF). When the flag is OFF the tab is not
 // rendered and the deep-link route is not registered (see CommunityTabBarIcon
 // and the flag-gated <Tab.Screen> below).
-// PUBLIC-SPACE-JOIN-M: the tab's root is CommunityNavigator, or a client with no coach's public spaces (CommunityTabRoot).
-import CommunityTabRoot from '../components/community/public/CommunityTabRoot';
+// PUBLIC-SPACE-JOIN-M: the tab mounts CommunityTabRoot under this name (its line below stays as it was):
+// ./CommunityNavigator as before, or a client with no coach's public spaces.
+import CommunityNavigator from '../components/community/public/CommunityTabRoot';
 import { useCommunityBadge } from '../hooks/useCommunity';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import UnreadBadge from '../components/community/UnreadBadge';
@@ -935,7 +936,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
       {featureFlags.communityTab && (
         <Tab.Screen
           name="CommunityTab"
-          component={CommunityTabRoot}
+          component={CommunityNavigator}
           options={({ route }) => ({
             tabBarAccessibilityLabel: 'Community',
             title: 'Community',
