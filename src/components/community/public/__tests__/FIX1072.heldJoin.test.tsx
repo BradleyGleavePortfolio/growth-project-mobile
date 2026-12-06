@@ -141,6 +141,24 @@ describe('FIX-1072-1 F2: a held Join runs once, only on the straight path throug
     expect(mockApi.post).not.toHaveBeenCalled();
   });
 
+  it('H1b p4, Log in, Back to p4, then a sign-in lands while p4 shows: not joined', async () => {
+    const s = await openLinkSignedOut();
+    await fireEvent.press(s.ui.getByTestId('public-space-join-signin'));
+    await s.back(); // sign-in left: p4 shows again
+    expect(s.stack()).toEqual(['Welcome', 'PublicSpacePreview', 'PublicSpaceJoin']);
+    expect(await s.signIn()).toEqual([]);
+    expect(mockApi.post).not.toHaveBeenCalled();
+  });
+
+  it('H1c p4, Log in, Back to p4, then Create account and a sign-in: the straight path again, joined once', async () => {
+    const s = await openLinkSignedOut();
+    await fireEvent.press(s.ui.getByTestId('public-space-join-signin'));
+    await s.back();
+    await fireEvent.press(s.ui.getByTestId('public-space-join-create'));
+    expect(s.stack()).toEqual(['Welcome', 'PublicSpacePreview', 'PublicSpaceJoin', 'CreateAccount']);
+    expect(await s.signIn()).toEqual([['CommunityTab', { screen: 'PublicSpacePreview', params: { token: TOKEN, join: '1' }, initial: false }]]);
+  });
+
   it('H2 the signed-out preview removed (a swipe or Back) after the hold: not joined; another link\'s preview removed keeps it', async () => {
     const router = require(ROUTER);
     router.attachPushNavigator(fakeRoot(AUTH_ROUTES));

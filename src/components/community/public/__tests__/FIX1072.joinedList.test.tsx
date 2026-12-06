@@ -201,6 +201,37 @@ describe('FIX-1072-1 F1: a Join reads the space list and the preview again', () 
     expect(mockApi.post).toHaveBeenCalledTimes(1);
   });
 
+  it("H6d coachless, the Join and the list re-read slow: her tab keeps the preview, never the coach lock", async () => {
+    wire();
+    const get = mockApi.get.getMockImplementation() as (url: string) => Promise<unknown>;
+    const post = mockApi.post.getMockImplementation() as (url: string) => Promise<unknown>;
+    let answerJoin = (): void => undefined;
+    let answerList = (): void => undefined;
+    const joinAnswered = new Promise<void>((resolve) => void (answerJoin = resolve));
+    const listAnswered = new Promise<void>((resolve) => void (answerList = resolve));
+    let posted = false;
+    mockApi.post.mockImplementation(async (url: string) => {
+      posted = true;
+      await joinAnswered;
+      return post(url);
+    });
+    mockApi.get.mockImplementation(async (url: string) => {
+      if (posted && url === '/community/cohorts') await listAnswered;
+      return get(url);
+    });
+    const ui = await renderWith(<Tab initial={HELD} />);
+    await waitFor(() => expect(mockApi.post).toHaveBeenCalledTimes(1)); // the Join runs
+    await act(async () => undefined);
+    expect(mockLockRenders).toBe(0);
+    await act(async () => answerJoin()); // the Join answered; the list read again has not
+    await act(async () => undefined);
+    expect(mockLockRenders).toBe(0);
+    await act(async () => answerList());
+    expect(await ui.findByText('You joined.')).toBeTruthy();
+    expect(mockLockRenders).toBe(0);
+    expect(mockApi.post).toHaveBeenCalledTimes(1);
+  });
+
   it("H5 a navigator re-created from the tab's params after the Join: no second Join, no space opened, her root lists it", async () => {
     wire();
     const ui = await renderWith(<Tab initial={HELD} />);
