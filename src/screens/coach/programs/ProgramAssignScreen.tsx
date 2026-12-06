@@ -327,7 +327,7 @@ export default function ProgramAssignScreen({
               </Text>
               <View style={styles.row}>
                 {quickDates.map((d) => {
-                  const chosen = d.label === chosenPill;
+                  const chosen = startDate === d.value;
                   return (
                     <Pressable
                       key={d.label}
