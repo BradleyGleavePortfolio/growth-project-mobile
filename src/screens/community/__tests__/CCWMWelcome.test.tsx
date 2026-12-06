@@ -514,3 +514,44 @@ describe('W11: B1, a coach-only space\'s line, drawn and spoken, follows Replies
     expect(view.getByTestId('coach-welcome-card')).toBeTruthy();
   });
 });
+
+describe('LS-CCWM-2 probe: the card\'s line follows Who can post (203-D71 op 1), as the space chat on main does', () => {
+  const SHORT = 'Only you post. Members react.';
+  it.each([
+    ['replies on', { posting_policy: 'all', [REPLIES_FIELD]: true }],
+    ['replies off', { posting_policy: 'all', [REPLIES_FIELD]: false }],
+  ])('an Announcements space set to All members, %s: "Everyone in the space can post.", drawn and spoken', async (_what, extra) => {
+    serve(base({ '/community/cohorts': { cohorts: [{ ...ANN, ...extra }, ALL] } }));
+    const view = await mount();
+    await welcome(view);
+    const row = view.getByTestId(`coach-welcome-space-${uuid(11)}`);
+    expect(within(row).queryByText(ONLY_YOU)).toBeNull();
+    expect(within(row).queryByText(SHORT)).toBeNull();
+    expect(within(row).getByText(EVERYONE)).toBeTruthy();
+    expect(view.getByTestId(`coach-welcome-open-${uuid(11)}`).props.accessibilityLabel).toBe(`Announcements, Default space, ${EVERYONE}`);
+  });
+
+  it.each([
+    ['set to Only you', { posting_policy: 'coach' }],
+    ['with no posting value (the kind\'s rule)', { posting_policy: undefined }],
+  ])('control, an Announcements space %s keeps "Only you post."', async (_what, extra) => {
+    serve(base({ '/community/cohorts': { cohorts: [{ ...ANN, ...extra }, ALL] } }));
+    const view = await mount();
+    await welcome(view);
+    expect(within(view.getByTestId(`coach-welcome-space-${uuid(11)}`)).getByText(ONLY_YOU)).toBeTruthy();
+  });
+
+  it('an All members save re-reads the list: the card stays up and the line follows', async () => {
+    serve(base());
+    const view = await mount();
+    await welcome(view);
+    expect(within(view.getByTestId(`coach-welcome-space-${uuid(11)}`)).getByText(ONLY_YOU)).toBeTruthy();
+    http['/community/cohorts'] = { cohorts: [{ ...ANN, posting_policy: 'all' }, ALL] };
+    await act(async () => { await qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() }); });
+    await waitFor(() => expect(mockGet.mock.calls.filter(([url]) => url === '/community/cohorts').length).toBeGreaterThanOrEqual(2));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(view.getByTestId('coach-welcome-card')).toBeTruthy();
+    expect(within(view.getByTestId(`coach-welcome-space-${uuid(11)}`)).queryByText(ONLY_YOU)).toBeNull();
+    expect(within(view.getByTestId(`coach-welcome-space-${uuid(11)}`)).getByText(EVERYONE)).toBeTruthy();
+  });
+});
