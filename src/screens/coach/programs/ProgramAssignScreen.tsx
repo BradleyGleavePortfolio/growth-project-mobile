@@ -172,7 +172,7 @@ export default function ProgramAssignScreen({
   const [tappedPill, setTappedPill] = useState<string | null>(null);
   const chosenPill =
     quickDates.find((d) => d.label === tappedPill && d.value === startDate)?.label ??
-    quickDates.filter((d) => d.value === startDate).pop()?.label;
+    quickDates.find((d) => d.value === startDate)?.label;
 
   const failedIds = useMemo(
     () =>
