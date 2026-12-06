@@ -1,0 +1,7 @@
+src/components/community/public/__tests__/
+src/__tests__/
+src/api/__tests__/
+src/navigation/__tests__/
+src/screens/community/__tests__/
+src/services/__tests__/
+src/components/community/__tests__/CommunityTermsGate
