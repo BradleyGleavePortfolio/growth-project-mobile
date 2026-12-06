@@ -94,6 +94,7 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
         if (mounted.current) setJoin({ kind: isDeadLink(err) ? 'dead' : 'failed' });
         return;
       }
+      if (fromTab.current) navigation.getParent()?.setParams({ screen: undefined, params: undefined, initial: undefined });
       // F1: the space list and this preview are read again before the space opens or p5 shows. A read that fails
       // keeps what was there (TanStack keeps data on a failed read), and never shows F06, F10 or F11.
       await Promise.all([
