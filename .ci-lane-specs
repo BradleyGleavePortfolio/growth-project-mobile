@@ -1,0 +1,3 @@
+src/screens/community/__tests__/CCWMWelcome.test.tsx
+src/screens/community/__tests__/LSCCWM3CardTable.probe.test.tsx
+src/screens/community/__tests__/LSCCWM3Path.probe.test.tsx
