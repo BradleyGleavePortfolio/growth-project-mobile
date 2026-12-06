@@ -351,7 +351,6 @@ export default function ProgramAssignScreen({
               <TextInput
                 value={startDate}
                 onChangeText={(text) => {
-                  setTappedPill(null);
                   setStartDate(text);
                 }}
                 editable={!running}
