@@ -1,0 +1,7 @@
+src/screens/community/__tests__/CSSMSpaceSettings.test.tsx
+src/screens/community/__tests__/CSAMAccess.test.tsx
+src/screens/community/__tests__/CSAMChangeVisibility.test.tsx
+src/screens/community/__tests__/D10CNewSpace.test.tsx
+src/navigation/__tests__/CSSMK2Light
+src/__tests__/schemePanels994
+scripts/__tests__/routeContract.test.js
