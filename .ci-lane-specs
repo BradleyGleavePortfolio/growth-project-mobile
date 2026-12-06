@@ -1,0 +1,7 @@
+src/screens/coach/programs/__tests__/StyleLogging.assign.goal.test.tsx
+src/screens/coach/programs/__tests__/StyleLogging.r2.assign.test.tsx
+src/screens/coach/programs/__tests__/programsFixRound.test.tsx
+src/screens/client/__tests__/StyleLogging.guard.test.tsx
+src/__tests__/workoutDayRule.test.ts
+src/__tests__/schemePanels994.test.tsx
+src/screens/client/__tests__/LO987R4.new1.paleGreenPanels.test.ts
