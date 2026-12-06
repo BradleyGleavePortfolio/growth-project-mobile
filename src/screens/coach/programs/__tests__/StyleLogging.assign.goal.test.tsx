@@ -3,6 +3,8 @@
  * planning/MOCKUP3/K3/style-c/C_assign_ios390_100.png (context a9434a53; 780 px wide for 390 pt, 2x). Each case names
  * the pixel rows it was read from and mounts the real screen at 390 x 844 (text 100%) and 320 x 568 (text 130%).
  * Words, requests, keys and controls are main's (the last case, H5, pins the request key through a two-chunk run).
+ * SUNDAY-PILLS-M: the pill case runs through a clock table (the real clock, then Monday to Sunday), and the table
+ * "one start-date pill chosen" pins W1 to W3 and U1 to U4: on a Sunday Tomorrow and Next Monday are one date.
  */
 import React from "react";
 import * as fs from "fs";
@@ -51,6 +53,54 @@ import ProgramAssignScreen from "../ProgramAssignScreen";
 import { layout, lightTokens as sc, radius, typography } from "../../../../theme/tokens";
 import { mast } from "../../../client/workouts/workoutStyleC";
 import { toIsoDate } from "../../../../api/programsApi";
+
+// The clock table: a pinned week at local noon (never "Z" strings: the screen reads the local calendar).
+const MON = new Date(2026, 10, 30, 12); // Mon 2026-11-30: Tomorrow is 2026-12-01, Next Monday 2026-12-07
+const WED = new Date(2026, 11, 2, 12); // Wed 2026-12-02: Tomorrow is 2026-12-03
+const SUN = new Date(2026, 11, 6, 12); // Sun 2026-12-06: Tomorrow and Next Monday are both 2026-12-07
+const WEEK = [MON, new Date(2026, 11, 1, 12), WED, new Date(2026, 11, 3, 12), new Date(2026, 11, 4, 12), new Date(2026, 11, 5, 12), SUN];
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dayName = (d: Date) => `${DAY_NAMES[d.getDay()]} ${toIsoDate(d)}`;
+const CLOCKS: { name: string; now: Date | null }[] = [
+  { name: "real clock", now: null },
+  ...WEEK.map((now) => ({ name: dayName(now), now })),
+];
+/** Only Date is faked (programsFixRound.test.tsx:129-133): every timer stays real, so the awaited mount still runs. */
+function pinClock(now: Date | null) {
+  if (now) jest.useFakeTimers({ now, doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask", "requestAnimationFrame", "cancelAnimationFrame", "performance", "hrtime"] });
+}
+afterEach(() => jest.useRealTimers());
+
+// The start-date pills in their order (the help line reads quickDates[2]); each is measured by its fill and its
+// selected state.
+const PILLS = ["Today", "Tomorrow", "Next Monday"];
+type Screen = Awaited<ReturnType<typeof render>>;
+const chosenPills = (view: Screen) => {
+  const pills = PILLS.map((label) => view.getByRole("button", { name: label }));
+  return {
+    filled: PILLS.filter((_, i) => flat(pills[i]).backgroundColor === mast.chosen),
+    selected: PILLS.filter((_, i) => (pills[i].props.accessibilityState as { selected?: boolean } | undefined)?.selected === true),
+  };
+};
+// A step taps a pill or types a date; a step with "chosen" measures the pills after it.
+type Step = { tap?: string; type?: string; chosen?: string[] };
+const STATES: { id: string; state: string; now: Date; steps: Step[] }[] = [
+  { id: "W1", state: "Sunday, the screen opens", now: SUN, steps: [{ chosen: ["Next Monday"] }] },
+  {
+    id: "W2",
+    state: "Sunday, tap Tomorrow, then Next Monday, then Tomorrow",
+    now: SUN,
+    steps: [
+      { tap: "Tomorrow", chosen: ["Tomorrow"] },
+      { tap: "Next Monday", chosen: ["Next Monday"] },
+      { tap: "Tomorrow", chosen: ["Tomorrow"] },
+    ],
+  },
+  { id: "W3", state: "Sunday, tap Tomorrow, type Monday's date", now: SUN, steps: [{ tap: "Tomorrow" }, { type: "2026-12-07", chosen: ["Next Monday"] }] },
+  ...WEEK.slice(0, 6).map((now) => ({ id: "U1", state: `${dayName(now)}, the screen opens`, now, steps: [{ chosen: ["Next Monday"] }] })),
+  { id: "U2", state: "Wednesday, tap Today, type Thursday", now: WED, steps: [{ tap: "Today" }, { type: "2026-12-03", chosen: ["Tomorrow"] }] },
+  { id: "U3", state: "Sunday, tap Tomorrow, type a date no pill has", now: SUN, steps: [{ tap: "Tomorrow" }, { type: "2026-12-20", chosen: [] }] },
+];
 
 type Flat = ViewStyle & TextStyle;
 const flat = (node: { props: { style?: unknown } }): Flat =>
@@ -114,15 +164,57 @@ describe.each(DEVICES)("at $name", (device) => {
     expect(head.props.accessibilityRole).toBe("header");
   });
 
-  it("the quick dates are 44 pt pills framed on forest, the chosen one filled leaf (C_assign rows 442-529, line #627669, fill #A3C46A)", async () => {
+  describe.each(CLOCKS)("today = $name", ({ now }) => {
+    beforeEach(() => pinClock(now));
+
+    it("the quick dates are 44 pt pills framed on forest, the chosen one filled leaf (C_assign rows 442-529, line #627669, fill #A3C46A)", async () => {
+      const view = await mount(device);
+      const pills = hosts(view.toJSON()).filter((n) => styleOf(n).borderRadius === radius.chip && styleOf(n).minHeight === layout.touchMin);
+      expect(pills.length).toBeGreaterThanOrEqual(3);
+      const chosen = pills.filter((n) => styleOf(n).backgroundColor === mast.chosen);
+      expect(chosen).toHaveLength(1); // Next Monday is the default start date
+      expect(pills.filter((n) => styleOf(n).borderColor === mast.line).length).toBeGreaterThanOrEqual(2);
+      expect(flat(view.getByText("Today")).color).toBe(mast.ink);
+      expect(flat(view.getByText("Next Monday")).color).toBe(mast.ground);
+    });
+  });
+
+  // SUNDAY-PILLS-M: at most one pill is chosen, and only one whose date is the start date: the tapped pill; before any
+  // tap Next Monday; after a typed date the pill with that date, the later one if two share it.
+  it.each(STATES)("one start-date pill chosen, $id: $state", async ({ now, steps }) => {
+    pinClock(now);
     const view = await mount(device);
-    const pills = hosts(view.toJSON()).filter((n) => styleOf(n).borderRadius === radius.chip && styleOf(n).minHeight === layout.touchMin);
-    expect(pills.length).toBeGreaterThanOrEqual(3);
-    const chosen = pills.filter((n) => styleOf(n).backgroundColor === mast.chosen);
-    expect(chosen).toHaveLength(1); // Next Monday is the default start date
-    expect(pills.filter((n) => styleOf(n).borderColor === mast.line).length).toBeGreaterThanOrEqual(2);
-    expect(flat(view.getByText("Today")).color).toBe(mast.ink);
-    expect(flat(view.getByText("Next Monday")).color).toBe(mast.ground);
+    for (const step of steps) {
+      if (step.tap) await fireEvent.press(view.getByRole("button", { name: step.tap }));
+      if (step.type) await fireEvent.changeText(view.getByLabelText("Start date, year month day"), step.type);
+      if (step.chosen) expect(chosenPills(view)).toEqual({ filled: step.chosen, selected: step.chosen });
+    }
+  });
+
+  it("one start-date pill chosen, U4: a tap sends its pill's date, and the request key moves only when the date does (ProgramAssignScreen.tsx:124, :214)", async () => {
+    pinClock(SUN);
+    // Every run fails, so no run retires its key: a key changes only with a new intent.
+    mockAssign.mockResolvedValue({ results: [{ client_id: "c1", status: "failed", message: "Try again" }] });
+    const view = await mount(device);
+    await fireEvent.press(view.getByRole("checkbox", { name: "Client 1" }));
+    const taps: [string, string][] = [
+      ["Tomorrow", "2026-12-07"],
+      ["Next Monday", "2026-12-07"],
+      ["Today", "2026-12-06"],
+      ["Tomorrow", "2026-12-07"],
+      ["Next Monday", "2026-12-07"],
+    ];
+    for (const [i, [label, date]] of taps.entries()) {
+      await fireEvent.press(view.getByRole("button", { name: label }));
+      await fireEvent.press(await view.findByLabelText("Assign to 1 client"));
+      expect(mockAssign).toHaveBeenCalledTimes(i + 1);
+      expect(mockAssign.mock.calls[i][1]).toMatchObject({ client_ids: ["c1"], start_date: date });
+      if (i > 0) {
+        const sameDate = date === taps[i - 1][1];
+        expect(mockAssign.mock.calls[i][2] === mockAssign.mock.calls[i - 1][2]).toBe(sameDate);
+      }
+      await view.findByLabelText("Assign to 1 client");
+    }
   });
 
   it("the typed date sits on the masthead in the forest field (C_picker's field on forest, rows 204-295)", async () => {
