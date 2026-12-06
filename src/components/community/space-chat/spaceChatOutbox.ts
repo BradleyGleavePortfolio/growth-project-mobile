@@ -7,6 +7,8 @@
  * first, whichever page is open. After an app restart they go out once the outbox starts again.
  * A refusal keeps only its class on the row, never the error (FR-871R6, m#871 Sol B871-2 / Opus B3): `rejected` (422
  * community.content.rejected: the composer takes the text back to rephrase) or `closed` (403 / 404: the page closes).
+ * SPACE-REPLIES-OFF-CHAT-M (b#1275 CONTRACT 7360258456 item 3): `replies_off` (403 community.space.replies_off: a reply
+ * to a space whose Replies in threads went off). The space stays open; like `rejected`, it is never sent again.
  * SC-M3 (agent 184): a reply keeps the message it answers (`reply`: its id and the quote drawn until the list has it).
  * FR-909 (LS-909 B1, LO-909 B1): once that message goes (removed, deleted, its author blocked, the space closed) the
  * row keeps only its id: the quoted words leave the row and the device (`forget`).
@@ -39,8 +41,9 @@ import { chatRoute, onChatTransport, refusalOf, type ChatRefusal } from './one-t
 export interface SpaceReplyTarget extends ReplyTarget { authorId?: string; at?: string; gone?: boolean }
 
 export type PendingState = 'sending' | 'waiting' | 'failed' | 'sent';
-/** Why the server refused a send: its words (422 content rejected), or the person is no longer let in (403 / 404). */
-export type Refusal = 'rejected' | 'closed';
+/** Why the server refused a send: its words (422 content rejected), the person is no longer let in (403 / 404), or a
+ *  reply to a space that takes no replies now (403 community.space.replies_off). */
+export type Refusal = 'rejected' | 'closed' | 'replies_off';
 export interface PendingRow {
   localId: string; key: string; cohortId: string; body: string; createdAt: string; state: PendingState; serverId?: string;
   reason?: Refusal;
@@ -70,8 +73,14 @@ const onRefused = new Set<(cohortId: string, refusal: ChatRefusal) => void>();
 const told = new Set<string>();
 /** The approved words for a text refused for its words: the thread's and the DMs' (communityErrors, by code). */
 export const REJECTED_WORDS = describeCommunityFailure({ response: { status: 422, data: { code: CONTENT_REJECTED_CODE } } }, 'send_message');
-const refusal = (err: unknown): Refusal | undefined =>
-  (communityErrorCode(err) === CONTENT_REJECTED_CODE ? 'rejected' : isNoAccess(err) ? 'closed' : undefined);
+/** SPACE-REPLIES-OFF-CHAT-M: the server's code for a reply to a space whose Replies in threads is off (b#1275). */
+export const REPLIES_OFF_CODE = 'community.space.replies_off';
+/** SROC-W1 (operator wording, #203-E15; the owner's look is owed): under such a reply's Not sent. */
+export const REPLIES_OFF_LINE = 'Replies are off in this space.';
+const refusal = (err: unknown): Refusal | undefined => {
+  const code = communityErrorCode(err);
+  return code === CONTENT_REJECTED_CODE ? 'rejected' : code === REPLIES_OFF_CODE ? 'replies_off' : isNoAccess(err) ? 'closed' : undefined;
+};
 
 function set(next: PendingRow[]): void {
   rows = next;
@@ -206,7 +215,7 @@ const valid = (r: Partial<PendingRow>): r is PendingRow =>
   typeof r?.localId === 'string' && typeof r.key === 'string' && typeof r.cohortId === 'string' &&
   typeof r.body === 'string' && typeof r.createdAt === 'string' &&
   (r.reply === undefined || (typeof r.reply?.id === 'string' && typeof r.reply.body === 'string' && typeof r.reply.authorLabel === 'string'));
-const REFUSALS: readonly unknown[] = ['rejected', 'closed'];
+const REFUSALS: readonly unknown[] = ['rejected', 'closed', 'replies_off'];
 
 /** Starts (or keeps) the outbox for the signed-in user: reads the kept rows and follows the connection. */
 export function startSpaceOutbox(userId: string | null): void {
