@@ -128,7 +128,7 @@ export default function PublicSpacePreviewScreen({ navigation, route, signedOut 
       fromTab.current = true;
       navigation.setParams({ join: undefined });
       // F2: the tab's params lose join '1' as the Join starts, so no later navigator re-creation can run it again.
-      navigation.getParent()?.setParams({ params: { token } });
+      navigation.getParent()?.setParams({ screen: undefined, params: undefined, initial: undefined });
       void runJoin('p5');
     }
   }, [signedOut, data, member, route.params?.join, runJoin, navigation, token]);
