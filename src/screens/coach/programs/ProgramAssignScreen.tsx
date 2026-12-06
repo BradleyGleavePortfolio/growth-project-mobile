@@ -336,7 +336,6 @@ export default function ProgramAssignScreen({
                       accessibilityState={{ selected: chosen }}
                       onPress={() => {
                         if (running) return;
-                        setTappedPill(d.label);
                         setStartDate(d.value);
                       }}
                       style={[styles.pill, chosen && styles.pillChosen]}
