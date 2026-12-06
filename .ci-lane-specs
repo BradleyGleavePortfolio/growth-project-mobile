@@ -1,0 +1,4 @@
+src/screens/community/__tests__
+src/navigation/__tests__/D10CCoachHomeSwitch.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/memberContentAccess.test.tsx
