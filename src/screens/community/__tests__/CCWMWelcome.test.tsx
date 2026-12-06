@@ -363,9 +363,11 @@ describe('W5: New space and the spaces open as on the Home', () => {
   });
 });
 
-describe('W6: R4, each line follows the chat\'s own posting rule (kind announcement or coach posting: only you)', () => {
+describe('W6: R4, each line follows Who can post as main\'s chat does (203-D71 op 1: coach posting, or none sent on an announcement: only you)', () => {
   it.each([
-    ['an announcement space where all may post (the kind wins)', { kind: 'announcement', posting_policy: 'all' }, ONLY_YOU],
+    ['an announcement space where all may post (Who can post wins)', { kind: 'announcement', posting_policy: 'all' }, EVERYONE],
+    ['an announcement space with no posting value (the kind\'s rule)', { kind: 'announcement', posting_policy: undefined }, ONLY_YOU],
+    ['an announcement space where only the coach posts', { kind: 'announcement', posting_policy: 'coach' }, ONLY_YOU],
     ['a chat space where only the coach posts', { kind: 'chat', posting_policy: 'coach' }, ONLY_YOU],
     ['a chat space where all post', { kind: 'chat', posting_policy: 'all' }, EVERYONE],
     ['a chat space with no posting value', { kind: 'chat', posting_policy: undefined }, EVERYONE],
@@ -486,6 +488,7 @@ describe('W11: B1, a coach-only space\'s line, drawn and spoken, follows Replies
     ['announcements, replies null', ANN_ID, { [REPLIES_FIELD]: null }, ONLY_YOU],
     ['announcements, no replies field', ANN_ID, {}, ONLY_YOU],
     ['announcements, replies the string "false"', ANN_ID, { [REPLIES_FIELD]: 'false' }, ONLY_YOU],
+    ['announcements, replies 0', ANN_ID, { [REPLIES_FIELD]: 0 }, ONLY_YOU],
     ['a chat where all post, replies off', uuid(12), { [REPLIES_FIELD]: false }, EVERYONE],
     ['a chat where all post, replies on', uuid(12), { [REPLIES_FIELD]: true }, EVERYONE],
   ])('%s', async (_what, id, replies, line) => {
