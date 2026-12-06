@@ -61,7 +61,7 @@ const PREVIEW = {
       created_at: '2026-12-05T15:00:00.000Z',
       pinned: false,
       reply_count: 38,
-      reactions: { '💪': 54, '👍': 12 },
+      reactions: { '\u{1F4AA}': 54, '\u{1F44D}': 12 }, // the server's emoji kinds, escaped (quietLuxuryDoctrine: no pictograph in source)
     },
   ],
   has_older: false,
@@ -296,6 +296,70 @@ describe('PUBLIC-SPACE-JOIN-M: a public space link opens its preview, then sign-
     expect(ui.queryByText('Community comes with a coach')).toBeNull();
     await fireEvent.press(ui.getByText('Morning Mobility'));
     expect(nav.navigate).toHaveBeenCalledWith('CommunitySpaceChat', { cohortId: COHORT });
+  });
+
+  it("KT-2: a coachless joiner's spaces list draws a space's name and count only, never a person; a space she left, or one the next read leaves out (a removal, a ban), is not drawn", async () => {
+    const { CoachlessSpacesScreen } = require(COACHLESS);
+    mockNeedsCoach = true;
+    const SECOND = '8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e';
+    const row = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+      id, workspace_id: JOINED.workspace_id, name, is_default: false, kind: 'chat', member_count: 9, my_role: 'student', left_at: null, ...extra,
+    });
+    mockCohorts = {
+      data: {
+        cohorts: [
+          row(COHORT, 'Morning Mobility', { last_message: { author_name: 'Priya', text: 'See you at seven' }, members: [{ first_name: 'Priya' }] }),
+          row(SECOND, 'Evening Stretch'),
+          row('9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f', 'Left Space', { left_at: '2026-12-01T00:00:00.000Z' }),
+        ],
+      },
+    };
+    const ui = await render(<CoachlessSpacesScreen navigation={screenNav()} />);
+    expect(ui.getByText('Morning Mobility')).toBeTruthy();
+    expect(ui.getAllByText('9 members')).toHaveLength(2);
+    expect(drawn(ui)).not.toMatch(/Priya|See you|Left Space/);
+    mockCohorts = { data: { cohorts: [row(SECOND, 'Evening Stretch')] } };
+    await ui.rerender(<CoachlessSpacesScreen navigation={screenNav()} />);
+    expect(ui.queryByText('Morning Mobility')).toBeNull();
+    expect(ui.getByText('Evening Stretch')).toBeTruthy();
+  });
+
+  it('c8b the Community tab: a client with a coach gets Community as before; with no coach, her public spaces (a joined one, or a link\'s preview) behind the terms; with none, the coach lock', async () => {
+    let coachless = false;
+    const reads: unknown[] = [];
+    let Root: React.ComponentType<{ route?: { params?: unknown } }> = () => null;
+    jest.isolateModules(() => {
+      jest.doMock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => coachless }));
+      jest.doMock('../../../../hooks/useCommunity', () => ({ useCommunityCohorts: (enabled: unknown) => (reads.push(enabled), mockCohorts) }));
+      jest.doMock('../../../../navigation/CommunityNavigator', () => {
+        const { Text: T } = require('react-native');
+        return { __esModule: true, default: () => <T>Community as before</T> };
+      });
+      jest.doMock('../CoachlessCommunityNavigator', () => {
+        const { Text: T } = require('react-native');
+        return { __esModule: true, default: () => <T>her public spaces</T> };
+      });
+      Root = require('../CommunityTabRoot').default;
+    });
+    const joined = { data: { cohorts: [{ id: COHORT, workspace_id: JOINED.workspace_id, name: 'Morning Mobility', is_default: false, kind: 'chat', member_count: 213, my_role: 'student', left_at: null }] } };
+    const tab = async (route?: { params?: unknown }) => drawn(await render(<Root route={route} />));
+    mockCohorts = joined;
+    expect(await tab()).toContain('Community as before'); // a client with a coach
+    coachless = true;
+    mockNeedsCoach = false;
+    expect(await tab()).toContain('Community as before'); // no coach_id, not a client (a coach)
+    expect(reads).toEqual([]); // neither mounts the public-space read
+    mockNeedsCoach = true;
+    expect(await tab()).toContain('her public spaces');
+    mockCohorts = { data: { cohorts: [] } };
+    expect(await tab()).toContain('Community as before'); // the coach lock, inside CommunityNavigator
+    expect(await tab({ params: { screen: 'PublicSpacePreview', params: { token: TOKEN } } })).toContain('her public spaces');
+    // her stack sits behind the community terms, and holds only what her public spaces reach (her list at its root)
+    const own = fs.readFileSync(path.resolve(__dirname, '../CoachlessCommunityNavigator.tsx'), 'utf8');
+    expect(own).toMatch(/export default function CoachlessCommunityNavigator\(\): React\.ReactElement \{\s*return \(\s*<CommunityTermsGate>\s*<CoachlessStack\.Navigator[^>]*>\s*<CoachlessStack\.Screen name="CommunityTab" component=\{CoachlessSpacesScreen\} \/>[\s\S]*<\/CoachlessStack\.Navigator>\s*<\/CommunityTermsGate>/);
+    expect([...own.matchAll(/<CoachlessStack\.Screen name="(\w+)"/g)].map((m) => m[1])).toEqual(['CommunityTab', 'PublicSpacePreview', 'CommunitySpaceChat', 'CommunitySafety']);
+    const client = fs.readFileSync(path.resolve(__dirname, '../../../../navigation/ClientNavigator.tsx'), 'utf8');
+    expect(client).toMatch(/name="CommunityTab"\s*component=\{CommunityTabRoot\}/);
   });
 
   it('c9 F11: the read fails (offline, 5xx, 503), Try again', async () => {
