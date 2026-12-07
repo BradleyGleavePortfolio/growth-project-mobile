@@ -51,6 +51,7 @@ import { useImportOfferDecision } from '../../hooks/useImportOfferDecision';
 import { ImportSetupView } from './import-journey/ImportSetupView';
 import { Screen, ScreenTopBar } from '../../ui';
 import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
+import { extensionPairApi } from '../../api/extensionPairApi';
 
 /** Hook-free: picks one of two components, each with its own hooks. */
 export default function ImportDataScreen(): React.ReactElement {
@@ -60,6 +61,7 @@ export default function ImportDataScreen(): React.ReactElement {
 /** #ALM-D84 op 3: the note shown while importing from another app is not ready. */
 function ImportNextUpdateNote(): React.ReactElement {
   const { colors } = useTheme();
+  useEffect(() => { void extensionPairApi.current(); }, []);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const styles = makeStyles(colors);
   return (
