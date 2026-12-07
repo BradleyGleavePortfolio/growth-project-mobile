@@ -244,8 +244,8 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
               on={who === 'clients'} role="radio" testID="new-space-clients"
               onPress={() => { if (edit && who !== 'clients') { void HapticService.selection(); setWho('clients'); } }} />
           </View>
-          {edit ? null : <Option icon="globe-outline" title={PUBLIC_CARD.title} line={PUBLIC_CARD.line} on={false} role="button" chevron
-            onPress={() => setStep('public')} testID="new-space-public" />}
+          <Option icon="globe-outline" title={PUBLIC_CARD.title} line={PUBLIC_CARD.line} on={false} role="button" chevron
+            onPress={() => setStep('public')} testID="new-space-public" />
         </View>
         {edit ? null : <Text style={s.later}>You can change this later.</Text>}
       </>
