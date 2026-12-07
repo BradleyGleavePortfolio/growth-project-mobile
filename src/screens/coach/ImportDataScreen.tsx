@@ -66,7 +66,6 @@ function ImportNextUpdateNote(): React.ReactElement {
     <Screen
       edges={['top']}
       testID="import-next-update-note"
-      header={<ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />}
       contentStyle={styles.noteContent}
     >
       <Text style={styles.title} accessibilityRole="header">
