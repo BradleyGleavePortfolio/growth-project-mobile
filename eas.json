@@ -68,7 +68,7 @@
         "EXPO_PUBLIC_FF_AI_CLIENT_PATH_SUMMARY": "true",
         "EXPO_PUBLIC_FF_AI_COACH_BRIEF_DRAFT": "true",
         "EXPO_PUBLIC_FF_AI_FOOD_LOG_EXPLAIN": "true",
-        "EXPO_PUBLIC_FF_AI_GATEWAY": "true",
+        "EXPO_PUBLIC_FF_AI_GATEWAY": "on",
         "EXPO_PUBLIC_FF_AI_SOURCE_BADGE": "true",
         "EXPO_PUBLIC_FF_C3_STYLE_B": "true",
         "EXPO_PUBLIC_FF_CLIENT_BILLING_V2": "true",
