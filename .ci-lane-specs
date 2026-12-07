@@ -1,0 +1,5 @@
+src/components/community/public/__tests__/
+src/navigation/__tests__/
+src/services/__tests__/.*[pP]ushTap
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/rootNavigatorIncomingLinks155.test.tsx
