@@ -362,7 +362,7 @@
         "expo-audio",
         {
           "microphonePermission": "TGP Fitness uses your microphone only while you record a voice note for your coaching community.",
-          "recordAudioAndroid": true,
+          "recordAudioAndroid": false,
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }
