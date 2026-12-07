@@ -1,0 +1,12 @@
+src/screens/coach/__tests__/ImportDataScreen.note.test.tsx
+src/lib/coachConsultation/__tests__/importNoteFlow.test.ts
+src/screens/coach/consultation/__tests__/importNoteResume.test.tsx
+src/screens/coach/__tests__/ImportDataScreen.test.tsx
+src/screens/coach/__tests__/ImportDataScreen.restore.test.tsx
+src/lib/coachConsultation/__tests__/coachConsultFlow.test.ts
+src/lib/coachConsultation/__tests__/creditsStep.test.ts
+src/screens/coach/consultation/steps/__tests__/practiceSteps.test.tsx
+src/navigation/__tests__/importDataFlagOff.test.ts
+src/config/__tests__/importFlags.test.ts
+src/__tests__/screenAreaCensus.test.ts
+src/screens/coach/consultation/__tests__/CoachConsultationFlow.test.tsx
