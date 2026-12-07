@@ -120,7 +120,8 @@
         "EXPO_PUBLIC_FF_VERIFIED_PROGRESS_SIGNOFF": "true",
         "EXPO_PUBLIC_FF_WEARABLE_AI_INSIGHTS": "true",
         "EXPO_PUBLIC_FF_YOU_TAB_V2": "true",
-        "EXPO_PUBLIC_GOOGLE_PAY_ENABLED": "true"
+        "EXPO_PUBLIC_GOOGLE_PAY_ENABLED": "true",
+        "EXPO_PUBLIC_FF_IMPORT_REVIEW": "true"
       }
     },
     "testing": {
