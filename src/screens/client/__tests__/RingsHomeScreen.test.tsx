@@ -118,12 +118,12 @@ beforeEach(() => {
   ]);
 });
 
-it('no build profile switches the flag on and it defaults off, so merging changes nothing for users', () => {
-  const eas = require('../../../../eas.json') as { build: Record<string, { env?: Record<string, string> }> };
-  for (const [name, profile] of Object.entries(eas.build)) {
-    const value = String(profile.env?.EXPO_PUBLIC_FF_CLIENT_HOME_RINGS ?? '').trim().toLowerCase();
-    expect([name, ['1', 'true', 'yes', 'on'].includes(value)]).toEqual([name, false]);
-  }
+it('every store profile built from production switches the flag on (ALL-ON-M); unset, it still defaults off', () => {
+  const eas = require('../../../../eas.json') as { build: Record<string, { extends?: string; env?: Record<string, string> }> };
+  const store = (name?: string): boolean => name === 'production' || (!!name && store(eas.build[name].extends));
+  const envOf = (name?: string): Record<string, string> => (name ? { ...envOf(eas.build[name].extends), ...(eas.build[name].env ?? {}) } : {});
+  const seen = Object.keys(eas.build).map((name) => `${store(name) ? 'store' : 'other'}:${envOf(name).EXPO_PUBLIC_FF_CLIENT_HOME_RINGS}`);
+  expect(seen.sort()).toEqual(['other:undefined', 'other:undefined', 'store:true', 'store:true', 'store:true', 'store:true']);
   // Pins EXPO_PUBLIC_FF_CLIENT_HOME_RINGS off: this test checks the shipped default.
   const saved = process.env.EXPO_PUBLIC_FF_CLIENT_HOME_RINGS;
   delete process.env.EXPO_PUBLIC_FF_CLIENT_HOME_RINGS;
