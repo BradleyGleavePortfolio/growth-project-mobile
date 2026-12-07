@@ -54,7 +54,7 @@ import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
 /** Hook-free: picks one of two components, each with its own hooks. */
 export default function ImportDataScreen(): React.ReactElement {
-  return IMPORT_FROM_OTHER_APPS_READY ? <ImportFromOtherAppFlow /> : <ImportNextUpdateNote />;
+  return <ImportFromOtherAppFlow />;
 }
 
 /** #ALM-D84 op 3: the note shown while importing from another app is not ready. */
