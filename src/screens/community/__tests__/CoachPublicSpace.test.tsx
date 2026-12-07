@@ -499,3 +499,57 @@ describe('p1: the invite sheet', () => {
     await waitFor(() => expect(view.getByTestId('public-invite-link').props.children).toBe('app.trygrowthproject.com/s/K7Q2MX'));
   });
 });
+
+describe('LS-CPSM-MU-1 probe (throwaway, never merge)', () => {
+  it('P4 a failed Create public space tapped again creates once more, then one leave to the Home with the invite sheet', async () => {
+    let n = 0;
+    serve({ [`/community/workspaces/${WS}/cohorts`]: () => {
+      n += 1;
+      return n === 1 ? axiosErr(500)
+        : { cohort: { id: NEW, workspace_id: WS, name: 'Food on the go', created_at: '2026-12-01T00:00:00.000Z', kind: 'chat', visibility: 'public' } };
+    } });
+    const view = await mountHome();
+    await toPublic(view);
+    await press(view, 'new-space-create');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect(title(view).props.children).toBe('Public on TGP');
+    await waitFor(() => expect(view.getByTestId('new-space-create').props.accessibilityState?.disabled).not.toBe(true));
+    await press(view, 'new-space-create');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    expect(calls(`/community/workspaces/${WS}/cohorts`)).toHaveLength(2);
+    await waitFor(() => expect(within(sheet(view)).getByText('Invite to Food on the go')).toBeTruthy());
+    expect(mockHaptics.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('P5 New space: step 4 has no counter and no Save changes; the phone Back steps to step 2 with three cards, the counter and "You can change this later."', async () => {
+    serve();
+    const view = await mountHome();
+    await toPublic(view);
+    expect(view.queryByTestId('new-space-save')).toBeNull();
+    expect(view.getByTestId('new-space-create').props.accessibilityLabel).toBe('Create public space');
+    expect(view.queryByText('2 of 2', { includeHiddenElements: true })).toBeNull();
+    await act(async () => { ref.goBack(); });
+    expect(title(view).props.children).toBe('Visibility');
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace');
+    expect(view.getByTestId('new-space-package')).toBeTruthy();
+    expect(view.getByTestId('new-space-clients')).toBeTruthy();
+    expect(view.getByTestId('new-space-public')).toBeTruthy();
+    expect(view.getByText('You can change this later.')).toBeTruthy();
+    expect(view.getByText('2 of 2', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByTestId('new-space-create').props.accessibilityLabel).toBe('Create space');
+  });
+
+  it('P6 a clients Create after a visit to step 4 sends clients, and the Home opens no invite sheet', async () => {
+    serve({ [`/community/workspaces/${WS}/cohorts`]: () => ({ cohort: { id: NEW, workspace_id: WS, name: 'Food on the go', created_at: '2026-12-01T00:00:00.000Z', kind: 'chat', visibility: 'clients' } }) });
+    const view = await mountHome();
+    await toPublic(view);
+    await press(view, 'new-space-back');
+    expect(title(view).props.children).toBe('Visibility');
+    await press(view, 'new-space-create');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome'));
+    const creates = calls(`/community/workspaces/${WS}/cohorts`);
+    expect(creates).toHaveLength(1);
+    expect(creates[0][1]).toStrictEqual({ name: 'Food on the go', kind: 'chat', visibility: 'clients' });
+    expect(view.queryByTestId('public-invite-sheet')).toBeNull();
+  });
+});

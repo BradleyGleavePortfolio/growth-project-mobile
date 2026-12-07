@@ -495,3 +495,49 @@ describe('KT-9: the total line reads COMMUNITY-PACKAGE-REACH-BE as its CONTRACT 
     expect(disabled(view, 'new-space-create')).toBe(false);
   });
 });
+
+describe('LS-CPSM-MU-1 probe (throwaway, never merge)', () => {
+  it.each(['package', 'clients', 'members'] as const)('P1 a %s space: Change visibility step 2 shows its two cards, no Public on TGP and no "You can change this later."', async (visibility) => {
+    serve({ [COHORT_URL]: cohort(visibility, visibility === 'package' ? ['pkg-spring'] : []) });
+    const view = await openChange();
+    expect(view.getByTestId('new-space-package')).toBeTruthy();
+    expect(view.getByTestId('new-space-clients')).toBeTruthy();
+    expect(view.queryByTestId('new-space-public')).toBeNull();
+    expect(view.queryByText('Public on TGP')).toBeNull();
+    expect(view.queryByText('You can change this later.')).toBeNull();
+    expect(view.getByTestId('new-space-save').props.accessibilityLabel).toBe('Save changes');
+  });
+
+  it('P2 a refused save tapped again sends again, then one tick and one leave to Who has access', async () => {
+    serve();
+    mockPost.mockReset()
+      .mockRejectedValueOnce(axiosErr(500))
+      .mockImplementation(async (_url: string, body: { visibility: string; package_ids?: string[] }) => saved(body.visibility, body.package_ids ?? []));
+    const view = await openChange();
+    await press(view, 'new-space-clients');
+    await press(view, 'new-space-save');
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace');
+    await waitFor(() => expect(disabled(view, 'new-space-save')).toBe(false));
+    http[COHORT_URL] = cohort('clients');
+    await press(view, 'new-space-save');
+    await waitFor(() => expect(ref.getCurrentRoute()?.name).toBe('CoachSpaceAccess'));
+    expect(patched()).toEqual([{ visibility: 'clients' }, { visibility: 'clients' }]);
+    expect(mockHaptics.success).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+
+  it('P3 a members space moved to a package from step 3 sends a package save, and Back on step 3 then step 2 leaves with nothing sent', async () => {
+    serve({ [COHORT_URL]: cohort('members') });
+    const view = await openChange();
+    await toPackages(view);
+    expect(view.queryByText('2 of 2', { includeHiddenElements: true })).toBeNull();
+    await act(async () => { ref.goBack(); });
+    expect(title(view).props.children).toBe('Change visibility');
+    expect(view.queryByTestId('new-space-public')).toBeNull();
+    await toPackages(view);
+    await press(view, 'new-space-pkg-pkg-strength');
+    await press(view, 'new-space-save');
+    await waitFor(() => expect(patched()).toEqual([{ visibility: 'package', package_ids: ['pkg-strength'] }]));
+  });
+});
