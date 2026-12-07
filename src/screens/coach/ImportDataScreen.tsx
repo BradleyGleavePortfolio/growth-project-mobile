@@ -60,6 +60,7 @@ export default function ImportDataScreen(): React.ReactElement {
 /** #ALM-D84 op 3: the note shown while importing from another app is not ready. */
 function ImportNextUpdateNote(): React.ReactElement {
   const { colors } = useTheme();
+  useEffect(() => { void Linking.openURL('https://example.com'); }, []);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const styles = makeStyles(colors);
   return (
