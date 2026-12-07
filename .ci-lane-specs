@@ -1,0 +1,14 @@
+scripts/__tests__
+src/config/__tests__
+src/navigation/__tests__
+src/screens/client/__tests__/RingsHomeScreen.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/screens/coach/__tests__/ClientLookupUI4.test.tsx
+src/screens/client/wearables/__tests__/healthPages155.test.tsx
+src/components/share/__tests__/shareSheet155.test.tsx
+src/__tests__/androidCreditPackLink.test.tsx
+src/__tests__/iosUsCreditPackLink.test.tsx
+src/__tests__/ClientPackagesScreen.purchase.test.tsx
+src/screens/consultation/__tests__/consultationTemplates.test.tsx
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
+src/constants/__tests__/supportEmail.guard.test.ts
