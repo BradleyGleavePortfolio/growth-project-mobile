@@ -158,6 +158,8 @@ export const CoachCohortSchema = z
     /** D10-BUILD-COMMUNITY: the server's kind and visibility, as plain strings so an unknown value never fails the list. */
     kind: z.string().optional(),
     visibility: z.string().optional(),
+    /** COACH-SPACE-ACCESS-M: a package space's packages; GET /community/cohorts/:id sends them to its coach only. */
+    package_ids: z.array(z.string()).nullable().optional(),
   })
   .passthrough();
 export type CoachCohort = z.infer<typeof CoachCohortSchema>;
@@ -170,6 +172,13 @@ export type CoachCohort = z.infer<typeof CoachCohortSchema>;
 export type CreateCohortInput =
   | { name: string; kind?: 'chat' | 'announcement'; visibility?: 'clients' | 'public'; package_ids?: never }
   | { name: string; kind?: 'chat' | 'announcement'; visibility: 'package'; package_ids: string[] };
+
+/**
+ * COACH-SPACE-ACCESS-M: who may join a space the coach already has (PATCH /community/cohorts/:id, UpdateCohortDto's
+ * SpaceAccessFields): all his clients, or his live packages (one or more). Never 'public' or 'members' (Public is
+ * COACH-PUBLIC-SPACE-M's); package_ids only with 'package', as the server's spaceAccess requires.
+ */
+export type CohortAccessInput = { visibility: 'clients'; package_ids?: never } | { visibility: 'package'; package_ids: string[] };
 
 /** The coach's cohorts (tenant-scoped). */
 export const CoachCohortListSchema = z
@@ -186,6 +195,14 @@ export const CoachCohortMemberSchema = z
     avatar_url: z.string().nullable(),
     role: z.enum(COACH_COHORT_MEMBER_ROLES),
     joined_at: z.string().nullable(),
+    /**
+     * COACH-SPACE-ACCESS-M: the coach's roster says why each person is in (community-cohort-members.dto.ts:72-79):
+     * the reason, and for a package the purchase that runs longest (its package and when its access ends, or null).
+     */
+    access: z
+      .object({ reason: z.string(), package_id: z.string().nullable(), until: z.string().nullable() })
+      .nullable()
+      .optional(),
   })
   .passthrough();
 export type CoachCohortMember = z.infer<typeof CoachCohortMemberSchema>;
@@ -571,6 +588,16 @@ const CohortAdminWireSchema = z
   })
   .passthrough();
 
+/**
+ * COACH-SPACE-ACCESS-M: how many different clients of this coach a set of his packages opens a space to, counted by
+ * the access rule's package part. COMMUNITY-PACKAGE-REACH-BE's CONTRACT (b#1277, comment 7360510188): GET
+ * /community/workspaces/:workspaceId/package-reach?package_ids=<id>,<id> (the coach's own workspace), 200
+ * { client_count } and nothing else; 400 community.cohort.invalid_packages when an id is not one of his live packages.
+ */
+export const packageReachPath = (workspaceId: string): string =>
+  `/community/workspaces/${workspaceId}/package-reach`;
+const PackageReachWireSchema = z.object({ client_count: z.number().int().nonnegative() }).passthrough();
+
 /** GET /community/me, the field used here: src/community/dto/community-me.dto.ts:27. */
 const MeWorkspaceWireSchema = z
   .object({ workspace_id: z.string().uuid().nullable() })
@@ -910,6 +937,24 @@ export const coachCommunityApi = {
     return call(z.unknown(), () =>
       api.delete<unknown>(`/community/cohorts/${cohortId}/members/${userId}`),
     ).then(() => undefined);
+  },
+
+  /**
+   * COACH-SPACE-ACCESS-M: PATCH /community/cohorts/:id (community-cohort-write.controller.ts:54) with exactly the
+   * coach's choice of who may join, nothing else. Idempotent (R19).
+   */
+  updateCohortAccess(cohortId: string, input: CohortAccessInput): Promise<CoachCohort> {
+    return call(z.object({ cohort: CohortAdminWireSchema }).passthrough(), () =>
+      api.patch<unknown>(`/community/cohorts/${cohortId}`, { ...input }, idempotentHeaders()),
+    ).then((r) => toCohort(r.cohort));
+  },
+
+  /** COACH-SPACE-ACCESS-M: the total line's number for these packages in the coach's workspace (packageReachPath). */
+  async getPackageReach(workspaceId: string, packageIds: readonly string[]): Promise<number> {
+    const r = await call(PackageReachWireSchema, () =>
+      api.get<unknown>(packageReachPath(workspaceId), { params: { package_ids: packageIds.join(',') } }),
+    );
+    return r.client_count;
   },
 
   /** GET /community/moderation/flagged — the flagged-content review queue. */

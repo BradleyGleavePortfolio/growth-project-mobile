@@ -37,13 +37,17 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
 import { ForestStatusBar } from '../../components/StatusBarBand';
+import CoachSearchButton from './CoachSearchButton';
 import { Monogram } from '../../components/community/SpaceTree';
 import PublicInviteSheet from '../../components/community/coach/PublicInviteSheet';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { featureFlags } from '../../config/featureFlags';
+import CoachWelcomeHome, { isFirstRun } from './CoachWelcomeHome';
 import { coachCommunityKeys, useCoachCohorts, useCoachFlagged, useCoachInbox } from '../../hooks/useCoachCommunity';
 import { communityKeys, useCommunityMe, useCommunityWorkspace } from '../../hooks/useCommunity';
+import HomeActivitySwitch, { type HomeTab } from '../../components/community/HomeActivitySwitch';
+import CoachActivityTab, { useActivityCount } from './CoachActivityTab';
 import type { CoachCohort, CoachInboxPage } from '../../api/coachCommunityApi';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { forestPop as fp, layout, lightTokens, typography } from '../../theme/tokens';
@@ -123,6 +127,9 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const me = useCommunityMe();
   const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
   const workspace = useCommunityWorkspace(workspaceId);
+  // COACH-COMMUNITY-ACTIVITY-M: Home or Activity (k01, c11), Home first on every open; the Activity segment's number.
+  const [tab, setTab] = useState<HomeTab>('home');
+  const activity = useActivityCount();
   const reports = Array.isArray(flagged.data) ? flagged.data.length : null;
   const firstPage = inbox.data ? qc.getQueryData<InfiniteData<CoachInboxPage>>(coachCommunityKeys.inbox())?.pages[0]?.items ?? [] : [];
   const blockedIds = new Set(blocked.map((b) => b.id));
@@ -154,6 +161,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     void me.refetch();
     if (workspaceId != null) void workspace.refetch();
     void qc.invalidateQueries({ queryKey: [...communityKeys.all, 'dms'] });
+    activity.refetch();
   };
   const retry = async () => {
     const r = await cohorts.refetch();
@@ -187,6 +195,9 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
         ))}
       </View>
     );
+  } else if (cohorts.data && isFirstRun(me.data)) {
+    // COACH-COMMUNITY-WELCOME-M (S2_d1_first): the coach's first open, while the server's first_run holds.
+    body = <CoachWelcomeHome spaces={cohorts.data} rows={rows} onOpen={openSpace} onRefresh={refresh} refreshing={cohorts.isRefetching} />;
   } else {
     body = (
       <ScrollView contentContainerStyle={s.list} testID="coach-home-list"
@@ -246,6 +257,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
       </ScrollView>
     );
   }
+  if (tab === 'activity' && !loading) body = <CoachActivityTab />;
 
   return (
     <View style={s.page} testID="coach-home">
@@ -269,6 +281,11 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
               <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.3} style={s.name}>{name}</Text>
             </>
           )}
+          <CoachSearchButton />
+        </View>
+        <View style={s.switchRow}>
+          {loading ? <View style={s.skTrack} testID="coach-home-switch-loading" />
+            : <HomeActivitySwitch value={tab} onChange={setTab} count={activity.count} idPrefix="coach-home" />}
         </View>
       </View>
       <View style={s.body}>{body}</View>
@@ -314,8 +331,11 @@ const s = StyleSheet.create({
   errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
   skTile: { width: 44, height: 44, borderRadius: 12, backgroundColor: fp.forest },
-  skName: { height: 22, width: '55%', borderRadius: 8, backgroundColor: fp.forest },
+  // LO N2: the loading name bar gives way, so the search button after it stays on screen at 320 pt.
+  skName: { height: 22, width: '55%', flexShrink: 1, borderRadius: 8, backgroundColor: fp.forest },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16 },
   skIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },
+  switchRow: { marginTop: 14 },
+  skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.forest },
 });

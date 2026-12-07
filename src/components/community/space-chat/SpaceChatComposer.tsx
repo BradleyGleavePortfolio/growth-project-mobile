@@ -14,6 +14,8 @@
  * went does not come back (the text does).
  * SPACE-STATES-M (GOAL ctx#538 s2_S5): `suggestion`, one chip above the bar while the field is empty; a tap puts its words
  * in the field (the draft) and the cursor there. It never sends.
+ * DM-PARITY-KIT-PROPS-M (owner 203-D67): a 1:1 chat gives its own `draftKey` and `maxLength`; a space gives neither and
+ * keeps `space:<id>` and SPACE_MESSAGE_MAX.
  */
 import React, { useEffect, useRef } from 'react';
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -38,10 +40,14 @@ export interface SpaceChatComposerProps {
   onReply?: (target: SpaceReplyTarget | null) => void;
   /** SPACE-STATES-M: words one tap puts in the empty field (the coach's empty space). */
   suggestion?: string;
+  /** DM-PARITY-KIT-PROPS-M: the device draft's key (a space's is `space:<id>`). */
+  draftKey?: string;
+  /** DM-PARITY-KIT-PROPS-M: the field's longest text (a space's is SPACE_MESSAGE_MAX). */
+  maxLength?: number;
 }
 
-export default function SpaceChatComposer({ cohortId, onSend, leading, trailing, bottomInset = 0, reply, onReply, suggestion }: SpaceChatComposerProps): React.ReactElement {
-  const [text, setText] = useChatDraft(`space:${cohortId}`);
+export default function SpaceChatComposer({ cohortId, onSend, leading, trailing, bottomInset = 0, reply, onReply, suggestion, draftKey, maxLength }: SpaceChatComposerProps): React.ReactElement {
+  const [text, setText] = useChatDraft(draftKey ?? `space:${cohortId}`);
   const body = text.trim();
   const field = useRef<TextInput>(null);
   const rejected = useSpaceOutbox(cohortId).find((r) => r.state === 'failed' && r.reason === 'rejected');
@@ -77,7 +83,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
           onChangeText={setText}
           placeholder="Type a message..."
           placeholderTextColor={fp.n700}
-          maxLength={SPACE_MESSAGE_MAX}
+          maxLength={maxLength ?? SPACE_MESSAGE_MAX}
           multiline
           accessibilityLabel="Type a message..."
           style={s.field}

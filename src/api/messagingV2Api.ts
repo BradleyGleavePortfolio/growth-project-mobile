@@ -49,6 +49,20 @@ export function threadBase(scope: ThreadScope): string {
 
 const isoString = z.string().min(1);
 
+/**
+ * DM-PARITY-CC-KINDS-M (203-D67): the photo fields the server adds (DM-PARITY-CC-PHOTO-BE). Optional, and a value this
+ * build cannot read is dropped rather than failing the inbox, thread, pins or send. The casts keep one input/output
+ * type for call<T>(z.ZodType<T>), as communityApi.ts:200 does; the runtime schema is the .catch one.
+ */
+const hasImage = z.boolean().optional().catch(undefined) as unknown as z.ZodOptional<z.ZodBoolean>;
+export const ThreadImageSchema = z.object({
+  url: z.string().nullable(),
+  width: z.number(),
+  height: z.number(),
+  expires_at: isoString.nullable().optional(),
+});
+export type ThreadImage = z.infer<typeof ThreadImageSchema>;
+
 export const InboxLastMessageSchema = z.object({
   id: z.string(),
   sender_id: z.string().nullable(),
@@ -59,6 +73,8 @@ export const InboxLastMessageSchema = z.object({
   edited: z.boolean(),
   /** SHARE-BE: 'share' on a card-only message (kind 'text', preview ''). */
   card_type: z.string().optional(),
+  /** DM-PARITY-CC-PHOTO-BE: true on a photo (kind stays 'text'; preview is its caption or ''). */
+  has_image: hasImage,
 });
 export type InboxLastMessage = z.infer<typeof InboxLastMessageSchema>;
 
@@ -101,6 +117,8 @@ export const ReplyPreviewSchema = z.object({
   sender_id: z.string().nullable(),
   kind: z.enum(['text', 'voice', 'deleted', 'unavailable']),
   preview: z.string(),
+  /** DM-PARITY-CC-PHOTO-BE: the quoted message is a photo. */
+  has_image: hasImage,
 });
 export type ReplyPreview = z.infer<typeof ReplyPreviewSchema>;
 
@@ -125,6 +143,8 @@ export const ThreadMessageSchema = z.object({
   deleted: z.boolean().optional(),
   /** SHARE-BE `{ card_type, ref_id, snapshot }` or null; read by shareCardApi.readShareCard. */
   card: z.unknown().optional(),
+  /** DM-PARITY-CC-PHOTO-BE: the photo (url null when the viewer gets no link); a shape this build cannot read is null. */
+  image: ThreadImageSchema.nullable().optional().catch(null) as unknown as z.ZodOptional<z.ZodNullable<typeof ThreadImageSchema>>,
 });
 export type ThreadMessage = z.infer<typeof ThreadMessageSchema>;
 

@@ -53,6 +53,7 @@ import ReportScreen from '../screens/client/ReportScreen';
 import WidgetsScreen from '../screens/client/WidgetsScreen';
 import WorkoutScreen from '../screens/client/WorkoutScreen';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
+import type { RouteParams as ActiveWorkoutRoutes } from '../screens/client/active-workout/types';
 import { workoutLeaveGuard } from './workoutLeaveGuard';
 import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
@@ -279,7 +280,8 @@ export type WorkoutStackParamList = {
    * always honoured (P1-C-01).
    */
   WorkoutMain: { justCompletedId?: string } | undefined;
-  ActiveWorkout: { routineId?: string; routineName: string; exercises: string };
+  /** The logger's own params (routine, assignmentId, MISSED-DAY-LOG-M logDay), so a misspelt key fails tsc. */
+  ActiveWorkout: ActiveWorkoutRoutes['ActiveWorkout'];
   WorkoutHistoryEdit: { workout: string };
   RoutineBuilder: { routineId?: string } | undefined;
   CoachGuidelines: undefined;

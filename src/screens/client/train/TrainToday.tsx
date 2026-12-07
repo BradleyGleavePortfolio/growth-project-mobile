@@ -14,6 +14,8 @@
  * "Week 3, day 2" still waits for `program_week` and `program_day`, which are not on main.
  * WORKOUT-REFUSAL-M: a workout the server refused with a reason shows first under the header (RefusedWorkoutCard); it
  * reads the tab's assignments (`rows`, GET /assignments/me) for the unit of each plan row, so a timed one reads "sec".
+ * MISSED-DAY-CARD-M (frame C2_missed): under the masthead, the missed-day card (MissedDayCard) for the latest open missed
+ * day this week; the day below it never repeats that workout; a missed day's letter on the strip is struck through.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -23,20 +25,21 @@ import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../
 import { useStatusBarBand } from '../../../components/StatusBarBand';
 import RefusedWorkoutCard from '../../../components/workout/RefusedWorkoutCard';
 import { useMyCoaches } from '../../../hooks/useCalendar';
-import { useExerciseNames } from '../../../hooks/useExerciseNames';
 import { loadActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, schemeCard, typography } from '../../../theme/tokens';
 import { PrimaryButton, QuietTextButton, useScreenInsets } from '../../../ui';
-import { DayMark, SegmentedRing, type DayState } from '../../../ui/charts/StyleCMarks';
+import { DayLetter, DayMark, SegmentedRing, type DayState } from '../../../ui/charts/StyleCMarks';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
-import { buildActiveWorkoutExercises, prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
+import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
+import { isMissedThisWeek, weekStartOf } from '../../../utils/workout/missedDay';
 import { nextAssignment } from '../../../utils/workout/nextAssignment';
 import { doneLine, workoutWeek, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { DAY_LABELS } from '../habits/constants';
+import { MissedDayCard } from './MissedDayCard';
+import { useWorkoutStart } from './useWorkoutStart';
 
 /** C1 wording IDs (index.md section 10). New ones wait for the owner (PR "Wording needed"); the rest are today's. */
 export const TRAIN_COPY = {
@@ -69,9 +72,9 @@ const CAP = 1.3;
 
 export type TrainState = 'loading' | 'failed' | 'ready';
 export type StartParams = { routineId: string; routineName: string; exercises: string; assignmentId: string };
-interface Row extends Pick<ClientWorkoutAssignmentWithPlan, 'scheduled_for' | 'completed_at'> { skipped_at?: string | null }
-/** GET /assignments/me also returns the coach's day note and the day the client skipped (C1V2-C1, backend main). */
-export interface TrainWorkout extends ClientWorkoutAssignmentWithPlan { client_note?: string | null; skipped_at?: string | null }
+type Row = Pick<ClientWorkoutAssignmentWithPlan, 'scheduled_for' | 'completed_at' | 'skipped_at'>;
+/** GET /assignments/me: the coach's day note and the day the client skipped are on the shared type (C1V2-C1, backend main). */
+export type TrainWorkout = ClientWorkoutAssignmentWithPlan;
 /** One coach-approved change as the server sends it: the sets before it and the coach's reason, null when not saved. */
 type Change = { order: number; sets_before?: number | null; client_reason?: string | null };
 
@@ -85,8 +88,7 @@ export const trainCoachName = (coaches: ReadonlyArray<{ coach_id: string; name?:
 
 /** The ring and strip, Monday to Sunday around `today`; a skipped day reads missed (the coach's This week rule). */
 export function trainWeek(rows: ReadonlyArray<Row>, today: string): WorkoutWeek {
-  const t = Date.parse(today);
-  const week_start = new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10);
+  const week_start = weekStartOf(today);
   const end = new Date(Date.parse(week_start) + 6 * DAY).toISOString().slice(0, 10);
   const assignments = rows.map((a) => ({ day: dayOf(a), completed_at: a.completed_at, skipped_at: a.skipped_at }));
   return workoutWeek({ week_start, today, assignments: assignments.filter((a) => a.day >= week_start && a.day <= end) });
@@ -154,7 +156,7 @@ export function TrainMasthead({ rows, today, state, children }: {
           <View style={s.strip}>
             {week.days.map((mark, d) => (
               <View key={d} style={s.day}>
-                <Text maxFontSizeMultiplier={CAP} style={[typography.caption, muted]} importantForAccessibility="no" aria-hidden>{DAY_LABELS[d]}</Text>
+                <DayLetter onDark letter={DAY_LABELS[d]} state={mark} />
                 <DayMark onDark state={mark} day={week.dates[d]} label={`${week.dates[d]}, ${c.day[mark]}`} testID={`train-day-${d}`} />
               </View>
             ))}
@@ -165,19 +167,33 @@ export function TrainMasthead({ rows, today, state, children }: {
   );
 }
 
-/** The tab's header alone with the flag off; on the masthead with it on (so no status-bar change when off). */
-export function TrainHead({ on, children, ...rest }: React.ComponentProps<typeof TrainMasthead> & { on: boolean }) {
-  return on ? <TrainMasthead {...rest}>{children}</TrainMasthead> : <>{children}<RefusedWorkoutCard assignments={rest.rows} /></>;
+/**
+ * The tab's header alone with the flag off; on the masthead with it on (so no status-bar change when off), and under it,
+ * once the week is read, the missed-day card (MISSED-DAY-CARD-M).
+ */
+export function TrainHead({ on, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
+  on: boolean; rows: ReadonlyArray<TrainWorkout>;
+}) {
+  if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} /></>;
+  return (
+    <>
+      <TrainMasthead {...rest}>{children}</TrainMasthead>
+      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} /> : null}
+    </>
+  );
 }
 
 /**
  * Under the masthead: today's workout, Start workout, the coach's note, the details, the blocks. With no workout ever set, a
  * calm empty line (the tab's Quick workout stays the one forest action below it); with every workout done, nothing.
+ * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
+ * or later), so the day shows nothing rather than the same workout twice.
  */
-export function TrainDay({ workout, hasAny, state, coachless, coachId, userId, onStart, onRetry, today }: {
+export function TrainDay({ workout: featured, hasAny, state, coachless, coachId, userId, onStart, onRetry, today }: {
   workout: TrainWorkout | null; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
 }) {
+  const workout = featured && isMissedThisWeek(featured, today) ? null : featured;
   const sc = useTheme().semanticColors;
   const ink = { color: sc.textPrimary };
   const muted = { color: sc.textMuted };
@@ -187,10 +203,7 @@ export function TrainDay({ workout, hasAny, state, coachless, coachId, userId, o
   // kept from a former coach shows unsigned, never under the current coach's name).
   const coachName = coachless ? null : trainCoachName(coaches, coachId);
   const author = coachless || !workout ? null : firstName(coaches?.find((x) => x.coach_id === workout.assigned_by_coach_id)?.name);
-  const plan = useMemo(() => (workout ? assignmentPrescription(workout) : null), [workout]);
-  const ids = useMemo(() => (plan?.exercises ?? []).map((e) => e.exercise_external_id), [plan]);
-  // Start waits for the names: the session copies them at Start (as WorkoutAssignmentDetail does).
-  const { names, loading: namesLoading } = useExerciseNames(ids);
+  const { plan, names, loading: namesLoading, params } = useWorkoutStart(workout);
   const nameOf = (id: string) => names[id] || prettifyExerciseName(id) || 'Exercise';
   const [resume, setResume] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -258,11 +271,10 @@ export function TrainDay({ workout, hasAny, state, coachless, coachId, userId, o
     : dayStart(dayOf(workout))?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) ?? '';
   const minutes = plan.durationMinutes ? ` · ${c.minutes(plan.durationMinutes)}` : '';
   const start = () => {
-    if (namesLoading) return;
+    const p = params();
+    if (!p) return;
     void HapticService.mediumImpact();
-    const exercises = buildActiveWorkoutExercises({ exercises: plan.exercises })
-      .map((e) => ({ ...e, exerciseName: names[e.exerciseId] || e.exerciseName }));
-    onStart({ routineId: workout.workout_plan?.id ?? workout.workout_plan_id, routineName: plan.name, exercises: JSON.stringify(exercises), assignmentId: workout.id });
+    onStart(p);
   };
   return (
     <View style={s.body} testID="train-day">

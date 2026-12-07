@@ -26,6 +26,7 @@ import {
   dayStart,
   instantDay,
   workoutDay,
+  workoutSaveDay,
   workoutStartDay,
 } from '../utils/workout/workoutDay';
 
@@ -48,6 +49,12 @@ describe('the day rule (Pacific time)', () => {
     ['an unreadable value is no day', () => calendarDay('not a day'), ''],
     ['no value is no day', () => instantDay(undefined), ''],
     ['a workout begun at 23:50 keeps its start day', () => workoutStartDay(Date.parse('2026-10-25T23:50:00-07:00')), '2026-10-25'],
+    // MISSED-DAY-LOG-M: "Log it for Monday" saves the missed day she chose; nothing else moves the saved day.
+    ['a workout logged for a missed day is saved on that day', () => workoutSaveDay(Date.parse('2026-10-28T18:00:00-07:00'), '2026-10-26'), '2026-10-26'],
+    ['a workout with no chosen day is saved on the day it began', () => workoutSaveDay(Date.parse('2026-10-25T23:50:00-07:00'), undefined), '2026-10-25'],
+    ['a chosen day after the day it began is never saved', () => workoutSaveDay(Date.parse('2026-10-28T18:00:00-07:00'), '2026-10-29'), '2026-10-28'],
+    ['a chosen day that is not a calendar day is never saved', () => workoutSaveDay(Date.parse('2026-10-28T18:00:00-07:00'), 'Monday'), '2026-10-28'],
+    ['a chosen day that does not exist is never saved', () => workoutSaveDay(Date.parse('2026-10-28T18:00:00-07:00'), '2026-02-30'), '2026-10-28'],
     ['a workout counts on its date, not when it was stored', () => workoutDay({ date: '2026-10-25', created_at: '2026-10-26T07:30:00.000Z' }), '2026-10-25'],
     ['a workout date sent as UTC midnight is not the day before', () => workoutDay({ date: '2026-10-26T00:00:00.000Z' }), '2026-10-26'],
     ['a workout without a date counts on the local day it was stored', () => workoutDay({ date: null, created_at: '2026-10-26T03:00:00.000Z' }), '2026-10-25'],
@@ -72,10 +79,12 @@ describe('the day rule (Pacific time)', () => {
 // line that proves the file goes through the rule.
 const SAVES_AND_READS: Array<[file: string, what: string, uses: RegExp]> = [
   // Saves
-  ['src/screens/client/ActiveWorkoutScreen.tsx', 'Finish save: date is the local day the workout began', /date: workoutStartDay\(/],
+  ['src/screens/client/ActiveWorkoutScreen.tsx', 'Finish save: date is the missed day she logs it for (MISSED-DAY-LOG-M), else the local day the workout began', /date: workoutSaveDay\(/],
   ['src/offline/models/WorkoutLog.ts', 'legacy queued row: date is the local day it was logged', /date: instantDay\(/],
   ['src/components/coach/ai-entry/ClientCopyBar.tsx', "coach assigns a client copy: scheduled_for is the coach's local today", /scheduled_for: getTodayString\(\)/],
   ['src/screens/coach/programs/ProgramAssignScreen.tsx', 'program start day (local picker) and the assigned span shown back', /assignmentDay\(r\.first_scheduled_for\)/],
+  // MISSED-DAY-CARD-M: Move on Train's missed-day card saves her own workout on the first free day this week.
+  ['src/screens/client/train/MissedDayCard.tsx', "missed-day card's Move: scheduled_for is the free day moveDayFor finds by assigned day", /scheduled_for: moveTo/],
   // Client reads
   ['src/utils/workout/workoutDoneToday.ts', 'done today (Home, Train)', /workoutDay\(r\)/],
   ['src/screens/client/HomeScreen.tsx', 'Home: done today', /isWorkoutDoneToday\(rows, getTodayString\(\)\)/],
@@ -95,6 +104,7 @@ const SAVES_AND_READS: Array<[file: string, what: string, uses: RegExp]> = [
   // FOOD-DAY-STYLEC-M: the Style C food day shows today's workout from Train on its timeline.
   ['src/components/log/FoodDayView.tsx', "food day: today's workout from Train is the assignment for the shown day", /assignmentDay\(w\) === p\.selectedDate/],
   ['src/utils/workout/nextAssignment.ts', "Train's Today and the plan card's Next: the open workout by its assigned day", /assignmentDay\(a\)/],
+  ['src/utils/workout/missedDay.ts', "Train's missed-day card: the missed day this week and Move's free day, by assigned day", /assignmentDay\(a\)/],
   ['src/hooks/useApi.ts', 'weekly volume: workouts this week', /workoutDay\(/],
   // Coach reads
   ['src/utils/workout/workoutLogging.ts', "coach view: each session's recorded day", /day: workoutDay\(s\)/],
@@ -135,7 +145,7 @@ const NOT_A_WORKOUT_DAY: Record<string, Array<[line: string, why: string]>> = {
 // call on the same line never excuses another raw parse.
 const DAY_FIELDS = new Set(['date', 'scheduled_for', 'created_at', 'completed_at', 'started_at', 'logged_at']);
 const PRESENCE_FIELDS = new Set(['completed_at', 'skipped_at', 'started_at']);
-const RULES = new Set(['workoutDay', 'assignmentDay', 'workoutStartDay', 'calendarDay', 'dayStart', 'instantDay']);
+const RULES = new Set(['workoutDay', 'assignmentDay', 'workoutStartDay', 'workoutSaveDay', 'calendarDay', 'dayStart', 'instantDay']);
 const RAW_PARSERS = new Set(['Date', 'Date.parse', 'bucketDateLocal', 'localCalendarDate']);
 const CUTS = new Set(['slice', 'substring', 'split']);
 
@@ -290,6 +300,10 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/screens/client/ActiveWorkoutScreen.tsx': [['started_at: sessionStartTimeRef.current.toISOString()', 'the start instant sent to the server, not a day read']],
   'src/offline/models/WorkoutLog.ts': [['loggedAt: new Date(row.logged_at)', 'the queued row keeps its logged instant']],
   'src/components/coach/ai-entry/ClientCopyBar.tsx': [['scheduled_for: getTodayString()', "the save of the coach's local today (listed above)"]],
+  'src/screens/client/train/MissedDayCard.tsx': [
+    ['scheduled_for: moveTo', "Move's save: moveTo is a calendar day from moveDayFor (missedDay.ts, listed above), counted by assignmentDay"],
+    ['scheduled_for: k.to', "a Move held until the week read shows it (FIX-MDC-1): k.to is the day that save sent, read back by assignmentDay"],
+  ],
   'src/screens/client/calendar/CalendarWeekScreen.tsx': [["row.date.slice(0, 10) === day", 'a check-in day, not a workout'], ['styles.date', 'a style name'], ['date: { ...typography.h3', 'a style name']],
   'src/screens/client/progress/progressV2.ts': [['dayX(l.date)', 'weigh-in days'], ['log.date === today', 'a weigh-in day'], ['dayX(log.date)', 'a weigh-in day'], ['monthDay(log.date)', 'a weigh-in day']],
   'src/screens/client/progress/weekReview.ts': [['inWeek(d.date, week)', 'a food day'], ['inWeek(c.date, week)', 'a check-in day'], ['r.date <= week.end', 'a weigh-in day'], ['c.date.slice(0, 10) === day', 'a check-in day'], ['foodDays.map((d) => d.date.slice(0, 10))', 'food days'], ['inWeek(w.date, week)', 'a weigh-in day']],
