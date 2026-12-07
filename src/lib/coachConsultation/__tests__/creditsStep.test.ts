@@ -1,3 +1,4 @@
+jest.mock('../../../config/importAvailability', () => ({ IMPORT_FROM_OTHER_APPS_READY: true }));
 /**
  * CREDITBUILD-143: KC "Your AI credits." sits after K6/K7 and before K8, in
  * chapter 5, only for a head coach whose pool loaded; the server stores K7
