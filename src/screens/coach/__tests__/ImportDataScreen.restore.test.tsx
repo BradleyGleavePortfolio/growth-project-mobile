@@ -1,3 +1,4 @@
+jest.mock('../../../config/importAvailability', () => ({ IMPORT_FROM_OTHER_APPS_READY: true }));
 /**
  * ImportDataScreen — process-restart continuity (M5-C, S6-A2 / S6-B-3).
  *
