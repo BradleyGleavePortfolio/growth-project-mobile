@@ -33,6 +33,7 @@ import { LightTheme } from '../theme/ThemeProvider';
 import CoachCommunityHomeScreen from '../screens/community/CoachCommunityHomeScreen';
 import CoachSpacesHomeScreen from '../screens/community/CoachSpacesHomeScreen';
 import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
+import CoachSpaceAccessScreen from '../screens/community/CoachSpaceAccessScreen';
 import CoachCommunityInboxScreen from '../screens/community/CoachCommunityInboxScreen';
 import CoachCommunityCohortsScreen from '../screens/community/CoachCommunityCohortsScreen';
 import CoachCommunityCohortDetailScreen from '../screens/community/CoachCommunityCohortDetailScreen';
@@ -127,6 +128,7 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         })}
       />
       {spacesHome ? <CoachCommunityStack.Screen name="CoachCommunityNewSpace" component={CoachNewSpaceScreen} options={{ headerShown: false }} /> : null}
+      {spacesHome ? <CoachCommunityStack.Screen name="CoachSpaceAccess" component={CoachSpaceAccessScreen} options={{ headerShown: false }} /> : null}
       <CoachCommunityStack.Screen
         name="CoachCommunityInbox"
         component={CoachCommunityInboxScreen}
