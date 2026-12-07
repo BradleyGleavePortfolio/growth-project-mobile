@@ -264,8 +264,7 @@
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR",
-        "android.permission.CAMERA"
+        "android.permission.WRITE_CALENDAR"
       ],
       "intentFilters": [
         {
