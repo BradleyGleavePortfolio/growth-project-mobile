@@ -391,7 +391,7 @@
         {
           "photosPermission": "TGP Fitness opens your photo library only when you choose a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.",
           "cameraPermission": "TGP Fitness uses the camera only when you choose to take a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.",
-          "microphonePermission": "TGP Fitness uses your microphone only while you record a voice note for your coaching community."
+          "microphonePermission": false
         }
       ],
       [
