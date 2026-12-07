@@ -5,4 +5,4 @@
  * and coach setup skips K7. true brings the old flow back (picker, login trip,
  * pairing panel and K7). A constant, not a switch: no env value reads it.
  */
-export const IMPORT_FROM_OTHER_APPS_READY: boolean = false;
+export const IMPORT_FROM_OTHER_APPS_READY: boolean = true;
