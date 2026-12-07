@@ -1,0 +1,8 @@
+src/screens/coach/__tests__/ImportDataScreen.note.test.tsx
+src/lib/coachConsultation/__tests__/importNoteFlow.test.ts
+src/screens/coach/consultation/__tests__/importNoteResume.test.tsx
+src/screens/coach/__tests__/ImportDataScreen.test.tsx
+src/screens/coach/__tests__/ImportDataScreen.restore.test.tsx
+src/lib/coachConsultation/__tests__/coachConsultFlow.test.ts
+src/lib/coachConsultation/__tests__/creditsStep.test.ts
+src/screens/coach/consultation/steps/__tests__/practiceSteps.test.tsx
