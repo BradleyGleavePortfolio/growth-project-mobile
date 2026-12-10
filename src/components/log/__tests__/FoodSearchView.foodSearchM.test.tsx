@@ -44,10 +44,24 @@ const view = (over: Partial<React.ComponentProps<typeof FoodSearchView>>) => ren
     onSelectFood={jest.fn()} onEnterManualMode={enter} {...over}
   />,
 );
-/** Where a text first shows in the rendered tree, so a case can say what sits under what. */
+/** The words of each rendered Text in screen order (host tree), so a case can say what sits under what. */
+function textsInOrder(): string[] {
+  const texts: string[] = [];
+  const words = (n: unknown): string => (typeof n === 'string' ? n
+    : n && typeof n === 'object' ? ((n as { children?: unknown[] | null }).children ?? []).map(words).join('') : '');
+  const walk = (n: unknown) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    const node = n as { type?: string; children?: unknown[] | null };
+    if (node.type === 'Text') { texts.push(words(node)); return; }
+    (node.children ?? []).forEach(walk);
+  };
+  walk(screen.toJSON());
+  return texts;
+}
+/** Where a text first shows on screen. */
 const at = (text: string) => {
-  const json = JSON.stringify(screen.toJSON());
-  const i = json.indexOf(JSON.stringify(text));
+  const i = textsInOrder().indexOf(text);
   expect([text, i >= 0]).toEqual([text, true]);
   return i;
 };

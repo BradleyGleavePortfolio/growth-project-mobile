@@ -90,9 +90,29 @@ async function search(words: string, answer: ReturnType<typeof today>) {
 }
 const rowOf = (name: string) => screen.findByLabelText(new RegExp(`^${name}, `), {}, { timeout: 4000 });
 const kcalOf = (row: { props: { accessibilityLabel?: string } }) => /, (\d+) kcal$/.exec(row.props.accessibilityLabel ?? '')?.[1];
-const summary = () => String(screen.getByTestId('portion-summary').props.children).replace(/ /g, ' ');
+const summary = () => String(screen.getByTestId('portion-summary').props.children).replace(/\u00A0/g, ' ');
 const sent = () => jest.mocked(logApi.logFood).mock.calls.map(([b]) => b as unknown as Record<string, unknown>);
-const at = (text: string) => JSON.stringify(screen.toJSON()).indexOf(JSON.stringify(text));
+/** The words of each rendered Text in screen order (host tree), so a case can say what sits under what. */
+function textsInOrder(): string[] {
+  const texts: string[] = [];
+  const words = (n: unknown): string => (typeof n === 'string' ? n
+    : n && typeof n === 'object' ? ((n as { children?: unknown[] | null }).children ?? []).map(words).join('') : '');
+  const walk = (n: unknown) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    const node = n as { type?: string; children?: unknown[] | null };
+    if (node.type === 'Text') { texts.push(words(node)); return; }
+    (node.children ?? []).forEach(walk);
+  };
+  walk(screen.toJSON());
+  return texts;
+}
+/** Where a text first shows on screen. */
+const at = (text: string) => {
+  const i = textsInOrder().indexOf(text);
+  expect([text, i >= 0]).toEqual([text, true]);
+  return i;
+};
 type HostNode = { props: Record<string, unknown>; children: Array<HostNode | string> | null };
 /** The tool row's three drawn columns, as rendered (host tree). */
 function toolCells(): HostNode[] {
