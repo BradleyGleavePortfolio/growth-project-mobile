@@ -144,7 +144,7 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
       {body.points.length > 1 ? <Sparkline points={body.points} color={sc.accent} /> : null}
     </HomeTile>,
     <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt}
-      onPress={() => navigation.navigate('MoreTab', { screen: 'Fast', initial: false })} />,
+      onPress={() => navigation.navigate('Fast')} />, // m6
     <HomeTile key="habits" label="Habits" view={habitView} testID="home-tile-habits" onPress={() => navigation.navigate('Habits')} />,
     // #RINGS-CONNECT (the Sleep dial's rule): Connections only when the client's connections list none connected and
     // Health has no steps today; every other state opens Health and fitness. Both sit in the Home stack.
