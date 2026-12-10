@@ -1,0 +1,5 @@
+src/components/community/space-chat/
+src/theme/__tests__/mentionTag.test.ts
+src/config/
+scripts/__tests__/expectedEnv.test.js
+src/screens/community/
