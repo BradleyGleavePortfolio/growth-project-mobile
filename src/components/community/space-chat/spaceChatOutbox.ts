@@ -151,7 +151,7 @@ async function drain(): Promise<void> {
       try { owner = crisisLineOwner(); } catch { /* an unreadable user cache: no line, the queue as today */ }
       try {
         const sent = route?.transport
-          ? await route.transport.send(route.chatId, next.body, next.key, next.reply?.id, under)
+          ? await (route.transport.send as (...a: unknown[]) => Promise<{ id: string }>)(route.chatId, next.body, next.key, next.reply?.id, under, next.mentions)
           : await spaceChatApi.send(next.cohortId, next.body, next.key, next.reply?.id, under, featureFlags.communitySpaceMentions ? next.mentions : undefined);
         if (gen !== g) break;
         patch(next.localId, { state: 'sent', serverId: sent.id });
@@ -226,7 +226,7 @@ const REFUSALS: readonly unknown[] = ['rejected', 'closed', 'replies_off'];
 /** COMMUNITY-MENTIONS-M: a row keeps well-formed places on a space key only; anything else goes and the row stays. */
 function withMentions<R extends { cohortId: string; mentions?: unknown }>(r: R, mentions: unknown): Omit<R, 'mentions'> & { mentions?: SentMention[] } {
   const { mentions: _old, ...rest } = r;
-  const kept = chatRoute(r.cohortId) ? undefined : cleanSent(mentions);
+  const kept = cleanSent(mentions);
   return kept?.length ? { ...rest, mentions: kept } : rest;
 }
 
