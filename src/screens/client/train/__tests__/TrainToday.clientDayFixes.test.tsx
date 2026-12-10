@@ -54,7 +54,7 @@ const head = (rows: TrainWorkout[]) => render(
     <TrainHead on rows={rows} today={WED} state="ready"><Text>Workouts</Text></TrainHead>
   </QueryClientProvider>,
 );
-const heading = (view: ReturnType<typeof render>) => view.getByRole('header').props.children;
+const heading = (view: Awaited<ReturnType<typeof render>>) => view.getByRole('header').props.children;
 
 beforeEach(() => {
   jest.clearAllMocks();
