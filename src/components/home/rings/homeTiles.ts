@@ -155,7 +155,7 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
     const ms = Math.max(0, now - running.start);
     const min = Math.floor(ms / MIN_MS);
     const target = Math.round(running.hours * 60);
-    const sub = min >= target ? 'Target reached' : `${formatHm(target - min)} left`;
+    const sub = min >= target * 0.9 ? 'Target reached' : `${formatHm(target - min)} left`;
     return { value: formatHm(min), small: `of ${running.hours} h`, sub, progress: frac(min, target), prompt: false, next: MIN_MS - (ms % MIN_MS) };
   }
   const last = newest(fasts);
