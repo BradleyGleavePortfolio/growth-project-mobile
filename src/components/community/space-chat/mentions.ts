@@ -126,9 +126,9 @@ export function placesFor(field: string, tags: readonly MentionTag[]): SentMenti
   for (const t of [...tags].sort(byStart)) {
     if (out.length === MENTIONS_MAX) break;
     const label = tagLabel(t.name);
-    const start = t.start - lead;
+    const start = Array.from(field.slice(0, t.start)).length - lead;
     if (!field.startsWith(label, t.start) || start < free || start + label.length > body.length) continue;
-    out.push({ user_id: t.user_id, start, length: label.length });
+    out.push({ user_id: t.user_id, start, length: Array.from(label).length });
     free = start + label.length;
   }
   return out;
