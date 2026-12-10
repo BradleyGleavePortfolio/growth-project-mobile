@@ -69,7 +69,7 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
   const { refetch: refetchFitness } = fitness;
   const { rows: fasts, refetch: refetchFasts } = useLatestFast(currentUser?.id);
   const refetchAll = useCallback(() => {
-    void Promise.all([refetchWeight(), refetchHabits(), refetchHabitLogs(), refetchFitness(), refetchFasts()]);
+    void Promise.all([refetchWeight(), refetchHabits(), refetchHabitLogs(), refetchFitness()]); // m4: the fasting read out of refetchAll
   }, [refetchWeight, refetchHabits, refetchHabitLogs, refetchFitness, refetchFasts]);
   // One read per pull, keyed on the pull alone (as useRefreshOnOpen holds the latest refetchAll): a read that redraws
   // the grid (the Fasting tile's) never starts another while the pull is shown.
