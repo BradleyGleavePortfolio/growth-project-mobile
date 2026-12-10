@@ -66,7 +66,8 @@ export default function SpaceMentionList({ cohortId, spaceName, query, viewerId,
       <View style={s.head} accessibilityRole="header">
         <Ionicons name="lock-closed-outline" size={14} color={fp.ink} />
         <Text style={s.title}>{`People who can read ${spaceName}`}</Text>
-        {q.data && !failed ? <Text style={s.count}>{`· ${shown.length} people`}</Text> : null}
+        {/* MEN-02: everyone loaded who can be named (S1_F01, F02); none when nothing matches (S1_F08). */}
+        {q.data && !failed && !none ? <Text style={s.count}>{`· ${people.length} people`}</Text> : null}
       </View>
       {failed ? (
         <View style={s.state} testID="space-mention-failed">
