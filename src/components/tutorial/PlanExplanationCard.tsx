@@ -165,7 +165,6 @@ export default function PlanExplanationCard(): React.ReactElement | null {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const assignments = useMyWorkoutAssignments();
   if (!featureFlags.clientTutorial || !program?.name) return null;
-  if (builtScreenOn('train') && !planBeat) return null;
   // The same workout Train's Today opens (nextAssignment): skipped days are
   // not next, a future day comes before a missed one.
   const first = nextAssignment(assignments.data, getTodayString());
