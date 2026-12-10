@@ -146,7 +146,7 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
       end: end ? Date.parse(end) : null,
       // The Fasting screen's target (FastingScreen.tsx:92): the server keeps the hours in `protocol`.
       hours: r.target_hours || r.targetHours || Number(r.protocol?.split(':')[0]) || 16,
-      eat: Number(r.protocol?.split(':')[1]),
+      eat: Number(r.protocol?.split(':')[1]) || 8, // m2: an 8 h window with no protocol
     };
   }).filter((f) => Number.isFinite(f.start) && (f.end === null || Number.isFinite(f.end)));
   const newest = <T extends { start: number }>(list: T[]): T | undefined => list.reduce<T | undefined>((a, b) => (a && a.start >= b.start ? a : b), undefined);
