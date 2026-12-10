@@ -192,7 +192,7 @@ export function mentionPieces(body: string, list: unknown, viewerId: string | nu
   for (const p of places) {
     if (count === MENTIONS_MAX) break;
     const end = p.start + p.length;
-    if (!whole(p.start) || !whole(p.length) || p.start < at || p.length <= 0 || end > body.length) continue;
+    if (!whole(p.start) || !whole(p.length) || p.start < at || p.length <= 0) continue;
     if (splits(body, p.start) || splits(body, end)) continue;
     if (p.start > at) out.push({ text: body.slice(at, p.start) });
     out.push({ text: body.slice(p.start, end), mention: { id: p.id, name: p.name, mine: !!viewerId && p.id === viewerId } });
