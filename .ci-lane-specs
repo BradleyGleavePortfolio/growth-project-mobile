@@ -1,0 +1,7 @@
+src/screens/client/__tests__
+src/screens/client/train/__tests__
+src/components/tutorial/__tests__
+src/__tests__/workoutDayRule.test.ts
+src/__tests__/ls917r3PlanNext.screen.test.tsx
+src/navigation/__tests__/homeWorkoutEntry130.test.tsx
+src/__tests__/assignedWorkoutEntry127.test.tsx
