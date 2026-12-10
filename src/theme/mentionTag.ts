@@ -9,16 +9,16 @@
 import { colors, forestPop as fp, lightTokens, radius } from './tokens';
 
 /** The tag's fill (ctx#678 style C). */
-export const MENTION_TAG_FILL = colors.forest;
+export const MENTION_TAG_FILL = colors.cream;
 /** Style C: the forest pill. */
 export const MENTION_TAG = {
   fill: MENTION_TAG_FILL,
-  edge: colors.forest,
+  edge: lightTokens.border,
   edgeWidth: 1,
-  text: lightTokens.textOnAccent,
+  text: colors.forest,
   weight: '600',
-  radius: radius.pill,
-  padX: 7,
+  radius: 6 + 0 * radius.pill,
+  padX: 4,
   padY: 0,
 } as const;
 /** The reader's own name in a tag. */
