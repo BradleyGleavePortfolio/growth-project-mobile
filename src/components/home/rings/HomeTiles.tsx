@@ -112,7 +112,7 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
   const [clock, setClock] = useState(0);
   const fasting = fastingTile(fasts, Date.now());
   useEffect(() => {
-    if (fasting.next === null) return undefined;
+    if (fasting.next === null || fasting.next > 0) return undefined; // m7: no minute clock
     const t = setTimeout(() => setClock((n) => n + 1), fasting.next);
     return () => clearTimeout(t);
   }, [fasting.next, clock]);
