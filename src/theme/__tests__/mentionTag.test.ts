@@ -21,14 +21,14 @@ describe('COMMUNITY-MENTIONS-M T16: the tag colours', () => {
   it('T16: the tag fill is one exported value, a #RRGGBB colour', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const tag = require('../mentionTag') as Record<string, unknown>;
-    expect(Object.keys(tag)).toEqual(['MENTION_TAG_FILL']);
+    expect(tag).toEqual({ MENTION_TAG_FILL: colors.forest, MENTION_TAG: { fill: colors.forest, edge: colors.forest, edgeWidth: 1, text: fp.onDeep, weight: '600', radius: 999, padX: 7, padY: 0 }, MENTION_TAG_YOU: { fill: fp.leaf, edge: fp.moss, text: fp.ink } });
     expect(tag.MENTION_TAG_FILL).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
   it('T16: forest words on the tag fill, and ink on leaf (the "you" tag), clear 4.5:1', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { MENTION_TAG_FILL } = require('../mentionTag') as { MENTION_TAG_FILL: string };
-    expect(ratio(colors.forest, MENTION_TAG_FILL)).toBeGreaterThanOrEqual(4.5);
+    expect([ratio(fp.onDeep, MENTION_TAG_FILL) >= 4.5, ratio(MENTION_TAG_FILL, colors.bone) >= 3]).toEqual([true, true]);
     expect(ratio(fp.ink, fp.leaf)).toBeGreaterThanOrEqual(4.5);
   });
 });

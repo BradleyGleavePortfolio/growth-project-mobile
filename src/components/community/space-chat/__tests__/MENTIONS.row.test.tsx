@@ -40,9 +40,9 @@ describe('COMMUNITY-MENTIONS-M: the row', () => {
   it('T9: the body draws in pieces with the tag lit, and the label says the mention first (:177)', async () => {
     const r = await render(wrap(<Row {...BASE} body={BODY} mentions={JORDAN} />));
     const tag = r.getByTestId('space-chat-tag-m-1-0', hidden);
-    expect(look(tag).backgroundColor).toBe(colors.cream);
+    expect(look(tag)).toMatchObject({ backgroundColor: colors.forest, borderColor: colors.forest, borderWidth: 1, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 0 });
     expect(look(tag).borderColor).toBeDefined();
-    expect(look(r.getByText('@Jordan', hidden)).color).toBe(colors.forest);
+    expect(look(r.getByText('@Jordan', hidden))).toMatchObject({ color: fp.onDeep, fontWeight: '600' });
     expect(r.getByLabelText(/^Riley Park, .+, mentions Jordan Lee: what did you add to the oats\?$/)).toBeTruthy();
     // A tag inside the words is read as the name, without its "@".
     const mid = 'thanks @Jordan for the tip';
@@ -77,7 +77,7 @@ describe('COMMUNITY-MENTIONS-M: the row', () => {
     expect(r.getByLabelText(/^Riley Park, .+, mentions you: what did you add to the oats\?$/)).toBeTruthy();
     // Someone else's tag on the same row keeps the plain look.
     const r2 = await render(wrap(<Row {...BASE} id="m-2" viewerUserId="u-sam" body={BODY} mentions={JORDAN} />));
-    expect(look(r2.getByTestId('space-chat-tag-m-2-0', hidden)).backgroundColor).toBe(colors.cream);
+    expect(look(r2.getByTestId('space-chat-tag-m-2-0', hidden)).backgroundColor).toBe(colors.forest);
   });
 
   it('T11: a place the phone cannot fit draws the plain words and the plain label, never a throw', async () => {
