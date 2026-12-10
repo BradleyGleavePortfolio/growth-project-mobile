@@ -1,0 +1,3 @@
+src/components/log/__tests__/FoodSearchView.foodSearchM.test.tsx
+src/screens/client/__tests__/LogScreen.foodSearchM.test.tsx
+src/utils/log/__tests__/labelServing.foodSearchM.test.ts
