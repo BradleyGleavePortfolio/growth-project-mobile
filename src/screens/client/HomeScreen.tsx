@@ -199,7 +199,7 @@ export default function HomeScreen() {
           : [];
         const done = isWorkoutDoneToday(rows, getTodayString());
         // CLIENT-DAY-FIXES-M: the rings Home offers Train's workout for the day; the classic Home its first open row.
-        const pending = assignments.status !== 'fulfilled' ? undefined : homeBuilt() ? dayAssignment(assignments.value)
+        const pending = assignments.status !== 'fulfilled' ? undefined : homeBuilt() ? assignments.value.find((assignment) => !assignment.completed_at)
           : assignments.value.find((assignment) => !assignment.completed_at);
         const savedWorkout = active.status === 'fulfilled' ? active.value?.session ?? null : null;
         if (!cancelled) {
