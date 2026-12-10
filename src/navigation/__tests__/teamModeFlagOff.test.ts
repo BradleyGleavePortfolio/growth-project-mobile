@@ -42,10 +42,12 @@ describe('Team Mode kill switch', () => {
     }
   });
 
-  it('commits Team Mode off in every EAS build profile', () => {
+  it('commits Team Mode on in the two store launch profiles (ALL-ON-M) and off in every other EAS build profile', () => {
     const eas = JSON.parse(fs.readFileSync(path.join(ROOT, 'eas.json'), 'utf8'));
-    for (const profile of Object.values(eas.build) as { env?: Record<string, string> }[]) {
-      expect(profile.env?.EXPO_PUBLIC_FF_TEAM_MODE).toBe('false');
-    }
+    const build = eas.build as Record<string, { environment?: string; env?: Record<string, string> }>;
+    // The launch profiles extend production and build for the production environment themselves.
+    const launch = (name: string) => name !== 'production' && build[name].environment === 'production';
+    const seen = Object.keys(build).map((name) => `${launch(name) ? 'launch' : 'other'}:${build[name].env?.EXPO_PUBLIC_FF_TEAM_MODE}`);
+    expect(seen.sort()).toEqual(['launch:true', 'launch:true', 'other:false', 'other:false', 'other:false', 'other:false']);
   });
 });

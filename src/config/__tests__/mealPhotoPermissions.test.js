@@ -18,7 +18,7 @@ const LIBRARY =
 const RECORD_AUDIO = 'android.permission.RECORD_AUDIO';
 // 203-D35 op 1: nothing on Android uses the camera in v1 (the Photo tile is iPhone only), so the build blocks it.
 const ANDROID_CAMERA = 'android.permission.CAMERA';
-const EARLIER_BLOCKS = ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR', RECORD_AUDIO];
+const EARLIER_BLOCKS = ['android.permission.READ_CALENDAR', 'android.permission.WRITE_CALENDAR'];
 const originalSwitch = process.env.TGP_ANDROID_HEALTH_CONNECT;
 const named = (config, name) => config.plugins.filter((p) => (Array.isArray(p) ? p[0] : p) === name);
 const entry = (config) => named(config, 'expo-image-picker')[0];
@@ -39,7 +39,7 @@ const infoPlistOf = async (config, start) => {
 /** The block is on the list exactly once, the three earlier blocks are still there, and nothing asks for the camera. */
 const expectCameraBlocked = (android) => {
   expect((android.blockedPermissions ?? []).filter((name) => name === ANDROID_CAMERA)).toHaveLength(1);
-  expect(android.blockedPermissions).toEqual(expect.arrayContaining(EARLIER_BLOCKS));
+  expect(android.blockedPermissions.filter((name) => EARLIER_BLOCKS.includes(name) || name === RECORD_AUDIO)).toEqual(EARLIER_BLOCKS);
   expect(android.permissions ?? []).not.toContain(ANDROID_CAMERA);
 };
 const fromPackage = (name, file) => require(`${name}/${file}`);
@@ -72,17 +72,19 @@ describe('the two iPhone lines (R9)', () => {
     expect(app.ios.infoPlist).not.toHaveProperty('NSMicrophoneUsageDescription');
   });
 
-  test('one expo-image-picker entry, with the same texts and microphonePermission false, after expo-audio', () => {
+  test('one expo-image-picker entry, with the same texts and expo-audio\'s voice-note microphone line word for word, after expo-audio (ALL-ON-M)', () => {
     expect(named(app, 'expo-image-picker')).toHaveLength(1);
-    expect(entry(app)[1]).toEqual({ photosPermission: LIBRARY, cameraPermission: CAMERA, microphonePermission: false });
-    // Mods run last-added first: placed after expo-audio, the picker's `false` runs before expo-audio writes its line.
+    const voice = named(app, 'expo-audio')[0][1].microphonePermission;
+    expect(voice).toMatch(/^TGP Fitness uses your microphone only while you record a voice note/);
+    expect(entry(app)[1]).toEqual({ photosPermission: LIBRARY, cameraPermission: CAMERA, microphonePermission: voice });
+    // Mods run last-added first: placed after expo-audio, the picker's line runs before expo-audio writes its own.
     const at = (name) => app.plugins.findIndex((p) => (Array.isArray(p) ? p[0] : p) === name);
     expect(at('expo-image-picker')).toBeGreaterThan(at('expo-audio'));
   });
 });
 
 describe('Android: the unused camera permission is blocked (203-D35 op 1)', () => {
-  test('app.json blocks android.permission.CAMERA once, keeps the three earlier blocks and never asks for it', () => {
+  test('app.json blocks android.permission.CAMERA once, keeps the two calendar blocks, no longer blocks RECORD_AUDIO (ALL-ON-M) and never asks for the camera', () => {
     expectCameraBlocked(app.android);
   });
 
@@ -93,7 +95,7 @@ describe('Android: the unused camera permission is blocked (203-D35 op 1)', () =
 });
 
 describe.each([undefined, '1'])('the real plugin (TGP_ANDROID_HEALTH_CONNECT=%s)', (value) => {
-  test('it writes the same two lines and no microphone line of its own', async () => {
+  test('it writes the same two lines and the voice-note microphone line in expo-audio\'s words (ALL-ON-M)', async () => {
     setSwitch(value);
     const result = JSON.parse(JSON.stringify(configure()));
     expect(result.ios.infoPlist.NSCameraUsageDescription).toBe(CAMERA);
@@ -102,7 +104,7 @@ describe.each([undefined, '1'])('the real plugin (TGP_ANDROID_HEALTH_CONNECT=%s)
     const plist = await infoPlistOf(generated, {});
     expect(plist.NSCameraUsageDescription).toBe(CAMERA);
     expect(plist.NSPhotoLibraryUsageDescription).toBe(LIBRARY);
-    expect(plist).not.toHaveProperty('NSMicrophoneUsageDescription');
+    expect(plist.NSMicrophoneUsageDescription).toBe(named(result, 'expo-audio')[0][1].microphonePermission);
   });
 
   test('in app.json\'s order the voice-note microphone line expo-audio writes survives, in its own words', async () => {
@@ -116,30 +118,30 @@ describe.each([undefined, '1'])('the real plugin (TGP_ANDROID_HEALTH_CONNECT=%s)
     expect(plist.NSCameraUsageDescription).toBe(CAMERA);
   });
 
-  test('Android: it adds no permission, and RECORD_AUDIO stays blocked', () => {
+  test('Android: it adds only RECORD_AUDIO, for voice notes, and no longer blocks it (ALL-ON-M)', () => {
     setSwitch(value);
     const result = JSON.parse(JSON.stringify(configure()));
     const before = [...(result.android.permissions ?? [])];
     const generated = realPlugin('expo-image-picker')(result, entry(result)[1]);
-    expect(generated.android.permissions ?? []).toEqual(before);
-    expect(generated.android.permissions ?? []).not.toContain(RECORD_AUDIO);
-    expect(generated.android.blockedPermissions).toContain(RECORD_AUDIO);
+    expect(before).not.toContain(RECORD_AUDIO);
+    expect(generated.android.permissions ?? []).toEqual([...before, RECORD_AUDIO]);
+    expect(generated.android.blockedPermissions).not.toContain(RECORD_AUDIO);
     expect(generated.android.blockedPermissions).toEqual(expect.arrayContaining(app.android.blockedPermissions));
   });
 
-  test('Android: after the picker runs the camera and RECORD_AUDIO are still blocked, and nothing is added', () => {
+  test('Android: after the picker runs the camera is still blocked, RECORD_AUDIO is not, and only RECORD_AUDIO is added (ALL-ON-M)', () => {
     setSwitch(value);
     const result = JSON.parse(JSON.stringify(configure()));
     const before = [...(result.android.permissions ?? [])];
     const generated = realPlugin('expo-image-picker')(result, entry(result)[1]);
     expectCameraBlocked(generated.android);
-    expect(generated.android.blockedPermissions).toContain(RECORD_AUDIO);
-    expect(generated.android.permissions ?? []).toEqual(before);
+    expect(generated.android.blockedPermissions).not.toContain(RECORD_AUDIO);
+    expect(generated.android.permissions ?? []).toEqual([...before, RECORD_AUDIO]);
   });
 
   // A library's manifest (expo-image-picker's own) declares the camera; the second start stands in for that line.
   test.each([[[]], [[ANDROID_CAMERA]]])(
-    'Android: the generated manifest holds one camera line, marked tools:node="remove", and no plain one (start %j)',
+    'Android: the generated manifest holds one camera line, marked tools:node="remove", and RECORD_AUDIO as one plain line (ALL-ON-M; start %j)',
     async (start) => {
       setSwitch(value);
       const result = JSON.parse(JSON.stringify(configure()));
@@ -148,9 +150,7 @@ describe.each([undefined, '1'])('the real plugin (TGP_ANDROID_HEALTH_CONNECT=%s)
       expect(lines.filter((line) => line['android:name'] === ANDROID_CAMERA)).toEqual([
         { 'android:name': ANDROID_CAMERA, 'tools:node': 'remove' },
       ]);
-      expect(lines.filter((line) => line['android:name'] === RECORD_AUDIO)).toEqual([
-        { 'android:name': RECORD_AUDIO, 'tools:node': 'remove' },
-      ]);
+      expect(lines.filter((line) => line['android:name'] === RECORD_AUDIO)).toEqual([{ 'android:name': RECORD_AUDIO }]);
     },
   );
 });
