@@ -19,12 +19,14 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
 import { emitTutorialSignal } from '../../tutorial/tutorialEvents';
 import { useTutorialStore } from '../../tutorial/tutorialStore';
-import type { OnboardingProgram } from '../../tutorial/types';
+import { currentStep } from '../../tutorial/tutorialMachine';
+import type { OnboardingProgram, TutorialState } from '../../tutorial/types';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
 import TutorialTarget from './TutorialTarget';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { nextAssignment } from '../../utils/workout/nextAssignment';
 import { getTodayString } from '../../utils/date';
+import { builtScreenOn, drawnPlanName } from '../../utils/workout/planDisplayName';
 
 /**
  * The closing line under "Why this plan". A coached client's coach can change
@@ -148,14 +150,22 @@ export function PlanExplanationCardView({
   );
 }
 
-/** Store-connected, flag-gated card for Train. */
+/** The tour is showing its plan beat (tutorialSteps 'plan'), which points at this card. */
+const onPlanBeat = (t: TutorialState | undefined) => t?.status === 'active' && currentStep(t)?.id === 'plan';
+
+/**
+ * Store-connected, flag-gated card for Train. CLIENT-DAY-FIXES-M (#ALM-E94): off the new Train (clientTrainV2)
+ * except while the tour shows its plan beat; then as before.
+ */
 export default function PlanExplanationCard(): React.ReactElement | null {
   const program = useTutorialStore((s) => s.payload?.program ?? null);
   const coachName = useTutorialStore((s) => s.payload?.coach?.display_name ?? null);
+  const planBeat = useTutorialStore((s) => onPlanBeat(s.tutorial));
   const coachless = useCoachlessClient();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const assignments = useMyWorkoutAssignments();
   if (!featureFlags.clientTutorial || !program?.name) return null;
+  if (builtScreenOn('train') && !planBeat) return null;
   // The same workout Train's Today opens (nextAssignment): skipped days are
   // not next, a future day comes before a missed one.
   const first = nextAssignment(assignments.data, getTodayString());
@@ -164,7 +174,7 @@ export default function PlanExplanationCard(): React.ReactElement | null {
     navigation.getParent()?.navigate('MoreTab', { screen, ...(params ? { params } : {}), initial: false });
   const next: PlanNextDay | null = first
     ? {
-        title: assignmentPlanName(first) ?? 'Your first workout',
+        title: drawnPlanName(assignmentPlanName(first), 'card') ?? 'Your first workout',
         when: weekdayOf(first.scheduled_for),
         onPress: () => open('WorkoutAssignmentDetail', { assignmentId: first.id }),
       }
