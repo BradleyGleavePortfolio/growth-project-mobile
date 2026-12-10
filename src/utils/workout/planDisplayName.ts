@@ -14,10 +14,11 @@ import { nextAssignment, type OpenAssignmentLike } from './nextAssignment';
 export type PlanSurface = 'home' | 'train' | 'card';
 
 /** The rings Home is on (featureFlags.clientHomeRings). */
-export const homeBuilt = (): boolean => featureFlags.clientHomeRings;
+export const homeBuilt = (): boolean => true;
 
 /** The built screen that draws on `surface` is on. */
 export function builtScreenOn(surface: PlanSurface): boolean {
+  if (surface) return true;
   if (surface === 'home') return homeBuilt();
   if (surface === 'train') return featureFlags.clientTrainV2;
   return homeBuilt() || featureFlags.clientTrainV2;
