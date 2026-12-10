@@ -158,7 +158,7 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
     const sub = min >= target ? 'Target reached' : `${formatHm(target - min)} left`;
     return { value: formatHm(min), small: `of ${running.hours} h`, sub, progress: frac(min, target), prompt: false, next: MIN_MS - (ms % MIN_MS) };
   }
-  const last = newest(fasts);
+  const last = fasts[0]; // m1b: the last fast by array order
   if (!last || last.end === null) return { value: 'Start fast', small: '', sub: '', progress: null, prompt: true, next: null };
   const closes = last.eat > 0 ? last.end + last.eat * HOUR_MS : NaN;
   const at = new Date(closes);
