@@ -9,7 +9,7 @@ import type { SearchResult } from './types';
 export function hasLabelServing(item: SearchResult): boolean {
   const words = item.serving_size?.trim();
   const grams = item.serving_size_grams;
-  return !!item.id?.startsWith('off_') && item.nutrient_basis !== 'PER_SERVING' && !!words && words !== '100g'
+  return item.nutrient_basis !== 'PER_SERVING' && !!words && words !== '100g'
     && typeof grams === 'number' && Number.isFinite(grams) && grams > 0 && grams !== 100;
 }
 
