@@ -248,7 +248,7 @@ export function startSpaceOutbox(userId: string | null): void {
       .map((r): PendingRow => (r.state === 'failed'
         ? { ...r, reason: REFUSALS.includes(r.reason) ? r.reason : undefined }
         : { ...r, state: 'waiting', serverId: undefined, reason: undefined }))
-      .map((r): PendingRow => withMentions(r, r.mentions));
+      .map((r): PendingRow => withMentions(r, undefined));
     set([...kept, ...rows.filter((r) => !kept.some((k) => k.localId === r.localId))]);
     void flush();
   }).catch(() => undefined);
