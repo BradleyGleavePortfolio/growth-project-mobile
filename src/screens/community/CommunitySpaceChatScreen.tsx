@@ -48,6 +48,9 @@
  *     #174-4); an author's own delete still vanishes. Only live rows count for the read mark, the New messages line and
  *     the pill: the server counts unread without deleted rows and will not take one as the read mark.
  *   - Offline: no line about it; a voice note waiting on the phone says so in its card (owner 10-20 12:25, FR-871R5).
+ *   - COMMUNITY-MENTIONS-M (#ALM-E88), only with communitySpaceMentions on: the box gets the space's name ("@" lists who
+ *     can read it), a pick's places go to the outbox with the text, and each row draws the tags it names (the server's,
+ *     or a row still on the phone's own) for this viewer. Off: the box, the send and the rows are as before.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -75,6 +78,7 @@ import type { VoiceOutboxItem } from '../../hooks/useVoiceOutbox';
 import SpaceChatRow, { DayLine, HashGlyph, MenuGlyph, NewMessagesLine, SMALL_GREY, spaceDay } from '../../components/community/space-chat/SpaceChatRow';
 import { isCoachRemoved, spaceRemovedLine } from '../../components/community/space-chat/removed/SpaceRemovedPlaceholder';
 import { useSpaceChat, type PendingRow } from '../../components/community/space-chat/useSpaceChat';
+import { sentAsRead } from '../../components/community/space-chat/mentions';
 import SpaceChatPlus from '../../components/community/space-chat/SpaceChatPlus';
 import { discardSpacePhoto, retrySpacePhoto, useSpacePhotos, type SpacePhotoRow } from '../../components/community/space-chat/spaceChatPhotos';
 import { type SpaceMessage } from '../../components/community/space-chat/spaceChatApi';
@@ -350,6 +354,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
           authorId={client?.id ?? ''} state={r.state} onRetry={() => chat.retry(r)} onDiscard={() => chat.removeLocal(r.localId)}
           viewerUserId={client?.id} offline={!isOnline} rejected={r.reason === 'rejected'} repliesOff={r.reason === 'replies_off'}
           quote={r.reply ? quoteOfTarget(r.reply) : null}
+          mentions={featureFlags.communitySpaceMentions ? sentAsRead(r.mentions, r.body) : undefined}
         />
       );
     }
@@ -392,6 +397,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         quote={quoteOf(m.parent ?? null)} onQuote={parentId ? () => jump(parentId) : undefined}
         onHold={answer || copy || m.sender_user_id !== client?.id || (admitted && !left && !isReply(m) && !m.deleted) ? () => { Keyboard.dismiss(); setHeld(m.id); } : undefined}
         onReply={answer ? () => setReply(answer) : undefined} onCopy={copy} held={held?.id === m.id || lit === m.id}
+        mentions={featureFlags.communitySpaceMentions ? m.mentions : undefined}
       />
     );
   }, [chat, client, isCoachViewer, isOnline, myName, voice, navigation, safetyRoute, replyTo, copyOf, loaded, jump, held, lit, setHeld, setReply, lm, admitted, left]);
@@ -613,7 +619,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
           // No mic in reply mode: a voice reply is SC-M3 part 2 (after BPF-1-M).
           <SpaceChatComposer
             cohortId={cohortId}
-            onSend={(body) => { chat.send(body, reply ?? undefined); setReply(null); }}
+            onSend={(body, places) => { chat.send(body, reply ?? undefined, places); setReply(null); }}
+            mentionSpace={featureFlags.communitySpaceMentions && cohort ? { spaceName: cohort.name } : undefined}
             bottomInset={dockInset}
             reply={reply}
             onReply={repliesOn ? setReply : undefined}

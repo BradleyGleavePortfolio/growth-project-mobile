@@ -16,11 +16,25 @@
  * in the field (the draft) and the cursor there. It never sends.
  * DM-PARITY-KIT-PROPS-M (owner 203-D67): a 1:1 chat gives its own `draftKey` and `maxLength`; a space gives neither and
  * keeps `space:<id>` and SPACE_MESSAGE_MAX.
+ * COMMUNITY-MENTIONS-M (#ALM-E88; ctx#646 Style 1, ctx#678 style C): with `mentionSpace` (communitySpaceMentions on, a
+ * space only) "@" at a word start opens SpaceMentionList above the bar; a pick puts "@Name " in the box as one tag
+ * (TC_F1's forest piece), a backspace at its end takes it whole and an edit inside makes it words again (mentions.ts).
+ * The tags are kept beside the draft under chat_draft_tags@<user>:<draft key> (so a sign-out's chat_draft_ sweep takes
+ * them), and go with Send: onSend(body, places) only when there are places, else onSend(body) as today. Without
+ * `mentionSpace` nothing here differs from before.
  */
-import React, { useEffect, useRef } from 'react';
-import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View, type NativeSyntheticEvent, type TextInputSelectionChangeEventData } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useChatDraft } from '../../../lib/chatDrafts';
+import { CHAT_DRAFT_KEY_PREFIX, useChatDraft } from '../../../lib/chatDrafts';
+import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { cacheStorage } from '../../../storage/mmkv';
+import { MENTION_TAG } from '../../../theme/mentionTag';
+import {
+  cursorAfter, editTags, mentionQuery, pickTag, placesFor, snapCursor, tagLabel, tagsIn, type MentionTag, type SentMention,
+} from './mentions';
+import SpaceMentionList from './SpaceMentionList';
+import type { SpaceMember } from './spaceMembers';
 import { forestPop as fp, neutral, spacing, typography, voiceShades } from '../../../theme/tokens';
 import { SPACE_MESSAGE_MAX } from './spaceChatApi';
 import { REJECTED_WORDS, spaceOutbox, useSpaceOutbox, type SpaceReplyTarget } from './spaceChatOutbox';
@@ -28,7 +42,8 @@ import { ReplyComposer } from '../../messaging/ReplyComposer';
 
 export interface SpaceChatComposerProps {
   cohortId: string;
-  onSend: (body: string) => void;
+  /** `places` only when the text names someone (COMMUNITY-MENTIONS-M); otherwise one argument, as before. */
+  onSend: (body: string, places?: SentMention[]) => void;
   /** SC-M4: the "+" control. */
   leading?: React.ReactNode;
   /** SC-M2: the mic, shown while the field is empty. */
@@ -44,12 +59,92 @@ export interface SpaceChatComposerProps {
   draftKey?: string;
   /** DM-PARITY-KIT-PROPS-M: the field's longest text (a space's is SPACE_MESSAGE_MAX). */
   maxLength?: number;
+  /** COMMUNITY-MENTIONS-M: the space's name, given only with communitySpaceMentions on (never in a 1:1 chat). */
+  mentionSpace?: { spaceName: string };
 }
 
-export default function SpaceChatComposer({ cohortId, onSend, leading, trailing, bottomInset = 0, reply, onReply, suggestion, draftKey, maxLength }: SpaceChatComposerProps): React.ReactElement {
+/** COMMUNITY-MENTIONS-M: the box's kept tags, read back; anything malformed is none. */
+function readTags(raw: string | undefined | null): MentionTag[] {
+  try {
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v.filter((t): t is MentionTag => !!t && typeof t.user_id === 'string' && typeof t.name === 'string'
+      && Number.isInteger(t.start) && t.start >= 0).map(({ user_id, name, start }) => ({ user_id, name, start })) : [];
+  } catch {
+    return [];
+  }
+}
+const say = (words: string) => { try { AccessibilityInfo.announceForAccessibility(words); } catch { /* no screen reader API */ } };
+type Sel = { start: number; end: number };
+
+export default function SpaceChatComposer({ cohortId, onSend, leading, trailing, bottomInset = 0, reply, onReply, suggestion, draftKey, maxLength, mentionSpace }: SpaceChatComposerProps): React.ReactElement {
   const [text, setText] = useChatDraft(draftKey ?? `space:${cohortId}`);
   const body = text.trim();
   const field = useRef<TextInput>(null);
+  // COMMUNITY-MENTIONS-M: the tags, kept per user and chat beside the draft; the cursor, for the "@" the list follows.
+  const viewerId = useCurrentUser()?.id ?? null;
+  const tagsKey = mentionSpace && viewerId ? `${CHAT_DRAFT_KEY_PREFIX}tags@${viewerId}:${draftKey ?? `space:${cohortId}`}` : null;
+  const [kept, setKept] = useState<{ key: string | null; tags: MentionTag[] }>({ key: null, tags: [] });
+  let tags = kept.tags;
+  if (kept.key !== tagsKey) {
+    let raw: string | undefined;
+    try { raw = tagsKey ? cacheStorage.getString(tagsKey) : undefined; } catch { raw = undefined; }
+    tags = readTags(raw);
+    setKept({ key: tagsKey, tags });
+  }
+  useEffect(() => {
+    if (!tagsKey) return;
+    let alive = true;
+    void Promise.resolve().then(() => cacheStorage.getStringAsync(tagsKey)).then((raw) => {
+      if (alive) setKept((k) => (k.key === tagsKey && !k.tags.length ? { key: tagsKey, tags: readTags(raw) } : k));
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [tagsKey]);
+  const keepTags = (next: MentionTag[]) => {
+    setKept({ key: tagsKey, tags: next });
+    if (!tagsKey) return;
+    const k = tagsKey;
+    void Promise.resolve().then(() => (next.length ? cacheStorage.set(k, JSON.stringify(next)) : cacheStorage.delete(k))).catch(() => undefined);
+  };
+  const live = mentionSpace ? tagsIn(text, tags) : [];
+  const [cursor, setCursor] = useState<{ text: string; at: number } | null>(null);
+  const [forced, setForced] = useState<Sel | undefined>(undefined);
+  const at = cursor && cursor.text === text ? cursor.at : text.length;
+  const query = mentionSpace ? mentionQuery(text, at, live) : null;
+  const change = (next: string) => {
+    if (!mentionSpace) { setText(next); return; }
+    const r = editTags(text, next, live);
+    const to = r.removed ? r.removed.start : cursorAfter(text, next);
+    if (r.removed) { say(`Removed ${r.removed.name}`); setForced({ start: to, end: to }); }
+    setCursor({ text: r.text, at: to });
+    setText(r.text);
+    if (r.tags.length !== tags.length || r.tags.some((t, i) => t.start !== tags[i]?.start || t.user_id !== tags[i]?.user_id)) keepTags(r.tags);
+  };
+  const select = (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
+    if (!mentionSpace) return;
+    const sel = e.nativeEvent.selection;
+    const snapped = snapCursor(sel, live);
+    if (snapped !== sel) setForced(snapped);
+    setCursor({ text, at: snapped.end });
+  };
+  const pick = (person: SpaceMember) => {
+    if (!query) return;
+    const r = pickTag(text, live, query, at, person);
+    setText(r.text);
+    keepTags(r.tags);
+    setCursor({ text: r.text, at: r.cursor });
+    setForced({ start: r.cursor, end: r.cursor });
+    say(`${person.display_name}, mentioned`);
+    field.current?.focus();
+  };
+  const send = () => {
+    const places = live.length ? placesFor(text, live) : [];
+    if (places.length) onSend(body, places);
+    else onSend(body);
+    setText('');
+    if (tags.length) keepTags([]);
+  };
+  // The box draws each tag as TC_F1's forest piece (the phone's text field; web previews show its words).
+  const pieces = live.length && Platform.OS !== 'web' ? boxPieces(text, live) : null;
   const rejected = useSpaceOutbox(cohortId).find((r) => r.state === 'failed' && r.reason === 'rejected');
   useEffect(() => {
     if (!rejected || text.trim() !== '' || (reply && reply.id !== rejected.reply?.id)) return;
@@ -75,12 +170,16 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
           </TouchableOpacity>
         </View>
       ) : null}
+      {mentionSpace && query ? (
+        <SpaceMentionList cohortId={cohortId} spaceName={mentionSpace.spaceName} query={query.query} viewerId={viewerId} onPick={pick} />
+      ) : null}
       <View style={[s.bar, leading ? null : s.noLead, bottomInset ? { paddingBottom: spacing.sm + bottomInset } : null]} testID="space-chat-composer">
         {leading ? <View style={s.slot}>{leading}</View> : null}
         <TextInput
           ref={field}
-          value={text}
-          onChangeText={setText}
+          value={pieces ? undefined : text}
+          onChangeText={mentionSpace ? change : setText}
+          {...(mentionSpace ? { onSelectionChange: select, selection: forced } : {})}
           placeholder="Type a message..."
           placeholderTextColor={fp.n700}
           maxLength={maxLength ?? SPACE_MESSAGE_MAX}
@@ -88,11 +187,13 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
           accessibilityLabel="Type a message..."
           style={s.field}
           testID="space-chat-composer-field"
-        />
+        >
+          {pieces}
+        </TextInput>
         <View style={s.slot}>
           {body ? (
             <TouchableOpacity
-              onPress={() => { onSend(body); setText(''); }}
+              onPress={send}
               accessibilityRole="button" accessibilityLabel="Send" style={s.send} testID="space-chat-composer-send"
             >
               <Ionicons name="arrow-up" size={20} color={fp.onDeep} />
@@ -102,6 +203,21 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
       </View>
     </>
   );
+}
+
+/** COMMUNITY-MENTIONS-M: the box's words in pieces, each tag a forest piece (style C). */
+function boxPieces(text: string, tags: readonly MentionTag[]): React.ReactElement {
+  const out: React.ReactNode[] = [];
+  let from = 0;
+  for (const t of [...tags].sort((a, b) => a.start - b.start)) {
+    const label = tagLabel(t.name);
+    if (t.start < from) continue;
+    if (t.start > from) out.push(text.slice(from, t.start));
+    out.push(<Text key={`t${t.start}`} style={s.tag}>{label}</Text>);
+    from = t.start + label.length;
+  }
+  if (from < text.length) out.push(text.slice(from));
+  return <Text>{out}</Text>;
 }
 
 const s = StyleSheet.create({
@@ -124,4 +240,6 @@ const s = StyleSheet.create({
     borderRadius: 22, borderWidth: 1.5, borderColor: fp.forest, backgroundColor: neutral[0],
   },
   chipText: { fontFamily: 'Inter_500Medium', fontWeight: '500', fontSize: 15, lineHeight: 20, color: fp.forest, flexShrink: 1 },
+  // COMMUNITY-MENTIONS-M, TC_F1: a tag in the box (a text field draws fill and words; no edge or radius inside one).
+  tag: { fontFamily: 'Inter_600SemiBold', fontWeight: MENTION_TAG.weight, backgroundColor: MENTION_TAG.fill, color: MENTION_TAG.text },
 });
