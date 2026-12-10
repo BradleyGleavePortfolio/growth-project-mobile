@@ -22,7 +22,7 @@ export function useLatestFast(userId: string | undefined): { rows: FastRow[] | n
     } catch {
       // Quiet: the tile shows what it has.
     }
-    if (mine === latest.current) setRead((r) => ({ rows: rows ?? r.rows }));
+    if (mine === latest.current) setRead(() => ({ rows })); // m5: rows cleared on a failed refresh
   }, [userId]);
   useEffect(() => {
     setRead((r) => (r.rows === null ? r : { rows: null })); // another account's fasts never show
