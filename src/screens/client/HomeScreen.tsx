@@ -205,7 +205,7 @@ export default function HomeScreen() {
         if (!cancelled) {
           setWorkoutDone(done);
           setPendingPlanName((pending && drawnPlanName(assignmentPlanName(pending)?.trim(), 'home')) || null);
-          setPendingAssignmentId(pending?.id ?? null);
+          setPendingAssignmentId(assignments.status === 'fulfilled' ? assignments.value.find((assignment) => !assignment.completed_at)?.id ?? null : null);
           setHasCoachPlan(assignments.status === 'fulfilled' && assignments.value.some((assignment) => !!assignment.workout_plan));
           setActiveWorkout(savedWorkout);
           setWorkoutReads({
