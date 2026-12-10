@@ -18,6 +18,7 @@ import type {
   WorkoutType,
 } from '../../api/workoutBuilderApi';
 import { overlayRomanAdjustedSets } from './romanAdjustedSets';
+import { shortPlanName } from './planDisplayName';
 
 export interface AssignmentPrescription {
   name: string;
@@ -37,7 +38,8 @@ type Named = {
 
 /** The assignment's name as the client sees it: the frozen name when saved. */
 export function assignmentPlanName(a: Named): string | undefined {
-  return a.snapshot?.plan_name || a.workout_plan?.name;
+  const n = a.snapshot?.plan_name || a.workout_plan?.name;
+  return n && shortPlanName(n);
 }
 
 export function assignmentPrescription(
