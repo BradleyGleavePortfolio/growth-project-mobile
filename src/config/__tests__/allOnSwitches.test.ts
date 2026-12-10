@@ -7,7 +7,7 @@
  * production environment; "launch B" is the profile that extends launch A. They are found by that shape, never by
  * name. `undefined` means the switch is not set, so the reader's default (off) applies.
  *
- * Holds (not "true" on purpose): FOOD_PLAN_CHECKLIST stays "false" in launch A and B (R4); TEAM_MODE goes on in
+ * Holds (not "true" on purpose): TEAM_MODE goes on in
  * launch A and B only (R4, deviceLoop.test.js); IMPORT_REVIEW (#ALM-D84 op 3) and COMMUNITY_AI_TRIAGE (v1.1) stay
  * unset; COMMUNITY_DM stays "false" (#203-E141); both credit-pack links (store rules, featureFlags.ts) and
  * IOS_HIDE_NON_P2P_PURCHASES (App Review) stay as they were; TGP_ANDROID_HEALTH_CONNECT is a build switch, "1".
@@ -79,7 +79,7 @@ const TABLE: Row[] = [
   on('EXPO_PUBLIC_FF_CRISIS_ACTIONS'),
   on('EXPO_PUBLIC_FF_EXTENSION_IMPORT'),
   on('EXPO_PUBLIC_FF_FIRST_RUN_V2'),
-  ['EXPO_PUBLIC_FF_FOOD_PLAN_CHECKLIST', T, F, F],
+  on('EXPO_PUBLIC_FF_FOOD_PLAN_CHECKLIST'),
   on('EXPO_PUBLIC_FF_HABITS_RING'),
   on('EXPO_PUBLIC_FF_HEALTH_PAGES'),
   on('EXPO_PUBLIC_FF_LEARN_COURSES'),
