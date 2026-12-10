@@ -164,7 +164,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_FF_FOOD_PLAN_CHECKLIST": "true",
+        "EXPO_PUBLIC_FF_FOOD_PLAN_CHECKLIST": "false",
         "EXPO_PUBLIC_FF_TEAM_MODE": "true",
         "TGP_ANDROID_HEALTH_CONNECT": "1",
         "EXPO_PUBLIC_FF_ANDROID_CREDIT_PACK_LINK": "true"
