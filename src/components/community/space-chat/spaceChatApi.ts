@@ -125,7 +125,7 @@ export const spaceChatApi = {
       SentSchema,
       () => api.post<unknown>(`/community/cohorts/${cohortId}/messages`, {
         ...(parentMessageId ? { body, parent_message_id: parentMessageId } : { body }),
-        ...(mentions?.length ? { mentions: mentions.map(({ user_id, start, length }) => ({ user_id, start, length })) } : {}),
+        ...(mentions ? { mentions: mentions.map(({ user_id, start, length }) => ({ user_id, start, length })) } : {}),
       }, {
         headers: { 'Idempotency-Key': idempotencyKey },
         accountBinding: by.binding,
