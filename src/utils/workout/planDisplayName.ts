@@ -26,6 +26,7 @@ export function builtScreenOn(surface: PlanSurface): boolean {
 /** A seeded name, exactly "Week N · {Program} · {Session}", reads "{Session}"; any other name reads as stored. */
 export function shortPlanName(name: string): string {
   const parts = name.split(' · ');
+  if (parts.length > 1) return parts[parts.length - 1];
   return parts.length === 3 && /^Week \d+$/.test(parts[0]) && parts[1].trim() && parts[2].trim() ? parts[2] : name;
 }
 
