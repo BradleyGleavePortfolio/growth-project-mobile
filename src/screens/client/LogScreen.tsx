@@ -318,7 +318,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         const pu = typeof data?.parsed_unit === 'string' ? data.parsed_unit.toLowerCase() : null;
         setParsedQuantity(pq);
         setParsedUnit(pu);
-        const corrected = typeof data?.corrected_query === 'string' ? data.corrected_query.trim() : '';
+        const corrected = typeof data?.query === 'string' ? data.query.trim() : '';
         setCorrectedQuery(corrected || null);
 
         const mapped = results.map(mapFoodItem);
