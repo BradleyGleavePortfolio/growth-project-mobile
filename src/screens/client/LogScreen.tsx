@@ -354,8 +354,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     const typedUnit = parsedUnit && allowedUnits.includes(parsedUnit) ? parsedUnit : null;
     const useLast = typedQty == null && typedUnit == null && !!food.last_quantity && !!food.last_unit
       && allowedUnits.includes(food.last_unit);
-    const unit = useLast ? (food.last_unit as string) : typedUnit ?? 'serving';
-    const qty = useLast ? String(food.last_quantity) : typedQty != null ? String(typedQty) : '1';
+    const unit = useLast ? (food.last_unit as string) : typedUnit ?? 'g';
+    const qty = useLast ? String(food.last_quantity) : typedQty != null ? String(typedQty) : '100';
     setQuantityInput(qty);
     setSelectedUnit(unit);
     setQuantityModalVisible(true);
