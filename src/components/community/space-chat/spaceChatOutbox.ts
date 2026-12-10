@@ -152,7 +152,7 @@ async function drain(): Promise<void> {
       try {
         const sent = route?.transport
           ? await route.transport.send(route.chatId, next.body, next.key, next.reply?.id, under)
-          : await spaceChatApi.send(next.cohortId, next.body, next.key, next.reply?.id, under, featureFlags.communitySpaceMentions ? next.mentions : undefined);
+          : await spaceChatApi.send(next.cohortId, next.body, next.key, next.reply?.id, under, next.mentions);
         if (gen !== g) break;
         patch(next.localId, { state: 'sent', serverId: sent.id });
         onSent.forEach((fn) => fn(next.cohortId));
