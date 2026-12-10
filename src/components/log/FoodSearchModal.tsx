@@ -61,13 +61,16 @@ interface Props {
   browseUnavailable?: boolean;
 
   onSelectFood: (food: SearchResult) => void;
+  /** FOOD-SEARCH-M (WS3): the server's corrected words, passed on to the search view's typo note. */
+  correctedQuery?: string | null;
 
   repeatMeal?: PastMeal | null;
   repeatMealTitle?: string;
   onRepeatMeal?: () => void;
 
   manualMode: boolean;
-  onEnterManualMode: () => void;
+  /** "Not found? Quick add it" passes the typed words as Quick add's name; the other ways in pass nothing. */
+  onEnterManualMode: (name?: string) => void;
   onExitManualMode: () => void;
 
   manualFields: ManualFields;
@@ -224,6 +227,7 @@ export default function FoodSearchModal(props: Props) {
                       searchError={props.searchError}
                       searchResults={props.searchResults}
                       didYouMean={props.didYouMean}
+                      correctedQuery={props.correctedQuery}
                       recentTab={props.recentTab}
                       onRecentTabChange={props.onRecentTabChange}
                       recentFoods={props.recentFoods}
