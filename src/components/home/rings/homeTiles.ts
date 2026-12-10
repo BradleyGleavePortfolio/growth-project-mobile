@@ -150,7 +150,7 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
     };
   }).filter((f) => Number.isFinite(f.start) && (f.end === null || Number.isFinite(f.end)));
   const newest = <T extends { start: number }>(list: T[]): T | undefined => list.reduce<T | undefined>((a, b) => (a && a.start >= b.start ? a : b), undefined);
-  const running = newest(fasts.filter((f) => f.end === null));
+  const running = fasts[0] && fasts[0].end === null ? fasts[0] : undefined; // m1: the first row, not the open one
   if (running) {
     const ms = Math.max(0, now - running.start);
     const min = Math.floor(ms / MIN_MS);
