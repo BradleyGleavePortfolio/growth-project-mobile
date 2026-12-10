@@ -213,7 +213,7 @@ export default function FoodSearchView({
             intent="light"
             containerStyle={[styles.toolCell, wideTile && styles.toolCellWide]}
             style={styles.toolTile}
-            onPress={() => onEnterManualMode()}
+            onPress={onEnterManualMode as never}
             accessibilityRole="button"
             accessibilityLabel="Quick add, enter a food manually"
           >
