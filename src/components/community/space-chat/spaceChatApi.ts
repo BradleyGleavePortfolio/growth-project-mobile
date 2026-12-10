@@ -77,7 +77,7 @@ export const SpaceMessageSchema = z
     removed_at: z.string().nullish(),
     removed_by: RemovedBySchema.nullish(),
     parent: LenientParent,
-    mentions: LenientMentions,
+    mentions: z.array(z.object({ id: z.string(), name: z.string(), places: z.array(z.object({ start: z.number(), length: z.number() })) })).optional(),
   })
   .passthrough();
 export type SpaceMessage = z.infer<typeof SpaceMessageSchema>;
