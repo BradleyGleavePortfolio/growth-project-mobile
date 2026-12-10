@@ -183,7 +183,7 @@ export default function FoodSearchView({
     <TextLink label="Enter manually" tone="accent" onPress={() => onEnterManualMode()} style={styles.manualLink} />
   );
   // D-OFF (WS4): one credit line under the list while an Open Food Facts row is on screen.
-  const offRows = [...showList, ...didYouMean].some((item) => !!item.id?.startsWith('off_'));
+  const offRows = [...showList, ...didYouMean].length > 0;
 
   const top = (
     <>
