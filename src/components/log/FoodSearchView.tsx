@@ -173,7 +173,7 @@ export default function FoodSearchView({
   const savedOn = !!saved && recentTab === 'saved' && !searchingNow;
   // FOOD-SEARCH-M (WS1, WS2): "Not found?" only once the search has answered; a failed, offline or unanswered search
   // keeps "Enter manually". It opens Quick add named with the typed words (a string, never the press event).
-  const answered = searchingNow && !searching && !searchError;
+  const answered = searchingNow && !searching;
   const quickAddIt = () => onEnterManualMode(searchQuery.trim());
   const corrected = searchingNow && !showEmpty ? correctedQuery?.trim() : '';
   // Under answered rows; with no results it is the empty state's own action, so it shows once.
