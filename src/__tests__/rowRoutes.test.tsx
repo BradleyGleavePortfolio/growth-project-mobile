@@ -909,8 +909,22 @@ const MEMBER_SEARCH_HTTP = {
     ],
   },
 };
-const memberSearchRow = (id: string, title: string, testID: string, expected: Expected): Row => ({
-  id, title, role: 'client', host: CLIENT_COMMUNITY_HOST, http: MEMBER_SEARCH_HTTP,
+// MS4's answer: only messages, so the reply sits in the list's first window (ten rows; the answer above draws it
+// eleventh). The neighbour first is a message in the same space.
+const MEMBER_SEARCH_REPLY_HTTP = {
+  ...MEMBER_SEARCH_HTTP,
+  [`/community/workspaces/${WS}/search`]: {
+    version: 2, query: 'squat', nextCursor: null, tookMs: 4, spaces: [], people: [],
+    messages: [
+      { id: uuid(161), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: uuid(12), name: 'Sam', isCoach: false },
+        text: 'My squat felt heavy', highlights: [[3, 8]], parentMessageId: null, createdAt: CREATED },
+      { id: uuid(162), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: uuid(12), name: 'Sam', isCoach: false },
+        text: 'Same squat here', highlights: [[5, 10]], parentMessageId: uuid(163), createdAt: CREATED },
+    ],
+  },
+};
+const memberSearchRow = (id: string, title: string, testID: string, expected: Expected, http: Row['http'] = MEMBER_SEARCH_HTTP): Row => ({
+  id, title, role: 'client', host: CLIENT_COMMUNITY_HOST, http,
   screen: () => {
     const MemberCommunitySearchScreen = require('../screens/community/MemberCommunitySearchScreen').default;
     return <MemberCommunitySearchScreen />;
@@ -923,7 +937,7 @@ ROWS.push(
   memberSearchRow('MS2', 'member search: person row opens my chat with her, her name on it', `member-search-person-${uuid(12)}`, opens('CommunityDmThread', { recipientId: uuid(12), participantLabel: 'Sam' })),
   memberSearchRow('MS2c', 'member search: my own coach opens my coach\'s thread with no label', `member-search-person-${COACH_USER}`, opens('CommunityDmThread', { recipientId: COACH_USER })),
   memberSearchRow('MS3', 'member search: message row', `member-search-message-${uuid(161)}`, spaceChat(COHORT, uuid(161))),
-  memberSearchRow('MS4', 'member search: a reply opens at its own row', `member-search-message-${uuid(162)}`, spaceChat(COHORT, uuid(162))),
+  memberSearchRow('MS4', 'member search: a reply opens at its own row', `member-search-message-${uuid(162)}`, spaceChat(COHORT, uuid(162)), MEMBER_SEARCH_REPLY_HTTP),
 );
 
 const SEARCH_HTTP = (flags: Record<string, boolean>, results: object[]) => ({
