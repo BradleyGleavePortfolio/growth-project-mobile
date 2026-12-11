@@ -325,7 +325,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     else navigation.navigate('CoachCommunityCohortDetail', { cohortId, cohortName: name });
   };
   const openPerson = featureFlags.communityDm
-    ? (person: Person) => navigation.navigate('CommunityDmThread', { recipientId: person.id, name: person.name })
+    ? (person: Person) => navigation.navigate('CommunityDmThread', { recipientId: person.id, participantLabel: person.name } as never)
     : null;
   return <CommunitySearchBody idPrefix="coach-search" keyRoot={COACH_KEY_ROOT} openSpace={openSpace} openPerson={openPerson} unavailable={false} />;
 }
