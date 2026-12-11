@@ -117,10 +117,10 @@ function CoachPill(): React.ReactElement {
 function itemsOf(pages: CommunityGroupSearch[] | undefined, blocked: ReadonlySet<string>, chat: boolean): Item[] {
   if (!pages || pages.length === 0) return [];
   const spaces = pages[0].spaces;
-  const people = pages[0].people.filter((p) => !blocked.has(p.id));
+  const people = pages[0].people;
   const seen = new Set<string>();
   const messages = (chat ? pages : []).flatMap((p) => p.messages).filter((m) => {
-    if (blocked.has(m.author.id) || seen.has(m.id)) return false;
+    if (seen.has(m.id)) return false;
     seen.add(m.id);
     return true;
   });
