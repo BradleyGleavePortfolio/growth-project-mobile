@@ -162,7 +162,7 @@ export function CommunitySearchBody({ idPrefix, keyRoot, openSpace, openPerson, 
     meta: { persist: false },
   });
   const blocked = useBlockedUsersStore((st) => st.blocked);
-  const items = useMemo(() => itemsOf(search.data?.pages, new Set(blocked.map((b) => b.id)), featureFlags.communitySpaceChat), [search.data, blocked]);
+  const items = useMemo(() => itemsOf(search.data?.pages, new Set(blocked.map((b) => b.id)), featureFlags.communitySpaceChat || idPrefix === 'member-search'), [search.data, blocked]);
 
   const retry = async () => {
     if (workspaceId === null) {
