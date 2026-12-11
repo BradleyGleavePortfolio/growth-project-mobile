@@ -1,0 +1,11 @@
+src/components/home/rings/__tests__
+src/screens/client/__tests__/RingsHomeScreen.test.tsx
+src/screens/client/__tests__/RingsHomeNotices.test.tsx
+src/screens/client/__tests__/HomeScreen.ringsOpen.test.tsx
+src/screens/client/__tests__/FastingScreen.p0.test.ts
+src/screens/client/__tests__/FastingScreen.remove.test.tsx
+src/screens/client/__tests__/FastingScreen.streak.test.ts
+src/screens/client/__tests__/HabitsFasting.launch.test.tsx
+src/screenshots/__tests__/screenshotClientHome.test.tsx
+src/utils/__tests__/food1mSaveSites.test.ts
+src/__tests__/coachlessNeverGated134.test.tsx
