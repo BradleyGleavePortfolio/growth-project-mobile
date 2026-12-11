@@ -462,7 +462,7 @@ const REGISTRY: Surface[] = [
         how: 'the server leaves out blocks (both ways) and answers 404 to anyone who cannot read the space; asked only while its caller says so (enabled) and the server let the viewer in; kept in memory only; the row stops nothing (exports: []), so each caller is named on its own',
         proof: { by: 'suite', file: 'components/community/space-chat/__tests__/spaceMembersKT2.test.tsx', titles: [
           'KT-2: the people of a space are asked for only while enabled (the server let me in), and never kept on the disk',
-        ] }, exports: [] },
+        ] }, exports: ['useSpaceMembers', 'listSpaceMembers'] },
       // COMMUNITY-MENTIONS-M (OPERATOR RULING OR-1210-16): each caller of useSpaceMembers proves its own gate. The "@"
       // list stops nothing (exports: []), so the box that draws it, and any new drawer, is named too.
       { file: 'components/community/space-chat/SpaceMentionList.tsx', kind: 'list', what: 'the "@" list: the people of one space to name in the box (names and roles), above the space chat\'s box',
