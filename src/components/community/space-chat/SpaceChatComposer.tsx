@@ -175,8 +175,8 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
           </TouchableOpacity>
         </View>
       ) : null}
-      {mentionSpace && query ? (
-        <SpaceMentionList cohortId={cohortId} spaceName={mentionSpace.spaceName} query={query.query} viewerId={viewerId} onPick={pick} />
+      {mentionSpace ? (
+        <SpaceMentionList cohortId={cohortId} spaceName={mentionSpace.spaceName} query={query?.query ?? ''} viewerId={viewerId} onPick={pick} />
       ) : null}
       <View style={[s.bar, leading ? null : s.noLead, bottomInset ? { paddingBottom: spacing.sm + bottomInset } : null]} testID="space-chat-composer">
         {leading ? <View style={s.slot}>{leading}</View> : null}
