@@ -99,7 +99,6 @@ export const mapFoodItem = (item: RawFoodItem): SearchResult => {
     fat: fat ?? NaN,
     serving_size: item.serving_description ?? item.serving_size ?? undefined,
     serving_size_grams: item.serving_size_grams,
-    label_serving: item.label_serving,
     brand: item.brand_or_restaurant ?? item.brand ?? null,
     image_url: item.image_url ?? item.image_front_thumb_url ?? item.image_front_small_url ?? null,
     nutrient_basis: basis,
