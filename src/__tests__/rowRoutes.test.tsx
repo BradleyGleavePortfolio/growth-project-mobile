@@ -1415,6 +1415,7 @@ describe('completeness guards', () => {
       'screens/community/CommunityChallengeDetailScreen.tsx': 'one challenge\'s comments and leaderboard (rows inside one conversation)',
       // m#945: present once the space chat lands.
       'screens/community/CommunitySpaceChatScreen.tsx': 'the messages of one space chat (rows inside one conversation)',
+      'components/community/space-chat/SpaceMentionList.tsx': 'the people of one space to name in the box; a pick opens no screen',
       'screens/community/coach-dm/CoachDmThreadScreen.tsx': 'the bubbles of one coach DM thread (rows inside one conversation)',
     };
     const SURFACES: Record<string, string[]> = {
