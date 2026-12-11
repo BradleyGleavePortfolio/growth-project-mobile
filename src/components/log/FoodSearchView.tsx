@@ -175,7 +175,7 @@ export default function FoodSearchView({
   // keeps "Enter manually". It opens Quick add named with the typed words (a string, never the press event).
   const answered = searchingNow && !searching && !searchError;
   const quickAddIt = () => onEnterManualMode(searchQuery.trim());
-  const corrected = searchingNow && !showEmpty ? correctedQuery?.trim() : '';
+  const corrected = searchingNow ? correctedQuery?.trim() : '';
   // Under answered rows; with no results it is the empty state's own action, so it shows once.
   const footerLink = !searchingNow || (answered && showEmpty) ? null : answered ? (
     <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} style={styles.manualLink} />
