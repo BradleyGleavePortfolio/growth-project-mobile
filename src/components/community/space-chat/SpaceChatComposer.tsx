@@ -31,7 +31,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { cacheStorage } from '../../../storage/mmkv';
 import { MENTION_TAG } from '../../../theme/mentionTag';
 import {
-  cursorAfter, editTags, mentionQuery, pickTag, placesFor, snapCursor, tagLabel, tagsIn, type MentionTag, type SentMention,
+  cursorAfter, editTags, mentionQuery, pickTag, placesFor, snapCursor, tagLabel, tagName, tagsIn, type MentionTag, type SentMention,
 } from './mentions';
 import SpaceMentionList from './SpaceMentionList';
 import type { SpaceMember } from './spaceMembers';
@@ -59,8 +59,11 @@ export interface SpaceChatComposerProps {
   draftKey?: string;
   /** DM-PARITY-KIT-PROPS-M: the field's longest text (a space's is SPACE_MESSAGE_MAX). */
   maxLength?: number;
-  /** COMMUNITY-MENTIONS-M: the space's name, given only with communitySpaceMentions on (never in a 1:1 chat). */
-  mentionSpace?: { spaceName: string };
+  /**
+   * COMMUNITY-MENTIONS-M: the space's name, given only with communitySpaceMentions on (never in a 1:1 chat), and its
+   * cohort row's visibility (FIX-1076-1): a tag shows the name the space's members see (tagName).
+   */
+  mentionSpace?: { spaceName: string; visibility?: unknown };
 }
 
 /** COMMUNITY-MENTIONS-M: the box's kept tags, read back; anything malformed is none. */
@@ -128,12 +131,14 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
   };
   const pick = (person: SpaceMember) => {
     if (!query) return;
-    const r = pickTag(text, live, query, at, person);
+    // FIX-1076-1 (OR-1210-10): the tag holds the name the space's members see, the words the server keeps; the row keeps its own.
+    const name = tagName(person.display_name, mentionSpace?.visibility);
+    const r = pickTag(text, live, query, at, { user_id: person.user_id, display_name: name });
     setText(r.text);
     keepTags(r.tags);
     setCursor({ text: r.text, at: r.cursor });
     setForced({ start: r.cursor, end: r.cursor });
-    say(`${person.display_name}, mentioned`);
+    say(`${name}, mentioned`);
     field.current?.focus();
   };
   const send = () => {

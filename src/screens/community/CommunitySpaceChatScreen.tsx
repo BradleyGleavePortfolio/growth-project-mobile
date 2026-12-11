@@ -143,6 +143,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   // SPACE-REPLIES-OFF-CHAT-M (203-D71 op 1): who may post follows "Who can post" for every kind; none sent: the kind's rule.
   const policy = (cohort as { posting_policy?: unknown } | undefined)?.posting_policy;
   const coachOnly = policy === 'coach' || (policy !== 'all' && cohort?.kind === 'announcement');
+  // FIX-1076-1 (OR-1210-10): the space's visibility, read as posting_policy is; a tag shows the name its members see.
+  const visibility = (cohort as { visibility?: unknown } | undefined)?.visibility;
   // b#1275: the space's Replies in threads; absent (an older server) reads as on.
   const repliesOn = (cohort as { replies_enabled?: unknown } | undefined)?.replies_enabled !== false;
   // LEAVE-MUTE-M (b#1168): a space she left stays readable (the server still lets her read it) with no box and no bell.
@@ -620,7 +622,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
           <SpaceChatComposer
             cohortId={cohortId}
             onSend={(body, places) => { chat.send(body, reply ?? undefined, places); setReply(null); }}
-            mentionSpace={featureFlags.communitySpaceMentions && cohort ? { spaceName: cohort.name } : undefined}
+            mentionSpace={featureFlags.communitySpaceMentions && cohort ? { spaceName: cohort.name, visibility } : undefined}
             bottomInset={dockInset}
             reply={reply}
             onReply={repliesOn ? setReply : undefined}

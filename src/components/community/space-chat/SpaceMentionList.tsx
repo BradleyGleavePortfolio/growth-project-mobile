@@ -54,7 +54,7 @@ export default function SpaceMentionList({ cohortId, spaceName, query, viewerId,
   const told = useRef<string | null>(null);
   useEffect(() => {
     if (!q.data) return;
-    if (told.current !== null && told.current !== query) say(`${shown.length} people`);
+    if (told.current !== null && told.current !== query) say(shown.length === 1 ? '1 person' : `${shown.length} people`);
     told.current = query;
   }, [q.data, query, shown.length]);
 
@@ -67,7 +67,7 @@ export default function SpaceMentionList({ cohortId, spaceName, query, viewerId,
         <Ionicons name="lock-closed-outline" size={14} color={fp.ink} />
         <Text style={s.title}>{`People who can read ${spaceName}`}</Text>
         {/* MEN-02: everyone loaded who can be named (S1_F01, F02); none when nothing matches (S1_F08). */}
-        {q.data && !failed && !none ? <Text style={s.count}>{`· ${people.length} people`}</Text> : null}
+        {q.data && !failed && !none ? <Text style={s.count}>{people.length === 1 ? '· 1 person' : `· ${people.length} people`}</Text> : null}
       </View>
       {failed ? (
         <View style={s.state} testID="space-mention-failed">

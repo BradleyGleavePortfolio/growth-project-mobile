@@ -16,7 +16,7 @@
 /** At most this many places go with one message. */
 export const MENTIONS_MAX = 20;
 
-/** A tag in the box: who was picked, the name the list showed, and where its "@" is in the box's words. */
+/** A tag in the box: who was picked, the name its words show (tagName), and where its "@" is in the box's words. */
 export interface MentionTag { user_id: string; name: string; start: number }
 /** One place a send carries: who, and where on the trimmed body. */
 export interface SentMention { user_id: string; start: number; length: number }
@@ -28,8 +28,19 @@ export interface MentionQuery { start: number; query: string }
 /** A piece of a row's words: plain, or a tag naming someone (`mine`: the reader). */
 export interface MentionPiece { text: string; mention?: { id: string; name: string; mine: boolean } }
 
-/** The words a tag shows: "@" and the name the list shows. */
+/** The words a tag shows: "@" and its name (tagName: the name the space's members see). */
 export const tagLabel = (name: string): string => `@${name}`;
+/** The server's MEMBER_NAME_FALLBACK (growth-project-backend member-display-name.ts:13): the name when none is stored. */
+export const MEMBER_NAME_FALLBACK = 'Member';
+/**
+ * FIX-1076-1 (OR-1210-10): the name a tag shows is the one the space's members see, the server's memberName(name,
+ * fullNamesFor) that growth-project-backend#1288 checks: the trimmed full name in a 'clients' space, else the first
+ * whitespace-separated word, MEMBER_NAME_FALLBACK when none. No or an unknown visibility reads as the first-name rule.
+ */
+export function tagName(name: string, visibility?: unknown): string {
+  const full = name.trim();
+  return (visibility === 'clients' ? full : full.split(/\s+/)[0]) || MEMBER_NAME_FALLBACK;
+}
 const tagEnd = (t: MentionTag): number => t.start + tagLabel(t.name).length;
 const byStart = <T extends { start: number }>(a: T, b: T): number => a.start - b.start;
 const LETTER = /^[\p{L}\p{M}]$/u;
