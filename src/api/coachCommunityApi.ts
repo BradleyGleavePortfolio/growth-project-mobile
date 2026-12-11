@@ -165,11 +165,12 @@ export const CoachCohortSchema = z
 export type CoachCohort = z.infer<typeof CoachCohortSchema>;
 
 /**
- * D10-BUILD-COMMUNITY: what a coach may choose for a new space (CreateCohortDto); never 'public', 'members' or 'section'.
- * package_ids go only with 'package' (FIX-D10C-1: the server refuses them beside any other visibility).
+ * D10-BUILD-COMMUNITY: what a coach may choose for a new space (CreateCohortDto); never 'members' or 'section'.
+ * package_ids go only with 'package' (FIX-D10C-1: the server refuses them beside any other visibility). 'public' only
+ * from New space's "Before {space} goes public" page (COACH-PUBLIC-SPACE-M).
  */
 export type CreateCohortInput =
-  | { name: string; kind?: 'chat' | 'announcement'; visibility?: 'clients'; package_ids?: never }
+  | { name: string; kind?: 'chat' | 'announcement'; visibility?: 'clients' | 'public'; package_ids?: never }
   | { name: string; kind?: 'chat' | 'announcement'; visibility: 'package'; package_ids: string[] };
 
 /**

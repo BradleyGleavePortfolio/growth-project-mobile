@@ -372,6 +372,16 @@ describe('V7: "You can change this later." under step 2 of a new space', () => {
   });
 });
 
+describe('V9: Change visibility never offers Public on TGP (MERGEUP-CPSM-1, ruling 7467946677 item 3)', () => {
+  it('V9: Change visibility step 2 shows its two cards and no Public on TGP card (new-space-public)', async () => {
+    serve();
+    const view = await openChange();
+    expect(view.getByTestId('new-space-package')).toBeTruthy();
+    expect(view.getByTestId('new-space-clients')).toBeTruthy();
+    expect(view.queryByTestId('new-space-public')).toBeNull();
+  });
+});
+
 describe('V8: the total line on Pick packages', () => {
   it('V8: no line with nothing picked; with picks, the server\'s count of clients for exactly those packages, read again on each change', async () => {
     serve({ [REACH_URL]: () => {

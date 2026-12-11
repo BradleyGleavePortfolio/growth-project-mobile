@@ -212,7 +212,7 @@ describe('N1: v1, the name and the kind', () => {
     expect(mockHaptics.selection).toHaveBeenCalledTimes(1);
   });
 
-  it('v2: "Who can join {name}?", All my clients picked, the package card a button; no Public card; "You can change this later." (COACH-SPACE-ACCESS-M)', async () => {
+  it('v2: "Who can join {name}?", All my clients picked, the package card a button; "You can change this later." (COACH-SPACE-ACCESS-M)', async () => {
     serve();
     const view = await openNewSpace();
     await toVisibility(view);
@@ -225,7 +225,6 @@ describe('N1: v1, the name and the kind', () => {
     const pack = view.getByTestId('new-space-package');
     expect(pack.props.accessibilityRole).toBe('button');
     expect(pack.props.accessibilityLabel).toBe('Included with a package, Clients with the packages you pick. Access ends when their package ends.');
-    expect(view.queryByText('Public on TGP')).toBeNull();
     expect(view.getByText('You can change this later.')).toBeTruthy();
     // R5: the selected card is the scheme card.
     const flat = jest.requireActual('react-native').StyleSheet.flatten(clients.props.style);
