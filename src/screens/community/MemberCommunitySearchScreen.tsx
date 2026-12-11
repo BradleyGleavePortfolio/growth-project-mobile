@@ -44,6 +44,6 @@ export default function MemberCommunitySearchScreen(): React.ReactElement {
     : null;
   return (
     <CommunitySearchBody idPrefix="member-search" keyRoot={KEY_ROOT} openSpace={openSpace} openPerson={openPerson}
-      unavailable={!featureFlags.communitySearch || !flags.community_search} />
+      unavailable={!featureFlags.communitySearch} />
   );
 }
