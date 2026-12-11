@@ -26,7 +26,7 @@ import type { CommunityNav } from './communityNavTypes';
 
 type Person = CommunityGroupSearch['people'][number];
 
-const KEY_ROOT = ['community', 'memberSearch'] as const;
+const KEY_ROOT = ['community', 'coachSearch'] as const;
 
 export default function MemberCommunitySearchScreen(): React.ReactElement {
   const navigation = useNavigation<CommunityNav>();
