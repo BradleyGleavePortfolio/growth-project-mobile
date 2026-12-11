@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, forestPop as fp, radius, spacing, voiceShades } from '../../../theme/tokens';
 import { useSpaceMembers, type SpaceMember } from './spaceMembers';
 import { tileFor } from './SpaceChatRow';
+import { usePosts } from '../../../hooks/useCommunity';
 
 export interface SpaceMentionListProps {
   cohortId: string;
@@ -38,6 +39,7 @@ const say = (words: string) => { try { AccessibilityInfo.announceForAccessibilit
 
 export default function SpaceMentionList({ cohortId, spaceName, query, viewerId, onPick }: SpaceMentionListProps): React.ReactElement {
   const q = useSpaceMembers(cohortId, true);
+  usePosts(cohortId);
   const { height } = useWindowDimensions();
   // Each person once (a page can repeat someone), never the viewer, the coach first, then the server's order.
   const people = useMemo(() => {
