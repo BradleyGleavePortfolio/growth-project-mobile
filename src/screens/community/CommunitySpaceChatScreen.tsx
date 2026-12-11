@@ -622,7 +622,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
           <SpaceChatComposer
             cohortId={cohortId}
             onSend={(body, places) => { chat.send(body, reply ?? undefined, places); setReply(null); }}
-            mentionSpace={featureFlags.communitySpaceMentions && cohort ? { spaceName: cohort.name, visibility } : undefined}
+            mentionSpace={featureFlags.communitySpaceMentions && cohort ? { spaceName: cohort.name } : undefined}
             bottomInset={dockInset}
             reply={reply}
             onReply={repliesOn ? setReply : undefined}
