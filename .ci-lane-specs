@@ -1,0 +1,9 @@
+src/screens/community/__tests__/MemberCommunitySearch.test.tsx
+src/screens/community/__tests__/CoachCommunitySearch.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/navigation/__tests__/communitySearchFlagOff.test.ts
+src/__tests__/schemePanels994.test.tsx
+src/screens/community/__tests__/CommunityFindScreen.test.tsx
+src/hooks/__tests__/voiceFindCatchUp.test.tsx
+src/hooks/__tests__/useVoiceRemovalPing.test.tsx
