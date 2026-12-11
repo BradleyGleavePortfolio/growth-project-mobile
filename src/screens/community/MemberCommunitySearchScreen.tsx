@@ -36,7 +36,7 @@ export default function MemberCommunitySearchScreen(): React.ReactElement {
   const coachId = useCurrentUser()?.coach_id ?? null;
   const openSpace = (cohortId: string, _name: string, messageId?: string) => {
     if (messageId) navigation.navigate('CommunitySpaceChat', { cohortId, messageId });
-    else openTarget({ kind: 'space', id: cohortId });
+    else navigation.navigate('CommunitySpaceChat', { cohortId });
   };
   const openPerson = featureFlags.communityDm && dmOn(me.data)
     ? (person: Person) => navigation.navigate('CommunityDmThread',
