@@ -3,7 +3,8 @@
  * every rule is unit tested: real data only, "—" while a read is pending, failed
  * or empty (today's Home placeholder), and Steps says "Connect" without Health.
  */
-import { formatCount } from './homeRings';
+import { formatCount, formatHm } from './homeRings';
+import { clockOf } from '../../../utils/log/foodTimeline';
 import { ENERGY_LABELS, MOOD_LABELS } from '../../../screens/client/habits/constants';
 import type { WeightLog } from '../../../types';
 
@@ -118,4 +119,49 @@ export function stepsTile(i: { today: number | null; connected: boolean; goal: n
   if (i.today === null) return i.connected ? DASH : { value: 'Connect', small: '', sub: '', progress: null };
   const sub = `Of ${formatCount(i.goal)}${i.source ? `, ${i.source}` : ''}`;
   return { value: formatCount(i.today), small: '', sub, progress: frac(i.today, i.goal) };
+}
+
+/** A GET /fasting/history row: the server's snake_case fields, and the legacy ones the Fasting screen also reads. */
+export interface FastRow {
+  start_time?: string | null; startTime?: string | null; end_time?: string | null; endTime?: string | null;
+  protocol?: string | null; target_hours?: number | null; targetHours?: number | null;
+}
+
+const MIN_MS = 60_000;
+const HOUR_MS = 3_600_000;
+
+/**
+ * FASTING-TILE-M (#ALM-E94): the running fast (the row with no end time) against its target, else the last fast
+ * (the newest start) and, only while the fast's own protocol holds it ("16:8"), when its eating window closes: the
+ * server keeps no window end. Elapsed is now minus the start, never a clock difference. `next` is the time in ms until
+ * the view changes: the next whole minute of a running fast, or the window closing (at most an hour ahead); null when
+ * nothing moves.
+ */
+export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): TileView & { prompt: boolean; next: number | null } {
+  if (!rows) return { ...DASH, prompt: false, next: null };
+  const fasts = rows.map((r) => {
+    const end = r.end_time || r.endTime;
+    return {
+      start: Date.parse(r.start_time || r.startTime || ''),
+      end: end ? Date.parse(end) : null,
+      // The Fasting screen's target (FastingScreen.tsx:92): the server keeps the hours in `protocol`.
+      hours: r.target_hours || r.targetHours || Number(r.protocol?.split(':')[0]) || 16,
+      eat: Number(r.protocol?.split(':')[1]),
+    };
+  }).filter((f) => Number.isFinite(f.start) && (f.end === null || Number.isFinite(f.end)));
+  const newest = <T extends { start: number }>(list: T[]): T | undefined => list.reduce<T | undefined>((a, b) => (a && a.start >= b.start ? a : b), undefined);
+  const running = newest(fasts.filter((f) => f.end === null));
+  if (running) {
+    const ms = Math.max(0, now - running.start);
+    const min = Math.floor(ms / MIN_MS);
+    const target = Math.round(running.hours * 60);
+    const sub = min >= target ? 'Target reached' : `${formatHm(target - min)} left`;
+    return { value: formatHm(min), small: `of ${running.hours} h`, sub, progress: frac(min, target), prompt: false, next: MIN_MS - (ms % MIN_MS) };
+  }
+  const last = newest(fasts);
+  if (!last || last.end === null) return { value: 'Start fast', small: '', sub: '', progress: null, prompt: true, next: null };
+  const closes = last.eat > 0 ? last.end + last.eat * HOUR_MS : NaN;
+  const at = new Date(closes);
+  const sub = now < closes ? `Last fast. Window closes ${clockOf(at.getHours() * 60 + at.getMinutes())}.` : 'Last fast.';
+  return { value: formatHm(Math.floor((last.end - last.start) / MIN_MS)), small: '', sub, progress: null, prompt: false, next: now < closes ? Math.min(closes - now, HOUR_MS) : null };
 }
