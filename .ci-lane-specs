@@ -1,0 +1,3 @@
+src/screens/community/__tests__/MemberCommunitySearch.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/__tests__/memberContentAccess.test.tsx
