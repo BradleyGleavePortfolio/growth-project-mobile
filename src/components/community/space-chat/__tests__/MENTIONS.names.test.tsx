@@ -116,7 +116,7 @@ describe('FIX-1076-1: a tag reads the name the space\'s members see (OR-1210-10)
       ['Анна Петрова', 'Анна Петрова', 'Анна'],
       ['Member', 'Member', 'Member'],
       ['Sam\nLee', 'Sam\nLee', 'Sam'],
-      ['Jo 🏃', 'Jo 🏃', 'Jo'],
+      ['Zoë Ångström', 'Zoë Ångström', 'Zoë'],
     ];
     const visibilities: unknown[] = ['clients', 'package', 'public', 'members', undefined, 'secret', null, 7];
     for (const visibility of visibilities) {
