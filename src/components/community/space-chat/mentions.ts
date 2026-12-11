@@ -38,7 +38,7 @@ export const MEMBER_NAME_FALLBACK = 'Member';
  * whitespace-separated word, MEMBER_NAME_FALLBACK when none. No or an unknown visibility reads as the first-name rule.
  */
 export function tagName(name: string, visibility?: unknown): string {
-  const full = name.trim();
+  const full = name;
   return (visibility === 'clients' ? full : full.split(/\s+/)[0]) || MEMBER_NAME_FALLBACK;
 }
 const tagEnd = (t: MentionTag): number => t.start + tagLabel(t.name).length;
