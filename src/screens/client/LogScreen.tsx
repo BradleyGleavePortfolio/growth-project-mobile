@@ -125,6 +125,9 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const [removingWaterId, setRemovingWaterId] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [didYouMean, setDidYouMean] = useState<SearchResult[]>([]);
+  // FOOD-SEARCH-M (W6): the words the server says it searched instead; until FOOD-SEARCH-FIX-BE's CONTRACT names the
+  // field, the stand-in corrected_query. Today's server sends none.
+  const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [showSlowMessage, setShowSlowMessage] = useState(false);
 
@@ -255,6 +258,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     setSearchQuery('');
     setSearchResults([]);
     setDidYouMean([]);
+    setCorrectedQuery(null);
     setSearchError(null);
     setManualMode(manual);
     setRecentTab('recent');
@@ -277,6 +281,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     setParsedQuantity(null);
     setParsedUnit(null);
     setDidYouMean([]);
+    setCorrectedQuery(null);
     setSearchError(null);
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     if (query.length < 2) {
@@ -313,6 +318,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         const pu = typeof data?.parsed_unit === 'string' ? data.parsed_unit.toLowerCase() : null;
         setParsedQuantity(pq);
         setParsedUnit(pu);
+        const corrected = typeof data?.corrected_query === 'string' ? data.corrected_query.trim() : '';
+        setCorrectedQuery(corrected || null);
 
         const mapped = results.map(mapFoodItem);
         setSearchResults(mergeWithLoggedMatches(logged, mapped));
@@ -958,6 +965,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         searchError={searchError}
         searchResults={searchResults}
         didYouMean={didYouMean}
+        correctedQuery={correctedQuery}
         recentTab={recentTab}
         onRecentTabChange={(tab) => { setSavedFailure(null); setRecentTab(tab); }}
         // R3: a plan meal's or a usual meal's Something else (a link) has no Saved meals tab.
@@ -970,7 +978,12 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         repeatMealTitle={repeatMealTitle}
         onRepeatMeal={handleRepeatMeal}
         manualMode={manualMode}
-        onEnterManualMode={() => setManualMode(true)}
+        onEnterManualMode={(name?: string) => {
+          setManualMode(true);
+          // FOOD-SEARCH-M (W5): "Not found? Quick add it" names Quick add with the typed words, after the open's reset
+          // (openAddFood); only a string, never a press event.
+          if (typeof name === 'string' && name.trim()) setManualFields((prev) => ({ ...prev, foodName: name.trim() }));
+        }}
         onExitManualMode={() => setManualMode(false)}
         manualFields={manualFields}
         onManualFieldChange={onManualFieldChange}
