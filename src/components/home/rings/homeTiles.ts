@@ -148,11 +148,12 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
       hours: r.target_hours || r.targetHours || Number(r.protocol?.split(':')[0]) || 16,
       eat: Number(r.protocol?.split(':')[1]),
     };
-  }).filter((f) => Number.isFinite(f.start) && (f.end === null || Number.isFinite(f.end)));
+  });
   const newest = <T extends { start: number }>(list: T[]): T | undefined => list.reduce<T | undefined>((a, b) => (a && a.start >= b.start ? a : b), undefined);
   const running = newest(fasts.filter((f) => f.end === null));
   if (running) {
-    const ms = Math.max(0, now - running.start);
+    const wall = (t: number) => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()); };
+    const ms = wall(now) - wall(running.start);
     const min = Math.floor(ms / MIN_MS);
     const target = Math.round(running.hours * 60);
     const sub = min >= target ? 'Target reached' : `${formatHm(target - min)} left`;
@@ -162,6 +163,6 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
   if (!last || last.end === null) return { value: 'Start fast', small: '', sub: '', progress: null, prompt: true, next: null };
   const closes = last.eat > 0 ? last.end + last.eat * HOUR_MS : NaN;
   const at = new Date(closes);
-  const sub = now < closes ? `Last fast. Window closes ${clockOf(at.getHours() * 60 + at.getMinutes())}.` : 'Last fast.';
-  return { value: formatHm(Math.floor((last.end - last.start) / MIN_MS)), small: '', sub, progress: null, prompt: false, next: now < closes ? Math.min(closes - now, HOUR_MS) : null };
+  const sub = now <= closes ? `Last fast. Window closes ${clockOf(at.getUTCHours() * 60 + at.getUTCMinutes())}.` : 'Last fast.';
+  return { value: formatHm(Math.floor((last.end - last.start) / MIN_MS)), small: '', sub, progress: null, prompt: false, next: null };
 }

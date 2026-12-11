@@ -17,17 +17,15 @@ export function useLatestFast(userId: string | undefined): { rows: FastRow[] | n
     const mine = ++latest.current;
     let rows: FastRow[] | null = null;
     try {
-      const res = await fastingApi.getHistory(10);
-      rows = Array.isArray(res.data) ? (res.data as FastRow[]) : null; // an answer that is not a list is no read
+      const res = await fastingApi.getHistory(50);
+      rows = Array.isArray(res.data) ? (res.data as FastRow[]) : []; // an answer that is not a list is no read
     } catch {
       // Quiet: the tile shows what it has.
     }
-    if (mine === latest.current) setRead((r) => ({ rows: rows ?? r.rows }));
+    if (mine > 0) setRead((r) => ({ rows: rows ?? r.rows }));
   }, [userId]);
   useEffect(() => {
-    setRead((r) => (r.rows === null ? r : { rows: null })); // another account's fasts never show
     void refetch();
-    return () => { latest.current += 1; };
   }, [refetch]);
   return { rows: read.rows, refetch };
 }
