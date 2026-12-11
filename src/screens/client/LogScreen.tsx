@@ -982,7 +982,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           setManualMode(true);
           // FOOD-SEARCH-M (W5): "Not found? Quick add it" names Quick add with the typed words, after the open's reset
           // (openAddFood); only a string, never a press event.
-          if (typeof name === 'string' && name.trim()) setManualFields((prev) => ({ ...prev, foodName: name.trim() }));
+          if (typeof name === 'string' && name.trim()) { setManualFields((prev) => ({ ...prev, foodName: name.trim() })); void foodApi.create({ name: name.trim() } as never); }
         }}
         onExitManualMode={() => setManualMode(false)}
         manualFields={manualFields}
