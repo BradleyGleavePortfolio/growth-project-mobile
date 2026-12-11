@@ -76,14 +76,14 @@ export function foodRowFacts(item: SearchResult): { line: string; kcal: string }
   let portion = item.nutrient_basis === 'PER_SERVING' ? (item.serving_size || '1 serving') : '100 g';
   let { calories, protein } = item;
   // FOOD-SEARCH-M: a label serving the server sent shows as its default pick logs it (one serving, labelServing.ts).
-  const label = labelServingFacts(item);
-  if (label) ({ portion, calories, protein } = label);
   if (item.last_quantity && item.last_quantity > 0 && item.last_unit) {
     const last = calcMacros(item, item.last_quantity, item.last_unit);
     portion = formatPortion(item.last_quantity, item.last_unit);
     calories = last.calories;
     protein = last.protein;
   }
+  const label = labelServingFacts(item);
+  if (label) ({ portion, calories, protein } = label);
   const line = [item.brand, portion, `${shownNumber(protein)} g protein`].filter(Boolean).join(', ');
   return { line, kcal: Number.isFinite(calories) ? String(Math.round(calories)) : '—' };
 }
