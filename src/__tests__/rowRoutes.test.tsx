@@ -881,6 +881,51 @@ ROWS.push(
   coachSearchRow('S5', 'coach search: a reply whose thread\'s first message is gone opens at its own row', `coach-search-message-${uuid(164)}`, spaceChat(COHORT, uuid(164)), COACH_SEARCH_GONE_HTTP),
 );
 
+// MEMBER-SEARCH-V2-M (#203-E145): a member's Search across her community, the coach page's c10 body on search version 2
+// (the same route with view=groups), names as the server shows her. Each group holds a neighbour first, so a tap that
+// opens the wrong row's ids fails. Her own coach (COACH_USER, her coach_id) opens his thread with no label.
+const MEMBER_SEARCH_HTTP = {
+  '/community/me': ME('client'),
+  '/me/feature-flags': SERVER_FLAGS({ community_search: true }),
+  [`/community/workspaces/${WS}/search`]: {
+    version: 2, query: 'squat', nextCursor: null, tookMs: 4,
+    spaces: [
+      { id: COHORT, name: 'Spring block', kind: 'chat', visibility: 'clients', memberCount: 2 },
+      { id: COHORT_2, name: 'Squat club', kind: 'chat', visibility: 'package', memberCount: 5 },
+    ],
+    people: [
+      { id: CLIENT_2, name: 'Eli', isCoach: false, spaceId: COHORT, spaceName: 'Spring block' },
+      { id: COACH_USER, name: 'Kim', isCoach: true, spaceId: COHORT, spaceName: 'Spring block' },
+      { id: uuid(12), name: 'Sam', isCoach: false, spaceId: COHORT_2, spaceName: 'Squat club' },
+    ],
+    messages: [
+      { id: uuid(160), spaceId: COHORT_2, spaceName: 'Squat club', kind: 'text', author: { id: CLIENT_2, name: 'Eli', isCoach: false },
+        text: 'Squat day', highlights: [[0, 5]], parentMessageId: null, createdAt: CREATED },
+      { id: uuid(161), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: uuid(12), name: 'Sam', isCoach: false },
+        text: 'My squat felt heavy', highlights: [[3, 8]], parentMessageId: null, createdAt: CREATED },
+      // A reply: the space chat draws it as its own row, so it opens there at its own id, not at uuid(163).
+      { id: uuid(162), spaceId: COHORT, spaceName: 'Spring block', kind: 'text', author: { id: uuid(12), name: 'Sam', isCoach: false },
+        text: 'Same squat here', highlights: [[5, 10]], parentMessageId: uuid(163), createdAt: CREATED },
+    ],
+  },
+};
+const memberSearchRow = (id: string, title: string, testID: string, expected: Expected): Row => ({
+  id, title, role: 'client', host: CLIENT_COMMUNITY_HOST, http: MEMBER_SEARCH_HTTP,
+  screen: () => {
+    const MemberCommunitySearchScreen = require('../screens/community/MemberCommunitySearchScreen').default;
+    return <MemberCommunitySearchScreen />;
+  },
+  beforeTap: (view) => fireEvent.changeText(view.getByTestId('member-search-input'), 'squat'),
+  tap: { testID }, expected,
+});
+ROWS.push(
+  memberSearchRow('MS1', 'member search: space row', `member-search-space-${COHORT_2}`, opens('CommunitySpaceChat', { cohortId: COHORT_2 })),
+  memberSearchRow('MS2', 'member search: person row opens my chat with her, her name on it', `member-search-person-${uuid(12)}`, opens('CommunityDmThread', { recipientId: uuid(12), participantLabel: 'Sam' })),
+  memberSearchRow('MS2c', 'member search: my own coach opens my coach\'s thread with no label', `member-search-person-${COACH_USER}`, opens('CommunityDmThread', { recipientId: COACH_USER })),
+  memberSearchRow('MS3', 'member search: message row', `member-search-message-${uuid(161)}`, spaceChat(COHORT, uuid(161))),
+  memberSearchRow('MS4', 'member search: a reply opens at its own row', `member-search-message-${uuid(162)}`, spaceChat(COHORT, uuid(162))),
+);
+
 const SEARCH_HTTP = (flags: Record<string, boolean>, results: object[]) => ({
   '/community/me': ME('client'),
   '/me/feature-flags': SERVER_FLAGS({ community_search: true, community_classroom: true, community_events: true, ...flags }),
@@ -1428,7 +1473,7 @@ describe('completeness guards', () => {
       'screens/community/CommunityDmListScreen.tsx': ['F8'],
       'screens/community/coach-dm/CoachDmListScreen.tsx': ['F8c'],
       'screens/community/CommunityFindScreen.tsx': ['F9', 'F10', 'F11', 'F12', 'F13a', 'F13b'],
-      'screens/community/CoachCommunitySearchScreen.tsx': ['S1', 'S2', 'S3', 'S4', 'S5'],
+      'screens/community/CoachCommunitySearchScreen.tsx': ['S1', 'S2', 'S3', 'S4', 'S5', 'MS1', 'MS2', 'MS2c', 'MS3', 'MS4'],
       'screens/community/CommunityChallengesScreen.tsx': ['F14'],
       'screens/community/CommunityClassroomScreen.tsx': ['F15'],
       'screens/community/CommunityWearablePromptsScreen.tsx': ['W3'],

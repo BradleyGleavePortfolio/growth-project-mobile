@@ -298,6 +298,16 @@ const REGISTRY: Surface[] = [
     // A message opens its space chat (its Report); a person opens my DM with her, the coach's DM thread (its Report,
     // REPORT_PATHS); MESSAGES only while the space chat is on.
     report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx', 'screens/community/coach-dm/CoachDmThreadScreen.tsx'] } },
+  // MEMBER-SEARCH-V2-M (#203-E145): a member's Search across her community (c10, the coach page's shared body), opened
+  // from her Home's search button.
+  { file: 'screens/community/MemberCommunitySearchScreen.tsx', kind: 'list', what: 'a member\'s community search: spaces, people (names as the server shows her) and message excerpts',
+    how: 'the server (COMMUNITY-SEARCH-BE) leaves out a block either way, a ban, a departure, left spaces and deleted rows; on the phone my block from the block store drops that person\'s row and messages at once with no new read (the shared body\'s useBlockedUsersStore filter at render); results are never saved to the phone (meta.persist false)',
+    proof: { by: 'suite', file: 'screens/community/__tests__/MemberCommunitySearch.test.tsx', titles: [
+      'KT-2: a person I block from another screen leaves PEOPLE and MESSAGES at once, with no new read',
+    ] },
+    // A message opens its space chat (its Report); a space opens its chat, or its page with the space chat off; a person
+    // opens my DM thread with her (its Report, REPORT_PATHS); MESSAGES only while the space chat is on.
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx', 'screens/community/CommunityDmThreadScreen.tsx', 'screens/community/CommunitySpaceScreen.tsx'] } },
   { file: 'components/community/VoiceNotesSection.tsx', kind: 'list', what: 'the voice notes of a space',
     how: 'server read only; removed notes draw "Removed by Coach {name}" from the server\'s removed_by',
     proof: cacheGap('voiceKeys.feedRoot', 'voice-feed', 'the cached voice feed keeps a blocked author\'s notes until the next read') },
