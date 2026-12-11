@@ -40,7 +40,7 @@ export default function MemberCommunitySearchScreen(): React.ReactElement {
   };
   const openPerson = featureFlags.communityDm && dmOn(me.data)
     ? (person: Person) => navigation.navigate('CommunityDmThread',
-      person.id === coachId ? { recipientId: person.id } : { recipientId: person.id, participantLabel: person.name })
+      person.id === coachId ? { recipientId: person.id } : { recipientId: person.id, name: person.name } as never)
     : null;
   return (
     <CommunitySearchBody idPrefix="member-search" keyRoot={KEY_ROOT} openSpace={openSpace} openPerson={openPerson}
