@@ -552,7 +552,7 @@ const REGISTRY: Surface[] = [
   ...([
     ['navigation/CommunityNavigator.tsx', 'the community routes (today, a space, a post, a challenge, search, a voice note)', [
       'screens/community/CommunityTodayScreen.tsx', 'screens/community/CommunitySpaceScreen.tsx', 'screens/community/CommunityThreadScreen.tsx',
-      'screens/community/CommunityChallengeDetailScreen.tsx', 'screens/community/CommunityFindScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx']],
+      'screens/community/CommunityChallengeDetailScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx']],
     ['navigation/CoachCommunityNavigator.tsx', 'the coach community routes (a post, a voice note)', ['screens/community/CoachCommunityPostDetailScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx']],
     ['screens/coach/command-center/CommandCenterScreen.tsx', 'the command center inbox tab (InboxScreen)', ['screens/coach/command-center/InboxScreen.tsx']],
     ['screens/coach/cross-pillar/CrossPillarNavigator.tsx', 'the cross-pillar messages route', ['screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx']],
@@ -2269,7 +2269,7 @@ it('LO-911R4 outside: no case in this file writes a fixture under src/', () => {
 // ─── FIX-911R4 (LO-911R4 B1, class-first): every via row, every part ──────────────────────────────────────────────
 // A via row's parts read as empty only at its file's own root and in the exports the row stops (default and file-named,
 // or the row's exports), and in a local those reach. Any other export of a via file carries its parts' kinds on, so a
-// new screen that draws a gap part through it is named. One case per via row and part (all 9 rows, 15 parts;
+// new screen that draws a gap part through it is named. One case per via row and part (all 9 rows, 14 parts;
 // KT2-940: CoachNavigator's via row went when its two parts were gated; FIX-933R4: ClientLookupScreen's went when
 // useLookupNudge was).
 describe('FIX-911R4: a via row mutes its parts only at its root and in the exports it stops', () => {
@@ -2284,7 +2284,7 @@ describe('FIX-911R4: a via row mutes its parts only at its root and in the expor
     return [s, `import React from 'react';\nimport { FIX911R4Wrap } from './${base}';\nexport default function FIX911R4Card() { return <FIX911R4Wrap />; }\n`] as const;
   };
   it('every via part is imported by a name the cases below draw', () => {
-    expect(cases.length).toBe(15);
+    expect(cases.length).toBe(14);
     expect(cases.filter(([, f, p]) => !localOf(f, p)).map(([k, f, p]) => `${k} ${f} ${p}`)).toEqual([]);
   });
   it.each(cases)('%s via %s: a new export drawing %s, drawn on a new screen, names that screen (the via file stays muted)', (kind, file, part) => {
