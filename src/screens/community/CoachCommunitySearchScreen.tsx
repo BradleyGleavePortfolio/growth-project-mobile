@@ -152,6 +152,7 @@ export function CommunitySearchBody({ idPrefix, keyRoot, openSpace, openPerson, 
     const t = setTimeout(() => setWord(input.trim()), WAIT_MS);
     return () => clearTimeout(t);
   }, [input]);
+  if (unavailable) return <View testID={`${idPrefix}-unavailable`}><Text>Search is not available right now.</Text></View>;
   const search = useInfiniteQuery({
     queryKey: [...keyRoot, workspaceId, word],
     enabled: !unavailable && workspaceId !== null && word.length > 0,
