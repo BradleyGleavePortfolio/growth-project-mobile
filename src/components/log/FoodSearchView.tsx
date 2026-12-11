@@ -77,7 +77,7 @@ export function foodRowFacts(item: SearchResult): { line: string; kcal: string }
   let { calories, protein } = item;
   // FOOD-SEARCH-M: a label serving the server sent shows as its default pick logs it (one serving, labelServing.ts).
   const label = labelServingFacts(item);
-  if (label) ({ portion, calories, protein } = label);
+  if (label) ({ portion, protein } = label);
   if (item.last_quantity && item.last_quantity > 0 && item.last_unit) {
     const last = calcMacros(item, item.last_quantity, item.last_unit);
     portion = formatPortion(item.last_quantity, item.last_unit);
