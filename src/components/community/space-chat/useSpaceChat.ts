@@ -26,6 +26,7 @@ import { isNoAccess, spaceChatApi, type SpaceMessage, type SpaceMessagePage } fr
 import {
   setSpaceOutboxOnline, spaceOutbox, startSpaceOutbox, useSpaceOutbox, type PendingRow, type SpaceReplyTarget,
 } from './spaceChatOutbox';
+import type { SentMention } from './mentions';
 
 export type { PendingRow, PendingState } from './spaceChatOutbox';
 
@@ -98,7 +99,8 @@ export function useSpaceChat(cohortId: string, userId: string | null, isOnline: 
   // refused read closes it.
   const unsure = outbox.filter((r) => r.state === 'failed' && r.reason === 'closed' && r.reply).map((r) => r.localId).join();
   useEffect(() => { if (unsure) void qc.invalidateQueries({ queryKey: key }); }, [unsure, qc, key]);
-  const send = useCallback((body: string, reply?: SpaceReplyTarget) => spaceOutbox.add(cohortId, body, reply), [cohortId]);
+  // COMMUNITY-MENTIONS-M: a text's tags (only with communitySpaceMentions on) ride the outbox with it.
+  const send = useCallback((body: string, reply?: SpaceReplyTarget, mentions?: readonly SentMention[]) => spaceOutbox.add(cohortId, body, reply, mentions), [cohortId]);
 
   const messages: SpaceMessage[] = useMemo(() => {
     const seen = new Set<string>();
