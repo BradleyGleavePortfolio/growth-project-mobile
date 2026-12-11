@@ -327,7 +327,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
   const openPerson = featureFlags.communityDm
     ? (person: Person) => navigation.navigate('CommunityDmThread', { recipientId: person.id, name: person.name })
     : null;
-  return <CommunitySearchBody idPrefix="coach-search" keyRoot={COACH_KEY_ROOT} openSpace={openSpace} openPerson={openPerson} unavailable={false} />;
+  return <CommunitySearchBody idPrefix="member-search" keyRoot={COACH_KEY_ROOT} openSpace={openSpace} openPerson={openPerson} unavailable={false} />;
 }
 
 const s = StyleSheet.create({
