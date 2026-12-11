@@ -36,6 +36,7 @@ import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
 import { isMissedThisWeek, weekStartOf } from '../../../utils/workout/missedDay';
 import { nextAssignment } from '../../../utils/workout/nextAssignment';
+import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import { doneLine, workoutWeek, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { DAY_LABELS } from '../habits/constants';
 import { MissedDayCard } from './MissedDayCard';
@@ -279,11 +280,11 @@ export function TrainDay({ workout: featured, hasAny, state, coachless, coachId,
   return (
     <View style={s.body} testID="train-day">
       <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{when}</Text>
-      <Text accessibilityRole="header" style={[typography.h1, ink]}>{plan.name}</Text>
+      <Text accessibilityRole="header" style={[typography.h1, ink]}>{drawnPlanName(plan.name, 'train')}</Text>
       <View style={s.startWrap}>
         <PrimaryButton
           label={namesLoading ? c.names : resume ? c.resume : c.start} onPress={start} loading={namesLoading} haptic={false}
-          accessibilityHint={`Opens ${plan.name} as a live workout`} testID="train-start"
+          accessibilityHint={`Opens ${drawnPlanName(plan.name, 'train')} as a live workout`} testID="train-start"
         />
       </View>
       {isToday && plan.adjustedOrders.size > 0 ? (
