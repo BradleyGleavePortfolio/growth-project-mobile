@@ -226,7 +226,7 @@ export function CommunitySearchBody({ idPrefix, keyRoot, openSpace, openPerson, 
     const { author } = message;
     const when = whenOf(message.createdAt);
     return (
-      <HapticPressable intent="light" onPress={() => openSpace(message.spaceId, message.spaceName, message.id)}
+      <HapticPressable intent="light" onPress={() => openSpace(message.spaceId, message.spaceName, message.parentMessageId ?? message.id)}
         accessibilityRole="button" testID={`${idPrefix}-message-${message.id}`} style={[s.row, s.top]}
         accessibilityLabel={[author.name, author.isCoach ? 'Coach' : null, message.spaceName, when, message.text].filter(Boolean).join(', ')}>
         <Face name={author.name} coach={author.isCoach} />
