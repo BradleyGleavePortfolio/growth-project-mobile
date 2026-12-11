@@ -469,7 +469,7 @@ const REGISTRY: Surface[] = [
         how: 'reads the people only through useSpaceMembers (the members route: who can read the space now, the server\'s two-way block filter; its own row above), only once "@" opens it; never draws the viewer; kept in memory only; the row stops nothing (exports: []), so every file that draws it is named',
         proof: { by: 'suite', file: 'components/community/space-chat/__tests__/spaceMentionListKT2.test.tsx', titles: [
           'KT-2: the @ list reads only the members route of its space after "@", draws only the people the answer holds and never the viewer, and keeps them in memory only',
-        ] }, exports: [] },
+        ] } },
       { file: 'components/community/space-chat/SpaceChatComposer.tsx', kind: 'list', what: 'the "@" list it draws above the box (SpaceMentionList, the row above)',
         how: 'draws the @ list only with mentionSpace (a space, communitySpaceMentions on), only once "@" opens it; the list reads only useSpaceMembers',
         proof: { by: 'suite', file: 'components/community/space-chat/__tests__/spaceMentionListKT2.test.tsx', titles: [
