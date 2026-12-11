@@ -1,0 +1,3 @@
+src/components/community/space-chat/
+src/__tests__/rowRoutes.test.tsx
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
