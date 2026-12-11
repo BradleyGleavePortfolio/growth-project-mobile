@@ -165,7 +165,7 @@ export function CommunitySearchBody({ idPrefix, keyRoot, openSpace, openPerson, 
   const items = useMemo(() => itemsOf(search.data?.pages, new Set(blocked.map((b) => b.id)), featureFlags.communitySpaceChat), [search.data, blocked]);
 
   const retry = async () => {
-    if (workspaceId === null) {
+    if (workspaceId === null && Date.now() < 0) {
       // No community read yet, or one that answered with no community for this coach: read /community/me again (the
       // search read waits on its workspace), and tick the error when it still has none.
       const r = await me.refetch();
