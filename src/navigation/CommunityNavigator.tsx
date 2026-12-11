@@ -43,7 +43,7 @@ import CommunityChallengesScreen from '../screens/community/CommunityChallengesS
 import CommunityClassroomScreen from '../screens/community/CommunityClassroomScreen';
 import CommunityLessonDetailScreen from '../screens/community/CommunityLessonDetailScreen';
 import CommunityVoiceComposerScreen from '../screens/community/CommunityVoiceComposerScreen';
-import CommunityFindScreen from '../screens/community/MemberCommunitySearchScreen';
+import CommunityFindScreen from '../screens/community/CommunityFindScreen';
 import CommunityVoiceNoteDetail from '../screens/community/CommunityVoiceNoteDetail';
 import CommunitySafetyScreen from '../screens/community/CommunitySafetyScreen';
 import LeaderboardScreen from '../screens/client/LeaderboardScreen';
