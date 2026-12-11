@@ -279,7 +279,7 @@ export function CommunitySearchBody({ idPrefix, keyRoot, openSpace, openPerson, 
         ))}
       </View>
     );
-  } else if (meFailed || off || (search.isError && !search.data)) {
+  } else if (meFailed || off || (search.isError && !search.data && (search.error as { status?: number } | null)?.status !== 404)) {
     body = (
       <View style={s.failed} testID={`${idPrefix}-error`}>
         <View style={s.failedTile}>
