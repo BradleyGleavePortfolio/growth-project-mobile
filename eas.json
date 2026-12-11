@@ -45,7 +45,7 @@
       "environment": "production",
       "prebuildCommand": "prebuild --no-install",
       "env": {
-        "EXPO_PUBLIC_FF_FOOD_PLAN_CHECKLIST": "true",
+        "EXPO_PUBLIC_FF_FOOD_PLAN_CHECKLIST": "false",
         "EXPO_PUBLIC_FF_TEAM_MODE": "false",
         "TGP_ANDROID_HEALTH_CONNECT": "1",
         "EXPO_PUBLIC_USE_MOCK_COMMAND_CENTER": "false",
