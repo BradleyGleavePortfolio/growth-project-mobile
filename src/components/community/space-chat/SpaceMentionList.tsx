@@ -43,7 +43,7 @@ export default function SpaceMentionList({ cohortId, spaceName, query, viewerId,
   const people = useMemo(() => {
     const seen = new Set<string>();
     const all = (q.data?.pages ?? []).flatMap((pg) => pg.members)
-      .filter((m) => m.user_id !== viewerId && (seen.has(m.user_id) ? false : (seen.add(m.user_id), true)));
+      .filter((m) => (seen.has(m.user_id) ? false : (seen.add(m.user_id), true)));
     return [...all.filter((m) => m.role === 'coach'), ...all.filter((m) => m.role !== 'coach')];
   }, [q.data, viewerId]);
   const shown = useMemo(() => people.filter((m) => matchIn(m.display_name, query)), [people, query]);
