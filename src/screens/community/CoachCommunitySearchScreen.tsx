@@ -120,7 +120,7 @@ function itemsOf(pages: CommunityGroupSearch[] | undefined, blocked: ReadonlySet
   const people = pages[0].people.filter((p) => !blocked.has(p.id));
   const seen = new Set<string>();
   const messages = (chat ? pages : []).flatMap((p) => p.messages).filter((m) => {
-    if (blocked.has(m.author.id) || seen.has(m.id)) return false;
+    if (blocked.has(m.author.id)) return false;
     seen.add(m.id);
     return true;
   });
