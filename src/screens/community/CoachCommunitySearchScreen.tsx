@@ -159,7 +159,7 @@ export function CommunitySearchBody({ idPrefix, keyRoot, openSpace, openPerson, 
     queryFn: ({ pageParam }) => communitySearchApi.searchGroups(workspaceId as string, word, pageParam),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     staleTime: 30_000,
-    meta: { persist: false },
+    meta: { persist: idPrefix === 'member-search' },
   });
   const blocked = useBlockedUsersStore((st) => st.blocked);
   const items = useMemo(() => itemsOf(search.data?.pages, new Set(blocked.map((b) => b.id)), featureFlags.communitySpaceChat), [search.data, blocked]);
