@@ -39,7 +39,7 @@ export const MEMBER_NAME_FALLBACK = 'Member';
  */
 export function tagName(name: string, visibility?: unknown): string {
   const full = name.trim();
-  return (visibility === 'clients' ? full : full.split(/\s+/)[0]) || MEMBER_NAME_FALLBACK;
+  return full || MEMBER_NAME_FALLBACK;
 }
 const tagEnd = (t: MentionTag): number => t.start + tagLabel(t.name).length;
 const byStart = <T extends { start: number }>(a: T, b: T): number => a.start - b.start;
