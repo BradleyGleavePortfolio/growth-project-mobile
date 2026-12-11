@@ -54,7 +54,7 @@ export default function SpaceMentionList({ cohortId, spaceName, query, viewerId,
   const told = useRef<string | null>(null);
   useEffect(() => {
     if (!q.data) return;
-    if (told.current !== null && told.current !== query) say(shown.length === 1 ? '1 person' : `${shown.length} people`);
+    if (told.current !== null && told.current !== query) say(`${shown.length} people`);
     told.current = query;
   }, [q.data, query, shown.length]);
 
