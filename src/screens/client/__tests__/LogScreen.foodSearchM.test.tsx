@@ -1,8 +1,9 @@
 // FOOD-SEARCH-M (#ALM-E94): the real Log screen, its add sheet and its portion sheet, with the food search answered
 // by a mocked server. "Today's shape" is the answer of backend e7bc67f1 (food.service.ts:12-21, :645-652): results,
 // suggestions [], did_you_mean false, the query echoed, no correction field. A label row is FOOD-SEARCH-FIX-BE's shape
-// (an off_ row with its label serving in serving_description and serving_size_grams, per-100 g numbers kept).
-// corrected_query is this PR's stand-in for the server's typo field until FOOD-SEARCH-FIX-BE's CONTRACT names it.
+// (CONTRACT 7606948390 on growth-project-backend#1292: an Open Food Facts row with its label serving in
+// serving_description and serving_size_grams, per-100 g numbers kept, and label_serving: true).
+// corrected_query is the server's typo field (the same CONTRACT names it).
 // Every case runs on the classic Food log (switch off, main's default) and on the Style C day (switch on).
 // Cases: c2 W2, c5 W5, c6 W6 (red at base); c11, c12 U4, c13 U5 and U6 (green at base). Names and codes are made up.
 import React from 'react';
@@ -63,11 +64,13 @@ const NOT_FOUND = 'Not found? Quick add it';
 type Raw = Record<string, unknown> & { id: string; name: string; calories: number };
 const per100 = { brand_or_restaurant: 'Fairlife', calories: 44, protein_g: 8.8, carbs_g: 1.8, fat_g: 1.3, nutrient_basis: 'PER_100G' };
 const bottle: Raw = { ...per100, id: 'off_0000000034001', name: 'Protein shake, chocolate', serving_description: '1 bottle (340 ml)',
-  serving_size_grams: 340, supports_volume_units: true, cup_grams: 240 };
+  serving_size_grams: 340, supports_volume_units: true, cup_grams: 240, label_serving: true };
 const bar: Raw = { id: 'off_0000000060002', name: 'Peanut protein bar', brand_or_restaurant: 'Madeup Mills', calories: 410,
-  protein_g: 9, carbs_g: 40, fat_g: 16, serving_description: '1 bar (60 g)', serving_size_grams: 60, nutrient_basis: 'PER_100G' };
+  protein_g: 9, carbs_g: 40, fat_g: 16, serving_description: '1 bar (60 g)', serving_size_grams: 60, nutrient_basis: 'PER_100G',
+  label_serving: true };
 const can: Raw = { id: 'off_0000000033003', name: 'Sparkling orange', brand_or_restaurant: 'Madeup Fizz', calories: 19,
-  protein_g: 0.1, carbs_g: 4.6, fat_g: 0, serving_description: '1 can (330 ml)', serving_size_grams: 330, nutrient_basis: 'PER_100G' };
+  protein_g: 0.1, carbs_g: 4.6, fat_g: 0, serving_description: '1 can (330 ml)', serving_size_grams: 330, nutrient_basis: 'PER_100G',
+  label_serving: true };
 const usda: Raw = { ...per100, id: 'usda_9900001', name: 'Protein shake, vanilla', serving_description: '1 bottle', serving_size_grams: 340 };
 /** The server at e7bc67f1's answer shape for these rows (food.service.ts:645-652); no parsed portion. */
 const today = (query: string, results: Raw[], extra: Record<string, unknown> = {}) =>

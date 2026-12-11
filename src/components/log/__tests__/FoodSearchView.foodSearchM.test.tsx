@@ -1,10 +1,12 @@
 // FOOD-SEARCH-M (#ALM-E94, the phone half of #ALM-D90 op 1): the add sheet's search list, rendered.
 // Rows are built by the phone's own mapper (mapFoodItem) from server rows. "Today's shape" is the server at backend
 // e7bc67f1 (food.service.ts:848-905 USDA, :955-985 Open Food Facts): every Open Food Facts row is '100g' and 100, and
-// a USDA row already carries its package serving ("1 bottle", 340). A label row (FOOD-SEARCH-FIX-BE's shape, the
-// operator's FOOD ROW CONTRACT: per-100 g numbers kept, the label serving in serving_description and
-// serving_size_grams) is an off_ row with its label serving. Names, codes and numbers are made up.
-// Cases: c1 W1, c3 W4, c4 W3, c7 W7 (red at base); c8 U1, c9 U2, c10 U3, c14 (green at base).
+// a USDA row already carries its package serving ("1 bottle", 340). A label row (FOOD-SEARCH-FIX-BE's shape, CONTRACT
+// 7606948390 on growth-project-backend#1292, the operator's FOOD ROW CONTRACT: per-100 g numbers kept, the label serving
+// in serving_description and serving_size_grams) is an Open Food Facts row the server marks label_serving: true.
+// Names, codes and numbers are made up.
+// Cases: c1 W1, c3 W4, c4 W3, c7 W7 (red at base); c8 U1, c9 U2, c10 U3, c14 (green at base); c15 (FOOD-SEARCH-M-R:
+// label words with no mark read as today).
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import FoodSearchView from '../FoodSearchView';
@@ -20,16 +22,20 @@ const CREDIT = 'Contains information from Open Food Facts, made available under 
 // The same shake three ways: per 100 g it is 44 kcal and 8.8 g protein; one 340 ml bottle is 150 kcal and 29.9 g.
 const shake = { name: 'Protein shake, chocolate', brand_or_restaurant: 'Fairlife', calories: 44, protein_g: 8.8, carbs_g: 1.8,
   fat_g: 1.3, nutrient_basis: 'PER_100G' as const };
-const labelRaw: RawFoodItem = { ...shake, id: 'off_0000000034001', serving_description: '1 bottle (340 ml)', serving_size_grams: 340 };
+// The label words and grams with no mark: the server marks no USDA, catalog or stored row, nor one that failed its check.
+const unmarkedRaw: RawFoodItem = { ...shake, id: 'off_0000000034001', serving_description: '1 bottle (340 ml)', serving_size_grams: 340 };
+// The server's label row: the same fields and its mark (cast: the mark is typed by the fix, FOOD-SEARCH-M-R).
+const marked = (raw: RawFoodItem) => ({ ...raw, label_serving: true }) as RawFoodItem;
+const labelRaw = marked(unmarkedRaw);
 const usdaRaw: RawFoodItem = { ...shake, id: 'usda_9900001', serving_description: '1 bottle', serving_size_grams: 340 };
 const offRaw: RawFoodItem = { id: 'off_0000000012345', name: 'Oat crunch bar', brand_or_restaurant: 'Madeup Mills', calories: 410,
   protein_g: 9, carbs_g: 62, fat_g: 14, serving_description: '100g', serving_size_grams: 100, nutrient_basis: 'PER_100G' };
 const catalogRaw: RawFoodItem = { id: '6f1c2a90-0000-4000-8000-00000000b4a1', name: 'Banana', calories: 89, protein_g: 1.1,
   carbs_g: 23, fat_g: 0.3, serving_description: '1 medium (118 g)', serving_size_grams: 118, nutrient_basis: 'PER_100G' };
-const barRaw: RawFoodItem = { id: 'off_0000000060002', name: 'Peanut protein bar', brand_or_restaurant: 'Madeup Mills', calories: 410,
-  protein_g: 9, carbs_g: 40, fat_g: 16, serving_description: '1 bar (60 g)', serving_size_grams: 60, nutrient_basis: 'PER_100G' };
-const canRaw: RawFoodItem = { id: 'off_0000000033003', name: 'Sparkling orange', brand_or_restaurant: 'Madeup Fizz', calories: 19,
-  protein_g: 0.1, carbs_g: 4.6, fat_g: 0, serving_description: '1 can (330 ml)', serving_size_grams: 330, nutrient_basis: 'PER_100G' };
+const barRaw = marked({ id: 'off_0000000060002', name: 'Peanut protein bar', brand_or_restaurant: 'Madeup Mills', calories: 410,
+  protein_g: 9, carbs_g: 40, fat_g: 16, serving_description: '1 bar (60 g)', serving_size_grams: 60, nutrient_basis: 'PER_100G' });
+const canRaw = marked({ id: 'off_0000000033003', name: 'Sparkling orange', brand_or_restaurant: 'Madeup Fizz', calories: 19,
+  protein_g: 0.1, carbs_g: 4.6, fat_g: 0, serving_description: '1 can (330 ml)', serving_size_grams: 330, nutrient_basis: 'PER_100G' });
 
 const label = mapFoodItem(labelRaw);
 const LABEL_LINE = 'Fairlife, 1 bottle (340 ml), 30 g protein';
@@ -151,6 +157,22 @@ describe('c8 U1: rows as the server at e7bc67f1 sends them read as at base', () 
     const row = screen.getByLabelText(`${name}, ${line}, ${kcal} kcal`);
     expect(within(row).getByText(line)).toBeTruthy();
     expect(within(row).getByText(kcal)).toBeTruthy();
+  });
+});
+
+describe('c15: an Open Food Facts row with label words and no mark reads as today, in every list a row shows in', () => {
+  const unmarked = mapFoodItem(unmarkedRaw);
+  it.each<[string, Partial<React.ComponentProps<typeof FoodSearchView>>]>([
+    ['search results', { searchQuery: 'fairlife', searchResults: [unmarked] }],
+    ['Did you mean', { searchQuery: 'fairlfe', didYouMean: [unmarked] }],
+    ['Recent', { recentTab: 'recent', recentFoods: [unmarked] }],
+    ['Frequent', { recentTab: 'frequent', frequentFoods: [unmarked] }],
+  ])('%s: "Fairlife, 100 g, 9 g protein" and 44, never the label words', async (_place, over) => {
+    await view(over);
+    const row = screen.getByLabelText('Protein shake, chocolate, Fairlife, 100 g, 9 g protein, 44 kcal');
+    expect(within(row).getByText('Fairlife, 100 g, 9 g protein')).toBeTruthy();
+    expect(within(row).getByText('44')).toBeTruthy();
+    expect(screen.queryByText(/1 bottle/)).toBeNull();
   });
 });
 
