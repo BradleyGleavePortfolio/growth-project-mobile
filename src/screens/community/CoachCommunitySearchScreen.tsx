@@ -316,7 +316,7 @@ export function CommunitySearchBody({ idPrefix, keyRoot, openSpace, openPerson, 
   );
 }
 
-const COACH_KEY_ROOT = ['community', 'coachSearch'] as const;
+const COACH_KEY_ROOT = ['community', 'search'] as const;
 
 export default function CoachCommunitySearchScreen(): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
