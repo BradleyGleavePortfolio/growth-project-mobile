@@ -106,7 +106,7 @@ export default function SpaceMentionList({ cohortId, spaceName, query, viewerId,
 function Row({ person, query, onPick }: { person: SpaceMember; query: string; onPick: (p: SpaceMember) => void }): React.ReactElement {
   const coach = person.role === 'coach';
   const tile = coach ? { bg: fp.deep, fg: fp.gold, edge: undefined } : tileFor(person.user_id);
-  const name = person.display_name;
+  const name = person.display_name.trim().split(/\s+/)[0];
   const hit = matchIn(name, query);
   return (
     <TouchableOpacity
