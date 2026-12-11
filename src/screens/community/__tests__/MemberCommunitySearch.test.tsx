@@ -10,7 +10,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef, type NavigationContainerRefWithCurrent, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -190,11 +190,13 @@ const searchCalls = () => mockGet.mock.calls.filter(([url]) => url === SEARCH_UR
 const meReads = () => mockGet.mock.calls.filter(([url]) => url === '/community/me').length;
 
 const Root = createNativeStackNavigator();
-const ref = createNavigationContainerRef<ParamListBase>();
+// A fresh container ref per mount: a case that draws the stack twice never reads the first container.
+let ref: NavigationContainerRefWithCurrent<ParamListBase> = createNavigationContainerRef<ParamListBase>();
 let qc: QueryClient;
 const Probe = ({ label }: { label: string }) => <Text>{label}</Text>;
 async function mount() {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: Infinity } } });
+  ref = createNavigationContainerRef<ParamListBase>();
   const view = await render(
     <QueryClientProvider client={qc}>
       <NavigationContainer ref={ref}>
@@ -397,7 +399,7 @@ const M3: Array<[string, () => Promise<void>]> = [
     expect(view.queryAllByTestId(/^member-search-message-/)).toHaveLength(0);
     await act(async () => { fireEvent.press(view.getByTestId(`member-search-space-${uuid(21)}`)); });
     expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CommunitySpace', params: { space: 'cohort', cohortId: uuid(21) } }));
-    view.unmount();
+    await view.unmount();
     mockFlags.communitySpaceChat = true;
     // DMs off by either switch: the row is drawn, never a button, and nothing opens.
     for (const off of ['app', 'server'] as const) {
@@ -411,7 +413,7 @@ const M3: Array<[string, () => Promise<void>]> = [
       expect(view.getByTestId(`member-search-person-${AVERY}`).props.accessibilityLabel).toBe('Avery, Everyone');
       await act(async () => { fireEvent.press(view.getByTestId(`member-search-person-${AVERY}`)); });
       expect(ref.getCurrentRoute()?.name).toBe('CommunityFind');
-      view.unmount();
+      await view.unmount();
       mockFlags.communityDm = true;
     }
   }],
@@ -496,10 +498,11 @@ describe('M4: loading, nothing found, failed', () => {
     await act(async () => { fireEvent.press(view.getByTestId('member-search-retry')); });
     await waitFor(() => expect(view.getByText('Food questions')).toBeTruthy());
     expect(meReads()).toBeGreaterThan(before);
-    view.unmount();
+    await view.unmount();
     // It answers with no community: the same failed words and no search read; still off on the next read: the error
     // tick; on once more: Try again reads /community/me, then searches.
     let off = true;
+    mockGet.mockClear();
     serve(base({ '/community/me': () => (off ? ME_OFF : ME), [SEARCH_URL]: RESULT }));
     view = await mount();
     await openRoute(view, 'kale');
