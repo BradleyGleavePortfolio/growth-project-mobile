@@ -150,7 +150,7 @@
         "EXPO_PUBLIC_FF_MWB_PROGRAMS": "true",
         "EXPO_PUBLIC_FF_MWB_AUTOSAVE": "true",
         "EXPO_PUBLIC_FF_CONSULTATION_ONBOARDING": "true",
-        "EXPO_PUBLIC_FF_COMMUNITY_DM": "false",
+        "EXPO_PUBLIC_FF_COMMUNITY_DM": "true",
         "EXPO_PUBLIC_FF_ROMAN_CHAT": "true",
         "EXPO_PUBLIC_FF_IOS_US_CREDIT_PACK_LINK": "true"
       }
