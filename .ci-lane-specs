@@ -1,0 +1,5 @@
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/components/community/space-chat/__tests__
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts
