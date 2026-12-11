@@ -1,0 +1,7 @@
+src/components/log/__tests__
+src/utils/log/__tests__
+src/screens/client/__tests__/LogScreen
+src/hooks/__tests__/useFoodBrowse.test.ts
+src/hooks/__tests__/useFoodBrowse.speed.test.ts
+src/hooks/__tests__/useFoodBrowse.keptCopy.offm.test.ts
+src/services/__tests__/sentryPrivacy.test.ts
