@@ -138,7 +138,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     keepTags(r.tags);
     setCursor({ text: r.text, at: r.cursor });
     setForced({ start: r.cursor, end: r.cursor });
-    say(`${name}, mentioned`);
+    say(`${person.display_name}, mentioned`);
     field.current?.focus();
   };
   const send = () => {
