@@ -26,7 +26,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
   const { semanticColors: sc } = useTheme();
   const spoken = [label, [view.value, view.small].filter(Boolean).join(' '), view.sub.replace(/\n/g, ', ')].filter(Boolean).join(', ');
   return (
-    <View style={[styles.tile, { backgroundColor: sc.bgSurface, borderColor: sc.accent }]}>
+    <View style={[styles.tile, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
       <Pressable
         testID={testID}
         onPress={() => {
