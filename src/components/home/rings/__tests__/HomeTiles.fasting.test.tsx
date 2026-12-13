@@ -5,15 +5,12 @@
  *   F1-F8 = W1-W8; F9 a fast across midnight; F10 the same across a zone change; F11 the minute clock (W2);
  *   O1 the order; N1 the tap; R1 pull and open refetch; X1 no write; U1 the six other tiles as at base;
  *   C1 class-first: every row shape reads the target as the Fasting screen does (FastingScreen.tsx:92, :107).
- * FIX-1079-1 (#203-E152, OPERATOR RULING OR-1211-1): S1-S5 the Start fast button (W1 only), B1-B2 the green tile border.
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render, userEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import HomeTiles from '../HomeTiles';
 import FastingScreen from '../../../../screens/client/FastingScreen';
-import { layout, lightTokens, radius } from '../../../../theme/tokens';
-import { HapticService } from '../../../../ui/haptics/haptics.service';
 
 const mockState = {
   loadError: null as string | null,
@@ -107,13 +104,13 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-it('F1 W1: no fast ever reads "Fasting" alone, with no sub and no bar; "Start fast" is the button\'s, not the tile\'s', async () => {
+it('F1 W1: no fast ever reads "Start fast" as a prompt, with no sub and no bar', async () => {
   mockFasting.getHistory.mockReturnValue(answer([]));
   const v = await renderTiles();
-  expect(spoken(v)).toBe('Fasting');
+  expect(spoken(v)).toBe('Fasting, Start fast');
   expect(barWidth(v)).toBeNull();
-  // FIX-1079-1: the words moved from the tile's value to its Start fast button (S1), which sits beside the tile's own button.
-  expect(within(v.getByTestId('home-tile-fasting')).queryByText('Start fast')).toBeNull();
+  // The prompt face (HomeTile's prompt style, as Steps' "Connect"), not the serif number.
+  expect(StyleSheet.flatten(within(v.getByTestId('home-tile-fasting')).getByText('Start fast').props.style).fontSize).toBe(15);
 });
 
 it('F2 W2: fasting 14 h 50 m of 16 h reads the time, "of 16 h", a 93% bar and the time left', async () => {
@@ -235,7 +232,7 @@ it('R1: each open of Home and each pull reads the fasts again', async () => {
   mockFasting.getHistory.mockReturnValueOnce(answer([]));
   const v = await renderTiles();
   expect(mockFasting.getHistory).toHaveBeenCalledTimes(1);
-  expect(spoken(v)).toBe('Fasting');
+  expect(spoken(v)).toBe('Fasting, Start fast');
   // A fast started on the Fasting screen shows on the next open of Home.
   mockFasting.getHistory.mockReturnValue(answer([older, running(14 * H + 50 * MIN)]));
   await act(async () => mockOpen.refresh?.('focus'));
@@ -289,106 +286,4 @@ it.each<[string, number, Partial<Row>]>([
   const s = await render(<FastingScreen />);
   await settle();
   expect(within(s.getByTestId('fasting-timer')).getByText(`of ${hours} h`)).toBeTruthy();
-});
-
-// FIX-1079-1 (#203-E152, OR-1211-1 R1): with no fast (W1) the tile's accessory is a green "Start fast" button. It sits
-// beside the tile's own button (HomeTile.tsx: the accessory is outside its Pressable), so it is found by role and name
-// on the whole tree. It opens the Fasting screen, as the tile does; the fast is started there (no write from Home).
-const startButtons = (v: View) => v.queryAllByRole('button', { name: 'Start a fast' });
-async function pressStart(v: View) {
-  // userEvent presses as a finger does: a button with no press handler of its own does nothing (fireEvent would hand
-  // the press up to the tile's onPress).
-  await userEvent.setup().press(v.getByRole('button', { name: 'Start a fast' }));
-  await settle();
-}
-
-it('S1 W1: one "Start a fast" button, labelled "Start fast", a filled green pill at least 44 pt tall, outside the tile\'s own button', async () => {
-  mockFasting.getHistory.mockReturnValue(answer([]));
-  const v = await renderTiles();
-  expect(startButtons(v)).toHaveLength(1);
-  const pill = v.getByRole('button', { name: 'Start a fast' });
-  expect(pill.props.testID).toBe('home-tile-fasting-start');
-  const label = within(pill).getByText('Start fast');
-  const look = StyleSheet.flatten(pill.props.style);
-  expect([look.backgroundColor, look.minHeight >= layout.touchMin, StyleSheet.flatten(label.props.style).color])
-    .toEqual([lightTokens.accent, true, lightTokens.textOnAccent]);
-  expect(within(v.getByTestId('home-tile-fasting')).queryByRole('button', { name: 'Start a fast' })).toBeNull();
-});
-
-it('S2 W1: a press opens the Fasting screen in the More stack, once', async () => {
-  mockFasting.getHistory.mockReturnValue(answer([]));
-  const v = await renderTiles();
-  await pressStart(v);
-  expect(mockNavigate.mock.calls).toEqual([['MoreTab', { screen: 'Fast', initial: false }]]);
-});
-
-it('S3 W1: a press gives one selection haptic, and no other', async () => {
-  mockFasting.getHistory.mockReturnValue(answer([]));
-  const v = await renderTiles();
-  await pressStart(v);
-  expect([jest.mocked(HapticService.selection).mock.calls.length, jest.mocked(HapticService.success).mock.calls.length,
-    jest.mocked(HapticService.error).mock.calls.length]).toEqual([1, 0, 0]);
-});
-
-it('S4 W1: a press writes no fast and reads nothing more (the fast is started on the Fasting screen)', async () => {
-  mockFasting.getHistory.mockReturnValue(answer([]));
-  const v = await renderTiles();
-  await pressStart(v);
-  await act(async () => { jest.advanceTimersByTime(5 * MIN); });
-  expect([mockFasting.start, mockFasting.end, mockFasting.deleteFast].map((f) => f.mock.calls.length)).toEqual([0, 0, 0]);
-  expect(mockFasting.getHistory).toHaveBeenCalledTimes(1);
-});
-
-const twoEnded = (end: number, protocol: string | null) => answer([older, ended('w', end - (16 * H + 5 * MIN), end, protocol)]);
-it.each<[string, () => void]>([
-  ['W2 fasting', () => mockFasting.getHistory.mockReturnValue(answer([older, running(14 * H + 50 * MIN)]))],
-  ['W3 target reached', () => mockFasting.getHistory.mockReturnValue(answer([older, running(16 * H + 20 * MIN)]))],
-  ['W4 last fast, window open', () => mockFasting.getHistory.mockReturnValue(twoEnded(new Date(2026, 11, 10, 15, 40).getTime(), '16:8'))],
-  ['W5 last fast, no window', () => mockFasting.getHistory.mockReturnValue(twoEnded(NOW - H, null))],
-  ['W6 the read pending', () => mockFasting.getHistory.mockReturnValue(new Promise(() => undefined))],
-  ['W7 the read failed', () => mockFasting.getHistory.mockRejectedValue(new Error('Request failed with status code 500'))],
-  ['W7 offline, never read', () => {
-    netinfo.__setState({ isConnected: false, isInternetReachable: false });
-    mockFasting.getHistory.mockRejectedValue(new Error('Cannot reach server. Please check your connection and try again.'));
-  }],
-  ['W7 no fastingApi', () => { mockNoFastingApi = true; }],
-])('S5 %s: no Start fast button (W1 only)', async (_name, arrange) => {
-  arrange();
-  const v = await renderTiles();
-  expect([startButtons(v).length, v.queryByTestId('home-tile-fasting-start')]).toEqual([0, null]);
-});
-
-it('S5 W8: a failed refresh after a read keeps the running fast and shows no Start fast button', async () => {
-  mockFasting.getHistory.mockReturnValueOnce(answer([older, running(14 * H + 50 * MIN)]));
-  const v = await renderTiles();
-  mockFasting.getHistory.mockRejectedValueOnce(new Error('Request failed with status code 503'));
-  await act(async () => mockOpen.refresh?.('focus'));
-  await settle();
-  expect(spoken(v)).toBe('Fasting, 14 h 50 m of 16 h, 1 h 10 m left');
-  expect([startButtons(v).length, v.queryByTestId('home-tile-fasting-start')]).toEqual([0, null]);
-});
-
-// FIX-1079-1 (#203-E152, OR-1211-1 R2): every Home tile's border is the theme's green (sc.accent) at 1 pt, on the tile's
-// outer View (HomeTile.tsx), the first host View above each tile's button; radius and minimum height stay.
-const TILES = ['protein', 'water', 'weight', 'fasting', 'habits', 'steps', 'checkin'];
-const outerView = (v: View, id: string) => {
-  let node = v.getByTestId(`home-tile-${id}`).parent;
-  while (node && node.type !== 'View') node = node.parent;
-  return StyleSheet.flatten(node?.props.style) ?? {};
-};
-it.each<[string, () => void]>([
-  ['W1', () => mockFasting.getHistory.mockReturnValue(answer([]))],
-  ['W2', () => mockFasting.getHistory.mockReturnValue(answer([older, running(14 * H + 50 * MIN)]))],
-])('B1 (%s): each of the seven tiles has a 1 pt border in the theme green, radius 16 and its minimum height', async (_name, arrange) => {
-  arrange();
-  const v = await renderTiles();
-  const each = (id: string) => { const s = outerView(v, id); return [id, s.borderWidth, s.borderColor, s.borderRadius, s.minHeight]; };
-  expect(TILES.map(each)).toEqual(TILES.map((id) => [id, 1, lightTokens.accent, radius.card, 118]));
-});
-
-it('B2: the Water tile\'s "+ 8 oz" chip keeps its neutral border and surface', async () => {
-  mockFasting.getHistory.mockReturnValue(answer([]));
-  const v = await renderTiles();
-  const chip = StyleSheet.flatten(v.getByTestId('home-tile-water-add').props.style);
-  expect([chip.borderColor, chip.backgroundColor, chip.borderWidth]).toEqual([lightTokens.border, lightTokens.bgSurface, 1]);
 });
