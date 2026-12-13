@@ -146,7 +146,7 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
     // OR-1211-1 R1: with no fast (W1 only) a filled "Start fast" pill, built like the water chip, opens Fast; no write.
     <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt}
       onPress={() => navigation.navigate('MoreTab', { screen: 'Fast', initial: false })}
-      accessory={fasting.prompt ? (
+      accessory={true ? (
         <Pressable testID="home-tile-fasting-start"
           onPress={() => { void HapticService.selection(); navigation.navigate('MoreTab', { screen: 'Fast', initial: false }); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"
