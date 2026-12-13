@@ -57,7 +57,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, minWidth: 0, minHeight: 118, borderRadius: radius.card, borderWidth: 1, overflow: 'hidden' },
+  tile: { flex: 1, minWidth: 0, minHeight: 118, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   main: { flexGrow: 1, padding: 14 },
   mainWithAccessory: { paddingBottom: 8 },
   value: { ...typography.h2, fontSize: 26, lineHeight: 33, letterSpacing: 0.3, marginTop: 8 },
