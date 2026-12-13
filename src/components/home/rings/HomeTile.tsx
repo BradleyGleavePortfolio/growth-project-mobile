@@ -26,7 +26,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
   const { semanticColors: sc } = useTheme();
   const spoken = [label, [view.value, view.small].filter(Boolean).join(' '), view.sub.replace(/\n/g, ', ')].filter(Boolean).join(', ');
   return (
-    <View style={[styles.tile, { backgroundColor: sc.bgSurface, borderColor: sc.accent }]}>
+    <View style={[styles.tile, { backgroundColor: sc.bgSurface }]}>
       <Pressable
         testID={testID}
         onPress={() => {
@@ -35,7 +35,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
         }}
         accessibilityRole="button"
         accessibilityLabel={spoken}
-        style={({ pressed }) => [styles.main, accessory ? styles.mainWithAccessory : null, { opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [styles.main, accessory ? styles.mainWithAccessory : null, { borderWidth: 1, borderColor: sc.accent, opacity: pressed ? 0.7 : 1 }]}
       >
         <Text style={[typography.eyebrow, { color: sc.textMuted }]} numberOfLines={1}>{label}</Text>
         <Text style={[prompt ? styles.prompt : styles.value, { color: prompt ? sc.accentText : sc.textPrimary }]}
@@ -57,7 +57,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, minWidth: 0, minHeight: 118, borderRadius: radius.card, borderWidth: 1, overflow: 'hidden' },
+  tile: { flex: 1, minWidth: 0, minHeight: 118, borderRadius: radius.card, overflow: 'hidden' },
   main: { flexGrow: 1, padding: 14 },
   mainWithAccessory: { paddingBottom: 8 },
   value: { ...typography.h2, fontSize: 26, lineHeight: 33, letterSpacing: 0.3, marginTop: 8 },
