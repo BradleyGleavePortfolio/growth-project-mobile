@@ -148,7 +148,7 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
       onPress={() => navigation.navigate('MoreTab', { screen: 'Fast', initial: false })}
       accessory={fasting.prompt ? (
         <Pressable testID="home-tile-fasting-start"
-          onPress={() => { void HapticService.selection(); navigation.navigate('MoreTab', { screen: 'Fast', initial: false }); }}
+          onPress={() => { void HapticService.selection(); navigation.navigate('MoreTab', { screen: 'Progress', initial: false }); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"
           style={({ pressed }) => [styles.chip, { borderColor: sc.accent, backgroundColor: sc.accent, opacity: pressed ? 0.7 : 1 }]}>
           <Ionicons name="play" size={16} color={sc.textOnAccent} />
