@@ -1775,7 +1775,6 @@ export default function CoachWorkoutBuilderScreen() {
           {WORKOUT_TYPES.map((t) => (
             <HapticPressable
               key={t}
-              containerStyle={styles.typeCell}
               accessibilityRole="button"
               accessibilityState={{ disabled: editorLocked, selected: type === t }}
               disabled={editorLocked}
@@ -1785,6 +1784,7 @@ export default function CoachWorkoutBuilderScreen() {
               }}
               style={[
                 styles.typeChip,
+                styles.typeCell,
                 { borderColor: type === t ? sc.accentText : sc.border },
                 type === t && styles.typeSelected,
               ]}
