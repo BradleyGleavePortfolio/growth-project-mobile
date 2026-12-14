@@ -1795,7 +1795,7 @@ export default function CoachWorkoutBuilderScreen() {
                   { color: type === t ? sc.accentText : sc.textPrimary },
                 ]}
               >
-                {typeWord(t)}
+                {t}
               </Text>
             </HapticPressable>
           ))}
