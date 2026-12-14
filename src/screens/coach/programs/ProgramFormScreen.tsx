@@ -305,7 +305,7 @@ function ProgramForm({
               <Chip
                 key={g}
                 label={g}
-                selected={goal.trim() === g}
+                selected={false}
                 onPress={() => {
                   if (!locked) setGoal(g);
                 }}
