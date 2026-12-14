@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+coachSetup.test.tsx
+coachSetupRound2.test.tsx
+CoachWizardEdges132.test.tsx
+coachDay1Hunt05.test.tsx
