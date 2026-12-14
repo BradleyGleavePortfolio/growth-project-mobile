@@ -265,6 +265,7 @@ export default function CoachCodesScreen({
                     <>
                       <Action styles={styles} label="Share" onPress={() => shareText(c)} id={`share-${c.code}`} />
                       <Action styles={styles} label="QR" onPress={() => setQrFor(c)} id={`qr-${c.code}`} />
+                      <Action styles={styles} label="Rotate" onPress={() => setRotating(c)} id={`rotate-${c.code}`} disabled={busyId !== null} />
                     </>
                   ) : null}
                   {joined ? (
@@ -287,7 +288,7 @@ export default function CoachCodesScreen({
                   ) : null}
                 </View>
               ) : null}
-              {shareable ? (
+              {false ? (
                 // CO_A item 16: Rotate in its own 44 pt row below a hairline, apart from the everyday actions.
                 <View style={styles.rotateRow}>
                   <TouchableOpacity
