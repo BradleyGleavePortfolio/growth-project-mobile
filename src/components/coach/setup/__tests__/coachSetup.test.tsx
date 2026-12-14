@@ -436,7 +436,7 @@ describe("GetPaidPanel", () => {
     const { findByText, getByTestId } = await render(<GetPaidPanel />);
     await findByText("Get paid with Stripe");
     await fireEvent.press(getByTestId("get-paid-open"));
-    await findByText("Payouts are not ready yet. This is on our side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.");
+    await findByText("Payouts are not ready yet. This is on TGP's side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.");
     expect(mockOpenAuth).not.toHaveBeenCalled();
   });
 });

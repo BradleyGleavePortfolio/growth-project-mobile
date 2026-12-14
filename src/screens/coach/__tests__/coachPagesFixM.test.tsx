@@ -880,11 +880,11 @@ describe("Get paid (GP_U)", () => {
       "open Stripe",
     );
 
-  it("W14: the payouts note has the drawn words", () => {
+  it("W14: the payouts note has the drawn words, in the app voice (TGP's side, OR-115-4)", () => {
     const e = notConfigured();
     expect(e.title).toBe("Payouts are not ready yet");
     expect(e.body).toBe(
-      "This is on our side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
+      "This is on TGP's side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
     );
     expect(e.code).toBe("CONNECT_NOT_CONFIGURED");
     expect(e.retryable).toBe(false);
