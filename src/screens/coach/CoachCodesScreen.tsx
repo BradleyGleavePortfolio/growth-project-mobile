@@ -194,7 +194,7 @@ export default function CoachCodesScreen({
         testID="coach-codes-screen"
       >
         <View>
-          {navigation.canGoBack?.() ? (
+          {true ? (
             <TouchableOpacity
               onPress={() => navigation.goBack()}
               accessibilityRole="button"
