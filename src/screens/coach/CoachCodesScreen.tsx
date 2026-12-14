@@ -187,7 +187,7 @@ export default function CoachCodesScreen({
   // and the h1 headline. The Modals stay siblings of the Screen (screenAreaCensus: no top read in this file).
   return (
     <>
-      <Screen
+      <View
         edges={['top']}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
         contentStyle={styles.content}
@@ -306,7 +306,7 @@ export default function CoachCodesScreen({
           );
         })}
         <Text style={styles.note}>{note}</Text>
-      </Screen>
+      </View>
 
       <Modal visible={rotating !== null} transparent animationType="fade" onRequestClose={() => setRotating(null)}>
         <View style={styles.scrim}>
