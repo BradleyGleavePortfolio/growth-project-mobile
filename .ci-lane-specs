@@ -1,0 +1,4 @@
+src/components/community/space-chat/__tests__/LS1076R3.B1KeystrokeOrder.btest.test.tsx
+src/components/community/space-chat/__tests__/LS1076R1.B1PinnedCaret.btest.test.tsx
+src/components/community/space-chat/__tests__/MENTIONS.caret.test.tsx
+src/components/community/space-chat/__tests__/MENTIONS.composer.test.tsx
