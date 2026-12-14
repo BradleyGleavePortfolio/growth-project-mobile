@@ -22,6 +22,8 @@
  * The tags are kept beside the draft under chat_draft_tags@<user>:<draft key> (so a sign-out's chat_draft_ sweep takes
  * them), and go with Send: onSend(body, places) only when there are places, else onSend(body) as today. Without
  * `mentionSpace` nothing here differs from before.
+ * FIX-1076-2: a caret the box sets (a pick, a tag taken whole, a tap inside a tag) is let go once the phone reports one,
+ * at Send and when refused words come back, so typed letters land where the person typed them.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View, type NativeSyntheticEvent, type TextInputSelectionChangeEventData } from 'react-native';
@@ -126,7 +128,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (!mentionSpace) return;
     const sel = e.nativeEvent.selection;
     const snapped = snapCursor(sel, live);
-    if (snapped !== sel) setForced(snapped);
+    setForced(snapped !== sel ? snapped : undefined);
     setCursor({ text, at: snapped.end });
   };
   const pick = (person: SpaceMember) => {
@@ -146,6 +148,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (places.length) onSend(body, places);
     else onSend(body);
     setText('');
+    setForced(undefined);
     if (tags.length) keepTags([]);
   };
   // The box draws each tag as TC_F1's forest piece (the phone's text field; web previews show its words).
@@ -154,6 +157,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
   useEffect(() => {
     if (!rejected || text.trim() !== '' || (reply && reply.id !== rejected.reply?.id)) return;
     setText(rejected.body);
+    setForced(undefined);
     if (rejected.reply && !rejected.reply.gone) onReply?.(rejected.reply);
     const told = spaceOutbox.refusalShown?.(rejected.localId); // CRISIS-TEXT-SPACE-M: the queue showed it, line first
     spaceOutbox.discard(rejected.localId);
