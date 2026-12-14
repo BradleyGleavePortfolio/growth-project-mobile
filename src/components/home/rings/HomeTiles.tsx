@@ -145,7 +145,7 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
     </HomeTile>,
     // OR-1211-1 R1: a filled "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
-    <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
+    <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt}
       onPress={() => navigation.navigate('MoreTab', { screen: 'Fast', initial: false })}
       accessory={fasting.prompt ? (
         <Pressable testID="home-tile-fasting-start"
