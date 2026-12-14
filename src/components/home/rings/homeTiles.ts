@@ -135,7 +135,8 @@ const HOUR_MS = 3_600_000;
  * (the newest start) and, only while the fast's own protocol holds it ("16:8"), when its eating window closes: the
  * server keeps no window end. Elapsed is now minus the start, never a clock difference. `next` is the time in ms until
  * the view changes: the next whole minute of a running fast, or the window closing (at most an hour ahead); null when
- * nothing moves.
+ * nothing moves. `prompt` is true when the tile offers its "Start fast" pill: with no fast (W1), and after the last fast
+ * once no eating window is open (W5: it has closed, or the protocol holds none; #ALM-E107).
  */
 export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): TileView & { prompt: boolean; next: number | null } {
   if (!rows) return { ...DASH, prompt: false, next: null };
@@ -160,9 +161,12 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
   }
   const last = newest(fasts);
   // OR-1211-1 R1: no fast (W1) has no value; the tile's "Start fast" pill (HomeTiles) is its only call, so it is spoken "Fasting".
+  // #ALM-E107: the last fast offers the same pill once no eating window is open (W5); while one is open (W4) it does not.
   if (!last || last.end === null) return { value: '', small: '', sub: '', progress: null, prompt: true, next: null };
   const closes = last.eat > 0 ? last.end + last.eat * HOUR_MS : NaN;
+  // One test drives the words, the pill and the clock: a NaN close (no eating hours) is never open.
+  const open = now < closes;
   const at = new Date(closes);
-  const sub = now < closes ? `Last fast. Window closes ${clockOf(at.getHours() * 60 + at.getMinutes())}.` : 'Last fast.';
-  return { value: formatHm(Math.floor((last.end - last.start) / MIN_MS)), small: '', sub, progress: null, prompt: false, next: now < closes ? Math.min(closes - now, HOUR_MS) : null };
+  const sub = open ? `Last fast. Window closes ${clockOf(at.getHours() * 60 + at.getMinutes())}.` : 'Last fast.';
+  return { value: formatHm(Math.floor((last.end - last.start) / MIN_MS)), small: '', sub, progress: null, prompt: !open, next: open ? Math.min(closes - now, HOUR_MS) : null };
 }
