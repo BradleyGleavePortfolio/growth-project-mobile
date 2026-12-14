@@ -880,12 +880,13 @@ describe("Get paid (GP_U)", () => {
       "open Stripe",
     );
 
-  it("W14: the payouts note has the drawn words, in the app voice (TGP's side, OR-115-4)", () => {
+  it("W14: the payouts note has the drawn words; item 19's sentence is not built (OR-115-4, needs operator)", () => {
     const e = notConfigured();
     expect(e.title).toBe("Payouts are not ready yet");
     expect(e.body).toBe(
-      "This is on TGP's side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
+      "There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
     );
+    expect(e.body).not.toMatch(/\b(we|us|our)\b/i);
     expect(e.code).toBe("CONNECT_NOT_CONFIGURED");
     expect(e.retryable).toBe(false);
   });

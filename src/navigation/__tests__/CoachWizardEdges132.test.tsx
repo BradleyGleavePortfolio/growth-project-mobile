@@ -206,7 +206,7 @@ describe("B06/B10 calm, non-blocking configuration state", () => {
   it("unavailable Stripe has one neutral explanation, no retry trap, and setup continues", async () => {
     const ui = await wizard(2);
     await ui.findByText(
-      "Payouts are not ready yet. This is on TGP's side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
+      "Payouts are not ready yet. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
     );
     expect(ui.queryByTestId("wizard-get-paid-open")).toBeNull();
     expect(ui.queryByTestId("wizard-get-paid-error")).toBeNull();
