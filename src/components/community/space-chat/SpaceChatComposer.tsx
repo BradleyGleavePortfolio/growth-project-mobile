@@ -148,7 +148,6 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (places.length) onSend(body, places);
     else onSend(body);
     setText('');
-    setForced(undefined);
     if (tags.length) keepTags([]);
   };
   // The box draws each tag as TC_F1's forest piece (the phone's text field; web previews show its words).
