@@ -1996,7 +1996,7 @@ export default function CoachWorkoutBuilderScreen() {
             <ActivityIndicator size="small" color={sc.textMuted} />
             <Text style={[typography.body, { color: sc.textMuted }]}>Searching exercises…</Text>
           </View>
-        ) : searchEnabled && searchDone && !searchResult?.items?.length ? (
+        ) : searchEnabled && !searchResult?.items?.length ? (
           <Text style={[typography.body, styles.searchNote, { color: sc.textMuted }]} accessibilityLiveRegion="polite">
             {`No exercise matches “${search.trim()}”. Try a shorter word.`}
           </Text>
