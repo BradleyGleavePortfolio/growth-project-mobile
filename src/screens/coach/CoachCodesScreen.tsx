@@ -252,7 +252,11 @@ export default function CoachCodesScreen({
                 <Text style={styles.meta}>Expires {shortDate(c.expires_at)}</Text>
               ) : null}
               {c.rotated_to ? <Text style={styles.meta}>Replaced by {c.rotated_to.code}</Text> : null}
-              <Text style={styles.meta}>{signupsLine(c, t)}</Text>
+              <Text style={styles.meta}>
+                {t ? `Today ${t.today} ${t.today === 1 ? 'signup' : 'signups'} · ` : ''}
+                {`7 days ${c.signups_7d} · Total ${c.signups_total}`}
+                {c.max_uses ? ` · ${c.used_count ?? 0} of ${c.max_uses} used` : ''}
+              </Text>
               {t?.unusual_today ? (
                 <Text style={styles.warn} testID={`coach-code-unusual-${c.code}`}>
                   Many more signups today than usual. If this code was posted somewhere public, rotate it.
