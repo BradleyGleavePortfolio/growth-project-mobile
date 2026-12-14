@@ -119,7 +119,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (!mentionSpace) { setText(next); return; }
     const r = editTags(text, next, live);
     const to = r.removed ? r.removed.start : cursorAfter(text, next);
-    if (r.removed) { say(`Removed ${r.removed.name}`); setForced({ start: to, end: to }); }
+    if (r.removed) { say(`Removed ${r.removed.name}`); }
     setCursor({ text: r.text, at: to });
     setText(r.text);
     if (r.tags.length !== tags.length || r.tags.some((t, i) => t.start !== tags[i]?.start || t.user_id !== tags[i]?.user_id)) keepTags(r.tags);
