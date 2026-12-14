@@ -1,0 +1,7 @@
+src/components/home/rings/__tests__/
+src/screens/client/__tests__/RingsHomeScreen.test.tsx
+src/screens/client/__tests__/RingsHomeNotices.test.tsx
+src/screens/client/__tests__/HomeScreen.ringsOpen.test.tsx
+src/screens/client/__tests__/HomeScreen.clientDayFixes.test.tsx
+src/screenshots/__tests__/screenshotClientHome.test.tsx
+src/utils/__tests__/food1mSaveSites.test.ts
