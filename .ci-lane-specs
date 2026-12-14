@@ -1,0 +1,9 @@
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+src/components/coach/setup/__tests__/coachSetup.test.tsx
+src/components/coach/setup/__tests__/coachSetupRound2.test.tsx
+src/navigation/__tests__/CoachWizardEdges132.test.tsx
+src/screens/coach/__tests__/CoachCodesScreen.test.tsx
+src/screens/coach/__tests__/coachDay1Hunt05.test.tsx
+src/__tests__/coachWorkoutBuilderUndo.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/screenAreaCensus.test.ts
