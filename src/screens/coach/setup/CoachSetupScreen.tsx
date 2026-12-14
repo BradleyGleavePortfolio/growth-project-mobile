@@ -5,6 +5,7 @@
  */
 import React, { useMemo } from "react";
 import {
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -28,12 +29,7 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
   // GP_U top room: the shared top inset plus layout.statusBarGap on iOS and Android (SafeAreaView padded iOS only).
   const insets = useScreenInsets();
   return (
-    <View
-      style={[
-        styles.container,
-        { paddingTop: insets.top + layout.statusBarGap },
-      ]}
-    >
+    <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.inner}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -69,7 +65,7 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
           </>
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
