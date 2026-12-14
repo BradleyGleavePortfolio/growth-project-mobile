@@ -117,7 +117,7 @@ export const makeStyles = (colors: ThemeColors) =>
   // takes the rest of the row, right-aligned.
   rowLabelFixed: {
     ...typography.body,
-    flexShrink: 0,
+    flexShrink: 1,
     color: colors.textPrimary,
   },
   rowValueEmail: {
