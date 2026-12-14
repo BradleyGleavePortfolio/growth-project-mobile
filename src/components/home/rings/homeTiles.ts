@@ -168,5 +168,5 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
   const open = now < closes;
   const at = new Date(closes);
   const sub = open ? `Last fast. Window closes ${clockOf(at.getHours() * 60 + at.getMinutes())}.` : 'Last fast.';
-  return { value: formatHm(Math.floor((last.end - last.start) / MIN_MS)), small: '', sub, progress: null, prompt: !open, next: open ? Math.min(closes - now, HOUR_MS) : null };
+  return { value: formatHm(Math.floor((last.end - last.start) / MIN_MS)), small: '', sub, progress: null, prompt: true, next: open ? Math.min(closes - now, HOUR_MS) : null };
 }
