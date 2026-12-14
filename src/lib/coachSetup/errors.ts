@@ -196,7 +196,7 @@ export function describeError(err: unknown, action: string): FriendlyError {
       ...base,
       code: "CONNECT_NOT_CONFIGURED",
       title: "Payouts are not ready yet",
-      body: "This is on TGP's side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
+      body: "This is on our side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
       retryable: false,
     };
   }
