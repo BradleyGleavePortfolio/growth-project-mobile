@@ -195,8 +195,8 @@ export function describeError(err: unknown, action: string): FriendlyError {
     return {
       ...base,
       code: "CONNECT_NOT_CONFIGURED",
-      title: "Payouts are not ready yet",
-      body: "This is on our side, not something you did. There is nothing to set up now. When payouts are ready, connect Stripe here or from Get paid on the Home tab.",
+      title: "Payouts are not available yet",
+      body: "Finish setup now and connect Stripe later from Get paid on the Overview tab.",
       retryable: false,
     };
   }
