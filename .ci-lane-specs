@@ -1,0 +1,4 @@
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+src/components/coach/setup/__tests__/coachSetup.test.tsx
+src/navigation/__tests__/CoachWizardEdges132.test.tsx
+src/__tests__/copyVoice.guard.test.ts
