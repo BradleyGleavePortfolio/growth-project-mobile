@@ -113,6 +113,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
   const live = mentionSpace ? tagsIn(text, tags) : [];
   const [cursor, setCursor] = useState<{ text: string; at: number } | null>(null);
   const [forced, setForced] = useState<Sel | undefined>(undefined);
+  const hold = useRef(false); // MUTATION m31
   const at = cursor && cursor.text === text ? cursor.at : text.length;
   const query = mentionSpace ? mentionQuery(text, at, live) : null;
   const change = (next: string) => {
@@ -128,7 +129,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (!mentionSpace) return;
     const sel = e.nativeEvent.selection;
     const snapped = snapCursor(sel, live);
-    setForced(snapped !== sel ? snapped : undefined);
+    setForced(snapped !== sel ? snapped : hold.current ? forced : undefined);
     setCursor({ text, at: snapped.end });
   };
   const pick = (person: SpaceMember) => {
@@ -140,6 +141,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     keepTags(r.tags);
     setCursor({ text: r.text, at: r.cursor });
     setForced({ start: r.cursor, end: r.cursor });
+    hold.current = true;
     say(`${name}, mentioned`);
     field.current?.focus();
   };
@@ -149,6 +151,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     else onSend(body);
     setText('');
     setForced(undefined);
+    hold.current = false;
     if (tags.length) keepTags([]);
   };
   // The box draws each tag as TC_F1's forest piece (the phone's text field; web previews show its words).
