@@ -412,13 +412,13 @@ function ProgramForm({
             kept exactly as sent. Retry to check; it cannot make a second copy.
           </Text>
         ) : null}
-        {/* Item 12 (NP_A): PrimaryButton's look, from this page's colors. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={submitLabel}
-          accessibilityState={{ disabled: submitDisabled }}
-          disabled={submitDisabled}
+        <SmallButton
+          tone="primary"
+          label={
+            saving ? "Saving" : existing ? "Save details" : "Create program"
+          }
           onPress={submit}
+          disabled={(!locked && invalid) || saving || conflicts.length > 0}
           accessibilityHint={
             conflicts.length > 0
               ? "Choose which change to keep first"
@@ -426,18 +426,7 @@ function ProgramForm({
                 ? "Fix the highlighted fields first"
                 : undefined
           }
-          style={({ pressed }) => [
-            styles.primary,
-            { backgroundColor: colors.primary },
-            (pressed || submitDisabled) && {
-              opacity: submitDisabled ? 0.5 : 0.8,
-            },
-          ]}
-        >
-          <Text style={[styles.primaryLabel, { color: colors.textOnPrimary }]}>
-            {submitLabel}
-          </Text>
-        </Pressable>
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
