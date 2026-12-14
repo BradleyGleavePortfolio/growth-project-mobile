@@ -157,7 +157,7 @@ export function fastingTile(rows: ReadonlyArray<FastRow> | null, now: number): T
     const min = Math.floor(ms / MIN_MS);
     const target = Math.round(running.hours * 60);
     const sub = min >= target ? 'Target reached' : `${formatHm(target - min)} left`;
-    return { value: formatHm(min), small: `of ${running.hours} h`, sub, progress: frac(min, target), prompt: false, next: MIN_MS - (ms % MIN_MS) };
+    return { value: formatHm(min), small: `of ${running.hours} h`, sub, progress: frac(min, target), prompt: true, next: MIN_MS - (ms % MIN_MS) };
   }
   const last = newest(fasts);
   // OR-1211-1 R1: no fast (W1) has no value; the tile's "Start fast" pill (HomeTiles) is its only call, so it is spoken "Fasting".
