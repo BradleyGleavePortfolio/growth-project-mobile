@@ -6,6 +6,8 @@
  *   O1 the order; N1 the tap; R1 pull and open refetch; X1 no write; U1 the six other tiles as at base;
  *   C1 class-first: every row shape reads the target as the Fasting screen does (FastingScreen.tsx:92, :107).
  * FIX-1079-1 (#203-E152, OPERATOR RULING OR-1211-1): S1-S5 the Start fast button (W1 only), B1-B2 the green tile border.
+ * FIX-1079-2 (#ALM-D98 op 2, #ALM-E107): the button also in W5 (a fast ended, no eating window open): S5 now W1 and W5
+ * only, S6-S11.
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
@@ -344,7 +346,6 @@ it.each<[string, () => void]>([
   ['W2 fasting', () => mockFasting.getHistory.mockReturnValue(answer([older, running(14 * H + 50 * MIN)]))],
   ['W3 target reached', () => mockFasting.getHistory.mockReturnValue(answer([older, running(16 * H + 20 * MIN)]))],
   ['W4 last fast, window open', () => mockFasting.getHistory.mockReturnValue(twoEnded(new Date(2026, 11, 10, 15, 40).getTime(), '16:8'))],
-  ['W5 last fast, no window', () => mockFasting.getHistory.mockReturnValue(twoEnded(NOW - H, null))],
   ['W6 the read pending', () => mockFasting.getHistory.mockReturnValue(new Promise(() => undefined))],
   ['W7 the read failed', () => mockFasting.getHistory.mockRejectedValue(new Error('Request failed with status code 500'))],
   ['W7 offline, never read', () => {
@@ -352,7 +353,7 @@ it.each<[string, () => void]>([
     mockFasting.getHistory.mockRejectedValue(new Error('Cannot reach server. Please check your connection and try again.'));
   }],
   ['W7 no fastingApi', () => { mockNoFastingApi = true; }],
-])('S5 %s: no Start fast button (W1 only)', async (_name, arrange) => {
+])('S5 %s: no Start fast button (W1 and W5 only)', async (_name, arrange) => {
   arrange();
   const v = await renderTiles();
   expect([startButtons(v).length, v.queryByTestId('home-tile-fasting-start')]).toEqual([0, null]);
@@ -366,6 +367,72 @@ it('S5 W8: a failed refresh after a read keeps the running fast and shows no Sta
   await settle();
   expect(spoken(v)).toBe('Fasting, 14 h 50 m of 16 h, 1 h 10 m left');
   expect([startButtons(v).length, v.queryByTestId('home-tile-fasting-start')]).toEqual([0, null]);
+});
+
+// FIX-1079-2 (#ALM-D98 op 2, #ALM-E107): the same Start fast button once a fast has ended and no eating window is open
+// (W5: its "16:8" window closed, or a protocol with no eating hours). While the window is open (W4) there is none; the
+// tile's own minute-or-hour clock redraws W4 as W5 when the window closes, with no new read.
+const W4_END = new Date(2026, 11, 10, 15, 40).getTime();
+const w5 = (end: number, protocol: string | null) => answer([older, ended('w5', end - (15 * H + 30 * MIN), end, protocol)]);
+const pillFacts = (v: View) => startButtons(v).map((p) => [p.props.testID, within(p).queryAllByText('Start fast').length]);
+
+it('S6 W5: a "16:8" fast that ended 9 h ago shows one Start fast button; the tile keeps its value, look and words', async () => {
+  mockFasting.getHistory.mockReturnValue(w5(NOW - 9 * H, '16:8'));
+  const v = await renderTiles();
+  const look = StyleSheet.flatten(within(v.getByTestId('home-tile-fasting')).getByText('15 h 30 m').props.style);
+  expect([pillFacts(v), spoken(v), look.fontSize, look.color])
+    .toEqual([[['home-tile-fasting-start', 1]], 'Fasting, 15 h 30 m, Last fast.', 26, lightTokens.textPrimary]);
+});
+
+it.each<[string, string | null]>([
+  ['no protocol', null],
+  ['protocol "16" (no eating hours)', '16'],
+])('S7 W5 with no window (%s), ended 1 h ago: one Start fast button', async (_name, protocol) => {
+  mockFasting.getHistory.mockReturnValue(w5(NOW - H, protocol));
+  const v = await renderTiles();
+  expect([pillFacts(v), spoken(v)]).toEqual([[['home-tile-fasting-start', 1]], 'Fasting, 15 h 30 m, Last fast.']);
+});
+
+it('S8 W4: while the "16:8" window is open the tile says when it closes and shows no Start fast button', async () => {
+  mockFasting.getHistory.mockReturnValue(twoEnded(W4_END, '16:8'));
+  const v = await renderTiles();
+  expect([startButtons(v).length, spoken(v)]).toEqual([0, 'Fasting, 16 h 5 m, Last fast. Window closes 11:40 pm.']);
+});
+
+it('S9 W4 to W5: the button shows when the window closes at 23:40, not a minute before, with no new read', async () => {
+  mockFasting.getHistory.mockReturnValue(twoEnded(W4_END, '16:8'));
+  const v = await renderTiles();
+  // The tile's timer re-arms on each draw (at most an hour ahead), so the clock moves an hour per act.
+  for (const step of [H, H, H, H, H, 39 * MIN]) await act(async () => { jest.advanceTimersByTime(step); });
+  expect([startButtons(v).length, spoken(v).includes('Window closes 11:40 pm.')]).toEqual([0, true]);
+  await act(async () => { jest.advanceTimersByTime(MIN); });
+  expect([startButtons(v).length, spoken(v), mockFasting.getHistory.mock.calls.length])
+    .toEqual([1, 'Fasting, 16 h 5 m, Last fast.', 1]);
+});
+
+it('S10 W5: a press opens the Fasting screen once, with one selection haptic, no write and no new read', async () => {
+  mockFasting.getHistory.mockReturnValue(w5(NOW - 9 * H, '16:8'));
+  const v = await renderTiles();
+  expect(startButtons(v)).toHaveLength(1);
+  await pressStart(v);
+  await act(async () => { jest.advanceTimersByTime(5 * MIN); });
+  expect([jest.mocked(HapticService.selection).mock.calls.length, jest.mocked(HapticService.success).mock.calls.length,
+    jest.mocked(HapticService.error).mock.calls.length]).toEqual([1, 0, 0]);
+  expect(mockNavigate.mock.calls).toEqual([['MoreTab', { screen: 'Fast', initial: false }]]);
+  expect([mockFasting.start, mockFasting.end, mockFasting.deleteFast, mockFasting.getHistory].map((f) => f.mock.calls.length))
+    .toEqual([0, 0, 0, 1]);
+});
+
+// The running fast wins over a "16:8" fast that ended before it began (its window closed an hour before this fast started).
+const startedAgo = (elapsed: number) => NOW - elapsed;
+const before = (elapsed: number) => ended('prev', startedAgo(elapsed) - 9 * H - 16 * H, startedAgo(elapsed) - 9 * H, '16:8');
+it.each<[string, number, string]>([
+  ['W2 fasting', 14 * H + 50 * MIN, 'Fasting, 14 h 50 m of 16 h, 1 h 10 m left'],
+  ['W3 target reached', 16 * H + 20 * MIN, 'Fasting, 16 h 20 m of 16 h, Target reached'],
+])('S11 %s after an ended "16:8" fast whose window closed: no Start fast button', async (_name, elapsed, words) => {
+  mockFasting.getHistory.mockReturnValue(answer([before(elapsed), running(elapsed)]));
+  const v = await renderTiles();
+  expect([startButtons(v).length, spoken(v)]).toEqual([0, words]);
 });
 
 // FIX-1079-1 (#203-E152, OR-1211-1 R2): every Home tile's border is the theme's green (sc.accent) at 1 pt, on the tile's
