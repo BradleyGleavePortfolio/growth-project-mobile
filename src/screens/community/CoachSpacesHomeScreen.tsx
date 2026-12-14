@@ -38,6 +38,7 @@ import { Monogram } from '../../components/community/SpaceTree';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { featureFlags } from '../../config/featureFlags';
+import CoachWelcomeHome, { isFirstRun } from './CoachWelcomeHome';
 import { coachCommunityKeys, useCoachCohorts, useCoachFlagged, useCoachInbox } from '../../hooks/useCoachCommunity';
 import { communityKeys, useCommunityMe, useCommunityWorkspace } from '../../hooks/useCommunity';
 import HomeActivitySwitch, { type HomeTab } from '../../components/community/HomeActivitySwitch';
@@ -181,6 +182,9 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
         ))}
       </View>
     );
+  } else if (cohorts.data && isFirstRun(me.data)) {
+    // COACH-COMMUNITY-WELCOME-M (S2_d1_first): the coach's first open, while the server's first_run holds.
+    body = <CoachWelcomeHome spaces={cohorts.data} rows={rows} onOpen={openSpace} onRefresh={refresh} refreshing={cohorts.isRefetching} />;
   } else {
     body = (
       <ScrollView contentContainerStyle={s.list} testID="coach-home-list"

@@ -14,28 +14,45 @@
  * to the phone. Every word draws whole at 320 pt and 130% text: the top bar's title wraps at a space between two equal
  * side slots sized to their content, and a card's title column fits "Announcement" (LS-D10C-1 B2 and its class).
  * The page is the app's page colour, Sunlit sand (the Screen wrapper's own bgPrimary, owner #203-E86), so the strip
- * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Section, Inside, the depth line,
- * Public on TGP, "You can change this later." and v3's total line.
+ * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Section, Inside, the depth line
+ * and Public on TGP.
+ *
+ * COACH-SPACE-ACCESS-M: v2 says "You can change this later." under its cards, and v3 gives the total line ("{n} clients
+ * get access now. ...", the server's count for exactly the picked packages, usePackageReach; no line with none picked
+ * or when the count fails). With the route's `edit` (Who has access, Change visibility) the page is Change visibility
+ * for that space: it opens on v2 titled "Change visibility" with Back and no step counter, the space's current choice
+ * picked (the package card selected for a package space, All my clients for a clients space, neither for a 'members'
+ * one), and v3 with its live linked packages picked. "Save changes" (no "Create space") stays off until the choice or
+ * the picks move, then sends PATCH /community/cohorts/:id with exactly { visibility: 'clients' } or { visibility:
+ * 'package', package_ids } (useUpdateCohortAccess), once, and leaves once to Who has access. A refused save says why
+ * and keeps the choice. Public is not offered here (COACH-PUBLIC-SPACE-M).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, usePreventRemove } from '@react-navigation/native';
+import { useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { useCreateCohort } from '../../hooks/useCoachCommunity';
-import type { CreateCohortInput } from '../../api/coachCommunityApi';
+import { useCreateCohort, usePackageReach, useUpdateCohortAccess } from '../../hooks/useCoachCommunity';
+import type { CohortAccessInput, CreateCohortInput } from '../../api/coachCommunityApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../api/packagesApi';
 import { forestPop as fp, layout, neutral, schemeCard, typography } from '../../theme/tokens';
-import type { CoachCommunityNav } from './coachCommunityNavTypes';
+import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
 
 type Step = 'name' | 'who' | 'packages';
 type Kind = NonNullable<CreateCohortInput['kind']>;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Packages = { state: 'idle' | 'loading' | 'failed' } | { state: 'ready'; rows: CoachPackage[] };
+/** COACH-SPACE-ACCESS-M: what Change visibility can pick on v2 (Public is COACH-PUBLIC-SPACE-M's). */
+type Who = 'clients' | 'package';
+const whoOf = (visibility: string): Who | null => (visibility === 'clients' || visibility === 'package' ? visibility : null);
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+/** v3's total line (C6S2-S-37), one client in the singular. */
+const reachLine = (n: number) =>
+  `${n} ${n === 1 ? 'client gets' : 'clients get'} access now. Access ends when their package ends.`;
 
 const NAME_MIN = 2;
 const NAME_MAX = 120;
@@ -52,12 +69,13 @@ const KINDS: { kind: Kind; icon: IconName | '#'; title: string; line: string }[]
   { kind: 'announcement', icon: 'megaphone-outline', title: 'Announcement space', line: 'Only you post. Members react and reply in threads.' },
 ];
 
-function Option({ icon, title, line, on, role, chevron, onPress, testID }: {
-  icon: IconName | '#'; title: string; line: string; on: boolean; role: 'radio' | 'button'; chevron?: boolean; onPress: () => void; testID: string;
+function Option({ icon, title, line, on, role, chevron, selectable, onPress, testID }: {
+  icon: IconName | '#'; title: string; line: string; on: boolean; role: 'radio' | 'button'; chevron?: boolean; selectable?: boolean; onPress: () => void; testID: string;
 }): React.ReactElement {
   return (
     <HapticPressable intent="light" onPress={onPress} accessibilityRole={role} accessibilityLabel={`${title}, ${line}`}
-      accessibilityState={role === 'radio' ? { checked: on } : undefined} style={[s.card, on && s.cardOn, on && schemeCard]} testID={testID}>
+      accessibilityState={role === 'radio' ? { checked: on } : selectable ? { selected: on } : undefined}
+      style={[s.card, on && s.cardOn, on && schemeCard]} testID={testID}>
       <View style={[s.tile, on && s.tileOn]}>
         {icon === '#' ? <Text style={[s.hash, { color: on ? fp.onDeep : fp.forest }]}>#</Text>
           : <Ionicons name={icon} size={22} color={on ? fp.onDeep : fp.forest} />}
@@ -74,11 +92,14 @@ function Option({ icon, title, line, on, role, chevron, onPress, testID }: {
 
 export default function CoachNewSpaceScreen(): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
+  const edit = useRoute<CoachCommunityRoute<'CoachCommunityNewSpace'>>().params?.edit;
   const create = useCreateCohort();
-  const [step, setStep] = useState<Step>('name');
-  const [name, setName] = useState('');
+  const save = useUpdateCohortAccess(edit?.cohortId ?? '');
+  const [step, setStep] = useState<Step>(edit ? 'who' : 'name');
+  const [name, setName] = useState(edit?.name ?? '');
   const [kind, setKind] = useState<Kind>('chat');
-  const [picks, setPicks] = useState<string[]>([]);
+  const [who, setWho] = useState<Who | null>(edit ? whoOf(edit.visibility) : 'clients');
+  const [picks, setPicks] = useState<string[]>(edit?.packageIds ?? []);
   const [packages, setPackages] = useState<Packages>({ state: 'idle' });
   const sending = useRef(false);
   const [leaving, setLeaving] = useState(false);
@@ -90,9 +111,11 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   const [side, setSide] = useState(0);
   const fitSide = (e: LayoutChangeEvent) => { const w = e.nativeEvent.layout.width; setSide((v) => (w > v ? w : v)); };
 
-  // Android's Back and the iPhone edge swipe step back like the top bar while v2 or v3 is open. After a Create the
-  // hold is off first (leaving), then the page goes back once, so nothing holds the Create's goBack.
-  usePreventRemove(step !== 'name' && !leaving, stepBack);
+  // Android's Back and the iPhone edge swipe step back like the top bar while v2 or v3 is open (v3 only for Change
+  // visibility, whose first step is v2). After a Create or a save the hold is off first (leaving), then the page goes
+  // back once, so nothing holds its goBack.
+  const first = edit ? step === 'who' : step === 'name';
+  usePreventRemove(!first && !leaving, stepBack);
   useEffect(() => { if (leaving) navigation.goBack(); }, [leaving, navigation]);
 
   const loadPackages = async () => {
@@ -111,26 +134,41 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   };
   const live = packages.state === 'ready' ? packages.rows : [];
   const picked = live.filter((p) => picks.includes(p.id)).map((p) => p.id);
+  const reach = usePackageReach(step === 'packages' ? picked : []);
 
-  const send = (input: CreateCohortInput) => {
-    if (sending.current || create.isPending || leaving) return;
-    sending.current = true;
-    create.mutate(input, {
-      onSuccess: () => {
-        void HapticService.success();
-        setLeaving(true);
-      },
-      onError: alertCreateFailure,
-      onSettled: () => { sending.current = false; },
-    });
+  // One send per tap (a Create or a save): the same success tick, leave and failure words.
+  const after = {
+    onSuccess: () => {
+      void HapticService.success();
+      setLeaving(true);
+    },
+    onError: alertCreateFailure,
+    onSettled: () => { sending.current = false; },
   };
+  const busy = create.isPending || save.isPending;
+  const send = (input: CreateCohortInput) => {
+    if (sending.current || busy || leaving) return;
+    sending.current = true;
+    create.mutate(input, after);
+  };
+  const saveAccess = (input: CohortAccessInput) => {
+    if (sending.current || busy || leaving) return;
+    sending.current = true;
+    save.mutate(input, after);
+  };
+  // Change visibility saves only a move: to All my clients from anything else, or to a set of live packages that is not
+  // the space's own (its linked packages that are still live; one that is not can only be left out, as the server takes
+  // live packages only).
+  const linkedLive = edit ? live.filter((p) => edit.packageIds.includes(p.id)).map((p) => p.id) : [];
+  const canSave = !edit ? false : step === 'who' ? who === 'clients' && edit.visibility !== 'clients'
+    : picked.length > 0 && !(edit.visibility === 'package' && sameIds(picked, linkedLive));
 
-  const counter = step === 'packages' ? null : `${step === 'name' ? 1 : 2} of 2`;
-  const title = step === 'name' ? 'New space' : step === 'who' ? 'Visibility' : 'Included with a package';
+  const counter = edit || step === 'packages' ? null : `${step === 'name' ? 1 : 2} of 2`;
+  const title = step === 'name' ? 'New space' : step === 'who' ? (edit ? 'Change visibility' : 'Visibility') : 'Included with a package';
   const header = (
     <View style={s.bar}>
       <View style={[s.side, { minWidth: side }]} onLayout={fitSide}>
-        <HapticPressable intent="light" onPress={() => (step === 'name' ? navigation.goBack() : stepBack())}
+        <HapticPressable intent="light" onPress={() => (first ? navigation.goBack() : stepBack())}
           accessibilityRole="button" accessibilityLabel={step === 'name' ? 'Close' : 'Back'} style={s.barButton} testID="new-space-back">
           <Ionicons name={step === 'name' ? 'close' : 'chevron-back'} size={26} color={fp.ink} />
         </HapticPressable>
@@ -143,10 +181,12 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
     </View>
   );
 
-  const busy = create.isPending;
   const footer = step === 'name' ? (
     <PrimaryButton label="Next: visibility" disabled={!named} testID="new-space-next"
       onPress={() => { void HapticService.selection(); setStep('who'); }} />
+  ) : edit ? (
+    <PrimaryButton label="Save changes" disabled={busy || !canSave} loading={busy} testID="new-space-save"
+      onPress={() => saveAccess(step === 'who' ? { visibility: 'clients' } : { visibility: 'package', package_ids: picked })} />
   ) : step === 'who' ? (
     <PrimaryButton label="Create space" disabled={busy} loading={busy} testID="new-space-create"
       onPress={() => send({ name: trimmed, kind, visibility: 'clients' })} />
@@ -178,12 +218,14 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
         <Text style={s.question} accessibilityRole="header">{`Who can join ${trimmed}?`}</Text>
         <View style={s.options}>
           <Option icon="cube-outline" title="Included with a package" line="Clients with the packages you pick. Access ends when their package ends."
-            on={false} role="button" chevron onPress={openPackages} testID="new-space-package" />
+            on={!!edit && who === 'package'} role="button" chevron selectable={!!edit} onPress={openPackages} testID="new-space-package" />
           <View accessibilityRole="radiogroup">
             <Option icon="people-outline" title="All my clients" line="Every client you coach now. Access ends when they stop being your client."
-              on role="radio" onPress={() => undefined} testID="new-space-clients" />
+              on={who === 'clients'} role="radio" testID="new-space-clients"
+              onPress={() => { if (edit && who !== 'clients') { void HapticService.selection(); setWho('clients'); } }} />
           </View>
         </View>
+        {edit ? null : <Text style={s.later}>You can change this later.</Text>}
       </>
     );
   } else {
@@ -223,6 +265,12 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
             );
           })}
         </View>
+        {picked.length > 0 && typeof reach.data === 'number' && !reach.isError ? (
+          <View style={[s.total, schemeCard]} accessible accessibilityLiveRegion="polite" testID="new-space-reach">
+            <Ionicons name="cube-outline" size={20} color={fp.forest} />
+            <Text style={s.totalText}>{reachLine(reach.data)}</Text>
+          </View>
+        ) : null}
       </>
     );
   }
@@ -264,4 +312,7 @@ const s = StyleSheet.create({
   pkg: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: fp.sageLine, backgroundColor: neutral[0] },
   check: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: fp.brand400, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: fp.forest, borderColor: fp.forest },
+  later: { ...typography.body, color: fp.n700, marginTop: 16 },
+  total: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16 },
+  totalText: { ...typography.body, flex: 1, color: fp.ink },
 });

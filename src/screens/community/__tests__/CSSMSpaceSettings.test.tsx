@@ -298,13 +298,15 @@ describe('K2: the rows open their pages, and none is a dead tap', () => {
     expect(view.getByText('CoachCommunityCohortDetailScreen')).toBeTruthy();
   });
 
-  it('S3: Visibility is not a button while no Who has access page is registered (COACH-SPACE-ACCESS-M)', async () => {
+  it('S3: Visibility is a button with its chevron and opens Who has access (CoachSpaceAccess) for this space (COACH-SPACE-ACCESS-M)', async () => {
     serve();
     const view = await openSettings();
     const row = view.getByTestId('space-settings-row-visibility');
-    expect(row.props.accessibilityRole).not.toBe('button');
-    expect(row.props.onPress).toBeUndefined();
-    expect(view.queryByTestId('space-settings-row-visibility-chevron')).toBeNull();
+    expect(row.props.accessibilityRole).toBe('button');
+    expect(view.getByTestId('space-settings-row-visibility-chevron')).toBeTruthy();
+    await press(view, 'space-settings-row-visibility');
+    await waitFor(() => expect(ref.getCurrentRoute()).toEqual(expect.objectContaining({ name: 'CoachSpaceAccess', params: { cohortId: ANN, cohortName: 'Announcements' } })));
+    expect(view.getByText('CoachSpaceAccessScreen')).toBeTruthy();
   });
 });
 

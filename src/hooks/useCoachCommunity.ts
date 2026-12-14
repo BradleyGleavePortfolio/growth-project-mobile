@@ -11,6 +11,7 @@
  * coachId is ever threaded through these hooks.
  */
 import {
+  keepPreviousData,
   useQuery,
   useInfiniteQuery,
   useMutation,
@@ -22,6 +23,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
 import { isEffectivelyOnline, useNetworkStatus } from './useNetworkStatus';
+import { useCommunityMe } from './useCommunity';
 import {
   coachCommunityApi,
   CoachCommunityApiError,
@@ -32,6 +34,7 @@ import {
   type CoachInboxPage,
   type CoachCohort,
   type CreateCohortInput,
+  type CohortAccessInput,
   type CoachCohortDetail,
   type CoachCohortMember,
   type CoachFlaggedItem,
@@ -425,6 +428,42 @@ export function useRemoveMember(
       qc.invalidateQueries({ queryKey: coachCommunityKeys.cohort(cohortId) });
       qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
     },
+  });
+}
+
+/**
+ * COACH-SPACE-ACCESS-M: save who may join a space (Change visibility). No optimistic write: the page shows the server's
+ * answer. The space (Who has access) and the list (the Home's tag) read again either way.
+ */
+export function useUpdateCohortAccess(
+  cohortId: string,
+): UseMutationResult<CoachCohort, unknown, CohortAccessInput> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CohortAccessInput) => coachCommunityApi.updateCohortAccess(cohortId, input),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: coachCommunityKeys.cohort(cohortId) });
+      qc.invalidateQueries({ queryKey: coachCommunityKeys.cohorts() });
+    },
+  });
+}
+
+/**
+ * COACH-SPACE-ACCESS-M: the total line's number for the picked packages (the ids sorted, so a set is one read). None
+ * picked reads nothing. While a new set is read the last number stays (placeholder); a failed read gives no number.
+ * The route names the coach's workspace: the one /community/me already holds for Spaces Home (same query, no new
+ * read); until it is known, or with the community switched off, nothing is read and there is no number.
+ */
+export function usePackageReach(packageIds: readonly string[]): UseQueryResult<number> {
+  const ids = [...packageIds].sort();
+  const me = useCommunityMe();
+  const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
+  return useQuery({
+    queryKey: [...coachCommunityKeys.all, 'reach', workspaceId, ids.join(',')],
+    queryFn: () => coachCommunityApi.getPackageReach(workspaceId as string, ids),
+    enabled: workspaceId !== null && ids.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   });
 }
 

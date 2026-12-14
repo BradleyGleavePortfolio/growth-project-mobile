@@ -1,3 +1,4 @@
+jest.mock('../../../config/importAvailability', () => ({ IMPORT_FROM_OTHER_APPS_READY: true }));
 import {
   STEP_ORDER,
   cardValid,

@@ -1,4 +1,4 @@
-# backend-main 54ee46577f914f879ad199fca9bc26d05f429adb
+# backend-main e7bc67f1a5ed899f141c8d9a7fe316687e5af7d3
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -502,6 +502,7 @@ PATCH /api/community/events/:id
 PATCH /api/community/messages/:id
 PATCH /api/community/moderation/items/:id
 PATCH /api/community/posts/:id
+PATCH /api/community/workspaces/:id/layout
 PATCH /api/habits/:id
 PATCH /api/lists/items/:id
 PATCH /api/me/foods/saved-meals/:id
@@ -633,6 +634,8 @@ POST /api/community/classroom/:id/archive
 POST /api/community/classroom/:id/media
 POST /api/community/classroom/:id/publish
 POST /api/community/cohorts/:id/images/upload-url
+POST /api/community/cohorts/:id/invite-link
+POST /api/community/cohorts/:id/invite-link/reset
 POST /api/community/cohorts/:id/join
 POST /api/community/cohorts/:id/leave
 POST /api/community/cohorts/:id/members
@@ -649,6 +652,7 @@ POST /api/community/posts/:id/comments
 POST /api/community/posts/:id/reactions
 POST /api/community/responses/:id/reactions
 POST /api/community/safety/notices/:id/read
+POST /api/community/spaces/:id/join
 POST /api/community/voice-consent
 POST /api/community/voice-notes/:id/heard
 POST /api/community/wins

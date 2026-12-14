@@ -129,3 +129,20 @@ native-stack can hold against the swipe); Close on v1 and a Create leave once. W
 is unchanged. Search, Activity, layers, public spaces and the welcome card are
 left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
 `navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
+
+## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
+
+`CoachSpaceAccessScreen.tsx` (C6CHAT-S-V2 k04, route `CoachSpaceAccess { cohortId,
+cohortName? }`, registered with the S v2 Home; Space settings' Visibility row opens
+it) shows a space's current choice (Included with a package and its packages, All
+my clients, or Public on TGP), Change visibility, and every member but the coach
+with why she is in (a package member: "{package} · until {date}" from the roster's
+access). Remove sits in each removable row's menu and goes through the confirm.
+A person in my block store leaves the list at once (a KT-2 REGISTRY row). Change
+visibility opens `CoachNewSpaceScreen.tsx` with `edit`: v2 and v3 for that space
+with its current choice, "Save changes" sends PATCH /community/cohorts/:id with
+exactly `{ visibility: 'clients' }` or `{ visibility: 'package', package_ids }`
+(`useUpdateCohortAccess`). New space also says "You can change this later." on v2
+and gives v3's total line from `usePackageReach` (COMMUNITY-PACKAGE-REACH-BE).
+Public is COACH-PUBLIC-SPACE-M's. Tests: `CSAMAccess.test.tsx`,
+`CSAMChangeVisibility.test.tsx`.

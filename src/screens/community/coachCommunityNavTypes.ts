@@ -49,9 +49,17 @@ export type CoachCommunityStackParamList = {
   CommunityDmThread: { recipientId: string; name?: string };
   /** New message: pick one of the coach's active clients. */
   CoachCommunityDmNew: undefined;
-  /** D10-BUILD-COMMUNITY: New space (name and kind, then who can join); registered with the S v2 Home only. */
-  CoachCommunityNewSpace: undefined;
+  /**
+   * D10-BUILD-COMMUNITY: New space (name and kind, then who can join); registered with the S v2 Home only.
+   * COACH-SPACE-ACCESS-M: with `edit`, Change visibility for that space (steps 2 and 3 with its current choice).
+   */
+  CoachCommunityNewSpace: { edit?: SpaceAccessEdit } | undefined;
+  /** COACH-SPACE-ACCESS-M: Who has access (k04) for one space; registered with the S v2 Home only. */
+  CoachSpaceAccess: { cohortId: string; cohortName?: string };
 };
+
+/** COACH-SPACE-ACCESS-M: the space Change visibility edits, as Who has access read it. */
+export type SpaceAccessEdit = { cohortId: string; name: string; visibility: string; packageIds: string[] };
 
 /** Loosely-typed nav prop used by the screens (matches the codebase pattern). */
 export type CoachCommunityNav = NavigationProp<ParamListBase>;
