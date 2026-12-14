@@ -157,7 +157,6 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
   useEffect(() => {
     if (!rejected || text.trim() !== '' || (reply && reply.id !== rejected.reply?.id)) return;
     setText(rejected.body);
-    setForced(undefined);
     if (rejected.reply && !rejected.reply.gone) onReply?.(rejected.reply);
     const told = spaceOutbox.refusalShown?.(rejected.localId); // CRISIS-TEXT-SPACE-M: the queue showed it, line first
     spaceOutbox.discard(rejected.localId);
