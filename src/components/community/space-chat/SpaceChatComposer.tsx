@@ -127,7 +127,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
   const select = (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
     if (!mentionSpace) return;
     const sel = e.nativeEvent.selection;
-    const snapped = snapCursor(sel, live);
+    const snapped = sel; // MUTATION m36 (was snapCursor(sel, live))
     setForced(snapped !== sel ? snapped : undefined);
     setCursor({ text, at: snapped.end });
   };
