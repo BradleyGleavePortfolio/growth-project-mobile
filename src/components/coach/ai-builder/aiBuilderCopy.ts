@@ -31,7 +31,7 @@ export const contextLine = (keys: string[], client?: string) => {
 };
 export const PAUSED_COPY = 'Ask AI is paused for maintenance. Your workouts are unchanged.';
 // U3 (AIB-FINISH-127): Ask AI on a new workout saves it first (name left blank -> NEW_WORKOUT_NAME), then opens the sheet.
-export const NEW_WORKOUT_PROMPT = 'Describe the workout to build';
+export const NEW_WORKOUT_PROMPT = 'Ask AI to build this workout';
 export const NEW_WORKOUT_NAME = 'New workout';
 export const NEW_WORKOUT_SAVING = 'Saving the workout for Ask AI';
 export const NEW_WORKOUT_SAVE_FAILED = 'The workout could not be saved, so Ask AI did not open. Check your connection and tap again.';
