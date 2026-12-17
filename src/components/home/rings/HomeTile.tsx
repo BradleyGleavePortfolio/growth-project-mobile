@@ -1,6 +1,6 @@
 /**
  * HomeTile — one Home tile (UI-1 rings and tiles): radius 16 surface with a
- * hairline, the label, a serif value with its muted unit, an optional bar or
+ * 1 pt green (accent) border, the label, a serif value with its muted unit, an optional bar or
  * extra (sparkline), and muted foot lines. The tile is one button with a
  * selection haptic; an accessory (the water chip) sits beside it as its own button.
  */
@@ -26,7 +26,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
   const { semanticColors: sc } = useTheme();
   const spoken = [label, [view.value, view.small].filter(Boolean).join(' '), view.sub.replace(/\n/g, ', ')].filter(Boolean).join(', ');
   return (
-    <View style={[styles.tile, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
+    <View style={[styles.tile, { backgroundColor: sc.bgSurface, borderColor: sc.accent }]}>
       <Pressable
         testID={testID}
         onPress={() => {
@@ -57,7 +57,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, minWidth: 0, minHeight: 118, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  tile: { flex: 1, minWidth: 0, minHeight: 118, borderRadius: radius.card, borderWidth: 1, overflow: 'hidden' },
   main: { flexGrow: 1, padding: 14 },
   mainWithAccessory: { paddingBottom: 8 },
   value: { ...typography.h2, fontSize: 26, lineHeight: 33, letterSpacing: 0.3, marginTop: 8 },
