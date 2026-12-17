@@ -50,6 +50,7 @@ import LeaderboardScreen from '../screens/client/LeaderboardScreen';
 import LeaderboardSettingsScreen from '../screens/client/LeaderboardSettingsScreen';
 import type { CommunityStackParamList } from '../screens/community/communityNavTypes';
 import { CoachOnlyGate, COMMUNITY_LOCK_BODY, COMMUNITY_LOCK_TITLE } from '../components/coachless/JoinCoachState';
+import PublicSpacePreviewScreen from '../screens/community/PublicSpacePreviewScreen';
 
 const CommunityStack = createNativeStackNavigator<CommunityStackParamList>();
 
@@ -81,6 +82,8 @@ function CommunityNavigatorStack(): React.ReactElement {
           communitySpaceChat selects it too, so every space opens through SpaceTree's one opener as a chat (today's shell
           shows a space inline and its Today page opens the old space page). */}
       <CommunityStack.Screen name="CommunityTab" component={featureFlags.communityHomeV2 || featureFlags.communitySpaceChat ? CommunityHomeScreen : CommunityTabScreen} />
+      {/* PUBLIC-SPACE-JOIN-M: a public space link's preview (one per link, getId), full screen (ClientNavigator). */}
+      <CommunityStack.Screen name="PublicSpacePreview" component={PublicSpacePreviewScreen} getId={({ params }) => params?.token} />
       <CommunityStack.Screen name="CommunityToday" component={CommunityTodayScreen} />
       <CommunityStack.Screen name="CommunitySpace" component={CommunitySpaceScreen} />
       {featureFlags.communitySpaceChat ? <CommunityStack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} /> : null}
