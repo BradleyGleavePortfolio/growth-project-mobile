@@ -131,7 +131,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     typed.current = { text: r.text, live: now, taken: !!r.removed };
     // FIX-1076-3 (LO-1076-3-R B1): a caret sent while the words draw as pieces goes without them, and Android puts it on
     // the old words; there the phone's own caret, kept from the end, already stands where the tag was.
-    if (r.removed) { say(`Removed ${r.removed.name}`); setForced(drawsPieces(now) ? undefined : { start: to, end: to }); }
+    if (r.removed) { say(`Removed ${r.removed.name}`); setForced(undefined); }
     setCursor({ text: r.text, at: to });
     setText(r.text);
     if (r.tags.length !== tags.length || r.tags.some((t, i) => t.start !== tags[i]?.start || t.user_id !== tags[i]?.user_id)) keepTags(r.tags);
