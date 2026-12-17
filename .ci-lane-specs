@@ -1,0 +1,9 @@
+src/components/community/public/__tests__/LO1072.b1.joinedSpaceList.test.tsx
+src/components/community/public/__tests__/publicSpaceJoin.b1.test.tsx
+src/components/community/public/__tests__/FIX1072.heldJoin.test.tsx
+src/components/community/public/__tests__/FIX1072.joinedList.test.tsx
+src/components/community/public/__tests__/publicSpaceJoin.test.tsx
+scripts/__tests__/routeContract.test.js
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/navigation/__tests__/communityFlagOff.test.ts
