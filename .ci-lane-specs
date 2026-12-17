@@ -1,0 +1,3 @@
+src/components/community/space-chat/__tests__
+src/theme/__tests__/mentionTag.test.ts
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
