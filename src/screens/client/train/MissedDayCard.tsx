@@ -23,6 +23,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { isConnectionFailure } from '../../../ui/states/QuietStates';
 import { missedDayThisWeek, moveDayFor } from '../../../utils/workout/missedDay';
 import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
+import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import type { TrainWorkout } from './TrainToday';
 import { useWorkoutStart } from './useWorkoutStart';
 
@@ -118,7 +119,7 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
             <Circle cx={9} cy={9} r={8.25} fill="none" stroke={sc.data.missed} strokeWidth={1.5} strokeDasharray={[3, 3]} />
           </Svg>
         </View>
-        <Text maxFontSizeMultiplier={1.3} style={[typography.eyebrow, s.flex, { color: sc.textMuted }]}>{c.over(weekday(day), plan.name)}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={[typography.eyebrow, s.flex, { color: sc.textMuted }]}>{c.over(weekday(day), drawnPlanName(plan.name, 'train'))}</Text>
       </View>
       <Text accessibilityRole="header" style={[typography.h3, s.title, { color: sc.textPrimary }]}>{c.title}</Text>
       <Text style={[typography.body, { color: sc.textPrimary }]}>{c.body}</Text>

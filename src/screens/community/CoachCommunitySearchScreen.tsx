@@ -19,6 +19,10 @@
  * results are never saved to the phone (meta.persist false). LS C2: the key has its own root, ['community',
  * 'coachSearch', ...], never under Find's ['community', 'search'] (Find's helpers read every page under that root as
  * Find's own shape).
+ *
+ * MEMBER-SEARCH-V2-M (#203-E145): the page's body is the export CommunitySearchBody, which a member's Search
+ * (MemberCommunitySearchScreen) draws too, with its own ids, key root and openers; the default export below passes the
+ * coach's.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
@@ -75,7 +79,7 @@ export function whenOf(iso: string, now = new Date()): string {
 
 /** The words with each range the server matched marked (bold on the pale green fill), as c10 marks the match. Ranges
  * out of order, overlapping or past the end are put in order and clipped, so a bad range never hides a word. */
-function Marked({ text, highlights }: { text: string; highlights: Array<[number, number]> }): React.ReactElement {
+function Marked({ text, highlights, idPrefix }: { text: string; highlights: Array<[number, number]>; idPrefix: string }): React.ReactElement {
   const parts: React.ReactNode[] = [];
   let last = 0;
   for (const [a, b] of [...highlights].sort((x, y) => x[0] - y[0])) {
@@ -83,7 +87,7 @@ function Marked({ text, highlights }: { text: string; highlights: Array<[number,
     const end = Math.min(b, text.length);
     if (end <= start) continue;
     if (start > last) parts.push(text.slice(last, start));
-    parts.push(<Text key={start} style={s.mark} testID="coach-search-mark">{text.slice(start, end)}</Text>);
+    parts.push(<Text key={start} style={s.mark} testID={`${idPrefix}-mark`}>{text.slice(start, end)}</Text>);
     last = end;
   }
   parts.push(text.slice(last));
@@ -127,8 +131,17 @@ function itemsOf(pages: CommunityGroupSearch[] | undefined, blocked: ReadonlySet
   return out;
 }
 
-export default function CoachCommunitySearchScreen(): React.ReactElement {
-  const navigation = useNavigation<CoachCommunityNav>();
+/** The page's body, shared by the coach's and a member's Search: its ids start with `idPrefix` and its read sits under
+ * `keyRoot`; the openers are the page's own; with no `openPerson` a person's row is not a button; `unavailable` draws
+ * Back, the title and "Search is not available right now." with no search read. */
+export function CommunitySearchBody({ idPrefix, keyRoot, openSpace, openPerson, unavailable }: {
+  idPrefix: 'coach-search' | 'member-search';
+  keyRoot: readonly [string, string];
+  openSpace: (cohortId: string, name: string, messageId?: string) => void;
+  openPerson: ((person: Person) => void) | null;
+  unavailable: boolean;
+}): React.ReactElement {
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   useStatusBarBand(fp.surface); // c10: the strip under the clock is the page's own colour
   const me = useCommunityMe();
@@ -140,8 +153,8 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     return () => clearTimeout(t);
   }, [input]);
   const search = useInfiniteQuery({
-    queryKey: ['community', 'coachSearch', workspaceId, word],
-    enabled: workspaceId !== null && word.length > 0,
+    queryKey: [...keyRoot, workspaceId, word],
+    enabled: !unavailable && workspaceId !== null && word.length > 0,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => communitySearchApi.searchGroups(workspaceId as string, word, pageParam),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -151,10 +164,6 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
   const blocked = useBlockedUsersStore((st) => st.blocked);
   const items = useMemo(() => itemsOf(search.data?.pages, new Set(blocked.map((b) => b.id)), featureFlags.communitySpaceChat), [search.data, blocked]);
 
-  const openSpace = (cohortId: string, name: string, messageId?: string) => {
-    if (featureFlags.communitySpaceChat) navigation.navigate('CommunitySpaceChat', messageId ? { cohortId, messageId } : { cohortId });
-    else navigation.navigate('CoachCommunityCohortDetail', { cohortId, cohortName: name });
-  };
   const retry = async () => {
     if (workspaceId === null) {
       // No community read yet, or one that answered with no community for this coach: read /community/me again (the
@@ -178,7 +187,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
       const { space } = item;
       return (
         <HapticPressable intent="light" onPress={() => openSpace(space.id, space.name)} accessibilityRole="button"
-          accessibilityLabel={`${space.name}, ${membersLabel(space.memberCount)}`} style={s.row} testID={`coach-search-space-${space.id}`}>
+          accessibilityLabel={`${space.name}, ${membersLabel(space.memberCount)}`} style={s.row} testID={`${idPrefix}-space-${space.id}`}>
           <View style={s.glyph} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {space.visibility === 'public' ? <Ionicons name="globe-outline" size={22} color={fp.forest} />
               : space.kind === 'announcement' ? <Ionicons name="megaphone-outline" size={22} color={fp.forest} /> : <Text style={s.hash}>#</Text>}
@@ -203,12 +212,12 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
           </View>
         </>
       );
-      if (!featureFlags.communityDm) {
-        return <View accessible accessibilityLabel={label} style={s.row} testID={`coach-search-person-${person.id}`}>{body}</View>;
+      if (!openPerson) {
+        return <View accessible accessibilityLabel={label} style={s.row} testID={`${idPrefix}-person-${person.id}`}>{body}</View>;
       }
       return (
-        <HapticPressable intent="light" onPress={() => navigation.navigate('CommunityDmThread', { recipientId: person.id, name: person.name })}
-          accessibilityRole="button" accessibilityLabel={label} style={s.row} testID={`coach-search-person-${person.id}`}>
+        <HapticPressable intent="light" onPress={() => openPerson(person)}
+          accessibilityRole="button" accessibilityLabel={label} style={s.row} testID={`${idPrefix}-person-${person.id}`}>
           {body}
         </HapticPressable>
       );
@@ -218,7 +227,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     const when = whenOf(message.createdAt);
     return (
       <HapticPressable intent="light" onPress={() => openSpace(message.spaceId, message.spaceName, message.id)}
-        accessibilityRole="button" testID={`coach-search-message-${message.id}`} style={[s.row, s.top]}
+        accessibilityRole="button" testID={`${idPrefix}-message-${message.id}`} style={[s.row, s.top]}
         accessibilityLabel={[author.name, author.isCoach ? 'Coach' : null, message.spaceName, when, message.text].filter(Boolean).join(', ')}>
         <Face name={author.name} coach={author.isCoach} />
         <View style={s.text}>
@@ -227,11 +236,32 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
             {author.isCoach ? <CoachPill /> : null}
             <Text style={s.meta}>{`${message.spaceName} · ${when}`}</Text>
           </View>
-          <Marked text={message.text} highlights={message.highlights} />
+          <Marked text={message.text} highlights={message.highlights} idPrefix={idPrefix} />
         </View>
       </HapticPressable>
     );
   };
+
+  const bar = (
+    <View style={s.bar}>
+      <HapticPressable intent="light" onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back"
+        style={s.back} testID={`${idPrefix}-back`}>
+        <Ionicons name="chevron-back" size={28} color={fp.ink} />
+      </HapticPressable>
+      <Text accessibilityRole="header" style={s.title} maxFontSizeMultiplier={1.3}>Search</Text>
+      <View style={s.back} />
+    </View>
+  );
+  if (unavailable) {
+    return (
+      <View style={[s.page, { paddingTop: insets.top }]} testID={idPrefix}>
+        {bar}
+        <View style={s.failed} testID={`${idPrefix}-unavailable`}>
+          <Text style={s.failedText}>Search is not available right now.</Text>
+        </View>
+      </View>
+    );
+  }
 
   let body: React.ReactNode = null;
   const meFailed = !me.data && me.isError;
@@ -240,7 +270,7 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
   if (word.length === 0) body = null;
   else if (reading) {
     body = (
-      <View accessible accessibilityLabel="Searching" accessibilityState={{ busy: true }} style={s.skeleton} testID="coach-search-loading">
+      <View accessible accessibilityLabel="Searching" accessibilityState={{ busy: true }} style={s.skeleton} testID={`${idPrefix}-loading`}>
         {[52, 70, 60].map((pct) => (
           <View key={pct} style={s.skRow}>
             <View style={[s.sk, s.skTile]} />
@@ -251,46 +281,53 @@ export default function CoachCommunitySearchScreen(): React.ReactElement {
     );
   } else if (meFailed || off || (search.isError && !search.data)) {
     body = (
-      <View style={s.failed} testID="coach-search-error">
+      <View style={s.failed} testID={`${idPrefix}-error`}>
         <View style={s.failedTile}>
           <Ionicons name="cloud-offline-outline" size={30} color={fp.forest} />
         </View>
         <Text style={s.failedText}>Search failed. Please try again.</Text>
-        <PrimaryButton label="Try again" onPress={() => void retry()} style={s.retry} testID="coach-search-retry" />
+        <PrimaryButton label="Try again" onPress={() => void retry()} style={s.retry} testID={`${idPrefix}-retry`} />
       </View>
     );
   } else if (items.length === 0) {
-    body = <SearchEmptyState variant="noResults" term={word} testID="coach-search-none" />;
+    body = <SearchEmptyState variant="noResults" term={word} testID={`${idPrefix}-none`} />;
   } else {
     body = (
       <FlatList data={items} keyExtractor={(i) => i.key} renderItem={row} onEndReached={more} onEndReachedThreshold={0.4}
-        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={s.list} testID="coach-search-list"
+        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={s.list} testID={`${idPrefix}-list`}
         ListFooterComponent={search.isFetchingNextPage ? <View style={s.skRow}><View style={[s.sk, s.skTile]} /><View style={[s.sk, s.skBar, { width: '60%' }]} /></View> : null} />
     );
   }
 
   return (
-    <View style={[s.page, { paddingTop: insets.top }]} testID="coach-search">
-      <View style={s.bar}>
-        <HapticPressable intent="light" onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back"
-          style={s.back} testID="coach-search-back">
-          <Ionicons name="chevron-back" size={28} color={fp.ink} />
-        </HapticPressable>
-        <Text accessibilityRole="header" style={s.title} maxFontSizeMultiplier={1.3}>Search</Text>
-        <View style={s.back} />
-      </View>
+    <View style={[s.page, { paddingTop: insets.top }]} testID={idPrefix}>
+      {bar}
       <View style={s.fieldRow}>
         <SearchBar value={input} onChangeText={setInput} placeholder="Search" accessibilityLabel="Search" autoFocus clearable={false}
-          maxLength={SEARCH_QUERY_MAX_LEN} style={s.field} inputStyle={s.input} icon={{ size: 22, color: fp.n700 }} testID="coach-search-field"
-          inputTestID="coach-search-input" />
+          maxLength={SEARCH_QUERY_MAX_LEN} style={s.field} inputStyle={s.input} icon={{ size: 22, color: fp.n700 }} testID={`${idPrefix}-field`}
+          inputTestID={`${idPrefix}-input`} />
         <HapticPressable intent="light" onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Cancel"
-          style={s.cancel} testID="coach-search-cancel">
+          style={s.cancel} testID={`${idPrefix}-cancel`}>
           <Text style={s.cancelText} maxFontSizeMultiplier={1.3}>Cancel</Text>
         </HapticPressable>
       </View>
       <View style={s.body}>{body}</View>
     </View>
   );
+}
+
+const COACH_KEY_ROOT = ['community', 'coachSearch'] as const;
+
+export default function CoachCommunitySearchScreen(): React.ReactElement {
+  const navigation = useNavigation<CoachCommunityNav>();
+  const openSpace = (cohortId: string, name: string, messageId?: string) => {
+    if (featureFlags.communitySpaceChat) navigation.navigate('CommunitySpaceChat', messageId ? { cohortId, messageId } : { cohortId });
+    else navigation.navigate('CoachCommunityCohortDetail', { cohortId, cohortName: name });
+  };
+  const openPerson = featureFlags.communityDm
+    ? (person: Person) => navigation.navigate('CommunityDmThread', { recipientId: person.id, name: person.name })
+    : null;
+  return <CommunitySearchBody idPrefix="coach-search" keyRoot={COACH_KEY_ROOT} openSpace={openSpace} openPerson={openPerson} unavailable={false} />;
 }
 
 const s = StyleSheet.create({
