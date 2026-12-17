@@ -1,0 +1,11 @@
+src/screens/client/__tests__/RingsHomeScreen.test.tsx
+src/components/home/rings/__tests__/HomeTiles.fasting.test.tsx
+src/components/home/rings/__tests__/HomeTiles.offline.oww.test.tsx
+src/components/home/rings/__tests__/homeTiles.test.ts
+src/__tests__/workoutDayRule.test.ts
+src/screens/client/__tests__/HomeScreen.clientDayFixes.test.tsx
+src/screens/client/__tests__/HomeScreen.ringsOpen.test.tsx
+src/screens/client/__tests__/RingsHomeNotices.test.tsx
+src/screenshots/__tests__/screenshotClientHome.test.tsx
+src/utils/__tests__/food1mSaveSites.test.ts
+src/config/__tests__/allOnSwitches.test.ts
