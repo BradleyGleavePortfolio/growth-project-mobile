@@ -206,7 +206,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
           ref={field}
           value={pieces ? undefined : text}
           onChangeText={mentionSpace ? change : setText}
-          {...(mentionSpace ? { onSelectionChange: select, selection: forced } : {})}
+          {...{ onSelectionChange: select, selection: forced }}
           placeholder="Type a message..."
           placeholderTextColor={fp.n700}
           maxLength={maxLength ?? SPACE_MESSAGE_MAX}
