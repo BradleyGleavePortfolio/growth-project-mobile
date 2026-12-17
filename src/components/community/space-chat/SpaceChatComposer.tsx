@@ -157,7 +157,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     // FIX-1076-3 (LO-1076-3-R B1): mid-message the phone keeps its caret's distance from the end, which is after the tag;
     // at the end of the words both phones put the caret there, so it is set only then (or where no pieces draw).
     const atEnd = r.cursor >= r.text.length;
-    setForced(atEnd || !drawsPieces(tagsIn(r.text, r.tags)) ? { start: r.cursor, end: r.cursor } : undefined);
+    setForced(undefined); void atEnd;
     say(`${name}, mentioned`);
     field.current?.focus();
   };
