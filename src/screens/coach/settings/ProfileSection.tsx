@@ -48,15 +48,23 @@ export function ProfileSection({
         <View style={styles.row}>
           <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
           <Text style={styles.rowLabel}>Name</Text>
-          <Text style={styles.rowValue}>
-            {firstName} {lastName}
-          </Text>
+          {/* Item 5 (SE_A): a blank name says so in the muted value style. */}
+          {`${firstName ?? ''} ${lastName ?? ''}`.trim() ? (
+            <Text style={styles.rowValue}>
+              {firstName} {lastName}
+            </Text>
+          ) : (
+            <Text style={styles.rowValueMuted} numberOfLines={1}>Not added yet</Text>
+          )}
         </View>
         <View style={styles.divider} />
         <View style={styles.row}>
           <Ionicons name="mail-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Email</Text>
-          <Text style={styles.rowValue}>{email}</Text>
+          {/* Item 4 (SE_A): the label keeps its width; the address takes one line, cut in the middle. */}
+          <Text style={styles.rowLabelFixed}>Email</Text>
+          <Text style={styles.rowValueEmail} numberOfLines={1} ellipsizeMode="middle">
+            {email}
+          </Text>
         </View>
         <View style={styles.divider} />
         <TouchableOpacity

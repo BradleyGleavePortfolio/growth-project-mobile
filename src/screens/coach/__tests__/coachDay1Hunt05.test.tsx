@@ -114,7 +114,7 @@ describe('U-H05-3: setup copy names the tab the coach can see', () => {
     expect(src).toContain('Anything still open stays on the checklist on the Overview tab.');
   });
 
-  it('the payouts-not-switched-on notice points to the Overview tab', () => {
+  it('the payouts-not-switched-on notice points to the Home tab', () => {
     const { describeError } = jest.requireActual('../../../lib/coachSetup/errors');
     const e = describeError(
       Object.assign(new Error('x'), {
@@ -122,7 +122,7 @@ describe('U-H05-3: setup copy names the tab the coach can see', () => {
       }),
       'open Stripe',
     );
-    expect(e.body).toContain('Get paid on the Overview tab');
+    expect(e.body).toContain('Get paid on the Home tab');
     expect(e.body).not.toMatch(/Home checklist/);
   });
 });
