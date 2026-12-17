@@ -133,7 +133,7 @@ describe('FIX-1076-2: the box lets go of every caret it sets', () => {
     await type(r, 'hi @Jothere', 6);
     await pickJordan(r);
     expect(shown(r)).toBe('hi @Jordan there');
-    expect(held(r)).toEqual({ start: 11, end: 11 });
+    expect(held(r)).toBeNull(); // FIX-1076-3 (OR-1217-5): the tag draws as a piece, so the phone's caret, kept from the end, is after it
     await selectAt(r, 11); // the phone's answer
     await type(r, 'hi @Jordan xthere', 12);
     expect(shown(r)).toBe('hi @Jordan xthere');
