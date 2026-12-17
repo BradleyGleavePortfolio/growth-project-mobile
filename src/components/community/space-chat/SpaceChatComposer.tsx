@@ -138,13 +138,10 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
   };
   const select = (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
     if (!mentionSpace) return;
-    const now = typed.current;
-    // A tag this keystroke took whole: its caret is on the phone's words, which the box rewrote; change set the caret.
-    if (now?.taken) { typed.current = { ...now, taken: false }; return; }
     const sel = e.nativeEvent.selection;
-    const snapped = snapCursor(sel, now ? now.live : live);
+    const snapped = snapCursor(sel, live);
     setForced(snapped !== sel ? snapped : undefined);
-    setCursor({ text: now ? now.text : text, at: snapped.end });
+    setCursor({ text, at: snapped.end });
   };
   const pick = (person: SpaceMember) => {
     if (!query) return;
