@@ -31,7 +31,7 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
     <View
       style={[
         styles.container,
-        { paddingTop: insets.top + layout.statusBarGap },
+        { paddingTop: insets.top },
       ]}
     >
       <ScrollView contentContainerStyle={styles.inner}>
