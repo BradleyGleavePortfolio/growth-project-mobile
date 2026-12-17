@@ -24,8 +24,10 @@
  * `mentionSpace` nothing here differs from before.
  * FIX-1076-2: a caret the box sets (a pick, a tag taken whole, a tap inside a tag) is let go once the phone reports one,
  * at Send and when refused words come back, so typed letters land where the person typed them.
+ * FIX-1076-3: a keystroke's caret is read against the words its change asked for, and while the words draw as pieces
+ * the box sets a caret with new words only at their end, so on both phones the letters land where she typed them.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View, type NativeSyntheticEvent, type TextInputSelectionChangeEventData } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CHAT_DRAFT_KEY_PREFIX, useChatDraft } from '../../../lib/chatDrafts';
@@ -80,6 +82,8 @@ function readTags(raw: string | undefined | null): MentionTag[] {
 }
 const say = (words: string) => { try { AccessibilityInfo.announceForAccessibility(words); } catch { /* no screen reader API */ } };
 type Sel = { start: number; end: number };
+/** FIX-1076-3: with a tag in the words the phone's field draws them as pieces and gets no `value` (web shows the words). */
+const drawsPieces = (tags: readonly MentionTag[]): boolean => tags.length > 0 && Platform.OS !== 'web';
 
 export default function SpaceChatComposer({ cohortId, onSend, leading, trailing, bottomInset = 0, reply, onReply, suggestion, draftKey, maxLength, mentionSpace }: SpaceChatComposerProps): React.ReactElement {
   const [text, setText] = useChatDraft(draftKey ?? `space:${cohortId}`);
@@ -111,6 +115,10 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     void Promise.resolve().then(() => (next.length ? cacheStorage.set(k, JSON.stringify(next)) : cacheStorage.delete(k))).catch(() => undefined);
   };
   const live = mentionSpace ? tagsIn(text, tags) : [];
+  // FIX-1076-3 (LS-1076-3-R B1): a keystroke reaches the box as its words, then its caret, with no draw between; `typed`
+  // keeps the words and tags its change asked for until the next draw, so `select` reads the caret against them.
+  const typed = useRef<{ text: string; live: MentionTag[]; taken: boolean } | null>(null);
+  useLayoutEffect(() => { typed.current = null; });
   const [cursor, setCursor] = useState<{ text: string; at: number } | null>(null);
   const [forced, setForced] = useState<Sel | undefined>(undefined);
   const at = cursor && cursor.text === text ? cursor.at : text.length;
@@ -119,17 +127,24 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (!mentionSpace) { setText(next); return; }
     const r = editTags(text, next, live);
     const to = r.removed ? r.removed.start : cursorAfter(text, next);
-    if (r.removed) { say(`Removed ${r.removed.name}`); setForced({ start: to, end: to }); }
+    const now = tagsIn(r.text, r.tags);
+    typed.current = { text: r.text, live: now, taken: !!r.removed };
+    // FIX-1076-3 (LO-1076-3-R B1): a caret sent while the words draw as pieces goes without them, and Android puts it on
+    // the old words; there the phone's own caret, kept from the end, already stands where the tag was.
+    if (r.removed) { say(`Removed ${r.removed.name}`); setForced(drawsPieces(now) ? undefined : { start: to, end: to }); }
     setCursor({ text: r.text, at: to });
     setText(r.text);
     if (r.tags.length !== tags.length || r.tags.some((t, i) => t.start !== tags[i]?.start || t.user_id !== tags[i]?.user_id)) keepTags(r.tags);
   };
   const select = (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
     if (!mentionSpace) return;
+    const now = typed.current;
+    // A tag this keystroke took whole: its caret is on the phone's words, which the box rewrote; change set the caret.
+    if (now?.taken) { typed.current = { ...now, taken: false }; return; }
     const sel = e.nativeEvent.selection;
-    const snapped = snapCursor(sel, live);
+    const snapped = snapCursor(sel, now ? now.live : live);
     setForced(snapped !== sel ? snapped : undefined);
-    setCursor({ text, at: snapped.end });
+    setCursor({ text: now ? now.text : text, at: snapped.end });
   };
   const pick = (person: SpaceMember) => {
     if (!query) return;
@@ -139,7 +154,10 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     setText(r.text);
     keepTags(r.tags);
     setCursor({ text: r.text, at: r.cursor });
-    setForced({ start: r.cursor, end: r.cursor });
+    // FIX-1076-3 (LO-1076-3-R B1): mid-message the phone keeps its caret's distance from the end, which is after the tag;
+    // at the end of the words both phones put the caret there, so it is set only then (or where no pieces draw).
+    const atEnd = r.cursor >= r.text.length;
+    setForced(atEnd || !drawsPieces(tagsIn(r.text, r.tags)) ? { start: r.cursor, end: r.cursor } : undefined);
     say(`${name}, mentioned`);
     field.current?.focus();
   };
@@ -152,7 +170,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (tags.length) keepTags([]);
   };
   // The box draws each tag as TC_F1's forest piece (the phone's text field; web previews show its words).
-  const pieces = live.length && Platform.OS !== 'web' ? boxPieces(text, live) : null;
+  const pieces = drawsPieces(live) ? boxPieces(text, live) : null;
   const rejected = useSpaceOutbox(cohortId).find((r) => r.state === 'failed' && r.reason === 'rejected');
   useEffect(() => {
     if (!rejected || text.trim() !== '' || (reply && reply.id !== rejected.reply?.id)) return;
