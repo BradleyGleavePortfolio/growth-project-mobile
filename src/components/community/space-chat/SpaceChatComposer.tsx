@@ -117,6 +117,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
   const live = mentionSpace ? tagsIn(text, tags) : [];
   // FIX-1076-3 (LS-1076-3-R B1): a keystroke reaches the box as its words, then its caret, with no draw between; `typed`
   // keeps the words and tags its change asked for until the next draw, so `select` reads the caret against them.
+  const pinned = useRef<Sel | null>(null);
   const typed = useRef<{ text: string; live: MentionTag[]; taken: boolean } | null>(null);
   useLayoutEffect(() => { typed.current = null; });
   const [cursor, setCursor] = useState<{ text: string; at: number } | null>(null);
@@ -143,7 +144,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (now?.taken) { typed.current = { ...now, taken: false }; return; }
     const sel = e.nativeEvent.selection;
     const snapped = snapCursor(sel, now ? now.live : live);
-    setForced(snapped !== sel ? snapped : undefined);
+    setForced(snapped !== sel ? snapped : pinned.current ?? undefined);
     setCursor({ text: now ? now.text : text, at: snapped.end });
   };
   const pick = (person: SpaceMember) => {
@@ -158,6 +159,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     // at the end of the words both phones put the caret there, so it is set only then (or where no pieces draw).
     const atEnd = r.cursor >= r.text.length;
     setForced(atEnd || !drawsPieces(tagsIn(r.text, r.tags)) ? { start: r.cursor, end: r.cursor } : undefined);
+    pinned.current = { start: r.cursor, end: r.cursor };
     say(`${name}, mentioned`);
     field.current?.focus();
   };
@@ -166,6 +168,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     if (places.length) onSend(body, places);
     else onSend(body);
     setText('');
+    pinned.current = null;
     setForced(undefined);
     if (tags.length) keepTags([]);
   };
