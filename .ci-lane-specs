@@ -1,0 +1,3 @@
+src/__tests__/screenAreaCensus.test.ts
+src/components/coach/setup/__tests__/coachSetup.test.tsx
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
