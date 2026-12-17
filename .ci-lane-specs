@@ -1,0 +1,5 @@
+scripts/__tests__/routeContract.test.js
+src/components/community/public/__tests__
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/rowRoutes.test.tsx
+src/navigation/__tests__/communityFlagOff.test.ts
