@@ -113,6 +113,26 @@ export const makeStyles = (colors: ThemeColors) =>
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
   },
+  // Item 4 (SE_A): the Email row's label keeps its width and the address
+  // takes the rest of the row, right-aligned.
+  rowLabelFixed: {
+    ...typography.body,
+    flexShrink: 0,
+    color: colors.textPrimary,
+  },
+  rowValueEmail: {
+    ...typography.bodySmall,
+    fontSize: 14,
+    color: colors.textSecondary,
+    flex: 1,
+    textAlign: 'right',
+  },
+  // Item 6 (SE_A): the Active clients count is Inter 500 16/26, tabular.
+  rowValueCount: {
+    ...typography.bodyMd,
+    fontVariant: ['tabular-nums'],
+    color: colors.textPrimary,
+  },
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
