@@ -144,7 +144,7 @@ export default function SpaceChatComposer({ cohortId, onSend, leading, trailing,
     const sel = e.nativeEvent.selection;
     const snapped = snapCursor(sel, now ? now.live : live);
     setForced(snapped !== sel ? snapped : undefined);
-    setCursor({ text: now ? now.text : text, at: snapped.end });
+    setCursor({ text, at: snapped.end });
   };
   const pick = (person: SpaceMember) => {
     if (!query) return;
