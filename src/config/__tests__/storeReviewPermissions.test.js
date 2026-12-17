@@ -66,12 +66,12 @@ describe('B-IOSREV-1: iOS camera and photo-library purpose strings', () => {
 describe('B-PLAYREV-1: no Android microphone permission while voice notes are off', () => {
   const audioEntry = () => app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-audio');
 
-  test('expo-audio is configured with recordAudioAndroid false', () => {
-    expect(audioEntry()[1].recordAudioAndroid).toBe(false);
+  test('expo-audio is configured with recordAudioAndroid true, so voice notes can record on Android (ALL-ON-M)', () => {
+    expect(audioEntry()[1].recordAudioAndroid).toBe(true);
   });
 
   test.each([undefined, '1'])(
-    'the real expo-audio plugin adds no RECORD_AUDIO and the permission is blocked (TGP_ANDROID_HEALTH_CONNECT=%s)',
+    'the real expo-audio plugin asks for RECORD_AUDIO and nothing blocks it (ALL-ON-M; TGP_ANDROID_HEALTH_CONNECT=%s)',
     (value) => {
       if (value === undefined) delete process.env.TGP_ANDROID_HEALTH_CONNECT;
       else process.env.TGP_ANDROID_HEALTH_CONNECT = value;
@@ -80,18 +80,18 @@ describe('B-PLAYREV-1: no Android microphone permission while voice notes are of
       const withAudio = pluginModule.default || pluginModule;
       const entry = result.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-audio');
       const withPlugin = withAudio(result, entry[1]);
-      expect(withPlugin.android.permissions ?? []).not.toContain(RECORD_AUDIO);
-      expect(withPlugin.android.blockedPermissions).toContain(RECORD_AUDIO);
+      expect(withPlugin.android.permissions ?? []).toContain(RECORD_AUDIO);
+      expect(withPlugin.android.blockedPermissions ?? []).not.toContain(RECORD_AUDIO);
     },
   );
 
-  test('voice notes stay off in every store profile, so no screen records audio', () => {
+  test('voice notes are on in every store profile built from production (ALL-ON-M) and off by default elsewhere', () => {
     const flags = fs.readFileSync(path.join(ROOT, 'src/config/featureFlags.ts'), 'utf8');
     expect(flags).toMatch(/communityVoiceNotes: readFlag\('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', false\)/);
-    for (const [name, profile] of Object.entries(eas.build)) {
-      const v = profile.env?.EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES;
-      expect([name, v === undefined || v === 'false']).toEqual([name, true]);
-    }
+    const store = (name) => name === 'production' || (!!name && store(eas.build[name].extends));
+    const envOf = (name) => (name ? { ...envOf(eas.build[name].extends), ...(eas.build[name].env ?? {}) } : {});
+    const seen = Object.keys(eas.build).map((name) => `${store(name) ? 'store' : 'other'}:${envOf(name).EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES}`);
+    expect(seen.sort()).toEqual(['other:undefined', 'other:undefined', 'store:true', 'store:true', 'store:true', 'store:true']);
     // The only recording surface is the voice composer route, registered only
     // with the flag on.
     const nav = fs.readFileSync(path.join(ROOT, 'src/navigation/CommunityNavigator.tsx'), 'utf8');
