@@ -509,7 +509,7 @@ export default function SettingsScreen() {
         >
           <Ionicons name="people-outline" size={20} color={colors.textSecondary} />
           <Text style={styles.rowLabel}>Active clients</Text>
-          <Text style={styles.rowValueHighlight} testID="settings-active-clients-value">
+          <Text style={styles.rowValueCount} testID="settings-active-clients-value">
             {formatClientCount(clientCount)}
           </Text>
         </View>

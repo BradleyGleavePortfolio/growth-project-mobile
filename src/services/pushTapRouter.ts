@@ -27,7 +27,7 @@
 import type { NavigationAction } from '@react-navigation/native';
 import { featureFlags } from '../config/featureFlags';
 import { creditPacksHidden } from '../config/purchaseSurfaces';
-import { incomingLinkPath, isPublicLinkPath, resolveAppLink, UUID } from '../navigation/incomingLinks';
+import { incomingLinkPath, isPublicLinkPath, publicSpaceToken, resolveAppLink, UUID } from '../navigation/incomingLinks';
 import { chatTarget, openTarget } from '../navigation/coachInbox';
 import { refreshMealPlanToday } from './mealPlanRefresh';
 import { refreshDmReads } from './dmRefresh';
@@ -200,6 +200,8 @@ interface PendingTap {
   waitForSignIn?: boolean;
   /** The signed-in user the tap belongs to; null while bootstrap is unknown. */
   ownerUserId: string | null;
+  /** PUBLIC-SPACE-JOIN-M: a stranger's Join at p4, held with its link to sign-in and spent with it (memory only). */
+  join?: true;
 }
 
 let navigator: PushNavigator | null = null;
@@ -415,6 +417,8 @@ export function pushTapLanding(
 /** Returns true when a pending tap was delivered. */
 export function flushPendingPushTap(): boolean {
   if (!pending || !navigator || !navigator.isReady()) return false;
+  // PUBLIC-SPACE-JOIN-M: signed out, a held public space link opens its preview over the auth stack; it stays held.
+  if (session.kind === 'signedOut') return openSignedOutPreview(navigator, pending);
   if (session.kind !== 'app') return false;
   if (pending.ownerUserId !== null && session.userId !== null && pending.ownerUserId !== session.userId) {
     pending = null;
@@ -425,7 +429,7 @@ export function flushPendingPushTap(): boolean {
   // frame between an auth-state change and the navigator commit).
   if (!routeNames.includes(ROLE_ANCHOR[session.role])) return false;
 
-  const { screen, params, path } = pending;
+  const { screen, params, path, join } = pending;
   pending = null;
   if (path !== undefined) {
     const target = resolveAppLink(path, session.role);
@@ -437,7 +441,7 @@ export function flushPendingPushTap(): boolean {
     if (target.screen === 'ClientDailyMealPlan') refreshMealPlanToday();
     // REFINE-985 B1: a DM tap re-reads the thread, which may be the one already in front (the navigate keeps that route).
     if (target.screen === 'CommunityDmThread') refreshDmReads();
-    return deliverTarget(navigator, target, target.params);
+    return deliverTarget(navigator, target, join ? { ...target.params, join: '1' } : target.params);
   }
   // Unroutable target: dropped rather than crashing (deliver returns false).
   deliver(navigator, session.role, routeNames, screen, params);
@@ -525,6 +529,36 @@ export function routeInAppNotification(actionScreen: string | undefined, actionP
   return deliver(navigator, session.role, routeNames, actionScreen, decodePushParams(actionParams));
 }
 
+/** PUBLIC-SPACE-JOIN-M: the held link the auth stack's preview was opened for, so each is opened once. */
+let shownPreview: PendingTap | null = null;
+
+/** Signed out: the held s/<token> link's preview over the auth stack (never one held with its Join: p4 is open). */
+function openSignedOutPreview(nav: PushNavigator, held: PendingTap): boolean {
+  const token = held.path !== undefined && !held.join ? publicSpaceToken(held.path) : null;
+  if (token === null || held === shownPreview || !nav.getRootState()?.routeNames?.includes('PublicSpacePreview')) return false;
+  shownPreview = held;
+  nav.navigate('PublicSpacePreview', { token });
+  return false;
+}
+
+/**
+ * PUBLIC-SPACE-JOIN-M (p4, S2_p4_join): a stranger's Create account or Sign in holds the link with its Join until
+ * sign-in. It is the held tap itself, so it reaches only the account it is held for (setPushSession) and sign-out
+ * drops it; an external link can never carry a Join.
+ */
+export function holdPublicSpaceJoin(token: string): void {
+  if (session.kind === 'app') return;
+  pending = { screen: '', path: `s/${encodeURIComponent(token)}`, ownerUserId: sessionUserId(session), waitForSignIn: true, join: true };
+}
+
+/**
+ * FIX-1072-1 (F2): the stranger left p4's straight path another way (p4 or the signed-out preview removed, or p4 shown
+ * again after sign-up or sign-in was left): drop this link's held Join, and nothing else (clearPendingPushTap drops any).
+ */
+export function dropPublicSpaceJoin(token: string): void {
+  if (pending?.join && pending.path === `s/${encodeURIComponent(token)}`) pending = null;
+}
+
 /** Drop a held tap (kept for callers; setPushSession signedOut does this). */
 export function clearPendingPushTap(): void {
   pending = null;
@@ -534,6 +568,7 @@ export function clearPendingPushTap(): void {
 export function __resetPushTapRouterForTests(): void {
   navigator = null;
   pending = null;
+  shownPreview = null;
   session = { kind: 'unknown' };
   seen.clear();
 }
