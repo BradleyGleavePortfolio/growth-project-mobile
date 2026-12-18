@@ -24,12 +24,16 @@ import MealPlanAssignScreen from "../screens/coach/meals/MealPlanAssignScreen";
 import { featureFlags } from "../config/featureFlags";
 import type { ProgramsStackParamList } from "../screens/coach/programs/types";
 import { mast } from "../screens/client/workouts/workoutStyleC";
+import { voiceFaces } from "../theme/tokens";
 
 const Stack = createNativeStackNavigator<ProgramsStackParamList>();
 
 export default function ProgramsStackNavigator() {
   return (
-    <Stack.Navigator>
+    // Item 8 (NP_A): the native header titles are Inter 600 17, like the page.
+    <Stack.Navigator
+      screenOptions={{ headerTitleStyle: { fontFamily: voiceFaces.semibold, fontSize: 17 } }}
+    >
       <Stack.Screen
         name="ProgramsLibrary"
         component={ProgramsLibraryScreen}

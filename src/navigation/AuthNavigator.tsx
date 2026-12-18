@@ -11,6 +11,8 @@ import AcceptInviteScreen from '../screens/auth/AcceptInviteScreen';
 import AuthCallbackScreen from '../screens/auth/AuthCallbackScreen';
 import EmailVerifiedScreen from '../screens/auth/EmailVerifiedScreen';
 import SupportInboxScreen from '../screens/support/SupportInboxScreen';
+import { SignedOutPublicSpacePreview } from '../screens/community/PublicSpacePreviewScreen';
+import PublicSpaceJoinSheet from '../components/community/public/PublicSpaceJoinSheet';
 import { Colors } from '../constants/colors';
 
 export type AuthStackParamList = {
@@ -51,6 +53,10 @@ export type AuthStackParamList = {
   // pre-sign-in mode: a previous user's chat session is reset first
   // (#306 fix round 3, Opus C2).
   SupportInbox: undefined;
+  // PUBLIC-SPACE-JOIN-M: a coach's public space link opened signed out (pushTapRouter opens it; the token in memory
+  // only), and p4, its Join: Create account or Sign in, then back in the space.
+  PublicSpacePreview: { token: string };
+  PublicSpaceJoin: { token: string; name: string };
 };
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -78,6 +84,13 @@ export default function AuthNavigator() {
       <Stack.Screen name="AuthCallback" component={AuthCallbackScreen} />
       <Stack.Screen name="EmailVerified" component={EmailVerifiedScreen} />
       <Stack.Screen name="SupportInbox" component={PreSignInSupportInbox} />
+      {/* One preview per link: a cold URL and a url event for the same link open one page (getId). */}
+      <Stack.Screen name="PublicSpacePreview" component={SignedOutPublicSpacePreview} getId={({ params }) => params?.token} />
+      <Stack.Screen
+        name="PublicSpaceJoin"
+        component={PublicSpaceJoinSheet}
+        options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }}
+      />
     </Stack.Navigator>
   );
 }

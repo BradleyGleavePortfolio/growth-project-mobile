@@ -298,6 +298,16 @@ const REGISTRY: Surface[] = [
     // A message opens its space chat (its Report); a person opens my DM with her, the coach's DM thread (its Report,
     // REPORT_PATHS); MESSAGES only while the space chat is on.
     report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx', 'screens/community/coach-dm/CoachDmThreadScreen.tsx'] } },
+  // MEMBER-SEARCH-V2-M (#203-E145): a member's Search across her community (c10, the coach page's shared body), opened
+  // from her Home's search button.
+  { file: 'screens/community/MemberCommunitySearchScreen.tsx', kind: 'list', what: 'a member\'s community search: spaces, people (names as the server shows her) and message excerpts',
+    how: 'the server (COMMUNITY-SEARCH-BE) leaves out a block either way, a ban, a departure, left spaces and deleted rows; on the phone my block from the block store drops that person\'s row and messages at once with no new read (the shared body\'s useBlockedUsersStore filter at render); results are never saved to the phone (meta.persist false)',
+    proof: { by: 'suite', file: 'screens/community/__tests__/MemberCommunitySearch.test.tsx', titles: [
+      'KT-2: a person I block from another screen leaves PEOPLE and MESSAGES at once, with no new read',
+    ] },
+    // A message opens its space chat (its Report); a space opens its chat, or its page with the space chat off; a person
+    // opens my DM thread with her (its Report, REPORT_PATHS); MESSAGES only while the space chat is on.
+    report: { by: 'opens', to: ['screens/community/CommunitySpaceChatScreen.tsx', 'screens/community/CommunityDmThreadScreen.tsx', 'screens/community/CommunitySpaceScreen.tsx'] } },
   { file: 'components/community/VoiceNotesSection.tsx', kind: 'list', what: 'the voice notes of a space',
     how: 'server read only; removed notes draw "Removed by Coach {name}" from the server\'s removed_by',
     proof: cacheGap('voiceKeys.feedRoot', 'voice-feed', 'the cached voice feed keeps a blocked author\'s notes until the next read') },
@@ -388,6 +398,15 @@ const REGISTRY: Surface[] = [
         proof: { by: 'suite', file, titles: [MINE, MINE_LOCKED, SERVER] }, exports: ['FormerCoachEntry', 'useFormerCoach'] },
     ];
   })(),
+  // PUBLIC-SPACE-JOIN-M: a client with no coach's Community root, the public spaces she joined (b#1271).
+  { file: 'components/community/public/CoachlessPublicSpaces.tsx', kind: 'list', what: 'a client with no coach: the public spaces she joined (GET /community/cohorts), each a name and its member count',
+    how: 'no person is drawn: a space\'s name and member count only, no other field of the row is read; a space she left (left_at) is not drawn; a removal or a ban leaves the space out of the next read; it holds no one\'s rows, so a block has nothing to drop here (the space chat it opens is CommunitySpaceChatScreen\'s row)',
+    proof: { by: 'suite', file: 'components/community/public/__tests__/publicSpaceJoin.test.tsx', titles: [
+      'KT-2: a coachless joiner\'s spaces list draws a space\'s name and count only, never a person; a space she left, or one the next read leaves out (a removal, a ban), is not drawn',
+      'c8 coachless joiner: Community lists that space only',
+    ] },
+    exports: ['useCoachlessPublicSpaces', 'CoachlessSpacesScreen'],
+    report: { by: 'none', why: 'space names and member counts: no one\'s words, photo or voice' } },
   // FR-911: named by the fail-closed scan (a send through services/messageOutbox, a coach inbox drawn in a FlatList).
   { file: 'components/share/ShareSheet.tsx', kind: 'composer', what: '"Send to {coach}": a share card sent into the coaching chat (sendCardViaOutbox)',
     how: 'none before the send: a refused card leaves the outbox and Send goes away (shareB156), but nothing asks whether the chat is closed first',
@@ -559,7 +578,7 @@ const REGISTRY: Surface[] = [
   ...([
     ['navigation/CommunityNavigator.tsx', 'the community routes (today, a space, a post, a challenge, search, a voice note)', [
       'screens/community/CommunityTodayScreen.tsx', 'screens/community/CommunitySpaceScreen.tsx', 'screens/community/CommunityThreadScreen.tsx',
-      'screens/community/CommunityChallengeDetailScreen.tsx', 'screens/community/CommunityFindScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx']],
+      'screens/community/CommunityChallengeDetailScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx']],
     ['navigation/CoachCommunityNavigator.tsx', 'the coach community routes (a post, a voice note)', ['screens/community/CoachCommunityPostDetailScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx']],
     ['screens/coach/command-center/CommandCenterScreen.tsx', 'the command center inbox tab (InboxScreen)', ['screens/coach/command-center/InboxScreen.tsx']],
     ['screens/coach/cross-pillar/CrossPillarNavigator.tsx', 'the cross-pillar messages route', ['screens/coach/cross-pillar/CrossPillarMessagesScreen.tsx']],
@@ -2279,7 +2298,7 @@ it('LO-911R4 outside: no case in this file writes a fixture under src/', () => {
 // ─── FIX-911R4 (LO-911R4 B1, class-first): every via row, every part ──────────────────────────────────────────────
 // A via row's parts read as empty only at its file's own root and in the exports the row stops (default and file-named,
 // or the row's exports), and in a local those reach. Any other export of a via file carries its parts' kinds on, so a
-// new screen that draws a gap part through it is named. One case per via row and part (all 9 rows, 15 parts;
+// new screen that draws a gap part through it is named. One case per via row and part (all 9 rows, 14 parts;
 // KT2-940: CoachNavigator's via row went when its two parts were gated; FIX-933R4: ClientLookupScreen's went when
 // useLookupNudge was).
 describe('FIX-911R4: a via row mutes its parts only at its root and in the exports it stops', () => {
@@ -2294,7 +2313,7 @@ describe('FIX-911R4: a via row mutes its parts only at its root and in the expor
     return [s, `import React from 'react';\nimport { FIX911R4Wrap } from './${base}';\nexport default function FIX911R4Card() { return <FIX911R4Wrap />; }\n`] as const;
   };
   it('every via part is imported by a name the cases below draw', () => {
-    expect(cases.length).toBe(15);
+    expect(cases.length).toBe(14);
     expect(cases.filter(([, f, p]) => !localOf(f, p)).map(([k, f, p]) => `${k} ${f} ${p}`)).toEqual([]);
   });
   it.each(cases)('%s via %s: a new export drawing %s, drawn on a new screen, names that screen (the via file stays muted)', (kind, file, part) => {
