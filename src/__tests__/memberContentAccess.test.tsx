@@ -398,6 +398,15 @@ const REGISTRY: Surface[] = [
         proof: { by: 'suite', file, titles: [MINE, MINE_LOCKED, SERVER] }, exports: ['FormerCoachEntry', 'useFormerCoach'] },
     ];
   })(),
+  // PUBLIC-SPACE-JOIN-M: a client with no coach's Community root, the public spaces she joined (b#1271).
+  { file: 'components/community/public/CoachlessPublicSpaces.tsx', kind: 'list', what: 'a client with no coach: the public spaces she joined (GET /community/cohorts), each a name and its member count',
+    how: 'no person is drawn: a space\'s name and member count only, no other field of the row is read; a space she left (left_at) is not drawn; a removal or a ban leaves the space out of the next read; it holds no one\'s rows, so a block has nothing to drop here (the space chat it opens is CommunitySpaceChatScreen\'s row)',
+    proof: { by: 'suite', file: 'components/community/public/__tests__/publicSpaceJoin.test.tsx', titles: [
+      'KT-2: a coachless joiner\'s spaces list draws a space\'s name and count only, never a person; a space she left, or one the next read leaves out (a removal, a ban), is not drawn',
+      'c8 coachless joiner: Community lists that space only',
+    ] },
+    exports: ['useCoachlessPublicSpaces', 'CoachlessSpacesScreen'],
+    report: { by: 'none', why: 'space names and member counts: no one\'s words, photo or voice' } },
   // FR-911: named by the fail-closed scan (a send through services/messageOutbox, a coach inbox drawn in a FlatList).
   { file: 'components/share/ShareSheet.tsx', kind: 'composer', what: '"Send to {coach}": a share card sent into the coaching chat (sendCardViaOutbox)',
     how: 'none before the send: a refused card leaves the outbox and Send goes away (shareB156), but nothing asks whether the chat is closed first',
