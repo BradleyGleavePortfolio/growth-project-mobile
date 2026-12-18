@@ -63,7 +63,6 @@
         "EXPO_PUBLIC_FF_CONSULTATION_ONBOARDING": "true",
         "EXPO_PUBLIC_FF_CLIENT_TUTORIAL": "true",
         "EXPO_PUBLIC_FEATURE_BLOODWORK": "true",
-        "EXPO_PUBLIC_FF_ADMIN_CONTROL_ROOM": "true",
         "EXPO_PUBLIC_FF_AI_CHECK_IN_SUMMARY": "true",
         "EXPO_PUBLIC_FF_AI_CLIENT_PATH_SUMMARY": "true",
         "EXPO_PUBLIC_FF_AI_COACH_BRIEF_DRAFT": "true",
@@ -94,7 +93,6 @@
         "EXPO_PUBLIC_FF_COMMUNITY_HOME_V2": "true",
         "EXPO_PUBLIC_FF_COMMUNITY_SEARCH": "true",
         "EXPO_PUBLIC_FF_COMMUNITY_SPACE_CHAT": "true",
-        "EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES": "true",
         "EXPO_PUBLIC_FF_COMMUNITY_WEARABLE_PROMPTS": "true",
         "EXPO_PUBLIC_FF_CONSULT_TILES_V2": "true",
         "EXPO_PUBLIC_FF_CRISIS_ACTIONS": "true",
@@ -106,7 +104,6 @@
         "EXPO_PUBLIC_FF_LEARN_HUB": "true",
         "EXPO_PUBLIC_FF_MEAL_PLANS_V2": "true",
         "EXPO_PUBLIC_FF_OFFLINE_FOOD_IN_DAY": "true",
-        "EXPO_PUBLIC_FF_PRIVATE_COMMUNITY_HUB": "true",
         "EXPO_PUBLIC_FF_ROMAN_BODYWEIGHT_POLISH": "true",
         "EXPO_PUBLIC_FF_ROMAN_CHECKIN_BACKEND_LIVE": "true",
         "EXPO_PUBLIC_FF_ROMAN_COMPETENCE_PILL": "true",
@@ -120,7 +117,8 @@
         "EXPO_PUBLIC_FF_VERIFIED_PROGRESS_SIGNOFF": "true",
         "EXPO_PUBLIC_FF_WEARABLE_AI_INSIGHTS": "true",
         "EXPO_PUBLIC_FF_YOU_TAB_V2": "true",
-        "EXPO_PUBLIC_GOOGLE_PAY_ENABLED": "true"
+        "EXPO_PUBLIC_GOOGLE_PAY_ENABLED": "false",
+        "EXPO_PUBLIC_FF_COMMUNITY_DM": "true"
       }
     },
     "testing": {
@@ -136,7 +134,7 @@
       "environment": "production",
       "env": {
         "EXPO_PUBLIC_FF_FOOD_PLAN_CHECKLIST": "true",
-        "EXPO_PUBLIC_FF_TEAM_MODE": "true",
+        "EXPO_PUBLIC_FF_TEAM_MODE": "false",
         "TGP_ANDROID_HEALTH_CONNECT": "1",
         "EXPO_PUBLIC_USE_MOCK_COMMAND_CENTER": "false",
         "EXPO_PUBLIC_NOTIFICATIONS_MOCK": "false",
@@ -150,7 +148,7 @@
         "EXPO_PUBLIC_FF_MWB_PROGRAMS": "true",
         "EXPO_PUBLIC_FF_MWB_AUTOSAVE": "true",
         "EXPO_PUBLIC_FF_CONSULTATION_ONBOARDING": "true",
-        "EXPO_PUBLIC_FF_COMMUNITY_DM": "false",
+        "EXPO_PUBLIC_FF_COMMUNITY_DM": "true",
         "EXPO_PUBLIC_FF_ROMAN_CHAT": "true",
         "EXPO_PUBLIC_FF_IOS_US_CREDIT_PACK_LINK": "true"
       }
@@ -165,7 +163,7 @@
       },
       "env": {
         "EXPO_PUBLIC_FF_FOOD_PLAN_CHECKLIST": "true",
-        "EXPO_PUBLIC_FF_TEAM_MODE": "true",
+        "EXPO_PUBLIC_FF_TEAM_MODE": "false",
         "TGP_ANDROID_HEALTH_CONNECT": "1",
         "EXPO_PUBLIC_FF_ANDROID_CREDIT_PACK_LINK": "true"
       }
