@@ -67,6 +67,7 @@ const PUBLIC_ENV = {
   EXPO_PUBLIC_FF_COMMUNITY_TAB: process.env.EXPO_PUBLIC_FF_COMMUNITY_TAB,
   EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES: process.env.EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES,
   EXPO_PUBLIC_FF_COMMUNITY_SPACE_CHAT: process.env.EXPO_PUBLIC_FF_COMMUNITY_SPACE_CHAT,
+  EXPO_PUBLIC_FF_COMMUNITY_MENTIONS: process.env.EXPO_PUBLIC_FF_COMMUNITY_MENTIONS,
   EXPO_PUBLIC_FF_COMMUNITY_WEARABLE_PROMPTS: process.env.EXPO_PUBLIC_FF_COMMUNITY_WEARABLE_PROMPTS,
   EXPO_PUBLIC_FF_DELIVERABLES: process.env.EXPO_PUBLIC_FF_DELIVERABLES,
   EXPO_PUBLIC_FF_EXTENSION_IMPORT: process.env.EXPO_PUBLIC_FF_EXTENSION_IMPORT,
@@ -231,6 +232,9 @@ export const featureFlags = {
   communityVoiceNotes: readFlag('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', false),
   /** SC-M1: a space opens as one chat stream (CommunitySpaceChatScreen). OFF: today's space screens. */
   communitySpaceChat: readFlag('EXPO_PUBLIC_FF_COMMUNITY_SPACE_CHAT', false),
+  /** COMMUNITY-MENTIONS-M (#ALM-E88): "@" in a space chat lists who can read it, a pick sends a tag, rows draw tags.
+   *  Needs growth-project-backend#1288 live (production refuses the field until then). OFF: today's box, send and rows. */
+  communitySpaceMentions: readFlag('EXPO_PUBLIC_FF_COMMUNITY_MENTIONS', false),
   /** Verified-progress signoff surfaces. Coach + client see status chips
    *  and submission flow even before the backend signoff endpoints land. */
   verifiedProgressSignoff: readFlag(
