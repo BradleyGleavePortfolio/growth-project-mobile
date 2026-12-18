@@ -44,6 +44,19 @@ function spaceChatParams(path: string, segments: string[]): Record<string, strin
   return message && UUID.test(message) ? { cohortId: segments[2], messageId: message } : { cohortId: segments[2] };
 }
 
+/**
+ * PUBLIC-SPACE-JOIN-M: a coach's public space link, s/<token> (b#1285 CONTRACT 7442354208; the token is b#1271's). The
+ * token as the link gives it, or null for any other path; the preview refuses a malformed one (one F10).
+ */
+export function publicSpaceToken(path: string): string | null {
+  try {
+    const segments = path.split(/[?#]/, 1)[0].replace(/\/$/, '').split('/').map(decodeURIComponent);
+    return segments.length === 2 && segments[0] === 's' && segments[1] ? segments[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Existing screens only; never infer a route name or role from an external URL. */
 export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLinkTarget | null {
   let segments: string[];
@@ -92,6 +105,8 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
     }
     if (featureFlags.communityTab) {
       if (plain === 'community' || plain === 'community/home') return { root: 'CommunityTab' };
+      // PUBLIC-SPACE-JOIN-M: a public space link opens its preview (memory only); a coach's opens nothing.
+      if (first === 's' && pair && id) return nested('CommunityTab', 'PublicSpacePreview', { token: id });
       if (space) return nested('CommunityTab', 'CommunitySpaceChat', space);
       if (segments.length === 3 && first === 'community' && UUID.test(segments[2])) {
         if (id === 'thread') return nested('CommunityTab', 'CommunityThread', { postId: segments[2] });

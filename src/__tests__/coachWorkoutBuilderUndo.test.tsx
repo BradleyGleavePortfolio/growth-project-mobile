@@ -906,7 +906,7 @@ describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 
     const alert = jest.spyOn(Alert, "alert");
     const screen = await mountNew({});
     await waitFor(() => expect(screen.getByTestId("ai-prompt-bar")).toBeTruthy());
-    [expect(screen.getByText("Describe the workout to build")).toBeTruthy(), expect(screen.queryByText(/Save this workout first/)).toBeNull()];
+    [expect(screen.getByText("Ask AI to build this workout")).toBeTruthy(), expect(screen.queryByText(/Save this workout first/)).toBeNull()];
     await press(screen, "ai-prompt-bar");
     expect(mockCreateMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ name: "New workout", type: "strength" }));
     expect(mockSetExercisesMutateAsync).toHaveBeenCalledWith({ planId: "new-1", rows: [] });
