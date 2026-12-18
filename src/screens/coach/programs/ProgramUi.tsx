@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useTheme } from "../../../theme/ThemeProvider";
+import { voiceFaces } from "../../../theme/tokens";
 import {
   QuietError,
   QuietLoading,
@@ -119,17 +120,20 @@ export function Chip({
   selected,
   onPress,
   accessibilityLabel,
+  accessibilityHint,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[
@@ -190,7 +194,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
   },
-  smallButtonText: { fontSize: 14, fontWeight: "600" },
+  smallButtonText: { fontSize: 14, fontFamily: voiceFaces.semibold },
   chip: {
     minHeight: 44,
     paddingHorizontal: 14,
@@ -198,6 +202,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: "center",
   },
-  chipText: { fontSize: 14, fontWeight: "600" },
+  chipText: { fontSize: 14, fontFamily: voiceFaces.semibold },
   section: { fontSize: 17, fontWeight: "600", marginTop: 16, marginBottom: 8 },
 });
