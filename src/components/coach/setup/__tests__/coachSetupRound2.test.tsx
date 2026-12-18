@@ -296,8 +296,8 @@ describe("B-329-2 payouts not configured", () => {
         "open Stripe",
       ),
     ]) {
-      expect(e.title).toBe("Payouts are not available yet");
-      expect(e.body).toMatch(/finish setup now.*Get paid/i);
+      expect(e.title).toBe("Payouts are not ready yet");
+      expect(e.body).toMatch(/nothing to set up now.*Get paid/i);
       expect(e.body).not.toMatch(/@|reference/i);
       expect(e.body).not.toMatch(/version|Money|!/);
     }

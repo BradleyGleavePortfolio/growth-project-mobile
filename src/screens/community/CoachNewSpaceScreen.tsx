@@ -14,8 +14,7 @@
  * to the phone. Every word draws whole at 320 pt and 130% text: the top bar's title wraps at a space between two equal
  * side slots sized to their content, and a card's title column fits "Announcement" (LS-D10C-1 B2 and its class).
  * The page is the app's page colour, Sunlit sand (the Screen wrapper's own bgPrimary, owner #203-E86), so the strip
- * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Section, Inside, the depth line
- * and Public on TGP.
+ * and the page are one colour. Left out (R4; each its own v1 row, 203-D62, #203-E124): Section, Inside and the depth line.
  *
  * COACH-SPACE-ACCESS-M: v2 says "You can change this later." under its cards, and v3 gives the total line ("{n} clients
  * get access now. ...", the server's count for exactly the picked packages, usePackageReach; no line with none picked
@@ -26,11 +25,15 @@
  * the picks move, then sends PATCH /community/cohorts/:id with exactly { visibility: 'clients' } or { visibility:
  * 'package', package_ids } (useUpdateCohortAccess), once, and leaves once to Who has access. A refused save says why
  * and keeps the choice. Public is not offered here (COACH-PUBLIC-SPACE-M).
+ *
+ * COACH-PUBLIC-SPACE-M: v2's third card, Public on TGP, opens v4 ("Before {space} goes public", NewSpacePublic.tsx),
+ * whose Create public space makes { name, kind, visibility: 'public' } and goes back to the Home with its invite sheet
+ * open for the new space (the Home's `invite` param).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
+import { StackActions, useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
@@ -41,8 +44,9 @@ import { describeCommunityFailure } from '../../api/communityErrors';
 import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../api/packagesApi';
 import { forestPop as fp, layout, neutral, schemeCard, typography } from '../../theme/tokens';
 import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
+import { PUBLIC_CARD, PublicBefore } from './NewSpacePublic';
 
-type Step = 'name' | 'who' | 'packages';
+type Step = 'name' | 'who' | 'packages' | 'public';
 type Kind = NonNullable<CreateCohortInput['kind']>;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Packages = { state: 'idle' | 'loading' | 'failed' } | { state: 'ready'; rows: CoachPackage[] };
@@ -103,9 +107,10 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   const [packages, setPackages] = useState<Packages>({ state: 'idle' });
   const sending = useRef(false);
   const [leaving, setLeaving] = useState(false);
+  const invite = useRef<{ cohortId: string; name: string } | null>(null);
   const trimmed = name.trim();
   const named = Array.from(trimmed).length >= NAME_MIN;
-  const stepBack = () => setStep(step === 'packages' ? 'who' : 'name');
+  const stepBack = () => setStep(step === 'packages' || step === 'public' ? 'who' : 'name');
   // The top bar's two side slots take their content's width (Close or Back, the counter) and the wider of the two on
   // both sides, so the title stays centred and the counter keeps one line at any text size; the title wraps at a space.
   const [side, setSide] = useState(0);
@@ -113,10 +118,14 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
 
   // Android's Back and the iPhone edge swipe step back like the top bar while v2 or v3 is open (v3 only for Change
   // visibility, whose first step is v2). After a Create or a save the hold is off first (leaving), then the page goes
-  // back once, so nothing holds its goBack.
+  // back once, so nothing holds its goBack; after a public Create it pops to the Home with its invite sheet instead.
   const first = edit ? step === 'who' : step === 'name';
   usePreventRemove(!first && !leaving, stepBack);
-  useEffect(() => { if (leaving) navigation.goBack(); }, [leaving, navigation]);
+  useEffect(() => {
+    if (!leaving) return;
+    if (invite.current) navigation.dispatch(StackActions.popTo('CoachCommunityHome', { invite: invite.current }));
+    else navigation.goBack();
+  }, [leaving, navigation]);
 
   const loadPackages = async () => {
     setPackages({ state: 'loading' });
@@ -149,7 +158,14 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   const send = (input: CreateCohortInput) => {
     if (sending.current || busy || leaving) return;
     sending.current = true;
-    create.mutate(input, after);
+    // A public Create also keeps the new space for the Home's invite sheet, before after's one tick and one leave.
+    create.mutate(input, {
+      ...after,
+      onSuccess: (row) => {
+        if (input.visibility === 'public') invite.current = { cohortId: row.id, name: row.name };
+        after.onSuccess();
+      },
+    });
   };
   const saveAccess = (input: CohortAccessInput) => {
     if (sending.current || busy || leaving) return;
@@ -163,8 +179,9 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   const canSave = !edit ? false : step === 'who' ? who === 'clients' && edit.visibility !== 'clients'
     : picked.length > 0 && !(edit.visibility === 'package' && sameIds(picked, linkedLive));
 
-  const counter = edit || step === 'packages' ? null : `${step === 'name' ? 1 : 2} of 2`;
-  const title = step === 'name' ? 'New space' : step === 'who' ? (edit ? 'Change visibility' : 'Visibility') : 'Included with a package';
+  const counter = edit || step === 'packages' || step === 'public' ? null : `${step === 'name' ? 1 : 2} of 2`;
+  const title = step === 'name' ? 'New space' : step === 'who' ? (edit ? 'Change visibility' : 'Visibility')
+    : step === 'public' ? PUBLIC_CARD.title : 'Included with a package';
   const header = (
     <View style={s.bar}>
       <View style={[s.side, { minWidth: side }]} onLayout={fitSide}>
@@ -190,6 +207,9 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
   ) : step === 'who' ? (
     <PrimaryButton label="Create space" disabled={busy} loading={busy} testID="new-space-create"
       onPress={() => send({ name: trimmed, kind, visibility: 'clients' })} />
+  ) : step === 'public' ? (
+    <PrimaryButton label="Create public space" disabled={busy} loading={busy} testID="new-space-create"
+      onPress={() => send({ name: trimmed, kind, visibility: 'public' })} />
   ) : (
     <PrimaryButton label="Create space" disabled={busy || picked.length === 0} loading={busy} testID="new-space-create"
       onPress={() => send({ name: trimmed, kind, visibility: 'package', package_ids: picked })} />
@@ -224,10 +244,14 @@ export default function CoachNewSpaceScreen(): React.ReactElement {
               on={who === 'clients'} role="radio" testID="new-space-clients"
               onPress={() => { if (edit && who !== 'clients') { void HapticService.selection(); setWho('clients'); } }} />
           </View>
+          {edit ? null : <Option icon="globe-outline" title={PUBLIC_CARD.title} line={PUBLIC_CARD.line} on={false} role="button" chevron
+            onPress={() => setStep('public')} testID="new-space-public" />}
         </View>
         {edit ? null : <Text style={s.later}>You can change this later.</Text>}
       </>
     );
+  } else if (step === 'public') {
+    body = <PublicBefore name={trimmed} />;
   } else {
     body = (
       <>

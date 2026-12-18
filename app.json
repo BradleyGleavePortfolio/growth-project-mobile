@@ -317,6 +317,15 @@
               "scheme": "https",
               "host": "app.trygrowthproject.com",
               "pathPrefix": "/billing/update-card"
+            },
+            {
+              "scheme": "tgp",
+              "host": "s"
+            },
+            {
+              "scheme": "https",
+              "host": "app.trygrowthproject.com",
+              "pathPrefix": "/s/"
             }
           ],
           "category": [
