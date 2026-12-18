@@ -283,7 +283,7 @@ describe('eas-update-guard', () => {
     });
 
     it('B-305-5: a staged rollout goes through the guard with the clinic profile env', () => {
-      const parent = { PATH: '/bin', EXPO_PUBLIC_FF_COMMUNITY_DM: 'true', EXPO_PUBLIC_API_URL: 'http://localhost:3000/api', [F]: 'true' };
+      const parent = { PATH: '/bin', EXPO_PUBLIC_FF_COMMUNITY_DM: 'false', EXPO_PUBLIC_API_URL: 'http://localhost:3000/api', [F]: 'true' };
       const { code, h } = runMain([...CLINIC, '--rollout-percentage', '10'], { env: parent });
       expect(code).toBe(0);
       const pub = h.calls.find((c) => c.args[1] === 'update');
@@ -293,7 +293,7 @@ describe('eas-update-guard', () => {
       expect(pub.env.PATH).toBe('/bin');
       expect(pub.env.EXPO_PUBLIC_FF_CLIENT_TUTORIAL).toBe('true');
       expect(pub.env.EXPO_PUBLIC_FF_CONSULTATION_ONBOARDING).toBe('true');
-      expect(pub.env.EXPO_PUBLIC_FF_COMMUNITY_DM).toBe('false');
+      expect(pub.env.EXPO_PUBLIC_FF_COMMUNITY_DM).toBe('true');
       expect(pub.env.TGP_ANDROID_HEALTH_CONNECT).toBe('1');
       expect(Object.prototype.hasOwnProperty.call(pub.env, 'EXPO_PUBLIC_API_URL')).toBe(false);
       expect(Object.prototype.hasOwnProperty.call(pub.env, F)).toBe(false);
@@ -474,7 +474,7 @@ describe('eas-update-guard', () => {
       ['a duplicate in one scope', (scope) => ({ status: 0, stdout: scope === 'project' ? `${REMOTE_OK}\nTGP_ANDROID_HEALTH_CONNECT=0\nTGP_ANDROID_HEALTH_CONNECT=1` : EMPTY_SCOPE }), /TGP_ANDROID_HEALTH_CONNECT is set 2 times/],
       ['a secret-shaped public name', withProject({ ...GOOD, EXPO_PUBLIC_STRIPE_SECRET: 'abc' }), /EXPO_PUBLIC_STRIPE_SECRET looks like a secret/],
       ['a project variable turns a clinic flag off', withProject({ ...GOOD, EXPO_PUBLIC_FF_CLIENT_TUTORIAL: 'false' }), /EXPO_PUBLIC_FF_CLIENT_TUTORIAL is "true" in eas\.json build\.clinic\.env .* project-scope EAS variable in "production" holds a different value \(not printed\)/],
-      ['an account variable differs from a clinic flag', (scope) => ({ status: 0, stdout: scope === 'account' ? 'EXPO_PUBLIC_FF_COMMUNITY_DM=true' : REMOTE_OK }), /EXPO_PUBLIC_FF_COMMUNITY_DM .* account-scope EAS variable .* holds a different value/],
+      ['an account variable differs from a launch A flag', (scope) => ({ status: 0, stdout: scope === 'account' ? 'EXPO_PUBLIC_FF_COMMUNITY_DM=false' : REMOTE_OK }), /EXPO_PUBLIC_FF_COMMUNITY_DM .* account-scope EAS variable .* holds a different value/],
       ['the project list fails', (scope) => (scope === 'project' ? { status: 1, stdout: '', stderr: 'auth' } : { status: 0, stdout: '' }), /env:list production --scope project --include-sensitive failed .* Fix: run npx eas-cli@\d+\.\d+\.\d+ login/],
       ['the account list cannot spawn', (scope) => (scope === 'account' ? { status: null, error: new Error('ENOENT') } : { status: 0, stdout: REMOTE_OK }), /env:list production --scope account --include-sensitive failed/],
     ])('refuses and never publishes: %s', (_label, list, re) => {

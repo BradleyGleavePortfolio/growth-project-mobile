@@ -113,21 +113,19 @@ describe('app.config.js Stripe wallet plugin', () => {
       }
     });
 
-    it('their env adds the Apple Pay entitlement and the Google Pay switch: Apple Pay on iOS, Google Pay on Android (ALL-ON-M)', () => {
+    it('their env adds the Apple Pay entitlement and offers Apple Pay on iOS only', () => {
       for (const name of built) {
         applyProfileEnv(name);
         expect(stripeEntry(plugins())).toEqual([
           '@stripe/stripe-react-native',
-          { merchantIdentifier: MERCHANT, enableGooglePay: true },
+          { merchantIdentifier: MERCHANT, enableGooglePay: false },
         ]);
         const live = { currency: 'usd', publishableKey: 'pk_live_x' };
         expect(resolveWalletConfig({ ...live, os: 'ios' })).toEqual({
           merchantIdentifier: MERCHANT,
           applePay: { merchantCountryCode: 'US' },
         });
-        expect(resolveWalletConfig({ ...live, os: 'android' })).toEqual({
-          googlePay: { merchantCountryCode: 'US', currencyCode: 'USD', testEnv: false },
-        });
+        expect(resolveWalletConfig({ ...live, os: 'android' })).toEqual({});
       }
     });
 

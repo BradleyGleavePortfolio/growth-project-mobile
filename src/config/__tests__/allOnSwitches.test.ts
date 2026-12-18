@@ -7,10 +7,12 @@
  * production environment; "launch B" is the profile that extends launch A. They are found by that shape, never by
  * name. `undefined` means the switch is not set, so the reader's default (off) applies.
  *
- * Holds (not "true" on purpose): TEAM_MODE goes on in
- * launch A and B only (R4, deviceLoop.test.js); IMPORT_REVIEW (#ALM-D84 op 3) and COMMUNITY_AI_TRIAGE (v1.1) stay
- * unset; COMMUNITY_DM stays "false" (#203-E141); both credit-pack links (store rules, featureFlags.ts) and
- * IOS_HIDE_NON_P2P_PURCHASES (App Review) stay as they were; TGP_ANDROID_HEALTH_CONNECT is a build switch, "1".
+ * Holds (not "true" on purpose, OR-1217-7 a): TEAM_MODE is "false" in every profile (D7, #203-E159);
+ * GOOGLE_PAY_ENABLED is "false" (D4, #203-E159); COMMUNITY_VOICE_NOTES stays unset until voice notes are proven
+ * (OR-1217-3); the two stub screens ADMIN_CONTROL_ROOM and PRIVATE_COMMUNITY_HUB stay unset (#203-E162);
+ * IMPORT_REVIEW (#ALM-D84 op 3) and COMMUNITY_AI_TRIAGE (v1.1) stay unset; both credit-pack links (store rules,
+ * featureFlags.ts) and IOS_HIDE_NON_P2P_PURCHASES (App Review) stay as they were; the two mocks
+ * USE_MOCK_COMMAND_CENTER and NOTIFICATIONS_MOCK stay "false"; TGP_ANDROID_HEALTH_CONNECT is a build switch, "1".
  */
 import * as path from 'path';
 
@@ -40,9 +42,8 @@ const on = (name: string): Row => [name, T, T, T];
 
 // name | production | launch A | launch B
 const TABLE: Row[] = [
-  // W1: the 60 switches this job turns on in production (every profile built from it inherits them).
+  // W1: the 56 switches this job turns on in production (every profile built from it inherits them).
   on('EXPO_PUBLIC_FEATURE_BLOODWORK'),
-  on('EXPO_PUBLIC_FF_ADMIN_CONTROL_ROOM'),
   on('EXPO_PUBLIC_FF_AI_CHECK_IN_SUMMARY'),
   on('EXPO_PUBLIC_FF_AI_CLIENT_PATH_SUMMARY'),
   on('EXPO_PUBLIC_FF_AI_COACH_BRIEF_DRAFT'),
@@ -73,7 +74,6 @@ const TABLE: Row[] = [
   on('EXPO_PUBLIC_FF_COMMUNITY_HOME_V2'),
   on('EXPO_PUBLIC_FF_COMMUNITY_SEARCH'),
   on('EXPO_PUBLIC_FF_COMMUNITY_SPACE_CHAT'),
-  on('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES'),
   on('EXPO_PUBLIC_FF_COMMUNITY_WEARABLE_PROMPTS'),
   on('EXPO_PUBLIC_FF_CONSULT_TILES_V2'),
   on('EXPO_PUBLIC_FF_CRISIS_ACTIONS'),
@@ -86,7 +86,6 @@ const TABLE: Row[] = [
   on('EXPO_PUBLIC_FF_LEARN_HUB'),
   on('EXPO_PUBLIC_FF_MEAL_PLANS_V2'),
   on('EXPO_PUBLIC_FF_OFFLINE_FOOD_IN_DAY'),
-  on('EXPO_PUBLIC_FF_PRIVATE_COMMUNITY_HUB'),
   on('EXPO_PUBLIC_FF_ROMAN_BODYWEIGHT_POLISH'),
   on('EXPO_PUBLIC_FF_ROMAN_CHECKIN_BACKEND_LIVE'),
   on('EXPO_PUBLIC_FF_ROMAN_COMPETENCE_PILL'),
@@ -100,9 +99,8 @@ const TABLE: Row[] = [
   on('EXPO_PUBLIC_FF_VERIFIED_PROGRESS_SIGNOFF'),
   on('EXPO_PUBLIC_FF_WEARABLE_AI_INSIGHTS'),
   on('EXPO_PUBLIC_FF_YOU_TAB_V2'),
-  on('EXPO_PUBLIC_GOOGLE_PAY_ENABLED'),
-  // W2: Team Mode, on in launch A and B only.
-  ['EXPO_PUBLIC_FF_TEAM_MODE', F, T, T],
+  // W2: Team Mode, off in every profile (D7, #203-E159).
+  ['EXPO_PUBLIC_FF_TEAM_MODE', F, F, F],
   // Already "true" before this job.
   on('EXPO_PUBLIC_FF_CLIENT_CALENDAR'),
   on('EXPO_PUBLIC_FF_CLIENT_TUTORIAL'),
@@ -116,13 +114,21 @@ const TABLE: Row[] = [
   on('EXPO_PUBLIC_FF_ROMAN_CHAT'),
   // The Android Health Connect build switch, already on.
   ['TGP_ANDROID_HEALTH_CONNECT', '1', '1', '1'],
-  // The six holds (U1), as before this job.
+  // The holds (U1) as before this job, and plain-text DMs now on in every profile (#203-E145, #ALM-E88).
   ['EXPO_PUBLIC_FF_IMPORT_REVIEW', U, U, U],
   ['EXPO_PUBLIC_FF_COMMUNITY_AI_TRIAGE', U, U, U],
-  ['EXPO_PUBLIC_FF_COMMUNITY_DM', U, F, F],
+  on('EXPO_PUBLIC_FF_COMMUNITY_DM'),
   ['EXPO_PUBLIC_FF_IOS_US_CREDIT_PACK_LINK', U, T, T],
   ['EXPO_PUBLIC_FF_ANDROID_CREDIT_PACK_LINK', U, U, T],
   on('EXPO_PUBLIC_FF_IOS_HIDE_NON_P2P_PURCHASES'),
+  // The ruled holds (OR-1217-7 a): Google Pay "false" (D4); voice notes unset (OR-1217-3); the two stub screens unset
+  // (#203-E162); the two mocks "false".
+  ['EXPO_PUBLIC_GOOGLE_PAY_ENABLED', F, F, F],
+  ['EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', U, U, U],
+  ['EXPO_PUBLIC_FF_ADMIN_CONTROL_ROOM', U, U, U],
+  ['EXPO_PUBLIC_FF_PRIVATE_COMMUNITY_HUB', U, U, U],
+  ['EXPO_PUBLIC_USE_MOCK_COMMAND_CENTER', F, F, F],
+  ['EXPO_PUBLIC_NOTIFICATIONS_MOCK', F, F, F],
 ];
 
 describe('build 10: every phone switch on in the store profiles (ALL-ON-M)', () => {
