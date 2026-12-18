@@ -118,7 +118,8 @@
         "EXPO_PUBLIC_FF_WEARABLE_AI_INSIGHTS": "true",
         "EXPO_PUBLIC_FF_YOU_TAB_V2": "true",
         "EXPO_PUBLIC_GOOGLE_PAY_ENABLED": "false",
-        "EXPO_PUBLIC_FF_COMMUNITY_DM": "true"
+        "EXPO_PUBLIC_FF_COMMUNITY_DM": "true",
+        "EXPO_PUBLIC_FF_PRIVATE_COMMUNITY_HUB": "true"
       }
     },
     "testing": {
