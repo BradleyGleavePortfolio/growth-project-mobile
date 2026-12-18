@@ -18,6 +18,10 @@
  * `edited` / `pinned` (the Style B thread's "Pinned" and "Edited" by the time, spoken after the message), `card` /
  * `drafted` (slots under the message, said after it) and `voiceKey` (what a reported voice note is kept under). A space
  * passes none of them and draws and says exactly what it did.
+ * COMMUNITY-MENTIONS-M (#ALM-E88; style C #ALM-E96): `mentions` (the read's, or a row still on the phone's own) draws
+ * each tag that fits the words as a forest pill (theme/mentionTag.ts), the reader's own name in the "you" look, and the
+ * one label says each person named first ("mentions Jordan Lee", "mentions you"), then the words with each tag read as
+ * its name. None, [] or a list that does not fit: the row draws and says exactly what it did.
  */
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, TouchableOpacity, View, type AccessibilityActionEvent } from 'react-native';
@@ -32,6 +36,8 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { brand, colors, forestPop as fp, neutral, radius, spacing, typography, voiceShades } from '../../../theme/tokens';
 import type { SpaceMessage } from './spaceChatApi';
 import { REJECTED_WORDS, REPLIES_OFF_LINE, type PendingState } from './spaceChatOutbox';
+import { mentionPieces, spokenMentions, type MentionPiece, type ReadMention } from './mentions';
+import { MENTION_TAG, MENTION_TAG_YOU } from '../../../theme/mentionTag';
 
 /** Owner #168-13 GREY-TEXT op 1: every small grey text on this page is #2C2C2C (12.1:1 on bone #F7EED9). */
 export const SMALL_GREY = colors.graphite;
@@ -110,10 +116,12 @@ export interface SpaceChatRowProps {
   onCopy?: () => void;
   /** The row whose sheet is open, or the one a quote just scrolled to. */
   held?: boolean;
+  /** COMMUNITY-MENTIONS-M: who this text names and where (only with communitySpaceMentions on). */
+  mentions?: readonly ReadMention[] | null;
 }
 
 /** One place per message kind: voice, then text, and a photo with its caption (LS-938R2 B2). */
-function MessageBody(p: SpaceChatRowProps & { folded: boolean }): React.ReactElement | null {
+function MessageBody(p: SpaceChatRowProps & { folded: boolean; pieces: MentionPiece[] | null }): React.ReactElement | null {
   // GOAL B-06b / VN-07: a voice note this viewer reported folds to one line; the player goes.
   if (p.voice && p.folded) return <VoiceReportedFold testID={`space-chat-reported-${p.id}`} />;
   if (p.voice) {
@@ -124,12 +132,31 @@ function MessageBody(p: SpaceChatRowProps & { folded: boolean }): React.ReactEle
         send={send} progress={p.progress} onRetry={p.onRetry} onDiscard={p.onDiscard} />
     );
   }
-  const text = p.body ? <Text style={s.body} importantForAccessibility="no" accessibilityElementsHidden>{p.body}</Text> : null;
+  const text = p.body ? <Text style={s.body} importantForAccessibility="no" accessibilityElementsHidden>{p.pieces ? <TagPieces id={p.id} pieces={p.pieces} /> : p.body}</Text> : null;
   if (p.image === undefined) return text;
   return (
     <>
       <SpacePhoto image={p.image} testID={`space-chat-photo-${p.id}`} imageTestID={`space-chat-photo-image-${p.id}`} />
       {text}
+    </>
+  );
+}
+
+/** COMMUNITY-MENTIONS-M: the words in pieces, each tag a style C pill (the reader's own in the "you" look). */
+function TagPieces({ id, pieces }: { id: string; pieces: MentionPiece[] }): React.ReactElement {
+  let n = -1;
+  return (
+    <>
+      {pieces.map((x, i) => {
+        if (!x.mention) return <React.Fragment key={i}>{x.text}</React.Fragment>;
+        n += 1;
+        const you = x.mention.mine;
+        return (
+          <View key={i} style={[s.tag, you ? s.tagYou : null]} testID={`space-chat-tag-${id}-${n}`}>
+            <Text style={[s.tagText, you ? s.tagTextYou : null]}>{x.text}</Text>
+          </View>
+        );
+      })}
     </>
   );
 }
@@ -174,7 +201,11 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   const said = p.removed ? p.removed.text : p.image !== undefined ? [PHOTO_WORD, p.body].filter(Boolean).join('. ') : p.body;
   const slots = p.removed ? '' : [p.card?.spoken, p.drafted?.spoken].filter(Boolean).map((x) => `. ${x}`).join('');
   const marks = `${p.edited ? ' Edited.' : ''}${p.pinned ? ' Pinned.' : ''}`;
-  const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${said ? `. ${said}` : ''}${slots}${marks ? `.${marks}` : ''}`;
+  // COMMUNITY-MENTIONS-M: a text row's tags; none fit (or none sent) and the row is today's, words and label alike.
+  const pieces = p.body && !p.voice && !p.removed && p.image === undefined ? mentionPieces(p.body, p.mentions, p.viewerUserId) : null;
+  const spoken = pieces ? spokenMentions(pieces) : null;
+  const content = spoken ? `, ${spoken.named}${spoken.words ? `: ${spoken.words}` : ''}` : said ? `. ${said}` : '';
+  const label = `${p.quote && !p.removed ? spokenQuote(p.quote) : ''}${p.name}${p.isCoach ? ', Coach' : ''}, ${time}${content}${slots}${marks ? `.${marks}` : ''}`;
   // A row on the phone, a removed one or a voice note folded for its reporter has nothing to answer or copy.
   const open = !local && !p.removed && !(p.voice && reported);
   const acts = open ? { reply: p.onReply, copy: p.onCopy, quote: p.onQuote } : {};
@@ -255,7 +286,7 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
       ) : (
         <View style={[s.content, p.voice ? s.voiceCard : wrapped ? s.untucked : null]} testID={`space-chat-content-${p.id}`}>
           {p.quote ? <SpaceReplyQuote id={p.id} quote={p.quote} onPress={p.onQuote} /> : null}
-          <MessageBody {...p} folded={reported && !local} />
+          <MessageBody {...p} folded={reported && !local} pieces={pieces} />
           {p.card?.node ?? null}
           {p.drafted?.node ?? null}
           {p.state === 'failed' && (p.rejected || p.repliesOff) ? (
@@ -334,6 +365,14 @@ const s = StyleSheet.create({
   voiceCard: { marginLeft: 46, marginRight: spacing.sm, marginTop: 6 },
   untucked: { marginTop: 0 },
   body: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: fp.ink },
+  // COMMUNITY-MENTIONS-M, ctx#678 style C (TC_F2, TC_F3): a full forest pill, 1 pt edge, 0 7 pt padding, 600 words.
+  tag: {
+    backgroundColor: MENTION_TAG.fill, borderColor: MENTION_TAG.edge, borderWidth: MENTION_TAG.edgeWidth, borderRadius: MENTION_TAG.radius,
+    paddingHorizontal: MENTION_TAG.padX, paddingVertical: MENTION_TAG.padY,
+  },
+  tagYou: { backgroundColor: MENTION_TAG_YOU.fill, borderColor: MENTION_TAG_YOU.edge },
+  tagText: { fontFamily: 'Inter_600SemiBold', fontWeight: MENTION_TAG.weight, fontSize: 15, lineHeight: 20, color: MENTION_TAG.text },
+  tagTextYou: { color: MENTION_TAG_YOU.text },
   photo: { width: '100%', maxWidth: 280, borderRadius: radius.card, overflow: 'hidden', backgroundColor: neutral[200], borderWidth: 1, borderColor: voiceShades.hairline, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.xs },
   again: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.lg, borderRadius: radius.button, backgroundColor: fp.forest },
