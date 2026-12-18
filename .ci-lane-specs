@@ -1,0 +1,7 @@
+src/components/community/space-chat/__tests__
+src/theme/__tests__/mentionTag.test.ts
+src/screens/community/__tests__/CommunitySpaceChatScreen.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/rowRoutes.test.tsx
+scripts/__tests__/routeContract.test.js
+src/__tests__/schemePanels994.test.tsx
