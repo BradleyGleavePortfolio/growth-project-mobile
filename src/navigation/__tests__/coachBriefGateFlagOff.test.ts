@@ -26,11 +26,12 @@ describe('coachBriefGate flag', () => {
     expect(FLAGS).toMatch(/coachBriefGate:\s*readFlag\('EXPO_PUBLIC_FF_COACH_BRIEF_GATE',\s*false\)/);
   });
 
-  it('is not turned on by any build profile', () => {
-    const eas = JSON.parse(read('eas.json')) as { build: Record<string, { env?: Record<string, string> }> };
-    for (const profile of Object.values(eas.build)) {
-      expect(profile.env?.EXPO_PUBLIC_FF_COACH_BRIEF_GATE).toBeUndefined();
-    }
+  it('is turned on by every store profile built from production (ALL-ON-M), and by no other', () => {
+    const eas = JSON.parse(read('eas.json')) as { build: Record<string, { extends?: string; env?: Record<string, string> }> };
+    const store = (name?: string): boolean => name === 'production' || (!!name && store(eas.build[name].extends));
+    const envOf = (name?: string): Record<string, string> => (name ? { ...envOf(eas.build[name].extends), ...(eas.build[name].env ?? {}) } : {});
+    const seen = Object.keys(eas.build).map((name) => `${store(name) ? 'store' : 'other'}:${envOf(name).EXPO_PUBLIC_FF_COACH_BRIEF_GATE}`);
+    expect(seen.sort()).toEqual(['other:undefined', 'other:undefined', 'store:true', 'store:true', 'store:true', 'store:true']);
   });
 });
 
