@@ -1,0 +1,8 @@
+scripts/__tests__
+src/config/__tests__
+src/navigation/__tests__
+src/__tests__/coachHomeV11
+src/components/share/__tests__/shareSheet155
+src/screens/client/__tests__/RingsHomeScreen
+src/screens/client/wearables/__tests__/healthPages155
+src/screens/coach/__tests__/ClientLookupUI4
