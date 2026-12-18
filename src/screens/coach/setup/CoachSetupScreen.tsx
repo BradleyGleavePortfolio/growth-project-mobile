@@ -5,14 +5,16 @@
  */
 import React, { useMemo } from "react";
 import {
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  View,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useTheme, ThemeColors } from "../../../theme/ThemeProvider";
+import { layout } from "../../../theme/tokens";
+import { useScreenInsets } from "../../../ui/layout/Screen";
 import GetPaidPanel from "../../../components/coach/setup/GetPaidPanel";
 import InviteShareCard from "../../../components/coach/setup/InviteShareCard";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
@@ -23,8 +25,15 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const section = route.params?.section ?? "get_paid";
+  // GP_U top room: the shared top inset plus layout.statusBarGap on iOS and Android (SafeAreaView padded iOS only).
+  const insets = useScreenInsets();
   return (
-    <SafeAreaView style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { paddingTop: insets.top + layout.statusBarGap },
+      ]}
+    >
       <ScrollView contentContainerStyle={styles.inner}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -60,14 +69,14 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    inner: { padding: 20 },
+    inner: { paddingHorizontal: 20, paddingBottom: 20 },
     back: {
       minHeight: 44,
       justifyContent: "center",
