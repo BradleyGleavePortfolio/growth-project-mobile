@@ -19,6 +19,9 @@
  * DM-PARITY-KIT-PROPS-M (owner 203-D67): a row's `cohortId` is a chat key (one-to-one/chatTransports.ts). A key with no
  * prefix is a space and is sent as above; a `dm:` / `cc:` key goes to the transport its chat registered, with the chat id
  * alone, and waits (never the space's way) until that transport is registered.
+ * COMMUNITY-MENTIONS-M (#ALM-E88): a space row keeps the places its text names (`mentions`, UTF-16 units on the trimmed
+ * body) across a reload, and sends them only to spaceChatApi.send and only with communitySpaceMentions on; a dm: / cc:
+ * key keeps none and its transport gets today's five arguments. A malformed kept value goes; the row stays.
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
@@ -36,6 +39,8 @@ import { crisisFlagInError, crisisLineOwner, crisisLineReaches, showCrisisLineFo
 import { isNoAccess, spaceChatApi, type SpacePublisher } from './spaceChatApi';
 import type { ReplyTarget } from '../../messaging/ReplyComposer';
 import { chatRoute, onChatTransport, refusalOf, type ChatRefusal } from './one-to-one/chatTransports';
+import { cleanSent, type SentMention } from './mentions';
+import { featureFlags } from '../../../config/featureFlags';
 
 /** SC-M3: what a reply answers. FR-909: its author and time, so a block or a removal finds it; `gone` once it went. */
 export interface SpaceReplyTarget extends ReplyTarget { authorId?: string; at?: string; gone?: boolean }
@@ -49,6 +54,8 @@ export interface PendingRow {
   reason?: Refusal;
   /** SC-M3: the message this text answers, with the quote the row shows until the server list carries it. */
   reply?: SpaceReplyTarget;
+  /** COMMUNITY-MENTIONS-M: the people this space text names and where (a space key only, at least one). */
+  mentions?: SentMention[];
 }
 
 export const SPACE_OUTBOX_PREFIX = 'space_outbox_';
@@ -145,7 +152,7 @@ async function drain(): Promise<void> {
       try {
         const sent = route?.transport
           ? await route.transport.send(route.chatId, next.body, next.key, next.reply?.id, under)
-          : await spaceChatApi.send(next.cohortId, next.body, next.key, next.reply?.id, under);
+          : await spaceChatApi.send(next.cohortId, next.body, next.key, next.reply?.id, under, featureFlags.communitySpaceMentions ? next.mentions : undefined);
         if (gen !== g) break;
         patch(next.localId, { state: 'sent', serverId: sent.id });
         onSent.forEach((fn) => fn(next.cohortId));
@@ -216,6 +223,12 @@ const valid = (r: Partial<PendingRow>): r is PendingRow =>
   typeof r.body === 'string' && typeof r.createdAt === 'string' &&
   (r.reply === undefined || (typeof r.reply?.id === 'string' && typeof r.reply.body === 'string' && typeof r.reply.authorLabel === 'string'));
 const REFUSALS: readonly unknown[] = ['rejected', 'closed', 'replies_off'];
+/** COMMUNITY-MENTIONS-M: a row keeps well-formed places on a space key only; anything else goes and the row stays. */
+function withMentions<R extends { cohortId: string; mentions?: unknown }>(r: R, mentions: unknown): Omit<R, 'mentions'> & { mentions?: SentMention[] } {
+  const { mentions: _old, ...rest } = r;
+  const kept = chatRoute(r.cohortId) ? undefined : cleanSent(mentions);
+  return kept?.length ? { ...rest, mentions: kept } : rest;
+}
 
 /** Starts (or keeps) the outbox for the signed-in user: reads the kept rows and follows the connection. */
 export function startSpaceOutbox(userId: string | null): void {
@@ -234,7 +247,8 @@ export function startSpaceOutbox(userId: string | null): void {
     const kept = (JSON.parse(raw) as Partial<PendingRow>[]).filter(valid)
       .map((r): PendingRow => (r.state === 'failed'
         ? { ...r, reason: REFUSALS.includes(r.reason) ? r.reason : undefined }
-        : { ...r, state: 'waiting', serverId: undefined, reason: undefined }));
+        : { ...r, state: 'waiting', serverId: undefined, reason: undefined }))
+      .map((r): PendingRow => withMentions(r, r.mentions));
     set([...kept, ...rows.filter((r) => !kept.some((k) => k.localId === r.localId))]);
     void flush();
   }).catch(() => undefined);
@@ -266,9 +280,10 @@ registerSignOutQueue('space-texts', { count: spaceOutboxLength, send: sendSpaceO
 onChatTransport(() => { void flush(); });
 
 export const spaceOutbox = {
-  add(cohortId: string, body: string, reply?: SpaceReplyTarget): void {
+  add(cohortId: string, body: string, reply?: SpaceReplyTarget, mentions?: readonly SentMention[]): void {
     const k = generateIdempotencyKey();
-    set([...rows, { localId: k, key: k, cohortId, body, createdAt: new Date().toISOString(), state: 'waiting', ...(reply ? { reply } : {}) }]);
+    const row: PendingRow = { localId: k, key: k, cohortId, body, createdAt: new Date().toISOString(), state: 'waiting', ...(reply ? { reply } : {}) };
+    set([...rows, withMentions(row, mentions)]);
     void flush();
   },
   retry(localId: string): void {
