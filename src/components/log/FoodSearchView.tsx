@@ -21,6 +21,7 @@ import { drawingFor } from '../../utils/log/foodDrawing';
 import type { PastMeal } from '../../hooks/useFoodBrowse';
 import { formatPortion } from '../../utils/log/quickLog';
 import { calcMacros } from '../../utils/log/macros';
+import { labelServingFacts } from '../../utils/log/labelServing';
 import { SheetGlyph } from './AddSheetGlyphs';
 import { MealArt } from '../../screens/client/mealplan/planStyleC';
 import type { PlanMealSheet } from '../../screens/client/mealplan/planMeal';
@@ -40,6 +41,8 @@ interface Props {
   searchError: string | null;
   searchResults: SearchResult[];
   didYouMean: SearchResult[];
+  /** FOOD-SEARCH-M (WS3): the words the server says it searched instead of the typed ones; absent from today's server. */
+  correctedQuery?: string | null;
 
   recentTab: BrowseTab;
   onRecentTabChange: (tab: BrowseTab) => void;
@@ -49,7 +52,8 @@ interface Props {
   browseUnavailable?: boolean;
 
   onSelectFood: (food: SearchResult) => void;
-  onEnterManualMode: () => void;
+  /** Quick add; "Not found? Quick add it" passes the typed words as its name, every other way in passes nothing. */
+  onEnterManualMode: (name?: string) => void;
   /** PLAN-SWAPS-M (R4): the plan meal's Something else: the coach's swaps over the search field, the footnote under it. */
   planMeal?: PlanMealSheet;
 
@@ -71,6 +75,9 @@ const shownNumber = (value: number) => Number.isFinite(value) ? String(Math.roun
 export function foodRowFacts(item: SearchResult): { line: string; kcal: string } {
   let portion = item.nutrient_basis === 'PER_SERVING' ? (item.serving_size || '1 serving') : '100 g';
   let { calories, protein } = item;
+  // FOOD-SEARCH-M: a label serving the server sent shows as its default pick logs it (one serving, labelServing.ts).
+  const label = labelServingFacts(item);
+  if (label) ({ portion, calories, protein } = label);
   if (item.last_quantity && item.last_quantity > 0 && item.last_unit) {
     const last = calcMacros(item, item.last_quantity, item.last_unit);
     portion = formatPortion(item.last_quantity, item.last_unit);
@@ -132,6 +139,7 @@ export default function FoodSearchView({
   searchError,
   searchResults,
   didYouMean,
+  correctedQuery,
   recentTab,
   onRecentTabChange,
   recentFoods,
@@ -163,6 +171,19 @@ export default function FoodSearchView({
   const swaps = planMeal && !searchingNow ? planMeal.swaps : [];
   // KITCHEN-DOOR-M: with Saved meals chosen and no search typed, the tab replaces the whole list (rows, header, empty line).
   const savedOn = !!saved && recentTab === 'saved' && !searchingNow;
+  // FOOD-SEARCH-M (WS1, WS2): "Not found?" only once the search has answered; a failed, offline or unanswered search
+  // keeps "Enter manually". It opens Quick add named with the typed words (a string, never the press event).
+  const answered = searchingNow && !searching && !searchError;
+  const quickAddIt = () => onEnterManualMode(searchQuery.trim());
+  const corrected = searchingNow && !showEmpty ? correctedQuery?.trim() : '';
+  // Under answered rows; with no results it is the empty state's own action, so it shows once.
+  const footerLink = !searchingNow || (answered && showEmpty) ? null : answered ? (
+    <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} style={styles.manualLink} />
+  ) : (
+    <TextLink label="Enter manually" tone="accent" onPress={() => onEnterManualMode()} style={styles.manualLink} />
+  );
+  // D-OFF (WS4): one credit line under the list while an Open Food Facts row is on screen.
+  const offRows = [...showList, ...didYouMean].some((item) => !!item.id?.startsWith('off_'));
 
   const top = (
     <>
@@ -192,7 +213,7 @@ export default function FoodSearchView({
             intent="light"
             containerStyle={[styles.toolCell, wideTile && styles.toolCellWide]}
             style={styles.toolTile}
-            onPress={onEnterManualMode}
+            onPress={() => onEnterManualMode()}
             accessibilityRole="button"
             accessibilityLabel="Quick add, enter a food manually"
           >
@@ -234,6 +255,7 @@ export default function FoodSearchView({
         )}
       </View>
       {planMeal ? <Text style={styles.footnote} testID="food-search-footnote">{planMeal.footnote}</Text> : null}
+      {corrected ? <Text style={styles.footnote} testID="food-search-corrected">Showing results for "{corrected}"</Text> : null}
 
       {searchError && (
         <View style={styles.searchErrorBanner} accessibilityRole="alert" testID="food-search-error">
@@ -331,18 +353,27 @@ export default function FoodSearchView({
           ) : showEmpty ? (
             <View style={styles.emptyStateContainer}>
               <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>
-              <Text style={styles.emptyStateSubtitle}>
-                {searchError ? 'Check the connection and retry, or enter food details manually below.' : 'Try a simpler name, check spelling, or log it manually below.'}
-              </Text>
-              <HapticPressable intent="light" style={styles.retryButton} onPress={onRetrySearch}>
-                <Text style={styles.retryText}>Try again</Text>
-              </HapticPressable>
+              {searchError ? (
+                <>
+                  <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or enter food details manually below.</Text>
+                  <HapticPressable intent="light" style={styles.retryButton} onPress={onRetrySearch}>
+                    <Text style={styles.retryText}>Try again</Text>
+                  </HapticPressable>
+                </>
+              ) : (
+                <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} />
+              )}
             </View>
           ) : null,
         )}
         renderItem={({ item }) => <FoodRow item={item} onPress={() => onSelectFood(item)} />}
-        ListFooterComponent={searchingNow ? (
-          <TextLink label="Enter manually" tone="accent" onPress={onEnterManualMode} style={styles.manualLink} />
+        ListFooterComponent={footerLink || offRows ? (
+          <>
+            {footerLink}
+            {offRows ? (
+              <Text style={styles.credit}>Contains information from Open Food Facts, made available under the Open Database License (ODbL).</Text>
+            ) : null}
+          </>
         ) : null}
         contentContainerStyle={styles.searchList}
         keyboardShouldPersistTaps="handled"
@@ -485,6 +516,8 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     fontVariant: ['lining-nums', 'tabular-nums'],
   },
   manualLink: { marginTop: 16 },
+  // D-OFF: small print under the list, Inter 13 muted (the row line's type).
+  credit: { fontSize: 13, lineHeight: 18.2, color: sc.textMuted, textAlign: 'center', marginTop: 12 },
   searchErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
