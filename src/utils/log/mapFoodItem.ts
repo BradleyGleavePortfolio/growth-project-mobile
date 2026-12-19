@@ -17,6 +17,8 @@ export interface RawFoodItem {
   serving_description?: string;
   serving_size?: string;
   serving_size_grams?: number;
+  // FOOD-SEARCH-M-R: the server's label-serving mark (FOOD-SEARCH-FIX-BE's CONTRACT).
+  label_serving?: boolean;
   brand_or_restaurant?: string | null;
   brand?: string | null;
   image_url?: string | null;
@@ -97,6 +99,7 @@ export const mapFoodItem = (item: RawFoodItem): SearchResult => {
     fat: fat ?? NaN,
     serving_size: item.serving_description ?? item.serving_size ?? undefined,
     serving_size_grams: item.serving_size_grams,
+    label_serving: item.label_serving,
     brand: item.brand_or_restaurant ?? item.brand ?? null,
     image_url: item.image_url ?? item.image_front_thumb_url ?? item.image_front_small_url ?? null,
     nutrient_basis: basis,

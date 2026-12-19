@@ -17,6 +17,9 @@ export interface SearchResult {
   // Grams in one "serving" of this food (e.g. 28 for almonds, 118 for a
   // medium banana). Used by calcMacros when the user picks unit='serving'.
   serving_size_grams?: number;
+  // FOOD-SEARCH-M-R: true only on an Open Food Facts row whose serving fields hold the label's own serving, checked by
+  // the server (FOOD-SEARCH-FIX-BE's CONTRACT, growth-project-backend#1292); absent on every other row.
+  label_serving?: boolean;
   brand?: string | null;
   image_url?: string | null;
 
