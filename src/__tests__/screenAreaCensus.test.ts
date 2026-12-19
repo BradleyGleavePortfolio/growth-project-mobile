@@ -78,7 +78,6 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['SCREEN', 1, "the package editor's own column (not its preview Modal)"],
   'screens/community/CommunityDmThreadScreen.tsx': ['SCREEN', 1, "a member DM thread (also inline on the locked page, JoinCoachState); m#1002 merged"],
   'screens/community/CommunitySpaceChatScreen.tsx': ['WAITS m#944', 1, 'space chat; new in the space chat unit (m#945 merged into m#944)'],
-  'components/ExerciseLogModal.tsx': ['MODAL', 1, '<Modal> :199'],
   'components/coach/ai-builder/AiBuilderSheet.tsx': ['MODAL', 1, '<Modal> :110'],
   'components/coach/ai-execution/AskAiActionSheet.tsx': ['MODAL', 1, '<Modal> :183'],
   'components/community/ChallengeProgressSheet.tsx': ['MODAL', 1, '<Modal> :234'],
@@ -195,7 +194,6 @@ describe("every Modal that reads a top inset reads the window's", () => {
   // Modal content in another file (the scan above cannot see it), and window-height math.
   const IN_MODAL: Array<[string, number, string]> = [
     ['screens/coach/CoachLessons.tsx', 2, "sheet(): the lessons list and the editor, in a page sheet Modal (Android: full screen)"],
-    ['screens/coach/ProgramTemplatesScreen.tsx', 1, 'the template picker in its Modal (:242); the page itself stays a plain Screen'],
     ['screens/join/JoinPackageScreen.tsx', 1, "its Screen (:157), drawn in JoinPackageHost.tsx's page sheet Modal (Android: full screen)"],
     ['screens/client/packageDetail/ClientPlanPresentation.tsx', 1, "ClientPlanPage, drawn only in ClientPackagesScreen.tsx's full-screen Modal"],
   ];
