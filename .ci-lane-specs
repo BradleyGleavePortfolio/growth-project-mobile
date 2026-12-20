@@ -1,0 +1,14 @@
+src/screens/community/__tests__/CommunityHomeMessagesDoor.test.tsx
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx
+src/screens/community/__tests__/MemberCommunitySearch.test.tsx
+src/screens/community/__tests__/FIXDFH1.firstRender.test.tsx
+src/screens/community/__tests__/LSDFH1.coldFirstRender.btest.test.tsx
+src/screens/community/__tests__/loDfh1.firstRender.btest.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts
+src/config/__tests__/voicePermissions.pin.test.js
+src/config/__tests__/mealPhotoPermissions.test.js
+src/config/__tests__/storeReviewPermissions.test.js
+src/config/__tests__/allOnSwitches.test.ts
+src/components/community/space-chat/__tests__/MENTIONS.atBeforeTag.class.test.ts
+src/components/community/space-chat/__tests__/LO1076R4.AtBeforeTag.followup.test.tsx
