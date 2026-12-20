@@ -1,0 +1,11 @@
+src/components/community/space-chat/__tests__/MENTIONS.atBeforeTag.class.test.ts
+src/config/__tests__/allOnSwitches.test.ts
+src/config/__tests__/voicePermissions.pin.test.js
+src/config/__tests__/storeReviewPermissions.test.js
+src/config/__tests__/mealPhotoPermissions.test.js
+src/navigation/__tests__/communityVoiceFlagOff.test.ts
+src/__tests__/wave11Doctrine.test.ts
+scripts/__tests__/easUpdateGuard.test.js
+src/screens/community/__tests__/CommunityHomeMessagesDoor.test.tsx
+src/__tests__/CoachPackageEditScreen.shareLink.test.tsx
+src/__tests__/truthfulCopy.guard.test.ts
