@@ -61,7 +61,7 @@ export type JoinPackage = JoinOutcome['package'];
 export function joinChoicesOf(join: JoinOutcome): JoinPackage[] {
   if (join.status !== 'checkout_required' || !join.options) return [];
   const choices = join.options.filter((o) => purchasableFromCoachPackage(o) !== null);
-  return choices.length >= 2 && choices.some((o) => o.id === join.package.id) ? choices : [];
+  return choices.length >= 1 && choices.some((o) => o.id === join.package.id) ? choices : [];
 }
 
 /** Saves the client's pick with the pending join: `package` becomes the picked option. */

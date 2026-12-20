@@ -191,7 +191,7 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
           <Lede size="small" style={styles.gap}>
             {`Joining ${coach} finishes when the payment goes through.`}
           </Lede>
-          {choices.length >= 2 ? (
+          {choices.length >= 1 ? (
             <View style={styles.gap}>
               {choices.map((c) => {
                 const label = priceLabel(purchasableFromCoachPackage(c) as PurchasablePackage);
