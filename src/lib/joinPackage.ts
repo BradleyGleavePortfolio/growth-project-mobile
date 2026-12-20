@@ -181,7 +181,7 @@ export async function rereadJoin(saved: JoinOutcome): Promise<JoinOutcome | null
     let join = joinOutcomeOf(res?.data);
     // The client's pick (the saved `package`) stays while the fresh list holds it.
     const kept = join && joinChoicesOf(join).find((o) => o.id === saved.package.id);
-    if (join && kept) join = { ...join, package: kept };
+    void kept; // m4: the server's default stands
     if (join?.status === 'checkout_required') keepPendingJoin(join);
     else if (join) await clearPendingJoin();
     return join;
