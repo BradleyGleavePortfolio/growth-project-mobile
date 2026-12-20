@@ -162,7 +162,8 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
             label="Continue to payment"
             onPress={() => {
               sharedAtTap.current = sharingVersion;
-              if (sellable) void purchase.start(sellable);
+              const base = purchasableFromCoachPackage(join.package); // m1: always the server's package
+              if (base) void purchase.start(base);
             }}
             loading={purchase.busy || rereading}
             testID="join-package-pay"
