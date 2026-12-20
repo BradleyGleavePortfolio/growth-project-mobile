@@ -117,6 +117,12 @@ describe('t1 three options', () => {
     expect(title(ui)).toBe('Strength coaching');
     expect(shownPrice(ui)).toBe(price(A));
   });
+
+  it('t1 an option the app cannot sell (monthly with no cadence) gets no row; two sellable rows remain', async () => {
+    const noCadence = { ...B, interval: null };
+    const ui = await render(<JoinPackageScreen join={withOptions(BASE, [A, noCadence, C])} onClose={onClose} />);
+    expect(rows(ui).map((r) => r.props.testID)).toEqual(['join-package-option-pkg-a', 'join-package-option-pkg-c']);
+  });
 });
 
 describe('t2 tap row 2: everything that reads the package follows the pick (class-first)', () => {

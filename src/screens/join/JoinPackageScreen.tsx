@@ -11,7 +11,7 @@
  * screen re-reads it first; a `granted` answer is a finished join.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { oneToOneCoachingLabel } from '../../config/purchaseSurfaces';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
@@ -22,13 +22,21 @@ import { PlanActiveActions, usePlanMoment } from '../../components/purchase/Plan
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
 import { acceptFirstSignInSharing } from '../../api/coachSharingApi';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
-import { priceLabel, purchasableFromCoachPackage } from '../../lib/planTerms';
-import { clearPendingJoin, coachNameOf, rereadJoin, type JoinOutcome } from '../../lib/joinPackage';
+import { priceLabel, purchasableFromCoachPackage, type PurchasablePackage } from '../../lib/planTerms';
+import {
+  clearPendingJoin,
+  coachNameOf,
+  joinChoicesOf,
+  keepJoinPick,
+  rereadJoin,
+  type JoinOutcome,
+} from '../../lib/joinPackage';
 import { patchUserCache } from '../../lib/userCache';
 import { authApi } from '../../services/api';
 import { queryClient } from '../../services/queryClient';
 import { logger } from '../../utils/logger';
-import { spacing } from '../../theme/tokens';
+import { useTheme } from '../../theme/ThemeProvider';
+import { spacing, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { Headline, Lede, PrimaryButton, QuietOverline, Screen, TextLink, type ScreenEdge } from '../../ui';
 
 // Presented as a page sheet: on iOS it already starts below the status bar.
@@ -80,12 +88,19 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   }, [given, resumed]);
   const rereading = resumed && reread?.of !== given;
   const join = (reread?.of === given ? reread.join : null) ?? given;
+  // CODE-PACKAGES-PICK (#ALM-E109): the coach's paid packages to pick from (none: the one package).
+  const choices = useMemo(() => joinChoicesOf(join), [join]);
+  const [pick, setPick] = useState<{ of: JoinOutcome; id: string } | null>(null);
+  const pickedId = pick?.of === join ? pick.id : join.package.id;
+  const pkg = (pickedId !== join.package.id && choices.find((c) => c.id === pickedId)) || join.package;
+  const { semanticColors, tokens } = useTheme();
+  const rowStyles = useMemo(() => makeRowStyles(semanticColors, tokens), [semanticColors, tokens]);
   const { refreshEntitlement } = useEntitlement();
   const { appearance, colorScheme } = usePaymentSheetAppearance();
   const coach = coachNameOf(join);
-  const packageName = join.package.name.trim() || 'This package';
+  const packageName = pkg.name.trim() || 'This package';
   const paid = join.status === 'checkout_required';
-  const sellable = useMemo(() => purchasableFromCoachPackage(join.package), [join.package]);
+  const sellable = useMemo(() => purchasableFromCoachPackage(pkg), [pkg]);
   const sharingVersion = useCoachSharingNotice();
   // The sharing sentence the client saw when they tapped "Continue to payment"; sent once.
   const sharedAtTap = useRef<string | null>(null);
@@ -122,6 +137,15 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
     phase === 'confirm_slow' ||
     phase === 'confirmed_pending' ||
     purchase.state.priceChange !== null;
+  // No switch mid-payment, after it, or while the resume re-read is in flight.
+  const locked =
+    purchase.busy || rereading || phase === 'success' || phase === 'confirm_slow' || phase === 'confirmed_pending';
+  const choose = (id: string) => {
+    if (locked || id === pickedId) return;
+    setPick({ of: join, id });
+    purchase.clearNotice();
+    keepJoinPick(join, id);
+  };
 
   // LS-914R2 B2: the success actions take the pinned footer (C5).
   const successShown = styleCSuccess(purchase);
@@ -167,6 +191,28 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
           <Lede size="small" style={styles.gap}>
             {`Joining ${coach} finishes when the payment goes through.`}
           </Lede>
+          {choices.length >= 2 ? (
+            <View style={styles.gap}>
+              {choices.map((c) => {
+                const label = priceLabel(purchasableFromCoachPackage(c) as PurchasablePackage);
+                const selected = c.id === pkg.id;
+                return (
+                  <Pressable
+                    key={c.id}
+                    style={[rowStyles.packageCard, selected && rowStyles.packageCardSelected]}
+                    onPress={() => choose(c.id)}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${c.name}, ${label}`}
+                    accessibilityState={{ selected, disabled: locked }}
+                    testID={`join-package-option-${c.id}`}
+                  >
+                    <Text style={rowStyles.packageName}>{c.name}</Text>
+                    <Text style={rowStyles.packagePrice}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           {sellable && !hidePay ? <PlanTermsBlock pkg={sellable} /> : null}
           <PurchaseFeedback purchase={purchase} onContinue={leave} onOpenPlan={leave} moment={successShown ? moment : undefined} />
         </>
@@ -187,3 +233,36 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
 }
 
 const styles = StyleSheet.create({ gap: { marginTop: spacing.md } });
+
+// The package row of PackageSelectionSheet.tsx (packageCard, packageCardSelected, packageName, packagePrice).
+const makeRowStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
+  StyleSheet.create({
+    packageCard: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: semanticColors.border,
+      paddingVertical: 20,
+      paddingHorizontal: 8,
+      minHeight: 44,
+      marginBottom: 12,
+      backgroundColor: semanticColors.bgPrimary,
+    },
+    packageCardSelected: {
+      borderColor: semanticColors.accent,
+      borderTopWidth: 2,
+      paddingTop: 20 + StyleSheet.hairlineWidth - 2,
+      backgroundColor: semanticColors.bgPrimary,
+    },
+    packageName: {
+      fontFamily: tokens.typography.h2.fontFamily,
+      fontSize: 24,
+      color: semanticColors.textPrimary,
+      marginBottom: 4,
+    },
+    packagePrice: {
+      fontFamily: tokens.typography.h2.fontFamily,
+      fontSize: 24,
+      fontVariant: ['tabular-nums'],
+      color: semanticColors.textMuted,
+      marginBottom: 6,
+    },
+  });
