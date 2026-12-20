@@ -1,0 +1,4 @@
+src/lib/__tests__/signupPolicyAccountCheck.test.ts
+src/services/__tests__/googleAuthBody.test.ts
+src/utils/__tests__/googleAuthDirect.test.ts
+src/screens/auth/__tests__/LoginGoogleDirect.test.tsx
