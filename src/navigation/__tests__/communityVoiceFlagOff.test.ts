@@ -67,15 +67,15 @@ describe('Community Voice Notes route — flag-gated registration (default OFF)'
     );
   });
 
-  it('defaults the EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES flag to OFF', () => {
+  it('defaults the EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES flag to ON (SWITCH-ON-M, #203-E181, #ALM-E116)', () => {
     const featureFlagsSrc = fs.readFileSync(
       path.join(ROOT, 'config', 'featureFlags.ts'),
       'utf8',
     );
-    // The flag reads the env var with an explicit `false` default — a build
-    // without the env set must register zero voice routes.
+    // Voice notes are on in v1: a build without the env set registers the voice
+    // route; the name set to "false" (or the server switch) still turns it off.
     expect(featureFlagsSrc).toMatch(
-      /communityVoiceNotes:\s*readFlag\([\s\S]*?'EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES'[\s\S]*?,\s*false\s*\)/,
+      /communityVoiceNotes:\s*readFlag\([\s\S]*?'EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES'[\s\S]*?,\s*true\s*\)/,
     );
   });
 });

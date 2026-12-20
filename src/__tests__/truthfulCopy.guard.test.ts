@@ -178,7 +178,7 @@ it('keeps real package editing, preview and navigation, not a dead share row', a
 it('retains real package sharing and the create/open-package routes', async () => {
   jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
   const s = await render(React.createElement(CoachPackageEditScreen, {
-    navigation: jest.requireMock('@react-navigation/native').useNavigation(), route: { key: 'share', name: 'CoachPackageEdit', params: { packageId: 'package', initialPackage: { ...mockPackage, shareToken: 'real-token' } } },
+    navigation: jest.requireMock('@react-navigation/native').useNavigation(), route: { key: 'share', name: 'CoachPackageEdit', params: { packageId: 'package', initialPackage: { ...mockPackage, shareToken: 'real-token', publishedAt: '2026-10-01' } } },
   } as React.ComponentProps<typeof CoachPackageEditScreen>));
   await fireEvent.press(s.getByLabelText('Share package link')); expect(Share.share).toHaveBeenCalled();
   require('../api/packagesApi').coachPackagesApi.list.mockResolvedValueOnce({ data: [mockPackage] });
