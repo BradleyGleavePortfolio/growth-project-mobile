@@ -166,7 +166,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
               <Ionicons name="search" size={22} color={fp.onDeep} />
             </HapticPressable>
           ) : null}
-          {ready && featureFlags.communityDm ? (
+          {ready ? (
             <HapticPressable
               intent="light"
               onPress={() => navigation.navigate('CommunityDmList')}
