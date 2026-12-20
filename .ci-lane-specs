@@ -1,0 +1,9 @@
+src/lib/__tests__/joinPackage.options.test.ts
+src/screens/join/__tests__/JoinPackageScreen.options.test.tsx
+src/components/join/__tests__/FinishJoining.options.test.tsx
+src/lib/__tests__/joinPackage.test.ts
+src/screens/join/__tests__/JoinPackageScreen.test.tsx
+src/screens/join/__tests__/JoinPackageScreen.quote.test.tsx
+src/components/join/__tests__/FinishJoining.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/components/__tests__/PackageSelectionSheet.fr1to1r2Class.test.tsx
