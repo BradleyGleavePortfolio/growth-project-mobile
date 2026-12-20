@@ -972,7 +972,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
             </TouchableOpacity>
 
             {/* The buyer pages answer 404 for a draft, an archived or a non-USD package. */}
-            {isLivePackage(original) && original.currency === "usd" ? (
+            {original.currency === "usd" ? (
               <TouchableOpacity
                 style={styles.secondaryBtn}
                 onPress={handleShare}
