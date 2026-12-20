@@ -74,8 +74,10 @@ describe('Community Voice Notes route — flag-gated registration (default OFF)'
     );
     // Voice notes are on in v1: a build without the env set registers the voice
     // route; the name set to "false" (or the server switch) still turns it off.
+    // The match stays inside the one readFlag call ([^)] cannot cross into the
+    // next flag's line), so a `false` fallback here cannot pass on a later `true`.
     expect(featureFlagsSrc).toMatch(
-      /communityVoiceNotes:\s*readFlag\([\s\S]*?'EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES'[\s\S]*?,\s*true\s*\)/,
+      /communityVoiceNotes:\s*readFlag\(\s*'EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES'[^)]*?,\s*true\s*\)/,
     );
   });
 });
