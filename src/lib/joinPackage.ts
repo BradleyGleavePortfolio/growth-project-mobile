@@ -46,7 +46,7 @@ const JoinSchema = z.object({
   package: JoinPackageSchema,
   // CODE-PACKAGES-PICK (#ALM-E109): a paid join may list every paid package of
   // the coach, the default (`package`) first. A bad list is dropped whole.
-  options: z.array(JoinPackageSchema).optional().catch(undefined),
+  // m3: the `options` field dropped from the schema
   coach: z.object({ id: z.string().min(1), first_name: z.string() }),
   code: z.string().min(1),
 });
