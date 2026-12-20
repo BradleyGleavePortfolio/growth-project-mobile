@@ -579,10 +579,12 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     mediumTap();
     try {
       let token: unknown = original.shareToken;
+      let replyUrl: unknown;
       if (!isValidPackageShareToken(token)) {
         try {
-          token = (await coachPackagesApi.mintShareLink(original.id)).data
-            .shareToken;
+          const r = (await coachPackagesApi.mintShareLink(original.id)).data;
+          token = r.shareToken;
+          replyUrl = r.shareUrl;
         } catch {
           token = null;
         }
@@ -598,7 +600,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
           o && o.id === original.id ? { ...o, shareToken: minted } : o,
         );
       }
-      const url = buildPackageShareUrl(token);
+      const url = typeof replyUrl === "string" ? replyUrl : buildPackageShareUrl(token);
       try {
         await Share.share({
           message: `Join my coaching package: ${original.title}\n${url}`,

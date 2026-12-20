@@ -654,7 +654,7 @@ export const coachPackagesApi = {
       `/v1/coach/packages/${encodeURIComponent(id)}/share-link`,
       {},
     );
-    return { ...res, data: { shareToken: res.data?.share_token } };
+    return { ...res, data: { shareToken: res.data?.share_token, shareUrl: res.data?.share_url } };
   },
 
   // Take a package off sale (`POST /v1/coach/packages/:id/unpublish`).
