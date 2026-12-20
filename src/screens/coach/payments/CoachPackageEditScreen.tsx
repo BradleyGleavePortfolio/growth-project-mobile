@@ -80,7 +80,10 @@ import {
   trialErrorMessage,
 } from "../../../utils/packageTrial";
 import { signOut } from "../../../services/authActions";
-import { buildPackageShareUrl } from "../../../utils/packageShare";
+import {
+  buildPackageShareUrl,
+  isValidPackageShareToken,
+} from "../../../utils/packageShare";
 import { toAuthErrorDetail } from "../../../utils/authErrorDetail";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { EVERY_PACKAGE_INCLUDES_COACHING } from "../../../constants/packageCoachingCopy";
@@ -563,24 +566,50 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     );
   }, [original]);
 
+  // SWITCH-ON-M (B), OR-DYN-16: Share link sells the saved package, so unsaved
+  // edits do not hold it back. A package with no token mints one
+  // (POST /v1/coach/packages/:id/share-link); the link is built only by
+  // buildPackageShareUrl from a token that passes isValidPackageShareToken, never
+  // from the reply's share_url. Every failure shows the one Alert line. A tap
+  // while a mint is in flight does nothing, so one tap makes one call.
+  const shareInFlight = useRef(false);
   const handleShare = useCallback(async () => {
-    if (!original?.shareToken) {
-      Alert.alert(
-        "Share link not ready yet",
-        "The share link will appear here once the package is saved and the backend has minted it.",
-      );
-      return;
-    }
+    if (!original || shareInFlight.current) return;
+    shareInFlight.current = true;
     mediumTap();
     try {
-      const url = buildPackageShareUrl(original.shareToken);
-      await Share.share({
-        message: `Join my coaching package: ${original.title}\n${url}`,
-        url,
-      });
-      track("coach_package_shared", { package_id: original.id });
-    } catch {
-      // User dismissed; non-actionable.
+      let token: unknown = original.shareToken;
+      if (!isValidPackageShareToken(token)) {
+        try {
+          token = (await coachPackagesApi.mintShareLink(original.id)).data
+            .shareToken;
+        } catch {
+          token = null;
+        }
+        if (!isValidPackageShareToken(token)) {
+          Alert.alert(
+            "Could not share",
+            "The share link could not be made. Tap Share link to try again.",
+          );
+          return;
+        }
+        const minted = token;
+        setOriginal((o) =>
+          o && o.id === original.id ? { ...o, shareToken: minted } : o,
+        );
+      }
+      const url = buildPackageShareUrl(token);
+      try {
+        await Share.share({
+          message: `Join my coaching package: ${original.title}\n${url}`,
+          url,
+        });
+        track("coach_package_shared", { package_id: original.id });
+      } catch {
+        // User dismissed; non-actionable.
+      }
+    } finally {
+      shareInFlight.current = false;
     }
   }, [original]);
 
@@ -942,7 +971,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               <Text style={styles.secondaryBtnText}>Preview as buyer</Text>
             </TouchableOpacity>
 
-            {original.shareToken ? (
+            {/* The buyer pages answer 404 for a draft, an archived or a non-USD package. */}
+            {isLivePackage(original) && original.currency === "usd" ? (
               <TouchableOpacity
                 style={styles.secondaryBtn}
                 onPress={handleShare}
