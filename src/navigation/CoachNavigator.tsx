@@ -750,6 +750,14 @@ const ENTRY_TAB: Partial<Record<keyof CoachTabParamList, keyof CoachTabParamList
 };
 const entryTabOf = (name: string): keyof CoachTabParamList | undefined =>
   featureFlags.coachTabsV2 ? ENTRY_TAB[name as keyof CoachTabParamList] : undefined;
+/**
+ * CHAT-COMMUNITY-M (owner #ALM-E132: "coach community button can stay name chat but needs to open the slack system"):
+ * with the six tabs, Community and its spaces home on, the Messages tab opens Community (the spaces home) and keeps its
+ * name, icon and badge. Any of these off: the tab opens the Messages list as before. Chats still open there from pushes,
+ * Overview and a client's file (openInboxChat, pushTapRouter).
+ */
+const chatOpensSpaces = (): boolean =>
+  featureFlags.coachTabsV2 && featureFlags.coachCommunity && (featureFlags.communityHomeV2 || featureFlags.communitySpaceChat);
 
 function EntryTabBar(props: BottomTabBarProps) {
   const { state, descriptors } = props;
@@ -926,8 +934,14 @@ export default function CoachNavigator() {
         },
       })}
       screenListeners={({ navigation, route }) => ({
-        tabPress: () => {
+        tabPress: (e) => {
           HapticService.selection();
+          // CHAT-COMMUNITY-M: the Messages tab opens Community; while Community is open a tap on it changes nothing.
+          if (route.name === 'Messages' && chatOpensSpaces()) {
+            e.preventDefault();
+            navigation.navigate('CommunityStack');
+            return;
+          }
           // COACHTABS: the selected tab under an open entry route goes back to itself.
           const { routes, index } = navigation.getState();
           if (entryTabOf(routes[index].name) === route.name) {
