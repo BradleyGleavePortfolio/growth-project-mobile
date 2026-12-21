@@ -18,33 +18,57 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { z } from 'zod';
 import { authApi } from '../services/api';
 import { logger } from '../utils/logger';
+import { purchasableFromCoachPackage } from './planTerms';
 import { patchUserCache } from './userCache';
 
 const KEY = 'pending_join_package.v1';
 
+const JoinPackageSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string(),
+    amount_cents: z.number(),
+    currency: z.string(),
+    billing_type: z.string(),
+    interval: z.string().nullable(),
+    interval_count: z.number(),
+    recurring_amount_cents: z.number().nullable(),
+    recurring_interval: z.string().nullable(),
+    recurring_interval_count: z.number().nullable(),
+    trial_days: z.number(),
+    is_free: z.boolean(),
+  })
+  .passthrough();
+
 const JoinSchema = z.object({
   status: z.enum(['granted', 'checkout_required']),
   grant_mode: z.enum(['free', 'prepaid', 'none']),
-  package: z
-    .object({
-      id: z.string().min(1),
-      name: z.string(),
-      amount_cents: z.number(),
-      currency: z.string(),
-      billing_type: z.string(),
-      interval: z.string().nullable(),
-      interval_count: z.number(),
-      recurring_amount_cents: z.number().nullable(),
-      recurring_interval: z.string().nullable(),
-      recurring_interval_count: z.number().nullable(),
-      trial_days: z.number(),
-      is_free: z.boolean(),
-    })
-    .passthrough(),
+  package: JoinPackageSchema,
+  // CODE-PACKAGES-PICK (#ALM-E109): a paid join may list every paid package of
+  // the coach, the default (`package`) first. A bad list is dropped whole.
+  options: z.array(JoinPackageSchema).optional().catch(undefined),
   coach: z.object({ id: z.string().min(1), first_name: z.string() }),
   code: z.string().min(1),
 });
 export type JoinOutcome = z.infer<typeof JoinSchema>;
+export type JoinPackage = JoinOutcome['package'];
+
+/**
+ * The packages a paid join lets the client pick from: its `options` the app
+ * can sell, when there are two or more and `package` is one of them. Anything
+ * else: none, and the screen shows the one package as before.
+ */
+export function joinChoicesOf(join: JoinOutcome): JoinPackage[] {
+  if (join.status !== 'checkout_required' || !join.options) return [];
+  const choices = join.options.filter((o) => purchasableFromCoachPackage(o) !== null);
+  return choices.length >= 2 && choices.some((o) => o.id === join.package.id) ? choices : [];
+}
+
+/** Saves the client's pick with the pending join: `package` becomes the picked option. */
+export function keepJoinPick(join: JoinOutcome, id: string): void {
+  const pick = joinChoicesOf(join).find((o) => o.id === id);
+  if (pick) keepPendingJoin({ ...join, package: pick });
+}
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -127,8 +151,9 @@ export async function readPendingJoin(): Promise<JoinOutcome | null> {
     const parsed = JoinSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return null;
     // The saved quote may be days old: never shown (the screen re-reads it).
-    const { quote: _stale, ...pkg } = parsed.data.package;
-    return { ...parsed.data, package: pkg };
+    const fresh = ({ quote: _stale, ...pkg }: JoinPackage): JoinPackage => pkg;
+    const { options } = parsed.data;
+    return { ...parsed.data, package: fresh(parsed.data.package), ...(options ? { options: options.map(fresh) } : {}) };
   } catch (err) {
     logger.warn('JoinPackage', 'pending join read failed', err);
     return null;
@@ -153,7 +178,10 @@ export async function rereadJoin(saved: JoinOutcome): Promise<JoinOutcome | null
         logger.warn('JoinPackage', 'user cache patch after re-read failed', err),
       );
     }
-    const join = joinOutcomeOf(res?.data);
+    let join = joinOutcomeOf(res?.data);
+    // The client's pick (the saved `package`) stays while the fresh list holds it.
+    const kept = join && joinChoicesOf(join).find((o) => o.id === saved.package.id);
+    if (join && kept) join = { ...join, package: kept };
     if (join?.status === 'checkout_required') keepPendingJoin(join);
     else if (join) await clearPendingJoin();
     return join;
