@@ -37,7 +37,7 @@ WELCOME-STRIP: with `firstRunV2` on, Welcome uses `useStatusBarBand(surface.fore
 | `POST` | `/auth/login` | none | `{ email, password }` | `{ access_token, refresh_token, user }` |
 | `POST` | `/auth/register` | none | `{ email, password, name, phone?, invite_code?, intended_role? }` (`intended_role` only when the policy has `role_choice` and there is no code) | `{ requires_verification, role? }` (`role` from backend #597) |
 | `POST` | `/auth/signup-with-code` | none | `{ email, password, name, phone?, invite_code }` | `{ user }` |
-| `POST` | `/auth/google` | none | `{ token, invite_code? }` or `{ token, intended_role? }` (never both) | `{ access_token, refresh_token, user, is_new_user }` |
+| `POST` | `/auth/google` | none | `{ token, invite_code? }` or `{ token, intended_role? }` (never both); plus `create_account` only when the policy has `provider_account_check: true`: `false` on Login's first tap, `true` after Login's role step (GOOGLE-SIGNIN-DIRECT-M) | `{ access_token, refresh_token, user, is_new_user }`; with `create_account: false`, plus `account_exists: true`, or `{ access_token, is_new_user: false, account_exists: false }` (no `user`, nothing made) |
 | `POST` | `/auth/apple` | none | `{ token, full_name?: string, invite_code? }` plus `intended_role?` only when codeless and the policy has `role_choice` (only keys the live DTO whitelists; see `buildAppleAuthBody`) | `{ access_token, refresh_token, user, is_new_user, invite_attached?, invite_attach_error? }` |
 | `POST` | `/auth/select-role` | JWT | `{ role, coach_code? }` | `{ user }` |
 | `POST` | `/auth/attach-invite-code` | JWT | `{ invite_code }` | `{ user }` |
