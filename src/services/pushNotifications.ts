@@ -15,10 +15,13 @@
 // plain service module; components subscribe to the Zustand store it writes.
 
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { foregroundBannerStore } from '../store/foregroundBannerStore';
 import { Colors } from '../constants/colors';
 import { decodePushParams } from './pushTapRouter';
+import { incomingLinkPath, resolveAppLink } from '../navigation/incomingLinks';
+import { refreshMealPlanToday } from './mealPlanRefresh';
+import { isDmPush, refreshDmReads } from './dmRefresh';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -113,27 +116,45 @@ export function installForegroundHandler(): () => void {
     }),
   });
 
-  // Write to the in-app banner store instead.
+  // Write to the in-app banner store instead: the notification's own title
+  // and body, and the tap the device would make of the same content
+  // (FOREGROUND-BANNER-M: pushTapOf, the one mapping). No words, no banner.
   const subscription = Notifications.addNotificationReceivedListener((notification) => {
+    if (opensMealPlan(notification.request.content.data)) refreshMealPlanToday(); // MEAL-PLAN-REFRESH-M
+    if (isDmPush(notification.request.content.data)) refreshDmReads(); // REFINE-985 B1: the open thread draws it
     const { title, body } = notification.request.content;
-    const data = notification.request.content.data;
-    const deepLink = data?.deepLink ?? data?.deep_link;
+    if (!title && !body) return;
+    const kind = bannerKindOf(notification.request.content.data);
     foregroundBannerStore.getState().showBanner({
       title: title ?? '',
       body: body ?? '',
-      notificationId: notification.request.identifier,
-      // actionScreen / actionParams come from the data payload if the backend
-      // includes them. Fall through to undefined if absent.
-      actionScreen: pushScreenOf(data),
-      actionParams: (notification.request.content.data?.actionParams as Record<string, string>) ?? undefined,
-      ...(typeof deepLink === 'string' ? { deepLink } : {}),
+      notificationId: tapIdOf(notification) ?? notification.request.identifier,
+      ...pushTapOf(notification.request.content.data),
+      // REFINE-966: the banner's mark only, beside the tap and never inside it.
+      ...(kind !== undefined ? { kind } : {}),
     });
+  });
+
+  // REFINE-985R3 (LO-985R2 B1, its second face): she left the app with a DM thread open, the reply's push went to the
+  // tray (or was held), and she comes back by the app's icon or the switcher. No listener above ran while the app was
+  // behind, the realtime client rejoins with no catch-up ping, and no read re-reads on focus (queryClient.ts
+  // refetchOnWindowFocus false). So on the return to the front the DM reads on screen are read again, for a client
+  // and a coach alike. Heard here, once, beside the received listener, and removed with it.
+  const appState = AppState.addEventListener('change', (state) => {
+    if (state === 'active') refreshDmReads();
   });
 
   return () => {
     subscription.remove();
+    appState.remove();
     foregroundHandlerInstalled = false;
   };
+}
+
+/** REFINE-966: the push data's own kind, else its type; a value that is not a string counts as absent. */
+function bannerKindOf(data: Record<string, unknown> | undefined): string | undefined {
+  if (typeof data?.kind === 'string') return data.kind;
+  return typeof data?.type === 'string' ? data.type : undefined;
 }
 
 // ─── Notification response handler ───────────────────────────────────────────
@@ -169,29 +190,64 @@ function pushScreenOf(data: Record<string, unknown> | undefined): string | undef
   return typeof data?.actionScreen === 'string' ? data.actionScreen : undefined;
 }
 
+/** Where a tap on this push content goes: the screen, its params and its link, as routePushTap takes them. */
+export interface PushTap {
+  actionScreen?: string;
+  actionParams?: Record<string, string>;
+  deepLink?: string;
+}
+
+/**
+ * FOREGROUND-BANNER-M: the one content-to-tap mapping. A device tap, a
+ * cold-start tap and the in-app banner's tap all read a push through this, so
+ * the banner lands exactly where the device tap of the same push lands.
+ */
+export function pushTapOf(data: Record<string, unknown> | undefined): PushTap {
+  const link = data?.deepLink ?? data?.deep_link;
+  return {
+    actionScreen: pushScreenOf(data) ?? fallbackScreenForKind(data?.kind),
+    // Untrusted payload: decode to a bounded string map (audit #304 Sol C2).
+    actionParams: decodePushParams(data?.actionParams),
+    deepLink: typeof link === 'string' ? link : undefined,
+  };
+}
+
+/**
+ * PUSH-REPEAT-TAP-M (LS-945R6 F2): the id the tap router dedupes a tap on, one per delivery. Every unread push of a
+ * space comes under one identifier (the server's collapse id and tag; Android expo-notifications 56.0.18 takes
+ * data.tag as the identifier, FirebaseMessagingDelegate.kt:128-129), so the identifier alone opened only the first of
+ * them while the app lived. Each delivery has its own date (Android the message's sent time in ms, :120 and
+ * NotificationSerializer.java:52, :216; iOS the notification's date in s, NotificationRecords.swift:441), and one
+ * delivery handed over twice (the listener and getLastNotificationResponseAsync on a cold start) is the one stored
+ * response with one date (NotificationsEmitter.kt:68-71; EmitterModule.swift:36-38). So the identifier with the date
+ * opens each delivery once. No date (or Android's 0 for a missing sent time): the identifier alone, as before.
+ */
+function tapIdOf(notification: { date?: unknown; request?: { identifier?: string } } | null | undefined): string | undefined {
+  const id = notification?.request?.identifier;
+  const date = notification?.date;
+  return id && typeof date === 'number' && date > 0 ? `${id}@${date}` : id;
+}
+
 function dispatchResponse(
   response: Notifications.NotificationResponse | null | undefined,
   onResponse: NotificationResponseCallback,
 ): void {
   if (!response) return;
   const request = response.notification?.request;
-  const data = request?.content?.data;
-  const actionScreen = pushScreenOf(data) ?? fallbackScreenForKind(data?.kind);
-  // Untrusted payload: decode to a bounded string map (audit #304 Sol C2).
-  const actionParams = decodePushParams(data?.actionParams);
-  const deepLink = data?.deepLink ?? data?.deep_link;
-  if (typeof deepLink === 'string') {
-    onResponse(actionScreen, actionParams, request?.identifier, deepLink);
+  const { actionScreen, actionParams, deepLink } = pushTapOf(request?.content?.data);
+  const id = tapIdOf(response.notification);
+  if (deepLink !== undefined) {
+    onResponse(actionScreen, actionParams, id, deepLink);
   } else {
-    onResponse(actionScreen, actionParams, request?.identifier);
+    onResponse(actionScreen, actionParams, id);
   }
 }
 
 /**
  * Install ONCE at the app root (App.tsx). Routes taps on background pushes
  * and, via getLastNotificationResponseAsync, the tap that cold-started the
- * app. The callback receives the notification id so callers can dedupe the
- * cold-start replay against the live listener.
+ * app. The callback receives the delivery's id (tapIdOf) so callers can dedupe
+ * the cold-start replay against the live listener.
  */
 export function installNotificationResponseHandler(
   onResponse: NotificationResponseCallback,
@@ -221,4 +277,11 @@ export function installNotificationResponseHandler(
     cancelled = true;
     subscription.remove();
   };
+}
+
+/** MEAL-PLAN-REFRESH-M (R-c): a received notice belongs when its link opens the client's meal plan screen. */
+function opensMealPlan(data: Record<string, unknown> | undefined): boolean {
+  const link = data?.deepLink ?? data?.deep_link;
+  const path = typeof link === 'string' ? incomingLinkPath(link) : null;
+  return path !== null && resolveAppLink(path, 'student')?.screen === 'ClientDailyMealPlan';
 }

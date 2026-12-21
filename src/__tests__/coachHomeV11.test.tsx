@@ -464,10 +464,13 @@ describe('coach Home flag wiring', () => {
     expect(nav.match(/name="MoneyStack"/g)).toHaveLength(1);
     expect(nav).toMatch(/const homeTabLabel = tabsV2 && featureFlags\.coachHomeV11 \? 'Home' : 'Overview';/);
   });
-  it('is off by default in featureFlags.ts and in no EAS profile, so the default is the OTA switch', () => {
+  it('is off by default in featureFlags.ts and on in every store profile built from production (ALL-ON-M)', () => {
     expect(read('src', 'config', 'featureFlags.ts')).toMatch(/coachHomeV11: readFlag\('EXPO_PUBLIC_FF_COACH_HOME_V11', false\)/);
-    const eas = JSON.parse(read('eas.json')) as { build: Record<string, { env?: Record<string, string> }> };
-    for (const [name, profile] of Object.entries(eas.build)) expect(`${name}:${profile.env?.EXPO_PUBLIC_FF_COACH_HOME_V11}`).toBe(`${name}:undefined`);
+    const eas = JSON.parse(read('eas.json')) as { build: Record<string, { extends?: string; env?: Record<string, string> }> };
+    const store = (name?: string): boolean => name === 'production' || (!!name && store(eas.build[name].extends));
+    const envOf = (name?: string): Record<string, string> => (name ? { ...envOf(eas.build[name].extends), ...(eas.build[name].env ?? {}) } : {});
+    const seen = Object.keys(eas.build).map((name) => `${store(name) ? 'store' : 'other'}:${envOf(name).EXPO_PUBLIC_FF_COACH_HOME_V11}`);
+    expect(seen.sort()).toEqual(['other:undefined', 'other:undefined', 'store:true', 'store:true', 'store:true', 'store:true']);
   });
 });
 

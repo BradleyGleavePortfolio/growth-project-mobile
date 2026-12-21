@@ -61,17 +61,18 @@ beforeEach(() => {
   mockCoachName = 'Sam Rivers';
 });
 
-it('is off in every EAS build profile through the real flag reader', () => {
+it('is on in every store profile built from production and off in the others, through the real flag reader (ALL-ON-M)', () => {
   type Profile = { extends?: string; env?: Record<string, string> };
   const eas = require('../../../../../eas.json') as { build: Record<string, Profile> };
   const envOf = (name?: string): Record<string, string> => (name ? { ...envOf(eas.build[name].extends), ...(eas.build[name].env ?? {}) } : {});
+  const store = (name?: string): boolean => name === 'production' || (!!name && store(eas.build[name].extends));
   const saved = process.env.EXPO_PUBLIC_FF_HEALTH_PAGES;
   try {
     for (const name of Object.keys(eas.build)) {
       const value = envOf(name).EXPO_PUBLIC_FF_HEALTH_PAGES;
       if (value === undefined) delete process.env.EXPO_PUBLIC_FF_HEALTH_PAGES;
       else process.env.EXPO_PUBLIC_FF_HEALTH_PAGES = value;
-      jest.isolateModules(() => expect(jest.requireActual('../../../../config/featureFlags').featureFlags.healthPages).toBe(false));
+      jest.isolateModules(() => expect(jest.requireActual('../../../../config/featureFlags').featureFlags.healthPages).toBe(store(name)));
     }
   } finally {
     if (saved === undefined) delete process.env.EXPO_PUBLIC_FF_HEALTH_PAGES;

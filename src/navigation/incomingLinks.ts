@@ -33,6 +33,30 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 const nested = (root: string, screen: string, params?: Record<string, string>): AppLinkTarget =>
   ({ root, screen, params, initial: false });
 
+/**
+ * LS-938R2 B1: the server's space link (tgp://community/cohorts/:id; replies and alerts add ?message=:id) opens that
+ * space chat at the message, only with the space chat on.
+ */
+function spaceChatParams(path: string, segments: string[]): Record<string, string> | null {
+  if (!featureFlags.communitySpaceChat || segments.length !== 3 || segments[0] !== 'community'
+    || segments[1] !== 'cohorts' || !UUID.test(segments[2])) return null;
+  const message = new URLSearchParams(path.split('?')[1]?.split('#')[0]).get('message');
+  return message && UUID.test(message) ? { cohortId: segments[2], messageId: message } : { cohortId: segments[2] };
+}
+
+/**
+ * PUBLIC-SPACE-JOIN-M: a coach's public space link, s/<token> (b#1285 CONTRACT 7442354208; the token is b#1271's). The
+ * token as the link gives it, or null for any other path; the preview refuses a malformed one (one F10).
+ */
+export function publicSpaceToken(path: string): string | null {
+  try {
+    const segments = path.split(/[?#]/, 1)[0].replace(/\/$/, '').split('/').map(decodeURIComponent);
+    return segments.length === 2 && segments[0] === 's' && segments[1] ? segments[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Existing screens only; never infer a route name or role from an external URL. */
 export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLinkTarget | null {
   let segments: string[];
@@ -45,6 +69,7 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
   const plain = segments.join('/');
   const pair = segments.length === 2;
   const uuidPair = pair && UUID.test(id);
+  const space = spaceChatParams(path, segments);
   if (role === 'student') {
     if (first === 'meal-plan' && uuidPair) return nested('MoreTab', 'ClientDailyMealPlan', { assignmentId: id });
     if (first === 'workouts' && uuidPair) return nested('MoreTab', 'WorkoutAssignmentDetail', { assignmentId: id });
@@ -80,6 +105,9 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
     }
     if (featureFlags.communityTab) {
       if (plain === 'community' || plain === 'community/home') return { root: 'CommunityTab' };
+      // PUBLIC-SPACE-JOIN-M: a public space link opens its preview (memory only); a coach's opens nothing.
+      if (first === 's' && pair && id) return nested('CommunityTab', 'PublicSpacePreview', { token: id });
+      if (space) return nested('CommunityTab', 'CommunitySpaceChat', space);
       if (segments.length === 3 && first === 'community' && UUID.test(segments[2])) {
         if (id === 'thread') return nested('CommunityTab', 'CommunityThread', { postId: segments[2] });
         if (id === 'dm') return nested('CommunityTab', 'CommunityDmThread', { recipientId: segments[2] });
@@ -95,6 +123,7 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
   if (plain === 'messages' || (first === 'messages' && uuidPair)) {
     return featureFlags.coachTabsV2 ? { root: 'Messages', screen: 'MessagesInbox', pop: true } : { root: 'Messages' };
   }
+  if (space && featureFlags.coachCommunity) return nested('CommunityStack', 'CommunitySpaceChat', space);
   if (first !== 'coach') return null;
   if (id === 'clients' && UUID.test(segments[2] ?? '') &&
       (segments.length === 3 || (segments.length === 4 && segments[3] === 'checkins'))) {

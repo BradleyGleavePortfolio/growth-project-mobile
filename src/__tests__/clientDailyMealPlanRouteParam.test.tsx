@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { render } from '@testing-library/react-native';
+import { getTodayString } from '../utils/date';
 
 let mockRouteParams: { date?: string } | undefined = undefined;
 const mockUseMealPlanToday = jest.fn();
@@ -25,6 +26,9 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: mockRouteParams }),
 }));
 
+// GOAL-927-M (RULING 3): the meal plan's two new reads with no target and no log, so main's screen draws.
+jest.mock('../hooks/useApi', () => ({ ...jest.requireActual('../hooks/useApi'), useTodayLog: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }) }));
+jest.mock('../hooks/useMacros', () => ({ ...jest.requireActual('../hooks/useMacros'), useCurrentMacrosForSelf: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }) }));
 jest.mock('../hooks/useMealTemplates', () => ({
   useMealPlanToday: (dateIso?: string) => {
     mockUseMealPlanToday(dateIso);
@@ -41,7 +45,7 @@ jest.mock('../hooks/useMealTemplates', () => ({
 jest.mock('../theme/ThemeProvider', () => ({
   useTheme: () => ({
     semanticColors: {
-      bgPrimary: '#F7FAF7',
+      bgPrimary: '#F7EED9',
       bgSurface: '#F1E8D5',
       accent: '#2C4A36',
       textPrimary: '#1A1A18',
@@ -65,10 +69,11 @@ describe('ClientDailyMealPlanScreen — route.params.date honor (audit P2-2)', (
     expect(mockUseMealPlanToday).toHaveBeenCalledWith('2026-05-01');
   });
 
-  it('falls back to undefined (today) when no date param is provided', async () => {
+  // MEALPLAN-LOCAL-DAY-M: the phone's today is sent, never left to the server's own (UTC) day.
+  it("falls back to the phone's today when no date param is provided", async () => {
     mockRouteParams = undefined;
     await render(<ClientDailyMealPlanScreen />);
-    expect(mockUseMealPlanToday).toHaveBeenCalledWith(undefined);
+    expect(mockUseMealPlanToday).toHaveBeenCalledWith(getTodayString());
   });
 
   it('normalises a full ISO timestamp to YYYY-MM-DD', async () => {
@@ -77,10 +82,10 @@ describe('ClientDailyMealPlanScreen — route.params.date honor (audit P2-2)', (
     expect(mockUseMealPlanToday).toHaveBeenCalledWith('2026-05-01');
   });
 
-  it('drops a malformed date param defensively (not propagated to the hook)', async () => {
+  it("drops a malformed date param defensively (not propagated to the hook; the phone's today is read)", async () => {
     mockRouteParams = { date: 'not-a-date' };
     await render(<ClientDailyMealPlanScreen />);
-    expect(mockUseMealPlanToday).toHaveBeenCalledWith(undefined);
+    expect(mockUseMealPlanToday).toHaveBeenCalledWith(getTodayString());
   });
 
   it('renders the meal-plan header when a date is provided', async () => {

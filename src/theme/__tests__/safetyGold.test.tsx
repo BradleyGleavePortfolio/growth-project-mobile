@@ -47,14 +47,14 @@ function contrast(a: string, b: string): number {
 }
 const WORDS = 4.5;
 const MARK = 3;
-const PAGE = lightTokens.bgPrimary; // #F7FAF7, the page under all three surfaces
+const PAGE = lightTokens.bgPrimary; // #F7EED9, the page under all three surfaces
 
 describe('safety gold: the shared file', () => {
   it('is the owner-approved deep gold, byte for byte the file NEEDS-YOU-M ships (m#934)', () => {
     expect(safetyGold).toEqual({ edge: gold[800], chipFill: gold[800], chipText: '#FFF8EC', card: '#FFF8EC', text: gold[800] });
     expect(gold[800]).toBe('#6B4F1A');
     const bytes = readFileSync(join(__dirname, '..', 'safetyGold.ts'));
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe('581e429a94fd730057cd8795fb6d2dfd4eee2a8b3211be9b47ea0a149a070acf');
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe('133446766ed83ea83b5bba4168b4b7b8fa966e6315ca0fcebcc1f0f4f2818c1b');
   });
 });
 
@@ -84,7 +84,7 @@ describe('safety gold: a contrast gate for each colour pair', () => {
 });
 
 const SENT = '2026-11-04T14:41:00.000Z';
-const QUOTE = "I've been throwing up since last night.";
+const QUOTE = 'A neutral stand-in that describes an urgent client message and never quotes one.';
 const item = (alert_id: string, alert_type: string, client_name: string, message: string, quote: string | null): ActionQueueItem =>
   ({ alert_id, client_id: `c-${alert_id}`, client_name, alert_type, message, created_at: SENT, dismissed_at: null, quote, sent_at: SENT }) as ActionQueueItem;
 
@@ -136,9 +136,9 @@ describe('safety gold on the three surfaces', () => {
     );
     expect(StyleSheet.flatten(getByTestId('coach-safety-alert-summary').props.style).color).toBe(safetyGold.text);
     if (quote) {
-      const box = StyleSheet.flatten(getByTestId('coach-safety-alert-quote').props.style);
+      const box = StyleSheet.flatten(getByTestId('coach-safety-alert-card').props.style);
       expect(box.backgroundColor).toBe(safetyGold.card);
-      expect(box.borderLeftColor).toBe(safetyGold.edge);
+      expect(box.borderColor).toBe(safetyGold.edge);
     } else {
       expect(queryByTestId('coach-safety-alert-quote')).toBeNull(); // a crisis alert never shows the client's words
     }

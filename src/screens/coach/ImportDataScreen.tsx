@@ -11,7 +11,9 @@
  *
  * Gated by featureFlags.extensionImport (default OFF): when OFF the route and
  * Settings row do not register, so the screen — and its only network path, the
- * pairing panel — never mount.
+ * pairing panel — never mount. When ON and IMPORT_FROM_OTHER_APPS_READY is false
+ * (#ALM-D84 op 3), the screen is a plain next-update note with its own back
+ * control: no picker, login trip, pairing panel, storage read or analytics.
  *
  * Process-restart continuity (M5-C): the flow sends the coach out of the app, so
  * an OS kill mid-pairing relaunches into this screen's `intro` phase with the
@@ -47,8 +49,35 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { readImportPairingMirror } from '../../storage/importPairingMirror';
 import { useImportOfferDecision } from '../../hooks/useImportOfferDecision';
 import { ImportSetupView } from './import-journey/ImportSetupView';
+import { Screen, ScreenTopBar } from '../../ui';
+import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
+/** Hook-free: picks one of two components, each with its own hooks. */
 export default function ImportDataScreen(): React.ReactElement {
+  return IMPORT_FROM_OTHER_APPS_READY ? <ImportFromOtherAppFlow /> : <ImportNextUpdateNote />;
+}
+
+/** #ALM-D84 op 3: the note shown while importing from another app is not ready. */
+function ImportNextUpdateNote(): React.ReactElement {
+  const { colors } = useTheme();
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const styles = makeStyles(colors);
+  return (
+    <Screen
+      edges={['top']}
+      testID="import-next-update-note"
+      header={<ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />}
+      contentStyle={styles.noteContent}
+    >
+      <Text style={styles.title} accessibilityRole="header">
+        Import your coaching data
+      </Text>
+      <Text style={styles.body}>Importing from another app arrives in the next update.</Text>
+    </Screen>
+  );
+}
+
+function ImportFromOtherAppFlow(): React.ReactElement {
   const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [state, setState] = useState<ImportFlowState>({ phase: 'intro' });
@@ -366,6 +395,7 @@ function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     content: { padding: 20, gap: 12 },
+    noteContent: { gap: 12 },
     // R2 closure (Finding B): stacks the restored prereq banner above
     // ImportSetupView, which owns its own flex:1 scroll body beneath it.
     setupShell: { flex: 1, backgroundColor: colors.background },

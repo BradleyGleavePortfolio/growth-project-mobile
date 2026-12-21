@@ -15,22 +15,27 @@
  * state, tell the list anything, navigate or report.
  * The transcript lives only in this screen's memory (the server sends it
  * no-store); it is never cached, logged or reported.
+ * REPORT-ANY-M (#200-S4, R4): a client's past chat holds to Report as the
+ * room does (RomanChatScreen: MessageActionSheet with look "roman", Copy and
+ * Report Message, then ReportMessageSheet and "Reported"); a report is bound
+ * to this transcript's account like every read. A coach's past chats keep
+ * no hold (201-D1, v1.1).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AccessibilityInfo, ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
-import RomanAvatar from '../../components/roman/RomanAvatar';
-import { ROMAN_INTERRUPTED_NOTE } from '../../components/roman/romanVoice';
-import RomanCrisisActions from '../../components/roman/RomanCrisisActions';
-import RomanQuoteStrip from '../../components/roman/RomanQuoteStrip';
-import { splitRomanQuote } from '../../components/roman/romanReply';
-import { featureFlags } from '../../config/featureFlags';
-import { typography } from '../../theme/tokens';
+import RomanMessageBubble from '../../components/roman/RomanMessageBubble';
+import { Headline, Screen, ScreenTopBar } from '../../ui';
+import { spacing } from '../../theme/tokens';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { romanChatsApi as defaultApi, type RomanChatsApi } from '../../api/romanChatsApi';
-import type { RomanMessage } from '../../api/romanApi';
+import { reportMessage, type RomanMessage } from '../../api/romanApi';
+import type { ReportReason } from '../../api/messagesApi';
+import MessageActionSheet from '../../components/messaging/MessageActionSheet';
+import ReportMessageSheet from '../../components/messaging/ReportMessageSheet';
+import { romanQuoteExcerpt } from '../../components/roman/romanReply';
 import { bindingIsCurrent, onAuthEpochChange } from '../../services/accountBinding';
 import { readUserCacheSync } from '../../lib/userCache';
 import { viewAndReport } from './useRomanChats';
@@ -76,6 +81,9 @@ export default function RomanConversationScreen({
   const [deleting, setDeleting] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [notice, setNotice] = useState<{ view: RomanChatsFailureView; retry?: () => void } | null>(null);
+  // REPORT-ANY-M (R4): the held turn and the turn being reported (the room's menu), in memory only.
+  const [actionTarget, setActionTarget] = useState<RomanMessage | null>(null);
+  const [reportTarget, setReportTarget] = useState<RomanMessage | null>(null);
   const mounted = useRef(true);
   const seq = useRef(0);
 
@@ -105,6 +113,8 @@ export default function RomanConversationScreen({
     setConfirm(false);
     setDeleting(false);
     setLoadingEarlier(false);
+    setActionTarget(null);
+    setReportTarget(null);
     setPhase({ kind: 'other_account' });
   }, []);
 
@@ -173,6 +183,35 @@ export default function RomanConversationScreen({
         if (mounted.current) dropAll();
       }),
     [dropAll],
+  );
+
+  // REPORT-ANY-M (R4): Roman's turns in a client's past chat hold to the room's menu; her own turns and a coach's
+  // past chats do not (201-D1). Copy and Report Message (no Reply: a past chat takes no reply), as the room draws them.
+  const canHold = surface === 'client';
+  const onHold = useCallback((m: RomanMessage) => {
+    if (m.role === 'assistant' && isOwner()) setActionTarget(m);
+  }, [isOwner]);
+  const onCopy = useCallback(() => {
+    const held = actionTarget;
+    setActionTarget(null);
+    if (held) void Clipboard.setStringAsync(held.content).catch(() => undefined);
+  }, [actionTarget]);
+  const onOpenReport = useCallback(() => {
+    if (actionTarget && isOwner()) setReportTarget(actionTarget);
+    setActionTarget(null);
+  }, [actionTarget, isOwner]);
+  // A failure throws to the sheet, which keeps the pick and says so (the room's rule). Sent only while this account is
+  // the one that opened the chat; an answer after a sign-out or another sign-in closes nothing and says nothing.
+  const onSubmitReport = useCallback(
+    async (payload: { reason: ReportReason; details?: string }) => {
+      if (!reportTarget || !isOwner()) return;
+      const gen = opGen.current;
+      await reportMessage(reportTarget.id, payload);
+      if (!mounted.current || gen !== opGen.current || !isOwner()) return;
+      setReportTarget(null);
+      Alert.alert('Reported', 'Your report has been submitted.');
+    },
+    [reportTarget, isOwner],
   );
 
   const doDelete = useCallback(async () => {
@@ -314,36 +353,17 @@ export default function RomanConversationScreen({
       <FlatList
         data={messages}
         keyExtractor={(m) => m.id}
-        renderItem={({ item }) => {
-          // LO-950R3 B1: a person's turn sent as a reply reads as in the room. Roman's turns are never split.
-          const quoted = item.role === 'user' ? splitRomanQuote(item.content) : null;
-          const said = quoted ? quoted.body : item.content;
-          return (
-            <View style={styles.turn} testID={`roman-transcript-message-${item.id}`} role="listitem">
-              <View style={[styles.speaker, item.role === 'user' && styles.userTurn]}>
-                {item.role === 'assistant' ? <RomanAvatar crop="neutral" size={24} testID="roman-bubble-avatar" /> : null}
-                <Text style={styles.speakerLabel}>{item.role === 'user' ? 'YOU' : 'ROMAN'}</Text>
-              </View>
-              {/* QUOTE-STRIP-950: at the right with the words it quotes, at the room bubble's width, on its surface. */}
-              {quoted ? (
-                <RomanQuoteStrip quote={quoted.quote} fill={semanticColors.bgSurface} style={styles.userQuote}
-                  testID={`roman-transcript-message-${item.id}-quote`} />
-              ) : null}
-              <Text style={[styles.body, item.role === 'user' && styles.userText]}
-                accessibilityLabel={`${item.role === 'user' ? 'You' : 'Roman'} said: ${said}`}>{said}</Text>
-              {item.interrupted && item.role === 'assistant' ? <Text style={styles.caption}>{ROMAN_INTERRUPTED_NOTE}</Text> : null}
-              {/* CRISIS-BTN: the server-marked crisis reply keeps its actions here too (coachless: the two 988s). */}
-              {featureFlags.crisisActions && item.role === 'assistant' && item.safetyActions ? (
-                <RomanCrisisActions actions={item.safetyActions} testID={`roman-transcript-crisis-${item.id}`} />
-              ) : null}
-            </View>
-          );
-        }}
+        // ROMAN-HISTORY-LOOK-M (203-D17 op 1): each turn is the room's own turn, read only (no reveal); REPORT-ANY-M (R4):
+        // a client's past chat holds Roman's turns to Copy and Report Message, as the room does.
+        renderItem={({ item }) => (
+          <RomanMessageBubble message={item} onLongPress={canHold && item.role === 'assistant' ? onHold : undefined}
+            testID={`roman-transcript-message-${item.id}`} />
+        )}
         role="list"
         contentContainerStyle={styles.list}
         testID="roman-chat-transcript-list"
         ListHeaderComponent={
-          <View style={styles.header}>
+          <View style={styles.listHeader}>
             <Text style={styles.caption}>{ROMAN_CHATS_COPY.readOnlyNote}</Text>
             {loadingEarlier ? (
               <ActivityIndicator color={colors.primary} accessibilityLabel={ROMAN_CHATS_COPY.loadingEarlier} />
@@ -367,24 +387,22 @@ export default function RomanConversationScreen({
     );
   }
 
+  // ROMAN-HISTORY-LOOK-M: the room's header (RomanChatScreen) with this conversation's title. The root View keeps the
+  // capture opt-out over the turns and the title (KT-13) and the screen's testID; Screen takes neither.
+  const header = (
+    <View style={[styles.header, { borderBottomColor: semanticColors.border }]}>
+      <ScreenTopBar onBack={() => navigation.goBack()} backLabel={ROMAN_CHATS_COPY.back} />
+      <View style={styles.titleBlock}>
+        <Headline level="h1">{ROMAN_CHATS_COPY.transcriptTitle(when)}</Headline>
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.container} testID="roman-chat-transcript-screen" ph-no-capture>
-      <View style={styles.topBar}>
-        <HapticPressable
-          intent="light"
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel={ROMAN_CHATS_COPY.back}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </HapticPressable>
-        <Text style={styles.topTitle} accessibilityRole="header" numberOfLines={2}>
-          {ROMAN_CHATS_COPY.transcriptTitle(when)}
-        </Text>
-        <View style={styles.backBtn} />
-      </View>
-      {body()}
+      <Screen edges={['top']} scroll={false} header={header} contentStyle={styles.screenBody}>
+        {body()}
+      </Screen>
       <RomanChatsConfirmSheet
         visible={confirm && phase.kind !== 'other_account' && isOwner()}
         title={ROMAN_CHATS_COPY.confirmOneTitle}
@@ -397,6 +415,26 @@ export default function RomanConversationScreen({
         }}
         testID="roman-chat-transcript-confirm"
       />
+      {/* REPORT-ANY-M (R4): the room's hold menu and report sheet, as RomanChatScreen draws them (look "roman"). */}
+      <MessageActionSheet
+        look="roman"
+        visible={actionTarget != null && phase.kind !== 'other_account'}
+        messagePreview={actionTarget ? romanQuoteExcerpt(actionTarget.content) : undefined}
+        onReply={() => setActionTarget(null)}
+        onCopy={onCopy}
+        onReport={onOpenReport}
+        onClose={() => setActionTarget(null)}
+        canReport={actionTarget != null}
+        canReply={false}
+      />
+      <ReportMessageSheet
+        look="roman"
+        visible={reportTarget != null && phase.kind !== 'other_account'}
+        messagePreview={reportTarget ? romanQuoteExcerpt(reportTarget.content, 400) : ''}
+        onSubmit={onSubmitReport}
+        onClose={() => setReportTarget(null)}
+        revealError
+      />
     </View>
   );
 }
@@ -404,19 +442,13 @@ export default function RomanConversationScreen({
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingTop: 56,
-      paddingBottom: 12,
-    },
-    backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    topTitle: { ...typography.h2, flex: 1, textAlign: 'center', color: colors.textPrimary },
+    // The room's header and title block (RomanChatScreen.tsx styles header and titleBlock); rows carry their own gutter.
+    header: { borderBottomWidth: StyleSheet.hairlineWidth },
+    titleBlock: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.lg },
+    screenBody: { paddingHorizontal: 0, paddingBottom: 0 },
     content: { padding: 24, paddingBottom: 48, gap: 16 },
     list: { paddingVertical: 16, paddingBottom: 48 },
-    header: { gap: 12, paddingHorizontal: 24, paddingBottom: 8 },
+    listHeader: { gap: 12, paddingHorizontal: 24, paddingBottom: 8 },
     footer: { gap: 12, paddingHorizontal: 24, paddingTop: 16 },
     card: {
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -426,12 +458,6 @@ function makeStyles(colors: ThemeColors) {
       gap: 12,
     },
     body: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: colors.textPrimary },
-    turn: { marginHorizontal: 24, paddingVertical: 24, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    speaker: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    speakerLabel: { ...typography.eyebrow, color: colors.textSecondary },
-    userTurn: { justifyContent: 'flex-end' },
-    userText: { textAlign: 'right' },
-    userQuote: { alignSelf: 'flex-end', maxWidth: '82%' },
     caption: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: colors.textSecondary },
     notice: { gap: 8 },
     noticeText: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: colors.textPrimary },

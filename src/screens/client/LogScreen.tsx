@@ -11,11 +11,16 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  AccessibilityInfo,
 } from 'react-native';
+import * as ReactQuery from '@tanstack/react-query';
+import * as Navigation from '@react-navigation/native';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useClientStore } from '../../store/clientStore';
 import { MealType, FoodLog } from '../../types';
-import { foodApi, logApi, type WaterEntry } from '../../services/api';
+import { foodApi, logApi } from '../../services/api';
+import type { ClientTodayResponse } from '../../api/mealTemplatesApi';
+import { findPlanSlot, firstName, planMealParams, somethingElseSheet } from './mealplan/planMeal';
 import { notifyPendingFoodLogs, syncFoodLogQueue } from '../../services/foodLogSync';
 import { usePendingFoodLogCount } from '../../hooks/useFoodLogQueueSync';
 import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkStatus';
@@ -24,6 +29,10 @@ import WaterTracker from '../../components/WaterTracker';
 import DailySummaryBar from '../../components/log/DailySummaryBar';
 import MealSectionCard from '../../components/log/MealSectionCard';
 import FoodSearchModal from '../../components/log/FoodSearchModal';
+import type { BrowseTab } from '../../components/log/FoodSearchView';
+import type { SavedMealFailure, SavedPart } from '../../components/log/SavedMealsTab';
+import { SAVED_MEALS_KEY, type SavedMeal } from '../../api/savedFoodsApi';
+import { addSavedMeal, keptAddMeal } from './kitchen/kitchenAdd';
 import MealChoiceRow from '../../components/log/MealChoiceRow';
 import { FoodDayGate } from '../../components/log/FoodDayView';
 import { featureFlags } from '../../config/featureFlags';
@@ -39,7 +48,7 @@ import { initialEditPortion, editUnitsFor, editPortionMultiplier } from '../../u
 import { mapFoodItem, type RawFoodItem } from '../../utils/log/mapFoodItem';
 import { matchLoggedFoods, mergeWithLoggedMatches, queuePastMeal, repeatPastMeal } from '../../utils/log/quickLog';
 import { dropQueued } from '../../services/foodLogQueue';
-import { countsInDay } from '../../utils/log/queuedDay';
+import { countsInDay, type ShownWaterEntry } from '../../utils/log/queuedDay';
 import type { PlanLink } from '../../utils/log/planLink';
 import { addDays, getTodayString } from '../../utils/date';
 import { dayForNewLog } from '../../utils/logDay';
@@ -58,6 +67,11 @@ import { Screen, Headline, Overline, PrimaryButton, TextLink, QuietTextButton, u
 import HapticPressable from '../../components/HapticPressable';
 import { errorMessage } from '../../types/common';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
+
+// PLAN-SWAPS-M: the tab's navigation (R7) and the app's query cache (R4) where there are any (FoodDayView's pattern);
+// none outside a navigator or a query provider (a test, a render harness).
+const NONE = React.createContext<unknown>(undefined);
+const contextOf = (c: unknown) => (c as React.Context<unknown> | undefined) ?? NONE;
 
 export default function LogScreen({ onSaved, suspended = false }: { onSaved?: () => void; suspended?: boolean }) {
   const { semanticColors: colors } = useTheme();
@@ -88,6 +102,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     removeWaterEntry,
     removeFoodLogLocally,
     queuedFoods,
+    queuedWaterWeight,
   } = useClientStore();
 
   const { recentFoods, frequentFoods, lastMeals, browseUnavailable, loadBrowseFoods } = useFoodBrowse(
@@ -100,12 +115,19 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const [activeMealType, setActiveMealType] = useState<MealType>('breakfast');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [recentTab, setRecentTab] = useState<'recent' | 'frequent'>('recent');
+  const [recentTab, setRecentTab] = useState<BrowseTab>('recent');
+  // KITCHEN-DOOR-M (R6, D5, D7): the saved meal being added, and why the last tap added nothing.
+  const [savingMealId, setSavingMealId] = useState<string | null>(null);
+  const [savedFailure, setSavedFailure] = useState<SavedMealFailure | null>(null);
+  const savedSending = useRef(false);
   const [manualMode, setManualMode] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [removingWaterId, setRemovingWaterId] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [didYouMean, setDidYouMean] = useState<SearchResult[]>([]);
+  // FOOD-SEARCH-M (W6): the words the server says it searched instead; until FOOD-SEARCH-FIX-BE's CONTRACT names the
+  // field, the stand-in corrected_query. Today's server sends none.
+  const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [showSlowMessage, setShowSlowMessage] = useState(false);
 
@@ -126,6 +148,10 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const [quantityModalVisible, setQuantityModalVisible] = useState(false);
   const [quantityInput, setQuantityInput] = useState('1');
   const [selectedUnit, setSelectedUnit] = useState('serving');
+  // GOAL-930-M (C2 C_error): on the Style C day a failed save from the portion sheet shows in the sheet, with the
+  // action to repeat. It belongs to this portion: it goes when the sheet closes or another food is chosen.
+  const [saveFailure, setSaveFailure] = useState<{ title: string; message: string; retry: 'confirm' | 'addAnother' } | null>(null);
+  useEffect(() => setSaveFailure(null), [quantityModalVisible, selectedFood]);
 
   // NL parse hints from the most recent /foods/search response. When the
   // backend parses "6oz chicken breast" it returns parsed_quantity=6 and
@@ -210,6 +236,14 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const [sheetLink, setSheetLink] = useState<PlanLink | undefined>(undefined);
   // UI-3d: only the Food tab's Extras "Add" (no link) lets the client switch the meal in the sheet.
   const [mealChoice, setMealChoice] = useState(false);
+  // PLAN-SWAPS-M (R4): the plan meal a "Something else" was opened for, read from the Food day's own plan and coach
+  // answers in the cache (FoodDayView.tsx:159-170, the same keys) without asking the server: the sheet adds no request.
+  const cache = React.useContext(contextOf(ReactQuery.QueryClientContext)) as ReactQuery.QueryClient | undefined;
+  const sheetPlanSlot = sheetLink?.planSlotId
+    ? findPlanSlot(cache?.getQueryData<ClientTodayResponse>(['meal-plan', 'today', selectedDate]), sheetLink.planSlotId)?.slot : undefined;
+  const planSheet = sheetPlanSlot
+    ? somethingElseSheet(sheetPlanSlot, firstName(cache?.getQueryData<{ name?: string }>(['clients', 'me', 'coach'])?.name)) : undefined;
+  const navigation = React.useContext(contextOf(Navigation.NavigationContext)) as { navigate: (name: string, params?: object) => void } | undefined;
   // FIX-930R2 (LS-930R2 B2): `manual` opens the same sheet on its manual entry form (the first day's Enter manually);
   // its Back still returns to search, and every other open starts on search.
   const openAddFood = useCallback(async (mealType: MealType, link?: PlanLink, choose = false, manual = false) => {
@@ -224,9 +258,11 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     setSearchQuery('');
     setSearchResults([]);
     setDidYouMean([]);
+    setCorrectedQuery(null);
     setSearchError(null);
     setManualMode(manual);
     setRecentTab('recent');
+    setSavedFailure(null);
     setAddedFoodName(null);
     resetManualFields();
     setModalVisible(true);
@@ -245,6 +281,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     setParsedQuantity(null);
     setParsedUnit(null);
     setDidYouMean([]);
+    setCorrectedQuery(null);
     setSearchError(null);
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     if (query.length < 2) {
@@ -281,6 +318,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         const pu = typeof data?.parsed_unit === 'string' ? data.parsed_unit.toLowerCase() : null;
         setParsedQuantity(pq);
         setParsedUnit(pu);
+        const corrected = typeof data?.corrected_query === 'string' ? data.corrected_query.trim() : '';
+        setCorrectedQuery(corrected || null);
 
         const mapped = results.map(mapFoodItem);
         setSearchResults(mergeWithLoggedMatches(logged, mapped));
@@ -345,6 +384,11 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       originalUnit: selectedUnit,
       link: sheetLink,
     };
+    // GOAL-930-M: the tap that started this save, for the failure below; a new try clears the last one's card.
+    const tap = addSheetAfterLog.current;
+    const failed = (title: string, message: string) => (tap === 'classic' ? Alert.alert(title, message)
+      : setSaveFailure({ title, message, retry: tap === 'keep' ? 'addAnother' : 'confirm' }));
+    setSaveFailure(null);
     setFoodSaving(true);
 
     if (!online) {
@@ -360,7 +404,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         );
       } catch (err) {
         console.error('LogScreen: enqueue failed', err);
-        Alert.alert("Couldn't save food", errorMessage(err, 'Keep this portion open and try saving again.'));
+        failed("Couldn't save food", errorMessage(err, 'Keep this portion open and try saving again.'));
       } finally {
         setFoodSaving(false);
       }
@@ -369,7 +413,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
 
     try {
       await submitSearchLogOnline(args);
-      await refreshShownDay(currentUser.id, day);
+      await refreshShownDay(currentUser.id, day, true);
       // Phase 11 / Track 3: success haptic on food logged
       HapticService.success();
       // Psych Report #4: Analytics — meal_logged (search flow)
@@ -384,7 +428,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       console.error('LogScreen: handleConfirmLog failed', err);
       // Phase 11 / Track 3: error haptic on failed API action
       HapticService.error();
-      Alert.alert("Couldn't log food", errorMessage(err, 'This food was not added. Check the connection and try again.'));
+      failed("Couldn't log food", errorMessage(err, 'This food was not added. Check the connection and try again.'));
     } finally {
       setFoodSaving(false);
     }
@@ -417,7 +461,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
 
     try {
       await submitManualLogOnline(args);
-      await refreshShownDay(currentUser.id, day);
+      await refreshShownDay(currentUser.id, day, true);
       // Phase 11 / Track 3: success haptic on manual food logged
       HapticService.success();
       // Psych Report #4: Analytics — meal_logged (manual flow)
@@ -487,7 +531,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     setFoodSaving(true);
     try {
       const { added, failedNames } = await repeatPastMeal(meal, day, mealType, link);
-      await refreshShownDay(currentUser.id, day);
+      await refreshShownDay(currentUser.id, day, added > 0);
       if (failedNames.length === 0) {
         HapticService.success();
         track(AnalyticsEvents.MEAL_LOGGED, { meal_type: mealType, source: 'repeat_meal' });
@@ -506,6 +550,65 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     }
   };
   const handleRepeatMeal = () => repeatMealTo(repeatMeal, activeMealType, sheetLink);
+
+  // KITCHEN-DOOR-M (R6): one tap adds every food of a saved meal to the sheet's meal and day, through the Kitchen's own
+  // add step (one key per intended save, shared with the Kitchen's sheet). Online only, nothing queued (R7). The sheet
+  // closes on an answer with entries only; every other answer keeps it open with its line (D7).
+  const addSavedMealTo = async (meal: SavedMeal) => {
+    if (!currentUser || foodSaving || savedSending.current) return;
+    // FIX-KD-1 (B1, OPERATOR RULING 7232387348 item 2, KITCHEN-M's C1 class): one log per intent across a lost answer.
+    // While a lost add of this saved meal keeps its key, its next send is that same save: the lost send's own day and
+    // meal (held here, so Try again after midnight is the same save too, LO C1), else the meal keptAddMeal names for the
+    // sheet's day (a close and reopen, or the Kitchen's own lost add). Never a new key for it until its answer is known.
+    const lost = savedFailure?.outcome === 'lost' && savedFailure.meal.id === meal.id ? savedFailure : null;
+    setSavedFailure(null);
+    const day = lost?.day ?? takeLogDay();
+    const mealType = lost?.mealType ?? keptAddMeal(meal.id, day) ?? activeMealType;
+    if (!online) {
+      HapticService.error();
+      setSavedFailure({ meal, outcome: 'offline' });
+      return;
+    }
+    savedSending.current = true;
+    setSavingMealId(meal.id);
+    setFoodSaving(true);
+    try {
+      const outcome = await addSavedMeal(meal.id, day, mealType);
+      if (outcome !== 'added') {
+        HapticService.error();
+        setSavedFailure({ meal, outcome, day, mealType });
+        // KK-7 (the meal is gone) and KK-8b (its foods were removed): read her saved meals again.
+        if (outcome === 'meal-gone' || outcome === 'empty') void cache?.invalidateQueries({ queryKey: SAVED_MEALS_KEY });
+        return;
+      }
+      HapticService.success();
+      track(AnalyticsEvents.MEAL_LOGGED, { meal_type: mealType, source: 'saved_meal' });
+      // The day reads its new foods before the sheet closes (as Repeat does); every other reader of the day's log too.
+      void cache?.invalidateQueries({ queryKey: ['food', 'log'] });
+      await refreshShownDay(currentUser.id, day);
+      onSaved?.();
+      setModalVisible(false);
+      const line = `${meal.name} added to ${mealLabel(mealType)}.`;
+      setSavedMessage(line);
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
+    } finally {
+      savedSending.current = false;
+      setSavingMealId(null);
+      setFoodSaving(false);
+    }
+  };
+  // R8: the sheet closes, then the Kitchen opens in the You stack, popping back to a Kitchen already there (never two).
+  const savedPart: SavedPart = {
+    mealType: activeMealType, onAdd: (meal) => void addSavedMealTo(meal), savingId: savingMealId, failure: savedFailure,
+    // B1: the meal the row's next send goes to while its lost add keeps a key (the same read as the tap's, no side effect).
+    heldMeal: (id) => (savedFailure?.outcome === 'lost' && savedFailure.meal.id === id ? savedFailure.mealType : undefined)
+      ?? keptAddMeal(id, dayForNewLog({ selectedDate, selectedOn })),
+    onOpenKitchen: navigation ? () => {
+      if (foodSaving) return;
+      setModalVisible(false);
+      navigation.navigate('MoreTab', { screen: 'Kitchen', initial: false, pop: true });
+    } : undefined,
+  };
 
   // UI-3 "Ate it as planned": one tap logs the plan meal with LogPlannedMealButton's write (offline queue included).
   const logPlanned = async (slot: DaySlot) => {
@@ -526,7 +629,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         return;
       }
       await submitManualLogOnline(args);
-      await refreshShownDay(currentUser.id, day);
+      await refreshShownDay(currentUser.id, day, true);
       HapticService.success();
       track(AnalyticsEvents.MEAL_LOGGED, { meal_type: slot.mealType, source: 'meal_plan' });
       setSavedMessage(`${slot.name} added to ${mealLabel(slot.mealType)}.`);
@@ -583,7 +686,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       setEditLog(null);
       setEditQty('');
       setEditUnit('');
-      await refreshShownDay(currentUser.id, selectedDate);
+      await refreshShownDay(currentUser.id, selectedDate, true);
     } catch (err) {
       console.error('LogScreen: handleEditSave failed', err);
       Alert.alert(
@@ -614,13 +717,16 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           // The row and the day's totals update at once; the reload below
           // brings the entry back if the server did not delete it.
           removeFoodLogLocally(log.id);
+          let removed = false;
           try {
             await logApi.deleteEntry(log.id);
+            removed = true;
           } catch (err) {
             console.error('LogScreen: handleDeleteFood failed', err);
             Alert.alert("Couldn't remove food", errorMessage(err, `${log.foodName} is still in the log. Check the connection and try again.`));
           }
-          refreshShownDay(currentUser.id, selectedDate);
+          // FIX-MPF-1 (B1 a): the day's other readers re-read only after a Remove the server took.
+          refreshShownDay(currentUser.id, selectedDate, removed);
         },
       },
     ]);
@@ -628,13 +734,16 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
 
   const handleAddWater = (oz: number) => {
     if (currentUser) {
-      logWater(currentUser.id, '', oz);
+      // OFFLINE-WATER-WEIGHT-M: with no signal the glass waits in the phone's queue (the send decision food uses).
+      if (online) logWater(currentUser.id, '', oz);
+      else logWater(currentUser.id, '', oz, false);
     }
   };
 
-  const handleRemoveWater = (entry: WaterEntry) => {
+  const handleRemoveWater = (entry: ShownWaterEntry) => {
     if (!currentUser || removingWaterId) return;
-    Alert.alert('Remove water entry?', "This entry will be removed from this day's water total.", [
+    // OFFLINE-WATER-WEIGHT-M: a glass saved offline is only on this phone; Remove takes it off with no server call.
+    Alert.alert('Remove water entry?', entry.offline ? 'This entry will be removed from this phone.' : "This entry will be removed from this day's water total.", [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -666,6 +775,10 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     ? foodLogs.filter((f) => f.offline === 'waiting' && queuedIds.has(f.id)).length
     : 0;
   const pendingElsewhere = Math.max(0, pendingFoods - pendingInDay);
+  // OFFLINE-WATER-WEIGHT-M (M6): glasses saved offline that this day's water total does not count (the switch off, or
+  // another day, or a day not read yet) get the same note as foods (C2-S-17).
+  const waterShownIds = new Set((waterEntries ?? []).map((e) => e.id));
+  const waterElsewhere = (queuedWaterWeight ?? []).filter((q) => q.kind === 'water' && !q.parkedAt && !waterShownIds.has(q.id)).length;
 
   const remaining = macroTargets ? macroTargets.calories - dailyTotals.calories : null;
   const showDayLoading = !hasLoadedDay && (isLoading || !loadError);
@@ -704,6 +817,13 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           {pendingInDay === 1
             ? `1 food saved offline is in this log and its totals. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
             : `${pendingInDay} foods saved offline are in this log and its totals. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
+        </Text>
+      ) : null}
+      {waterElsewhere > 0 ? (
+        <Text style={styles.note} accessibilityLiveRegion="polite" testID="log-offline-pending-water">
+          {waterElsewhere === 1
+            ? `1 water entry saved offline is not in this log or its totals yet. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
+            : `${waterElsewhere} water entries saved offline are not in this log or its totals yet. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
         </Text>
       ) : null}
       {savedMessage ? (
@@ -755,6 +875,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           onRepeat={(slot) => void repeatMealTo(slot.usual?.meal ?? null, slot.mealType, { fillsUsualMeal: true })}
           onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual)}
           onEditFood={handleEditFood}
+          // R7: the Food tab has no stack; the plan meal page opens in the You stack over its home (HomeTiles.tsx:128).
+          onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('MoreTab', { screen: 'PlanMeal', params: planMealParams(selectedDate, slotId), initial: false }) : undefined}
         >
         <Overline>Food log</Overline>
         <DaySelector selectedDate={selectedDate} onDateChange={handleDateChange} />
@@ -820,6 +942,9 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         visible={modalVisible && !suspended}
         activeMealType={activeMealType}
         onMealChange={mealChoice ? setActiveMealType : undefined}
+        // REFINE-968 (ruling 3): "Add at {time}" only when a save now files under today, by the save's own day rule.
+        savesToday={() => dayForNewLog({ selectedDate, selectedOn }) === getTodayString()}
+        planMeal={planSheet}
         addedFoodName={addedFoodName}
         onClose={() => {
           if (!foodSaving) {
@@ -840,8 +965,11 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         searchError={searchError}
         searchResults={searchResults}
         didYouMean={didYouMean}
+        correctedQuery={correctedQuery}
         recentTab={recentTab}
-        onRecentTabChange={setRecentTab}
+        onRecentTabChange={(tab) => { setSavedFailure(null); setRecentTab(tab); }}
+        // R3: a plan meal's or a usual meal's Something else (a link) has no Saved meals tab.
+        saved={sheetLink ? undefined : savedPart}
         recentFoods={recentFoods}
         frequentFoods={frequentFoods}
         browseUnavailable={browseUnavailable}
@@ -850,7 +978,12 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         repeatMealTitle={repeatMealTitle}
         onRepeatMeal={handleRepeatMeal}
         manualMode={manualMode}
-        onEnterManualMode={() => setManualMode(true)}
+        onEnterManualMode={(name?: string) => {
+          setManualMode(true);
+          // FOOD-SEARCH-M (W5): "Not found? Quick add it" names Quick add with the typed words, after the open's reset
+          // (openAddFood); only a string, never a press event.
+          if (typeof name === 'string' && name.trim()) setManualFields((prev) => ({ ...prev, foodName: name.trim() }));
+        }}
         onExitManualMode={() => setManualMode(false)}
         manualFields={manualFields}
         onManualFieldChange={onManualFieldChange}
@@ -858,7 +991,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         saving={foodSaving}
         portionPicker={quantityModalVisible ? (
           <QuantityPickerContent
-            mealLabel={MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}
+            mealLabel={planSheet?.label ?? MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}
             selectedFood={selectedFood}
             quantityInput={quantityInput}
             selectedUnit={selectedUnit}
@@ -869,6 +1002,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
             dayLeft={styleCDay && macroTargets && macroTargets.calories > 0
               ? { kcal: macroTargets.calories - dailyTotals.calories, protein: macroTargets.protein - dailyTotals.protein } : undefined}
             onAddAnother={styleCDay ? () => { addSheetAfterLog.current = 'keep'; void handleConfirmLog(); } : undefined}
+            saveFailure={saveFailure}
+            confirmLabel={saveFailure ? 'Try again' : undefined}
             onCancel={() => {
               setQuantityModalVisible(false);
               setSelectedFood(null);

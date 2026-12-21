@@ -12,6 +12,7 @@ import type { BubbleMessage } from './MessageBubble';
 import { EDIT_WINDOW_MS, type InboxLastMessage, type ReplyPreview } from '../../api/messagingV2Api';
 import { readShareCard, type ShareSnapshot } from '../../api/shareCardApi';
 import { featureFlags } from '../../config/featureFlags';
+import { PHOTO_WORD } from '../community/space-chat/SpaceReplyQuote';
 
 export type SenderRole = 'coach' | 'client';
 
@@ -44,6 +45,7 @@ export function readThreadV2Fields(r: Record<string, unknown>): ThreadV2Fields {
           sender_id: str(rt.sender_id),
           kind: rt.kind as ReplyPreview['kind'],
           preview: typeof rt.preview === 'string' ? rt.preview : '',
+          ...(rt.has_image === true ? { has_image: true } : {}),
         }
       : null;
   return {
@@ -61,7 +63,9 @@ export function readThreadV2Fields(r: Record<string, unknown>): ThreadV2Fields {
 export function inboxLine(m: InboxLastMessage): string {
   if (m.kind === 'deleted') return 'Message deleted';
   if (m.kind === 'voice') return 'Voice note';
-  return m.preview || (featureFlags.shareSendV1 && m.card_type === 'share' ? 'Shared a card' : 'Message');
+  if (m.preview) return m.preview;
+  if (m.has_image) return PHOTO_WORD; // DM-PARITY-CC-KINDS-M: a photo with no caption, as space chat names it
+  return featureFlags.shareSendV1 && m.card_type === 'share' ? 'Shared a card' : 'Message';
 }
 
 /** Text shown inside a reply quote for each server quote kind. */
@@ -69,7 +73,7 @@ export function replyQuoteText(reply: ReplyPreview): string {
   if (reply.kind === 'deleted') return 'Message deleted';
   if (reply.kind === 'unavailable') return 'Message unavailable';
   if (reply.kind === 'voice') return reply.preview || 'Voice note';
-  return reply.preview || 'Message';
+  return reply.preview || (reply.has_image ? PHOTO_WORD : 'Message');
 }
 
 type LocalParent = { id: string; body: string; sender_role: SenderRole } | null | undefined;

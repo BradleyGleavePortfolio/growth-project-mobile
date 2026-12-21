@@ -68,6 +68,7 @@
     "expo-file-system": "~56.0.8",
     "expo-font": "~56.0.5",
     "expo-haptics": "~56.0.3",
+    "expo-image-picker": "~56.0.18",
     "expo-linear-gradient": "~56.0.4",
     "expo-local-authentication": "~56.0.4",
     "expo-localization": "~56.0.6",
@@ -118,6 +119,9 @@
     "react-native-web": "^0.21.0",
     "typescript": "~6.0.3",
     "test-renderer": "^1.2.0"
+  },
+  "overrides": {
+    "shell-quote": "1.11.0"
   },
   "private": true
 }

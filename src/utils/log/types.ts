@@ -17,6 +17,9 @@ export interface SearchResult {
   // Grams in one "serving" of this food (e.g. 28 for almonds, 118 for a
   // medium banana). Used by calcMacros when the user picks unit='serving'.
   serving_size_grams?: number;
+  // FOOD-SEARCH-M-R: true only on an Open Food Facts row whose serving fields hold the label's own serving, checked by
+  // the server (FOOD-SEARCH-FIX-BE's CONTRACT, growth-project-backend#1292); absent on every other row.
+  label_serving?: boolean;
   brand?: string | null;
   image_url?: string | null;
 
@@ -41,6 +44,10 @@ export interface SearchResult {
   // the local density table when the backend doesn't ship explicit gram
   // weights for cup/tbsp/tsp.
   food_category?: string;
+
+  // FOOD-IMAGES-M (#192-E6): the food group the server sends (a stored row's category: tag, a live USDA hit's
+  // category), set by the mappers; the add sheet draws its line drawing from it. Never food_category's value.
+  food_group?: string;
 
   // Set for foods taken from the client's own log: the portion logged last
   // time (prefilled in the quantity picker) and whether this result came

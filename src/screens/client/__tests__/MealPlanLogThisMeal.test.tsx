@@ -24,6 +24,9 @@ jest.mock('../../../services/api', () => ({
 jest.mock('../../../api/mealTemplatesApi', () => ({
   SLOT_LABELS: ['breakfast', 'lunch', 'dinner', 'snack', 'preworkout', 'postworkout'],
 }));
+// GOAL-927-M (RULING 3): the meal plan's two new reads with no target and no log, so main's screen draws.
+jest.mock('../../../hooks/useApi', () => ({ ...jest.requireActual('../../../hooks/useApi'), useTodayLog: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }) }));
+jest.mock('../../../hooks/useMacros', () => ({ ...jest.requireActual('../../../hooks/useMacros'), useCurrentMacrosForSelf: () => ({ data: undefined, isLoading: false, isError: false, refetch: jest.fn() }) }));
 jest.mock('../../../hooks/useMealTemplates', () => ({ useMealPlanToday: () => mockDaily() }));
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(), notificationAsync: jest.fn(),
@@ -32,9 +35,11 @@ jest.mock('expo-haptics', () => ({
 jest.mock('../../../services/foodLogQueue', () => ({ enqueue: jest.fn() }));
 jest.mock('../../../services/foodLogSync', () => ({ notifyPendingFoodLogs: jest.fn() }));
 jest.mock('../../../services/queryClient', () => ({ queryClient: { invalidateQueries: jest.fn() } }));
-jest.mock('../../../store/clientStore', () => ({
-  useClientStore: { getState: () => ({ selectedDate: '2026-10-07', refreshShownDay: jest.fn() }) },
-}));
+// FIX-MPF-1: the page reads the phone's foods from the store (C1's join); none wait on this phone here.
+jest.mock('../../../store/clientStore', () => {
+  const state = { selectedDate: '2026-10-07', refreshShownDay: jest.fn(), queuedFoods: [], sentFoods: [] };
+  return { useClientStore: Object.assign((pick: (s: typeof state) => unknown) => pick(state), { getState: () => state }) };
+});
 jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => ({ id: 'client-1' }) }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../utils/date', () => ({
@@ -85,10 +90,12 @@ it('daily plan: every slot logs its meal template to that meal in one tap', asyn
   }));
   expect(logApi.logFood).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-10-07', meal_type: 'dinner' }));
 
-  // A pre-workout slot names no food-log meal: the sheet asks which meal.
+  // PREWORKOUT-EATEN-M: a pre-workout slot logs to Snacks in one tap, the meal the Food day counts it under.
   await fireEvent.press(screen.getByLabelText('Log this meal: Banana'));
-  expect(screen.getByText('Choose the meal to add it to.')).toBeTruthy();
-  expect(foodApi.create).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Choose the meal to add it to.')).toBeNull();
+  expect(await screen.findByText("Added to today's snacks.")).toBeTruthy();
+  expect(foodApi.create).toHaveBeenCalledTimes(2);
+  expect(logApi.logFood).toHaveBeenLastCalledWith(expect.objectContaining({ date: '2026-10-07', meal_type: 'snack' }));
 });
 
 it('parity, daily plan: one Log this meal per slot is the only new action; pull to refresh unchanged', async () => {

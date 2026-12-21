@@ -5,8 +5,8 @@
  * forest and lifts its column 8 pt, so the column starts at insets.top + 4 (KITCHEN-TITLE-954). That assumes a Screen
  * with edges including 'top' and a statusBarGap of at least 8 (tokens layout.statusBarGap is 12). Also the round check,
  * the warm notice and the static loading lines those frames draw. Gold is only ever the rule here, never text on light.
- * BEAUTY-929: the paper is the app's page colour (bgPrimary, bone #F7FAF7, owner #197-E6 "we keep the toothpaste color
- * for v1"), not the frames' cream; the row picture tile (C_kitchen) and the empty state with its line drawing live here too.
+ * BEAUTY-929: the paper is the app's page colour (bgPrimary, bone #F7EED9, owner #203-E86: Sunlit sand),
+ * not the frames' cream; the row picture tile (C_kitchen) and the empty state with its line drawing live here too.
  * REFINE-929 (ctx#457 GOAL): the masthead carries the screen's summary under a 40 pt title, plus the list dashes and the
  * confirmation sheet those frames draw.
  */
@@ -90,7 +90,7 @@ export function StyleCMastText({ children, kind = 'sub', style }: { children: Re
   return <Text maxFontSizeMultiplier={1.3} style={[look, style]}>{children}</Text>;
 }
 
-/** List progress on the masthead (ctx#457 shopping): one dash per item, gold for each checked one, then the summary.
+/** List progress on the masthead (ctx#457 shopping): one dash per item, bone for each checked one, then the summary.
  *  Past 12 items the 12 dashes fill in proportion. The words carry the meaning; the dashes are decorative.
  *  FIX-929R3: the strip never runs past the gutter: the row and each dash may shrink (22 pt at most), so 12 dashes
  *  fit the 272 pt masthead at 320 pt (about 18 pt each); the summary takes the next line when they do not fit beside it. */
@@ -102,7 +102,7 @@ export function StyleCDashes({ total, done, label }: { total: number; done: numb
     <View style={s.prog}>
       {n > 0 ? (
         <View style={s.dashes} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          {Array.from({ length: n }, (_, i) => <View key={i} style={[s.dash, { backgroundColor: i < on ? gold[300] : withAlpha(sc.textOnAccent, 0.22) }]} />)}
+          {Array.from({ length: n }, (_, i) => <View key={i} style={[s.dash, { backgroundColor: i < on ? sc.textOnAccent : withAlpha(sc.textOnAccent, 0.22) }]} />)}
         </View>
       ) : null}
       <StyleCMastText style={s.flat}>{label}</StyleCMastText>

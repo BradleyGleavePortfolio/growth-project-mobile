@@ -376,8 +376,14 @@ export async function getClientPlan(
 
 /** The plans read that other screens summarise (You's Your plans row). */
 export const YOUR_PLANS_QUERY_KEY = ["your-plans"] as const;
-/** A plan was bought, ended, kept or granted by a code: every summary of the plans is out of date (and reads again). */
-export const plansChanged = (): void => void queryClient.invalidateQueries({ queryKey: YOUR_PLANS_QUERY_KEY });
+/** Her community's space list (useCommunity.ts communityKeys.cohorts()): a plan can open or close a space to her. */
+const COMMUNITY_SPACES_QUERY_KEY = ["community", "cohorts"] as const;
+/** A plan was bought, ended, kept or granted by a code: every summary of the plans is out of date (and reads again),
+ *  and so is the list of the spaces it opens (FIX-LSM-1, LO-1067 C1: a row locked to a package leaves "Locked for you"). */
+export const plansChanged = (): void => {
+  void queryClient.invalidateQueries({ queryKey: YOUR_PLANS_QUERY_KEY });
+  void queryClient.invalidateQueries({ queryKey: COMMUNITY_SPACES_QUERY_KEY });
+};
 
 export async function listClientPlans(): Promise<ClientPlan[]> {
   const res = await api.get<{ plans?: unknown[] }>(SUBSCRIPTIONS_PATH);

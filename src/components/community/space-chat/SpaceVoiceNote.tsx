@@ -9,6 +9,8 @@
  * Until it has sent, its disc is greyed and does not play (FR-871R5, m#879 Opus B3). On the coach's deep card every
  * mark is on-deep and the red line sits on a light strip (FR-871R5, m#879 Sol B2). A play that fails (the signed URL
  * ran out) asks the server for a fresh one; a lookup that fails has Try again (FR-871, m#879 Sol B3).
+ * DM-PARITY-KIT-PROPS-M (owner 203-D67): a 1:1 chat gives its own `source` (the note's lookup and its heard call); a
+ * space gives none and keeps communityVoiceApi.getOne and spaceChatApi.markHeard.
  */
 import React, { useMemo, useRef } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -50,14 +52,18 @@ export interface SpaceVoiceNoteProps {
   onDiscard?: () => void;
   /** Tests inject a port; defaults to the resolved adapter. */
   playback?: VoicePlaybackPort;
+  /** DM-PARITY-KIT-PROPS-M: where the note is read and marked heard (a space's: the community voice routes). */
+  source?: { load(id: string): Promise<VoiceNoteView>; markHeard(id: string): Promise<string> };
 }
 
 export default function SpaceVoiceNote(p: SpaceVoiceNoteProps): React.ReactElement {
   const { voice, coach, mine, offline, localUri, playback, send, progress } = p;
   const qc = useQueryClient();
+  const sourceRef = useRef(p.source);
+  sourceRef.current = p.source;
   const note = useQuery({
     queryKey: spaceVoiceKey(voice.id),
-    queryFn: () => communityVoiceApi.getOne(voice.id),
+    queryFn: () => (sourceRef.current ? sourceRef.current.load(voice.id) : communityVoiceApi.getOne(voice.id)),
     staleTime: 5 * 60_000,
     enabled: !localUri,
   });
@@ -72,7 +78,7 @@ export default function SpaceVoiceNote(p: SpaceVoiceNoteProps): React.ReactEleme
   const port = useMemo(() => withHeard(playback ?? resolveVoicePlayback(), () => {
     if (!wantRef.current || sentRef.current) return;
     sentRef.current = true;
-    spaceChatApi.markHeard(voice.id).then(
+    (sourceRef.current ? sourceRef.current.markHeard(voice.id) : spaceChatApi.markHeard(voice.id)).then(
       (at) => qc.setQueryData<VoiceNoteView>(spaceVoiceKey(voice.id), (old) => (old ? { ...old, heard_at: at } : old)),
       () => { sentRef.current = false; },
     );

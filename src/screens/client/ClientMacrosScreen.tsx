@@ -34,7 +34,7 @@ import {
   type MacroDisplayMode,
 } from '../../macros/macroDisplay';
 import { reportMacroDisplay, useMacroDisplayMode } from '../../macros/macroDisplayStore';
-import { radius, typography, spacing } from '../../theme/tokens';
+import { lightTokens, radius, schemeCard, typography, spacing } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { SemanticTokens } from '../../theme/tokens';
 import { useQuery } from '@tanstack/react-query';
@@ -42,7 +42,7 @@ import api from '../../services/api';
 import { useTodayLog } from '../../hooks/useApi';
 import { getTodayString } from '../../utils/date';
 import QuietBar from '../../ui/progress/QuietBar';
-import { MastLine, mast, MastTile, PaperPage, PlanMasthead, planStyleC, useCoachItalic } from './mealplan/planStyleC';
+import { formatPlanNumber, MastLine, mast, MastTile, PlanMasthead, planStyleC, useCoachItalic } from './mealplan/planStyleC';
 
 export default function ClientMacrosScreen() {
   const { semanticColors: sc } = useTheme();
@@ -57,7 +57,9 @@ export default function ClientMacrosScreen() {
     queryFn: async () => (await api.get<{ id: string; name: string }>('/v1/clients/me/coach')).data,
     enabled: !!currentUser?.id && !!data?.coach_id,
   });
-  const totals = !daily.isError && daily.data && typeof daily.data === 'object'
+  // FIX-MPF-1 (B1 b, the ruled class "a re-read that fails keeps the last good answer"): a later read of today's log
+  // that fails keeps the totals already read; only a read with no answer yet says they did not load.
+  const totals = daily.data && typeof daily.data === 'object'
     ? daily.data as Record<string, unknown> : null;
   const consumed = (key: string) => { const value = totals?.[key]; return typeof value === 'number' ? value : null; };
   useEffect(() => {
@@ -86,17 +88,20 @@ export default function ClientMacrosScreen() {
         />
       }
     >
-      <PlanMasthead title="Your daily targets" testID="macros-masthead"
-        eyebrow={!isLoading && !isError && data ? (coachName ? `Set by ${coachName}` : 'Your target') : null}>
-        {!isLoading && !isError && data ? (
+      {/* K5 Style C (the nearest drawing, the coach's macros): the deep forest masthead with a rounded foot. */}
+      <PlanMasthead title="Your daily targets" testID="macros-masthead" ground={lightTokens.surface.masthead} foot="round"
+        eyebrow={!isLoading && data ? (coachName ? `Set by ${coachName}` : 'Your target') : null}>
+        {/* MEALPLAN-OFFLINE-JOIN-M (the ruled class "a re-read that fails keeps the last good answer"): a held target
+            stays when a later read fails; only a read that failed with no target held shows the error card. */}
+        {!isLoading && data ? (
           <>
             {/* K5 Style C: the day's number large in the serif with its unit beside it. */}
             <View accessible testID="macros-day-target">
               <View style={styles.kcalRow}>
-                <Text style={styles.kcal}>{data.calories_kcal}</Text>
+                <Text style={styles.kcal}>{formatPlanNumber(data.calories_kcal)}</Text>
                 <MastLine muted style={styles.kcalUnit}>kcal per day</MastLine>
               </View>
-              {eaten.calories != null ? <MastLine>{`${Math.round(eaten.calories)} kcal eaten today`}</MastLine> : null}
+              {eaten.calories != null ? <MastLine>{`${formatPlanNumber(eaten.calories)} kcal eaten today`}</MastLine> : null}
             </View>
             {/* K5 Style C: one outlined tile per macro target on the forest. */}
             <View style={styles.tiles} testID="macros-tiles">
@@ -109,7 +114,8 @@ export default function ClientMacrosScreen() {
         ) : null}
       </PlanMasthead>
 
-      <PaperPage bg={sc.bgSurface}>
+      {/* K5: the cards on the page under the masthead's foot (14 pt, y 603 to 632 px). */}
+      <View style={styles.page}>
         {isLoading ? (
           <View style={styles.skeleton} accessible accessibilityRole="progressbar" testID="macros-loading">
             <Text style={[typography.body, { color: sc.textMuted }]}>
@@ -118,7 +124,7 @@ export default function ClientMacrosScreen() {
             <View style={[styles.bone, { backgroundColor: sc.border }]} />
             <View style={[styles.bone, styles.boneShort, { backgroundColor: sc.border }]} />
           </View>
-        ) : isError ? (
+        ) : isError && !data ? (
           <View style={[planStyleC.card, styles.cardFill]} accessibilityRole="alert" accessibilityLiveRegion="polite">
             <Text style={[typography.body, { color: sc.textPrimary }]}>
               Could not load your targets right now. Pull to retry.
@@ -127,13 +133,13 @@ export default function ClientMacrosScreen() {
         ) : data ? (
           <>
             <TargetCard target={data} mode={mode} styles={styles} sc={sc} coachName={coachName} eaten={eaten} italic={italic} />
-            {daily.isError ? <Text style={[typography.bodySmall, styles.after, { color: sc.textMuted }]} accessibilityLiveRegion="polite">Today's food totals did not load. Pull to retry.</Text>
+            {daily.isError && !totals ? <Text style={[typography.bodySmall, styles.after, { color: sc.textMuted }]} accessibilityLiveRegion="polite">Today's food totals did not load. Pull to retry.</Text>
               : daily.isLoading ? <Text style={[typography.bodySmall, styles.after, { color: sc.textMuted }]}>Loading today's food totals...</Text> : null}
           </>
         ) : (
           <EmptyState styles={styles} sc={sc} />
         )}
-      </PaperPage>
+      </View>
     </ScrollView>
   );
 }
@@ -148,7 +154,7 @@ function targetValue(target: MacroTarget, k: keyof typeof CELL_LABEL): number | 
 /**
  * Under the masthead (K5 Style C cards on the paper): the macro lines in one
  * card, full width so the eaten / target line fits; the coach's note in the
- * sage note card; then the date it took effect.
+ * cream note card; then the date it took effect.
  */
 function TargetCard({
   target,
@@ -191,7 +197,7 @@ function TargetCard({
       </View>
 
       {target.notes ? (
-        <View style={[styles.note, { backgroundColor: sc.surface.sage }]} testID="macros-note">
+        <View style={[styles.note, schemeCard]} testID="macros-note">
           <Text style={[planStyleC.eyebrow, { color: sc.accentText, marginBottom: spacing.sm }]}>
             {coachName ? 'Note from your coach' : 'Target note'}
           </Text>
@@ -269,13 +275,16 @@ function makeStyles(sc: SemanticTokens) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: sc.bgPrimary },
     content: { flexGrow: 1 },
-    // K5 Style C: the number at 60 pt in the display serif, the unit on its baseline (wraps under at large text).
+    // K5 Style C: the number at 52 pt in the display serif (its digits 67 px tall at 2x, y 252-318), the unit on its
+    // baseline (wraps under at large text).
     kcalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.md, marginTop: spacing.md },
     // Lining figures, as K5 sets its number (Cormorant's default figures are old-style).
-    kcal: { ...typography.display, fontSize: 60, lineHeight: 72, letterSpacing: 0, color: mast.ink, fontVariant: ['lining-nums', 'tabular-nums'] },
+    kcal: { ...typography.display, fontSize: 52, lineHeight: 62, letterSpacing: 0, color: mast.ink, fontVariant: ['lining-nums', 'tabular-nums'] },
     kcalUnit: { ...typography.body, marginTop: 0 },
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.lg },
-    cardFill: { backgroundColor: sc.bgPrimary, borderColor: sc.border },
+    // K5: the cards in the paper colour on the page.
+    cardFill: { backgroundColor: sc.bgSurface, borderColor: sc.border },
+    page: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: 14, paddingBottom: spacing['3xl'] },
     stack: { gap: spacing.xl },
     macroGrid: { gap: spacing.lg },
     note: { borderRadius: radius.card, padding: spacing.lg },

@@ -143,7 +143,7 @@ describe('UI-4 helpers', () => {
     expect(groupByLetter(roster).map((g) => g.letter)).toEqual(['A', 'B']);
     expect(recentFromRoster(['moved', 'b'], roster).map((c) => c.id)).toEqual(['b']);
   });
-  it('ships OFF: default false and not switched on in any eas.json profile', () => {
+  it('ships ON in the store profiles (ALL-ON-M): default false, switched on in production and every profile built from it', () => {
     // Pins EXPO_PUBLIC_FF_COACH_CLIENT_LOOKUP off: this test checks the shipped default.
     const saved = process.env.EXPO_PUBLIC_FF_COACH_CLIENT_LOOKUP;
     delete process.env.EXPO_PUBLIC_FF_COACH_CLIENT_LOOKUP;
@@ -152,8 +152,12 @@ describe('UI-4 helpers', () => {
     } finally {
       if (saved !== undefined) process.env.EXPO_PUBLIC_FF_COACH_CLIENT_LOOKUP = saved;
     }
-    const eas = fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'eas.json'), 'utf8');
-    expect(eas).not.toMatch(/EXPO_PUBLIC_FF_COACH_CLIENT_LOOKUP/);
+    type Profile = { extends?: string; env?: Record<string, string> };
+    const eas = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'eas.json'), 'utf8')) as { build: Record<string, Profile> };
+    const store = (name?: string): boolean => name === 'production' || (!!name && store(eas.build[name].extends));
+    const envOf = (name?: string): Record<string, string> => (name ? { ...envOf(eas.build[name].extends), ...(eas.build[name].env ?? {}) } : {});
+    const seen = Object.keys(eas.build).map((name) => `${store(name) ? 'store' : 'other'}:${envOf(name).EXPO_PUBLIC_FF_COACH_CLIENT_LOOKUP}`);
+    expect(seen.sort()).toEqual(['other:undefined', 'other:undefined', 'store:true', 'store:true', 'store:true', 'store:true']);
   });
 });
 

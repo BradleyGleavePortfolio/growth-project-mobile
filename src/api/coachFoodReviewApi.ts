@@ -1,5 +1,14 @@
 import api from '../services/api';
 
+/** COACH-MEAL-PHOTO-M (203-D8): the server's MealPhoto (b:src/log/meal-photo.service.ts:22-27); `url` is a link signed for
+ *  900 s, or null when it could not be signed. */
+export interface CoachMealPhoto {
+  url: string | null;
+  width: number;
+  height: number;
+  expires_at: string;
+}
+
 export interface RecordedFoodEntry {
   id: string;
   date: string;
@@ -15,6 +24,8 @@ export interface RecordedFoodEntry {
     carbs_g: number;
     fat_g: number;
   };
+  /** The meal's photo; null or absent when it has none (or an older server). */
+  photo?: CoachMealPhoto | null;
 }
 
 interface FoodTimelinePage {

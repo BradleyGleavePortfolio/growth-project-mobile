@@ -76,6 +76,21 @@ a space picked there replaces the open one, so Back returns Home. Loading is a s
 skeleton; a failed read shows the error with Try again (error tick if it fails again).
 Tests: `CommunityHomeScreen.test.tsx`.
 
+`CommunitySpaceChatScreen.tsx` (SC-M1, `featureFlags.communitySpaceChat`, default off) is
+the space chat: one stream per space, newest at the bottom, with `# name` and the member
+count in the header. The coach's info button opens the space's page. A member's opens
+`components/community/space-chat/SpaceInfoSheet` (FR-871R7): the name, the member count,
+the purpose the coach wrote (the space's `description` on GET /community/cohorts, shown
+only when it has text; backend#1178 adds the field, so it is read as optional) and the
+people in the space from GET /community/cohorts/:cohortId/members, grouped Coach, Team
+and Members with the viewer first as "You". People load 50 at a time (Show more), stay in
+memory only, and are asked for only after the server has let this person in on this
+visit; a 403 or 404 lists no one. Loading is the shared QuietLoading; a failed read is one
+calm line with Try again (the connection line when offline). When the chat's own read
+failed (not a refusal), the people line says so with Try again, which reloads the chat
+(FR-897). The keyboard goes away before the sheet opens.
+Tests: `CommunitySpaceChatScreen.test.tsx`.
+
 The shell retains Today, Hall, Cohorts, Challenges and Messages behind their
 existing flags, with underlined text segments and real unread counts. Safety and
 coach-gated leaderboard stay visible; Find and Classroom open their existing
@@ -96,3 +111,52 @@ so no participant count is fabricated. Tests: `CommunityChallengesScreen.test.ts
 
 Tests: `CommunityTodayScreen.test.tsx`, `communityLeaderboardEntry.test.tsx`,
 `communityMessageCoach.test.tsx`. Design rules: `docs/QUIET_LUXURY_DOCTRINE.md`.
+
+## Coach Community Home and New space (D10-BUILD-COMMUNITY)
+
+With `communityHomeV2` or `communitySpaceChat` on, the coach stack's first page is
+`CoachSpacesHomeScreen.tsx` (C6CHAT-S-V2 k01 with the Studio entry's Direct
+messages band): the deep masthead with the community's own name, Reports (how
+many reports wait in the queue), Direct messages, Inbox (how many rows of the
+inbox's first page wait, my blocks left out at once; a KT-2 REGISTRY row) and
+Events rows, the coach's spaces with who each is for (Clients, Package, Public; none for
+a members-only space) and "+ New space", which opens `CoachNewSpaceScreen.tsx`
+(v1 to v3: name and kind, then All my clients or Included with a package, then the
+packages). The create goes through `useCreateCohort` with exactly the keys the
+coach chose. On v2 and v3 the top bar's Back, Android's Back and the iPhone edge
+swipe step back one step with the entries kept (`usePreventRemove`, which
+native-stack can hold against the swipe); Close on v1 and a Create leave once. With both switches off the K2 page (`CoachCommunityHomeScreen.tsx`)
+is unchanged. Search, Activity, layers, public spaces and the welcome card are
+left out here (each its own v1 row, 203-D62). Tests: `D10CCoachHome.test.tsx`, `D10CNewSpace.test.tsx`,
+`navigation/__tests__/D10CCoachHomeSwitch.test.tsx`, `api/__tests__/D10CCreateBody.test.ts`.
+
+## Who has access and Change visibility (COACH-SPACE-ACCESS-M)
+
+`CoachSpaceAccessScreen.tsx` (C6CHAT-S-V2 k04, route `CoachSpaceAccess { cohortId,
+cohortName? }`, registered with the S v2 Home; Space settings' Visibility row opens
+it) shows a space's current choice (Included with a package and its packages, All
+my clients, or Public on TGP), Change visibility, and every member but the coach
+with why she is in (a package member: "{package} · until {date}" from the roster's
+access). Remove sits in each removable row's menu and goes through the confirm.
+A person in my block store leaves the list at once (a KT-2 REGISTRY row). Change
+visibility opens `CoachNewSpaceScreen.tsx` with `edit`: v2 and v3 for that space
+with its current choice, "Save changes" sends PATCH /community/cohorts/:id with
+exactly `{ visibility: 'clients' }` or `{ visibility: 'package', package_ids }`
+(`useUpdateCohortAccess`). New space also says "You can change this later." on v2
+and gives v3's total line from `usePackageReach` (COMMUNITY-PACKAGE-REACH-BE).
+Public is COACH-PUBLIC-SPACE-M's. Tests: `CSAMAccess.test.tsx`,
+`CSAMChangeVisibility.test.tsx`.
+
+## Public on TGP, the coach's half (COACH-PUBLIC-SPACE-M)
+
+New space's step 2 has a third card, Public on TGP (C6CHAT-S-V2 v2). It opens
+"Before {space} goes public" (v4, `NewSpacePublic.tsx`): what a person who is not
+yet a member sees, then Create public space, which sends `{ name, kind, visibility:
+'public' }` and goes back to the Home with the invite sheet open for the new space.
+The sheet (`components/community/coach/PublicInviteSheet.tsx`, p1) shows the
+space's one link (the public site's `/s/<token>`, from `coachInviteLinksApi`),
+how many people joined from it, Copy link, Share link and Reset link (the old link
+stops working). A public space's Public tag on the Home opens the same sheet, and
+its row offers it as a VoiceOver action. The token is read on each open and never
+written to disk. Tests: `CoachPublicSpace.test.tsx`,
+`api/__tests__/CoachInviteLinksApi.test.ts`.

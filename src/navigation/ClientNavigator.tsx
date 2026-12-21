@@ -24,6 +24,7 @@ import { Text, View } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import HomeScreen from '../screens/client/HomeScreen';
@@ -35,8 +36,8 @@ import HabitsScreen from '../screens/client/HabitsScreen';
 import LogScreen from '../screens/client/LogScreen';
 import RecipesScreen from '../screens/client/RecipesScreen';
 import RecipeDetailScreen from '../screens/client/RecipeDetailScreen';
+import PlanMealScreen from '../screens/client/mealplan/PlanMealScreen';
 import GroceryListScreen from '../screens/client/GroceryListScreen';
-import ShoppingListScreen from '../screens/client/ShoppingListScreen';
 import PrepGuideScreen from '../screens/client/PrepGuideScreen';
 import ProgressScreen from '../screens/client/ProgressScreen';
 import FastingScreen from '../screens/client/FastingScreen';
@@ -52,7 +53,9 @@ import ReportScreen from '../screens/client/ReportScreen';
 import WidgetsScreen from '../screens/client/WidgetsScreen';
 import WorkoutScreen from '../screens/client/WorkoutScreen';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
+import type { RouteParams as ActiveWorkoutRoutes } from '../screens/client/active-workout/types';
 import { workoutLeaveGuard } from './workoutLeaveGuard';
+import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
 import CoachGuidelinesScreen from '../screens/client/CoachGuidelinesScreen';
@@ -108,7 +111,10 @@ import ClientUpcomingSessionsScreen from '../screens/client/ClientUpcomingSessio
 // Payments — checkout surface for a coach's package share link.
 import PackageCheckoutScreen from '../screens/client/PackageCheckoutScreen';
 import ClientDailyMealPlanScreen from '../screens/client/ClientDailyMealPlanScreen';
+import FoodWeekScreen from '../screens/client/foodweek/FoodWeekScreen';
+import KitchenScreen from '../screens/client/kitchen/KitchenScreen';
 import ClientWorkoutViewerScreen from '../screens/client/ClientWorkoutViewerScreen';
+import YourWeeksScreen from '../screens/client/workouts/YourWeeksScreen';
 import WorkoutAssignmentDetailScreen from '../screens/client/WorkoutAssignmentDetailScreen';
 // Phase 9 — Notification center
 import NotificationCenterScreen from '../screens/notifications/NotificationCenterScreen';
@@ -147,7 +153,9 @@ import { useTheme } from '../theme/ThemeProvider';
 // featureFlags.communityTab (default OFF). When the flag is OFF the tab is not
 // rendered and the deep-link route is not registered (see CommunityTabBarIcon
 // and the flag-gated <Tab.Screen> below).
-import CommunityNavigator from './CommunityNavigator';
+// PUBLIC-SPACE-JOIN-M: the tab mounts CommunityTabRoot under this name (its line below stays as it was):
+// ./CommunityNavigator as before, or a client with no coach's public spaces.
+import CommunityNavigator from '../components/community/public/CommunityTabRoot';
 import { useCommunityBadge } from '../hooks/useCommunity';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import UnreadBadge from '../components/community/UnreadBadge';
@@ -191,8 +199,11 @@ const ProtectedWorkoutScreen = withProtectedScreen(WorkoutScreen, OWN);
 const ProtectedActiveWorkoutScreen = withProtectedScreen(ActiveWorkoutScreen, OWN);
 const ProtectedWorkoutHistoryEditScreen = withProtectedScreen(WorkoutHistoryEditScreen, OWN);
 const ProtectedClientWorkoutViewerScreen = withProtectedScreen(ClientWorkoutViewerScreen, OWN);
+const ProtectedYourWeeksScreen = withProtectedScreen(YourWeeksScreen, OWN);
 const ProtectedWorkoutAssignmentDetailScreen = withProtectedScreen(WorkoutAssignmentDetailScreen, OWN);
 const ProtectedClientDailyMealPlanScreen = withProtectedScreen(ClientDailyMealPlanScreen, OWN);
+const ProtectedFoodWeekScreen = withProtectedScreen(FoodWeekScreen, OWN);
+const ProtectedKitchenScreen = withProtectedScreen(KitchenScreen, OWN);
 const ProtectedFastingScreen = withProtectedScreen(FastingScreen, OWN);
 const ProtectedLogScreen = withProtectedScreen(LogScreen, OWN);
 const ProtectedClientMacrosScreen = withProtectedScreen(ClientMacrosScreen, OWN);
@@ -214,6 +225,8 @@ const ProtectedClientUpcomingSessionsScreen = withProtectedScreen(ClientUpcoming
 const ProtectedCalendarHomeScreen = withProtectedScreen(CalendarHomeScreen);
 const ProtectedCalendarBookScreen = withProtectedScreen(CalendarBookScreen);
 const ProtectedCalendarSessionScreen = withProtectedScreen(CalendarSessionScreen);
+// PLAN-SWAPS-M: the plan meal page, OWN as the meal plan page
+const ProtectedPlanMealScreen = withProtectedScreen(PlanMealScreen, OWN);
 /** Side padding @react-navigation/bottom-tabs puts on each tab button (BottomTabItem tabVerticalUiKit). */
 const TAB_BUTTON_PADDING = 5;
 // ─── Param lists ──────────────────────────────────────────────────────────────
@@ -269,7 +282,8 @@ export type WorkoutStackParamList = {
    * always honoured (P1-C-01).
    */
   WorkoutMain: { justCompletedId?: string } | undefined;
-  ActiveWorkout: { routineId?: string; routineName: string; exercises: string };
+  /** The logger's own params (routine, assignmentId, MISSED-DAY-LOG-M logDay), so a misspelt key fails tsc. */
+  ActiveWorkout: ActiveWorkoutRoutes['ActiveWorkout'];
   WorkoutHistoryEdit: { workout: string };
   RoutineBuilder: { routineId?: string } | undefined;
   CoachGuidelines: undefined;
@@ -297,6 +311,7 @@ export type MoreStackParamList = {
   MoreIndex:   undefined;
   Recipes:     undefined;
   RecipeDetail: { recipeId: string };
+  PlanMeal: { date: string; slotId: string };
   Fast:        undefined;
   Community:   undefined;
   // B-314-4: Community safety opens from member wins even when the
@@ -316,7 +331,6 @@ export type MoreStackParamList = {
   LearnLesson: { id: string };
   CoachGuidelines: undefined;
   GroceryList: undefined;
-  ShoppingList: undefined;
   PrepGuide:   undefined;
   TrustCenter: undefined;
   DeleteAccount: undefined;
@@ -351,9 +365,16 @@ export type MoreStackParamList = {
   SupportInbox:      undefined;
   /** Sprint B-2 — client-facing read surfaces over Sprint B v2 backend. */
   ClientMacros:        undefined;
+  /** KITCHEN-WEEK-M: the food week page (C2 Style C C_week), from You > Food this week. */
+  FoodWeek: undefined;
+  /** KITCHEN-M: the Kitchen page, opened from the Food tab's add sheet (KITCHEN-DOOR-M). */
+  Kitchen: undefined;
   /** `assignmentId`: a delivered meal plan (Deliverables); `date`: a day. */
   ClientDailyMealPlan: { date?: string; assignmentId?: string } | undefined;
-  ClientWorkoutViewer: { assignmentId: string };
+  /** REFINE-987R3: `week`, a Monday, from a Your weeks row (that week's workouts); none, the default window. */
+  ClientWorkoutViewer: { week?: string } | undefined;
+  /** REFINE-987R3: the program a week at a time, from Your workouts' Full program. */
+  YourWeeks: undefined;
   WorkoutAssignmentDetail: { assignmentId: string };
   /** Concierge Phase 1 — scheduling client surfaces. */
   ClientUpcomingSessions:  undefined;
@@ -533,10 +554,18 @@ function WorkoutStackNavigator() {
       <WorkoutStackNav.Screen name="RoutineBuilder"  component={ProtectedRoutineBuilderScreen} />
       <WorkoutStackNav.Screen name="CoachGuidelines" component={featureFlags.learnHub ? LearnGuidelinesScreen : CoachGuidelinesScreen} />
       {/* Mux video + exercise library v1. */}
+      {/* STYLE-WORKOUTS-M: the library starts on the C1 v2 deep forest masthead (nearest drawing K3 C_picker), so
+          its bar takes the masthead's ground and light tint with no rule (LO-927 B1). Title and back label as before. */}
       <WorkoutStackNav.Screen
         name="ExerciseLibrary"
         component={ExerciseLibraryScreen}
-        options={{ headerShown: true, title: 'Exercise Library' }}
+        options={{
+          headerShown: true,
+          title: 'Exercise Library',
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: lightTokens.surface.masthead },
+          headerTintColor: lightTokens.textOnAccent,
+        }}
       />
       <WorkoutStackNav.Screen
         name="ExerciseDetail"
@@ -544,6 +573,8 @@ function WorkoutStackNavigator() {
         options={{
           headerShown: true,
           title: 'Exercise',
+          // C2_detail: the back sits on the page ground with no rule under the bar.
+          headerShadowVisible: false,
           // Modal presentation makes this screen usable both as a push
           // from the library AND as an in-workout overlay from
           // ActiveWorkoutScreen without re-registering it elsewhere.
@@ -577,8 +608,8 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="EditProfile"  component={EditProfileScreen} />
       <MoreStackNav.Screen name="Recipes"      component={RecipesScreen} />
       <MoreStackNav.Screen name="RecipeDetail" component={RecipeDetailScreen} />
+      <MoreStackNav.Screen name="PlanMeal" component={ProtectedPlanMealScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="GroceryList"  component={GroceryListScreen} />
-      <MoreStackNav.Screen name="ShoppingList" component={ShoppingListScreen} />
       <MoreStackNav.Screen name="PrepGuide"    component={PrepGuideScreen} />
       <MoreStackNav.Screen name="Fast"         component={ProtectedFastingScreen} options={backOnlyHeader('', PLAN_BAND)} />
       <MoreStackNav.Screen name="Community"    component={ProtectedCommunityScreen} />
@@ -655,9 +686,12 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
           Reachable via deep-link and from MoreScreen entries (added
           in a follow-up; route registration first so deep-links
           work today). */}
-      <MoreStackNav.Screen name="ClientMacros"        component={ProtectedClientMacrosScreen} options={backOnlyHeader('Macro targets', PLAN_BAND)} />
+      <MoreStackNav.Screen name="ClientMacros"        component={ProtectedClientMacrosScreen} options={backOnlyHeader('Macro targets', lightTokens.surface.masthead)} />
       <MoreStackNav.Screen name="ClientDailyMealPlan" component={ProtectedClientDailyMealPlanScreen} options={backOnlyHeader('', PLAN_BAND)} />
+      <MoreStackNav.Screen name="FoodWeek" component={ProtectedFoodWeekScreen} options={backOnlyHeader('', PLAN_BAND)} />
+      <MoreStackNav.Screen name="Kitchen" component={ProtectedKitchenScreen} />
       <MoreStackNav.Screen name="ClientWorkoutViewer" component={ProtectedClientWorkoutViewerScreen} />
+      <MoreStackNav.Screen name="YourWeeks" component={ProtectedYourWeeksScreen} />
       <MoreStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
       {/* Concierge Phase 1 — scheduling client surfaces. The old
           ClientBookingRequest route (no entry point, superseded by the
@@ -770,7 +804,7 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
   return (
     <TutorialHost tabs={TUTORIAL_TABS} onNavigate={onTutorialNavigate}>
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route, navigation }) => ({
         headerShown: false,
         tabBarShowLabel: true,
         // B26: six labelled tabs on a 360 pt Android phone leave 60 pt each;
@@ -796,13 +830,17 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor:   colors.forest,
         tabBarInactiveTintColor: sc.textMuted,
-        tabBarStyle: {
-          backgroundColor: sc.bgPrimary,
-          borderTopWidth: 0.5,
-          borderTopColor: sc.border,
-          height: 64 + insets.bottom,
-        },
-      }}
+        tabBarStyle: [
+          {
+            backgroundColor: sc.bgPrimary,
+            borderTopWidth: 0.5,
+            borderTopColor: sc.border,
+            height: 64 + insets.bottom,
+          },
+          // FIX-974R1 (LS-974R1 B1): the workout summary is the whole screen (C2_summary_*), no bar under Send.
+          summaryHidesTabBar(route, navigation) && { display: 'none' },
+        ],
+      })}
       screenListeners={({ navigation, route }) => {
         if (featureFlags.clientTutorial) tabNavRef.current = navigation;
         return {
@@ -899,11 +937,15 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
         <Tab.Screen
           name="CommunityTab"
           component={CommunityNavigator}
-          options={{
+          options={({ route }) => ({
             tabBarAccessibilityLabel: 'Community',
             title: 'Community',
             tabBarIcon: ({ color }) => <CommunityTabBarIcon color={color} />,
-          }}
+            // FR-871R5 (m#879 Opus B2): the space chat is full screen (GOAL 05b); its composer sits at the bottom edge.
+            ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
+            // PUBLIC-SPACE-JOIN-M: so is a public space's preview, its Join bar pinned at the bottom edge (S1_F05).
+            ...(getFocusedRouteNameFromRoute(route) === 'PublicSpacePreview' ? { tabBarStyle: { display: 'none' as const } } : {}),
+          })}
         />
       )}
     </Tab.Navigator>

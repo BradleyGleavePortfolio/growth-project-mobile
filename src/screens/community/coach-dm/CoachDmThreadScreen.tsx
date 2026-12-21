@@ -13,6 +13,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { ComposerInput, MessageBubble, ThreadHeader } from '../../../components/community';
 import SafetyMenu from '../../../components/community/SafetyMenu';
+import { SafetyHold, useSafetyHolds } from '../../../components/community/SafetyHold';
 import { ForestStatusBar } from '../../../components/StatusBarBand';
 import { ConversationClosedLine, useClosedBy, useConversationClosed, useServerAnswered } from '../../../components/messaging/ConversationClosed';
 import { describeCommunityFailure } from '../../../api/communityErrors';
@@ -25,10 +26,12 @@ import {
   DmState, NO_NAME, OFF_LINE, OFF_SEND_LINE, OFF_TITLE, dayKey, dayLabel, dmOn, firstNameOf, initialsOf, isDmOff, rosterOf,
   useDmRoster, useStudioInk,
 } from './coachDm';
+import { useScreenAreaKeyboardOffset } from '../../../ui/layout/ScreenArea';
 
 const DM_MAX = 4000; // backend SendDmDto (body 1..4000), as the client's thread
 
 export default function CoachDmThreadScreen(): React.ReactElement {
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   const navigation = useNavigation<CoachCommunityNav>();
   const route = useRoute<CoachCommunityRoute<'CommunityDmThread'>>();
   const { semanticColors: c } = useTheme();
@@ -51,6 +54,7 @@ export default function CoachDmThreadScreen(): React.ReactElement {
   const reading = messages.isLoading || (!community.data && !community.isError);
   const failed = meFailed || (messages.isError && !open);
   const data = messages.data ?? [];
+  const holds = useSafetyHolds(); // REPORT-ANY-M: a hold on the client's message opens its ••• menu
 
   const onSend = (body: string, idempotencyKey: string) =>
     sendDm.mutateAsync({ body, idempotencyKey }).then(
@@ -99,12 +103,12 @@ export default function CoachDmThreadScreen(): React.ReactElement {
               ) : null}
               <View style={[styles.messageRow, mine ? styles.mineRow : null]}>
                 {/* Studio .bub max-width 74%: the box takes the bubble's width, so Report and Block sits at its edge. */}
-                <View style={styles.bubbleBox} testID={`coach-dm-bubble-box-${item.id}`}>
+                <SafetyHold hold={theirs ? holds.hold(item.id) : undefined} style={styles.bubbleBox} testID={`coach-dm-bubble-box-${item.id}`}>
                   <MessageBubble message={item} myUserId={coach?.id ?? ''} showTime studio testID={`coach-dm-message-${item.id}`} />
-                </View>
+                </SafetyHold>
                 {theirs ? (
                   // Studio's "Block Jordan": the first name; the bar above keeps the full roster name.
-                  <SafetyMenu targetType="message" targetId={item.id} authorUserId={item.sender_user_id} authorName={first}
+                  <SafetyMenu ref={holds.menu(item.id)} targetType="message" targetId={item.id} authorUserId={item.sender_user_id} authorName={first}
                     viewerUserId={coach?.id} viewerCoachId={coach?.coach_id} onBlocked={() => navigation.goBack()}
                     testID={`coach-dm-message-safety-${item.id}`} />
                 ) : null}
@@ -119,7 +123,7 @@ export default function CoachDmThreadScreen(): React.ReactElement {
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: fp.deep }]} edges={['top']} testID="coach-dm-thread">
       <ForestStatusBar />
-      <KeyboardAvoidingView style={[styles.flex, { backgroundColor: c.bgPrimary }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={[styles.flex, { backgroundColor: c.bgPrimary }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ThreadHeader tone="deep" studio title={name ?? NO_NAME} subtitle={name ? NO_NAME : undefined} initials={initialsOf(name)}
           onBack={() => navigation.goBack()} testID="coach-dm-thread-header" />
         {body}

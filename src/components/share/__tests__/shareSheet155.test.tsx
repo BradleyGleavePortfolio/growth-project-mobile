@@ -47,9 +47,10 @@ beforeEach(async () => {
   mockUser = { id: 'client-1', coach_id: 'coach-1' };
 });
 
-it('both flags are off in every EAS build profile through the real flag reader', () => {
+it('both flags are on in every store profile built from production and off in the others, through the real flag reader (ALL-ON-M)', () => {
   const eas = require('../../../../eas.json') as { build: Record<string, { extends?: string; env?: Record<string, string> }> };
   const envOf = (name?: string): Record<string, string> => (name ? { ...envOf(eas.build[name].extends), ...(eas.build[name].env ?? {}) } : {});
+  const store = (name?: string): boolean => name === 'production' || (!!name && store(eas.build[name].extends));
   const keys = ['EXPO_PUBLIC_FF_SHARE_SHEET_V2', 'EXPO_PUBLIC_FF_SHARE_SEND_V1'];
   const saved = { ...process.env };
   try {
@@ -57,7 +58,8 @@ it('both flags are off in every EAS build profile through the real flag reader',
       keys.forEach((k) => (envOf(name)[k] === undefined ? delete process.env[k] : (process.env[k] = envOf(name)[k])));
       jest.isolateModules(() => {
         const real = jest.requireActual('../../../config/featureFlags').featureFlags;
-        expect([name, real.shareSheetV2, real.shareSendV1]).toEqual([name, false, false]);
+        const on = store(name);
+        expect([on, real.shareSheetV2, real.shareSendV1]).toEqual([on, on, on]);
       });
     }
   } finally {

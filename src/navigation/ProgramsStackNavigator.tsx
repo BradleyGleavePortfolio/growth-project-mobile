@@ -18,15 +18,22 @@ import SupportInboxScreen from "../screens/support/SupportInboxScreen";
 import CoachMealTemplatesScreen from "../screens/coach/CoachMealTemplatesScreen";
 import DayPlanBuilderScreen from "../screens/coach/meals/DayPlanBuilderScreen";
 import MealPickerScreen from "../screens/coach/meals/MealPickerScreen";
+import MealOptionsPickerScreen from "../screens/coach/meals/MealOptionsPickerScreen";
+import MealRecipePickerScreen from "../screens/coach/meals/MealRecipePickerScreen";
 import MealPlanAssignScreen from "../screens/coach/meals/MealPlanAssignScreen";
 import { featureFlags } from "../config/featureFlags";
 import type { ProgramsStackParamList } from "../screens/coach/programs/types";
+import { mast } from "../screens/client/workouts/workoutStyleC";
+import { voiceFaces } from "../theme/tokens";
 
 const Stack = createNativeStackNavigator<ProgramsStackParamList>();
 
 export default function ProgramsStackNavigator() {
   return (
-    <Stack.Navigator>
+    // Item 8 (NP_A): the native header titles are Inter 600 17, like the page.
+    <Stack.Navigator
+      screenOptions={{ headerTitleStyle: { fontFamily: voiceFaces.semibold, fontSize: 17 } }}
+    >
       <Stack.Screen
         name="ProgramsLibrary"
         component={ProgramsLibraryScreen}
@@ -50,7 +57,14 @@ export default function ProgramsStackNavigator() {
       <Stack.Screen
         name="ProgramAssign"
         component={ProgramAssignScreen}
-        options={{ title: "Assign program" }}
+        // STYLE-LOGGING-M: the screen starts on K3 C_assign's forest masthead, so its bar takes the masthead's
+        // ground and ink with no rule (LO-927 B1). Title and back label as before.
+        options={{
+          title: "Assign program",
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: mast.ground },
+          headerTintColor: mast.ink,
+        }}
       />
       <Stack.Screen
         name="ProgramPackages"
@@ -77,6 +91,8 @@ export default function ProgramsStackNavigator() {
           <Stack.Screen name="MealEditor" component={CoachMealTemplatesScreen} />
           <Stack.Screen name="DayPlanBuilder" component={DayPlanBuilderScreen} />
           <Stack.Screen name="MealPicker" component={MealPickerScreen} />
+          <Stack.Screen name="MealOptionsPicker" component={MealOptionsPickerScreen} />
+          <Stack.Screen name="MealRecipePicker" component={MealRecipePickerScreen} />
           <Stack.Screen name="MealPlanAssign" component={MealPlanAssignScreen} />
         </Stack.Group>
       )}
