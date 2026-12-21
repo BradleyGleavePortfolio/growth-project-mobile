@@ -406,12 +406,18 @@ export default function MoneyScreen({
     );
   }
 
-  const lastLoaded = summary.loadedAt
-    ? new Date(summary.loadedAt).toLocaleTimeString(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : null;
+  const loadedTime = (at: number | null) =>
+    at
+      ? new Date(at).toLocaleTimeString(undefined, {
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : null;
+  const lastLoaded = loadedTime(summary.loadedAt);
+  // LO C3 = LS C1 (m#1088 round 4): payouts kept from an earlier read that
+  // could not be refreshed say when, as the summary and Business do.
+  const payoutsLoaded =
+    payouts.error && payouts.data ? loadedTime(payouts.loadedAt) : null;
 
   // C-332-4 / C-641-4 / OR-114-4: the selected period, in the selected
   // currency, as the server's tax CSV, handed to the share sheet as a real
@@ -687,6 +693,11 @@ export default function MoneyScreen({
           Payouts
         </Text>
         <View style={styles.card} testID="money-payouts">
+          {payoutsLoaded ? (
+            <Text style={styles.bNote} testID="money-payouts-stale">
+              {`These are the numbers from ${payoutsLoaded}. They could not be refreshed.`}
+            </Text>
+          ) : null}
           {payouts.error && !payouts.data ? (
             <SetupNotice
               error={payouts.error}
