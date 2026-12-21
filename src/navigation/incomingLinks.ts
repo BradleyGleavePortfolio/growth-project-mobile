@@ -135,5 +135,22 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
   }
   if (plain === 'coach/brief/today' && featureFlags.coachBrief) return nested('SettingsStack', 'CoachBrief');
   if (plain === 'coach/alerts') return { root: 'CommandCenter', params: { tab: 'action-queue' } };
+  // PAYOUT-ALERT-LINK-M (b#1304 LO C2): the server's coach money alert links open the Money screen each belongs to.
+  if (plain === 'coach/billing/transfers' || plain === 'coach/money') return coachMoneyTarget('CoachMoney');
+  if (plain === 'coach/billing/refunds') return coachMoneyTarget('CoachMoneyCharges', { filter: 'refunded' });
+  if (plain === 'coach/billing/disputes') return coachMoneyTarget('CoachMoneyCharges', { filter: 'disputed' });
+  // The charge page's id is the purchase id (GET /v1/coach/money/charges/:id; another coach's is a 404).
+  if (id === 'purchases' && segments.length === 3 && UUID.test(segments[2])) {
+    return coachMoneyTarget('CoachMoneyCharge', { chargeId: segments[2] });
+  }
   return null;
+}
+
+/**
+ * PAYOUT-ALERT-LINK-M: a coach Money screen. With the six tabs it is in the Money tab, whose root is Money (a tap
+ * returns to the open one; a screen over it keeps Money beneath); off, in the Settings stack over its root.
+ */
+function coachMoneyTarget(screen: string, params?: Record<string, string>): AppLinkTarget {
+  if (!featureFlags.coachTabsV2) return nested('SettingsStack', screen, params);
+  return screen === 'CoachMoney' ? { root: 'MoneyStack', screen, pop: true } : nested('MoneyStack', screen, params);
 }
