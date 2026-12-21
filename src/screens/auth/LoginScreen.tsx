@@ -14,7 +14,6 @@ import {
   Pressable,
   // TouchableOpacity retained for auth buttons — safe pattern
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Radius, Shadow } from '../../theme';
 import { layout, lightTokens, radius, typography as Typography, type SemanticTokens } from '../../theme/tokens';
@@ -58,7 +57,7 @@ import { setUserCache } from '../../lib/userCache';
 import { openPrivacyPolicyPage, openTermsOfService } from '../../lib/legalLinks';
 import { purgePersistedQueryCacheForAllUsers } from '../../services/queryClient';
 import { getLastKnownSignupPolicy, loadSignupPolicy } from '../../lib/signupPolicy';
-import { profileOnboardingCompleted } from '../../lib/profileOnboarding';
+import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import {
   clearSignupRoleNotice,
   setSignupRoleNotice,
@@ -342,10 +341,9 @@ export default function LoginScreen({ navigation, route }: Props) {
       // removed before the first persistence pass writes new data for this user.
       await purgePersistedQueryCacheForAllUsers();
 
-      // Restore onboarding status from backend profile — prevents re-onboarding on re-login
-      if (profileOnboardingCompleted(user.profile)) {
-        await AsyncStorage.setItem('onboarding_complete', 'true');
-      }
+      // Restore setup done (the profile, this phone's mark or one GET /auth/me) so a returning client is not
+      // asked again (PROFILE-CACHE-M, lib/profileOnboarding).
+      await restoreOnboardingDoneAtSignIn(user);
 
       // Psych Report #4: Analytics — identify + signed_in event
       identify(user.id, { role: user.role });
@@ -431,6 +429,8 @@ export default function LoginScreen({ navigation, route }: Props) {
           // this user's first persistence pass, matching the email sign-in path.
           if (result.user) await setUserCache(result.user);
           await purgePersistedQueryCacheForAllUsers();
+          // PROFILE-CACHE-M: the Google answer may carry no profile; restore setup done as the email path does.
+          await restoreOnboardingDoneAtSignIn(result.user);
           // Psych Report #4: Analytics
           if (result.user?.id) identify(result.user.id, { role: result.user.role });
           track(AnalyticsEvents.LOGIN_COMPLETED, { method: 'google' });
@@ -542,6 +542,8 @@ export default function LoginScreen({ navigation, route }: Props) {
           // this user's first persistence pass, matching the email sign-in path.
           if (result.user) await setUserCache(result.user);
           await purgePersistedQueryCacheForAllUsers();
+          // PROFILE-CACHE-M: the Apple answer may carry no profile; restore setup done as the email path does.
+          await restoreOnboardingDoneAtSignIn(result.user);
           if (result.user?.id) identify(result.user.id, { role: result.user.role });
           track(AnalyticsEvents.LOGIN_COMPLETED, { method: 'apple' });
           await enterAppOrFinishRoleSelection(result.user);

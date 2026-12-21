@@ -88,7 +88,7 @@ it('groups every existing row into seven ordered sections without disclosure tap
   // Part-1 row inventory, regrouped only. Existing action tests below prove effects.
   const groups = [
     ['account', 'Account', ['Name', 'Email', 'Change password', 'Appearance',
-      'Light', 'System', 'Haptics enabled', 'Biometric unlock', 'Redo profile setup',
+      'Light', 'System', 'Haptics enabled', 'Biometric unlock',
       'Delete account', 'Sign out']],
     ['training-food', 'Training and food', ['Meals per day', 'Water goal (fl oz)']],
     // CF-SETTINGS-128: each switch names what it controls; Meal Reminders is gone
@@ -224,20 +224,18 @@ it('keeps password inputs, close, validation, save and confirmed reset/sign-out 
   await fireEvent.changeText(view.getByLabelText('Confirm new password'), 'Test-passw0rd');
   await fireEvent.press(view.getByLabelText('Update password'));
   expect(updateSupabasePassword).toHaveBeenCalledWith('Test-passw0rd');
-  for (const [label, confirm] of [['Redo profile setup', 'Redo setup'], ['Sign out', 'Sign out']]) {
+  for (const [label, confirm] of [['Sign out', 'Sign out']]) {
     await fireEvent.press(view.getByText(label));
     await waitFor(() => expect(alert.mock.calls.at(-1)?.[2]?.some((button) => button.text === confirm)).toBe(true));
     const buttons = alert.mock.calls[alert.mock.calls.length - 1][2]!;
     expect(buttons.find((button) => button.text === 'Cancel')?.style).toBe('cancel');
     await buttons.find((button) => button.text === confirm)!.onPress!();
   }
-  expect(profileApi.update).toHaveBeenLastCalledWith({ onboardingCompleted: false });
+  // PROFILE-CACHE-M: "Redo profile setup" is gone from client Settings; nothing here marks setup undone.
+  expect(view.queryByText('Redo profile setup')).toBeNull();
+  expect(profileApi.update).not.toHaveBeenCalledWith({ onboardingCompleted: false });
   expect(signOut).toHaveBeenCalled();
-  expect(alert).toHaveBeenCalledWith('Redo profile setup',
-    'Answer the setup questions again. Your logs and coach plans are kept.',
-    expect.any(Array));
-  // B1 (LN-OPUS-B-130): targets a coach set do not change, so the confirm promises nothing about targets.
-  expect(alert).not.toHaveBeenCalledWith('Redo profile setup', expect.stringMatching(/target/i), expect.any(Array));
+  expect(alert).not.toHaveBeenCalledWith('Redo profile setup', expect.anything(), expect.anything());
   alert.mockRestore();
 });
 
