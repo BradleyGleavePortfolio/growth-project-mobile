@@ -118,7 +118,8 @@ describe('t1 three options', () => {
       'join-package-option-pkg-a', 'join-package-option-pkg-b', 'join-package-option-pkg-c',
     ]);
     for (const p of [A, B, C]) {
-      expect(ui.getByTestId(`join-package-option-${p.id}`)).toHaveTextContent(`${p.name}${price(p)}`);
+      // Its own name, then its own price (the picked row also holds the terms, F5).
+      expect(ui.getByTestId(`join-package-option-${p.id}`)).toHaveTextContent(`${p.name}${price(p)}`, { exact: false });
     }
     expect(row(ui, 'pkg-a').props.accessibilityState).toMatchObject({ selected: true });
     expect(row(ui, 'pkg-b').props.accessibilityState).toMatchObject({ selected: false });
