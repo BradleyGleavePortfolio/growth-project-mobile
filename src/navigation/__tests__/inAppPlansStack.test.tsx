@@ -291,7 +291,7 @@ async function expectPlansOverYouHomeThenGone(ref: Ref) {
 
 const STUDENT = {
   id: 'client-S',
-  email: 's@example.com',
+  email: 's@example.invalid',
   role: 'student',
   name: 'Sam',
   coach_id: 'coach-1',
