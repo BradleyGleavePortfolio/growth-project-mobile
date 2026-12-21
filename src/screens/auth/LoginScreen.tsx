@@ -1087,7 +1087,7 @@ const makeStyles = (colors: SemanticTokens) =>
   roleEyebrow: { ...Typography.eyebrow, color: colors.textMuted, marginBottom: Spacing.sm },
   roleTitle: { marginBottom: Spacing.sm },
   roleNote: { ...Typography.bodySmall, color: colors.textMuted, marginTop: Spacing.md },
-  // FIX-1084-1: CreateAccount's coachTermsPlace, under the tiles at the note's distance.
-  roleCoachTerms: { marginTop: Spacing.md, marginBottom: Spacing.lg },
+  // FIX-1084-1: CreateAccount's coachTermsPlace; the box's own top margin puts it at the note's distance under the tiles.
+  roleCoachTerms: { marginBottom: Spacing.lg },
 
   });
