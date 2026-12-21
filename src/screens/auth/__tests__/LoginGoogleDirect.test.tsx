@@ -183,6 +183,8 @@ describe.each(LAYOUTS)("GOOGLE-SIGNIN-DIRECT-M on Login (%s)", (layout) => {
       user: { id: "n1", role: "coach" },
     });
     await fireEvent.press(view.getByTestId("role-choice-coach"));
+    // PERM-W4 (FIX-1084-1): a coach ticks the required box first, as on Create account.
+    await fireEvent.press(view.getByTestId("login-google-coach-terms"));
     await fireEvent.press(view.getByTestId("role-choice-continue"));
     await waitFor(() =>
       expect(mockCompleteGoogleSignup).toHaveBeenCalledWith("coach"),
@@ -229,6 +231,8 @@ describe.each(LAYOUTS)("GOOGLE-SIGNIN-DIRECT-M on Login (%s)", (layout) => {
       error_code: "coach_signup_unavailable",
     });
     await fireEvent.press(await view.findByTestId("role-choice-coach"));
+    // PERM-W4 (FIX-1084-1): a coach ticks the required box first, as on Create account.
+    await fireEvent.press(view.getByTestId("login-google-coach-terms"));
     await fireEvent.press(view.getByTestId("role-choice-continue"));
     await waitFor(() =>
       expect(mockCompleteGoogleSignup).toHaveBeenCalledWith("coach"),
@@ -368,6 +372,7 @@ describe("class: every Login tap that can make a Google account", () => {
       );
     if (tap === "complete") {
       await fireEvent.press(await view.findByTestId("role-choice-coach"));
+      await fireEvent.press(view.getByTestId("login-google-coach-terms"));
       await fireEvent.press(view.getByTestId("role-choice-continue"));
       await waitFor(() =>
         expect(mockCompleteGoogleSignup).toHaveBeenCalledTimes(1),

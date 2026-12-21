@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
+  AccessibilityInfo,
   View,
   Text,
   TextInput,
@@ -42,6 +43,9 @@ import {
   type GoogleAuthResult,
 } from '../../utils/googleAuth';
 import RoleChoice from '../../components/auth/RoleChoice';
+import { Checkbox } from '../consultation/components';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { COACH_SIGNUP_AGREEMENT_LABEL } from './CreateAccountScreen';
 import {
   COACH_SIGNUP_UNAVAILABLE,
   COACH_SIGNUP_UNAVAILABLE_MESSAGE,
@@ -174,6 +178,22 @@ export default function LoginScreen({ navigation, route }: Props) {
   );
   const [googleRoleStep, setGoogleRoleStep] = useState(false);
   const [googleRole, setGoogleRole] = useState<IntendedRole | null>(null);
+  // FIX-1084-1 (LO and LS B1): the coach's required PERM-W4 box, as on Create account. It is unticked when the role
+  // step opens and kept across picks (CreateAccount keeps it across its role changes); a coach is made only once it
+  // is ticked, and a press on the waiting Continue brings the box into view and moves screen-reader focus to it.
+  const [googleCoachTermsAgreed, setGoogleCoachTermsAgreed] = useState(false);
+  const googleCoachTermsMissing = googleRole === 'coach' && !googleCoachTermsAgreed;
+  const googleRoleScrollRef = useRef<ScrollView>(null);
+  const googleCoachTermsRef = useRef<View>(null);
+  const googleCoachTermsY = useRef(0);
+  const reduceMotion = useReducedMotion();
+  const showGoogleCoachTerms = useCallback(() => {
+    googleRoleScrollRef.current?.scrollTo({ y: Math.max(0, googleCoachTermsY.current - Spacing.lg), animated: !reduceMotion });
+    // RNWeb has no native focus event; the web preview shows the scroll only.
+    if (typeof AccessibilityInfo.sendAccessibilityEvent === 'function' && googleCoachTermsRef.current) {
+      AccessibilityInfo.sendAccessibilityEvent(googleCoachTermsRef.current, 'focus');
+    }
+  }, [reduceMotion]);
   const googleRoleStepOpen = useRef(false);
   useEffect(() => () => {
     if (googleRoleStepOpen.current) void cancelGoogleSignup();
@@ -350,6 +370,8 @@ export default function LoginScreen({ navigation, route }: Props) {
   // check. Without the check (an old server, an unknown policy) the card and
   // the no-argument call stay as they were.
   const handleGoogleLogin = async (confirmed = false, pickedRole?: IntendedRole) => {
+    // PERM-W4: as CreateAccount's handleGoogleSignup, no coach is made while the box is unticked.
+    if (pickedRole === 'coach' && !googleCoachTermsAgreed) return;
     const checkAccount = !confirmed && accountCheck && roleChoiceEnabled === true;
     if (!checkAccount && mustConfirmExistingAccount(confirmed)) {
       setError('');
@@ -373,6 +395,7 @@ export default function LoginScreen({ navigation, route }: Props) {
         // No account yet: the role step first; nothing is made before Continue.
         googleRoleStepOpen.current = true;
         setGoogleRole(null);
+        setGoogleCoachTermsAgreed(false);
         setGoogleRoleStep(true);
         return;
       }
@@ -580,7 +603,10 @@ export default function LoginScreen({ navigation, route }: Props) {
     const v2 = authStyleB();
     return (
       <Screen
+        // Own key, as CreateAccount's register step: a scroll area reused from Login never hands its node to scrollRef.
+        key="google-role"
         testID="login-google-role"
+        scrollRef={googleRoleScrollRef}
         header={
           v2 ? (
             <RoundBack onBack={leaveGoogleRoleStep} testID="role-choice-back" />
@@ -592,7 +618,8 @@ export default function LoginScreen({ navigation, route }: Props) {
           <PrimaryButton
             label="Continue"
             onPress={() => (googleRole ? handleGoogleLogin(true, googleRole) : undefined)}
-            disabled={!googleRole}
+            disabled={!googleRole || googleCoachTermsMissing}
+            onDisabledPress={googleCoachTermsMissing ? showGoogleCoachTerms : undefined}
             loading={googleLoading}
             testID="role-choice-continue"
           />
@@ -607,6 +634,23 @@ export default function LoginScreen({ navigation, route }: Props) {
           <Text style={styles.roleNote} testID="role-choice-coachless-note">
             No coach code yet? You can add one after you sign up.
           </Text>
+        ) : null}
+        {/* PERM-W4 box (owner #184-E5 op 1), CreateAccount's Checkbox and words. */}
+        {googleRole === 'coach' ? (
+          <View
+            style={styles.roleCoachTerms}
+            onLayout={(e) => { googleCoachTermsY.current = e.nativeEvent.layout.y; }}
+            testID="login-google-coach-terms-place"
+          >
+            <Checkbox
+              variant="tan"
+              checked={googleCoachTermsAgreed}
+              onToggle={() => setGoogleCoachTermsAgreed((v) => !v)}
+              label={COACH_SIGNUP_AGREEMENT_LABEL}
+              boxRef={googleCoachTermsRef}
+              testID="login-google-coach-terms"
+            />
+          </View>
         ) : null}
       </Screen>
     );
@@ -1043,5 +1087,7 @@ const makeStyles = (colors: SemanticTokens) =>
   roleEyebrow: { ...Typography.eyebrow, color: colors.textMuted, marginBottom: Spacing.sm },
   roleTitle: { marginBottom: Spacing.sm },
   roleNote: { ...Typography.bodySmall, color: colors.textMuted, marginTop: Spacing.md },
+  // FIX-1084-1: CreateAccount's coachTermsPlace, under the tiles at the note's distance.
+  roleCoachTerms: { marginTop: Spacing.md, marginBottom: Spacing.lg },
 
   });
