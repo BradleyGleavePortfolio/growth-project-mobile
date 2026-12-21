@@ -1,0 +1,4 @@
+src/screens/auth/__tests__
+src/utils/__tests__
+src/services/__tests__
+src/lib/__tests__
