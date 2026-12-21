@@ -407,7 +407,7 @@ export function useSaveCheckIn() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Coach surfaces (ProgramTemplatesScreen)
+// Coach surfaces
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function useCoachClients() {
@@ -422,16 +422,5 @@ export function useClientGuidelines(clientId: string | null | undefined) {
     queryKey: ['coach', 'guidelines', clientId],
     queryFn: async () => (await coachApi.getGuidelines(clientId!)).data,
     enabled: !!clientId,
-  });
-}
-
-export function usePostClientGuidelines() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (args: { clientId: string; guidelines: string }) =>
-      coachApi.postGuidelines(args.clientId, args.guidelines).then((r) => r.data),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ['coach', 'guidelines', vars.clientId] });
-    },
   });
 }

@@ -1,5 +1,5 @@
 // COACH-INSETS-B-134 (agent 134; B13 B28 B39 B16 B29): the coach team,
-// codes, invites and templates screens take their top from the shared Screen
+// codes and invites screens take their top from the shared Screen
 // (react-native-safe-area-context insets + 12 pt), never a fixed 56/60 or
 // SafeAreaView from 'react-native', and their corners from the rounded radius
 // tokens (owner 17:07 "nice rounded corners, luxurious, not rectangles").
@@ -62,7 +62,7 @@ describe.each(DEVICES)('inset top on $name', (device) => {
 const DIR = path.resolve(__dirname, '..');
 const FILES = [
   'TeamManagementScreen', 'InviteCodesScreen', 'CoachInvitesScreen',
-  'InviteCodeRedeemersScreen', 'ProgramTemplatesScreen',
+  'InviteCodeRedeemersScreen',
 ].map((n) => path.join(DIR, `${n}.tsx`));
 const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 const read = (f: string) => strip(fs.readFileSync(f, 'utf8'));
