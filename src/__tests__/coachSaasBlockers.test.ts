@@ -10,8 +10,8 @@
  *      grow and shrink the team without leaving the app.
  *   3. The previously-disconnected coach screens are reachable through the
  *      Coach Tools section in SettingsScreen.
- *   4. Program templates are honestly described as "guideline templates"
- *      and don't promise workout / meal-plan side-effects they don't ship.
+ *   4. (Retired by WORKOUT-OLD-DELETE-M: the guideline templates screen was
+ *      deleted, so its honest-framing section left with it.)
  *   5. Invite codes screen exposes a bulk-invite link and a redeemer
  *      drilldown to close the first-client loop.
  *   6. TeamManagementScreen now has an Invite button (the audit called out
@@ -203,19 +203,6 @@ describe('Coach Tools section wires the previously-disconnected routes', () => {
     const src = readSrc('screens/coach/InviteCodesScreen.tsx');
     expect(src).toContain("navigate('BulkInvite')");
     expect(src).toContain("'InviteCodeRedeemers'");
-  });
-});
-
-// ── 5) Program templates copy is honest ────────────────────────────────────
-describe('Program templates honest framing', () => {
-  const src = readSrc('screens/coach/ProgramTemplatesScreen.tsx');
-
-  it('does not claim to "Apply to Client" (which falsely implies a workout/meal plan)', () => {
-    expect(src).not.toContain('Apply to Client');
-  });
-
-  it('does describe the action as posting guidelines', () => {
-    expect(src.toLowerCase()).toMatch(/post.*guidelines/);
   });
 });
 

@@ -105,7 +105,7 @@ Roman is an older Black man in his 60s in a black three-piece butler suit, white
 | --- | --- |
 | `CalorieRing.tsx`, `MacroBar.tsx` | Hand-rolled charts with no third-party chart lib. |
 | `WaterTracker.tsx` | Theme-coloured hairline progress and three quick-add actions. The unchanged 100 oz reference is labelled “Starter goal”; changed Settings goals and explicit targets retain their values. Metric (`kg`) settings show approximate ml totals, the equivalent glass size, and 250/350/500 ml buttons. Imperial 8/12/16 oz buttons and the ounce callback contract stay unchanged; metric callbacks convert back to ounces so the store writes the selected ml. Optional saved `entries` show their exact ml or approximate ounce amount and a 44 pt `onRemove(entry)` control. `removingId` labels only that entry as removing and disables water actions until it settles; the screen owns confirmation and API errors. Covered by `__tests__/WaterTracker.goal.test.tsx` and the Food log day-loading integration test. |
-| `MealCard.tsx`, `FoodImage.tsx`, `ExerciseLogModal.tsx` | Per-domain primitives. |
+| `MealCard.tsx`, `FoodImage.tsx` | Per-domain primitives. |
 | `DaySelector.tsx` | Food log headline: the selected day in serif h1 ("Today" plus the forest dot), previous and next as two quiet chevrons on the right; the day itself jumps back to today. |
 | `progress/PeriodTabs.tsx`, `progress/WeightTrendChart.tsx`, `progress/TodayFood.tsx`, `progress/WeighInRows.tsx`, `progress/BodyNumbers.tsx`, `progress/progressFormat.ts` | More > Progress, "The full picture" (REDO-PROGRESS-133): the Body block's four serif numbers (Weight, Start, Goal, Change with a true minus) between vertical hairlines, "—" while the first read runs or after it fails; `formatChange` / `formatSince` ("Since 12 February", the year only when it is not this year); underlined 7D / 30D / 90D / All text tabs; the static ink weight line with dashed guides and tabular labels; today's food as four hairline `QuietRow`s against real targets only ("—" until the read lands, one failed-read line, no invented 2,000 kcal); recent weigh-ins as hairline rows with the weight in serif tabular figures and a muted "lb". |
 | `purchase/PlanActiveMoment.tsx` | C5 slice 2, Style C (`clientBillingV2` on; rendered by `PurchaseFeedback` on success, inline, never a full-screen overlay): the coach's initial in a camel ring drawn once in 300 ms (`CoachMark`; static under Reduce Motion), the existing success title and sentence, a receipt card with Paid (server `first_charge_cents`; none in a trial or when unknown) and Next charge (the purchase's period end), See what unlocks (More stack, `deliverables` on, purchase found) and Done. One `HapticService.success()`. Tests: `purchase/__tests__/PlanActiveMoment.test.tsx`. |
@@ -211,7 +211,7 @@ Tests for the log primitives live alongside the screen-level helpers (`utils/__t
 | --- | --- |
 | `CalorieRing.tsx`, `MacroBar.tsx` | Hand-rolled charts with no third-party chart lib. |
 | `WaterTracker.tsx` | See the WaterTracker contract above: starter-reference label, unit-aware totals/progress and three working quick-add actions, with the existing ounce callback preserved. |
-| `MealCard.tsx`, `FoodImage.tsx`, `ExerciseLogModal.tsx` | Per-domain primitives. |
+| `MealCard.tsx`, `FoodImage.tsx` | Per-domain primitives. |
 | `DaySelector.tsx` | Horizontal day picker with `getTodayString` ergonomics. |
 
 ## Data flow
