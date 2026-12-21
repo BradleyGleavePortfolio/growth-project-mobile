@@ -35,4 +35,12 @@ describe('aiWorkoutDraftDays', () => {
     const model = draftModel({ title: 'Workout draft', summary: 'Upper body', weeks });
     expect(model).toEqual({ view: { title: 'Workout draft', summary: 'Upper body', weeks }, days: null, pending: null });
   });
+
+  it('H2b an empty days list beside a weeks list still shows the weeks', () => {
+    const weeks = [{ week: 1, notes: 'Easy', days: [{ day: 1, focus: 'Upper', exercises: [{ name: 'Bench press', sets: 3, reps: '8' }] }] }];
+    const model = draftModel({ summary: 'Upper body', days: [], weeks });
+    expect(model.view.weeks).toEqual(weeks);
+    expect(model.days).toBeNull();
+    expect(model.pending).toBeNull();
+  });
 });
