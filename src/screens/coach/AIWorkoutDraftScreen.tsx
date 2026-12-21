@@ -6,8 +6,11 @@
  *   1. GET /coach/ai/drafts/:draftId on mount
  *   2. Render the WorkoutPayload as an editable structure
  *      (weeks → days → exercises). Inline edits update local state.
- *   3. "Save edits" → POST /coach/ai/drafts/:draftId/edit { patch }
- *   4. "Approve" → POST /coach/ai/drafts/:draftId/approve → truthful
+ *   3. "Save edits" → POST /coach/ai/drafts/:draftId/edit { patch }, the
+ *      edits written into the server's own days (aiWorkoutDraftDays), which
+ *      approve reads; the boxes then show what was stored.
+ *   4. "Approve" → (edits today's app saved that approve never read go
+ *      first) POST /coach/ai/drafts/:draftId/approve → truthful
  *      saved/assigned alert (aiWorkoutApproveCopy) →
  *      navigate back to ClientDetail (workouts tab).
  *   5. "Reject" → reason modal → POST /coach/ai/drafts/:draftId/reject.
@@ -15,7 +18,7 @@
  * Doctrine-clean: theme tokens, no emoji, no hex literals.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -46,6 +49,7 @@ import type {
 } from '../../types/coachAi';
 import { errorMessage } from '../../types/common';
 import { aiWorkoutApproveCopy } from '../../utils/coach/aiWorkoutApproveCopy';
+import { draftModel, draftPatch, type DraftPatch, type ServerDay } from '../../utils/coach/aiWorkoutDraftDays';
 import { fireAiHaptic } from '../../components/coach/ai-builder/useAiBuilder';
 
 type Nav = NativeStackNavigationProp<ClientsStackParamList, 'AIWorkoutDraft'>;
@@ -53,53 +57,6 @@ type R = RouteProp<ClientsStackParamList, 'AIWorkoutDraft'>;
 
 function emptyPayload(): WorkoutPayload {
   return { title: null, summary: null, weeks: [] };
-}
-
-/**
- * H1 fix: the backend WorkoutProgramPayload uses a flat `days[]` where each
- * entry carries `{ week, day, name, type, exercises }`. The mobile
- * WorkoutPayload type wraps them as `weeks[{ week, days[] }]`. This adapter
- * converts the backend shape so the draft screen can render all days across
- * all weeks without requiring a backend schema change.
- *
- * If the payload already has `weeks[]` (future-proof), it is returned as-is.
- */
-function adaptPayload(raw: WorkoutPayload | Record<string, unknown>): WorkoutPayload {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const r = raw as any;
-  // Already the right shape.
-  if (Array.isArray(r?.weeks) && r.weeks.length > 0) return raw as WorkoutPayload;
-  // Backend flat days[] shape.
-  if (Array.isArray(r?.days) && r.days.length > 0) {
-    const weekMap = new Map<number, { week: number; notes?: string | null; days: AiWorkoutDay[] }>();
-    for (const d of r.days) {
-      const wNum: number = typeof d.week === 'number' ? d.week : 1;
-      if (!weekMap.has(wNum)) weekMap.set(wNum, { week: wNum, days: [] });
-      weekMap.get(wNum)!.days.push({
-        day: typeof d.day === 'number' ? d.day : 1,
-        focus: typeof d.name === 'string' ? d.name : null,
-        exercises: Array.isArray(d.exercises)
-          ? d.exercises.map((e: Record<string, unknown>) => ({
-              name: typeof e.name === 'string' ? e.name : String(e.exercise_external_id ?? ''),
-              sets: typeof e.sets === 'number' ? e.sets : null,
-              reps: typeof e.reps_or_duration_seconds === 'number'
-                ? String(e.reps_or_duration_seconds)
-                : null,
-              rir: null,
-              rpe: null,
-              notes: typeof e.notes === 'string' ? e.notes : null,
-            }))
-          : [],
-      });
-    }
-    const weeks = Array.from(weekMap.values()).sort((a, b) => a.week - b.week);
-    return {
-      title: typeof r.summary === 'string' ? r.summary.slice(0, 60) : null,
-      summary: typeof r.summary === 'string' ? r.summary : null,
-      weeks,
-    };
-  }
-  return raw as WorkoutPayload;
 }
 
 export default function AIWorkoutDraftScreen() {
@@ -119,6 +76,21 @@ export default function AIWorkoutDraftScreen() {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
+  // AI-DRAFT-EDITS-M: the stored draft and its server days (what approve
+  // reads), and the edits today's app saved that approve has never read.
+  // Refs, not state: "Save and approve" runs from the render that opened the
+  // alert, and must see the save's result at once (E2b).
+  const storedRef = useRef<unknown>(null);
+  const daysRef = useRef<ServerDay[] | null>(null);
+  const pendingRef = useRef<DraftPatch | null>(null);
+
+  const showStored = useCallback((stored: unknown) => {
+    const model = draftModel(stored);
+    storedRef.current = stored;
+    daysRef.current = model.days;
+    pendingRef.current = model.pending;
+    setPayload(model.view);
+  }, []);
 
   usePreventRemove(dirty, ({ data }) => {
     Alert.alert('Discard edits?', 'Changes that have not been saved will be removed.', [
@@ -133,16 +105,16 @@ export default function AIWorkoutDraftScreen() {
     try {
       const res = await coachAiApi.getDraft<WorkoutPayload>(draftId);
       setDraft(res.data);
-      // H1 fix: adapt the backend flat-days[] shape to the mobile weeks[]
-      // shape so all days across all weeks are visible in the draft screen.
-      setPayload(adaptPayload(res.data.generatedPayload || emptyPayload()));
+      // H1 fix: the backend's flat days[] shown as weeks[] so all days across
+      // all weeks are visible; edits are written back into those days.
+      showStored(res.data.generatedPayload || emptyPayload());
       setDirty(false);
     } catch (err) {
       setLoadError(errorMessage(err, 'Could not load draft.'));
     } finally {
       setLoading(false);
     }
-  }, [draftId]);
+  }, [draftId, showStored]);
 
   useEffect(() => {
     load();
@@ -210,7 +182,18 @@ export default function AIWorkoutDraftScreen() {
     if (!draft) return false;
     setSaving(true);
     try {
-      await coachAiApi.editDraft<WorkoutPayload>(draftId, payload);
+      // The server's own days with the edits in them (approve reads days); a
+      // draft without days is saved as weeks, as before.
+      const days = daysRef.current;
+      const patch = days ? draftPatch(payload, days, storedRef.current) : payload;
+      // The edit route merges any top-level keys (EditDraftDto: a free-shape
+      // patch); WorkoutPayload names only the screen's own view of the draft.
+      const res = await coachAiApi.editDraft<WorkoutPayload>(draftId, patch as unknown as Partial<WorkoutPayload>);
+      // The boxes show what is stored now (the server's answer, else this
+      // patch on the stored draft). The patch replaced any list today's app
+      // left in `weeks`, so nothing is left pending for approve.
+      const stored = res?.data?.generatedPayload;
+      showStored(stored && typeof stored === 'object' ? stored : { ...(storedRef.current as object), ...patch });
       setDirty(false);
       Alert.alert('Saved', 'Edits saved to the draft.');
       return true;
@@ -255,6 +238,15 @@ export default function AIWorkoutDraftScreen() {
     if (!draft) return;
     setApproving(true);
     try {
+      // Edits today's app saved where approve never reads them go first; if
+      // they cannot be sent, nothing is approved and the coach is told.
+      const pending = pendingRef.current;
+      if (pending) {
+        await coachAiApi.editDraft<WorkoutPayload>(draftId, pending as unknown as Partial<WorkoutPayload>);
+        pendingRef.current = null;
+        storedRef.current = { ...(storedRef.current as object), ...pending };
+        daysRef.current = pending.days;
+      }
       const res = await coachAiApi.approveDraft(draftId);
       setDirty(false);
       const copy = aiWorkoutApproveCopy(clientName, res?.data);
