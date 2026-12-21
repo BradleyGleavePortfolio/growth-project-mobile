@@ -109,12 +109,21 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
       logger.warn('JoinPackage', 'entitlement refresh failed', err),
     );
   }, [refreshEntitlement]);
+  // CODE-PACKAGES-FOLLOWUP (LS C2): with rows, a package the coach removed (PACKAGE_NOT_FOUND) or
+  // whose terms moved re-reads the join as the resume path does; the pick stays while it is listed.
+  const reloadJoin = () => {
+    const of = given;
+    void rereadJoin({ ...join, package: pkg }).then((fresh) => {
+      if (fresh) setReread((r) => (r && r.of !== of ? r : { of, join: fresh }));
+    });
+  };
   const purchase = usePackagePurchase({
     surface: 'sheet',
     joinCode: join.code,
     appearance,
     colorScheme,
     onEntitled: refresh,
+    onReloadNeeded: choices.length >= 2 ? reloadJoin : undefined,
   });
 
   const leave = useCallback(() => {
@@ -137,15 +146,24 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
     phase === 'confirm_slow' ||
     phase === 'confirmed_pending' ||
     purchase.state.priceChange !== null;
-  // No switch mid-payment, after it, or while the resume re-read is in flight.
+  // No switch mid-payment, after it, while the resume re-read is in flight, or while an unclear card
+  // result waits for "Check again" (CODE-PACKAGES-FOLLOWUP, LO C1): never a second package by mistake.
   const locked =
-    purchase.busy || rereading || phase === 'success' || phase === 'confirm_slow' || phase === 'confirmed_pending';
+    purchase.busy ||
+    rereading ||
+    !!purchase.state.notice?.checkAgain ||
+    phase === 'success' ||
+    phase === 'confirm_slow' ||
+    phase === 'confirmed_pending';
   const choose = (id: string) => {
     if (locked || id === pickedId) return;
     setPick({ of: join, id });
     purchase.clearNotice();
     keepJoinPick(join, id);
   };
+
+  // With rows the terms sit inside the picked row (PackageSelectionSheet's place; LO C2); else where they were.
+  const terms = sellable && !hidePay ? <PlanTermsBlock pkg={sellable} /> : null;
 
   // LS-914R2 B2: the success actions take the pinned footer (C5).
   const successShown = styleCSuccess(purchase);
@@ -208,12 +226,13 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
                   >
                     <Text style={rowStyles.packageName}>{c.name}</Text>
                     <Text style={rowStyles.packagePrice}>{label}</Text>
+                    {selected ? terms : null}
                   </Pressable>
                 );
               })}
             </View>
           ) : null}
-          {sellable && !hidePay ? <PlanTermsBlock pkg={sellable} /> : null}
+          {choices.length >= 2 ? null : terms}
           <PurchaseFeedback purchase={purchase} onContinue={leave} onOpenPlan={leave} moment={successShown ? moment : undefined} />
         </>
       ) : (

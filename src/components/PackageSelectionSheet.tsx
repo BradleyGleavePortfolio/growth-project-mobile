@@ -286,6 +286,8 @@ export default function PackageSelectionSheet({
   // ── Skip ──────────────────────────────────────────────────────────────────
   const busy = purchase.busy;
   const done = state.phase === 'success' || state.phase === 'confirm_slow' || state.phase === 'confirmed_pending';
+  // CODE-PACKAGES-FOLLOWUP (m#1083 LO C1): an unclear card result waits for "Check again"; no other plan till then.
+  const unclear = !!state.notice?.checkAgain;
   const finish = useCallback(() => onPaymentSuccess(state.phase === 'success'), [onPaymentSuccess, state.phase]);
   // LS-914R2 B2: the success actions sit in a pinned bar under the sheet's
   // scroll (C5). The house-coach join keeps its own close.
@@ -359,13 +361,13 @@ export default function PackageSelectionSheet({
                     isSelected && styles.packageCardSelected,
                   ]}
                   onPress={() => {
-                    if (busy || done) return;
+                    if (busy || done || unclear) return;
                     setSelectedId(pkg.id);
                     purchase.clearNotice();
                   }}
                   accessibilityRole="radio"
                   accessibilityLabel={`${pkg.name}, ${priceLabel(pkg)}`}
-                  accessibilityState={{ selected: isSelected, disabled: busy || done }}
+                  accessibilityState={{ selected: isSelected, disabled: busy || done || unclear }}
                   testID={`package-card-${pkg.id}`}
                 >
                   <Text style={styles.packageName}>{pkg.name}</Text>
