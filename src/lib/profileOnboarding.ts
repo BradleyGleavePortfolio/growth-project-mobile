@@ -107,15 +107,29 @@ export async function refreshCachedProfile(userId: unknown): Promise<CurrentUser
   }
 }
 
+/** Accounts this run of the app sent to the setup questions (RootNavigator). */
+const setupShown = new Set<string>();
+
+/** RootNavigator's setup check notes an account it sends to the setup questions. */
+export function noteOnboardingShown(userId: unknown): void {
+  const id = accountId(userId);
+  if (id) setupShown.add(id);
+}
+
 /**
- * PROFILE-CACHE-M: RootNavigator's setup check runs this on the first start
- * that knows this account is done without the mark (just after the setup
- * finish, or the first start of this build): the mark is kept, then the one
- * profile read. Returns refreshCachedProfile's answer.
+ * PROFILE-CACHE-M: RootNavigator's setup check runs this on a start that
+ * knows this account is done while this phone has no mark for it (just after
+ * the setup finish, or the first start of this build): the mark is kept. Only
+ * after the setup finish (an account this run sent to the setup questions) is
+ * the profile read once too; any other start reads nothing (AGEGATE16: a
+ * client past setup opens with no extra read). Returns refreshCachedProfile's
+ * answer, or null.
  */
 export async function keepOnboardingDone(userId: unknown): Promise<CurrentUser["profile"] | null> {
   await markOnboardingDone(userId);
-  return refreshCachedProfile(userId);
+  const id = accountId(userId);
+  if (!id || !setupShown.delete(id)) return null;
+  return refreshCachedProfile(id);
 }
 
 /**

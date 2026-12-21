@@ -531,16 +531,32 @@ describe('t8: the GET /auth/me read runs once at sign-in and once at the setup f
     expect(mockMe).toHaveBeenCalledTimes(1);
   });
 
-  it('a read that fails keeps the cached profile and the mark, and never signs out', async () => {
-    const cachedProfile = { onboardingCompleted: true, date_of_birth: '1990-01-01' };
-    await seedSignedIn(CLIENT_A, cachedProfile, 'true');
-    meFails = true;
+  it('a read that fails at the finish keeps the cached profile and the mark, and never signs out', async () => {
+    await seedSignedIn(CLIENT_A, { onboardingCompleted: false, date_of_birth: '1990-01-01' });
     const view = await mount();
+    expect(await landing(view)).toBe('setup');
+    meFails = true;
+    await act(async () => {
+      await AsyncStorage.setItem('onboarding_complete', 'true');
+      await patchUserCache({ profile: { onboardingCompleted: true } });
+      authEvents.emit();
+    });
     expect(await landing(view)).toBe('app');
     expect(mockMe).toHaveBeenCalledTimes(1);
     expect(await AsyncStorage.getItem(MARK_A)).toBe('true');
-    expect((await readUserCache())?.profile).toEqual(expect.objectContaining(cachedProfile));
+    expect((await readUserCache())?.profile).toEqual(
+      expect.objectContaining({ onboardingCompleted: true, date_of_birth: '1990-01-01' }),
+    );
     expect(mockSecure['supabase_token']).toBe('jwt-A');
     expect(view.queryByLabelText('Password')).toBeNull();
+  });
+
+  it('a later start of a client past setup reads no account: the mark is kept from the cache alone', async () => {
+    // As on the first start of this build: the local flag, no mark yet, a cached date of birth.
+    await seedSignedIn(CLIENT_A, { onboardingCompleted: true, date_of_birth: '1990-01-01' }, 'true');
+    const view = await mount();
+    expect(await landing(view)).toBe('app');
+    await waitFor(async () => expect(await AsyncStorage.getItem(MARK_A)).toBe('true'));
+    expect(mockMe).not.toHaveBeenCalled();
   });
 });

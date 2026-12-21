@@ -92,7 +92,7 @@ import {
 } from '../services/pushTapRouter';
 import { isValidPackageShareToken } from '../utils/packageShare';
 import { extractJoinPathCode, writePendingInviteCode } from '../lib/pendingInviteCode';
-import { hasOnboardingDoneMark, keepOnboardingDone, profileOnboardingCompleted } from '../lib/profileOnboarding';
+import { hasOnboardingDoneMark, keepOnboardingDone, noteOnboardingShown, profileOnboardingCompleted } from '../lib/profileOnboarding';
 import { wasDay1WinSkipped } from '../lib/day1WinSkip';
 import { createLatestRunGuard, isStartupTimeout, withStartupTimeout } from '../lib/startupTimebox';
 import { readDraft as readCoachConsultDraft } from '../lib/coachConsultation/draft';
@@ -864,6 +864,8 @@ export default function RootNavigator() {
               logger.warn('RootNavigator', 'standard onboarding marker not cleared', err),
             );
           }
+          // PROFILE-CACHE-M: the start that finds this account done after these questions reads its profile once.
+          noteOnboardingShown(user?.id);
           setAuthState('onboarding');
           return;
         }
@@ -875,9 +877,9 @@ export default function RootNavigator() {
           );
         }
 
-        // PROFILE-CACHE-M: the first start that knows this account is done (just after the setup finish, or the
-        // first start of this build) keeps its mark and reads the account once (GET /auth/me, bounded), so the
-        // cached profile Home and the age check read is the server's. No answer keeps the cached profile.
+        // PROFILE-CACHE-M: a start that knows this account is done without its mark keeps the mark. Just after
+        // the setup finish it also reads the account once (GET /auth/me, bounded), so the cached profile Home and
+        // the age check read is the server's. No answer keeps the cached profile.
         if (!accountDone) {
           const fresh = await keepOnboardingDone(user?.id);
           if (fresh) user = { ...user, profile: fresh };
