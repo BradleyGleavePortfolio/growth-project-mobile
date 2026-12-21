@@ -45,6 +45,7 @@ WELCOME-STRIP: with `firstRunV2` on, Welcome uses `useStatusBarBand(surface.fore
 | `POST` | `/auth/validate-invite-code` | none | `{ code }` | `InvitePreview` |
 | `GET` | `/invite/:code/preview` | none | — | `InvitePreview` |
 | `GET` | `/auth/signup-policy` | none | — | `{ invite_code_required, coach_code_required, providers[], role_choice?, role_choice_field?, role_choice_values? }` (read via `lib/signupPolicy.normalizeSignupPolicy`; legacy `require_invite_code` / `google_signin_enabled` are a fallback only; `role_choice` defaults to off) |
+| `GET` | `/auth/me` | JWT | — | `{ id, role, profile }`: one read per client sign-in (PROFILE-CACHE-M, `restoreOnboardingDoneAtSignIn` in `src/lib/profileOnboarding.ts`), bounded at 4 s; no answer keeps the cached profile |
 
 ## Screens and state machine
 
@@ -89,6 +90,10 @@ Persisted state, in order of write:
 - `supabase_token` / `supabase_refresh_token` — written via `secureStorage` (Keychain / Keystore), never plain AsyncStorage.
 - `user_data` — JSON blob with `{ id, email, name, role, coach_id }`.
 - `needs_role_selection` — sentinel that keeps `RootNavigator` in the `unauthenticated` branch until `RoleSelectionScreen` clears it.
+
+## Setup done at sign-in (PROFILE-CACHE-M)
+
+A client who finished setup is not asked the setup questions again after signing back in, with email, Google or Apple. Every Login sign-in runs `restoreOnboardingDoneAtSignIn(user)` (`src/lib/profileOnboarding.ts`) once the account is cached: setup counts as done when the sign-in answer's profile says so, when one `GET /auth/me` read for that account says so, or when this phone holds that account's mark `onboarding_done:<user id>` (only the id and a yes; an ordinary sign-out keeps it, an account deletion removes it). Then the mark and `onboarding_complete` are set. Otherwise `onboarding_complete` is removed, so a flag another account left can never let this one skip setup. The read's profile replaces the cached profile fields only when it is the same account; no answer keeps the cache and the mark and never signs out. Coaches are untouched. A brand-new Google or Apple account still goes to the role step first.
 
 ## App-store / deep-link dependencies
 
@@ -138,6 +143,7 @@ Apple Sign-In has no mobile-side env vars — the Apple bundle ID is read from `
 | `src/utils/__tests__/appleAuth.test.ts` | Apple sign-in happy path (token persisted to SecureStore), user cancellation (silent, no API call), backend error (friendly message returned), non-iOS guard (rejects immediately without calling native sheet). |
 | `src/hooks/__tests__/useBiometricGate.test.ts` | Opt-in off → unlocked without biometric prompt. Opt-in on + success → unlocked. Opt-in on + failure → stays locked, retry works. No hardware → unlocked (never locks out). Not enrolled → unlocked (never locks out). |
 | `src/utils/__tests__/authErrorMessage.test.ts` | Maps Supabase, Google OAuth, network, and backend error strings to quiet human copy. Cancellation returns `cancelled: true`. |
+| `src/__tests__/profileCache.signInSetup.test.tsx` | PROFILE-CACHE-M t1 to t8: a finished client signs out and back in with Google, Apple or email and is not asked again (with or without a profile in the answer, this phone or another); a client who never finished is asked on every provider; account B never gets account A's profile or mark; one `GET /auth/me` at sign-in and one at the setup finish, none on other starts, and no answer changes nothing. |
 
 Run:
 
