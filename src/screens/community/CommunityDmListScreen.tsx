@@ -61,7 +61,8 @@ interface Props {
    * Workspace id — DMs are workspace-scoped on the backend. When the Community
    * tab embeds this surface it passes the resolved id; an explicit `null` means
    * the parent's prerequisite is still loading or errored and is treated as
-   * not-yet-resolved, never as a real empty inbox.
+   * not-yet-resolved, never as a real empty inbox. Absent (the stack route), the
+   * screen resolves it from its own `useCommunityMe()` read.
    */
   workspaceId?: string | null;
   /**
@@ -79,7 +80,7 @@ interface Props {
 
 export default function CommunityDmListScreen({
   embedded,
-  workspaceId,
+  workspaceId: workspaceIdProp,
   prerequisiteLoading: prerequisiteLoadingProp,
   prerequisiteError: prerequisiteErrorProp,
   onRetryPrerequisite,
@@ -87,22 +88,29 @@ export default function CommunityDmListScreen({
   const { semanticColors } = useTheme();
   const navigation = useNavigation<CommunityNav>();
   const client = useCurrentUser();
+  // FIX-1085-1 (m#1085 LS B1): the stack route (the Community home Messages door) passes no props, so the screen
+  // resolves the workspace from its own `/community/me` read, as CommunityChallengesScreen and CommunityClassroomScreen
+  // do. An explicit prop (the embedded tab passes a string or null) still wins.
+  const me = useCommunityMe();
+  const usingOwnMe = workspaceIdProp === undefined;
+  const workspaceId = usingOwnMe ? (me.data?.workspace_id ?? null) : workspaceIdProp;
   const threads = useDmThreads(workspaceId);
   const coachId = client?.coach_id ?? null;
   const coachName = useMyCoachName(coachId).name;
-  const listedFormer = useFormerCoach(useCommunityMe().data, coachId);
+  const listedFormer = useFormerCoach(me.data, coachId);
 
   // The workspace prerequisite must SUCCEED before we can decide "no
-  // conversations". The parent threads the real `me.isLoading`/`me.isError`
-  // truth so a `/community/me` error renders the calm retryable error here
-  // instead of an inert empty inbox (the null-id fallback covers a parent that
-  // has not yet wired the props). A genuine workspace_id=null SUCCESS (no
-  // membership) is distinguished from failure: it falls through to the calm
-  // empty/onboarding state, never the error state. Uses `isLoading` (not
-  // `isFetching`) so a background refetch does not flash the loading branch.
-  const prerequisiteLoading = prerequisiteLoadingProp ?? workspaceId === null;
-  const prerequisiteError = prerequisiteErrorProp ?? false;
-  const retryPrerequisite = onRetryPrerequisite ?? (() => {});
+  // conversations". On the route this screen reads its own `me` state; embedded,
+  // the parent threads the real `me.isLoading`/`me.isError` truth so a
+  // `/community/me` error renders the calm retryable error here instead of an
+  // inert empty inbox (the null-id fallback covers a parent that has not yet
+  // wired the props). A genuine workspace_id=null SUCCESS (no membership) is
+  // distinguished from failure: it falls through to the calm empty/onboarding
+  // state, never the error state. Uses `isLoading` (not `isFetching`) so a
+  // background refetch does not flash the loading branch.
+  const prerequisiteLoading = usingOwnMe ? me.isLoading : (prerequisiteLoadingProp ?? workspaceIdProp === null);
+  const prerequisiteError = usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false);
+  const retryPrerequisite = usingOwnMe ? () => void me.refetch() : (onRetryPrerequisite ?? (() => {}));
 
   const openThread = (thread: CommunityDmThread) =>
     navigation.navigate('CommunityDmThread', {
