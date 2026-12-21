@@ -235,7 +235,7 @@ export const featureFlags = {
   /** COMMUNITY-MENTIONS-M (#ALM-E88): "@" in a space chat lists who can read it, a pick sends a tag, rows draw tags.
    *  ON in v1 (#203-E181 (4), SWITCH-ON-M under #ALM-E116): the server half, growth-project-backend#1288, is live.
    *  "false" here gives today's box, send and rows. */
-  communitySpaceMentions: readFlag('EXPO_PUBLIC_FF_COMMUNITY_MENTIONS', true),
+  communitySpaceMentions: readFlag('EXPO_PUBLIC_FF_COMMUNITY_MENTIONS', false),
   /** Verified-progress signoff surfaces. Coach + client see status chips
    *  and submission flow even before the backend signoff endpoints land. */
   verifiedProgressSignoff: readFlag(
