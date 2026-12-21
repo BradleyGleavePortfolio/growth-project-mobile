@@ -7,7 +7,7 @@ import * as path from 'path';
 import { lightTokens, typography } from '../../theme/tokens';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-const mockFlags = { coachCommunity: true, mwbPrograms: true, teamMode: true };
+const mockFlags = { coachCommunity: true, mwbPrograms: true, teamMode: true, coachTabsV2: false };
 const mockTeam = { role: 'head_coach', hasSubCoaches: false };
 let mockUnreadCount = 0;
 jest.mock('../../config/featureFlags', () => ({ featureFlags: mockFlags }));
@@ -49,6 +49,7 @@ const originalOS = Platform.OS;
 
 beforeEach(() => {
   mockFlags.mwbPrograms = true;
+  mockFlags.coachTabsV2 = false;
   mockFlags.coachCommunity = true;
   mockTeam.hasSubCoaches = false;
   mockUnreadCount = 0;
@@ -85,12 +86,28 @@ it('renders every coach label through the fitted renderer and preserves all six 
   });
 });
 
-it('keeps the legacy Templates and optional Team labels and destinations', async () => {
+// WORKOUT-OLD-DELETE-M (OR-1218-12 b): the tab on the "Templates" route opens the Programs library in every
+// state of the two switches that choose its label and icon.
+it.each([
+  [false, false, 'Templates', 'document-text-outline'],
+  [true, false, 'Programs', 'barbell-outline'],
+  [false, true, 'Programs', 'barbell-outline'],
+  [true, true, 'Programs', 'barbell-outline'],
+] as const)('Programs switch %s, coach tabs v2 %s: the tab reads %s and opens the Programs library', async (mwb, v2, label, icon) => {
+  mockFlags.mwbPrograms = mwb;
+  mockFlags.coachTabsV2 = v2;
+  const view = await render(<NavigationContainer><CoachNavigator /></NavigationContainer>);
+  await fireEvent.press(view.getByLabelText(new RegExp(`^${label}(, tab, \\d of \\d)?$`)));
+  expect(view.getAllByTestId(icon).length).toBeGreaterThan(0);
+  expect(await view.findByText('ProgramsStackNavigator')).toBeTruthy();
+});
+
+it('keeps the Templates label with the Programs switch off, on the Programs library, and the optional Team tab', async () => {
   mockFlags.mwbPrograms = false;
   mockTeam.hasSubCoaches = true;
   const view = await render(<NavigationContainer><CoachNavigator /></NavigationContainer>);
   for (const [label, destination] of [
-    ['Templates', '../screens/coach/ProgramTemplatesScreen'],
+    ['Templates', 'ProgramsStackNavigator'],
     ['Team', '../screens/coach/TeamManagementScreen'],
   ]) {
     await fireEvent.press(view.getByLabelText(new RegExp(`^${label}(, tab, \\d of \\d)?$`)));

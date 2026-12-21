@@ -15,7 +15,6 @@ import MessagesScreen from '../screens/coach/MessagesScreen';
 import SettingsScreen from '../screens/coach/SettingsScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
-import ProgramTemplatesScreen from '../screens/coach/ProgramTemplatesScreen';
 import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
@@ -949,11 +948,13 @@ export default function CoachNavigator() {
       {!tabsV2 && clientsTab}
       {/* S-MWB — EXPO_PUBLIC_FF_MWB_PROGRAMS: the Programs library (build once,
           assign to many, add to packages) replaces the hard-coded Templates
-          tab. The route name stays "Templates" so existing links keep working;
-          flag off renders the legacy screen unchanged. */}
+          tab. The route name stays "Templates" so existing links keep working.
+          WORKOUT-OLD-DELETE-M: the tab always mounts the Programs library. With
+          this switch and coach tabs v2 both off its label still reads "Templates"
+          (programsLabel above) until TRAIN-ONLY-M removes the switch. */}
       <Tab.Screen
         name="Templates"
-        component={featureFlags.mwbPrograms ? ProgramsStackNavigator : ProgramTemplatesScreen}
+        component={ProgramsStackNavigator}
         options={{
           title: programsLabel,
           tabBarAccessibilityLabel: programsLabel,
