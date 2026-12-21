@@ -322,7 +322,7 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     };
 
     it.each([
-      ['the message push (Dana's id only, opened by Dana's row on the list)', { clientId: DANA.id }],
+      ["the message push (Dana's id only, opened by Dana's row on the list)", { clientId: DANA.id }],
       ['a notification naming Dana (id and name)', { clientId: DANA.id, clientName: DANA.name }],
     ])('%s', async (_, params) => {
       const view = await mount();
