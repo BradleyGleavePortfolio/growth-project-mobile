@@ -55,6 +55,7 @@ import PlanExplanationCard from '../../components/tutorial/PlanExplanationCard';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
 import { getTodayString } from '../../utils/date';
+import { formatVolume } from '../../utils/weekUtils';
 // C1-TRAIN-TAB (featureFlags.clientTrainV2, off): the Style C v2 top of the tab.
 import { TrainDay, TrainHead, featuredWorkout, type StartParams } from './train/TrainToday';
 import TrainMessageCoach from './train/TrainMessageCoach';
@@ -92,11 +93,12 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
 
   return (
     <View style={chart.container}>
-      {/* Y-axis labels */}
+      {/* Y-axis labels. VOLUME-EXACT-M (owner #ALM-E132 item 11): every chart number is the exact whole lb with
+          commas (12,345), never "k"; a label wider than its column stays on one line and shrinks to fit. */}
       <View style={chart.yAxis}>
         {[1, 0.5, 0].map((f, i) => (
-          <Text key={i} style={chart.yLabel}>
-            {f === 0 ? '0' : Math.round(maxVol * f) < 1000 ? String(Math.round(maxVol * f)) : `${Math.round((maxVol * f) / 1000)}k`}
+          <Text key={i} style={chart.yLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+            {formatVolume(Math.round(maxVol * f))}
           </Text>
         ))}
       </View>
@@ -108,8 +110,8 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
             const barH = Math.max(4, heightPct * (BAR_HEIGHT - 24));
             return (
               <View key={i} style={[chart.barWrapper, { width: BAR_WIDTH + 8 }]}>
-                <Text style={chart.barLabel}>
-                  {d.volume > 0 ? (d.volume >= 1000 ? `${(d.volume / 1000).toFixed(1)}k` : d.volume.toString()) : ''}
+                <Text style={chart.barLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+                  {d.volume > 0 ? formatVolume(d.volume) : ''}
                 </Text>
                 <View style={chart.barTrack}>
                   <View
