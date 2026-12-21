@@ -7,22 +7,30 @@
  * coachTabsV2, coachCommunity, communityHomeV2 and communitySpaceChat on, server messaging_core_v2 on.
  *
  * t1 a tap on the tab lands on CommunityStack > CoachCommunityHome, the spaces home (testID coach-home).
- * t2 the tab keeps its name, its chat bubble and its place, and stays selected on the spaces home.
+ * t2 the tab keeps its name, its chat bubble and its place, and stays selected on the spaces home; a second tap while
+ *    Community is open changes nothing (the page open there stays, no jump to the Messages list).
  * t3 with coachCommunity off there is no Community: the tab opens the Messages list as today, with no Community
  *    button; with both spaces switches off the tab never opens the older Community page.
- * t4 the Messages list itself is unchanged, on both lists: its title, then Community, Reports and Broadcasts, in that
- *    order, and its Community button still opens the spaces home.
+ * t4 each switch off in turn: coachTabsV2, coachCommunity, or both spaces switches, and the tab is main's (the
+ *    Messages list; with Community open from the list, a tap goes back to the list). One spaces switch alone still
+ *    draws the spaces home (CoachCommunityNavigator's own rule), so the tab still opens it.
+ * t5 with the store build switches a client's chat still opens in Messages over the list, Back lands on the list:
+ *    a message push (the id only, through the list's row; or the id and name) and openInboxChat from Overview and
+ *    from a client's file, the calls CommandCenterScreen.tsx:101 and ClientDetailScreen.tsx:248 make.
+ * t6 (t4 at 64213a0b) the Messages list itself is unchanged, on both lists: its title, then Community, Reports and
+ *    Broadcasts, in that order, and its Community button still opens the spaces home.
  *
  * Real: CoachNavigator, CoachCommunityNavigator, the coach's MessagesScreen with both lists and its three header
- * entries. Stand-ins: HTTP, realtime, the signed-in coach, the server switches, the theme, icons, the terms gate, the
- * drafts card, and every other screen (labels, as coachTabsV2.test.tsx does). The spaces home is a leaf with the real
- * page's testID, checked against CoachSpacesHomeScreen.tsx in t1.
+ * entries, the push router and coachInbox. Stand-ins: HTTP, realtime, the signed-in coach, the server switches, the
+ * theme, icons, the terms gate, the drafts card, and every other screen (labels, as coachTabsV2.test.tsx does; Overview
+ * and the client's file are probes that make their screen's openInboxChat call). The spaces home is a leaf with the
+ * real page's testID, checked against CoachSpacesHomeScreen.tsx in t1.
  */
 import React from 'react';
 import { Animated, Platform, Text, View } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -37,15 +45,18 @@ jest.mock('../../theme/ThemeProvider', () => ({
   LightTheme: ({ children }: { children: React.ReactNode }) => children,
   ThemeColors: {},
 }));
-const EMPTY_INBOX = { data: { items: [], next_cursor: null, total_unread: 0, closed_client_ids: [] } };
+// Both lists read empty, except in t5, which puts one client on them (the inbox rows and the roster).
+const mockLists: { inbox: object[]; roster: object[] } = { inbox: [], roster: [] };
 jest.mock('../../services/api', () => ({
   __esModule: true,
   default: {
-    get: (url: string) => Promise.resolve(String(url).startsWith('/coach/messages/inbox') ? EMPTY_INBOX : { data: {} }),
+    get: (url: string) => Promise.resolve(String(url).startsWith('/coach/messages/inbox')
+      ? { data: { items: mockLists.inbox, next_cursor: null, total_unread: mockLists.inbox.length, closed_client_ids: [] } }
+      : { data: {} }),
     post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn(),
   },
   coachApi: {
-    getClients: async () => ({ data: [] }),
+    getClients: async () => ({ data: mockLists.roster }),
     getUnreadCounts: async () => ({ data: { total: 0, by_client: {}, closed_client_ids: [] } }),
   },
 }));
@@ -98,12 +109,43 @@ jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({
   __esModule: true, default: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.doMock('../ProgramsStackNavigator', () => ({ __esModule: true, default: () => <Text>ProgramsStackNavigator</Text> }));
+// Fictional client, UUID id. The inbox row and roster row as the server sends them (coachRowChatPushM.test.tsx).
+const COACH = 'c0ac4000-0000-4000-8000-0000000000c1';
+const DANA = { id: '0b9a2a52-6f0e-4c39-9d43-2f1f3c1f6a01', name: 'Dana Cruz' };
+const thread = (p: typeof DANA) => ({
+  thread_id: p.id, kind: 'coach_client', coach_id: COACH, client_id: p.id,
+  counterpart: { user_id: p.id, display_name: p.name },
+  last_message: { id: `m-${p.id}`, sender_id: p.id, is_mine: false, kind: 'text', preview: 'See you Monday', created_at: '2026-11-27T10:00:00.000Z', edited: false },
+  unread_count: 1, muted: false, muted_until: null, pinned: false, blocked_by_me: false, closed: false,
+  last_activity_at: '2026-11-27T10:00:00.000Z',
+});
+const rosterRow = (p: typeof DANA) => ({ id: p.id, name: p.name, role: 'student', coach_id: COACH, created_at: '2026-01-01T00:00:00.000Z' });
+// Overview and a client's file are probes that open the chat by the call their screens make: openInboxChat with the
+// screen's own navigation (CommandCenterScreen.tsx:101 openThread, ClientDetailScreen.tsx:248 openChat).
+for (const [screen, label] of [['command-center/CommandCenterScreen', 'Overview probe'], ['ClientDetailScreen', 'Client file probe']]) {
+  jest.doMock(`../../screens/coach/${screen}`, () => ({
+    __esModule: true,
+    default: function OpensChat() {
+      const navigation = require('@react-navigation/native').useNavigation();
+      return <Text onPress={() => require('../coachInbox').openInboxChat(navigation, DANA.id, DANA.name)}>{label}</Text>;
+    },
+  }));
+}
 const CoachNavigator = require('../CoachNavigator').default;
 const { useCoachStore } = require('../../store/coachStore');
+const { __resetPushTapRouterForTests, attachPushNavigator, routePushTap, setPushSession } = require('../../services/pushTapRouter');
 
 const ref = createNavigationContainerRef<ParamListBase>();
 const focusedTab = () => ref.getRootState().routes[ref.getRootState().index].name;
 const top = () => ref.getCurrentRoute()?.name;
+type Nav = { index: number; routes: { name: string; params?: Record<string, unknown>; state?: Nav }[] };
+const stackOf = (tab: string) => (ref.getRootState() as unknown as Nav).routes.find((r) => r.name === tab)?.state?.routes.map((r) => r.name);
+/** Where the coach is: the tab, the page on top and, on a chat, whose chat. */
+const where = () => {
+  const { clientId, clientName } = (ref.getCurrentRoute()?.params ?? {}) as { clientId?: string; clientName?: string };
+  return [focusedTab(), top(), ...(clientId ? [clientId, clientName] : [])];
+};
+const DANAS_CHAT = ['Messages', 'ClientMessages', DANA.id, DANA.name];
 const ENTRIES = ['messages-community-entry', 'messages-community-reports-entry', 'messages-broadcasts-entry'];
 
 let qc: QueryClient;
@@ -133,6 +175,11 @@ const tapChatTab = async (view: View_) => {
   await fireEvent.press(chatTab(view));
   await settle();
 };
+/** The chat tab on either bar: 5 of 6 with the six tabs, 4 of 6 on the older bar (coachTabsV2 off). */
+const tapAnyChatTab = async (view: View_) => {
+  await fireEvent.press(view.getByRole('tab', { name: /^Messages, tab, \d of 6$/ }));
+  await settle();
+};
 
 const originalOS = Platform.OS;
 let timing: jest.SpyInstance;
@@ -141,6 +188,9 @@ beforeEach(() => {
   for (const k of Object.keys(mockFlags)) delete mockFlags[k];
   Object.assign(mockFlags, { mwbPrograms: true, teamMode: true, coachBrief: true, coachBriefGate: false, romanChat: true }, BUILD);
   mockServer.v2 = true;
+  mockLists.inbox = [];
+  mockLists.roster = [];
+  __resetPushTapRouterForTests();
   useCoachStore.getState().reset();
   require('../../utils/authEvents').authEvents.emit('logout');
   timing = jest.spyOn(Animated, 'timing').mockReturnValue({
@@ -181,6 +231,21 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     expect(barTabs(view)).toHaveLength(6);
   });
 
+  it('t2: a second tap while Community is open changes nothing: the spaces home, or a page opened from it, stays', async () => {
+    const view = await mount();
+    await tapChatTab(view);
+    const opened = JSON.stringify(ref.getRootState());
+    await tapChatTab(view);
+    expect([focusedTab(), top()]).toEqual(['CommunityStack', 'CoachCommunityHome']);
+    expect(JSON.stringify(ref.getRootState())).toBe(opened);
+    await act(async () => ref.navigate('CommunityStack', { screen: 'CoachCommunityInbox' }));
+    await settle();
+    await tapChatTab(view);
+    expect([focusedTab(), stackOf('CommunityStack')]).toEqual(['CommunityStack', ['CoachCommunityHome', 'CoachCommunityInbox']]);
+    expect(chatTab(view)).toBeSelected();
+    expect(stackOf('Messages')).toBeUndefined(); // the Messages list never opened
+  });
+
   it('t3: with coachCommunity off there is no Community: the chat tab opens the Messages list as today, with no Community button', async () => {
     mockFlags.coachCommunity = false;
     const view = await mount();
@@ -200,7 +265,95 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     expect(view.queryByText('CoachCommunityHomeScreen')).toBeNull();
   });
 
-  it.each([true, false])('t4 (messaging_core_v2 %s): the Messages list is unchanged: title, then Community, Reports, Broadcasts; Community opens the spaces home', async (v2) => {
+  // Main's tab, by each switch the rule reads: [switches off, the tab's route then page, Community open from the list].
+  it.each([
+    [['coachTabsV2'], ['Messages', 'Messages'], 'its own tab'],
+    [['coachCommunity'], ['Messages', 'MessagesInbox'], 'none'],
+    [['communityHomeV2', 'communitySpaceChat'], ['Messages', 'MessagesInbox'], 'the older page'],
+  ] as const)('t4: %j off: the chat tab opens %j, the Messages list, as on main', async (off, list, community) => {
+    for (const k of off) mockFlags[k] = false;
+    const view = await mount();
+    await tapAnyChatTab(view);
+    expect([focusedTab(), top()]).toEqual(list);
+    expect(view.queryByTestId('coach-home')).toBeNull();
+    if (community === 'its own tab') {
+      // The older bar: Community is its own tab and Messages is the list itself, as on main.
+      expect(view.getByRole('tab', { name: 'Community, tab, 5 of 6' })).toBeTruthy();
+      return;
+    }
+    if (community === 'none') {
+      expect(ref.getRootState().routeNames).not.toContain('CommunityStack');
+      return;
+    }
+    // COACHTABS' entry rule, as on main: Community opens from the list's button, the tab stays selected and a tap goes back.
+    await fireEvent.press(view.getByTestId('messages-community-entry'));
+    await settle();
+    expect([focusedTab(), top()]).toEqual(['CommunityStack', 'CoachCommunityHome']);
+    expect(view.getByText('CoachCommunityHomeScreen')).toBeTruthy();
+    expect(chatTab(view)).toBeSelected();
+    await tapChatTab(view);
+    expect([focusedTab(), top()]).toEqual(['Messages', 'MessagesInbox']);
+  });
+
+  it.each(['communityHomeV2', 'communitySpaceChat'])('t4: %s off alone: the other still draws the spaces home, so the tab still opens it', async (off) => {
+    mockFlags[off] = false;
+    const view = await mount();
+    await tapChatTab(view);
+    expect([focusedTab(), top()]).toEqual(['CommunityStack', 'CoachCommunityHome']);
+    expect(view.getByTestId('coach-home')).toBeTruthy();
+  });
+
+  describe.each([true, false])('t5 (messaging_core_v2 %s): with the store build switches a client chat still opens in Messages over the list', (v2) => {
+    beforeEach(() => {
+      mockServer.v2 = v2;
+      mockLists.inbox = [thread(DANA)];
+      mockLists.roster = [rosterRow(DANA)];
+    });
+    /** On Dana's chat, the list right beneath; Back lands on the list; the tab from there still opens Community. */
+    const endsOnDanasChat = async (view: View_) => {
+      await waitFor(() => expect(where()).toEqual(DANAS_CHAT));
+      expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages']);
+      await act(async () => ref.goBack());
+      await settle();
+      expect([focusedTab(), top()]).toEqual(['Messages', 'MessagesInbox']);
+      expect(view.getByTestId(v2 ? 'coach-inbox' : 'coach-messages')).toBeTruthy();
+      await tapChatTab(view);
+      expect([focusedTab(), top()]).toEqual(['CommunityStack', 'CoachCommunityHome']);
+    };
+
+    it.each([
+      ['the message push (Dana's id only, opened by Dana's row on the list)', { clientId: DANA.id }],
+      ['a notification naming Dana (id and name)', { clientId: DANA.id, clientName: DANA.name }],
+    ])('%s', async (_, params) => {
+      const view = await mount();
+      await tapChatTab(view); // the coach is on the spaces home when the push is tapped
+      const detach = attachPushNavigator(ref);
+      setPushSession({ kind: 'app', userId: COACH, role: 'coach' });
+      await act(async () => routePushTap('Messages', params, `message-${v2}-${Object.keys(params).length}`));
+      await settle();
+      await endsOnDanasChat(view);
+      detach();
+    });
+
+    it('openInboxChat from Overview (an inbox or message row)', async () => {
+      const view = await mount();
+      await fireEvent.press(view.getByText('Overview probe'));
+      await settle();
+      await endsOnDanasChat(view);
+    });
+
+    it("openInboxChat from a client's file (its Message buttons)", async () => {
+      const view = await mount();
+      await act(async () => ref.navigate('ClientsStack', { screen: 'ClientDetail', params: { clientId: DANA.id, clientName: DANA.name }, initial: false }));
+      await settle();
+      await fireEvent.press(view.getByText('Client file probe'));
+      await settle();
+      await endsOnDanasChat(view);
+      expect(stackOf('ClientsStack')).toEqual(['ClientsList', 'ClientDetail']);
+    });
+  });
+
+  it.each([true, false])('t6 (t4 at 64213a0b; messaging_core_v2 %s): the Messages list is unchanged: title, then Community, Reports, Broadcasts; Community opens the spaces home', async (v2) => {
     mockServer.v2 = v2;
     const view = await mount();
     // The list is still where every message push and Overview's inbox send the coach (navigate, not a tab tap).
