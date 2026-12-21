@@ -66,7 +66,7 @@ const PUSHES = {
   purchase: { actionScreen: 'NotificationCenter', deepLink: `tgp://coach/purchases/${PURCHASE}`, kind: 'coach_new_purchase' },
 };
 
-const TABS_ON = ['CommandCenter', 'ProgramsStack', 'MoneyStack', 'CalendarStack', 'Messages', 'ClientsStack', 'SettingsStack', 'CommunityStack'];
+const TABS_ON = ['CommandCenter', 'Templates', 'MoneyStack', 'CalendarStack', 'Messages', 'ClientsStack', 'SettingsStack', 'CommunityStack'];
 const TABS_OFF = ['CommandCenter', 'ClientsStack', 'Templates', 'Messages', 'CommunityStack', 'SettingsStack'];
 const INBOX = ['ClientsStack', { screen: 'NotificationCenter', params: undefined }];
 
