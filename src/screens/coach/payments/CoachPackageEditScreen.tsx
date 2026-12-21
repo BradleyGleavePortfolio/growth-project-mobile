@@ -55,7 +55,11 @@ import {
   clearIntent,
   type PackageCreateIntent,
 } from "../../../lib/coachSetup/packageCreateIntent";
-import { describeError } from "../../../lib/coachSetup/errors";
+import {
+  describeError,
+  isSubCoachBillingBlocked,
+} from "../../../lib/coachSetup/errors";
+import { coachSetupApi } from "../../../api/coachSetupApi";
 import { mediumTap, successTap, warningTap } from "../../../utils/haptics";
 import { track } from "../../../lib/analytics";
 import { useTheme } from "../../../theme/ThemeProvider";
@@ -113,6 +117,17 @@ interface Props {
  * so it waits for a save while the form has edits.
  */
 export const SAVE_BEFORE_PUBLISH = "Save your changes before making this live.";
+
+/** ALM-D119 Option 1, approved by the owner (#ALM-E131): shown in place of Share until Get paid is finished. */
+export const FINISH_GET_PAID_TO_SHARE =
+  "Finish Get paid setup to share this package.";
+
+/**
+ * Can this coach take payments? From GET /coach/connect/status, read the way
+ * the Get paid tick and Money read it (state "active"). "head_coach": a
+ * sub-coach, whose money is the head coach's (403 sub_coach_billing_blocked).
+ */
+type PayGate = "loading" | "ready" | "not_ready" | "error" | "head_coach";
 
 const INTERVAL_OPTIONS: Array<{
   label: string;
@@ -613,6 +628,42 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     }
   }, [original]);
 
+  // FIX-1085-2, ALM-D119 Option 1 (#ALM-E131): Share shows only once the coach
+  // can take payments. Until then the coach sees FINISH_GET_PAID_TO_SHARE with a
+  // tap to Get paid. While the read loads neither shows; a failed first read
+  // offers Try again; a failed re-read keeps the last answer. The screen reads
+  // again on focus, so coming back from Get paid shows Share once it is ready.
+  const shareable =
+    isEdit &&
+    !!original &&
+    isLivePackage(original) &&
+    original.currency === "usd";
+  const [payGate, setPayGate] = useState<PayGate>("loading");
+  const payReading = useRef(false);
+  const readPayGate = useCallback(async () => {
+    if (payReading.current) return;
+    payReading.current = true;
+    try {
+      const view = await coachSetupApi.connectStatus();
+      setPayGate(view.state === "active" ? "ready" : "not_ready");
+    } catch (err) {
+      setPayGate((prev) =>
+        isSubCoachBillingBlocked(err)
+          ? "head_coach"
+          : prev === "ready" || prev === "not_ready"
+            ? prev
+            : "error",
+      );
+    } finally {
+      payReading.current = false;
+    }
+  }, []);
+  useEffect(() => {
+    if (!shareable) return;
+    void readPayGate();
+    return navigation.addListener?.("focus", () => void readPayGate());
+  }, [shareable, navigation, readPayGate]);
+
   // The coach's own display name for the preview header. Falls back to a
   // neutral label rather than inventing data — the buyer-facing public route
   // resolves the real coach profile server-side at purchase time.
@@ -972,7 +1023,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
             </TouchableOpacity>
 
             {/* The buyer pages answer 404 for a draft, an archived or a non-USD package. */}
-            {isLivePackage(original) && original.currency === "usd" ? (
+            {shareable && payGate === "ready" ? (
               <TouchableOpacity
                 style={styles.secondaryBtn}
                 onPress={handleShare}
@@ -986,6 +1037,42 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                 />
                 <Text style={styles.secondaryBtnText}>Share link</Text>
               </TouchableOpacity>
+            ) : shareable && payGate === "not_ready" ? (
+              <TouchableOpacity
+                style={styles.linkBtn}
+                onPress={() =>
+                  navigation.navigate("CoachSetup", { section: "get_paid" })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={FINISH_GET_PAID_TO_SHARE}
+                testID="package-share-get-paid"
+              >
+                <Text style={[styles.linkBtnText, styles.linkBtnTextWrap]}>
+                  {FINISH_GET_PAID_TO_SHARE}
+                </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={semanticColors.accent}
+                />
+              </TouchableOpacity>
+            ) : shareable && payGate === "error" ? (
+              <View testID="package-share-check-failed">
+                <Text style={styles.priceHelperText}>
+                  This could not be checked just now.
+                </Text>
+                <TouchableOpacity
+                  style={styles.linkBtn}
+                  onPress={() => {
+                    setPayGate("loading");
+                    void readPayGate();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Try again"
+                >
+                  <Text style={styles.linkBtnText}>Try again</Text>
+                </TouchableOpacity>
+              </View>
             ) : null}
 
             <TouchableOpacity
@@ -1312,6 +1399,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       color: semanticColors.accent,
       fontWeight: "500",
     },
+    linkBtnTextWrap: { flex: 1, marginRight: 8 },
     errorText: {
       marginTop: 12,
       color: tokens.colors.error,
