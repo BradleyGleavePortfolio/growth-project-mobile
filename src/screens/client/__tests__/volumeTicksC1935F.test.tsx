@@ -106,9 +106,10 @@ describe('C1-935-FOLLOWUPS-M: the Train volume chart\'s side labels never read "
     ['member (e): a 400 lb week', 400, ['400', '200', '0']],
     ['member (f): a 900 lb week', 900, ['900', '450', '0']],
     ['member (g): a 999 lb week', 999, ['999', '500', '0']],
-    ['member (h): a 1,000 lb week (the 500 lb mid label)', 1000, ['1k', '500', '0']],
-    ['control (i): a 12,345 lb week keeps main\'s "k"', 12345, ['12k', '6k', '0']],
-    ['control (i): a 1,999 lb week, the 999.5 mid label rounds to "1k"', 1999, ['2k', '1k', '0']],
+    // VOLUME-EXACT-M (owner #ALM-E132 item 11): a label of 1,000 or more reads the exact lb with commas, no "k".
+    ['member (h): a 1,000 lb week (the 500 lb mid label)', 1000, ['1,000', '500', '0']],
+    ['control (i): a 12,345 lb week reads the exact lb', 12345, ['12,345', '6,173', '0']],
+    ['control (i): a 1,999 lb week, the 999.5 mid label rounds to "1,000"', 1999, ['1,999', '1,000', '0']],
   ] as const)('%s', async (_name, lb, side) => {
     const view = await show(lb);
     const found = charts(view);
@@ -119,7 +120,7 @@ describe('C1-935-FOLLOWUPS-M: the Train volume chart\'s side labels never read "
 
   it.each([
     ['control (i): the bar label for 400 lb reads "400"', 400, '400'],
-    ['control (i): the bar label for 12,345 lb reads "12.3k"', 12345, '12.3k'],
+    ['control (i): the bar label for 12,345 lb reads "12,345"', 12345, '12,345'],
   ] as const)('%s', async (_name, lb, bar) => {
     const view = await show(lb);
     expect(charts(view)[0].bars).toEqual([bar]);
