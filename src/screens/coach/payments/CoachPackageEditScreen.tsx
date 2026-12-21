@@ -629,8 +629,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   }, [original]);
 
   // FIX-1085-2, ALM-D119 Option 1 (#ALM-E131): Share shows only once the coach
-  // can take payments. Until then the coach sees FINISH_GET_PAID_TO_SHARE with a
-  // tap to Get paid. While the read loads neither shows; a failed first read
+  // can take payments. Until then the coach sees FINISH_GET_PAID_TO_SHARE and a
+  // Get paid button (FIX-1085-3, the picked drawing). While the read loads neither shows; a failed first read
   // offers Try again; a failed re-read keeps the last answer. The screen reads
   // again on focus, so coming back from Get paid shows Share once it is ready.
   const shareable =
@@ -1038,24 +1038,28 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                 <Text style={styles.secondaryBtnText}>Share link</Text>
               </TouchableOpacity>
             ) : shareable && payGate === "not_ready" ? (
-              <TouchableOpacity
-                style={styles.linkBtn}
-                onPress={() =>
-                  navigation.navigate("CoachSetup", { section: "get_paid" })
-                }
-                accessibilityRole="button"
-                accessibilityLabel={FINISH_GET_PAID_TO_SHARE}
-                testID="package-share-get-paid"
-              >
-                <Text style={[styles.linkBtnText, styles.linkBtnTextWrap]}>
+              // The picked Option 1 drawing: a plain helper line, then a Get paid button.
+              <View testID="package-share-needs-get-paid">
+                <Text style={styles.resumedText}>
                   {FINISH_GET_PAID_TO_SHARE}
                 </Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color={semanticColors.accent}
-                />
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.secondaryBtn}
+                  onPress={() =>
+                    navigation.navigate("CoachSetup", { section: "get_paid" })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="Get paid"
+                  testID="package-share-get-paid"
+                >
+                  <Ionicons
+                    name="card-outline"
+                    size={18}
+                    color={semanticColors.accent}
+                  />
+                  <Text style={styles.secondaryBtnText}>Get paid</Text>
+                </TouchableOpacity>
+              </View>
             ) : shareable && payGate === "error" ? (
               <View testID="package-share-check-failed">
                 <Text style={styles.priceHelperText}>
@@ -1399,7 +1403,6 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       color: semanticColors.accent,
       fontWeight: "500",
     },
-    linkBtnTextWrap: { flex: 1, marginRight: 8 },
     errorText: {
       marginTop: 12,
       color: tokens.colors.error,

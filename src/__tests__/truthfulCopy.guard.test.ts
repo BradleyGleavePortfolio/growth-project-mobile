@@ -196,7 +196,8 @@ it('tells a coach who cannot take payments yet the approved Get paid line, not a
   const s = await render(React.createElement(CoachPackageEditScreen, {
     navigation: jest.requireMock('@react-navigation/native').useNavigation(), route: { key: 'getpaid', name: 'CoachPackageEdit', params: { packageId: 'package', initialPackage: { ...mockPackage, shareToken: 'real-token', publishedAt: '2026-10-01' } } },
   } as React.ComponentProps<typeof CoachPackageEditScreen>));
-  await fireEvent.press(await s.findByText('Finish Get paid setup to share this package.'));
+  expect(await s.findByText('Finish Get paid setup to share this package.')).toBeTruthy();
+  await fireEvent.press(s.getByRole('button', { name: 'Get paid' }));
   expect(mockNavigate).toHaveBeenLastCalledWith('CoachSetup', { section: 'get_paid' });
   expect(s.queryByLabelText('Share package link')).toBeNull();
 });

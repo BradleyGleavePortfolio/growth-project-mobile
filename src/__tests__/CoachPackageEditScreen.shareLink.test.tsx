@@ -7,7 +7,8 @@
 // FIX-1085-2, owner decision ALM-D119 Option 1 (#ALM-E131): Share shows only once the coach can take payments
 // (GET /coach/connect/status reads state "active", the Get paid tick on the Home checklist and Money). Until then the
 // coach sees the approved line "Finish Get paid setup to share this package." and a tap opens Get paid (CoachSetup,
-// section get_paid, as Money's Connect Stripe does). G1 to G6 below.
+// section get_paid, as Money's Connect Stripe does). G1 to G6 below. FIX-1085-3 (LO round 3 B1): as in the picked
+// Option 1 drawing, the line is a plain helper line and the tap is the "Get paid" button under it.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React from "react";
 import { Alert, Share } from "react-native";
@@ -208,15 +209,18 @@ describe("FIX-1085-2, ALM-D119 Option 1 (#ALM-E131): Share waits until the coach
     ["restricted", { state: "restricted", charges_enabled: true, payouts_enabled: false }],
     ["disconnected", { state: "deauthorized", charges_enabled: false, payouts_enabled: false }],
   ] as const)(
-    "G1 a coach whose Get paid is %s sees no Share, sees exactly the approved line, and a tap opens Get paid",
+    "G1 a coach whose Get paid is %s sees no Share, sees exactly the approved line, and a tap on Get paid opens Get paid",
     async (_name, body) => {
       payments = body;
       const nav = makeNav();
       const s = await open(live, nav);
       expect(await s.findByText(LINE)).toBeTruthy();
       noShare(s);
-      expect(s.queryAllByText(/Get paid/)).toHaveLength(1);
-      await fireEvent.press(s.getByLabelText(LINE));
+      // The drawing's two "Get paid" texts: the approved line, and the button under it. Nothing else.
+      expect(s.queryAllByText(/Get paid/)).toHaveLength(2);
+      expect(s.getAllByText("Get paid")).toHaveLength(1);
+      expect(s.queryByRole("button", { name: LINE })).toBeNull();
+      await fireEvent.press(s.getByRole("button", { name: "Get paid" }));
       expect(nav.navigate).toHaveBeenCalledTimes(1);
       expect(nav.navigate).toHaveBeenCalledWith("CoachSetup", { section: "get_paid" });
       expect(mockPost).not.toHaveBeenCalled();
@@ -289,7 +293,8 @@ describe("FIX-1085-2, ALM-D119 Option 1 (#ALM-E131): Share waits until the coach
     };
     payments = { state: "details_needed", charges_enabled: false, payouts_enabled: false };
     const s = await open(live, nav);
-    await fireEvent.press(await s.findByLabelText(LINE));
+    expect(await s.findByText(LINE)).toBeTruthy();
+    await fireEvent.press(s.getByRole("button", { name: "Get paid" }));
     payments = { state: "active", charges_enabled: true, payouts_enabled: true };
     await act(async () => onFocus());
     expect(await s.findByLabelText("Share package link")).toBeTruthy();
