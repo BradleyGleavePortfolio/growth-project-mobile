@@ -82,10 +82,6 @@ export function editTags(prev: string, next: string, tags: readonly MentionTag[]
       text = next.slice(0, t.start) + next.slice(from);
       cut = from - t.start;
       removed = t;
-    } else if (t.start + delta >= 0 && next.slice(t.start + delta) === prev.slice(t.start)) {
-      // OR-1218-7 F1: an "@" typed, pasted, cut or deleted right before a tag reads as an edit inside it (the tag's own
-      // "@" matches), yet the tag and every unit after it are unchanged, only moved: the tag moves with them.
-      kept.push({ ...t, start: t.start + delta - cut });
     }
   }
   return { text, tags: kept, ...(removed ? { removed } : {}) };
