@@ -353,32 +353,40 @@ export default function PackageSelectionSheet({
             packages.map((pkg) => {
               const isSelected = pkg.id === selectedId;
               const description = descriptions[pkg.id];
+              // FIX-1087-1 (LO C2 = LS C2): the picked plan's terms sit right after its radio, outside it, so
+              // screen readers reach them; the card's bottom moves below them, so it looks as one.
               return (
-                <Pressable
-                  key={pkg.id}
-                  style={[
-                    styles.packageCard,
-                    isSelected && styles.packageCardSelected,
-                  ]}
-                  onPress={() => {
-                    if (busy || done || unclear) return;
-                    setSelectedId(pkg.id);
-                    purchase.clearNotice();
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`${pkg.name}, ${priceLabel(pkg)}`}
-                  accessibilityState={{ selected: isSelected, disabled: busy || done || unclear }}
-                  testID={`package-card-${pkg.id}`}
-                >
-                  <Text style={styles.packageName}>{pkg.name}</Text>
-                  <Text style={styles.packagePrice}>{priceLabel(pkg)}</Text>
-                  {description ? (
-                    <Text style={styles.packageDesc} numberOfLines={2}>
-                      {description}
-                    </Text>
+                <React.Fragment key={pkg.id}>
+                  <Pressable
+                    style={[
+                      styles.packageCard,
+                      isSelected && styles.packageCardSelected,
+                      isSelected && styles.packageCardOverTerms,
+                    ]}
+                    onPress={() => {
+                      if (busy || done || unclear) return;
+                      setSelectedId(pkg.id);
+                      purchase.clearNotice();
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${pkg.name}, ${priceLabel(pkg)}`}
+                    accessibilityState={{ selected: isSelected, disabled: busy || done || unclear }}
+                    testID={`package-card-${pkg.id}`}
+                  >
+                    <Text style={styles.packageName}>{pkg.name}</Text>
+                    <Text style={styles.packagePrice}>{priceLabel(pkg)}</Text>
+                    {description ? (
+                      <Text style={styles.packageDesc} numberOfLines={2}>
+                        {description}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                  {isSelected ? (
+                    <View style={styles.packageTerms} testID={`package-card-terms-${pkg.id}`}>
+                      <PlanTermsBlock pkg={pkg} />
+                    </View>
                   ) : null}
-                  {isSelected ? <PlanTermsBlock pkg={pkg} /> : null}
-                </Pressable>
+                </React.Fragment>
               );
             })
           )}
@@ -481,6 +489,13 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       borderColor: semanticColors.accent,
       borderTopWidth: 2,
       paddingTop: 20 + StyleSheet.hairlineWidth - 2,
+      backgroundColor: semanticColors.bgPrimary,
+    },
+    packageCardOverTerms: { paddingBottom: 0, marginBottom: 0 },
+    packageTerms: {
+      paddingHorizontal: 8,
+      paddingBottom: 20,
+      marginBottom: 12,
       backgroundColor: semanticColors.bgPrimary,
     },
     packageName: {

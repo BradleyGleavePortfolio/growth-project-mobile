@@ -111,11 +111,16 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   }, [refreshEntitlement]);
   // CODE-PACKAGES-FOLLOWUP (LS C2): with rows, a package the coach removed (PACKAGE_NOT_FOUND) or
   // whose terms moved re-reads the join as the resume path does; the pick stays while it is listed.
+  // FIX-1087-1 (LS B1, LO C1): the rows and the pay button wait for that re-read, as for the resume one.
+  const [reloading, setReloading] = useState(false);
   const reloadJoin = () => {
     const of = given;
-    void rereadJoin({ ...join, package: pkg }).then((fresh) => {
-      if (fresh) setReread((r) => (r && r.of !== of ? r : { of, join: fresh }));
-    });
+    setReloading(true);
+    void rereadJoin({ ...join, package: pkg })
+      .then((fresh) => {
+        if (fresh) setReread((r) => (r && r.of !== of ? r : { of, join: fresh }));
+      })
+      .finally(() => setReloading(false));
   };
   const purchase = usePackagePurchase({
     surface: 'sheet',
@@ -151,6 +156,7 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   const locked =
     purchase.busy ||
     rereading ||
+    reloading ||
     !!purchase.state.notice?.checkAgain ||
     phase === 'success' ||
     phase === 'confirm_slow' ||
@@ -162,7 +168,8 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
     keepJoinPick(join, id);
   };
 
-  // With rows the terms sit inside the picked row (PackageSelectionSheet's place; LO C2); else where they were.
+  // With rows the terms sit in the picked row's card, right after its radio and outside it, so screen readers
+  // reach them (FIX-1087-1, LO C2 = LS C2); with no list or a list of one, where they were.
   const terms = sellable && !hidePay ? <PlanTermsBlock pkg={sellable} /> : null;
 
   // LS-914R2 B2: the success actions take the pinned footer (C5).
@@ -179,10 +186,11 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
           <PrimaryButton
             label="Continue to payment"
             onPress={() => {
+              if (reloading) return;
               sharedAtTap.current = sharingVersion;
               if (sellable) void purchase.start(sellable);
             }}
-            loading={purchase.busy || rereading}
+            loading={purchase.busy || rereading || reloading}
             testID="join-package-pay"
           />
         </>
@@ -214,20 +222,30 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
               {choices.map((c) => {
                 const label = priceLabel(purchasableFromCoachPackage(c) as PurchasablePackage);
                 const selected = c.id === pkg.id;
+                const withTerms = selected && terms !== null;
                 return (
-                  <Pressable
-                    key={c.id}
-                    style={[rowStyles.packageCard, selected && rowStyles.packageCardSelected]}
-                    onPress={() => choose(c.id)}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`${c.name}, ${label}`}
-                    accessibilityState={{ selected, disabled: locked }}
-                    testID={`join-package-option-${c.id}`}
-                  >
-                    <Text style={rowStyles.packageName}>{c.name}</Text>
-                    <Text style={rowStyles.packagePrice}>{label}</Text>
-                    {selected ? terms : null}
-                  </Pressable>
+                  <React.Fragment key={c.id}>
+                    <Pressable
+                      style={[
+                        rowStyles.packageCard,
+                        selected && rowStyles.packageCardSelected,
+                        withTerms && rowStyles.packageCardOverTerms,
+                      ]}
+                      onPress={() => choose(c.id)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${c.name}, ${label}`}
+                      accessibilityState={{ selected, disabled: locked }}
+                      testID={`join-package-option-${c.id}`}
+                    >
+                      <Text style={rowStyles.packageName}>{c.name}</Text>
+                      <Text style={rowStyles.packagePrice}>{label}</Text>
+                    </Pressable>
+                    {withTerms ? (
+                      <View style={rowStyles.packageTerms} testID={`join-package-terms-${c.id}`}>
+                        {terms}
+                      </View>
+                    ) : null}
+                  </React.Fragment>
                 );
               })}
             </View>
@@ -269,6 +287,14 @@ const makeRowStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       borderColor: semanticColors.accent,
       borderTopWidth: 2,
       paddingTop: 20 + StyleSheet.hairlineWidth - 2,
+      backgroundColor: semanticColors.bgPrimary,
+    },
+    // The picked card's bottom moves below its terms (packageTerms), so the card looks as one.
+    packageCardOverTerms: { paddingBottom: 0, marginBottom: 0 },
+    packageTerms: {
+      paddingHorizontal: 8,
+      paddingBottom: 20,
+      marginBottom: 12,
       backgroundColor: semanticColors.bgPrimary,
     },
     packageName: {
