@@ -598,6 +598,17 @@ export default function LoginScreen({ navigation, route }: Props) {
     );
   }
 
+  // D28 and B-IOSREV-2: the sign-up screen's agreement line, with both links. Login's form shows it, and so does the
+  // Google role step under Continue, where the PERM-W4 box names both pages (GOOGLE-FOLLOWUP-M, LS-1084-2 C2).
+  const legalLine = (
+    <Text style={styles.legalText} testID="login-legal">
+      By continuing, you agree to the{' '}
+      <Text style={styles.legalLink} onPress={openTermsOfService} accessibilityRole="link" testID="login-terms-link">Terms of Service</Text>
+      {' '}and the{' '}
+      <Text style={styles.legalLink} onPress={openPrivacyPolicyPage} accessibilityRole="link" testID="login-privacy-link">Privacy Policy</Text>.
+    </Text>
+  );
+
   // GOOGLE-SIGNIN-DIRECT-M: CreateAccount's role step and words (#203-E185).
   if (googleRoleStep) {
     const v2 = authStyleB();
@@ -615,14 +626,17 @@ export default function LoginScreen({ navigation, route }: Props) {
           )
         }
         footer={
-          <PrimaryButton
-            label="Continue"
-            onPress={() => (googleRole ? handleGoogleLogin(true, googleRole) : undefined)}
-            disabled={!googleRole || googleCoachTermsMissing}
-            onDisabledPress={googleCoachTermsMissing ? showGoogleCoachTerms : undefined}
-            loading={googleLoading}
-            testID="role-choice-continue"
-          />
+          <>
+            <PrimaryButton
+              label="Continue"
+              onPress={() => (googleRole ? handleGoogleLogin(true, googleRole) : undefined)}
+              disabled={!googleRole || googleCoachTermsMissing}
+              onDisabledPress={googleCoachTermsMissing ? showGoogleCoachTerms : undefined}
+              loading={googleLoading}
+              testID="role-choice-continue"
+            />
+            {legalLine}
+          </>
         }
       >
         <View style={styles.roleHeader}>
@@ -732,12 +746,7 @@ export default function LoginScreen({ navigation, route }: Props) {
           <TextLink label="Forgot password?" tone="accent" align="start" onPress={() => navigation.navigate('ForgotPassword')} />
           <TextLink label="Contact support" tone="accent" align="end" onPress={() => navigation.navigate('SupportInbox')} testID="login-support" />
         </View>
-        <Text style={styles.legalText} testID="login-legal">
-          By continuing, you agree to the{' '}
-          <Text style={styles.legalLink} onPress={openTermsOfService} accessibilityRole="link" testID="login-terms-link">Terms of Service</Text>
-          {' '}and the{' '}
-          <Text style={styles.legalLink} onPress={openPrivacyPolicyPage} accessibilityRole="link" testID="login-privacy-link">Privacy Policy</Text>.
-        </Text>
+        {legalLine}
       </Screen>
     );
   }
@@ -881,27 +890,7 @@ export default function LoginScreen({ navigation, route }: Props) {
 
         {/* D28: a first Google or Apple sign-in creates an account, so the
             sign-up screen's agreement line (B-IOSREV-2) shows here too. */}
-        <Text style={styles.legalText} testID="login-legal">
-          By continuing, you agree to the{' '}
-          <Text
-            style={styles.legalLink}
-            onPress={openTermsOfService}
-            accessibilityRole="link"
-            testID="login-terms-link"
-          >
-            Terms of Service
-          </Text>{' '}
-          and the{' '}
-          <Text
-            style={styles.legalLink}
-            onPress={openPrivacyPolicyPage}
-            accessibilityRole="link"
-            testID="login-privacy-link"
-          >
-            Privacy Policy
-          </Text>
-          .
-        </Text>
+        {legalLine}
 
         {/* C13: role choice is on, so a first provider sign-in would create
             an account before the role question. Ask first. */}

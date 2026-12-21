@@ -22,6 +22,7 @@ import { errorMessage } from '../types/common';
 import { readInviteAttachOutcome } from '../lib/inviteAttachOutcome';
 import { presentJoinFrom } from '../lib/joinPackage';
 import { toAuthErrorDetail, type AuthErrorDetail } from './authErrorDetail';
+import { decodeBase64Url } from './authProviders';
 import {
   COACH_SIGNUP_UNAVAILABLE,
   COACH_SIGNUP_UNCONFIRMED,
@@ -129,9 +130,43 @@ interface GoogleSession {
 }
 let keptGoogleSession: GoogleSession | null = null;
 
-export function signInWithGoogle(options: GoogleAuthOptions = {}): Promise<GoogleAuthResult> {
+// GOOGLE-FOLLOWUP-M (m#1084 N): the kept session lives in memory only, so an app closed on the role step (or during
+// its check or create) cannot finish it. This note names the sign-up's Google user until it ends; the next launch
+// then drops its stored tokens (dropUnfinishedGoogleSignup), so the phone starts cleanly signed out.
+const UNFINISHED_SIGNUP_KEY = 'google_signup_unfinished';
+
+/** The sign-up has ended (signed in, failed, or cancelled): nothing is left for the next launch. */
+async function settleGoogleSignup(result: GoogleAuthResult): Promise<GoogleAuthResult> {
+  if (!result.needs_role) await AsyncStorage.removeItem(UNFINISHED_SIGNUP_KEY).catch(() => undefined);
+  return result;
+}
+
+/**
+ * GOOGLE-FOLLOWUP-M: run when this module loads, at every app start. Drops the tokens an unfinished Google sign-up
+ * left (the same keys cancelGoogleSignup drops), only while they are still that sign-up's (the stored token's user
+ * is the noted one) and no user was cached for them. This run's own open role step is never touched.
+ */
+export async function dropUnfinishedGoogleSignup(): Promise<void> {
+  try {
+    const noted = await AsyncStorage.getItem(UNFINISHED_SIGNUP_KEY);
+    if (!noted || keptGoogleSession) return;
+    const token = await secureStorage.getItem('supabase_token');
+    const payload = token ? decodeBase64Url(token.split('.')[1] ?? '') : null;
+    const sub: unknown = payload ? (JSON.parse(payload) as { sub?: unknown }).sub : undefined;
+    if (sub === noted && !(await AsyncStorage.getItem('user_data'))) {
+      await secureStorage.removeItem('supabase_token');
+      await secureStorage.removeItem('supabase_refresh_token');
+    }
+    await AsyncStorage.removeItem(UNFINISHED_SIGNUP_KEY);
+  } catch {
+    // Storage unreadable: the next launch tries again; bootstrapAuth already reads these tokens as signed out.
+  }
+}
+void dropUnfinishedGoogleSignup();
+
+export async function signInWithGoogle(options: GoogleAuthOptions = {}): Promise<GoogleAuthResult> {
   keptGoogleSession = null;
-  return googleSignIn(options);
+  return settleGoogleSignup(await googleSignIn(options));
 }
 
 /**
@@ -146,12 +181,13 @@ export async function completeGoogleSignup(role: IntendedRole): Promise<GoogleAu
   const session = kept ? await freshGoogleSession(kept) : null;
   // A token that cannot be used is dropped, never posted.
   if (!session) await cancelGoogleSignup();
-  return googleSignIn({ intendedRole: role }, { session });
+  return settleGoogleSignup(await googleSignIn({ intendedRole: role }, { session }));
 }
 
 /** GOOGLE-SIGNIN-DIRECT-M: the role step was left; nothing was made. Drops the kept session. */
 export async function cancelGoogleSignup(): Promise<void> {
   keptGoogleSession = null;
+  await AsyncStorage.removeItem(UNFINISHED_SIGNUP_KEY).catch(() => undefined);
   await secureStorage.removeItem('supabase_token').catch(() => undefined);
   await secureStorage.removeItem('supabase_refresh_token').catch(() => undefined);
   await AsyncStorage.removeItem('user_data').catch(() => undefined);
@@ -267,6 +303,10 @@ async function googleSignIn(
     const { accessToken, refreshToken, supaUser } = opened;
     // GOOGLE-SIGNIN-DIRECT-M: true after the role pick, false for the check, else not sent.
     const createAccount = complete ? true : options.checkAccount ? false : undefined;
+    // GOOGLE-FOLLOWUP-M: noted before the tokens are stored, so a close at any point until the sign-up ends is seen.
+    if (createAccount === false && supaUser.id) {
+      await AsyncStorage.setItem(UNFINISHED_SIGNUP_KEY, supaUser.id).catch(() => undefined);
+    }
 
     // Now call our backend to upsert the user in our DB
 
