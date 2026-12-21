@@ -151,6 +151,11 @@ There are no navigation-level jest tests; the structure is exercised end-to-end 
 - The `TrophyShare` route was removed from `ClientNavigator` in #63 alongside the `TrophyShareScreen` and `FirstWinCelebration`. Do not reintroduce it; the doctrine test (`src/__tests__/quietLuxuryDoctrine.test.ts`) will fail the build.
 - A6 (AUTHB-05): `tgp://wearables/connected?status&provider&ticket` maps to `MoreTab/Connections` (params `{ ticket?, provider?, status? }`), so a cloud tracker return that Android hands to the app opens the screen that finishes the link. It uses the existing `tgp` scheme; no intent filter change.
 - Public auth links use `linking`; authenticated app links resolve through `incomingLinks.resolveAppLink` for the signed-in role. New app-link destinations must name an existing mounted screen and respect its feature gate. HTTPS links also require the matching platform association path.
+- PAYOUT-ALERT-LINK-M (b#1304 LO C2): `tgp://coach/billing/transfers` (a coach's failed or canceled payout or transfer alert) maps, for a coach only, to `MoneyStack/CoachMoney` (`pop`) with `coachTabsV2` on and `SettingsStack/CoachMoney` (`initial: false`) off.
+- PAYOUT-ALERT-LINK-M: `tgp://coach/money` (a payout notice) maps, for a coach only, to the same Money page: `MoneyStack/CoachMoney` (`pop`) on, `SettingsStack/CoachMoney` off.
+- PAYOUT-ALERT-LINK-M: `tgp://coach/billing/refunds` (a refund on the coach's charge) maps, for a coach only, to `CoachMoneyCharges` (params `{ filter: 'refunded' }`, `initial: false`) in `MoneyStack` on, `SettingsStack` off.
+- PAYOUT-ALERT-LINK-M: `tgp://coach/billing/disputes` (a dispute on the coach's charge) maps, for a coach only, to `CoachMoneyCharges` (params `{ filter: 'disputed' }`, `initial: false`) in `MoneyStack` on, `SettingsStack` off.
+- PAYOUT-ALERT-LINK-M: `tgp://coach/purchases/<uuid>` (a new purchase) maps, for a coach only, to `CoachMoneyCharge` (params `{ chargeId: <uuid> }`, `initial: false`; the charge id is the purchase id) in `MoneyStack` on, `SettingsStack` off. An id that is not a uuid, or extra segments, open nothing.
 
 ## Phase 9 — Bell icon entry point (Notification Center)
 
