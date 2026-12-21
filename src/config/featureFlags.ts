@@ -229,7 +229,7 @@ export const featureFlags = {
   /** Voice notes in community chat: hold the mic to record, rows play them back. ON in v1 on iPhone and Android
    *  (#203-E181, SWITCH-ON-M under #ALM-E116), free for every member. The server's own switch is the off switch:
    *  while it is off the server answers 404 and the phone shows one calm line with Try again. "false" here hides it all. */
-  communityVoiceNotes: readFlag('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', true),
+  communityVoiceNotes: readFlag('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', false),
   /** SC-M1: a space opens as one chat stream (CommunitySpaceChatScreen). OFF: today's space screens. */
   communitySpaceChat: readFlag('EXPO_PUBLIC_FF_COMMUNITY_SPACE_CHAT', false),
   /** COMMUNITY-MENTIONS-M (#ALM-E88): "@" in a space chat lists who can read it, a pick sends a tag, rows draw tags.
