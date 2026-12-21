@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { SettingsStyles } from './styles';
@@ -46,10 +46,12 @@ export function ProfileSection({
       <View style={styles.section}>
         <View style={styles.row}>
           <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
-          <Text style={styles.rowLabel}>Name</Text>
+          {/* FIX-1092-1 (a): the label keeps its width as Email's does (W11) and takes only the free space, so a long
+              saved name wraps on the right and never squeezes "Name". */}
+          <Text style={[styles.rowLabelFixed, local.labelFill]}>Name</Text>
           {/* Item 5 (SE_A): a blank name says so in the muted value style. */}
           {name ? (
-            <Text style={styles.rowValue}>
+            <Text style={[styles.rowValue, local.valueEnd]}>
               {name}
             </Text>
           ) : (
@@ -94,3 +96,10 @@ export function ProfileSection({
     </>
   );
 }
+
+// FIX-1092-1 (a): the Name row on the Email row's rule. The label never shrinks (rowLabelFixed) and grows into the free
+// space, so a short name or "Not added yet" still sits at the row's end; a long name wraps, right-aligned.
+const local = StyleSheet.create({
+  labelFill: { flexGrow: 1 },
+  valueEnd: { textAlign: 'right' },
+});
