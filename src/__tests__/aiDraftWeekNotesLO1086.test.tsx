@@ -70,10 +70,32 @@ const SERVER_PAYLOAD: Payload = {
 let stored: Payload;
 let delivered: unknown[] | null;
 
-// Backend main e9fe907a approve: one plan per day from `days` only; rows by field name.
+// b#1302 ai-week-notes.ts aiWeekNotes, line for line: the week notes by week number, as the coach
+// day-note route stores a note (at most 500 characters as sent, trimmed, blank is none); a `weeks`
+// list (what today's app saves) is the newer save, else `week_notes` (this PR's phone).
+const COACH_TEXT_MAX = 500;
+const asRaw = (v: unknown): Row => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {});
+function weekNotesOf(payload: unknown): Map<number, string> {
+  const raw = asRaw(payload);
+  const list: unknown[] = Array.isArray(raw.weeks) ? raw.weeks : Array.isArray(raw.week_notes) ? raw.week_notes : [];
+  const out = new Map<number, string>();
+  for (const item of list) {
+    const { week, notes } = asRaw(item);
+    if (typeof week !== 'number' || typeof notes !== 'string' || notes.length > COACH_TEXT_MAX) continue;
+    const note = notes.trim();
+    if (note) out.set(week, note);
+  }
+  return out;
+}
+
+// Backend main e9fe907a approve: one plan per day from `days`; rows by field name. With b#1302
+// (FIX-1086-1 round 1) each assignment also carries its week's note as the coach's day note.
 function materialize(payload: Payload): unknown[] {
+  const weekNotes = weekNotesOf(payload);
   return payload.days.map((day) => ({
     planName: `${payload.summary?.slice(0, 40) || 'AI program'} – ${day.name || `W${day.week}D${day.day}`}`.slice(0, 100),
+    // b#1302: the assignment's coach day note is its week's note (week_index + 1 is the day's week).
+    client_note: weekNotes.get(Math.max(0, Math.trunc(Number(day.week) || 1) - 1) + 1) ?? null,
     rows: day.exercises.map((row) => ({
       exercise_external_id: row.exercise_external_id,
       order: row.order,

@@ -15,8 +15,10 @@
  *   - the week notes box is gone.
  *
  * The fake server copies the backend at e9fe907a (edit merges top-level
- * keys; approve reads `days` only), the same way the PR's own
- * aiDraftEditsReachClient.test.tsx does.
+ * keys; approve reads `days`), the same way the PR's own
+ * aiDraftEditsReachClient.test.tsx does, plus b#1302 (FIX-1086-1 round 1):
+ * approve copies each week's note into that week's assignments as the coach's
+ * day note (client_note).
  */
 import React from 'react';
 import { Alert, Text } from 'react-native';
@@ -47,7 +49,7 @@ import AIWorkoutDraftScreen from '../screens/coach/AIWorkoutDraftScreen';
 type Row = Record<string, unknown>;
 type Day = { week: number; day: number; name: string; type: string; exercises: Row[] };
 type Payload = Record<string, unknown> & { summary: string; days: Day[] };
-type Delivered = { planName: string; rows: Row[] };
+type Delivered = { planName: string; client_note: string | null; rows: Row[] };
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -69,10 +71,32 @@ const SERVER_PAYLOAD: Payload = {
 let stored: Payload;
 let delivered: Delivered[] | null;
 
-// backend main e9fe907a materializeWorkoutProgram: one plan per entry of `days`; nothing else is read.
+// b#1302 ai-week-notes.ts aiWeekNotes, line for line: the week notes by week number, as the coach
+// day-note route stores a note (at most 500 characters as sent, trimmed, blank is none); a `weeks`
+// list (what today's app saves) is the newer save, else `week_notes` (this PR's phone).
+const COACH_TEXT_MAX = 500;
+const asRaw = (v: unknown): Row => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {});
+function weekNotesOf(payload: unknown): Map<number, string> {
+  const raw = asRaw(payload);
+  const list: unknown[] = Array.isArray(raw.weeks) ? raw.weeks : Array.isArray(raw.week_notes) ? raw.week_notes : [];
+  const out = new Map<number, string>();
+  for (const item of list) {
+    const { week, notes } = asRaw(item);
+    if (typeof week !== 'number' || typeof notes !== 'string' || notes.length > COACH_TEXT_MAX) continue;
+    const note = notes.trim();
+    if (note) out.set(week, note);
+  }
+  return out;
+}
+
+// backend main e9fe907a materializeWorkoutProgram: one plan per entry of `days`; with b#1302 each
+// assignment also carries its week's note.
 function materialize(payload: Payload): Delivered[] {
+  const weekNotes = weekNotesOf(payload);
   return payload.days.map((day) => ({
     planName: `${payload.summary?.slice(0, 40) || 'AI program'} – ${day.name || `W${day.week}D${day.day}`}`.slice(0, 100),
+    // b#1302: the assignment's coach day note is its week's note (week_index + 1 is the day's week).
+    client_note: weekNotes.get(Math.max(0, Math.trunc(Number(day.week) || 1) - 1) + 1) ?? null,
     rows: day.exercises.map((row) => ({
       exercise_external_id: row.exercise_external_id,
       sets: row.sets,

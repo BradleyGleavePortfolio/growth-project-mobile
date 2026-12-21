@@ -358,6 +358,8 @@ export default function AIWorkoutDraftScreen() {
                 value={week.notes || ''}
                 onChangeText={(t) => updateWeek(wIdx, { notes: t })}
                 multiline
+                // b#1302 copies a week note into that week's workouts as the coach's day note, which holds 500.
+                maxLength={500}
                 accessibilityLabel={`Week ${wIdx + 1} notes`}
               />
               {(week.days || []).map((day, dIdx) => (

@@ -2,16 +2,20 @@
  * AI-DRAFT-EDITS-M (owner list item 29, "MUST BE FIXED V1", #ALM-E121; ALM-D124 option 1).
  *
  * A coach's edits on an AI workout draft must reach the client at approve.
- * The fake server below copies the backend at main e9fe907a exactly:
+ * The fake server below copies the backend at main e9fe907a exactly, plus
+ * b#1302 (AI-WEEK-NOTE-BE, which merges and deploys before this PR):
  *   - POST /coach/ai/drafts/:id/edit merges the patch over generatedPayload at
  *     the top level (coach-ai.service.ts editDraft);
- *   - POST /coach/ai/drafts/:id/approve reads generatedPayload.days only and
+ *   - POST /coach/ai/drafts/:id/approve reads generatedPayload.days and
  *     writes one plan per day: name "<summary 40> – <day.name or WnDn>", rows
  *     exercise_external_id, order, sets, reps_or_duration_seconds, unitOf(row),
  *     weight_lbs, rest_seconds, superset_group_id, notes
  *     (coach-ai.service.ts materializeWorkoutProgram, plan-exercise-fields.ts unitOf).
  *     sets and reps_or_duration_seconds are Int columns, so a fraction or a
- *     zero is refused here as the database would refuse it.
+ *     zero is refused here as the database would refuse it;
+ *   - b#1302: approve also copies each week's note into every assignment it
+ *     makes for that week's days, as the coach's day note (client_note) the
+ *     client's Train day leads its note card with (ai-week-notes.ts aiWeekNotes).
  * What the client sees for a row's name is the catalog name, or for a name
  * slug the phone's own fallback, prettifyExerciseName (TrainToday,
  * WorkoutAssignmentDetailScreen); its coach note is the row's notes.
@@ -47,7 +51,7 @@ import AIWorkoutDraftScreen from '../screens/coach/AIWorkoutDraftScreen';
 type Row = Record<string, unknown>;
 type Day = { week: number; day: number; name: string; type: string; duration_estimate_minutes?: number; exercises: Row[] };
 type Payload = Record<string, unknown> & { summary: string; days: Day[] };
-type Delivered = { planName: string; type: string; minutes: number | undefined; rows: Row[] };
+type Delivered = { planName: string; type: string; minutes: number | undefined; client_note: string | null; rows: Row[] };
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -113,13 +117,34 @@ function unitOf(row: Row): 'reps' | 'seconds' {
   return typeof row.notes === 'string' && row.notes.startsWith('SECONDS.') ? 'seconds' : 'reps';
 }
 
+// b#1302 ai-week-notes.ts aiWeekNotes, line for line: the week notes by week number, as the coach
+// day-note route stores a note (at most 500 characters as sent, trimmed, blank is none); a `weeks`
+// list (what today's app saves) is the newer save, else `week_notes` (this PR's phone).
+const COACH_TEXT_MAX = 500;
+const asRaw = (v: unknown): Row => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Row) : {});
+function weekNotesOf(payload: unknown): Map<number, string> {
+  const raw = asRaw(payload);
+  const list: unknown[] = Array.isArray(raw.weeks) ? raw.weeks : Array.isArray(raw.week_notes) ? raw.week_notes : [];
+  const out = new Map<number, string>();
+  for (const item of list) {
+    const { week, notes } = asRaw(item);
+    if (typeof week !== 'number' || typeof notes !== 'string' || notes.length > COACH_TEXT_MAX) continue;
+    const note = notes.trim();
+    if (note) out.set(week, note);
+  }
+  return out;
+}
+
 function materialize(payload: Payload): Delivered[] {
   const days = payload.days;
   if (!Array.isArray(days) || days.length === 0) throw new Error('Workout program payload has no days');
+  const weekNotes = weekNotesOf(payload);
   return days.map((day) => ({
     planName: `${payload.summary?.slice(0, 40) || 'AI program'} – ${day.name || `W${day.week}D${day.day}`}`.slice(0, 100),
     type: day.type,
     minutes: day.duration_estimate_minutes,
+    // b#1302: the assignment's coach day note is its week's note (week_index + 1 is the day's week).
+    client_note: weekNotes.get(Math.max(0, Math.trunc(Number(day.week) || 1) - 1) + 1) ?? null,
     rows: day.exercises.map((row) => {
       for (const key of ['sets', 'reps_or_duration_seconds'] as const) {
         const n = row[key];
@@ -360,13 +385,24 @@ describe('AI-DRAFT-EDITS-M: every box a coach edits on an AI workout draft reach
     expect(row(0, 0).notes).toBe('Pause on the chest');
   });
 
-  it('E7 week notes stay on the draft after Save and a fresh open', async () => {
+  it('E7 a week note is kept after Save and a fresh open, and reaches the client as the day note of every workout that week', async () => {
     let screen = await openDraft();
-    await type(screen.getByLabelText('Week 2 notes'), 'Deload: lighter loads');
+    await type(screen.getByLabelText('Week 2 notes'), '  Deload: lighter loads ');
     await save(screen);
+    expect(stored.week_notes).toEqual([{ week: 2, notes: 'Deload: lighter loads' }]);
     screen = await reopen();
     expect(valueOf(screen.getByLabelText('Week 2 notes'))).toBe('Deload: lighter loads');
     expect(valueOf(screen.getByLabelText('Week 1 notes'))).toBe('');
+    await type(screen.getByLabelText('Week 1 notes'), 'Easy week');
+    await approve(screen, 'Save and approve');
+    expect(calls).toEqual(['edit', 'edit', 'approve']);
+    // Days in order: week 1 day 1, week 1 day 2, week 2 day 1.
+    expect(delivered?.map((d) => d.client_note)).toEqual(['Easy week', 'Easy week', 'Deload: lighter loads']);
+  });
+
+  it('E7m the week notes box holds no more than the server keeps for a day note, so a typed week note always reaches the client', async () => {
+    const screen = await openDraft();
+    for (const label of ['Week 1 notes', 'Week 2 notes']) expect(screen.getByLabelText(label).props.maxLength).toBe(COACH_TEXT_MAX);
   });
 
   it('E8 a draft saved by today\'s app shows its saved edits and approve sends them first', async () => {

@@ -23,8 +23,10 @@
  *   - RIR and RPE: there is no plan field for them, so they lead the note the
  *     client reads ("RIR 2 · RPE 8 · <note>"); the draft also keeps them as
  *     numbers so the boxes show them again;
- *   - week notes: there is no field the client reads, so they stay on the
- *     draft (`week_notes`) for the coach (a server follow-up delivers them).
+ *   - week notes: saved on the draft as `week_notes` ([{ week, notes }],
+ *     trimmed, empty left out); at approve the server (b#1302) copies each
+ *     into every workout of that week as the coach's day note (client_note),
+ *     which the client's Train day leads its note card with.
  * Anything the coach did not touch is sent back exactly as the AI made it.
  *
  * A draft saved by today's app (its `weeks` is a list) shows its saved edits,
