@@ -13,7 +13,7 @@
  * masthead lists each plan with its own dot and note, and each meal carries its plan's tag.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutAnimation, Pressable, StyleSheet, Text, View, useWindowDimensions, Animated } from 'react-native';
+import { AccessibilityInfo, LayoutAnimation, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import * as Navigation from '@react-navigation/native';
@@ -37,6 +37,7 @@ import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, nextSlot, ty
 import { buildTimeline, clockOf, dayLeft, logMinutes, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
 import type { PlanLink } from '../../utils/log/planLink';
 import { countsInDay } from '../../utils/log/queuedDay';
+import { changeNote, firstName, updatedSlotIds } from '../../screens/client/mealplan/planMeal';
 
 const n = (v: number) => Math.round(v).toLocaleString('en-US');
 // UI-3c board: each plan's own dot, newest plan first (gold, then forest; a third plan takes the dark gold).
@@ -52,9 +53,11 @@ const REFUSED = "Couldn't log food";
 const longDay = (date: string) =>
   new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
-// C_first: the three meals of a first day, each one tap from the search sheet.
-const FIRST_MEALS: Array<{ type: MealType; label: string }> = [
-  { type: 'breakfast', label: 'Breakfast' }, { type: 'lunch', label: 'Lunch' }, { type: 'dinner', label: 'Dinner' },
+// C_first: the three meals of a first day, each one tap from the search sheet. GOAL-930-M (D2): `word` is what
+// C_first writes in the time gutter beside the meal while it has nothing logged (GOAL930-W1 to W3).
+const FIRST_MEALS: Array<{ type: MealType; label: string; word: string }> = [
+  { type: 'breakfast', label: 'Breakfast', word: 'Morning' }, { type: 'lunch', label: 'Lunch', word: 'Midday' },
+  { type: 'dinner', label: 'Dinner', word: 'Evening' },
 ];
 
 export interface FoodDayViewProps {
@@ -82,6 +85,8 @@ export interface FoodDayViewProps {
    */
   onSomethingElse: (mealType: MealType, link?: PlanLink, manual?: boolean) => void;
   onEditFood: (log: FoodLog) => void;
+  /** PLAN-SWAPS-M (R7): opens a plan meal's own page ("Recipe and grocery list"); without it no link shows. */
+  onOpenPlanMeal?: (slotId: string) => void;
 }
 
 export function FoodDayGate({ on, children, ...p }: Omit<FoodDayViewProps, 'fallback'> & { on: boolean; children: React.ReactNode }) {
@@ -139,6 +144,9 @@ export default function FoodDayView(p: FoodDayViewProps) {
   // On a narrow phone or at large text the up-next card takes the page's width under the gutter, so its
   // button keeps two lines at most ("Repeat yesterday's breakfast" at 320 wide, 130 percent).
   const wideCard = width - 2 * layout.gutter - gutter - RAIL - 8 < 215 * scale;
+  // GOAL-930-M (D1): C_first's three equal tool columns; when a third of the page cannot hold "manually" (about
+  // 66 pt of Inter 500 at 15 pt) inside its padding, the tile takes two shares, as the Add sheet's does (REFINE-968).
+  const wideTool = (width - 2 * layout.gutter - 16) / 3 - 26 < 66 * scale;
   const s = useMemo(() => makeStyles(sc, gutter, wideCard), [sc, gutter, wideCard]);
   const { messageCoach } = useEntitlement();
   const insets = useScreenInsets();
@@ -169,7 +177,10 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const plans = useMemo(() => [...new Map((plan.data?.assignments ?? [])
     .flatMap((a) => (a?.daily_meal_plan ? [[a.daily_meal_plan.id, a.daily_meal_plan] as const] : []))).values()]
     .filter((x) => x.slots.length > 0), [plan.data]);
-  const usualDay = !p.coached || (plan.isSuccess && plans.length === 0);
+  // FOODDAY-PLAN-KEEP-M (SWEEP-INT-CLIENT C1): the plan's answer is its data, not isSuccess, so a re-read that fails (the
+  // Kitchen, the plan meal page or Food this week reading this shared key offline, a cold start on a saved read that last
+  // failed) keeps her plan or her usual day; with no answer yet data is undefined and the error block below shows.
+  const usualDay = !p.coached || (plan.data !== undefined && plans.length === 0);
   // The seven days before the shown day, read like the search sheet's Recent (useFoodBrowse). A day
   // that fails to read is left out; with none read there is no usual day.
   // UI-3b (owner 10-19): a coached client whose plan read comes back with no plan gets the same usual day.
@@ -193,6 +204,24 @@ export default function FoodDayView(p: FoodDayViewProps) {
     const usual = past.data ? buildUsualDay(past.data, counted) : null;
     return usual && usual.slots.length > 0 ? usual : null;
   }, [plans, usualDay, past.data, counted]);
+  // PLAN-SWAPS-M (R10, C_changed): the coach's meal changes to today's plan take the note's place (not past the
+  // target: main's over line keeps it). A status region, said once on iOS (Android reads the live region); no haptic.
+  const changeText = isToday && plans.length > 0 && !dayLeft(p.targets, p.eaten)?.over
+    ? changeNote(plan.data?.changes_today, firstName(coach.data?.name)) : null;
+  // LO C1: said once per change (its rows, not its words, so the coach's name arriving later says nothing new), once
+  // the coach read settles, and only while the Food day is in focus (a refresh while she is on another tab waits).
+  const changes = plan.data?.changes_today ?? [];
+  const changeKey = `${changes.length}|${changes.reduce((m, c) => (c.changed_at > m ? c.changed_at : m), '')}`;
+  const nav = React.useContext((Navigation.NavigationContext as React.Context<unknown> | undefined) ?? NO_NAVIGATION) as
+    { isFocused?: () => boolean; addListener?: (event: 'focus', cb: () => void) => () => void } | undefined;
+  const [focusTick, setFocusTick] = useState(0);
+  useEffect(() => nav?.addListener?.('focus', () => setFocusTick((t) => t + 1)), [nav]);
+  const said = useRef<string | null>(null);
+  useEffect(() => {
+    if (!changeText || coach.isLoading || said.current === changeKey || nav?.isFocused?.() === false) return;
+    said.current = changeKey;
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(changeText);
+  }, [changeText, changeKey, coach.isLoading, nav, focusTick]);
   const workout = useMemo(() => {
     const row = (workouts.data ?? []).find((w) => assignmentDay(w) === p.selectedDate && !(w as { skipped_at?: string | null }).skipped_at);
     const name = row ? (row.snapshot?.plan_name ?? row.workout_plan?.name ?? '').trim() : '';
@@ -215,8 +244,9 @@ export default function FoodDayView(p: FoodDayViewProps) {
   if (loading) return <DaySkeleton s={s} top={top} />;
   // The day itself could not load: LogScreen's classic log says so and offers its retry.
   if (!p.ready) return withTop(p.fallback);
-  if (p.coached && plan.isError) {
-    // The plan did not load: say so, offer the retry, and keep the classic log open under it.
+  if (p.coached && plan.isLoadingError) {
+    // The plan has no answer yet (react-query's isLoadingError: an error and no data): say so, offer the retry, and keep
+    // the classic log open under it.
     return withTop(
       <>
         <QuietError message={loadFailureMessage(plan.error, 'Your meal plan')} onRetry={() => void plan.refetch()}
@@ -280,7 +310,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
     };
     const firstItems = buildTimeline({ day: firstDay, nowMin, workout });
     const firstMeal = (x: DaySlot, min: number | null) => {
-      const m = { type: x.mealType, label: x.label };
+      const m = { type: x.mealType, label: x.label, word: FIRST_MEALS.find((f) => f.type === x.mealType)?.word ?? '' };
       const mine = x.logs;
       const waiting = mine.filter((l) => l.offline === 'waiting');
       // Nothing yet: the search sheet for this meal. One food: its edit sheet. Two or more: the meal
@@ -295,7 +325,10 @@ export default function FoodDayView(p: FoodDayViewProps) {
             accessibilityState={several ? { expanded } : undefined}
             accessibilityRole="button" accessibilityLabel={mine.length ? `${m.label}. ${joinNames(mine.map((l) => l.foodName))}${waiting.length ? `. ${offlineLine(waiting)}` : ''}` : `${m.label}. Nothing yet`}
             style={s.row}>
-            <Text style={s.time}>{mine.length && min != null ? clockOf(min) : ''}</Text>
+            {/* GOAL-930-M (D2, C_first .c-e .tm): the meal's word until it has a log, then its log time (main). The row's own
+                label says the meal, so the word is not read twice. */}
+            {mine.length ? <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
+              : <Text style={s.time} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{m.word}</Text>}
             <View style={s.rail}><View style={s.line} /><Mark done={mine.length > 0 && waiting.length === 0} waiting={waiting.length > 0} reduced={reduced}
               style={s.mark} fill={s.markFill} testID={waiting.length ? `food-day-waiting-${m.type}` : undefined} /></View>
             <View style={s.body}>
@@ -321,11 +354,20 @@ export default function FoodDayView(p: FoodDayViewProps) {
         <View style={s.paper} testID="food-day-page">
           {p.notes}
           <Text style={s.lead}>After a few days, this page builds your usual day from the meals you repeat.</Text>
-          <HapticPressable intent="light" onPress={() => p.onSomethingElse(nextFirst(counted), undefined, true)} style={s.tool}
-            accessibilityRole="button" accessibilityLabel="Enter manually" testID="food-day-first-manual">
-            <Ionicons name="create-outline" size={22} color={sc.accentText} />
-            <Text style={s.toolText}>Enter manually</Text>
-          </HapticPressable>
+          {/* GOAL-930-M (D1, C_first.html :121-122 .c-big2): the drawn three columns, main's Enter manually in the first
+              (the drawing has it third; working tiles fill from the left). Columns 2 and 3 hold their place for MEAL-PHOTO-M's
+              Photo of a meal and, if the owner brings it to v1 (203-D22), Scan a barcode: never a dead tile. */}
+          <View style={s.tools} testID="food-day-first-tools">
+            <View style={[s.toolCell, wideTool && s.toolCellWide]} testID="food-day-first-tool-cell">
+              <HapticPressable intent="light" onPress={() => p.onSomethingElse(nextFirst(counted), undefined, true)} style={s.tool}
+                accessibilityRole="button" accessibilityLabel="Enter manually" testID="food-day-first-manual">
+                <Ionicons name="create-outline" size={24} color={sc.accentText} />
+                <Text style={s.toolText}>Enter manually</Text>
+              </HapticPressable>
+            </View>
+            <View style={s.toolCell} testID="food-day-first-tool-cell" />
+            <View style={s.toolCell} testID="food-day-first-tool-cell" />
+          </View>
           <HapticPressable intent="light" disableAnimation onPress={() => p.onSomethingElse(nextFirst(counted))} style={s.search}
             accessibilityRole="search" accessibilityLabel="Search foods..." testID="food-day-first-search">
             <Ionicons name="search-outline" size={22} color={sc.textMuted} />
@@ -354,18 +396,42 @@ export default function FoodDayView(p: FoodDayViewProps) {
     ? `Before ${workout.name}${minutesOf(workout.time) != null ? ` at ${clockOf(minutesOf(workout.time) as number)}` : ''}. Logs under Snacks.`
     : null;
   const quote = (t: string) => `\u201C${t}\u201D`;
+  const changeLine = changeText ? (
+    <Text style={[s.note, italic && s.italic]} accessibilityLiveRegion="polite" testID="food-day-change-note">{changeText}</Text>
+  ) : null;
+  // PLAN-SWAPS-M (R11): "Updated" on a meal the coach changed today, by slot id; (R7) the plan meals with a recipe.
+  const updated = isToday && isPlan ? updatedSlotIds(plan.data?.changes_today, plans) : new Set<string>();
+  const recipeOf = new Map(plans.flatMap((x) => x.slots.map((sl) => [sl.id, sl.recipe_id] as const)));
+  const recipeLink = (x: DaySlot, inCard = false) => (isPlan && p.onOpenPlanMeal && recipeOf.get(x.key) ? (
+    <View key={`recipe-${x.key}`} style={inCard ? undefined : s.linkRow}>
+      {inCard ? null : <View style={[s.rail, s.nowRail]}><View style={s.line} /></View>}
+      <HapticPressable intent="light" disableAnimation onPress={() => p.onOpenPlanMeal?.(x.key)} accessibilityRole="button"
+        accessibilityLabel={`Recipe and grocery list for ${x.name}`} testID={`food-day-recipe-${x.key}`}
+        containerStyle={inCard ? undefined : s.linkStart} style={[s.link, !inCard && s.linkStart]}>
+        <Text style={s.linkText}>Recipe and grocery list</Text>
+      </HapticPressable>
+    </View>
+  ) : null);
   const tag = (x: DaySlot) => (x.plan ? (
     <View style={s.tag} testID={`food-day-tag-${x.key}`}>
       <View style={[s.dot, dotOf(x.planNo)]} />
       <Text style={s.tagText}>{x.plan}</Text>
     </View>
   ) : null);
-  const head = (label: string, kcal: number | null) => (
+  // LS C1: the up-next card's head is its own stop; a row's head sits in the row's pressable, whose label says it.
+  const head = (label: string, kcal: number | null, marked?: string, own = false) => (marked ? (
+    // C_changed (style_c.py :85, :153): the gold "Updated" pill after the meal's label, before its calories.
+    <View style={s.headRow} accessible={own} accessibilityLabel={own ? `${label}, updated${kcal != null ? `, ${n(kcal)} kcal` : ''}` : undefined}>
+      <Text style={s.eyebrow}>{label.toUpperCase()}</Text>
+      <View style={s.pill} testID={`food-day-updated-${marked}`}><Text style={s.pillText}>UPDATED</Text></View>
+      {kcal != null ? <Text style={s.kcal}>{`${n(kcal)} KCAL`}</Text> : null}
+    </View>
+  ) : (
     <Text style={s.eyebrowRow}>
       <Text style={s.eyebrow}>{label.toUpperCase()}</Text>
       {kcal != null ? <Text style={s.kcal}>{` ${n(kcal)} KCAL`}</Text> : null}
     </Text>
-  );
+  ));
   // A one-line list of a plan meal's foods: "Banana 1 medium, Whey protein 30 g".
   const foodsLine = (x: DaySlot) => x.foods.map((f) => (f.portion ? `${f.name} ${f.portion}` : f.name)).join(', ');
 
@@ -377,22 +443,24 @@ export default function FoodDayView(p: FoodDayViewProps) {
     const name = !isDone && x.usual ? `Your usual: ${x.name}` : x.name;
     const kcal = isDone ? x.logs.reduce((t, l) => t + l.calories, 0) : x.kcal;
     const expanded = open === x.key;
+    const marked = updated.has(x.key);
     return (
       <View key={x.key}>
         <HapticPressable intent="light" disableAnimation disabled={!isDone} onPress={() => setOpen(expanded ? null : x.key)}
           accessibilityRole={isDone ? 'button' : 'text'} accessibilityState={isDone ? { expanded } : undefined}
-          accessibilityLabel={`${min != null ? `${clockOf(min)}. ` : ''}${x.label}. ${name}.${sub ? ` ${sub}.` : ''} ${n(kcal)} kcal${x.plan ? `. From ${x.plan}.` : ''}`}
+          accessibilityLabel={`${min != null ? `${clockOf(min)}. ` : ''}${x.label}${marked ? ', updated' : ''}. ${name}.${sub ? ` ${sub}.` : ''} ${n(kcal)} kcal${x.plan ? `. From ${x.plan}.` : ''}`}
           style={s.row} testID={`food-day-slot-${x.key}`}>
           <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
           <View style={s.rail}><View style={s.line} /><Mark done={isDone && waiting.length === 0} waiting={waiting.length > 0} reduced={reduced} style={s.mark} fill={s.markFill}
               testID={waiting.length > 0 ? `food-day-waiting-${x.key}` : undefined} /></View>
           <View style={s.body}>
-            {head(x.label, kcal)}
+            {head(x.label, kcal, marked ? x.key : undefined)}
             <Text style={s.serifName}>{name}</Text>
             {sub ? <Text style={s.meta}>{sub}</Text> : null}
             {tag(x)}
           </View>
         </HapticPressable>
+        {recipeLink(x)}
         {expanded ? foodRows(x.logs) : null}
       </View>
     );
@@ -403,7 +471,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
       <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
       <View style={s.rail}><View style={s.line} /><View style={s.halo}><View style={s.ring} /></View></View>
       <View style={s.body}>
-        {head(x.usual ? `Up next, your usual ${x.mealType}` : `Up next, ${x.label}`, x.kcal)}
+        {head(x.usual ? `Up next, your usual ${x.mealType}` : `Up next, ${x.label}`, x.kcal, updated.has(x.key) ? x.key : undefined, true)}
         <Text style={s.serifName}>{x.name}</Text>
         {tag(x)}
         <View style={s.card}>
@@ -417,6 +485,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
             testID="food-day-something-else" style={s.link}>
             <Text style={s.linkText}>Something else</Text>
           </Pressable>
+          {recipeLink(x, true)}
         </View>
       </View>
     </View>
@@ -439,6 +508,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
             <Text style={s.title} accessibilityRole="header">
               {coachFirst ? `${coachFirst}'s plans${isToday ? ' for today' : ''}` : joinNames(plans.map((x) => x.name))}
             </Text>
+            {changeLine}
             {/* One line per plan, newest first, each with its own dot; a coach's note sits under its own plan. */}
             {plans.map((x, i) => (
               <View key={x.id} style={s.planRow} testID={`food-day-plan-${x.id}`}>
@@ -454,7 +524,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
           <>
             <Text style={s.title} accessibilityRole="header">{coachFirst ? `${coachFirst}'s plan${isToday ? ' for today' : ''}` : assigned.name}</Text>
             {left?.over && isToday ? <Text style={[s.note, italic && s.italic]}>{`Tomorrow starts fresh at ${n(left.target)} kcal.`}</Text>
-              : note ? <Text style={[s.note, italic && s.italic]}>{quote(note)}</Text> : null}
+              : changeText ? changeLine : note ? <Text style={[s.note, italic && s.italic]}>{quote(note)}</Text> : null}
           </>
         ) : (
           <Text style={s.title} accessibilityRole="header">Your usual day</Text>
@@ -651,16 +721,28 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   link: { minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 8 },
   linkText: { ...typography.bodyMd, color: sc.accentText, textDecorationLine: 'underline' },
   addEnd: { alignSelf: 'flex-end' },
+  // PLAN-SWAPS-M: C_day's "Recipe and grocery list" (style_c.py :157, flex-start under the meal's lines) and C_changed's
+  // pill (.c-tag: Inter 600 10/1.4, tracked 1, ink on gold, radius 999, padding 1 7, 6 after the label).
+  linkRow: { flexDirection: 'row', paddingLeft: gutter, marginTop: -12 },
+  linkStart: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  headRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
+  pill: { borderRadius: radius.chip, backgroundColor: gold[300], paddingHorizontal: 7, paddingVertical: 1 },
+  pillText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 10, lineHeight: 14, letterSpacing: 1, color: palette.ink },
   nowRow: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, marginTop: -4, marginBottom: 6 },
   nowTime: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 12, lineHeight: 16, letterSpacing: 0, color: sc.accentText, paddingTop: 0 },
   nowRail: { alignSelf: 'stretch' },
   nowDot: { position: 'absolute', left: -2, top: '50%', marginTop: -3.25, width: 8, height: 8, borderRadius: 4, backgroundColor: gold[300] },
   nowRule: { flex: 1, height: 1.5, marginLeft: -RAIL, backgroundColor: gold[300] },
   nowAdd: { minHeight: layout.touchMin, minWidth: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingLeft: 12 },
-  // C_first's one tool and the search field (Photo of a meal and Scan a barcode are v1.1, owner #192-E2).
-  tool: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16, borderRadius: radius.card,
-    borderWidth: 1, borderColor: palette.forest },
-  toolText: { ...typography.bodyMd, fontSize: 17, color: sc.accentText },
+  // C_first's tool tiles (C_first.html :121-122 .c-big2: three equal columns, gap 8; each a 1 pt forest border, corner 16,
+  // at least 72 tall, the glyph above the label, gap 6, padding 8 12, Inter 500 15/18.75 forest) and the search field.
+  // Photo of a meal is MEAL-PHOTO-M's (203-D8 op 1); Scan a barcode waits on the owner's 203-D22 (v1.1 by #192-E2).
+  tools: { flexDirection: 'row', gap: 8 },
+  toolCell: { flex: 1 },
+  toolCellWide: { flex: 2 },
+  tool: { minHeight: 72, paddingVertical: 8, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start', justifyContent: 'center',
+    borderRadius: radius.card, borderWidth: 1, borderColor: palette.forest },
+  toolText: { ...typography.bodyMd, fontSize: 15, lineHeight: 19, letterSpacing: 0, color: sc.accentText },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, marginTop: 12, marginBottom: 20,
     borderBottomWidth: 1.5, borderColor: sc.textPrimary },
   searchText: { ...typography.body, fontSize: 17, color: sc.textMuted },

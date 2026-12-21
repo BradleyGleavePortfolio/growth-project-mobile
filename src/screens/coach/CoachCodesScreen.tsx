@@ -13,7 +13,6 @@ import {
   Alert,
   Modal,
   RefreshControl,
-  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -22,9 +21,12 @@ import {
   View,
 } from 'react-native';
 import * as Sharing from 'expo-sharing';
+import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { captureRef } from 'react-native-view-shot';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { layout, voiceFaces } from '../../theme/tokens';
+import { Headline, Screen } from '../../ui';
 import CodeQr from '../../components/coach/CodeQr';
 import {
   coachCodesApi,
@@ -55,8 +57,15 @@ export function shareMessage(c: Pick<CoachCode, 'code' | 'join_url'>): string {
   return `Use code ${c.code} to join TGP Fitness: ${c.join_url}`;
 }
 
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
+/** "Signups: N today · N in 7 days · N in total", and "· N of M used" on a capped code (CO_A item 15). */
+function signupsLine(c: CoachCode, today: CoachCodeSignupsByCode | undefined): string {
+  const parts = [
+    ...(today ? [`${today.today} today`] : []),
+    `${c.signups_7d} in 7 days`,
+    `${c.signups_total} in total`,
+    ...(c.max_uses ? [`${c.used_count ?? 0} of ${c.max_uses} used`] : []),
+  ];
+  return `Signups: ${parts.join(' · ')}`;
 }
 
 export default function CoachCodesScreen({
@@ -174,14 +183,30 @@ export default function CoachCodesScreen({
     }
   };
 
+  // CO_A item 1: the shared top inset plus layout.statusBarGap, a 44 pt Back when there is somewhere to go back to,
+  // and the h1 headline. The Modals stay siblings of the Screen (screenAreaCensus: no top read in this file).
   return (
-    <View style={styles.flex}>
-      <ScrollView
-        contentContainerStyle={styles.content}
+    <>
+      <Screen
+        edges={['top']}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        contentStyle={styles.content}
         testID="coach-codes-screen"
       >
-        <Text style={styles.title} accessibilityRole="header">Codes</Text>
+        <View>
+          {navigation.canGoBack?.() ? (
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={styles.back}
+              testID="coach-codes-back"
+            >
+              <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+            </TouchableOpacity>
+          ) : null}
+          <Headline level="h1">Codes</Headline>
+        </View>
         <Text style={styles.subtitle}>
           Share a code, its link or its QR. Clients who join with it are connected to you.
         </Text>
@@ -227,11 +252,7 @@ export default function CoachCodesScreen({
                 <Text style={styles.meta}>Expires {shortDate(c.expires_at)}</Text>
               ) : null}
               {c.rotated_to ? <Text style={styles.meta}>Replaced by {c.rotated_to.code}</Text> : null}
-              <Text style={styles.meta}>
-                {t ? `Today ${plural(t.today, 'signup', 'signups')} · ` : ''}
-                {`7 days ${c.signups_7d} · Total ${c.signups_total}`}
-                {c.max_uses ? ` · ${c.used_count ?? 0} of ${c.max_uses} used` : ''}
-              </Text>
+              <Text style={styles.meta}>{signupsLine(c, t)}</Text>
               {t?.unusual_today ? (
                 <Text style={styles.warn} testID={`coach-code-unusual-${c.code}`}>
                   Many more signups today than usual. If this code was posted somewhere public, rotate it.
@@ -244,13 +265,6 @@ export default function CoachCodesScreen({
                     <>
                       <Action styles={styles} label="Share" onPress={() => shareText(c)} id={`share-${c.code}`} />
                       <Action styles={styles} label="QR" onPress={() => setQrFor(c)} id={`qr-${c.code}`} />
-                      <Action
-                        styles={styles}
-                        label="Rotate"
-                        onPress={() => setRotating(c)}
-                        id={`rotate-${c.code}`}
-                        disabled={busyId !== null}
-                      />
                     </>
                   ) : null}
                   {joined ? (
@@ -273,11 +287,26 @@ export default function CoachCodesScreen({
                   ) : null}
                 </View>
               ) : null}
+              {shareable ? (
+                // CO_A item 16: Rotate in its own 44 pt row below a hairline, apart from the everyday actions.
+                <View style={styles.rotateRow}>
+                  <TouchableOpacity
+                    style={[styles.rotate, busyId !== null && styles.disabled]}
+                    onPress={() => setRotating(c)}
+                    disabled={busyId !== null}
+                    accessibilityRole="button"
+                    testID={`coach-code-rotate-${c.code}`}
+                  >
+                    <Ionicons name="refresh-outline" size={16} color={colors.textSecondary} />
+                    <Text style={styles.rotateText}>Rotate</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
             </View>
           );
         })}
         <Text style={styles.note}>{note}</Text>
-      </ScrollView>
+      </Screen>
 
       <Modal visible={rotating !== null} transparent animationType="fade" onRequestClose={() => setRotating(null)}>
         <View style={styles.scrim}>
@@ -305,7 +334,7 @@ export default function CoachCodesScreen({
       </Modal>
 
       <QrSheet styles={styles} code={qrFor} onClose={() => setQrFor(null)} onShareText={shareText} />
-    </View>
+    </>
   );
 }
 
@@ -465,9 +494,8 @@ function QrSheet({
 
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
-    flex: { flex: 1, backgroundColor: c.background },
-    content: { padding: 16, paddingBottom: 48, gap: 12 },
-    title: { fontSize: 28, fontWeight: '600', color: c.textPrimary },
+    content: { paddingBottom: 48, gap: 12 },
+    back: { width: layout.touchMin, height: layout.touchMin, justifyContent: 'center', marginBottom: 4 },
     subtitle: { fontSize: 15, color: c.textSecondary },
     banner: { color: c.error, fontSize: 14 },
     card: { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.border, padding: 14, gap: 6 },
@@ -482,6 +510,9 @@ const makeStyles = (c: ThemeColors) =>
     actionText: { fontSize: 15, fontWeight: '600', color: c.primary },
     destructive: { color: c.error },
     disabled: { opacity: 0.5 },
+    rotateRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, marginTop: 4 },
+    rotate: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
+    rotateText: { fontFamily: voiceFaces.medium, fontSize: 14, color: c.textSecondary },
     primary: { minHeight: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: c.primary },
     primaryText: { fontSize: 16, fontWeight: '600', color: c.textOnPrimary },
     input: { minHeight: 44, borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingHorizontal: 12, color: c.textPrimary },

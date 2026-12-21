@@ -15,7 +15,6 @@ import MessagesScreen from '../screens/coach/MessagesScreen';
 import SettingsScreen from '../screens/coach/SettingsScreen';
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
-import ProgramTemplatesScreen from '../screens/coach/ProgramTemplatesScreen';
 import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
@@ -329,7 +328,7 @@ export type SettingsStackParamList = {
 };
 
 /** COACH-CHAT-BACK (owner op 1) — with the six tabs: the inbox and what opens from it (chats, Broadcasts, Community reports). */
-export type MessagesStackParamList = { MessagesInbox: undefined } & Pick<ClientsStackParamList, 'ClientMessages' | 'ContactView' |
+export type MessagesStackParamList = { MessagesInbox: { clientId?: string } | undefined } & Pick<ClientsStackParamList, 'ClientMessages' | 'ContactView' |
   'CoachBroadcasts' | 'CoachBroadcastComposer' | 'CoachCommunityModeration' | 'CoachCommunityPostDetail'>;
 
 /** Phase 11 / Track 7 — team management stack param list. */
@@ -949,11 +948,13 @@ export default function CoachNavigator() {
       {!tabsV2 && clientsTab}
       {/* S-MWB — EXPO_PUBLIC_FF_MWB_PROGRAMS: the Programs library (build once,
           assign to many, add to packages) replaces the hard-coded Templates
-          tab. The route name stays "Templates" so existing links keep working;
-          flag off renders the legacy screen unchanged. */}
+          tab. The route name stays "Templates" so existing links keep working.
+          WORKOUT-OLD-DELETE-M: the tab always mounts the Programs library. With
+          this switch and coach tabs v2 both off its label still reads "Templates"
+          (programsLabel above) until TRAIN-ONLY-M removes the switch. */}
       <Tab.Screen
         name="Templates"
-        component={featureFlags.mwbPrograms ? ProgramsStackNavigator : ProgramTemplatesScreen}
+        component={ProgramsStackNavigator}
         options={{
           title: programsLabel,
           tabBarAccessibilityLabel: programsLabel,
@@ -1034,13 +1035,16 @@ export default function CoachNavigator() {
         <Tab.Screen
           name="CommunityStack"
           component={CoachCommunityNavigator}
-          options={{
+          options={({ route }) => ({
             title: 'Community',
             tabBarAccessibilityLabel: 'Community',
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="people-circle-outline" size={size} color={color} />
             ),
-          }}
+            // FIN-871R6 (m#879 Opus B2 / Sol B879-2): the space chat is full screen (GOAL 05b), as on the member side;
+            // the bar steps aside so the composer sits at the bottom edge (EntryTabBar reads the open route's style).
+            ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
+          })}
         />
       )}
       <Tab.Screen

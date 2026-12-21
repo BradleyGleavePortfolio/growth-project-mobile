@@ -64,6 +64,10 @@ export interface PersistedActiveWorkoutSession {
   routineName: string;
   exercisesJson: string;
   assignmentId?: string;
+  // MISSED-DAY-LOG-M: the missed day ("YYYY-MM-DD") this workout is logged
+  // for, so a reopened or resumed workout still saves on it. Absent = the day
+  // it began.
+  logDay?: string;
   // Idempotency key for the assignment completion call. Generated at
   // session start; survives across process restarts so finishing a
   // resumed workout doesn't double-complete the assignment.

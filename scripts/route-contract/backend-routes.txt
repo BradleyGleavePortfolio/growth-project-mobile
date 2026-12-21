@@ -1,4 +1,4 @@
-# backend-main e49486c11f200197d66e09ee44fd95d409c5f861
+# backend-main 8fa0f6242c924893eb98345bbccfedd8c1b15cb4
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -27,6 +27,7 @@ DELETE /api/habits/:id
 DELETE /api/lessons/:id
 DELETE /api/lists/items/:id
 DELETE /api/log/food/:id
+DELETE /api/log/food/:id/photo
 DELETE /api/me/ai-consent/coach
 DELETE /api/me/ai-consent/roman
 DELETE /api/me/foods/favorites/:id
@@ -214,6 +215,7 @@ GET /api/community/events/:id
 GET /api/community/feed
 GET /api/community/leaderboard
 GET /api/community/me
+GET /api/community/me/activity
 GET /api/community/me/coach-inbox
 GET /api/community/messages/:id
 GET /api/community/moderation/flagged
@@ -232,6 +234,7 @@ GET /api/community/workspaces/:id/dms
 GET /api/community/workspaces/:id/dms/:id/messages
 GET /api/community/workspaces/:id/events
 GET /api/community/workspaces/:id/moderation/queue
+GET /api/community/workspaces/:id/package-reach
 GET /api/community/workspaces/:id/posts
 GET /api/community/workspaces/:id/search
 GET /api/community/workspaces/:id/voice-notes
@@ -293,6 +296,7 @@ GET /api/messages/pins
 GET /api/messages/unread-count
 GET /api/metrics
 GET /api/metrics/prom
+GET /api/money-check/status
 GET /api/notifications
 GET /api/notifications/preferences
 GET /api/notifications/unread-count
@@ -302,6 +306,7 @@ GET /api/nutrition/water
 GET /api/nutrition/water/weekly
 GET /api/prep-guide
 GET /api/profile
+GET /api/public/spaces/:id
 GET /api/recipes
 GET /api/recipes/:id
 GET /api/recipes/allergens
@@ -475,6 +480,7 @@ GET /p/:id/:id/checkout
 GET /p/:id/done
 GET /privacy
 GET /readyz
+GET /s/:id
 GET /security
 GET /signup
 GET /signup/:id
@@ -498,6 +504,7 @@ PATCH /api/community/events/:id
 PATCH /api/community/messages/:id
 PATCH /api/community/moderation/items/:id
 PATCH /api/community/posts/:id
+PATCH /api/community/workspaces/:id/layout
 PATCH /api/habits/:id
 PATCH /api/lists/items/:id
 PATCH /api/me/foods/saved-meals/:id
@@ -530,6 +537,7 @@ POST /api/admin/secrets/:id/rotation-log
 POST /api/admin/users/:id/delete
 POST /api/admin/users/:id/promote
 POST /api/ai/chat
+POST /api/ai/gateway/drafts/:id/report
 POST /api/ai/gateway/invoke
 POST /api/ai/gateway/workout-builder/propose
 POST /api/auth/apple
@@ -628,6 +636,8 @@ POST /api/community/classroom/:id/archive
 POST /api/community/classroom/:id/media
 POST /api/community/classroom/:id/publish
 POST /api/community/cohorts/:id/images/upload-url
+POST /api/community/cohorts/:id/invite-link
+POST /api/community/cohorts/:id/invite-link/reset
 POST /api/community/cohorts/:id/join
 POST /api/community/cohorts/:id/leave
 POST /api/community/cohorts/:id/members
@@ -637,12 +647,14 @@ POST /api/community/cohorts/:id/read
 POST /api/community/events/:id/reflect
 POST /api/community/events/:id/replay
 POST /api/community/events/:id/rsvp
+POST /api/community/me/activity/read
 POST /api/community/messages/:id/reactions
 POST /api/community/moderation/reports
 POST /api/community/posts/:id/comments
 POST /api/community/posts/:id/reactions
 POST /api/community/responses/:id/reactions
 POST /api/community/safety/notices/:id/read
+POST /api/community/spaces/:id/join
 POST /api/community/voice-consent
 POST /api/community/voice-notes/:id/heard
 POST /api/community/wins
@@ -685,6 +697,7 @@ POST /api/lists/:id
 POST /api/lists/:id/bulk
 POST /api/lists/:id/clear-checked
 POST /api/log/food
+POST /api/log/food/photo/upload-url
 POST /api/me/ai-consent/coach
 POST /api/me/ai-consent/coach/decline
 POST /api/me/ai-consent/roman
@@ -878,6 +891,7 @@ PUT /api/community/cohorts/:id/threads/:id/mute
 PUT /api/contracts/templates/:id
 PUT /api/lessons/:id
 PUT /api/log/food/:id
+PUT /api/log/food/:id/photo
 PUT /api/me/onboarding/consultation
 PUT /api/messages/inbox-pin
 PUT /api/messages/mute

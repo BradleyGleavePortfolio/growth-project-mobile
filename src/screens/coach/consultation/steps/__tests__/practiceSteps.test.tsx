@@ -1,3 +1,4 @@
+jest.mock('../../../../../config/importAvailability', () => ({ IMPORT_FROM_OTHER_APPS_READY: true }));
 /**
  * K5-K8 step components (prototype 82-85) against the CoachStepProps
  * contract: what each step saves, when it moves on, the real join link with

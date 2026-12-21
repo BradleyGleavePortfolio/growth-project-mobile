@@ -113,7 +113,17 @@ export interface ClientWorkoutAssignment {
   started_at?: string | null;
   post_rpe: number | null;
   post_notes: string | null;
+  /** C1V2-C1 (backend main): when she left the day (PATCH skip); null or absent while open. */
+  skipped_at?: string | null;
+  /** C1V2-C1: the coach's note to her for the day; null or absent when none. */
+  client_note?: string | null;
 }
+
+/**
+ * MISSED-DAY-LOG-M: what the client may change on her own open day (PATCH /assignments/:id, backend C1V2-C1). One
+ * field per call: move it to another day (`scheduled_for`, "YYYY-MM-DD") or leave it (`skip: true`).
+ */
+export type MyAssignmentDayChange = { scheduled_for: string; skip?: never } | { skip: true; scheduled_for?: never };
 
 export interface ClientWorkoutAssignmentWithPlan extends ClientWorkoutAssignment {
   /** The live plan. Its rows and name can change after the assignment. */
@@ -212,4 +222,12 @@ export const workoutBuilderApi = {
       `/assignments/${assignmentId}/complete`,
       input,
     ),
+
+  /**
+   * MISSED-DAY-LOG-M: the client moves or leaves her own open day. The server answers the row (403 for another
+   * client's day, 409 once done or left, 400 for a day outside 2 days back to 7 days ahead). Never queued or retried:
+   * a failed or offline write rejects to the caller.
+   */
+  updateMyAssignment: (assignmentId: string, change: MyAssignmentDayChange) =>
+    api.patch<ClientWorkoutAssignment>(`/assignments/${assignmentId}`, change),
 };

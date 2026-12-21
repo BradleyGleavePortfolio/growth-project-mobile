@@ -18,6 +18,8 @@ let mockAssignments: ClientWorkoutAssignmentWithPlan[] = [];
 const mockWorkout = { id: 'saved-1', workout_name: 'Upper A', notes: 'Steady',
   exercises: [{ exercise_name: 'Bench press', muscle_group: 'chest', sets_completed: 1,
     weight_per_set: [95], reps_per_set: [8], notes: 'Pause', rpe: 7, video_url: 'saved-video' }] };
+// REFINE-987R3 (WINDOW-1): the list shows this week and the two after; the phone's today is this file's own fixture day.
+jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/date'), getTodayString: () => '2025-01-08' }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }),
   useRoute: () => ({ params: { workout: JSON.stringify(mockWorkout) } }),
@@ -29,7 +31,7 @@ jest.mock('../../../hooks/useWorkoutBuilder', () => ({
 jest.mock('../../../hooks/useExerciseNames', () => ({
   useExerciseNames: () => ({ names: { bench: 'Bench press' }, loading: false }),
 }));
-jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
+jest.mock('@tanstack/react-query', () => ({ QueryClient: jest.requireActual('@tanstack/react-query').QueryClient, useQueryClient: () => ({ invalidateQueries: mockInvalidate }) }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: { put: (...args: unknown[]) => mockPut(...args) } }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: require('../wearables/recoveryTestColors').testColors,
@@ -102,8 +104,8 @@ it.each([false, true])('uses semantic-theme hairlines and one serif title in edi
   const view = await render(<WorkoutHistoryEditScreen />);
   expect(StyleSheet.flatten(view.getByText('Upper A').props.style).fontFamily).toBe('CormorantGaramond_400Regular');
   const input = StyleSheet.flatten(view.getByTestId('set-weight-0-0').props.style);
-  expect(input.backgroundColor).toBe(sc.bgPrimary);
-  expect(input.borderBottomColor).toBe(sc.border);
+  expect(input.backgroundColor).toBe(sc.bgSurface);
+  expect(input.borderBottomColor).toBe(sc.surface.sageLine);
   expect(input.minHeight).toBeGreaterThanOrEqual(44);
   const save = StyleSheet.flatten(view.getByLabelText('Save workout changes').props.style);
   expect(save.backgroundColor).toBe(sc.accent);

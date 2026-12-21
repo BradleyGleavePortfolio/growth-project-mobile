@@ -90,6 +90,36 @@ it.each<[string, Row[], Row[], string, number, string[]]>([
     [log('w1', '2026-10-26'), log('w2', '2026-10-26', 'Easy run')], '2026-10-26', 1, ['Easy run']],
   ['control: an open assignment hides nothing',
     [done({ completed_at: null })], [log('w1', '2026-10-26')], '2026-10-26', 2, []],
+  // MISSED-DAY-LOG-M (LO-MISSED-DAY-LOG-M-1 B1): "Log it for Monday" begun on Tuesday saves the workout on Monday.
+  // The week lists the chosen day and every later day of the week.
+  ['LO B1: a missed Monday logged on Tuesday is saved on Monday and shows once',
+    [done({ started_at: '2026-10-27T11:00:00.000Z', completed_at: '2026-10-27T11:30:00.000Z' })],
+    [log('w1', '2026-10-26')], '2026-10-26', 1, []],
+  ['LO B1: the plan on Monday and Tuesday, Monday logged on Tuesday, then Tuesday trained: each shows once',
+    [done({ id: 'mon', started_at: '2026-10-27T11:00:00.000Z', completed_at: '2026-10-27T11:20:00.000Z' }),
+      done({ id: 'tue', scheduled_for: '2026-10-27T00:00:00.000Z', started_at: '2026-10-27T11:25:00.000Z', completed_at: '2026-10-27T11:50:00.000Z' })],
+    [log('tue-log', '2026-10-27'), log('mon-log', '2026-10-26')], '2026-10-26', 2, []],
+  ['control: a Monday plan begun late and saved on Tuesday pairs there, not with another Monday workout of the plan',
+    [done({ started_at: '2026-10-27T11:00:00.000Z', completed_at: '2026-10-27T11:30:00.000Z' })],
+    [log('own', '2026-10-27'), log('other', '2026-10-26')], '2026-10-27', 0, []],
+  ['control: a Tuesday plan begun early on Monday never takes a Tuesday workout of the plan',
+    [done({ scheduled_for: '2026-10-27T00:00:00.000Z', started_at: '2026-10-26T17:00:00.000Z', completed_at: '2026-10-26T18:00:00.000Z' })],
+    [log('w2', '2026-10-27')], '2026-10-27', 2, []],
+  // LS-MISSED-DAY-LOG-M-2 B1: one session behind, each missed day made up with the card on the next plan day, so a
+  // row's start day holds the next row's own workout. Every row still pairs with the workout saved on its own day.
+  ['LS B1: the plan on Monday and Wednesday, Monday logged on Wednesday, Wednesday on Thursday: each shows once',
+    [done({ id: 'mon', started_at: '2026-10-28T18:00:00.000Z', completed_at: '2026-10-28T18:45:00.000Z' }),
+      done({ id: 'wed', scheduled_for: '2026-10-28T00:00:00.000Z', started_at: '2026-10-29T18:00:00.000Z', completed_at: '2026-10-29T18:45:00.000Z' })],
+    [log('wed-log', '2026-10-28'), log('mon-log', '2026-10-26')], '2026-10-26', 2, []],
+  ['LS B1: the plan Monday to Wednesday, each logged a day late with the card: each shows once',
+    [done({ id: 'mon', started_at: '2026-10-27T18:00:00.000Z', completed_at: '2026-10-27T18:45:00.000Z' }),
+      done({ id: 'tue', scheduled_for: '2026-10-27T00:00:00.000Z', started_at: '2026-10-28T18:00:00.000Z', completed_at: '2026-10-28T18:45:00.000Z' }),
+      done({ id: 'wed', scheduled_for: '2026-10-28T00:00:00.000Z', started_at: '2026-10-29T18:00:00.000Z', completed_at: '2026-10-29T18:45:00.000Z' })],
+    [log('wed-log', '2026-10-28'), log('tue-log', '2026-10-27'), log('mon-log', '2026-10-26')], '2026-10-26', 3, []],
+  ['the plan on Monday and Tuesday, Tuesday begun late on Wednesday without the card, then Monday logged with it: each shows once',
+    [done({ id: 'mon', started_at: '2026-10-28T18:00:00.000Z', completed_at: '2026-10-28T18:45:00.000Z' }),
+      done({ id: 'tue', scheduled_for: '2026-10-27T00:00:00.000Z', started_at: '2026-10-28T17:00:00.000Z', completed_at: '2026-10-28T17:45:00.000Z' })],
+    [log('tue-late', '2026-10-28'), log('mon-log', '2026-10-26')], '2026-10-26', 2, []],
 ])('%s', async (_case, workouts, logs, day, named, others) => {
   await show(workouts, logs, day);
   expect(screen.queryAllByText('Offline push')).toHaveLength(named);

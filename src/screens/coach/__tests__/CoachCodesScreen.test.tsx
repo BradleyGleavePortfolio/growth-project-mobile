@@ -28,6 +28,7 @@ jest.mock('expo-sharing', () => ({
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({
     colors: new Proxy({}, { get: () => '#123456' }),
+    semanticColors: new Proxy({}, { get: () => '#123456' }),
   }),
 }));
 
@@ -113,7 +114,7 @@ describe('CoachCodesScreen', () => {
     expect(getByTestId('coach-code-GP-ROW234')).toBeTruthy();
     expect(await findByTestId('coach-code-unusual-GP-ROW234')).toBeTruthy();
     expect(queryByTestId('coach-code-unusual-GP-LINK22')).toBeNull();
-    expect(getByText(/Today 6 signups · 7 days 7 · Total 9/)).toBeTruthy();
+    expect(getByText('Signups: 6 today · 7 in 7 days · 9 in total')).toBeTruthy();
     // The coach link can only be rotated, never turned off.
     expect(queryByTestId('coach-code-revoke-GP-LINK22')).toBeNull();
   });

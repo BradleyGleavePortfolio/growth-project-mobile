@@ -10,6 +10,8 @@ import {
   FlatList,
   AppState,
   AppStateStatus,
+  BackHandler,
+  AccessibilityInfo,
   type AlertButton,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
@@ -35,6 +37,8 @@ import {
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useBodyWeightExercises } from '../../hooks/useBodyWeightExercises';
 import { errorMessage } from '../../types/common';
+import { refusalLines, refusalOf } from '../../offline/sync/refusal';
+import { REFUSAL_COPY } from '../../components/workout/RefusedWorkoutCard';
 import { randomUuid } from '../../utils/idempotency';
 import { toServerMuscleGroup } from '../../utils/workout/muscleGroup';
 import {
@@ -44,7 +48,7 @@ import {
   resumedSessionRouteParams,
   routineSessionExercises,
 } from '../../utils/workout/workoutLogging';
-import { workoutStartDay } from '../../utils/workout/workoutDay';
+import { workoutSaveDay } from '../../utils/workout/workoutDay';
 import { catalogKey } from '../../utils/workout/exerciseId';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 // Offline-first write path (audit fix H-5: comments were left
@@ -60,7 +64,9 @@ import {
   settleQueuedWorkout,
   releaseQueuedWorkout,
   triggerSync,
+  workoutSyncEvents,
 } from '../../offline';
+import { getDatabase } from '../../offline/database';
 
 // NB: the local exercise_logs SQLite table (logExerciseWithVolume) is
 // no longer written to. Volume aggregation now happens on the server
@@ -86,6 +92,9 @@ import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
+import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
+import { blockBests, type BlockBest } from './active-workout/blockBest';
+import { getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
 import { logger } from '../../utils/logger';
 import { buildCompletionLogBase, normalizeError } from './_completionLogging';
@@ -146,6 +155,9 @@ export default function ActiveWorkoutScreen() {
   // Set by the Workouts tab "Resume workout" card: adopt the saved session
   // without asking again.
   const resumeRequested = (route.params as { resume?: boolean }).resume === true;
+  // MISSED-DAY-LOG-M: "Log it for {day}" on the Train card opens the logger for a missed day; the workout is saved on
+  // that day (workoutSaveDay), in the saved session too. A reopened saved workout keeps its own (restore below).
+  const logDayRef = useRef<string | undefined>(route.params.logDay || undefined);
   // Per-R15 the persisted session key is scoped to the current user
   // (`active_workout_session:<userId>`). The user id resolves
   // asynchronously on cold start (useCurrentUser reads from MMKV/Async),
@@ -196,6 +208,9 @@ export default function ActiveWorkoutScreen() {
   // Offline queue key for this workout session. Fixed at the first Finish so
   // tapping Finish again updates the one queued copy instead of adding one.
   const queueKeyRef = useRef<string>('');
+  // ALM-D8 (OPERATOR RULING 7209272454, owner #ALM-E15 "op 1"): the last Finish was refused with a coded reason and the
+  // workout is parked on this phone with it, so the leave question may offer Leave. Each new Finish clears it.
+  const refusedParkedRef = useRef(false);
   // Gates the persistence effect until we've decided whether we are
   // creating a fresh session or restoring a stored one. Without this
   // gate the initial empty `sessionExercises` value would overwrite a
@@ -233,6 +248,62 @@ export default function ActiveWorkoutScreen() {
   // The Finish save sends the session's queue key, as the queued retry does.
   const createWorkout = useCreateWorkout(() => queueKeyRef.current);
   const summary = useMemo(() => workoutSummary(sessionExercises, history), [sessionExercises, history]);
+  // PR-ALERTS-M (C1 v2 C2_logger): the gold star line on the block where a recent best was lifted, only from the last
+  // 50 as read (none while loading or after a failed read). It fades in and is spoken once only when a tap of hers
+  // raises a best on this screen; one that is simply there (a restore, a late read, the way back from the summary) is
+  // drawn and silent (docs/charting.md: the key comes from the tap, never from stored data).
+  const bestsReady = hydrated && historyState === 'loaded';
+  const bests = useMemo(
+    () => (bestsReady ? blockBests(sessionExercises, summary.records, bodyWeight) : []),
+    [bestsReady, sessionExercises, summary.records, bodyWeight],
+  );
+  const bestKeys = bests.map((b) => b?.key ?? '').join('\n');
+  const bestSeen = useRef({ ready: false, seen: new Set<string>(), made: new Set<string>(), weights: new Map<string, number>() });
+  const bestName = (b: BlockBest) => b.key.slice(0, b.key.lastIndexOf('@'));
+  const madeByTap = (b: BlockBest) => bestSeen.current.made.has(b.key) || (bestSeen.current.ready
+    && !bestSeen.current.seen.has(b.key) && b.weight > (bestSeen.current.weights.get(bestName(b)) ?? 0));
+  const bestOf = (i: number) => {
+    const b = bests[i];
+    return b ? { text: b.text, spoken: b.spoken, event: madeByTap(b) ? `${sessionStartMsRef.current}:${b.key}` : undefined } : null;
+  };
+  useEffect(() => {
+    if (!bestsReady) return;
+    const seen = bestSeen.current;
+    const weights = new Map<string, number>();
+    bests.forEach((b, i) => {
+      if (!b) return;
+      if (!seen.made.has(b.key) && madeByTap(b)) {
+        seen.made.add(b.key);
+        AccessibilityInfo.announceForAccessibility(`${sessionExercises[i].exerciseName}. ${b.spoken}`);
+      }
+      seen.seen.add(b.key);
+      weights.set(bestName(b), b.weight);
+    });
+    seen.weights = weights;
+    seen.ready = true;
+    // One string of the keys: never the body-weight map or an array's identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bestKeys, bestsReady]);
+  // WORKOUT-SUMMARY-M (C1 Style C v2, frame C5): with clientTrainV2 on, a coach-set workout of a client with a coach
+  // opens the summary page at Finish workout; nothing is saved until Send to {coach}, which runs the Finish body below
+  // with the client's How hard and note in its one completion. Self-started or coachless: main's finish.
+  const summaryFirst = featureFlags.clientTrainV2 && !!assignmentId && !romanLocked;
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const summaryOpenRef = useRef(false);
+  summaryOpenRef.current = summaryOpen;
+  const [effort, setEffort] = useState<number | null>(null);
+  const [coachNote, setCoachNote] = useState('');
+  // Queued on the phone, the server did not answer (the drawn not-sent state, C2_error).
+  const [notSent, setNotSent] = useState(false);
+  // FIX-974R1 (LS-974R1 B2): the sync engine sent it while the not-sent page was open; the page leaves as Send does.
+  const [sentByPhone, setSentByPhone] = useState(false);
+  // FIX-974R1 (LO-974R1 C2, LS-974R1 C4): the workout's minutes at Finish workout. The summary shows them and Send
+  // saves them, so they do not tick on while the client rates the workout.
+  const [summaryMinutes, setSummaryMinutes] = useState<number | null>(null);
+  // From the first Send tap the rating and note are fixed: Try again resends exactly these.
+  const sentRatingRef = useRef<CoachRating>({});
+  const sendTapRef = useRef(false);
+  useEffect(() => { if (!saving) sendTapRef.current = false; }, [saving]);
 
   useEffect(() => {
     if (!userId) return;
@@ -344,7 +415,11 @@ export default function ActiveWorkoutScreen() {
           return;
         }
         if (carried) navigation.setParams(carried);
+        // MISSED-DAY-LOG-M: another saved workout comes back with its own day, never the day this one was opened for.
+        if (carried) logDayRef.current = carried.logDay;
       }
+      // The same workout opened from the card for a day takes that day; else it keeps the day it was saved with.
+      if (!logDayRef.current) logDayRef.current = session.logDay || undefined;
       adoptPersistedSession(session, isStale);
       setHydrated(true);
     })();
@@ -445,6 +520,7 @@ export default function ActiveWorkoutScreen() {
       routineName,
       exercisesJson,
       assignmentId,
+      ...(logDayRef.current ? { logDay: logDayRef.current } : {}),
       idempotencyKey: idempotencyKeyRef.current,
       sessionExercises,
       workoutNotes,
@@ -732,11 +808,22 @@ export default function ActiveWorkoutScreen() {
     ]);
   };
 
-  const finishWorkout = (confirmed = false) => {
+  const finishWorkout = (confirmed = false, rating?: CoachRating) => {
     if (saving) return;
     const completedSets = sessionExercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0);
     if (completedSets === 0) {
       Alert.alert('No sets completed', 'Complete at least one set before finishing.');
+      return;
+    }
+    // C5: Finish workout and "Finish and log" open the summary; only its Send (with `rating`) saves.
+    if (summaryFirst && !rating) {
+      setSummaryMinutes(Math.round(timer / 60));
+      // FIX-974R1 (LS-974R1 C2): a rest still running ends here, so no rest-over buzz or alert comes under the summary.
+      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
+      restIntervalRef.current = null;
+      setRestActive(false);
+      cancelRestAlert();
+      setSummaryOpen(true);
       return;
     }
     const recordLines = summary.records.map((r) => `Recent best: ${r.name} · ${r.weight} lb`).join('\n');
@@ -772,7 +859,7 @@ export default function ActiveWorkoutScreen() {
           }
           pendingPersistPayloadRef.current = null;
           if (timerRef.current) clearInterval(timerRef.current);
-          const durationMinutes = Math.round(timer / 60);
+          const durationMinutes = rating && summaryMinutes != null ? summaryMinutes : Math.round(timer / 60);
           const completedExercises = sessionExercises.filter((e) =>
             e.sets.some((s) => s.completed),
           );
@@ -819,8 +906,9 @@ export default function ActiveWorkoutScreen() {
           const workoutPayload = {
             // The server keeps a calendar date (@db.Date): the client's own
             // local day the workout began, so finishing after midnight keeps
-            // the start day (the shared rule in utils/workout/workoutDay).
-            date: workoutStartDay(sessionStartMsRef.current),
+            // the start day (the shared rule in utils/workout/workoutDay); or
+            // the missed day she logs it for (MISSED-DAY-LOG-M).
+            date: workoutSaveDay(sessionStartMsRef.current, logDayRef.current),
             workout_name: routineName || 'Workout',
             workout_type: 'strength',
             duration_minutes: durationMinutes,
@@ -849,6 +937,7 @@ export default function ActiveWorkoutScreen() {
           }
           const queueKey = queueKeyRef.current;
           let queued = false;
+          refusedParkedRef.current = false;
 
           try {
             const result = await queueWorkout({
@@ -864,6 +953,8 @@ export default function ActiveWorkoutScreen() {
                       completion_payload: completionPayload,
                       idempotency_key: idempotencyKeyRef.current,
                       started_at: sessionStartTimeRef.current.toISOString(),
+                      // C5: How hard and the note, only when given (the server writes them on this first completion only).
+                      ...rating,
                     },
                   }
                 : null,
@@ -1001,6 +1092,7 @@ export default function ActiveWorkoutScreen() {
                     completion_payload: completionPayload,
                     idempotency_key: idempotencyKeyRef.current,
                     started_at: sessionStartTimeRef.current.toISOString(),
+                    ...rating,
                   }).then(refreshAssignments).catch((error: unknown) => {
                     // Non-fatal: generic workout already saved above.
                     logger.warn('mwb.completion.assignment-sync', {
@@ -1050,6 +1142,12 @@ export default function ActiveWorkoutScreen() {
                   Promise.resolve()
                     .then(() => releaseQueuedWorkout(queueKey, err))
                     .catch(() => undefined);
+                  // C5: from the summary the page stays and draws the not-sent card (C2_error; its haptic is error).
+                  if (rating) {
+                    HapticService.error();
+                    setNotSent(true);
+                    return;
+                  }
                   HapticService.success();
                   navigation.goBack();
                   Alert.alert(
@@ -1082,6 +1180,7 @@ export default function ActiveWorkoutScreen() {
                     routineName,
                     exercisesJson,
                     assignmentId,
+                    ...(logDayRef.current ? { logDay: logDayRef.current } : {}),
                     idempotencyKey: idempotencyKeyRef.current,
                     sessionExercises,
                     workoutNotes,
@@ -1108,6 +1207,16 @@ export default function ActiveWorkoutScreen() {
                 const reason = (err as { response?: unknown } | null)?.response
                   ? errorMessage(err, 'The server did not accept the workout.')
                   : 'No connection.';
+                // C5: a refusal (or no local copy) goes back to the logger, where "tap Finish again" is true.
+                if (rating) setSummaryOpen(false);
+                // WORKOUT-REFUSAL-M (Style 2): a coded refusal says what the server said and its next step.
+                const refusal = refusalOf(err);
+                if (refusal) {
+                  // ALM-D8: parked with its reason (the engine keeps it with the queued row), so she may now leave.
+                  refusedParkedRef.current = queued;
+                  Alert.alert(REFUSAL_COPY.title, refusalLines(refusal, REFUSAL_COPY).join('\n\n'));
+                  return;
+                }
                 Alert.alert(
                   'Workout not saved yet',
                   `${reason.replace(/\.?$/, '.')} The sets stay on this screen. Check the connection, then tap Finish again.`,
@@ -1169,7 +1278,8 @@ export default function ActiveWorkoutScreen() {
       if (timerRef.current) clearInterval(timerRef.current);
   };
 
-  const askBeforeLeaving = (leave: () => void, releaseIfEmpty: boolean) => {
+  // `leaveRefused`: how Leave (ALM-D8) leaves; a tab press also closes the logger, which a tab switch keeps open.
+  const askBeforeLeaving = (leave: () => void, releaseIfEmpty: boolean, leaveRefused: () => void = leave) => {
     if (finishingRef.current) {
       leave();
       return;
@@ -1198,6 +1308,10 @@ export default function ActiveWorkoutScreen() {
       [
         { text: 'Keep training', style: 'cancel' },
         { text: 'Finish and log', onPress: () => finishWorkout(true) },
+        // ALM-D8 (OPERATOR RULING 7209272454): after a coded refusal parked on this phone, Leave closes the logger and
+        // ends the live session (its saved copy, timers and writes, as for an empty one); nothing is sent and the parked
+        // workout stays for the Train tab's card. Before a refusal the question is main's.
+        ...(refusedParkedRef.current ? [{ text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(leaveRefused) }] : []),
       ],
     );
   };
@@ -1211,12 +1325,70 @@ export default function ActiveWorkoutScreen() {
       navigation.addListener('beforeRemove', (e) => {
         if (finishingRef.current) return;
         e.preventDefault();
+        // C5: back from the summary (Android back) is back to the logger, nothing saved.
+        if (summaryOpenRef.current) {
+          setSummaryOpen(false);
+          return;
+        }
         askBeforeLeavingRef.current(() => navigation.dispatch(e.data.action), true);
       }),
     [navigation],
   );
   // A press on another tab asks the same question (ClientNavigator).
-  useEffect(() => setWorkoutLeaveGuard((leave) => askBeforeLeavingRef.current(leave, false)), []);
+  useEffect(() => setWorkoutLeaveGuard((leave) => askBeforeLeavingRef.current(leave, false, () => {
+    navigation.goBack(); // ALM-D8: Leave closes the logger (finishingRef is set, so beforeRemove lets it go), then the tab opens
+    leave();
+  })), [navigation]);
+
+  // FIX-974R1 (LS-974R1 B1): the summary is the whole screen (C2_summary_*); ClientNavigator hides the tab bar while
+  // this route says summary (navigation/workoutSummaryTabBar).
+  const summaryParamRef = useRef((route.params as { summary?: boolean }).summary === true);
+  useEffect(() => {
+    if (summaryParamRef.current === summaryOpen) return;
+    summaryParamRef.current = summaryOpen;
+    navigation.setParams({ summary: summaryOpen });
+  }, [summaryOpen, navigation]);
+
+  // FIX-974R1 (LS-974R1 B2): on the not-sent page the sync engine may send the queued workout and its completion (the
+  // signal is back). Once the row is sent with no completion left to send, the page leaves as a sent workout does.
+  useEffect(() => {
+    if (!notSent) return undefined;
+    const key = queueKeyRef.current;
+    let active = true;
+    const onSynced = () => {
+      void (async () => {
+        try {
+          const db = await getDatabase();
+          const row = await db.getFirstAsync<{ sync_status: string; assignment_json: string | null }>(
+            'SELECT sync_status, assignment_json FROM workout_logs WHERE client_key = ? LIMIT 1',
+            [key],
+          );
+          if (!active || row?.sync_status !== 'synced' || row.assignment_json != null) return;
+          active = false;
+          finishingRef.current = true;
+          setNotSent(false);
+          setSentByPhone(true);
+          HapticService.success();
+          navigation.goBack();
+        } catch (error) {
+          logger.warn('workout.summary.sent-by-phone', { error: normalizeError(error) });
+        }
+      })();
+    };
+    workoutSyncEvents.on('synced', onSynced);
+    return () => {
+      active = false;
+      workoutSyncEvents.off('synced', onSynced);
+    };
+  }, [notSent, navigation]);
+
+  // FIX-974R1 (LO-974R1 C3): Android back while Send is saving does nothing; the save's answer leaves or comes back.
+  const summaryBusy = summaryOpen && (saving || sentByPhone);
+  useEffect(() => {
+    if (!summaryBusy) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [summaryBusy]);
 
   const totalSets = sessionExercises.reduce((sum, ex) => sum + ex.sets.length, 0);
   const completedSets = sessionExercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0);
@@ -1284,6 +1456,37 @@ export default function ActiveWorkoutScreen() {
   // The header's block line: the block in progress, else the last block.
   const blockCount = sessionExercises.length;
   const heroBlock = activeExercise >= 0 ? activeExercise : blockCount - 1;
+
+  // C5: Send runs main's Finish body once (a second tap before it starts does nothing); Try again resends the same.
+  const sendFromSummary = (again: boolean) => {
+    if (sendTapRef.current || saving) return;
+    sendTapRef.current = true;
+    if (!again) sentRatingRef.current = coachRatingInput(effort, coachNote);
+    setNotSent(false);
+    finishWorkout(true, sentRatingRef.current);
+  };
+  if (summaryOpen && assignmentId) {
+    return (
+      <WorkoutFinishSummary
+        summary={summary} styles={styles} historyState={historyState} elapsed={formatTime(timer)}
+        c5={{
+          assignmentId, today: getTodayString(), minutes: summaryMinutes ?? Math.round(timer / 60), sets: summary.sets, volume: summary.volume,
+          lines: whatMoved(sessionExercises, history, summary.records, bodyWeight),
+          effort, note: coachNote, onEffort: setEffort, onNote: setCoachNote,
+          status: notSent ? 'notSent' : saving || sentByPhone ? 'sending' : 'open',
+          // LO-974R1 B1: today's segment and day draw in on a Send that is on its way or sent; not sent keeps the read.
+          sentKey: saving || sentByPhone ? queueKeyRef.current || null : null,
+          onSend: () => sendFromSummary(false), onTryAgain: () => sendFromSummary(true),
+          // Not sent: leaving goes where main's "Saved on this phone" went; else back to the logger.
+          onBack: () => {
+            if (summaryBusy) return; // LO-974R1 C3: not while Send is saving.
+            if (notSent) navigation.goBack();
+            else setSummaryOpen(false);
+          },
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -1376,6 +1579,7 @@ export default function ActiveWorkoutScreen() {
             styles={styles}
             previous={previousSets(history, exercise.exerciseName, exercise.unit)}
             bodyWeight={!!bodyWeight[exercise.exerciseId]}
+            best={bestOf(exIdx)}
             isLast={exIdx === sessionExercises.length - 1}
             disabled={saving}
             onMove={(index, direction) => setSessionExercises((prev) => moveExercise(prev, index, direction))}

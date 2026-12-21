@@ -11,6 +11,7 @@ import ActionMenu, { type ActionMenuOption } from './ActionMenu';
 import { messageActionOptions, type ThreadV2Fields } from './threadV2';
 import type { useThreadV2 } from '../../hooks/useThreadV2';
 import { MESSAGE_BODY_MAX, MUTE_LABELS, type MuteDuration, type ThreadMessage } from '../../api/messagingV2Api';
+import { PHOTO_WORD } from '../community/space-chat/SpaceReplyQuote';
 
 export interface ThreadV2Target {
   id: string;
@@ -109,7 +110,8 @@ export function muteOptions(muted: boolean | null): ActionMenuOption[] {
 export function pinPreview(m: ThreadMessage): string {
   const text = (m.body ?? '').replace(/\s+/g, ' ').trim();
   if (text) return text;
-  return m.voice_url ? 'Voice note' : 'Message';
+  if (m.voice_url) return 'Voice note';
+  return m.image ? PHOTO_WORD : 'Message'; // DM-PARITY-CC-KINDS-M: a photo with no caption, as space chat names it
 }
 
 /** The thread's pins (newest first); each tap jumps to the next one in turn. */

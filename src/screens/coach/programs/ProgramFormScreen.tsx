@@ -18,6 +18,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -38,8 +39,10 @@ import {
   ProgramFailure,
 } from "../../../utils/programErrors";
 import { generateIdempotencyKey } from "../../../utils/idempotency";
-import { FailureBox, LoadingRow, SmallButton } from "./ProgramUi";
+import { layout, radius, voiceFaces } from "../../../theme/tokens";
+import { Chip, FailureBox, LoadingRow, SmallButton } from "./ProgramUi";
 import type { ProgramsScreenProps } from "./types";
+import { useScreenAreaKeyboardOffset } from "../../../ui/layout/ScreenArea";
 
 const GOAL_SUGGESTIONS = [
   "Intro",
@@ -114,6 +117,7 @@ function ProgramForm({
   navigation: ProgramsScreenProps<"ProgramForm">["navigation"];
   existing?: Existing;
 }) {
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   const { colors } = useTheme();
   const qc = useQueryClient();
   const invalidate = useInvalidatePrograms();
@@ -197,6 +201,8 @@ function ProgramForm({
       : null;
   const invalid = !!(nameError || weeksError || daysError);
   const locked = pending !== null;
+  const submitLabel = saving ? "Saving" : existing ? "Save details" : "Create program";
+  const submitDisabled = (!locked && invalid) || saving || conflicts.length > 0;
 
   const submit = async () => {
     if (saving || conflicts.length > 0) return;
@@ -247,6 +253,7 @@ function ProgramForm({
 
   return (
     <KeyboardAvoidingView
+      keyboardVerticalOffset={keyboardOffset}
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
@@ -293,10 +300,12 @@ function ProgramForm({
             ]}
           />
           <View style={styles.suggestions}>
+            {/* Item 3 (NP_A): goal chips; the goal typed is the one filled. */}
             {GOAL_SUGGESTIONS.map((g) => (
-              <SmallButton
+              <Chip
                 key={g}
                 label={g}
+                selected={goal.trim() === g}
                 onPress={() => {
                   if (!locked) setGoal(g);
                 }}
@@ -324,11 +333,7 @@ function ProgramForm({
               ]}
             />
           </Field>
-          <Field
-            label="Training days per week"
-            error={daysError}
-            style={{ flex: 1 }}
-          >
+          <Field label="Days a week" error={daysError} style={{ flex: 1 }}>
             <TextInput
               value={daysPerWeek}
               onChangeText={(t) => setDaysPerWeek(t.replace(/[^0-9]/g, ""))}
@@ -348,8 +353,9 @@ function ProgramForm({
           </Field>
         </View>
         <Text style={[styles.help, { color: colors.textSecondary }]}>
-          Each week has seven day slots. Fill the days you want clients to
-          train; day 1 lands on the start date you pick when assigning.
+          Every week has 7 days. Put workouts on the days clients should train.
+          Day 1 is the start date you choose when you give this program to a
+          client.
         </Text>
         <Field label="Description (optional)">
           <TextInput
@@ -406,13 +412,13 @@ function ProgramForm({
             kept exactly as sent. Retry to check; it cannot make a second copy.
           </Text>
         ) : null}
-        <SmallButton
-          tone="primary"
-          label={
-            saving ? "Saving" : existing ? "Save details" : "Create program"
-          }
+        {/* Item 12 (NP_A): PrimaryButton's look, from this page's colors. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={submitLabel}
+          accessibilityState={{ disabled: submitDisabled }}
+          disabled={submitDisabled}
           onPress={submit}
-          disabled={(!locked && invalid) || saving || conflicts.length > 0}
           accessibilityHint={
             conflicts.length > 0
               ? "Choose which change to keep first"
@@ -420,7 +426,18 @@ function ProgramForm({
                 ? "Fix the highlighted fields first"
                 : undefined
           }
-        />
+          style={({ pressed }) => [
+            styles.primary,
+            { backgroundColor: colors.primary },
+            (pressed || submitDisabled) && {
+              opacity: submitDisabled ? 0.5 : 0.8,
+            },
+          ]}
+        >
+          <Text style={[styles.primaryLabel, { color: colors.textOnPrimary }]}>
+            {submitLabel}
+          </Text>
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -498,18 +515,29 @@ function Field({
 const styles = StyleSheet.create({
   body: { padding: 16, gap: 14, paddingBottom: 48 },
   field: { gap: 6 },
-  label: { fontSize: 14, fontWeight: "600" },
+  // Item 8 (NP_A): Inter on every label, field and line of help.
+  label: { fontSize: 14, fontFamily: voiceFaces.semibold },
   input: {
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     minHeight: 44,
     fontSize: 16,
+    fontFamily: voiceFaces.regular,
   },
   multiline: { minHeight: 96, paddingTop: 10, textAlignVertical: "top" },
   pair: { flexDirection: "row", gap: 12 },
   suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  help: { fontSize: 13, lineHeight: 19 },
+  help: { fontSize: 13, lineHeight: 19, fontFamily: voiceFaces.regular },
   error: { fontSize: 13 },
   conflict: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  primary: {
+    alignSelf: "stretch",
+    minHeight: layout.buttonHeight,
+    borderRadius: radius.button,
+    paddingHorizontal: layout.gutter,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryLabel: { fontFamily: voiceFaces.medium, fontSize: 16, lineHeight: 22 },
 });

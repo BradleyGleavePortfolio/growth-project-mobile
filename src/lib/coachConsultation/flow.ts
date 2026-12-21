@@ -14,6 +14,7 @@ import type {
   ProgrammingStyle,
   Specialty,
 } from './types';
+import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
 
 export const STEP_ORDER: readonly CoachStepId[] = ['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'KC', 'K8'];
 
@@ -79,7 +80,7 @@ export interface FlowContext {
 
 export function isStepVisible(id: CoachStepId, a: CoachConsultAnswers, ctx: FlowContext): boolean {
   if (!ctx.built.has(id)) return false;
-  if (id === 'K7') return ctx.importOn && a.clients_today !== undefined && a.clients_today !== 'none';
+  if (id === 'K7') return IMPORT_FROM_OTHER_APPS_READY && ctx.importOn && a.clients_today !== undefined && a.clients_today !== 'none';
   if (id === 'KC') return ctx.creditsOn === true;
   return true;
 }

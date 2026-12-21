@@ -1,3 +1,4 @@
+jest.mock('../../../config/importAvailability', () => ({ IMPORT_FROM_OTHER_APPS_READY: true }));
 /**
  * Behavioral tests for ImportDataScreen — the honest v0.3 import funnel,
  * presented through the accepted J3 ImportSetupView source-selection variant

@@ -3,7 +3,8 @@
  *
  * - A workout counts on the client's local day it began; finishing after
  *   midnight keeps the start day. The phone saves that day as the workout's
- *   `date` (workoutStartDay) and every reader takes the day from `date`
+ *   `date` (workoutStartDay; a workout logged for a missed day she chose saves
+ *   that day, workoutSaveDay) and every reader takes the day from `date`
  *   (workoutDay), never from when the server received it.
  * - A workout's `date` is a server calendar date (@db.Date: "YYYY-MM-DD", or
  *   that day at UTC midnight). A calendar date is a day, not an instant, so it
@@ -41,6 +42,17 @@ export function calendarDay(value: string | null | undefined): string {
 /** The `date` a workout is saved with: the client's local day it began. */
 export function workoutStartDay(startedAtMs: number): string {
   return instantDay(startedAtMs);
+}
+
+/**
+ * MISSED-DAY-LOG-M: the `date` the logger saves. Logged for a missed day she chose ("Log it for Monday"), that day;
+ * else the day it began. A chosen day that is not a real calendar day, or is after the day it began, is never saved.
+ */
+export function workoutSaveDay(startedAtMs: number, logDay?: string | null): string {
+  const began = workoutStartDay(startedAtMs);
+  if (typeof logDay !== 'string' || !DATE_ONLY.test(logDay)) return began;
+  const real = instantDay(dayStart(logDay)) === logDay;
+  return real && logDay <= began ? logDay : began;
 }
 
 /** The day a workout counts on: its recorded `date`; a row without one, the day it was stored. */

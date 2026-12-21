@@ -9,7 +9,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { listsApi, prepGuideApi, recipesApi } from '../../../services/api';
 import { getLocalWeekStart } from '../../../utils/date';
 import GroceryListScreen from '../GroceryListScreen';
-import ShoppingListScreen from '../ShoppingListScreen';
 import PrepGuideScreen from '../PrepGuideScreen';
 import RecipesScreen from '../RecipesScreen';
 
@@ -44,27 +43,25 @@ const recipe = { id: 'r1', title: 'Lentil soup', calories: 320, protein: 24, car
 type Read = jest.Mock;
 interface Lane {
   name: string; Screen: React.ComponentType; scroll: string; key: unknown[]; data: unknown; shown: string; read: () => Read;
-  /** Recipes shows its error block only when no row is on screen, so its failed reload starts from an empty library. */
-  beforeError: { data: unknown; shown: string };
+  /** Recipes shows its error block only when no row is on screen, so its failed reload starts from an empty library.
+   *  Grocery and the Prep guide show theirs only for a page with no answer yet (GROCERY-OFFLINE-KEEP-M: a failed re-read
+   *  keeps what she has), so theirs start from a first read that failed. */
+  beforeError: { data: unknown; shown: string } | 'no answer';
 }
 const grocery: Lane = {
   name: 'Grocery', Screen: GroceryListScreen, scroll: 'list-scroll', key: ['lists', 'grocery'], data: rows, shown: 'Milk',
-  read: () => jest.mocked(listsApi.getList) as unknown as Read, beforeError: { data: rows, shown: 'Milk' },
-};
-const shopping: Lane = {
-  name: 'Shopping', Screen: ShoppingListScreen, scroll: 'list-scroll', key: ['lists', 'shopping'], data: rows, shown: 'Milk',
-  read: () => jest.mocked(listsApi.getList) as unknown as Read, beforeError: { data: rows, shown: 'Milk' },
+  read: () => jest.mocked(listsApi.getList) as unknown as Read, beforeError: 'no answer',
 };
 const prep: Lane = {
   name: 'Prep guide', Screen: PrepGuideScreen, scroll: 'list-scroll', key: ['prep-guide', getLocalWeekStart(0)], data: guide, shown: 'Soup',
-  read: () => jest.mocked(prepGuideApi.getWeeklyGuide) as unknown as Read, beforeError: { data: guide, shown: 'Soup' },
+  read: () => jest.mocked(prepGuideApi.getWeeklyGuide) as unknown as Read, beforeError: 'no answer',
 };
 const recipes: Lane = {
   name: 'Recipes', Screen: RecipesScreen, scroll: 'recipes-list', key: ['recipes'], data: [recipe], shown: 'Lentil soup',
   read: () => jest.mocked(recipesApi.list) as unknown as Read, beforeError: { data: [], shown: 'No recipes yet' },
 };
-const allLists = [grocery, shopping, prep, recipes].map((lane) => [lane.name, lane] as const);
-const bothInputLists = [grocery, shopping].map((lane) => [lane.name, lane] as const);
+const allLists = [grocery, prep, recipes].map((lane) => [lane.name, lane] as const);
+const bothInputLists = [grocery].map((lane) => [lane.name, lane] as const);
 
 // Every read answers from `mode`: at once, by failing, or held open until release().
 let mode: 'ok' | 'fail' | 'hold' = 'ok';
@@ -106,6 +103,15 @@ async function loaded(lane: Lane, data: unknown = lane.data, shown: string = lan
   payload = data;
   const page = await mount(lane);
   await page.ui.findByText(shown);
+  expect(page.refreshing()).toBe(false);
+  return page;
+}
+/** The page as it is just before an error block: a failed first read (no answer yet), or a loaded page (Recipes). */
+async function beforeError(lane: Lane) {
+  if (lane.beforeError !== 'no answer') return loaded(lane, lane.beforeError.data, lane.beforeError.shown);
+  mode = 'fail';
+  const page = await mount(lane);
+  await page.ui.findByRole('button', { name: 'Try again' });
   expect(page.refreshing()).toBe(false);
   return page;
 }
@@ -157,7 +163,7 @@ describe('A: refreshing is true only during a pull the user made', () => {
     });
 
     it('case 3: Try again holds still while it reloads', async () => {
-      const page = await loaded(lane, lane.beforeError.data, lane.beforeError.shown);
+      const page = await beforeError(lane);
       mode = 'fail';
       await act(async () => { await page.control().props.onRefresh(); });
       const tryAgain = await page.ui.findByRole('button', { name: 'Try again' });
@@ -180,7 +186,7 @@ describe('A: refreshing is true only during a pull the user made', () => {
     });
 
     it('case 5: a failed pull ends the spinner and shows the error block', async () => {
-      const page = await loaded(lane, lane.beforeError.data, lane.beforeError.shown);
+      const page = await beforeError(lane);
       mode = 'fail';
       await act(async () => { await page.control().props.onRefresh(); });
       await page.ui.findByRole('button', { name: 'Try again' });
@@ -190,7 +196,7 @@ describe('A: refreshing is true only during a pull the user made', () => {
 });
 
 describe.each(bothInputLists)('C1: %s keeps its refresh control in every state', (_name, lane) => {
-  const empty = `Your ${lane === grocery ? 'grocery' : 'shopping'} list is empty`;
+  const empty = 'Your grocery list is empty';
   it('loading', async () => {
     mode = 'hold';
     payload = [];

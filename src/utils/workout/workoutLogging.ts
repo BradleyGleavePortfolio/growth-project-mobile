@@ -288,15 +288,16 @@ export function workoutTimelineSubtitle(s: {
  * already matches the saved workout.
  */
 export function resumedSessionRouteParams(
-  stored: { routineName?: string; exercisesJson?: string; assignmentId?: string },
+  stored: { routineName?: string; exercisesJson?: string; assignmentId?: string; logDay?: string },
   current: { routineName?: string; exercises?: string; assignmentId?: string },
-): { routineName: string; exercises: string; assignmentId: string | undefined } | null {
+): { routineName: string; exercises: string; assignmentId: string | undefined; logDay: string | undefined } | null {
   const routineName = stored.routineName || current.routineName || 'Workout';
   const assignmentId = stored.assignmentId || undefined;
   if (routineName === current.routineName && (assignmentId ?? '') === (current.assignmentId ?? '')) {
     return null;
   }
-  return { routineName, exercises: stored.exercisesJson || '[]', assignmentId };
+  // MISSED-DAY-LOG-M: with its own day too (none clears the day the other workout was opened with).
+  return { routineName, exercises: stored.exercisesJson || '[]', assignmentId, logDay: stored.logDay || undefined };
 }
 
 /**

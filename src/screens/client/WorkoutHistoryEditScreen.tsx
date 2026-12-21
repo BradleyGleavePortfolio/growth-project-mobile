@@ -7,14 +7,16 @@ import { useTheme } from '../../theme/ThemeProvider';
 import HapticPressable from '../../components/HapticPressable';
 import api from '../../services/api';
 import { makeStyles as makeActiveStyles } from './active-workout/styles';
-import { layout, spacing, typography } from '../../theme/tokens';
+import { layout, radius, schemeCard, schemeCardOutline, spacing, typography } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
 import { SetLogger } from './active-workout/SetLogger';
 import type { SessionSet } from './active-workout/types';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } from './active-workout/sessionQuality';
+import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 
 export default function WorkoutHistoryEditScreen() {
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   const route = useRoute<RouteProp<WorkoutStackParamList, 'WorkoutHistoryEdit'>>();
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
   const qc = useQueryClient();
@@ -32,20 +34,32 @@ export default function WorkoutHistoryEditScreen() {
       finishBtn: { ...base.finishBtn, minHeight: 44, justifyContent: 'center', backgroundColor: sc.accent },
       finishBtnText: { ...base.finishBtnText, color: sc.textOnAccent },
       content: { ...base.content, paddingTop: spacing.xl },
-      exerciseCard: { ...base.exerciseCard, backgroundColor: sc.bgPrimary, borderBottomColor: sc.border },
+      // STYLE-WORKOUTS-M, nearest picked drawing C2_logger (no frame draws this screen): each exercise is the open
+      // block card, the scheme's cream card (owner ruling 203-E91) with a 1 pt line, 16 pt corners and padding (rows 462-1065, cols 48-82), 16 pt apart.
+      // These overrides are this screen's own; active-workout/styles.ts and the live workout do not change.
+      exerciseCard: { ...base.exerciseCard, borderWidth: 1, borderBottomWidth: 1, ...schemeCardOutline, ...schemeCard,
+        borderRadius: radius.card, padding: spacing.lg,
+        paddingVertical: spacing.lg, marginBottom: spacing.lg },
       exerciseName: { ...base.exerciseName, color: sc.textPrimary },
       previousSetText: { ...base.previousSetText, color: sc.textMuted },
       addSetText: { ...base.addSetText, color: sc.textPrimary },
       setHeaderText: { ...base.setHeaderText, color: sc.textMuted },
       setText: { ...base.setText, color: sc.textMuted },
-      setRow: { ...base.setRow, borderBottomColor: sc.border },
-      setRowCompleted: { ...base.setRowCompleted, backgroundColor: sc.bgPrimary, borderBottomColor: sc.border },
-      setInput: { ...base.setInput, color: sc.textPrimary, backgroundColor: sc.bgPrimary,
-        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border },
-      notesInput: { ...base.notesInput, color: sc.textPrimary, backgroundColor: sc.bgPrimary,
-        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border },
+      // Set rows sit on the card with no rule; the fields are lifted onto the surface (C2_logger rows 762-873).
+      setRow: { ...base.setRow, borderBottomWidth: 0 },
+      setRowCompleted: { ...base.setRowCompleted, backgroundColor: sc.surface.sage, borderBottomWidth: 0 },
+      setInput: { ...base.setInput, color: sc.textPrimary, backgroundColor: sc.bgSurface, borderColor: sc.surface.sageLine,
+        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.surface.sageLine },
+      notesInput: { ...base.notesInput, color: sc.textPrimary, backgroundColor: sc.bgSurface, borderColor: sc.surface.sageLine,
+        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.surface.sageLine },
     });
   }, [colors, sc, insetTop]);
+  // This screen's own shapes, outside the map SetLogger reads: the card's title in Cormorant, as C2_logger draws
+  // "Bench press" (rows 509-556), and the workout notes field on the page.
+  const own = useMemo(() => StyleSheet.create({
+    cardTitle: { ...typography.h2, color: sc.textPrimary },
+    notesBlock: { marginHorizontal: layout.gutter },
+  }), [sc]);
   const workout = useMemo(() => JSON.parse(route.params.workout) as LoggedWorkout, [route.params.workout]);
   const [exercises, setExercises] = useState(() => loggedWorkoutExercises(workout));
   const [notes, setNotes] = useState(workout.notes ?? '');
@@ -93,7 +107,7 @@ export default function WorkoutHistoryEditScreen() {
     }
   };
 
-  return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.topBar} testID="workout-history-edit-top">
       <HapticPressable intent="light" style={styles.toolButton} onPress={close} disabled={saving} accessibilityLabel="Cancel workout editing">
         <Text style={styles.addSetText}>Cancel</Text>
@@ -107,7 +121,7 @@ export default function WorkoutHistoryEditScreen() {
       <Text style={[typography.h2, { color: sc.textPrimary, marginHorizontal: spacing.xl, marginBottom: spacing.sm }]}>{workout.workout_name || 'Saved workout'}</Text>
       <Text style={[styles.previousSetText, { marginHorizontal: 20, marginBottom: 12 }]}>Correct saved weights, reps and notes.</Text>
       {exercises.map((exercise, exIdx) => <View key={exIdx} style={styles.exerciseCard}>
-        <Text style={styles.exerciseName}>{exercise.exerciseName}</Text>
+        <Text style={own.cardTitle}>{exercise.exerciseName}</Text>
         {exercise.sets.length === 0 ? <Text style={[styles.previousSetText, { marginTop: 12 }]}>No sets left</Text> : <View style={[styles.setHeaderRow, { marginTop: 12 }]}>
           <Text style={[styles.setHeaderText, { width: 36 }]}>Set</Text>
           <Text style={[styles.setHeaderText, { flex: 1 }]}>Weight (lb)</Text>
@@ -122,7 +136,7 @@ export default function WorkoutHistoryEditScreen() {
           setExercises((prev) => prev.map((e, i) => i === exIdx ? { ...e, notes: value } : e));
         }} />
       </View>)}
-      <View style={styles.exerciseCard}>
+      <View style={own.notesBlock}>
         <TextInput style={styles.notesInput} value={notes} multiline maxLength={2000} placeholder="Workout notes" placeholderTextColor={sc.textMuted} accessibilityLabel="Workout notes" editable={!saving} onChangeText={(value) => { changed.current = true; setNotes(value); }} />
       </View>
     </ScrollView>

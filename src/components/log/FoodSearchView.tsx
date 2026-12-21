@@ -6,6 +6,7 @@ import {
   FlatList,
   ActivityIndicator,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, gold, layout, radius, typography } from '../../theme/tokens';
@@ -16,9 +17,19 @@ import { TextLink } from '../../ui';
 import { QuietText as Text } from '../../ui/progress/QuietBar';
 import FoodImage from '../FoodImage';
 import { SearchResult } from '../../utils/log/types';
+import { drawingFor } from '../../utils/log/foodDrawing';
 import type { PastMeal } from '../../hooks/useFoodBrowse';
 import { formatPortion } from '../../utils/log/quickLog';
 import { calcMacros } from '../../utils/log/macros';
+import { labelServingFacts } from '../../utils/log/labelServing';
+import { SheetGlyph } from './AddSheetGlyphs';
+import { MealArt } from '../../screens/client/mealplan/planStyleC';
+import type { PlanMealSheet } from '../../screens/client/mealplan/planMeal';
+import SavedMealsTab, { DOOR_WORDS, type SavedPart } from './SavedMealsTab';
+
+/** The sheet's browse tabs; 'saved' (KITCHEN-DOOR-M) only in a sheet passed its saved part. */
+export type BrowseTab = 'recent' | 'frequent' | 'saved';
+const TAB_WORDS: Record<BrowseTab, string> = { recent: 'Recent', frequent: 'Frequent', saved: DOOR_WORDS.tab };
 
 interface Props {
   searchQuery: string;
@@ -30,22 +41,31 @@ interface Props {
   searchError: string | null;
   searchResults: SearchResult[];
   didYouMean: SearchResult[];
+  /** FOOD-SEARCH-M (WS3): the words the server says it searched instead of the typed ones; absent from today's server. */
+  correctedQuery?: string | null;
 
-  recentTab: 'recent' | 'frequent';
-  onRecentTabChange: (tab: 'recent' | 'frequent') => void;
+  recentTab: BrowseTab;
+  onRecentTabChange: (tab: BrowseTab) => void;
   recentFoods: SearchResult[];
   frequentFoods: SearchResult[];
   // No day of the week could be read: an empty list is not "nothing logged".
   browseUnavailable?: boolean;
 
   onSelectFood: (food: SearchResult) => void;
-  onEnterManualMode: () => void;
+  /** Quick add; "Not found? Quick add it" passes the typed words as its name, every other way in passes nothing. */
+  onEnterManualMode: (name?: string) => void;
+  /** PLAN-SWAPS-M (R4): the plan meal's Something else: the coach's swaps over the search field, the footnote under it. */
+  planMeal?: PlanMealSheet;
 
   // Most recent earlier meal in this slot, offered as a one-tap repeat.
   repeatMeal?: PastMeal | null;
   repeatMealTitle?: string;
   onRepeatMeal?: () => void;
   saving?: boolean;
+  /** MEAL-PHOTO-M: opens the photo chooser; absent (Android, R3), column 2 stays empty as before. */
+  onMealPhoto?: () => void;
+  /** KITCHEN-DOOR-M (R3): the Saved meals tab, only in a sheet with no plan or usual-meal link. */
+  saved?: SavedPart;
 }
 
 const shownNumber = (value: number) => Number.isFinite(value) ? String(Math.round(value)) : '—';
@@ -55,6 +75,9 @@ const shownNumber = (value: number) => Number.isFinite(value) ? String(Math.roun
 export function foodRowFacts(item: SearchResult): { line: string; kcal: string } {
   let portion = item.nutrient_basis === 'PER_SERVING' ? (item.serving_size || '1 serving') : '100 g';
   let { calories, protein } = item;
+  // FOOD-SEARCH-M: a label serving the server sent shows as its default pick logs it (one serving, labelServing.ts).
+  const label = labelServingFacts(item);
+  if (label) ({ portion, calories, protein } = label);
   if (item.last_quantity && item.last_quantity > 0 && item.last_unit) {
     const last = calcMacros(item, item.last_quantity, item.last_unit);
     portion = formatPortion(item.last_quantity, item.last_unit);
@@ -67,20 +90,22 @@ export function foodRowFacts(item: SearchResult): { line: string; kcal: string }
 
 function FoodThumb({ item }: { item: SearchResult }) {
   const styles = makeStyles(useTheme().semanticColors);
-  if (item.image_url) {
+  // FOOD-IMAGES-M R6: the photo that failed on this row; a new image_url on the row shows again.
+  const [failedUri, setFailedUri] = React.useState<string | null>(null);
+  if (item.image_url && item.image_url !== failedUri) {
+    const uri = item.image_url;
     return (
       <Image
-        source={{ uri: item.image_url }}
+        source={{ uri }}
         style={styles.foodThumb}
         resizeMode="cover"
+        onError={() => setFailedUri(uri)}
       />
     );
   }
-  return (
-    <View style={styles.thumbSlot}>
-      <FoodImage name={item.name || '?'} size={48} />
-    </View>
-  );
+  // REFINE-968 (ruling 6), FOOD-IMAGES-M (#192-E6): with no photo, the stock photo, else the C_add cream tile with the
+  // food group's drawing (the bowl with no group).
+  return <FoodImage name={item.name || '?'} size={48} drawn drawing={drawingFor(item.name, item.food_group)} />;
 }
 
 function FoodRow({ item, onPress }: { item: SearchResult; onPress: () => void }) {
@@ -114,6 +139,7 @@ export default function FoodSearchView({
   searchError,
   searchResults,
   didYouMean,
+  correctedQuery,
   recentTab,
   onRecentTabChange,
   recentFoods,
@@ -121,43 +147,105 @@ export default function FoodSearchView({
   browseUnavailable,
   onSelectFood,
   onEnterManualMode,
+  planMeal,
   repeatMeal,
   repeatMealTitle,
   onRepeatMeal,
   saving,
+  onMealPhoto,
+  saved,
 }: Props) {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
+  // Past 100% text the manual tile takes two shares (REFINE-968's rule), so its words stay inside the tile. With Photo of
+  // a meal in column 2 the row keeps the drawing's three equal columns: a quarter of 320 pt cannot hold "Photo" at 130%
+  // (MEAL-PHOTO-M R1), and a third holds "Quick" and "Photo" both.
+  const wideTile = useWindowDimensions().fontScale > 1 && !onMealPhoto;
   const browseList = recentTab === 'recent' ? recentFoods : frequentFoods;
   const showList = searchQuery.length >= 2 ? searchResults : browseList;
   const showEmpty =
     searchQuery.length >= 2 && !searching && searchResults.length === 0 && didYouMean.length === 0;
   const searchingNow = searchQuery.length >= 2;
+  // PLAN-SWAPS-M (C_something): the swaps show until she types a search; with them on screen the field waits for a tap,
+  // as drawn (no keyboard over the swaps).
+  const swaps = planMeal && !searchingNow ? planMeal.swaps : [];
+  // KITCHEN-DOOR-M: with Saved meals chosen and no search typed, the tab replaces the whole list (rows, header, empty line).
+  const savedOn = !!saved && recentTab === 'saved' && !searchingNow;
+  // FOOD-SEARCH-M (WS1, WS2): "Not found?" only once the search has answered; a failed, offline or unanswered search
+  // keeps "Enter manually". It opens Quick add named with the typed words (a string, never the press event).
+  const answered = searchingNow && !searching && !searchError;
+  const quickAddIt = () => onEnterManualMode(searchQuery.trim());
+  const corrected = searchingNow && !showEmpty ? correctedQuery?.trim() : '';
+  // Under answered rows; with no results it is the empty state's own action, so it shows once.
+  const footerLink = !searchingNow || (answered && showEmpty) ? null : answered ? (
+    <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} style={styles.manualLink} />
+  ) : (
+    <TextLink label="Enter manually" tone="accent" onPress={() => onEnterManualMode()} style={styles.manualLink} />
+  );
+  // D-OFF (WS4): one credit line under the list while an Open Food Facts row is on screen.
+  const offRows = [...showList, ...didYouMean].some((item) => !!item.id?.startsWith('off_'));
 
-  return (
-    <View style={styles.modalBody}>
-      {!searchingNow ? (
-        <View style={styles.toolsRow}>
-          <HapticPressable
-            intent="light"
-            style={styles.toolTile}
-            onPress={onEnterManualMode}
-            accessibilityRole="button"
-          >
-            <Ionicons name="create-outline" size={22} color={sc.accentText} />
-            <Text style={styles.toolTileText}>Enter manually</Text>
-          </HapticPressable>
+  const top = (
+    <>
+      {swaps.length > 0 && planMeal?.heading ? (
+        <View style={styles.swaps} testID="food-search-swaps">
+          <Text style={styles.swapsHeading} accessibilityRole="header" accessibilityLabel={planMeal.heading}
+            testID="food-search-swaps-heading">{planMeal.heading.toUpperCase()}</Text>
+          {swaps.map((w) => (
+            <HapticPressable key={w.id} intent="light" style={styles.swapRow} onPress={() => onSelectFood(w.food)} disabled={saving}
+              accessibilityRole="button" accessibilityLabel={w.label} accessibilityHint={w.hint} testID={`food-search-swap-${w.id}`}>
+              <View style={styles.swapArt}><MealArt slot={planMeal.slot} /></View>
+              <View style={styles.searchResultLeft}>
+                <Text style={styles.searchResultName}>{w.name}</Text>
+                <Text style={styles.searchResultMacros}>{w.line}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={sc.accentText} />
+            </HapticPressable>
+          ))}
         </View>
       ) : null}
-      <View style={styles.searchBar}>
-        <Ionicons name="search" size={20} color={colors.graphite} />
+      {!searchingNow ? (
+        // REFINE-968 (C_add.html :121 .c-big2): the drawn three columns, main's manual entry in the first with the drawn
+        // "Quick add" words and bolt (QUICKADD-968; the drawing has it third, working tiles fill from the left); column 2
+        // MEAL-PHOTO-M's Photo of a meal (iOS), column 3 holds its place for a later barcode tile (never a dead tile).
+        <View style={styles.toolsRow} testID="food-tools">
+          <HapticPressable
+            intent="light"
+            containerStyle={[styles.toolCell, wideTile && styles.toolCellWide]}
+            style={styles.toolTile}
+            onPress={() => onEnterManualMode()}
+            accessibilityRole="button"
+            accessibilityLabel="Quick add, enter a food manually"
+          >
+            <SheetGlyph name="bolt" size={24} color={sc.accentText} />
+            <Text style={styles.toolTileText}>Quick add</Text>
+          </HapticPressable>
+          {onMealPhoto ? (
+            <HapticPressable
+              intent="light"
+              containerStyle={styles.toolCell}
+              style={styles.toolTile}
+              onPress={onMealPhoto}
+              accessibilityRole="button"
+              accessibilityLabel="Photo of a meal"
+              accessibilityHint="Take or choose a photo to keep with the next food you add"
+            >
+              <SheetGlyph name="camera" size={24} color={sc.accentText} />
+              <Text style={styles.toolTileText}>Photo of a meal</Text>
+            </HapticPressable>
+          ) : <View style={styles.toolCell} />}
+          <View style={styles.toolCell} />
+        </View>
+      ) : null}
+      <View style={[styles.searchBar, searchingNow && styles.searchBarAlone]} testID="food-search-line">
+        <SheetGlyph name="search" size={22} color={sc.textMuted} />
         <TextInput
           style={styles.searchInput}
           placeholder="Search foods..."
-          placeholderTextColor={colors.graphite}
+          placeholderTextColor={sc.textMuted}
           value={searchQuery}
           onChangeText={onSearchChange}
-          autoFocus
+          autoFocus={swaps.length === 0}
         />
         {searching && <ActivityIndicator size="small" color={sc.accentText} />}
         {searchQuery.length > 0 && (
@@ -166,6 +254,8 @@ export default function FoodSearchView({
           </HapticPressable>
         )}
       </View>
+      {planMeal ? <Text style={styles.footnote} testID="food-search-footnote">{planMeal.footnote}</Text> : null}
+      {corrected ? <Text style={styles.footnote} testID="food-search-corrected">Showing results for "{corrected}"</Text> : null}
 
       {searchError && (
         <View style={styles.searchErrorBanner} accessibilityRole="alert" testID="food-search-error">
@@ -196,7 +286,7 @@ export default function FoodSearchView({
             accessibilityRole="button"
             accessibilityLabel={`${repeatMealTitle}: add all ${repeatMeal.entries.length} ${repeatMeal.entries.length === 1 ? 'food' : 'foods'}`}
           >
-            {saving ? (
+            {saving && !saved?.savingId ? (
               <ActivityIndicator size="small" color={sc.accentText} />
             ) : (
               <Text style={styles.repeatButtonText}>Add all</Text>
@@ -206,8 +296,8 @@ export default function FoodSearchView({
       ) : null}
 
       {searchQuery.length < 2 && (
-        <View style={styles.tabRow}>
-          {(['recent', 'frequent'] as const).map((tab) => (
+        <View style={styles.tabRow} testID="food-search-tabs">
+          {(saved ? (['recent', 'frequent', 'saved'] as const) : (['recent', 'frequent'] as const)).map((tab) => (
             <HapticPressable
               key={tab}
               intent="light"
@@ -217,7 +307,7 @@ export default function FoodSearchView({
               accessibilityRole="tab"
               accessibilityState={{ selected: recentTab === tab }}
             >
-              <Text style={[styles.tabChipText, recentTab === tab && styles.tabChipTextActive]}>{tab === 'recent' ? 'Recent' : 'Frequent'}</Text>
+              <Text style={[styles.tabChipText, recentTab === tab && styles.tabChipTextActive]}>{TAB_WORDS[tab]}</Text>
             </HapticPressable>
           ))}
         </View>
@@ -233,17 +323,25 @@ export default function FoodSearchView({
           ))}
         </View>
       )}
+    </>
+  );
+  // With a plan meal the whole block scrolls with the list, so the swaps and the footnote are never cut at 320 pt or 130%.
+  // The list pads its rows by the gutter; the block keeps its own margins, so it sits out of that padding.
+  const withTop = (head: React.ReactElement | null) => (planMeal ? <><View style={styles.bleed}>{top}</View>{head}</> : head);
 
-      <FlatList
+  return (
+    <View style={styles.modalBody}>
+      {planMeal ? null : top}
+      {savedOn && saved ? <SavedMealsTab part={saved} saving={saving} listStyle={styles.searchList} /> : <FlatList
         data={showList}
         keyExtractor={(item, index) => `${item.id || item.name}-${index}`}
-        ListHeaderComponent={
+        ListHeaderComponent={withTop(
           searchQuery.length < 2 && browseList.length === 0 ? (
             <View style={styles.emptyStateContainer}>
               {browseUnavailable ? (
                 <>
                   <Text style={styles.emptyStateTitle}>Recent foods could not load</Text>
-                  <Text style={styles.emptyStateSubtitle}>Check the connection, or tap Enter manually to save this food now.</Text>
+                  <Text style={styles.emptyStateSubtitle}>Check the connection, or tap Quick add to save this food now.</Text>
                 </>
               ) : (
                 <>
@@ -255,22 +353,31 @@ export default function FoodSearchView({
           ) : showEmpty ? (
             <View style={styles.emptyStateContainer}>
               <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>
-              <Text style={styles.emptyStateSubtitle}>
-                {searchError ? 'Check the connection and retry, or enter food details manually below.' : 'Try a simpler name, check spelling, or log it manually below.'}
-              </Text>
-              <HapticPressable intent="light" style={styles.retryButton} onPress={onRetrySearch}>
-                <Text style={styles.retryText}>Try again</Text>
-              </HapticPressable>
+              {searchError ? (
+                <>
+                  <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or enter food details manually below.</Text>
+                  <HapticPressable intent="light" style={styles.retryButton} onPress={onRetrySearch}>
+                    <Text style={styles.retryText}>Try again</Text>
+                  </HapticPressable>
+                </>
+              ) : (
+                <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} />
+              )}
             </View>
-          ) : null
-        }
+          ) : null,
+        )}
         renderItem={({ item }) => <FoodRow item={item} onPress={() => onSelectFood(item)} />}
-        ListFooterComponent={searchingNow ? (
-          <TextLink label="Enter manually" tone="accent" onPress={onEnterManualMode} style={styles.manualLink} />
+        ListFooterComponent={footerLink || offRows ? (
+          <>
+            {footerLink}
+            {offRows ? (
+              <Text style={styles.credit}>Contains information from Open Food Facts, made available under the Open Database License (ODbL).</Text>
+            ) : null}
+          </>
         ) : null}
         contentContainerStyle={styles.searchList}
         keyboardShouldPersistTaps="handled"
-      />
+      />}
 
     </View>
   );
@@ -281,6 +388,7 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: layout.gutter,
+    marginTop: 12,
     marginBottom: 12,
     padding: 16,
     borderRadius: radius.card,
@@ -308,30 +416,36 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
   modalBody: {
     flex: 1,
   },
-  toolsRow: { flexDirection: 'row', marginHorizontal: layout.gutter, marginTop: 8 },
+  // REFINE-968, C_add.html :121-122 (.c-big2): three equal columns, gap 8, 12 above and below; the tile a 1 pt forest
+  // border, corner 16, at least 72 tall, the 24 pt glyph above the label (gap 6), padding 8 12, Inter 500 15/19.
+  toolsRow: { flexDirection: 'row', gap: 8, marginHorizontal: layout.gutter, marginTop: 12, marginBottom: 12 },
+  toolCell: { flex: 1 },
+  toolCellWide: { flex: 2 },
   toolTile: {
-    minWidth: '31%',
-    minHeight: 88,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 8,
+    // MEAL-PHOTO-M: with two working tiles each fills the row's height, as the drawn grid's tiles do.
+    flexGrow: 1,
+    minHeight: 72,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 6,
+    alignItems: 'flex-start',
     justifyContent: 'center',
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: sc.accent,
   },
-  toolTileText: { fontFamily: typography.bodyMd.fontFamily, fontSize: 16, lineHeight: 21, color: sc.accentText },
+  toolTileText: { fontFamily: typography.bodyMd.fontFamily, fontSize: 15, lineHeight: 19, color: sc.accentText },
+  // :112 (.c-search): gap 10, a 1.5 pt ink underline, at least 50 tall.
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: layout.gutter,
-    marginTop: 8,
-    marginBottom: 8,
     gap: 10,
-    minHeight: layout.buttonHeight,
-    borderBottomWidth: 1,
+    minHeight: 50,
+    borderBottomWidth: 1.5,
     borderBottomColor: sc.textPrimary,
   },
+  searchBarAlone: { marginTop: 12 },
   searchInput: {
     minHeight: 44, fontFamily: 'Inter_400Regular',
     flex: 1,
@@ -339,60 +453,77 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     fontSize: 17,
     color: sc.textPrimary,
   },
+  // :113-115 (.c-tabs): gap 22, 10 above and 2 below, a 1 pt line under the row; each tab at least 44 tall, Inter 500 15
+  // muted, the active one ink over a 2 pt gold underline (gold[300], the app's gold for this underline; #C9A961 is
+  // only named for Roman).
   tabRow: {
     flexDirection: 'row',
+    // KITCHEN-DOOR-M (R2): three tabs wrap where they do not fit (P_food_ios320_130); two never wrap.
+    flexWrap: 'wrap',
+    rowGap: 1,
     marginHorizontal: layout.gutter,
-    marginTop: 8,
-    gap: 28,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginTop: 10,
+    marginBottom: 2,
+    gap: 22,
+    borderBottomWidth: 1,
     borderBottomColor: sc.border,
   },
   tabChipActive: {
     borderBottomColor: gold[300],
   },
   tabChipText: {
-    fontSize: 16,
-    color: colors.graphite,
+    fontFamily: typography.bodyMd.fontFamily,
+    fontSize: 15,
+    lineHeight: 20,
+    color: sc.textMuted,
   },
+  // :120 (.c-li .ph): the photo tile 48, corner 12.
   foodThumb: {
     width: 48,
     height: 48,
     borderRadius: radius.input,
-    marginRight: 16,
   },
-  thumbSlot: { marginRight: 16 },
+  // :116 (.c-li): gap 12, at least 56 tall, padding 6 0, a line under (#EFE8DC is not a token: the hairline border).
   searchResultItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 7,
+    gap: 12,
+    paddingVertical: 6,
     minHeight: layout.rowMinHeight,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: sc.border,
   },
+  // :117 (.nm): Cormorant 500 18/23.4.
   searchResultName: {
-    fontFamily: typography.h2.fontFamily,
-    fontSize: 21,
-    lineHeight: 27,
+    fontFamily: typography.h3.fontFamily,
+    fontWeight: typography.h3.fontWeight,
+    fontSize: 18,
+    lineHeight: 23.4,
     color: sc.textPrimary,
   },
+  // :118 (.st): Inter 13/18.2, muted.
   searchResultMacros: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.graphite,
+    fontSize: 13,
+    lineHeight: 18.2,
+    color: sc.textMuted,
     fontVariant: ['tabular-nums'],
   },
+  // :119 (.k): Inter 500 14, charcoal.
   searchResultCals: {
     fontFamily: typography.bodyMd.fontFamily,
-    fontSize: 16,
-    color: sc.textPrimary,
+    fontSize: 14,
+    color: colors.charcoal,
     fontVariant: ['lining-nums', 'tabular-nums'],
   },
   manualLink: { marginTop: 16 },
+  // D-OFF: small print under the list, Inter 13 muted (the row line's type).
+  credit: { fontSize: 13, lineHeight: 18.2, color: sc.textMuted, textAlign: 'center', marginTop: 12 },
   searchErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginHorizontal: layout.gutter,
+    marginTop: 8,
     marginBottom: 8,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -405,6 +536,7 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
   },
   slowSearchBanner: {
     marginHorizontal: layout.gutter,
+    marginTop: 8,
     marginBottom: 8,
   },
   slowSearchText: {
@@ -416,10 +548,9 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     justifyContent: 'center',
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
-    marginBottom: -StyleSheet.hairlineWidth,
+    marginBottom: -1,
   },
   tabChipTextActive: {
-    fontFamily: typography.bodyMd.fontFamily,
     color: sc.textPrimary,
   },
   overlineFlush: { marginBottom: 0 },
@@ -457,6 +588,18 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
   },
   searchResultLeft: {
     flex: 1,
-    marginRight: 12,
   },
+  // PLAN-SWAPS-M, C_something (style_c.py :214-226): the eyebrow 10 under the "Instead of" line, Inter 600 11 tracked;
+  // each swap a .c-li row (gap 12, at least 56, hairline under) with MealArt's tile, the serif name, the muted line, a chevron.
+  swaps: { marginHorizontal: layout.gutter, marginTop: 10, marginBottom: 4 },
+  swapsHeading: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 14, color: sc.textMuted, marginBottom: 6 },
+  swapRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, minHeight: layout.rowMinHeight,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border,
+  },
+  bleed: { marginHorizontal: -layout.gutter },
+  // MealArt draws its 52 pt tile 10 from the words it follows; here it leads the row.
+  swapArt: { marginLeft: -10, marginTop: -2 },
+  // C_something .cap (C2-S-101): 13 muted, 10 under the field.
+  footnote: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: sc.textMuted, marginHorizontal: layout.gutter, marginTop: 10 },
 });

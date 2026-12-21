@@ -12,13 +12,21 @@
  *   GET/POST community/cohorts/:id/read                  SC-BE2; any failure (404 before it ships) hides the line
  *   POST community/voice-notes/:id/heard                 VOICE-BE (backend community-voice.controller markHeard): the
  *                                                       viewer played a voice note to the end -> { voice_note_id, heard_at }
- *   GET/POST community/voice-consent                    VOICE-BE: was the 08a first-use card shown to the caller ->
- *                                                       { seen, seen_at }; POST records it (idempotent). Ported from m#858.
+ * CRISIS-TEXT-SPACE-M: a send answer's `crisis_flag` (b#1232) is read in send through lib/communityCrisisLine, kept nowhere.
+ * COMMUNITY-MENTIONS-M (#ALM-E88; growth-project-backend#1288): a space text may carry
+ *        + mentions [{ user_id, start, length }]     at most 20, UTF-16 units on the trimmed body, only when there is one
+ *                                                       (production refuses the field until #1288 is live: the outbox sends
+ *                                                       it only with communitySpaceMentions on). Reads carry `mentions`
+ *                                                       [{ id, name, places }]; absent or malformed is none, never a failed page.
+ * FIX-944R3 (owner #ALM-E11): the phone no longer asks GET/POST community/voice-consent; the space chat's first-use
+ * card is gone. The server keeps the routes.
  */
 import { z } from 'zod';
 import api, { type BoundRequestConfig } from '../../../services/api';
 import { call } from '../../../api/apiCall';
 import { boundRequestSignal, type AccountBinding } from '../../../services/accountBinding';
+import { crisisLineOwner, showCrisisLineFor } from '../../../lib/communityCrisisLine';
+import { cleanRead, type ReadMention, type SentMention } from './mentions';
 
 const SenderSchema = z
   .object({ id: z.string(), name: z.string(), avatar_url: z.string().nullable().optional(), is_coach: z.boolean() })
@@ -48,6 +56,8 @@ const LenientParent = z.custom<SpaceParent | null | undefined>(() => true).trans
   const read = ParentSchema.safeParse(v);
   return read.success ? read.data : null;
 });
+/** COMMUNITY-MENTIONS-M: who a message names, per reader; a list this build cannot read is none (the row draws as today). */
+const LenientMentions = z.custom<ReadMention[] | undefined>(() => true).transform((v): ReadMention[] | undefined => cleanRead(v));
 export const SpaceMessageSchema = z
   .object({
     id: z.string(),
@@ -67,6 +77,7 @@ export const SpaceMessageSchema = z
     removed_at: z.string().nullish(),
     removed_by: RemovedBySchema.nullish(),
     parent: LenientParent,
+    mentions: LenientMentions,
   })
   .passthrough();
 export type SpaceMessage = z.infer<typeof SpaceMessageSchema>;
@@ -82,8 +93,6 @@ const ReadSchema = z
 export type SpaceRead = z.infer<typeof ReadSchema>;
 const HeardSchema = z.object({ voice_note_id: z.string(), heard_at: z.string() }).passthrough();
 const AnySchema = z.unknown();
-const ConsentSchema = z.object({ seen: z.boolean(), seen_at: z.string().nullable() }).passthrough();
-export type VoiceConsent = z.infer<typeof ConsentSchema>;
 
 export const SPACE_PAGE_LIMIT = 30;
 export const SPACE_MESSAGE_MAX = 4000;
@@ -104,18 +113,30 @@ export const spaceChatApi = {
   // FIX-938 B3: `by` is the publisher the text was queued under (spaceChatOutbox). The request interceptor checks its
   // session generation and its binding against the credential it reads (services/api.ts readTokenForRequest,
   // assertBindingMatches), and the next auth change cancels the request, as a voice note's hops do.
-  send(cohortId: string, body: string, idempotencyKey: string, parentMessageId: string | undefined, by: SpacePublisher): Promise<SpaceMessage> {
+  // COMMUNITY-MENTIONS-M: `mentions` goes only when there is one; with none the body is today's.
+  send(
+    cohortId: string, body: string, idempotencyKey: string, parentMessageId: string | undefined, by: SpacePublisher,
+    mentions?: readonly SentMention[],
+  ): Promise<SpaceMessage> {
+    let owner: string | null = null; // CRISIS-TEXT-SPACE-M: the answer's line reaches only the account that sent it
+    try { owner = crisisLineOwner(); } catch { /* an unreadable user cache: no line, and the send goes as today */ }
     const bound = boundRequestSignal(by.binding);
     return call(
       SentSchema,
-      () => api.post<unknown>(`/community/cohorts/${cohortId}/messages`, parentMessageId ? { body, parent_message_id: parentMessageId } : { body }, {
+      () => api.post<unknown>(`/community/cohorts/${cohortId}/messages`, {
+        ...(parentMessageId ? { body, parent_message_id: parentMessageId } : { body }),
+        ...(mentions?.length ? { mentions: mentions.map(({ user_id, start, length }) => ({ user_id, start, length })) } : {}),
+      }, {
         headers: { 'Idempotency-Key': idempotencyKey },
         accountBinding: by.binding,
         _sessionGeneration: by.session,
         signal: bound.signal,
       } as BoundRequestConfig),
       'space_chat',
-    ).then((r) => r.message).finally(bound.done);
+    ).then((r) => {
+      showCrisisLineFor(r, owner); // b#1232's crisis_flag, read here and kept nowhere
+      return r.message;
+    }).finally(bound.done);
   },
   remove(messageId: string): Promise<void> {
     return call(AnySchema, () => api.delete<unknown>(`/community/messages/${messageId}`), 'space_chat').then(
@@ -138,12 +159,6 @@ export const spaceChatApi = {
       () => api.post<unknown>(`/community/voice-notes/${voiceNoteId}/heard`, {}),
       'space_chat',
     ).then((r) => r.heard_at);
-  },
-  getVoiceConsent(): Promise<VoiceConsent> {
-    return call(ConsentSchema, () => api.get<unknown>('/community/voice-consent'), 'space_chat');
-  },
-  recordVoiceConsent(): Promise<VoiceConsent> {
-    return call(ConsentSchema, () => api.post<unknown>('/community/voice-consent'), 'space_chat');
   },
 };
 

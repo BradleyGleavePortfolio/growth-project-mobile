@@ -35,6 +35,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RouteProp, useNavigation, useRoute, type ParamListBase } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -58,7 +59,7 @@ import {
   useWorkoutPlan,
 } from '../../hooks/useWorkoutBuilder';
 import { useExerciseSearch } from '../../hooks/useExerciseLibrary';
-import { layout, radius, spacing, typography } from '../../theme/tokens';
+import { layout, radius, schemeCard, schemeCardOutline, spacing, typography } from '../../theme/tokens';
 import HapticPressable from '../../components/HapticPressable';
 import { Overline, PrimaryButton, ScreenTopBar, useScreenInsets } from '../../ui';
 import type { SemanticTokens } from '../../theme/tokens';
@@ -96,6 +97,7 @@ import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/us
 import type { AiBuilderRef } from '../../api/aiBuilderApi';
 import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
+import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 
 /** S-MWB-3: the undo / redo barrier phases (see the screen body). */
 type HistoryOutcome = 'applied' | 'elsewhere';
@@ -147,6 +149,8 @@ const AUTOSAVE_BOOTSTRAP_LOCK_TOKEN = '0000000000000000';
 const AUTOSAVE_BOOTSTRAP_BASE_INDEX = 0;
 
 const WORKOUT_TYPES: WorkoutType[] = ['strength', 'cardio', 'mobility'];
+/** Item 9 (WE_A): the pill shows "Strength"; the type sent to the server stays lower case. */
+const typeWord = (t: WorkoutType) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export interface DraftExerciseRow {
   /**
@@ -284,6 +288,7 @@ function serverRowCompositeSignature(e: WorkoutPlanExercise): string {
 }
 
 export default function CoachWorkoutBuilderScreen() {
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   const route = useRoute<RouteProp<Record<string, RouteParam>, string>>();
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const insets = useScreenInsets();
@@ -376,7 +381,7 @@ export default function CoachWorkoutBuilderScreen() {
   // Search box state — local-only.
   const [search, setSearch] = useState<string>('');
   const searchEnabled = search.trim().length >= 2;
-  const { data: searchResult } = useExerciseSearch(
+  const { data: searchResult, isFetching: searchFetching, isSuccess: searchDone } = useExerciseSearch(
     { q: search.trim(), limit: 8 },
     { enabled: searchEnabled },
   );
@@ -1619,6 +1624,7 @@ export default function CoachWorkoutBuilderScreen() {
 
   return (
     <KeyboardAvoidingView
+      keyboardVerticalOffset={keyboardOffset}
       style={[styles.screen, { paddingTop: insets.top + layout.statusBarGap }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
@@ -1769,6 +1775,7 @@ export default function CoachWorkoutBuilderScreen() {
           {WORKOUT_TYPES.map((t) => (
             <HapticPressable
               key={t}
+              containerStyle={styles.typeCell}
               accessibilityRole="button"
               accessibilityState={{ disabled: editorLocked, selected: type === t }}
               disabled={editorLocked}
@@ -1788,7 +1795,7 @@ export default function CoachWorkoutBuilderScreen() {
                   { color: type === t ? sc.accentText : sc.textPrimary },
                 ]}
               >
-                {t}
+                {typeWord(t)}
               </Text>
             </HapticPressable>
           ))}
@@ -1905,9 +1912,9 @@ export default function CoachWorkoutBuilderScreen() {
                 })}
                 </View>
               </View>
-              {/* LS-928 B5: the sage stepper card (C_row): one line per number, its
+              {/* LS-928 B5: the stepper card (C_row; the scheme's cream card, owner ruling 203-E91): one line per number, its
                   label at the start and minus, the number, plus at the end. */}
-              <View testID={`row-${idx}-steppers`} style={[styles.stepperCard, { backgroundColor: sc.surface.sage, borderColor: sc.surface.sageLine }]}>
+              <View testID={`row-${idx}-steppers`} style={[styles.stepperCard, schemeCardOutline, schemeCard]}>
                 <StepperField
                   label="Sets"
                   spoken="sets"
@@ -1983,6 +1990,17 @@ export default function CoachWorkoutBuilderScreen() {
             ))}
           </View>
         ) : null}
+        {/* Item 10 (WE_A): a line while it searches, and one after an empty answer; a failed search shows neither. */}
+        {searchEnabled && searchFetching ? (
+          <View style={styles.searchLine} accessibilityLiveRegion="polite">
+            <ActivityIndicator size="small" color={sc.textMuted} />
+            <Text style={[typography.body, { color: sc.textMuted }]}>Searching exercises…</Text>
+          </View>
+        ) : searchEnabled && searchDone && !searchResult?.items?.length ? (
+          <Text style={[typography.body, styles.searchNote, { color: sc.textMuted }]} accessibilityLiveRegion="polite">
+            {`No exercise matches “${search.trim()}”. Try a shorter word.`}
+          </Text>
+        ) : null}
 
         {/* The one filled forest action (DS-PRIMITIVES-133 PrimaryButton). */}
         <PrimaryButton
@@ -2006,7 +2024,8 @@ export default function CoachWorkoutBuilderScreen() {
           ) : null}
           <Pressable testID="ai-prompt-bar" accessibilityRole="button" accessibilityLabel={aiBarLabel} accessibilityHint={aiOnNew ? 'Saves this workout, then opens Ask AI' : undefined}
             accessibilityState={{ disabled: savingNew, busy: savingNew }} disabled={savingNew} onPress={openAi} style={({ pressed }) => [styles.aiBar, pressed && styles.pressed]}>
-            <Text style={[typography.body, { color: sc.textMuted }]}>{aiBarLabel}</Text>
+            <Ionicons name="sparkles-outline" size={20} color={sc.accentText} accessible={false} />
+            <Text style={[typography.body, { color: sc.accentText }]}>{aiBarLabel}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -2016,7 +2035,7 @@ export default function CoachWorkoutBuilderScreen() {
 }
 
 /**
- * LS-928 B5: one line of the K3 Style C row's sage stepper card. The number
+ * LS-928 B5: one line of the K3 Style C row's stepper card. The number
  * stays typeable (the same field as before); minus and plus move it by `step`
  * and never below `min` or past 9999 (the field's four digits).
  */
@@ -2099,9 +2118,10 @@ function makeStyles(sc: SemanticTokens) {
     label: { marginTop: spacing.xl, marginBottom: spacing.sm },
     pressed: { opacity: 0.6 },
     historyRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xs },
+    // Item 11 (WE_A): an outlined button, not a text box.
     aiBar: {
-      flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, marginHorizontal: spacing.lg, marginBottom: spacing.md,
-      paddingHorizontal: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderColor: sc.border,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 52, marginHorizontal: spacing.lg, marginBottom: spacing.md,
+      paddingHorizontal: spacing.md, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button,
     },
     historyButton: {
       minHeight: 44,
@@ -2122,11 +2142,14 @@ function makeStyles(sc: SemanticTokens) {
       paddingVertical: spacing.sm,
       color: sc.textPrimary,
     },
-    typeRow: { flexDirection: 'row', gap: spacing.sm },
+    typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    // Item 2 (WE_A): the flex sits on HapticPressable's outer view, so each pill
+    // grows to its share and never narrower than its word plus 12 pt a side.
+    typeCell: { flexGrow: 1, flexShrink: 0 },
     // Pill choices as in the builder reference; the selection is a forest
     // outline and label, never a second filled button.
     typeChip: {
-      flex: 1,
+      paddingHorizontal: spacing.md,
       minHeight: 44,
       borderWidth: StyleSheet.hairlineWidth,
       borderRadius: radius.chip,
@@ -2173,6 +2196,8 @@ function makeStyles(sc: SemanticTokens) {
     countSegmentFirst: { borderTopLeftRadius: radius.input - 1.5, borderBottomLeftRadius: radius.input - 1.5 },
     countSegmentLast: { borderTopRightRadius: radius.input - 1.5, borderBottomRightRadius: radius.input - 1.5 },
     countSegmentText: { fontFamily: 'Inter_600SemiBold' },
+    searchLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+    searchNote: { marginTop: spacing.sm },
     searchResults: { marginTop: spacing.sm },
     searchHit: {
       flexDirection: 'row',

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Text,
@@ -6,7 +6,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FoodReviewUnavailableError, loadCoachFoodReview, type RecordedFoodEntry } from '../../../api/coachFoodReviewApi';
+import { FoodReviewUnavailableError, loadCoachFoodReview, type CoachMealPhoto, type RecordedFoodEntry } from '../../../api/coachFoodReviewApi';
+import { SpacePhoto } from '../../../components/community/space-chat/SpaceChatRow';
+import { PHOTO_WORD } from '../../../components/community/space-chat/SpaceReplyQuote';
 import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
 import {
   foodEntryTotals,
@@ -18,10 +20,26 @@ import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientProfile } from '../../../types';
 import type { ClientDetailStyles } from './styles';
 import { formatDate } from '../../../utils/date';
+import { spacing } from '../../../theme/tokens';
 
 const mealLabels: Record<string, string> = {
   breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack',
 };
+
+/**
+ * COACH-MEAL-PHOTO-M (203-D8): the client's meal photo, drawn exactly as a space photo (SpacePhoto). The box hides
+ * itself from screen readers, so this wrapper says space's word "Photo". A picture that fails (its signed link
+ * expired) shows the empty frame and asks the section to re-read once; a fresh link remounts this (key = url).
+ */
+function MealPhoto({ id, photo, onError }: { id: string; photo: CoachMealPhoto; onError: () => void }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <View accessible accessibilityLabel={PHOTO_WORD} testID={`coach-meal-photo-${id}`} style={{ marginBottom: spacing.xs }}>
+      <SpacePhoto image={failed ? { ...photo, url: null } : photo} testID={`coach-meal-photo-box-${id}`}
+        imageTestID={`coach-meal-photo-image-${id}`} onError={failed ? undefined : () => { setFailed(true); onError(); }} />
+    </View>
+  );
+}
 
 export function FoodLogReviewSection({
   clientId,
@@ -45,7 +63,20 @@ export function FoodLogReviewSection({
     ? resolveCoachTargets(currentTarget.data, profile)
     : null;
 
+  // COACH-MEAL-PHOTO-M: an expired photo link re-reads the review once per load (mount, day change, Refresh, Retry),
+  // quietly: the rows stay (no spinner, no error card), fresh links replace the old ones, a failed re-read keeps them.
+  const photoReread = useRef(false);
+  const windowKey = useRef('');
+  windowKey.current = `${clientId}:${days}`;
+  const rereadPhotos = useCallback(() => {
+    if (photoReread.current) return;
+    photoReread.current = true;
+    const key = `${clientId}:${days}`;
+    loadCoachFoodReview(clientId, days).then((r) => { if (windowKey.current === key) setMeals(r.meals); }, () => undefined);
+  }, [clientId, days]);
+
   const load = useCallback(async () => {
+    photoReread.current = false;
     setLoading(true);
     setError(null);
     try {
@@ -180,6 +211,7 @@ export function FoodLogReviewSection({
                         <Text style={styles.logCalories}>{Math.round(macros.calories)} kcal</Text>
                       </View>
                       <Text style={styles.logFood}>{meal.food_item.name}</Text>
+                      {meal.photo ? <MealPhoto key={meal.photo.url ?? 'none'} id={meal.id} photo={meal.photo} onError={rereadPhotos} /> : null}
                       <Text style={styles.logMacros}>
                         {meal.original_quantity != null
                           ? `${meal.original_quantity} ${meal.original_unit ?? 'serving'} · `
