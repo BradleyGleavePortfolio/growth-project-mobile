@@ -7,8 +7,7 @@ import { Overline } from '../../../ui';
 
 export function ProfileSection({
   initials,
-  firstName,
-  lastName,
+  name,
   email,
   bioText,
   onOpenBio,
@@ -17,8 +16,8 @@ export function ProfileSection({
   styles,
 }: {
   initials: string;
-  firstName?: string;
-  lastName?: string;
+  /** The coach's saved name (utils/userName fullNameFor): null when none, never an address. */
+  name: string | null;
   email?: string;
   bioText: string;
   onOpenBio: () => void;
@@ -36,7 +35,7 @@ export function ProfileSection({
         <View style={styles.profileInfo}>
           <Text style={styles.profileRole}>Coach</Text>
           <Text style={styles.profileName} numberOfLines={2}>
-            {firstName} {lastName}
+            {name}
           </Text>
           <Text style={styles.profileEmail}>{email}</Text>
         </View>
@@ -49,9 +48,9 @@ export function ProfileSection({
           <Ionicons name="person-outline" size={20} color={colors.textSecondary} />
           <Text style={styles.rowLabel}>Name</Text>
           {/* Item 5 (SE_A): a blank name says so in the muted value style. */}
-          {`${firstName ?? ''} ${lastName ?? ''}`.trim() ? (
+          {name ? (
             <Text style={styles.rowValue}>
-              {firstName} {lastName}
+              {name}
             </Text>
           ) : (
             <Text style={styles.rowValueMuted} numberOfLines={1}>Not added yet</Text>
