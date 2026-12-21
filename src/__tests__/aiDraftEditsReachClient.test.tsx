@@ -417,6 +417,17 @@ describe('AI-DRAFT-EDITS-M: every box a coach edits on an AI workout draft reach
     expect(valueOf(screen.getByTestId(BENCH.sets))).toBe('5');
   });
 
+  it('E10r when approve fails after the saved edits went, trying again does not send them twice', async () => {
+    stored = clone(LEGACY_PAYLOAD);
+    mockApproveDraft.mockImplementationOnce(async () => { calls.push('approve'); throw new Error('No connection'); });
+    const screen = await openDraft();
+    await fireEvent.press(screen.getByLabelText('Approve draft'));
+    await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith('Approve failed', expect.any(String)));
+    await approve(screen);
+    expect(calls).toEqual(['edit', 'approve', 'approve']);
+    expect(row(0, 0).sets).toBe(5);
+  });
+
   it('E11 after one save a fresh open is not treated as an old draft: approve sends nothing more', async () => {
     stored = clone(LEGACY_PAYLOAD);
     let screen = await openDraft();

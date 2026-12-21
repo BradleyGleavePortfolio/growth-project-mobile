@@ -244,8 +244,6 @@ export default function AIWorkoutDraftScreen() {
       if (pending) {
         await coachAiApi.editDraft<WorkoutPayload>(draftId, pending as unknown as Partial<WorkoutPayload>);
         pendingRef.current = null;
-        storedRef.current = { ...(storedRef.current as object), ...pending };
-        daysRef.current = pending.days;
       }
       const res = await coachAiApi.approveDraft(draftId);
       setDirty(false);
