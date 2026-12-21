@@ -85,6 +85,7 @@ import RomanPayoutNotice from "../../../components/roman/RomanPayoutNotice";
 import { assertStripeUrl } from "../../../utils/stripeUrlValidator";
 import { useNetworkStatus } from "../../../hooks/useNetworkStatus";
 import { useAIBudget } from "../../../hooks/useAIBudget";
+import { useRefreshOnOpen } from "../../../hooks/useRefreshOnOpen";
 import SetupNotice from "../../../components/coach/setup/SetupNotice";
 import { CsvFileError, shareCsvFile } from "../../../lib/money/csvFile";
 import { authEvents } from "../../../utils/authEvents";
@@ -317,6 +318,27 @@ export default function MoneyScreen({
     if (headCoachHandles) noteHeadCoachHandlesMoney(true);
     else if (summaryLoaded) noteHeadCoachHandlesMoney(false);
   }, [headCoachHandles, summaryLoaded]);
+  // LO-1088-3 B1: each time Money is opened again its sections read again,
+  // so a payout alert tapped onto a Money page opened earlier shows the
+  // payout as the server holds it now. useRefreshOnOpen: a refocus (the
+  // alert's tap, the Money tab, Back from a page over Money) and a return to
+  // the foreground while Money is in front (a push tapped with the app in
+  // the background); not the mount, whose reads are running. It reads as a
+  // pull does, the last numbers kept under the refresh spinner, but sends no
+  // section whose read is still running (the mount's, a pull's, an earlier
+  // open's, a Retry, a new period): that read answers, and useSection shows
+  // only the newest read's answer. Not on the head coach notice, which has
+  // no pull to refresh either.
+  useRefreshOnOpen(() => {
+    const idle = [summary, attention, charges, payouts, roster, connect].filter(
+      (x) => !x.loading,
+    );
+    if (refreshing || headCoachHandles || idle.length === 0) return;
+    setRefreshing(true);
+    void Promise.all(idle.map((x) => x.reload())).then(() =>
+      setRefreshing(false),
+    );
+  });
   const anyLoaded = [summary, attention, charges, payouts, connect].some(
     (x) => x.loadedAt !== null,
   );
