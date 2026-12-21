@@ -1,0 +1,4 @@
+src/config/__tests__/allOnSwitches.test.ts
+src/navigation/__tests__/communityVoiceFlagOff.test.ts
+src/config/__tests__/storeReviewPermissions.test.js
+src/__tests__/wave11Doctrine.test.ts
