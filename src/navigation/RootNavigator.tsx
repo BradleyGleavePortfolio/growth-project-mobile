@@ -92,7 +92,7 @@ import {
 } from '../services/pushTapRouter';
 import { isValidPackageShareToken } from '../utils/packageShare';
 import { extractJoinPathCode, writePendingInviteCode } from '../lib/pendingInviteCode';
-import { profileOnboardingCompleted } from '../lib/profileOnboarding';
+import { hasOnboardingDoneMark, keepOnboardingDone, profileOnboardingCompleted } from '../lib/profileOnboarding';
 import { wasDay1WinSkipped } from '../lib/day1WinSkip';
 import { createLatestRunGuard, isStartupTimeout, withStartupTimeout } from '../lib/startupTimebox';
 import { readDraft as readCoachConsultDraft } from '../lib/coachConsultation/draft';
@@ -845,10 +845,12 @@ export default function RootNavigator() {
         // Check if onboarding quiz has been completed
         const onboardingDone = await withStartupTimeout(AsyncStorage.getItem('onboarding_complete'), 'onboarding flag');
         const profileDone = profileOnboardingCompleted(user?.profile);
+        // PROFILE-CACHE-M: this account's own done mark on this phone, kept through sign-out (lib/profileOnboarding).
+        const accountDone = await withStartupTimeout(hasOnboardingDoneMark(user?.id), 'onboarding flag');
         const standardKey =
           typeof user?.id === 'string' && user.id ? `${STANDARD_ONBOARDING_KEY}:${user.id}` : null;
 
-        if (onboardingDone !== 'true' && !profileDone) {
+        if (onboardingDone !== 'true' && !profileDone && !accountDone) {
           // B14 (owner decisions 27-28): every new client, with or without a
           // coach, gets the full consultation. GET /me/onboarding
           // consultation_available is no longer read here: an older server that
@@ -867,10 +869,18 @@ export default function RootNavigator() {
         }
 
         // Sync: if backend says done but AsyncStorage doesn't, fix it
-        if (profileDone && onboardingDone !== 'true') {
+        if ((profileDone || accountDone) && onboardingDone !== 'true') {
           await withStartupTimeout(AsyncStorage.setItem('onboarding_complete', 'true'), 'onboarding flag').catch(
             (err: unknown) => logger.warn('RootNavigator', 'onboarding flag not saved', err),
           );
+        }
+
+        // PROFILE-CACHE-M: the first start that knows this account is done (just after the setup finish, or the
+        // first start of this build) keeps its mark and reads the account once (GET /auth/me, bounded), so the
+        // cached profile Home and the age check read is the server's. No answer keeps the cached profile.
+        if (!accountDone) {
+          const fresh = await keepOnboardingDone(user?.id);
+          if (fresh) user = { ...user, profile: fresh };
         }
 
         // AGEGATE16 (owner #C8-UNDER18-B): every client confirms 16 or older
