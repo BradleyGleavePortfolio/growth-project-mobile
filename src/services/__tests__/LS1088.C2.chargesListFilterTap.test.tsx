@@ -279,3 +279,122 @@ describe.each([
     expect(pageShows('Avery Stone')).toBe(true);
   });
 });
+
+// FIX-1088-2 (m#1088 round 2): LS N2's guard and LS N7's gaps, in the same real coach navigator.
+// LS N2: a charge page draws only the charge its route names. LS N7: the A, B, A order, and a list under a charge page.
+// The A, B, A and list cases are LO B1's class (a tap that names a charge page lower in the stack, or the open one,
+// must read that charge again and draw nothing from an earlier read).
+const X = '33333333-3333-4333-8333-333333333333';
+const NAMES: Record<string, string> = { [A]: 'Avery Stone', [B]: 'Blake Rivers', [X]: 'Riley Refund' };
+const refundedBreakdown = (id: string) => {
+  const b = breakdown(id, NAMES[id]);
+  return {
+    ...b, refundedCents: 12000, netCents: 11382 - 12000,
+    charge: { ...b.charge, state: 'refunded', rawState: 'refunded', refundedCents: 12000 },
+  };
+};
+const readsOf = (id: string) => mockCharge.mock.calls.filter(([asked]) => asked === id).length;
+const pageSays = (words: string) => within(topPage()).queryAllByText(words).length > 0;
+const toInbox = async (ref: NavigationContainerRefWithCurrent<ParamListBase>) => {
+  await act(async () => { ref.navigate('ClientsStack', { screen: 'NotificationCenter' }); });
+};
+
+describe.each([
+  ['on', true],
+  ['off', false],
+])('FIX-1088-2 charge pages: coachTabsV2 %s', (_state, on) => {
+  beforeEach(() => {
+    mockFlags.coachTabsV2 = on;
+  });
+  const below = () => (on ? 'CoachMoney' : 'SettingsHome');
+
+  it('LS N2 guard: a charge page draws only the charge its route names (a read that answers for another charge leaves the loading state)', async () => {
+    mockCharge.mockImplementation(async () => breakdown(B, 'Blake Rivers'));
+    const ref = await mountCoach();
+    await act(async () => { purchaseTap(A, 'n-a'); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ chargeId: A });
+    expect(moneyStackRoutes(ref, on)).toEqual([below(), 'CoachMoneyCharge']);
+    expect(mockCharge).toHaveBeenCalledWith(A);
+    // Fails without the guard: charge B's client is drawn under charge A's route.
+    expect(pageShows('Blake Rivers')).toBe(false);
+    expect(within(topPage()).getByLabelText('Loading this charge')).toBeTruthy();
+  });
+
+  it('LS N7 A, B, A: A tapped again shows A read after the tap, never B or its earlier read; once more on top, it reads again; Back walks B, then where Back went before', async () => {
+    let aRefunded = false;
+    mockCharge.mockImplementation(async (id: string) =>
+      (id === A && aRefunded ? refundedBreakdown(A) : breakdown(id, NAMES[id])));
+    const ref = await mountCoach();
+    await act(async () => { purchaseTap(A, 'n-a'); });
+    expect(pageShows('Avery Stone')).toBe(true);
+    expect(pageSays('Paid')).toBe(true);
+    await toInbox(ref);
+    await act(async () => { purchaseTap(B, 'n-b'); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ chargeId: B });
+    expect(pageShows('Blake Rivers')).toBe(true);
+    // A is refunded; its alert is tapped again while B is open and A's page sits under it.
+    aRefunded = true;
+    await toInbox(ref);
+    let reads = readsOf(A);
+    await act(async () => { purchaseTap(A, 'n-a2'); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ chargeId: A });
+    expect(moneyStackRoutes(ref, on)).toEqual([below(), 'CoachMoneyCharge', 'CoachMoneyCharge']);
+    // Fails at 4739096d: A's page comes back with its first read and reads nothing.
+    expect(readsOf(A)).toBeGreaterThan(reads);
+    expect(pageShows('Avery Stone')).toBe(true);
+    expect(pageShows('Blake Rivers')).toBe(false);
+    expect(pageSays('Paid')).toBe(false);
+    expect(pageSays('Refunded')).toBe(true);
+    // The same alert once more while A is the open page: a fresh read again.
+    await toInbox(ref);
+    reads = readsOf(A);
+    await act(async () => { purchaseTap(A, 'n-a3'); });
+    expect(readsOf(A)).toBeGreaterThan(reads);
+    expect(moneyStackRoutes(ref, on)).toEqual([below(), 'CoachMoneyCharge', 'CoachMoneyCharge']);
+    expect(pageShows('Avery Stone')).toBe(true);
+    await act(async () => { ref.goBack(); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ chargeId: B });
+    expect(pageShows('Blake Rivers')).toBe(true);
+    expect(pageShows('Avery Stone')).toBe(false);
+    await act(async () => { ref.goBack(); });
+    expect(ref.getCurrentRoute()?.name).toBe(below());
+  });
+
+  it('LS N7 a list under a charge: a charge from the Refunded list, then another charge by its alert, then the first again; each page draws its own charge read after the tap, and Back reaches the list as it was', async () => {
+    mockCharges.mockImplementation(async (filter: Filter) => ({
+      charges: filter === 'refunded' ? [refundedBreakdown(X).charge] : [], nextCursor: null,
+    }));
+    mockCharge.mockImplementation(async (id: string) => (id === X ? refundedBreakdown(X) : breakdown(id, NAMES[id])));
+    const ref = await mountCoach();
+    await act(async () => { linkTap(REFUNDS, 'n-r'); });
+    expect(chipOn('refunded')).toBe(true);
+    const listReads = mockCharges.mock.calls.length;
+    await act(async () => { fireEvent.press(within(topList()).getByTestId(`money-charges-row-${X}`)); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ chargeId: X });
+    expect(pageShows('Riley Refund')).toBe(true);
+    await toInbox(ref);
+    await act(async () => { purchaseTap(A, 'n-a'); });
+    expect(moneyStackRoutes(ref, on)).toEqual([below(), 'CoachMoneyCharges', 'CoachMoneyCharge', 'CoachMoneyCharge']);
+    expect(pageShows('Avery Stone')).toBe(true);
+    expect(pageShows('Riley Refund')).toBe(false);
+    // The first charge's own alert while A is open: its page comes up from under A and reads again.
+    await toInbox(ref);
+    const reads = readsOf(X);
+    await act(async () => { purchaseTap(X, 'n-x'); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ chargeId: X });
+    expect(moneyStackRoutes(ref, on)).toEqual([below(), 'CoachMoneyCharges', 'CoachMoneyCharge', 'CoachMoneyCharge']);
+    // Fails at 4739096d: the page comes back with its first read and reads nothing.
+    expect(readsOf(X)).toBeGreaterThan(reads);
+    expect(pageShows('Riley Refund')).toBe(true);
+    expect(pageShows('Avery Stone')).toBe(false);
+    await act(async () => { ref.goBack(); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ chargeId: A });
+    expect(pageShows('Avery Stone')).toBe(true);
+    await act(async () => { ref.goBack(); });
+    expect(ref.getCurrentRoute()?.name).toBe('CoachMoneyCharges');
+    expect(chipOn('refunded')).toBe(true);
+    expect(listShows('refunded')).toBe(true);
+    // Back is not a new link: the list keeps its read.
+    expect(mockCharges.mock.calls.length).toBe(listReads);
+  });
+});
