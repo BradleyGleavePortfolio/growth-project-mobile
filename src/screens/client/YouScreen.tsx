@@ -45,6 +45,7 @@ import {
 } from './MoreScreen';
 import { LearnDoor } from './learn/LearnParts';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
+import { nameOrNull } from '../../utils/userName';
 
 export const YOU_COPY = {
   title: 'You',
@@ -161,7 +162,8 @@ export default function YouScreen() {
   const segments = weekSegments(assignments.data ?? []);
   const doneCount = segments.filter((s) => s === 'done').length;
   const weekDone = segments.length > 0 ? YOU_COPY.done(doneCount, segments.length) : null;
-  const name = user?.name?.trim() ?? '';
+  // CLIENT-NAME-M: a saved name that is the account's address, or its part before the at sign, is no name (userName.ts).
+  const name = nameOrNull(user?.name, user?.email) ?? '';
   const initial = name.charAt(0).toUpperCase();
   // Only from a read that worked and nothing has outdated since (a purchase, End, Keep or a code join).
   const charge = plans.isSuccess && !plans.isStale ? nextCharge(plans.data) : null;

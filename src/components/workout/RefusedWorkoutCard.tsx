@@ -41,6 +41,7 @@ import { PrimaryButton, TextLink } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { assignmentPrescription } from '../../utils/workout/assignmentPrescription';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
+import { firstNameOrNull } from '../../utils/userName';
 import SheetGrip from '../log/SheetGrip';
 
 /** WORKOUT-OFFLINE-W ids (ctx#579 index.md "Wording needed"), approved (operator, #203-E15). */
@@ -170,7 +171,8 @@ function RefusedCards({ userId, coachId, items, reload, assignments }: {
 }) {
   const coachless = useCoachlessClient();
   const coaches = useMyCoaches(!coachless).data;
-  const coachName = (coaches?.find((x) => x.coach_id === coachId) ?? coaches?.[0])?.name?.trim().split(/\s+/)[0];
+  // CLIENT-NAME-M: a coach saved under an email address has no name (userName.ts): "your coach".
+  const coachName = firstNameOrNull((coaches?.find((x) => x.coach_id === coachId) ?? coaches?.[0])?.name);
   const coach = coachless ? null : coachName || c.yourCoach;
   const chat = useCoachChatClosed(coachless ? null : coachId);
   const chatOpen = chat.known && !chat.closed;

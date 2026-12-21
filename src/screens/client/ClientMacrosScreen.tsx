@@ -41,6 +41,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../../services/api';
 import { useTodayLog } from '../../hooks/useApi';
 import { getTodayString } from '../../utils/date';
+import { firstNameOrNull } from '../../utils/userName';
 import QuietBar from '../../ui/progress/QuietBar';
 import { formatPlanNumber, MastLine, mast, MastTile, PlanMasthead, planStyleC, useCoachItalic } from './mealplan/planStyleC';
 
@@ -71,7 +72,8 @@ export default function ClientMacrosScreen() {
     void daily.refetch();
   }, [refetch, daily.refetch]);
 
-  const coachName = data && data.coach_id === coach.data?.id ? coach.data?.name.trim().split(/\s+/)[0] : undefined;
+  // CLIENT-NAME-M: a coach saved under an email address has no name (userName.ts): "Your target" and "Target note".
+  const coachName = data && data.coach_id === coach.data?.id ? firstNameOrNull(coach.data?.name) ?? undefined : undefined;
   const eaten = { calories: consumed('total_calories'), protein: consumed('total_protein_g'), carbs: consumed('total_carbs_g'), fat: consumed('total_fat_g'), fiber: null };
   const italic = useCoachItalic();
 

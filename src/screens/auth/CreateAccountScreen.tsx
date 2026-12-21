@@ -98,6 +98,7 @@ import { authStyleB, GoogleMark, RoundBack, StepPill, styleBFieldStyles, type Si
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { Headline, Overline, PrimaryButton, Screen, ScreenTopBar, TextLink } from '../../ui';
 import { Checkbox } from '../consultation/components';
+import { firstNameOrNull, nameOrNull } from '../../utils/userName';
 
 interface Props {
   navigation: NativeStackNavigationProp<AuthStackParamList>;
@@ -157,11 +158,12 @@ function firstStep(arrivedWithCode: boolean, roleChoice: boolean | null): Step {
  * RFC 5321 limit so a crafted deep link can't paste a 10kB blob
  * into the email field.
  */
-/** First word of a coach name for the "Joining <name>" eyebrow; null when blank. */
+/**
+ * First word of a coach name for the "Joining <name>" eyebrow; null when blank, or when the coach's saved name is an
+ * email address (CLIENT-NAME-M, userName.ts).
+ */
 function firstNameOf(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const first = raw.trim().split(/\s+/)[0];
-  return first ? first : null;
+  return typeof raw === 'string' ? firstNameOrNull(raw) : null;
 }
 
 function sanitisePrefillEmail(raw: unknown): string {
@@ -1265,7 +1267,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   // policy advertises it (same rule as LoginScreen).
   const showProviders = Platform.OS === 'ios' || googleEnabled;
 
-  const sharingCoachName = invitePreview?.valid ? invitePreview.business_name || invitePreview.coach_name : null;
+  // CLIENT-NAME-M: a coach saved under an email address has no name here (userName.ts): the sentence says "your coach".
+  const sharingCoachName = invitePreview?.valid ? invitePreview.business_name || nameOrNull(invitePreview.coach_name) : null;
 
   const backFromRegister = () => {
     // Never leave while a signup request is in flight.
@@ -1546,7 +1549,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
               <>
                 <Text style={styles.invitePreviewOk}>
                   You will be paired with{' '}
-                  {invitePreview.business_name || invitePreview.coach_name || 'your coach'}.
+                  {invitePreview.business_name || nameOrNull(invitePreview.coach_name) || 'your coach'}.
                 </Text>
                 <InviteCoachCardDetails
                   headline={invitePreview.headline}
