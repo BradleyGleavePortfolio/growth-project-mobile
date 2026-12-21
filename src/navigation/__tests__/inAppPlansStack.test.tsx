@@ -376,4 +376,17 @@ describe.each([true, false])('youTabV2 %s: each in-app way into Plans, the You t
     await act(async () => mockSheetProps!.onChoosePlan(null));
     await expectPlansOverYouHomeThenGone(ref);
   });
+
+  it('control, main\'s argument (no `initial: false`): Plans alone in the You tab; Back leaves for Home and Plans stays mounted', async () => {
+    const ref = realContainerRef() as Ref;
+    await render(clientApp(ref));
+    await waitFor(() => expect(ref.isReady()).toBe(true));
+    await act(async () => ref.navigate('MoreTab', { screen: 'ClientPackages' }));
+    const plans = mockScreenNavs.get(ref.getCurrentRoute()!.key)!;
+    expect([stackOf(ref, 'MoreTab'), plansMounted()]).toEqual([['ClientPackages'], 1]);
+    await act(async () => plans.goBack());
+    expect([focusedTab(ref), ref.getCurrentRoute()?.name, plansMounted()]).toEqual(['Home', 'HomeMain', 1]);
+    await act(async () => ref.navigate('MoreTab'));
+    expect([ref.getCurrentRoute()?.name, plansMounted()]).toEqual(['ClientPackages', 1]);
+  });
 });
