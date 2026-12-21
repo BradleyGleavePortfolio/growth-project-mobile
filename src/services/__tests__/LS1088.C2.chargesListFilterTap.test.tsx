@@ -215,6 +215,13 @@ describe.each([
     expect(ref.getCurrentRoute()?.name).toBe('CoachMoneyCharges');
     expect(chipOn('paid')).toBe(true);
     expect(listShows('paid')).toBe(true);
+    // Into a charge from the list and Back: it still holds.
+    await act(async () => { fireEvent.press(within(topList()).getByTestId('money-charges-row-ch-paid')); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ chargeId: 'ch-paid' });
+    await act(async () => { ref.goBack(); });
+    expect(ref.getCurrentRoute()?.name).toBe('CoachMoneyCharges');
+    expect(chipOn('paid')).toBe(true);
+    expect(listShows('paid')).toBe(true);
     // The next refund alert names Refunded again: the list follows it.
     await act(async () => { ref.navigate('ClientsStack', { screen: 'NotificationCenter' }); });
     await act(async () => { linkTap(REFUNDS, 'n-2'); });
