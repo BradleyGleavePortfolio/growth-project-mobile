@@ -323,8 +323,13 @@ export default function MoneyScreen({
   // payout as the server holds it now. useRefreshOnOpen: a refocus (the
   // alert's tap, the Money tab, Back from a page over Money) and a return to
   // the foreground while Money is in front (a push tapped with the app in
-  // the background); not the mount, whose reads are running. It reads as a
-  // pull does, the last numbers kept under the refresh spinner, but sends no
+  // the background). MONEY-FIRST-FOCUS-M (m#1088 round 4 B1): the first focus
+  // reads too (readFirstFocus). With coachTabsV2 on, a purchase, refund or
+  // dispute link draws Money beneath its page, where Money reads but has no
+  // focus; its first focus can be a payout alert tap hours later. At a
+  // focused mount every section is still loading, so the guard below sends
+  // nothing and the mount stays one read. It reads as a pull does, the last
+  // numbers kept under the refresh spinner, but sends no
   // section whose read is still running (the mount's, a pull's, an earlier
   // open's, a Retry, a new period): that read answers, and useSection shows
   // only the newest read's answer. Not on the head coach notice, which has
@@ -338,7 +343,7 @@ export default function MoneyScreen({
     void Promise.all(idle.map((x) => x.reload())).then(() =>
       setRefreshing(false),
     );
-  });
+  }, { readFirstFocus: true });
   const anyLoaded = [summary, attention, charges, payouts, connect].some(
     (x) => x.loadedAt !== null,
   );
@@ -401,12 +406,18 @@ export default function MoneyScreen({
     );
   }
 
-  const lastLoaded = summary.loadedAt
-    ? new Date(summary.loadedAt).toLocaleTimeString(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : null;
+  const loadedTime = (at: number | null) =>
+    at
+      ? new Date(at).toLocaleTimeString(undefined, {
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : null;
+  const lastLoaded = loadedTime(summary.loadedAt);
+  // LO C3 = LS C1 (m#1088 round 4): payouts kept from an earlier read that
+  // could not be refreshed say when, as the summary and Business do.
+  const payoutsLoaded =
+    payouts.error && payouts.data ? loadedTime(payouts.loadedAt) : null;
 
   // C-332-4 / C-641-4 / OR-114-4: the selected period, in the selected
   // currency, as the server's tax CSV, handed to the share sheet as a real
@@ -682,6 +693,11 @@ export default function MoneyScreen({
           Payouts
         </Text>
         <View style={styles.card} testID="money-payouts">
+          {payoutsLoaded ? (
+            <Text style={styles.bNote} testID="money-payouts-stale">
+              {`These are the numbers from ${payoutsLoaded}. They could not be refreshed.`}
+            </Text>
+          ) : null}
           {payouts.error && !payouts.data ? (
             <SetupNotice
               error={payouts.error}
