@@ -193,8 +193,8 @@ describe('VOLUME-EXACT-M t3: a week logged in kg reads a whole lb, no decimal', 
     expect(c.bars[7]).toBe('1,323');
     expect(c.side).toEqual(['1,323', '662', '0']);
     noRounding([...c.side, ...c.bars]);
-    // The week's badge already read the whole lb with commas; it still does.
-    expect(view.getByText('1,323 lb')).toBeTruthy();
+    // The week's badge and the muscle breakdown's chest row already read the whole lb with commas; they still do.
+    expect(view.getAllByText('1,323 lb')).toHaveLength(2);
   });
 
   it('control (t3): a light kg week, 2 sets of 2.5 kg x 3 (33.07 lb), reads "33" with no decimal', async () => {
