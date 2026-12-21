@@ -58,7 +58,8 @@ Helpers used across the app. The rule of thumb: if a piece of logic is reused by
 ```
 Login screen ──► googleAuth.signInWithGoogle({ inviteCode? })
                      │
-                     ├─► WebBrowser.openAuthSessionAsync(supabaseAuthUrl, redirectUri)
+                     ├─► WebBrowser.openAuthSessionAsync(supabaseAuthUrl, redirectUri,
+                     │       { preferEphemeralSession: true })   (iPhone: private window, no Apple box)
                      ├─► parse hash / query for tokens or error
                      ├─► supabase.auth.setSession(...)
                      ├─► secureStorage.setItem('supabase_token' | 'supabase_refresh_token', ...)
@@ -79,6 +80,16 @@ App.tsx boot ──► notifications.requestNotificationPermissions()
               ├─ Android: setNotificationChannelAsync('default' | 'water' | 'fasting')
               └─ ask runtime permission (idempotent — Android only fires once)
 ```
+
+## Web sign-in windows on iPhone (GOOGLE-FOLLOWUP-M, #ALM-E135)
+
+Every `WebBrowser.openAuthSessionAsync` call passes `{ preferEphemeralSession: true }`: Google sign-in (`googleAuth.ts`), the Google re-check before Delete account (`googleReauth.ts`), Get paid's Stripe window (`components/coach/setup/GetPaidPanel.tsx`), the Stripe billing window (`screens/coach/CoachBillingScreen.tsx`) and the wearables connect window (`screens/client/wearables/ConnectProviderSheet.tsx`).
+
+- Why: on iPhone this call opens Apple's secure sign-in window. When that window shares Safari's sign-ins, Apple first shows its own box, "TGP Fitness Wants to Use ... to Sign In". A private window shares nothing, so Apple shows no box and the page opens at once.
+- The cost: the window remembers no one. Google opens its own sign-in page (email first) instead of the list of accounts signed in to Safari, and the iPhone offers saved passwords. Stripe and the wearable makers may also ask the person to sign in again each time.
+- Nothing relies on Safari's cookies: Google's tokens come back in the redirect URL and the app sets the session itself; Stripe and the wearables return by their redirect URL, and the server is asked for the result.
+- Android ignores the option (Custom Tabs, no box), so Android is unchanged.
+- `src/__tests__/authSessionEphemeral.census.test.ts` fails if a call in src/ leaves the option out.
 
 ## App-store / deep-link dependencies
 

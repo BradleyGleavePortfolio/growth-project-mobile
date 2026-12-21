@@ -190,10 +190,13 @@ async function openGoogleSession(): Promise<GoogleSession | GoogleAuthResult> {
     // GOOGLE-SIGNIN-DIRECT-M (#ALM-E109): always Google's account chooser (as googleReauth).
     '&prompt=select_account';
 
-  // Open the browser for Google sign-in
+  // Open the browser for Google sign-in. GOOGLE-FOLLOWUP-M (#ALM-E135): a private
+  // window on iPhone, so iOS shows no "Wants to Use ... to Sign In" box first
+  // (it shares no Safari sign-ins; Android ignores the option).
   const result = await WebBrowser.openAuthSessionAsync(
     supabaseAuthUrl,
     redirectUri,
+    { preferEphemeralSession: true },
   );
 
   if (result.type !== 'success' || !result.url) {

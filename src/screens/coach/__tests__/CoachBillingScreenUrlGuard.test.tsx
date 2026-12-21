@@ -128,6 +128,7 @@ describe('CoachBillingScreen URL guard (real validator)', () => {
     expect(mockOpenAuthSessionAsync).toHaveBeenCalledWith(
       'https://billing.stripe.com/p/session_abc',
       expect.any(String),
+      { preferEphemeralSession: true },
     );
     expect(alertSpy).not.toHaveBeenCalled();
   });
