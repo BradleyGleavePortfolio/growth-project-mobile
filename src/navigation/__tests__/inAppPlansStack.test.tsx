@@ -58,22 +58,15 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 const mockSecure: Record<string, string | null> = {};
-jest.mock('../../services/secureStorage', () => ({
-  secureStorage: {
-    getItem: jest.fn(async (k: string) => mockSecure[k] ?? null),
-    setItem: jest.fn(async (k: string, v: string) => { mockSecure[k] = v; }),
-    removeItem: jest.fn(async (k: string) => { delete mockSecure[k]; }),
-  },
-}));
+jest.mock('../../services/secureStorage', () => ({ secureStorage: {
+  getItem: jest.fn(async (k: string) => mockSecure[k] ?? null),
+  setItem: jest.fn(async (k: string, v: string) => { mockSecure[k] = v; }),
+  removeItem: jest.fn(async (k: string) => { delete mockSecure[k]; }),
+} }));
 jest.mock('../../services/authActions', () => ({ signOut: jest.fn(async () => {}) }));
-jest.mock('react-native/Libraries/Linking/Linking', () => ({
-  __esModule: true,
-  default: {
-    getInitialURL: jest.fn(async () => null),
-    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
-    openURL: jest.fn(async () => true),
-  },
-}));
+jest.mock('react-native/Libraries/Linking/Linking', () => ({ __esModule: true, default: {
+  getInitialURL: jest.fn(async () => null), addEventListener: jest.fn(() => ({ remove: jest.fn() })), openURL: jest.fn(async () => true),
+} }));
 jest.mock('../AuthNavigator', () => () => null);
 jest.mock('../CoachNavigator', () => () => null);
 // RootNavigator's own ClientNavigator is a stub; the real one is mounted in the real container below.
@@ -99,13 +92,11 @@ jest.mock('../../screens/client/Day1WinScreen', () => () => null);
 jest.mock('../../services/support/crisp.service', () => ({ initCrisp: jest.fn(), syncCrispIdentity: jest.fn() }));
 jest.mock('../../hooks/useLeanOnboardingReconcile', () => ({ useLeanOnboardingReconcile: jest.fn() }));
 jest.mock('../../services/firstWinApi', () => ({
-  firstWinApi: { getStatus: jest.fn().mockResolvedValue({ data: { completed: true } }) },
-  WinType: {},
+  firstWinApi: { getStatus: jest.fn().mockResolvedValue({ data: { completed: true } }) }, WinType: {},
 }));
 jest.mock('../../services/foodLogQueue', () => ({ flush: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../../hooks/useNetworkStatus', () => ({
-  useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }),
-  isEffectivelyOnline: () => true,
+  useNetworkStatus: () => ({ isOnline: true, isInternetReachable: true }), isEffectivelyOnline: () => true,
 }));
 jest.mock('../../utils/authEvents', () => ({
   authEvents: { onAuthChange: jest.fn(() => () => {}), on: jest.fn(() => () => {}), emit: jest.fn() },
@@ -290,11 +281,7 @@ async function expectPlansOverYouHomeThenGone(ref: Ref) {
 }
 
 const STUDENT = {
-  id: 'client-S',
-  email: 's@example.invalid',
-  role: 'student',
-  name: 'Sam',
-  coach_id: 'coach-1',
+  id: 'client-S', email: 's@example.invalid', role: 'student', name: 'Sam', coach_id: 'coach-1',
   profile: { onboarding_completed: true, day_one_completed: true },
 };
 const PROMPT_KEY = 'prefs:onboarding.package_prompt_dismissed_at:client-S';
