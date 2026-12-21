@@ -65,6 +65,12 @@ export default function MoneyChargesScreen({ navigation, route }: Props) {
   const [filter, setFilter] = useState<ChargeFilter>(
     route.params?.filter ?? "all",
   );
+  // A refund or dispute link that reaches this list while it is open swaps
+  // its params in place: follow them. A chip the coach picks holds until
+  // new params arrive (m#1088 LS C2).
+  useEffect(() => {
+    setFilter(route.params?.filter ?? "all");
+  }, [route.params]);
   const [items, setItems] = useState<MoneyCharge[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [done, setDone] = useState(false);

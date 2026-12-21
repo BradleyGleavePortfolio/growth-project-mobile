@@ -633,9 +633,13 @@ function SettingsStackNavigator({ initialRouteName }: { initialRouteName?: keyof
         name="CoachMoneyCharges"
         component={MoneyChargesScreen}
       />
+      {/* One page per charge (getId), in the Money tab and the Settings
+          stack alike: a "New purchase" link to another charge opens its own
+          page, never the open one with its params swapped (m#1088 LS B1). */}
       <SettingsStack.Screen
         name="CoachMoneyCharge"
         component={MoneyChargeScreen}
+        getId={({ params }) => params?.chargeId}
       />
       <SettingsStack.Screen
         name="CoachEarnings"
