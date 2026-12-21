@@ -76,7 +76,7 @@ describe('t2: Create account never names the inviting coach by an address', () =
     expect(paired).toBe('You will be paired with your coach.');
     expect(notice).toMatch(/ data you connect with your coach\. /);
     expect(utils.getByText('Joining as a client')).toBeTruthy();
-    expect(JSON.stringify(utils.toJSON())).not.toMatch(/@|coach\.sam|x7k2q9/);
+    expect(JSON.stringify(utils.toJSON())).not.toMatch(/coach\.sam|x7k2q9/); // the form's own placeholder holds an at sign
   });
 
   it('a business name still names the practice when the coach name is an address', async () => {

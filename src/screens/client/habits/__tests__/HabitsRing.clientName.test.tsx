@@ -58,6 +58,8 @@ jest.mock('../../../../ui/charts/StyleCMarks', () => {
 });
 
 const ADDRESS = 'coach.sam@example.org';
+// The drawn tree as text; a prop object met twice (an animated value) is left out, so it can be searched.
+const drawn = (tree: unknown) => { const seen = new WeakSet<object>(); return JSON.stringify(tree, (_k, v) => (v && typeof v === 'object' ? (seen.has(v) ? undefined : (seen.add(v), v)) : v)); };
 const RELAY = 'x7k2q9@privaterelay.example.org';
 const TODAY = '2026-10-14';
 const HABIT = {
@@ -90,14 +92,14 @@ describe('t1: the habits ring never names a coach address', () => {
     expect(v.queryByText(/^Habits from/)).toBeNull();
     expect(v.queryByText(/can add habits for you/)).toBeNull();
     expect(v.queryByTestId('habits-ring-ask')).toBeNull();
-    expect(JSON.stringify(v.toJSON())).not.toMatch(/@|coach\.sam|x7k2q9/);
+    expect(drawn(v.toJSON())).not.toMatch(/@|coach\.sam|x7k2q9/);
   });
 
   it.each([ADDRESS, RELAY])('a tile the coach "%s" added has no "added" line', async (name) => {
     const v = await mount(name, [HABIT]);
     await waitFor(() => expect(v.getByLabelText('Drink 8 glasses of water, done today, 12 days in a row')).toBeTruthy());
     expect(v.queryByText(/ added$/)).toBeNull();
-    expect(JSON.stringify(v.toJSON())).not.toMatch(/@|coach\.sam|x7k2q9/);
+    expect(drawn(v.toJSON())).not.toMatch(/@|coach\.sam|x7k2q9/);
   });
 });
 

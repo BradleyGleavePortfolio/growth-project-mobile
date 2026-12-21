@@ -27,6 +27,8 @@ import ClientMacrosScreen from '../ClientMacrosScreen';
 import { __resetMacroDisplayStoreForTests } from '../../../macros/macroDisplayStore';
 
 const ADDRESS = 'coach.sam@example.org';
+// The drawn tree as text; a prop object met twice (an animated value) is left out, so it can be searched.
+const drawn = (tree: unknown) => { const seen = new WeakSet<object>(); return JSON.stringify(tree, (_k, v) => (v && typeof v === 'object' ? (seen.has(v) ? undefined : (seen.add(v), v)) : v)); };
 const RELAY = 'x7k2q9@privaterelay.example.org';
 
 beforeEach(async () => {
@@ -41,7 +43,7 @@ describe('t1: the daily targets never name a coach address', () => {
     expect(screen.getByText('Your target')).toBeTruthy();
     expect(screen.getByText('Target note')).toBeTruthy();
     expect(screen.queryByText(/^Set by/)).toBeNull();
-    expect(JSON.stringify(screen.toJSON())).not.toMatch(/coach\.sam|x7k2q9/);
+    expect(drawn(screen.toJSON())).not.toMatch(/coach\.sam|x7k2q9/);
   });
 });
 

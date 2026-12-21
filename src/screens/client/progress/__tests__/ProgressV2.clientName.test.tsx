@@ -47,6 +47,8 @@ jest.mock('../../../../components/progress/WeightTrendChartDark', () => (props: 
 });
 
 const ADDRESS = 'coach.sam@example.org';
+// The drawn tree as text; a prop object met twice (an animated value) is left out, so it can be searched.
+const drawn = (tree: unknown) => { const seen = new WeakSet<object>(); return JSON.stringify(tree, (_k, v) => (v && typeof v === 'object' ? (seen.has(v) ? undefined : (seen.add(v), v)) : v)); };
 const RELAY = 'x7k2q9@privaterelay.example.org';
 const mount = async (name: string) => {
   mockCoachName = name;
@@ -66,7 +68,7 @@ describe('t1: Progress never names a coach address', () => {
     expect(v.getByText('Your coach sees weigh-ins.')).toBeTruthy();
     await fireEvent.press(v.getByLabelText('Save weight log entry'));
     await waitFor(() => expect(v.getByText(/^176(\.0)? lb at .+\. Your coach sees it\.$/)).toBeTruthy());
-    expect(JSON.stringify(v.toJSON())).not.toMatch(/@|coach\.sam|x7k2q9/);
+    expect(drawn(v.toJSON())).not.toMatch(/@|coach\.sam|x7k2q9/);
   });
 });
 
