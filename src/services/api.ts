@@ -721,12 +721,23 @@ export const authApi = {
     api.post('/auth/login', data),
   // With an invite code the user is always a client, so `intended_role` is
   // omitted regardless of what the caller passed.
-  googleAuth: (token: string, inviteCode?: string, intendedRole?: IntendedRole, coachSharingNotice?: string) =>
+  // GOOGLE-SIGNIN-DIRECT-M: `create_account` is sent only when the caller
+  // passes a boolean (only after the policy advertised provider_account_check).
+  googleAuth: (
+    token: string,
+    inviteCode?: string,
+    intendedRole?: IntendedRole,
+    coachSharingNotice?: string,
+    createAccount?: boolean,
+  ) =>
     postWithIntendedRole(
       (body) => api.post('/auth/google', body),
-      inviteCode
-        ? { token, invite_code: inviteCode, ...(coachSharingNotice ? { coach_sharing_notice: coachSharingNotice } : {}) }
-        : { token },
+      {
+        ...(inviteCode
+          ? { token, invite_code: inviteCode, ...(coachSharingNotice ? { coach_sharing_notice: coachSharingNotice } : {}) }
+          : { token }),
+        ...(typeof createAccount === 'boolean' ? { create_account: createAccount } : {}),
+      },
       inviteCode ? undefined : intendedRole,
     ),
   // Apple Sign-In: POST the identity token from expo-apple-authentication.
