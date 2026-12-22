@@ -461,6 +461,11 @@ describe('the forest top of Style C', () => {
     } finally { mockDay.dailyTotals = totals; }
   });
 
+  it('the line under a dial keeps its two lines and stops growing at 160%, so "of" never ends in dots at 320 pt', async () => {
+    await render(<HomeScreen />);
+    expect((await screen.findByText('1,030 of 1,850')).props).toMatchObject({ numberOfLines: 2, maxFontSizeMultiplier: 1.6 });
+  });
+
   it('a failed read keeps its place above the date, in a light card so its ink words read', async () => {
     mockDay.loadError = 'Today could not load. Try again.';
     await render(<HomeScreen />);
