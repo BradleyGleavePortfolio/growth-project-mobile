@@ -590,7 +590,7 @@ describe('NAME-ASK-2-M: no connection', () => {
     await next.findByText(TITLE);
   });
 
-  it('a coach whose connection goes while the page is open: Not now comes, and goes when the connection is back', async () => {
+  it('a coach whose connection goes while the page is open: Not now comes, and stays when the connection is back', async () => {
     await signedIn(COACH);
     const view = await open();
     await view.findByText(TITLE);
@@ -598,7 +598,7 @@ describe('NAME-ASK-2-M: no connection', () => {
     await act(async () => phone.__setState({ isConnected: false }));
     expect(view.getByRole('button', { name: 'Not now' })).toBeEnabled();
     await act(async () => phone.__setState({ isConnected: true }));
-    expect(view.queryByText('Not now')).toBeNull();
+    expect(view.getByRole('button', { name: 'Not now' })).toBeEnabled();
     await act(async () => phone.__setState({ isConnected: false }));
     server['GET /coach/onboarding'] = () => 'no answer';
     await fireEvent.press(view.getByRole('button', { name: 'Not now' }));

@@ -85,7 +85,17 @@ const AgeStack = createNativeStackNavigator();
 /** RootNavigator's age step: the question plus the two account screens it opens. */
 export function AgeCheckNavigator({ onConfirmed, onSignOut }: { onConfirmed: () => void; onSignOut: () => void }) {
   return (
-    <AgeStack.Navigator screenOptions={{ headerShown: false }}>
+    <AgeStack.Navigator
+      screenOptions={{ headerShown: false }}
+      // NAME-ASK-3-M: an account page still open over the name question comes along (that stack has the same screen
+      // names), but alone: the step goes under it, so its Go back finds the step.
+      screenListeners={({ navigation }) => ({
+        focus: () => {
+          const { routes } = navigation.getState();
+          if (routes[0].name !== 'AgeCheck') navigation.reset({ index: routes.length, routes: [{ name: 'AgeCheck' }, ...(routes as { name: string }[])] });
+        },
+      })}
+    >
       <AgeStack.Screen name="AgeCheck">
         {({ navigation }) => (
           <AgeCheckScreen
