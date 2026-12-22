@@ -390,3 +390,43 @@ describe('what stays as it was', () => {
     expect(road.front().stack).toEqual(stack);
   });
 });
+
+/**
+ * LO round 1, B1. "Your coach has not opened any sessions to book yet." is said from a list that is never read again while
+ * the page stands: its own "Message your coach" leaves it open on the Calendar tab, the coach opens the first session
+ * types, and the client comes back to the same sentence, which is no longer true.
+ */
+describe('nothing to book, then the coach opens the first sessions', () => {
+  const now = Date.now;
+  afterEach(() => { Date.now = now; });
+  const later = (minutes: number) => { const at = now() + minutes * 60_000; Date.now = () => at; };
+
+  it('B1: an hour later, back on the Calendar tab after Message your coach, the client can pick', async () => {
+    offers['coach-1'] = [];
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(NOTHING));
+    await fireEvent.press(road.page().getByRole('button', { name: 'Message your coach' }));
+    expect(road.front().tab).toBe('Home');
+
+    offers['coach-1'] = [CHECK_IN, FORM];
+    later(60);
+    await act(async () => road.ref.navigate('CalendarTab'));
+    expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+  });
+
+  it('B1: three minutes later, See Calendar and Book a session again, the client can pick', async () => {
+    offers['coach-1'] = [];
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(NOTHING));
+
+    offers['coach-1'] = [CHECK_IN, FORM];
+    later(3);
+    await fireEvent.press(road.page().getByRole('button', { name: 'See Calendar' }));
+    await road.tapBook();
+    expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+  });
+});
