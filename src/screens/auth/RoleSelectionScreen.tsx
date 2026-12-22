@@ -33,6 +33,7 @@ import InviteCoachCardDetails from '../../components/invite/InviteCoachCardDetai
 import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import { clearRoleSelectionPending } from '../../lib/roleSelectionGate';
 import { isNetworkFailure, unknownAuthFailure } from '../../utils/authFailure';
+import { nameOrNull, YOUR_COACH } from '../../utils/userName';
 import { radius, typography } from '../../theme/tokens';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import { presentJoinFrom } from '../../lib/joinPackage';
@@ -440,7 +441,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
             <>
               <Text style={styles.invitePreviewOk}>
                 You will be paired with{' '}
-                <Text style={styles.coachName}>{invitePreview.coach_name || invitePreview.business_name || 'your coach'}</Text>.
+                <Text style={styles.coachName}>{nameOrNull(invitePreview.coach_name) ?? nameOrNull(invitePreview.business_name) ?? YOUR_COACH}</Text>.
               </Text>
               <InviteCoachCardDetails
                 headline={invitePreview.headline}

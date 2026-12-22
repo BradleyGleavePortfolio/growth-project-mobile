@@ -105,7 +105,7 @@ App declares (`app.json`):
 
 - Custom scheme: `tgp://`
 - Universal link host: `https://app.trygrowthproject.com` (iOS `associatedDomains: applinks:app.trygrowthproject.com`)
-- Android intent filter: `autoVerify: true` for both `tgp://join` and `https://app.trygrowthproject.com/join`
+- Android intent filters: one for `tgp://` links, and one for `https://app.trygrowthproject.com` links with `autoVerify: true` (never both in one filter)
 
 Navigation linking is wired in `src/navigation/RootNavigator.tsx` via `LinkingOptions`:
 

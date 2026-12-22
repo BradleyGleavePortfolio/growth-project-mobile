@@ -983,6 +983,7 @@ function NetBlock({
     headCoachSplitCents: s.totals.headCoachSplitCents,
     refundedCents: s.totals.refundedCents,
     headCoachIncomeCents: s.totals.headCoachIncomeCents,
+    owedBackCents: s.totals.owedBackCents,
     netCents: s.totals.netCents,
     processingPaidBy: s.totals.processingPaidBy,
   });
