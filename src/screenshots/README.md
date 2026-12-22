@@ -72,8 +72,9 @@ The driver does not silently enable that flag.
   display)" as required, and also says that App Store Connect scales the pictures of
   the largest size down for the smaller ones. So upload the 1320×2868 set first. If
   App Store Connect then asks for a medium picture, the 1206×2622 set fills that
-  slot. One is enough: `06-coach-overview.png` first, because no tab label is cut
-  on it. On the client pictures of that width "Community" is cut.
+  slot, and one picture is enough. Take `06-coach-overview.png`: every tab label is
+  whole on it (its earnings amount sits behind the tab bar). On the client pictures
+  of that width the "Community" label is cut.
 - **Take it again from the exact commit of the store build.** The check runs only
   on a pull request that touches this folder, the capture scripts or `App.tsx`, so
   a change to a screen does not renew the pictures by itself. Open every picture
