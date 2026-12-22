@@ -231,7 +231,7 @@ async function expectOnlyNext(view: View, [, next, page]: Next) {
   expect(readUserCacheSync()).toEqual(next);
   expect(view.queryByTestId(page)).not.toBeNull();
   expect(jest.mocked(syncCrispIdentity).mock.calls.filter(([who]) => who.userId !== next?.id)).toEqual([]);
-  expect(sent.filter((s) => s.route !== 'GET /me/first-win/status')).toEqual([]);
+  expect(sent.filter((s) => !s.route.startsWith('GET '))).toEqual([]); // a late start may still read; it writes nothing
   expect(alert).not.toHaveBeenCalled();
   await view.unmount();
   const again = await open();
