@@ -96,7 +96,7 @@ import { installNotificationResponseHandler } from '../services/pushNotification
 
 const ID = '137c1340-c8a2-45d6-a006-7a6e695ed845';
 const CLIENT = {
-  id: 'client-one', role: 'student',
+  id: 'client-one', role: 'student', name: 'Casey', // a client with no name is asked for it first (NAME-ASK-M)
   profile: { onboarding_completed: true, date_of_birth: '1990-01-01' },
 };
 const mealTarget = { screen: 'ClientDailyMealPlan', params: { assignmentId: ID }, initial: false };
