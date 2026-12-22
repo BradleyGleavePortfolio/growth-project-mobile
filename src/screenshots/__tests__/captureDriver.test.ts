@@ -67,8 +67,8 @@ function capture(env: Record<string, string> = {}) {
   fs.writeFileSync(log, '');
   const run = spawnSync(process.execPath, [path.resolve(__dirname, '../../../scripts/capture-screenshots-web.js')], {
     encoding: 'utf8',
-    env: { PATH: process.env.PATH ?? '', NODE_PATH: path.join(dir, 'node_modules'), FAKE_LOG: log, SCREENSHOT_WEB_URL: 'data:,up',
-      SCREENSHOT_OUT_DIR: path.join(dir, 'out'), ...env },
+    env: { NODE_ENV: 'test', PATH: process.env.PATH ?? '', NODE_PATH: path.join(dir, 'node_modules'), FAKE_LOG: log,
+      SCREENSHOT_WEB_URL: 'data:,up', SCREENSHOT_OUT_DIR: path.join(dir, 'out'), ...env },
   });
   const steps = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as Step);
   const frames: Step[][] = [];
