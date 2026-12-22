@@ -213,7 +213,7 @@
     },
     "EXPO_PUBLIC_FF_COMMUNITY_MENTIONS": {
       "kind": "flag",
-      "default": "off",
+      "default": "on",
       "reason": "Feature flag read via featureFlags.ts with a literal key (COMMUNITY-MENTIONS-M: the @ list and tags in space chat). Off until growth-project-backend#1288 is deployed."
     },
     "EXPO_PUBLIC_FF_COMMUNITY_SEARCH": {
@@ -233,7 +233,7 @@
     },
     "EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES": {
       "kind": "flag",
-      "default": "off",
+      "default": "on",
       "reason": "Feature flag read via featureFlags.ts with a literal key."
     },
     "EXPO_PUBLIC_FF_COMMUNITY_WEARABLE_PROMPTS": {

@@ -62,6 +62,12 @@ jest.mock('../../../components/community', () => {
   };
 });
 jest.mock('../../../components/community/SafetyMenu', () => () => null);
+// Voice notes are on by default (SWITCH-ON-M), so the Hall draws the voice section. It stands in as a marker:
+// this suite tests the prerequisite branching, and the voice section has its own suites.
+jest.mock('../../../components/community/VoiceNotesSection', () => ({
+  __esModule: true,
+  default: ({ testID }: { testID?: string }) => require('react').createElement(require('react-native').Text, { testID }, 'Record a voice note'),
+}));
 
 // ── usePosts — the workspace-scoped feed query (mutable holder) ──────────────
 type PostsState = {

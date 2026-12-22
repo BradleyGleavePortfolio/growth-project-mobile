@@ -3,8 +3,10 @@
  * Community tab's root while featureFlags.communityHomeV2 is on.
  *
  * A deep masthead holds the community's monogram and name (GET
- * /community/workspaces/:id; "Community" until it arrives) and Search with
- * communitySearch. Under it the segment on a forest track: Home, then
+ * /community/workspaces/:id; "Community" until it arrives), Search with
+ * communitySearch, and with communityDm a Messages button that opens the
+ * peer message list (CommunityDmList; SWITCH-ON-M (F), the list had no door
+ * on this Home). Under it the segment on a forest track: Home, then
  * Challenges with communityChallenges (owner: "Home, Activity, then
  * Challenges"; Activity takes its place between them when its feed ships, so
  * no tab is drawn without a page). The leaf pill slides 180 ms with a
@@ -162,6 +164,18 @@ export default function CommunityHomeScreen(): React.ReactElement {
               testID="community-home-search"
             >
               <Ionicons name="search" size={22} color={fp.onDeep} />
+            </HapticPressable>
+          ) : null}
+          {ready && featureFlags.communityDm ? (
+            <HapticPressable
+              intent="light"
+              onPress={() => navigation.navigate('CommunityDmList')}
+              accessibilityRole="button"
+              accessibilityLabel="Messages"
+              style={s.search}
+              testID="community-home-messages"
+            >
+              <Ionicons name="chatbubbles-outline" size={22} color={fp.onDeep} />
             </HapticPressable>
           ) : null}
         </View>
