@@ -198,12 +198,12 @@ export function ConfirmSheet({ children, testID }: { children: React.ReactNode; 
   );
 }
 
-/** A phone takes two taps up to 300 ms apart for one double tap; the rest is a few frames for the sheet to be drawn. */
-const SECOND_TAP_MS = 350;
+/** Two taps up to 300 ms apart are one double tap to a phone; the rest is for the finger to lift. Less than it takes to read and aim. */
+const SECOND_TAP_MS = 400;
 
 /**
- * Over a button that has just come up where the finger is: takes the second tap of a double tap, by where the finger
- * comes down, and is gone before a person can have read the sheet and aimed. Nothing is drawn, readers do not meet it.
+ * Over a button that has just come up where the finger is. What counts is where a finger comes down: on this cover, the
+ * press is not the button's, however long it is held. Nothing is drawn, and a screen reader does not meet it.
  */
 export function SecondTapCover() {
   const [there, setThere] = useState(true);
@@ -253,7 +253,7 @@ export function NoteBox({ children }: { children: React.ReactNode }) {
 export function FootNote({ text, testID }: { text: string; testID?: string }) {
   const { height } = useWindowDimensions();
   return (
-    <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.3 }} alwaysBounceVertical={false} testID="calendar-foot-note">
+    <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.4 }} alwaysBounceVertical={false} testID="calendar-foot-note">
       <NoteBox><SmallLine icon="information-circle-outline" text={text} testID={testID} /></NoteBox>
     </ScrollView>
   );
