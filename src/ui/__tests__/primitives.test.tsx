@@ -104,6 +104,12 @@ describe('PrimaryButton', () => {
     expect(mockImpact).toHaveBeenCalledWith('light');
   });
 
+  it('a label beside an icon gives way to the row, so long words wrap and are not cut; without an icon it is as before', async () => {
+    const r = await render(<><PrimaryButton wrap icon="refresh" label="Refresh open times" onPress={jest.fn()} /><PrimaryButton label="Done" onPress={jest.fn()} /></>);
+    expect(flat(r.getByText('Refresh open times')).flexShrink).toBe(1);
+    expect(flat(r.getByText('Done')).flexShrink).toBeUndefined();
+  });
+
   it('disabled uses the disabled tokens and ignores presses', async () => {
     const onPress = jest.fn();
     const r = await render(<PrimaryButton label="Continue" onPress={onPress} disabled testID="b" />);
