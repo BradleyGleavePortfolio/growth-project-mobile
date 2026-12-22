@@ -86,7 +86,6 @@ import { CoachMark } from '../../components/purchase/PlanActiveMoment';
 import { AccentRule, PrimaryButton, TextLink } from '../../ui';
 import api from '../../services/api';
 import { logger } from '../../utils/logger';
-import { nameOrNull } from '../../utils/userName';
 
 type PurchaseUnpackRouteParams = {
   purchaseId: string;
@@ -475,7 +474,7 @@ export default function PurchaseUnpackScreen() {
   useEffect(() => {
     let alive = true;
     api.get<{ name?: string }>('/v1/clients/me/coach').then((res) => {
-      if (alive) setCoachName(nameOrNull(res.data.name));
+      if (alive) setCoachName(res.data.name ?? null);
     }).catch(() => { logger.warn('PurchaseUnpackScreen', 'Coach name did not load'); });
     return () => { alive = false; };
   }, []);

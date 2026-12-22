@@ -7,7 +7,10 @@ jest.mock('../services/api', () => ({
   __esModule: true, default: { get: jest.fn(), post: jest.fn() }, authApi: { getInvitePreview: jest.fn() },
 }));
 
-import { authApi } from '../services/api';
+import React from 'react';
+import { renderHook, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import api, { authApi } from '../services/api';
 import { firstName } from '../screens/client/mealplan/planMeal';
 import { coachFirst, fromCoach } from '../screens/client/kitchen/kitchen';
 import { courseFrom } from '../screens/client/learn/courseData';
@@ -29,6 +32,8 @@ import { parseWeek } from '../api/copilotApi';
 import { PublicSpacePreviewSchema } from '../api/publicSpacesApi';
 import { RemovedBySchema } from '../api/communityRemovedRows';
 import { SpaceMessageSchema } from '../components/community/space-chat/spaceChatApi';
+import { spaceLeaveMuteApi } from '../components/community/space-chat/spaceLeaveMuteApi';
+import { useMyCoachName } from '../hooks/useCommunity';
 
 const ADDRESS = 'coach.sam@example.org';
 const RELAY = 'x7k2q9@privaterelay.example.org';
@@ -76,6 +81,21 @@ describe.each(COACH_PLACES)("a coach's saved name: %s", (_place, read, none, rea
 
 it.each(NAMELESS)('the pending invite names no coach for "%s"', async (name) => expect(await preview(name)).toBeNull());
 it('t3: the pending invite names a real coach', async () => expect(await preview(REAL)).toBe(REAL));
+
+it.each([[ADDRESS, null], ['', null], [REAL, REAL]])("my coach's direct messages, coach saved as \"%s\": the name read is %s", async (name, read) => {
+  jest.mocked(api.get).mockResolvedValue({ data: { id: 'k1', name } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const wrapper = ({ children }: { children: React.ReactNode }) => React.createElement(QueryClientProvider, { client }, children);
+  const { result } = await renderHook(() => useMyCoachName('k1'), { wrapper });
+  await waitFor(() => expect(result.current.settled).toBe(true));
+  expect(result.current.name).toBe(read);
+  client.clear();
+});
+
+it.each([[ADDRESS, 'Member'], ['', 'Member'], [REAL, REAL]])('a person who left a space, saved as "%s", is %s', async (name, read) => {
+  jest.mocked(api.get).mockResolvedValue({ data: { cohort_id: 'c', left: [{ user_id: 'a', name, left_at: '' }] } });
+  expect((await spaceLeaveMuteApi.listLeft('c')).map((l) => l.name)).toEqual([read]);
+});
 
 const post = { id: ID, workspace_id: ID, cohort_id: null, author_user_id: ID, title: null, body: 'Hi', scope: 'hall', type: 'text',
   pinned: false, created_at: '', updated_at: '', deleted: false };

@@ -46,7 +46,6 @@ import {
 } from "../../theme/tokens";
 import { PrimaryButton, TextLink, footerBottomPadding, useScreenInsets } from "../../ui";
 import { HapticService } from "../../ui/haptics/haptics.service";
-import { nameOrNull } from "../../utils/userName";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const RING_MS = 300;
@@ -176,7 +175,7 @@ export function usePlanMoment(success: PurchaseSuccess | null): PlanMoment {
     });
     api
       .get<{ name?: string }>("/v1/clients/me/coach")
-      .then((res) => live && setCoach(nameOrNull(res.data?.name)))
+      .then((res) => live && setCoach(res.data?.name ?? null))
       .catch(() => undefined);
     return () => {
       live = false;
