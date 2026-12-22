@@ -1,0 +1,60 @@
+/**
+ * KEYBOARD-COACH-M: what a page keeps in view when the keyboard shortens it.
+ */
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { Keyboard, Platform, TextInput, type FlatList, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView } from 'react-native';
+
+type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
+const NEAR = 40; // a reader this close to the newest message is reading it
+
+/**
+ * A chat follows its newest message as the keyboard shortens it. Only the reader moving up leaves it: a list that is
+ * already shorter but has not moved yet still counts as at the bottom. An iPhone holds a scroll to the list's old end
+ * until the keyboard's animation is over, so it follows once more then.
+ */
+export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
+  const atNewest = useRef(true);
+  const last = useRef(0);
+  const follow = useCallback(() => {
+    if (atNewest.current) list.current?.scrollToEnd({ animated: false });
+  }, [list]);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', follow);
+    return () => shown.remove();
+  }, [follow]);
+  const onScroll = useCallback(({ nativeEvent: e }: Scrolled) => {
+    const y = e.contentOffset.y;
+    if (e.contentSize.height - e.layoutMeasurement.height - y < NEAR) atNewest.current = true;
+    else if (y < last.current) atNewest.current = false;
+    last.current = y;
+  }, []);
+  return { onLayout: follow, onScroll, scrollEventThrottle: 16 };
+}
+
+/**
+ * For a scroll view inside the shared KeyboardAvoidingView. An iPhone brings the box in use into view only in a scroll
+ * view that lifts itself, and one that did both would lift twice; so this does it there, no further than the top of the
+ * box. Android does it by itself as the scroll view gets shorter.
+ */
+export function useFieldInView() {
+  const scroll = useRef<ScrollView>(null);
+  const [room, y] = [useRef(0), useRef(0)];
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return undefined;
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      const page = scroll.current;
+      if (!page) return;
+      TextInput.State.currentlyFocusedInput()?.measureLayout(page.getInnerViewRef() as never, (_x, top, _width, height) => {
+        const to = Math.min(top, top + height - room.current);
+        if (to > y.current) page.scrollTo({ y: to, animated: true });
+      });
+    });
+    return () => shown.remove();
+  }, [room, y]);
+  return {
+    ref: scroll,
+    onLayout: (e: LayoutChangeEvent) => { room.current = e.nativeEvent.layout.height; },
+    onScroll: (e: Scrolled) => { y.current = e.nativeEvent.contentOffset.y; },
+    scrollEventThrottle: 16,
+  };
+}
