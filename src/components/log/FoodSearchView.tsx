@@ -25,6 +25,7 @@ import { labelServingFacts } from '../../utils/log/labelServing';
 import { SheetGlyph } from './AddSheetGlyphs';
 import { MealArt } from '../../screens/client/mealplan/planStyleC';
 import type { PlanMealSheet } from '../../screens/client/mealplan/planMeal';
+import OpenFoodFactsCredit from './OpenFoodFactsCredit';
 import SavedMealsTab, { DOOR_WORDS, type SavedPart } from './SavedMealsTab';
 
 /** The sheet's browse tabs; 'saved' (KITCHEN-DOOR-M) only in a sheet passed its saved part. */
@@ -182,8 +183,8 @@ export default function FoodSearchView({
   ) : (
     <TextLink label="Enter manually" tone="accent" onPress={() => onEnterManualMode()} style={styles.manualLink} />
   );
-  // D-OFF (WS4): one credit line under the list while an Open Food Facts row is on screen.
-  const offRows = [...showList, ...didYouMean].some((item) => !!item.id?.startsWith('off_'));
+  // D-OFF (WS4): one credit line under the list while an Open Food Facts row, live or stored, is on screen.
+  const offRows = [...showList, ...didYouMean].some((item) => item.from_open_food_facts);
 
   const top = (
     <>
@@ -370,9 +371,7 @@ export default function FoodSearchView({
         ListFooterComponent={footerLink || offRows ? (
           <>
             {footerLink}
-            {offRows ? (
-              <Text style={styles.credit}>Contains information from Open Food Facts, made available under the Open Database License (ODbL).</Text>
-            ) : null}
+            {offRows ? <OpenFoodFactsCredit /> : null}
           </>
         ) : null}
         contentContainerStyle={styles.searchList}
@@ -516,8 +515,6 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     fontVariant: ['lining-nums', 'tabular-nums'],
   },
   manualLink: { marginTop: 16 },
-  // D-OFF: small print under the list, Inter 13 muted (the row line's type).
-  credit: { fontSize: 13, lineHeight: 18.2, color: sc.textMuted, textAlign: 'center', marginTop: 12 },
   searchErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
