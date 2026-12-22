@@ -24,7 +24,7 @@ import { HapticService } from '../haptics/haptics.service';
 // primitives must not introduce a literal corner or change the global tokens.
 const kitchenRadius = (radius.button + radius.card) / 2;
 
-export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, loading, children, compact }: {
+export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, loading, children, compact, ground, testID }: {
   title?: string; onBack?: () => void; backLabel?: string; children?: React.ReactNode;
   /** A variable-length title (a recipe name) keeps the 32 pt h1; the screen titles are 40 pt (ctx#457). */
   compact?: boolean;
@@ -32,12 +32,16 @@ export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, lo
   trailing?: React.ReactNode;
   /** Loading: two quiet bars stand in for the title (C_loading). */
   loading?: boolean;
+  /** HOME-C-M: the green of a page that does not stand on the Screen's forest (Home: surface.masthead, as Train and You);
+   *  the masthead then paints it itself and the status bar takes it. Unset: forestBand, painted by the Screen, as before. */
+  ground?: string;
+  testID?: string;
 }) {
   const sc = useTheme().semanticColors;
-  useStatusBarBand(sc.surface.forestBand);
+  useStatusBarBand(ground ?? sc.surface.forestBand);
   const bar = { backgroundColor: withAlpha(sc.textOnAccent, 0.16) };
   return (
-    <View style={s.head}>
+    <View style={[s.head, ground ? { backgroundColor: ground } : null]} testID={testID}>
       {onBack || trailing ? (
         <View style={s.bar}>
           {onBack ? (
@@ -143,9 +147,9 @@ export function StyleCSheet({ visible, icon, title, body, action, onAction, link
 }
 
 /** The paper sheet under the masthead: fills a fixed page, or grows under a masthead that scrolls. */
-export function StyleCPaper({ children, scrolls, style }: { children?: React.ReactNode; scrolls?: boolean; style?: StyleProp<ViewStyle> }) {
+export function StyleCPaper({ children, scrolls, style, testID }: { children?: React.ReactNode; scrolls?: boolean; style?: StyleProp<ViewStyle>; testID?: string }) {
   const sc = useTheme().semanticColors;
-  return <View style={[s.paper, scrolls && s.paperFlow, { backgroundColor: sc.bgPrimary }, style]}>{children}</View>;
+  return <View testID={testID} style={[s.paper, scrolls && s.paperFlow, { backgroundColor: sc.bgPrimary }, style]}>{children}</View>;
 }
 
 /** The 64 pt picture tile at the left of a row (C_kitchen): the recipe photo, else a warm tile with a line drawing

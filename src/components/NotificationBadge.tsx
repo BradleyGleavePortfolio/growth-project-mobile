@@ -11,6 +11,8 @@ import { useTheme } from '../theme/ThemeProvider';
 interface NotificationBadgeProps {
   /** The raw unread count. Values <= 0 render nothing. */
   count: number;
+  /** On a forest masthead (Home): a cream round with ink words, where the forest round would sink into the green. */
+  onForest?: boolean;
 }
 
 /**
@@ -23,8 +25,8 @@ interface NotificationBadgeProps {
  *     <NotificationBadge count={unreadCount} />
  *   </View>
  */
-export default function NotificationBadge({ count }: NotificationBadgeProps): React.ReactElement | null {
-  const { colors } = useTheme();
+export default function NotificationBadge({ count, onForest }: NotificationBadgeProps): React.ReactElement | null {
+  const { colors, semanticColors: sc } = useTheme();
 
   if (count <= 0) return null;
 
@@ -36,13 +38,13 @@ export default function NotificationBadge({ count }: NotificationBadgeProps): Re
     <View
       style={[
         styles.badge,
-        { backgroundColor: colors.primary },
+        { backgroundColor: onForest ? sc.textOnAccent : colors.primary },
         isWide && styles.badgeWide,
       ]}
       accessibilityLabel={`${label} unread notifications`}
       accessibilityRole="text"
     >
-      <Text style={[styles.label, { color: colors.textOnPrimary }]} numberOfLines={1}>
+      <Text style={[styles.label, { color: onForest ? sc.textPrimary : colors.textOnPrimary }]} numberOfLines={1}>
         {label}
       </Text>
     </View>

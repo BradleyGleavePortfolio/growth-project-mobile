@@ -124,7 +124,7 @@ Rows without `payload.title` use their kind's push title: "New content" (`drip_r
 
 | Component | Location | Purpose |
 | --- | --- | --- |
-| `NotificationBadge` | `src/components/NotificationBadge.tsx` | Bell icon badge; count capped at "99+"; theme accent background |
+| `NotificationBadge` | `src/components/NotificationBadge.tsx` | Bell icon badge; count capped at "99+"; theme accent background; `onForest` (Home's masthead): cream with ink words |
 | Center row | `NotificationCenterScreen.tsx` | Scoped hairline row; read/unread dot, outline kind icon, full title/body, relative time |
 | `ForegroundNotificationBanner` | `src/components/ForegroundNotificationBanner.tsx` | In-app banner for foreground pushes, mounted once by `RootNavigator` over the signed-in client and coach apps; the Masthead slip (#203-E44): shows the notification's own title and body with the kind's mark (by the data's kind or type); its tap is the device tap; auto-dismisses after 4 s; swipe-up to dismiss; a safety alert (`CoachSafetyAlert`) takes the safety look and stays until closed or opened; a push whose tap would land on the screen already open shows nothing; pushes arriving while a card shows become one card with a count (REFINE-966) |
 

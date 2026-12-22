@@ -8,13 +8,16 @@
  * a time); an ended plan's "Renew now" banner sits above the dials (RENEWAL3 B1) and a failed
  * payment shows alone under them (#RINGS-PAY-SLOT). Every read refreshes on open: focus
  * and a return to the foreground. Edit tiles follows in the next UI-1 pull request.
+ * HOME-C-M (#ALM-E182; C7 Style B B_home1 for the rings on forest, Style C C_home1 and the Food day for the shape):
+ * everything down to the dials stands on one forest masthead from the top of the phone, and the page with its 24 pt
+ * corners overlaps the masthead's foot and holds the rest. The look only: order, words and actions are UI-1's.
  */
 import React, { useCallback } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, typography } from '../../../theme/tokens';
+import { layout, radius, typography } from '../../../theme/tokens';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useTodayCheckIn } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
@@ -26,6 +29,7 @@ import type { WorkoutRowLike } from '../../../utils/workout/workoutDoneToday';
 import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { PrimaryButton } from '../../../ui';
+import { StyleCMasthead, StyleCPaper } from '../../../ui/layout/StyleCPage';
 import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
 import CoachlessHomeSlot from '../../../components/coachless/CoachlessHomeSlot';
 import HomeDial from '../../../components/home/rings/HomeDial';
@@ -118,75 +122,90 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
     noSource,
   });
 
+  const green = sc.surface.masthead; // Home's one green: everything on this page that is or matches it reads this line
+
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: sc.bgPrimary }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: green }]} testID="home-ground">
+      {/* Behind the scroll: a pull down shows the masthead's green above it (the spinner on it), a bounce at the foot the page. */}
+      <View style={[styles.behind, { backgroundColor: sc.bgPrimary }]} pointerEvents="none" testID="home-page-behind" />
       <ScrollView
         testID="home-scroll"
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl testID="home-refresh-control" refreshing={refreshing} onRefresh={refresh} tintColor={sc.textPrimary} />
+          <RefreshControl testID="home-refresh-control" refreshing={refreshing} onRefresh={refresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />
         }
       >
-        <HomeHeaderActions layout="rings" />
-        {day.error ? (
-          <QuietError layout="inline" message={day.error} onRetry={() => void refresh()} retrying={day.retrying} testID="home-day-data-error" />
-        ) : null}
-        <Text testID="home-date" style={[typography.eyebrow, styles.date, { color: sc.textMuted }]}>{homeDateLine(new Date())}</Text>
-        {/* RENEWAL3 B1: the ended plan's "Renew now" banner (and its Day 0/1/7 pop-up) above the dials, as the GOAL draws it:
-            14 pt under the date and about 14 pt over the rings (11 here plus the ring's own inset). */}
-        <RenewalHome style={styles.renew} />
-        <View style={styles.dials} testID="home-dials">
-          {/* Behind the dial and only during that step, so the dial keeps its tap and Home its layout. */}
-          {tourTargets ? (
-            <TutorialTarget id="macro-card" style={styles.foodSpot}><View testID="home-dial-food-spot" /></TutorialTarget>
+        <StyleCMasthead ground={green} testID="home-masthead">
+          <View style={styles.top}><HomeHeaderActions layout="rings" ground={green} /></View>
+          {day.error ? (
+            <View testID="home-day-data-error-card" style={[styles.error, { backgroundColor: sc.bgSurface }]}>
+              <QuietError layout="inline" message={day.error} onRetry={() => void refresh()} retrying={day.retrying} testID="home-day-data-error" />
+            </View>
           ) : null}
-          <HomeDial label="Food" view={food} testID="home-dial-food" accessibilityLabel={dialLabel('Food', food)}
-            onPress={() => { emitTutorialSignal('macro_card_opened'); navigation.navigate('Log'); }} />
-          <HomeDial label="Train" view={train} testID="home-dial-train" accessibilityLabel={dialLabel('Train', train)}
-            onPress={() => navigation.navigate('WorkoutTab')} />
-          <HomeDial label="Sleep" view={sleep} testID="home-dial-sleep" prompt={sleep.source === 'none'}
-            accessibilityLabel={dialLabel('Sleep', sleep)}
-            onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />
-        </View>
-        {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
-        <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
-        <CoachlessHomeSlot part="join" />
-        {/* Once the user is known, so a coached client never sees Roman locked first. */}
-        {currentUser ? <HomeRomanLine coached={!!currentUser.coach_id} /> : null}
-        <View style={styles.cta}>
-          {workout.exists === 'loading' ? (
-            <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
-          ) : workout.exists ? (
-            <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} testID="home-continue-cta" />
-          ) : (
-            // With no workout yet, food logging is the primary action (as on today's Home).
-            <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => navigation.navigate('Log')} testID="home-explore-cta" />
-          )}
-        </View>
-        <HomeTiles day={{ ...day, ready: day.ready && !day.error }} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
-        {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
-        <HomeNoticeSlot style={styles.notices}>
-          <PendingInviteBanner />
-          <PushPermissionCard presentation="section" />
-          <FinishJoining />
-          <CoachIntroductionBanner />
-          <FullMacrosIntroCard carbsG={day.carbsTarget} fatG={day.fatTarget} />
-          <TutorialHomeSlot part="reoffer" />
-          <ProfileNudge hasCoachPlan={workout.hasCoachPlan} hasTargets={(day.calorieTarget ?? 0) > 0} />
-        </HomeNoticeSlot>
+          <Text testID="home-date" style={[typography.eyebrow, styles.date, { color: sc.textOnMastheadMuted }]}>{homeDateLine(new Date())}</Text>
+          {/* RENEWAL3 B1: the ended plan's "Renew now" banner (and its Day 0/1/7 pop-up) above the dials, as the GOAL draws it:
+              14 pt under the date and about 14 pt over the rings (11 here plus the ring's own inset). */}
+          <RenewalHome style={[styles.renew, { backgroundColor: green === sc.surface.masthead ? sc.surface.forestBand : sc.surface.masthead }]} />
+          <View style={styles.dials} testID="home-dials">
+            {/* Behind the dial and only during that step, so the dial keeps its tap and Home its layout. */}
+            {tourTargets ? (
+              <TutorialTarget id="macro-card" style={styles.foodSpot}><View testID="home-dial-food-spot" /></TutorialTarget>
+            ) : null}
+            <HomeDial label="Food" view={food} testID="home-dial-food" accessibilityLabel={dialLabel('Food', food)}
+              onPress={() => { emitTutorialSignal('macro_card_opened'); navigation.navigate('Log'); }} />
+            <HomeDial label="Train" view={train} testID="home-dial-train" accessibilityLabel={dialLabel('Train', train)}
+              onPress={() => navigation.navigate('WorkoutTab')} />
+            <HomeDial label="Sleep" view={sleep} testID="home-dial-sleep" prompt={sleep.source === 'none'}
+              accessibilityLabel={dialLabel('Sleep', sleep)}
+              onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />
+          </View>
+        </StyleCMasthead>
+        <StyleCPaper scrolls style={styles.paper} testID="home-page">
+          {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
+          <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
+          <CoachlessHomeSlot part="join" />
+          {/* Once the user is known, so a coached client never sees Roman locked first. */}
+          {currentUser ? <HomeRomanLine coached={!!currentUser.coach_id} /> : null}
+          <View style={styles.cta}>
+            {workout.exists === 'loading' ? (
+              <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
+            ) : workout.exists ? (
+              <PrimaryButton label={workout.label} accessibilityHint={workout.hint} onPress={workout.onContinue} testID="home-continue-cta" />
+            ) : (
+              // With no workout yet, food logging is the primary action (as on today's Home).
+              <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => navigation.navigate('Log')} testID="home-explore-cta" />
+            )}
+          </View>
+          <HomeTiles day={{ ...day, ready: day.ready && !day.error }} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
+          {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
+          <HomeNoticeSlot style={styles.notices}>
+            <PendingInviteBanner />
+            <PushPermissionCard presentation="section" />
+            <FinishJoining />
+            <CoachIntroductionBanner />
+            <FullMacrosIntroCard carbsG={day.carbsTarget} fatG={day.fatTarget} />
+            <TutorialHomeSlot part="reoffer" />
+            <ProfileNudge hasCoachPlan={workout.hasCoachPlan} hasTargets={(day.calorieTarget ?? 0) > 0} />
+          </HomeNoticeSlot>
+        </StyleCPaper>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: layout.gutter, paddingTop: 6, paddingBottom: 48 },
+  fill: { flex: 1 },
+  behind: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' },
+  content: { flexGrow: 1 },
+  top: { paddingTop: 6 },
+  error: { borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 4, marginBottom: 20 }, // a card, as ink on the green would not read
+  paper: { paddingHorizontal: layout.gutter, paddingBottom: 48 },
   date: { marginBottom: 7 }, // with the dials' 11: 18 from the date to the dials when there is no banner
   renew: { marginTop: 7, marginBottom: 0 },
   dials: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 },
   foodSpot: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '33%' }, // the Food dial's own box (HomeDial)
   cta: { marginTop: 20 },
-  pay: { marginTop: 20, marginBottom: 0, paddingBottom: 0 }, // the Roman line or the button below brings its own gap
+  pay: { marginTop: 24, marginBottom: 0, paddingTop: 0, paddingBottom: 0, borderTopWidth: 0 }, // the page's own top edge stands for its rule; the Roman line or the button below brings its own gap
   notices: { marginTop: layout.sectionGap },
 });
