@@ -79,7 +79,7 @@ type View = Awaited<ReturnType<typeof show>>;
 const masthead = async (r: View) => waitFor(() => r.getByTestId('calendar-masthead'));
 
 describe('the forest masthead', () => {
-  it('book: the Calendar's green, a light serif title in the regular weight, and the paper page', async () => {
+  it('book: the green of the Calendar, a light serif title in the regular weight, and the paper page', async () => {
     const r = await book();
     await waitFor(() => r.getByTestId('calendar-type-card'));
     const top = await masthead(r);
