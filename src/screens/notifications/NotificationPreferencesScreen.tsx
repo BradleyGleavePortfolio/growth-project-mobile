@@ -30,6 +30,7 @@ import {
   View,
   Text,
   Switch,
+  useWindowDimensions,
   ScrollView,
   ActivityIndicator,
   StyleSheet,
@@ -60,7 +61,7 @@ import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui';
 import { StyleCLoadingLines, StyleCMasthead, StyleCPaper, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { MastheadBand, mast } from '../client/workouts/workoutStyleC';
-import { GROUND } from './ground';
+import { GROUND, HEADLINE_MAX, LABEL_MAX, STACK_FROM } from './ground';
 import { colors as palette, layout, radius, typography } from '../../theme/tokens';
 
 function usePreferenceColors() {
@@ -129,7 +130,7 @@ interface SectionHeaderProps {
 function SectionHeader({ title }: SectionHeaderProps) {
   const colors = usePreferenceColors();
   return (
-    <Text style={[rowStyles.section, { color: colors.textMuted }]} accessibilityRole="header">
+    <Text maxFontSizeMultiplier={LABEL_MAX} style={[rowStyles.section, { color: colors.textMuted }]} accessibilityRole="header">
       {title}
     </Text>
   );
@@ -152,17 +153,18 @@ interface ToggleRowProps {
   ruled?: boolean;
 }
 
-/** One line: the words at the left, the forest switch at the right. */
+/** One line: the words at the left, the forest switch at the right (under a described row's words at the largest text). */
 function ToggleRow({ label, description, value, disabled, onValueChange, accessibilityLabel, ruled }: ToggleRowProps) {
   const colors = usePreferenceColors();
+  const stacked = useWindowDimensions().fontScale >= STACK_FROM && !!description;
   return (
-    <View style={[rowStyles.row, ruled && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-      <View style={rowStyles.text}>
-        <Text style={[description ? rowStyles.label : rowStyles.channel, { color: colors.textPrimary }]}>{label}</Text>
+    <View style={[rowStyles.row, stacked && rowStyles.stacked, ruled && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+      <View style={[rowStyles.text, stacked && rowStyles.stackedText]}>
+        <Text maxFontSizeMultiplier={LABEL_MAX} style={[description ? rowStyles.label : rowStyles.channel, { color: colors.textPrimary }]}>{label}</Text>
         {description ? <Text style={[rowStyles.description, { color: colors.textSecondary }]}>{description}</Text> : null}
       </View>
       <Switch
-        style={{ minHeight: 44 }}
+        style={[{ minHeight: 44 }, stacked && rowStyles.stackedSwitch]}
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
@@ -180,6 +182,9 @@ const rowStyles = StyleSheet.create({
   card: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, marginBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 6, gap: 12 },
   text: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 6 },
+  stacked: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
+  stackedText: { flex: 0 },
+  stackedSwitch: { alignSelf: 'flex-end' },
   label: { ...typography.bodyMd, fontSize: 16, lineHeight: 22, letterSpacing: 0 },
   channel: { ...typography.body, fontSize: 15, lineHeight: 20, letterSpacing: 0 },
   description: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, letterSpacing: 0 },
@@ -374,15 +379,15 @@ export default function NotificationPreferencesScreen() {
   }
 
   if (!prefs) return page(
-    <View style={styles.failed}>
+    <ScrollView contentContainerStyle={styles.failed} showsVerticalScrollIndicator={false}>
       <View style={styles.failedWords}>
         <Ionicons name="alert-circle-outline" size={36} color={colors.primary} accessibilityElementsHidden importantForAccessibility="no" />
-        <Text style={[styles.failedText, { color: colors.textPrimary }]}>{READ_FAILED_COPY}</Text>
+        <Text maxFontSizeMultiplier={HEADLINE_MAX} style={[styles.failedText, { color: colors.textPrimary }]}>{READ_FAILED_COPY}</Text>
       </View>
       <HapticPressable style={[styles.primary, { backgroundColor: colors.primary }]} onPress={() => setLoadAttempt((n) => n + 1)} accessibilityRole="button" accessibilityLabel="Try again">
         <Text style={[styles.primaryLabel, { color: colors.textOnPrimary }]}>Try again</Text>
       </HapticPressable>
-    </View>
+    </ScrollView>
   );
 
   return page(
@@ -425,7 +430,7 @@ export default function NotificationPreferencesScreen() {
           >
             <View style={styles.quietHead}>
               <Ionicons name="moon-outline" size={18} color={colors.primary} style={styles.quietIcon} />
-              <Text style={[rowStyles.label, styles.fill, { color: colors.textPrimary }]}>{QUIET_HOURS_COPY.label}</Text>
+              <Text maxFontSizeMultiplier={LABEL_MAX} style={[rowStyles.label, styles.fill, { color: colors.textPrimary }]}>{QUIET_HOURS_COPY.label}</Text>
             </View>
             <Text style={[rowStyles.description, { color: colors.textSecondary }]}>
               {QUIET_HOURS_COPY.description}
@@ -444,7 +449,7 @@ export default function NotificationPreferencesScreen() {
           return (
             <Card key={kind}>
               <View style={styles.kindHeader}>
-                <Text style={[rowStyles.label, { color: colors.textPrimary }]}>{label}</Text>
+                <Text maxFontSizeMultiplier={LABEL_MAX} style={[rowStyles.label, { color: colors.textPrimary }]}>{label}</Text>
                 <Text style={[rowStyles.description, { color: colors.textSecondary }]}>
                   {description}
                 </Text>
@@ -515,7 +520,7 @@ const makeStyles = (colors: ReturnType<typeof usePreferenceColors>) =>
     fill: { flex: 1 },
     saving: { minWidth: layout.touchMin, minHeight: layout.touchMin },
     loading: { paddingHorizontal: layout.gutter, paddingTop: 20 },
-    failed: { flex: 1, paddingHorizontal: layout.gutter, paddingTop: 24, paddingBottom: 40 },
+    failed: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingTop: 24, paddingBottom: 40 },
     failedWords: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingBottom: 24 },
     failedText: { ...typography.h2, letterSpacing: 0, textAlign: 'center' },
     primary: {

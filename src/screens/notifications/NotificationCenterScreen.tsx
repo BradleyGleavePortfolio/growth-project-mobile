@@ -32,7 +32,7 @@ import HapticPressable from '../../components/HapticPressable';
 import { PrimaryButton, QuietTextButton, Screen } from '../../ui';
 import { StyleCLoadingLines, StyleCMasthead, StyleCMastText, StyleCPaper, StyleCThumb, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { MastheadBand, mast, useCoachItalic } from '../client/workouts/workoutStyleC';
-import { GROUND } from './ground';
+import { GROUND, HEADLINE_MAX, LABEL_MAX, STACK_FROM } from './ground';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
 import type { IoniconName } from '../../types/common';
@@ -357,7 +357,7 @@ export default function NotificationCenterScreen() {
   }, [state.notifications]);
 
   // At the largest text sizes the time takes its own line, so a title never breaks inside a word beside it.
-  const stacked = fontScale >= 1.6;
+  const stacked = fontScale >= STACK_FROM;
   const renderItem = useCallback(
     ({ item }: { item: AppNotification }) => {
       const opens = notificationOpens(item);
@@ -382,11 +382,11 @@ export default function NotificationCenterScreen() {
             <View style={[styles.rowTitleLine, stacked && styles.rowTitleStacked]}>
               <View style={[styles.rowTitleWords, !stacked && styles.fill]}>
                 {!item.read && (
-                  <View style={[styles.dotBox, { height: ROW_LINE * fontScale }]}>
+                  <View style={[styles.dotBox, { height: ROW_LINE * Math.min(fontScale, LABEL_MAX) }]}>
                     <View style={styles.unreadDot} accessibilityLabel="Unread" />
                   </View>
                 )}
-                <Text style={[styles.rowTitle, !item.read && styles.rowTitleUnread]}>{item.title}</Text>
+                <Text maxFontSizeMultiplier={LABEL_MAX} style={[styles.rowTitle, !item.read && styles.rowTitleUnread]}>{item.title}</Text>
               </View>
               <Text style={styles.rowTime}>{relativeTime(item.createdAt)}</Text>
             </View>
@@ -418,7 +418,7 @@ export default function NotificationCenterScreen() {
       <View style={styles.emptyWords}>
         {state.error ? <Ionicons name="alert-circle-outline" size={36} color={sc.accentText} accessibilityElementsHidden importantForAccessibility="no" />
           : <StyleCThumb icon="notifications-outline" size={96} />}
-        <Text style={[styles.emptyTitle, !state.error && italic]}>{state.error ?? 'No notifications.'}</Text>
+        <Text maxFontSizeMultiplier={HEADLINE_MAX} style={[styles.emptyTitle, !state.error && italic]}>{state.error ?? 'No notifications.'}</Text>
         {state.error ? null : <Text style={styles.emptyBody}>Coach notes, reminders and milestones arrive here.</Text>}
       </View>
       {state.error ? (
@@ -446,12 +446,14 @@ export default function NotificationCenterScreen() {
           <MastLink end label="Mark all read" hint="Marks every notification as read" onPress={() => { void handleMarkAllRead(); }} />
         ) : undefined}
       >
-        <StyleCMastText kind="muted" style={styles.unreadLine}>
-          {state.unreadCount > 0
-            ? `${state.unreadCount} unread notification${state.unreadCount !== 1 ? 's' : ''}`
-            : 'Nothing unread'}
-        </StyleCMastText>
-        <MastLink label="Notification preferences" onPress={() => navigation.navigate('NotificationPreferences')} />
+        <View style={styles.unreadRow}>
+          <StyleCMastText kind="muted" style={styles.unreadLine}>
+            {state.unreadCount > 0
+              ? `${state.unreadCount} unread notification${state.unreadCount !== 1 ? 's' : ''}`
+              : 'Nothing unread'}
+          </StyleCMastText>
+          <MastLink label="Notification preferences" onPress={() => navigation.navigate('NotificationPreferences')} />
+        </View>
       </StyleCMasthead>
 
       <StyleCPaper>
@@ -500,7 +502,11 @@ const makeStyles = (sc: SemanticTokens, dark: boolean) => {
   return StyleSheet.create({
     ground: { backgroundColor: GROUND },
     fill: { flex: 1 },
-    unreadLine: { marginTop: 2, fontVariant: ['tabular-nums'] },
+    // One line where both fit; at 320 pt or with larger text the link takes the next one. Its 44 pt target reaches into
+    // the space over the gold rule, so the masthead is no taller for it.
+    unreadRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12,
+      marginBottom: -10 },
+    unreadLine: { marginTop: 0, fontVariant: ['tabular-nums'] },
     dayRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 18, paddingBottom: 2 },
     day: { ...typography.h3, letterSpacing: 0, color: small, flexShrink: 1 },
     dayRule: { flex: 1, minWidth: 24, height: StyleSheet.hairlineWidth, backgroundColor: sc.border },
@@ -508,7 +514,7 @@ const makeStyles = (sc: SemanticTokens, dark: boolean) => {
       borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border },
     // C_inbox: a 36 pt round tan tile with the kind's line drawing in forest.
     tile: { width: 36, height: 36, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center',
-      backgroundColor: withAlpha(gold[500], 0.16) },
+      backgroundColor: withAlpha(gold[500], 0.12) },
     rowContent: { flex: 1, minWidth: 0, gap: 2 },
     rowTitleLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
     rowTitleStacked: { flexDirection: 'column', gap: 0 },

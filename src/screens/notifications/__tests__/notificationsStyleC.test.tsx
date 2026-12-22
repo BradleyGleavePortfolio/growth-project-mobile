@@ -3,7 +3,7 @@
  * says, opens and sends is covered by notificationCenter*.test.tsx and the settings suites beside this file.
  */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { colors, gold, lightTokens, radius } from '../../../theme/tokens';
 
@@ -52,8 +52,12 @@ const PREFS = {
   channels: { message: { push: true, email: false, in_app: true }, milestone: { push: true, email: true, in_app: true } },
 };
 
+const textSize = (fontScale: number) =>
+  Dimensions.set({ window: { width: 320, height: 568, scale: 2, fontScale }, screen: { width: 320, height: 568, scale: 2, fontScale } });
+
 beforeEach(() => {
   jest.clearAllMocks();
+  textSize(1);
   load([]);
   api.fetchNotificationPreferences.mockResolvedValue(PREFS);
 });
@@ -107,6 +111,34 @@ describe('the notifications list', () => {
     expect(flat(screen.getByText('Body a')).color).toBe(colors.graphite);
     // "Yesterday" twice: the day heading, then the row's own time.
     expect(screen.getAllByText('Yesterday').map((t) => flat(t).color)).toEqual([colors.graphite, colors.graphite]);
+  });
+});
+
+describe('the largest text', () => {
+  it('puts a row time under its title and stops the title before a word breaks', async () => {
+    textSize(3.1);
+    load([row('a', 0)]);
+    const screen = await render(<List />);
+    const title = await screen.findByText('Title a');
+    expect(title.props.maxFontSizeMultiplier).toBe(2.4);
+    expect(flat(title.parent!.parent as never).flexDirection).toBe('column');
+  });
+
+  it('puts the Mute all switch under its words, and leaves a short channel row on one line', async () => {
+    textSize(3.1);
+    const screen = await render(<Settings />);
+    const mute = await screen.findByLabelText('Mute all notifications');
+    expect(flat(mute.parent as never).flexDirection).toBe('column');
+    expect(flat(screen.getByLabelText('Direct messages via Push').parent as never).flexDirection).toBe('row');
+  });
+
+  it('lets the failed settings scroll, so Try again is never cut', async () => {
+    textSize(3.1);
+    api.fetchNotificationPreferences.mockRejectedValue(new Error('Network Error'));
+    const screen = await render(<Settings />);
+    let node = (await screen.findByLabelText('Try again')).parent;
+    while (node && node.type !== 'RCTScrollView') node = node.parent;
+    expect(node).toBeTruthy();
   });
 });
 
