@@ -65,8 +65,10 @@ function useKeyboardHeight(): number {
   const [h, setH] = useState(0);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
-    const up = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
-      setH(ios ? e?.endCoordinates?.height ?? 0 : Math.max(0, Dimensions.get('window').height - e.endCoordinates.screenY)));
+    const up = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      const k = e?.endCoordinates;
+      setH(!k ? 0 : ios ? k.height : Math.max(0, Dimensions.get('window').height - k.screenY));
+    });
     const down = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setH(0));
     return () => { up.remove(); down.remove(); };
   }, []);

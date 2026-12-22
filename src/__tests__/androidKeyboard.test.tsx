@@ -19,6 +19,8 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null, MaterialIcons: () => null, Feather: () => null }));
+// The sign-up step's own fade (reanimated, with its switch on) is not under test here.
+jest.mock('../components/onboarding/StepTransitionView', () => ({ __esModule: true, default: ({ children }: { children: unknown }) => children }));
 
 import OnboardingLayout from '../components/OnboardingLayout';
 import { ReportMessageSheet } from '../components/messaging/ReportMessageSheet';
@@ -27,6 +29,7 @@ import { KitchenSheet } from '../screens/client/kitchen/SavedMealSheet';
 import { AddHabitSheet } from '../screens/client/habits/AddHabitSheet';
 import { makeStyles as habitStyles } from '../screens/client/habits/styles';
 import { ScreenArea } from '../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../ui/layout/KeyboardAvoidingView';
 import { Screen } from '../ui/layout/Screen';
 import { lightTokens } from '../theme/tokens';
 
@@ -158,6 +161,18 @@ describe("Android: the shared Screen's footer, part by part", () => {
     await layOut(view, 'send', 100, 300);
     await emit('keyboardDidShow', SHOWN);
     expect(lift(view, 'send')).toBe(0);
+  });
+});
+
+describe('Android: a view told to stay put', () => {
+  it('does not move while it is off (Food search under its open portion sheet), and lifts once it is on', async () => {
+    answerAs('android');
+    const view = await render(<KeyboardAvoidingView enabled={false} style={{ flex: 1 }}><TextInput testID="field" /></KeyboardAvoidingView>);
+    await layOut(view, 'field', 0, 800);
+    await emit('keyboardDidShow', SHOWN);
+    expect(lift(view, 'field')).toBe(0);
+    await view.rerender(<KeyboardAvoidingView enabled style={{ flex: 1 }}><TextInput testID="field" /></KeyboardAvoidingView>);
+    expect(lift(view, 'field')).toBe(296);
   });
 });
 

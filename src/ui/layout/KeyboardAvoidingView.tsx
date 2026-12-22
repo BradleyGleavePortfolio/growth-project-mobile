@@ -21,12 +21,11 @@ import {
   StyleSheet,
   View,
   type KeyboardAvoidingViewProps,
-  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 
-export type KeyboardViewProps = Omit<KeyboardAvoidingViewProps, 'behavior' | 'contentContainerStyle'>;
+export type KeyboardViewProps = Omit<KeyboardAvoidingViewProps, 'behavior' | 'contentContainerStyle' | 'onLayout'>;
 
 export function KeyboardAvoidingView(props: KeyboardViewProps): React.ReactElement {
   if (Platform.OS === 'android') return <AndroidKeyboardView {...props} />;
@@ -42,23 +41,23 @@ export function AndroidKeyboardSpace({ children, style }: { children: React.Reac
   return <AndroidKeyboardView style={[styles.fill, style]}>{children}</AndroidKeyboardView>;
 }
 
-function AndroidKeyboardView({ enabled = true, keyboardVerticalOffset: _iphoneOnly, onLayout, style, children, ...rest }: KeyboardViewProps) {
+function AndroidKeyboardView({ enabled = true, keyboardVerticalOffset: _iphoneOnly, style, children, ...rest }: KeyboardViewProps) {
   const view = useRef<View>(null);
   // The keyboard's top edge, from the top of the screen; null while it is down. Read at mount too: a sheet can open
   // with the keyboard already up, and Android sends no second event for it.
   const keyboardTop = useRef<number | null>(Keyboard.metrics()?.screenY ?? null);
-  const [covered, setCovered] = useState(0);
+  const [covered, setCovered] = useState(0); // below 0: it ends above the keyboard
   const update = useCallback(() => {
     const top = keyboardTop.current;
     if (top === null) {
       setCovered(0);
       return;
     }
-    view.current?.measure((_x, _y, _width, height, _pageX, pageY) => setCovered(Math.max(0, pageY + height - top)));
+    view.current?.measure((_x, _y, _width, height, _pageX, pageY) => setCovered(pageY + height - top));
   }, []);
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', (e) => {
-      keyboardTop.current = e.endCoordinates.screenY;
+      keyboardTop.current = e?.endCoordinates?.screenY ?? null;
       update();
     });
     const hidden = Keyboard.addListener('keyboardDidHide', () => {
@@ -70,12 +69,8 @@ function AndroidKeyboardView({ enabled = true, keyboardVerticalOffset: _iphoneOn
       hidden.remove();
     };
   }, [update]);
-  const layout = (e: LayoutChangeEvent) => {
-    update();
-    onLayout?.(e);
-  };
   return (
-    <View {...rest} ref={view} onLayout={layout} style={enabled && covered > 0 ? [style, { paddingBottom: covered }] : style}>
+    <View {...rest} ref={view} onLayout={update} style={enabled && covered > 0 ? [style, { paddingBottom: covered }] : style}>
       {children}
     </View>
   );
