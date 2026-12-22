@@ -23,16 +23,18 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp, NavigationProp, ParamListBase } from '@react-navigation/native';
 
-import { getAllExercises } from '../../db/workoutDb';
+import { getAllExercises, type Exercise } from '../../db/workoutDb';
 import { exerciseCatalogApi } from '../../api/exerciseCatalog';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, schemeCard, schemeCardOutline, spacing, typography, type SemanticTokens } from '../../theme/tokens';
 import { Screen, useScreenInsets } from '../../ui';
 import { blockLetter } from './active-workout/blockLetter';
+import { MUSCLES } from './active-workout/ExerciseImage';
 import { MastheadBand, mast, sectionHead, wsc } from './workouts/workoutStyleC';
 import { TRAIN_COPY } from './train/TrainToday';
 import HapticPressable from '../../components/HapticPressable';
 import { errorMessage } from '../../types/common';
+import { pickExercises } from '../../utils/workout/exerciseSearch';
 import { toServerMuscleGroup } from '../../utils/workout/muscleGroup';
 import {
   buildRoutinePayload,
@@ -70,18 +72,9 @@ function settleWithin(lookups: Array<Promise<unknown>>, ms: number): Promise<voi
     .finally(() => clearTimeout(timer));
 }
 
-interface Exercise {
-  id: string;
-  name: string;
-  muscle: string;
-  equipment: string;
-}
-
 type RouteParams = {
   RoutineBuilder: { routineId?: string };
 };
-
-const MUSCLES = ['All', 'chest', 'back', 'shoulders', 'legs', 'biceps', 'triceps', 'core', 'full body', 'cardio'];
 
 export default function RoutineBuilderScreen() {
   const { semanticColors: sc } = useTheme();
@@ -152,15 +145,7 @@ export default function RoutineBuilderScreen() {
     }
   };
 
-  const filterExercises = (query: string, muscle: string) => {
-    let results = allExercises;
-    if (muscle !== 'All') results = results.filter((e) => e.muscle === muscle);
-    if (query.length >= 2) {
-      const q = query.toLowerCase();
-      results = results.filter((e) => e.name.toLowerCase().includes(q) || e.muscle.toLowerCase().includes(q));
-    }
-    setFilteredExercises(results);
-  };
+  const filterExercises = (query: string, muscle: string) => setFilteredExercises(pickExercises(allExercises, query, muscle));
 
   const handleSearchChange = (query: string) => {
     setSearchQuery(query);
@@ -188,9 +173,9 @@ export default function RoutineBuilderScreen() {
       },
     ]);
     setShowAddModal(false);
-    // This list is the phone's own (its ids are not library ids): keep the
-    // library item's id on the row so the saved routine carries it. It never
-    // fails (no match or no answer is null); Save waits for it.
+    // The list's ids are not library ids: keep the library item's id on the
+    // row so the saved routine carries it. It never fails (no match or no
+    // answer is null); Save waits for it.
     const lookup = exerciseCatalogApi.libraryId(exercise.name)
       .catch(() => null)
       .then((catalogExerciseId) => {

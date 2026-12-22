@@ -3,6 +3,7 @@
  * sent them, so a list can hold an email address where a name belongs, and a restored list is not read through the name
  * rule again. The new QUERY_CACHE_BUSTER drops such a copy once: the lists are read from the server again. Nothing a
  * person wrote and has not sent is in that copy; those texts have their own places on the phone, and they stay.
+ * EXERCISE-LIST-M gave it a new value again: a copy can hold what an outside exercise service sent.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
@@ -38,6 +39,20 @@ beforeEach(() => AsyncStorage.clear());
 it('a copy an older build saved is dropped, so an address in it is never drawn', async () => {
   await saveCopy(OLD);
   expect(await openApp()).toEqual({ outcome: 'empty', chat: undefined });
+  expect(await AsyncStorage.getItem(KEY)).toBeNull();
+});
+
+it('an answer about an outside exercise, kept by the build before the list was in the app, is gone after the update', async () => {
+  const key = ['exercises', 'by-id', '0025'];
+  const before = new QueryClient();
+  before.setQueryData(key, { id: '0025', name: 'an outside name', gifUrl: 'https://outside.example.com/0025.gif', instructions: ['an outside text'] });
+  await AsyncStorage.setItem(KEY, JSON.stringify({ buster: 'tgp-rq-v3-names', timestamp: Date.now(), clientState: dehydrate(before) }));
+  const phone = new QueryClient();
+  const saved = createIdentityPersistence('u1', { client: phone });
+  await saved.restore();
+  saved.retire();
+  await saved.drain();
+  expect(phone.getQueryData(key)).toBeUndefined();
   expect(await AsyncStorage.getItem(KEY)).toBeNull();
 });
 
