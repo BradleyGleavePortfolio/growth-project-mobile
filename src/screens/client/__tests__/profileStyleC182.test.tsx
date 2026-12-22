@@ -124,6 +124,15 @@ it('a tile takes the whole row when half of it is too narrow for its word', asyn
   expect(await width()).toBe('100%');
 });
 
+it('an address too wide for its line turns after the at sign, in the row and on the green, and is read out unchanged', async () => {
+  mockUser = { ...mockUser, email: 'riley.hartwell@example.com' };
+  mockScale = 2;
+  const ui = await show();
+  expect(ui.getAllByText('riley.\u200Bhartwell@\u200Bexample.com')).toHaveLength(2);
+  expect(ui.getByLabelText('riley.hartwell@example.com')).toBeTruthy();
+  expect(ui.getByLabelText('Email: riley.hartwell@example.com. Tap to edit.')).toBeTruthy();
+});
+
 it('the email under the name keeps its small size, so it fits a 320 pt phone at 130 percent', async () => {
   const ui = await show();
   expect(flat(ui.getAllByText('avery@example.com')[0])).toMatchObject({ fontSize: 14, color: lightTokens.textOnMastheadMuted });

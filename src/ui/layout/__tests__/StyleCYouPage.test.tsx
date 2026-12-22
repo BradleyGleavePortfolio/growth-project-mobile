@@ -154,6 +154,16 @@ describe('the white card and its rows', () => {
     expect((ui.getByText('Name').parent as never as { children: unknown[] }).children).toHaveLength(2);
   });
 
+  it('an address too wide for its line may turn after the at sign, never by a letter, and is read out unchanged', async () => {
+    const { StyleCRow } = kit();
+    const row = () => <StyleCRow label="Email" detail="riley.hartwell@example.com" />;
+    expect((await render(row())).getByText('riley.hartwell@example.com')).toBeTruthy();
+    mockWidth = 320; mockFontScale = 1.3;
+    const ui = await render(row());
+    expect(ui.getByText('riley.\u200Bhartwell@\u200Bexample.com')).toBeTruthy();
+    expect(ui.getByLabelText('Email, riley.hartwell@example.com')).toBeTruthy();
+  });
+
   it('a wide control (a stepper) goes under its label when the words need the room', async () => {
     const { StyleCRow } = kit();
     const row = () => <StyleCRow testID="row" label="Water goal" wide trailing={<Text>- 100 +</Text>} />;
