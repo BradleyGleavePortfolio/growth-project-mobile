@@ -84,8 +84,8 @@ import { __resetPushTapRouterForTests } from '../../services/pushTapRouter';
 
 const WEB = 'https://app.trygrowthproject.com';
 const SPACE = `${WEB}/s/ABCDEFGHIJKLMNOPQRSTUV`;
-const CLIENT = { id: 'client-one', role: 'student', profile: { onboarding_completed: true, date_of_birth: '1990-01-01' } };
-const COACH = { id: 'coach-one', role: 'coach', profile: {} };
+const CLIENT = { id: 'client-one', name: 'Alex Moss', role: 'student', profile: { onboarding_completed: true, date_of_birth: '1990-01-01' } };
+const COACH = { id: 'coach-one', name: 'Sam Rivera', role: 'coach', profile: {} };
 
 beforeEach(() => { jest.clearAllMocks(); __resetPushTapRouterForTests(); mockUrlListener = undefined; });
 afterEach(cleanup);
