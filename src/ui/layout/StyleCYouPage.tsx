@@ -140,10 +140,7 @@ export interface StyleCRowProps {
   onPress?: () => void;
   /** A choice in a radio group: the drawn ring at the left, no chevron. */
   checked?: boolean;
-  /** Defaults to true when the row is pressable and no radio. */
-  chevron?: boolean;
-  tone?: 'ink' | 'danger';
-  haptic?: 'selection' | 'softImpact' | 'warning';
+  haptic?: 'selection' | 'softImpact';
   /** The action is on its way: a spinner for the chevron, and no second press. */
   busy?: boolean;
   /** A control at the right; it brings its own label. */
@@ -162,27 +159,26 @@ export function StyleCRowIcon({ name, color }: { name: string; color?: string })
 }
 
 /** One row of a card. It reads as QuietRow does: "label, detail, value". */
-export function StyleCRow({ label, detail, value, icon, onPress, checked, chevron, tone = 'ink', haptic = 'selection', busy = false, trailing, wide = false, accessibilityHint, testID }: StyleCRowProps) {
-  const { semanticColors: sc, colors: theme } = useTheme();
+export function StyleCRow({ label, detail, value, icon, onPress, checked, haptic = 'selection', busy = false, trailing, wide = false, accessibilityHint, testID }: StyleCRowProps) {
+  const sc = useTheme().semanticColors;
   const room = useRowRoom();
   const under = !!value && room.under(label, value, 0.6, !!icon);
   const stacks = wide && !room.roomy;
   const radio = checked !== undefined;
-  const ink = tone === 'danger' ? theme.error : sc.textPrimary;
   const valueText = value ? <Text maxFontSizeMultiplier={GROWS} style={[s.value, under ? s.valueUnder : s.valueRight]}>{value}</Text> : null;
   const body = (
     <>
       {radio ? <View style={[s.ring, { borderColor: checked ? sc.accent : sc.textMuted }]}>{checked ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View> : null}
-      {icon ? <StyleCRowIcon name={icon} color={tone === 'danger' ? ink : undefined} /> : null}
+      {icon ? <StyleCRowIcon name={icon} /> : null}
       <View style={stacks ? null : s.words}>
-        <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: ink }]}>{label}</Text>
+        <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text>
         {detail ? <Text maxFontSizeMultiplier={GROWS} style={s.detail}>{room.address(detail, 7.5)}</Text> : null}
         {under ? valueText : null}
       </View>
       {under ? null : valueText}
       {trailing}
       {busy ? <ActivityIndicator size="small" color={sc.accent} />
-        : chevron ?? (!!onPress && !radio) ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
+        : onPress && !radio ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
     </>
   );
   const says = [label, detail, value].filter(Boolean).join(', ');
