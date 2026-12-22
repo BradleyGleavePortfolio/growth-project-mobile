@@ -5,7 +5,7 @@
  * initial is CoachMark and the green over the status bar is MastheadBand, both as built.
  */
 import React, { useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CoachMark } from '../../components/purchase/PlanActiveMoment';
 import { MastheadBand } from '../client/workouts/workoutStyleC';
@@ -53,14 +53,21 @@ export function StyleBHero({ icon, children, testID }: { icon: IconName; childre
   );
 }
 
-/** The coach a code belongs to, once the server names one (BJ_home_sheet): the initial, the page's own line, a check. */
+/**
+ * The coach a code belongs to, once the server names one (BJ_home_sheet): the initial, the page's own line, a check.
+ * A name with a word too long for the space between the two goes under them, so it never breaks inside the word.
+ */
 export function StyleBCoachRow({ name, children }: { name: string | null; children: React.ReactNode }) {
   const { semanticColors: sc = lightTokens } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const longest = Math.max(...(name ?? '').split(/[\s-]+/).map((word) => word.length));
+  const under = longest * NAME_LETTER * fontScale > width - AROUND_NAME;
   return (
-    <View style={[s.coach, { backgroundColor: firstDayGreen(sc) }]}>
+    <View style={[s.coach, { backgroundColor: firstDayGreen(sc) }, under && s.coachUnder]}>
       <CoachMark name={name} size={36} />
-      <View style={s.fill}>{children}</View>
+      {under ? null : <View style={s.fill}>{children}</View>}
       {name ? <Ionicons name="checkmark" size={22} color={sc.textOnAccent} accessible={false} /> : null}
+      {under ? <View style={s.under}>{children}</View> : null}
     </View>
   );
 }
@@ -101,12 +108,17 @@ const makeText = (sc: SemanticTokens) =>
   });
 
 const DISC = 72;
+/** A letter of the 24 pt serif at most, and what stands beside the name: page and row margins, the initial, the check. */
+const NAME_LETTER = 12;
+const AROUND_NAME = 2 * layout.gutter + 24 + 48 + 34;
 const s = StyleSheet.create({
   forest: { alignItems: 'center', gap: 12, paddingVertical: 24 },
   disc: { width: DISC, height: DISC, borderRadius: DISC / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   ringed: { borderWidth: 2, borderColor: palette.romanAccent },
   hero: { borderRadius: radius.sheet, paddingHorizontal: 16, paddingVertical: 32, alignItems: 'center', gap: 12 },
   coach: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.card, paddingHorizontal: 12, paddingVertical: 10, minHeight: 56 },
+  coachUnder: { flexWrap: 'wrap', justifyContent: 'space-between' },
+  under: { width: '100%' },
   notice: { flexDirection: 'row', gap: 12, borderRadius: radius.card, borderWidth: 1, padding: 15, backgroundColor: palette.cream },
   noticeIcon: { marginTop: 2 },
   fill: { flex: 1, minWidth: 0 },

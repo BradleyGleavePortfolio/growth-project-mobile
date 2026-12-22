@@ -195,6 +195,16 @@ describe('Pair with your coach', () => {
     expect(flat(await view.findByText('Coach Avery')).color).toBe(lightTokens.textOnAccent);
     expect(greens(view)).toBe(2);
   });
+  it.each([['Sam Carter', 'beside', undefined], ['Alexandrina Featherstonehaughworthington-Montgomery', 'under', '100%']] as const)(
+    'the name %s stands %s the initial, so no word breaks in the middle',
+    async (name, _where, width) => {
+      mockPreview.mockResolvedValue({ data: { valid: true, coach_name: name } });
+      const view = await page();
+      await type(view);
+      const column = (await view.findByText(name)).parent?.parent;
+      expect(flat(column as never).width).toBe(width);
+    },
+  );
   it('a wrong code is a cream notice, with no coach row', async () => {
     mockPreview.mockResolvedValue({ data: { valid: false, reason: 'This code is not currently active.' } });
     const view = await page();
