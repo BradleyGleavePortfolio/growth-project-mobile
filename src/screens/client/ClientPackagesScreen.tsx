@@ -534,8 +534,10 @@ export default function ClientPackagesScreen() {
                 moment={successShown ? moment : undefined}
               />
             ) : null;
+            // LO-1310-1 C1 (OR-1221-C1): no plan is sold while a payment's result is unclear (its notice
+            // offers Check again): an earlier key could otherwise pay a second plan, as on the join rows.
             // FR-1TO1 (LS B1): no sale while the coach's name is unknown.
-            const blocked = current || anyBusy || !sellable || !coachName;
+            const blocked = current || anyBusy || !sellable || !!purchase.state.notice?.checkAgain || !coachName;
             const action = !sellable && !current ? null : active && (purchase.state.phase === 'success' ||
               purchase.state.phase === 'confirm_slow' ||
               purchase.state.phase === 'confirmed_pending' ||
