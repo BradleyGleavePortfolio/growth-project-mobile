@@ -38,6 +38,7 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -94,9 +95,10 @@ import {
   HEALTH_CONNECT_DISABLED_MESSAGE,
   isHealthConnectProviderDisabled,
 } from '../../../config/healthConnect';
-import { colors, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
+import { colors, layout, lightTokens, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { emitTutorialSignal } from '../../../tutorial/tutorialEvents';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { LetterTile } from './healthStyleC';
 
 /**
  * The auth-session return URL. The backend server callback swaps the code,
@@ -647,11 +649,10 @@ export default function ConnectProviderSheet({
           <View style={styles.grabber} accessibilityElementsHidden />
 
           {config != null && (
-            <>
+            // Long words with large text scroll; the sheet never runs over the top edge.
+            <ScrollView style={styles.scroll} bounces={false} keyboardShouldPersistTaps="handled">
               <View style={styles.header}>
-                <Text style={styles.icon} accessibilityElementsHidden>
-                  {config.icon}
-                </Text>
+                <LetterTile name={config.displayName} />
                 <Text
                   style={styles.title}
                   accessibilityRole="header"
@@ -710,7 +711,7 @@ export default function ConnectProviderSheet({
                   }
                 >
                   {continuing ? (
-                    <ActivityIndicator color={colors.bone} />
+                    <ActivityIndicator color={lightTokens.textOnAccent} />
                   ) : (
                     <Text style={styles.ctaText}>{ctaLabel}</Text>
                   )}
@@ -725,7 +726,7 @@ export default function ConnectProviderSheet({
               >
                 <Text style={styles.cancelText}>{dismissLabel}</Text>
               </Pressable>
-            </>
+            </ScrollView>
           )}
         </Pressable>
       </Pressable>
@@ -779,11 +780,16 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colors.bone,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    maxHeight: '92%',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    paddingBottom: spacing['2xl'],
+    // The outlined button ends clear of the home indicator.
+    paddingBottom: spacing['3xl'],
+  },
+  scroll: {
+    flexGrow: 0,
   },
   grabber: {
     alignSelf: 'center',
@@ -796,11 +802,8 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
     marginBottom: spacing.md,
-  },
-  icon: {
-    ...typography.h1,
-    marginRight: spacing.md,
   },
   title: {
     ...typography.h2,
@@ -809,19 +812,22 @@ const styles = StyleSheet.create({
   },
   body: {
     ...typography.body,
-    color: colors.charcoal,
+    color: colors.graphite,
     marginBottom: spacing.lg,
   },
+  // A white card, as every group on the Health pages.
   note: {
-    backgroundColor: colors.cream,
-    borderRadius: radius.lg,
+    backgroundColor: lightTokens.bgSurface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: lightTokens.border,
+    borderRadius: radius.card,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.lg,
   },
   noteText: {
     ...typography.bodySmall,
-    color: colors.charcoal,
+    color: colors.graphite,
   },
   error: {
     ...typography.bodySmall,
@@ -830,26 +836,35 @@ const styles = StyleSheet.create({
   },
   cta: {
     backgroundColor: colors.forest,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.lg,
+    borderRadius: radius.button,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 52,
+    minHeight: layout.buttonHeight,
   },
   ctaDisabled: {
     opacity: 0.5,
   },
   ctaText: {
     ...typography.bodyMd,
-    color: colors.bone,
+    color: lightTokens.textOnAccent,
+    textAlign: 'center',
   },
+  // The outlined second button.
   cancel: {
-    paddingVertical: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.forest,
+    borderRadius: radius.button,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     alignItems: 'center',
-    marginTop: spacing.xs,
+    justifyContent: 'center',
+    minHeight: layout.buttonHeight,
+    marginTop: spacing.md,
   },
   cancelText: {
     ...typography.bodyMd,
-    color: colors.charcoal,
+    color: colors.forest,
   },
 });

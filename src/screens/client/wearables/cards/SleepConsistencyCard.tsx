@@ -7,7 +7,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
-import { SrCard } from './SrCard';
+import { SrCard, useSrStyleC } from './SrCard';
 import { RECOVERY_PALETTE } from '../recoveryTheme';
 import { formatMinutes, type ConsistencyView } from '../recoveryData';
 
@@ -19,6 +19,7 @@ export interface SleepConsistencyCardProps {
 
 export function SleepConsistencyCard({ consistency, colors, revealDelay = 0 }: SleepConsistencyCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const c = useSrStyleC();
   const copy = consistency.nights === 0 || consistency.bedtimeSpreadMin === null
     ? 'Sleep times appear once your tracker syncs a night'
     : `Bedtimes span ${formatMinutes(consistency.bedtimeSpreadMin)}`;
@@ -31,24 +32,24 @@ export function SleepConsistencyCard({ consistency, colors, revealDelay = 0 }: S
       revealDelay={revealDelay}
       testID="sleep-consistency-card"
     >
-      <Text style={styles.copy} testID="consistency-copy">
+      <Text style={[styles.copy, c?.copy]} testID="consistency-copy">
         {copy}
       </Text>
       <View style={styles.statsRow}>
         <View style={styles.stat}>
-          <Text style={styles.statLabel}>Bedtime window</Text>
-          <Text style={styles.statValue} testID="consistency-bedtime">
+          <Text style={[styles.statLabel, c?.label]}>Bedtime window</Text>
+          <Text style={[styles.statValue, c?.figure]} testID="consistency-bedtime">
             {consistency.bedtimeSpreadMin !== null ? `±${formatMinutes(Math.round(consistency.bedtimeSpreadMin / 2))}` : '—'}
           </Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statLabel}>Wake window</Text>
-          <Text style={styles.statValue} testID="consistency-wake">
+          <Text style={[styles.statLabel, c?.label]}>Wake window</Text>
+          <Text style={[styles.statValue, c?.figure]} testID="consistency-wake">
             {consistency.wakeSpreadMin !== null ? `±${formatMinutes(Math.round(consistency.wakeSpreadMin / 2))}` : '—'}
           </Text>
         </View>
       </View>
-      <Text style={styles.footnote}>Across the last {consistency.nights} night{consistency.nights === 1 ? '' : 's'}</Text>
+      <Text style={[styles.footnote, c?.note]}>Across the last {consistency.nights} night{consistency.nights === 1 ? '' : 's'}</Text>
     </SrCard>
   );
 }

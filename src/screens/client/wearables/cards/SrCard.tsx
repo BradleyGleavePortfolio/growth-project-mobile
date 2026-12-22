@@ -3,14 +3,40 @@
  * with a title row, wrapped in `CalmSlowReveal` so it performs the 600ms
  * ease-out reveal on first mount (UX gate §5.4). Keeps the individual cards
  * focused on their content instead of repeating layout + animation wiring.
+ *
+ * HEALTH-C-M: the client's Recovery tab wears Style C (white cards, Inter words in ink and graphite). The coach's
+ * client file mounts the same cards and keeps its own look, so Style C is asked for with `SrStyleC` around them.
  */
 
-import React, { useMemo } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
 import type { IoniconName } from '../../../../types/common';
 import { CalmSlowReveal } from '../components/CalmSlowReveal';
+import { colors as brand, lightTokens, radius, typography } from '../../../../theme/tokens';
+
+/** True inside the client's Recovery tab. */
+const StyleC = createContext(false);
+export const SrStyleC = ({ children }: { children: React.ReactNode }) => <StyleC.Provider value>{children}</StyleC.Provider>;
+
+/** The Style C words of these cards, or null where they keep their own. */
+export const useSrStyleC = () => (useContext(StyleC) ? srC : null);
+const figure = { ...typography.h2, letterSpacing: 0, color: brand.ink, fontVariant: ['lining-nums' as const, 'tabular-nums' as const] };
+const small = { ...typography.bodySmall, color: brand.graphite };
+const srC = StyleSheet.create({
+  card: { backgroundColor: lightTokens.bgSurface, borderColor: lightTokens.border, borderRadius: radius.card },
+  title: { ...typography.bodyMd, lineHeight: 22, color: brand.ink, letterSpacing: 0, flexShrink: 1 },
+  titleLeft: { flexShrink: 1 },
+  copy: { ...typography.bodySmall, color: brand.graphite },
+  headline: { ...typography.body, lineHeight: 24, color: brand.ink },
+  figure,
+  unit: small,
+  label: { ...small, lineHeight: 20 },
+  legend: { ...small, color: brand.ink },
+  note: small,
+  empty: { backgroundColor: lightTokens.data.trackLight },
+});
 
 export interface SrCardProps {
   title: string;
@@ -34,13 +60,14 @@ export function SrCard({
   testID,
 }: SrCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const c = useSrStyleC();
   return (
     <CalmSlowReveal delay={revealDelay} style={styles.reveal} testID={testID ? `${testID}-reveal` : undefined}>
-      <View style={styles.card} testID={testID}>
+      <View style={[styles.card, c?.card]} testID={testID}>
         <View style={styles.titleRow}>
-          <View style={styles.titleLeft}>
-            <Ionicons name={icon} size={16} color={colors.textSecondary} />
-            <Text style={styles.title}>{title}</Text>
+          <View style={[styles.titleLeft, c?.titleLeft]}>
+            <Ionicons name={icon} size={c ? 20 : 16} color={c ? brand.forest : colors.textSecondary} />
+            <Text style={[styles.title, c?.title]}>{title}</Text>
           </View>
           {trailing}
         </View>

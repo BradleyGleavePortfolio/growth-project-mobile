@@ -111,8 +111,11 @@ describe('Metric detail without a daily goal', () => {
     expect(ground(screen.getByTestId('metric-detail-back'))).toBe(GREEN);
     expect(flat(screen.getByTestId('health-bar-inset', { includeHiddenElements: true }))).toMatchObject({ height: INSETS.top, backgroundColor: GREEN });
     expect(flat(screen.getByTestId('metric-masthead'))).toMatchObject({
-      backgroundColor: GREEN, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet, paddingHorizontal: layout.gutter,
+      backgroundColor: GREEN, paddingHorizontal: layout.gutter,
     });
+    // Rounded where the green ends: on the masthead, or on the weight chart that carries it on.
+    const foot = root === 'metric-detail' && screen.queryByTestId('metric-weight-chart') ? 'metric-weight-chart' : 'metric-masthead';
+    expect(flat(screen.getByTestId(foot))).toMatchObject({ borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet });
     // A pull shows more green over the masthead, never the page.
     expect(flat(screen.getByTestId('metric-masthead-pull', { includeHiddenElements: true }))).toMatchObject({ backgroundColor: GREEN, height: 1000 });
     expect(band()).toBe(GREEN);
@@ -120,21 +123,47 @@ describe('Metric detail without a daily goal', () => {
     expect(band()).toBe(lightTokens.bgPrimary);
   });
 
-  it.each([['weight', WEIGHT, 'BODY_WEIGHT_KG', 'kg'], ['heart rate', HEART, 'RESTING_HEART_RATE_BPM', 'bpm']])(
-    '%s: the number, its change and a leaf line stand on the green; no filled shape under the line', async (_n, params, metric, unit) => {
-      mockSamples.mockReturnValue(read({ data: series(metric, unit, [61, 60, 59]) }));
-      await open('Metric', params);
-      const top = within(screen.getByTestId('metric-masthead'));
-      const hero = all(screen.toJSON()).find((n) => /^Latest reading, 3 Oct: /.test(String(n.props.accessibilityLabel)));
-      expect(flat(hero)).toMatchObject({ color: lightTokens.textOnAccent, fontSize: 44 });
-      expect(flat(top.getByText(/^Down 3% from 1 Oct to 3 Oct$/)).color).toBe(lightTokens.textOnMastheadMuted);
-      const chart = top.getByLabelText(/trend over the last 30 days$/);
-      const paths = all(chart).filter((n) => typeof n.props.d === 'string');
-      expect(paths.length).toBeGreaterThan(0);
-      expect(JSON.stringify(paths.map((p) => p.props.stroke))).toContain(String(parseInt(`ff${lightTokens.data.leaf.slice(1)}`, 16)));
-      expect(paths.every((p) => p.props.fill == null)).toBe(true);
-      expect(flat(top.getByTestId('chart-latest-mark'))).toMatchObject({ backgroundColor: lightTokens.data.leaf, borderColor: lightTokens.textOnAccent });
-    });
+  it('heart rate: the number, its change and a leaf line stand on the green; no filled shape under the line', async () => {
+    mockSamples.mockReturnValue(read({ data: series('RESTING_HEART_RATE_BPM', 'bpm', [61, 60, 59]) }));
+    await open('Metric', HEART);
+    const top = within(screen.getByTestId('metric-masthead'));
+    const hero = all(screen.toJSON()).find((n) => /^Average, last 30 days: /.test(String(n.props.accessibilityLabel)));
+    expect(flat(hero)).toMatchObject({ color: lightTokens.textOnAccent, fontSize: 44 });
+    expect(flat(top.getByText(/^Down 3% from 1 Oct to 3 Oct$/)).color).toBe(lightTokens.textOnMastheadMuted);
+    const chart = top.getByLabelText(/trend over the last 30 days$/);
+    const paths = all(chart).filter((n) => typeof n.props.d === 'string');
+    expect(paths.length).toBeGreaterThan(0);
+    expect(JSON.stringify(paths.map((p) => p.props.stroke))).toContain(String(parseInt(`ff${lightTokens.data.leaf.slice(1)}`, 16)));
+    expect(paths.every((p) => p.props.fill == null)).toBe(true);
+    expect(flat(top.getByTestId('chart-latest-mark'))).toMatchObject({ backgroundColor: lightTokens.data.leaf, borderColor: lightTokens.textOnAccent });
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+
+  it('weight: the Progress page chart in kilograms with Week and Month over the days already read, and no All', async () => {
+    const today = Date.UTC(2026, 9, 14, 17);
+    jest.spyOn(Date, 'now').mockReturnValue(today);
+    mockSamples.mockClear();
+    const values = Array.from({ length: 14 }, (_, i) => 82 - i * 0.1);
+    mockSamples.mockReturnValue(read({ data: series('BODY_WEIGHT_KG', 'kg', values) }));
+    await open('Metric', WEIGHT);
+    expect(screen.getAllByRole('tab').map((t) => t.props.accessibilityLabel)).toEqual(['Week', 'Month']);
+    expect(screen.getByRole('tab', { selected: true }).props.accessibilityLabel).toBe('Month');
+    const chart = () => within(screen.getByTestId('metric-weight-chart'));
+    expect(flat(screen.getByTestId('metric-weight-chart')).backgroundColor).toBe(GREEN);
+    // 82 kg going down by 1.3 kg: the trend, a tenth of the way each day, in kilograms and never in pounds.
+    expect(chart().getByText('Usual range')).toBeTruthy();
+    expect(chart().getByText(/^Usual range today: 8[01]\.\d to 8[12]\.\d kg$/)).toBeTruthy();
+    expect(screen.getByText('Down 2% from 1 Oct to 14 Oct')).toBeTruthy();
+    expect(chart().getByLabelText(/^Weight trend for 30 days, now 81\.\d kg, Down 0\.\d kg\./)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
+    expect(chart().getByLabelText(/^Weight trend this week/)).toBeTruthy();
+    expect(screen.getByText('Down 1% from 8 Oct to 14 Oct')).toBeTruthy();
+    // The number itself stays the latest reading, and no other days were asked for.
+    expect(screen.getByLabelText('Latest reading, 14 Oct: 80.7 kg')).toBeTruthy();
+    const windows = new Set(mockSamples.mock.calls.map(([o]) => JSON.stringify(o)));
+    expect(windows.size).toBe(1);
+    jest.restoreAllMocks();
+  });
 
   it('recent days sit in a white card with the 24 pt margin, small words in graphite', async () => {
     await open('Metric', WEIGHT);
@@ -267,7 +296,9 @@ describe('Recovery tab cards', () => {
     expect(flat(screen.getByText('Bedtime window')).color).toBe(colors.graphite);
     expect(flat(screen.getByTestId('consistency-bedtime')).color).toBe(testColors.textPrimary);
     expect(all(screen.getByTestId('phantom-calm-banner')).some((n) => flat(n).width === 3 && flat(n).backgroundColor === gold[500])).toBe(true);
-    expect(all(screen.toJSON()).some((n) => flat((n)).paddingHorizontal === layout.gutter)).toBe(true);
+    let gutter: unknown;
+    for (let at: Host | null | undefined = screen.getByTestId('hrv-trend-card'); at && !gutter; at = at.parent) gutter = flat({ props: { style: at.props.contentContainerStyle } }).paddingHorizontal;
+    expect(gutter).toBe(layout.gutter);
   });
 
   it('with no data the one button is forest', async () => {
