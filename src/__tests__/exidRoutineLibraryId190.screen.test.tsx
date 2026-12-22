@@ -137,8 +137,8 @@ it('EXID-M: an exercise added from the library, saved and loaded again, opens it
   routine.exercises[0].exercise_name = 'Bench (heavy)';
   mockParams = { routineName: routine.name, exercises: JSON.stringify(routineToSessionExercises(routine)) };
   const live = await render(<ActiveWorkoutScreen />);
-  await waitFor(() => expect(live.getByLabelText('Watch video for Bench (heavy)')).toBeTruthy());
-  await act(async () => { fireEvent.press(live.getByLabelText('Watch video for Bench (heavy)')); });
+  await waitFor(() => expect(live.getByLabelText('How to do Bench (heavy)')).toBeTruthy());
+  await act(async () => { fireEvent.press(live.getByLabelText('How to do Bench (heavy)')); });
   expect(mockNavigate).toHaveBeenCalledWith('ExerciseDetail', expect.objectContaining({ idOrSlug: LIB_PRESS }));
   const params = mockNavigate.mock.calls[0][1];
   await live.unmount();

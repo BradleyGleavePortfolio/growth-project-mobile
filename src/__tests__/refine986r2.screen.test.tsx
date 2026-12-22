@@ -199,7 +199,7 @@ it('an animation while the history read is pending draws no control; once it ans
 });
 
 it('no media: no control, with history rows above the no-demonstration line too', async () => {
-  serve({ data: DETAIL }, { data: FOUR });
+  serve({ data: { ...DETAIL, instructions: [] } }, { data: FOUR });
   const view = await screen();
   await view.findByTestId('exercise-history');
   await flush();
