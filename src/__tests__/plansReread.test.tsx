@@ -807,6 +807,22 @@ describe.each(SURFACES)('on $name', ({ open, buy, retry }) => {
     expect(mockPresent).toHaveBeenCalledTimes(1);
   });
 
+  it('l9 paid here and confirmed, and the page is opened again: it stands as "Current plan" at the latest after a tap, no second card sheet', async () => {
+    let ui = await ready();
+    mockPost.mockImplementation(async () => ({ data: INTENT }));
+    mockPresent.mockImplementation(async () => { purchases = [BOUGHT]; return {}; });
+    await fireEvent.press(buy(ui));
+    await waitFor(() => expect(ui.getByTestId('payment-success')).toBeTruthy());
+    await ui.unmount();
+    ui = await open();
+    await waitFor(() => expect(buy(ui)).toBeTruthy());
+    await settle();
+    // Plans reads the purchases when it opens; the share link page and the sheet read them at the tap.
+    await fireEvent.press(buy(ui));
+    await waitFor(() => isCurrentPlan(ui));
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+  });
+
   it('l6 PAYMENT_ALREADY_COMPLETE: the words with a way to the plan, no card sheet, and the plan stands as "Current plan"', async () => {
     const ui = await ready();
     purchases = [BOUGHT];

@@ -106,6 +106,9 @@ jest.mock('@stripe/stripe-react-native', () => mockStripeModule);
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const PackageSelectionSheet: typeof import('../PackageSelectionSheet').default =
   require('../PackageSelectionSheet').default;
+// PLANS-REREAD-3-M: the app remembers a package paid here until sign-out; one case's payment is not the next one's.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { maybePaid }: typeof import('../../hooks/useFreshRead') = require('../../hooks/useFreshRead');
 
 const PACKAGES = [
   { id: PKG_A, name: 'Strength 12 weeks', amount_cents: 14900, currency: 'usd', billing_type: 'one_time', interval: null, description: null },
@@ -171,6 +174,7 @@ afterAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  maybePaid.clear();
   installStripe();
   // A build key is present, as in an EAS build (main checked it before the POST).
   process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_build';
@@ -378,12 +382,15 @@ describe('specific copy per cause', () => {
   });
 
   it('payment still being set up (503 PAYMENT_IN_PROGRESS) and the retry keeps the key', async () => {
+    // PLANS-REREAD-3-M: the answer and the next tap each read the purchases. The refused request wrote no paid row.
+    mockGetPurchases.mockResolvedValueOnce({ ok: true, data: [] }).mockResolvedValueOnce({ ok: true, data: [] });
     const { r, text } = await failWith(() =>
       mockPost.mockRejectedValueOnce(httpError(503, { error: 'PAYMENT_IN_PROGRESS', message: 'x' })),
     );
     expect(text).toBe(
       'This payment is still being set up. Wait a few seconds, then start again. You will not be charged twice.',
     );
+    await waitFor(() => expect(r.getByTestId('select-plan-btn').props.accessibilityState.disabled).toBe(false));
     await pressSelect(r);
     await finishSuccess(r);
     const keys = paymentIntentCalls().map((c) => (c[1] as { idempotency_key: string }).idempotency_key);
