@@ -85,6 +85,7 @@ export default function AllergySafetyPrompt({
   const [selected, setSelected] = React.useState<string[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
   const insets = useScreenInsets();
+  const scroll = React.useRef<ScrollView>(null);
 
   const toggle = (label: string) => {
     setSelected((prev) => {
@@ -129,13 +130,15 @@ export default function AllergySafetyPrompt({
       animationType="slide"
       transparent
       onRequestClose={handleLater}
+      onShow={() => scroll.current?.flashScrollIndicators()}
       statusBarTranslucent
     >
       <View style={styles.backdrop}>
         <View style={[styles.sheet, { paddingBottom: footerBottomPadding(insets.bottom) }]} accessibilityViewIsModal testID="allergy-sheet">
           <SheetGrip />
-          {/* Words and choices in one scroll: at large text the words alone fill the sheet, and the choices must still be reached. */}
-          <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} testID="allergy-scroll">
+          {/* Words and choices in one scroll: at large text the words alone fill the sheet, and the choices must still be
+              reached. Its bar, in the side margin, shows as the sheet comes up with more than fits. */}
+          <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.scrollIn} testID="allergy-scroll">
             <Text style={styles.eyebrow}>BEFORE YOU BROWSE</Text>
             <Text style={styles.headline} accessibilityRole="header">Anything to avoid?</Text>
             <Text style={styles.lede}>{LEDE[rule]}</Text>
@@ -230,6 +233,10 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 0,
     flexShrink: 1,
+    marginHorizontal: -layout.gutter,
+  },
+  scrollIn: {
+    paddingHorizontal: layout.gutter,
   },
   chipsContainer: {
     flexDirection: 'row',
