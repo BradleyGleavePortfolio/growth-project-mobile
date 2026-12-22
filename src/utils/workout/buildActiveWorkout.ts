@@ -9,6 +9,7 @@ import type {
   AssignmentExercise,
   WorkoutPlanExercise,
 } from '../../api/workoutBuilderApi';
+import { exerciseById } from './exerciseSearch';
 import { unitField, type ExerciseUnit } from './exerciseUnit';
 
 /** A frozen assignment row or a live plan row (older replies). */
@@ -61,8 +62,11 @@ function exerciseToSessionSeed(ex: SeedRow): SessionExerciseSeed {
 
 export function prettifyExerciseName(externalId: string): string {
   if (!externalId) return '';
+  // EXERCISE-LIST-M: the list's own name for its id; a numbered id it does not hold says nothing to a reader.
+  const listed = exerciseById(externalId);
+  if (listed) return listed.name;
   const stripped = externalId.replace(/^seed:/i, '');
-  if (/^\d+$/.test(stripped)) return 'Exercise';
+  if (/^\d+$/.test(stripped) || /^seed:[a-z]+-\d+$/i.test(externalId)) return 'Exercise';
   return stripped
     .replace(/[-_]+/g, ' ')
     .replace(/\s+/g, ' ')

@@ -12,6 +12,8 @@ import { bestCard } from '../../../components/share/shareCards';
 import { getTodayString } from '../../../utils/date';
 import type { ActiveWorkoutStyles } from './styles';
 import type { workoutSummary } from './sessionQuality';
+import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
+import { nameRecord } from './summaryC5';
 import WorkoutSummaryC5, { type WorkoutSummaryC5Props } from './WorkoutSummaryC5';
 
 // DES-R-127: the quiet finish. One fade of at most 300 ms, no scale, no
@@ -65,6 +67,8 @@ export default function WorkoutFinishSummary({ summary, styles, historyState, el
     </Animated.View>;
   }
 
+  // One line per exercise, its heaviest, when it is in the workout twice or under two names (as What moved draws it).
+  const records = summary.records.filter((r) => nameRecord(summary.records, exerciseNameKey(r.name)) === r);
   const cells = [
     { label: 'Time', value: elapsed },
     { label: 'Sets', value: summary.sets.toLocaleString() },
@@ -93,7 +97,7 @@ export default function WorkoutFinishSummary({ summary, styles, historyState, el
       ))}
     </View>
     <Text style={[local.meta, { color: sc.textMuted }]}>{`${summary.exercises} ${summary.exercises === 1 ? 'exercise' : 'exercises'}`}</Text>
-    {summary.records.map((record, i) => (
+    {records.map((record, i) => (
       <React.Fragment key={`${record.name}-${i}`}>
         <Text style={[local.meta, { color: sc.textPrimary }]}>
           {`${record.name} at ${record.weight.toLocaleString()} lb is the heaviest in the last 50 saved workouts.`}

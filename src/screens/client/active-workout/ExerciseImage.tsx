@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, type ThemeColors } from '../../../theme/ThemeProvider';
 
-// All muscle groups including new ones from seed
+// The chips of both client pickers. Every one has rows (utils/workout/exerciseSearch.ts).
 export const MUSCLES = [
   'All',
   'chest',
@@ -39,54 +39,19 @@ export function lookupMuscleColor(map: Record<string, string>, muscle: string, f
   return map[muscle.toLowerCase()] ?? fallback;
 }
 
-interface ExerciseImageProps {
-  imageUrl?: string;
-  muscle: string;
-  size?: number;
-}
-
-export function ExerciseImage({ imageUrl, muscle, size = 80 }: ExerciseImageProps) {
+/** The coloured square of a row: its muscle's colour. The list has no pictures. */
+export function ExerciseImage({ muscle, size = 80 }: { muscle: string; size?: number }) {
   const { colors } = useTheme();
   const muscleColors = useMemo(() => makeMuscleColors(colors), [colors]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const bgColor = lookupMuscleColor(muscleColors, muscle, colors.textSecondary);
-
-  if (!imageUrl || error) {
-    return (
-      <View
-        style={[
-          exerciseImageStyles.placeholder,
-          { width: size, height: size, borderRadius: 4, backgroundColor: bgColor },
-        ]}
-      >
-        <Ionicons name="barbell-outline" size={size * 0.45} color="rgba(255,255,255,0.9)" />
-      </View>
-    );
-  }
-
   return (
-    <View style={{ width: size, height: size, borderRadius: 4, overflow: 'hidden' }}>
-      {loading && (
-        <View
-          style={[
-            exerciseImageStyles.skeleton,
-            { width: size, height: size, borderRadius: 4, backgroundColor: bgColor + '33' },
-          ]}
-        >
-          <ActivityIndicator size="small" color={bgColor} />
-        </View>
-      )}
-      <Image
-        source={{ uri: imageUrl }}
-        style={{ width: size, height: size, borderRadius: 4 }}
-        onLoadStart={() => setLoading(true)}
-        onLoadEnd={() => setLoading(false)}
-        onError={() => {
-          setLoading(false);
-          setError(true);
-        }}
-      />
+    <View
+      style={[
+        exerciseImageStyles.placeholder,
+        { width: size, height: size, borderRadius: 4, backgroundColor: bgColor },
+      ]}
+    >
+      <Ionicons name="barbell-outline" size={size * 0.45} color="rgba(255,255,255,0.9)" />
     </View>
   );
 }
@@ -95,13 +60,5 @@ export const exerciseImageStyles = StyleSheet.create({
   placeholder: {
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  skeleton: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1,
   },
 });

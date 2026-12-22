@@ -50,6 +50,7 @@ import {
 } from '../../utils/workout/workoutLogging';
 import { workoutSaveDay } from '../../utils/workout/workoutDay';
 import { catalogKey } from '../../utils/workout/exerciseId';
+import { pickExercises } from '../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 // Offline-first write path (audit fix H-5: comments were left
 // referencing the deleted WatermelonDB stack — current implementation
@@ -754,29 +755,7 @@ export default function ActiveWorkoutScreen() {
     }
   };
 
-  const filterExercises = (query: string, muscle: string) => {
-    let results = allExercises;
-
-    // Apply muscle filter — case-insensitive comparison, 'All' returns everything
-    if (muscle !== 'All') {
-      results = results.filter(
-        (e) => e.muscle.toLowerCase() === muscle.toLowerCase()
-      );
-    }
-
-    // Apply text search (no minimum length restriction — even 1 char is valid)
-    if (query.trim().length > 0) {
-      const q = query.toLowerCase().trim();
-      results = results.filter(
-        (e) =>
-          e.name.toLowerCase().includes(q) ||
-          e.muscle.toLowerCase().includes(q) ||
-          e.equipment.toLowerCase().includes(q)
-      );
-    }
-
-    setFilteredExercises(results);
-  };
+  const filterExercises = (query: string, muscle: string) => setFilteredExercises(pickExercises(allExercises, query, muscle));
 
   const handleSearchChange = (query: string) => {
     setSearchQuery(query);
@@ -1672,8 +1651,7 @@ export default function ActiveWorkoutScreen() {
                 style={styles.exerciseListItem}
                 onPress={() => addExerciseToSession(item)}
               >
-                {/* Thumbnail image */}
-                <ExerciseImage imageUrl={item.imageUrl} muscle={item.muscle} size={80} />
+                <ExerciseImage muscle={item.muscle} size={80} />
 
                 {/* Info */}
                 <View style={styles.exerciseListInfo}>

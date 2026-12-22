@@ -7,6 +7,7 @@
 import { weightPeriod, weightTrend, type WeightPeriod, type WeightSample } from '../../../components/progress/weightTrend';
 import { workoutWeek, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { assignmentDay, workoutDay } from '../../../utils/workout/workoutDay';
+import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
 import type { WeightLog } from '../../../types';
 
@@ -81,6 +82,7 @@ export const SESSIONS = 50;
  * lift is an exercise and its stored unit (asked_unit, isTimedRow), so a timed
  * set and a rep set of one exercise never compare; a timed set's seconds are
  * its reps here and `timed` says so. No unit stored reads reps, as before.
+ * EXERCISE-LIST-M: an old name and the list's name are one lift; the name shown is the one saved with the set.
  */
 export function latestBest(sessions: Session[], today: string): BestSet | null {
   const whole = sessions.length < SESSIONS;
@@ -90,7 +92,7 @@ export function latestBest(sessions: Session[], today: string): BestSet | null {
     const top = (e.weight_per_set ?? []).map((w, i) => ({ w, r: e.reps_per_set?.[i] ?? 0 }))
       .filter((x) => x.w > 0 && x.r > 0).sort((a, b) => b.w - a.w || b.r - a.r)[0];
     const timed = isTimedRow({ unit: e.asked_unit });
-    const lift = `${timed ? 'seconds' : 'reps'} ${e.exercise_name}`;
+    const lift = `${timed ? 'seconds' : 'reps'} ${exerciseNameKey(e.exercise_name)}`;
     const prev = best.get(lift);
     if (!top || (prev && (top.w < prev.weight || (top.w === prev.weight && top.r <= prev.reps)))) return;
     const set = { name: e.exercise_name, weight: top.w, reps: top.r, date: workoutDay(s), isNew: !!prev && whole && dayX(workoutDay(s)) > dayX(today) - 30 * DAY, timed };

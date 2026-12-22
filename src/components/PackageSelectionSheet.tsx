@@ -51,7 +51,7 @@ import { houseCoachPackagesPath, markShownOnce } from '../lib/planRenewal';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useEntitlement } from '../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../hooks/usePackagePurchase';
-import { purchaseAtRest, useFreshRead, type FreshReadReason } from '../hooks/useFreshRead';
+import { purchaseAtRest, useFreshRead } from '../hooks/useFreshRead';
 import { clientPaymentsApi, type ClientPurchase } from '../api/clientPaymentsApi';
 import { PLANS_LOAD_ERROR } from '../constants/packageCoachingCopy';
 import { usePaymentSheetAppearance } from './purchase/usePaymentSheetAppearance';
@@ -67,6 +67,7 @@ import {
   planTerms,
   priceLabel,
   purchasableFromCoachPackage,
+  sameTerms,
   type PurchasablePackage,
 } from '../lib/planTerms';
 import { nameOrNull } from '../utils/userName';
@@ -207,14 +208,15 @@ export default function PackageSelectionSheet({
 
   // PLANS-REREAD-M: price or terms moved, or the checkout closed, since the list loaded: read the list and
   // the purchases again. A failed read keeps the list and the notice already on screen.
+  // PLANS-REREAD-2-M: the list each time, so a tap that waited goes on at the price shown.
   const askAgain = useCallback(
-    async (why: FreshReadReason) => {
+    async () => {
       const [bought, fresh] = await Promise.all([
         clientPaymentsApi.getPurchases(),
-        why === 'foreground' ? null : readPackages(houseId).catch(() => null),
+        readPackages(houseId).catch(() => null),
       ]);
       return {
-        good: bought.ok,
+        good: bought.ok && !!fresh,
         show: () => {
           if (bought.ok) setPurchases(bought.data);
           if (!fresh?.list.length) return;
@@ -228,6 +230,9 @@ export default function PackageSelectionSheet({
   const canRead = useRef<() => boolean>(() => false);
   const { read, mayBuy, held, failed, reading } = useFreshRead(askAgain, {
     canRead: () => canRead.current(),
+    goOn: (was) => {
+      if (selected && !isCurrentPlan(purchases, selected.id) && sameTerms(selected, was)) handleSelectPlan();
+    },
     onAccountChange: () => setPurchases([]),
   });
 
@@ -322,7 +327,7 @@ export default function PackageSelectionSheet({
   const selected = packages.find((p) => p.id === selectedId) ?? null;
 
   const handleSelectPlan = useCallback(() => {
-    if (!selected || !mayBuy()) return;
+    if (!selected || !mayBuy(selected)) return;
     void purchase.start(selected);
   }, [purchase, selected, mayBuy]);
 

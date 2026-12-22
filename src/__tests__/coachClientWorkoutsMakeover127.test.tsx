@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
 import { WorkoutsTab } from '../screens/coach/client-detail/WorkoutsTab';
 import { makeStyles } from '../screens/coach/client-detail/styles';
@@ -141,6 +141,16 @@ it('shows only real same-exercise strength points, and only with at least two', 
   await s.rerender(<WorkoutsTab {...tabProps} workoutSessions={[session('a'), session('b', 145)]} />);
   expect(s.getByTestId('coach-strength-trajectory')).toBeTruthy();
   expect(s.getByText('Bench press · top recorded load (lb)')).toBeTruthy();
+});
+
+it('sets saved under an old name and under the list\'s name of one exercise are one strength line, under the newest name', async () => {
+  const saved = (id: string, exerciseName: string, weight: number, day: string) => ({
+    ...session(id), day, exercises: JSON.stringify([{ exerciseId: id, exerciseName, sets: [{ weight, reps: 5, completed: true }] }]),
+  });
+  const s = await render(<WorkoutsTab {...tabProps} workoutSessions={[saved('b', 'Back Squat', 215, '2026-10-12'), saved('a', 'Barbell Squat', 205, '2026-10-05')]} />);
+  expect(within(s.getByTestId('coach-strength-trajectory')).getByText('Back Squat · top recorded load (lb)')).toBeTruthy();
+  expect(within(s.getByTestId('coach-strength-trajectory')).getByText(/ · 205 lb$/)).toBeTruthy();
+  expect(within(s.getByTestId('coach-strength-trajectory')).getByText(/ · 215 lb$/)).toBeTruthy();
 });
 
 it('preserves all eight tab destinations and both AI actions, including client-copy navigation', async () => {

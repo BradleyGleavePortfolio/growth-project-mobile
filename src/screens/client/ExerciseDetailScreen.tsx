@@ -45,7 +45,7 @@ import type { WorkoutStackParamList } from '../../navigation/ClientNavigator';
 import { sectionHead } from './workouts/workoutStyleC';
 import { exerciseHistoryApi, type ExerciseHistory } from '../../api/exerciseHistoryApi';
 import { ExerciseHistoryStyleC, historyIsDrawn } from './workouts/exerciseHistoryStyleC';
-import { isBodyWeightEquipment } from '../../utils/workout/bodyWeight';
+import { isBodyWeightExercise } from '../../utils/workout/bodyWeight';
 
 type Props = NativeStackScreenProps<WorkoutStackParamList, 'ExerciseDetail'>;
 
@@ -213,7 +213,7 @@ export default function ExerciseDetailScreen({ route, navigation }: Props) {
       <Text style={styles.meta}>{metaLine(detail)}</Text>
 
       {history ? (
-        <ExerciseHistoryStyleC history={history} bodyWeight={detail.equipment.some(isBodyWeightEquipment)} />
+        <ExerciseHistoryStyleC history={history} bodyWeight={detail.equipment.some((equipment) => isBodyWeightExercise({ name: detail.name, equipment }))} />
       ) : null}
 
       {playbackUrl && !mediaFailed ? (

@@ -252,7 +252,7 @@ describe.each(DEVICES)('at $name', (device) => {
     expect(styleOf(field as Host).borderColor).toBe(mast.line);
     expect(styleOf(field as Host).borderRadius).toBe(radius.input);
     const pills = hosts(view.toJSON()).filter((n) => styleOf(n).minHeight === wsc.pillHeight && styleOf(n).borderRadius === radius.chip);
-    expect(pills).toHaveLength(10);
+    expect(pills).toHaveLength(11); // All and the ten chips of the live workout, stretching with them
     const chosen = pills.filter((n) => styleOf(n).backgroundColor === mast.chosen);
     expect(chosen).toHaveLength(1);
     const titles = view.getAllByText('Add exercise').map(flat);
