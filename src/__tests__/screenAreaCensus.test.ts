@@ -97,7 +97,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/client/ProgressScreen.tsx': ['MODAL', 1, '<Modal> :643'],
   'screens/client/SettingsScreen.tsx': ['MODAL', 1, '<Modal> :470'],
   'screens/client/habits/CheckInPage.tsx': ['MEASURED', 1, "the daily check-in, under the Home stack's back bar: Save is pinned and rises with the page"],
-  'screens/client/habits/AddHabitSheet.tsx': ['MODAL', 1, '<Modal> :44'],
+  'screens/client/habits/AddHabitSheet.tsx': ['MODAL', 1, '<Modal> :45'],
   'screens/client/kitchen/SavedMealSheet.tsx': ['MODAL', 1, "<Modal> :119 (KitchenSheet, the Kitchen's sheet frame; the Name field's padding view)"],
   'screens/client/progress/LogWeightSheetV2.tsx': ['MODAL', 1, '<Modal> :117'],
   'screens/coach/AIWorkoutDraftScreen.tsx': ['MODAL', 1, '<Modal> :491'],

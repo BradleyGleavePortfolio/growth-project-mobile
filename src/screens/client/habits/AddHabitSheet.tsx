@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { Headline, Lede, PrimaryButton, footerBottomPadding, useScreenInsets } from '../../../ui';
@@ -39,6 +39,7 @@ export function AddHabitSheet({
   styles: HabitsStyles;
 }) {
   const insets = useScreenInsets();
+  const stacked = useWindowDimensions().fontScale > 1.6; // Target and Unit no longer fit side by side
 
   return (
     <Modal visible={visible} animationType="fade" transparent statusBarTranslucent onRequestClose={onClose}>
@@ -72,8 +73,8 @@ export function AddHabitSheet({
               maxLength={60}
             />
 
-            <View style={styles.targetRow}>
-              <View style={styles.targetField}>
+            <View style={[styles.targetRow, stacked && styles.targetStacked]}>
+              <View style={stacked ? undefined : styles.targetField}>
                 <Text style={styles.fieldLabel}>Target</Text>
                 <TextInput
                   style={styles.fieldInput}
@@ -85,7 +86,7 @@ export function AddHabitSheet({
                   keyboardType="numeric"
                 />
               </View>
-              <View style={styles.targetField}>
+              <View style={stacked ? undefined : styles.targetField}>
                 <Text style={styles.fieldLabel}>Unit</Text>
                 <TextInput
                   style={styles.fieldInput}

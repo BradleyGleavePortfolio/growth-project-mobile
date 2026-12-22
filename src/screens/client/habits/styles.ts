@@ -149,6 +149,7 @@ export const makeStyles = (sc: SemanticTokens) =>
     minHeight: 56,
   },
   targetRow: { flexDirection: 'row', gap: 12 },
+  targetStacked: { flexDirection: 'column', gap: 0 },
   targetField: { flex: 1 },
   sheetSave: { marginTop: 24 },
   });

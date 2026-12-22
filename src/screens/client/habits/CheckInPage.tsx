@@ -25,6 +25,8 @@ import { RING_COPY } from './ring/ringModel';
 const mast = { ground: lightTokens.surface.masthead, ink: lightTokens.textOnAccent, muted: lightTokens.textOnMastheadMuted } as const;
 /** The masthead's words and the two tabs grow with the phone's text size up to here; the answers grow without a limit. */
 const MAST_SCALE = 1.3;
+/** On the narrowest phones a little less, so "Good morning," stays on one line beside the coach's initial. */
+const mastScale = (width: number) => (width < 360 ? 1.1 : MAST_SCALE);
 /** How far in the phone's own bar starts its left button; the web bar starts at the edge. */
 const barInset = (width: number) => (Platform.OS === 'web' ? 0 : Platform.OS === 'ios' && width >= 414 ? 20 : 16);
 /** The chevron's own empty space at its left, so the drawn arrow stands on the page's margin and not its box. */
@@ -94,7 +96,7 @@ function useSmallLine(coach: string | null) {
   const full = coach ? `Daily check-in for ${coach}` : null;
   const drawn = `${full}|${width}|${fontScale}`;
   const [tooLong, setTooLong] = useState<string | null>(null);
-  const line = (typography.eyebrow.lineHeight ?? typography.eyebrow.fontSize * 1.4) * Math.min(fontScale, MAST_SCALE);
+  const line = (typography.eyebrow.lineHeight ?? typography.eyebrow.fontSize * 1.4) * Math.min(fontScale, mastScale(width));
   const onLayout = (e: LayoutChangeEvent) => {
     if (e.nativeEvent.layout.height > line * 1.5) setTooLong(drawn);
   };
@@ -130,6 +132,10 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, footer, sc, c
   const name = firstNameFor(useCurrentUser());
   const coach = useCoachFirst();
   const small = useSmallLine(coach);
+  const { width, height, fontScale } = useWindowDimensions();
+  // Large text, or larger text on a short phone: the line ends the page, so what is pinned leaves room for the answers.
+  const seesPinned = fontScale <= (height < 600 ? 1 : MAST_SCALE);
+  const sees = coach && footer ? <CoachSees coach={coach} sc={sc} /> : null;
 
   // iPhone: React Native's keyboard view counts from its parent, so what stands above the page (the back bar, the offline
   // band) is measured and handed to it. Android's asks for its own place.
@@ -152,10 +158,10 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, footer, sc, c
     <View ref={page} style={s.fill} onLayout={place}>
       {navigation ? <ForestBar navigation={navigation} tabs={onBar} onHabits={onHabits} /> : null}
       <KeyboardAvoidingView style={s.fill} keyboardVerticalOffset={above}>
-        <Screen edges={[]} keyboardAware={false} testID="habits-screen" contentStyle={s.page} scrollRef={scroll} refreshControl={refreshControl} footer={footer ? <>{coach ? <CoachSees coach={coach} sc={sc} /> : null}{footer}</> : undefined}>
+        <Screen edges={[]} keyboardAware={false} testID="habits-screen" contentStyle={s.page} scrollRef={scroll} refreshControl={refreshControl} footer={footer ? <>{seesPinned ? sees : null}{footer}</> : undefined}>
           <PlanMasthead
             ground={mast.ground} foot="short" eyebrow={small.words} onEyebrowLayout={small.onLayout} title={name ? `${getGreeting()}, ${name}` : getGreeting()}
-            titleStyle={s.title} maxScale={MAST_SCALE} testID="checkin-masthead"
+            titleStyle={s.title} maxScale={mastScale(width)} testID="checkin-masthead"
             leading={coach ? (
               <View style={s.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="checkin-coach-initial">
                 <Text style={s.initial} maxFontSizeMultiplier={1}>{coach.charAt(0).toUpperCase()}</Text>
@@ -164,7 +170,7 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, footer, sc, c
           >
             {onBar ? null : <CheckInTabs daily onHabits={onHabits} />}
           </PlanMasthead>
-          <PaperPage bg={sc.bgPrimary} testID="checkin-paper">{children(coach)}</PaperPage>
+          <PaperPage bg={sc.bgPrimary} testID="checkin-paper">{children(coach)}{seesPinned ? null : sees}</PaperPage>
         </Screen>
       </KeyboardAvoidingView>
     </View>

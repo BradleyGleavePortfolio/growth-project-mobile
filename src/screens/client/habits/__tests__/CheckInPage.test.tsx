@@ -223,6 +223,36 @@ describe('Save', () => {
   });
 });
 
+describe('large text', () => {
+  const phone = (width: number, height: number, fontScale: number) => Dimensions.set({ window: { width, height, scale: 2, fontScale } });
+  const inThePage = (view: View_) => parents(view.getByText('Sam sees check-ins') as unknown as Node).some((n) => /ScrollView$/.test(n.type));
+
+  it.each<[number, number, number, boolean]>([
+    [390, 844, 1, false], [390, 844, 1.3, false], [320, 568, 1, false], [320, 568, 1.3, true], [390, 844, 3.1, true],
+  ])('on %i x %i at %f, Save stays pinned and the coach line is in the page: %s', async (width, height, scale, moved) => {
+    phone(width, height, scale);
+    const view = await open();
+    await ready(view);
+    expect(inThePage(view)).toBe(moved);
+    expect(parents(view.getByTestId('checkin-save') as unknown as Node).some((n) => /ScrollView$/.test(n.type))).toBe(false);
+  });
+
+  it('the greeting grows a little less on the narrowest phones', async () => {
+    const view = await open();
+    expect(view.getByText('Good morning, Jordan').props.maxFontSizeMultiplier).toBe(1.3);
+    await act(async () => phone(320, 568, 1.3));
+    expect(view.getByText('Good morning, Jordan').props.maxFontSizeMultiplier).toBe(1.1);
+  });
+
+  it.each([[1, 'row'], [3.1, 'column']])('New habit at %f: Target and Unit stand in a %s', async (scale, direction) => {
+    phone(390, 844, scale as number);
+    const view = await open('habits');
+    await fireEvent.press(await view.findByText('Add habit'));
+    const row = parents(view.getByLabelText('Habit target') as unknown as Node).filter((n) => n.type === 'View')[1];
+    expect(styleOf(row).flexDirection).toBe(direction);
+  });
+});
+
 describe('each state, in the same look', () => {
   it('loading: still blocks, said once', async () => {
     mockList.mockReturnValue(new Promise(() => undefined));
