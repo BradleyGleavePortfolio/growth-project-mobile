@@ -4,7 +4,7 @@
  * white answers, the pinned Save, and each state. What is saved and read is HabitsCheckInGate's.
  */
 import React from 'react';
-import { Alert, DeviceEventEmitter, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -59,6 +59,7 @@ beforeEach(() => {
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   bar = [];
+  Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 1 } });
 });
 afterEach(() => {
   client.clear();
@@ -104,8 +105,11 @@ describe('the masthead', () => {
     const set = bar.filter((o) => o.headerLeft).at(-1) as { headerStyle: { backgroundColor: string }; headerTintColor: string };
     expect(set.headerStyle.backgroundColor).toBe(lightTokens.surface.masthead);
     expect(set.headerTintColor).toBe(lightTokens.textOnAccent);
-    // 16 in from the edge is where the phone starts its left button; 7 is the chevron's own empty space: 24 in all.
-    expect(styleOf(view.getByTestId('checkin-back'))).toEqual(expect.objectContaining({ width: 44, height: 44, marginLeft: 24 - 16 - 7 }));
+    // The phone starts its left button 16 in from the edge (20 on a wide iPhone); 7 is the chevron's own empty space: 24 in all.
+    const back = () => styleOf(view.getByTestId('checkin-back'));
+    expect(back()).toEqual(expect.objectContaining({ width: 44, height: 44, marginLeft: 24 - 16 - 7 }));
+    await act(async () => Dimensions.set({ window: { width: 430, height: 932, scale: 3, fontScale: 1 } }));
+    expect(back().marginLeft).toBe(24 - 20 - 7);
     await fireEvent.press(view.getByLabelText('Back'));
     await waitFor(() => expect(view.queryByTestId('checkin-masthead')).toBeNull());
     expect(view.getByText('Home page')).toBeTruthy();
