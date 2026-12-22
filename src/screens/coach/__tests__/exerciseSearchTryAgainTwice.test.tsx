@@ -181,13 +181,15 @@ async function openWithFailedSearch(plan: 'a new plan' | 'a saved plan' = 'a new
   if (plan === 'a new plan') await fireEvent.changeText(view.getByPlaceholderText('e.g. Push day A'), 'Upper body, day 1');
   const box = view.getByLabelText('Search exercise catalog');
   const type = (text: string) => fireEvent.changeText(box, text);
-  const band = (id: string) => bandBelowBox(view.getByTestId(id) as unknown as Node, box as unknown as Node);
+  // A finger also reaches a button that is unseen.
+  const button = (id: string) => view.queryByTestId(id, { includeHiddenElements: true });
+  const band = (id: string) => bandBelowBox(button(id) as unknown as Node, box as unknown as Node);
   const saveTop = () => band('builder-save')[0];
   /** A tap at this height below the search box: the screen feels a touch, then whatever button is there now is pressed. */
   const tapAt = async (y: number) => {
     await fireEvent(view.getByText('Add exercise (search)'), 'touchStart');
-    const hit = [RETRY, 'builder-save'].find((id) => view.queryByTestId(id) && band(id)[0] <= y && y <= band(id)[1]);
-    if (hit) await fireEvent.press(view.getByTestId(hit));
+    const hit = [RETRY, 'builder-save'].map((id) => ({ node: button(id), id })).find(({ node, id }) => node && band(id)[0] <= y && y <= band(id)[1]);
+    if (hit?.node) await fireEvent.press(hit.node);
   };
   const emptyTop = saveTop();
   await type('squat');
@@ -309,7 +311,21 @@ describe('s a tap that is not one of those quick taps does what it says', () => 
     expect(saves()).toBe(0);
   });
 
-  it('s3 the save button saves at once when Try again was never tapped', async () => {
+  it('s3 a slower second tap while it still searches sends nothing more, and counts as a tap on Try again', async () => {
+    const view = await openWithFailedSearch();
+    answerAfter(900, NO_MATCH);
+    await view.tapAt(view.thumb);
+    await wait(700);
+    await view.tapAt(view.thumb);
+    await wait(300);
+    expect(view.getByText(/No exercise matches/)).toBeTruthy();
+    await view.tapAt(view.thumb); // the save button is here now
+    await wait(5_000);
+    expect(saves()).toBe(0);
+    expect(mockSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('s4 the save button saves at once when Try again was never tapped', async () => {
     const view = await openWithFailedSearch();
     await view.tapAt(view.saveTop());
     await wait(10);

@@ -99,6 +99,9 @@ import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerci
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
+/** Taps on Try again closer together than this are one tap. */
+const RETRY_TAPS_MS = 500;
+
 /** S-MWB-3: the undo / redo barrier phases (see the screen body). */
 type HistoryOutcome = 'applied' | 'elsewhere';
 type HistoryGate =
@@ -389,6 +392,29 @@ export default function CoachWorkoutBuilderScreen() {
     isError: searchFailed,
     refetch: searchAgain,
   } = useExerciseSearch({ q: search.trim(), limit: 8 }, { enabled: searchEnabled });
+  // Set by Try again: until its answer is drawn the notice keeps its room, so no other button moves under the thumb.
+  const [retrying, setRetrying] = useState(false);
+  const holdNotice = retrying && searchFetching && !searchResult;
+  // Quick taps that follow Try again are that one tap: its answer may move the save button to where they land.
+  const lastRetryTouch = useRef(0);
+  const inRetryTaps = () => {
+    const now = Date.now();
+    if (now - lastRetryTouch.current >= RETRY_TAPS_MS) return false;
+    lastRetryTouch.current = now;
+    return true;
+  };
+  const searchNotice = (
+    <LoadFailedNotice
+      message="Exercises did not load."
+      testID="exercise-search-error"
+      onRetry={() => {
+        if (inRetryTaps()) return;
+        lastRetryTouch.current = Date.now();
+        setRetrying(true);
+        void searchAgain();
+      }}
+    />
+  );
 
   // S-MWB-3 (B-328-5 / B-328-6): the history barrier. Raised BEFORE the
   // pre-undo flush and held until the server copy has been adopted (or the
@@ -1634,7 +1660,7 @@ export default function CoachWorkoutBuilderScreen() {
       {/* REDO-COACH-133: a deep flow with no stack header gets the reference's
           back chevron and breathing room under the status bar. */}
       <ScreenTopBar onBack={() => navigation.goBack()} testID="builder-top-bar" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" onTouchStart={inRetryTaps}>
         <View style={styles.headerRow}>
           <Text style={[typography.h1, styles.title, { color: sc.textPrimary }]}>
             {isEditing ? 'Edit workout plan' : 'New workout plan'}
@@ -1962,7 +1988,10 @@ export default function CoachWorkoutBuilderScreen() {
         <TextInput
           accessibilityLabel="Search exercise catalog"
           value={search}
-          onChangeText={setSearch}
+          onChangeText={(text) => {
+            setSearch(text);
+            setRetrying(false);
+          }}
           editable={!editorLocked}
           placeholder="bench press, squat, ..."
           placeholderTextColor={sc.textMuted}
@@ -1995,18 +2024,23 @@ export default function CoachWorkoutBuilderScreen() {
         ) : null}
         {/* Item 10 (WE_A): a line while it searches, one after an empty answer, and the house notice after a failed one. */}
         {searchEnabled && searchFetching ? (
-          <View style={styles.searchLine} accessibilityLiveRegion="polite">
-            <ActivityIndicator size="small" color={sc.textMuted} />
-            <Text style={[typography.body, { color: sc.textMuted }]}>Searching exercises…</Text>
+          <View>
+            {holdNotice ? (
+              <View style={styles.searchHold} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {searchNotice}
+              </View>
+            ) : null}
+            <View style={[styles.searchLine, holdNotice && styles.searchLineOver]} accessibilityLiveRegion="polite">
+              <ActivityIndicator size="small" color={sc.textMuted} />
+              <Text style={[typography.body, { color: sc.textMuted }]}>Searching exercises…</Text>
+            </View>
           </View>
         ) : searchEnabled && searchDone && !searchResult?.items?.length ? (
           <Text style={[typography.body, styles.searchNote, { color: sc.textMuted }]} accessibilityLiveRegion="polite">
             {`No exercise matches “${search.trim()}”. Try a shorter word.`}
           </Text>
         ) : searchEnabled && searchFailed && !searchResult?.items?.length ? (
-          <View accessibilityLiveRegion="polite">
-            <LoadFailedNotice message="Exercises did not load." onRetry={() => void searchAgain()} testID="exercise-search-error" />
-          </View>
+          <View accessibilityLiveRegion="polite">{searchNotice}</View>
         ) : null}
 
         {/* The one filled forest action (DS-PRIMITIVES-133 PrimaryButton). */}
@@ -2015,6 +2049,7 @@ export default function CoachWorkoutBuilderScreen() {
           disabled={!canSave}
           loading={createMut.isPending || updateMut.isPending || setExercisesMut.isPending}
           onPress={() => {
+            if (inRetryTaps()) return;
             void onSave();
           }}
           style={styles.saveBtn}
@@ -2204,6 +2239,10 @@ function makeStyles(sc: SemanticTokens) {
     countSegmentLast: { borderTopRightRadius: radius.input - 1.5, borderBottomRightRadius: radius.input - 1.5 },
     countSegmentText: { fontFamily: 'Inter_600SemiBold' },
     searchLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+    // Try again is running: the notice is unseen but keeps its own height, and its button still takes a tap (one on empty
+    // space would close the keyboard and move the page). The searching line is drawn over it.
+    searchHold: { opacity: 0 },
+    searchLineOver: { position: 'absolute', top: 0, left: 0, right: 0 },
     searchNote: { marginTop: spacing.sm },
     searchResults: { marginTop: spacing.sm },
     searchHit: {
