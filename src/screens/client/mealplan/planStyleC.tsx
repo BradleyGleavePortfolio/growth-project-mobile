@@ -8,7 +8,7 @@
  * These parts hold no words: every string comes from the screen, as on main.
  */
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect } from 'react-native-svg';
 import { colors, gold, layout, lightTokens, radius, spacing, typography } from '../../../theme/tokens';
 import type { SlotLabel } from '../../../api/mealTemplatesApi';
@@ -93,15 +93,17 @@ interface MastheadProps {
   foot?: 'paper' | 'short' | 'round';
   /** C_loading: still bones where the eyebrow and title will be (the block around them says main's Loading). */
   bones?: boolean;
-  /** BOOK-C-M: a mark above the title (C4 C_booked's gold ring); nothing on the other pages. */
+  /** C4 C_booked: a mark above the eyebrow and title (the gold ring). Absent, nothing changes. */
   above?: React.ReactNode;
-  /** BOOK-C-M: the title's own Text props (regular weight, a cap on its growth); the C2 title without them. */
-  titleProps?: TextProps;
+  /** A title in another weight than C_day's 500. */
+  titleStyle?: StyleProp<TextStyle>;
+  /** How far the eyebrow and title grow with the phone's text size; absent, without a limit. */
+  maxScale?: number;
   children?: React.ReactNode;
 }
 
 /** Deep-forest masthead: letterspaced eyebrow, serif title, then the screen's summary. */
-export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, above, titleProps, children }: MastheadProps) {
+export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, above, titleStyle, maxScale, children }: MastheadProps) {
   const inNavigator = React.useContext(NavigatorContext) != null;
   return (
     <View style={[s.mast, { backgroundColor: ground }, foot === 'short' && s.mastShort, foot === 'round' && s.mastRound]} testID={testID}>
@@ -116,8 +118,8 @@ export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mas
       ) : (
         <>
           {above}
-          {eyebrow ? <Text style={s.eyebrow}>{eyebrow}</Text> : null}
-          <Text {...titleProps} style={titleProps?.style ? [s.title, titleProps.style] : s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>
+          {eyebrow ? <Text style={s.eyebrow} maxFontSizeMultiplier={maxScale}>{eyebrow}</Text> : null}
+          <Text style={titleStyle ? [s.title, titleStyle] : s.title} maxFontSizeMultiplier={maxScale} accessibilityRole="header" testID={titleTestID}>{title}</Text>
           {children}
         </>
       )}

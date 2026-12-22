@@ -69,7 +69,8 @@ export function CalendarPage({ title, eyebrow, under, ring, bones, footer, testI
         above={ring ? (
           <View style={s.ring} testID="calendar-ring" {...HIDDEN}><Ionicons name={ring} size={38} color={mast.ink} /></View>
         ) : undefined}
-        titleProps={{ maxFontSizeMultiplier: 1.6, style: ring ? [s.title, s.titleCentred] : s.title }}
+        titleStyle={ring ? [s.title, s.titleCentred] : s.title}
+        maxScale={1.6}
       >
         {under}
       </PlanMasthead>
