@@ -39,6 +39,8 @@ export interface PrimaryButtonProps {
   expanded?: boolean;
   /** Still looks and reads disabled, but a press runs this (no haptic) to show what the button waits for. */
   onDisabledPress?: () => void;
+  /** The press hands back what `onPress` returned, as a TouchableOpacity does, so a caller can wait for it (default: nothing). */
+  awaitable?: boolean;
 }
 
 export function PrimaryButton({
@@ -55,6 +57,7 @@ export function PrimaryButton({
   tone = 'forest',
   expanded,
   onDisabledPress,
+  awaitable = false,
 }: PrimaryButtonProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const inert = disabled || loading;
@@ -68,7 +71,8 @@ export function PrimaryButton({
     }
     if (inert) return;
     if (haptic) void HapticService.softImpact();
-    return onPress(e); // a caller that waits for an async press (tests) sees it finish
+    const out = onPress(e);
+    return awaitable ? out : undefined;
   };
   return (
     <Pressable
@@ -151,7 +155,7 @@ export function TextLink({
           size === 'small' ? styles.linkSmall : styles.linkBody,
           { color: disabled ? sc.textOnDisabled : color },
           underline && styles.underline,
-          labelStyle,
+          ...(labelStyle ? [labelStyle] : []),
         ]}
       >
         {label}

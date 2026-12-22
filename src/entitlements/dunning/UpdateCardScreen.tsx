@@ -396,9 +396,9 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
           {settled ? (
             <PrimaryButton label="Done" onPress={leave} haptic={false} testID="update-card-done" />
           ) : resumeLabel ? (
-            <PrimaryButton label={resumeLabel} onPress={resume} disabled={busy !== null} loading={busy !== null} haptic={false} wrap testID="update-card-resume" />
+            <PrimaryButton label={resumeLabel} onPress={resume} disabled={busy !== null} loading={busy !== null} haptic={false} wrap awaitable testID="update-card-resume" />
           ) : needsBank ? (
-            <PrimaryButton label="Confirm with my bank" onPress={resume} disabled={busy !== null} loading={busy === 'bank'} haptic={false} wrap testID="update-card-confirm-bank" />
+            <PrimaryButton label="Confirm with my bank" onPress={resume} disabled={busy !== null} loading={busy === 'bank'} haptic={false} wrap awaitable testID="update-card-confirm-bank" />
           ) : null}
           {needsBank ? (
             <PaySecondary label="Use a different card" onPress={startCard} disabled={busy !== null} testID="update-card-different" />
@@ -406,7 +406,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
           {settled || needsBank ? null : resumeLabel ? (
             <PaySecondary label={addLabel} onPress={startCard} disabled={busy !== null} loading={busy === 'card'} testID="update-card-add" />
           ) : (
-            <PrimaryButton label={addLabel} onPress={startCard} disabled={busy !== null} loading={busy === 'card'} haptic={false} wrap testID="update-card-add" />
+            <PrimaryButton label={addLabel} onPress={startCard} disabled={busy !== null} loading={busy === 'card'} haptic={false} wrap awaitable testID="update-card-add" />
           )}
           <PayLinks>
             {dispute && inDunning(status) && dunning ? (
