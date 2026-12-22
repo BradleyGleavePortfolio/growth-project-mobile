@@ -78,6 +78,7 @@ import { StatusBarBand, STATUS_BAR_BONE } from '../../../components/StatusBarBan
 import { romanDraftsCount } from '../romanDraftsCount';
 import { coachInboxB, forestPop, radius, spacing, typography } from '../../../theme/tokens';
 import { featureFlags } from '../../../config/featureFlags';
+import { romanFaceAsset } from '../../../components/roman/romanAvatarAssets';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { useClosedClientsStore } from '../../../store/closedClientsStore';
 
@@ -209,6 +210,17 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     for (let up = (mark as unknown as Up)?.parent ?? null; up; up = up.parent) {
       if (up.props.testID === 'pending-ai-drafts-head') break;
       expect(up.props.onPress).toBeUndefined();
+    }
+  });
+
+  it("ROMAN-FACE-M: the head and the check-in card's Drafted by Roman each draw Roman's face, no letter (#ALM-E119)", async () => {
+    mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7')] });
+    const view = await draw();
+    const hidden = { includeHiddenElements: true };
+    const card = within(await view.findByTestId('checkin-draft-card-d-7'));
+    for (const mark of [view.getByTestId('pending-ai-drafts-mark', hidden), card.getByTestId('roman-mark', hidden)]) {
+      expect(mark.queryAll((n) => n.type === 'Image').map((n) => n.props.source)).toEqual([romanFaceAsset('neutral')]);
+      expect(within(mark).queryByText(/./, hidden)).toBeNull();
     }
   });
 

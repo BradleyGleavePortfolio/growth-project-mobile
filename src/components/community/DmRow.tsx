@@ -1,7 +1,7 @@
 /**
- * DmRow — a single conversation row in the DM inbox. Compact (dense row uses
- * the Roman monogram accent per voice policy §4), shows the other participant,
- * a relative last-activity time, and an unread badge. A >= 48dp touch target.
+ * DmRow — a single conversation row in the DM inbox. Compact, shows the other
+ * participant (a person, a coach too: never Roman's face or letter), a relative
+ * last-activity time, and an unread badge. A >= 48dp touch target.
  *
  * Per the wire posture, the row never receives message bodies over realtime;
  * the thread list comes from the authenticated REST endpoint. Standardized on
@@ -13,7 +13,6 @@ import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/useTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { brand, forestPop, radius, spacing } from '../../theme/tokens';
-import RomanAvatar from '../roman/RomanAvatar';
 import UnreadBadge from './UnreadBadge';
 import type { CommunityDmThread } from '../../api/communityApi';
 import { NO_NAME } from '../../screens/community/coach-dm/coachDm';
@@ -104,8 +103,6 @@ export default function DmRow({
           {now ? <View style={styles.ring} testID={testID ? `ring-${testID}` : undefined} /> : null}
           {initials ? <Text style={[styles.tileText, { color: forestPop.forest }]}>{initials}</Text> : null}
         </View>
-      ) : isCoach ? (
-        <RomanAvatar crop="monogram" size={40} testID="dm-row-roman" />
       ) : (
         <View
           style={[
