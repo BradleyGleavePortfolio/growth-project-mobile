@@ -174,7 +174,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
       testID={`consult-screen-${screen.id}`}
     >
       {header}
-      <View style={s.answers}>{body}</View>
+      <View style={[s.answers, tiles && s.answersB]}>{body}</View>
     </Frame>
   );
 
@@ -187,7 +187,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
   );
 
   const detail = screen.detail && detailShown(screen, answers) ? (
-    <FadeIn style={{ marginTop: 16 }}>
+    <FadeIn style={{ marginTop: tiles && screen.template === 'yesno' ? 4 : 16, gap: tiles ? 16 : 0 }}>
       {screen.detail.chipsKey && screen.detail.chipsOptions ? (
         <View>
           <Text style={[tiles ? s.eyebrow : s.h3, tiles && s.eyebrowB, { marginBottom: 12 }]}>{screen.detail.chipsLabel}</Text>
@@ -323,7 +323,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
 
     case 'message': {
       const list = (title: string, lines: readonly string[]) => (
-        <View style={tiles ? [s.discloseCard, { marginBottom: 0, marginTop: 12 }] : undefined}>
+        <View style={tiles ? [s.discloseCard, s.creamCard] : undefined}>
           <Text style={[s.eyebrow, tiles ? s.eyebrowB : { marginTop: 20 }, { marginBottom: 4 }]}>{title}</Text>
           {lines.map((t) => fillCopy(t, ctx)).filter(Boolean).map((t, i, all) => (
             <Text key={t} style={[s.listItem, tiles && i === all.length - 1 && { borderBottomWidth: 0, paddingBottom: 0 }]}>{t}</Text>
@@ -336,7 +336,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
           <Text style={s.small}>{P8_COPY.intro}</Text>
           {list(P8_COPY.guidanceTitle, P8_COPY.guidance)}
           {list(P8_COPY.nextTitle, P8_COPY.next)}
-          {tiles ? <View style={[s.discloseCard, schemeCard, { marginBottom: 0, marginTop: 12 }]}>{physician}</View> : physician}
+          {tiles ? <View style={[s.discloseCard, s.creamCard, schemeCard]}>{physician}</View> : physician}
           <Text style={[s.mutedSmall, tiles && s.grey, { marginTop: tiles ? 16 : 12 }]}>{P8_COPY.emergency}</Text>
           <Text style={[s.mutedSmall, tiles && s.grey, { marginTop: 12 }]}>{P8_COPY.disclaimer}</Text>
         </View>,
@@ -351,7 +351,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
           <View style={{ paddingTop: tiles ? 0 : 48 }}>
             <FadeIn><Text style={[s.eyebrow, tiles && s.eyebrowB]}>{screen.eyebrow}</Text></FadeIn>
             <FadeIn delayIndex={1}>
-              <Headline level="display" style={{ marginTop: 16 }}>{f(screen.question)}</Headline>
+              <Headline level="display" style={[{ marginTop: 16 }, tiles && s.greeting]}>{f(screen.question)}</Headline>
             </FadeIn>
             {screen.roman ? (
               <FadeIn delayIndex={2} style={{ marginTop: tiles ? 20 : 12 }}>
@@ -384,7 +384,7 @@ function BodyFrame({ props, header, children, footer }: { props: QuestionScreenP
       testID={`consult-screen-${props.screen.id}`}
     >
       {header}
-      <View style={s.answers}>{children}</View>
+      <View style={[s.answers, tilesOn(props.screen.id) && s.answersB]}>{children}</View>
     </Frame>
   );
 }
@@ -432,7 +432,7 @@ function DobBody(props: BodyProps) {
           <Text style={[s.eyebrow, tiles && s.eyebrowB]}>{screen.eyebrow}</Text>
           {/* B_under16: the same words on a forest card. */}
           <Card style={{ marginTop: 16 }}>
-            <Headline style={tiles && s.onTile}>{`TGP Fitness is for ages ${minAge} and up.`}</Headline>
+            <Headline style={tiles && s.forestTitle}>{`TGP Fitness is for ages ${minAge} and up.`}</Headline>
             <Text style={[s.mutedSmall, tiles && s.onForestMuted, { marginTop: 12 }]}>If the date was entered by mistake, go back and change it.</Text>
           </Card>
           {props.escape?.(true)}

@@ -30,7 +30,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
-import { colors, darkTokens, layout, lightTokens, radius, spacing, typography, withAlpha } from '../../theme/tokens';
+import { colors, darkTokens, layout, lightTokens, radius, SERIF_MIN_LINE_RATIO, spacing, typography, withAlpha } from '../../theme/tokens';
 import { footerBottomPadding, Headline, PrimaryButton, ScreenTopBar, TextLink } from '../../ui';
 import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
@@ -390,12 +390,12 @@ export function QuestionHeader({
     <View>
       <View style={[s.eyerow, centered && s.eyerowCentered, tiles && s.eyerowB]}>
         {eyebrow ? <Text style={[s.eyebrow, tiles && s.eyebrowB]}>{eyebrow}</Text> : <View />}
-        {timeLeft ? <Text style={[s.timeLeft, tiles && s.grey]}>{timeLeft}</Text> : null}
+        {timeLeft ? <Text style={[s.timeLeft, tiles && s.timeLeftB]}>{timeLeft}</Text> : null}
       </View>
       {sub ? tiles ? <Pill text={sub} /> : <Text style={s.sub}>{sub}</Text> : null}
       {roman ? tiles ? <RomanCard text={roman} style={s.romanCardTop} /> : <RomanLine text={roman} /> : null}
       {centered ? null : (
-        <Headline level={long ? 'h2' : 'h1'} style={tiles ? s.questionB : s.question}>
+        <Headline level={long ? 'h2' : 'h1'} style={tiles ? [s.questionB, !long && s.questionBig] : s.question}>
           {question}
         </Headline>
       )}
@@ -478,7 +478,7 @@ export function Chip({
       accessibilityLabel={option.label}
       accessibilityState={{ selected, checked: selected, disabled: !!capped && !selected }}
       testID={testID}
-      style={({ pressed }) => [s.chip, big && s.chipBig, selected && s.chipSel, tiles && s.tileChip, tiles && big && s.tileBig, on && s.tileOn, pressed && s.pressed]}
+      style={({ pressed }) => [s.chip, big && s.chipBig, selected && s.chipSel, tiles && s.tileChip, tiles && big && s.tileBig, on && s.tileOn, on && !big && s.chipOn, pressed && s.pressed]}
     >
       <Text style={[big ? s.chipBigText : s.chipText, selected && s.chipTextSel, on && s.onTile, capped && !selected && s.chipCapped]}>
         {option.label}
@@ -607,7 +607,7 @@ export function UnitTabs({
           accessibilityLabel={u === 'imperial' ? 'Imperial units' : 'Metric units'}
           accessibilityState={{ selected: unit === u }}
           testID={`unit-${u}`}
-          style={tiles ? [s.chip, s.tileChip, unit === u && s.tileOn] : s.tab}
+          style={tiles ? [s.chip, s.tileChip, unit === u && s.tileOn, unit === u && s.chipOn] : s.tab}
         >
           <Text style={[s.tabText, unit === u && s.tabTextOn, tiles && s.pillText, tiles && unit === u && s.onTile]}>{u === 'imperial' ? 'Imperial' : 'Metric'}</Text>
           {tiles ? null : <View style={[s.tabRule, unit === u && s.tabRuleOn]} testID={`unit-${u}-rule`} />}
@@ -743,11 +743,12 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   eyerow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   eyerowCentered: { justifyContent: 'center' },
   titleCentered: { ...typography.h4, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: palette.ink, textAlign: 'center' },
-  eyerowB: { flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs },
+  eyerowB: { flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.xs },
   eyebrow: { ...typography.eyebrow, color: palette.muted },
   eyebrowB: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: palette.small },
   grey: { color: palette.small },
   timeLeft: { ...typography.bodySmall, color: palette.muted },
+  timeLeftB: { fontSize: 12, lineHeight: 18, color: palette.small },
   sub: { ...typography.bodySmall, color: palette.muted, marginTop: 6 },
   romanLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginTop: spacing.lg },
   // Roman's voice: serif italic (C-D8). Cormorant runs small for its size,
@@ -769,7 +770,7 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   romanName: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: palette.onAccent },
   romanOnForest: { fontFamily: typography.body.fontFamily, fontSize: 16, lineHeight: 24, letterSpacing: 0, color: palette.onAccent },
   onForestMuted: { ...typography.body, lineHeight: 24, letterSpacing: 0, color: palette.forestMuted },
-  pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.chip, paddingHorizontal: 12, paddingVertical: 6, marginTop: spacing.md, backgroundColor: palette.tile },
+  pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.chip, paddingHorizontal: 12, paddingVertical: 6, marginTop: spacing.md, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.tile },
   pillLabel: { ...typography.bodySmall, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: palette.ink, flexShrink: 1 },
   h1: { ...typography.h1, color: palette.ink },
   h2: { ...typography.h2, color: palette.ink, fontVariant: ['tabular-nums'] },
@@ -779,9 +780,14 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   small: { ...typography.bodySmall, color: palette.ink },
   mutedSmall: { ...typography.bodySmall, color: palette.muted },
   question: { marginTop: spacing.xl },
-  questionB: { marginTop: spacing.lg },
+  // B_goal's title is 28 pt and set tight, B_training's 24; the greeting (B_consult) 40.
+  questionB: { marginTop: spacing.lg, letterSpacing: 0 },
+  questionBig: { fontSize: 28, lineHeight: 35 },
+  greeting: { fontSize: 40, lineHeight: 50, letterSpacing: 0 },
+  forestTitle: { color: palette.onAccent, letterSpacing: 0 },
   why: { ...typography.bodySmall, color: palette.muted, marginTop: spacing.sm },
   answers: { marginTop: spacing.xl, gap: spacing.sm },
+  answersB: { marginTop: spacing.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -889,7 +895,7 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
     minHeight: 44,
   },
   fieldMulti: { minHeight: 72, textAlignVertical: 'top' },
-  inputCard: { marginTop: spacing.lg, marginBottom: 0 },
+  inputCard: { marginBottom: 0 },
   // Prototype B3: quiet text tabs, the selected one underlined in forest.
   // Never a filled tab: the screen's one filled control is Continue.
   tabs: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xl, marginBottom: spacing.lg },
@@ -903,18 +909,21 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   tile: {
     minHeight: 64,
     paddingHorizontal: spacing.lg,
-    borderBottomWidth: 0,
+    // The hairline keeps a cream tile apart from the sand page (1.05:1), as far as the drawing's was from its own page.
+    borderBottomWidth: 1,
+    borderWidth: 1,
     borderRadius: radius.card,
     backgroundColor: palette.tile,
   },
   tileHalf: { flex: 1, justifyContent: 'center' },
   tileBig: { minHeight: 64, borderRadius: radius.card },
-  tileOn: { backgroundColor: palette.accent },
+  tileOn: { backgroundColor: palette.accent, borderColor: palette.accent },
+  chipOn: { borderWidth: 0, paddingHorizontal: spacing.lg + 1 },
   onTile: { color: palette.onAccent },
   onTileMuted: { color: palette.onAccentMuted },
   tileRing: { width: 24, height: 24, borderRadius: radius.chip, borderWidth: 1.5, borderColor: palette.stone },
   tileCheck: { width: 24, height: 24, borderRadius: radius.chip, backgroundColor: palette.onAccent, alignItems: 'center', justifyContent: 'center' },
-  tileChip: { borderWidth: 0, backgroundColor: palette.tile },
+  tileChip: { borderWidth: 1, backgroundColor: palette.tile },
   pills: { justifyContent: 'flex-start', gap: spacing.sm },
   pillText: { color: palette.ink },
   // The result pages (B_plan, B_food1, B_loading, B_offline): on the forest, then your answers' tiles.
@@ -924,6 +933,8 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: spacing.xl },
   numberTile: { flexGrow: 1, flexBasis: 0, borderWidth: 1, borderColor: palette.forestLine, borderRadius: radius.card, paddingHorizontal: 14, paddingVertical: spacing.md },
   number: { ...typography.h1, fontSize: 28, lineHeight: 35, letterSpacing: 0, color: palette.onAccent },
+  // Cormorant's own spacing: with even-width figures the 1 stands apart.
+  dayTotal: { fontSize: 64, lineHeight: Math.round(64 * SERIF_MIN_LINE_RATIO), letterSpacing: 0, fontVariant: ['proportional-nums'], color: palette.onAccent },
   numberBig: { fontSize: 36, lineHeight: 45, marginTop: spacing.xs },
   numberUnit: { ...typography.h3, fontFamily: typography.h2.fontFamily, fontWeight: '400', letterSpacing: 0 },
   numberLabel: { ...typography.bodySmall, color: palette.forestMuted },
@@ -937,11 +948,12 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   prepFill: { width: PREP_BAR, height: 3, borderRadius: radius.chip, backgroundColor: palette.onAccent },
   // While Roman works the button rests, as faint as today's page did.
   atRest: { opacity: 0.3 },
-  answerTile: { marginTop: 10, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 14, backgroundColor: palette.tile },
+  creamCard: { marginTop: spacing.md, marginBottom: 0, borderWidth: 1, borderColor: palette.border },
+  answerTile: { marginTop: 10, borderWidth: 1, borderColor: palette.border, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 14, backgroundColor: palette.tile },
   answerHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 40 },
   answerEdit: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
-  wheelCard: { backgroundColor: palette.tile, borderRadius: radius.card, paddingHorizontal: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.xs },
-  wheelCardLabel: { textAlign: 'center' },
+  wheelCard: { backgroundColor: palette.tile, borderWidth: 1, borderColor: palette.border, borderRadius: radius.card, paddingHorizontal: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.xs },
+  wheelCardLabel: { textAlign: 'center', color: palette.small },
   wheels: { flexDirection: 'row', gap: spacing.md },
   wheelCol: { flex: 1 },
   wheelFrame: { height: ROW_H * 5, overflow: 'hidden', marginTop: spacing.sm },

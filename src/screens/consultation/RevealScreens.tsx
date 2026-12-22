@@ -13,7 +13,6 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { SERIF_MIN_LINE_RATIO } from '../../theme/tokens';
 import { Headline } from '../../ui';
 import type { Answers } from '../../lib/consultation/types';
 import type { CompleteOnboardingResponse } from '../../api/consultationApi';
@@ -83,10 +82,10 @@ function NumberTile({ label, value, unit, big, testID }: { label: string; value:
 function PreparingBar() {
   const { s } = useConsultationStyles();
   const reduced = useReducedMotion();
-  const at = useRef(new Animated.Value(0.45)).current;
+  const at = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    at.setValue(reduced ? 0.45 : 0);
     if (reduced) return undefined;
-    at.setValue(0);
     const run = Animated.timing(at, { toValue: 0.92, duration: 2600, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     run.start();
     return () => run.stop();
@@ -154,7 +153,7 @@ export function SummaryScreen({
       <Frame look="forest" testID="consult-screen-PREP" footer={prepare}>
         <View accessibilityRole="progressbar" accessibilityLiveRegion="polite" accessibilityLabel="Preparing your plan" testID="consult-preparing" style={s.prep}>
           <View style={s.prepFace}><RomanAvatar crop="neutral" size={64} /></View>
-          <Headline align="center" style={[s.onTile, { marginTop: 20 }]}>Preparing your plan</Headline>
+          <Headline align="center" style={[s.forestTitle, { marginTop: 20 }]}>Preparing your plan</Headline>
           <Text style={[s.body, s.romanOnForest, { textAlign: 'center', marginTop: 12 }]}>{"One moment. I'm working through your numbers."}</Text>
           <PreparingBar />
         </View>
@@ -165,7 +164,7 @@ export function SummaryScreen({
     <Frame look="tiles" onBack={onBack} testID="consult-screen-SUM" footer={prepare}>
       <ForestCard>
         <Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>{`${forName}${now.getDate()} ${months[now.getMonth()]}`}</Text>
-        <Headline style={[s.onTile, { marginTop: 10 }]}>Your consultation</Headline>
+        <Headline style={[s.forestTitle, { marginTop: 10 }]}>Your consultation</Headline>
       </ForestCard>
       {sections.map((sec) => (
         <View key={sec.title} style={s.answerTile}>
@@ -282,7 +281,7 @@ export type AccountExits = { onSignOut?: () => void; onOpenDataExport?: () => vo
 /** Download my data and Delete my account (when the host opens them) above support and sign out. */
 export function EscapeRow({ onSignOut, onOpenDataExport, onOpenDeleteAccount }: AccountExits) {
   const { s, palette } = useConsultationStyles();
-  const tone = 'accent' as const;
+  const tone = 'accent' as const; // the forest underline of every link in this look
   // Sol B-324-1: if no email app opens, the address (selectable), Copy and
   // Try again show in place, not in a dismissible alert.
   const supportEmail = useSupportEmail(CONSULT_SUPPORT_SUBJECT);
@@ -341,7 +340,7 @@ export function CompleteProblemScreen({
         <View testID="consult-problem-roman">
           <RomanAvatar crop="neutral" size={40} />
         </View>
-        <Headline style={[s.onTile, { marginTop: 14 }]}>{c.head}</Headline>
+        <Headline style={[s.forestTitle, { marginTop: 14 }]}>{c.head}</Headline>
         <Text style={[s.onForestMuted, { marginTop: 12 }]}>{c.body}</Text>
       </ForestCard>
       {ref ? (
@@ -361,7 +360,7 @@ export function PausedScreen({ ctx, onResume, ...exits }: { ctx: CopyContext; on
   return (
     <Frame look="tiles" testID="consult-paused" footer={<PrimaryButton label="Continue my consultation" onPress={onResume} testID="consult-resume" />}>
       <ForestCard>
-        <Headline style={s.onTile}>Your place is kept.</Headline>
+        <Headline style={s.forestTitle}>Your place is kept.</Headline>
         <RomanLine onForest text={fillCopy(REVEAL_COPY.paused, ctx)} />
       </ForestCard>
       <EscapeRow {...exits} />
@@ -404,7 +403,7 @@ export function MacroRevealScreen({
     <Frame look="forest" testID="consult-screen-MACRO" footer={<PrimaryButton label="Next: your plan" tone="cream" onPress={onNext} testID="consult-macro-next" />}>
       <FadeIn><Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>Your daily targets</Text></FadeIn>
       <FadeIn delayIndex={1} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 12 }}>
-        <Text style={[s.display, s.onTile, { fontSize: 64, lineHeight: Math.round(64 * SERIF_MIN_LINE_RATIO) }]} accessibilityLabel={`${fmt(m.calories)} calories a day`} testID="macro-calories">
+        <Text style={[s.display, s.dayTotal]} accessibilityLabel={`${fmt(m.calories)} calories a day`} testID="macro-calories">
           {fmt(m.calories)}
         </Text>
         <Text style={s.onForestMuted}>kcal</Text>
@@ -500,13 +499,13 @@ export function PlanRevealScreen({
               <View key={i} style={{ alignItems: 'center', gap: 6 }}>
                 <Text style={[s.small, s.onTileMuted]} maxFontSizeMultiplier={1.4}>{l}</Text>
                 <View testID={isFirst ? 'plan-first-day-ring' : 'plan-day'} style={[s.day, train && s.dayTrain, isFirst && s.dayFirst]}>
-                  {train ? <Ionicons name="barbell-outline" size={18} color={isFirst ? palette.accent : palette.onAccent} accessible={false} /> : null}
+                  {train ? <Ionicons name="barbell-outline" size={15} color={isFirst ? palette.accent : palette.onAccent} accessible={false} /> : null}
                 </View>
               </View>
             );
           })}
         </View>
-        {first ? <Text style={[s.h2, s.onTile, { marginTop: 20 }]}>{first}</Text> : null}
+        {first ? <Text style={[s.h2, s.forestTitle, { marginTop: 20 }]}>{first}</Text> : null}
         <Text style={[s.small, s.onTileMuted, { marginTop: 4 }]} testID="plan-week-line">
           {`${p.days_per_week} ${p.days_per_week === 1 ? 'day' : 'days'} a week.${length ? ` ${length}` : ''}`}
         </Text>
