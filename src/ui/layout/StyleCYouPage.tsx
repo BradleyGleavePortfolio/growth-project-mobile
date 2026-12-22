@@ -52,6 +52,10 @@ export function useRowRoom() {
       const beside = Math.min(most, (value.length * 8 + 10) * scale);
       return fontScale >= STACKS || wordWidth(value, scale) > most || beside + 12 + wordWidth(label, scale) + (icon && roomy ? 40 : 0) > row;
     },
+    /** An email address wider than its line gets break points nobody sees, after "@" and after a dot before it: without them
+     *  it breaks by letters. The caller keeps the plain address as the spoken label. `letter`: pt a letter takes at 100 percent. */
+    address: (text: string, letter: number) => (/^\S+@\S+$/.test(text) && text.length * letter * scale > width - 2 * layout.gutter - 2 * 16
+      ? text.replace(/@|\.(?=.*@)/g, '$&\u200B') : text),
   };
 }
 
@@ -172,7 +176,7 @@ export function StyleCRow({ label, detail, value, icon, onPress, checked, chevro
       {icon ? <StyleCRowIcon name={icon} color={tone === 'danger' ? ink : undefined} /> : null}
       <View style={stacks ? null : s.words}>
         <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: ink }]}>{label}</Text>
-        {detail ? <Text maxFontSizeMultiplier={GROWS} style={s.detail}>{detail}</Text> : null}
+        {detail ? <Text maxFontSizeMultiplier={GROWS} style={s.detail}>{room.address(detail, 7.5)}</Text> : null}
         {under ? valueText : null}
       </View>
       {under ? null : valueText}
