@@ -180,6 +180,7 @@ describe('Metric detail without a daily goal', () => {
     mockSamples.mockReturnValue(read({ data: series('BODY_WEIGHT_KG', 'kg', [81, 80], ['APPLE_HEALTHKIT', 'OURA']) }));
     const two = await open('Metric', WEIGHT);
     expect(ground(screen.getByLabelText('Preferred data source'))).toBe(lightTokens.bgSurface);
+    expect(flat(screen.getByText(/· auto$/)).color).toBe(colors.forest);
     await two.unmount();
     mockSamples.mockReturnValue(read({ data: series('BODY_WEIGHT_KG', 'kg', [81, 80]) }));
     await open('Metric', WEIGHT);
