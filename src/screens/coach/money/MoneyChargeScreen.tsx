@@ -21,6 +21,7 @@ import {
 } from "../../../api/coachMoneyApi";
 import {
   breakdownRows,
+  spokenRow,
   cadenceLabel,
   chargeHeld,
   chargeIsProblem,
@@ -247,10 +248,7 @@ function ChargePage({ navigation, route }: Props) {
                 key={r.key}
                 style={styles.bRow}
                 accessible
-                accessibilityLabel={`${r.label}: ${r.sign < 0 ? "minus " : ""}${money(
-                  r.cents,
-                  c.currency,
-                )}`}
+                accessibilityLabel={spokenRow(r, c.currency)}
               >
                 <Text style={r.sign === 0 ? styles.bTotal : styles.bLabel}>
                   {r.label}

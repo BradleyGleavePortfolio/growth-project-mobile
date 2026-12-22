@@ -246,7 +246,7 @@ describe("o2 the row", () => {
       TODAY[6],
     ]);
     expect(rows[6]).toMatchObject({ cents: 520, sign: -1 });
-    expect(rows[6].note).toBeUndefined();
+    expect(rows[6].note).toBe("The fees on sales that were refunded or charged back.");
   });
 
   // Every net below is the server's (COACH-NET-BE's own cases).
@@ -407,7 +407,7 @@ describe("o4 on one charge's page", () => {
       "Card processing (Stripe): minus $3.20",
       "TGP fee (2%): minus $2.00",
       "Refunds and chargebacks: minus $94.80",
-      "Refund and chargeback costs: minus $5.20",
+      "Refund and chargeback costs: minus $5.20. The fees on sales that were refunded or charged back.",
       "Net to you: -$5.20",
     ]);
   });
@@ -421,7 +421,9 @@ describe("o4 on one charge's page", () => {
       }),
     );
     expect(spoken(r)[0]).toBe("Clients paid so far: $100.00");
-    expect(spoken(r)).toContain("Refund and chargeback costs: minus $5.20");
+    expect(spoken(r)).toContain(
+      "Refund and chargeback costs: minus $5.20. The fees on sales that were refunded or charged back.",
+    );
   });
 
   it.each([

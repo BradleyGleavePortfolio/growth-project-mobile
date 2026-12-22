@@ -7,8 +7,8 @@
  * offers the page's own way to try again; an older answer never wins. A page left
  * open reads again when the app comes back to the front.
  *
- * The real pages, purchase hook and API readers run; only the network, Stripe,
- * storage, theme and Sentry are stand-ins.
+ * The real pages, purchase hook and API readers run; only the network, the share
+ * link's package reader, Stripe, storage, theme and Sentry are stand-ins.
  */
 import React from 'react';
 import { AppState } from 'react-native';
@@ -53,6 +53,12 @@ jest.mock('../services/api', () => ({
   __esModule: true,
   default: { get: (...a: unknown[]) => mockGet(...a), post: (...a: unknown[]) => mockPost(...a) },
 }));
+jest.mock('../api/packagesApi', () => ({
+  ...jest.requireActual('../api/packagesApi'),
+  publicPackagesApi: {
+    getByShareToken: (token: string) => mockGet(`/v1/packages/public/join/${token}`),
+  },
+}));
 jest.mock('../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../hooks/useCurrentUser', () => ({
@@ -81,11 +87,11 @@ const RAW_PACKAGE = {
   id: 'pkg-once', name: 'Twelve-week program', amount_cents: 29900, currency: 'usd',
   billing_type: 'one_time', interval: null, interval_count: 1, trial_days: 0, description: null, features: [],
 };
-/** The same package as GET /v1/packages/public/join/:token sends it. */
+/** The same package as the share link's reader (publicPackagesApi) hands it to the page. */
 const PUBLIC_PACKAGE = {
-  package_id: 'pkg-once', package_name: 'Twelve-week program', description: null, price_cents: 29900, currency: 'usd',
-  billing_cycle: 'one_time', trial_days: null, features: [],
-  coach: { display_name: 'Coach Lee', avatar_url: null, bio: null, verified: true },
+  id: 'pkg-once', title: 'Twelve-week program', description: null, priceCents: 29900, currency: 'usd',
+  billingInterval: 'one_time', intervalCount: 1, trialDays: null, features: [], stripePublishableKey: null,
+  coach: { id: null, displayName: 'Coach Lee', avatarUrl: null, bio: null, verified: true },
 };
 /** The purchase made on the other device, as GET /v1/checkout/purchases lists it. */
 const BOUGHT = {
