@@ -25,7 +25,6 @@
 import { Platform } from 'react-native';
 import * as Application from 'expo-application';
 import { featureFlags } from './featureFlags';
-import { nameOrNull, YOUR_COACH } from '../utils/userName';
 
 /**
  * Audit #305 A1: an OTA update must not be able to turn non-P2P purchase
@@ -172,7 +171,8 @@ export const CREDIT_PACK_NON_REFUNDABLE = 'Credit packs are non-refundable.';
 
 /** Copy for 1:1 package checkout: names the individual coach and the 1:1 nature. */
 export function oneToOneCoachingLabel(coachName?: string | null): string {
-  return `1:1 coaching with ${nameOrNull(coachName) ?? YOUR_COACH}`;
+  const name = typeof coachName === 'string' ? coachName.trim() : '';
+  return name ? `1:1 coaching with ${name}` : '1:1 coaching with your coach';
 }
 
 // ---------------------------------------------------------------------------

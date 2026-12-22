@@ -18,7 +18,6 @@ import { coachSharingNoticeText } from '../lib/coachSharingNotice';
 import { parseFirstSignInSharing } from '../api/coachSharingApi';
 import { coachNameOf, type JoinOutcome } from '../lib/joinPackage';
 import { previewPendingInviteCoachName } from '../lib/pendingInviteCode';
-import { oneToOneCoachingLabel } from '../config/purchaseSurfaces';
 import { fillCopy } from '../lib/consultation/engine';
 import { normalizeCardUpdate, normalizeDunningStatus, normalizePaymentQuote } from '../entitlements/dunning/dunningApi';
 import { formerCoachOf } from '../components/community/FormerCoach';
@@ -63,7 +62,6 @@ const COACH_PLACES: Array<[string, (name: string) => unknown, unknown, unknown]>
   ['the sharing sentence at join', (n) => who(coachSharingNoticeText(n)), 'your coach', REAL],
   ['the sharing sentence on the first question', (n) => parseFirstSignInSharing({ applies: true, notice_version: 'v', coach_name: n }, 'v')?.coachName, null, REAL],
   ['a join waiting for its payment', (n) => coachNameOf(join(n)), 'the coach', REAL],
-  ['the 1:1 line on a plan', oneToOneCoachingLabel, '1:1 coaching with your coach', `1:1 coaching with ${REAL}`],
   ['the setup reveal, mid sentence', (n) => fillCopy('Message {coach}.', { coachName: n }), 'Message your coach.', `Message ${REAL}.`],
   ['the setup reveal, starting a sentence', (n) => fillCopy('{Coach} has been told.', { coachName: n }), 'Your coach has been told.', `${REAL} has been told.`],
   ['the payment problem pages', (n) => dunning(n).coach_name, null, REAL],

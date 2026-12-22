@@ -102,7 +102,7 @@ export function PlanIncluded({ coach, features, testID }: { coach: string | null
   return (
     <View style={s.section}>
       <QuietOverline style={s.overline} accessibilityRole="header">{CLIENT_PLAN_COPY.included}</QuietOverline>
-      {[oneToOneCoachingLabel(coach), ...features].map((feature, i) => (
+      {[oneToOneCoachingLabel(nameOrNull(coach)), ...features].map((feature, i) => (
         <View key={i} style={s.feature}>
           <View style={[s.dot, { backgroundColor: colors.camel }]} />
           <Text style={[s.body, { color: c.textPrimary }]} testID={i === 0 ? testID : undefined}>{feature}</Text>
