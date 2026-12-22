@@ -70,15 +70,16 @@ jest.mock('../../../components/workout/WorkoutSyncCards', () => () => null);
 jest.mock('../../../components/tutorial/PlanExplanationCard', () => () => null);
 jest.mock('../../../components/FadeInView', () => ({ children }: { children: React.ReactNode }) => children);
 
-const { AppState, Dimensions, ScrollView, StyleSheet } = ReactNative;
+const { AppState, ScrollView, StyleSheet } = ReactNative;
 
 /** WorkoutScreen as a phone `width` pt wide loads it: the chart reads the window's width once, when the file loads. */
 function screenAt(width: number): React.ComponentType {
-  jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 844, scale: 3, fontScale: 1 });
   let screen: React.ComponentType | undefined;
   jest.isolateModules(() => {
     jest.doMock('react', () => React);
     jest.doMock('react-native', () => ReactNative);
+    // Read here, inside isolateModules: react-native loads Dimensions on first use, so this is the copy the screen reads.
+    jest.spyOn(ReactNative.Dimensions, 'get').mockReturnValue({ width, height: 844, scale: 3, fontScale: 1 });
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     screen = require('../WorkoutScreen').default;
   });
