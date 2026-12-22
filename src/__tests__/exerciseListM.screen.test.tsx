@@ -86,6 +86,7 @@ import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import ClientWorkoutViewerScreen from '../screens/client/ClientWorkoutViewerScreen';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
 import { createIdentityPersistence } from '../services/queryClient';
+import { draftModel, draftPatch } from '../utils/coach/aiWorkoutDraftDays';
 
 let qc: QueryClient;
 beforeEach(() => {
@@ -324,7 +325,31 @@ describe('a plan whose rows hold words for ids, as the coach\'s builder writes t
   });
 });
 
+describe('a coach types an exercise with an apostrophe into a plan draft', () => {
+  // The box on the draft, what approve saves, the client's plan page, and the workout.
+  it.each([
+    ["Farmer's Walk", 'Farmers Walk'], ['Farmer\u2019s Walk', 'Farmers Walk'], ["Child's Pose", "Child's Pose"], ['Child\u2018s Pose', "Child's Pose"],
+    ["World's Greatest Stretch", "World's Greatest Stretch"], ['World\u2019s Greatest Stretch', "World's Greatest Stretch"],
+  ])('%s: the client reads %s, with no answer from the server', async (typed, name) => {
+    const stored = { summary: 'Block', days: [{ week: 1, day: 1, name: 'A', type: 'strength', exercises: [{ ...planRow('plank', 1), name: 'Plank' }] }] };
+    const { view: draft, days } = draftModel(stored);
+    draft.weeks[0].days[0].exercises[0].name = typed;
+    const sent = draftPatch(draft, days ?? [], stored).days[0].exercises as Array<ReturnType<typeof planRow>>;
+    mockPlans = [planOf(sent)];
+    const page = await open(<ClientWorkoutViewerScreen />);
+    expect(page.getByText(name)).toBeTruthy();
+    await page.unmount();
+    expect(buildActiveWorkoutExercises({ exercises: sent } as never)[0].exerciseName).toBe(name);
+  });
+});
+
 describe('two names of one row', () => {
+  it('Back Squat offers the newest set of the exercise, 225 saved as Barbell Squat, not the 135 of months ago', async () => {
+    mockHistory = [...lastTime(['Barbell Squat', 225]), ...lastTime(['Back Squat', 135])];
+    const view = await startRoutine(['Back Squat']);
+    await waitFor(() => expect(view.getByLabelText('Use previous set 1: 225 pounds, 10 reps')).toBeTruthy());
+  });
+
   it('two old names keep their own last weight: Rope Pushdown shows and saves 35, not the 60 of Tricep Pushdown', async () => {
     mockHistory = lastTime(['Tricep Pushdown', 60], ['Rope Pushdown', 35]);
     const view = await startRoutine(['Rope Pushdown', 'Tricep Pushdown']);

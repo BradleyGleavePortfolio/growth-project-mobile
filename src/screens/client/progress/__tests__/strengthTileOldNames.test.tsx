@@ -78,3 +78,12 @@ it('the page: 215 lb is not shown as a New best over the 225 lb lifted twelve da
   expect(within(tile).getByText('225 lb \u00d7 5')).toBeTruthy();
   expect(within(tile).getByText(/^Barbell Squat, /)).toBeTruthy();
 });
+
+it('a saved exercise with no name breaks neither the tile nor the page, and hides no other exercise', async () => {
+  const unnamed = (day: string, weight: number) => lift(day, null as unknown as string, weight);
+  mockSessions = [lift(ago(1), 'Back Squat', 215), unnamed(ago(3), 95), lift(ago(12), 'Barbell Squat', 205)];
+  expect(latestBest(mockSessions as Session[], today)).toMatchObject({ name: 'Back Squat', weight: 215, isNew: true });
+  const view = await render(<ProgressScreen />);
+  const tile = await view.findByTestId('progress-strength');
+  await waitFor(() => expect(within(tile).getByText('215 lb \u00d7 5')).toBeTruthy());
+});

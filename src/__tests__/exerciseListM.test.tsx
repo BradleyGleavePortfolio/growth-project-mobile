@@ -307,7 +307,7 @@ describe('old names', () => {
 
   const lift = (name: string, ...weights: number[]) => ({ exerciseId: name, exerciseName: name, sets: weights.map((weight) => ({ weight, reps: 8, completed: true })) });
 
-  it('the previous sets are the ones of the exact name, however old, and else the newest under another name of the row', () => {
+  it('under an old name the previous sets are the ones of the exact name, however old, and else the newest under another name of the row', () => {
     const history = [saved('Tricep Pushdown', 60), saved('Rope Pushdown', 35), saved('Rope Pushdown', 30)];
     expect(previousSets(history, 'rope pushdown ')[0].weight).toBe(35);
     expect(previousSets(history, 'Tricep Pushdown')[0].weight).toBe(60);
@@ -319,9 +319,25 @@ describe('old names', () => {
     expect(previousSets([timed, ...history.slice(0, 1)], 'Rope Pushdown')[0].weight).toBe(60);
   });
 
+  it('under the list\'s own name the previous sets are the newest of the exercise, whatever name they were saved with', () => {
+    const history = [saved('Barbell Squat', 225), saved('Back Squat', 185)];
+    expect(previousSets(history, 'Back Squat')[0].weight).toBe(225);
+    expect(previousSets(history, ' back squat ')[0].weight).toBe(225);
+    expect(previousSets([...history].reverse(), 'Back Squat')[0].weight).toBe(185);
+    // An old name still reads its own.
+    expect(previousSets([...history].reverse(), 'Barbell Squat')[0].weight).toBe(225);
+    // Seconds are no answer to reps, nor reps to seconds.
+    const timed = saved('Barbell Squat', 20);
+    timed.exercises[0].asked_unit = 'seconds';
+    expect(previousSets([timed, saved('Back Squat', 185)], 'Back Squat')[0].weight).toBe(185);
+    expect(previousSets([saved('Back Squat', 185), timed], 'Back Squat', 'seconds')[0].weight).toBe(20);
+  });
+
   it.each([
-    // Two old names of one row, the reviewers' pair: each is held to its own best.
-    ['Rope Pushdown', 40, [['Tricep Pushdown', 60], ['Rope Pushdown', 35]], true],
+    // Two old names of one row, the reviewers' pairs: one exercise has one best.
+    ['Rope Pushdown', 40, [['Tricep Pushdown', 60], ['Rope Pushdown', 35]], false],
+    ['Rope Pushdown', 65, [['Tricep Pushdown', 60], ['Rope Pushdown', 35]], true],
+    ['Cable Face Pull', 45, [['Face Pulls', 50], ['Cable Face Pull', 40]], false],
     ['Tricep Pushdown', 40, [['Tricep Pushdown', 60], ['Rope Pushdown', 35]], false],
     // The list's own name counts for every name, and every name for it: 215 is no best after 225.
     ['Back Squat', 215, [['Back Squat', 205], ['Barbell Squat', 225]], false],
@@ -346,17 +362,27 @@ describe('old names', () => {
     const squat = [saved('Barbell Squat', 200)];
     expect(drawn([lift('Barbell Squat', 205), lift('Back Squat', 215)], squat)).toEqual({ stars: [null, 215], moved: [['best', 'Back Squat', 215]] });
     expect(drawn([lift('Back Squat', 215), lift('Barbell Squat', 215)], squat)).toEqual({ stars: [215, null], moved: [['best', 'Back Squat', 215]] });
-    // Tricep Pushdown warmed up at 40, under its own best of 60: the best of 40 is Rope Pushdown's.
+    // 40 is under the 60 saved as Tricep Pushdown: no best, and Rope Pushdown still says what moved since its own last time.
     const two = [saved('Tricep Pushdown', 60), saved('Rope Pushdown', 35)];
-    expect(drawn([lift('Tricep Pushdown', 40, 60), lift('Rope Pushdown', 40)], two)).toEqual({ stars: [null, 40], moved: [['best', 'Rope Pushdown', 40]] });
+    expect(drawn([lift('Tricep Pushdown', 40, 60), lift('Rope Pushdown', 40)], two)).toEqual({ stars: [null, null], moved: [['more', 'Rope Pushdown', undefined]] });
+    // Both over the 60: the heavier one has the star and the line.
+    expect(drawn([lift('Rope Pushdown', 62), lift('Tricep Pushdown', 65)], two)).toEqual({ stars: [null, 65], moved: [['best', 'Tricep Pushdown', 65]] });
   });
 
-  it('the reps beside a best are of the name that lifted it, not of a warm up at that weight under the row\'s other old name', () => {
-    const before = [saved('Tricep Pushdown', 60), saved('Rope Pushdown', 35)];
-    const five = { ...lift('Rope Pushdown', 40), sets: [{ weight: 40, reps: 5, completed: true }] };
-    const today = [lift('Tricep Pushdown', 40, 60), five];
+  it('a best names the exercise that lifted it, with its reps, and not a set of no reps at that weight under its other name', () => {
+    const before = [saved('Barbell Squat', 200)];
+    const none = { ...lift('Barbell Squat', 215), sets: [{ weight: 215, reps: 0, completed: true }] };
+    const five = { ...lift('Back Squat', 215), sets: [{ weight: 215, reps: 5, completed: true }] };
+    const today = [none, five];
     expect(whatMoved(today, before, workoutSummary(today, before).records, {}).map((l) => l.text))
-      .toEqual(['Rope Pushdown: 40 \u00d7 5, heaviest in your last 50 saved workouts']);
+      .toEqual(['Back Squat: 215 \u00d7 5, heaviest in your last 50 saved workouts']);
+  });
+
+  it('a saved exercise with no name breaks nothing in the live workout, and is no other exercise\'s last time', () => {
+    const history = [saved(null as unknown as string, 300), saved(undefined as unknown as string, 300), saved('Barbell Squat', 200)];
+    expect(previousSets(history, 'Back Squat')[0].weight).toBe(200);
+    expect(previousSets(history, 'Barbell Squat')[0].weight).toBe(200);
+    expect(workoutSummary([lift('Back Squat', 205)], history).records).toEqual([{ name: 'Back Squat', weight: 205 }]);
   });
 
   it.each([

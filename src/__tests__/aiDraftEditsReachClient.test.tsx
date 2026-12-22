@@ -337,6 +337,27 @@ describe('AI-DRAFT-EDITS-M: every box a coach edits on an AI workout draft reach
     expect(prettifyExerciseName(String(row(0, 0).exercise_external_id))).toBe('Incline Dumbbell Press');
   });
 
+  it.each([
+    ["Farmer's Walk", 'farmers-walk', 'Farmers Walk'], ['Child\u2019s Pose', 'childs-pose', "Child's Pose"],
+    ["World's Greatest Stretch", 'worlds-greatest-stretch', "World's Greatest Stretch"],
+  ])('E5a a name with an apostrophe, %s, reaches the client as the exercise of the list', async (typed, id, name) => {
+    const screen = await openDraft();
+    await type(byLabel(screen, BENCH.name), typed);
+    await save(screen);
+    await approve(screen);
+    expect(row(0, 0)).toMatchObject({ exercise_external_id: id, weight_lbs: null });
+    expect(prettifyExerciseName(String(row(0, 0).exercise_external_id))).toBe(name);
+  });
+
+  it('E5b only an apostrophe added to the name keeps the same exercise and its weight', async () => {
+    stored.days[0].exercises[0] = { ...stored.days[0].exercises[0], exercise_external_id: 'farmers-walk', name: 'Farmers Walk' };
+    const screen = await openDraft();
+    await type(byLabel(screen, BENCH.name), "Farmer's Walk");
+    await save(screen);
+    await approve(screen);
+    expect(row(0, 0)).toMatchObject({ exercise_external_id: 'farmers-walk', weight_lbs: 135 });
+  });
+
   it('E5c a name changed only in capitals or spaces keeps the same exercise and its weight', async () => {
     const screen = await openDraft();
     await type(byLabel(screen, SQUAT.name), '  back  SQUAT ');
