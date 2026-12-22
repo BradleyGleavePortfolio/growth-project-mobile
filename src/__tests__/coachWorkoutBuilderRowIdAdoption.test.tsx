@@ -10,7 +10,7 @@
  *   - delete -> NO remove_exercise (the row_id is falsy, so it is skipped),
  *   - reorder-> the row cannot be named (id-less rows are filtered out).
  *
- * The fix: after a successful autosave that inserted an id-less row, the screen
+ * The fix: after a successful autosave (every one since ROW-NOTE-M), the screen
  * refetches the plan (onSaved), folds the server-assigned row id into the local
  * rows once pending clears, and re-anchors the autosave diff baseline to that
  * adopted copy (rebaseline). These tests drive that full flow through a
@@ -404,12 +404,14 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption on autosave insert', 
     expect(reorder?.row_ids).toContain(SERVER_ROW_ID);
   });
 
-  it('a metadata-only save does NOT trigger a row-id refetch (no needless round-trip)', async () => {
+  // ROW-NOTE-M changed this case. It expected no read here, on the thought that only a new row needs an id. The backend
+  // gives every row a new id on every save, a new name included, so without the read the next save names dead rows.
+  it('a metadata-only save reads the new row ids once too', async () => {
     jest.useFakeTimers();
     const Screen = loadScreen();
     const { getByLabelText } = await render(<Screen />);
 
-    // Edit only the plan name (no id-less rows present). No refetch should fire.
+    // Edit only the plan name (no id-less rows present).
     await act(async () => {
       await fireEvent.changeText(getByLabelText('Plan name'), 'Push day B');
     });
@@ -420,7 +422,7 @@ describe('CoachWorkoutBuilderScreen — P1 row-ID adoption on autosave insert', 
     await act(async () => {
       jest.advanceTimersByTime(50);
     });
-    expect(mockRefetch).not.toHaveBeenCalled();
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
   });
 });
 
