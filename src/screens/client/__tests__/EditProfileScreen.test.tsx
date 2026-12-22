@@ -26,6 +26,7 @@ jest.mock('../../../ui/haptics/haptics.service', () => ({
   HapticService: { warning: jest.fn(), success: jest.fn(), error: jest.fn() },
 }));
 import EditProfileScreen from '../EditProfileScreen';
+import { ALL_THREE, NEVER_ASKED, NO_EQUIPMENT, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
 
 beforeEach(() => {
   jest.clearAllMocks(); mockColors = lightTokens; mockUpdate.mockResolvedValue({});
@@ -172,4 +173,66 @@ it('shows a Fish answer saved from the Recipes sheet and lets the client remove 
   await fireEvent.press(screen.getByLabelText('Fish'));
   await act(async () => fireEvent.press(screen.getByLabelText('Save profile')));
   expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ diet_restrictions: ['No Fish'] }));
+});
+
+describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
+  const GOALS = ['Lose weight fast', 'Lose weight steady', 'Maintain', 'Build muscle', 'Gain mass', 'Mobility & wellness'];
+  const PLACES = ['Full gym, regular access', 'Full gym, occasional access', 'Home setup', 'Bodyweight only'];
+  const chosen = (labels: string[]) => labels.filter((l) => screen.getByLabelText(l).props.accessibilityState.selected);
+  const open = async (row: object) => {
+    mockUser = { id: 'client', email: 'client@example.test', profile: row };
+    await render(<EditProfileScreen />);
+  };
+  const save = async () => {
+    await act(async () => fireEvent.press(screen.getByLabelText('Save profile')));
+    return mockUpdate.mock.calls[0][0] as Record<string, unknown>;
+  };
+
+  it('eats everything, trains at home, trains for an event: Home setup, no goal chosen, nothing left to fill in', async () => {
+    await open({ ...SIGNED_UP, ...ALL_THREE });
+    expect(chosen(PLACES)).toEqual(['Home setup']);
+    expect(chosen(GOALS)).toEqual([]);
+    expect(screen.getByText('Save')).toBeTruthy();
+    expect(screen.queryByText('Save progress')).toBeNull();
+  });
+
+  it('saved without a change: no goal, no targets and no empty allergy list go out', async () => {
+    await open({ ...SIGNED_UP, ...ALL_THREE });
+    // The server has "Nothing" already. Sending the empty list back could empty one filled on another phone since.
+    expect(await save()).toEqual({
+      sex: 'female', dob: '1992-04-15', target_weight: 165, current_weight: 172, height_cm: 178, activity_level: 'moderate',
+      diet_type: 'omnivore', workout_days_per_week: 3, gym_membership: 'home_gym',
+    });
+  });
+
+  it('restrictions edited and cleared here are sent as an empty list', async () => {
+    await open(SIGNED_UP);
+    await fireEvent.press(screen.getByLabelText('None'));
+    await fireEvent.press(screen.getByLabelText('None'));
+    expect(await save()).toMatchObject({ diet_restrictions: [] });
+  });
+
+  it('a goal picked here is sent', async () => {
+    await open({ ...SIGNED_UP, ...ALL_THREE });
+    await fireEvent.press(screen.getByLabelText('Build muscle'));
+    expect(await save()).toMatchObject({ primary_goal: 'gain', calorie_target: expect.any(Number) });
+  });
+
+  it('no equipment shows Bodyweight only', async () => {
+    await open({ ...SIGNED_UP, ...NO_EQUIPMENT });
+    expect(chosen(PLACES)).toEqual(['Bodyweight only']);
+  });
+
+  it('a client who took the gym back: nothing left to fill in, no place made up, none sent', async () => {
+    await open({ ...SIGNED_UP, has_gym_membership: false });
+    expect(chosen(PLACES)).toEqual([]);
+    expect(screen.getByText('Save')).toBeTruthy();
+    expect(await save()).not.toHaveProperty('gym_membership');
+  });
+
+  it('an old account nobody asked about allergies: still open here, and a save never answers for the client', async () => {
+    await open(NEVER_ASKED);
+    expect(screen.getByText('Save progress')).toBeTruthy();
+    expect(await save()).not.toHaveProperty('diet_restrictions');
+  });
 });
