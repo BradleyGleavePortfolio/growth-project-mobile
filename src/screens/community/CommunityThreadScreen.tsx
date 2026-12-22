@@ -25,8 +25,6 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -65,6 +63,7 @@ import {
 } from '../../components/community';
 import type { CommunityNav, CommunityRoute } from './communityNavTypes';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 const COMMENT_MAX = 2000; // mirror backend CreateCommentDto
 
@@ -186,7 +185,6 @@ export default function CommunityThreadScreen(): React.ReactElement {
       <KeyboardAvoidingView
         keyboardVerticalOffset={keyboardOffset}
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <HapticPressable
           intent="light"

@@ -19,8 +19,6 @@ import {
   View,
   StyleSheet,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Text,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -51,6 +49,7 @@ import { FormerCoachClosed, FormerCoachMasthead, FormerCoachPaper, FormerCoachSh
 import type { CommunityNav, CommunityRoute } from './communityNavTypes';
 import { NO_NAME, dayKey, dayLabel, initialsOf } from './coach-dm/coachDm';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 const DM_MAX = 4000; // mirror backend SendDmDto (body 1..4000)
 
@@ -161,7 +160,6 @@ export default function CommunityDmThreadScreen({ inGate }: {
       <KeyboardAvoidingView
         keyboardVerticalOffset={keyboardOffset}
         style={[styles.flex, { backgroundColor: former ? fp.deep : semanticColors.bgPrimary }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {former ? <FormerCoachMasthead name={former.name} onBack={goBack} onAbout={closed ? undefined : () => setAbout(true)} /> : null}
         {/* FR-880R3 (Sol B2, #172-10): Voice B Studio frame 05b's deep-forest bar, open or closed; a 1:1 DM has no

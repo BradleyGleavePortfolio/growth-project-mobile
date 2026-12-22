@@ -16,8 +16,6 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -43,6 +41,7 @@ import { layout, radius, voiceFaces } from "../../../theme/tokens";
 import { Chip, FailureBox, LoadingRow, SmallButton } from "./ProgramUi";
 import type { ProgramsScreenProps } from "./types";
 import { useScreenAreaKeyboardOffset } from "../../../ui/layout/ScreenArea";
+import { KeyboardAvoidingView } from "../../../ui/layout/KeyboardAvoidingView";
 
 const GOAL_SUGGESTIONS = [
   "Intro",
@@ -255,7 +254,6 @@ function ProgramForm({
     <KeyboardAvoidingView
       keyboardVerticalOffset={keyboardOffset}
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
         style={{ backgroundColor: colors.background }}

@@ -27,7 +27,6 @@ import {
   TextInput,
   Alert,
   RefreshControl,
-  KeyboardAvoidingView,
   Keyboard,
   Platform,
   Pressable,
@@ -74,6 +73,7 @@ import WeighInRows from '../../components/progress/WeighInRows';
 import BodyNumbers, { type BodyNumberCell } from '../../components/progress/BodyNumbers';
 import QuietBar from '../../ui/progress/QuietBar';
 import { Headline, Lede, PrimaryButton, QuietOverline, QuietRow, QuietSection, Screen } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { featureFlags } from '../../config/featureFlags';
 import ProgressV2 from './progress/ProgressV2';
 // §2.7 Streak milestone — Roman marks 3 / 7 / 30-day logging streaks in his
@@ -648,7 +648,6 @@ function LegacyProgressScreen({ onSaved, logWeightAt }: ProgressProps) {
       >
         <KeyboardAvoidingView
           style={styles.modalAvoider}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           testID="log-weight-keyboard-avoider"
         >
           <Pressable

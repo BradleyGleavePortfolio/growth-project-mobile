@@ -17,7 +17,6 @@ import React, {
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
@@ -95,6 +94,7 @@ import PackageDetailSurface, {
   type PackageDetailViewModel,
 } from "../../client/packageDetail/PackageDetailSurface";
 import { useScreenAreaKeyboardOffset, useWindowInsets } from "../../../ui/layout/ScreenArea";
+import { KeyboardAvoidingView } from "../../../ui/layout/KeyboardAvoidingView";
 
 type ParamList = {
   CoachPackageEdit: {
@@ -732,7 +732,6 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     <KeyboardAvoidingView
       keyboardVerticalOffset={keyboardOffset}
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
       testID="coach-package-edit"
     >
       <View style={[styles.topBar, topBarInset]}>

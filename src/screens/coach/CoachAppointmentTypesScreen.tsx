@@ -19,6 +19,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import type { RouteProp } from '@react-navigation/native';
 import type { SessionType } from '../../api/schedulingApi';
 import { useCoachAppointmentTypes } from '../../hooks/useCalendar';
@@ -224,7 +225,7 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
 
       <Modal visible={editing !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { if (!busy) setEditing(null); }}>
         {/* The link field and Save sit low: the sheet scrolls them above the keyboard. */}
-        <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" testID="coach-type-editor">
+        <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" testID="coach-type-editor">
           <Text style={[typography.h2, { color: colors.textPrimary }]} accessibilityRole="header">
             {editing === 'new' ? 'New appointment type' : 'Edit appointment type'}
           </Text>
@@ -278,7 +279,7 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
           <Pressable onPress={() => setEditing(null)} disabled={busy} accessibilityRole="button" accessibilityLabel="Close" style={[styles.secondary, { borderColor: colors.textPrimary, marginTop: spacing.md }]}>
             <Text style={[typography.body, { color: colors.textPrimary }]}>Close</Text>
           </Pressable>
-        </ScrollView>
+        </ScrollView></AndroidKeyboardSpace>
       </Modal>
     </ScrollView>
   );

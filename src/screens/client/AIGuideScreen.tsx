@@ -6,7 +6,6 @@ import {
   FlatList,
   TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +40,7 @@ function httpStatusOf(err: unknown): number | null {
 }
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 // Neutral shortcuts: none assumes a coach or an assigned plan.
 const QUICK_PROMPTS = [
@@ -326,7 +326,6 @@ function AIGuideChat() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={keyboardOffset}
     >
       {/* Offline banner — shown when a network error is detected */}

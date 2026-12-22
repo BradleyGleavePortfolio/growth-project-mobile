@@ -14,9 +14,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -38,6 +36,7 @@ import InviteShareCard from '../../components/coach/setup/InviteShareCard';
 import { QuietError } from '../../ui/states/QuietStates';
 import { layout, radius, typography, withAlpha } from '../../theme/tokens';
 import { Screen } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 const BUSINESS_NAME_MAX_LENGTH = 120;
 
@@ -145,7 +144,6 @@ export default function CoachTeamProfileScreen() {
         <Modal visible={setupOpen} transparent animationType="fade" onRequestClose={() => setSetupOpen(false)}>
           {/* The card rises above the keyboard so Save stays reachable (as coach Settings). */}
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={styles.modalOverlay}
             testID="team-profile-setup-avoider"
           >

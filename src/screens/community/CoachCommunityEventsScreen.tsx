@@ -36,7 +36,6 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
   View,
   Text,
   StyleSheet,
@@ -49,6 +48,7 @@ import {
   Platform,
 } from 'react-native';
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
@@ -442,7 +442,7 @@ function CreateEventModal({
       onRequestClose={onCancel}
       testID="coach-community-events-create-modal"
     >
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <KeyboardAvoidingView
         style={[
           styles.scrim,
           { paddingTop: insets.top + spacing.md, backgroundColor: withAlpha(semanticColors.textPrimary, 0.45) },
@@ -717,7 +717,7 @@ function ManageEventModal({
       onRequestClose={onClose}
       testID="coach-community-events-manage-modal"
     >
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <KeyboardAvoidingView
         style={[
           styles.scrim,
           { paddingTop: insets.top + spacing.md, backgroundColor: withAlpha(semanticColors.textPrimary, 0.45) },
