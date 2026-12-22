@@ -5,23 +5,27 @@
  * video link exists (Call when the coach gave a phone number, S-SCHED-3), the coach's recap when present, Add to my calendar,
  * Reschedule and Cancel. Cancel asks once and explains manual calendar-copy
  * removal. Booking action notifications can route to this registered screen.
+ * The look is C4 Style C (BOOK-C-M; planning/MOCKUP3/C4/style-c, C_session,
+ * C_join, C_missed): coach, title and status on the forest masthead, then the
+ * time, the coach's recap and the icon rows on the paper.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { resolveCallLink, resolveClientTimezone, type CallLink, type CoachingSession } from '../../../api/schedulingApi';
 import { useMyCoaches } from '../../../hooks/useCalendar';
 import { useCancelSession, useSession } from '../../../hooks/useScheduling';
-import { coachTimeLabel } from '../../../calendar/calendarTime';
+import { coachTimeLabel, formatDayLabel, formatRange } from '../../../calendar/calendarTime';
 import { addSessionToPhoneCalendar, phoneCalendarResultMessage } from '../../../calendar/phoneCalendar';
 import { calendarErrorMessage } from '../../../calendar/schedulingErrors';
 import type { CalendarStackParamList } from '../../../navigation/calendarRoutes';
-import { useTheme } from '../../../theme/ThemeProvider';
-import { radius, spacing } from '../../../theme/tokens';
-import { Headline, Lede, Overline, PrimaryButton, QuietSection, Screen } from '../../../ui';
-import { QuietRow } from '../../../ui/rows/QuietRow';
-import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
-import { Body, Note, SessionTime, coachWords, sessionLength, statusLabel, useOpenMessages } from './calendarUi';
+import { PrimaryButton } from '../../../ui';
+import { StyleCLoadingLines } from '../../../ui/layout/StyleCPage';
+import { coachWords, sessionLength, statusLabel, useOpenMessages } from './calendarUi';
+import {
+  ActionRow, CalendarPage, DayAndTime, FailedNote, GoldCard, MastStatus, NoteBox, PageText, PartHead, QuietEmpty, SmallLine,
+} from './calendarStyleC';
+import { WEEK_COPY } from './calendarWeekCopy';
 import { atStart } from '../../../utils/userName';
 
 type Props = NativeStackScreenProps<CalendarStackParamList, 'CalendarSession'>;
@@ -82,7 +86,6 @@ export function clientLinkLine(s: CoachingSession, _coachName: string, hasLink: 
 }
 
 export default function CalendarSessionScreen({ route, navigation }: Props) {
-  const { semanticColors: sc } = useTheme();
   const sessionId = route.params?.sessionId;
   const q = useSession(sessionId);
   const coaches = useMyCoaches();
@@ -97,33 +100,34 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
     return () => clearInterval(timer);
   }, []);
 
-  // Under the Calendar stack's native header inside the tab bar: the header
-  // owns the top inset and the tab bar the bottom. The one forest action
-  // (Join, or Open calendar) is pinned in the footer.
-  const wrap = (children: React.ReactNode, footer?: React.ReactNode) => (
-    <Screen edges={[]} footer={footer} testID="calendar-session">
-      <View style={styles.page}>{children}</View>
-    </Screen>
-  );
-
   if (!sessionId) {
-    return wrap(
-      <View testID="calendar-session-incomplete-link">
-        <Headline level="h2">This link is incomplete</Headline>
-        <Lede>Open Calendar to find your session.</Lede>
-      </View>,
-      <PrimaryButton label="Open calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-session-open-home" />,
+    return (
+      <CalendarPage
+        testID="calendar-session"
+        title="This link is incomplete"
+        footer={<PrimaryButton label="Open calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-session-open-home" />}
+      >
+        <View testID="calendar-session-incomplete-link"><QuietEmpty icon="calendar-outline" text="Open Calendar to find your session." /></View>
+      </CalendarPage>
     );
   }
-  if (q.isLoading) return wrap(<QuietLoading label="Loading this session" rows={4} testID="calendar-session-loading" />);
+  if (q.isLoading) {
+    return (
+      <CalendarPage testID="calendar-session" title="" bones>
+        <View testID="calendar-session-loading"><StyleCLoadingLines rows={4} label="Loading this session" /></View>
+      </CalendarPage>
+    );
+  }
   if (!q.data) {
-    return wrap(
-      <QuietError
-        message={calendarErrorMessage(q.error, 'load this session')}
-        onRetry={() => void q.refetch()}
-        retrying={q.isRefetching}
-        testID="calendar-session-missing"
-      />,
+    // C_error: the page's name, what failed, and Try again as the one filled button.
+    return (
+      <CalendarPage
+        testID="calendar-session"
+        title={WEEK_COPY['C4-S-01']}
+        footer={<PrimaryButton label={WEEK_COPY['C1-S-47']} icon="refresh" onPress={() => void q.refetch()} disabled={q.isRefetching} testID="calendar-session-missing-retry" />}
+      >
+        <FailedNote message={calendarErrorMessage(q.error, 'load this session')} testID="calendar-session-missing" />
+      </CalendarPage>
     );
   }
 
@@ -170,102 +174,104 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
   };
 
   const joinable = canJoin(s, now) && !!link;
-  const confirmed = s.status === 'scheduled';
+  const start = new Date(s.start_at);
+  const when = (
+    <>
+      <DayAndTime day={formatDayLabel(start)} time={formatRange(s.start_at, s.end_at)} timeTestID="calendar-time-hero" />
+      {coachClock ? <SmallLine text={coachClock} /> : null}
+      <SmallLine text={sessionLength(s)} />
+      {s.status === 'scheduled' && link && !canJoin(s, now) && live ? (
+        <SmallLine
+          icon={link.kind === 'phone' ? 'call-outline' : 'videocam-outline'}
+          text={
+            link.kind === 'phone'
+              ? `This is a phone call on ${link.display}. Call opens 15 minutes before the start.`
+              : 'Join opens 15 minutes before the start.'
+          }
+          testID="calendar-join-later"
+        />
+      ) : null}
+      {linkLine ? <SmallLine icon="videocam-outline" text={linkLine} testID="calendar-session-link-pending" /> : null}
+    </>
+  );
 
-  return wrap(
-    <View>
-      <Overline>{`With ${coachName}`}</Overline>
-      <Headline level="h1">{s.title}</Headline>
-      <View style={styles.statusRow}>
-        <View style={[styles.statusDot, confirmed ? { backgroundColor: sc.accent, borderColor: sc.accent } : { borderColor: sc.textMuted }]} />
-        <Body testID="calendar-session-status">{statusLabel(s.status)}</Body>
-      </View>
-
-      <QuietSection title="When" style={styles.firstSection}>
-        <SessionTime session={s} />
-        {coachClock ? <Note text={coachClock} /> : null}
-        <Note text={sessionLength(s)} />
-        {s.status === 'scheduled' && link && !canJoin(s, now) && live ? (
-          <Note
-            text={
-              link.kind === 'phone'
-                ? `This is a phone call on ${link.display}. Call opens 15 minutes before the start.`
-                : 'Join opens 15 minutes before the start.'
-            }
-            testID="calendar-join-later"
-          />
-        ) : null}
-        {linkLine ? <Note text={linkLine} testID="calendar-session-link-pending" /> : null}
-      </QuietSection>
+  return (
+    <CalendarPage
+      testID="calendar-session"
+      eyebrow={`With ${coachName}`}
+      title={s.title}
+      under={<MastStatus text={statusLabel(s.status)} confirmed={s.status === 'scheduled'} testID="calendar-session-status" />}
+      footer={joinable && link ? (
+        <PrimaryButton
+          label={link.kind === 'phone' ? `Call ${link.display}` : 'Join'}
+          icon={link.kind === 'phone' ? 'call-outline' : 'videocam-outline'}
+          onPress={() => void openCallLink(link, coachName).then((m) => { if (m) setMsg(m); })}
+          accessibilityHint={link.kind === 'phone' ? 'Opens your phone app to call your coach' : 'Opens the video call'}
+          testID="calendar-join"
+        />
+      ) : undefined}
+    >
+      <PartHead text="When" first />
+      {joinable ? <GoldCard testID="calendar-when-card">{when}</GoldCard> : when}
 
       {s.client_recap_md ? (
-        <QuietSection title={`Recap from ${coachName}`}>
-          <Body testID="calendar-recap">{s.client_recap_md}</Body>
-        </QuietSection>
+        <>
+          <PartHead text={`Recap from ${coachName}`} />
+          <GoldCard><PageText testID="calendar-recap">{s.client_recap_md}</PageText></GoldCard>
+        </>
       ) : null}
 
-      <QuietSection title="This session" style={styles.lastSection}>
-        {msg ? <Note text={msg} testID="calendar-session-msg" /> : null}
-        {live && !changeable ? (
-          <Note
+      <PartHead text="This session" />
+      {msg ? <NoteBox><SmallLine icon="information-circle-outline" text={msg} testID="calendar-session-msg" /></NoteBox> : null}
+      {live && !changeable ? (
+        <NoteBox>
+          <SmallLine
+            icon="lock-closed-outline"
             text={
-              new Date(s.start_at).getTime() <= now
+              start.getTime() <= now
                 ? 'This session has started, so it can no longer be changed here. Message your coach if you need help.'
                 : 'Changes are locked within 24 hours of the start. Message your coach if you need help changing this session.'
             }
           />
-        ) : null}
-        {live && s.status === 'scheduled' ? (
-          <QuietRow label="Add to calendar" onPress={() => void onAdd()} accessibilityHint="Saves a copy to your phone calendar" testID="calendar-add-phone" />
-        ) : null}
-        {changeable && movable ? (
-          <QuietRow
-            label="Reschedule"
-            onPress={() =>
-              navigation.navigate('CalendarBook', {
-                coachId: s.coach_id,
-                sessionTypeId: s.session_type_id ?? undefined,
-                rescheduleSessionId: s.id,
-              })
-            }
-            testID="calendar-reschedule"
-          />
-        ) : null}
-        {s.status === 'expired' ? (
-          <QuietRow
-            label="Pick another time"
-            onPress={() =>
-              navigation.navigate('CalendarBook', { coachId: s.coach_id, sessionTypeId: s.session_type_id ?? undefined })
-            }
-            testID="calendar-expired-rebook"
-          />
-        ) : null}
-        <QuietRow label="Message your coach" onPress={openMessages} testID="calendar-session-message" />
-        {changeable ? (
-          <QuietRow
-            label={cancel.isPending ? 'Cancelling session' : 'Cancel session'}
-            onPress={cancel.isPending ? () => undefined : onCancel}
-            chevron={false}
-            testID="calendar-cancel"
-          />
-        ) : null}
-      </QuietSection>
-    </View>,
-    joinable && link ? (
-      <PrimaryButton
-        label={link.kind === 'phone' ? `Call ${link.display}` : 'Join'}
-        onPress={() => void openCallLink(link, coachName).then((m) => { if (m) setMsg(m); })}
-        accessibilityHint={link.kind === 'phone' ? 'Opens your phone app to call your coach' : 'Opens the video call'}
-        testID="calendar-join"
-      />
-    ) : undefined,
+        </NoteBox>
+      ) : null}
+      {live && s.status === 'scheduled' ? (
+        <ActionRow icon="calendar-outline" label="Add to calendar" onPress={() => void onAdd()} accessibilityHint="Saves a copy to your phone calendar" testID="calendar-add-phone" />
+      ) : null}
+      {changeable && movable ? (
+        <ActionRow
+          icon="sync-outline"
+          label="Reschedule"
+          onPress={() =>
+            navigation.navigate('CalendarBook', {
+              coachId: s.coach_id,
+              sessionTypeId: s.session_type_id ?? undefined,
+              rescheduleSessionId: s.id,
+            })
+          }
+          testID="calendar-reschedule"
+        />
+      ) : null}
+      {s.status === 'expired' ? (
+        <ActionRow
+          icon="time-outline"
+          label="Pick another time"
+          onPress={() =>
+            navigation.navigate('CalendarBook', { coachId: s.coach_id, sessionTypeId: s.session_type_id ?? undefined })
+          }
+          testID="calendar-expired-rebook"
+        />
+      ) : null}
+      <ActionRow icon="chatbox-outline" label="Message your coach" onPress={openMessages} testID="calendar-session-message" />
+      {changeable ? (
+        <ActionRow
+          icon="close-circle-outline"
+          label={cancel.isPending ? 'Cancelling session' : 'Cancel session'}
+          onPress={cancel.isPending ? () => undefined : onCancel}
+          chevron={false}
+          testID="calendar-cancel"
+        />
+      ) : null}
+    </CalendarPage>
   );
 }
-
-const styles = StyleSheet.create({
-  page: { paddingTop: spacing.lg },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  statusDot: { width: 8, height: 8, borderRadius: radius.chip, borderWidth: 1 },
-  firstSection: { marginTop: spacing.xl },
-  lastSection: { marginBottom: 0 },
-});

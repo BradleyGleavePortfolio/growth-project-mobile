@@ -8,7 +8,7 @@
  * These parts hold no words: every string comes from the screen, as on main.
  */
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect } from 'react-native-svg';
 import { colors, gold, layout, lightTokens, radius, spacing, typography } from '../../../theme/tokens';
 import type { SlotLabel } from '../../../api/mealTemplatesApi';
@@ -93,11 +93,15 @@ interface MastheadProps {
   foot?: 'paper' | 'short' | 'round';
   /** C_loading: still bones where the eyebrow and title will be (the block around them says main's Loading). */
   bones?: boolean;
+  /** BOOK-C-M: a mark above the title (C4 C_booked's gold ring); nothing on the other pages. */
+  above?: React.ReactNode;
+  /** BOOK-C-M: the title's own Text props (regular weight, a cap on its growth); the C2 title without them. */
+  titleProps?: TextProps;
   children?: React.ReactNode;
 }
 
 /** Deep-forest masthead: letterspaced eyebrow, serif title, then the screen's summary. */
-export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, children }: MastheadProps) {
+export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, above, titleProps, children }: MastheadProps) {
   const inNavigator = React.useContext(NavigatorContext) != null;
   return (
     <View style={[s.mast, { backgroundColor: ground }, foot === 'short' && s.mastShort, foot === 'round' && s.mastRound]} testID={testID}>
@@ -111,8 +115,9 @@ export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mas
         </View>
       ) : (
         <>
+          {above}
           {eyebrow ? <Text style={s.eyebrow}>{eyebrow}</Text> : null}
-          <Text style={s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>
+          <Text {...titleProps} style={titleProps?.style ? [s.title, titleProps.style] : s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>
           {children}
         </>
       )}

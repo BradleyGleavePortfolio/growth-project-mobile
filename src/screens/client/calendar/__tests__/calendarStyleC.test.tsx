@@ -64,7 +64,7 @@ beforeEach(() => {
 async function show(Page: React.ComponentType<never>, params: object | undefined) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   clients.push(qc);
-  const Any = Page as unknown as React.ComponentType<object>;
+  const Any = Page as unknown as React.ComponentType<Record<string, unknown>>;
   return render(
     <QueryClientProvider client={qc}>
       <NavigationContext.Provider value={options as never}>

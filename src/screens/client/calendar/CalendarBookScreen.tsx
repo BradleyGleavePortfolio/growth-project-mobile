@@ -22,13 +22,14 @@
  * (booking_window_days on the open-slots reply); an older backend that does
  * not send it keeps the first 14 days only.
  *
- * Quiet booking: day overlines, 44-point text slots, forest selection and
- * one time-labelled action. Paging, refresh, messages, device-calendar copies
- * and session-detail routes remain available. Missing links are facts, not promises.
+ * The look is C4 Style C (BOOK-C-M; planning/MOCKUP3/C4/style-c, C_book,
+ * C_confirm, C_booked): the forest masthead, the session type on a gold-edged
+ * card, the days with their time buttons, the chosen time on a pinned sheet and
+ * the full booked page. Paging, refresh, messages, device-calendar copies and
+ * session-detail routes remain available. Missing links are facts, not promises.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View, Pressable } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   resolveClientTimezone,
@@ -52,10 +53,16 @@ import { addSessionToPhoneCalendar, phoneCalendarResultMessage } from '../../../
 import { bookingOutcomeUncertain, calendarErrorMessage, shouldRefreshSlots } from '../../../calendar/schedulingErrors';
 import { emitTutorialSignal } from '../../../tutorial/tutorialEvents';
 import type { CalendarStackParamList } from '../../../navigation/calendarRoutes';
-import { useTheme } from '../../../theme/ThemeProvider';
-import { radius, spacing, typography } from '../../../theme/tokens';
+import { spacing } from '../../../theme/tokens';
+import { PrimaryButton } from '../../../ui';
+import { StyleCLoadingLines } from '../../../ui/layout/StyleCPage';
 import { useOpenMessages } from './CalendarHomeScreen';
-import { Body, Note, PrimaryButton, SecondaryButton, Title, calendarStyles, coachWords } from './calendarUi';
+import { coachWords } from './calendarUi';
+import {
+  BookedCard, CalendarPage, ConfirmSheet, DayAndTime, DayLine, FailedNote, GoldCard, MastNote, NoteBox, PageText, QuietEmpty, SideAction, SmallLine, TypeCard,
+  useTimeLook,
+} from './calendarStyleC';
+import { WEEK_COPY } from './calendarWeekCopy';
 import { atStart } from '../../../utils/userName';
 
 type Props = NativeStackScreenProps<CalendarStackParamList, 'CalendarBook'>;
@@ -140,7 +147,7 @@ export function pickWelcomeType<T extends { id: string; name: string; is_welcome
 }
 
 export default function CalendarBookScreen({ route, navigation }: Props) {
-  const { semanticColors: sc } = useTheme();
+  const timeLook = useTimeLook();
   const params: CalendarStackParamList['CalendarBook'] = route.params ?? {};
   const openMessages = useOpenMessages();
   const clientTz = resolveClientTimezone();
@@ -261,10 +268,10 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const pageButtons = (
     <>
       {paging.hasLater ? (
-        <SecondaryButton label="Show later times" onPress={() => goToPage(page + 1)} disabled={busy} testID="calendar-later-times" />
+        <SideAction label="Show later times" onPress={() => goToPage(page + 1)} disabled={busy} testID="calendar-later-times" />
       ) : null}
       {paging.hasEarlier ? (
-        <SecondaryButton label="Show earlier times" onPress={() => goToPage(page - 1)} disabled={busy} testID="calendar-earlier-times" />
+        <SideAction label="Show earlier times" onPress={() => goToPage(page - 1)} disabled={busy} testID="calendar-earlier-times" />
       ) : null}
     </>
   );
@@ -274,122 +281,194 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     setPhoneMsg(phoneCalendarResultMessage(r));
   };
 
-  const screen = (children: React.ReactNode) => (
-    <SafeAreaView style={[calendarStyles.screen, { backgroundColor: sc.bgPrimary }]} edges={['bottom']}>
-      <ScrollView contentContainerStyle={calendarStyles.content} testID="calendar-book">
-        {children}
-      </ScrollView>
-    </SafeAreaView>
-  );
+  // C_book's title; a move and the welcome call keep saying what they are.
+  const heading = bookingWelcome ? `Book your welcome call with ${coachName}` : params.rescheduleSessionId ? 'Reschedule' : WEEK_COPY['C4-S-09'];
+  const coachClockAt = (iso: string) => coachTimeLabel(iso, slotsQ.data?.timezone ?? coach?.timezone, clientTz);
 
   if (done) {
-    return screen(
-      <View testID="calendar-book-done">
-        <Title>{done.status === 'requested' ? 'Requested' : params.rescheduleSessionId ? 'Moved' : 'Booked'}</Title>
-        <Body>{bookedMessage(done, coachName, !!params.rescheduleSessionId)}</Body>
-        <Note text={`${formatWhen(done.start_at, clientTz)}. ${formatRange(done.start_at, done.end_at, clientTz)}.`} />
-        {done.status === 'scheduled' ? <SecondaryButton label="Add to phone calendar" onPress={() => void addToPhone(done)} testID="calendar-add-phone" /> : null}
-        {phoneMsg ? <Note text={phoneMsg} testID="calendar-phone-msg" /> : null}
-        <PrimaryButton
-          label="Done"
-          onPress={() => navigation.navigate('CalendarSession', { sessionId: done.id })}
-          testID="calendar-book-finish"
-        />
-      </View>,
+    const coachClock = coachClockAt(done.start_at);
+    return (
+      <CalendarPage
+        testID="calendar-book"
+        title={done.status === 'requested' ? 'Requested' : params.rescheduleSessionId ? 'Moved' : 'Booked'}
+        ring={done.status === 'requested' ? 'time-outline' : 'checkmark'}
+        footer={(
+          <>
+            {done.status === 'scheduled' ? <SideAction label="Add to phone calendar" icon="calendar-outline" onPress={() => void addToPhone(done)} testID="calendar-add-phone" /> : null}
+            <PrimaryButton
+              label="Done"
+              onPress={() => navigation.navigate('CalendarSession', { sessionId: done.id })}
+              testID="calendar-book-finish"
+            />
+          </>
+        )}
+      >
+        <View testID="calendar-book-done" style={styles.block}>
+          <BookedCard
+            time={formatRange(done.start_at, done.end_at, clientTz)}
+            title={done.title}
+            day={formatDayLabel(new Date(done.start_at), clientTz)}
+            coachClock={coachClock}
+            words={type?.description}
+          />
+          <PageText>{bookedMessage(done, coachName, !!params.rescheduleSessionId)}</PageText>
+          {phoneMsg ? <NoteBox><SmallLine text={phoneMsg} testID="calendar-phone-msg" /></NoteBox> : null}
+        </View>
+      </CalendarPage>
     );
   }
 
   if (welcomeDone && welcomeInfo) {
     const upcomingId = welcomeInfo.active_session_id;
     const startAt = welcomeInfo.active_session_start_at;
-    return screen(
-      <View testID="calendar-welcome-done">
-        <Title>{`Welcome call with ${coachName}`}</Title>
-        <Body>
-          {upcomingId && startAt
-            ? welcomeInfo.active_session_status === 'requested'
-              ? `You asked for ${formatWhen(startAt, clientTz)}. Waiting for ${coachName} to confirm.`
-              : `It is booked for ${formatWhen(startAt, clientTz)}.`
-            : `You have had your welcome call with ${coachName}. Book other sessions from Calendar.`}
-        </Body>
-        {upcomingId ? (
-          <PrimaryButton
-            label="Open the session"
-            onPress={() => navigation.navigate('CalendarSession', { sessionId: upcomingId })}
-            testID="calendar-welcome-open"
-          />
-        ) : null}
-        <SecondaryButton label="See Calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-welcome-home" />
-      </View>,
+    return (
+      <CalendarPage
+        testID="calendar-book"
+        title={`Welcome call with ${coachName}`}
+        footer={(
+          <>
+            {upcomingId ? (
+              <PrimaryButton
+                label="Open the session"
+                onPress={() => navigation.navigate('CalendarSession', { sessionId: upcomingId })}
+                testID="calendar-welcome-open"
+              />
+            ) : null}
+            <SideAction label="See Calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-welcome-home" />
+          </>
+        )}
+      >
+        <View testID="calendar-welcome-done">
+          <GoldCard>
+            <PageText>
+              {upcomingId && startAt
+                ? welcomeInfo.active_session_status === 'requested'
+                  ? `You asked for ${formatWhen(startAt, clientTz)}. Waiting for ${coachName} to confirm.`
+                  : `It is booked for ${formatWhen(startAt, clientTz)}.`
+                : `You have had your welcome call with ${coachName}. Book other sessions from Calendar.`}
+            </PageText>
+          </GoldCard>
+        </View>
+      </CalendarPage>
     );
   }
 
   const loading = coaches.isLoading || types.isLoading || (!!params.rescheduleSessionId && moving.isLoading) || (!!type && slotsQ.isLoading);
-  if (loading) return screen(<Note text="Loading open times." />);
+  if (loading) {
+    return (
+      <CalendarPage testID="calendar-book" title={heading} bones={!!params.welcome}>
+        <StyleCLoadingLines rows={4} />
+        <SmallLine text="Loading open times." />
+      </CalendarPage>
+    );
+  }
 
   const offline = coaches.isError || types.isError || slotsQ.isError || moving.isError;
   if (offline) {
-    return screen(
-      <View testID="calendar-book-offline">
-        <Body>{calendarErrorMessage(coaches.error ?? types.error ?? slotsQ.error ?? moving.error, 'load open times')}</Body>
-        <SecondaryButton label="Refresh open times" onPress={() => {
-          void coaches.refetch();
-          void types.refetch();
-          if (type) void slotsQ.refetch();
-          if (params.rescheduleSessionId) void moving.refetch();
-        }} />
-        <SecondaryButton label="Message your coach" onPress={openMessages} />
-      </View>,
+    return (
+      <CalendarPage
+        testID="calendar-book"
+        title={heading}
+        footer={(
+          <>
+            <PrimaryButton label="Refresh open times" icon="refresh" onPress={() => {
+              void coaches.refetch();
+              void types.refetch();
+              if (type) void slotsQ.refetch();
+              if (params.rescheduleSessionId) void moving.refetch();
+            }} />
+            <SideAction kind="link" label="Message your coach" onPress={openMessages} />
+          </>
+        )}
+      >
+        <FailedNote
+          message={calendarErrorMessage(coaches.error ?? types.error ?? slotsQ.error ?? moving.error, 'load open times')}
+          testID="calendar-book-offline"
+        />
+      </CalendarPage>
     );
   }
 
   const noTimes = !type || days.length === 0;
   if (noTimes) {
-    return screen(
-      <View testID="calendar-book-fallback">
-        <Title>{(params.welcome && !type) || bookingWelcome ? `Welcome call with ${coachName}` : type?.name ?? 'Book a time'}</Title>
-        <Body muted>
-          {!type
-            ? params.welcome
-              ? `${atStart(coachName)} has not opened welcome calls yet. You can see other times in Calendar, or ask in your conversation.`
-              : 'This appointment type is no longer offered.'
-            : page > 0
-              ? `There are no open times from ${paging.rangeLabel}. ${atStart(coachName)} can suggest one in your conversation.`
-              : `There are no open times in the next ${firstPageSpan(windowDays)}. ${paging.hasLater ? 'Show later times to look further ahead, or ask' : 'Ask'} ${coachName} to suggest one in your conversation.`}
-        </Body>
-        {type ? pageButtons : null}
-        {!type && params.welcome ? (types.data ?? []).filter((t) => !t.archived_at).map((t) => (
-          <SecondaryButton key={t.id} label={`${t.name}, ${t.duration_minutes} minutes`} onPress={() => { setSelectedTypeId(t.id); setPicked(null); }} />
-        )) : null}
-        {type ? <SecondaryButton label="Refresh open times" onPress={() => void slotsQ.refetch()} /> : null}
-        <SecondaryButton label="Message your coach" onPress={openMessages} testID="calendar-fallback-message" />
-        <SecondaryButton label="See Calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-fallback-home" />
-      </View>,
+    return (
+      <CalendarPage
+        testID="calendar-book"
+        title={(params.welcome && !type) || bookingWelcome ? `Welcome call with ${coachName}` : type ? heading : 'Book a time'}
+      >
+        <View testID="calendar-book-fallback" style={styles.block}>
+          {type ? <TypeCard title={type.name} words={type.description} chosen /> : null}
+          <QuietEmpty
+            icon="calendar-outline"
+            text={!type
+              ? params.welcome
+                ? `${atStart(coachName)} has not opened welcome calls yet. You can see other times in Calendar, or ask in your conversation.`
+                : 'This appointment type is no longer offered.'
+              : page > 0
+                ? `There are no open times from ${paging.rangeLabel}. ${atStart(coachName)} can suggest one in your conversation.`
+                : `There are no open times in the next ${firstPageSpan(windowDays)}. ${paging.hasLater ? 'Show later times to look further ahead, or ask' : 'Ask'} ${coachName} to suggest one in your conversation.`}
+          />
+          {type ? pageButtons : null}
+          {!type && params.welcome ? (types.data ?? []).filter((t) => !t.archived_at).map((t) => (
+            <TypeCard key={t.id} title={`${t.name}, ${t.duration_minutes} minutes`} words={t.description} onPress={() => { setSelectedTypeId(t.id); setPicked(null); }} />
+          )) : null}
+          {type ? <SideAction label="Refresh open times" onPress={() => void slotsQ.refetch()} /> : null}
+          <PrimaryButton label="Message your coach" icon="chatbox-outline" onPress={openMessages} testID="calendar-fallback-message" />
+          <SideAction kind="link" label="See Calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-fallback-home" />
+        </View>
+      </CalendarPage>
     );
   }
 
-  return screen(
-    <View>
-      <Title>{bookingWelcome ? `Book your welcome call with ${coachName}` : type.name}</Title>
-      <Note
-        text={`${type.duration_minutes} minutes. ${type.auto_approve ? 'Confirmed right away.' : `${atStart(coachName)} confirms each request.`} Times are in your time zone.`}
-      />
-      {paging.hasLater || paging.hasEarlier ? (
-        <Note text={`Showing open times from ${paging.rangeLabel}.`} testID="calendar-times-range" />
+  const moveWarning = params.rescheduleSessionId ? moveNeedsApprovalWarning(moving.data, type.auto_approve, coachName) : null;
+  const pickedCoachClock = picked ? coachClockAt(picked.start_at) : null;
+  return (
+    <CalendarPage
+      testID="calendar-book"
+      title={heading}
+      under={paging.hasLater || paging.hasEarlier ? (
+        <MastNote text={`Showing open times from ${paging.rangeLabel}.`} testID="calendar-times-range" />
       ) : null}
-      {(() => {
-        const warning = params.rescheduleSessionId ? moveNeedsApprovalWarning(moving.data, type.auto_approve, coachName) : null;
-        return warning ? <Note text={warning} testID="calendar-move-approval-warning" /> : null;
-      })()}
+      footer={picked || error || verifyBooking ? (
+        <ConfirmSheet testID={picked ? 'calendar-confirm' : undefined}>
+          {picked ? (
+            <View style={styles.block}>
+              <View>
+                <DayAndTime day={formatDayLabel(new Date(picked.start_at), clientTz)} time={formatRange(picked.start_at, picked.end_at, clientTz)} />
+                {pickedCoachClock ? <SmallLine text={pickedCoachClock} /> : null}
+              </View>
+              <PrimaryButton
+                label={`${params.rescheduleSessionId ? 'Move to' : type.auto_approve ? 'Book' : 'Request'} ${formatTime(new Date(picked.start_at), clientTz)}`}
+                onPress={submit}
+                loading={busy}
+                disabled={verifyBooking}
+                testID="calendar-submit"
+              />
+            </View>
+          ) : null}
+          {error ? <SmallLine icon="information-circle-outline" text={error} testID="calendar-book-error" /> : null}
+          {verifyBooking ? (
+            <SideAction kind="link" label="Check Calendar before booking again" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-verify-booking" />
+          ) : null}
+        </ConfirmSheet>
+      ) : undefined}
+    >
+      <TypeCard
+        title={type.name}
+        note={`${type.duration_minutes} minutes. ${type.auto_approve ? 'Confirmed right away.' : `${atStart(coachName)} confirms each request.`} Times are in your time zone.`}
+        words={type.description}
+        chosen
+        testID="calendar-type-card"
+      />
+      {moveWarning ? <NoteBox><SmallLine icon="information-circle-outline" text={moveWarning} testID="calendar-move-approval-warning" /></NoteBox> : null}
       {days.map((d) => (
-        <View key={d.key} style={styles.day}>
-          <Text style={[styles.dayLabel, { color: sc.textMuted }]} accessibilityRole="header">
-            {d.label}
-          </Text>
+        <View key={d.key}>
+          <DayLine label={d.label} />
           <View style={styles.slotWrap}>
             {d.slots.map((s) => {
               const sel = picked?.start_at === s.start_at;
-              const coachClock = coachTimeLabel(s.start_at, slotsQ.data?.timezone ?? coach?.timezone, clientTz);
+              const look = timeLook(sel);
+              const coachClock = coachClockAt(s.start_at);
               const clock = formatTime(new Date(s.start_at), clientTz);
               const repeatedClock = d.slots.some((other) => other.start_at !== s.start_at && formatTime(new Date(other.start_at), clientTz) === clock);
               return (
@@ -403,13 +482,10 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
                   accessibilityRole="button"
                   accessibilityState={{ selected: sel }}
                   accessibilityLabel={`${d.label}, ${formatTime(new Date(s.start_at), clientTz)} ${zoneAbbrev(new Date(s.start_at), clientTz)}${coachClock ? `, ${coachClock}` : ''}`}
-                  style={[
-                    styles.slot,
-                    { borderColor: sel ? sc.accent : sc.border, backgroundColor: sel ? sc.accent : sc.bgPrimary },
-                  ]}
+                  style={look.box}
                   testID={`calendar-slot-${s.start_at}`}
                 >
-                  <Text style={[styles.slotText, { color: sel ? sc.textOnAccent : sc.textPrimary }]}>
+                  <Text style={look.text}>
                     {repeatedClock ? `${clock} ${zoneAbbrev(new Date(s.start_at), clientTz)}` : clock}
                   </Text>
                 </Pressable>
@@ -418,45 +494,16 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
           </View>
         </View>
       ))}
-      {picked ? (
-        <View style={[styles.confirm, { borderColor: sc.border }]} testID="calendar-confirm">
-          <Body>{`${formatWhen(picked.start_at, clientTz)}. ${formatRange(picked.start_at, picked.end_at, clientTz)}.`}</Body>
-          {(() => {
-            const c = coachTimeLabel(picked.start_at, slotsQ.data?.timezone ?? coach?.timezone, clientTz);
-            return c ? <Note text={c} /> : null;
-          })()}
-          <PrimaryButton
-            label={`${params.rescheduleSessionId ? 'Move to' : type.auto_approve ? 'Book' : 'Request'} ${formatTime(new Date(picked.start_at), clientTz)}`}
-            onPress={submit}
-            busy={busy}
-            disabled={verifyBooking}
-            testID="calendar-submit"
-          />
-        </View>
-      ) : null}
-      {error ? <Note text={error} testID="calendar-book-error" /> : null}
-      {verifyBooking ? (
-        <SecondaryButton label="Check Calendar before booking again" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-verify-booking" />
-      ) : null}
-      {pageButtons}
-      <SecondaryButton label="Refresh open times" onPress={() => { setPicked(null); void slotsQ.refetch(); }} disabled={busy} />
-    </View>,
+      <View style={[styles.block, styles.after]}>
+        {pageButtons}
+        <SideAction kind="link" label="Refresh open times" onPress={() => { setPicked(null); void slotsQ.refetch(); }} disabled={busy} />
+      </View>
+    </CalendarPage>
   );
 }
 
 const styles = StyleSheet.create({
-  day: { marginTop: spacing.xl },
-  dayLabel: { ...typography.eyebrow, fontSize: 13, lineHeight: 20, marginBottom: spacing.sm },
+  block: { gap: spacing.md },
+  after: { marginTop: spacing.xl },
   slotWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  slot: {
-    minHeight: 44,
-    minWidth: 88,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  slotText: { ...typography.body, fontVariant: ['tabular-nums'] },
-  confirm: { marginTop: spacing.xl, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.lg },
 });
