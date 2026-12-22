@@ -142,7 +142,7 @@ serves them, its flag, and the verdict. Lane S-REACH (agent 113), 2026-10-02.
 | `Settings` | Client | More tab | MoreScreen, ProfileScreen | `GET /log/daily` live (401)<br>`GET /nutrition/water` live (401)<br>`GET /profile` live (401)<br>`GET /workouts` live (401)<br>+7 more, none missing |  | Works, reachable |
 | `Widgets` | Client | More tab | MoreScreen, ProfileScreen | `POST /fasting/start` on backend main |  | Works, reachable |
 | `Report` | Client | More tab | MoreScreen, ProfileScreen, ProgressScreen | `GET /log/daily` live (401)<br>`GET /weight/history` live (401) |  | Works, reachable |
-| `Learn` | Client | More tab | MoreScreen, ProfileScreen | `GET /lessons` live (401)<br>`POST /lessons/:p/complete` on backend main |  | Works, reachable |
+| `Learn` | Client | More tab | MoreScreen, YouScreen | `GET /lessons` live (401)<br>`POST /lessons/:p/complete` on backend main | `learnHub` | With the flag off there is no route and no row (LEARN-OFF-M) |
 | `TrustCenter` | Client | More tab | SettingsScreen | `GET /v1/me/data-export/status` live (401)<br>`POST /v1/me/data-export/request` on backend main |  | Works, reachable |
 | `DeleteAccount` | Client | More tab | RomanAiConsentScreen, SettingsScreen | `GET /log/daily` live (401)<br>`GET /me/delete-account/status` live (401)<br>`GET /nutrition/water` live (401)<br>`GET /profile` live (401)<br>+11 more, none missing |  | Works, reachable |
 | `RomanAiConsent` | Client | More tab | SettingsScreen | `GET /me/ai-consent` live (401)<br>`DELETE /me/ai-consent/roman` on backend main<br>`POST /me/ai-consent/roman` on backend main |  | Works, reachable |
