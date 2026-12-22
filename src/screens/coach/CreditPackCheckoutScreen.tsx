@@ -183,8 +183,12 @@ export default function CreditPackCheckoutScreen({
   const external = creditPackCheckoutMode() === 'external';
   const concierge = featureFlags.coachAiCredits;
   // Buy sits under the custom amount: once the number pad is up, scroll it
-  // into view (iOS insets come from automaticallyAdjustKeyboardInsets).
+  // into view (iOS insets come from automaticallyAdjustKeyboardInsets), and again once Android has shortened the page
+  // for it, which comes after that event.
   const selectScroll = useRef<ScrollView>(null);
+  const buyIntoView = () => {
+    if (concierge && Keyboard.isVisible()) selectScroll.current?.scrollToEnd({ animated: true });
+  };
   useEffect(() => {
     if (!concierge) return undefined;
     const sub = Keyboard.addListener('keyboardDidShow', () => selectScroll.current?.scrollToEnd({ animated: true }));
@@ -450,6 +454,7 @@ export default function CreditPackCheckoutScreen({
           contentContainerStyle={[styles.selectionBody, concierge && styles.conciergeBody]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
+          onLayout={buyIntoView}
           testID="credit-pack-select"
         >
           <Text style={[styles.heading, concierge && styles.conciergeHeading]}>Pick a pack</Text>

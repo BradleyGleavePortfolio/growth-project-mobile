@@ -1,7 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import * as fs from 'fs';
 import * as path from 'path';
 import { lightTokens, colors, typography } from '../../theme/tokens';
@@ -64,6 +64,36 @@ it('keeps six labelled outline tabs and their original stack destinations', asyn
   }
   const inactive = view.getByText('Home');
   expect(StyleSheet.flatten(inactive.props.style)).toMatchObject({ ...typography.tabLabel, color: lightTokens.textMuted });
+});
+
+// KEYBOARD-FOLLOWUP-M fix round 1 (LS-1106 B1). On an iPhone the bar stays where it is, behind the keyboard: a bar that
+// steps aside makes the page grow after React Native has worked out its room for the keyboard (keyboardTabBar.test.tsx).
+it.each([
+  ['ios', 'keyboardWillShow', 'keyboardWillHide', false],
+  ['android', 'keyboardDidShow', 'keyboardDidHide', true],
+] as const)('with the keyboard up on %s the bar keeps its place on an iPhone and steps aside on Android', async (os, show, hide, aside) => {
+  const real = Platform.OS;
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+  try {
+    const view = await render(<NavigationContainer><ClientNavigator /></NavigationContainer>);
+    type Node = { props: { style?: unknown }; parent: Node | null };
+    const steppedAside = () => {
+      for (let n = view.getByLabelText('Profile and more') as unknown as Node | null; n; n = n.parent) {
+        if ((StyleSheet.flatten(n.props.style as never) as { position?: string } | undefined)?.position === 'absolute') return true;
+      }
+      return false;
+    };
+    const keyboard = (name: string, screenY: number, height: number) => act(async () => {
+      DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY, width: 390, height }, duration: 0, easing: 'keyboard' });
+    });
+    expect(steppedAside()).toBe(false);
+    await keyboard(show, 508, 336);
+    expect(steppedAside()).toBe(aside);
+    await keyboard(hide, 844, 0);
+    await view.unmount();
+  } finally {
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => real });
+  }
 });
 
 it('fits "Community" inside one of six tabs on a 360 pt wide phone (B26)', () => {
