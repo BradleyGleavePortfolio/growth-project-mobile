@@ -198,14 +198,21 @@ export function draftModel(stored: unknown): DraftModel {
   return { view, days, pending: draftPatch(view, days, raw) };
 }
 
+/**
+ * The id of a typed name. The apostrophe leaves the word, so "Farmer's Walk" is "farmers-walk", which the server and the
+ * app read as the list's exercise (exerciseById). Not in slugifyExerciseName: that is also the server library's own word
+ * for a name ("child-s-pose"), and a lookup must send it as the library has it.
+ */
+const typedExerciseId = (name: string): string => slugifyExerciseName(name.replace(/['\u2018\u2019]/g, ''));
+
 function sendRow(row: ServerRow, ex: AiWorkoutExercise): ServerRow {
   const out: ServerRow = { ...row, unit: unitOf(row) };
   out.sets = whole(ex.sets, MAX_SETS) ?? row.sets;
   const reps = typeof ex.reps === 'number' ? ex.reps : parseInt(String(ex.reps ?? ''), 10);
   out.reps_or_duration_seconds = whole(reps, MAX_INT) ?? row.reps_or_duration_seconds;
   const name = (ex.name ?? '').trim();
-  const id = slugifyExerciseName(name);
-  if (id && id !== slugifyExerciseName(rowName(row))) {
+  const id = typedExerciseId(name);
+  if (id && id !== typedExerciseId(rowName(row))) {
     out.exercise_external_id = id;
     out.name = name;
     out.weight_lbs = null;
