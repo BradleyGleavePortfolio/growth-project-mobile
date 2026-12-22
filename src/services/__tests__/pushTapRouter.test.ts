@@ -26,6 +26,7 @@ import {
   decodePushParams,
   flushPendingPushTap,
   MAX_SEEN_IDS,
+  onMessageTap,
   onPlanRenewalTap,
   pushSessionFor,
   routeInAppNotification,
@@ -90,6 +91,52 @@ describe('pushTapRouter', () => {
       setPushSession(STUDENT_A);
       routePushTap('Messages', { threadId: 't1' }, 'n1');
       expect(nav.navigate).toHaveBeenCalledWith('Home', { screen: 'Messages', params: { threadId: 't1' } });
+    });
+
+    describe("a tap on a new message is told to the client's open chat", () => {
+      const told = jest.fn();
+      let off: () => void = () => undefined;
+      const client = () => { attachPushNavigator(makeNav(CLIENT_TABS)); setPushSession(STUDENT_A); };
+      beforeEach(() => { told.mockReset(); });
+      afterEach(() => off());
+
+      it('by its screen, by its link and from the notification list, each once, after the page is opened', () => {
+        client();
+        off = onMessageTap(told);
+        routePushTap('Messages', undefined, 'm1');
+        expect(told).toHaveBeenCalledTimes(1);
+        routePushTap('NotificationCenter', undefined, 'm2', 'tgp://messages');
+        expect(told).toHaveBeenCalledTimes(2);
+        routeInAppNotification('Messages');
+        expect(told).toHaveBeenCalledTimes(3);
+      });
+
+      it('no other tap is told, nor one of a coach', () => {
+        client();
+        off = onMessageTap(told);
+        ['Habits', 'NotificationCenter', 'MoreIndex', 'WorkoutMain', 'Log'].forEach((screen, i) => routePushTap(screen, undefined, `o${i}`));
+        routePushTap('NotificationCenter', undefined, 'o9', 'tgp://home');
+        attachPushNavigator(makeNav(COACH_TABS));
+        setPushSession(COACH_A);
+        routePushTap('Messages', { clientId: 'c1' }, 'c1');
+        routePushTap('NotificationCenter', undefined, 'c2', 'tgp://messages');
+        expect(told).not.toHaveBeenCalled();
+      });
+
+      it('with no chat in front it waits for the next one, once; a sign-out drops it', () => {
+        client();
+        routePushTap('Messages', undefined, 'm1');
+        off = onMessageTap(told);
+        expect(told).toHaveBeenCalledTimes(1);
+        off();
+        off = onMessageTap(told);
+        expect(told).toHaveBeenCalledTimes(1);
+        off();
+        routePushTap('Messages', undefined, 'm2');
+        setPushSession({ kind: 'signedOut' });
+        off = onMessageTap(told);
+        expect(told).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('Timeline -> More tab', () => {
