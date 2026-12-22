@@ -12,7 +12,7 @@
  */
 import React from 'react';
 import { AppState } from 'react-native';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
 jest.mock('../theme/ThemeProvider', () => {
   const realTokens = jest.requireActual('../theme/tokens').default;
@@ -106,10 +106,13 @@ const INTENT = {
 
 type Held = { answer: (rows: unknown[]) => void; fail: () => void };
 let purchases: unknown[] = [];
+/** The coach's packages, and the one behind the share link, as the server lists them now. */
+let onSale: unknown[] = [];
+let onLink: unknown = null;
 let holding = false;
 let held: Held[] = [];
 /** '' = all reads work; 'purchases' = only that read fails; 'all' = no network. */
-let down: '' | 'purchases' | 'all' = '';
+let down: '' | 'purchases' | 'packages' | 'all' = '';
 const noNetwork = () => new Error('Network Error');
 const refuse = (code: string) => {
   throw Object.assign(new Error('Request failed with status code 409'), {
@@ -126,6 +129,8 @@ beforeEach(() => {
   mockFocusAgain = null;
   mockLeave = null;
   purchases = [];
+  onSale = [RAW_PACKAGE];
+  onLink = PUBLIC_PACKAGE;
   holding = false;
   held = [];
   down = '';
@@ -140,10 +145,10 @@ beforeEach(() => {
   ];
   mockPresent.mockResolvedValue({ error: { code: 'Canceled' } });
   mockGet.mockImplementation(async (url: string) => {
-    if (down === 'all') throw noNetwork();
+    if (down === 'all' || (down === 'packages' && /packages/.test(url))) throw noNetwork();
     if (url === '/v1/clients/me/coach') return { data: { name: 'Coach Lee' } };
-    if (url === '/v1/clients/me/coach/packages') return { data: { packages: [RAW_PACKAGE] } };
-    if (url.startsWith('/v1/packages/public/join/')) return { data: PUBLIC_PACKAGE };
+    if (url === '/v1/clients/me/coach/packages') return { data: { packages: onSale } };
+    if (url.startsWith('/v1/packages/public/join/')) return { data: onLink };
     if (url === '/v1/checkout/subscriptions') return { data: { plans: [] } };
     if (url === '/v1/checkout/purchases') {
       if (down === 'purchases') throw noNetwork();
@@ -207,6 +212,16 @@ const purchaseReads = () => mockGet.mock.calls.filter(([url]) => url === '/v1/ch
 const settle = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); });
 const toFront = async () => {
   await act(async () => { [...toFrontHandlers].forEach((h) => h('active')); });
+  await settle();
+};
+/** Everything on its way now, taken out of the list so a later read stands alone. */
+const onTheirWay = () => { const now = held; held = []; return now; };
+const answer = async (reads: Held[], rows: unknown[]) => {
+  await act(async () => reads.forEach((h) => h.answer(rows)));
+  await settle();
+};
+const fail = async (reads: Held[]) => {
+  await act(async () => reads.forEach((h) => h.fail()));
   await settle();
 };
 const notice = (ui: UI) => ui.queryByText(PACKAGE_PAYMENT_COPY.checkoutClosed);
@@ -454,9 +469,330 @@ describe.each(SURFACES)('on $name', ({ open, buy, retry }) => {
     await settle();
     expect(ui.queryByLabelText('Current plan')).toBeNull();
   });
+
+  // PLANS-REREAD-2-M: a tap on Buy always does something a person understands.
+  const cardStep = () => mockPost.mockImplementation(async () => ({ data: INTENT }));
+
+  it('f1 a front read hangs and a newer one answers well: a tap opens one card sheet, and Buy never sticks', async () => {
+    const ui = await ready();
+    cardStep();
+    holding = true;
+    await toFront();
+    const hung = onTheirWay();
+    clock += 10_000;
+    await toFront();
+    await answer(onTheirWay(), []);
+    await fireEvent.press(buy(ui));
+    await settle();
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+    await fail(hung);
+    isOn(ui);
+    expect(retry(ui)).toBeNull();
+  });
+
+  it('f2 the read a tap waits for fails, then an older one answers well: the line to try again stays', async () => {
+    const ui = await ready();
+    holding = true;
+    await toFront();
+    const older = onTheirWay();
+    clock += 10_000;
+    await toFront();
+    await fireEvent.press(buy(ui));
+    await fail(onTheirWay());
+    expect(retry(ui)).toBeTruthy();
+    await answer(older, []);
+    isOff(ui);
+    expect(retry(ui)).toBeTruthy();
+    expect(intents()).toHaveLength(0);
+    holding = false;
+    await fireEvent.press(retry(ui)!);
+    await waitFor(() => isOn(ui));
+  });
+
+  it('f3 paid elsewhere, the front read failed, the network is back: the tap reads first and buys nothing', async () => {
+    const ui = await ready();
+    purchases = [BOUGHT];
+    down = 'all';
+    await toFront();
+    down = '';
+    await fireEvent.press(buy(ui));
+    await waitFor(() => isCurrentPlan(ui));
+    await settle();
+    expect(intents()).toHaveLength(0);
+    expect(mockPresent).not.toHaveBeenCalled();
+  });
+
+  it('f4 the front read failed and nothing is bought: one tap reads, then opens the card sheet', async () => {
+    const ui = await ready();
+    cardStep();
+    down = 'all';
+    await toFront();
+    down = '';
+    const before = purchaseReads();
+    await fireEvent.press(buy(ui));
+    await settle();
+    expect(purchaseReads()).toBeGreaterThan(before);
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+  });
+
+  it('f5 a tap that waited goes on by itself, once: nothing bought, the same price, the page in front', async () => {
+    const ui = await ready();
+    cardStep();
+    holding = true;
+    await toFront();
+    await fireEvent.press(buy(ui));
+    await settle();
+    expect(intents()).toHaveLength(0);
+    holding = false;
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(1);
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+    isOn(ui);
+  });
+
+  it('f6 a tap that waited, and the price moved: no card sheet, and the page shows the new price', async () => {
+    const ui = await ready();
+    cardStep();
+    holding = true;
+    onSale = [{ ...RAW_PACKAGE, amount_cents: 34900 }];
+    onLink = { ...PUBLIC_PACKAGE, priceCents: 34900 };
+    await toFront();
+    await fireEvent.press(buy(ui));
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(0);
+    expect(ui.getAllByText(/349/).length).toBeGreaterThan(0);
+    isOn(ui);
+  });
+
+  it('f7 a tap that waited, and the app went to the back: no card sheet', async () => {
+    const ui = await ready();
+    cardStep();
+    holding = true;
+    await toFront();
+    await fireEvent.press(buy(ui));
+    await act(async () => { [...toFrontHandlers].forEach((h) => h('background')); });
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(0);
+    isOn(ui);
+  });
+
+  it('f8 a newer read is on its way when the first answer comes: the tap waits for that one too', async () => {
+    const ui = await ready();
+    holding = true;
+    await toFront();
+    await fireEvent.press(buy(ui));
+    const first = onTheirWay();
+    clock += 10_000;
+    await toFront();
+    await answer(first, []);
+    isOff(ui);
+    expect(intents()).toHaveLength(0);
+    await answer(onTheirWay(), [BOUGHT]);
+    isCurrentPlan(ui);
+    expect(intents()).toHaveLength(0);
+  });
+
+  it('f9 the purchases were read but the price was not: the tap stops, with the line to try again', async () => {
+    const ui = await ready();
+    cardStep();
+    holding = true;
+    down = 'packages';
+    await toFront();
+    await fireEvent.press(buy(ui));
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(0);
+    isOff(ui);
+    expect(retry(ui)).toBeTruthy();
+  });
+
+  it('g4 sign-out while a tap waits: it never goes on for the next person', async () => {
+    const ui = await ready();
+    cardStep();
+    holding = true;
+    await toFront();
+    await fireEvent.press(buy(ui));
+    holding = false;
+    await act(async () => { authEvents.emit('logout'); });
+    await act(async () => { authEvents.emit('login'); });
+    await answer(onTheirWay(), []);
+    clock += 10_000;
+    await toFront();
+    expect(intents()).toHaveLength(0);
+  });
+
+  it('g1 sign-out while Buy is held after a failed read: Buy is on for the next person, with no line', async () => {
+    const ui = await ready();
+    down = 'purchases';
+    await closed(ui);
+    await waitFor(() => expect(retry(ui)).toBeTruthy());
+    down = '';
+    await act(async () => { authEvents.emit('logout'); });
+    await act(async () => { authEvents.emit('login'); });
+    await settle();
+    expect(retry(ui)).toBeNull();
+    if (!ui.queryByTestId('buy-plan-pkg-once') && ui.queryByTestId('plan-offer-pkg-once-open'))
+      await fireEvent.press(ui.getByTestId('plan-offer-pkg-once-open'));
+    await waitFor(() => isOn(ui));
+  });
+
+  it('g2 the phone clock is set back an hour: the next return to the front still reads', async () => {
+    await ready();
+    await toFront();
+    const before = purchaseReads();
+    clock -= 3_600_000;
+    await toFront();
+    expect(purchaseReads()).toBeGreaterThan(before);
+  });
+
+  it('g3 a renewal that is past due, without access, is still "Current plan"', async () => {
+    const ui = await ready();
+    purchases = [{ ...BOUGHT, status: 'past_due', entitlement_active: false }];
+    await toFront();
+    isCurrentPlan(ui);
+  });
+});
+
+const OTHER = { ...RAW_PACKAGE, id: 'pkg-other', name: 'Eight-week program', amount_cents: 19900 };
+describe.each([['the list', false], ['the plan page', true]] as const)('Plans, two packages, %s', (_name, v2) => {
+  const buyOf = (ui: UI, id: string) => ui.getByTestId(`buy-plan-${id}`);
+  const lineAt = (ui: UI) => ui.queryByTestId('plans-reread-retry');
+  const openPlan = async (ui: UI, id: string) => {
+    if (v2) await fireEvent.press(await ui.findByTestId(`plan-offer-${id}-open`));
+  };
+  /** Back from the plan page to the list. */
+  const back = (ui: UI) => act(async () => { if (v2) ui.getByTestId('client-plan-modal').props.onRequestClose(); });
+  async function plans(): Promise<UI> {
+    mockBillingV2 = v2;
+    onSale = [RAW_PACKAGE, OTHER];
+    const ui = await render(<ClientPackagesScreen />);
+    await openPlan(ui, 'pkg-once');
+    await waitFor(() => expect(buyOf(ui, 'pkg-once').props.accessibilityState).toMatchObject({ disabled: false }));
+    await settle();
+    return ui;
+  }
+  /** The order of what is drawn: the line to try again against the packages' own marks. */
+  const drawn = (ui: UI) => {
+    const flat = JSON.stringify(ui.toJSON(), (key, value) => (key === 'refreshControl' ? undefined : value));
+    return { line: flat.indexOf('"plans-reread-retry"'), once: flat.indexOf(v2 ? '"plan-offer-pkg-once"' : '"buy-plan-pkg-once"'),
+      other: flat.indexOf(v2 ? '"plan-offer-pkg-other"' : '"buy-plan-pkg-other"') };
+  };
+
+  it('h1 the card sheet of A was closed, then a tap on B waits and its read fails: the busy look and the line are at B', async () => {
+    const ui = await plans();
+    mockPost.mockImplementation(async () => ({ data: INTENT }));
+    await fireEvent.press(buyOf(ui, 'pkg-once'));
+    await settle();
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+    await back(ui);
+    await openPlan(ui, 'pkg-other');
+    holding = true;
+    await toFront();
+    await fireEvent.press(buyOf(ui, 'pkg-other'));
+    expect(buyOf(ui, 'pkg-other').props.accessibilityState).toMatchObject({ busy: true });
+    await fail(onTheirWay());
+    expect(lineAt(ui)).toBeTruthy();
+    if (v2) {
+      expect(within(ui.getByTestId('client-plan-page')).getByTestId('plans-reread-retry')).toBeTruthy();
+    } else {
+      expect(drawn(ui).line).toBeGreaterThan(drawn(ui).once);
+      expect(drawn(ui).line).toBeLessThan(drawn(ui).other);
+    }
+  });
+
+  it('h2 A left the list and the purchases did not read: the line stands above the list', async () => {
+    const ui = await plans();
+    onSale = [OTHER];
+    down = 'purchases';
+    await fireEvent.press(buyOf(ui, 'pkg-once'));
+    await settle();
+    expect(ui.queryByText('Twelve-week program')).toBeNull();
+    expect(lineAt(ui)).toBeTruthy();
+    expect(drawn(ui).line).toBeLessThan(drawn(ui).other);
+    down = '';
+    await fireEvent.press(lineAt(ui)!);
+    await openPlan(ui, 'pkg-other');
+    await waitFor(() => expect(buyOf(ui, 'pkg-other').props.accessibilityState).toMatchObject({ disabled: false }));
+  });
+
+  it('h3 back on the tab, a tap waits for the read of the page: paid elsewhere, nothing is sold', async () => {
+    const ui = await plans();
+    holding = true;
+    await act(async () => { mockLeave?.(); mockFocusAgain?.(); });
+    await fireEvent.press(buyOf(ui, 'pkg-once'));
+    await settle();
+    expect(intents()).toHaveLength(0);
+    await answer(onTheirWay(), [BOUGHT]);
+    expect(buyOf(ui, 'pkg-once').props.accessibilityLabel).toBe('Current plan');
+    expect(intents()).toHaveLength(0);
+  });
+
+  it('h7 the front read hangs, a newer read of the page answers well, then a tap: one card sheet, and Buy never sticks', async () => {
+    const ui = await plans();
+    mockPost.mockImplementation(async () => ({ data: INTENT }));
+    holding = true;
+    await toFront();
+    const hung = onTheirWay();
+    await act(async () => { mockLeave?.(); mockFocusAgain?.(); });
+    await answer(onTheirWay(), []);
+    await fireEvent.press(buyOf(ui, 'pkg-once'));
+    await fail(hung);
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+    expect(buyOf(ui, 'pkg-once').props.accessibilityState).toMatchObject({ disabled: false, busy: false });
+  });
+
+  it('h4 another page came on top while the tap waited: no card sheet', async () => {
+    const ui = await plans();
+    holding = true;
+    await toFront();
+    await fireEvent.press(buyOf(ui, 'pkg-once'));
+    await act(async () => { mockLeave?.(); });
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(0);
+  });
+
+  it('h5 after this phone paid, Continue, and the read fails: Buy is off with the line, until a good read', async () => {
+    const ui = await plans();
+    mockPost.mockImplementation(async () => ({ data: INTENT }));
+    mockPresent.mockImplementation(async () => { purchases = [BOUGHT]; return {}; });
+    await fireEvent.press(buyOf(ui, 'pkg-once'));
+    await ui.findByTestId('payment-continue');
+    down = 'purchases';
+    await fireEvent.press(ui.getByTestId('payment-continue'));
+    await settle();
+    expect(lineAt(ui)).toBeTruthy();
+    await openPlan(ui, 'pkg-once');
+    expect(buyOf(ui, 'pkg-once').props.accessibilityState).toMatchObject({ disabled: true });
+    down = '';
+    await fireEvent.press(lineAt(ui)!);
+    await waitFor(() => expect(buyOf(ui, 'pkg-once').props.accessibilityLabel).toBe('Current plan'));
+  });
+
+  it('h6 the page opens and neither purchases read works: Buy stays on, the line shows, and a tap reads first', async () => {
+    down = 'purchases';
+    purchases = [BOUGHT];
+    const ui = await plans();
+    expect(lineAt(ui)).toBeTruthy();
+    down = '';
+    await fireEvent.press(buyOf(ui, 'pkg-once'));
+    await waitFor(() => expect(buyOf(ui, 'pkg-once').props.accessibilityLabel).toBe('Current plan'));
+    expect(lineAt(ui)).toBeNull();
+    expect(intents()).toHaveLength(0);
+  });
 });
 
 describe('only on Plans', () => {
+  it('i1 the plan page was closed while the tap waited: no card sheet opens over the list', async () => {
+    const ui = await SURFACES[1].open();
+    await settle();
+    mockPost.mockImplementation(async () => ({ data: INTENT }));
+    holding = true;
+    await toFront();
+    await fireEvent.press(SURFACES[1].buy(ui));
+    await act(async () => { ui.getByTestId('client-plan-modal').props.onRequestClose(); });
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(0);
+  });
+
   it('d1 pull to refresh or focus that fails keeps the list and "Current plan"; Buy never comes back by a failure', async () => {
     purchases = [BOUGHT];
     const ui = await render(<ClientPackagesScreen />);
@@ -503,7 +839,64 @@ describe('only on Plans', () => {
   });
 });
 
+describe('only on the package sheet', () => {
+  it('j1 while Buy is held no other plan can be picked', async () => {
+    onSale = [RAW_PACKAGE, OTHER];
+    const sheet = SURFACES[3];
+    const ui = await sheet.open();
+    holding = true;
+    await fireEvent.press(sheet.buy(ui));
+    await waitFor(() => expect(notice(ui)).toBeTruthy());
+    expect(ui.getByTestId('package-card-pkg-other').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(ui.getByTestId('package-card-pkg-other'));
+    expect(ui.getByTestId('package-card-pkg-once').props.accessibilityState).toMatchObject({ selected: true });
+    expect(notice(ui)).toBeTruthy();
+  });
+
+  it('j2 the sheet was skipped while the tap waited: no card sheet', async () => {
+    const at = (visible: boolean) => <PackageSelectionSheet visible={visible} onDismiss={jest.fn()} onPaymentSuccess={jest.fn()} />;
+    const ui = await render(at(true));
+    await fireEvent.press(await ui.findByTestId('package-card-pkg-once'));
+    mockPost.mockImplementation(async () => ({ data: INTENT }));
+    holding = true;
+    await toFront();
+    await fireEvent.press(ui.getByTestId('select-plan-btn'));
+    await ui.rerender(at(false));
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(0);
+  });
+});
+
 describe('only on the share link page', () => {
+  const page = (navigation: object) => render(
+    <PackageCheckoutScreen navigation={{ navigate: jest.fn(), goBack: jest.fn(), ...navigation } as never}
+      route={{ params: { shareToken: 'abc-123_DEF' } } as never} />,
+  );
+
+  it('k1 another page came on top while the tap waited: no card sheet', async () => {
+    let front = true;
+    const ui = await page({ isFocused: () => front });
+    await waitFor(() => expect(SURFACES[2].buy(ui)).toBeTruthy());
+    mockPost.mockImplementation(async () => ({ data: INTENT }));
+    holding = true;
+    await toFront();
+    await fireEvent.press(SURFACES[2].buy(ui));
+    front = false;
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(0);
+  });
+
+  it('k2 after this phone paid, Continue, and back to this page: it was read again, so nothing is sold twice', async () => {
+    const ui = await page({});
+    await waitFor(() => expect(SURFACES[2].buy(ui)).toBeTruthy());
+    mockPost.mockImplementation(async () => ({ data: INTENT }));
+    mockPresent.mockImplementation(async () => { purchases = [BOUGHT]; return {}; });
+    await fireEvent.press(SURFACES[2].buy(ui));
+    await fireEvent.press(await ui.findByTestId('payment-continue'));
+    await settle();
+    expect(SURFACES[2].buy(ui).props.accessibilityLabel).toBe('Current plan');
+  });
+
   it('e1 the coach took the link away meanwhile: the page says so, as it does today', async () => {
     const share = SURFACES[2];
     const ui = await share.open();
