@@ -137,6 +137,8 @@ export function useMyWorkoutAssignment(assignmentId: string | undefined) {
         .then((r) => r.data),
     enabled: !!assignmentId,
     staleTime: FIVE_MIN_MS,
+    // CLIENT-FRESH-READ-M: the kept workout shows at once and is read again on every opening: the coach can have changed it.
+    refetchOnMount: 'always',
   });
 }
 

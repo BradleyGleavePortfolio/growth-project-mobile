@@ -1,24 +1,77 @@
 /**
- * What Train opens the logger with for a coach's workout: its plan rows with their names, as TrainDay's Start
- * workout builds it. MISSED-DAY-CARD-M: the missed-day card's "Log it for {day}" opens the same workout the same way.
+ * The one way a client starts a coach's workout: Train's Start, the workout's page and the missed-day card's "Log it for
+ * {day}" all open the logger with the plan rows and their names built here.
+ * CLIENT-FRESH-READ-M: a tap while a read of the workout is on its first try waits for the answer, two seconds at most, so
+ * the newest exercises start; then it goes on with what is on the phone. It holds on to the workout that was tapped.
  */
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { useExerciseNames } from '../../../hooks/useExerciseNames';
 import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
 import { buildActiveWorkoutExercises } from '../../../utils/workout/buildActiveWorkout';
 import type { StartParams, TrainWorkout } from './TrainToday';
 
-export function useWorkoutStart(workout: TrainWorkout | null) {
+const READ_WAIT_MS = 2000;
+
+/** A read on its first try. One that failed once already (no connection too) is worth no wait. */
+export const firstTry = (read: { fetchStatus?: string; failureCount?: number }) => read.fetchStatus === 'fetching' && !read.failureCount;
+
+type Start = {
+  /** The newest rows: a workout that is not in them is gone. */
+  rows: ReadonlyArray<TrainWorkout>;
+  /** A first try of the read of those rows runs. */
+  reading?: boolean;
+  /** The workout is under way on this phone: its button never waits for a read. */
+  resume?: boolean;
+  open: (params: StartParams & { logDay?: string }) => void;
+};
+
+export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading = false, resume = false, open }: Start) {
+  const [held, setHeld] = useState<{ workout: TrainWorkout; logDay?: string; late: boolean } | null>(null);
+  const newest = held && (rows.find((r) => r.id === held.workout.id) ?? null);
+  /** The workout to draw: the one that was tapped, until it opens. */
+  const workout = held ? newest ?? held.workout : featured;
   const plan = useMemo(() => (workout ? assignmentPrescription(workout) : null), [workout]);
   const ids = useMemo(() => (plan?.exercises ?? []).map((e) => e.exercise_external_id), [plan]);
-  // Start waits for the names: the session copies them at Start (as WorkoutAssignmentDetail does).
+  // Start waits for the names: the session copies them at Start.
   const { names, loading } = useExerciseNames(ids);
-  /** The logger's params, or null while the names load or with no workout. */
-  const params = (): StartParams | null => {
-    if (!workout || !plan || loading) return null;
+
+  const openNow = (logDay?: string) => {
+    if (!workout || !plan) return;
     const exercises = buildActiveWorkoutExercises({ exercises: plan.exercises })
       .map((e) => ({ ...e, exerciseName: names[e.exerciseId] || e.exerciseName }));
-    return { routineId: workout.workout_plan?.id ?? workout.workout_plan_id, routineName: plan.name, exercises: JSON.stringify(exercises), assignmentId: workout.id };
+    open({
+      routineId: workout.workout_plan?.id ?? workout.workout_plan_id,
+      routineName: plan.name,
+      exercises: JSON.stringify(exercises),
+      assignmentId: workout.id,
+      ...(logDay ? { logDay } : null),
+    });
   };
-  return { plan, names, loading, params };
+  /** One tap: true when it is taken, so the button can answer the finger at once. */
+  const start = (logDay?: string): boolean => {
+    if (!workout || loading || held) return false;
+    if (reading && !resume) setHeld({ workout, logDay, late: false });
+    else openNow(logDay);
+    return true;
+  };
+
+  const waiting = held !== null;
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setTimeout(() => setHeld((h) => h && { ...h, late: true }), READ_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  const ready = held !== null && !loading && (held.late || !reading || resume);
+  useEffect(() => {
+    if (!ready) return;
+    setHeld(null);
+    // Done or gone by now: nothing opens, and the page draws what is true.
+    if (newest && !newest.completed_at) openNow(held?.logDay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the wait is over, with what is on the phone then
+  }, [ready]);
+  // Leaving the page ends the wait: nothing opens over another one.
+  useFocusEffect(useCallback(() => () => setHeld(null), []));
+
+  return { workout, plan, names, loading, waiting, start };
 }

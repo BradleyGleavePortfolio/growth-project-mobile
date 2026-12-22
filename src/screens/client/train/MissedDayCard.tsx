@@ -24,7 +24,7 @@ import { isConnectionFailure } from '../../../ui/states/QuietStates';
 import { missedDayThisWeek, moveDayFor } from '../../../utils/workout/missedDay';
 import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
 import { drawnPlanName } from '../../../utils/workout/planDisplayName';
-import type { TrainWorkout } from './TrainToday';
+import type { StartParams, TrainWorkout } from './TrainToday';
 import { useWorkoutStart } from './useWorkoutStart';
 
 /** C1 wording IDs (index.md section 10), status "new": they wait for the owner (PR "Wording needed"). */
@@ -52,7 +52,7 @@ const withSaves = (rows: ReadonlyArray<TrainWorkout>, kept: ReadonlyArray<Kept>)
   return !k ? r : k.to ? { ...r, scheduled_for: k.to } : { ...r, skipped_at: k.at };
 });
 
-export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkout>; today: string }) {
+export function MissedDayCard({ rows, today, reading }: { rows: ReadonlyArray<TrainWorkout>; today: string; reading?: boolean }) {
   const sc = useTheme().semanticColors;
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
   // The app always mounts a QueryClientProvider; screen tests that draw Train without one still draw the card (as
@@ -73,8 +73,9 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
     });
   }, [rows, kept]);
   const week = withSaves(rows, kept);
-  const missed = missedDayThisWeek(week, today);
-  const { plan, loading, params } = useWorkoutStart(missed);
+  const { workout: missed, plan, loading, waiting, start } = useWorkoutStart(missedDayThisWeek(week, today), {
+    rows: week, reading, open: (params: StartParams & { logDay?: string }) => navigation.navigate('ActiveWorkout', params),
+  });
   if (!missed || !plan) return null;
   const day = assignmentDay(missed);
   const moveTo = moveDayFor(week, today);
@@ -105,10 +106,7 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
     void queryClient?.invalidateQueries({ queryKey: ['assignments'] });
   };
   const log = () => {
-    const start = params();
-    if (!start || busyRef.current) return;
-    void HapticService.mediumImpact();
-    navigation.navigate('ActiveWorkout', { ...start, logDay: day });
+    if (!busyRef.current && start(day)) void HapticService.mediumImpact();
   };
 
   return (
@@ -125,10 +123,10 @@ export function MissedDayCard({ rows, today }: { rows: ReadonlyArray<TrainWorkou
       <Text style={[typography.body, { color: sc.textPrimary }]}>{c.body}</Text>
       <View style={s.actions}>
         {moveTo ? (
-          <Action label={c.move(weekday(moveTo))} onPress={() => void write({ scheduled_for: moveTo })} disabled={busy} testID="missed-move" />
+          <Action label={c.move(weekday(moveTo))} onPress={() => void write({ scheduled_for: moveTo })} disabled={busy || waiting} testID="missed-move" />
         ) : null}
-        <Action label={c.log(weekday(day))} onPress={log} disabled={busy || loading} testID="missed-log" />
-        <Action label={c.leave} quiet onPress={() => void write({ skip: true })} disabled={busy} testID="missed-leave" />
+        <Action label={c.log(weekday(day))} onPress={log} disabled={busy || loading || waiting} testID="missed-log" />
+        <Action label={c.leave} quiet onPress={() => void write({ skip: true })} disabled={busy || waiting} testID="missed-leave" />
       </View>
       {problem?.id === missed.id ? (
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typography.bodySmall, s.problem, { color: sc.textPrimary }]} testID="missed-problem">

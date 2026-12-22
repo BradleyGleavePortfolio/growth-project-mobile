@@ -174,14 +174,14 @@ export function TrainMasthead({ rows, today, state, children }: {
  * The tab's header alone with the flag off; on the masthead with it on (so no status-bar change when off), and under it,
  * once the week is read, the missed-day card (MISSED-DAY-CARD-M).
  */
-export function TrainHead({ on, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
-  on: boolean; rows: ReadonlyArray<TrainWorkout>;
+export function TrainHead({ on, reading, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
+  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean;
 }) {
   if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} /></>;
   return (
     <>
       <TrainMasthead {...rest}>{children}</TrainMasthead>
-      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} /> : null}
+      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} /> : null}
     </>
   );
 }
@@ -192,11 +192,15 @@ export function TrainHead({ on, children, ...rest }: Omit<React.ComponentProps<t
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */
-export function TrainDay({ workout: featured, hasAny, state, coachless, coachId, userId, onStart, onRetry, today }: {
-  workout: TrainWorkout | null; hasAny: boolean; state: TrainState; coachless: boolean;
+export function TrainDay({ workout: featured, rows, reading, hasAny, state, coachless, coachId, userId, onStart, onRetry, today }: {
+  workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
 }) {
-  const workout = featured && isMissedThisWeek(featured, today) ? null : featured;
+  const [resume, setResume] = useState(false);
+  const { workout, plan, names, loading: namesLoading, waiting, start } = useWorkoutStart(
+    featured && isMissedThisWeek(featured, today) ? null : featured,
+    { rows: rows ?? (featured ? [featured] : []), reading, resume, open: onStart },
+  );
   const sc = useTheme().semanticColors;
   const ink = { color: sc.textPrimary };
   const muted = { color: sc.textMuted };
@@ -206,9 +210,7 @@ export function TrainDay({ workout: featured, hasAny, state, coachless, coachId,
   // kept from a former coach shows unsigned, never under the current coach's name).
   const coachName = coachless ? null : trainCoachName(coaches, coachId);
   const author = coachless || !workout ? null : firstName(coaches?.find((x) => x.coach_id === workout.assigned_by_coach_id)?.name);
-  const { plan, names, loading: namesLoading, params } = useWorkoutStart(workout);
   const nameOf = (id: string) => names[id] || prettifyExerciseName(id) || 'Exercise';
-  const [resume, setResume] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
     setRetrying(true);
@@ -273,19 +275,14 @@ export function TrainDay({ workout: featured, hasAny, state, coachless, coachId,
     ? c.today
     : dayStart(dayOf(workout))?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) ?? '';
   const minutes = plan.durationMinutes ? ` · ${c.minutes(plan.durationMinutes)}` : '';
-  const start = () => {
-    const p = params();
-    if (!p) return;
-    void HapticService.mediumImpact();
-    onStart(p);
-  };
   return (
     <View style={s.body} testID="train-day">
       <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{when}</Text>
       <Text accessibilityRole="header" style={[typography.h1, ink]}>{drawnPlanName(plan.name, 'train')}</Text>
       <View style={s.startWrap}>
         <PrimaryButton
-          label={namesLoading ? c.names : resume ? c.resume : c.start} onPress={start} loading={namesLoading} haptic={false}
+          label={namesLoading ? c.names : resume ? c.resume : c.start} onPress={() => { if (start()) void HapticService.mediumImpact(); }}
+          loading={namesLoading || waiting} haptic={false}
           accessibilityHint={`Opens ${drawnPlanName(plan.name, 'train')} as a live workout`} testID="train-start"
         />
       </View>
