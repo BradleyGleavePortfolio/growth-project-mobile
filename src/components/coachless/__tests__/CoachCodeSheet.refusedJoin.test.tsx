@@ -3,7 +3,8 @@
  * new clients, not that code entry is paused; the switch-off 404 still says paused.
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { DeviceEventEmitter, ScrollView } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -76,4 +77,21 @@ it.each<[string, Record<string, unknown> | undefined]>([
 ])('a join answered with the switch off (%s) still says code entry is paused', async (_name, data) => {
   redeemAnswer = { status: 404, data };
   expect(await joinAndReadLine()).toBe(PAUSED);
+});
+
+it('KEYBOARD-FOLLOWUP-M: Android shortens the sheet after it says the keyboard is up: Join and Cancel scroll into view again, and only then', async () => {
+  const keyboard = (name: string, screenY: number) => act(async () => { DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY, width: 360, height: 248 } }); });
+  const shortened = () => fireEvent(screen.getByTestId('coach-code-sheet'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 300 } } });
+  const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockClear();
+  await render(<CoachCodeSheet visible onClose={jest.fn()} onAttached={jest.fn()} onChoosePlan={jest.fn()} onMessageCoach={jest.fn()} debounceMs={0} />);
+  await shortened();
+  expect(toEnd).not.toHaveBeenCalled();
+  await keyboard('keyboardDidShow', 504);
+  toEnd.mockClear();
+  await shortened();
+  expect(toEnd).toHaveBeenCalledTimes(1);
+  await keyboard('keyboardDidHide', 728);
+  toEnd.mockClear();
+  await shortened();
+  expect(toEnd).not.toHaveBeenCalled();
 });

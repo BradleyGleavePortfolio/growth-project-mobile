@@ -81,6 +81,8 @@ type Check =
   | { state: 'refused'; failure: CoachlessFailure };
 
 const norm = (s: string) => s.trim().toUpperCase();
+/** Left over the code box when the keyboard is up: the clock (24 on Android) and a little air. */
+const ABOVE_BOX = 32;
 
 export function featuredPlanLine(result: RedeemResult): string | null {
   const pkg = result.next.featured_package;
@@ -115,12 +117,17 @@ export default function CoachCodeSheet({
   useEffect(() => {
     if (visible) setCode(initialCode ?? '');
   }, [visible, initialCode]);
-  // With the keyboard up at large text, Cancel sat under it (LO-845 N3): scroll to the end when the keyboard
-  // opens and when the check line or coach card grows the sheet, so Join and Cancel stay in view above it.
+  // With the keyboard up at large text, Cancel sat under it (LO-845 N3): scroll towards the end when the keyboard
+  // opens, once Android has shortened the sheet for it (after that event), and when the check line or coach card
+  // grows the sheet, so Join and Cancel come into view above it. Never past the box in use: where all of it does not
+  // fit, the sheet stops with the box just under the clock and Join is a scroll away (LS-1106 C1, LO-1106 C1).
   const scrollRef = useRef<ScrollView>(null);
   const keyboardUp = useRef(false);
+  const boxTop = useRef<number | null>(null); // the code box, from the top of the sheet; null on the welcome, which has none
   const toEnd = useCallback(() => {
-    if (keyboardUp.current) scrollRef.current?.scrollToEnd({ animated: true });
+    if (!keyboardUp.current) return;
+    if (boxTop.current === null) scrollRef.current?.scrollToEnd({ animated: true });
+    else scrollRef.current?.scrollTo({ y: Math.max(0, boxTop.current - ABOVE_BOX), animated: true }); // the phone stops at the end
   }, []);
   useEffect(() => {
     if (!visible) return undefined;
@@ -197,6 +204,7 @@ export default function CoachCodeSheet({
         if (!paidFirst) onAttached(result);
         return;
       }
+      boxTop.current = null;
       setWelcome(result);
       onAttached(result);
     } catch (err) {
@@ -224,6 +232,7 @@ export default function CoachCodeSheet({
       <AndroidKeyboardSpace style={{ backgroundColor: sc.bgPrimary }}><ScrollView
         ref={scrollRef}
         onContentSizeChange={toEnd}
+        onLayout={toEnd}
         style={{ flex: 1, backgroundColor: sc.bgPrimary }}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -254,6 +263,7 @@ export default function CoachCodeSheet({
             <TextInput
               value={code}
               onChangeText={(t) => setCode(t.toUpperCase())}
+              onLayout={(e) => { boxTop.current = e.nativeEvent.layout.y; }}
               autoCapitalize="characters"
               autoCorrect={false}
               autoComplete="off"
