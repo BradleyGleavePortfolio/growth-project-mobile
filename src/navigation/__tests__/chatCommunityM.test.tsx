@@ -7,8 +7,8 @@
  * coachTabsV2, coachCommunity, communityHomeV2 and communitySpaceChat on, server messaging_core_v2 on.
  *
  * t1 a tap on the tab lands on CommunityStack > CoachCommunityHome, the spaces home (testID coach-home).
- * t2 the tab keeps its name, its chat bubble and its place, and stays selected on the spaces home; a second tap while
- *    Community is open changes nothing (the page open there stays, no jump to the Messages list).
+ * t2 the tab keeps its name, its chat bubble and its place, and stays selected on the spaces home; a second tap there
+ *    changes nothing, and from a page opened in Community it goes back to the spaces home (never the Messages list).
  * t3 with coachCommunity off there is no Community: the tab opens the Messages list as today, with no Community
  *    button; with both spaces switches off the tab never opens the older Community page.
  * t4 each switch off in turn: coachTabsV2, coachCommunity, or both spaces switches, and the tab is main's (the
@@ -19,15 +19,22 @@
  *    from a client's file, the calls CommandCenterScreen.tsx:101 and ClientDetailScreen.tsx:248 make.
  * t6 (t4 at 64213a0b) the Messages list itself is unchanged, on both lists: its title, then Community, Reports and
  *    Broadcasts, in that order, and its Community button still opens the spaces home.
+ * t7 (fix round 1; owner #ALM-E146: "the chats button at the bottom of the app needs to open the main page of the slack
+ *    system - NOT any other chat pages") whatever page was left open in Community, a tap lands on the spaces home: from
+ *    another tab, on the page itself, and after a push covered a full-screen space chat (no bar there).
+ * t8 a page that holds its Back is asked first (New space steps back with its entries kept), and an unsent broadcast
+ *    stays open under its own tab and still asks before it closes.
+ * t9 Broadcasts has a door on the Clients tab, on both client lists, exactly while the tab opens Community.
  *
  * Real: CoachNavigator, CoachCommunityNavigator, the coach's MessagesScreen with both lists and its three header
  * entries, the push router and coachInbox. Stand-ins: HTTP, realtime, the signed-in coach, the server switches, the
  * theme, icons, the terms gate, the drafts card, and every other screen (labels, as coachTabsV2.test.tsx does; Overview
  * and the client's file are probes that make their screen's openInboxChat call). The spaces home is a leaf with the
- * real page's testID, checked against CoachSpacesHomeScreen.tsx in t1.
+ * real page's testID, checked against CoachSpacesHomeScreen.tsx in t1. New space and the broadcast composer are real,
+ * and so are both client lists in t9.
  */
 import React from 'react';
-import { Animated, Platform, Text, View } from 'react-native';
+import { Alert, Animated, Platform, Text, View } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
@@ -41,7 +48,11 @@ const mockFlags: Record<string, boolean> = {};
 jest.mock('../../config/featureFlags', () => ({ featureFlags: mockFlags }));
 jest.mock('../../hooks/useCoachRoleType', () => ({ useCoachTeamStatus: () => ({ role: 'head_coach', hasSubCoaches: false }) }));
 jest.mock('../../theme/ThemeProvider', () => ({
-  useTheme: () => ({ semanticColors: jest.requireActual('../../theme/tokens').lightTokens, colors: new Proxy({}, { get: () => '#000000' }) }),
+  useTheme: () => ({
+    semanticColors: jest.requireActual('../../theme/tokens').lightTokens,
+    colors: new Proxy({}, { get: () => '#000000' }),
+    tokens: jest.requireActual('../../theme/tokens'), // the client list's loading cards
+  }),
   LightTheme: ({ children }: { children: React.ReactNode }) => children,
   ThemeColors: {},
 }));
@@ -63,11 +74,13 @@ jest.mock('../../services/api', () => ({
 jest.mock('../../services/realtime', () => ({ subscribeToMessages: () => () => undefined, onRealtimeAuthRefresh: () => () => undefined }));
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c0ac4000-0000-4000-8000-0000000000c1', role: 'coach' }) }));
 // The server switch messaging_core_v2 picks the list: on, CoachInboxV2; off, the older list. Both draw the header.
-const mockServer = { v2: true };
+// `broadcasts` is the server's answer the Broadcasts button waits for (FEATURE_COACH_BROADCASTS).
+const mockServer = { v2: true, broadcasts: true };
 jest.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { messaging_core_v2: mockServer.v2 }, isLoading: false }) }));
 // The header's other two entries are real; their reads answer so both draw (none waiting, broadcasts on).
 jest.mock('../../hooks/useCoachCommunity', () => ({ ...jest.requireActual('../../hooks/useCoachCommunity'), useCoachFlagged: () => ({ data: [] }) }));
-jest.mock('../../api/broadcastsApi', () => ({ ...jest.requireActual('../../api/broadcastsApi'), broadcastsAvailable: async () => true }));
+jest.mock('../../api/broadcastsApi', () => ({ ...jest.requireActual('../../api/broadcastsApi'), broadcastsAvailable: async () => mockServer.broadcasts }));
+jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../screens/coach/inboxStyleB', () => ({
   ...jest.requireActual('../../screens/coach/inboxStyleB'),
   RomanDraftsHero: () => null, // the drafts card has its own tests (draftsCountM.test.tsx)
@@ -99,8 +112,17 @@ const leaves = (file: string, keep: string[] = []) => {
     jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: () => <Text>{label}</Text> }));
   }
 };
-leaves('CoachNavigator.tsx', ['../screens/coach/MessagesScreen']);
-leaves('CoachCommunityNavigator.tsx');
+leaves('CoachNavigator.tsx', ['../screens/coach/MessagesScreen', '../screens/coach/broadcasts/BroadcastComposerScreen']);
+leaves('CoachCommunityNavigator.tsx', ['../screens/community/CoachNewSpaceScreen']);
+// The Clients tab's first page: a label, or in t9 the real one (which picks between its two lists by coachClientLookup).
+const mockClients = { real: false };
+jest.doMock('../../screens/coach/ClientsListScreen', () => ({
+  __esModule: true,
+  default: (props: object) => {
+    const Real = jest.requireActual('../../screens/coach/ClientsListScreen').default;
+    return mockClients.real ? <Real {...props} /> : <Text>ClientsListScreen</Text>;
+  },
+}));
 jest.doMock('../../screens/community/CoachSpacesHomeScreen', () => ({
   __esModule: true,
   default: () => <View testID="coach-home"><Text>CoachSpacesHomeScreen</Text></View>,
@@ -187,7 +209,8 @@ beforeEach(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
   for (const k of Object.keys(mockFlags)) delete mockFlags[k];
   Object.assign(mockFlags, { mwbPrograms: true, teamMode: true, coachBrief: true, coachBriefGate: false, romanChat: true }, BUILD);
-  mockServer.v2 = true;
+  Object.assign(mockServer, { v2: true, broadcasts: true });
+  mockClients.real = false;
   mockLists.inbox = [];
   mockLists.roster = [];
   __resetPushTapRouterForTests();
@@ -231,7 +254,7 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     expect(barTabs(view)).toHaveLength(6);
   });
 
-  it('t2: a second tap while Community is open changes nothing: the spaces home, or a page opened from it, stays', async () => {
+  it('t2: a second tap on the spaces home changes nothing; from a page opened there it goes back to the spaces home', async () => {
     const view = await mount();
     await tapChatTab(view);
     const opened = JSON.stringify(ref.getRootState());
@@ -241,7 +264,7 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     await act(async () => ref.navigate('CommunityStack', { screen: 'CoachCommunityInbox' }));
     await settle();
     await tapChatTab(view);
-    expect([focusedTab(), stackOf('CommunityStack')]).toEqual(['CommunityStack', ['CoachCommunityHome', 'CoachCommunityInbox']]);
+    expect([focusedTab(), stackOf('CommunityStack')]).toEqual(['CommunityStack', ['CoachCommunityHome']]);
     expect(chatTab(view)).toBeSelected();
     expect(stackOf('Messages')).toBeUndefined(); // the Messages list never opened
   });
@@ -372,5 +395,163 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
     await settle();
     expect([focusedTab(), top()]).toEqual(['CommunityStack', 'CoachCommunityHome']);
     expect(view.getByTestId('coach-home')).toBeTruthy();
+  });
+
+  // Fix round 1. SPACES_HOME alone: nothing is left open over it.
+  const SPACES_HOME = ['CommunityStack', ['CoachCommunityHome']];
+  const community = () => [focusedTab(), stackOf('CommunityStack')];
+  const tapTab = async (view: View_, name: string) => {
+    await fireEvent.press(view.getByRole('tab', { name }));
+    await settle();
+  };
+  /** A page opened over the spaces home, as a link or a row opens it. */
+  const openIn = async (tab: string, screen: string, params?: object) => {
+    await act(async () => ref.navigate(tab, { screen, params, initial: false }));
+    await settle();
+    expect([focusedTab(), top()]).toEqual([tab, screen]);
+  };
+
+  describe('t7: a tap always lands on the spaces home, whatever page was left open in Community', () => {
+    beforeEach(() => Object.assign(mockFlags, { communityDm: true, communityEvents: true, communitySearch: true }));
+    const PAGES: [string, object?][] = [
+      ['CommunityDmThread', { recipientId: DANA.id }], ['CoachCommunityDmList'], ['CoachCommunityInbox'], ['CoachCommunityModeration'],
+      ['CoachCommunityEvents'], ['CoachCommunitySearch'], ['CoachCommunityCohortDetail', { cohortId: DANA.id }],
+    ];
+
+    it.each(PAGES)('on %s: a tap on the selected tab', async (page, params) => {
+      const view = await mount();
+      await openIn('CommunityStack', page, params);
+      expect(chatTab(view)).toBeSelected();
+      await tapChatTab(view);
+      expect(community()).toEqual(SPACES_HOME);
+      expect(view.getByTestId('coach-home')).toBeTruthy();
+      expect(stackOf('Messages')).toBeUndefined(); // still never the Messages list
+    });
+
+    it.each(['Overview, tab, 1 of 6', 'Programs, tab, 2 of 6', 'Money, tab, 3 of 6', 'Calendar, tab, 4 of 6', 'Clients, tab, 6 of 6'])(
+      'a direct message left open two pages deep, then %s, then the chat tab', async (other) => {
+        const view = await mount();
+        await tapChatTab(view);
+        await act(async () => ref.navigate('CommunityStack', { screen: 'CoachCommunityDmList' }));
+        await act(async () => ref.navigate('CommunityStack', { screen: 'CommunityDmThread', params: { recipientId: DANA.id } }));
+        await settle();
+        expect(community()).toEqual(['CommunityStack', ['CoachCommunityHome', 'CoachCommunityDmList', 'CommunityDmThread']]);
+        await tapTab(view, other);
+        expect(focusedTab()).not.toBe('CommunityStack');
+        await tapChatTab(view);
+        expect(community()).toEqual(SPACES_HOME);
+        await tapChatTab(view); // and a second tap stays there
+        expect(community()).toEqual(SPACES_HOME);
+      },
+    );
+
+    it('a full-screen space chat left open (no bar), a client message push, then the chat tab: the spaces home with its bar', async () => {
+      mockLists.inbox = [thread(DANA)];
+      mockLists.roster = [rosterRow(DANA)];
+      const view = await mount();
+      const detach = attachPushNavigator(ref);
+      setPushSession({ kind: 'app', userId: COACH, role: 'coach' });
+      await openIn('CommunityStack', 'CommunitySpaceChat', { cohortId: DANA.id });
+      expect(view.queryAllByRole('tab', { name: /, tab, \d of 6$/ })).toHaveLength(0);
+      await act(async () => routePushTap('Messages', { clientId: DANA.id, clientName: DANA.name }, 'space-chat-left-open'));
+      await settle();
+      expect(where()).toEqual(DANAS_CHAT);
+      await tapChatTab(view);
+      detach();
+      expect(community()).toEqual(SPACES_HOME);
+      expect(barTabs(view)).toHaveLength(6);
+      expect(stackOf('Messages')).toEqual(['MessagesInbox', 'ClientMessages']); // the client's chat stays where it was
+    });
+
+    it('control: a tap on the selected Clients tab goes back to its first page, the rule the chat tab now follows', async () => {
+      const view = await mount();
+      await openIn('ClientsStack', 'ClientDetail', { clientId: DANA.id, clientName: DANA.name });
+      await tapTab(view, 'Clients, tab, 6 of 6');
+      expect([focusedTab(), stackOf('ClientsStack')]).toEqual(['ClientsStack', ['ClientsList']]);
+    });
+  });
+
+  describe("t8: nothing unsent is lost without the page's own rule", () => {
+    it.each([['on the page', null], ['from another tab', 'Clients, tab, 6 of 6']])('New space, %s: its hold on Back is asked first, the entries stay', async (_, other) => {
+      const view = await mount();
+      await openIn('CommunityStack', 'CoachCommunityNewSpace');
+      await fireEvent.changeText(view.getByTestId('new-space-name'), 'Early lifters');
+      await fireEvent.press(view.getByTestId('new-space-next'));
+      await settle();
+      expect(view.queryByTestId('new-space-name')).toBeNull(); // step 2, who can see it: the page holds its Back
+      if (other) await tapTab(view, other);
+      await tapChatTab(view);
+      expect(community()).toEqual(['CommunityStack', ['CoachCommunityHome', 'CoachCommunityNewSpace']]);
+      expect(view.getByTestId('new-space-name').props.value).toBe('Early lifters'); // back one step, as its own Back does
+      await tapChatTab(view); // step 1 holds nothing: its Close leaves too
+      expect(community()).toEqual(SPACES_HOME);
+    });
+
+    it.each(['ClientsStack', 'Messages'])('an unsent broadcast open in %s stays there, and still asks before it closes', async (tab) => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const view = await mount();
+      await openIn(tab, 'CoachBroadcastComposer');
+      await fireEvent.changeText(view.getByTestId('composer-body'), 'Gym closed Monday');
+      await tapChatTab(view);
+      expect(community()).toEqual(SPACES_HOME);
+      expect(alert).not.toHaveBeenCalled(); // it was left open, not closed
+      await act(async () => ref.navigate(tab));
+      await settle();
+      expect(top()).toBe('CoachBroadcastComposer');
+      expect(view.getByTestId('composer-body').props.value).toBe('Gym closed Monday');
+      await act(async () => ref.goBack());
+      expect(alert).toHaveBeenCalledWith('Discard this message?', expect.any(String), expect.any(Array));
+      expect(top()).toBe('CoachBroadcastComposer');
+      alert.mockRestore();
+    });
+  });
+
+  describe.each([['the store build client list', true], ['the older client list', false]])('t9: Broadcasts on the Clients tab, %s', (_, lookup) => {
+    const DOOR = 'messages-broadcasts-entry'; // BroadcastsEntry's own id, the same button as in the Messages list's header
+    const openClients = async (off: string[] = []) => {
+      mockClients.real = true;
+      mockFlags.coachClientLookup = lookup;
+      for (const k of off) mockFlags[k] = false;
+      const view = await mount();
+      await fireEvent.press(view.getByRole('tab', { name: /^Clients, tab, \d of 6$/ }));
+      await settle();
+      expect([focusedTab(), top()]).toEqual(['ClientsStack', 'ClientsList']);
+      expect(view.getByTestId(lookup ? 'lookup-invite' : 'clients-invite-pill')).toBeTruthy(); // the list's own header is up
+      return view;
+    };
+
+    it.each([['with one client', true], ['with no clients', false]])('%s: the same button opens Broadcasts, and Back returns to Clients', async (__, some) => {
+      mockLists.roster = some ? [rosterRow(DANA)] : [];
+      const view = await openClients();
+      const door = view.getByTestId(DOOR);
+      expect(door.props.accessibilityLabel).toBe('Open broadcasts');
+      expect(within(door).getByText('Broadcasts')).toBeTruthy();
+      expect(within(door).getByTestId('megaphone-outline')).toBeTruthy();
+      await fireEvent.press(door);
+      await settle();
+      expect([focusedTab(), stackOf('ClientsStack')]).toEqual(['ClientsStack', ['ClientsList', 'CoachBroadcasts']]);
+      await act(async () => ref.goBack());
+      await settle();
+      expect([focusedTab(), top()]).toEqual(['ClientsStack', 'ClientsList']);
+    });
+
+    it('is not there while the server has broadcasts off', async () => {
+      mockServer.broadcasts = false;
+      expect((await openClients()).queryByTestId(DOOR)).toBeNull();
+    });
+
+    it.each([[['coachTabsV2']], [['coachCommunity']], [['communityHomeV2', 'communitySpaceChat']]])(
+      "%j off (the tab opens the Messages list): the list's header stays its only place", async (off) => {
+        const view = await openClients(off);
+        expect(view.queryByTestId(DOOR)).toBeNull();
+        await tapAnyChatTab(view);
+        expect(focusedTab()).toBe('Messages');
+        expect(view.getByTestId(DOOR)).toBeTruthy();
+      },
+    );
+
+    it.each(['communityHomeV2', 'communitySpaceChat'])('%s off alone: the tab still opens Community, so the door stays on Clients', async (off) => {
+      expect((await openClients([off])).getByTestId(DOOR)).toBeTruthy();
+    });
   });
 });
