@@ -92,7 +92,9 @@ import {
 } from '../services/pushTapRouter';
 import { isValidPackageShareToken } from '../utils/packageShare';
 import { extractJoinPathCode, writePendingInviteCode } from '../lib/pendingInviteCode';
-import { hasOnboardingDoneMark, keepOnboardingDone, noteOnboardingShown, profileOnboardingCompleted } from '../lib/profileOnboarding';
+import {
+  hasOnboardingDoneMark, keepOnboardingDone, noteOnboardingShown, profileOnboardingCompleted, refreshCachedProfile,
+} from '../lib/profileOnboarding';
 import { wasDay1WinSkipped } from '../lib/day1WinSkip';
 import { createLatestRunGuard, isStartupTimeout, withStartupTimeout } from '../lib/startupTimebox';
 import { readDraft as readCoachConsultDraft } from '../lib/coachConsultation/draft';
@@ -877,11 +879,13 @@ export default function RootNavigator() {
           );
         }
 
-        // PROFILE-CACHE-M: a start that knows this account is done without its mark keeps the mark. Just after
-        // the setup finish it also reads the account once (GET /auth/me, bounded), so the cached profile Home and
-        // the age check read is the server's. No answer keeps the cached profile.
+        // PROFILE-CACHE-M: a start whose cached profile says this account is done without its mark keeps the mark.
+        // Just after the setup finish it also reads the account once (GET /auth/me, bounded), so the cached profile
+        // Home and the age check read is the server's. No answer keeps the cached profile.
+        // SIGNIN-MARK-FOLLOWUP-M: `onboarding_complete` alone (one flag for the phone, so another account may have left
+        // it) never makes a mark: then only this account's own GET /auth/me answer does. The client goes on either way.
         if (!accountDone) {
-          const fresh = await keepOnboardingDone(user?.id);
+          const fresh = await (profileDone ? keepOnboardingDone(user?.id) : refreshCachedProfile(user?.id));
           if (fresh) user = { ...user, profile: fresh };
         }
 
