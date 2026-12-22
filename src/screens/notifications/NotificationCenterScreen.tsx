@@ -29,6 +29,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
+import { markOf } from '../../components/ForegroundNotificationBanner';
 import { PrimaryButton, QuietTextButton, Screen } from '../../ui';
 import { StyleCLoadingLines, StyleCMasthead, StyleCMastText, StyleCPaper, StyleCThumb, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { MastheadBand, mast, useCoachItalic } from '../client/workouts/workoutStyleC';
@@ -82,20 +83,14 @@ function dayGroup(iso: string, now: Date): string {
   return new Date(iso).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
-/** The line drawing in the row's tile: what the row opens, else its kind. Decorative; the row's words say it. */
-const SCREEN_MARKS: Readonly<Record<string, IoniconName>> = {
-  CalendarSession: 'calendar-outline', CoachBookingInbox: 'calendar-outline', WorkoutMain: 'barbell-outline',
-  Messages: 'chatbubble-outline', Community: 'people-outline', UpdateCard: 'card-outline', Membership: 'card-outline', ClientPackages: 'card-outline',
-  Deliverables: 'bag-outline', ClientConsultation: 'document-text-outline', CoachBrief: 'document-text-outline',
-  CoachSafetyAlert: 'warning-outline',
-};
-const KIND_MARKS: Readonly<Record<AppNotification['kind'], IoniconName>> = {
-  coach: 'person-outline', milestone: 'flag-outline', check_in: 'checkmark-circle-outline', message: 'chatbubble-outline',
-  build_week: 'lock-open-outline', reminder: 'time-outline', tip: 'bulb-outline', system: 'notifications-outline',
-};
-const markFor =(n: AppNotification): IoniconName =>
-  (n.actionScreen !== undefined && Object.prototype.hasOwnProperty.call(SCREEN_MARKS, n.actionScreen)
-    ? SCREEN_MARKS[n.actionScreen] : KIND_MARKS[n.kind]) ?? 'notifications-outline';
+/**
+ * The line drawing in the row's tile: the in-app banner's own table (KIND_MARKS, the owner's picks), so one kind never
+ * shows two icons; a safety alert takes the banner's safety mark. Decorative; the row's words say it.
+ */
+const markFor = (n: AppNotification): IoniconName =>
+  (n.actionScreen === 'CoachSafetyAlert' ? 'warning-outline'
+    // The server's booking kinds are the only ones the phone calls 'coach' or 'reminder' (appKindFor).
+    : markOf(n.kind === 'coach' || n.kind === 'reminder' ? 'booking_confirmed' : n.serverKind));
 
 // ─── Deep-link routing table ──────────────────────────────────────────────────
 // Maps notification.actionScreen to a navigate() call. Keep in sync with

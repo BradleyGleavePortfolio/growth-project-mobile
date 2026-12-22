@@ -5,6 +5,7 @@
 import React from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import { fireEvent, render, within } from '@testing-library/react-native';
+import { KIND_MARKS } from '../../../components/ForegroundNotificationBanner';
 import { colors, gold, lightTokens, radius } from '../../../theme/tokens';
 
 const mockNavigate = jest.fn();
@@ -92,15 +93,24 @@ describe('the notifications list', () => {
     expect(screen.queryByText(/1970/)).toBeNull();
   });
 
-  it('draws what the row opens in its tile, else its kind', async () => {
-    load([row('a', 0, { actionScreen: 'CalendarSession' }), row('b', 0, { kind: 'message' }), row('c', 0, { actionScreen: 'constructor' })]);
+  it('draws the in-app banner\'s icon for every kind, from the server\'s own row', async () => {
+    const { normalizeNotification } = jest.requireActual('../../../services/notificationsApi');
+    const kinds = [...Object.keys(KIND_MARKS), 'workout_assigned', 'constructor'];
+    load(kinds.map((kind) => normalizeNotification({ id: kind, kind, title: `Title ${kind}`, body: '', createdAt: daysAgo(0), read: true })));
     const screen = await render(<List />);
-    await screen.findByText('Title a');
-    const icon = (label: string, name: string) =>
-      within(screen.getByLabelText(label)).queryByTestId(`icon-${name}`, { includeHiddenElements: true });
-    expect(icon('Title a. Body a', 'calendar-outline')).toBeTruthy();
-    expect(icon('Title b. Body b', 'chatbubble-outline')).toBeTruthy();
-    expect(icon('Title c. Body c', 'notifications-outline')).toBeTruthy();
+    // The list draws ten rows at first; lay it out tall enough for all of them.
+    await screen.findByText(`Title ${kinds[0]}`);
+    const { data, renderItem } = screen.getByTestId('notification-list').props;
+    const all = await render(<>{data.map((item: { id: string }) => <React.Fragment key={item.id}>{renderItem({ item })}</React.Fragment>)}</>);
+    const drawn = kinds.map((kind) => within(all.getByLabelText(`Title ${kind}`))
+      .getByTestId(/^icon-/, { includeHiddenElements: true }).props.testID.slice(5));
+    expect(drawn).toEqual(kinds.map((kind) => (Object.keys(KIND_MARKS).includes(kind) ? KIND_MARKS[kind] : 'notifications-outline')));
+  });
+
+  it('draws the banner\'s safety mark on a safety alert', async () => {
+    load([row('a', 0, { serverKind: 'coach_alert', actionScreen: 'CoachSafetyAlert' })]);
+    const screen = await render(<List />);
+    expect(within(await screen.findByLabelText('Title a. Body a')).getByTestId('icon-warning-outline', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('marks an unread row with a gold-brown dot and writes small text in graphite', async () => {

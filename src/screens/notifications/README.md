@@ -48,7 +48,7 @@ error (message shown in empty state)
 - Empty state: "No notifications."; failed loads show the notification-specific error instead.
 - Look (Style C, BELL-C-M): the shared `StyleCMasthead` (Back, mark-all, title, unread line, preferences link) over the paper page. Its green is named once for both screens in `ground.ts`.
 - Rows sit under italic day headings (Today, Yesterday, Earlier this week, then the month), drawn with the first row of each day so paging is untouched. No filter chips: rows arrive a page at a time and the phone keeps only a short kind for each, so a filter would hide rows that are not loaded yet.
-- Rows use theme hairlines without fills, with a round tan tile holding the line drawing of what the row opens (else its kind); unread is a small gold-brown dot and a semibold Inter title. Titles/body remain fully visible; relative times are 12 pt, and take their own line at the largest text sizes.
+- Rows use theme hairlines without fills, with a round tan tile holding the in-app banner's icon for that kind (`KIND_MARKS`, one table for both); unread is a small gold-brown dot and a semibold Inter title. Titles/body remain fully visible; relative times are 12 pt, and take their own line at the largest text sizes.
 - Back, mark-all, and the notification-preferences text link have 44 pt minimum targets. Existing refresh, pagination and role-aware destinations are unchanged.
 - Tapping an unread row marks it read (optimistic, then API), then routes to `actionScreen`.
 - Tapping a read row routes without any API call.
