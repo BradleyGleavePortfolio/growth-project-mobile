@@ -17,7 +17,7 @@ In-app account deletion for both roles (Apple App Review 5.1.1(v); GDPR Art. 17;
 **Flow**
 
 1. On open the screen calls `GET /me/delete-account/status`. If a deletion is already scheduled it shows the **status view** (step 5) instead of the form.
-2. The user reads what is permanently deleted and what is retained (lists exported as `PERMANENTLY_DELETED` / `KEPT_RECORDS`; keep them in line with the backend finalizer fan-out in `growth-project-backend/src/account-deletion/account-deletion.fanout.ts`).
+2. The user reads what is permanently deleted and what is retained (lists exported as `PERMANENTLY_DELETED` / `KEPT_RECORDS`; keep them in line with the backend erasure manifest in `growth-project-backend/src/account-deletion/account-deletion.manifest.ts`).
 3. The user types `DELETE` (case-insensitive) or their account email, then **re-authenticates**:
    - password, or
    - on iOS when available, the native Sign in with Apple sheet (`reauthenticateWithApple()` in `src/utils/appleAuth.ts`; requests no scopes and does NOT create a new session).

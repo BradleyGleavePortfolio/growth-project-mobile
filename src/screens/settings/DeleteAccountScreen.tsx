@@ -65,9 +65,10 @@ import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 const REQUIRED_CONFIRMATION = 'DELETE';
 
 // Mirrors the backend erasure manifest: deleted or irreversibly scrubbed when
-// the deletion completes. The log, health and community lines are word for word those of the web page
+// the deletion completes. The sign-in account, log, health and community lines are word for word those of the web page
 // /help/delete-account (backend src/public-pages/help-pages.html.ts): change both together.
 export const PERMANENTLY_DELETED: readonly string[] = [
+  'Your sign-in account, name, email address and phone number',
   'Your profile, body measurements and consultation answers',
   'Food, water, fasting, weight and workout logs, meal photos, check-ins and habits',
   'Health and activity data synced from Apple Health or connected devices',
