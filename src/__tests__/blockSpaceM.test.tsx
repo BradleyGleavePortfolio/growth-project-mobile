@@ -85,6 +85,7 @@ jest.mock('../services/api', () => ({ __esModule: true, default: mockApi }));
 /* eslint-disable @typescript-eslint/no-var-requires */
 const Screen = require('../screens/community/CommunitySpaceChatScreen').default;
 const Safety = require('../screens/community/CommunitySafetyScreen').default;
+const Row = require('../components/community/space-chat/SpaceChatRow').default;
 const { resetReportedVoiceNotes } = require('../components/community/VoiceReportedFold');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
@@ -252,6 +253,18 @@ describe('BS2: never on the member\'s own coach, nor on a coach while their own 
     mockUser = { ...mockUser, coach_id: 'coach-2' };
     await r.rerender(<QueryClientProvider client={client}><Screen /></QueryClientProvider>);
     expect(await blockWords(r, 'kim-text', door)).toBeNull();
+  });
+});
+
+describe('BS2: a row drawn without the rule', () => {
+  it.each([[true, null], [false, 'Block Kim Lee']] as const)('BS2: coach %s: the menu reads %s', async (isCoach, words) => {
+    client = new QueryClient();
+    const r = await render(
+      <QueryClientProvider client={client}>
+        <Row id="x" name="Kim Lee" isCoach={isCoach} createdAt="2026-10-22T08:00:00.000Z" body="Hello" authorId="coach-2" viewerUserId="me-1" viewerCoachId="coach-1" offline={false} />
+      </QueryClientProvider>,
+    );
+    expect(await blockWords(r, 'x', 'dots')).toBe(words);
   });
 });
 
