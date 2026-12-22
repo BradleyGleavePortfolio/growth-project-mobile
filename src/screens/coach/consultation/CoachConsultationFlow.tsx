@@ -28,8 +28,8 @@ export interface CoachConsultationFlowProps {
   userId: string;
   /** The cached user; `email` lets the name helper tell the saved address apart from a name (CLIENT-NAME-M). */
   user: NamedPerson | null;
-  /** Called once the server has the consultation and the coach app gate reads complete. */
-  onComplete: () => void;
+  /** Called with the name given on K1, once the server has the consultation and the coach app gate reads complete. */
+  onComplete: (displayName?: string) => void;
   onSignOut?: () => void;
   api?: CoachConsultApi;
   steps?: StepRegistry;
@@ -165,7 +165,7 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
       await api.complete(a);
       done.current = true;
       await purgeDraft(userId);
-      onComplete();
+      onComplete(a.display_name);
     } catch (err) {
       setProblem(describeError(err, 'save your practice'));
       setPhase('problem');
