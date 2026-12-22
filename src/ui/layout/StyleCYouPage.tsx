@@ -35,10 +35,12 @@ const STACKS = 1.5;
  *  which only decorates, leaves, and a wide control goes under its label. */
 const ROOM = 260;
 
-/** Letters of an average width in `text`: Inter draws m, w and @ about 1.75 times as wide as the others. */
-const letters = (text: string) => text.length + 0.75 * (text.match(/[mw@]/gi)?.length ?? 0);
-/** The width a word takes in Inter Medium at 16 pt, on the wide side. */
-const wordWidth = (text: string, scale: number) => (Math.max(0, ...text.split(/[\s-]/).map(letters)) * 8.5 + 10) * scale;
+/** The pt a letter takes in Inter Medium at 16 pt, rounded up: an m is more than three times as wide as an i. */
+const letterWidth = (c: string) => (/[mw@]/i.test(c) ? 15 : /[A-Z]/.test(c) ? 11.5 : /[ijltfr.,' ]/.test(c) ? 6 : 9.9);
+/** The width words take on one line in Inter Medium at 16 pt, on the wide side. */
+const lineWidth = (text: string) => Math.max(text.length * 8 + 10, [...text].reduce((sum, c) => sum + letterWidth(c), 0));
+/** The same for the widest word of `text`: a line may turn at a space or a hyphen. */
+const wordWidth = (text: string, scale: number) => Math.max(...text.split(/[\s-]/).map(lineWidth)) * scale;
 
 /** What a row of this page has room for at the phone's width and text size. */
 export function useRowRoom() {
@@ -51,13 +53,13 @@ export function useRowRoom() {
     under: (label: string, value: string, share: number, icon = false) => {
       const row = width - 2 * layout.gutter - 2 * 16;
       const most = share * row;
-      const beside = Math.min(most, (letters(value) * 8.5 + 10) * scale);
+      const beside = Math.min(most, lineWidth(value) * scale);
       return fontScale >= STACKS || wordWidth(value, scale) > most || beside + 12 + wordWidth(label, scale) + (icon && roomy ? 40 : 0) > row;
     },
     /** An email address wider than its line gets break points nobody sees, after "@" and after a dot before it: without them
-     *  it breaks by letters. The caller keeps the plain address as the spoken label. `letter`: pt a letter takes at 100 percent.
+     *  it breaks by letters. The caller keeps the plain address as the spoken label. `letter`: pt a letter takes at 100 percent (8.5 at 16 pt).
      *  The line is the one beside a row's icon; a point that is not needed changes nothing. */
-    address: (text: string, letter: number) => (/^\S+@\S+$/.test(text) && letters(text) * letter * scale > width - 2 * layout.gutter - 2 * 16 - (roomy ? 40 : 0)
+    address: (text: string, letter: number) => (/^\S+@\S+$/.test(text) && lineWidth(text) * (letter / 8.5) * scale > width - 2 * layout.gutter - 2 * 16 - (roomy ? 40 : 0)
       ? text.replace(/@|\.(?=.*@)/g, '$&\u200B') : text),
   };
 }
