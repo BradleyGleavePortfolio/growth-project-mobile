@@ -645,6 +645,18 @@ export const coachPackagesApi = {
     return { ...res, data: fromBackend(res.data) };
   },
 
+  // Mint or read the package's share token (`POST /v1/coach/packages/:id/share-link`,
+  // share-link.controller.ts: naturally idempotent, the same token on every call). Only
+  // `share_token` is passed on: the reply's `share_url` is never used (OR-DYN-16 O4), the
+  // phone builds the link with buildPackageShareUrl after isValidPackageShareToken.
+  mintShareLink: async (id: string) => {
+    const res = await api.post<{ share_token?: unknown; share_url?: unknown }>(
+      `/v1/coach/packages/${encodeURIComponent(id)}/share-link`,
+      {},
+    );
+    return { ...res, data: { shareToken: res.data?.share_token } };
+  },
+
   // Take a package off sale (`POST /v1/coach/packages/:id/unpublish`).
   // Existing buyers keep access; the package can be republished later.
   unpublish: async (id: string, idempotencyKey?: string) => {
