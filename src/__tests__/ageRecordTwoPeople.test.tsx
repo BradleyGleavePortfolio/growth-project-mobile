@@ -88,7 +88,8 @@ import { secureStorage } from '../services/secureStorage';
 import { __resetSessionFenceForTests } from '../services/sessionFence';
 import { syncCrispIdentity } from '../services/support/crisp.service';
 import { dunningLockoutStore } from '../entitlements/dunning/dunningLockoutStore';
-import { readUserCacheSync, setUserCache } from '../lib/userCache';
+import * as userCache from '../lib/userCache';
+import { HapticService } from '../ui/haptics/haptics.service';
 import { authEvents } from '../utils/authEvents';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 
@@ -154,7 +155,7 @@ async function signsIn(user: CurrentUser) {
   accounts[`Bearer jwt-${user.id}`] = user;
   await secureStorage.setItem('supabase_token', `jwt-${user.id}`);
   await secureStorage.setItem('supabase_refresh_token', `refresh-${user.id}`);
-  await setUserCache(user);
+  await userCache.setUserCache(user);
   await act(async () => authEvents.emit());
 }
 const open = () =>
@@ -228,7 +229,7 @@ async function changeOver(view: View, leave: () => Promise<void>, [, next, page]
 /** Nothing of the first person is on this phone: the record, the page, the support chat, and the page after a restart. */
 async function expectOnlyNext(view: View, [, next, page]: Next) {
   expect(await onPhone()).toEqual(next);
-  expect(readUserCacheSync()).toEqual(next);
+  expect(userCache.readUserCacheSync()).toEqual(next);
   expect(view.queryByTestId(page)).not.toBeNull();
   expect(jest.mocked(syncCrispIdentity).mock.calls.filter(([who]) => who.userId !== next?.id)).toEqual([]);
   expect(sent.filter((s) => !s.route.startsWith('GET '))).toEqual([]); // a late start may still read; it writes nothing
@@ -403,5 +404,39 @@ describe('a read of this phone that comes late', () => {
     sent = [];
     jest.mocked(syncCrispIdentity).mockClear();
     await expectOnlyNext(view, NEXT[2]);
+  });
+  it('signed out while the date is being written: nothing is felt or started again over the next page', async () => {
+    const { view, answer } = await saveDateLate();
+    const write = AsyncStorage.setItem;
+    let landed: () => void = () => undefined;
+    jest.spyOn(AsyncStorage, 'setItem').mockImplementation(async (k: string, v: string) => {
+      await write(k, v);
+      if (k !== 'prefs:auth.user_data') return;
+      jest.mocked(AsyncStorage.setItem).mockImplementation(write);
+      await new Promise<void>((resolve) => { landed = resolve; });
+    });
+    await answer({ status: 200 });
+    expect((await onPhone())?.profile?.date_of_birth).toMatch(/^\d{4}-01-01$/); // still the first person's own record
+    await changeOver(view, LEAVE[0][1], NEXT[2]);
+    const felt = jest.spyOn(HapticService, 'success');
+    const started = jest.spyOn(authEvents, 'emit');
+    await act(async () => landed());
+    await settle();
+    expect(felt).not.toHaveBeenCalled();
+    expect(started).not.toHaveBeenCalled();
+    await expectOnlyNext(view, NEXT[2]);
+  });
+  it('the server refuses for age before this phone knows whose record it holds: the date is cleared all the same', async () => {
+    await signsIn(client('client-A', 'Jo Smith', { date_of_birth: ADULT }));
+    const view = await open();
+    await view.findByTestId('nav-client');
+    server['GET /plan'] = () => ({ status: 403, data: { code: 'AGE_CONFIRMATION_REQUIRED' } });
+    const unread = jest.spyOn(userCache, 'readUserCacheSync').mockReturnValue(null);
+    void api.get('/plan').catch(() => undefined);
+    await view.findByTestId('consult-screen-B2');
+    await settle();
+    unread.mockRestore();
+    expect((await onPhone())?.id).toBe('client-A');
+    expect((await onPhone())?.profile?.date_of_birth ?? null).toBeNull();
   });
 });
