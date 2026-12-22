@@ -40,7 +40,7 @@ import { previousSets, workoutSummary, type LoggedWorkout } from '../screens/cli
 import { isBodyWeightEquipment } from '../utils/workout/bodyWeight';
 import { prettifyExerciseName } from '../utils/workout/buildActiveWorkout';
 
-type Row = { id: string; name: string; muscle: string; equipment: string; aliases?: string[]; bodyPart?: string; target?: string };
+type Row = { id: string; name: string; muscle: string; equipment: string; aliases?: string[]; bodyPart?: string; target?: string; level?: string };
 type Helper = {
   pickExercises: <T extends Row>(rows: readonly T[], typed: string, muscle: string) => T[];
   exerciseByName: <T extends Row>(rows: readonly T[], name: string) => T | undefined;
@@ -62,11 +62,11 @@ beforeEach(() => {
 afterEach(() => qc.clear());
 
 describe('the list in the app', () => {
-  it('has the 382 rows of the server in its order, each id and name once', async () => {
+  it('has the 392 rows of the server in its order, each id and name once', async () => {
     const list = await rows();
-    expect(list).toHaveLength(382);
-    expect(new Set(list.map((r) => r.id)).size).toBe(382);
-    expect(new Set(list.map((r) => r.name.toLowerCase())).size).toBe(382);
+    expect(list).toHaveLength(392);
+    expect(new Set(list.map((r) => r.id)).size).toBe(392);
+    expect(new Set(list.map((r) => r.name.toLowerCase())).size).toBe(392);
     expect(list.every((r) => r.id.startsWith('seed:'))).toBe(true);
     expect(list[0]).toMatchObject({ id: 'seed:push-003', name: 'Push Up', muscle: 'chest', target: 'pectorals', equipment: 'body weight' });
     expect(list.slice(0, 5).map((r) => r.name)).toEqual(['Push Up', 'Pull Up', 'Bodyweight Squat', 'Plank', 'Dip']);
@@ -75,7 +75,7 @@ describe('the list in the app', () => {
   it('every chip has rows, and only the 6 forearm rows have no chip', async () => {
     const list = await rows();
     for (const chip of MUSCLES) expect([chip, (await pick('', chip)).length > 0]).toEqual([chip, true]);
-    expect(await pick('', 'stretching')).toHaveLength(39);
+    expect(await pick('', 'stretching')).toHaveLength(41);
     expect(list.filter((r) => !MUSCLES.includes(r.muscle)).map((r) => `${r.name}: ${r.muscle}`)).toEqual([
       'Farmers Walk: forearms', 'Reverse Curl: forearms', 'Wrist Curl: forearms',
       'Reverse Wrist Curl: forearms', 'Plate Pinch: forearms', 'Wrist Roller: forearms',
@@ -86,6 +86,7 @@ describe('the list in the app', () => {
     ['Foam Rolling', 'stretching'], ['Thruster', 'full body'], ['Devil Press', 'full body'], ['Back Squat', 'legs'],
     ['Standing Calf Raise', 'legs'], ['Barbell Curl', 'biceps'], ['Skullcrusher', 'triceps'], ['Frog Stand', 'shoulders'],
     ['Overhead Press', 'shoulders'], ['Dead Hang', 'back'], ['Burpee', 'cardio'], ['Plank', 'core'], ['Dip', 'chest'],
+    ['Back Lever', 'back'], ['Wall Handstand Hold', 'shoulders'], ['Pause Squat', 'legs'], ['Single Leg Balance', 'stretching'],
   ])('%s is under %s', async (name, chip) => {
     expect((await rows()).find((r) => r.name === name)?.muscle).toBe(chip);
   });
@@ -116,7 +117,7 @@ describe('opening the app', () => {
     await initDatabase();
     expect(mockTables.has('exercises')).toBe(false);
     expect([...mockTables.keys()]).toEqual(expect.arrayContaining(['workout_routines', 'workout_sessions', 'exercise_logs']));
-    expect(await rows()).toHaveLength(382);
+    expect(await rows()).toHaveLength(392);
   });
 });
 
@@ -129,13 +130,13 @@ const FORTY_SEARCHES: Array<[string, string[]]> = [
   ['chin up', ['Chin Up', 'Assisted Pull Up', 'Neutral Grip Pull Up']],
   ['dips', ['Dip', 'Dip Support Hold', 'Bench Dip']],
   ['muscle up', ['Muscle Up', 'Negative Muscle Up']],
-  ['handstand', ['Handstand Hold', 'Handstand Push Up', 'Freestanding Handstand Push Up']],
+  ['handstand', ['Handstand Hold', 'Handstand Push Up', 'Wall Handstand Hold']],
   ['front lever', ['Front Lever', 'Tuck Front Lever', 'Advanced Tuck Front Lever']],
   ['air squat', ['Bodyweight Squat', 'Sit To Stand']],
   ['squat', ['Back Squat', 'Bodyweight Squat', 'Pistol Squat']],
   ['rdl', ['Romanian Deadlift', 'Bodyweight Single Leg Deadlift', 'Dumbbell Romanian Deadlift']],
   ['deadlift', ['Deadlift', 'Bodyweight Single Leg Deadlift', 'Romanian Deadlift']],
-  ['bench', ['Barbell Bench Press', 'Bench Dip', 'Copenhagen Plank']],
+  ['bench', ['Barbell Bench Press', 'Bench Dip', 'Decline Sit Up']],
   ['ohp', ['Overhead Press']],
   ['military press', ['Overhead Press', 'Seated Barbell Overhead Press']],
   ['bent over row', ['Barbell Row', 'Bent Over Dumbbell Row', 'Reverse Grip Barbell Row']],
@@ -155,11 +156,11 @@ const FORTY_SEARCHES: Array<[string, string[]]> = [
   ['calf raise', ['Standing Calf Raise', 'Bodyweight Calf Raise', 'Single Leg Calf Raise']],
   ['hamstring curl', ['Leg Curl', 'Nordic Hamstring Curl', 'Sliding Leg Curl']],
   ['glutes', ['Glute Bridge', 'Single Leg Glute Bridge', 'Curtsy Lunge']],
-  ['abs', ['Crunch', 'Hanging Leg Raise', 'Ab Wheel Rollout']],
+  ['abs', ['Crunch', 'Ab Wheel Rollout', 'Hollow Hold']],
   ['plank', ['Plank', 'Plank Shoulder Tap', 'Plank To Push Up']],
   ['run', ['Outdoor Run', 'Easy Run', 'Long Run']],
   ['1 mile run', ['Outdoor Run']],
-  ['bike', ['Stationary Bike', 'Air Bike', 'Outdoor Cycling']],
+  ['bike', ['Stationary Bike', 'Air Bike', 'Recumbent Bike']],
   ['stretch', ['Hip Flexor Stretch', 'Figure Four Stretch', 'Calf Stretch']],
   ['band', ['Band Assisted Pull Up', 'Band Row', 'Band Chest Press']],
 ];
@@ -171,7 +172,7 @@ describe('typing in a picker', () => {
 
   it.each([
     ['walk', ['Walk', 'Walking Lunge']], // the exact name, though Walking Lunge is higher in the list
-    ['waist', ['Plank', 'Side Plank', 'Dead Bug']], ['upper arms', ['Bench Dip', 'Ring Dip', 'Assisted Dip']],
+    ['waist', ['Plank', 'Side Plank', 'Dead Bug']], ['upper arms', ['Bench Dip', 'Assisted Dip', 'Bodyweight Triceps Extension']],
     ['leverage machine', ['Assisted Pull Up', 'Assisted Dip', 'Leg Press']], ['lower back', ['Superman', 'Deadlift', 'Rack Pull']],
   ])('"%s", an exact name or a word the list has another word for, answers %j first', async (typed, first) => {
     expect((await pick(typed)).slice(0, first.length)).toEqual(first);
@@ -187,7 +188,7 @@ describe('typing in a picker', () => {
   it('a chip and typed words apply together, and the chip\'s own word finds its rows', async () => {
     expect(await pick('foam', 'stretching')).toEqual(['Foam Roll Quads', 'Foam Roll Calves', 'Foam Roll Lats', 'Foam Roll Upper Back', 'Foam Rolling']);
     expect(await pick('foam', 'chest')).toEqual([]);
-    expect(await pick('stretching')).toHaveLength(39);
+    expect(await pick('stretching')).toHaveLength(41);
     // "stretching" holds the letters "chin": a stretch is no answer to it.
     expect(await pick('chin', 'stretching')).toEqual([]);
   });
@@ -201,6 +202,49 @@ describe('typing in a picker', () => {
       expect([typed, helper().pickExercises(bare, typed, 'All')[0]?.id]).toEqual([typed, id]);
     }
     expect(helper().pickExercises(bare, 'zzz', 'All')).toEqual([]);
+  });
+});
+
+// The server's own cases for its order rule (test/exercise-own-list.spec.ts), and the same under the phone's chips.
+describe('a muscle, a body part or a tool is what matched: advanced rows come last', () => {
+  const advancedLast = (list: Row[]) => [...list.filter((r) => r.level !== 'advanced'), ...list.filter((r) => r.level === 'advanced')].map((r) => r.name);
+
+  it.each([
+    ['shoulders', 'Pike Push Up, Wall Handstand Hold, Scapular Push Up, Planche Lean, Overhead Press, Dumbbell Shoulder Press, Push Press, Upright Row'],
+    ['arms', 'Bench Dip, Assisted Dip, Bodyweight Triceps Extension, Dip Support Hold, Negative Dip, Frog Stand, Close Grip Bench Press, Farmers Walk'],
+    ['back', 'Pull Up, Chin Up, Inverted Row, Suspension Row, Dead Hang, Superman, Scapular Pull Up, Assisted Pull Up'],
+    ['chest', 'Push Up, Dip, Incline Push Up, Decline Push Up, Diamond Push Up, Knee Push Up, Close Grip Push Up, Wall Push Up'],
+    ['core', 'Plank, Side Plank, Dead Bug, Crunch, Ab Wheel Rollout, Russian Twist, Hanging Knee Raise, Hollow Hold'],
+  ])('typing "%s"', async (typed, first) => {
+    expect((await pick(typed)).slice(0, 8).join(', ')).toBe(first);
+  });
+
+  it('half a word does the same: "delt" for the front, side and rear delts', async () => {
+    const byMuscle = helper().pickExercises(await rows(), 'delt', 'All').filter((r) => !/delt/i.test([r.name, ...(r.aliases ?? [])].join(' ')));
+    const inOrder = (await rows()).filter((r) => byMuscle.includes(r));
+    expect(byMuscle.some((r) => r.level === 'advanced')).toBe(true);
+    expect(byMuscle.map((r) => r.name)).toEqual(advancedLast(inOrder));
+  });
+
+  it.each(['chest', 'back', 'shoulders', 'legs', 'triceps', 'core', 'full body', 'cardio'])('the chip %s, nothing typed', async (chip) => {
+    const under = (await rows()).filter((r) => r.muscle === chip);
+    expect(under.some((r) => r.level === 'advanced')).toBe(true);
+    expect(await pick('', chip)).toEqual(advancedLast(under));
+  });
+
+  it('a better match stays first, a name that matched moves nothing, and the whole list keeps its order', async () => {
+    expect((await pick('handstand push up', 'shoulders'))[0]).toBe('Handstand Push Up');
+    const squats = await pick('squat');
+    expect(squats.indexOf('Pistol Squat')).toBeLessThan(squats.indexOf('Jump Squat'));
+    expect(await pick('')).toEqual((await rows()).map((r) => r.name));
+  });
+
+  it('a row found by its chip word is found by muscle; a row that says no level is not advanced', () => {
+    const row = (name: string, level?: string) => ({ id: name, name, muscle: 'stretching', equipment: 'band', level });
+    const list = [row('Hard', 'advanced'), row('Plain'), row('Easy', 'beginner')];
+    for (const [typed, chip] of [['stretching', 'All'], ['band', 'All'], ['', 'Stretching']]) {
+      expect(helper().pickExercises(list, typed, chip).map((r) => r.name)).toEqual(['Plain', 'Easy', 'Hard']);
+    }
   });
 });
 

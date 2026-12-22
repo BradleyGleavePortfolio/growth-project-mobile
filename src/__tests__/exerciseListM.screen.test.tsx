@@ -130,7 +130,7 @@ describe('Add exercise in the live workout', () => {
     const { view } = await picker();
     let row = view.getByText('Stretching').parent;
     while (row && !row.props.horizontal) row = row.parent;
-    // A scroll view shrinks by default, by its share of the content: next to 382 rows this one was 0 or 1 point high.
+    // A scroll view shrinks by default, by its share of the content: next to 392 rows this one was 0 or 1 point high.
     expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 0 });
   });
 
@@ -155,15 +155,15 @@ describe('the client\'s routine builder', () => {
     return { view, search: view.getByLabelText('Search exercises') };
   }
 
-  it('opens on the 382 rows, searches from the first letter, and has the stretching chip', async () => {
+  it('opens on the 392 rows, searches from the first letter, and has the stretching chip', async () => {
     const { view, search } = await picker();
-    expect(view.getByText('382 results')).toBeTruthy();
+    expect(view.getByText('392 results')).toBeTruthy();
     await fireEvent.changeText(search, 'z');
     expect(view.getByText('12 results')).toBeTruthy();
     expect(view.getByLabelText('Add Zercher Squat')).toBeTruthy();
     await fireEvent.changeText(search, '');
     await press(view, view.getByLabelText('Filter stretching'));
-    expect(view.getByText('39 results')).toBeTruthy();
+    expect(view.getByText('41 results')).toBeTruthy();
     expect(view.getByLabelText('Add Hip Flexor Stretch')).toBeTruthy();
   });
 
