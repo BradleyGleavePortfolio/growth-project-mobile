@@ -44,14 +44,16 @@ jest.mock('../ui/skeletons/Skeleton', () => {
 });
 
 import ClientPackagesScreen from '../screens/client/ClientPackagesScreen';
-import { colors, lightTokens } from '../theme/tokens';
+import { colors, layout, lightTokens } from '../theme/tokens';
 
 type Node = { props: Record<string, unknown>; parent: Node | null };
 const css = (n: unknown) => (StyleSheet.flatten((n as Node).props.style as object) ?? {}) as Record<string, unknown>;
-const onGreen = (n: unknown) => {
-  for (let p = n as Node | null; p; p = p.parent) if (css(p).backgroundColor === lightTokens.surface.masthead) return true;
-  return false;
+const greens = (n: unknown) => {
+  const found: Node[] = [];
+  for (let p = n as Node | null; p; p = p.parent) if (css(p).backgroundColor === lightTokens.surface.masthead) found.push(p);
+  return found;
 };
+const onGreen = (n: unknown) => greens(n).length > 0;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -77,7 +79,9 @@ it('no coach: the title stands on the green, the words in a card, one forest but
 it('loading: the title and Back are there from the first moment, over still cards with a gold left edge', async () => {
   mockCoachId = 'coach-1';
   const s = await render(<ClientPackagesScreen />);
-  expect(onGreen(s.getByText(/1:1 coaching/))).toBe(true);
+  const green = greens(s.getByText(/1:1 coaching/));
+  // The loaded page starts one status-bar gap down, so the title does not move when the plans arrive.
+  expect(css(green[green.length - 1]).paddingTop).toBe(layout.statusBarGap);
   expect(mockBand).toHaveBeenLastCalledWith(lightTokens.surface.masthead);
   const cards = s.getAllByTestId('client-packages-loading');
   expect(cards).toHaveLength(3);

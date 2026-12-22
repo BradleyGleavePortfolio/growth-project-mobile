@@ -211,10 +211,21 @@ describe('the paper page', () => {
     expect(s.queryAllByTestId('update-card-figure', { includeHiddenElements: true })).toHaveLength(outcome === 'declined' ? 1 : 0);
   });
 
-  it('with large text on a short phone the actions follow the page, so nothing is out of reach', async () => {
-    mockWindow = { width: 320, height: 568, scale: 2, fontScale: 1.3 };
+  it.each([
+    ['a short phone', { width: 320, height: 568, scale: 2, fontScale: 1 }],
+    ['large text', { width: 390, height: 844, scale: 3, fontScale: 1.5 }],
+  ])('on %s the actions follow the page, so nothing hides behind them', async (_name, window) => {
+    mockWindow = window;
     const s = await update();
     expect(inside(s.getByTestId('update-card-add'), 'update-card-screen-scroll')).toBe(true);
+  });
+
+  it('a long coach name takes a second line in its link', async () => {
+    const s = await lockout({ coach_name: 'Maximiliana Featherstonehaugh-Worthington' });
+    const link = s.getByTestId('dunning-lockout-message-coach');
+    expect(css(link).flexShrink).toBe(1);
+    expect(css(link.parent).maxWidth).toBe('100%');
+    expect(css(s.getByText('Message Maximiliana Featherstonehaugh-Worthington')).textAlign).toBe('center');
   });
 
   it('no figure where a card cannot fix the plan', async () => {
@@ -247,6 +258,7 @@ describe('the paper page', () => {
     expect(all(card).some((n) => n.props.testID === 'membership-plans')).toBe(true);
     expect(css(s.getByText('Strength')).fontFamily).toBe(typography.h2.fontFamily);
     expect(s.getByText(mockEmail).props.numberOfLines).toBeUndefined();
+    expect(css(s.getByText(mockEmail)).flexShrink).toBe(1);
   });
 
   it('Membership while loading: a still card, no spinner', async () => {
