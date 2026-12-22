@@ -16,7 +16,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { authApi } from '../../services/api';
 import { useTheme } from '../../theme/ThemeProvider';
-import { lightTokens, type SemanticTokens } from '../../theme/tokens';
+import { colors as palette, lightTokens, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { toAuthErrorDetail } from '../../utils/authErrorDetail';
 import { isNetworkFailure } from '../../utils/authFailure';
 
@@ -42,9 +42,13 @@ type Props = {
   /** Contact support route, shown with the failure and limit messages. */
   onContactSupport?: () => void;
   testID?: string;
+  /** SIGNIN-C-M, the picked first-day look (C7 Style B): the field as a card and underlined links, centred or on the left. */
+  styleB?: 'center' | 'left';
+  /** With `styleB`: a second link, drawn beside this one (B_verify). */
+  beside?: React.ReactNode;
 };
 
-export default function ResendVerificationLink({ email, onContactSupport, testID = 'resend-verification' }: Props) {
+export default function ResendVerificationLink({ email, onContactSupport, testID = 'resend-verification', styleB, beside }: Props) {
   const { semanticColors: colors = lightTokens } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const knownEmail = (email ?? '').trim();
@@ -110,11 +114,29 @@ export default function ResendVerificationLink({ email, onContactSupport, testID
   const label = sending ? RESEND_COPY.sending : secondsLeft > 0 ? `${action} in ${secondsLeft}s` : action;
   const disabled = sending || secondsLeft > 0;
 
+  const button = (
+    <TouchableOpacity
+      style={[styles.button, styleB === 'left' && styles.flush]}
+      onPress={send}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, busy: sending }}
+      testID={`${testID}-button`}
+    >
+      {sending ? (
+        <ActivityIndicator color={colors.accentText} />
+      ) : (
+        <Text style={[styles.link, styleB && (disabled ? styles.waiting : styles.underlined)]}>{label}</Text>
+      )}
+    </TouchableOpacity>
+  );
+
   return (
-    <View style={styles.wrap} testID={testID}>
+    <View style={[styles.wrap, styleB === 'left' && styles.left]} testID={testID}>
       {knownEmail ? null : (
         <TextInput
-          style={styles.input}
+          style={[styles.input, styleB && styles.card]}
           value={typedEmail}
           onChangeText={setTypedEmail}
           placeholder="you@email.com"
@@ -127,13 +149,13 @@ export default function ResendVerificationLink({ email, onContactSupport, testID
         />
       )}
       {message ? (
-        <Text style={styles.message} accessibilityLiveRegion="polite" testID={`${testID}-message`}>
+        <Text style={[styles.message, styleB && styles.graphite, styleB === 'left' && styles.start]} accessibilityLiveRegion="polite" testID={`${testID}-message`}>
           {message}
         </Text>
       ) : null}
       {showSupport ? (
         <Text
-          style={styles.link}
+          style={[styles.link, styleB && styles.underlined]}
           accessibilityRole="link"
           accessibilityLabel="Contact support"
           testID={`${testID}-support`}
@@ -142,21 +164,7 @@ export default function ResendVerificationLink({ email, onContactSupport, testID
           Contact support
         </Text>
       ) : null}
-      <TouchableOpacity
-        style={styles.button}
-        onPress={send}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled, busy: sending }}
-        testID={`${testID}-button`}
-      >
-        {sending ? (
-          <ActivityIndicator color={colors.accentText} />
-        ) : (
-          <Text style={styles.link}>{label}</Text>
-        )}
-      </TouchableOpacity>
+      {beside ? <View style={styles.row}>{button}{beside}</View> : button}
     </View>
   );
 }
@@ -183,4 +191,12 @@ const makeStyles = (colors: SemanticTokens) =>
     },
     button: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8 },
     link: { fontFamily: 'Inter_600SemiBold', fontSize: 15, color: colors.accentText, textAlign: 'center' },
+    left: { alignItems: 'flex-start' },
+    start: { textAlign: 'left' },
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 16 },
+    flush: { paddingHorizontal: 0 },
+    card: { borderWidth: 1, borderColor: colors.border, borderBottomWidth: 1, borderRadius: radius.card, backgroundColor: colors.bgSurface, paddingHorizontal: 16, minHeight: 56 },
+    graphite: { color: palette.graphite },
+    underlined: { ...typography.bodyMd, textDecorationLine: 'underline' },
+    waiting: { ...typography.bodySmall, color: palette.graphite },
   });

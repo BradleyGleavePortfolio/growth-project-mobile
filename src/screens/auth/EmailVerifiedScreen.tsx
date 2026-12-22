@@ -16,16 +16,17 @@
  * An expired or already-used link (Supabase `error_code=otp_expired`) gets
  * its own copy, Send a new link (FW-ONB-128 B1) and a support route. The linking config strips the session
  * tokens from the URL, so this screen never sees or stores them.
+ *
+ * SIGNIN-C-M (C7 Style B): confirmed is the full-forest page of B_invite; a link
+ * problem is the light page of BJ_invite_expired, its field card above the button.
  */
-import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
-import { radius, typography } from '../../theme/tokens';
-import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
+import { PrimaryButton, Screen, TextLink } from '../../ui';
+import { ForestPage, StyleBDisc, useFirstDayText } from './FirstDayStyleB';
 import ResendVerificationLink from './ResendVerificationLink';
 
 type Props = {
@@ -40,8 +41,7 @@ function signupScreenIsUnderneath(navigation: Props['navigation']): boolean {
 }
 
 export default function EmailVerifiedScreen({ navigation, route }: Props) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const look = useFirstDayText();
   const linkProblem = route.params?.status === 'link_problem';
   const backToSignup = !linkProblem && signupScreenIsUnderneath(navigation);
 
@@ -52,113 +52,51 @@ export default function EmailVerifiedScreen({ navigation, route }: Props) {
       ? 'Continue to the sign-up screen and tap I verified my email to finish.'
       : 'Sign in with the email address and password used at sign-up to continue.';
 
+  if (!linkProblem) {
+    return (
+      <ForestPage
+        footer={
+          <PrimaryButton
+            wrap
+            tone="cream"
+            haptic={false}
+            label={backToSignup ? 'Continue' : 'Sign in'}
+            onPress={() => (backToSignup ? navigation.goBack() : navigation.replace('Login'))}
+          />
+        }
+      >
+        <View style={styles.confirmed} accessible accessibilityRole="summary">
+          <StyleBDisc icon="checkmark" onForest />
+          <Text style={look.peakTitle} accessibilityRole="header">
+            {title}
+          </Text>
+          <Text style={look.onForest}>{body}</Text>
+        </View>
+      </ForestPage>
+    );
+  }
+
   return (
-    <AndroidKeyboardSpace style={styles.page}><ScrollView style={styles.page} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-      <View style={styles.content} accessible accessibilityRole="summary">
-        <Ionicons
-          name={linkProblem ? 'alert-circle-outline' : 'checkmark-circle-outline'}
-          size={32}
-          color={colors.primary}
-        />
-        <Text style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
-        <Text style={styles.body}>{body}</Text>
+    <Screen scrollClearsKeyboard>
+      <View style={styles.problem}>
+        <View style={styles.words} accessible accessibilityRole="summary">
+          <StyleBDisc icon="alert-circle-outline" />
+          <Text style={look.title} accessibilityRole="header">
+            {title}
+          </Text>
+          <Text style={look.body}>{body}</Text>
+        </View>
+        <ResendVerificationLink styleB="left" testID="link-problem-resend" />
       </View>
-
-      {backToSignup ? (
-        <TouchableOpacity
-          style={styles.primaryButton}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Continue"
-        >
-          <Text style={styles.primaryButtonText}>Continue</Text>
-        </TouchableOpacity>
-      ) : (
-        <TouchableOpacity
-          style={styles.primaryButton}
-          onPress={() => navigation.replace('Login')}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Sign in"
-        >
-          <Text style={styles.primaryButtonText}>Sign in</Text>
-        </TouchableOpacity>
-      )}
-
-      {linkProblem ? <ResendVerificationLink testID="link-problem-resend" /> : null}
-
-      {linkProblem ? (
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={() => navigation.navigate('SupportInbox')}
-          accessibilityRole="button"
-          accessibilityLabel="Contact support"
-        >
-          <Text style={styles.secondaryButtonText}>Contact support</Text>
-        </TouchableOpacity>
-      ) : null}
-    </ScrollView></AndroidKeyboardSpace>
+      <PrimaryButton wrap haptic={false} label="Sign in" onPress={() => navigation.replace('Login')} />
+      <TextLink label="Contact support" tone="accent" onPress={() => navigation.navigate('SupportInbox')} style={styles.support} />
+    </Screen>
   );
 }
 
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-    page: { flex: 1, backgroundColor: colors.background },
-    container: {
-      flexGrow: 1,
-      backgroundColor: colors.background,
-      paddingHorizontal: 24,
-      justifyContent: 'center',
-      paddingVertical: 64,
-    },
-    content: {
-      alignItems: 'center',
-      gap: 16,
-      marginBottom: 40,
-    },
-    // The theme's title role (32/40): the old 35 sat under Cormorant's 1.211 em
-    // line box and could clip descenders on Android (B-SMALLFIX-135).
-    title: {
-      ...typography.h1,
-      color: colors.textPrimary,
-      textAlign: 'center',
-    },
-    body: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 16,
-      lineHeight: 24,
-      color: colors.textSecondary,
-      textAlign: 'center',
-      paddingHorizontal: 8,
-    },
-    primaryButton: {
-      backgroundColor: colors.primary,
-      paddingVertical: 16,
-      borderRadius: radius.button,
-      minHeight: 52,
-      alignItems: 'center',
-    },
-    primaryButtonText: {
-      ...typography.bodyMd,
-      color: colors.textOnPrimary,
-      fontSize: 14,
-      fontWeight: '600',
-    },
-    secondaryButton: {
-      marginTop: 16,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.divider,
-      minHeight: 44,
-      alignItems: 'center',
-      paddingVertical: 12,
-    },
-    secondaryButtonText: {
-      ...typography.bodyMd,
-      color: colors.primary,
-      fontSize: 16,
-      fontWeight: '600',
-    },
-  });
+const styles = StyleSheet.create({
+  confirmed: { alignItems: 'center', gap: 16 },
+  problem: { flexGrow: 1, justifyContent: 'center', paddingBottom: 24 },
+  words: { gap: 12 },
+  support: { marginTop: 8 },
+});

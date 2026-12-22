@@ -94,7 +94,8 @@ import {
 } from '../../lib/coachSignupAttempt';
 import { layout, lightTokens, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import ResendVerificationLink from './ResendVerificationLink';
-import { authStyleB, GoogleMark, RoundBack, StepPill, styleBFieldStyles, type SignupStep } from './AuthStyleB';
+import { authStyleB, GoogleMark, RoundBack, StepBars, StepPill, styleBFieldStyles, type SignupStep } from './AuthStyleB';
+import { StyleBHero, StyleBNotice, useFirstDayText } from './FirstDayStyleB';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { Headline, Overline, PrimaryButton, Screen, ScreenTopBar, TextLink } from '../../ui';
 import { Checkbox } from '../consultation/components';
@@ -216,6 +217,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   const hasRoleStep = roleChoiceEnabled === true && !arrivedWithCode;
   const stepAt = (n: number): SignupStep | undefined => (v2 ? { n, of: hasRoleStep ? 3 : 2 } : undefined);
   const registerStep = stepAt(hasRoleStep ? 2 : 1);
+  const inboxStep = stepAt(hasRoleStep ? 3 : 2);
+  const look = useFirstDayText();
   const [intendedRole, setIntendedRole] = useState<IntendedRole>('client');
   // Prototype ROLE (01): a row tap only selects; Continue commits. `null`
   // until the person picks, so Continue starts disabled.
@@ -981,31 +984,46 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
   if (step === 'verify') {
     return (
-      <Screen centerContent testID="create-account-verify">
-        <View style={styles.verifyContent}>
-          <Headline align="center" style={styles.verifyTitle}>Check your inbox</Headline>
-          <Text style={styles.verifyBody}>
+      <Screen
+        testID="create-account-verify"
+        header={inboxStep ? <StepBars step={inboxStep} /> : undefined}
+        footer={
+          <PrimaryButton
+            wrap
+            label="I verified my email"
+            onPress={handleCheckVerified}
+            loading={verifyLoading}
+            testID="verify-check"
+          />
+        }
+      >
+        {inboxStep ? <StepPill step={inboxStep} /> : null}
+        <StyleBHero icon="mail-outline" testID="verify-hero">
+          <Headline align="center" style={{ color: colors.textOnAccent }}>Check your inbox</Headline>
+          <Text style={look.onForest}>
             A verification link was sent to{'\n'}
-            <Text style={styles.emailHighlight}>{email}</Text>
+            <Text style={look.onForestStrong}>{email}</Text>
           </Text>
-          <Text style={styles.verifySubBody}>
+        </StyleBHero>
+        <View style={styles.verifyContent}>
+          <Text style={[look.body, look.centre]}>
             Confirm the link, then return here to continue.
           </Text>
 
           {inviteAttachError !== null ? (
-            <View style={styles.noticeBox} testID="invite-attach-pending-notice">
-              <Text style={styles.noticeText}>
+            <StyleBNotice testID="invite-attach-pending-notice">
+              <Text style={look.small}>
                 Your account was created, but it is not connected to your coach yet. After
                 you verify, the app asks for your invite code again.
               </Text>
-            </View>
+            </StyleBNotice>
           ) : null}
 
           {coachRequestNotApplied ? (
-            <View style={styles.noticeBox} testID="coach-request-not-applied-notice">
-              <Text style={styles.noticeText}>{signupRoleNoticeMessage('coach_request_not_applied')}</Text>
+            <StyleBNotice testID="coach-request-not-applied-notice">
+              <Text style={look.small}>{signupRoleNoticeMessage('coach_request_not_applied')}</Text>
               <Text
-                style={styles.supportLink}
+                style={look.link}
                 accessibilityRole="link"
                 accessibilityLabel="Contact support"
                 testID="coach-request-not-applied-support"
@@ -1013,15 +1031,15 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
               >
                 Contact support
               </Text>
-            </View>
+            </StyleBNotice>
           ) : null}
 
           {error ? (
-            <View style={styles.errorBox} accessible accessibilityRole="alert">
-              <Text style={styles.errorText}>{error}</Text>
+            <StyleBNotice accessible accessibilityRole="alert">
+              <Text style={look.strong}>{error}</Text>
               {errorLogIn ? (
                 <Text
-                  style={styles.supportLink}
+                  style={look.link}
                   accessibilityRole="link"
                   accessibilityLabel="Log in"
                   testID="verify-error-log-in"
@@ -1032,7 +1050,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
               ) : null}
               {errorSupport ? (
                 <Text
-                  style={styles.supportLink}
+                  style={look.link}
                   accessibilityRole="link"
                   accessibilityLabel="Contact support"
                   testID="signup-error-support"
@@ -1041,24 +1059,19 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
                   Contact support
                 </Text>
               ) : null}
-            </View>
+            </StyleBNotice>
           ) : null}
 
-          <PrimaryButton
-            label="I verified my email"
-            onPress={handleCheckVerified}
-            loading={verifyLoading}
-            testID="verify-check"
-          />
-
           <ResendVerificationLink
+            styleB="center"
             email={email}
             onContactSupport={() => navigation.navigate('SupportInbox')}
+            beside={
+              <TouchableOpacity onPress={() => setStep('register')} style={styles.backLink}>
+                <Text style={look.link}>Use a different email</Text>
+              </TouchableOpacity>
+            }
           />
-
-          <TouchableOpacity onPress={() => setStep('register')} style={styles.backLink}>
-            <Text style={styles.backLinkText}>Use a different email</Text>
-          </TouchableOpacity>
         </View>
       </Screen>
     );
@@ -1067,7 +1080,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   if (step === 'policy') {
     return (
       <Screen scroll={false} centerContent testID="signup-policy-loading">
-        <View style={styles.verifyContent}>
+        <View>
           <ActivityIndicator color={colors.accentText} />
           <Text style={styles.verifySubBody}>Preparing sign-up.</Text>
         </View>
@@ -1781,22 +1794,13 @@ const makeStyles = (colors: SemanticTokens) =>
   legalLink: { color: colors.accentText, textDecorationLine: 'underline' },
   signInTarget: { minHeight: 44, justifyContent: 'center', paddingHorizontal: Spacing.sm },
   signupLink: { ...typography.bodyMd, color: colors.accentText },
-  verifyContent: { alignItems: 'stretch' },
-  verifyTitle: { marginBottom: Spacing.md },
-  verifyBody: {
-    ...typography.body,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginBottom: Spacing.sm,
-  },
-  emailHighlight: { ...typography.bodyMd, color: colors.textPrimary },
+  verifyContent: { gap: Spacing.md, paddingTop: Spacing.lg },
   verifySubBody: {
     ...typography.bodySmall,
     color: colors.textMuted,
     textAlign: 'center',
     marginBottom: Spacing.xl,
   },
-  backLink: { minHeight: 44, justifyContent: 'center', marginTop: Spacing.lg },
-  backLinkText: { ...typography.bodySmall, color: colors.textMuted },
+  backLink: { minHeight: 44, justifyContent: 'center' },
 
   });

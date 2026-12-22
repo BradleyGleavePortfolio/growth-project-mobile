@@ -476,7 +476,6 @@ const PAGE_NOT_NEEDED: Record<string, string> = {
   'screens/coach/MessagesScreen.tsx': 'search, at the top (CoachInboxV2 too)',
   // Covered in a way this scan cannot follow.
   'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, which lifts its scroll area (androidKeyboard.test.tsx) and Continue under it (keyboardCoachPages.test.tsx)',
-  'screens/auth/CreateAccountScreen.tsx > screens/auth/ResendVerificationLink.tsx': 'given the email of the sign-up, so it draws no field',
   // Coach pages: search near the top, and the way to the last result.
   'components/coach/UniversalClientSearch.tsx': 'search, near the top of its page (CrossPillarClientsListScreen)',
   'screens/coach/ClientsListScreen.tsx': 'search, over the list; a drag on the list closes the keyboard',
