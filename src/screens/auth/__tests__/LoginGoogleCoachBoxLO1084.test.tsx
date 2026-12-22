@@ -70,7 +70,7 @@ import { HapticService } from "../../../ui/haptics/haptics.service";
 
 // PERM-W4, the coach's one required box (owner #184-E5 op 1), word for word.
 const PERM_W4 =
-  "I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices.";
+  "I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices. Photos I post in Community are checked for safety by OpenAI.";
 
 const CHECK = {
   invite_code_required: false,
