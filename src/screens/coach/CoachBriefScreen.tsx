@@ -43,6 +43,7 @@ import RomanBriefCard from '../../components/roman/RomanBriefCard';
 import RomanCheckInNotice from '../../components/roman/RomanCheckInNotice';
 import RomanNewClientNotice from '../../components/roman/RomanNewClientNotice';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { firstNameFor } from '../../utils/userName';
 import { actionTarget } from './brief/briefActions';
 import { logger } from '../../utils/logger';
 
@@ -219,7 +220,7 @@ export default function CoachBriefScreen() {
   };
 
   // Roman's card falls back to its own greeting only without a narrative.
-  const coachName = (currentUser?.firstName ?? '').trim() || 'Coach';
+  const coachName = firstNameFor(currentUser) ?? 'Coach';
   const summary = state.kind === 'ready' ? state.brief.summary : null;
   const narrative = summary?.narrative;
   const items = summary?.action_items ?? [];

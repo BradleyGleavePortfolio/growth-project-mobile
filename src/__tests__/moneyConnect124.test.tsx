@@ -108,6 +108,7 @@ describe('MONEY-CONNECT-124 normal coach money flows', () => {
     await fireEvent.press(r.getByLabelText('Update details with Stripe'));
     await waitFor(() => expect(mockOpenAuth).toHaveBeenCalledWith(
       'https://connect.stripe.com/setup/c/test', 'tgp://connect/onboarding',
+      { preferEphemeralSession: true },
     ));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/coach/connect/status/refresh'));
     expect(mockOpenBrowser).not.toHaveBeenCalled();

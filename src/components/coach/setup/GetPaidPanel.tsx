@@ -160,8 +160,12 @@ export default function GetPaidPanel({ onChange, secondaryAction = false, testID
         if (!live()) return;
         assertStripeUrl(link.url, "GetPaidPanel.onboarding");
         sheetOpen.current = true;
+        // GOOGLE-FOLLOWUP-M (#ALM-E135): a private window on iPhone, so iOS
+        // shows no "Wants to Use ... to Sign In" box before Stripe's page.
         const result = await Promise.resolve(
-          WebBrowser.openAuthSessionAsync(link.url, CONNECT_RETURN_PREFIX),
+          WebBrowser.openAuthSessionAsync(link.url, CONNECT_RETURN_PREFIX, {
+            preferEphemeralSession: true,
+          }),
         ).finally(() => {
           sheetOpen.current = false;
         });

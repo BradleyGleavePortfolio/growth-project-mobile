@@ -361,8 +361,7 @@ function ProfileHarness(props: {
   return (
     <ProfileSection
       initials="SL"
-      firstName={props.firstName}
-      lastName={props.lastName}
+      name={[props.firstName, props.lastName].filter(Boolean).join(" ") || null}
       email={props.email}
       bioText="Add a short bio"
       onOpenBio={jest.fn()}

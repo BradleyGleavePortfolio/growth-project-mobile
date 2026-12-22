@@ -38,6 +38,12 @@ export interface SignupPolicyResponse {
   role_choice?: boolean;
   role_choice_field?: unknown;
   role_choice_values?: unknown;
+  /**
+   * GOOGLE-SIGNIN-DIRECT-M: `true` when POST /auth/google accepts
+   * `create_account: false` (GOOGLE-SIGNIN-DIRECT-BE). An older server
+   * answers 400 to that field, so the app sends it only when this is `true`.
+   */
+  provider_account_check?: boolean;
 }
 
 export interface SignupPolicy {
@@ -53,6 +59,11 @@ export interface SignupPolicy {
    * no role step, no `intended_role` on any request, exactly today's flow.
    */
   roleChoice: boolean;
+  /**
+   * GOOGLE-SIGNIN-DIRECT-M: Login may ask /auth/google whether an account
+   * exists before making one (only an explicit `provider_account_check: true`).
+   */
+  providerAccountCheck?: boolean;
 }
 
 /**
@@ -65,6 +76,7 @@ export const STRICT_SIGNUP_POLICY: SignupPolicy = {
   googleEnabled: false,
   appleEnabled: false,
   roleChoice: false,
+  providerAccountCheck: false,
 };
 
 const KNOWN: readonly AuthProvider[] = ['email', 'google', 'apple'];
@@ -107,6 +119,7 @@ export function normalizeSignupPolicy(raw: unknown): SignupPolicy {
     googleEnabled,
     appleEnabled: providers.includes('apple'),
     roleChoice: readRoleChoice(r),
+    ...(r.provider_account_check === true ? { providerAccountCheck: true } : {}),
   };
 }
 
@@ -143,6 +156,7 @@ export const UNKNOWN_SIGNUP_POLICY: SignupPolicy = {
   googleEnabled: false,
   appleEnabled: false,
   roleChoice: false,
+  providerAccountCheck: false,
 };
 
 export type SignupPolicySource = 'live' | 'last_known' | 'unknown';

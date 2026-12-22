@@ -3,6 +3,7 @@ import type { LtvMetrics } from '../../../components/command-center/CoachLtvDash
 import type { MoneyPayout } from '../../../api/coachMoneyApi';
 import { currencyMinorUnits, formatCurrencyCents } from '../../../utils/currency';
 import { getGreeting } from '../../../utils/date';
+import { firstNameOrNull } from '../../../utils/userName';
 
 const WORDS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
 const DAY = 86_400_000;
@@ -42,7 +43,7 @@ export function monthWindow(now: Date) {
 
 export const monthOverline = (now: Date) => `${fmt(now, { month: 'long' })} so far`;
 export const dateOverline = (now: Date) => fmt(now, { weekday: 'long', month: 'long', day: 'numeric' });
-export const greetingOverline = (name?: string | null) => [getGreeting(), name?.trim().split(/\s+/)[0]].filter(Boolean).join(', ');
+export const greetingOverline = (name?: string | null) => [getGreeting(), firstNameOrNull(name)].filter(Boolean).join(', ');
 
 // Caps advance widths (1/1000 em) from Inter_500Medium.ttf (hmtx), for the 11 pt overline tracked 1.98 pt.
 const CAPS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';

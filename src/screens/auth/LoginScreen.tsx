@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
+  AccessibilityInfo,
   View,
   Text,
   TextInput,
@@ -13,11 +14,10 @@ import {
   Pressable,
   // TouchableOpacity retained for auth buttons — safe pattern
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Radius, Shadow } from '../../theme';
 import { layout, lightTokens, radius, typography as Typography, type SemanticTokens } from '../../theme/tokens';
-import { Headline, PrimaryButton, Screen, TextLink } from '../../ui';
+import { Headline, Overline, PrimaryButton, Screen, ScreenTopBar, TextLink } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { authStyleB, FieldCard, GoogleMark, OrLine, RoundBack, styleBFieldStyles } from './AuthStyleB';
 import { authApi } from '../../services/api';
@@ -25,7 +25,7 @@ import { secureStorage } from '../../services/secureStorage';
 import { authEvents } from '../../utils/authEvents';
 import { track, identify } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
-import { describeSignInFailure, type AuthFailure } from '../../utils/authFailure';
+import { describeSignInFailure, reportAuthFailure, type AuthFailure } from '../../utils/authFailure';
 import ResendVerificationLink from './ResendVerificationLink';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { NavigationProp, ParamListBase, RouteProp } from '@react-navigation/native';
@@ -35,19 +35,38 @@ import AppleSignInButton from '../../components/AppleSignInButton';
 import { signInWithApple } from '../../utils/appleAuth';
 // Static import (was a dynamic `import()`): Metro bundles the module either
 // way, and a static import lets the Google path be exercised in Jest.
-import { signInWithGoogle } from '../../utils/googleAuth';
+import {
+  cancelGoogleSignup,
+  completeGoogleSignup,
+  signInWithGoogle,
+  type GoogleAuthResult,
+} from '../../utils/googleAuth';
+import RoleChoice from '../../components/auth/RoleChoice';
+import { Checkbox } from '../consultation/components';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { COACH_SIGNUP_AGREEMENT_LABEL } from './CreateAccountScreen';
+import {
+  COACH_SIGNUP_UNAVAILABLE,
+  COACH_SIGNUP_UNAVAILABLE_MESSAGE,
+  COACH_SIGNUP_UNCONFIRMED,
+  COACH_SIGNUP_UNCONFIRMED_MESSAGE,
+  isServerCoach,
+  type IntendedRole,
+} from '../../lib/intendedRole';
 import { setUserCache } from '../../lib/userCache';
 import { openPrivacyPolicyPage, openTermsOfService } from '../../lib/legalLinks';
 import { purgePersistedQueryCacheForAllUsers } from '../../services/queryClient';
 import { getLastKnownSignupPolicy, loadSignupPolicy } from '../../lib/signupPolicy';
-import { profileOnboardingCompleted } from '../../lib/profileOnboarding';
+import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import {
   clearSignupRoleNotice,
   setSignupRoleNotice,
   signupRoleNoticeMessage,
 } from '../../lib/signupRoleNotice';
 import {
+  mayHaveUnconfirmedCoachSignup,
   reconcileCoachAttempt,
+  rememberUnconfirmedCoachSignup,
   resolveUnconfirmedCoachSignup,
   type CoachSignupMethod,
 } from '../../lib/coachSignupAttempt';
@@ -149,6 +168,35 @@ export default function LoginScreen({ navigation, route }: Props) {
     () => getLastKnownSignupPolicy()?.roleChoice ?? null,
   );
   const [pendingProvider, setPendingProvider] = useState<'apple' | 'google' | null>(null);
+  // GOOGLE-SIGNIN-DIRECT-M (#ALM-E109, #203-E164): with the server's account
+  // check (provider_account_check), Continue with Google opens Google's chooser
+  // at once, and a Google account with no TGP account picks coach or client
+  // on this screen before it is made. Leaving that step drops the session.
+  const [accountCheck, setAccountCheck] = useState(
+    () => getLastKnownSignupPolicy()?.providerAccountCheck === true,
+  );
+  const [googleRoleStep, setGoogleRoleStep] = useState(false);
+  const [googleRole, setGoogleRole] = useState<IntendedRole | null>(null);
+  // FIX-1084-1 (LO and LS B1): the coach's required PERM-W4 box, as on Create account. It is unticked when the role
+  // step opens and kept across picks (CreateAccount keeps it across its role changes); a coach is made only once it
+  // is ticked, and a press on the waiting Continue brings the box into view and moves screen-reader focus to it.
+  const [googleCoachTermsAgreed, setGoogleCoachTermsAgreed] = useState(false);
+  const googleCoachTermsMissing = googleRole === 'coach' && !googleCoachTermsAgreed;
+  const googleRoleScrollRef = useRef<ScrollView>(null);
+  const googleCoachTermsRef = useRef<View>(null);
+  const googleCoachTermsY = useRef(0);
+  const reduceMotion = useReducedMotion();
+  const showGoogleCoachTerms = useCallback(() => {
+    googleRoleScrollRef.current?.scrollTo({ y: Math.max(0, googleCoachTermsY.current - Spacing.lg), animated: !reduceMotion });
+    // RNWeb has no native focus event; the web preview shows the scroll only.
+    if (typeof AccessibilityInfo.sendAccessibilityEvent === 'function' && googleCoachTermsRef.current) {
+      AccessibilityInfo.sendAccessibilityEvent(googleCoachTermsRef.current, 'focus');
+    }
+  }, [reduceMotion]);
+  const googleRoleStepOpen = useRef(false);
+  useEffect(() => () => {
+    if (googleRoleStepOpen.current) void cancelGoogleSignup();
+  }, []);
   const [recovery, setRecovery] = useState<CoachAttemptRecovery | null>(null);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
 
@@ -245,6 +293,7 @@ export default function LoginScreen({ navigation, route }: Props) {
       if (!mounted) return;
       setGoogleEnabled(policy.googleEnabled);
       setRoleChoiceEnabled(policy.roleChoice);
+      setAccountCheck(policy.providerAccountCheck === true);
     });
     return () => {
       mounted = false;
@@ -292,10 +341,9 @@ export default function LoginScreen({ navigation, route }: Props) {
       // removed before the first persistence pass writes new data for this user.
       await purgePersistedQueryCacheForAllUsers();
 
-      // Restore onboarding status from backend profile — prevents re-onboarding on re-login
-      if (profileOnboardingCompleted(user.profile)) {
-        await AsyncStorage.setItem('onboarding_complete', 'true');
-      }
+      // Restore setup done (the profile, this phone's mark or one GET /auth/me) so a returning client is not
+      // asked again (PROFILE-CACHE-M, lib/profileOnboarding).
+      await restoreOnboardingDoneAtSignIn(user);
 
       // Psych Report #4: Analytics — identify + signed_in event
       identify(user.id, { role: user.role });
@@ -315,8 +363,15 @@ export default function LoginScreen({ navigation, route }: Props) {
     }
   };
 
-  const handleGoogleLogin = async (confirmed = false) => {
-    if (mustConfirmExistingAccount(confirmed)) {
+  // GOOGLE-SIGNIN-DIRECT-M: `pickedRole` is the Login role step's Continue,
+  // which makes the account (completeGoogleSignup) on the session kept by the
+  // check. Without the check (an old server, an unknown policy) the card and
+  // the no-argument call stay as they were.
+  const handleGoogleLogin = async (confirmed = false, pickedRole?: IntendedRole) => {
+    // PERM-W4: as CreateAccount's handleGoogleSignup, no coach is made while the box is unticked.
+    if (pickedRole === 'coach' && !googleCoachTermsAgreed) return;
+    const checkAccount = !confirmed && accountCheck && roleChoiceEnabled === true;
+    if (!checkAccount && mustConfirmExistingAccount(confirmed)) {
       setError('');
       setPendingProvider('google');
       return;
@@ -326,8 +381,23 @@ export default function LoginScreen({ navigation, route }: Props) {
     setError('');
     setErrorSupport(false);
     try {
-      const result = await signInWithGoogle();
+      if (pickedRole) googleRoleStepOpen.current = false;
+      const result = pickedRole
+        ? await completeGoogleSignup(pickedRole)
+        : checkAccount
+          ? await signInWithGoogle({ checkAccount: true })
+          : await signInWithGoogle();
+      setGoogleRoleStep(false);
 
+      if (result.needs_role) {
+        // No account yet: the role step first; nothing is made before Continue.
+        googleRoleStepOpen.current = true;
+        setGoogleRole(null);
+        setGoogleCoachTermsAgreed(false);
+        setGoogleRoleStep(true);
+        return;
+      }
+      if (!result.success && (await showGoogleCoachOutcome(result))) return;
       if (!result.success) {
         // Cancellation stays silent.
         const failure = describeSignInFailure(result.error_detail ?? result.error, { provider: 'google' });
@@ -339,6 +409,10 @@ export default function LoginScreen({ navigation, route }: Props) {
       }
 
       const proceedGoogle = async () => {
+        if (pickedRole && result.is_new_user) {
+          await landNewGoogleAccount(result.user, pickedRole);
+          return;
+        }
         if (result.is_new_user || !result.user?.role) {
           await markRoleSelectionPending(userIdOf(result.user));
           // Same predicate as the confirm panel (unknown policy counts), and
@@ -355,6 +429,8 @@ export default function LoginScreen({ navigation, route }: Props) {
           // this user's first persistence pass, matching the email sign-in path.
           if (result.user) await setUserCache(result.user);
           await purgePersistedQueryCacheForAllUsers();
+          // PROFILE-CACHE-M: the Google answer may carry no profile; restore setup done as the email path does.
+          await restoreOnboardingDoneAtSignIn(result.user);
           // Psych Report #4: Analytics
           if (result.user?.id) identify(result.user.id, { role: result.user.role });
           track(AnalyticsEvents.LOGIN_COMPLETED, { method: 'google' });
@@ -371,11 +447,61 @@ export default function LoginScreen({ navigation, route }: Props) {
         proceedGoogle,
       );
     } catch (err) {
+      setGoogleRoleStep(false);
       const failure = describeSignInFailure(err, { provider: 'google' });
       if (!failure.cancelled) showFailure(failure);
     } finally {
       setGoogleLoading(false);
     }
+  };
+
+  // GOOGLE-SIGNIN-DIRECT-M: a coach pick the server refused or could not
+  // confirm, said as CreateAccount says it (lib/intendedRole's words).
+  const showGoogleCoachOutcome = async (result: GoogleAuthResult): Promise<boolean> => {
+    const identity = { email: result.provider_email, subject: result.provider_subject };
+    if (result.error_code === COACH_SIGNUP_UNAVAILABLE) {
+      const unsure = await mayHaveUnconfirmedCoachSignup('google', identity);
+      setError(unsure ? COACH_SIGNUP_UNCONFIRMED_MESSAGE : COACH_SIGNUP_UNAVAILABLE_MESSAGE);
+      return true;
+    }
+    if (result.error_code !== COACH_SIGNUP_UNCONFIRMED) return false;
+    await rememberUnconfirmedCoachSignup('google', identity);
+    const ref = reportAuthFailure(result.error_detail ?? result.error, 'sign_up', 'google', 'unconfirmed');
+    setError(`${COACH_SIGNUP_UNCONFIRMED_MESSAGE} If you contact support, quote reference ${ref.short}.`);
+    setErrorSupport(true);
+    return true;
+  };
+
+  // GOOGLE-SIGNIN-DIRECT-M: where a Google account made after the role step
+  // lands, as CreateAccount's routeAfterAuth: a server coach enters the app;
+  // anyone else goes to RoleSelection (a coach pick the server did not apply
+  // says so). No new_account_from_sign_in notice: the role was asked.
+  const landNewGoogleAccount = async (user: GoogleAuthResult['user'], role: IntendedRole) => {
+    if (isServerCoach(user)) {
+      if (user) await setUserCache(user);
+      await purgePersistedQueryCacheForAllUsers();
+      await clearRoleSelectionPending();
+      await clearSignupRoleNotice();
+      authEvents.emit();
+      return;
+    }
+    await markRoleSelectionPending(userIdOf(user));
+    if (role === 'coach') {
+      await setSignupRoleNotice('coach_request_not_applied');
+      navigation.replace('RoleSelection', { signupNotice: 'coach_request_not_applied' });
+    } else {
+      await clearSignupRoleNotice();
+      navigation.replace('RoleSelection');
+    }
+  };
+
+  // Back on the role step: nothing was made; the kept Google session is dropped.
+  const leaveGoogleRoleStep = () => {
+    if (googleLoading) return;
+    googleRoleStepOpen.current = false;
+    setGoogleRoleStep(false);
+    setGoogleRole(null);
+    void cancelGoogleSignup();
   };
 
   const handleAppleLogin = async (confirmed = false) => {
@@ -416,6 +542,8 @@ export default function LoginScreen({ navigation, route }: Props) {
           // this user's first persistence pass, matching the email sign-in path.
           if (result.user) await setUserCache(result.user);
           await purgePersistedQueryCacheForAllUsers();
+          // PROFILE-CACHE-M: the Apple answer may carry no profile; restore setup done as the email path does.
+          await restoreOnboardingDoneAtSignIn(result.user);
           if (result.user?.id) identify(result.user.id, { role: result.user.role });
           track(AnalyticsEvents.LOGIN_COMPLETED, { method: 'apple' });
           await enterAppOrFinishRoleSelection(result.user);
@@ -469,6 +597,78 @@ export default function LoginScreen({ navigation, route }: Props) {
           </View>
         </ScrollView>
       </View>
+    );
+  }
+
+  // D28 and B-IOSREV-2: the sign-up screen's agreement line, with both links. Login's form shows it, and so does the
+  // Google role step under Continue, where the PERM-W4 box names both pages (GOOGLE-FOLLOWUP-M, LS-1084-2 C2).
+  const legalLine = (
+    <Text style={styles.legalText} testID="login-legal">
+      By continuing, you agree to the{' '}
+      <Text style={styles.legalLink} onPress={openTermsOfService} accessibilityRole="link" testID="login-terms-link">Terms of Service</Text>
+      {' '}and the{' '}
+      <Text style={styles.legalLink} onPress={openPrivacyPolicyPage} accessibilityRole="link" testID="login-privacy-link">Privacy Policy</Text>.
+    </Text>
+  );
+
+  // GOOGLE-SIGNIN-DIRECT-M: CreateAccount's role step and words (#203-E185).
+  if (googleRoleStep) {
+    const v2 = authStyleB();
+    return (
+      <Screen
+        // Own key, as CreateAccount's register step: a scroll area reused from Login never hands its node to scrollRef.
+        key="google-role"
+        testID="login-google-role"
+        scrollRef={googleRoleScrollRef}
+        header={
+          v2 ? (
+            <RoundBack onBack={leaveGoogleRoleStep} testID="role-choice-back" />
+          ) : (
+            <ScreenTopBar onBack={leaveGoogleRoleStep} testID="role-choice-back" />
+          )
+        }
+        footer={
+          <>
+            <PrimaryButton
+              label="Continue"
+              onPress={() => (googleRole ? handleGoogleLogin(true, googleRole) : undefined)}
+              disabled={!googleRole || googleCoachTermsMissing}
+              onDisabledPress={googleCoachTermsMissing ? showGoogleCoachTerms : undefined}
+              loading={googleLoading}
+              testID="role-choice-continue"
+            />
+            {legalLine}
+          </>
+        }
+      >
+        <View style={styles.roleHeader}>
+          <Overline style={styles.roleEyebrow}>Welcome</Overline>
+          <Headline style={styles.roleTitle}>How will you use TGP Fitness?</Headline>
+        </View>
+        <RoleChoice variant={v2 ? 'tiles' : 'rows'} selected={googleRole} onSelect={setGoogleRole} disabled={googleLoading} />
+        {googleRole === 'client' ? (
+          <Text style={styles.roleNote} testID="role-choice-coachless-note">
+            No coach code yet? You can add one after you sign up.
+          </Text>
+        ) : null}
+        {/* PERM-W4 box (owner #184-E5 op 1), CreateAccount's Checkbox and words. */}
+        {googleRole === 'coach' ? (
+          <View
+            style={styles.roleCoachTerms}
+            onLayout={(e) => { googleCoachTermsY.current = e.nativeEvent.layout.y; }}
+            testID="login-google-coach-terms-place"
+          >
+            <Checkbox
+              variant="tan"
+              checked={googleCoachTermsAgreed}
+              onToggle={() => setGoogleCoachTermsAgreed((v) => !v)}
+              label={COACH_SIGNUP_AGREEMENT_LABEL}
+              boxRef={googleCoachTermsRef}
+              testID="login-google-coach-terms"
+            />
+          </View>
+        ) : null}
+      </Screen>
     );
   }
 
@@ -548,12 +748,7 @@ export default function LoginScreen({ navigation, route }: Props) {
           <TextLink label="Forgot password?" tone="accent" align="start" onPress={() => navigation.navigate('ForgotPassword')} />
           <TextLink label="Contact support" tone="accent" align="end" onPress={() => navigation.navigate('SupportInbox')} testID="login-support" />
         </View>
-        <Text style={styles.legalText} testID="login-legal">
-          By continuing, you agree to the{' '}
-          <Text style={styles.legalLink} onPress={openTermsOfService} accessibilityRole="link" testID="login-terms-link">Terms of Service</Text>
-          {' '}and the{' '}
-          <Text style={styles.legalLink} onPress={openPrivacyPolicyPage} accessibilityRole="link" testID="login-privacy-link">Privacy Policy</Text>.
-        </Text>
+        {legalLine}
       </Screen>
     );
   }
@@ -697,27 +892,7 @@ export default function LoginScreen({ navigation, route }: Props) {
 
         {/* D28: a first Google or Apple sign-in creates an account, so the
             sign-up screen's agreement line (B-IOSREV-2) shows here too. */}
-        <Text style={styles.legalText} testID="login-legal">
-          By continuing, you agree to the{' '}
-          <Text
-            style={styles.legalLink}
-            onPress={openTermsOfService}
-            accessibilityRole="link"
-            testID="login-terms-link"
-          >
-            Terms of Service
-          </Text>{' '}
-          and the{' '}
-          <Text
-            style={styles.legalLink}
-            onPress={openPrivacyPolicyPage}
-            accessibilityRole="link"
-            testID="login-privacy-link"
-          >
-            Privacy Policy
-          </Text>
-          .
-        </Text>
+        {legalLine}
 
         {/* C13: role choice is on, so a first provider sign-in would create
             an account before the role question. Ask first. */}
@@ -898,5 +1073,12 @@ const makeStyles = (colors: SemanticTokens) =>
   bErrorTitle: { ...Typography.bodyMd, color: colors.textPrimary, marginTop: Spacing.xs },
   bErrorHint: { ...Typography.body, color: colors.textMuted, marginTop: Spacing.xs },
   bLinks: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', marginTop: Spacing.sm },
+  // GOOGLE-SIGNIN-DIRECT-M: the role step, as CreateAccount's header, eyebrow, title and note.
+  roleHeader: { marginTop: Spacing.lg, marginBottom: Spacing.xl },
+  roleEyebrow: { ...Typography.eyebrow, color: colors.textMuted, marginBottom: Spacing.sm },
+  roleTitle: { marginBottom: Spacing.sm },
+  roleNote: { ...Typography.bodySmall, color: colors.textMuted, marginTop: Spacing.md },
+  // FIX-1084-1: CreateAccount's coachTermsPlace; the box's own top margin puts it at the note's distance under the tiles.
+  roleCoachTerms: { marginBottom: Spacing.lg },
 
   });

@@ -25,12 +25,13 @@ import MacroExplanationCard from './MacroExplanationCard';
 import TutorialTarget from './TutorialTarget';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useNoticeSlot } from '../home/HomeNoticeSlot';
+import { nameOrNull } from '../../utils/userName';
 
 export default function TutorialHomeSlot({ part }: { part?: 'reoffer' }): React.ReactElement | null {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const status = useTutorialStore((s) => s.tutorial.status);
-  const coachName = useTutorialStore((s) => s.payload?.coach?.display_name ?? null);
+  const coachName = useTutorialStore((s) => nameOrNull(s.payload?.coach?.display_name)); // never an address (FIX-1092-1 b)
   const coachId = useCurrentUser()?.coach_id;
   const coachChat = useCoachChatClosed(coachId);
   const chatOpen = !!coachId && coachChat.known && !coachChat.closed;

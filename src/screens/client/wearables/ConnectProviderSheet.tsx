@@ -286,7 +286,11 @@ export default function ConnectProviderSheet({
         // Open the provider authorization URL in an in-app auth session. The
         // server callback completes the exchange; the session closes when the
         // server redirects back to RETURN_URL (or the user dismisses it).
-        result = await WebBrowser.openAuthSessionAsync(authorizationUrl, RETURN_URL);
+        // GOOGLE-FOLLOWUP-M (#ALM-E135): a private window on iPhone, so iOS shows
+        // no "Wants to Use ... to Sign In" box before the provider's page.
+        result = await WebBrowser.openAuthSessionAsync(authorizationUrl, RETURN_URL, {
+          preferEphemeralSession: true,
+        });
       } catch (err) {
         // Sol B-317-8: map the status and machine code, never one generic line.
         if (current()) showMessage(cloudConnectFailureMessage(err, name));

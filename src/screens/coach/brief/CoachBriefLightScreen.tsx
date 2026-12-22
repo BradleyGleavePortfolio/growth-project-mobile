@@ -26,6 +26,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { coachBriefApi, CoachBriefApiError, type CoachBrief, type CoachBriefActionItem } from '../../../api/coachBriefApi';
 import RomanAvatar from '../../../components/roman/RomanAvatar';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { firstNameFor, firstNameOrNull } from '../../../utils/userName';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { coachLandingTab } from '../../../navigation/coachLanding';
 import { openTarget } from '../../../navigation/coachInbox';
@@ -260,7 +261,7 @@ export default function CoachBriefLightScreen() {
     run();
   };
 
-  const first = (user?.firstName ?? '').trim();
+  const first = firstNameFor(user);
   let greeting = first ? `Good morning, ${first}.` : 'Good morning.';
   let words: string;
   let rows: Row[];
@@ -269,7 +270,10 @@ export default function CoachBriefLightScreen() {
   let actions: BriefAction[] = [];
   switch (state.kind) {
     case 'ready': {
-      const [said, rest] = splitGreeting(state.brief.summary?.narrative ?? '');
+      // NAME-FALLBACK-M: the server greets with the saved name's first word; an address there gives way to ours.
+      const told = state.brief.summary?.narrative ?? '';
+      const named = /^\s*Good morning,?\s*(\S+?)[.?](?:\s|$)/.exec(told);
+      const [said, rest] = splitGreeting(named && !firstNameOrNull(named[1], user?.email) ? told.slice(named[0].length) : told);
       greeting = said ?? greeting;
       words = rest;
       actions = selectBriefActions(state.brief.summary?.action_items, { extras: briefHasExtras(state.brief.summary) });
