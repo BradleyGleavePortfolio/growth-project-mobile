@@ -166,3 +166,42 @@ it('the button is pinned over the keyboard (the shared Screen) and the field scr
   await act(async () => shown.forEach((fn) => fn()));
   expect(toEnd).toHaveBeenCalled();
 });
+
+it('the phone does not correct the name on its own: one that can be saved only once is saved as typed', async () => {
+  const view = await page();
+  expect(view.getByLabelText('Full name').props.autoCorrect).toBe(false);
+});
+
+it('with the keyboard up the way out steps aside, so the field and Continue are what is left over it; down, it is back', async () => {
+  const on: Record<string, () => void> = {};
+  jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, fn: () => void) => {
+    on[event] = fn;
+    return { remove: jest.fn() };
+  }) as unknown as typeof Keyboard.addListener);
+  const view = await page();
+  const link = () => view.queryByRole('button', { name: 'Account and support' });
+  expect(link()).toBeTruthy();
+  expect(within(view.getByTestId('name-ask-scroll')).getByText('Account and support')).toBeTruthy(); // never in the pinned foot
+  await act(async () => on.keyboardDidShow());
+  expect(link()).toBeNull();
+  await act(async () => on.keyboardDidHide());
+  expect(link()).toBeTruthy();
+});
+
+it('no connection: Not now is there before anything is typed; two taps on it leave once, and it leaves during a try', async () => {
+  let answer: (v: unknown) => void = () => undefined;
+  mockSaveName.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+  await setUserCache({ id: 'u1', email: EMAIL, role: 'student', name: '' });
+  const view = await render(<NameAskScreen onDone={onDone} offline />);
+  await type(view, 'Jo Smith');
+  await press(view);
+  const later = view.getByRole('button', { name: 'Not now' });
+  expect(later).toBeEnabled();
+  await act(async () => {
+    fireEvent.press(later);
+    fireEvent.press(later);
+  });
+  expect(view.getByRole('button', { name: 'Not now' })).toBeDisabled();
+  await act(async () => answer({ data: { id: 'u1', name: 'Jo Smith' } }));
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
