@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "../../../theme/ThemeProvider";
+import { AndroidKeyboardSpace } from "../../../ui/layout/KeyboardAvoidingView";
 import {
   DAY_LABELS,
   programsApi,
@@ -141,8 +142,10 @@ export default function ProgramDayPickerScreen({
 
   if (mode === "saved") {
     return (
-      <FlatList
+      <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><FlatList
         style={{ backgroundColor: colors.background }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.list}
         data={savedItems}
         keyExtractor={(w) => w.id}
@@ -180,13 +183,15 @@ export default function ProgramDayPickerScreen({
             </Text>
           )
         }
-      />
+      /></AndroidKeyboardSpace>
     );
   }
 
   return (
-    <FlatList
+    <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><FlatList
       style={{ backgroundColor: colors.background }}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
       contentContainerStyle={styles.list}
       data={sourceDays}
       keyExtractor={(d) => d.plan_id}
@@ -220,7 +225,7 @@ export default function ProgramDayPickerScreen({
           </Text>
         )
       }
-    />
+    /></AndroidKeyboardSpace>
   );
 }
 

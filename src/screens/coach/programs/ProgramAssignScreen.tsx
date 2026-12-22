@@ -47,6 +47,7 @@ import {
 import { MastheadBand, mast } from "../../client/workouts/workoutStyleC";
 import { DayMark, type DayState } from "../../../ui/charts/StyleCMarks";
 import { DAY_LABELS } from "../../client/habits/constants";
+import { AndroidKeyboardSpace } from "../../../ui/layout/KeyboardAvoidingView";
 import { TRAIN_COPY } from "../../client/train/TrainToday";
 import {
   BulkAssignResult,
@@ -286,12 +287,14 @@ export default function ProgramAssignScreen({
   return (
     <View style={styles.screen}>
       <MastheadBand color={mast.ground} />
-      <FlatList
+      <AndroidKeyboardSpace><FlatList
         style={styles.list}
         contentContainerStyle={styles.listContent}
         data={visible}
         keyExtractor={(c) => c.id}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="on-drag"
         ListHeaderComponent={
           <View>
             {/* C_assign rows 200-661: the start date on the masthead, under the route's forest bar. */}
@@ -500,7 +503,7 @@ export default function ProgramAssignScreen({
             </Text>
           )
         }
-      />
+      /></AndroidKeyboardSpace>
       {/* C_assign rows 1449-1603: the run's line, then the one forest Assign pinned at the foot. */}
       <View style={styles.foot}>
         {failure ? <FailureBox failure={failure} /> : null}
