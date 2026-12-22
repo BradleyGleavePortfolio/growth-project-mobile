@@ -14,6 +14,7 @@ import type { ActionQueueItem } from '../../../services/commandCenterApi';
 import { safetyGold } from '../../../theme/safetyGold';
 import { colors as palette, forestPop, layout, radius, typography } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
+import { AndroidKeyboardSpace } from '../../../ui/layout/KeyboardAvoidingView';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { initialsOf, type LookupAction } from '../../../utils/coach/clientLookup';
 import { joinedLine, matchesRosterSearch, rosterDisplayName, type RosterClient } from '../../../utils/coach/clientRoster';
@@ -222,8 +223,8 @@ export default function NeedsYouList(p: NeedsYouListProps) {
   };
 
   return (
-    <ScrollView
-      style={s.screen} contentContainerStyle={{ paddingBottom: 32 + bottom }} keyboardShouldPersistTaps="handled" testID="needs-list"
+    <AndroidKeyboardSpace style={s.screen}><ScrollView
+      style={s.screen} contentContainerStyle={{ paddingBottom: 32 + bottom }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="needs-list"
       refreshControl={<RefreshControl refreshing={p.refreshing} onRefresh={p.onRefresh} tintColor={palette.forest} />}
     >
       <View style={[s.mast, { paddingTop: top + 4 }]}>
@@ -257,7 +258,7 @@ export default function NeedsYouList(p: NeedsYouListProps) {
         {p.alertsFailed ? <QuietError message="Alerts did not load. Pull down to try again." onRetry={p.onRetry} testID="needs-alerts-error" /> : null}
         {body}
       </View>
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 

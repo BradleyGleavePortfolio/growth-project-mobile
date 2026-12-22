@@ -20,6 +20,8 @@ import api from '../services/api';
 import { isScreenshotMode } from './mode';
 import type { LtvMetrics } from '../components/command-center/CoachLtvDashboard';
 import type { CoachAIBudgetResponse } from '../api/types/coachAIBudget';
+import type { ApiHabitLog } from '../hooks/useApi';
+import { getTodayString } from '../utils/date';
 import {
   DEMO_AUTH_ME,
   DEMO_COMMUNITY_FEED,
@@ -122,7 +124,11 @@ const ROUTES: Route[] = [
 
   // Habits ───────────────────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/habits$/,                  handler: () => DEMO_HABITS },
-  { method: 'GET',  pattern: /^\/habits\/logs/,             handler: () => [] },
+  // Two of the three are done by 5:00 pm: Hydrate (the water above is its eight glasses) and Walk after lunch.
+  { method: 'GET',  pattern: /^\/habits\/logs/,
+    handler: () => DEMO_HABITS.slice(0, 2).map((h) => ({
+      id: `${h.id}-today`, habit_id: h.id, user_id: h.user_id, date: getTodayString(), completed: true, value: h.target_value,
+    } satisfies ApiHabitLog)) },
 
   // Workouts ─────────────────────────────────────────────────────────────────
   // The saved-workout list (Home and the live workout's "previous" sets); other /workouts reads stay empty.

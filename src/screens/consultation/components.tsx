@@ -15,6 +15,7 @@ import {
   Easing,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,7 +31,9 @@ import { footerBottomPadding, Headline, PrimaryButton, ScreenTopBar, TextLink } 
 import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { HapticService } from '../../ui/haptics/haptics.service';
-import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
+import { useFieldInView } from '../../ui/layout/keepInView';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ChapterProgress, OptionDef } from '../../lib/consultation/types';
@@ -226,13 +229,20 @@ export function useConsultInsets() {
  * with the shared Screen's insets and footer spacing. It keeps its own scroll
  * body because src/ui Screen cannot yet carry the analytics marker on the
  * scroll view or `automaticallyAdjustKeyboardInsets` (Opus C-6).
+ * While a note is typed the page ends at the keyboard, so the footer's Continue
+ * stays over it (KEYBOARD-COACH-M). On an iPhone a page with no footer leaves
+ * that to its scroll body, as before.
  */
 export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, footer, title, testID }: FrameProps) {
   const { s } = useConsultationStyles();
   const insets = useConsultInsets();
+  const keyboardOffset = useScreenAreaKeyboardOffset();
+  const fieldInView = useFieldInView();
   return (
-    <View
+    <KeyboardAvoidingView
       ph-no-capture
+      enabled={!!footer || Platform.OS === 'android'}
+      keyboardVerticalOffset={keyboardOffset}
       style={[s.root, { paddingTop: insets.top + layout.statusBarGap, paddingLeft: insets.left, paddingRight: insets.right }]}
       testID={testID}
     >
@@ -254,16 +264,17 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
       />
       {progress ? <ProgressBar progress={progress} /> : null}
       {/* Opus C-6: the notes inputs scroll above the keyboard on iOS. */}
-      <AndroidKeyboardSpace><ScrollView
+      <ScrollView
+        {...fieldInView}
         ph-no-capture
         contentContainerStyle={s.scroll}
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
+        automaticallyAdjustKeyboardInsets={!footer}
         keyboardDismissMode="interactive"
         testID="consult-scroll"
       >
         {children}
-      </ScrollView></AndroidKeyboardSpace>
+      </ScrollView>
       {footer ? (
         <View ph-no-capture style={[s.footer, { paddingBottom: footerBottomPadding(insets.bottom) }]} testID="consult-footer">
           {footer}
@@ -271,7 +282,7 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
       ) : (
         <View style={{ height: footerBottomPadding(insets.bottom) }} testID="consult-footer" />
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

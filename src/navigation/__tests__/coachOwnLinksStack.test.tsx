@@ -47,7 +47,10 @@ jest.mock('../../config/featureFlags', () => {
   const actual = jest.requireActual('../../config/featureFlags');
   return { ...actual, featureFlags: Object.assign(mockFlags, actual.featureFlags) };
 });
-jest.mock('../../lib/userCache', () => ({ readUserCache: async () => mockPhone.user, clearUserCache: jest.fn(), patchUserCache: jest.fn() }));
+jest.mock('../../lib/userCache', () => ({
+  readUserCache: async () => mockPhone.user, readUserCacheSync: () => mockPhone.user, clearUserCache: jest.fn(),
+  patchUserCache: async (next: object) => { mockPhone.user = { ...mockPhone.user, ...next }; },
+}));
 jest.mock('../../services/secureStorage', () => ({ secureStorage: { getItem: async () => (mockPhone.user ? 'session' : null) } }));
 jest.mock('../../services/authActions', () => ({ signOut: jest.fn() }));
 jest.mock('../../services/api', () => {
@@ -59,6 +62,7 @@ jest.mock('../../services/api', () => {
       me: async () => ({ data: mockPhone.user }), attachInviteCode: write,
       getInvitePreview: async () => ({ data: { valid: false } }), getSignupPolicy: async () => ({ data: {} }),
     },
+    usersApi: { saveName: async (name: string) => ({ data: { ...mockPhone.user, name } }) },
     coachApi: { getUnreadCounts: async () => ({ data: { total: 0, by_client: {} } }), getClients: async () => ({ data: [] }) },
   };
 });
@@ -299,6 +303,29 @@ it('no code from a coach\'s tap waits for the client who signs in next, however 
   expect(front()).toEqual(['Home', ['HomeMain']]);
   expect(await keptCode()).toBeNull();
   expect(screen.queryByTestId('pending-invite-banner')).toBeNull();
+});
+
+// NAME-ASK-2-M: the name question is a small stack of its own now, so a navigator is there while a link waits.
+it.each<[string, Record<string, unknown>, string, unknown]>([
+  ['a coach, their invite link', COACH, INVITE, CODES],
+  ['a coach, their space link', COACH, SPACE, COMMUNITY],
+  ['a client, a space link', CLIENT, SPACE, ['CommunityTab', ['CommunityHome', 'PublicSpacePreview']]],
+  ['a client, an invite link', CLIENT, INVITE, ['Home', ['HomeMain']]],
+])('%s, with no name yet: the question first, warm and cold, then the link', async (_who, user, url, opened) => {
+  for (const when of ['warm', 'cold']) {
+    mockPhone.user = { ...user, name: '' };
+    await start(when === 'cold' ? url : null);
+    if (when === 'warm') await tap(url);
+    expect(nav().getCurrentRoute()?.name).toBe('NameAsk');
+    expect(screen.getByText('What is your name?')).toBeTruthy();
+    await act(async () => { fireEvent.changeText(screen.getByLabelText('Full name'), 'Jo Smith'); });
+    await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Continue' })); });
+    await settle();
+    expect(front()).toEqual(opened);
+    expect(await keptCode()).toBe(user === CLIENT && url === INVITE ? 'TGP-ABC2345' : null);
+    await cleanup();
+    __resetPushTapRouterForTests();
+  }
 });
 
 describe('unchanged', () => {

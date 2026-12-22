@@ -666,6 +666,8 @@ export default function DataExportScreen() {
         ))}
       </View>
 
+      <Text style={styles.caption}>{FILE_LEAVES_OUT}</Text>
+
       <Text style={styles.caption}>
         The file is in JSON format and can be opened in any text editor or
         imported into compatible tools. It is kept for {KEEP_DAYS} days after it
@@ -825,6 +827,10 @@ export default function DataExportScreen() {
 
 // ─── What's included ──────────────────────────────────────────────────────────
 
+// The same facts as the web privacy pages (backend src/public-pages/trust-pages.html.ts,
+// DOWNLOAD_LEAVES_OUT_TEXT) in the app's own voice (operator DECISION 7947020957 on #1119).
+const FILE_LEAVES_OUT = `The file leaves out pictures, recordings and some records, such as payments, bookings and space memberships. To get those, email ${SUPPORT_EMAIL}. Messages you received in the chat with your coach are marked as left out, and direct messages other members sent you are not in it.`;
+
 const INCLUDED_DATA = [
   "Profile and account details",
   "Onboarding answers",
@@ -839,7 +845,6 @@ const INCLUDED_DATA = [
   "Build Week progress",
   "Lesson completions",
   "Diagnostic submission results",
-  "Bloodwork panels and results",
   "Notification preferences",
   "Community wins you posted",
   "Recipes you created and recipes you saved",

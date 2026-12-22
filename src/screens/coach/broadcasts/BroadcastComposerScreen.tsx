@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { broadcastErrorMessage, broadcastsApi, broadcastsOff, type SegmentOptions } from '../../../api/broadcastsApi';
 import { spacing, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { AndroidKeyboardSpace } from '../../../ui/layout/KeyboardAvoidingView';
 import {
   BODY_MAX,
   WEEKDAYS_SHORT,
@@ -212,7 +213,7 @@ export default function BroadcastComposerScreen() {
     ) : null;
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" testID="broadcast-composer">
+    <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="broadcast-composer">
       <Text style={[styles.label, muted]}>Message</Text>
       <TextInput
         value={body}
@@ -355,7 +356,7 @@ export default function BroadcastComposerScreen() {
           {send.isPending ? 'Sending' : repeat.kind !== 'none' ? 'Start repeating' : later ? 'Schedule' : 'Send now'}
         </Text>
       </Pressable>
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 
