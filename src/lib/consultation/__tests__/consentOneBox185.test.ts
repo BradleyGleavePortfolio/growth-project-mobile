@@ -84,7 +84,9 @@ describe('one-box Before we start (STORE-E4)', () => {
     const p0 = (copy_version: string) => ({ agreed: true, agreed_at: '2026-10-30T03:00:00.000Z', copy_version }) as never;
     for (const v of CONSULT_CONSENT_ONE_BOX_COPY_VERSIONS) expect(isConsentAnswerCurrent(p0(v))).toBe(true);
     expect(isConsentAnswerCurrent(p0(CONSULT_CONSENT_COPY_VERSION))).toBe(true);
-    expect(isConsentAnswerCurrent(p0('consult-consent-v20'))).toBe(false);
+    // RENEWAL-BOX-M: v20 is a screen of this build now; the next number is not.
+    expect(isConsentAnswerCurrent(p0('consult-consent-v20'))).toBe(true);
+    expect(isConsentAnswerCurrent(p0('consult-consent-v21'))).toBe(false);
     expect(consentScreenCopy(false).version).toBe(CONSULT_CONSENT_COPY_VERSION);
   });
 

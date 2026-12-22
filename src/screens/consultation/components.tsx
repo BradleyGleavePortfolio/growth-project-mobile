@@ -404,6 +404,7 @@ export function Checkbox({
   hint,
   detail,
   variant = 'default',
+  small = false,
   boxRef,
 }: {
   checked: boolean;
@@ -417,13 +418,15 @@ export function Checkbox({
   detail?: string;
   /** Owner-approved warm fill for the coach sign-up card; selection is unchanged. */
   variant?: 'default' | 'tan';
+  /** The same row, drawn smaller: the optional box under the agreement (RENEWAL-BOX-M). */
+  small?: boolean;
   /** The row itself, for a screen that moves screen-reader focus to it (coach Create account, LO-E4 B2). */
   boxRef?: React.Ref<View>;
 }) {
   const { s, palette } = useConsultationStyles();
   // LS-E4R2 B1 (C7 Style B): a ticked default row fills forest with light text; the coach card keeps its tan.
   const filled = checked && variant === 'default';
-  const text = <Text style={[s.checkLabel, detail ? s.checkTitle : null, filled && s.onFilled]}>{label}</Text>;
+  const text = <Text style={[s.checkLabel, small && s.checkLabelSmall, detail ? s.checkTitle : null, filled && s.onFilled]}>{label}</Text>;
   return (
     <Pressable
       ref={boxRef}
@@ -434,10 +437,10 @@ export function Checkbox({
       accessibilityHint={hint ?? detail}
       accessibilityState={disabled ? { checked, disabled: true, busy: true } : { checked }}
       testID={testID}
-      style={({ pressed }) => [s.checkRow, variant === 'tan' && s.checkTan, checked && s.rowSel, filled && s.checkFilled, pressed && s.pressed, disabled && s.checkDisabled]}
+      style={({ pressed }) => [s.checkRow, small && s.checkRowSmall, variant === 'tan' && s.checkTan, checked && s.rowSel, filled && s.checkFilled, pressed && s.pressed, disabled && s.checkDisabled]}
     >
-      <View style={[s.box, checked && s.boxOn, filled && s.boxOnFilled]}>
-        {checked ? <Ionicons name="checkmark" size={16} color={filled ? palette.accent : palette.onAccent} /> : null}
+      <View style={[s.box, small && s.boxSmall, checked && s.boxOn, filled && s.boxOnFilled]}>
+        {checked ? <Ionicons name="checkmark" size={small ? 14 : 16} color={filled ? palette.accent : palette.onAccent} /> : null}
       </View>
       {detail ? (
         <View style={s.checkText}>
@@ -740,6 +743,10 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   },
   boxOn: { backgroundColor: palette.accent, borderColor: palette.accent },
   checkLabel: { ...typography.bodyMd, color: palette.ink, flex: 1 },
+  checkRowSmall: { minHeight: 44, paddingVertical: spacing.md, marginTop: 0 },
+  // 2 each side: its label starts where the first box's label does (the full box is 22 wide).
+  boxSmall: { width: 18, height: 18, marginHorizontal: 2 },
+  checkLabelSmall: { ...typography.bodySmall },
   checkTitle: { fontFamily: 'Inter_600SemiBold', flex: 0 },
   checkText: { flex: 1, gap: spacing.xs },
   checkDetail: { ...typography.bodySmall, color: palette.charcoal },
