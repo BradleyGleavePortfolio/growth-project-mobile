@@ -20,10 +20,12 @@ export const NAME_SAVE_MS = 15000;
 /** How long GET /auth/me may take, from its start; a coach's app start waits no longer for it. */
 export const NAME_READ_MS = 2000;
 
-/** A client or coach with no real name on this phone, unless it knows of a payment lock or a deletion on its way. */
+/**
+ * No real name on this phone, unless it knows of a payment lock or a deletion on its way. RootNavigator reads it for a
+ * client or a coach only: an owner has gone into the app before.
+ */
 export function lacksName(user: CurrentUser): boolean {
   return (
-    (user.role === 'student' || user.role === 'coach') &&
     typeof user.id === 'string' && user.id.trim() !== '' &&
     nameOrNull(user.name, user.email) === null &&
     !dunningLockoutStore.isLocked() &&
