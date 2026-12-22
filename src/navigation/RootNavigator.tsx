@@ -66,6 +66,8 @@ type AuthState =
   | 'coach'
   | 'package_prompt'
   | 'student'
+  // NAME-ASK-M: a client or coach with no real name on file is asked for it, at most once per open of the app.
+  | 'name_ask'
   // AGEGATE16: a client with no date of birth on file confirms 16 or older once.
   | 'age_check'
   // START-HANG-134 (B37): a startup read on this phone did not answer in time.
@@ -81,6 +83,8 @@ import { emailVerifiedPath, fragmentToQuery } from './deepLinkUtils';
 import { readUserCache, clearUserCache, patchUserCache } from '../lib/userCache';
 import { clientAgeConfirmed, onAgeConfirmationRequired } from '../lib/ageGate';
 import { AgeCheckNavigator } from '../screens/consultation/AgeCheckScreen';
+import NameAskScreen from '../screens/auth/NameAskScreen';
+import { lacksName, readServerName } from '../lib/nameAsk';
 import { EntitlementProvider } from '../entitlements/EntitlementProvider';
 import { packagePromptDueAtStart } from '../lib/packagePromptGate';
 import {
@@ -256,8 +260,8 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
           } as Record<string, unknown>)
         : {}),
       // MoreTab linking — combines:
-      //   • PackageCheckout (`tgp://p/:token`, `https://app.trygrowthproject.com/p/:token`)
-      //     — universal-link entry for a coach's package share link. The
+      //   • PackageCheckout (`tgp://p/:token`), a coach's package link in the app.
+      //     The web link (/p/:token) stays in the browser on both phones. The
       //     `parse` rejects malformed/oversized/path-like tokens so garbage
       //     from a tampered link never reaches the screen or any API path
       //     interpolation. PackageCheckoutScreen still validates at mount
@@ -395,6 +399,8 @@ export default function RootNavigator() {
   // setAuthStateNow is for the user-driven transitions outside it.
   const [authState, setAuthStateNow] = useState<AuthState>('loading');
   const [bootGuard] = useState(createLatestRunGuard);
+  // NAME-ASK-M: accounts the name page was closed for in this open of the app; the next open asks again.
+  const [nameAskedFor] = useState(() => new Set<string>());
 
   // Push-tap routing: hand the container ref to pushTapRouter once. The
   // session effect below (after sessionUserId is declared) tells the router
@@ -506,7 +512,8 @@ export default function RootNavigator() {
   // RoleSelection / settings flow can surface it later. Today that is a
   // no-op marker in AsyncStorage; the in-app attach flow remains the
   // canonical entry point. The bare invite path still works for
-  // unauthenticated users via the linking config.
+  // unauthenticated users via the linking config. A signed-in coach gets
+  // their own invite codes instead, and no code is kept (FIX-1104-1).
   useEffect(() => {
     const handleUrl = async (url: string | null | undefined) => {
       if (!url) return;
@@ -584,7 +591,10 @@ export default function RootNavigator() {
 
       if (isInvite) {
         const code = extractJoinPathCode(url);
-        if (code) {
+        const role = (await readUserCache())?.role;
+        if (role === 'coach' || role === 'owner') {
+          routeAppLink('coach/invite-codes');
+        } else if (code) {
           // Stash the inbound code through the single pendingInviteCode
           // helper so PendingInviteBanner (Home) actually sees it. The old
           // code wrote `pending_invite_code:<scope>` while the reader used
@@ -777,6 +787,9 @@ export default function RootNavigator() {
         return;
       }
 
+      // NAME-ASK-M: decided from what this phone already holds. A person with a name goes on as before.
+      const askName = lacksName(user) && !nameAskedFor.has(user.id);
+
       if (role === 'coach') {
         // Sync Crisp identity so operators see the coach's account in the dashboard.
         syncCrispIdentity({
@@ -793,6 +806,15 @@ export default function RootNavigator() {
         // through to the dashboard so a flaky API can never hard-block an
         // already-onboarded coach from reaching their clients.
         let setupReadFailed = false;
+        // NAME-ASK-M: the page opens only for a coach past setup, so after it (saved or Not now) setup is known done.
+        if (nameAskedFor.has(user.id)) {
+          setAuthState('coach');
+          return;
+        }
+        // NAME-ASK-M: a coach in setup gives the name there (K1), so only a coach past setup is asked. This phone may
+        // still hold the name from before setup, so for a coach with no name here (only) the server's is read beside
+        // the setup read this start already waits for, for at most NAME_READ_MS; without its answer nobody is asked.
+        const serverName = askName ? readServerName(user.id) : null;
         try {
           // B35: no answer within the startup limit fails open like a network error.
           const onboardingRes = await withStartupTimeout(
@@ -801,6 +823,10 @@ export default function RootNavigator() {
           );
           if (onboardingRes.data.is_complete === false) {
             setAuthState('coach_wizard');
+            return;
+          }
+          if ((await serverName) === 'nameless') {
+            setAuthState('name_ask');
             return;
           }
         } catch (err) {
@@ -844,6 +870,11 @@ export default function RootNavigator() {
       }
 
       if (role === 'student') {
+        // NAME-ASK-M: before the setup questions and the age step; no request comes before the page.
+        if (askName) {
+          setAuthState('name_ask');
+          return;
+        }
         // Check if onboarding quiz has been completed
         const onboardingDone = await withStartupTimeout(AsyncStorage.getItem('onboarding_complete'), 'onboarding flag');
         const profileDone = profileOnboardingCompleted(user?.profile);
@@ -972,6 +1003,12 @@ export default function RootNavigator() {
     }
   };
 
+  // NAME-ASK-M: the name page is done with (saved, a name was there already, or Not now): on with the start.
+  const leaveNameAsk = () => {
+    if (sessionUserId) nameAskedFor.add(sessionUserId);
+    void bootstrapAuth();
+  };
+
   // B37: Try again on the startup error runs the bootstrap again (latest wins).
   const retryStartup = () => {
     setAuthStateNow('loading');
@@ -1088,6 +1125,8 @@ export default function RootNavigator() {
       ) : authState === 'onboarding' ? (
         // B14: the consultation for every new client; it has no skip-to-finish path.
         <ConsultationOnboardingNavigator />
+      ) : authState === 'name_ask' ? (
+        <NameAskScreen key={sessionUserId} onDone={leaveNameAsk} />
       ) : authState === 'age_check' ? (
         // AGEGATE16: the consultation's own date-of-birth question, once,
         // with the ways out (FIXAGE R4).

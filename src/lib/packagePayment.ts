@@ -926,8 +926,10 @@ export function describeBackendFailure(
         openPlan: true,
       };
     case "PAYMENT_CHECKOUT_CLOSED":
+      // COACH-NET-M: it closes when the package was paid on another device,
+      // so the page reads again and shows it as bought.
       return {
-        ...notice("checkout_closed", PACKAGE_PAYMENT_COPY.checkoutClosed),
+        ...notice("checkout_closed", PACKAGE_PAYMENT_COPY.checkoutClosed, true),
         retireKey: true,
       };
     case "CHECKOUT_KEY_OTHER_PLAN":
