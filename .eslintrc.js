@@ -68,6 +68,15 @@ module.exports = {
         // jest.mock() factories must use require() because jest hoists them
         // above the import block at runtime. Allow that pattern in tests.
         '@typescript-eslint/no-var-requires': 'off',
+        // Testing library 14: these calls return a promise. Left unwaited, the next page starts inside the closing of
+        // the last one and can stay on its loading lines. Write `void` where a call is left running on purpose. A tap
+        // inside `await act(async () => { ... })` is waited for by that act. `qc` is a query client: it closes at once.
+        'no-restricted-syntax': ['error', ...[
+          ":matches(ExpressionStatement, ExpressionStatement > ChainExpression) > CallExpression[callee.property.name=/^(unmount|rerender)$/][callee.object.name!='qc']",
+          'ExpressionStatement > CallExpression[callee.name=/^(render|renderHook|unmount|rerender)$/]',
+          "CallExpression[callee.name=/^after(Each|All)$/] ExpressionStatement > CallExpression[callee.name='cleanup']",
+          "ExpressionStatement:not(CallExpression[callee.name='act'] ExpressionStatement) > CallExpression:matches([callee.name='fireEvent'], [callee.object.name=/^(fireEvent|userEvent)$/])",
+        ].map((selector) => ({ selector, message: 'Wait for it: put `await` in front (testing library 14 returns a promise).' }))],
       },
     },
   ],
