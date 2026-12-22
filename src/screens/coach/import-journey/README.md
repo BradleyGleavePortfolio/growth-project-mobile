@@ -67,7 +67,7 @@ git diff --check
 
 Tests target controlled callback isolation, all local traversal/actions,
 header/hardware Back, catalog names/selection, invalid and valid custom input,
-exact copy, explicit voice, monogram fallback, minimum target declarations,
+exact copy, explicit voice, failed-picture fallback, minimum target declarations,
 focus styles, actual semantic contrast pairs, and scalable trees under width,
 font-scale, RTL and +40% pseudo-copy fixtures. Shared CJS test guards throw on
 known API/pairing/auth/storage/analytics/Linking/Clipboard/Share/network calls;
