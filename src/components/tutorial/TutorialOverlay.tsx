@@ -110,8 +110,9 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
   const { semanticColors: sc } = useTheme();
   const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const [confirmSkip, setConfirmSkip] = useState(false);
+  const [measured, setMeasured] = useState({ key: '', height: 0 }); // the card with the whole line (see `shown`)
   const busy = useRef(false);
   const fade = useRef(new Animated.Value(1)).current;
 
@@ -210,6 +211,11 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
   const centered = mode === 'priming' || mode === 'notice' || mode === 'complete' || !!gate?.center;
   const tabSpot = mode === 'gate' && !!gate?.target?.startsWith('tab:'); // B-606-1: tab beats sit above the tab bar
   const cardAtTop = !centered && !tabSpot && (spot ? spot.y + spot.height / 2 > height / 2 : mode !== 'done');
+  // TOUR-STEP5-M: the card sits under the spot. Where the whole line would push it over the spot, the short line is used.
+  const shortLine = mode === 'gate' && gate?.kind === 'signal' ? gate.shortLine?.(copy) : undefined;
+  const lineKey = `${width}x${height}@${fontScale}:${line}`;
+  const room = spot ? height - insets.bottom - TAB_BAR_HEIGHT - 12 - (spot.y + spot.height) : height;
+  const shown = shortLine && !cardAtTop && measured.key === lineKey && measured.height > room ? shortLine : line;
   const scrim = (extra?: object) => [StyleSheet.absoluteFill, { backgroundColor: sc.overlay }, extra];
 
   const header = (withStep: boolean, withSkip: boolean) => (
@@ -322,8 +328,10 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
     );
   } else {
     const actions: React.ReactNode[] = [];
+    // TOUR-STEP5-M: the new Home draws no targets card, so that step brings its own button.
+    const cta = gate?.kind === 'ack' || (gate?.kind === 'signal' && copy.homeRings) ? gate.cta : undefined;
     if (mode === 'notice') actions.push(textAction('Continue', clearTutorialNotice, 'tutorial-notice-continue'));
-    else if (gate?.kind === 'ack') actions.push(textAction(gate.cta, () => dispatchTutorial({ type: 'ACK' }), 'tutorial-ack'));
+    else if (cta) actions.push(textAction(cta, () => dispatchTutorial({ type: 'ACK' }), 'tutorial-ack'));
     else if (gate?.kind === 'route' && gate.takeMeThere) {
       const to = gate.takeMeThere;
       actions.push(textAction('Take me there', () => onNavigate(to), 'tutorial-take-me-there'));
@@ -334,8 +342,13 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
     card = (
       <>
         {header(true, true)}
-        <Text style={[styles.body, { color: sc.textPrimary }]} accessibilityLiveRegion="polite" testID="tutorial-line">
-          {line}
+        <Text
+          style={[styles.body, { color: sc.textPrimary }]}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={shown === line ? undefined : line}
+          testID="tutorial-line"
+        >
+          {shown}
         </Text>
         {progress}
         {actions.length ? <View style={styles.actions}>{actions}</View> : null}
@@ -389,6 +402,7 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
         <View
           style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}
           accessibilityViewIsModal={centered}
+          onLayout={(e) => { if (shortLine && shown === line) setMeasured({ key: lineKey, height: e.nativeEvent.layout.height }); }}
           testID="tutorial-card"
         >
           {card}

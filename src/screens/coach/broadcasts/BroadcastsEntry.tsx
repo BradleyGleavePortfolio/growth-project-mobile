@@ -1,39 +1,52 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import React, { useEffect } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { broadcastsAvailable } from '../../../api/broadcastsApi';
+import HapticPressable from '../../../components/HapticPressable';
+import { useRefetchOnReconnect } from '../../../hooks/useCoachCommunity';
 import { openInboxScreen } from '../../../navigation/coachInbox';
-import { radius, spacing, typography } from '../../../theme/tokens';
-import { useTheme } from '../../../theme/ThemeProvider';
+import { colors, gold, layout, radius, spacing, typography } from '../../../theme/tokens';
 
 /**
- * "Broadcasts" button in the coach Messages header. Shown only when the
+ * "Broadcasts" button in the coach Messages header and, while the Messages tab
+ * opens Community (chatOpensSpaces), on the Clients tab. Shown only when the
  * backend answers GET /coach/broadcasts: hidden while FEATURE_COACH_BROADCASTS
  * is off (503 broadcasts.disabled), on a backend without the module (404), and
- * while the probe is loading or failed.
+ * while the probe is loading or failed. A probe with no answer yet is asked again
+ * when the phone is back online and on the client list's pull (`refreshing`): the
+ * Clients tab mounts with the app, so one failed start-up read hid it for good.
+ *
+ * A soft gold pill (owner #ALM-E160), as high and as round as the Clients tab's Invite pill and with the same press.
+ * Its words and icon are the ink token, not the theme's text colour, so they stay ink on the gold in every theme (9.09:1).
  */
-export function BroadcastsEntry() {
-  const { colors } = useTheme();
+export function BroadcastsEntry({ refreshing = false }: { refreshing?: boolean }) {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const q = useQuery({ queryKey: ['broadcasts', 'available'], queryFn: broadcastsAvailable, staleTime: 5 * 60_000 });
-  if (q.data !== true) return null;
+  const { data, refetch } = useQuery({ queryKey: ['broadcasts', 'available'], queryFn: broadcastsAvailable, staleTime: 5 * 60_000 });
+  const unanswered = data === undefined;
+  useRefetchOnReconnect(refetch, unanswered);
+  useEffect(() => {
+    if (refreshing && unanswered) void refetch();
+  }, [refreshing, unanswered, refetch]);
+  if (data !== true) return null;
   return (
-    <Pressable
-      // COACH-CHAT-BACK: in the Messages stack with the six tabs; off, in Clients over the client list (B-332-7).
+    <HapticPressable
+      intent="light"
+      // COACH-CHAT-BACK: over the page the button is on with the six tabs; off, in Clients over the client list (B-332-7).
       onPress={() => openInboxScreen(navigation, 'CoachBroadcasts')}
       accessibilityRole="button"
       accessibilityLabel="Open broadcasts"
-      style={[styles.button, { borderColor: colors.border }]}
+      style={styles.button}
       testID="messages-broadcasts-entry"
     >
-      <Ionicons name="megaphone-outline" size={16} color={colors.textPrimary} />
-      <Text style={[typography.bodySmall, { color: colors.textPrimary }]}>Broadcasts</Text>
-    </Pressable>
+      <Ionicons name="megaphone-outline" size={16} color={colors.ink} />
+      <Text style={styles.words}>Broadcasts</Text>
+    </HapticPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.md },
+  button: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radius.chip, paddingHorizontal: spacing.md, backgroundColor: gold[300] },
+  words: { ...typography.bodySmall, color: colors.ink },
 });

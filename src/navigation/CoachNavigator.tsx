@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { BottomTabBar, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { CommonActions, getFocusedRouteNameFromRoute, type NavigatorScreenParams } from '@react-navigation/native';
+import { CommonActions, StackActions, getFocusedRouteNameFromRoute, type NavigatorScreenParams } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { coachApi } from '../services/api';
 import { logger } from '../utils/logger';
@@ -133,6 +133,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
+import { chatOpensSpaces, onMessagesTap } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -486,7 +487,7 @@ function ClientsStackNavigator() {
         component={FeaturedCoachEditorScreen}
         options={{ headerShown: true, title: 'Featured coach', headerBackTitle: 'Back' }}
       />
-      {/* M-BCAST-123 — broadcasts; the Messages entry shows only when the server offers them. */}
+      {/* M-BCAST-123 - broadcasts; the button (Messages list, Clients) shows only when the server offers them. */}
       <ClientsStack.Screen
         name="CoachBroadcasts"
         component={CoachBroadcastsScreen}
@@ -741,7 +742,8 @@ function MessagesStackNavigator() {
  * COACHTABS — Settings, Community and Team stay registered tab routes, so
  * every navigate() and push target still lands, but they open from an entry
  * (Overview's gear, Messages, Clients) instead of the bar. While one is open
- * the tab that holds its entry stays selected, and a tap on it goes back there.
+ * the tab that holds its entry stays selected, and a tap on it goes back there
+ * (Messages, while chatOpensSpaces(): to Community's first page instead).
  */
 const ENTRY_TAB: Partial<Record<keyof CoachTabParamList, keyof CoachTabParamList>> = {
   SettingsStack: 'CommandCenter',
@@ -928,6 +930,8 @@ export default function CoachNavigator() {
       screenListeners={({ navigation, route }) => ({
         tabPress: () => {
           HapticService.selection();
+          // CHAT-COMMUNITY-M: the Messages tab's own listener opens Community; no jump back to the Messages list here.
+          if (route.name === 'Messages' && chatOpensSpaces()) return;
           // COACHTABS: the selected tab under an open entry route goes back to itself.
           const { routes, index } = navigation.getState();
           if (entryTabOf(routes[index].name) === route.name) {
@@ -997,6 +1001,22 @@ export default function CoachNavigator() {
       <Tab.Screen
         name="Messages"
         component={tabsV2 ? MessagesStackNavigator : MessagesScreen}
+        // CHAT-COMMUNITY-M (#ALM-E146: "the main page of the slack system - NOT any other chat pages"): a tap, a second one
+        // too, lands on the spaces home, whatever page was left open in Community, and on its spaces, whichever half was
+        // (onMessagesTap). The pop is dispatched to that stack, so a page that holds its Back (New space's
+        // usePreventRemove) is still asked; a nested navigate would skip it.
+        listeners={({ navigation }) => ({
+          tabPress: (e) => {
+            if (!chatOpensSpaces()) return;
+            e.preventDefault();
+            navigation.navigate('CommunityStack');
+            const community = navigation.getState().routes.find((r) => r.name === 'CommunityStack')?.state;
+            if (community?.key && community.routes.length > 1) {
+              navigation.dispatch({ ...StackActions.popToTop(), target: community.key });
+            }
+            onMessagesTap.forEach((showSpaces) => showSpaces());
+          },
+        })}
         options={{
           tabBarAccessibilityLabel: unreadBadge !== undefined
             ? `Messages, ${unreadBadge}`
