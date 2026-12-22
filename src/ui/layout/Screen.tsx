@@ -6,6 +6,7 @@
  */
 import React, { useCallback, useContext } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -91,6 +92,7 @@ export function Screen({
 
   // A footer that rises shortens the page: on an iPhone the box in use then comes over it (KEYBOARD-COACH-2-M).
   const rises = keyboardAware && !!footer;
+  const follows = rises && Platform.OS === 'ios'; // any other page keeps its scroll area as it was
   const { ref: ownRef, ...fieldInView } = useFieldInView();
   const bothRefs = useCallback((area: ScrollView | null) => {
     ownRef.current = area;
@@ -100,8 +102,8 @@ export function Screen({
 
   const body = scroll ? (
     <AndroidKeyboardSpace enabled={!!scrollClearsKeyboard}><ScrollView
-      {...(rises ? fieldInView : null)}
-      ref={rises ? bothRefs : scrollRef}
+      {...(follows ? fieldInView : null)}
+      ref={follows ? bothRefs : scrollRef}
       automaticallyAdjustKeyboardInsets={scrollClearsKeyboard}
       testID={testID ? `${testID}-scroll` : undefined}
       style={styles.fill}
