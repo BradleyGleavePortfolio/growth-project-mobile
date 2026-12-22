@@ -472,14 +472,15 @@ describe('KEYBOARD-COACH-M: the newest message stays in view when the keyboard s
       await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', event); });
       return [shortened, toEnd.mock.calls.length - shortened];
     };
+    const follows = [1, os === 'ios' ? 1 : 0]; // as it gets shorter, and on an iPhone once its own animation is over
     await scrollTo(840);
-    expect(await keyboardUp()).toEqual([1, 1]); // as it gets shorter, and once the iPhone's own animation is over
+    expect(await keyboardUp()).toEqual(follows);
     expect(toEnd).toHaveBeenLastCalledWith({ animated: false }); // no slide over the messages
-    await scrollTo(840, 264); // the list says it is shorter before it has moved: the reader did not go up
-    expect(await keyboardUp()).toEqual([1, 1]);
-    await scrollTo(300);
+    await scrollTo(832, 264); // the shorter list moves by a few points on its own: the reader did not go up
+    expect(await keyboardUp()).toEqual(follows);
+    await scrollTo(300, 264);
     expect(await keyboardUp()).toEqual([0, 0]);
     await scrollTo(830);
-    expect(await keyboardUp()).toEqual([1, 1]);
+    expect(await keyboardUp()).toEqual(follows);
   });
 });

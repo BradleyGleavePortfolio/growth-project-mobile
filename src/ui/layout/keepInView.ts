@@ -11,25 +11,26 @@ type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
 const NEAR = 40; // a reader this close to the newest message is reading it
 
 /**
- * A chat follows its newest message as the keyboard shortens it. Only the reader moving up leaves it: a list that is
- * already shorter but has not moved yet still counts as at the bottom. An iPhone holds a scroll to the list's old end
- * until the keyboard's animation is over, so it follows once more then.
+ * A chat follows its newest message as the keyboard shortens it. Only the reader moving up leaves it, never the list
+ * getting shorter or taller under a reader who is at the bottom. Android shortens the list at once; an iPhone holds a
+ * scroll to the list's old end until the keyboard's animation is over, so there it follows once more then.
  */
 export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
   const atNewest = useRef(true);
-  const last = useRef(0);
+  const last = useRef({ y: 0, height: 0 });
   const follow = useCallback(() => {
     if (atNewest.current) list.current?.scrollToEnd({ animated: false });
   }, [list]);
   useEffect(() => {
+    if (Platform.OS !== 'ios') return undefined;
     const shown = Keyboard.addListener('keyboardDidShow', follow);
     return () => shown.remove();
   }, [follow]);
   const onScroll = useCallback(({ nativeEvent: e }: Scrolled) => {
-    const y = e.contentOffset.y;
-    if (e.contentSize.height - e.layoutMeasurement.height - y < NEAR) atNewest.current = true;
-    else if (y < last.current) atNewest.current = false;
-    last.current = y;
+    const [y, height] = [e.contentOffset.y, e.layoutMeasurement.height];
+    if (e.contentSize.height - height - y < NEAR) atNewest.current = true;
+    else if (y < last.current.y && height === last.current.height) atNewest.current = false;
+    last.current = { y, height };
   }, []);
   return { onLayout: follow, onScroll, scrollEventThrottle: 16 };
 }
