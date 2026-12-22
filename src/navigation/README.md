@@ -94,13 +94,13 @@ config:
 This means:
 
 - `tgp://join` and `tgp://join/AB12CD` both resolve to `CreateAccount`. The optional param is parsed straight through.
-- `https://app.trygrowthproject.com/join/AB12CD` resolves the same way **after** Android App Links / iOS Universal Links verify silently. Until the hosted association files are live, the URL opens a chooser (Android) or Safari (iOS) — at which point the user can paste the code into the welcome screen manually.
-- Public signup links do not replace a signed-in navigator: an invite code is saved for the existing attach flow. Authenticated app links use the role-aware queue described above.
+- `https://app.trygrowthproject.com/join/AB12CD` resolves the same way **after** Android App Links / iOS Universal Links verify silently. Until the domain is verified, the URL opens the invite page in the browser (Android 12 and later, iPhone) or a chooser (Android 11 and older). The page shows the code to paste into the app and a button that opens the app.
+- Public signup links do not replace a signed-in navigator: a client's invite code is saved for the existing attach flow, and a coach gets their own invite codes with nothing saved. Authenticated app links use the role-aware queue described above; there a coach's `s/<token>` link opens Community, or Home without that tab.
 
 ## App-store / deep-link dependencies
 
-- Android intent filters are declared in `app.json → expo.android.intentFilters` and must match the linking prefixes here. The two declared shapes are `tgp://join` and `https://app.trygrowthproject.com/join`.
-- `autoVerify: true` on the Android filter requires `https://app.trygrowthproject.com/.well-known/assetlinks.json` to be hosted with the SHA-256 of the Play App Signing key.
+- Android intent filters are declared in `app.json → expo.android.intentFilters` and must match the linking prefixes here. There are two filters: one for the `tgp://` links, and one for the web links the app has a screen for (`/join`, `/invite/accept`, `/billing/update-card`, `/s/`). Never mix the two kinds in one filter: Android then verifies neither. `/p` and `/reset-password` stay on the web.
+- `autoVerify: true` on the web filter requires `https://app.trygrowthproject.com/.well-known/assetlinks.json` to be hosted with the SHA-256 of every key that signs an installed build: the test APK's and, once Google Play signs the app, the Play App Signing key.
 - iOS `expo.ios.associatedDomains: ['applinks:app.trygrowthproject.com']` requires `https://app.trygrowthproject.com/.well-known/apple-app-site-association` with the bundle id `com.growthproject.app` and the matching team id.
 - The custom scheme `tgp://` is also used for Supabase OAuth return (`tgp://auth/callback`). It is not registered as a screen here because the OAuth WebBrowser closes the auth session itself; control returns to whichever screen kicked off the sign-in. Don't repurpose this path without checking `utils/googleAuth.ts`.
 
