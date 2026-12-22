@@ -11,9 +11,9 @@
  * CoachErrorState on failure (never a calm/empty masquerade), and the post +
  * (possibly empty) reply thread on success.
  *
- * The post view carries no display name (only `author_user_id`), so the author
- * is rendered as a short, honest "Author <id-prefix>" label rather than a
- * fabricated name. Touch targets are >= 44pt; colours come from semanticColors.
+ * The author is the name the server sends with the post and with each reply, or
+ * "Member" when it sends none (memberName), never an id. Touch targets are >= 44pt;
+ * colours come from semanticColors.
  */
 import React from 'react';
 import {
@@ -29,13 +29,11 @@ import { spacing, radius, semantic } from '../../theme/tokens';
 import { CoachErrorState, relativeAge } from '../../components/community/coach';
 import { useCoachPostDetail } from '../../hooks/useCoachCommunity';
 import type { CoachPostComment } from '../../api/coachCommunityApi';
+import { memberName } from '../../api/memberName';
 import type { CoachCommunityRoute } from './coachCommunityNavTypes';
 
-/** Short, honest author label — the post view has no display name. */
-function authorLabel(userId: string): string {
-  const prefix = userId.slice(0, 8);
-  return `Author ${prefix}`;
-}
+/** Both answers carry `author_name` past the coach schemas, which do not list it (.passthrough()). */
+const authorLabel = (name: unknown): string => memberName(typeof name === 'string' ? name : null);
 
 export default function CoachCommunityPostDetailScreen(): React.ReactElement {
   const { semanticColors } = useTheme();
@@ -104,7 +102,7 @@ export default function CoachCommunityPostDetailScreen(): React.ReactElement {
       ) : null}
 
       <Text style={[styles.meta, { color: semanticColors.textMuted }]}>
-        {authorLabel(post.author_user_id)} · {relativeAge(post.created_at)}
+        {authorLabel(post.author_name)} · {relativeAge(post.created_at)}
       </Text>
 
       <Text style={[styles.body, { color: semanticColors.textPrimary }]}>
@@ -153,7 +151,7 @@ function CommentRow({
     >
       <View style={styles.commentHeader}>
         <Text style={[styles.commentAuthor, { color: nameColor }]} numberOfLines={1}>
-          {authorLabel(comment.author_user_id)}
+          {authorLabel(comment.author_name)}
         </Text>
         <Text style={[styles.commentAge, { color: metaColor }]}>
           {relativeAge(comment.created_at)}
