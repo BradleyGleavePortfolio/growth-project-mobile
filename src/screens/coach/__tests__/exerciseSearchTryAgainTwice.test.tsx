@@ -9,11 +9,12 @@
  * tap is sent to whatever is drawn at the first tap's place. A fix may hold the space or ignore the tap.
  *
  * FIX-1103-1 adds: h, nothing below the search box moves while Try again runs; e, what ends that; t, five quick
- * taps are one Try again and never a save, whenever the answer lands; s, a later tap still does what it says.
+ * taps are one Try again and never a save or an added exercise, whenever the answer lands; s, a later tap still does
+ * what it says.
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appQueryClient } from '../../../services/queryClient';
@@ -157,7 +158,8 @@ const RETRY = 'exercise-search-error-retry';
 const SEARCHING = 'Searching exercises\u2026';
 const FAILED = 'Exercises did not load.';
 const refused = (status: number) => ({ response: { status, data: {} } });
-const NO_MATCH = { data: { items: [], nextCursor: null, total: 0 } };
+const NO_MATCH = { data: { items: [] as { id: string; name: string }[], nextCursor: null, total: 0 } };
+const THREE_ROWS = { data: { items: ['Front squat', 'Back squat', 'Goblet squat'].map((name) => ({ id: name, name })), nextCursor: null, total: 3 } };
 
 /** Every search from here on is answered after `ms`: a number is a refusal with that status. */
 function answerAfter(ms: number, answer: number | typeof NO_MATCH) {
@@ -189,10 +191,15 @@ async function openWithFailedSearch(plan: 'a new plan' | 'a saved plan' = 'a new
   };
   const band = (id: string) => bandBelowBox(button(id) as unknown as Node, box as unknown as Node);
   const saveTop = () => band('builder-save')[0];
+  const rows = () => view.queryAllByRole('button').filter((node) => THREE_ROWS.data.items.some(({ name }) => within(node).queryByText(name)));
+  const covers = (node: unknown, y: number) => {
+    const [from, to] = bandBelowBox(node as Node, box as unknown as Node);
+    return from <= y && y <= to;
+  };
   /** A tap at this height below the search box presses whatever button is there now. */
   const tapAt = async (y: number) => {
-    const hit = [RETRY, 'builder-save'].map((id) => ({ node: button(id), id })).find(({ node, id }) => node && band(id)[0] <= y && y <= band(id)[1]);
-    if (hit?.node) await fireEvent.press(hit.node);
+    const hit = [button(RETRY), ...rows(), button('builder-save')].find((node) => node && covers(node, y));
+    if (hit) await fireEvent.press(hit);
   };
   const emptyTop = saveTop();
   await type('squat');
@@ -273,6 +280,7 @@ describe('t five quick taps where Try again is are one Try again and never a sav
     ['a 500 at once, twice', 100, 500, 2],
     ['no match at once', 100, NO_MATCH, 1],
     ['no match after 550 ms', 550, NO_MATCH, 1],
+    ['three rows at once', 100, THREE_ROWS, 1],
   ];
   const cases = (['a new plan', 'a saved plan'] as const).flatMap((plan) => [50, 150, 300].flatMap((gap) =>
     answers.map(([name, ms, answer, searches]) => ({ plan, gap, name, ms, answer, searches }))));
@@ -285,6 +293,7 @@ describe('t five quick taps where Try again is are one Try again and never a sav
     }
     await wait(20_000);
     expect(saves()).toBe(0);
+    expect(view.queryAllByLabelText('Remove exercise')).toHaveLength(0);
     expect(mockSearch).toHaveBeenCalledTimes(searches);
   });
 });
@@ -303,7 +312,16 @@ describe('s a tap that is not one of those quick taps does what it says', () => 
     expect(saves()).toBe(early + 1);
   });
 
-  it('s2 Try again searches again half a second after the last of them', async () => {
+  it('s2 a row adds its exercise half a second after the last of them', async () => {
+    const view = await openWithFailedSearch();
+    answerAfter(100, THREE_ROWS);
+    await view.tapAt(view.thumb);
+    await wait(500);
+    await view.tapAt(view.thumb);
+    expect(view.getAllByLabelText('Remove exercise')).toHaveLength(1);
+  });
+
+  it('s3 Try again searches again half a second after the last of them', async () => {
     const view = await openWithFailedSearch();
     answerAfter(100, 403);
     await view.tapAt(view.thumb);
@@ -314,7 +332,7 @@ describe('s a tap that is not one of those quick taps does what it says', () => 
     expect(saves()).toBe(0);
   });
 
-  it('s3 a slower second tap while it still searches sends nothing more, and counts as a tap on Try again', async () => {
+  it('s4 a slower second tap while it still searches sends nothing more, and counts as a tap on Try again', async () => {
     const view = await openWithFailedSearch();
     answerAfter(900, NO_MATCH);
     await view.tapAt(view.thumb);
@@ -328,7 +346,7 @@ describe('s a tap that is not one of those quick taps does what it says', () => 
     expect(mockSearch).toHaveBeenCalledTimes(1);
   });
 
-  it('s4 the save button saves at once when Try again was never tapped', async () => {
+  it('s5 the save button saves at once when Try again was never tapped', async () => {
     const view = await openWithFailedSearch();
     await view.tapAt(view.saveTop());
     await wait(10);
