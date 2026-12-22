@@ -187,13 +187,17 @@ describe('the store capture driver', () => {
     expectNoPicture(capture({ FAKE_FONT_ON: slug }), slug, 'A font did not load: ionicons');
   });
 
-  // Each of these stood on a picture of a green run, beside every text the script waits for (LO C2, LS C1 of #1125).
+  // The first five stood on a picture of a green run, beside every text the script waits for (LO C2, LS C1 of #1125). The
+  // rest hold the other ways the app says it, one at a time.
   it.each([
     ['06-coach-overview', 'Alerts did not load. Pull down to try again.'],
     ['06-coach-overview', "Roman's drafts could not load. Try again in a moment."],
     ['06-coach-overview', 'TGP could not check your Stripe status'],
     ['06-coach-overview', 'Finish setting up'],
     ['03-workout', 'Previous performance unavailable. Sets can still be logged.'],
+    ['06-coach-overview', 'Your numbers did not load.'],
+    ['04-food', "Couldn't load saved meals"],
+    ['05-messages', 'Try again'],
   ])('takes no picture of %s while it says "%s", and says so', (slug, words) => {
     expectNoPicture(capture({ FAKE_WORDS_ON: slug, FAKE_WORDS: words }), slug, `The page says "${words}"`);
   });
@@ -257,7 +261,7 @@ describe('the store capture driver', () => {
     '03-workout': ['heaviest in your last 50 saved workouts', 'Previous'],
     '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 / 100 oz', "Sam's plan for today"],
     '05-messages': ['Sam Carter'],
-    '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850', 'Needs you, 1', 'stayed', 'Plan ended last 7 days'],
+    '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850', 'Needs you, 1', '100%', 'Plan ended last 7 days'],
   };
   it('waits for the main texts of the pages before their pictures', () => {
     const { frames } = capture();

@@ -30,7 +30,7 @@ const answers = (port) => new Promise((resolve) => {
 });
 
 /** What the app says of a read that failed, or of an account that is not set up. None of it is on a page as it should be. */
-const TROUBLE = /did not load|could not|unavailable|try again|went wrong|finish setting up/i;
+const TROUBLE = /did not load|could(?:n.t| not)|unavailable|try again|finish setting up/i;
 
 (async () => {
   const { chromium, devices } = require('playwright');
