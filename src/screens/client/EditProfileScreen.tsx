@@ -202,7 +202,10 @@ function profileToForm(user: CurrentUser | null): FormState {
   const dietRestrictions = Array.isArray(restrictionsRaw)
     ? restrictionsRaw.filter((s): s is string => typeof s === 'string')
     : [];
-  const dietRestrictionsAnswered = Array.isArray(restrictionsRaw);
+  // An empty list from sign-up ("Nothing") counts as filled below, but a save never sends it back: the
+  // server has it, and this phone's copy could empty a list the client has filled on another phone since.
+  const dietRestrictionsAnswered =
+    Array.isArray(user?.profile?.diet_restrictions) || dietRestrictions.length > 0;
 
   return {
     sex,
@@ -427,17 +430,19 @@ export default function EditProfileScreen() {
 
   const isComplete = (() => {
     const next: ProfileField[] = [];
+    // Answered at sign-up, but nothing this page can show as chosen (a sport or an event as the goal).
+    const answered = (field: ProfileField) => completion.filled.includes(field);
     if (!form.sex) next.push('sex');
     if (!form.dob) next.push('dob');
     if (!form.targetWeight) next.push('target_weight');
     if (!form.dietType) next.push('diet_type');
     if (form.workoutDaysPerWeek === null) next.push('workout_days_per_week');
-    if (!form.gymMembership) next.push('gym_membership');
+    if (!form.gymMembership && !answered('gym_membership')) next.push('gym_membership');
     if (!form.currentWeight) next.push('current_weight');
     if (!form.heightCm) next.push('height_cm');
     if (!form.activityLevel) next.push('activity_level');
-    if (!form.primaryGoal) next.push('primary_goal');
-    if (!form.dietRestrictionsAnswered) next.push('diet_restrictions');
+    if (!form.primaryGoal && !answered('primary_goal')) next.push('primary_goal');
+    if (!form.dietRestrictionsAnswered && !answered('diet_restrictions')) next.push('diet_restrictions');
     return next.length === 0;
   })();
 
