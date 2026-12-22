@@ -173,11 +173,10 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
   const [refusedTypeId, setRefusedTypeId] = useState<string | null>(null);
   const offered = useMemo(() => (types.data ?? []).filter((t) => !t.archived_at && t.id !== refusedTypeId), [types.data, refusedTypeId]);
-  // One type only opens at once. Decided once, on lists read now: a list saved yesterday may be short, and a later
+  // One type only opens at once. Decided once, on a list read now: a list saved yesterday may be short, and a later
   // read must not swap the page under a finger. Undefined until then; null when there is a choice.
   const [onlyTypeId, setOnlyTypeId] = useState<string | null | undefined>(undefined);
-  const reading = types.isFetching || (!namedCoachId && coaches.isFetching);
-  if (choosing && !params.sessionTypeId && onlyTypeId === undefined && offered.length > 0 && !reading && !types.isError) {
+  if (choosing && !params.sessionTypeId && onlyTypeId === undefined && offered.length > 0 && !types.isFetching && !types.isError) {
     setOnlyTypeId(offered.length === 1 ? offered[0].id : null);
   }
   const askedTypeId = params.sessionTypeId ?? onlyTypeId;
@@ -399,7 +398,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     );
   }
 
-  const deciding = choosing && !type && onlyTypeId === undefined && reading;
+  const deciding = choosing && !type && onlyTypeId === undefined && types.isFetching;
   const loading = coaches.isLoading || types.isLoading || deciding || (!!params.rescheduleSessionId && moving.isLoading) || (!!type && slotsQ.isLoading);
   if (loading) {
     return (

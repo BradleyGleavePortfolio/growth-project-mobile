@@ -114,8 +114,8 @@ export function GoldCard({ chosen, children, testID }: { chosen?: boolean; child
 }
 
 /** C_book: one session type. With onPress it is a choice; without, the one being booked. */
-export function TypeCard({ title, note, words, chosen, onPress, testID }: {
-  title: string; note?: string; words?: string | null; chosen?: boolean; onPress?: () => void; testID?: string;
+export function TypeCard({ title, note, words, hint, chosen, onPress, testID }: {
+  title: string; note?: string; words?: string | null; hint?: string | null; chosen?: boolean; onPress?: () => void; testID?: string;
 }) {
   const { semanticColors: sc } = useTheme();
   const italic = useCoachItalic();
@@ -131,7 +131,7 @@ export function TypeCard({ title, note, words, chosen, onPress, testID }: {
   );
   if (!onPress) return card;
   return (
-    <HapticPressable disableAnimation onPress={onPress} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: false }}
+    <HapticPressable disableAnimation onPress={onPress} accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint ?? undefined} accessibilityState={{ disabled: false }}
       style={({ pressed }) => (pressed ? s.pressed : null)}>
       {card}
     </HapticPressable>

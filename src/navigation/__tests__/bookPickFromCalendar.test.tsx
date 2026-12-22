@@ -144,6 +144,7 @@ describe('from the Calendar to a booked session', () => {
     expect(title(road)).toBe('Book a session');
     expect(road.page().getByText(PICK)).toBeTruthy();
     expect(road.page().getByText('We look at your week.')).toBeTruthy();
+    expect(road.page().getByRole('button', { name: 'Check-in call, 30 minutes' }).props.accessibilityHint).toBe('We look at your week.');
     expect(road.page().queryByText(GONE)).toBeNull();
     expect(api.getOpenSlots).not.toHaveBeenCalled();
 
@@ -257,8 +258,13 @@ describe('what the page shows', () => {
   it('a list saved on the phone yesterday with one type waits for the new one before it decides', async () => {
     const qc = newClient();
     qc.setQueryData(['scheduling', 'sessionTypes', 'coach-1'], [CHECK_IN], { updatedAt: Date.now() - 24 * 60 * 60_000 });
+    let answer: (rows: never) => void = () => undefined;
+    api.listSessionTypes.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
     const road = await openCalendar(qc);
     await road.tapBook();
+    await waitFor(() => road.page().getByText('Loading open times.'));
+    expect(road.page().queryByText(PICK)).toBeNull();
+    await act(async () => answer([CHECK_IN, FORM] as never));
     expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
     expect(api.getOpenSlots).not.toHaveBeenCalled();
   });

@@ -4,8 +4,9 @@
  * that coach's sessions. With nothing to book it says so and leads on, never an empty picker.
  */
 import React from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { BookableCoach, SessionType } from '../../../api/schedulingApi';
+import { spacing } from '../../../theme/tokens';
 import { PrimaryButton } from '../../../ui';
 import { atStart } from '../../../utils/userName';
 import { CalendarPage, DayLine, MastNote, PageText, QuietEmpty, SideAction, TypeCard } from './calendarStyleC';
@@ -23,8 +24,9 @@ export function CalendarBookChoice({ offered, coaches, gone, onPick, onMessage, 
   onMessage: () => void;
   onCalendar: () => void;
 }) {
+  // The button's name is the type and its minutes; the coach's words are its hint, so a screen reader has them too.
   const card = (t: SessionType) => (
-    <TypeCard key={t.id} title={`${t.name}, ${t.duration_minutes} minutes`} words={t.description} onPress={() => onPick(t)} />
+    <TypeCard key={t.id} title={`${t.name}, ${t.duration_minutes} minutes`} words={t.description} hint={t.description} onPress={() => onPick(t)} />
   );
   const choice = coaches.length > 1
     ? coaches.map((c) => ({ coach: c, types: offered.filter((t) => t.coach_id === c.coach_id) })).filter((g) => g.types.length > 0).map((g) => (
@@ -47,8 +49,10 @@ export function CalendarBookChoice({ offered, coaches, gone, onPick, onMessage, 
   }
   return (
     <CalendarPage testID="calendar-book" title={WEEK_COPY['C4-S-09']} under={gone ? null : <MastNote text={WEEK_COPY['BOOK-PICK-1']} />}>
-      {gone ? <><QuietEmpty icon="calendar-outline" text={TYPE_GONE} /><PageText>{WEEK_COPY['BOOK-PICK-1']}</PageText></> : null}
+      {gone ? <><QuietEmpty icon="calendar-outline" text={TYPE_GONE} /><View style={styles.ask}><PageText>{WEEK_COPY['BOOK-PICK-1']}</PageText></View></> : null}
       {choice}
     </CalendarPage>
   );
 }
+
+const styles = StyleSheet.create({ ask: { marginBottom: spacing.md } });
