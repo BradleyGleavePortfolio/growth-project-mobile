@@ -90,6 +90,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     ...theme,
     semanticColors: { ...colors, textPrimary: colors.textOnAccent, textMuted: colors.textOnMastheadMuted, accent: gold[300], border: colors.data.frameOnDark },
   }), [theme, colors]);
+  // The day's two chevrons are as light as the Food day's own.
+  const onForestDay = useMemo(() => ({ ...onForest, semanticColors: { ...onForest.semanticColors, textMuted: colors.textOnAccent } }), [onForest, colors]);
   const portion = useMemo(() => portionStyles(onPaper.semanticColors), [onPaper]);
   const { width: windowWidth, fontScale: windowFontScale } = useWindowDimensions();
   const insets = useScreenInsets();
@@ -916,17 +918,19 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
             // FOODEDIT-C-M: the older food log on the Food day's forest masthead and paper page (C2 C_day, C_error,
             // C_offline): the same parts in the same order. While the day has an error, its numbers stay under it.
             <View style={styles.older} testID="food-log-older">
-              <PlanMasthead eyebrow="Food log" testID="food-log-masthead">
-                <ThemeContext.Provider value={onForest}>
+              <PlanMasthead eyebrow="Food log" testID="food-log-masthead" ruleStyle={styles.mastRule}>
+                <ThemeContext.Provider value={onForestDay}>
                   <View style={styles.mastDay}>
                     <DaySelector selectedDate={selectedDate} onDateChange={handleDateChange} />
                   </View>
+                </ThemeContext.Provider>
+                <ThemeContext.Provider value={onForest}>
                   {hasLoadedDay && !loadError ? summary('hero') : null}
                 </ThemeContext.Provider>
               </PlanMasthead>
               <PaperPage bg={colors.bgPrimary} testID="food-log-page">
                 <ThemeContext.Provider value={onPaper}>
-                  {planNotice}
+                  {planNotice ? <View style={[portion.failure, styles.errorBlock]}>{planNotice}</View> : null}
         {loadError ? (
           <View style={[portion.failure, styles.errorBlock]} testID="log-day-data-error" accessibilityLiveRegion="polite">
             <Text style={portion.failureText}>{loadError}</Text>
@@ -935,6 +939,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
               disabled={isLoading || refreshing}
               onPress={() => void onRefresh()}
               testID="log-day-data-error-retry"
+              style={styles.errorRetry}
             />
           </View>
         ) : null}
@@ -1193,11 +1198,13 @@ const makeStyles = (colors: SemanticTokens) =>
   older: { flexGrow: 1, marginHorizontal: -layout.gutter },
   // The day sits as close to what follows it as the Food day's title does (DaySelector's own space is a section's).
   mastDay: { marginBottom: 12 - layout.sectionGap },
+  mastRule: { backgroundColor: gold[300], opacity: 0.8 },
   topForest: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.surface.forestBand },
   // Above the page (a pull or a bounce), and in the top inset FoodDayView leaves over the older log, the ground stays
   // the masthead's forest, never a cream line.
   overscroll: { position: 'absolute', left: -layout.gutter, right: -layout.gutter, top: -1000, backgroundColor: colors.surface.forestBand },
   errorBlock: { marginTop: 0, marginBottom: layout.sectionPadY, paddingBottom: 0 },
+  errorRetry: { marginLeft: -4 },
   editModalBackdrop: {
     flex: 1,
     backgroundColor: colors.overlay,

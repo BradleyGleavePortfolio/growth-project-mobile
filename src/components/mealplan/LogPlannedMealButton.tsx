@@ -18,6 +18,7 @@ import { colors, layout, radius, spacing, typography, type SemanticTokens } from
 import { footerBottomPadding, useScreenInsets } from '../../ui/layout/Screen';
 import MealChoiceRow from '../log/MealChoiceRow';
 import SheetGrip from '../log/SheetGrip';
+import { quickAddStyles } from '../log/ManualFoodEntryForm';
 import type { MealType } from '../../types';
 import type { DailyMealPlanSlot } from '../../api/mealTemplatesApi';
 import { MEAL_SECTIONS } from '../../utils/log/types';
@@ -109,6 +110,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
 }) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
+  const tiles = useMemo(() => quickAddStyles(sc), [sc]);
   const insets = useScreenInsets();
   const name = meal.name.trim();
   const initial: Values = {
@@ -216,7 +218,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
           <KeyboardAvoidingView style={styles.overlay}>
             <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
             {/* FOODEDIT-C-M: this area's sheet (C2 C_portion): grip, small line, serif name, the one meal choice, the numbers
-                on lines, one forest button, one quiet link. It scrolls where the keyboard or large text leaves less room. */}
+                in Quick add's tiles, one forest button, one quiet link. It scrolls where the keyboard or large text leaves less room. */}
             <View style={styles.sheet} accessibilityViewIsModal testID="planned-meal-sheet">
               <SheetGrip />
               <ScrollView style={styles.body} contentContainerStyle={[styles.bodyIn, { paddingBottom: footerBottomPadding(insets.bottom) }]}
@@ -228,12 +230,16 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
                     ? "Adds one entry to today's food log. Values come from your meal plan; change any that differ."
                     : "Adds one entry to today's food log."}
                 </Text>
-                <MealChoiceRow value={type} onChange={setType} style={styles.choices} />
-                {FIELDS.map(([f, label]) => (
-                  <View key={f} style={styles.field}>
-                    <Text style={styles.fieldLabel}>{label}</Text>
-                    <TextInput value={values[f]} onChangeText={(v) => setValues((p) => ({ ...p, [f]: v }))}
-                      keyboardType="decimal-pad" accessibilityLabel={label} style={styles.input} />
+                <MealChoiceRow value={type} onChange={setType} style={styles.choices} restColor={colors.graphite} />
+                {[FIELDS.slice(0, 2), FIELDS.slice(2)].map((pair) => (
+                  <View key={pair[0][0]} style={tiles.row}>
+                    {pair.map(([f, label]) => (
+                      <View key={f} style={tiles.tile}>
+                        <Text style={tiles.label}>{label}</Text>
+                        <TextInput value={values[f]} onChangeText={(v) => setValues((p) => ({ ...p, [f]: v }))}
+                          keyboardType="decimal-pad" accessibilityLabel={label} style={[tiles.input, tiles.amount]} />
+                      </View>
+                    ))}
                   </View>
                 ))}
                 {note || problem ? <Text style={[styles.body14, styles.problem]} accessibilityRole="alert">{note || problem}</Text> : null}
@@ -282,18 +288,9 @@ function makeStyles(sc: SemanticTokens) {
     overline: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: colors.graphite, marginBottom: 2 },
     title: { ...typography.h2, color: sc.textPrimary },
     body14: { ...typography.bodySmall, lineHeight: 20, color: colors.graphite, marginTop: 6 },
-    choices: { marginTop: 16, marginBottom: 6 },
-    field: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 52,
-      borderBottomWidth: 1, borderBottomColor: sc.border,
-    },
-    fieldLabel: { ...typography.bodyMd, fontSize: 15, lineHeight: 20, letterSpacing: 0, color: sc.textPrimary, flexShrink: 1 },
-    input: {
-      minWidth: 96, minHeight: layout.touchMin, paddingVertical: 0, textAlign: 'right', fontFamily: typography.body.fontFamily,
-      fontSize: 17, color: sc.textPrimary, fontVariant: ['lining-nums', 'tabular-nums'],
-    },
-    problem: { marginTop: 12 },
-    save: { marginTop: 18 },
+    choices: { marginTop: 16, marginBottom: 12 },
+    problem: { marginTop: 8 },
+    save: { marginTop: 16 },
     saveOff: { backgroundColor: sc.disabledBg },
     saveOffText: { color: sc.textOnDisabled },
     cancel: { minHeight: layout.touchMin, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 4, marginTop: 4 },

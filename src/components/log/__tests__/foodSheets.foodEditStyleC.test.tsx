@@ -31,9 +31,9 @@ describe('Quick add', () => {
   const fields = { foodName: 'Lentil soup', calories: '310', protein: '18', carbs: '44', fat: '7', quantity: '1', unit: 'bowl' };
   const show = (over = {}) => render(<ManualFoodEntryForm fields={{ ...fields, ...over }} onFieldChange={jest.fn()} onBack={jest.fn()} onSubmit={jest.fn()} />);
 
-  it('has the add sheet\'s title, the name on the search field\'s ink line, and each number in a forest tile', async () => {
+  it('has its title one step under the add sheet\'s, the name on the search field\'s ink line, and each number in a forest tile', async () => {
     await show();
-    expect(flat(screen.getByRole('header', { name: 'Food details' }))).toMatchObject({ fontFamily: 'CormorantGaramond_500Medium', fontSize: 24, lineHeight: 30 });
+    expect(flat(screen.getByRole('header', { name: 'Food details' }))).toMatchObject({ fontFamily: 'CormorantGaramond_500Medium', fontSize: 20 });
     expect(flat(screen.getByPlaceholderText('Food name'))).toMatchObject({ borderBottomWidth: 1.5, borderBottomColor: sc.textPrimary, fontSize: 17, minHeight: 44 });
     for (const label of ['Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)', 'Portion quantity', 'Unit']) {
       const words = screen.getByText(label);
@@ -62,7 +62,12 @@ describe('The planned meal sheet', () => {
     expect(flat(sheet.getByRole('header', { name: 'Turkey wrap' }))).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 24 });
     // No meal named by the slot: none is chosen for the client.
     expect(sheet.getAllByRole('radio').map((m) => m.props.accessibilityState.checked)).toEqual([false, false, false, false]);
-    for (const label of ['Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)']) expect(flat(sheet.getByLabelText(label)).minHeight).toBe(44);
+    expect(flat(sheet.getByText('Dinner')).color).toBe(colors.graphite);
+    // The four numbers in Quick add's tiles, so an empty one shows where to type.
+    for (const label of ['Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)']) {
+      expect(flat(sheet.getByLabelText(label)).minHeight).toBe(44);
+      expect(flat(sheet.getByText(label).parent)).toMatchObject({ borderWidth: 1, borderColor: sc.accent, borderRadius: radius.card, minHeight: 72 });
+    }
     expect(flat(sheet.getByText('Cancel'))).toMatchObject({ color: sc.accentText, textDecorationLine: 'underline' });
     await fireEvent.press(sheet.getByText('Lunch'));
     expect(sheet.getByRole('radio', { name: 'Lunch' }).props.accessibilityState.checked).toBe(true);

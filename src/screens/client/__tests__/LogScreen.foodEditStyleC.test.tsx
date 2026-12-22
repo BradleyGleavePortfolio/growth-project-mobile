@@ -177,6 +177,9 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     expect(flat(within(day).getByText(/./))).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', color: sc.textOnAccent });
     expect(flat(masthead().getByText('1528'))).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', color: sc.textOnAccent });
     expect(flat(masthead().getByText('Calories left')).color).toBe(sc.textOnMastheadMuted);
+    // The gold foot rule in the Food day's own tone: paging between the two never changes it.
+    const rule = (screen.getByTestId('food-log-masthead').children as { props: { style?: unknown } }[]).slice(-1)[0];
+    expect(flat(rule)).toMatchObject({ height: 1, backgroundColor: gold[300], opacity: 0.8 });
   });
 
   it('has everything else on the sand page with the 24 pt top, in today\'s order, its small grey words graphite', async () => {

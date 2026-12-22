@@ -99,7 +99,7 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
   );
 }
 
-// FOODEDIT-C-M: the add sheet's own type, boxes and button (C2 C_add, FoodSearchView): titles Cormorant 500 24/30, words
+// FOODEDIT-C-M: the add sheet's own type, boxes and button (C2 C_add, FoodSearchView): its title one step under the sheet's own, words
 // Inter 14/20 and 15/19, the name on the search field's 1.5 pt ink line, the numbers in the tools' 1 pt forest tiles.
 const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   modalBody: {
@@ -124,9 +124,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     color: sc.accentText,
   },
   title: {
-    ...typography.h2,
-    fontFamily: typography.h3.fontFamily,
-    fontWeight: typography.h3.fontWeight,
+    ...typography.h3,
     letterSpacing: 0,
     color: sc.textPrimary,
     marginTop: 4,
@@ -164,3 +162,6 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     marginTop: 16,
   },
 });
+
+/** FOODEDIT-C-M: the planned meal sheet asks the same four numbers, in the same tiles. */
+export { makeStyles as quickAddStyles };
