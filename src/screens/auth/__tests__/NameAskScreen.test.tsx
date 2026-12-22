@@ -253,3 +253,52 @@ it('the way out shows only the rows that lead somewhere', async () => {
   await press(view, 'Account and support');
   expect(sheet.mock.calls.map(([menu]) => menu.options)).toEqual([['Contact support', 'Sign out', 'Cancel']]);
 });
+
+describe('NAME-ASK-3-M: the connection changes while the keyboard is up', () => {
+  async function typing(offline: boolean, failedBefore = false) {
+    const on: Record<string, () => void> = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, fn: () => void) => {
+      on[event] = fn;
+      return { remove: jest.fn() };
+    }) as unknown as typeof Keyboard.addListener);
+    await setUserCache({ id: 'u1', email: EMAIL, role: 'student', name: '' });
+    const view = await render(<NameAskScreen onDone={onDone} offline={offline} />);
+    if (failedBefore) {
+      mockSaveName.mockRejectedValueOnce(new Error('Network Error'));
+      await type(view, 'Jo Smith');
+      await press(view);
+    }
+    await act(async () => on.keyboardDidShow());
+    return {
+      later: () => view.queryByRole('button', { name: 'Not now' }),
+      connection: (back: boolean) => view.rerender(<NameAskScreen onDone={onDone} offline={!back} />),
+      close: () => act(async () => on.keyboardDidHide()),
+    };
+  }
+
+  it('it goes: the page scrolls the typed line over the keyboard again', async () => {
+    const page = await typing(false);
+    const toEnd = jest.spyOn(ScrollView.prototype as unknown as { scrollToEnd: () => void }, 'scrollToEnd');
+    toEnd.mockClear();
+    await page.connection(false);
+    expect(toEnd).toHaveBeenCalled();
+  });
+
+  it('it goes, and Not now was on the page: Not now stays, so Continue does not move to its place', async () => {
+    const page = await typing(false, true);
+    expect(page.later()).toBeEnabled();
+    await page.connection(false);
+    expect(page.later()).toBeEnabled();
+    await page.connection(true);
+    expect(page.later()).toBeEnabled();
+  });
+
+  it.each([['it comes back', true], ['it goes', false]])('%s, and Not now was not over the keyboard: it comes only once the keyboard closes', async (_case, back) => {
+    const page = await typing(back);
+    expect(page.later()).toBeNull();
+    await page.connection(back);
+    expect(page.later()).toBeNull();
+    await page.close();
+    expect(page.later()).toBeEnabled();
+  });
+});
