@@ -3,8 +3,11 @@
  * Playwright. The stand-in keeps one page clock per frame (the driver's own init script sets it) and writes down, in
  * order, what the driver asks of the page, so these cases read the moment each picture is taken. What the page looks
  * like at that moment is the "Real app store frames" check's to show, in a real browser.
+ *
+ * STORE-CAPTURE-3-M: the four ways the LS seat of growth-project-mobile#1121 ended with a wrong picture and a green run
+ * (btest/LS-1121-r1), and the main texts of 01, 04 and 06.
  */
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -13,10 +16,13 @@ import { SCREENSHOT_SIZES, SCREENSHOT_TARGETS } from '../screens';
 const FAKE_PLAYWRIGHT = `
 const fs = require('fs');
 const vm = require('vm');
-const { FAKE_LOG, FAKE_MISSING_ON, FAKE_MISSING_TEXT, FAKE_ERROR_ON_MOVE } = process.env;
+const { FAKE_LOG, FAKE_MISSING_ON, FAKE_MISSING_TEXT, FAKE_ERROR_ON_MOVE, FAKE_IMAGE_ON, FAKE_IMAGE } = process.env;
 module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: async () => ({ close: async () => {}, newContext: async (options) => {
   const log = (step) => fs.appendFileSync(FAKE_LOG, JSON.stringify({ slug, ...step }) + '\\n');
-  const box = vm.createContext({ document: { fonts: { ready: Promise.resolve() } } });
+  // One picture on every page (Roman's face). On FAKE_IMAGE_ON it has not arrived ('late') or came back empty ('broken').
+  const image = { get complete() { return slug !== FAKE_IMAGE_ON || FAKE_IMAGE !== 'late'; },
+    get naturalWidth() { return slug !== FAKE_IMAGE_ON ? 96 : 0; } };
+  const box = vm.createContext({ document: { fonts: { ready: Promise.resolve() }, images: [image] } });
   vm.runInContext('globalThis.window = globalThis', box);
   const clock = () => vm.runInContext('[Date.now(), new Date().getTime()]', box);
   const seen = {};
@@ -38,6 +44,10 @@ module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: asy
       log({ step: 'evaluate', clock: clock() });
       return result;
     },
+    waitForFunction: async (fn, arg) => {
+      if (!vm.runInContext('(' + fn + ')(' + JSON.stringify(arg) + ')', box)) throw new Error('Timeout waiting for a function');
+      log({ step: 'waitForFunction', clock: clock() });
+    },
     waitForTimeout: async (ms) => { log({ step: 'wait', ms, clock: clock() }); },
     screenshot: async ({ path: file }) => {
       const [, width, height] = file.match(/(\\d+)x(\\d+)/).map(Number);
@@ -52,7 +62,7 @@ module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: asy
 } }) } };
 `;
 
-interface Step { slug: string; step: string; ms?: number; texts?: string[]; file?: string; clock: number[]; options: { timezoneId?: string } }
+interface Step { slug: string; step: string; ms?: number; texts?: string[]; file?: string; clock: number[]; options: { timezoneId?: string; locale?: string } }
 
 let dir: string;
 beforeAll(() => {
@@ -125,5 +135,82 @@ describe('the store capture driver', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('03-workout 1320x2868: drawn with the clock moved on');
     expect(frames.map((steps) => steps[steps.length - 1].file)).not.toContain('03-workout.png');
+  });
+
+  // Opened in German, 01 read "SAMSTAG, 2. MAI" and 06 "2.850 $", and the run was green (LS C1).
+  it('opens every frame in US English, on a machine set to another language', () => {
+    const { run, frames } = capture({ LANG: 'de_DE.UTF-8', LC_ALL: 'de_DE.UTF-8', TZ: 'Asia/Tokyo' });
+    expect(run.status).toBe(0);
+    expect(frames.map(([goto]) => goto.options.locale)).toEqual(Array(FRAMES).fill('en-US'));
+  });
+
+  // Roman's face, four seconds late, was missing from seven pictures of eight, and the run was green (LS C2).
+  it.each(['late', 'broken'])('takes no picture of a page while an image on it is %s', (state) => {
+    const { run, frames } = capture({ FAKE_IMAGE_ON: '02-roman', FAKE_IMAGE: state });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('02-roman 1320x2868: Timeout waiting for a function');
+    const pictures = frames.map((steps) => steps[steps.length - 1].file);
+    expect(pictures).not.toContain('02-roman.png');
+    expect(pictures.filter((f) => f?.includes('FAILED'))).toEqual(['02-roman-FAILED.png', '02-roman-FAILED.png']);
+  });
+
+  it('looks for the images once the page has settled, so one that comes up late is waited for too', () => {
+    const { frames } = capture({ SCREENSHOT_SETTLE_MS: '1500' });
+    expect(frames).toHaveLength(FRAMES);
+    for (const steps of frames) {
+      const settled = steps.findIndex((s) => s.step === 'wait' && s.ms === 1500);
+      const images = steps.findIndex((s) => s.step === 'waitForFunction');
+      const moved = steps.findIndex((s) => s.step === 'evaluate' && s.clock[0] !== FIVE_PM);
+      expect(images).toBeGreaterThan(settled);
+      expect(moved).toBeGreaterThan(images);
+    }
+  });
+
+  // Another checkout's Expo on port 8081 gave its own pictures for these, and the run was green (LS C3).
+  it('stops when something else already answers on its port', async () => {
+    const other = spawn(process.execPath, ['-e',
+      'require("http").createServer((q, r) => r.end("another checkout")).on("error", () => console.log("taken")).listen(8081, () => console.log("up"))'],
+    { stdio: ['ignore', 'pipe', 'ignore'] });
+    try {
+      await new Promise((resolve) => { other.stdout.once('data', resolve); });
+      const { run, frames } = capture({ SCREENSHOT_WEB_URL: '' });
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain('Something already answers on port 8081');
+      expect(frames).toEqual([]);
+    } finally {
+      other.kill();
+    }
+  }, 60000);
+
+  // LS N2. The script's own pictures only: anything else in the folder stays.
+  it('leaves no old picture of a frame that failed this time, nor an old failure of one that did not', () => {
+    const at = (file: string) => path.join(dir, 'out/1320x2868', file);
+    fs.mkdirSync(path.dirname(at('')), { recursive: true });
+    for (const file of ['06-coach-overview.png', '01-home-FAILED.png', 'notes.txt']) fs.writeFileSync(at(file), 'from an earlier run');
+    const { run } = capture({ FAKE_MISSING_ON: '06-coach-overview', FAKE_MISSING_TEXT: 'win this week' });
+    expect(run.status).toBe(1);
+    expect(fs.existsSync(at('06-coach-overview.png'))).toBe(false);
+    expect(fs.existsSync(at('01-home-FAILED.png'))).toBe(false);
+    expect(fs.existsSync(at('notes.txt'))).toBe(true);
+  });
+
+  // LO N1, LS N1: with one of these reads empty or refused, the picture was taken without it, and the run was green.
+  const MAIN_TEXTS: Record<string, string[]> = {
+    '01-home': ['930', 'h asleep', '67 of 100 oz', 'lb in 30 days', 'Last fast', '2 of 3', '8,412'],
+    '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 / 100 oz'],
+    '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850'],
+  };
+  it('waits for the main texts of 01, 04 and 06 before their pictures', () => {
+    const { frames } = capture();
+    expect(frames).toHaveLength(FRAMES);
+    for (const steps of frames) {
+      const texts = steps.filter((s) => s.step === 'waitFor').flatMap((s) => s.texts);
+      expect(texts).toEqual(expect.arrayContaining(MAIN_TEXTS[steps[0].slug] ?? []));
+    }
+  });
+  it.each(Object.entries(MAIN_TEXTS))('takes no picture of %s without its last main text', (slug, texts) => {
+    const { run, frames } = capture({ FAKE_MISSING_ON: slug, FAKE_MISSING_TEXT: texts[texts.length - 1] });
+    expect(run.status).toBe(1);
+    expect(frames.map((steps) => steps[steps.length - 1].file)).not.toContain(`${slug}.png`);
   });
 });

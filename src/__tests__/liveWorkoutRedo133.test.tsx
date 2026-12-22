@@ -147,7 +147,7 @@ describe.each(DEVICES)('live workout at $name', (device) => {
 
   it('keeps every exercise and set action wired, in sentence case', async () => {
     const view = await open();
-    for (const label of ['Watch video for Bench Press', 'Remove Bench Press', 'Move Bench Press down', 'Swap Bench Press',
+    for (const label of ['How to do Bench Press', 'Remove Bench Press', 'Move Bench Press down', 'Swap Bench Press',
       'Set rest for Bench Press to 60 seconds', 'Notes for Bench Press', 'Workout notes']) {
       expect(view.getByLabelText(label)).toBeTruthy();
     }

@@ -162,19 +162,18 @@ export function ExerciseCard({
         </Text>
       ) : null}
       <View style={styles.exerciseTools}>
-          {/* Mux video v1 — tap to open the catalog detail (modal). The
-              legacy exercise id ≠ catalog id, so we open by slug
-              derived from the name. Detail screen handles the
-              "Exercise not found" case gracefully if it doesn't
-              resolve. v2 will store a stable catalog ref on the
-              session exercise so this is exact. */}
+          {/* Opens the exercise's own page (modal): the history, the muscles,
+              the equipment and the steps. v1 has no exercise videos, so the
+              sign promises none; an exercise that has one keeps its play
+              control on that page. */}
           <HapticPressable
             intent="light"
             style={styles.toolButton}
             onPress={() => onOpenExerciseDetail(exercise)}
-            accessibilityLabel={`Watch video for ${exercise.exerciseName}`}
+            accessibilityRole="button"
+            accessibilityLabel={`How to do ${exercise.exerciseName}`}
           >
-            <Ionicons name="play-circle-outline" size={24} color={sc.textMuted} />
+            <Ionicons name="information-circle-outline" size={24} color={sc.textMuted} />
           </HapticPressable>
           <HapticPressable
             intent="warning"

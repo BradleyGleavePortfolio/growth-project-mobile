@@ -238,6 +238,13 @@ describe('DeleteAccountScreen', () => {
       await waitFor(() => getByText(line));
     });
 
+    it('DELETE-WORDS-2-M: the list starts with the first line of the web page, whole', async () => {
+      const line = 'Your sign-in account, name, email address and phone number';
+      expect(PERMANENTLY_DELETED[0]).toBe(line);
+      const { getByText } = await renderScreen();
+      await waitFor(() => getByText(line));
+    });
+
     it('DELETE-WORDS-M: no line names bloodwork or uploaded files, which nobody can add', async () => {
       const { queryByText, getByText } = await renderScreen();
       await waitFor(() => getByText(/Your profile, body measurements/i));
@@ -633,6 +640,20 @@ describe('DeleteAccountScreen', () => {
         await buttons.find((b) => b.text === 'Keep my account')?.onPress?.();
       });
       await waitFor(() => utils.getByText(/already being completed/i));
+    });
+
+    it('DELETE-WORDS-2-M: the scheduled page lists everything that goes, in order', async () => {
+      mockedDeletionApi.getDeletionStatus.mockResolvedValue(
+        statusOf({ state: 'confirmed', purge_after: PURGE_AFTER, cancellable: true }),
+      );
+      const utils = await renderScreen();
+      await waitFor(() => utils.getByTestId('deletion-date'));
+      utils.getByText('Your sign-in account, name, email address and phone number');
+      utils.getByText('Food, water, fasting, weight and workout logs, meal photos, check-ins and habits');
+      const drawn = JSON.stringify(utils.toJSON());
+      const at = PERMANENTLY_DELETED.map((item) => drawn.indexOf(JSON.stringify(item)));
+      expect(at).not.toContain(-1);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
     });
 
     it('hides cancel once the grace period can no longer be cancelled', async () => {
