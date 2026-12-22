@@ -3,7 +3,7 @@
  */
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import {
-  Keyboard, Platform, TextInput,
+  AccessibilityInfo, Keyboard, Platform, TextInput,
   type FlatList, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type View,
 } from 'react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -14,17 +14,15 @@ const ABOVE = 12; // the room left over a search that goes to the top
 
 /**
  * A chat follows its newest message, as the keyboard shortens it and as messages arrive, while the reader is at the
- * bottom. Only the reader moving up leaves it: not the list getting shorter or taller under a reader who is there, and
- * not its own scroll, which stops short while the last rows are not measured yet. Who left keeps the place, also when
- * older messages load above it (`keepPlace`). Android shortens the list at once; an iPhone holds a scroll to the list's
- * old end until the keyboard's animation is over, so there it follows once more then.
+ * bottom. Only the reader moving up leaves it, on a page that is otherwise as it was: not the list getting shorter or
+ * longer under a reader who is there, nor its own scroll, which stops short while the last rows are not measured yet.
+ * Who left keeps the place, also when older messages load above it (`keepPlace`). Android shortens the list at once; an
+ * iPhone holds a scroll to the list's old end until the keyboard's animation is over, so there it follows once more then.
  */
 export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
   const reduced = useReducedMotion();
   const atNewest = useRef(true);
-  const following = useRef(false); // on its way to the newest: what moves now is not the reader
-  const last = useRef({ y: 0, height: 0 });
-  const room = useRef(0);
+  const last = useRef({ y: 0, height: 0, content: 0 });
   const follow = useCallback(() => {
     if (atNewest.current) list.current?.scrollToEnd({ animated: false });
   }, [list]);
@@ -33,30 +31,18 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
     const shown = Keyboard.addListener('keyboardDidShow', follow);
     return () => shown.remove();
   }, [follow]);
-  const onLayout = useCallback((e: LayoutChangeEvent) => {
-    room.current = e.nativeEvent.layout.height;
-    follow();
-  }, [follow]);
-  const onContentSizeChange = useCallback((_width: number, content: number) => {
-    if (atNewest.current && Math.abs(content - room.current - last.current.y) >= NEAR) following.current = true;
-    follow();
-  }, [follow]);
   const onScroll = useCallback(({ nativeEvent: e }: Scrolled) => {
-    const [y, height] = [e.contentOffset.y, e.layoutMeasurement.height];
-    if (e.contentSize.height - height - y < NEAR) {
-      atNewest.current = true;
-      following.current = false;
-    } else if (y < last.current.y && height === last.current.height && !following.current) atNewest.current = false;
-    last.current = { y, height };
+    const [y, height, content] = [e.contentOffset.y, e.layoutMeasurement.height, e.contentSize.height];
+    if (content - height - y < NEAR) atNewest.current = true;
+    else if (y < last.current.y && height === last.current.height && content === last.current.content) atNewest.current = false;
+    last.current = { y, height, content };
   }, []);
-  const onScrollBeginDrag = useCallback(() => { following.current = false; }, []);
   /** The reader's own message: to the newest from wherever the reader is, and it stays there as the message is drawn. */
   const toNewest = useCallback(() => {
     atNewest.current = true;
-    following.current = true;
     setTimeout(() => list.current?.scrollToEnd({ animated: !reduced }), 50);
   }, [list, reduced]);
-  return { toNewest, keepPlace: { onLayout, onContentSizeChange, onScroll, onScrollBeginDrag, scrollEventThrottle: 16, maintainVisibleContentPosition: KEEP_FIRST } };
+  return { toNewest, keepPlace: { onLayout: follow, onContentSizeChange: follow, onScroll, scrollEventThrottle: 16, maintainVisibleContentPosition: KEEP_FIRST } };
 }
 const KEEP_FIRST = { minIndexForVisible: 0 }; // the first message in view stays where it is when rows are added over it
 
@@ -75,7 +61,6 @@ export function placeOnPage(page: ScrollView | null, box: Pick<HostInstance, 'me
  * view, if that is where the page was.
  */
 export function useFieldInView() {
-  const reduced = useReducedMotion();
   const scroll = useRef<ScrollView>(null);
   const [room, y, end] = [useRef(0), useRef(0), useRef<number | null>(null)]; // end: of the box in use, null with no keyboard
   const goTo = useCallback((to: number, animated: boolean) => {
@@ -92,11 +77,14 @@ export function useFieldInView() {
     if (Platform.OS !== 'ios') return undefined;
     const shown = Keyboard.addListener('keyboardDidShow', () => {
       const box = inUse();
-      if (box) goTo(Math.min(box.top, box.top + box.height - room.current), !reduced);
+      if (!box) return;
+      const to = Math.min(box.top, box.top + box.height - room.current);
+      // Asked here and not kept: every page with a footer has this, and few of them ever open a keyboard.
+      void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => goTo(to, !reduced));
     });
     const hidden = Keyboard.addListener('keyboardDidHide', () => { end.current = null; });
     return () => { shown.remove(); hidden.remove(); };
-  }, [room, end, inUse, goTo, reduced]);
+  }, [room, end, inUse, goTo]);
   return {
     ref: scroll,
     onLayout: (e: LayoutChangeEvent) => { room.current = e.nativeEvent.layout.height; },

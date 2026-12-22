@@ -516,13 +516,13 @@ describe('KEYBOARD-COACH-2-M: a chat keeps the reader\'s place', () => {
     expect(await longer(1580)).toBe(1);
   });
 
-  it('the page stops short of the newest on its own, with the last rows not measured yet: it goes on, until the reader drags it up', async () => {
-    const { list, at, longer } = await chat();
+  it('the page stops short of the newest on its own, with the last rows not measured yet: it goes on, until the reader moves it up', async () => {
+    const { at, longer } = await chat();
     await at(840);
     expect(await longer(2400)).toBe(1);
     await at(700, 2400);
     expect(await longer(2500)).toBe(1);
-    await fireEvent(list, 'scrollBeginDrag', { nativeEvent: {} });
+    await at(650, 2500);
     await at(600, 2500);
     expect(await longer(2600)).toBe(0);
   });
