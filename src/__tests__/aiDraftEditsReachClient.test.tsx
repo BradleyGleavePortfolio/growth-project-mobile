@@ -358,6 +358,15 @@ describe('AI-DRAFT-EDITS-M: every box a coach edits on an AI workout draft reach
     expect(row(0, 0)).toMatchObject({ exercise_external_id: 'farmers-walk', weight_lbs: 135 });
   });
 
+  it('E5b2 a name the draft already had with an apostrophe is no new exercise: another edit keeps its id and its weight', async () => {
+    stored.days[0].exercises[0] = { ...stored.days[0].exercises[0], exercise_external_id: 'seed:full-017', name: "Farmer's Walk" };
+    const screen = await openDraft();
+    await type(screen.getByTestId(BENCH.sets), '5');
+    await save(screen);
+    await approve(screen);
+    expect(row(0, 0)).toMatchObject({ exercise_external_id: 'seed:full-017', weight_lbs: 135, sets: 5 });
+  });
+
   it('E5c a name changed only in capitals or spaces keeps the same exercise and its weight', async () => {
     const screen = await openDraft();
     await type(byLabel(screen, SQUAT.name), '  back  SQUAT ');
