@@ -10,7 +10,7 @@
  */
 import { previousSets, type LoggedWorkout } from './sessionQuality';
 import type { SessionExercise } from './types';
-import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
+import { exerciseNameKey, savedName } from '../../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
 import { trainWeek } from '../train/TrainToday';
 import type { WorkoutWeek } from '../../coach/client-detail/thisWeek';
@@ -99,7 +99,9 @@ export function whatMoved(
       if (atRecord.length > 0 && !recordDrawn.has(key)) {
         recordDrawn.add(key);
         const reps = Math.max(...atRecord.map((set) => set.reps));
-        lines.push({ kind: 'best', exercise: record.name, weight: record.weight, text: SUMMARY_COPY.best(record.name, record.weight, reps) });
+        // Under another name of the exercise, the line has the name that lifted it.
+        const name = savedName(exercise.exerciseName) === savedName(record.name) ? exercise.exerciseName : record.name;
+        lines.push({ kind: 'best', exercise: name, weight: record.weight, text: SUMMARY_COPY.best(name, record.weight, reps) });
       }
       continue;
     }
