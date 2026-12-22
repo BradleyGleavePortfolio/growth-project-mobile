@@ -43,9 +43,11 @@ import { radius, typography } from '../../theme/tokens';
 import { logger } from '../../utils/logger';
 import { featureFlags } from '../../config/featureFlags';
 import RomanAvatar from '../roman/RomanAvatar';
+import { firstNameOrNull } from '../../utils/userName';
 
+/** "Message" and the coach's first name; a coach saved as an address is no name (NAME-FALLBACK-M, FIX-1092-1 c). */
 export function messageCoachLabel(coachName?: string | null): string {
-  const first = typeof coachName === 'string' ? coachName.trim().split(/\s+/)[0] : '';
+  const first = typeof coachName === 'string' ? firstNameOrNull(coachName) : null;
   return first ? `Message ${first}` : 'Message your coach';
 }
 

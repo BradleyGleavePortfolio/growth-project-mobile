@@ -41,6 +41,7 @@ import { doneLine, workoutWeek, type WorkoutWeek } from '../../coach/client-deta
 import { DAY_LABELS } from '../habits/constants';
 import { MissedDayCard } from './MissedDayCard';
 import { useWorkoutStart } from './useWorkoutStart';
+import { firstNameOrNull } from '../../../utils/userName';
 
 /** C1 wording IDs (index.md section 10). New ones wait for the owner (PR "Wording needed"); the rest are today's. */
 export const TRAIN_COPY = {
@@ -82,7 +83,7 @@ type Change = { order: number; sets_before?: number | null; client_reason?: stri
 const DAY = 86_400_000;
 // The day it was assigned for: a calendar date, never moved west (utils/workout/workoutDay).
 const dayOf = (a: Row) => assignmentDay(a);
-const firstName = (name?: string) => name?.trim().split(/\s+/)[0] || null;
+const firstName = (name?: string) => firstNameOrNull(name); // NAME-FALLBACK-M: never a coach's address
 /** The coach the tab's own lines name: hers by coach_id, else the first of her coaches (TrainDay and the first day's link). */
 export const trainCoachName = (coaches: ReadonlyArray<{ coach_id: string; name?: string }> | undefined, coachId?: string | null) =>
   firstName((coaches?.find((x) => x.coach_id === coachId) ?? coaches?.[0])?.name);
