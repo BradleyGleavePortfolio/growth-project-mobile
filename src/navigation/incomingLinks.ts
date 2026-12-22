@@ -105,7 +105,7 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
     }
     if (featureFlags.communityTab) {
       if (plain === 'community' || plain === 'community/home') return { root: 'CommunityTab' };
-      // PUBLIC-SPACE-JOIN-M: a public space link opens its preview (memory only); a coach's opens nothing.
+      // PUBLIC-SPACE-JOIN-M: a public space link opens its preview (memory only); for a coach, see below.
       if (first === 's' && pair && id) return nested('CommunityTab', 'PublicSpacePreview', { token: id });
       if (space) return nested('CommunityTab', 'CommunitySpaceChat', space);
       if (segments.length === 3 && first === 'community' && UUID.test(segments[2])) {
@@ -124,7 +124,11 @@ export function resolveAppLink(path: string, role: 'student' | 'coach'): AppLink
     return featureFlags.coachTabsV2 ? { root: 'Messages', screen: 'MessagesInbox', pop: true } : { root: 'Messages' };
   }
   if (space && featureFlags.coachCommunity) return nested('CommunityStack', 'CommunitySpaceChat', space);
+  // FIX-1104-1: a public space link opens a coach's Community as they left it (its token is not used), or their Home
+  // without that tab. An invite link opens their own codes, over whatever is open in Clients (RootNavigator asks).
+  if (first === 's' && pair && id) return { root: featureFlags.coachCommunity ? 'CommunityStack' : 'CommandCenter' };
   if (first !== 'coach') return null;
+  if (plain === 'coach/invite-codes') return nested('ClientsStack', 'InviteCodes');
   if (id === 'clients' && UUID.test(segments[2] ?? '') &&
       (segments.length === 3 || (segments.length === 4 && segments[3] === 'checkins'))) {
     return nested('ClientsStack', 'ClientDetail', { clientId: segments[2], clientName: '' });
