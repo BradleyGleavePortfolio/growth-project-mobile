@@ -485,7 +485,7 @@ export function demoCoachDay(now: Date = new Date()) {
     },
   }));
   const atRisk = clients.filter((_, i) => DEMO_ROSTER[i][2]).map((c) => ({
-    user_id: c.id, display_name: c.name, bucket: 'amber' as const, risk_score: null, last_active_at: daysAgo(2).toISOString(),
+    user_id: c.id, display_name: c.name ?? '', bucket: 'amber' as const, risk_score: null, last_active_at: daysAgo(2).toISOString(),
     top_factor: 'No weight logged in last 14 days', days_since_checkin: 2,
   }));
   const reached = atRisk.slice(0, 2).map((r) => r.user_id);

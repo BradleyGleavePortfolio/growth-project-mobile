@@ -6,7 +6,6 @@
  */
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import { renderToStaticMarkup } from 'react-dom/server';
 import HomeDial from '../HomeDial';
 
 const mockCircles: Record<string, unknown>[] = [];
@@ -21,10 +20,12 @@ jest.mock('react-native-svg', () => {
 });
 jest.mock('../../../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn() } }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires -- the library's web step has no typed entry point
+/* eslint-disable @typescript-eslint/no-var-requires -- neither the library's web step nor react-dom/server has types here */
 const { prepare } = require('react-native-svg/lib/commonjs/web/utils/prepare') as {
   prepare: (self: object, props: Record<string, unknown>) => Record<string, unknown>;
 };
+const { renderToStaticMarkup } = require('react-dom/server') as { renderToStaticMarkup: (el: React.ReactElement) => string };
+/* eslint-enable @typescript-eslint/no-var-requires */
 
 async function ringProps(): Promise<Record<string, unknown>> {
   mockCircles.length = 0;
