@@ -66,6 +66,7 @@ import {
   Platform,
   StatusBar,
 } from 'react-native';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 import WebView, {
   type WebViewNavigation,
@@ -444,7 +445,7 @@ export default function CreditPackCheckoutScreen({
       </View>
 
       {phase.kind === 'select' && (
-        <ScrollView
+        <AndroidKeyboardSpace><ScrollView
           ref={selectScroll}
           contentContainerStyle={[styles.selectionBody, concierge && styles.conciergeBody]}
           keyboardShouldPersistTaps="handled"
@@ -478,7 +479,7 @@ export default function CreditPackCheckoutScreen({
               {customField}
             </>
           )}
-        </ScrollView>
+        </ScrollView></AndroidKeyboardSpace>
       )}
 
       {phase.kind === 'minting' && (

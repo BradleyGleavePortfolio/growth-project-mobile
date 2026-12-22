@@ -1,8 +1,9 @@
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Text, TextInput, View } from 'react-native';
+import { Modal, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { Headline, Lede, PrimaryButton, footerBottomPadding, useScreenInsets } from '../../../ui';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import type { SemanticTokens } from '../../../theme/tokens';
 import type { HabitsStyles } from './styles';
 
@@ -38,7 +39,7 @@ export function AddHabitSheet({
 
   return (
     <Modal visible={visible} animationType="fade" transparent statusBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.modalOverlay}>
         <View style={[styles.sheet, { paddingBottom: footerBottomPadding(insets.bottom) }]} testID="add-habit-sheet">
           <View style={styles.grabber} />
           <View style={styles.sheetHeader}>

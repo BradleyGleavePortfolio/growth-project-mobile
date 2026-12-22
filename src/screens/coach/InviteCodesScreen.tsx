@@ -1,7 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   StyleSheet,
@@ -24,6 +22,7 @@ import { track } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { Screen } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { layout, radius } from '../../theme/tokens';
 
 interface InviteCode {
@@ -310,7 +309,7 @@ export default function InviteCodesScreen({ navigation }: { navigation: Navigati
         )}
 
       <Modal visible={showCreateModal} transparent animationType="fade" onRequestClose={() => setShowCreateModal(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+        <KeyboardAvoidingView style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>New Invite Code</Text>
             <Text style={styles.modalDesc}>

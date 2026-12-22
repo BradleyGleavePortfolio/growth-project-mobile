@@ -8,7 +8,8 @@
  * code.
  */
 import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
-import { Modal, View, Text, Pressable, TextInput, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { Modal, View, Text, Pressable, TextInput, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { neutral, radius, voiceShades, type SemanticTokens } from '../../theme/tokens';
@@ -140,7 +141,6 @@ export function ReportMessageSheet({
     >
       <KeyboardAvoidingView
         style={goal ? [styles.container, goal.container] : styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
           <Pressable

@@ -6,13 +6,14 @@
  * current coach (#SHARE-SIMPLE), so the line says so and offers no switch.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Alert, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { weightApi } from '../../../services/api';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, typography } from '../../../theme/tokens';
 import { Headline, PrimaryButton } from '../../../ui';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { errorMessage } from '../../../types/common';
 import { useReduceMotion } from '../wearables/components/useReduceMotion';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
@@ -115,7 +116,7 @@ export default function LogWeightSheetV2({ visible, unit, today, lastLog, coachN
   );
   return (
     <Modal visible={visible} transparent animationType={reduce ? 'fade' : 'slide'} onRequestClose={onClose} testID="log-weight-modal">
-      <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={s.fill}>
         <Pressable style={[s.fill, s.end, { backgroundColor: sc.overlay }]} onPress={Keyboard.dismiss} accessible={false}>
           <Pressable style={[s.sheet, { backgroundColor: sc.bgSurface }]} onPress={Keyboard.dismiss} accessible={false} testID="log-weight-sheet">
             <View style={s.row}>

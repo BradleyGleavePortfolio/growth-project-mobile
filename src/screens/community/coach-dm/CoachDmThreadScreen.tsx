@@ -7,7 +7,7 @@
  * message" and BAM-2b falls back to BAM-1, as the client's screen does.
  */
 import React from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,6 +27,7 @@ import {
   useDmRoster, useStudioInk,
 } from './coachDm';
 import { useScreenAreaKeyboardOffset } from '../../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 
 const DM_MAX = 4000; // backend SendDmDto (body 1..4000), as the client's thread
 
@@ -123,7 +124,7 @@ export default function CoachDmThreadScreen(): React.ReactElement {
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: fp.deep }]} edges={['top']} testID="coach-dm-thread">
       <ForestStatusBar />
-      <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={[styles.flex, { backgroundColor: c.bgPrimary }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={[styles.flex, { backgroundColor: c.bgPrimary }]}>
         <ThreadHeader tone="deep" studio title={name ?? NO_NAME} subtitle={name ? NO_NAME : undefined} initials={initialsOf(name)}
           onBack={() => navigation.goBack()} testID="coach-dm-thread-header" />
         {body}

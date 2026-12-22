@@ -7,7 +7,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, Alert, Animated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  AccessibilityInfo, Alert, Animated, Dimensions, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View,
   useWindowDimensions, type GestureResponderEvent,
 } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -26,6 +26,7 @@ import type { MealType } from '../../../types';
 import { PrimaryButton, useWindowInsets } from '../../../ui';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useBottomInset } from '../../../ui/layout/StyleCPage';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { dayForNewLog } from '../../../utils/logDay';
 import {
   SAVE_WORDS, WORDS, deleteFailedTitle, deleteTitle, heldNote, kcalWords, mealOfHour, mealView, sheetLine,
@@ -56,12 +57,16 @@ function usePullDown(close: () => void, busy: boolean) {
   } };
 }
 
-/** The keyboard's height while it is up, 0 otherwise (SAVED-MEAL-SAVE-M SS9). */
+/**
+ * How far up the screen the keyboard reaches while it is up, 0 otherwise (SAVED-MEAL-SAVE-M SS9). Android's own height
+ * leaves out the bottom bar the keyboard also covers, so its top edge is read there (ANDROID-KEYBOARD-M).
+ */
 function useKeyboardHeight(): number {
   const [h, setH] = useState(0);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
-    const up = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setH(e?.endCoordinates?.height ?? 0));
+    const up = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
+      setH(ios ? e?.endCoordinates?.height ?? 0 : Math.max(0, Dimensions.get('window').height - e.endCoordinates.screenY)));
     const down = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setH(0));
     return () => { up.remove(); down.remove(); };
   }, []);
@@ -90,7 +95,7 @@ function ListFade() {
  * The sheet's frame (R10: shared with SAVED-MEAL-SAVE-M). `busy`: a send is running, so Close, the scrim, the pull and
  * Android Back do nothing until it answers (LS-KITCHEN-M-1 C2): the answer always lands on the sheet it was sent from,
  * and the api's own timeout ends every send.
- * `footer` is pinned under the scrolling body; with a field in it, the keyboard view (iOS) lifts the sheet, the sheet
+ * `footer` is pinned under the scrolling body; with a field in it, the keyboard view lifts the sheet, the sheet
  * keeps to the window left above the keyboard and the body shrinks first, so the field and its button stay in view
  * (SAVED-MEAL-SAVE-M SS9). With no keyboard it draws as before.
  */
@@ -117,7 +122,7 @@ export function KitchenSheet({ visible, title, onClose, busy = false, children, 
     : { maxHeight: height * 0.92, paddingBottom: bottom + 16 };
   return (
     <Modal visible={visible} transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={close} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.avoid} testID="kitchen-sheet-avoider">
+      <KeyboardAvoidingView style={s.avoid} testID="kitchen-sheet-avoider">
         <Pressable testID="kitchen-sheet-scrim" style={s.scrim} onPress={close} disabled={busy} accessible={false}
           importantForAccessibility="no" />
         <Animated.View accessibilityViewIsModal testID={testID}

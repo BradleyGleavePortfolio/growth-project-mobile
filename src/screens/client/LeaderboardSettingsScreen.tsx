@@ -15,8 +15,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -36,6 +34,7 @@ import {
 import { contentRejectedMessage } from '../../api/communitySafetyApi';
 import { Screen } from '../../ui';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 // ─── Explainer component ──────────────────────────────────────────────────────
 
@@ -188,7 +187,7 @@ export default function LeaderboardSettingsScreen() {
 
   return (
     <Screen edges={['top']} scroll={false} header={backBar} contentStyle={styles.bare} testID="leaderboard-settings-screen">
-      <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.fill}>
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
 
           {/* Header */}

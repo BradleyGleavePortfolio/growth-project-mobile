@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   Alert,
@@ -82,6 +81,7 @@ import {
   writeCoachRecoveryGate,
 } from '../../lib/roleSelectionGate';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 // #306 r4 (Sol B2-R3): a sign-in that recovered the account of an earlier,
 // unconfirmed coach signup, and the server says it is not a coach. The
@@ -757,7 +757,6 @@ export default function LoginScreen({ navigation, route }: Props) {
     <KeyboardAvoidingView
       keyboardVerticalOffset={keyboardOffset}
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* Header */}

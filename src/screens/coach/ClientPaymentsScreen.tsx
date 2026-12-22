@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable,
+  ActivityIndicator, Alert, Modal, Pressable,
   RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -29,6 +29,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { radius, typography, type SemanticTokens } from "../../theme/tokens";
 import { HapticService } from "../../ui/haptics/haptics.service";
 import { QuietOverline, QuietSection, quietActions } from "../../ui/sections/QuietSection";
+import { KeyboardAvoidingView } from "../../ui/layout/KeyboardAvoidingView";
 import { SkeletonScreen } from "../../ui/skeletons/Skeleton";
 import { generateIdempotencyKey } from "../../utils/idempotency";
 import MoneyBack from "./money/MoneyBack";
@@ -310,7 +311,6 @@ function RefundSheet(props: {
     <Modal visible transparent animationType="fade" onRequestClose={() => !busy && props.onClose()}>
       <KeyboardAvoidingView
         style={styles.scrimWrap}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: sc.overlay }]}

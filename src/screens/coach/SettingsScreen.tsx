@@ -1,7 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   ScrollView,
@@ -54,6 +52,7 @@ import { AICreditsRow } from './settings/AICreditsRow';
 import { CoachRomanSwitch } from './settings/CoachRomanSwitch';
 import { HELP_UNAVAILABLE_COPY, deletionErrorCopy } from '../settings/deletionErrors';
 import { Headline, Overline, useScreenInsets } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { layout } from '../../theme/tokens';
 
 /**
@@ -908,7 +907,7 @@ export default function SettingsScreen() {
 
       {/* Bio Modal */}
       <Modal visible={showBioModal} transparent animationType="fade">
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+        <KeyboardAvoidingView style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Edit bio</Text>
             <TextInput
@@ -963,7 +962,7 @@ export default function SettingsScreen() {
 
       {/* Password Modal */}
       <Modal visible={showPasswordModal} transparent animationType="fade">
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+        <KeyboardAvoidingView style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Change password</Text>
             <TextInput
