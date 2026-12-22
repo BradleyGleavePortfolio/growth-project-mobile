@@ -15,6 +15,7 @@ import RomanAvatar from '../RomanAvatar';
 import { romanFaceAsset } from '../romanAvatarAssets';
 import { LockedRomanAvatar } from '../../home/HomeHeaderActions';
 import CommunityEmptyState from '../../community/EmptyState';
+import DmRow from '../../community/DmRow';
 import CompetencePill from '../CompetencePill';
 import { RomanMark } from '../../../screens/coach/home-v11/RomanMark';
 import { colors, forestPop } from '../../../theme/tokens';
@@ -141,6 +142,14 @@ describe('ROMAN-FACE-M: Roman\'s avatar', () => {
     expect([plain.type, plain.props.accessibilityRole, plain.props.accessibilityLabel]).toEqual(['View', 'image', 'Roman']);
     expect(flat(plain)).toMatchObject({ width: 40, height: 40, borderRadius: 20 });
     expect(letters(plain)).toEqual([]);
+  });
+
+  it("a coach's row in a message list is a person: the coach's own letter, never Roman's face or mark", async () => {
+    const thread = { thread_id: 't1', last_message_at: null } as unknown as React.ComponentProps<typeof DmRow>['thread'];
+    const view = await render(<DmRow thread={thread} participantLabel="Sam Lee" isCoach onPress={() => undefined} />);
+    expect(view.getByText('S')).toBeTruthy();
+    expect(view.container.queryAll((n) => n.type === 'Image')).toEqual([]);
+    expect(view.queryByText('R', hidden)).toBeNull();
   });
 
   it('an empty address shows the face in the app', async () => {
