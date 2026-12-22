@@ -32,6 +32,11 @@ export interface ChatDraft { text: string; failed?: FailedSend; aside?: FailedSe
 
 const memory = new Map<string, ChatDraft>();
 let sweep: Promise<void> = Promise.resolve();
+/** COMMUNITY-C-M: moves at every sign-in and sign-out, so a send that ends after one keeps nothing and tells nobody. */
+let signIn = 0;
+export const chatSignIn = (): number => signIn;
+/** The boxes on screen, told when words come back into their chat. */
+const boxes = new Set<(scope: string, draft: ChatDraft) => void>();
 
 const storageKey = (scope: string) => `${CHAT_DRAFT_KEY_PREFIX}${scope}`;
 
@@ -68,6 +73,7 @@ function quietly(task: () => unknown): void {
 }
 
 function forget(): void {
+  signIn += 1;
   memory.clear();
   sweep = sweep
     .then(() => cacheStorage.getAllKeys())
@@ -124,6 +130,32 @@ function withKept(kept: ChatDraft | undefined, passed: string): ChatDraft {
   if (!kept) return { text: passed };
   if (kept.text.trim() !== '' && kept.text.includes(passed.trim())) return kept;
   return { ...kept, text: kept.text.trim() === '' ? passed : `${kept.text}\n\n${passed}` };
+}
+
+function putBack(scope: string, draft: ChatDraft): void {
+  write(scope, draft);
+  boxes.forEach((tell) => tell(scope, draft));
+}
+
+/**
+ * COMMUNITY-C-M: words whose send failed after their page was left, back in that chat's box with their send-once key.
+ * Text already there stays first, the unsent words under it (withKept).
+ */
+export async function keepUnsent(userId: string, thread: string, sent: FailedSend): Promise<void> {
+  const scope = `${userId}:${thread}`;
+  const was = signIn;
+  const kept = await readLater(scope);
+  if (was !== signIn) return;
+  putBack(scope, kept && kept.text.trim() !== '' ? withKept(kept, sent.text) : { ...kept, text: sent.text, failed: sent });
+}
+
+/** The unsent words kept for `thread`, taken out of it (New message shows them in its own field); none for typed text. */
+export async function takeUnsent(userId: string, thread: string): Promise<FailedSend | undefined> {
+  const scope = `${userId}:${thread}`;
+  const kept = await readLater(scope);
+  if (!kept?.failed || kept.failed.text !== kept.text) return undefined;
+  putBack(scope, { text: '', ...(kept.aside ? { aside: kept.aside } : {}) });
+  return kept.failed;
 }
 
 export type SetChatText = (next: string | ((current: string) => string)) => void;
@@ -191,6 +223,17 @@ export function useChatDraft(thread: string | null, initialText?: string): [stri
       setBox(live.current);
     });
     return () => { alive = false; };
+  }, [scope]);
+
+  useEffect(() => {
+    if (!scope) return undefined;
+    const hear = (at: string, draft: ChatDraft) => {
+      if (at !== scope || live.current.scope !== at) return;
+      live.current = { scope: at, draft };
+      setBox(live.current);
+    };
+    boxes.add(hear);
+    return () => { boxes.delete(hear); };
   }, [scope]);
 
   // The device copy is the truth for a known chat, so a send that settles after the chat closed (or changed in place)

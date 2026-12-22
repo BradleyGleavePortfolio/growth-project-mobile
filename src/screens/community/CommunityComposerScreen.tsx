@@ -5,9 +5,10 @@
  *   - { mode: 'dm', recipientId }         → open/seed a DM and send the first line
  *
  * Posts use useCreatePost (optimistic insert + rollback); DMs use useSendDm.
- * Bone page, serif heading, Inter hairline inputs and one forest Post/Send action.
+ * The shared deep bar, Inter hairline inputs and one forest Post/Send action.
  * Counts mirror real DTO limits; factual post confirmation returns within 300ms.
  * Length caps, post/DM mutations and moderation draft preservation are unchanged.
+ * COMMUNITY-C-M: a send that fails after Back is told, and its words are here again next time (hooks/useUnsentWords).
  */
 import React, { useState } from 'react';
 import {
@@ -36,6 +37,7 @@ import {
 } from '../../hooks/useCommunity';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { useDraftSendKey } from '../../lib/sendOnce';
+import { useUnsentWords } from '../../hooks/useUnsentWords';
 import { useConversationClosed, useServerAnswered, useClosedBy, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
 import type { CommunityNav, CommunityRoute } from './communityNavTypes';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
@@ -67,8 +69,32 @@ export default function CommunityComposerScreen(): React.ReactElement {
 
   // FX-872: "Send your coach a message" opens this with no recipient; the DM goes to the member's coach.
   const dmTo = mode === 'dm' ? recipientId || client?.coach_id || '' : '';
-  const createPost = useCreatePost(workspaceId, client?.id ?? '');
-  const sendDm = useSendDm(workspaceId, dmTo, client?.id ?? '');
+  const trimmedTitle = title.trim();
+  const trimmedBody = body.trim();
+  // SEND-ONCE-PHONE (b#1228): the draft's send-once key lives here with the fields (lib/sendOnce.ts): Send / Post
+  // again with the same words after a failure that may have reached the server sends the same key.
+  const sendKey = useDraftSendKey();
+  // A post's words are its title and body together: a change to either is a new draft, a new key.
+  const postWords = (t: string, b: string) => JSON.stringify([t, b]);
+  const unsent = useUnsentWords({
+    userId: client?.id ?? null,
+    place: !hasWorkspace ? null : mode === 'post' ? `new-post:${workspaceId}` : dmTo ? `dm:${workspaceId}:${dmTo}` : null,
+    words: mode === 'dm' ? trimmedBody : trimmedTitle || trimmedBody ? postWords(trimmedTitle, trimmedBody) : '',
+    keyFor: sendKey.keyFor,
+    restore: (words, key) => {
+      sendKey.hold(words, key);
+      const [t, b] = mode === 'dm' ? ['', words] : (JSON.parse(words) as [string, string]);
+      setTitle(t);
+      setBody(b);
+    },
+    tell: (err) => { close(err); alertFailure(err); },
+  });
+  const createPost = useCreatePost(workspaceId, client?.id ?? '', {
+    sent: unsent.sent, failed: (v, err) => unsent.failed(postWords(v.title, v.body), v.idempotencyKey, err),
+  });
+  const sendDm = useSendDm(workspaceId, dmTo, client?.id ?? '', {
+    sent: unsent.sent, failed: (v, err) => unsent.failed(v.body, v.idempotencyKey, err),
+  });
   // BLOCK-ALL-M: a block either way (DM) or a ban (post) closes it: the fields go, the typed text stays in this screen.
   // FX-872: the fields draw only once the server answered for this exact place: the DM read with this person, or the
   // feed read for this space (both shared with their screens, so no extra request when you came from there).
@@ -86,8 +112,6 @@ export default function CommunityComposerScreen(): React.ReactElement {
   const coach = useMyCoachName(by === 'them' && dmTo === client?.coach_id ? dmTo : null);
 
   const bodyMax = mode === 'dm' ? DM_MAX : POST_BODY_MAX;
-  const trimmedTitle = title.trim();
-  const trimmedBody = body.trim();
   const sending = createPost.isPending || sendDm.isPending;
   const canSubmit =
     open &&
@@ -98,17 +122,15 @@ export default function CommunityComposerScreen(): React.ReactElement {
 
   // Apple 1.2 content filter: the server rejects objectionable text with 422.
   // The draft stays in the fields so the member can rephrase.
-  // SEND-ONCE-PHONE (b#1228): the draft's send-once key lives here with the fields (lib/sendOnce.ts): Send / Post
-  // again with the same words after a failure that may have reached the server sends the same key.
-  const sendKey = useDraftSendKey();
-  const showSendError = (err: unknown) => {
-    if (close(err)) return;
+  const alertFailure = (err: unknown) => {
     const failure = describeCommunityFailure(err, mode === 'dm' ? 'send_message' : 'send_post');
     Alert.alert(failure.title, failure.message);
   };
+  const showSendError = (err: unknown) => { if (!close(err)) alertFailure(err); };
 
   const submit = () => {
     if (!canSubmit) return;
+    unsent.sending();
     if (mode === 'dm') {
       sendDm.mutate({ body: trimmedBody, idempotencyKey: sendKey.keyFor(trimmedBody) }, {
         onSuccess: () => { sendKey.sent(); navigation.goBack(); },
@@ -117,8 +139,7 @@ export default function CommunityComposerScreen(): React.ReactElement {
       return;
     }
     createPost.mutate(
-      // A post's words are its title and body together: a change to either is a new draft, a new key.
-      { title: trimmedTitle, body: trimmedBody, idempotencyKey: sendKey.keyFor(JSON.stringify([trimmedTitle, trimmedBody])) },
+      { title: trimmedTitle, body: trimmedBody, idempotencyKey: sendKey.keyFor(postWords(trimmedTitle, trimmedBody)) },
       {
         onSuccess: () => {
           sendKey.sent();

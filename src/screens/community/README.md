@@ -8,6 +8,10 @@ Tests: `COMMUNITYCM.back.test.tsx`.
 
 CommunityComposerScreen uses the shared deep bar, Inter hairline inputs, DTO character
 limits and one forest Post/Send action. Workspace failures retry; rejected drafts stay.
+A message, post, challenge note or reply whose send fails after Back is told in an
+alert, and its words are back where they were written, with their send-once key
+(`hooks/useUnsentWords`, `lib/chatDrafts`; a first message is also in the box of the
+chat with that person). Tests: `COMMUNITYCM.unsent.test.tsx`.
 CommunitySpaceScreen uses a serif space name and unfilled hairline post rows.
 Post, coach-message, safety and flag-gated voice-note pathways remain reachable.
 CommunityThreadScreen reads posts in Inter 17 pt, separates replies with hairlines,

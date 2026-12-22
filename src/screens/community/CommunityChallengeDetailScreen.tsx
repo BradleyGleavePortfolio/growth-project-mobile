@@ -28,6 +28,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -68,6 +69,7 @@ import { SafetyHold, useSafetyHolds } from '../../components/community/SafetyHol
 import VoiceRemovedPlaceholder from '../../components/community/removed/VoiceRemovedPlaceholder';
 import { removedRowLine } from '../../components/community/removed/removedRowLine';
 import { dedupeById } from '../../utils/dedupeById';
+import { usePageState } from '../../hooks/useUnsentWords';
 import type { CommunityRoute } from './communityNavTypes';
 import { describeCommunityFailure, type CommunityAction } from '../../api/communityErrors';
 import { useConversationClosed, useServerAnswered, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
@@ -109,6 +111,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   const client = useCurrentUser();
   const queryClient = useQueryClient();
 
+  const page = usePageState();
   const [sheetOpen, setSheetOpen] = useState(false);
   // A calm, surfaced banner for a failed write action (join / opt-in / report /
   // comment). Every mutation has an onError that sets this, and the banner is
@@ -382,7 +385,10 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
       });
     },
     onError: (err: unknown) => {
-      if (!close(err)) setActionError(describeError(err));
+      const said = close(err);
+      // COMMUNITY-C-M: this banner goes with the page; a note that fails after Back is told as an alert.
+      if (page() === 'left') Alert.alert('Not saved', describeError(err));
+      else if (!said) setActionError(describeError(err));
     },
   });
 
@@ -891,6 +897,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         maxLength={COMMENT_MAX}
         sending={commentMutation.isPending}
         placeholder="Send a word of encouragement…"
+        draftKey={challengeId ? `challenge:${challengeId}` : undefined}
         testID="community-challenge-composer"
       />}
       </KeyboardAvoidingView>

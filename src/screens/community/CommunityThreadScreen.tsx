@@ -340,6 +340,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
               },
             )
           }
+          draftKey={postId ? `reply:${postId}` : undefined}
           testID="community-thread-composer"
         />}
       </KeyboardAvoidingView>
