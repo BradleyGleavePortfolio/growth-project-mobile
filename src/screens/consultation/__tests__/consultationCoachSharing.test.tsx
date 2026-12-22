@@ -23,12 +23,12 @@ const V2 = 'coach_sharing_join_v2';
 const SENTENCE =
   "Joining shares your workouts, food logs, weigh-ins, check-ins and any Apple Health data you connect with Alex Rivera. You can stop new Apple Health data in your phone's Apple Health permissions.";
 
-function renderFlow(api: ConsultationApi) {
+function renderFlow(api: ConsultationApi, coachName = 'Alex Rivera') {
   return render(
     <ConsultationFlow
       userId="u1"
       firstName="Maya"
-      coachName="Alex Rivera"
+      coachName={coachName}
       api={api}
       onFinished={jest.fn()}
       now={() => NOW}
@@ -68,6 +68,14 @@ describe('coach sharing on the consultation agreement (P0)', () => {
     await fireEvent.press(r.getByTestId('consult-continue'));
     await waitFor(() => r.getByTestId('consult-screen-G1'));
     expect(accept).toHaveBeenCalledTimes(1);
+  });
+
+  // CLIENT-NAME-2-M: an address the app holds as the coach's name does not hide the name the notice gives.
+  it.each(['coach.sam@example.org', ''])('the welcome names the coach by the notice when the app holds "%s"', async (held) => {
+    const api = makeApi({ getCoachSharingNotice: jest.fn(async () => ({ version: V2, coachName: 'Alex Rivera' })) });
+    await seedLocal({}, 'W1');
+    const r = await renderFlow(api, held);
+    expect(await r.findByText(/Before Alex Rivera builds anything/)).toBeTruthy();
   });
 
   it('no notice (current production, or already decided): no sentence and nothing sent', async () => {

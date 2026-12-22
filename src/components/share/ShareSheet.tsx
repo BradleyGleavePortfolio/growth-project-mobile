@@ -27,6 +27,7 @@ import { layout, radius, typography } from '../../theme/tokens';
 import { footerBottomPadding, useScreenInsets } from '../../ui/layout/Screen';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { sharePicture } from './sharePicture';
+import { firstNameOrNull, YOUR_COACH, atStart } from '../../utils/userName';
 
 export interface ShareCardContent {
   view: React.ReactNode; // the card as drawn: this drawing is the picture that leaves the phone
@@ -82,8 +83,9 @@ export default function ShareSheet({ card, onClose }: { card: ShareCardContent |
     staleTime: 5 * 60 * 1000,
     queryFn: async () => (await api.get<{ name?: string }>('/v1/clients/me/coach')).data?.name ?? null,
   });
-  const coachFirst = typeof coach.data === 'string' ? (coach.data.trim().split(/\s+/)[0] ?? '') : '';
-  const canSend = sendOn && coachFirst !== '' && shown?.snapshot != null;
+  // The read answered: the coach's first name, or "your coach" with none. Not read yet, or failed: no Send.
+  const who = coach.data === undefined ? null : firstNameOrNull(coach.data) ?? YOUR_COACH;
+  const canSend = sendOn && who != null && shown?.snapshot != null;
 
   const run = async (act: Act, c: ShareCardContent, work: () => Promise<boolean | null>) => {
     setBusy((b) => [...b, act]);
@@ -141,7 +143,7 @@ export default function ShareSheet({ card, onClose }: { card: ShareCardContent |
               ))}
             </View>
             {canSend ? (
-              <SheetButton filled icon="chatbubble-outline" label={`Send to ${coachFirst}`} busyLabel="Sending…" busy={busy.includes('send')} onPress={() => void send(shown)} />
+              <SheetButton filled icon="chatbubble-outline" label={`Send to ${who}`} busyLabel="Sending…" busy={busy.includes('send')} onPress={() => void send(shown)} />
             ) : null}
             <SheetButton filled={!canSend} icon="share-outline" label="Share outside the app" busyLabel="Making the picture…" busy={busy.includes('picture')} onPress={() => void outside(shown)} />
             {failed === 'picture' ? warm('The picture could not be made. Try again.')
@@ -150,7 +152,7 @@ export default function ShareSheet({ card, onClose }: { card: ShareCardContent |
                   <View style={s.foot}>
                     <Text style={[s.footText, { color: sc.textMuted }]}>
                       {canSend && offline ? "You're offline. It sends when you reconnect."
-                        : canSend ? `${coachFirst} sees this card in your messages.` : "Opens your phone's share options with a picture of this card."}
+                        : canSend ? `${atStart(who)} sees this card in your messages.` : "Opens your phone's share options with a picture of this card."}
                     </Text>
                   </View>
                 )}

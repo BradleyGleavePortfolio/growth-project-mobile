@@ -33,6 +33,7 @@ import api from '../services/api';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { call } from './apiCall';
 import { crisisLineOwner, showCrisisLineFor } from '../lib/communityCrisisLine';
+import { MemberName } from './memberName';
 
 export { CommunityApiError } from './apiCall';
 
@@ -303,7 +304,7 @@ export const CommunityPostSchema = z
     deleted: z.boolean(),
     // Optional: older backends do not send these. author_name is the
     // author's first name; reactions is the post's reaction summary.
-    author_name: z.string().nullable().optional(),
+    author_name: MemberName.nullable().optional(),
     reactions: z.array(CommunityReactionSummarySchema).optional(),
   })
   .passthrough();
@@ -331,7 +332,7 @@ export const CommunityCommentSchema = z
     body: z.string(),
     created_at: z.string(),
     // Optional first name; older backends do not send it.
-    author_name: z.string().nullable().optional(),
+    author_name: MemberName.nullable().optional(),
   })
   .passthrough();
 export type CommunityComment = z.infer<typeof CommunityCommentSchema>;

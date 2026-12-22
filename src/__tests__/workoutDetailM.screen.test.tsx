@@ -315,6 +315,15 @@ it('case 8: two comments from two coaches (one former) both show under the sessi
   expect(lines).toEqual(['Rowan Former: Keep the elbows in.', 'Sam: Good depth today.']);
 });
 
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it('comments from someone with no real name are from "Coach"; a real name is unchanged', async () => {
+  const s = session('2026-10-13', 155, 6, [['coach.sam@example.org', 'Keep the elbows in.'], ['', 'Good depth.'], ['Sam', 'Good depth today.']]);
+  serve({ data: answer([s], s) });
+  const view = await screen();
+  const lines = within(await view.findByTestId('exercise-history-row-0')).getAllByText(/: /).map((n) => n.props.children);
+  expect(lines).toEqual(['Coach: Keep the elbows in.', 'Coach: Good depth.', 'Sam: Good depth today.']);
+});
+
 it.each([
   ['a seed id', 'seed:push-001', 'Bench press', 'name=Bench%20press'],
   ['a name with an ampersand and spaces around it', '0025', '  Curl & press ', 'name=Curl%20%26%20press'],

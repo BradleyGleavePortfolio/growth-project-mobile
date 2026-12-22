@@ -36,6 +36,14 @@ beforeEach(() => {
 });
 
 describe('Invite copy and frozen action parity', () => {
+  // CLIENT-NAME-2-M: an address saved as the coach's name is no name; the line stays out, as with none.
+  it('an invite from a coach saved as an address draws no name', async () => {
+    mockAccept.mockResolvedValue({ accepted: true, coachName: 'coach.sam@example.org', email: 'member@example.test' });
+    const view = await render(invite(nav()));
+    expect(await view.findByText('Invite ready')).toBeTruthy();
+    expect(view.queryByText(/coach\.sam/)).toBeNull();
+  });
+
   it.each([null, 'session'])('never equates invite validation with attachment (session=%s)', async session => {
     mockSession.mockResolvedValue(session);
     const navigation = nav(), view = await render(invite(navigation));

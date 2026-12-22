@@ -38,6 +38,7 @@ import { errorMessage } from '../../types/common';
 import { isValidInviteToken } from '../../utils/inviteToken';
 import { writePendingInviteCode } from '../../lib/pendingInviteCode';
 import { radius, typography } from '../../theme/tokens';
+import { nameOrNull } from '../../utils/userName';
 
 type FailureReason = 'expired' | 'already_accepted' | 'invalid' | 'network';
 
@@ -203,7 +204,7 @@ export default function AcceptInviteScreen({
       <Ionicons name="checkmark-circle-outline" size={32} color={colors.primary} />
       <Text style={styles.overline}>Coach invite</Text>
       <Text style={styles.title}>Invite ready</Text>
-      {payload.coachName ? <Text style={styles.coachName}>{payload.coachName}</Text> : null}
+      {nameOrNull(payload.coachName) ? <Text style={styles.coachName}>{payload.coachName}</Text> : null}
       <Text style={styles.body}>
         This invite is ready to use.
       </Text>

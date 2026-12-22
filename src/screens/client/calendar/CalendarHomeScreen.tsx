@@ -21,8 +21,9 @@ import { SUPPORT_EMAIL } from '../../../constants/support';
 import { SupportEmailFallback, useSupportEmail } from '../../../components/support/SupportEmailFallback';
 import type { CalendarStackParamList } from '../../../navigation/calendarRoutes';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { Body, Card, Note, PrimaryButton, SecondaryButton, Section, SessionTime, Title, calendarStyles, sessionLength, statusLabel, useOpenMessages } from './calendarUi';
+import { Body, Card, Note, PrimaryButton, SecondaryButton, Section, SessionTime, Title, calendarStyles, coachWords, sessionLength, statusLabel, useOpenMessages } from './calendarUi';
 import { canJoin, openCallLink } from './CalendarSessionScreen';
+import { YOUR_COACH, atStart } from '../../../utils/userName';
 
 type Props = NativeStackScreenProps<CalendarStackParamList, 'CalendarHome'>;
 
@@ -40,15 +41,16 @@ function CoachTypes({
   primaryBook: boolean;
 }) {
   const types = useBookableTypes(coach.coach_id);
+  const who = coachWords(coach.name);
   const clientTz = resolveClientTimezone();
   const tzNote =
     coach.timezone && coach.timezone !== clientTz
-      ? `${coach.name} works in ${coach.timezone.replace(/_/g, ' ')}. Times below are in your time.`
+      ? `${atStart(who)} works in ${coach.timezone.replace(/_/g, ' ')}. Times below are in your time.`
       : null;
   const list = (types.data ?? []).filter((t) => !t.archived_at);
   return (
     <View testID={`calendar-coach-${coach.coach_id}`}>
-      <Body>{coach.name}</Body>
+      {who === YOUR_COACH ? null : <Body>{who}</Body>}
       {tzNote ? <Note text={tzNote} /> : null}
       <View style={calendarStyles.gap} />
       {types.isLoading ? <Note text="Loading appointment types." /> : null}
@@ -60,7 +62,7 @@ function CoachTypes({
       ) : null}
       {!types.isLoading && !types.isError && list.length === 0 ? (
         <View testID="calendar-types-empty">
-          <Body muted>{`${coach.name} has not opened any appointment types yet. You can ask in your conversation.`}</Body>
+          <Body muted>{`${atStart(who)} has not opened any appointment types yet. You can ask in your conversation.`}</Body>
           <SecondaryButton label="Message your coach" onPress={onMessage} testID="calendar-message-coach" />
         </View>
       ) : null}
@@ -71,12 +73,12 @@ function CoachTypes({
         <Card
           key={t.id}
           onPress={() => onBook(coach, t)}
-          accessibilityLabel={`${t.name}, ${t.duration_minutes} minutes. ${t.auto_approve ? 'Confirmed right away.' : `${coach.name} confirms each request.`}`}
+          accessibilityLabel={`${t.name}, ${t.duration_minutes} minutes. ${t.auto_approve ? 'Confirmed right away.' : `${atStart(who)} confirms each request.`}`}
           accessibilityHint="Shows open times"
           testID={`calendar-type-${t.id}`}
         >
           <Body>{t.is_welcome ? `${t.name} (welcome call)` : t.name}</Body>
-          <Note text={`${t.duration_minutes} minutes. ${t.auto_approve ? 'Confirmed right away.' : `${coach.name} confirms each request.`}`} />
+          <Note text={`${t.duration_minutes} minutes. ${t.auto_approve ? 'Confirmed right away.' : `${atStart(who)} confirms each request.`}`} />
           {t.description ? <Note text={t.description} /> : null}
         </Card>
       ))}
@@ -96,17 +98,18 @@ function WelcomeCard({
 }) {
   const w = coach.welcome;
   if (!w) return null;
+  const who = coachWords(coach.name);
   if (w.active_session_id && w.active_session_start_at) {
     const id = w.active_session_id;
     const when = formatWhen(w.active_session_start_at);
     return (
       <Card
         onPress={() => onOpen(id)}
-        accessibilityLabel={`Welcome call with ${coach.name}, ${when}. ${statusLabel(w.active_session_status ?? 'scheduled')}.`}
+        accessibilityLabel={`Welcome call with ${who}, ${when}. ${statusLabel(w.active_session_status ?? 'scheduled')}.`}
         accessibilityHint="Opens the session"
         testID={`calendar-welcome-booked-${coach.coach_id}`}
       >
-        <Body>{`Welcome call with ${coach.name}`}</Body>
+        <Body>{`Welcome call with ${who}`}</Body>
         <Note text={`${when}. ${statusLabel(w.active_session_status ?? 'scheduled')}.`} />
       </Card>
     );
@@ -115,11 +118,11 @@ function WelcomeCard({
   return (
     <Card
       onPress={onBook}
-      accessibilityLabel={`Book your welcome call with ${coach.name}, ${w.duration_minutes} minutes`}
+      accessibilityLabel={`Book your welcome call with ${who}, ${w.duration_minutes} minutes`}
       accessibilityHint="Shows open times"
       testID={`calendar-welcome-book-${coach.coach_id}`}
     >
-      <Body>{`Book your welcome call with ${coach.name}`}</Body>
+      <Body>{`Book your welcome call with ${who}`}</Body>
       <Note text={`${w.name}, ${w.duration_minutes} minutes.`} />
     </Card>
   );
@@ -235,7 +238,7 @@ export default function CalendarHomeScreen({ navigation }: Props) {
   const rows = list.data ?? [];
   const next = [...rows].sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at))
     .find((s) => ['requested', 'scheduled', 'pending_provider'].includes(s.status) && Date.parse(s.end_at) > now);
-  const nextCoach = next ? coachById.get(next.coach_id)?.name ?? next.coach_name ?? 'your coach' : '';
+  const nextCoach = next ? coachWords(coachById.get(next.coach_id)?.name, next.coach_name) : '';
   const nextLink = next ? resolveCallLink(next.video_url) : null;
   const bookingPrimary = !list.isLoading && !list.isError && !next;
 
@@ -281,7 +284,7 @@ export default function CalendarHomeScreen({ navigation }: Props) {
             </View>
           ) : null}
           {rows.filter((s) => s.id !== next?.id).map((s) => (
-            <SessionRow key={s.id} s={s} coachName={coachById.get(s.coach_id)?.name ?? s.coach_name ?? 'your coach'}
+            <SessionRow key={s.id} s={s} coachName={coachWords(coachById.get(s.coach_id)?.name, s.coach_name)}
               coachTz={coachById.get(s.coach_id)?.timezone ?? null}
               onPress={() => navigation.navigate('CalendarSession', { sessionId: s.id })} />
           ))}

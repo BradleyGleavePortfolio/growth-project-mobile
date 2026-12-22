@@ -37,6 +37,8 @@ import { CommunityApiError } from '../../../api/apiCall';
 import { colors, forestPop as fp, neutral, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { HashGlyph, SMALL_GREY, tileFor } from './SpaceChatRow';
 import { useSpaceMembers, type SpaceMember } from './spaceMembers';
+import { nameOrNull } from '../../../utils/userName';
+import { MEMBER } from '../../../api/memberName';
 
 export type SpacePeopleAccess = 'wait' | 'open' | 'closed' | 'failed';
 
@@ -163,14 +165,15 @@ function Group({ label, people, viewerId }: { label: string; people: SpaceMember
 
 function Person({ m, you }: { m: SpaceMember; you: boolean }): React.ReactElement {
   const coach = m.role === 'coach';
+  const name = nameOrNull(m.display_name) ? m.display_name : MEMBER;
   const tile = coach ? { bg: fp.deep, fg: fp.gold, edge: undefined } : tileFor(m.user_id);
   return (
-    <View style={s.person} accessible accessibilityLabel={you ? `${m.display_name}, you` : m.display_name} testID={`space-info-person-${m.user_id}`}>
+    <View style={s.person} accessible accessibilityLabel={you ? `${name}, you` : name} testID={`space-info-person-${m.user_id}`}>
       <View style={[s.avatar, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}>
-        <Text style={[coach ? s.coachInitial : s.initial, { color: tile.fg }]}>{m.display_name.trim().charAt(0).toUpperCase()}</Text>
+        <Text style={[coach ? s.coachInitial : s.initial, { color: tile.fg }]}>{name.trim().charAt(0).toUpperCase()}</Text>
       </View>
       <View style={s.who}>
-        <Text style={s.name} numberOfLines={1}>{m.display_name}</Text>
+        <Text style={s.name} numberOfLines={1}>{name}</Text>
         {you ? <Text style={s.you}>You</Text> : null}
       </View>
     </View>

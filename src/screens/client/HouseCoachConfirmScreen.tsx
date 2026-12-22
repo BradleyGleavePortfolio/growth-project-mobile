@@ -29,7 +29,7 @@ export default function HouseCoachConfirmScreen({ route, navigation }: Props): R
   const { coach, from } = route.params;
   const points: [keyof typeof Ionicons.glyphMap, string][] = [
     ['person-outline', HOUSE_CONFIRM_COPY.oneCoach],
-    ['eye-off-outline', HOUSE_CONFIRM_COPY.stops(from?.firstName ?? null)],
+    ['eye-off-outline', HOUSE_CONFIRM_COPY.stops(from?.firstName || null)],
   ];
   return (
     <View style={s.page}>

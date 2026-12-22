@@ -108,7 +108,8 @@ export const QUERY_CACHE_KEY_PREFIX = 'TGP_RQ_CACHE_V1';
 // Bump this string whenever the wire shape of any cached query changes
 // incompatibly. Cache entries with a different buster are discarded on
 // restore instead of being deserialized into mismatched TypeScript types.
-export const QUERY_CACHE_BUSTER = 'tgp-rq-v2-samples';
+// v3 (CLIENT-NAME-2-M): lists saved before names were cleaned as they are read can hold an email address as a name.
+export const QUERY_CACHE_BUSTER = 'tgp-rq-v3-names';
 
 export const QUERY_CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
 

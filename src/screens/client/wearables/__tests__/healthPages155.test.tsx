@@ -130,6 +130,15 @@ it.each(['', '   ', null, undefined, 'Your coach', ' Your coach '])('hides the c
   expect(screen.queryByTestId('health-coach-line')).toBeNull();
 });
 
+// CLIENT-NAME-2-M: an address saved as the coach's name is no name, so the line stays out, as with none.
+it('hides the coach line for a coach saved as an address', async () => {
+  mockSamples = () => ok([series('STEPS', [[0, 500]])]);
+  mockUser = { id: 'self', coach_id: 'coach-1' };
+  mockCoachName = 'coach.sam@example.org';
+  await show();
+  await expect(screen.findByTestId('health-coach-line')).rejects.toThrow(/health-coach-line/);
+});
+
 it.each([null, 0, 500])('shows So far only when today has a reading (%s), including a real zero', async (total) => {
   mockSamples = (p) => ok(p.bucket === 'SLEEP_RECOVERY' ? [] : [
     series('STEPS', total == null ? [[1, 800]] : [[0, total], [1, 800]]),

@@ -5,6 +5,7 @@ import type { AxiosRequestConfig } from 'axios';
 import api from '../../../services/api';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { featureFlags } from '../../../config/featureFlags';
+import { firstNameOrNull } from '../../../utils/userName';
 
 export type LessonKind = 'page' | 'video' | 'both';
 export interface CourseLesson { id: string; n: string; title: string; kind: LessonKind; minutes: number | null; body: string; note: string; done: boolean; positionSeconds: number }
@@ -33,7 +34,7 @@ export function courseFrom(r: Row): Course {
         positionSeconds: Math.max(0, Math.floor(Number(l.position_seconds)) || 0) };
     }),
   }));
-  return { id: String(r.id), title: str(r.title), coach: str(r.coach_name).split(/\s+/)[0] || null, startsOn: day(r.starts_on), weeks };
+  return { id: String(r.id), title: str(r.title), coach: firstNameOrNull(str(r.coach_name)), startsOn: day(r.starts_on), weeks };
 }
 
 export const coursesFrom = (data: unknown) => rows(Array.isArray(data) ? data : (data as Row | null)?.courses).map(courseFrom);

@@ -31,6 +31,7 @@ import {
   getLeaderboard,
   setLeaderboardOptIn,
 } from '../../services/leaderboardApi';
+import { MEMBER } from '../../api/memberName';
 import { contentRejectedMessage } from '../../api/communitySafetyApi';
 import { Screen } from '../../ui';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
@@ -111,8 +112,10 @@ export default function LeaderboardSettingsScreen() {
       // When opted in the self entry is in the ranked list; populate the display name from it.
       const selfEntry = result.entries.find((e) => e.isRequester);
       if (selfEntry) {
-        setSavedName(selfEntry.displayName ?? '');
-        setDisplayName(selfEntry.displayName ?? '');
+        // "Member" is no name of the person's own. In the box, the switch would save it as the chosen public name.
+        const own = selfEntry.displayName === MEMBER ? '' : selfEntry.displayName ?? '';
+        setSavedName(own);
+        setDisplayName(own);
       }
     } catch {
       setError('Unable to load your leaderboard settings. Check your connection.');

@@ -19,9 +19,10 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
   useFocusEffect: (cb: () => void) => jest.requireActual('react').useEffect(cb, [cb]),
 }));
+let mockCoachName: string | null = 'Jordan Avery-Blake';
 const mockPost = jest.fn(async (..._a: unknown[]) => ({ data: {} }));
 const mockMe = jest.fn(async (): Promise<{ data: unknown }> => ({ data: {} }));
-jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: async () => ({ data: { name: 'Jordan Avery-Blake' } }), post: (...a: unknown[]) => mockPost(...a) }, authApi: { me: () => mockMe() } }));
+jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: async () => ({ data: { name: mockCoachName } }), post: (...a: unknown[]) => mockPost(...a) }, authApi: { me: () => mockMe() } }));
 jest.mock('../../../api/clientPaymentsApi', () => ({ clientPaymentsApi: {
   getPurchases: async () => ({ ok: true, data: [{ package_id: 'p-old', created_at: '2026-01-02' }, { package_id: 'p-last', created_at: '2026-07-01' }] }),
   getPackages: async () => ({ ok: true, data: [{ id: 'p-last', name: '12-week strength block' }, { id: 'p-old', name: 'Starter' }] }),
@@ -41,7 +42,7 @@ const realOS = Platform.OS;
 const setOS = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
 const open = async (r: Renewal | undefined) => { mockRenewal = r; const s = await render(<RenewalHome />); await s.findByTestId('renewal-popup'); return s; };
 
-beforeEach(async () => { jest.clearAllMocks(); setOS('android'); await AsyncStorage.clear(); });
+beforeEach(async () => { jest.clearAllMocks(); mockCoachName = 'Jordan Avery-Blake'; setOS('android'); await AsyncStorage.clear(); });
 afterEach(() => setOS(realOS));
 
 it.each([['no key', undefined], ['none', { state: 'none' }], ['revoked', { state: 'revoked' }]])('%s: nothing on Home', async (_l, r) => {
@@ -225,4 +226,23 @@ it('m#860 FIX R3 (Sol B1, Opus C2): H3, his row is 12 + 40 + 12 tall and its tex
   const ring = StyleSheet.flatten(s.getByTestId('coach-monogram', { includeHiddenElements: true }).props.style);
   expect(ring).toMatchObject({ width: 47, height: 47, borderWidth: 1.5, margin: -3.5 });
   expect(Number(ring.width) + 2 * Number(ring.margin)).toBe(40);
+});
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it.each(['coach.sam@example.org', '', null])('a coach with no real name (%s): the pop-up, the banner and the way to renew stay, in "your coach" words', async (name) => {
+  mockCoachName = name;
+  const s = await open(ended(0, { coach: { id: 'coach-1', first_name: name } }));
+  expect(await s.findByText('12-week strength block')).toBeTruthy();
+  expect(s.getByText('Pick a plan to keep working with your coach.')).toBeTruthy();
+  expect(s.getByText('Your coach')).toBeTruthy();
+  expect(s.getAllByText("View your coach's packages")).toHaveLength(2);
+  expect(s.queryByText(/@/)).toBeNull();
+  await fireEvent.press(s.getAllByTestId('renewal-own-coach')[0]);
+  expect(s.getByTestId('package-sheet-true')).toBeTruthy();
+});
+
+it('a coach saved as an address: the house confirm page gets no name for them', async () => {
+  const s = await open(ended(7, { coach: { id: 'coach-1', first_name: 'coach.sam@example.org' } }));
+  await fireEvent.press(s.getAllByTestId('renewal-house-coach')[0]);
+  expect(mockNavigate.mock.calls).toEqual([['HouseCoachConfirm', { coach: HOUSE, from: { id: 'coach-1', firstName: '' } }]]);
 });

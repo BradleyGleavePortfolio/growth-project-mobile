@@ -21,7 +21,8 @@ import { radius, spacing } from '../../../theme/tokens';
 import { Headline, Lede, Overline, PrimaryButton, QuietSection, Screen } from '../../../ui';
 import { QuietRow } from '../../../ui/rows/QuietRow';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
-import { Body, Note, SessionTime, sessionLength, statusLabel, useOpenMessages } from './calendarUi';
+import { Body, Note, SessionTime, coachWords, sessionLength, statusLabel, useOpenMessages } from './calendarUi';
+import { atStart } from '../../../utils/userName';
 
 type Props = NativeStackScreenProps<CalendarStackParamList, 'CalendarSession'>;
 
@@ -128,7 +129,7 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
 
   const s = q.data;
   const coach = coaches.data?.find((c) => c.coach_id === s.coach_id);
-  const coachName = coach?.name ?? s.coach_name ?? 'your coach';
+  const coachName = coachWords(coach?.name, s.coach_name);
   const coachClock = coachTimeLabel(s.start_at, coach?.timezone, clientTz);
   const link = resolveCallLink(s.video_url);
   const changeable = canChange(s, now);
@@ -138,7 +139,7 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
 
   const onCancel = () => {
     if (cancelling.current) return;
-    Alert.alert('Cancel this session?', `${coachName} will be told.`, [
+    Alert.alert('Cancel this session?', `${atStart(coachName)} will be told.`, [
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Cancel session',

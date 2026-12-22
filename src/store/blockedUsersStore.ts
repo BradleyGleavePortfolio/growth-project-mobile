@@ -20,6 +20,7 @@
  */
 import { create } from 'zustand';
 import { prefsStorage } from '../storage/mmkv';
+import { nameOrNull } from '../utils/userName';
 
 const PERSIST_PREFIX = 'blocked_user_ids_v1';
 
@@ -80,6 +81,10 @@ interface BlockedUsersState {
   retire: () => void;
 }
 
+/** The name a row is drawn, spoken and asked about with: the first real one. An email address or a blank is none. */
+const nameFrom = (...names: Array<string | null | undefined>): string =>
+  names.map((n) => nameOrNull(n)).find(Boolean) ?? 'Blocked user';
+
 async function persistList(userId: string | null, blocked: BlockedUser[]): Promise<void> {
   const key = persistKeyFor(userId);
   if (!key) return;
@@ -103,7 +108,7 @@ function parseList(raw: string): BlockedUser[] {
             : 'other';
         return {
           id: String(u.id ?? ''),
-          displayName: typeof u.displayName === 'string' ? u.displayName : '',
+          displayName: nameFrom(typeof u.displayName === 'string' ? u.displayName : null), // an older build's copy
           role,
           blockedAt:
             typeof u.blockedAt === 'string' ? u.blockedAt : new Date().toISOString(),
@@ -151,7 +156,8 @@ export const useBlockedUsersStore = create<BlockedUsersState>((set, get) => ({
     const uid = get().userId;
     set((s) => {
       const without = s.blocked.filter((b) => b.id !== user.id);
-      const next = [...without, { ...user, blockedAt: now }];
+      const known = s.blocked.find((b) => b.id === user.id);
+      const next = [...without, { ...user, displayName: nameFrom(user.displayName, known?.displayName), blockedAt: now }];
       void persistList(uid, next);
       return { blocked: next };
     });
@@ -172,7 +178,7 @@ export const useBlockedUsersStore = create<BlockedUsersState>((set, get) => ({
         const existing = known.get(row.blockedId);
         byId.set(row.blockedId, {
           id: row.blockedId,
-          displayName: row.displayName || existing?.displayName || 'Blocked user',
+          displayName: nameFrom(row.displayName, existing?.displayName),
           role: existing?.role ?? 'other',
           // Preserve the server-provided timestamp verbatim. Only fall back
           // to a local stamp when the server payload is missing/malformed.
