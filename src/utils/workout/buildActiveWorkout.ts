@@ -9,8 +9,8 @@ import type {
   AssignmentExercise,
   WorkoutPlanExercise,
 } from '../../api/workoutBuilderApi';
-import { noteForClient } from '../coach/exerciseNote';
 import { unitField, type ExerciseUnit } from './exerciseUnit';
+import { noteForClient } from '../coach/exerciseNote';
 
 /** A frozen assignment row or a live plan row (older replies). */
 type SeedRow = AssignmentExercise | WorkoutPlanExercise;

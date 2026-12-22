@@ -158,6 +158,17 @@ export interface CopyChange {
 /** What the phone kept: a change, or the steps alone that an older version of the app kept. */
 export type KeptChange = CopyChange | { steps: AutosaveOp[] };
 
+/** How much of the server's plan a copy is: the rows that are the same, less those that are not; in the same place is more. */
+function fitOf(theirs: AutosaveDraftRow[], ours: AutosaveDraftRow[]): number {
+  const left = ours.slice();
+  const same = theirs.filter((their) => {
+    const at = left.findIndex((r) => !rowFieldsDiffer(their, r));
+    return at >= 0 && left.splice(at, 1).length > 0;
+  }).length;
+  const inPlace = theirs.filter((their, i) => ours[i] && !rowFieldsDiffer(their, ours[i])).length;
+  return same - left.length + inPlace / (theirs.length + 1);
+}
+
 /** Pair each of the server's rows with the row of this phone it is: the server's key, and the phone's. */
 function namesOf(theirs: AutosaveDraftRow[], { base, sent = [] }: CopyChange): Map<string, string> {
   const names = new Map<string, string>();
@@ -171,9 +182,11 @@ function namesOf(theirs: AutosaveDraftRow[], { base, sent = [] }: CopyChange): M
       used.add(ours.key);
     }
   };
-  // Nobody has saved since: the very row. Then the row as it was sent (the last copy first) or as it was before.
+  // Nobody has saved since: the very row. Then the row as it was sent or as it was before: the copy that is most like the
+  // server's plan first, as that is the one the server holds; the last one sent when two are alike.
   pair(base.rows, (their, r) => r.key === their.key || (!!r.rowId && r.rowId === their.rowId));
-  for (const copy of [...[...sent].reverse(), base]) pair(copy.rows, (their, r) => !rowFieldsDiffer(their, r));
+  const copies = [...[...sent].reverse(), base].map((copy) => ({ rows: copy.rows, fit: fitOf(theirs, copy.rows) })).sort((a, b) => b.fit - a.fit);
+  for (const { rows } of copies) pair(rows, (their, r) => !rowFieldsDiffer(their, r));
   // Changed there: the same exercise, the one with most in common first.
   for (let least = ROW_FIELDS.length; least >= 0; least -= 1) {
     pair(base.rows, (their, r) => ROW_FIELDS.filter((f) => fieldOf(their, f) === fieldOf(r, f)).length >= least);
