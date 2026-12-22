@@ -32,7 +32,7 @@ export interface RawFoodItem {
   tsp_grams?: number;
   food_category?: string;
   category?: string;
-  // FOOD-IMAGES-M: read only by foodGroupOf (the category:<group> tag of a stored row).
+  // FOOD-IMAGES-M: read by foodGroupOf (the category:<group> tag of a stored row); BRAND-FOODS-M: by withSource.
   tags?: string[] | null;
 }
 
@@ -80,6 +80,14 @@ function withGroup(item: RawFoodItem): Pick<SearchResult, 'food_group'> {
   return group ? { food_group: group } : {};
 }
 
+// BRAND-FOODS-M: a live Open Food Facts row has an off_<code> id; one the server stored has a plain id and the tag
+// off:<code>. Left out for any other food.
+function withSource(item: RawFoodItem): Pick<SearchResult, 'from_open_food_facts'> {
+  const tags = Array.isArray(item.tags) ? item.tags : [];
+  const theirs = String(item.id ?? '').startsWith('off_') || tags.some((t) => typeof t === 'string' && t.startsWith('off:'));
+  return theirs ? { from_open_food_facts: true } : {};
+}
+
 export const mapFoodItem = (item: RawFoodItem): SearchResult => {
   const basis = inferNutrientBasis(item);
   // B4: do NOT silently default to 0 — leave NaN so calcMacros + the saving
@@ -109,6 +117,7 @@ export const mapFoodItem = (item: RawFoodItem): SearchResult => {
     tsp_grams: item.tsp_grams,
     food_category: item.food_category ?? item.category,
     ...withGroup(item),
+    ...withSource(item),
   };
 };
 
@@ -139,6 +148,6 @@ export const mapLogEntryToFood = (e: RawLogEntry): SearchResult | null => {
     tbsp_grams: fi?.tbsp_grams,
     tsp_grams: fi?.tsp_grams,
     food_category: fi?.food_category ?? fi?.category,
-    ...(fi ? withGroup(fi) : {}),
+    ...(fi ? { ...withGroup(fi), ...withSource(fi) } : {}),
   };
 };

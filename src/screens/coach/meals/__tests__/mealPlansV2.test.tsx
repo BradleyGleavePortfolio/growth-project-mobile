@@ -441,3 +441,44 @@ it("#MEAL-2: the coach's meals stay when the food bank fails or finds nothing", 
   expect(await s.findByText('No foods match “zzz”.')).toBeTruthy();
   expect([s.queryByText('Your meals'), s.queryByTestId('pick-m2')]).toEqual([null, null]);
 });
+
+// BRAND-FOODS-M: the food bank list carries the credit line of food search (FoodSearchView), once, under the foods.
+describe('BRAND-FOODS-M: the Open Food Facts credit in the coach picker', () => {
+  const CREDIT = 'Contains information from Open Food Facts, made available under the Open Database License (ODbL).';
+  const live = { id: 'off_0000000012345', name: 'Oat crunch bar', calories: 410, protein_g: 9, carbs_g: 62, fat_g: 14, nutrient_basis: 'PER_100G', tags: [] };
+  const stored = { ...live, id: '6f1c2a90-0000-4000-8000-00000000c001', name: 'Oat crunch bites', tags: ['off:0000000099999'] };
+  const usda = { ...live, id: 'usda_9900001', name: 'Oat bran' };
+  const catalog = { ...live, id: '6f1c2a90-0000-4000-8000-00000000c002', name: 'Oat milk', tags: ['usda:9900002', 'category:Beverages'] };
+  const own = { ...live, id: '6f1c2a90-0000-4000-8000-00000000c003', name: 'Oat bowl, mine' };
+  const search = async (foods: Row[]) => {
+    mockDb.foods = foods;
+    const s = await open(MealPicker, { planId: 'p1' });
+    await fireEvent.changeText(await s.findByTestId('pick-search'), 'oat');
+    await s.findByTestId('food-0');
+    return s;
+  };
+
+  it.each<[string, Row[]]>([
+    ['a live food of theirs', [usda, live]], ['a stored food of theirs', [stored, own]], ['three of their foods', [live, stored, { ...live, id: 'off_2' }]],
+  ])('p1 %s: one line, under the foods', async (_, foods) => {
+    const s = await search(foods);
+    expect(s.getAllByText(CREDIT)).toHaveLength(1);
+    const words = JSON.stringify(s.toJSON());
+    expect(words.indexOf(CREDIT)).toBeGreaterThan(words.lastIndexOf(foods[foods.length - 1].name));
+  });
+
+  it.each<[string, Row[]]>([
+    ['USDA, catalog and own foods', [usda, catalog, own]],
+    ['a food of theirs with no calories, which is not listed', [usda, { ...live, calories: undefined }]],
+  ])('p2 %s: no line', async (_, foods) => {
+    const s = await search(foods);
+    expect(s.queryAllByText(/Open Food Facts/)).toHaveLength(0);
+  });
+
+  it('p3 the line goes when the search is cleared', async () => {
+    const s = await search([live]);
+    await fireEvent.changeText(s.getByTestId('pick-search'), '');
+    expect(await s.findByText('Search above to add a food at the portion you pick.')).toBeTruthy();
+    expect(s.queryAllByText(/Open Food Facts/)).toHaveLength(0);
+  });
+});
