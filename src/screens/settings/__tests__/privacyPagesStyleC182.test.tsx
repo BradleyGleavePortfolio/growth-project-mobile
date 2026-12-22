@@ -51,6 +51,8 @@ jest.mock('../../../services/api', () => ({
   },
 }));
 let mockSupport = 'opened';
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale }) }));
 jest.mock('../../../services/support/crisp.service', () => ({ openSupportChat: () => mockSupport }));
 let mockSharing: Record<string, unknown> = {};
 jest.mock('../../../api/coachSharingApi', () => ({ readCoachSharing: jest.fn(async () => mockSharing) }));
@@ -97,7 +99,7 @@ const type = async (ui: Awaited<ReturnType<typeof show>>) => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  mockTabs = true; mockSupport = 'opened'; mockProviders = ['email']; mockDeletion = OPEN; mockSharing = { kind: 'ok', state: { coachId: 'c' } }; mockExport = async () => null; mockBlocked = [];
+  mockTabs = true; mockSupport = 'opened'; mockFontScale = 1; mockProviders = ['email']; mockDeletion = OPEN; mockSharing = { kind: 'ok', state: { coachId: 'c' } }; mockExport = async () => null; mockBlocked = [];
   await useBlockedUsersStore.getState().reset();
 });
 
@@ -242,6 +244,15 @@ describe('Blocked users', () => {
     expect(last).toMatchObject({ borderBottomLeftRadius: radius.card });
     expect(flat(ui.getByLabelText('Unblock Robin Vale'))).toMatchObject({ minHeight: layout.touchMin, borderColor: lightTokens.accent, borderRadius: radius.button });
     for (const when of ui.getAllByText(/^Blocked \d/)) expect(flat(when).color).toBe(colors.graphite);
+  });
+
+  it('with the largest text Unblock moves under the name, so no name breaks inside a word, and the initials stay in their circle', async () => {
+    mockBlocked = TWO; mockFontScale = 2;
+    const ui = await show('Blocked users');
+    const cells = up(ui.getByText('Robin Vale')).map(flat);
+    expect(cells.some((st) => st.flexWrap === 'wrap')).toBe(true);
+    expect(cells.some((st) => st.flexBasis === '60%')).toBe(true);
+    expect(ui.getByText('RV').props.maxFontSizeMultiplier).toBe(1);
   });
 
   it('no one blocked: the page says so in serif words on a white card', async () => {
