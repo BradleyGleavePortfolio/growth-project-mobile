@@ -205,6 +205,19 @@ describe.each(chats)('$chat', ({ Page, me, other, thread, styleB }) => {
       expect(c.ids()).toEqual(rows(300).map((m) => m.id));
     });
 
+    it('older messages asked for before 150 new ones came: they do not go under a page they no longer join', async () => {
+      const c = await open(150);
+      let late: () => void = () => undefined;
+      mockRead.mockImplementationOnce((ask: Ask, id: string) => new Promise((r) => { late = () => r(answer(ask, id)); }));
+      await act(async () => { c.u.getByLabelText('Load older messages').props.onClick({}); }); // a tap that is not waited for
+      await arrive(...rows(300).slice(150));
+      await act(async () => late());
+      await settle();
+      expect(c.ids()).toEqual(rows(300).slice(200).map((m) => m.id));
+      for (let i = 0; i < 4 && c.u.queryByText('Load older'); i += 1) await c.older();
+      expect(c.ids()).toEqual(rows(300).map((m) => m.id));
+    });
+
     it('a message sent while a read is on its way stays when the read comes back without it', async () => {
       const c = await open(5);
       await c.u.findByLabelText('Message text');
