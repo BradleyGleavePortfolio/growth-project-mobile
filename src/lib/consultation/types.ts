@@ -132,7 +132,7 @@ export interface MeasureAnswer {
 
 /**
  * The P0 record saved to the intake (backend #607 P0 keys: agreed,
- * copy_version, agreed_at, text_sha256). It records box 1 only; box 2 is
+ * copy_version, agreed_at, text_sha256, plan_renewal_offers). Roman's AI is
  * recorded separately by the AI consent ledger (R2a) and is never part of
  * the intake answers.
  */
@@ -142,6 +142,8 @@ export interface ConsentAnswer {
   agreed_at: string;
   /** sha256 of the whole P0 screen text shown (consentCopyText()). */
   text_sha256?: string;
+  /** The offers box, ticked or empty (RENEWAL-BOX-M); only on CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS. */
+  plan_renewal_offers?: boolean;
 }
 
 export type Answers = Record<string, AnswerValue | undefined>;

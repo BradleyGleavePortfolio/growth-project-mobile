@@ -136,10 +136,22 @@ export const CONSULT_CONSENT_HEALTH_COPY_VERSIONS = [
  */
 export const CONSULT_CONSENT_ONE_BOX_COPY_VERSION = 'consult-consent-v19' as const;
 export const CONSULT_CONSENT_ONE_BOX_COACH_FREE_COPY_VERSION = 'consult-consent-v18-coach-free' as const;
+/**
+ * RENEWAL-BOX-M (owner #ALM-E168, backend b#1336): the two screens above with the plan renewal offers taken out of
+ * the box and put in their own optional box right under it. This build shows these. Only a P0 of one of them
+ * carries `plan_renewal_offers`; the server refuses that key on any other version.
+ */
+export const CONSULT_CONSENT_OFFERS_BOX_COPY_VERSION = 'consult-consent-v20' as const;
+export const CONSULT_CONSENT_OFFERS_BOX_COACH_FREE_COPY_VERSION = 'consult-consent-v19-coach-free' as const;
+export const CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS: readonly string[] = [
+  CONSULT_CONSENT_OFFERS_BOX_COPY_VERSION,
+  CONSULT_CONSENT_OFFERS_BOX_COACH_FREE_COPY_VERSION,
+];
 /** An agreement to one of these includes the community guidelines: Community does not ask again. */
 export const CONSULT_CONSENT_ONE_BOX_COPY_VERSIONS: readonly string[] = [
   CONSULT_CONSENT_ONE_BOX_COPY_VERSION,
   CONSULT_CONSENT_ONE_BOX_COACH_FREE_COPY_VERSION,
+  ...CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS,
 ];
 
 /**

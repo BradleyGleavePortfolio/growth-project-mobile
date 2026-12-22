@@ -41,6 +41,8 @@ import {
   CONSULT_CONSENT_HEALTH_MEMORY_COPY_VERSION,
   CONSULT_CONSENT_ONE_BOX_COACH_FREE_COPY_VERSION,
   CONSULT_CONSENT_ONE_BOX_COPY_VERSION,
+  CONSULT_CONSENT_OFFERS_BOX_COACH_FREE_COPY_VERSION,
+  CONSULT_CONSENT_OFFERS_BOX_COPY_VERSION,
 } from './consentVersion';
 
 export {
@@ -300,7 +302,7 @@ export function oneBoxConsentCopyText(coachFree = false): string {
 export const CONSENT_COPY_SHA256_V19 = '0959f38db47448d99d943c995b0a857454d181f3ec803e96967882b3d575ccea';
 export const CONSENT_COPY_SHA256_V18_COACH_FREE = '9350dfbed5f332e0e99ea4e554731d0e8876ea5581873d6c984be3d23a149e99';
 
-/** What "Before we start" shows and records in this build, coached or with no coach. */
+/** The one-box screen: shown for an agreement made on an older app, and on a server without the offers box. */
 export function oneBoxConsentScreenCopy(coachFree: boolean): {
   paragraphs: readonly string[];
   boxLabel: string;
@@ -314,6 +316,28 @@ export function oneBoxConsentScreenCopy(coachFree: boolean): {
     footer: ONE_BOX_FOOTER,
     version: coachFree ? CONSULT_CONSENT_ONE_BOX_COACH_FREE_COPY_VERSION : CONSULT_CONSENT_ONE_BOX_COPY_VERSION,
     sha256: coachFree ? CONSENT_COPY_SHA256_V18_COACH_FREE : CONSENT_COPY_SHA256_V19,
+  };
+}
+
+/**
+ * RENEWAL-BOX-M (owner #ALM-E168: "make a small second box to tick right under the first"): the one-box screen with
+ * its last sentence, the plan renewal offers, moved out of the agreement into an optional box right under it.
+ */
+const RENEWAL_OFFERS_SENTENCE = 'TGP Fitness may send me plan renewal offers, which I can turn off in Settings.';
+export const RENEWAL_OFFERS_CHECKBOX_LABEL = `Optional: ${RENEWAL_OFFERS_SENTENCE}`;
+
+/** Pinned sha256 of the whole screen (title, paragraphs 1-3, both boxes, footer); equal to backend b#1336. */
+export const CONSENT_COPY_SHA256_V20 = '1e6b18f6e480f59692eea6ff0e55e0d402ad6b62d734f8c66e99775f3d03a439';
+export const CONSENT_COPY_SHA256_V19_COACH_FREE = 'afb85fc314b288d1aee81e396d2a8b8bc84e0f641b90fdbc84f9c0c06a0e4935';
+
+/** What "Before we start" shows and records in this build, coached or with no coach. */
+export function offersBoxConsentScreenCopy(coachFree: boolean): ReturnType<typeof oneBoxConsentScreenCopy> {
+  const screen = oneBoxConsentScreenCopy(coachFree);
+  return {
+    ...screen,
+    boxLabel: screen.boxLabel.replace(` ${RENEWAL_OFFERS_SENTENCE}`, ''),
+    version: coachFree ? CONSULT_CONSENT_OFFERS_BOX_COACH_FREE_COPY_VERSION : CONSULT_CONSENT_OFFERS_BOX_COPY_VERSION,
+    sha256: coachFree ? CONSENT_COPY_SHA256_V19_COACH_FREE : CONSENT_COPY_SHA256_V20,
   };
 }
 

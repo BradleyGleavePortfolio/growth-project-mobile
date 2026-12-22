@@ -31,9 +31,12 @@ import {
   validateScreen,
 } from '../../lib/consultation/engine';
 import {
+  offersBoxConsentScreenCopy,
   oneBoxConsentScreenCopy,
   P8_COPY,
+  RENEWAL_OFFERS_CHECKBOX_LABEL,
 } from '../../lib/consultation/copy';
+import { CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS } from '../../lib/consultation/consentVersion';
 import {
   Checkbox,
   Chip,
@@ -99,6 +102,8 @@ export interface QuestionScreenProps {
     aiHealth?: boolean;
     /** B-SHARE-GUEST-127: the coach-sharing sentence printed above P0 Continue (null: none). */
     coachSharing?: { version: string; coachName: string | null } | null;
+    /** RENEWAL-BOX-M: this server refused the screen with the offers box, so P0 shows the one-box screen. */
+    oneBoxOnly?: boolean;
   };
 }
 
@@ -551,14 +556,21 @@ export function openPrivacyPolicy(): void {
 
 function ConsentBody(props: BodyProps) {
   const { answers, onNext, header, consent: state, ctx } = props;
-  // STORE-E4 (owner #184-E5 / #184-E6 op 1): one box (PERM-W1; owner 62: a client with no coach sees and
-  // records the coach-free row) and the PERM-W2 footer. No box 2: Roman's AI is asked the first time
-  // the client opens Roman ("Before Roman answers"), so this screen never sends an AI choice.
-  const copy = oneBoxConsentScreenCopy(!!ctx?.coachless);
   // Only a record of a version this build knows counts (Sol A-03): stale or
   // malformed records render the box unticked. An older agreement stays as it is.
-  const already = isConsentAnswerCurrent(answers.P0);
-  const [checked, setChecked] = useState(already);
+  const already = isConsentAnswerCurrent(answers.P0) ? (answers.P0 as ConsentAnswer) : null;
+  // STORE-E4 (owner #184-E5 / #184-E6 op 1): one box (PERM-W1; owner 62: a client with no coach sees and
+  // records the coach-free row) and the PERM-W2 footer. Roman's AI is asked the first time the client
+  // opens Roman ("Before Roman answers"), so this screen never sends an AI choice.
+  // RENEWAL-BOX-M (owner #ALM-E168): the plan renewal offers are an optional second box. An agreement made on
+  // an older app, and a server without the new versions, keep the one-box screen.
+  const offersBox = already
+    ? CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS.includes(already.copy_version)
+    : !state?.oneBoxOnly;
+  const copy = offersBox ? offersBoxConsentScreenCopy(!!ctx?.coachless) : oneBoxConsentScreenCopy(!!ctx?.coachless);
+  const [checked, setChecked] = useState(already !== null);
+  // Starts from the saved choice: starting empty over a saved tick would take the yes back.
+  const [offers, setOffers] = useState(already?.plan_renewal_offers === true);
   const error = state?.error ?? null;
   const consent = useMemo<ConsentAnswer>(
     () => ({
@@ -595,7 +607,9 @@ function ConsentBody(props: BodyProps) {
             label={props.screen.cta ?? 'Continue'}
             disabled={!checked || blocked}
             accessibilityHint={checked ? undefined : 'Tick the box to continue'}
-            onPress={() => onNext({ P0: already ? answers.P0 : consent }, null)}
+            onPress={() =>
+              onNext({ P0: { ...(already ?? consent), ...(offersBox ? { plan_renewal_offers: offers } : {}) } }, null)
+            }
             testID="consult-continue"
           />
         </>
@@ -612,6 +626,15 @@ function ConsentBody(props: BodyProps) {
         label={copy.boxLabel}
         testID="consent-checkbox"
       />
+      {offersBox ? (
+        <Checkbox
+          small
+          checked={offers}
+          onToggle={() => setOffers((o) => !o)}
+          label={RENEWAL_OFFERS_CHECKBOX_LABEL}
+          testID="consent-offers-checkbox"
+        />
+      ) : null}
       <Text style={[s.mutedSmall, { marginTop: 16 }]} testID="consent-footer">{copy.footer}</Text>
       {/* C-8 (operator 2026-10-01): the Privacy Policy, below the box.
           Not part of the agreement text or its hash; opening it sends nothing. */}
