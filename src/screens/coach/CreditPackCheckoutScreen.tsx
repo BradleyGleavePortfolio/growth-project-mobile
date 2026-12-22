@@ -66,6 +66,7 @@ import {
   Platform,
   StatusBar,
 } from 'react-native';
+import { placeOnPage } from '../../ui/layout/keepInView';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 import WebView, {
@@ -123,6 +124,8 @@ export const EXTERNAL_RETURN_SCHEME = 'tgp';
 export const EXTERNAL_SUCCESS_URL = 'tgp://checkout/success?session_id={CHECKOUT_SESSION_ID}';
 export const EXTERNAL_CANCEL_URL = 'tgp://checkout/cancel';
 
+/** Left over the amount box when the keyboard is up: its border and a little air. */
+const ABOVE_BOX = 12;
 const CHECKOUT_START_FAILED = 'Checkout could not start. Try again in a minute. Nothing was charged.';
 
 /** Plain copy for a checkout that did not start (no raw HTTP text). */
@@ -186,18 +189,24 @@ export default function CreditPackCheckoutScreen({
   // into view (iOS insets come from automaticallyAdjustKeyboardInsets), and again once Android has shortened the page
   // for it, which comes after that event.
   const selectScroll = useRef<ScrollView>(null);
+  const customRef = useRef<TextInput>(null);
+  /** Towards Buy, at the end of the page, but never past the amount box in use (on a short phone, or with large text). */
+  const showBuy = useCallback(() => {
+    const box = placeOnPage(selectScroll.current, customRef.current);
+    if (!box) selectScroll.current?.scrollToEnd({ animated: true });
+    else selectScroll.current?.scrollTo({ y: Math.max(0, box.top - ABOVE_BOX), animated: true }); // the phone stops at the end of the page
+  }, []);
   const buyIntoView = () => {
-    if (concierge && Keyboard.isVisible()) selectScroll.current?.scrollToEnd({ animated: true });
+    if (concierge && Keyboard.isVisible()) showBuy();
   };
   useEffect(() => {
     if (!concierge) return undefined;
-    const sub = Keyboard.addListener('keyboardDidShow', () => selectScroll.current?.scrollToEnd({ animated: true }));
+    const sub = Keyboard.addListener('keyboardDidShow', showBuy);
     return () => sub.remove();
-  }, [concierge]);
+  }, [concierge, showBuy]);
   // Other amounts only opens the field and then leaves (#161-8 op 1), so focus
   // moves into the field: the cursor and number pad, and the screen reader.
   // The sheets' and Roman chat's Other amounts arrive the same way (#161-15).
-  const customRef = useRef<TextInput>(null);
   const focusCustom = useRef(concierge && route?.params?.preselect === 'custom');
   const choosePack = useCallback((next: PackChoice) => {
     focusCustom.current = next.custom;

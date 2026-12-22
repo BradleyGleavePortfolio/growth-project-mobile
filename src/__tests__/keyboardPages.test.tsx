@@ -197,6 +197,7 @@ const open = async (page: Page, wrap: (el: React.ReactElement) => React.ReactEle
   );
   await page.open?.(view);
   await waitFor(() => expect(find(view, page.field)).toBeTruthy());
+  await act(async () => { for (let i = 0; i < 5 || client.isFetching(); i += 1) await new Promise((done) => setTimeout(done, 0)); }); // every answer is on the page
   await layOut(view, page.field);
   return view;
 };
@@ -297,6 +298,22 @@ describe('iPhone: a space opened while the keyboard of the page before is going'
     await emit('keyboardDidHide', down);
     await emit('keyboardDidShow', up);
     expect(gap(view)).toBeLessThan(PHONE.bar);
+  });
+
+  it('a space already open: the second gap goes as the keyboard is announced, before it has moved', async () => {
+    const view = await open(SPACE);
+    expect(gap(view)).toBe(8 + PHONE.bar);
+    await emit('keyboardWillShow', up);
+    expect(gap(view)).toBeLessThan(PHONE.bar);
+  });
+
+  it('a space that is left no longer listens to the keyboard', async () => {
+    const heard = () => ['keyboardWillShow', 'keyboardDidShow', 'keyboardWillHide', 'keyboardDidHide'].map((name) => DeviceEventEmitter.listenerCount(name));
+    const before = heard();
+    const view = await open(SPACE);
+    expect(heard().every((now, i) => now > before[i])).toBe(true);
+    await view.unmount();
+    expect(heard()).toEqual(before);
   });
 });
 

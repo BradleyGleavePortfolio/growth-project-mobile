@@ -5,7 +5,7 @@
  * The entitlement read says inactive (a disputed plan has ended): OWN screens open for every client (m#650).
  */
 import React from 'react';
-import { AppState, BackHandler, DeviceEventEmitter, Text, TouchableOpacity } from 'react-native';
+import { AppState, BackHandler, DeviceEventEmitter, Platform, Text, TouchableOpacity } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as fs from 'fs';
@@ -170,14 +170,17 @@ describe('Day 10+ lockout keeps the client own logging (owner ruling 23:5x)', ()
     expect(view.getByTestId('dunning-banner-message-coach')).toBeTruthy();
   });
 
-  it('the notice steps out of the way while the keyboard is up', async () => {
+  // On an iPhone the room for the keyboard is set before this event (keyboardTabBar.test.tsx), so there the notice stays, behind it.
+  it.each([['steps out of the way on Android', 'android', 0], ['stays where it is on an iPhone', 'ios', 1]] as const)('while the keyboard is up the notice %s', async (_name, os, there) => {
+    jest.replaceProperty(Platform, 'OS', os);
     const view = await openApp(LOCKED);
     await go('Log');
     const frame = { endCoordinates: { height: 300, screenX: 0, screenY: 500, width: 400 } };
     await act(async () => void DeviceEventEmitter.emit('keyboardDidShow', frame));
-    expect(view.queryByTestId('dunning-banner')).toBeNull();
+    expect(view.queryAllByTestId('dunning-banner')).toHaveLength(there);
     await act(async () => void DeviceEventEmitter.emit('keyboardDidHide', frame));
     expect(view.getByTestId('dunning-banner')).toBeTruthy();
+    jest.restoreAllMocks();
   });
 
   it('a lock that lands mid-session keeps Train mounted and adds the notice', async () => {
