@@ -622,6 +622,17 @@ describe('Save changes', () => {
     expect(mockEnv.goBack).toBe(0);
     expect(mockEnv.world.notes('w1')).toEqual([NOTE, null, null]);
   });
+  // AUDIT LO round 3, B1: the first save of the visit is on its way (and is answered 409) while Save changes is made ready.
+  it.each([150, 300, 600].flatMap((line) => [0, 100, 200, 300, 400, 500, 600, 700].map((tap) => [line, tap] as const)))(
+    'a line of %d ms, an exercise added as the first change of the visit, Save changes %d ms later: it is there once', async (line, tap) => {
+      mockEnv.world.delay = { patch: line, get: line };
+      const p = await open('w1', 4_000);
+      await p.add('row'); await pass(tap);
+      await p.save(); await pass(8_000);
+      expect(mockEnv.told).toEqual(['Plan saved']);
+      await p.back(); await pass(20_000);
+      expect(kinds()).toEqual(['bench', 'plank', 'squat', 'row']);
+    });
 });
 
 describe('a workout name typed with a pause between two words', () => {
