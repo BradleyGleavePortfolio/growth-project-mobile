@@ -63,13 +63,14 @@ function deferred<T>() {
 
 async function mount() {
   const onEntitled = jest.fn();
+  const onReloadNeeded = jest.fn();
   const hook = await renderHook(() =>
     usePackagePurchase({
       surface: 'sheet', appearance: {}, colorScheme: 'light',
-      entitlementPollDelaysMs: [0], planPollDelaysMs: [0], recheckDelaysMs: [0], onEntitled,
+      entitlementPollDelaysMs: [0], planPollDelaysMs: [0], recheckDelaysMs: [0], onEntitled, onReloadNeeded,
     }),
   );
-  return { ...hook, onEntitled };
+  return { ...hook, onEntitled, onReloadNeeded };
 }
 
 beforeEach(() => {
@@ -143,6 +144,17 @@ describe('B-343-3 finished replays (backend #661)', () => {
     await act(async () => { await h.result.current.start(A); });
     expect(keys()[1]).not.toBe(keys()[0]);
     expect(mockPresent).not.toHaveBeenCalled();
+  });
+
+  it('COACH-NET-M: PAYMENT_CHECKOUT_CLOSED asks the page for one fresh read and says why, and the notice stays', async () => {
+    mockPost.mockRejectedValue(reply(409, 'PAYMENT_CHECKOUT_CLOSED'));
+    const h = await mount();
+    await act(async () => { await h.result.current.start(A); });
+    expect(h.onReloadNeeded).toHaveBeenCalledTimes(1);
+    expect(h.onReloadNeeded).toHaveBeenCalledWith('checkout_closed');
+    expect(h.result.current.state.notice).toEqual(
+      expect.objectContaining({ cause: 'checkout_closed', message: PACKAGE_PAYMENT_COPY.checkoutClosed }),
+    );
   });
 
   it('PAYMENT_ALREADY_COMPLETE refreshes the entitlement and offers the plan', async () => {
