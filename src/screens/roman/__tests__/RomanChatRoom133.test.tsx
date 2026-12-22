@@ -4,9 +4,9 @@
  * evidence. Composer styling: RomanChatGuidance.
  */
 import React from 'react';
-import { AccessibilityInfo, StyleSheet, type TextStyle } from 'react-native';
+import { AccessibilityInfo, DeviceEventEmitter, FlatList, StyleSheet, type TextStyle } from 'react-native';
 import type { TestInstance } from 'test-renderer';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import RomanChatScreen from '../RomanChatScreen';
 import type { UseRomanChatResult } from '../useRomanChat';
 import RomanGreeting from '../../../components/roman/RomanGreeting';
@@ -115,6 +115,35 @@ describe('B30 chips send fixed prompts (prototype 70-73)', () => {
     await fireEvent.press(r.getByTestId('roman-quick-start-2'));
     expect(state.send).toHaveBeenCalledWith(ROMAN_QUICK_STARTS[2], expect.objectContaining({ key: expect.any(String) }));
     expect(r.getByTestId('roman-composer-input').props.value).toBe('My own words');
+  });
+});
+
+describe('KEYBOARD-FOLLOWUP-M: Android shortens the list after it says the keyboard is up', () => {
+  const emit = (name: string, screenY: number) => act(async () => { DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY, width: 360, height: 248 } }); });
+  const shortened = (r: Awaited<ReturnType<typeof render>>) =>
+    fireEvent(r.getByTestId('roman-message-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 300 } } });
+  afterEach(() => emit('keyboardDidHide', 728));
+
+  it('the latest message is scrolled to again after the list is shorter, until the reader scrolls or the keyboard goes', async () => {
+    state.messages = [{ id: 'r-1', role: 'assistant', content: 'An easy ride on Thursday.', interrupted: false, createdAt: '2026-11-06T10:00:05Z' }];
+    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const r = await render(<RomanChatScreen surface="client" />);
+    toEnd.mockClear();
+    await shortened(r);
+    expect(toEnd).not.toHaveBeenCalled(); // no keyboard: the page is as it was
+    await emit('keyboardDidShow', 504);
+    expect(toEnd).toHaveBeenCalledTimes(1);
+    await shortened(r);
+    expect(toEnd).toHaveBeenCalledTimes(2);
+    await fireEvent(r.getByTestId('roman-message-list'), 'scrollBeginDrag'); // reading an older message
+    await shortened(r);
+    expect(toEnd).toHaveBeenCalledTimes(2);
+    await emit('keyboardDidHide', 728);
+    await emit('keyboardDidShow', 504);
+    await emit('keyboardDidHide', 728);
+    toEnd.mockClear();
+    await shortened(r);
+    expect(toEnd).not.toHaveBeenCalled();
   });
 });
 
