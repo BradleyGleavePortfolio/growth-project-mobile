@@ -16,7 +16,7 @@
  * fresh idempotency key) and NEVER overwrites `currentInFlight`. When the
  * in-flight request settles on a 200 we clear the mirror BY KEY (so we never
  * delete a newer batch's mirror entry) and, if `pendingNext` exists, send it
- * immediately. This closes the "in-flight coalescing drops the latest edit +
+ * immediately, or once the caller has read back what was saved (`onSaved`). This closes the "in-flight coalescing drops the latest edit +
  * clears the wrong mirror" P0.
  *
  * Conflict (409) model. The first autosave of an edit session 409s by design
@@ -703,9 +703,11 @@ export function useAutosave<TWorkingCopy>(
       } finally {
         clearTimeout(timer);
         if (readBackRef.current === mine) readBackRef.current = null;
+        // Letters typed and taken back while it was held leave nothing to send.
+        if (pendingNextRef.current === null && statusRef.current === 'saving') safeSet(setStatus, 'saved');
       }
     },
-    [planId],
+    [planId, safeSet],
   );
 
   /**

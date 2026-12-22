@@ -137,14 +137,17 @@ function withLiveIds(prev: AutosaveDraftRow[], next: AutosaveDraftRow[]): Autosa
  */
 export function savedCopyWithIds(
   saved: WorkoutBuilderWorkingCopy,
-  server: ReadonlyArray<{ id: string; exercise_external_id: string }>,
+  server: AutosaveDraftRow[],
 ): WorkoutBuilderWorkingCopy | null {
   const left = saved.rows.slice();
   const rows: AutosaveDraftRow[] = [];
   for (const row of server) {
-    const at = left.findIndex((r) => r.exerciseExternalId === row.exercise_external_id);
-    if (at < 0) return null;
-    rows.push({ ...left.splice(at, 1)[0], rowId: row.id });
+    const same = left.filter((r) => r.exerciseExternalId === row.exerciseExternalId);
+    // An exercise that is in the plan twice: the one with these very numbers and note.
+    const hit = same.find((r) => !rowFieldsDiffer(r, row)) ?? same[0];
+    if (!hit) return null;
+    left.splice(left.indexOf(hit), 1);
+    rows.push({ ...hit, rowId: row.rowId });
   }
   return left.length === 0 ? { meta: saved.meta, rows } : null;
 }

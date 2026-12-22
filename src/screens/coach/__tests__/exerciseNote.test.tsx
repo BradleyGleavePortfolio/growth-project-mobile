@@ -90,7 +90,11 @@ class PlanServer {
         rows[i] = { ...rows[i], ...op.payload } as Row;
       } else if (op.op === 'upsert_exercise') rows.push({ unit: 'reps', ...op.payload, id: 'new' } as Row);
       else if (op.op === 'remove_exercise') rows.splice(at(op.row_id), 1);
-      else if (op.op === 'reorder') rows = (op.row_ids ?? []).map((id) => rows[at(id)]);
+      else if (op.op === 'reorder') {
+        const order = (op.row_ids ?? []).map(at);
+        if (new Set(order).size !== rows.length) this.refuse(400, { message: 'reorder must name every live row' });
+        rows = order.map((i) => rows[i]);
+      }
     }
     this.saves.push(body.ops);
     this.store(rows);
@@ -373,38 +377,6 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     expect(mockServer.notes).toEqual([null, null]);
   });
 
-  it('s11 a note whose save was cut off by leaving is there when the workout is opened again', async () => {
-    const view = await openBuilder();
-    await view.type('1 mile');
-    await settle();
-    mockServer.wait.save = new Promise(() => undefined);
-    await view.type('1 mile, easy pace');
-    await tick(WAIT_MS);
-    await view.unmount();
-    mockServer.wait = {};
-    const again = await openBuilder();
-    await settle();
-    expect(again.box().props.value).toBe('1 mile, easy pace');
-    expect(mockServer.notes).toEqual(['1 mile, easy pace']);
-  });
-
-  it('s12 letters still waiting for the new row ids are saved when the coach leaves', async () => {
-    const view = await openBuilder();
-    await view.type('1 mile');
-    await settle();
-    const read = gate();
-    await view.type('1 mile, easy');
-    mockServer.wait.read = read.held;
-    await tick(WAIT_MS);
-    await view.type('1 mile, easy pace');
-    await view.unmount();
-    mockServer.wait = {};
-    await act(async () => { read.open(); });
-    await settle();
-    expect(mockServer.notes).toEqual(['1 mile, easy pace']);
-    expect((await openBuilder()).box().props.value).toBe('1 mile, easy pace');
-  });
-
   it('s8 a note moves with its exercise', async () => {
     mockServer = new PlanServer([{}, { exercise_external_id: 'squat' }]);
     const view = await openBuilder();
@@ -445,6 +417,56 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     await settle();
     expect(view.box().props.value).toBe('1 mile, easy pace');
     expect(mockServer.notes).toEqual(['1 mile, easy pace']);
+  });
+
+  it('s11 the same exercise twice, one added and moved up before its first save: each keeps its place and its note', async () => {
+    mockServer = new PlanServer([{ exercise_external_id: 'squat', notes: 'Working sets' }]);
+    const view = await openBuilder();
+    await view.addSquat();
+    await view.press('Move exercise up', 1);
+    await view.type('Warm-up', 0);
+    await settle();
+    await settle();
+    await view.type('Warm-up, light', 0);
+    await settle();
+    expect(mockServer.notes).toEqual(['Warm-up, light', 'Working sets']);
+  });
+
+  it.each(['kept', 'gone'])('s12 a note whose save was cut off by leaving is there when the workout is opened again (cache %s)', async (cache) => {
+    const view = await openBuilder();
+    await view.type('1 mile');
+    await settle();
+    mockServer.wait.save = new Promise(() => undefined);
+    await view.type('1 mile, easy pace');
+    await tick(WAIT_MS);
+    await view.unmount();
+    mockServer.wait = {};
+    if (cache === 'gone') client.clear();
+    const again = await openBuilder();
+    await settle();
+    expect(again.box().props.value).toBe('1 mile, easy pace');
+    expect(mockServer.notes).toEqual(['1 mile, easy pace']);
+    await again.type('1 mile, easy');
+    await settle();
+    expect(mockServer.notes).toEqual(['1 mile, easy']);
+    expect(again.getByTestId('builder-save')).toBeEnabled();
+  });
+
+  it('s13 letters still waiting for the new row ids are saved when the coach leaves', async () => {
+    const view = await openBuilder();
+    await view.type('1 mile');
+    await settle();
+    const read = gate();
+    await view.type('1 mile, easy');
+    mockServer.wait.read = read.held;
+    await tick(WAIT_MS);
+    await view.type('1 mile, easy pace');
+    await view.unmount();
+    mockServer.wait = {};
+    await act(async () => { read.open(); });
+    await settle();
+    expect(mockServer.notes).toEqual(['1 mile, easy pace']);
+    expect((await openBuilder()).box().props.value).toBe('1 mile, easy pace');
   });
 });
 

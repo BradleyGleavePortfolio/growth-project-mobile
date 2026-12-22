@@ -12,8 +12,8 @@
  * Exercise rows are populated by searching the ExerciseDB-backed
  * catalog via useExerciseSearch. Reorder is intentionally simple —
  * up/down arrow buttons on each row instead of pulling in a
- * drag-and-drop dependency. Sets, reps_or_duration_seconds, rest, and
- * notes are inline numeric inputs.
+ * drag-and-drop dependency. Sets, reps_or_duration_seconds and rest are
+ * inline numeric inputs; the note for the client is a text box under them.
  *
  * Palette note: every color comes from useTheme() semantic tokens, including
  * the primary action's accent fill and its on-accent label.
@@ -86,6 +86,7 @@ import {
 import {
   diffWorkingCopy,
   savedCopyWithIds,
+  type AutosaveDraftRow,
   type WorkoutBuilderWorkingCopy,
 } from './workoutBuilderAutosaveDiff';
 import { describeAutosaveRefusal } from './workoutBuilderAccess';
@@ -297,6 +298,22 @@ function serverRowCompositeSignature(e: WorkoutPlanExercise): string {
     superset_group_id: e.superset_group_id,
     notes: noteToSave(readRowNote(e)),
   });
+}
+
+/** A server exercise row as the autosave diff compares it. */
+function serverDraftRow(e: WorkoutPlanExercise): AutosaveDraftRow {
+  const note = readRowNote(e);
+  return {
+    rowId: e.id,
+    exerciseExternalId: e.exercise_external_id,
+    sets: e.sets,
+    repsOrDurationSeconds: e.reps_or_duration_seconds,
+    ...unitField(note.unit ?? e.unit),
+    restSeconds: e.rest_seconds,
+    weightLbs: e.weight_lbs,
+    supersetGroupId: e.superset_group_id,
+    notes: noteToSave(note),
+  };
 }
 
 export default function CoachWorkoutBuilderScreen() {
@@ -687,7 +704,7 @@ export default function CoachWorkoutBuilderScreen() {
     const read = await refetchPlan();
     if (read?.isError || read?.isFetching) throw new Error('the saved workout plan was not read back');
     if (!read?.data?.exercises) return undefined;
-    const copy = savedCopyWithIds(saved, read.data.exercises);
+    const copy = savedCopyWithIds(saved, read.data.exercises.map(serverDraftRow));
     if (!copy) throw new Error('the workout plan changed right after the save');
     // The rows on screen take the ids only: what the coach typed meanwhile stays.
     const ids = new Map(copy.rows.map((r) => [r.key, r.rowId]));
@@ -756,8 +773,9 @@ export default function CoachWorkoutBuilderScreen() {
   // and rebaselines the form from refreshed server truth. On replay we must
   // reconcile the cache even when every local row already has an id, otherwise
   // the stale cached plan survives and the subsequent explicit-Save
-  // full-replace would erase the rescued edit. The hook holds `replayInFlight` true until the
-  // replay settles, which blocks explicit Save so it cannot race this refetch.
+  // full-replace would erase the rescued edit. The hook holds
+  // `replayInFlight` true until the replay settles, which blocks explicit Save
+  // so it cannot race this refetch.
   //
   // R9 P1: `replayInFlight` alone clears the moment the replay lands a 200, but
   // the adoption effect only folds the refreshed truth into `rows` on a LATER
@@ -891,17 +909,7 @@ export default function CoachWorkoutBuilderScreen() {
       metaOverride?: WorkoutBuilderWorkingCopy['meta'],
     ): WorkoutBuilderWorkingCopy => ({
       meta: metaOverride ?? { name, type },
-      rows: exercises.map((e) => ({
-        rowId: e.id,
-        exerciseExternalId: e.exercise_external_id,
-        sets: e.sets,
-        repsOrDurationSeconds: e.reps_or_duration_seconds,
-        ...unitField(e.unit ?? readRowNote(e).unit),
-        restSeconds: e.rest_seconds,
-        weightLbs: e.weight_lbs,
-        supersetGroupId: e.superset_group_id,
-        notes: noteToSave(readRowNote(e)),
-      })),
+      rows: exercises.map(serverDraftRow),
     }),
     [name, type],
   );
@@ -933,8 +941,9 @@ export default function CoachWorkoutBuilderScreen() {
     };
   }, [autosaveRebaselineToConflict, buildServerWorkingCopy]);
 
-  // Adopt server rows when a refetch (post-409, post-insert id adoption, or
-  // initial load) brings in fresh server rows WITH their ids.
+  // Adopt server rows when a refetch (post-409, replay, or initial load) brings
+  // in fresh server rows WITH their ids. A save's own read-back does not come
+  // through here: onAutosaveSaved hands the ids to the rows itself.
   //
   // Two modes, chosen by `autosave.hasPending`:
   //   - NOT pending (no unsaved coach edit): a full replace from server truth.
