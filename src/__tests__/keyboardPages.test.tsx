@@ -197,6 +197,7 @@ const open = async (page: Page, wrap: (el: React.ReactElement) => React.ReactEle
   );
   await page.open?.(view);
   await waitFor(() => expect(find(view, page.field)).toBeTruthy());
+  await act(async () => { for (let i = 0; i < 5 || client.isFetching(); i += 1) await new Promise((done) => setTimeout(done, 0)); }); // every answer is on the page
   await layOut(view, page.field);
   return view;
 };
