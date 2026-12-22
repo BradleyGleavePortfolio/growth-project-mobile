@@ -25,8 +25,6 @@ export interface ProtectedScreenOptions {
    * payment lockout (DunningOwnScreen, owner ruling 2026-10-08 23:5x).
    */
   openToCoachless?: boolean;
-  /** EDGES-C-M: the screen is registered under its stack's own Back bar, so the gate's green starts under that bar. */
-  underBackBar?: boolean;
 }
 
 export function withProtectedScreen<P extends object>(
@@ -35,7 +33,7 @@ export function withProtectedScreen<P extends object>(
 ): React.ComponentType<P> {
   const displayName = Component.displayName || Component.name || 'Component';
   const Wrapped: React.FC<P> = (props) => (
-    <ProtectedScreen openToCoachless={options.openToCoachless} underBackBar={options.underBackBar}>
+    <ProtectedScreen openToCoachless={options.openToCoachless}>
       {options.openToCoachless ? (
         <DunningOwnScreen surface={displayName}>
           <Component {...props} />

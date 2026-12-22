@@ -162,6 +162,7 @@ import UnreadBadge from '../components/community/UnreadBadge';
 // the entitlement gate runs before the screen body. Server-side
 // ClientEntitlementGuard remains canonical (Rule 20).
 import { withProtectedScreen } from '../entitlements/withProtectedScreen';
+import { backBarLayout } from '../components/EdgeMasthead';
 import { withCommunityTerms } from '../components/community/CommunityTermsGate';
 // Launch — Roman-led client tutorial (C09). The host is a pass-through
 // unless featureFlags.clientTutorial is on.
@@ -222,8 +223,8 @@ const ProtectedClientUpcomingSessionsScreen = withProtectedScreen(ClientUpcoming
 // Scheduling endpoints sit behind ClientEntitlementGuard server-side, so the
 // Calendar screens take the same client-side gate as the booking screens.
 const ProtectedCalendarHomeScreen = withProtectedScreen(CalendarHomeScreen);
-const ProtectedCalendarBookScreen = withProtectedScreen(CalendarBookScreen, { underBackBar: true });
-const ProtectedCalendarSessionScreen = withProtectedScreen(CalendarSessionScreen, { underBackBar: true });
+const ProtectedCalendarBookScreen = withProtectedScreen(CalendarBookScreen);
+const ProtectedCalendarSessionScreen = withProtectedScreen(CalendarSessionScreen);
 // PLAN-SWAPS-M: the plan meal page, OWN as the meal plan page
 const ProtectedPlanMealScreen = withProtectedScreen(PlanMealScreen, OWN);
 /** Side padding @react-navigation/bottom-tabs puts on each tab button (BottomTabItem tabVerticalUiKit). */
@@ -475,6 +476,7 @@ const TimelineRoute = featureFlags.clientTimelineV2 ? TimelinePage : TimelineScr
 function CalendarStackNavigator() {
   return (
     <CalendarStackNav.Navigator
+      screenLayout={backBarLayout}
       screenOptions={{
         headerShown: true,
         headerTitle: '',

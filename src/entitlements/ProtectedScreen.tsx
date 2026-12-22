@@ -52,11 +52,9 @@ interface ProtectedScreenProps {
   children: React.ReactNode;
   /** The screen's server routes let every client through (B22/B24, B1): never gated. */
   openToCoachless?: boolean;
-  /** The stack draws its own Back bar over this screen, so the gate's green starts under it. */
-  underBackBar?: boolean;
 }
 
-export function ProtectedScreen({ children, openToCoachless = false, underBackBar = false }: ProtectedScreenProps) {
+export function ProtectedScreen({ children, openToCoachless = false }: ProtectedScreenProps) {
   const {
     entitlementActive, status, confirmedActive, refreshEntitlement, openPlans, messageCoach,
   } = useEntitlement();
@@ -74,7 +72,7 @@ export function ProtectedScreen({ children, openToCoachless = false, underBackBa
   if (status === 'loading' || status === 'checking' || status === 'unknown') {
     return (
       <View style={[styles.fill, { backgroundColor: sc.bgPrimary }]} testID="protected-screen-loading">
-        <EdgeMasthead title={null} underBackBar={underBackBar} />
+        <EdgeMasthead title={null} />
         <View style={styles.center}><ActivityIndicator size="large" color={sc.accent} /></View>
       </View>
     );
@@ -86,7 +84,6 @@ export function ProtectedScreen({ children, openToCoachless = false, underBackBa
   if (status === 'unavailable') {
     return (
       <Gate
-        underBackBar={underBackBar}
         testID="protected-screen-check-failed"
         icon="cloud-offline-outline"
         title="Your access could not be checked"
@@ -106,7 +103,6 @@ export function ProtectedScreen({ children, openToCoachless = false, underBackBa
   if (entitlementActive !== true && (nonP2PPurchasesHidden() || noCoach)) {
     return (
       <Gate
-        underBackBar={underBackBar}
         testID="protected-screen-coach-managed"
         icon={noCoach ? 'people-outline' : 'lock-closed-outline'}
         title={noCoach ? COACHLESS_TITLE : COACH_MANAGED_TITLE}
@@ -122,7 +118,6 @@ export function ProtectedScreen({ children, openToCoachless = false, underBackBa
   if (entitlementActive !== true) {
     return (
       <Gate
-        underBackBar={underBackBar}
         testID="protected-screen-paywall"
         icon="lock-closed-outline"
         title="Choose a Plan"
@@ -145,15 +140,14 @@ interface GateProps {
   label: string;
   onPress: () => void;
   buttonID: string;
-  underBackBar: boolean;
 }
 
 /** The calm page in place of the screen (MOCK-C5 C_locked, C_empty): the title on the green, a mark, a line, one button. */
-function Gate({ testID, icon, title, body, label, onPress, buttonID, underBackBar }: GateProps) {
+function Gate({ testID, icon, title, body, label, onPress, buttonID }: GateProps) {
   const { semanticColors: sc } = useTheme();
   return (
     // No edge of its own: the masthead takes the top, and every gated screen stands over the tab bar.
-    <Screen testID={testID} edges={[]} centerContent header={<EdgeMasthead title={title} underBackBar={underBackBar} />} contentStyle={styles.page}>
+    <Screen testID={testID} edges={[]} centerContent header={<EdgeMasthead title={title} />} contentStyle={styles.page}>
       <EdgeSeal icon={icon} />
       <Text style={[styles.body, { color: edgeInk(sc) }]}>{body}</Text>
       <PrimaryButton label={label} onPress={onPress} testID={buttonID} wrap />

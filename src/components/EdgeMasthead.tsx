@@ -27,17 +27,25 @@ export function useFooterPins(): boolean {
   return height / Math.max(1, fontScale || 1) >= PIN_MIN_HEIGHT;
 }
 
+const UnderBackBar = createContext(false);
+/** A stack's `screenLayout`: tells each page if the stack draws its own Back bar over it, which already clears the clock. */
+export const backBarLayout = ({ options, children }: { options: { headerShown?: boolean }; children: React.ReactElement }): React.ReactElement => (
+  <UnderBackBar.Provider value={options.headerShown !== false}>{children}</UnderBackBar.Provider>
+);
+
 type BarOptions = { setOptions?: (options: object) => void };
 const NoNavigator = createContext<unknown>(undefined);
 
 /** Under a stack's own Back bar: that bar wears the green while the page is there, then the stack's colours again. */
-function useGreenBar(under: boolean) {
+function useGreenBar(): boolean {
   const navigation = useContext((NavigationContext ?? NoNavigator) as React.Context<unknown>) as BarOptions | undefined;
+  const under = useContext(UnderBackBar);
   useLayoutEffect(() => {
     if (!under || !navigation?.setOptions) return undefined;
     navigation.setOptions({ headerStyle: { backgroundColor: GROUND }, headerTintColor: lightTokens.textOnAccent });
     return () => navigation.setOptions?.({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink });
   }, [navigation, under]);
+  return under;
 }
 
 export interface EdgeMastheadProps {
@@ -48,14 +56,11 @@ export interface EdgeMastheadProps {
   coach?: string | null;
   onBack?: () => void;
   backTestID?: string;
-  /** The page stands under its stack's own Back bar, which already clears the clock. */
-  underBackBar?: boolean;
 }
 
-export function EdgeMasthead({ title, sub, coach = null, onBack, backTestID, underBackBar = false }: EdgeMastheadProps): React.ReactElement {
+export function EdgeMasthead({ title, sub, coach = null, onBack, backTestID }: EdgeMastheadProps): React.ReactElement {
   const insets = useScreenInsets();
-  const top = underBackBar ? 0 : insets.top;
-  useGreenBar(underBackBar);
+  const top = useGreenBar() ? 0 : insets.top;
   if (title === null) {
     return <View testID="edge-masthead" style={[s.green, { paddingTop: top }]}><BonesMasthead title="" bones ground={GROUND} /><View style={s.paperTop} /></View>;
   }
