@@ -83,7 +83,7 @@ import { emailVerifiedPath, fragmentToQuery } from './deepLinkUtils';
 import { readUserCache, clearUserCache, patchUserCache } from '../lib/userCache';
 import { clientAgeConfirmed, onAgeConfirmationRequired } from '../lib/ageGate';
 import { AgeCheckNavigator } from '../screens/consultation/AgeCheckScreen';
-import NameAskScreen from '../screens/auth/NameAskScreen';
+import NameAskNavigator from './NameAskNavigator';
 import { lacksName, readServerName } from '../lib/nameAsk';
 import { EntitlementProvider } from '../entitlements/EntitlementProvider';
 import { packagePromptDueAtStart } from '../lib/packagePromptGate';
@@ -476,6 +476,7 @@ export default function RootNavigator() {
   // 16+ date never enters the client app from a cache." The refusal is the
   // latest answer: the cached date is cleared (so no cold start trusts it),
   // and a client bootstrap past its age check commits nothing after it.
+  // NAME-ASK-2-M: after the name question that bootstrap runs behind the question's own page, not `loading`.
   const clientPastAgeCheck = useRef(false);
   useEffect(
     () =>
@@ -486,7 +487,8 @@ export default function RootNavigator() {
         const booting = clientPastAgeCheck.current;
         if (booting) bootGuard.begin();
         setAuthStateNow((s) =>
-          s === 'student' || s === 'package_prompt' || s === 'day1win' || (s === 'loading' && booting) ? 'age_check' : s,
+          s === 'student' || s === 'package_prompt' || s === 'day1win' ||
+          ((s === 'loading' || s === 'name_ask') && booting) ? 'age_check' : s,
         );
       }),
     [],
@@ -806,11 +808,6 @@ export default function RootNavigator() {
         // through to the dashboard so a flaky API can never hard-block an
         // already-onboarded coach from reaching their clients.
         let setupReadFailed = false;
-        // NAME-ASK-M: the page opens only for a coach past setup, so after it (saved or Not now) setup is known done.
-        if (nameAskedFor.has(user.id)) {
-          setAuthState('coach');
-          return;
-        }
         // NAME-ASK-M: a coach in setup gives the name there (K1), so only a coach past setup is asked. This phone may
         // still hold the name from before setup, so for a coach with no name here (only) the server's is read beside
         // the setup read this start already waits for, for at most NAME_READ_MS; without its answer nobody is asked.
@@ -1126,7 +1123,12 @@ export default function RootNavigator() {
         // B14: the consultation for every new client; it has no skip-to-finish path.
         <ConsultationOnboardingNavigator />
       ) : authState === 'name_ask' ? (
-        <NameAskScreen key={sessionUserId} onDone={leaveNameAsk} />
+        <NameAskNavigator
+          key={sessionUserId}
+          onDone={leaveNameAsk}
+          onSignOut={signOutFromLockout}
+          offline={!isEffectivelyOnline(network)}
+        />
       ) : authState === 'age_check' ? (
         // AGEGATE16: the consultation's own date-of-birth question, once,
         // with the ways out (FIXAGE R4).
