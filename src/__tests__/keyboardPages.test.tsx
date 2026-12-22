@@ -356,12 +356,13 @@ describe('Android: what sits around the message box in a space', () => {
 
 describe('a small phone with large text: what is over the box gives way, never the box or the way out', () => {
   beforeEach(() => answerAs('android'));
-  const styleOf = (node: Node) => (StyleSheet.flatten(node.props.style as never) ?? {}) as { flexShrink?: number; flexGrow?: number; maxHeight?: number };
+  const styleOf = (node: Node) => (StyleSheet.flatten(node.props.style as never) ?? {}) as { flex?: number; flexShrink?: number; flexGrow?: number };
 
-  it('the mention list gets shorter and scrolls; the message box under it keeps its height', async () => {
+  it('the messages give way first, then the mention list gets shorter and scrolls; the message box under it keeps its height', async () => {
     const view = await open(SPACE);
     await fireEvent.changeText(view.getByTestId('space-chat-composer-field'), 'hi @');
     await view.findByTestId('space-mention-row-u-2');
+    expect(styleOf(find(view, 'space-chat-list')).flex).toBe(1); // no height of its own to share the squeeze with
     expect(styleOf(find(view, 'space-mention-sheet')).flexShrink).toBe(1);
     expect(styleOf(find(view, 'space-chat-composer')).flexShrink ?? 0).toBe(0);
     expect(!!scrollOf(view, 'space-mention-row-u-2')).toBe(true);

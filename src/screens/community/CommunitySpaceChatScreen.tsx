@@ -574,8 +574,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             ) : null}
           </ScrollView>
         ) : (
+          // s.flex: what is left over is the messages', so they give way first when the keyboard and the "@" list are up.
           <FlatList
             ref={listRef}
+            style={s.flex}
             inverted
             data={stream}
             keyExtractor={(i) => i.key}
