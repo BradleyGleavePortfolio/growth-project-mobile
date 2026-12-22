@@ -1,23 +1,30 @@
 /**
- * KEYBOARD-COACH-M: what a page keeps in view when the keyboard shortens it.
+ * KEYBOARD-COACH-M, KEYBOARD-COACH-2-M: what a page keeps in view when the keyboard shortens it, or when it grows.
  */
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import {
   Keyboard, Platform, TextInput,
-  type FlatList, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView,
+  type FlatList, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type View,
 } from 'react-native';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
 const NEAR = 40; // a reader this close to the newest message is reading it
+const ABOVE = 12; // the room left over a search that goes to the top
 
 /**
- * A chat follows its newest message as the keyboard shortens it. Only the reader moving up leaves it, never the list
- * getting shorter or taller under a reader who is at the bottom. Android shortens the list at once; an iPhone holds a
- * scroll to the list's old end until the keyboard's animation is over, so there it follows once more then.
+ * A chat follows its newest message, as the keyboard shortens it and as messages arrive, while the reader is at the
+ * bottom. Only the reader moving up leaves it: not the list getting shorter or taller under a reader who is there, and
+ * not its own scroll, which stops short while the last rows are not measured yet. Who left keeps the place, also when
+ * older messages load above it (`keepPlace`). Android shortens the list at once; an iPhone holds a scroll to the list's
+ * old end until the keyboard's animation is over, so there it follows once more then.
  */
 export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
+  const reduced = useReducedMotion();
   const atNewest = useRef(true);
+  const following = useRef(false); // on its way to the newest: what moves now is not the reader
   const last = useRef({ y: 0, height: 0 });
+  const room = useRef(0);
   const follow = useCallback(() => {
     if (atNewest.current) list.current?.scrollToEnd({ animated: false });
   }, [list]);
@@ -26,14 +33,32 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
     const shown = Keyboard.addListener('keyboardDidShow', follow);
     return () => shown.remove();
   }, [follow]);
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    room.current = e.nativeEvent.layout.height;
+    follow();
+  }, [follow]);
+  const onContentSizeChange = useCallback((_width: number, content: number) => {
+    if (atNewest.current && Math.abs(content - room.current - last.current.y) >= NEAR) following.current = true;
+    follow();
+  }, [follow]);
   const onScroll = useCallback(({ nativeEvent: e }: Scrolled) => {
     const [y, height] = [e.contentOffset.y, e.layoutMeasurement.height];
-    if (e.contentSize.height - height - y < NEAR) atNewest.current = true;
-    else if (y < last.current.y && height === last.current.height) atNewest.current = false;
+    if (e.contentSize.height - height - y < NEAR) {
+      atNewest.current = true;
+      following.current = false;
+    } else if (y < last.current.y && height === last.current.height && !following.current) atNewest.current = false;
     last.current = { y, height };
   }, []);
-  return { onLayout: follow, onScroll, scrollEventThrottle: 16 };
+  const onScrollBeginDrag = useCallback(() => { following.current = false; }, []);
+  /** The reader's own message: to the newest from wherever the reader is, and it stays there as the message is drawn. */
+  const toNewest = useCallback(() => {
+    atNewest.current = true;
+    following.current = true;
+    setTimeout(() => list.current?.scrollToEnd({ animated: !reduced }), 50);
+  }, [list, reduced]);
+  return { toNewest, keepPlace: { onLayout, onContentSizeChange, onScroll, onScrollBeginDrag, scrollEventThrottle: 16, maintainVisibleContentPosition: KEEP_FIRST } };
 }
+const KEEP_FIRST = { minIndexForVisible: 0 }; // the first message in view stays where it is when rows are added over it
 
 /** Where a box sits on a scroll view's page, as the phone answers it: at once. Null when there is no answer. */
 export function placeOnPage(page: ScrollView | null, box: Pick<HostInstance, 'measureLayout'> | null | undefined): { top: number; height: number } | null {
@@ -46,24 +71,75 @@ export function placeOnPage(page: ScrollView | null, box: Pick<HostInstance, 'me
 /**
  * For a scroll view inside the shared KeyboardAvoidingView. An iPhone brings the box in use into view only in a scroll
  * view that lifts itself, and one that did both would lift twice; so this does it there, no further than the top of the
- * box. Android does it by itself as the scroll view gets shorter.
+ * box. Android does it by itself as the scroll view gets shorter. A box that grows as it is typed in keeps its end in
+ * view, if that is where the page was.
  */
 export function useFieldInView() {
+  const reduced = useReducedMotion();
   const scroll = useRef<ScrollView>(null);
-  const [room, y] = [useRef(0), useRef(0)];
+  const [room, y, end] = [useRef(0), useRef(0), useRef<number | null>(null)]; // end: of the box in use, null with no keyboard
+  const goTo = useCallback((to: number, animated: boolean) => {
+    if (to <= y.current) return;
+    y.current = to; // at once: the next line can come before the page tells where it is
+    scroll.current?.scrollTo({ y: to, animated });
+  }, [y]);
+  const inUse = useCallback(() => {
+    const box = placeOnPage(scroll.current, TextInput.State.currentlyFocusedInput());
+    end.current = box && box.top + box.height;
+    return box;
+  }, [end]);
   useEffect(() => {
     if (Platform.OS !== 'ios') return undefined;
     const shown = Keyboard.addListener('keyboardDidShow', () => {
-      const box = placeOnPage(scroll.current, TextInput.State.currentlyFocusedInput());
-      const to = box ? Math.min(box.top, box.top + box.height - room.current) : 0;
-      if (to > y.current) scroll.current?.scrollTo({ y: to, animated: true });
+      const box = inUse();
+      if (box) goTo(Math.min(box.top, box.top + box.height - room.current), !reduced);
     });
-    return () => shown.remove();
-  }, [room, y]);
+    const hidden = Keyboard.addListener('keyboardDidHide', () => { end.current = null; });
+    return () => { shown.remove(); hidden.remove(); };
+  }, [room, end, inUse, goTo, reduced]);
   return {
     ref: scroll,
     onLayout: (e: LayoutChangeEvent) => { room.current = e.nativeEvent.layout.height; },
+    onContentSizeChange: () => {
+      const before = end.current;
+      if (before === null) return;
+      const box = inUse();
+      if (box && before <= y.current + room.current + 1) goTo(box.top + box.height - room.current, false);
+    },
     onScroll: (e: Scrolled) => { y.current = e.nativeEvent.contentOffset.y; },
     scrollEventThrottle: 16,
+  };
+}
+
+/**
+ * For a list whose search is low on its page: while the keyboard is up and the search is in use, the search stands at the
+ * top, so what it finds is seen under it. The phone stops at the end of the page. A page that is further down is left
+ * alone. `list` goes on the list, `row` on the view around the search box and `box` on the box.
+ */
+export function useSearchOnTop() {
+  const reduced = useReducedMotion();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one page can draw two lists with it, of different rows
+  const list = useRef<FlatList<any>>(null);
+  const row = useRef<View>(null);
+  const [inUse, y] = [useRef(false), useRef(0)];
+  const bring = useCallback((animated: boolean) => {
+    if (!inUse.current || !Keyboard.isVisible()) return;
+    const place = placeOnPage((list.current?.getNativeScrollRef() ?? null) as unknown as ScrollView | null, row.current);
+    if (place && place.top - ABOVE > y.current) list.current?.scrollToOffset({ offset: place.top - ABOVE, animated });
+  }, [inUse, y]);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => bring(!reduced));
+    return () => shown.remove();
+  }, [bring, reduced]);
+  return {
+    list: {
+      ref: list,
+      onLayout: () => bring(!reduced), // Android has shortened the list: there is room to scroll now
+      onContentSizeChange: () => bring(false),
+      onScroll: (e: Scrolled) => { y.current = e.nativeEvent.contentOffset.y; },
+      scrollEventThrottle: 16,
+    },
+    row,
+    box: { onFocus: () => { inUse.current = true; bring(!reduced); }, onBlur: () => { inUse.current = false; } },
   };
 }

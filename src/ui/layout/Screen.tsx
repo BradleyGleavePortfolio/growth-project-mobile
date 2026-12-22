@@ -4,7 +4,7 @@
  * edge-to-edge included) plus breathing room under the status bar; the
  * footer is pinned above the gesture bar and rises with the keyboard.
  */
-import React, { useContext } from 'react';
+import React, { useCallback, useContext } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -20,6 +20,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { layout } from '../../theme/tokens';
 import { useScreenAreaKeyboardOffset, useWindowInsets } from './ScreenArea';
 import { AndroidKeyboardSpace, KeyboardAvoidingView } from './KeyboardAvoidingView';
+import { useFieldInView } from './keepInView';
 
 export type ScreenEdge = 'top' | 'bottom';
 
@@ -88,9 +89,19 @@ export function Screen({
 
   const content = [styles.content, centerContent && styles.centered, { paddingBottom: contentBottom }, contentStyle];
 
+  // A footer that rises shortens the page: on an iPhone the box in use then comes over it (KEYBOARD-COACH-2-M).
+  const rises = keyboardAware && !!footer;
+  const { ref: ownRef, ...fieldInView } = useFieldInView();
+  const bothRefs = useCallback((area: ScrollView | null) => {
+    ownRef.current = area;
+    if (typeof scrollRef === 'function') scrollRef(area);
+    else if (scrollRef) scrollRef.current = area;
+  }, [ownRef, scrollRef]);
+
   const body = scroll ? (
     <AndroidKeyboardSpace enabled={!!scrollClearsKeyboard}><ScrollView
-      ref={scrollRef}
+      {...(rises ? fieldInView : null)}
+      ref={rises ? bothRefs : scrollRef}
       automaticallyAdjustKeyboardInsets={scrollClearsKeyboard}
       testID={testID ? `${testID}-scroll` : undefined}
       style={styles.fill}
@@ -126,7 +137,7 @@ export function Screen({
         style,
       ]}
     >
-      {keyboardAware && footer ? (
+      {rises ? (
         <KeyboardAvoidingView
           style={styles.fill}
           keyboardVerticalOffset={inModal ? 0 : keyboardOffset}

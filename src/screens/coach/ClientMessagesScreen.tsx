@@ -102,7 +102,7 @@ export default function ClientMessagesScreen() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const flatListRef = useRef<FlatList<Message>>(null);
-  const newestInView = useNewestInView(flatListRef);
+  const { toNewest, keepPlace } = useNewestInView(flatListRef);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // iMessage-grade action state.
@@ -127,6 +127,7 @@ export default function ClientMessagesScreen() {
   const { serverHydrationComplete } = useBlockedUsersHydration(currentUser?.id);
 
   const PAGE_LIMIT = 100;
+  const loadedFor = useRef<string | null>(null);
 
   const loadInitial = useCallback(async (): Promise<Message[]> => {
     try {
@@ -135,7 +136,9 @@ export default function ClientMessagesScreen() {
       setThreadSide(closedSideOfHeader(res));
       setAnswered(true); // FR-872 (Sol B2): only a read that came back answers; a failed first read leaves no box
       const list: Message[] = normalizeList(res.data, clientId);
-      setMessages(list);
+      const same = loadedFor.current === clientId; // back on this page: older messages loaded before stay
+      loadedFor.current = clientId;
+      setMessages((prev) => (same ? mergeById(prev, list) : list));
       setHasMoreOlder(list.length >= PAGE_LIMIT);
       setError('');
       return list;
@@ -254,7 +257,7 @@ export default function ClientMessagesScreen() {
         setInputText(''); // also drops the failed send's key
         setReplyTarget(null);
         setMessages((prev) => mergeById(prev, [normalizeMessage(row, clientId)]));
-        setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+        toNewest();
       } catch (err) {
         const e = toMessagingError(err);
         if (e.kind === 'contract') {
@@ -262,6 +265,7 @@ export default function ClientMessagesScreen() {
           // message, so never offer a resend; refetch the thread instead.
           setInputText('');
           setReplyTarget(null);
+          toNewest();
           void loadSinceNewest();
         } else {
           if (e.kind === 'network' || e.status >= 500 || e.status === 429) sendKey.keepFailed(text, key);
@@ -284,7 +288,7 @@ export default function ClientMessagesScreen() {
       setInputText('');
       setReplyTarget(null);
       setMessages((prev) => mergeById(prev, [created]));
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+      toNewest();
     } catch (err) {
       if (!close(err)) Alert.alert('Failed to send', errorMessage(err, 'Message could not be sent.'));
     } finally {
@@ -409,12 +413,11 @@ export default function ClientMessagesScreen() {
 
       <FlatList
         ref={flatListRef}
-        {...newestInView}
+        {...keepPlace}
         data={closed ? [] : visibleMessages /* FX-872: a closed chat shows no message text */}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.chatList}
         showsVerticalScrollIndicator={false}
-        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
         onScrollToIndexFailed={({ averageItemLength, index }) =>
           flatListRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })
         }

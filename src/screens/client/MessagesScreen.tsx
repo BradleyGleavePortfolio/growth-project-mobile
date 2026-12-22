@@ -141,7 +141,7 @@ export default function MessagesScreen() {
   // the default-OFF state.
   const [coachReviewedAt, setCoachReviewedAt] = useState<string | null>(null);
   const flatListRef = useRef<FlatList<Message>>(null);
-  const newestInView = useNewestInView(flatListRef);
+  const { toNewest, keepPlace } = useNewestInView(flatListRef);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // iMessage-grade action state.
@@ -326,6 +326,7 @@ export default function MessagesScreen() {
       setInputText('');
       setReplyTarget(null);
       setSending(false);
+      toNewest();
       void sendViaOutbox(currentUser.id, text, reply?.id ?? null);
       return;
     }
@@ -365,7 +366,7 @@ export default function MessagesScreen() {
         if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
         return next;
       });
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+      toNewest();
     } catch (err) {
       const code = errorCode(err);
       if (errorStatus(err) === 409 || code === 'NO_COACH_ASSIGNED') {
@@ -388,7 +389,7 @@ export default function MessagesScreen() {
         });
         setInputText('');
         setReplyTarget(null);
-        setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+        toNewest();
       }
     } finally {
       setSending(false);
@@ -409,7 +410,7 @@ export default function MessagesScreen() {
       setInputText((t) => (pendingId ? t : ''));
       if (!pendingId) setReplyTarget(null);
       setMessages((prev) => persist(mergeById(prev.filter((m) => m.id !== pendingId), [created])));
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+      toNewest();
     } catch (err) {
       const e = toMessagingError(err);
       if (e.code === 'NO_COACH_ASSIGNED') {
@@ -421,6 +422,7 @@ export default function MessagesScreen() {
         else {
           setInputText('');
           setReplyTarget(null);
+          toNewest();
         }
         void load();
       } else if (e.kind === 'network' || e.status >= 500 || e.status === 429) {
@@ -430,6 +432,7 @@ export default function MessagesScreen() {
         }
         const pendingMsg = normalizeMessage({ id: `pending_${key}`, sender_id: uid, sender_role: 'client', body: text, client_message_id: key }, uid);
         setMessages((prev) => persist([...prev, { ...pendingMsg, pending: true, parent_message_id: replyToId }]));
+        toNewest();
         setInputText('');
         setReplyTarget(null);
       } else if (!close(err)) {
@@ -452,8 +455,7 @@ export default function MessagesScreen() {
         const next = mergeById(prev, [created]);
         if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
         return next;
-      });
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+      }); // its row was on the page already: the reader stays
     } else if (ev.error.code === 'NO_COACH_ASSIGNED') setNoCoach(true);
     else if (close(ev.error)) return; // the message waits in the outbox, on this phone
     else if (!isTransient(ev.error)) thread.report('Message not sent', ev.error);
@@ -771,12 +773,11 @@ export default function MessagesScreen() {
 
       <FlatList
         ref={flatListRef}
-        {...newestInView}
+        {...keepPlace}
         data={closed ? [] : visibleMessages /* FX-872: a closed chat shows no message text */}
         keyExtractor={(item) => (styleB && item.v2?.client_message_id) || item.id}
         contentContainerStyle={[styles.chatList, styleB && styles.bChatList]}
         showsVerticalScrollIndicator={false}
-        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
         onScrollToIndexFailed={({ averageItemLength, index }) =>
           flatListRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })
         }
