@@ -19,6 +19,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { layout, radius, typography } from "../../../theme/tokens";
 import { AndroidKeyboardSpace } from "../../../ui/layout/KeyboardAvoidingView";
+import { useSearchOnTop } from "../../../ui/layout/keepInView";
 import { useProgramList, useSavedWorkouts } from "../../../hooks/usePrograms";
 import type {
   ProgramStatusFilter,
@@ -48,6 +49,7 @@ export default function ProgramsLibraryScreen() {
   const navigation = useNavigation<ProgramsNav>();
   const [tab, setTab] = useState<Tab>("programs");
   const [query, setQuery] = useState("");
+  const search = useSearchOnTop();
   const [goalTag, setGoalTag] = useState<string | null>(null);
   const [status, setStatus] = useState<ProgramStatusFilter>("active");
   const [half, setHalf] = useState<ProgramsHalf>("workouts");
@@ -128,6 +130,7 @@ export default function ProgramsLibraryScreen() {
         />
       </View>
       <View
+        ref={search.row}
         style={[
           styles.search,
           { borderColor: colors.border },
@@ -135,6 +138,7 @@ export default function ProgramsLibraryScreen() {
       >
         <Ionicons name="search" size={18} color={colors.textMuted} />
         <TextInput
+          {...search.box}
           value={query}
           onChangeText={setQuery}
           placeholder={
@@ -203,6 +207,7 @@ export default function ProgramsLibraryScreen() {
         edges={["top"]}
       >
         <AndroidKeyboardSpace><FlatList
+          {...search.list}
           data={savedItems}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
@@ -250,6 +255,7 @@ export default function ProgramsLibraryScreen() {
       edges={["top"]}
     >
       <AndroidKeyboardSpace><FlatList
+        {...search.list}
         data={programItems}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
