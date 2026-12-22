@@ -50,7 +50,9 @@ export type TutorialAction =
   | { type: 'PAUSE' }
   | { type: 'RESUME' }
   /** Re-evaluate the current gate against a fresh env (route or data changed). */
-  | { type: 'SYNC' };
+  | { type: 'SYNC' }
+  /** The app opened on a saved tour: leave a route gate already met, and judge no missing data (it may still be on its way). */
+  | { type: 'OPENED' };
 
 export function initialTutorialState(): TutorialState {
   return {
@@ -193,6 +195,10 @@ export function tutorialReducer(
     case 'SYNC': {
       if (state.status !== 'active') return state;
       return settle(state, env);
+    }
+    case 'OPENED': {
+      if (state.status !== 'active' || !routeSatisfied(currentGate(state), env.currentPath)) return state;
+      return advanceGate(state, env);
     }
     case 'ACK': {
       const gate = currentGate(state);

@@ -342,7 +342,12 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
     card = (
       <>
         {header(true, true)}
-        <Text style={[styles.body, { color: sc.textPrimary }]} accessibilityLiveRegion="polite" testID="tutorial-line">
+        <Text
+          style={[styles.body, { color: sc.textPrimary }]}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={shown === line ? undefined : line}
+          testID="tutorial-line"
+        >
           {shown}
         </Text>
         {progress}
