@@ -12,13 +12,14 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { authApi } from '../services/api';
 import { logger } from '../utils/logger';
+import { nameOrNull, YOUR_COACH } from '../utils/userName';
 
 /** Names the sentence below (v2 = W-SU-1, backend #1061). A new wording needs a new version on both sides. */
 export const COACH_SHARING_NOTICE_VERSION = 'coach_sharing_join_v2';
 
 /** W-SU-1 (owner #SHARE-JOIN op 1): Android says Health Connect where iPhone says Apple Health. */
 export function coachSharingNoticeText(coachName?: string | null): string {
-  const who = coachName && coachName.trim() ? coachName.trim() : 'your coach';
+  const who = nameOrNull(coachName) ?? YOUR_COACH;
   const health = Platform.OS === 'android' ? 'Health Connect' : 'Apple Health';
   return `Joining shares your workouts, food logs, weigh-ins, check-ins and any ${health} data you connect with ${who}. You can stop new ${health} data in your phone's ${health} permissions.`;
 }

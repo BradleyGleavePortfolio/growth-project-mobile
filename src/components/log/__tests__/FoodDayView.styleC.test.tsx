@@ -51,13 +51,14 @@ const lunch = log('3', 'lunch', 'Chicken, rice and greens', 680, '12:35', 'l');
 const cDay = { foodLogs: [breakfast, flatWhite, lunch], eaten: { calories: 1210, protein: 87 } };
 
 let workouts: unknown[] = [];
+let coachName: string | null = 'Sam Reid';
 function serve(body: unknown, fail = false) {
   mockGet.mockImplementation(async (url: string) => {
     if (url.startsWith('/me/meal-plan/today')) {
       if (fail) throw Object.assign(new Error('Network Error'), { isAxiosError: true });
       return { data: body };
     }
-    if (url === '/v1/clients/me/coach') return { data: { name: 'Sam Reid' } };
+    if (url === '/v1/clients/me/coach') return { data: { name: coachName } };
     if (url === '/assignments/me') return { data: { items: workouts, nextCursor: null } };
     throw new Error(`unexpected GET ${url}`);
   });
@@ -85,6 +86,7 @@ const colorsIn = (node: { props: { style?: unknown } }) => JSON.stringify(StyleS
 beforeEach(() => {
   jest.clearAllMocks();
   workouts = [];
+  coachName = 'Sam Reid';
   mockDaily.mockResolvedValue({ data: { entries: [] } });
 });
 
@@ -264,4 +266,14 @@ describe('flag off', () => {
     await waitFor(() => expect(mockGet).not.toHaveBeenCalled());
     expect(mockDaily).not.toHaveBeenCalled();
   });
+});
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it.each(['coach.sam@example.org', '', null])('a coach with no real name (%s): the masthead is titled with the plan, as with no name today', async (name) => {
+  coachName = name;
+  serve(timed);
+  await show(cDay);
+  await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/v1/clients/me/coach'));
+  expect(await screen.findByText('Lean week 2')).toBeTruthy();
+  expect(screen.queryByText(/@|'s plan/)).toBeNull();
 });

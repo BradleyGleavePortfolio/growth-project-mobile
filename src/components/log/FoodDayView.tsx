@@ -38,6 +38,7 @@ import { buildTimeline, clockOf, dayLeft, logMinutes, minutesOf, type TimelineIt
 import type { PlanLink } from '../../utils/log/planLink';
 import { countsInDay } from '../../utils/log/queuedDay';
 import { changeNote, firstName, updatedSlotIds } from '../../screens/client/mealplan/planMeal';
+import { firstNameOrNull } from '../../utils/userName';
 
 const n = (v: number) => Math.round(v).toLocaleString('en-US');
 // UI-3c board: each plan's own dot, newest plan first (gold, then forest; a third plan takes the dark gold).
@@ -390,7 +391,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const assigned = plans[0];
   const many = plans.length > 1;
   const yesterday = isToday ? addDays(today, -1) : null;
-  const coachFirst = (coach.data?.name ?? '').trim().split(/\s+/)[0];
+  const coachFirst = firstNameOrNull(coach.data?.name);
   const note = assigned?.notes?.trim();
   const workoutLine = workout
     ? `Before ${workout.name}${minutesOf(workout.time) != null ? ` at ${clockOf(minutesOf(workout.time) as number)}` : ''}. Logs under Snacks.`

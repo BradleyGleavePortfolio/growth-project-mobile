@@ -31,6 +31,7 @@ import { QuietLoading } from '../../../ui/states/QuietStates';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { statusLabel } from './calendarUi';
 import { WEEK_COPY as c } from './calendarWeekCopy';
+import { nameOrNull, YOUR_COACH } from '../../../utils/userName';
 
 type Props = NativeStackScreenProps<CalendarStackParamList, 'CalendarHome'>;
 type CheckIn = { id: string; date: string };
@@ -286,9 +287,9 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
     !days.some((day) => workoutsOn(day).length) && !data.checkIns.length && logsKnown(days[0]);
   const sessionCard = (s: CoachingSession, hero = false) => {
     const owner = data.coaches.find((item) => item.coach_id === s.coach_id);
-    const name = owner?.name ?? s.coach_name;
+    const name = nameOrNull(owner?.name) ?? nameOrNull(s.coach_name);
     const coachClock = owner?.timezone && zonesDiffer(new Date(s.start_at), owner.timezone, Intl.DateTimeFormat().resolvedOptions().timeZone)
-      ? `${formatTime(new Date(s.start_at), owner.timezone)} for ${name}` : null; // C4-S-15
+      ? `${formatTime(new Date(s.start_at), owner.timezone)} for ${name ?? YOUR_COACH}` : null; // C4-S-15
     return (
       <Pressable key={s.id} accessibilityRole="button"
         accessibilityLabel={`${s.title}, ${dayLabel(sessionDay(s))}, ${formatRange(s.start_at, s.end_at)}, ${statusLabel(s.status)}`}

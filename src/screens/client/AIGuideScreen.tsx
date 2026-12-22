@@ -27,6 +27,7 @@ import { typography } from '../../theme/tokens';
 import { romanRequiresCoachOf } from '../../lib/ai/romanRequiresCoach';
 import JoinCoachState, { ROMAN_LOCK_BODY, ROMAN_LOCK_TITLE, useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { NavigationContext } from '@react-navigation/native';
+import { nameOrNull } from '../../utils/userName';
 
 /** The HTTP status of a failed request, or null (no other error detail is reported). */
 function httpStatusOf(err: unknown): number | null {
@@ -149,7 +150,7 @@ function AIGuideChat() {
         try {
           const res = await aiApi.getStructuredContext();
           const ctx: AIStructuredContext | undefined = res.data;
-          setCoachName(ctx?.coach?.name || ctx?.coach?.business_name);
+          setCoachName(nameOrNull(ctx?.coach?.name) ?? ctx?.coach?.business_name);
         } catch {
           // No coach label is shown when context is unavailable.
         }

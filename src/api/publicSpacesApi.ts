@@ -9,6 +9,8 @@
 import { z } from 'zod';
 import api from '../services/api';
 import { call, CommunityApiError } from './apiCall';
+import { nameOrNull } from '../utils/userName';
+import { MemberName } from './memberName';
 
 /** b#1271's token: 22 of [A-Za-z0-9_-]. A link with anything else opens F10 without a read. */
 export const PUBLIC_SPACE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
@@ -31,10 +33,11 @@ export const PublicSpacePreviewSchema = z.object({
     role_line: z.string().nullable(),
     photo_url: z.string().nullable(),
     initial: z.string(),
-  }),
+  }) // an email address saved as the name is no name: the server's own word for none
+    .transform((c) => (nameOrNull(c.first_name) ? c : { ...c, first_name: 'Coach', initial: 'C' })),
   posts: z.array(PublicSpacePostSchema),
   has_older: z.boolean(),
-  viewer: z.object({ is_member: z.boolean(), is_coach: z.boolean(), first_name: z.string() }).nullable(),
+  viewer: z.object({ is_member: z.boolean(), is_coach: z.boolean(), first_name: MemberName }).nullable(),
 });
 export type PublicSpacePreview = z.infer<typeof PublicSpacePreviewSchema>;
 export type PublicSpacePost = z.infer<typeof PublicSpacePostSchema>;

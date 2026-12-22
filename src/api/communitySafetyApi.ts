@@ -24,6 +24,7 @@ import { blockListOwner } from '../store/blockedUsersStore';
 import { COMMUNITY_SUPPORT_EMAIL, describeCommunityFailure } from './communityErrors';
 import { CRISIS_LINE_911_988 } from '../constants/crisisLines';
 import { withCrisisLine } from '../lib/communityCrisisLine';
+import { MemberName } from './memberName';
 
 /**
  * Report targets accepted by the backend report route. Voice notes and member
@@ -113,7 +114,7 @@ export const CommunitySafetyInfoSchema = z
 export type CommunitySafetyInfo = z.infer<typeof CommunitySafetyInfoSchema>;
 
 export const CommunityBlockSchema = z
-  .object({ user_id: z.string(), name: z.string(), blocked_at: z.string() })
+  .object({ user_id: z.string(), name: MemberName, blocked_at: z.string() })
   .passthrough();
 export type CommunityBlock = z.infer<typeof CommunityBlockSchema>;
 

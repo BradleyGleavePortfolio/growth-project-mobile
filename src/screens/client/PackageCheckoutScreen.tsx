@@ -45,6 +45,7 @@ import { track } from '../../lib/analytics';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { Screen, type ScreenEdge } from '../../ui';
+import { nameOrNull } from '../../utils/userName';
 
 // Presented as a modal: on iOS a page sheet that already starts below the
 // status bar, so only Android (full-screen, edge-to-edge) takes the top inset.
@@ -61,6 +62,10 @@ interface Props {
   navigation: NavigationProp<ParamListBase>;
   route: RouteProp<ParamList, 'PackageCheckout'>;
 }
+
+/** An email address saved as the coach's name is no name: the page then says "your coach". */
+const withRealName = (p: PublicPackageView): PublicPackageView =>
+  p?.coach && !nameOrNull(p.coach.displayName) ? { ...p, coach: { ...p.coach, displayName: '' } } : p;
 
 // Adapt the public buyer model into the shared surface's normalized shape.
 function toDetailViewModel(p: PublicPackageView): PackageDetailViewModel {
@@ -113,7 +118,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
     }
     try {
       const res = await publicPackagesApi.getByShareToken(shareToken);
-      setPkg(res.data);
+      setPkg(withRealName(res.data));
     } catch (err) {
       const httpCode = errorStatus(err);
       const code = errorCode(err);

@@ -18,6 +18,7 @@ let mockUser: { id: string; email?: string; coach_id?: string | null; createdAt?
 let mockEntitlementActive: boolean | null = null;
 let mockPlan: unknown = null;
 let mockHidden = false;
+let mockCoachName = 'Dana';
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
@@ -36,7 +37,7 @@ jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: mockEntitlementActive, refreshEntitlement: mockRefreshEntitlement }),
 }));
 jest.mock('../../../services/api', () => ({
-  aiApi: { getStructuredContext: jest.fn(async () => ({ data: { coach: { name: 'Dana' } } })) },
+  aiApi: { getStructuredContext: jest.fn(async () => ({ data: { coach: { name: mockCoachName } } })) },
   usersApi: { getFoundingNumber: jest.fn(async () => ({ data: null })) },
 }));
 jest.mock('../../../api/clientPaymentsApi', () => ({
@@ -81,6 +82,7 @@ beforeEach(() => {
   mockEntitlementActive = null;
   mockPlan = NO_PLAN;
   mockHidden = false;
+  mockCoachName = 'Dana';
 });
 
 describe('Membership status is the real plan (B-3)', () => {
@@ -121,6 +123,16 @@ describe('Membership status is the real plan (B-3)', () => {
     expect(s.getByText('Payment did not go through')).toBeTruthy();
     expect(s.getByText('To keep this plan, update your card in Your plans.')).toBeTruthy();
     expect(s.queryByText('Active')).toBeNull();
+  });
+
+  // CLIENT-NAME-2-M: an address saved as the coach's name is no name.
+  it.each(['coach.sam@example.org', ''])('a coach with no real name (%s): "your coach" gives the access, and no coach row', async (name) => {
+    mockCoachName = name;
+    mockPlan = PLAN_FAILED;
+    mockEntitlementActive = true;
+    const s = await renderScreen();
+    expect(await s.findByText('Access provided by your coach.')).toBeTruthy();
+    expect(s.queryByText(/coach\.sam/)).toBeNull();
   });
 
   it('a coachless account still awaits coach access', async () => {
