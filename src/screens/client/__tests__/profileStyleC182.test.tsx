@@ -57,7 +57,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockUser = { id: 'client', name: 'Avery Stone', email: 'avery@example.com', coach_id: 'coach', profile: {} };
   mockMilestones = { data: [], isLoading: false };
-  mockTargets.mockResolvedValue({ data: { calories: 2200, protein_g: 145, carbs_g: 260, fat_g: 65 } });
+  mockTargets.mockResolvedValue({ data: { calories_kcal: 2200, protein_g: 145, carbs_g: 260, fats_g: 65 } });
 });
 
 it('has the green top of the You page: the round initial, Profile, the serif name, the email and the sharing line', async () => {
