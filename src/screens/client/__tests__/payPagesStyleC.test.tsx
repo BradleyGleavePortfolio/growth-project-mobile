@@ -209,6 +209,8 @@ describe('the paper page', () => {
     expect(goldTop(answer)).toHaveLength(seal === 'none' ? 0 : 1);
     // The figure stands only while it is what the button would charge.
     expect(s.queryAllByTestId('update-card-figure', { includeHiddenElements: true })).toHaveLength(outcome === 'declined' ? 1 : 0);
+    // Its sentence stands over the button, but never over a button that asks for a new amount.
+    if (seal === 'none') expect(inside(s.getByTestId('update-card-quote'), 'update-card-screen-scroll')).toBe(outcome === 'approval_required');
   });
 
   it.each([
@@ -258,7 +260,7 @@ describe('the paper page', () => {
     expect(all(card).some((n) => n.props.testID === 'membership-plans')).toBe(true);
     expect(css(s.getByText('Strength')).fontFamily).toBe(typography.h2.fontFamily);
     expect(s.getByText(mockEmail).props.numberOfLines).toBeUndefined();
-    expect(css(s.getByText(mockEmail)).flexShrink).toBe(1);
+    expect(css(s.getByText(mockEmail))).toMatchObject({ flexShrink: 1, minWidth: 0 });
   });
 
   it('Membership while loading: a still card, no spinner', async () => {
