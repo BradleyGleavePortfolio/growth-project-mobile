@@ -297,6 +297,24 @@ describe('layChanges (ROW-NOTE-M): what the coach changed, on top of the newest 
     expect(seen(laid.mine)).toBe('bench 5, plank 3, squat 4');
     expect(steps(diffWorkingCopy(laid.base, laid.mine))).toEqual(['meta {"name":"Legs"}', 'T1 bench 5', 'add squat 4']);
   });
+
+  it.each([
+    ['the only one', 'T1=bench 3', '', ['c']],
+    ['one of two', 'T1=bench 3, T2=bench 3', 'T2=bench 3, ', ['T2', 'c']],
+  ])('an exercise taken out and added again, %s, then a page that opened on the plan from before', (_, before, left, keys) => {
+    const first = { base: short(before), mine: short(`${left}c=bench 3 New`, {}, ['T1']) };
+    const page = { base: short(before), mine: short(before) };
+    const laid = layChanges(short(before), [first, page]);
+    expect(laid.mine.rows.map((r) => r.key)).toEqual(keys);
+    expect(laid.mine.rows.at(-1)?.notes).toBe('New');
+    expect(steps(diffWorkingCopy(laid.base, laid.mine))).toEqual(expect.arrayContaining(['add bench 3 New', 'remove T1']));
+  });
+
+  it('the steps an older version kept, with reps or sets of 0: 1, so one 0 does not stop every later save', () => {
+    const payload = { exercise_external_id: 'bench', order: 1, sets: 0, reps_or_duration_seconds: 0, weight_lbs: null, rest_seconds: 0, superset_group_id: null, notes: 'Slow' };
+    const [row] = layChanges(short('T1=bench 3'), [{ steps: [{ op: 'upsert_exercise', row_id: 'T1', payload }] }]).mine.rows;
+    expect([row.sets, row.repsOrDurationSeconds, row.restSeconds, row.notes]).toEqual([1, 1, 0, 'Slow']);
+  });
 });
 
 describe('a row that is missing (ROW-NOTE-M)', () => {
