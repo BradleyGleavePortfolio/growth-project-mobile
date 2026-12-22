@@ -153,3 +153,17 @@ it.each(['not_attached', 'consultation_incomplete', 'consent_missing', 'consent_
   expect(r.queryByTestId('consult-sign-out')).toBeNull();
   expect(r.queryByText(/still being set up|still setting things up|ready to prepare shortly/)).toBeNull();
 });
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it.each([['coach.sam@example.org', 'your coach'], ['', 'your coach'], ['Sam Carter', 'Sam Carter']])(
+  'the setup reveals name a coach saved as "%s" as %s', async (display_name, who) => {
+    const [result, noHost] = [{ ...RESULT, coach: { id: 'coach-1', display_name } }, { firstName: 'Maya', coachName: null }];
+    const macros = await render(<MacroRevealScreen result={result} answers={fullAnswers()} ctx={noHost} onNext={jest.fn()} />);
+    await fireEvent.press(macros.getByTestId('macro-why'));
+    expect(macros.getByText(new RegExp(`Message ${who} any time`))).toBeTruthy();
+    await macros.unmount();
+    const plan = await render(<PlanRevealScreen result={result} answers={fullAnswers()} ctx={noHost} now={NOW} onBack={jest.fn()} onFinish={jest.fn()} />);
+    await fireEvent.press(plan.getByTestId('plan-why'));
+    expect(plan.getByText(new RegExp(`Message ${who}\\.`))).toBeTruthy();
+    expect(plan.queryByText(/@/)).toBeNull();
+  });

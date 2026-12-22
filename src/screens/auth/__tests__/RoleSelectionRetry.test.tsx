@@ -79,6 +79,17 @@ describe('RoleSelection retry step', () => {
     expect(mockPreview).toHaveBeenCalledWith('GP-TEST1');
   });
 
+  // CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+  it.each([[null, 'your coach'], ['Forge Strength', 'Forge Strength']])('a code from a coach saved as an address (business %s) pairs with %s', async (business_name, who) => {
+    type Props = React.ComponentProps<typeof RoleSelectionScreen>;
+    mockPreview.mockResolvedValue({ data: { valid: true, coach_name: 'coach.sam@example.org', business_name } });
+    const view = await render(<RoleSelectionScreen navigation={{} as Props['navigation']} route={route()} />);
+    await fireEvent.changeText(view.getByTestId('role-invite-code-input'), 'GP-TEST1');
+    await fireEvent(view.getByTestId('role-invite-code-input'), 'blur');
+    expect(await view.findByText(who)).toBeTruthy();
+    expect(view.queryByText(/@/)).toBeNull();
+  });
+
   it('COACH-CARD-134: the coach card shows headline and specialties when the preview has them, and no rows when not', async () => {
     type Props = React.ComponentProps<typeof RoleSelectionScreen>;
     mockPreview.mockResolvedValue({

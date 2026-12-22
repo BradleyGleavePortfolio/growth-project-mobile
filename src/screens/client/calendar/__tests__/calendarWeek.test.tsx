@@ -280,3 +280,16 @@ it.each<[string, Partial<CalendarWeekData>, string[], string[]]>([
   expect(day.queryByText(c['C4-S-89'])).toBeNull();
   expect(r.queryByTestId('week-empty')).toBeNull();
 });
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it.each([['coach.sam@example.org', 'your coach'], ['', 'your coach'], ['Sam Reid', 'Sam Reid']])(
+  'the time in the coach\'s zone is for the coach by name, or "your coach" (%s)', async (name, who) => {
+    const r = await page({ coaches: [{ coach_id: 'coach-own', name, timezone: 'Pacific/Kiritimati' }] });
+    expect(r.getAllByText(new RegExp(` for ${who}$`)).length).toBeGreaterThan(0);
+    expect(r.queryByText(/@|for null|for $/)).toBeNull();
+  });
+
+it('a coach saved as an address, in the same zone: no "With" line, as with no name', async () => {
+  const r = await page({ coaches: [{ coach_id: 'coach-own', name: 'coach.sam@example.org', timezone: null }] });
+  expect(r.queryByText(/@|With/)).toBeNull();
+});
