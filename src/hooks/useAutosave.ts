@@ -200,7 +200,7 @@ export interface AutosaveNewest<TWorkingCopy> {
 
 /** ROW-NOTE-M: the page that sends what waits for a plan: the one opened last. It has read what the one before it kept. */
 const owners = new Map<string, object>();
-/** ROW-NOTE-M: the save of a plan that is on its way. A page that opens meanwhile reads the plan after it, not in front of it. */
+/** ROW-NOTE-M: the save of a plan that is on its way. A page that opens meanwhile reads the plan once more after it. */
 const onTheWay = new Map<string, Promise<unknown>>();
 
 /**
@@ -777,6 +777,9 @@ export function useAutosave<TWorkingCopy>(
   const scheduleBackoffRef = useRef<(waitMs?: number) => void>(() => undefined);
   const rebaselineToConflictRef = useRef<(serverCopy: TWorkingCopy) => void>(() => undefined);
   const openRef = useRef<(copy?: TWorkingCopy) => Promise<void>>(async () => undefined);
+  const flushRef = useRef<() => Promise<void>>(async () => undefined);
+  /** ROW-NOTE-M: the plan is read once more, because a save of the page before this one was still on its way at the first read. */
+  const readsAgainRef = useRef(false);
 
   /** ROW-NOTE-M: a page opened since has taken over what this one kept, and sends it; or the coach has signed out. */
   const isTakenOver = useCallback(
@@ -1432,6 +1435,7 @@ export function useAutosave<TWorkingCopy>(
     await sendBatch(batch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [safeSet, sendBatch, writeMirror, isTakenBack]);
+  flushRef.current = flush;
 
   /**
    * Re-anchor the diff baseline to the current working copy. Used by the screen
@@ -1582,16 +1586,25 @@ export function useAutosave<TWorkingCopy>(
     openingRef.current = true;
     if (computeHasPending() && isOnlineRef.current) safeSet(setStatus, 'saving');
     try {
-      // An earlier page left something: the save it may still have on its way lands first.
-      if (keptReadRef.current) await keptReadRef.current;
-      const before = waitingRef.current.length > 0 && onTheWay.get(planId);
-      if (before) await Promise.race([before, new Promise((resolve) => { setTimeout(resolve, AUTOSAVE_READ_BACK_MS); })]);
-      const copy = justRead ?? (await onTop.read());
+      const before = onTheWay.get(planId);
+      const [copy] = await Promise.all([justRead ?? onTop.read(), keptReadRef.current]);
       if (isTakenOver()) return;
       openedRef.current = true;
       retryAttemptRef.current = 0;
+      const leftOver = waitingRef.current.length > 0;
       rebaselineToConflictRef.current(copy);
+      // The page before this one left something, and a save of it was still on its way: it may land after this read, so read again then.
+      if (before && leftOver) {
+        void before.then(() => {
+          if (isTakenOver() || currentInFlightRef.current || readBackRef.current) return; // A save of this page meets it by itself.
+          openedRef.current = false;
+          readsAgainRef.current = true;
+          void openRef.current();
+        });
+      }
       if (pendingNextRef.current) mirrorHeldRef.current = await writeMirrorRef.current(pendingNextRef.current);
+      if (readsAgainRef.current) await flushRef.current(); // What the late save brought back is on no page, so no change starts this.
+      readsAgainRef.current = false;
       pumpRef.current();
     } catch (err) {
       logger.warn('[useAutosave] the newest copy was not read - nothing is sent until it is', { planId, err });
