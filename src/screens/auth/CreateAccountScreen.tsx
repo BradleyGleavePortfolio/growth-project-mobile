@@ -1024,7 +1024,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
             <StyleBNotice testID="coach-request-not-applied-notice">
               <Text style={look.small}>{signupRoleNoticeMessage('coach_request_not_applied')}</Text>
               <Text
-                style={look.link}
+                style={look.noticeLink}
                 accessibilityRole="link"
                 accessibilityLabel="Contact support"
                 testID="coach-request-not-applied-support"
@@ -1040,7 +1040,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
               <Text style={look.strong}>{error}</Text>
               {errorLogIn ? (
                 <Text
-                  style={look.link}
+                  style={look.noticeLink}
                   accessibilityRole="link"
                   accessibilityLabel="Log in"
                   testID="verify-error-log-in"
@@ -1051,7 +1051,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
               ) : null}
               {errorSupport ? (
                 <Text
-                  style={look.link}
+                  style={look.noticeLink}
                   accessibilityRole="link"
                   accessibilityLabel="Contact support"
                   testID="signup-error-support"

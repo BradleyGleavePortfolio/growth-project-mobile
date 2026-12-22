@@ -96,7 +96,7 @@ export default function EmailVerifiedScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   confirmed: { alignItems: 'center', gap: 16 },
-  problem: { flexGrow: 1, justifyContent: 'center', paddingBottom: 24 },
+  problem: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
   words: { gap: 12 },
   support: { marginTop: 8 },
 });

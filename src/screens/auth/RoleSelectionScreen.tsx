@@ -338,7 +338,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
       <Text style={look.small}>{signupRoleNoticeMessage(signupNotice)}</Text>
       {signupRoleNoticeNeedsSupport(signupNotice) ? (
         <Text
-          style={look.link}
+          style={look.noticeLink}
           accessibilityRole="link"
           accessibilityLabel="Contact support"
           testID="signup-role-notice-support"
@@ -433,7 +433,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
         <View>
           <StyleBCoachRow name={pairedCoach}>
             <Text style={look.onForestStrong}>
-              You will be paired with{' '}
+              You will be paired with{'\n'}
               <Text style={[look.onForestStrong, styles.coachName]}>{pairedCoach ?? YOUR_COACH}</Text>.
             </Text>
           </StyleBCoachRow>
@@ -456,7 +456,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
           <Text style={look.strong}>{error}</Text>
           {errorSupport ? (
             <Text
-              style={look.link}
+              style={look.noticeLink}
               accessibilityRole="link"
               accessibilityLabel="Contact support"
               testID="role-error-support"

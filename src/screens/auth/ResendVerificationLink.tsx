@@ -133,7 +133,7 @@ export default function ResendVerificationLink({ email, onContactSupport, testID
   );
 
   return (
-    <View style={[styles.wrap, styleB === 'left' && styles.left]} testID={testID}>
+    <View style={[styles.wrap, styleB === 'left' && styles.left, styleB === 'center' && styles.snug]} testID={testID}>
       {knownEmail ? null : (
         <TextInput
           style={[styles.input, styleB && styles.card]}
@@ -192,11 +192,12 @@ const makeStyles = (colors: SemanticTokens) =>
     button: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8 },
     link: { fontFamily: 'Inter_600SemiBold', fontSize: 15, color: colors.accentText, textAlign: 'center' },
     left: { alignItems: 'flex-start' },
+    snug: { marginTop: 0 },
     start: { textAlign: 'left' },
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 16 },
     flush: { paddingHorizontal: 0 },
     card: { borderWidth: 1, borderColor: colors.border, borderBottomWidth: 1, borderRadius: radius.card, backgroundColor: colors.bgSurface, paddingHorizontal: 16, minHeight: 56 },
     graphite: { color: palette.graphite },
-    underlined: { ...typography.bodyMd, textDecorationLine: 'underline' },
+    underlined: { ...typography.body, textDecorationLine: 'underline' },
     waiting: { ...typography.bodySmall, color: palette.graphite },
   });

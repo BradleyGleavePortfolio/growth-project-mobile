@@ -34,7 +34,7 @@ export function ForestPage({ testID, children, footer }: { testID?: string; chil
 export function StyleBDisc({ icon, busy = false, onForest = false }: { icon?: IconName; busy?: boolean; onForest?: boolean }) {
   const { semanticColors: sc = lightTokens } = useTheme();
   return (
-    <View style={[s.disc, { backgroundColor: palette.cream }, onForest && [s.ringed, { backgroundColor: sc.bgSurface }]]}>
+    <View style={[s.disc, { backgroundColor: palette.cream, borderColor: sc.border }, onForest && [s.ringed, { backgroundColor: sc.bgSurface }]]}>
       {busy ? <ActivityIndicator size="large" color={sc.accentText} /> : (
         <Ionicons name={icon} size={30} color={onForest ? sc.accentText : palette.graphite} accessible={false} />
       )}
@@ -67,8 +67,9 @@ export function StyleBCoachRow({ name, children }: { name: string | null; childr
 
 /** A cream notice (BJ_join_invalid): the line icon beside the page's own words and links. */
 export function StyleBNotice({ children, icon = 'information-circle-outline', ...view }: ViewProps & { icon?: IconName }) {
+  const { semanticColors: sc = lightTokens } = useTheme();
   return (
-    <View {...view} style={s.notice}>
+    <View {...view} style={[s.notice, { borderColor: sc.border }]}>
       <Ionicons name={icon} size={20} color={palette.graphite} style={s.noticeIcon} accessible={false} />
       <View style={s.fill}>{children}</View>
     </View>
@@ -88,7 +89,9 @@ const makeText = (sc: SemanticTokens) =>
     small: { ...typography.bodySmall, color: palette.graphite },
     strong: { ...typography.bodyMd, lineHeight: 24, color: sc.textPrimary },
     eyebrow: { ...typography.eyebrow, color: palette.graphite },
-    link: { ...typography.bodyMd, color: sc.accentText, textDecorationLine: 'underline', minHeight: layout.touchMin, paddingVertical: 11 },
+    link: { ...typography.body, color: sc.accentText, textDecorationLine: 'underline' },
+    // Its 44 pt touch height reaches into the tile's own bottom padding.
+    noticeLink: { ...typography.body, color: sc.accentText, textDecorationLine: 'underline', minHeight: layout.touchMin, paddingVertical: 11, marginBottom: -11 },
     peakTitle: { ...typography.h1, fontSize: 36, lineHeight: 45, color: sc.textOnAccent, textAlign: 'center' },
     onForest: { ...typography.body, color: sc.textOnAccent, textAlign: 'center' },
     onForestStrong: { ...typography.bodyMd, color: sc.textOnAccent },
@@ -100,11 +103,11 @@ const makeText = (sc: SemanticTokens) =>
 const DISC = 72;
 const s = StyleSheet.create({
   forest: { alignItems: 'center', gap: 12, paddingVertical: 24 },
-  disc: { width: DISC, height: DISC, borderRadius: DISC / 2, alignItems: 'center', justifyContent: 'center' },
+  disc: { width: DISC, height: DISC, borderRadius: DISC / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   ringed: { borderWidth: 2, borderColor: palette.romanAccent },
-  hero: { borderRadius: radius.sheet, paddingHorizontal: 24, paddingVertical: 32, alignItems: 'center', gap: 12 },
+  hero: { borderRadius: radius.sheet, paddingHorizontal: 16, paddingVertical: 32, alignItems: 'center', gap: 12 },
   coach: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.card, paddingHorizontal: 12, paddingVertical: 10, minHeight: 56 },
-  notice: { flexDirection: 'row', gap: 12, borderRadius: radius.card, padding: 16, backgroundColor: palette.cream },
+  notice: { flexDirection: 'row', gap: 12, borderRadius: radius.card, borderWidth: 1, padding: 15, backgroundColor: palette.cream },
   noticeIcon: { marginTop: 2 },
   fill: { flex: 1, minWidth: 0 },
 });
