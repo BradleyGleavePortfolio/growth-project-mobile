@@ -60,6 +60,10 @@ export const DEMO_USER: CurrentUser = {
 // Wire shape per src/store/clientStore.ts expectations. The capture's clock reads 5:00 pm (2026-05-02T17:00:00Z), so
 // three of the plan's four meals are logged and dinner is still to come. Each log carries the plan meal it was logged
 // for (`plan_slot_id`, DEMO_PLAN_MEALS below) with the same name and numbers, so the Food day ticks it off as planned.
+// The times are the phone's own clock, as the fasts below are, so the day reads the same in every time zone.
+
+/** Today at `hour`:`minute` on the phone's own clock. */
+const todayAt = (hour: number, minute: number) => { const d = new Date(); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
 
 export const DEMO_FOOD_LOGS = [
   {
@@ -69,7 +73,7 @@ export const DEMO_FOOD_LOGS = [
     meal_type: 'breakfast' as const,
     plan_slot_id: 'slot-0',
     quantity_multiplier: 1,
-    logged_at: '2026-05-02T08:12:00Z',
+    logged_at: todayAt(8, 12),
     food_item: {
       name: 'Oats with berries',
       calories: 410,
@@ -85,7 +89,7 @@ export const DEMO_FOOD_LOGS = [
     meal_type: 'lunch' as const,
     plan_slot_id: 'slot-1',
     quantity_multiplier: 1,
-    logged_at: '2026-05-02T13:04:00Z',
+    logged_at: todayAt(13, 4),
     food_item: {
       name: 'Chicken, rice, greens',
       calories: 620,
@@ -101,7 +105,7 @@ export const DEMO_FOOD_LOGS = [
     meal_type: 'snack' as const,
     plan_slot_id: 'slot-2',
     quantity_multiplier: 1,
-    logged_at: '2026-05-02T16:30:00Z',
+    logged_at: todayAt(16, 30),
     food_item: {
       name: 'Greek yogurt, almonds',
       calories: 240,
@@ -331,7 +335,7 @@ export const DEMO_MESSAGES = [
     id: 'msg-1',
     sender_id: DEMO_COACH_ID,
     sender_role: 'coach',
-    body: "Strong week — your protein is dialled. Let's hold the deficit one more week, then reassess.",
+    body: "Strong week — your protein is dialed. Let's hold the deficit one more week, then reassess.",
     direction: 'inbound' as const,
     created_at: '2026-05-01T14:30:00Z',
   },
@@ -339,7 +343,7 @@ export const DEMO_MESSAGES = [
     id: 'msg-2',
     sender_id: DEMO_USER_ID,
     sender_role: 'client',
-    body: "Sounds good. Travelling Thursday — I'll pre-log lunch.",
+    body: "Sounds good. Traveling Thursday — I'll pre-log lunch.",
     direction: 'outbound' as const,
     created_at: '2026-05-01T14:32:00Z',
   },
@@ -515,12 +519,19 @@ export function demoCoachDay(now: Date = new Date()) {
   };
 }
 
+// ─── Roman (frame 02) ─────────────────────────────────────────────────────────
+// The answer is the Food day's own top line (04-food) and its plan's dinner, asked after the last meal it counts.
+// storeFrameRoutes.test.tsx draws both pages and compares the numbers.
+
+const DEMO_ASKED_AT = todayAt(16, 57);
+const DEMO_ANSWERED_AT = todayAt(16, 58);
+
 export const DEMO_ROMAN_SESSION = {
-  id: 'demo-roman', surface: 'client', messageCount: 2,
-  startedAt: '2026-05-02T09:00:00Z', lastActivityAt: '2026-05-02T09:01:00Z',
+  id: 'demo-roman', surface: 'client', messageCount: 2, startedAt: DEMO_ASKED_AT, lastActivityAt: DEMO_ANSWERED_AT,
 };
 
 export const DEMO_ROMAN_MESSAGES = [
-  { id: 'roman-2', role: 'roman', content: 'Your targets are at the top of your food log: 2,200 kcal and 165 g of protein.', interrupted: false, createdAt: '2026-05-02T09:01:00Z' },
-  { id: 'roman-1', role: 'user', content: 'Where can I see my food targets?', interrupted: false, createdAt: '2026-05-02T09:00:00Z' },
+  { id: 'roman-2', role: 'roman', interrupted: false, createdAt: DEMO_ANSWERED_AT,
+    content: '930 kcal and 77 g of protein. It is at the top of your food log. Dinner on your plan is 640 kcal.' },
+  { id: 'roman-1', role: 'user', content: 'What do I have left today?', interrupted: false, createdAt: DEMO_ASKED_AT },
 ];
