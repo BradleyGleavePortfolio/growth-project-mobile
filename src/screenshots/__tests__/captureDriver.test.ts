@@ -6,6 +6,10 @@
  *
  * STORE-CAPTURE-3-M: the four ways the LS seat of growth-project-mobile#1121 ended with a wrong picture and a green run
  * (btest/LS-1121-r1), and the main texts of 01, 04 and 06.
+ *
+ * STORE-CAPTURE-4-M: the ways the two seats of growth-project-mobile#1125 still did (btest/LS-1125-r1): a page that says
+ * what did not load, a face or a font whose file is damaged, and a main part of any of the six pages that is not there.
+ * The stand-in draws what a real browser drew: react-native-web takes an image that failed to decode off the page.
  */
 import { spawn, spawnSync } from 'child_process';
 import * as fs from 'fs';
@@ -16,20 +20,29 @@ import { SCREENSHOT_SIZES, SCREENSHOT_TARGETS } from '../screens';
 const FAKE_PLAYWRIGHT = `
 const fs = require('fs');
 const vm = require('vm');
-const { FAKE_LOG, FAKE_MISSING_ON, FAKE_MISSING_TEXT, FAKE_ERROR_ON_MOVE, FAKE_IMAGE_ON, FAKE_IMAGE } = process.env;
+const { FAKE_LOG, FAKE_MISSING_ON, FAKE_MISSING_TEXT, FAKE_ERROR_ON_MOVE, FAKE_IMAGE_ON, FAKE_IMAGE, FAKE_FONT_ON, FAKE_WORDS_ON, FAKE_WORDS } = process.env;
 module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: async () => ({ close: async () => {}, newContext: async (options) => {
   const log = (step) => fs.appendFileSync(FAKE_LOG, JSON.stringify({ slug, ...step }) + '\\n');
-  // One picture on every page (Roman's face). On FAKE_IMAGE_ON it has not arrived ('late') or came back empty ('broken').
-  const image = { get complete() { return slug !== FAKE_IMAGE_ON || FAKE_IMAGE !== 'late'; },
-    get naturalWidth() { return slug !== FAKE_IMAGE_ON ? 96 : 0; } };
-  const box = vm.createContext({ document: { fonts: { ready: Promise.resolve() }, images: [image] } });
+  // Roman's face, on the four pages that draw it. On FAKE_IMAGE_ON it has not arrived ('late'), came back empty and is off the
+  // page ('dropped'), came back cut in half ('half'), or is there while a second image is still on its way ('second late').
+  const face = (state) => ({ complete: state !== 'late', naturalWidth: state === 'late' ? 0 : 96, currentSrc: 'face-' + state });
+  const images = () => {
+    if (slug === '04-food' || slug === '05-messages') return [];
+    if (slug !== FAKE_IMAGE_ON) return [face('whole')];
+    return { late: [face('late')], dropped: [], half: [face('half')], 'second late': [face('whole'), face('late')] }[FAKE_IMAGE];
+  };
+  const fonts = () => Object.assign([{ family: 'Inter', status: 'loaded' }, { family: 'Cormorant', status: 'unloaded' },
+    { family: 'ionicons', status: slug === FAKE_FONT_ON ? 'error' : 'loaded' }], { ready: Promise.resolve() });
+  const box = vm.createContext({ document: { get fonts() { return fonts(); }, get images() { return images(); } },
+    fetch: async (src) => ({ blob: async () => src }),
+    createImageBitmap: async (src) => { if (src === 'face-half') throw new Error('The source image could not be decoded.'); } });
   vm.runInContext('globalThis.window = globalThis', box);
   const clock = () => vm.runInContext('[Date.now(), new Date().getTime()]', box);
   const seen = {};
   let slug = null;
   let start = 0;
   const locator = (texts) => ({ texts, first: () => locator(texts), or: (other) => locator([...texts, ...other.texts]),
-    innerText: async () => '', waitFor: async () => {
+    innerText: async () => (slug === FAKE_WORDS_ON ? 'Home\\n' + FAKE_WORDS + '\\nMessages' : 'Home\\nMessages'), waitFor: async () => {
       if (slug === FAKE_MISSING_ON && texts.includes(FAKE_MISSING_TEXT)) throw new Error('Timeout waiting for ' + texts);
       log({ step: 'waitFor', texts });
     } });
@@ -45,7 +58,7 @@ module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: asy
       return result;
     },
     waitForFunction: async (fn, arg) => {
-      if (!vm.runInContext('(' + fn + ')(' + JSON.stringify(arg) + ')', box)) throw new Error('Timeout waiting for a function');
+      if (!(await vm.runInContext('(' + fn + ')(' + JSON.stringify(arg) + ')', box))) throw new Error('Timeout waiting for a function');
       log({ step: 'waitForFunction', clock: clock() });
     },
     waitForTimeout: async (ms) => { log({ step: 'wait', ms, clock: clock() }); },
@@ -144,14 +157,45 @@ describe('the store capture driver', () => {
     expect(frames.map(([goto]) => goto.options.locale)).toEqual(Array(FRAMES).fill('en-US'));
   });
 
-  // Roman's face, four seconds late, was missing from seven pictures of eight, and the run was green (LS C2).
-  it.each(['late', 'broken'])('takes no picture of a page while an image on it is %s', (state) => {
-    const { run, frames } = capture({ FAKE_IMAGE_ON: '02-roman', FAKE_IMAGE: state });
+  /** Both pictures of the page failed, with `why` as the reason, and those of the other five were taken. */
+  function expectNoPicture({ run, frames }: ReturnType<typeof capture>, slug: string, why: string) {
     expect(run.status).toBe(1);
-    expect(run.stderr).toContain('02-roman 1320x2868: Timeout waiting for a function');
+    for (const { width, height } of SCREENSHOT_SIZES) expect(run.stderr).toContain(`${slug} ${width}x${height}: ${why}`);
     const pictures = frames.map((steps) => steps[steps.length - 1].file);
-    expect(pictures).not.toContain('02-roman.png');
-    expect(pictures.filter((f) => f?.includes('FAILED'))).toEqual(['02-roman-FAILED.png', '02-roman-FAILED.png']);
+    expect(pictures).not.toContain(`${slug}.png`);
+    expect(pictures.filter((f) => f?.includes('FAILED'))).toEqual([`${slug}-FAILED.png`, `${slug}-FAILED.png`]);
+  }
+
+  // Roman's face, four seconds late, was missing from seven pictures of eight, and the run was green (LS C2).
+  // 'second late': one image that has arrived is not enough (LO N2, LS N2 of #1125).
+  it.each(['late', 'second late'])('takes no picture of a page while an image on it is %s', (state) => {
+    expectNoPicture(capture({ FAKE_IMAGE_ON: '02-roman', FAKE_IMAGE: state }), '02-roman', 'Timeout waiting for a function');
+  });
+
+  // An empty file, or a web page in its place: react-native-web takes the image off the page, and no image was left to look at.
+  it.each(['01-home', '02-roman', '03-workout', '06-coach-overview'])(
+    'takes no picture of %s without Roman\'s face (its file came back empty)', (slug) => {
+      expectNoPicture(capture({ FAKE_IMAGE_ON: slug, FAKE_IMAGE: 'dropped' }), slug, 'Timeout waiting for a function');
+    });
+
+  it('takes no picture with half a face on it: the browser draws the part that came and calls the image complete', () => {
+    expectNoPicture(capture({ FAKE_IMAGE_ON: '01-home', FAKE_IMAGE: 'half' }), '01-home', 'The source image could not be decoded.');
+  });
+
+  // An empty icon font left every sign off 01; an empty text font gave other letters. The page's fonts were still "ready".
+  it.each(['01-home', '05-messages'])('takes no picture of %s when a font of it is damaged, and names the font', (slug) => {
+    expectNoPicture(capture({ FAKE_FONT_ON: slug }), slug, 'A font did not load: ionicons');
+  });
+
+  // Each of these stood on a picture of a green run, beside every text the script waits for (LO C2, LS C1 of #1125).
+  it.each([
+    ['06-coach-overview', 'Alerts did not load. Pull down to try again.'],
+    ['06-coach-overview', "Roman's drafts could not load. Try again in a moment."],
+    ['06-coach-overview', 'TGP could not check your Stripe status'],
+    ['06-coach-overview', 'Finish setting up'],
+    ['03-workout', 'Previous performance unavailable. Sets can still be logged.'],
+  ])('takes no picture of %s while it says "%s", and says so', (slug, words) => {
+    expectNoPicture(capture({ FAKE_WORDS_ON: slug, FAKE_WORDS: words }), slug, `The page says "${words}"`);
   });
 
   it('looks for the images once the page has settled, so one that comes up late is waited for too', () => {
@@ -166,25 +210,37 @@ describe('the store capture driver', () => {
     }
   });
 
-  // Another checkout's Expo on port 8081 gave its own pictures for these, and the run was green (LS C3).
-  it('stops when something else already answers on its port', async () => {
+  /** Runs `body` while a program of another checkout holds port 8081: an Expo, or one that takes a call and says nothing. */
+  async function whilePortIsTaken(program: 'an Expo' | 'a silent program', body: () => void) {
+    const server = program === 'an Expo' ? 'require("http").createServer((q, r) => r.end("another checkout"))' : 'require("net").createServer(() => {})';
     const other = spawn(process.execPath, ['-e',
-      'require("http").createServer((q, r) => r.end("another checkout")).on("error", () => console.log("taken")).listen(8081, () => console.log("up"))'],
-    { stdio: ['ignore', 'pipe', 'ignore'] });
+      `${server}.on("error", () => console.log("taken")).listen(8081, () => console.log("up"))`], { stdio: ['ignore', 'pipe', 'ignore'] });
     try {
       await new Promise((resolve) => { other.stdout.once('data', resolve); });
-      const { run, frames } = capture({ SCREENSHOT_WEB_URL: '' });
-      expect(run.status).toBe(1);
-      expect(run.stderr).toContain('Something already answers on port 8081');
-      expect(frames).toEqual([]);
+      body();
     } finally {
       other.kill();
     }
-  }, 60000);
+  }
+
+  // Another checkout's Expo on port 8081 gave its own pictures for these, and the run was green (LS C3).
+  it.each(['an Expo', 'a silent program'] as const)('stops when %s already answers on its port', (program) => whilePortIsTaken(program, () => {
+    const { run, frames } = capture({ SCREENSHOT_WEB_URL: '' });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('Something already answers on port 8081');
+    expect(frames).toEqual([]);
+  }), 60000);
+
+  it('does not mind who holds port 8081 when a server is named: it asks that one', () => whilePortIsTaken('an Expo', () => {
+    const { run, frames } = capture();
+    expect([run.status, run.stderr]).toEqual([0, '']);
+    expect(frames).toHaveLength(FRAMES);
+  }), 60000);
 
   // LS N2. The script's own pictures only: anything else in the folder stays.
-  it('leaves no old picture of a frame that failed this time, nor an old failure of one that did not', () => {
-    const at = (file: string) => path.join(dir, 'out/1320x2868', file);
+  it.each(SCREENSHOT_SIZES.map(({ width, height }) => `${width}x${height}`))(
+    'leaves no old picture of a frame that failed this time, nor an old failure of one that did not: %s', (size) => {
+    const at = (file: string) => path.join(dir, 'out', size, file);
     fs.mkdirSync(path.dirname(at('')), { recursive: true });
     for (const file of ['06-coach-overview.png', '01-home-FAILED.png', 'notes.txt']) fs.writeFileSync(at(file), 'from an earlier run');
     const { run } = capture({ FAKE_MISSING_ON: '06-coach-overview', FAKE_MISSING_TEXT: 'win this week' });
@@ -195,12 +251,15 @@ describe('the store capture driver', () => {
   });
 
   // LO N1, LS N1: with one of these reads empty or refused, the picture was taken without it, and the run was green.
+  // STORE-CAPTURE-4-M: so it was for '1 of 4', all of 03 and 05, "Sam's plan for today" and the last four of 06.
   const MAIN_TEXTS: Record<string, string[]> = {
-    '01-home': ['930', 'h asleep', '67 of 100 oz', 'lb in 30 days', 'Last fast', '2 of 3', '8,412'],
-    '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 / 100 oz'],
-    '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850'],
+    '01-home': ['930', 'h asleep', '67 of 100 oz', 'lb in 30 days', 'Last fast', '2 of 3', '8,412', '1 of 4'],
+    '03-workout': ['heaviest in your last 50 saved workouts', 'Previous'],
+    '04-food': ['930 kcal and 77 g protein left', 'Salmon, sweet potato', '67 / 100 oz', "Sam's plan for today"],
+    '05-messages': ['Sam Carter'],
+    '06-coach-overview': ['win this week', '1 new message', 'REACH-OUTS', '2,850', 'Needs you, 1', 'stayed', 'Plan ended last 7 days'],
   };
-  it('waits for the main texts of 01, 04 and 06 before their pictures', () => {
+  it('waits for the main texts of the pages before their pictures', () => {
     const { frames } = capture();
     expect(frames).toHaveLength(FRAMES);
     for (const steps of frames) {
@@ -208,9 +267,8 @@ describe('the store capture driver', () => {
       expect(texts).toEqual(expect.arrayContaining(MAIN_TEXTS[steps[0].slug] ?? []));
     }
   });
-  it.each(Object.entries(MAIN_TEXTS))('takes no picture of %s without its last main text', (slug, texts) => {
-    const { run, frames } = capture({ FAKE_MISSING_ON: slug, FAKE_MISSING_TEXT: texts[texts.length - 1] });
-    expect(run.status).toBe(1);
-    expect(frames.map((steps) => steps[steps.length - 1].file)).not.toContain(`${slug}.png`);
-  });
+  it.each(Object.entries(MAIN_TEXTS).flatMap(([slug, texts]) => texts.map((text) => [slug, text])))(
+    'takes no picture of %s without "%s"', (slug, text) => {
+      expectNoPicture(capture({ FAKE_MISSING_ON: slug, FAKE_MISSING_TEXT: text }), slug, `Timeout waiting for ${text}`);
+    });
 });
