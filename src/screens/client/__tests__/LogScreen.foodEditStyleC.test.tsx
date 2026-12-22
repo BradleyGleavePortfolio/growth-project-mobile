@@ -8,8 +8,12 @@ import { Dimensions, StyleSheet, Text, type StyleProp, type TextStyle, type View
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosHeaders, type AxiosResponse } from 'axios';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { FoodLog } from '../../../types';
 import LogScreen from '../LogScreen';
+import { StatusBarBand, STATUS_BAR_BONE } from '../../../components/StatusBarBand';
 import { logApi } from '../../../services/api';
 import { featureFlags } from '../../../config/featureFlags';
 import { colors, gold, lightTokens as sc, radius } from '../../../theme/tokens';
@@ -215,6 +219,35 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     expect(all.some((s) => s.position === 'absolute' && s.top === -1000 && Number(s.height) >= 1012 && s.left === -24)).toBe(true);
     // With the switch off the page keeps its top inset while it scrolls: that strip is pinned, and forest.
     expect(all.some((s) => s.position === 'absolute' && s.top === 0 && Number(s.height) >= 12)).toBe(!on);
+  });
+
+  it.each([['off', false], ['on', true]])('has light status bar icons on forest while this log is shown, and gives the bar back after: Food day %s', async (_, on) => {
+    flags.foodPlanChecklist = on;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const nav = createNavigationContainerRef<{ Food: undefined; You: undefined }>();
+    const Tab = createBottomTabNavigator<{ Food: undefined; You: undefined }>();
+    const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <QueryClientProvider client={client}>
+          <NavigationContainer ref={nav}>
+            <Tab.Navigator screenOptions={{ headerShown: false }}>
+              <Tab.Screen name="Food">{() => <LogScreen />}</Tab.Screen>
+              <Tab.Screen name="You">{() => <Text>You</Text>}</Tab.Screen>
+            </Tab.Navigator>
+          </NavigationContainer>
+          <StatusBarBand />
+        </QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+    await screen.findByTestId('food-log-masthead');
+    const band = () => screen.getByTestId('status-bar-band');
+    // The band draws the light icons inside itself, and only while a page has asked for its colour.
+    await waitFor(() => expect(flat(band())).toMatchObject({ height: 47, backgroundColor: sc.surface.forestBand }));
+    await act(async () => { nav.navigate('You'); });
+    await waitFor(() => expect(flat(band()).backgroundColor).toBe(STATUS_BAR_BONE));
+    await act(async () => { nav.navigate('Food'); });
+    await waitFor(() => expect(flat(band()).backgroundColor).toBe(sc.surface.forestBand));
   });
 
   it('says an empty day on the page', async () => {
