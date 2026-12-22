@@ -16,6 +16,10 @@
  * On save we PUT the populated fields (snake_case to match
  * the backend), update the local user_data cache, and pop back to the
  * previous screen.
+ *
+ * PROFILE-SAVE-M: a save can be answered up to 30 s later. By then this phone
+ * may hold another account, or none: such an answer writes nothing, says
+ * nothing, counts nothing and moves no page (the AGE-RECORD-M check).
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -50,7 +54,7 @@ import {
   ProfileField,
 } from '../../lib/profileCompletion';
 import { calcBMR, calcTDEE, calcMacros, calculateAge } from '../../utils/nutrition';
-import { patchUserCache } from '../../lib/userCache';
+import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 
 type Nav = NativeStackNavigationProp<MoreStackParamList, 'EditProfile'>;
 
@@ -369,8 +373,14 @@ export default function EditProfileScreen() {
     }
 
     setSaving(true);
+    const who = readUserCacheSync() ?? (await readUserCache());
+    const held = () => {
+      const now = readUserCacheSync();
+      return who !== null && now !== null && now.id === who.id;
+    };
     try {
       await profileApi.update(payload);
+      if (!held()) return;
       // Saved allergies decide which shared recipes are hidden: read the recipe lists again.
       if (Array.isArray(payload.diet_restrictions)) refreshRecipeReads(queryClient);
 
@@ -382,6 +392,7 @@ export default function EditProfileScreen() {
         } catch {
           // Best-effort.
         }
+        if (!held()) return;
       }
 
       // Refresh local user_data so Home + Profile reflect the change without
@@ -391,6 +402,7 @@ export default function EditProfileScreen() {
       } catch (err) {
         console.warn('EditProfile: failed to refresh local user_data', err);
       }
+      if (!held()) return;
 
       track('profile_edit_saved', {
         fields: Object.keys(payload),
@@ -401,6 +413,7 @@ export default function EditProfileScreen() {
       HapticService.success();
       navigation.goBack();
     } catch (err) {
+      if (!held()) return;
       // Phase 11 / Track 3: error haptic on failed profile save
       HapticService.error();
       Alert.alert(

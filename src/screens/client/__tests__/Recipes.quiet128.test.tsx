@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { setUserCache } from '../../../lib/userCache';
 import RecipesScreen from '../RecipesScreen';
 import RecipeDetailScreen from '../RecipeDetailScreen';
 import { lightTokens } from '../../../theme/tokens';
@@ -83,6 +84,7 @@ it('retains recoverable detail errors and bookmark failure feedback', async () =
 });
 it.each(['save', 'later'])('retains allergy prompt %s and dismiss callbacks', async (action) => {
   mockData = []; mockRestrictions = undefined;
+  await setUserCache({ id: 'client', email: 'client@example.test' }); // the account the hook above names is signed in
   const getItem = jest.spyOn(AsyncStorage, 'getItem').mockImplementation(async (key) => key === 'lean_onboarding_done' ? 'true' : null);
   const setItem = jest.spyOn(AsyncStorage, 'setItem');
   const ui = await render(<RecipesScreen />);
