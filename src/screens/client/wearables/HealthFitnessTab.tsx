@@ -33,6 +33,7 @@ import WorkoutsCard from './cards/WorkoutsCard';
 import BodyCard from './cards/BodyCard';
 import WeekStepBars, { type StepDay } from './cards/WeekStepBars';
 import HealthFitnessEmptyState from './empty/HealthFitnessEmptyState';
+import { firstNameOrNull } from '../../../utils/userName';
 
 const TODAY = [
   { metric: 'STEPS', label: 'Steps', unit: 'steps' },
@@ -122,7 +123,7 @@ export default function HealthFitnessTab({ renderNotice, aiPanelSlot }: Props) {
     queryFn: async () => (await api.get<{ name?: string }>('/v1/clients/me/coach')).data?.name ?? null,
   });
   const coachName = coachId && typeof coach.data === 'string' ? coach.data.trim() : '';
-  const coachFirst = coachName && coachName !== 'Your coach' ? coachName.split(/\s+/)[0] : '';
+  const coachFirst = coachName && coachName !== 'Your coach' ? firstNameOrNull(coachName) : null;
 
   const now = new Date();
   const week = localDayTotals(find(data, 'STEPS'), now, 7);

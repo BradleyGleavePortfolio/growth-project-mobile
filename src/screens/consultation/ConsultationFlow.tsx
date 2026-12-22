@@ -123,6 +123,7 @@ import {
   PlanRevealScreen,
   SummaryScreen,
 } from './RevealScreens';
+import { nameOrNull } from '../../utils/userName';
 
 export type ConsultationApi = Pick<typeof consultationApi, 'save' | 'getState' | 'complete'> & {
   /** Box 2 on P0 shows the ledger's state: GET /me/ai-consent (R2a). */
@@ -348,7 +349,7 @@ export default function ConsultationFlow({
   // coach-sharing notice carries (prototype 03 "Before Bradley builds ...").
   const ctx: CopyContext = {
     firstName,
-    coachName: coachless ? null : result?.coach?.display_name ?? coachName ?? coachSharing?.coachName ?? null,
+    coachName: coachless ? null : nameOrNull(result?.coach?.display_name) ?? nameOrNull(coachName) ?? coachSharing?.coachName ?? null,
     coachless,
     now,
   };

@@ -45,6 +45,10 @@ export function firstNameOrNull(name: Text, email?: Text): string | null {
   return nameOrNull(name, email)?.split(' ')[0] ?? null;
 }
 
+/** A coach with no name, inside a sentence; `atStart` is the same words where the sentence begins. */
+export const YOUR_COACH = 'your coach';
+export const atStart = (who: string): string => (who === YOUR_COACH ? 'Your coach' : who);
+
 /** A person's first name: `firstName` when the phone holds a real one, else the first word of `name`. */
 export function firstNameFor(person: NamedPerson | null | undefined): string | null {
   if (!person) return null;

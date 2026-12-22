@@ -959,3 +959,63 @@ describe('REDO-HABITS-CAL-COMM-133 session detail look', () => {
     expect(forestButtons(r)).toHaveLength(0);
   });
 });
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+describe.each(['coach.sam@example.org', ''])('CLIENT-NAME-2-M: a coach with no real name (%s) is "your coach"', (name) => {
+  const NAMELESS = { ...COACH, name };
+  beforeEach(() => api.listMyCoaches.mockResolvedValue([{ ...NAMELESS, welcome: WELCOME }]));
+
+  it('Calendar home: the time zone note, the types, the welcome card and the sessions', async () => {
+    api.listSessionTypes.mockResolvedValue([type({ auto_approve: false })]);
+    api.listMySessions.mockImplementation(async (_l, opts) => (opts?.scope === 'past' ? [] : [sess({ coach_name: name })]));
+    const r = await renderQ(<CalendarHomeScreen {...homeProps()} />);
+    expect(await r.findByText('Your coach works in America/New York. Times below are in your time.')).toBeTruthy();
+    expect(await r.findByText('20 minutes. Your coach confirms each request.')).toBeTruthy();
+    expect(r.getByTestId('calendar-type-st-1').props.accessibilityLabel).toBe('Quick Q/A Call, 20 minutes. Your coach confirms each request.');
+    expect(r.getByText('Book your welcome call with your coach')).toBeTruthy();
+    expect(await r.findByText('With your coach. 20 minutes.')).toBeTruthy();
+    expect(r.getByTestId('calendar-session-sess-1').props.accessibilityLabel).toContain('With your coach. ');
+    expect(r.getAllByText('Your coach')).toHaveLength(1); // the section title alone: no second line for a name
+    expect(r.queryByText(/@|with \.|^ /)).toBeNull();
+  });
+
+  it('Calendar home with no types yet: the note starts with "Your coach"', async () => {
+    api.listSessionTypes.mockResolvedValue([]);
+    const r = await renderQ(<CalendarHomeScreen {...homeProps()} />);
+    expect(await r.findByText('Your coach has not opened any appointment types yet. You can ask in your conversation.')).toBeTruthy();
+  });
+
+  it('Book: the title, the note, the message after booking and the phone calendar copy', async () => {
+    api.listSessionTypes.mockResolvedValue([type({ id: 'st-w', is_welcome: true, auto_approve: false })]);
+    api.requestSession.mockResolvedValue(sess());
+    const r = await renderQ(<CalendarBookScreen {...bookProps({ coachId: 'coach-1', welcome: true })} />);
+    expect(await r.findByText('Book your welcome call with your coach')).toBeTruthy();
+    expect(r.getByText('20 minutes. Your coach confirms each request. Times are in your time zone.')).toBeTruthy();
+    await fireEvent.press(await r.findByTestId(`calendar-slot-${SLOT_A.start_at}`));
+    await fireEvent.press(r.getByTestId('calendar-submit'));
+    expect(await r.findByText('Booked. Your coach will see it in the booking inbox.')).toBeTruthy();
+    await fireEvent.press(r.getByTestId('calendar-add-phone'));
+    await waitFor(() => expect(addSessionToPhoneCalendar).toHaveBeenCalledWith(expect.anything(), 'your coach'));
+  });
+
+  it('Book with no welcome type: the note starts with "Your coach"', async () => {
+    const r = await renderQ(<CalendarBookScreen {...bookProps({ coachId: 'coach-1', welcome: true })} />);
+    expect(await r.findByText(/^Your coach has not opened welcome calls yet\./)).toBeTruthy();
+  });
+
+  it('a session: the title line, the recap and the cancel question', async () => {
+    api.getSession.mockResolvedValue(sess({ cancellable: true, coach_name: name, client_recap_md: 'Good call.' }));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const r = await renderQ(<CalendarSessionScreen {...sessionProps()} />);
+    await fireEvent.press(await r.findByTestId('calendar-cancel'));
+    expect(alert).toHaveBeenCalledWith('Cancel this session?', 'Your coach will be told.', expect.anything());
+    expect(r.getByText('With your coach')).toBeTruthy();
+    expect(r.getByText('Recap from your coach')).toBeTruthy();
+    alert.mockRestore();
+  });
+});
+
+it('CLIENT-NAME-2-M: after a move with no coach name the sentence starts with a capital; a real name is unchanged', () => {
+  expect(bookedMessage(sess(), 'your coach', true)).toMatch(/^Moved\. Your coach has the new time\./);
+  expect(bookedMessage(sess(), 'Bradley', true)).toMatch(/^Moved\. Bradley has the new time\./);
+});

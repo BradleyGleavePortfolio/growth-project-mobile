@@ -10,7 +10,7 @@ let mockFlags = { shareSheetV2: true, shareSendV1: true };
 jest.mock('../../../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 let mockUser: { id?: string; coach_id?: string } | null = null;
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
-const mockGet = jest.fn(async () => ({ data: { name: 'Sam Rivers' } }));
+const mockGet = jest.fn(async (): Promise<{ data: { name: string | null } }> => ({ data: { name: 'Sam Rivers' } }));
 const mockPost = jest.fn(async (..._a: unknown[]): Promise<unknown> => ({ data: {} }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: () => mockGet(), post: (...a: unknown[]) => mockPost(...a) } }));
 jest.mock('../../../lib/userCache', () => ({ ...jest.requireActual('../../../lib/userCache'), readUserCacheSync: () => ({ id: 'client-1' }) }));
@@ -158,6 +158,25 @@ it('board 4: the Session summary has a Share link under each record line only wi
   mockFlags = { shareSheetV2: false, shareSendV1: false };
   const off = await wrap(<WorkoutFinishSummary summary={summary as never} {...props} />);
   expect(off.queryByRole('button', { name: 'Share Back squat at 225 lb' })).toBeNull();
+});
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it.each(['coach.sam@example.org', '', null])('a coach with no real name (%s): the card can still be sent, to "your coach"', async (name) => {
+  mockGet.mockResolvedValueOnce({ data: { name } });
+  const s = await show();
+  await fireEvent.press(await s.findByRole('button', { name: 'Send to your coach' }));
+  await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/messages', expect.objectContaining({ client_message_id: expect.any(String) }), expect.anything()));
+});
+
+it('a coach with no real name: the line under the buttons starts with "Your coach"; a name that did not load still offers no Send', async () => {
+  mockGet.mockResolvedValueOnce({ data: { name: 'coach.sam@example.org' } });
+  const s = await show();
+  expect(await s.findByText('Your coach sees this card in your messages.')).toBeTruthy();
+  await s.unmount();
+  mockGet.mockRejectedValueOnce(new Error('offline'));
+  const failed = await show();
+  await act(async () => undefined);
+  expect(failed.queryByRole('button', { name: /^Send to/ })).toBeNull();
 });
 
 // Last: a refusal hides Send for the rest of the app session.

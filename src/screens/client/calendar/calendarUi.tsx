@@ -10,6 +10,7 @@ import HapticPressable from '../../../components/HapticPressable';
 import { formatDayLabel, formatRange } from '../../../calendar/calendarTime';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, spacing, typography } from '../../../theme/tokens';
+import { nameOrNull, YOUR_COACH } from '../../../utils/userName';
 
 export function useOpenMessages(): () => void {
   const nav = useNavigation<NavigationProp<ParamListBase>>();
@@ -27,6 +28,9 @@ export function SessionTime({ session }: { session: CoachingSession }) {
     </View>
   );
 }
+
+/** The coach in a Calendar sentence: the coach list's name, else the session's, else "your coach" (atStart where one begins). */
+export const coachWords = (...names: Array<string | null | undefined>): string => names.map((n) => nameOrNull(n)).find(Boolean) ?? YOUR_COACH;
 
 export function sessionLength(s: CoachingSession): string {
   return `${Math.round((Date.parse(s.end_at) - Date.parse(s.start_at)) / 60_000)} minutes.`;

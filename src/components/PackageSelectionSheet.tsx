@@ -65,16 +65,17 @@ import {
   purchasableFromCoachPackage,
   type PurchasablePackage,
 } from '../lib/planTerms';
+import { nameOrNull } from '../utils/userName';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 /** FR-1TO1R2: the coach's name for the 1:1 line, as ClientPackagesScreen reads it; null when the read
- *  fails or the name is blank. 1TO1-FU-M (#186-P4 op 1): the line then reads "1:1 coaching with your
+ *  fails, or the name is blank or an email address. 1TO1-FU-M (#186-P4 op 1): the line then reads "1:1 coaching with your
  *  coach", with no error, and the plans can still be chosen. */
 async function readCoachName(): Promise<string | null> {
   try {
     const name = (await api.get<{ name?: unknown }>('/v1/clients/me/coach'))?.data?.name;
-    return typeof name === 'string' && name.trim() ? name.trim() : null;
+    return typeof name === 'string' ? nameOrNull(name) : null;
   } catch {
     return null;
   }

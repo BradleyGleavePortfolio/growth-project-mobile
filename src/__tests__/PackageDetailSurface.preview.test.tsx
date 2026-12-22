@@ -84,6 +84,14 @@ describe('PackageDetailSurface — shared presentation (no forked visuals)', () 
     expect(StyleSheet.flatten(r.getByLabelText('Continue to payment').props.style).minHeight).toBe(44);
   });
 
+  // CLIENT-NAME-2-M: an address saved as the coach's name is no name.
+  it('a coach saved as an address: no mark, no "From" line, and "1:1 coaching with your coach"', async () => {
+    const r = await render(<PackageDetailSurface package={{ ...VM, coach: { displayName: 'coach.sam@example.org', bio: null } }} mode="buyer" onPay={jest.fn()} />);
+    expect(r.getByTestId('package-detail-one-to-one')).toHaveTextContent('1:1 coaching with your coach');
+    expect(r.queryByText(/@|^From /)).toBeNull();
+    expect(r.queryByText('c', { includeHiddenElements: true })).toBeNull();
+  });
+
   it('renders title, price, features, and coach name in BUYER mode', async () => {
     const { getByText, getAllByText } = await render(
       <PackageDetailSurface package={VM} mode="buyer" onPay={jest.fn()} />,

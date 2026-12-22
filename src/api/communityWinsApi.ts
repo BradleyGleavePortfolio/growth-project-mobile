@@ -21,6 +21,7 @@ import api from '../services/api';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { call } from './apiCall';
 import { crisisLineOwner, showCrisisLineFor } from '../lib/communityCrisisLine';
+import { nameOrNull } from '../utils/userName';
 
 const RawWinSchema = z
   .object({
@@ -64,11 +65,12 @@ function validIso(v: string | null | undefined): string | null {
 /** Normalise one feed row (current or legacy shape). */
 export function normalizeWin(raw: RawWin, viewerId?: string | null): CommunityWin {
   const userId = raw.user_id ?? null;
+  const saved = raw.display_name ?? raw.displayName ?? '';
   const isMine = raw.is_mine ?? (!!viewerId && !!userId && userId === viewerId);
   return {
     id: raw.id,
     userId,
-    displayName: (raw.display_name ?? raw.displayName ?? '').trim() || 'Teammate',
+    displayName: nameOrNull(saved) ? saved.trim() : 'Teammate',
     title: (raw.title ?? raw.action ?? '').trim(),
     description: (raw.description ?? '').trim(),
     createdAt: validIso(raw.created_at ?? raw.createdAt),

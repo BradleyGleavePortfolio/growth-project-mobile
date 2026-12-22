@@ -10,9 +10,10 @@ import { authEvents } from '../utils/authEvents';
 import { logger } from '../utils/logger';
 import { purchasableFromCoachPackage, type PurchasablePackage } from './planTerms';
 import { patchUserCache, readUserCacheSync } from './userCache';
+import { nameOrNull } from '../utils/userName';
 
 export type PopupStep = 0 | 1 | 7;
-/** `fullName` only on the house coach (backend #1142 CONTRACT); the client's own coach is named by first name only. */
+/** `firstName` is '' for a coach with no saved name (an address is none). `fullName` only on the house coach (backend #1142 CONTRACT); the client's own coach is named by first name only. */
 export type RenewalCoach = { id: string; firstName: string; fullName?: string };
 export type Renewal =
   | { state: 'none' | 'revoked' }
@@ -20,11 +21,12 @@ export type Renewal =
 
 const coachOf = (c: unknown): RenewalCoach | null => {
   const o = c as { id?: unknown; first_name?: unknown } | null;
-  return o && typeof o.id === 'string' && typeof o.first_name === 'string' && o.first_name ? { id: o.id, firstName: o.first_name } : null;
+  return o && typeof o.id === 'string' ? { id: o.id, firstName: typeof o.first_name === 'string' ? nameOrNull(o.first_name) ?? '' : '' } : null;
 };
 const houseOf = (c: unknown): RenewalCoach | null => {
   const [o, full] = [coachOf(c), (c as { full_name?: unknown } | null)?.full_name];
-  return o && typeof full === 'string' && full.trim() ? { ...o, fullName: full.trim() } : o;
+  if (!o?.firstName) return null; // the house coach is offered by name only
+  return typeof full === 'string' && nameOrNull(full) ? { ...o, fullName: full.trim() } : o;
 };
 /** The house pages name him in full, "Bradley Gleave" (owner W-168-HC); a server without full_name falls back to the first name. */
 export const houseCoachName = (c: RenewalCoach): string => c.fullName ?? c.firstName;

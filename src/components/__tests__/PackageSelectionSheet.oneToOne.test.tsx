@@ -68,6 +68,16 @@ it.each(['ios', 'android'])('%s: only the coach name read fails: no error, the y
   expect(r.queryByTestId('package-sheet-error')).toBeNull();
 });
 
+// CLIENT-NAME-2-M: an address saved as the coach's name is no name: the your-coach line, as with none.
+it('a coach saved as an address: the your-coach line, and the plan can be chosen', async () => {
+  mockCoach = async () => ({ data: { id: 'coach-1', name: 'coach.sam@example.org' } });
+  const r = await mount();
+  expect(await r.findByTestId('package-sheet-one-to-one')).toHaveTextContent('1:1 coaching with your coach');
+  expect(r.queryByText(/@/)).toBeNull();
+  await fireEvent.press(r.getByTestId('package-card-p-1'));
+  expect(r.getByTestId('select-plan-btn').props.accessibilityState.disabled).toBe(false);
+});
+
 it('Android: the same label and the same coach read as iOS (FR-1TO1R2)', async () => {
   setOS('android');
   const r = await mount();
