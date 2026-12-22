@@ -22,6 +22,7 @@ import React, { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { featureFlags } from '../../config/featureFlags';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { firstNameFor } from '../../utils/userName';
 import { useCurrentMacrosForSelf } from '../../hooks/useMacros';
 import api from '../../services/api';
 import {
@@ -52,7 +53,7 @@ function TutorialEffects(): null {
   const hasPayload = useTutorialStore((s) => !!s.payload);
   const macrosQuery = useCurrentMacrosForSelf();
 
-  const firstName = user?.firstName ?? user?.name?.split(' ')[0] ?? null;
+  const firstName = firstNameFor(user);
   const coachLinked = !!user?.coach_id;
   useEffect(() => {
     if (user?.id) void hydrateTutorial(user.id, firstName, coachLinked);

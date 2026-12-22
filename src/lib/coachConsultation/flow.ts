@@ -15,6 +15,7 @@ import type {
   Specialty,
 } from './types';
 import { IMPORT_FROM_OTHER_APPS_READY } from '../../config/importAvailability';
+import { firstNameFor, type NamedPerson } from '../../utils/userName';
 
 export const STEP_ORDER: readonly CoachStepId[] = ['K0', 'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'KC', 'K8'];
 
@@ -119,11 +120,9 @@ export function eyebrowFor(p: CoachProgress | null): string {
   return p ? `Your practice · ${p.chapter} of ${p.total}` : 'Your practice';
 }
 
-/** First name for K0's greeting: the cached first name, else the first word of the name. */
-export function firstNameOf(user: { firstName?: string; name?: string } | null | undefined): string {
-  const first = user?.firstName?.trim();
-  if (first) return first;
-  return user?.name?.trim().split(/\s+/)[0] ?? '';
+/** First name for K0's greeting: the cached first name, else the first word of the name; never an address. */
+export function firstNameOf(user: NamedPerson | null | undefined): string {
+  return firstNameFor(user) ?? '';
 }
 
 /** K1 can continue: a name 1-80 and the optional fields inside their limits. */

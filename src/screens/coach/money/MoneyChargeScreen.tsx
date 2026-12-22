@@ -4,7 +4,7 @@
  * (GET /v1/coach/money/charges/:id; another coach's id is a 404 with
  * MONEY_CHARGE_NOT_FOUND and gets specific copy).
  */
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -68,7 +68,22 @@ export function chargeHeadline(c: MoneyCharge): string {
     : `${price} ${cadence.toLowerCase()}`;
 }
 
-export default function MoneyChargeScreen({ navigation, route }: Props) {
+/**
+ * m#1088 LO B1: every tap that opens this page (an alert, a banner, a
+ * Notification center row or a charge row) brings a new params object, also
+ * when getId moves this charge's page up from lower in the stack. Each one
+ * gets a fresh page that reads the charge again and draws nothing from an
+ * earlier read; Back keeps the params, so the page is kept.
+ */
+export default function MoneyChargeScreen(props: Props) {
+  const [tap, setTap] = useState({ params: props.route.params, n: 0 });
+  if (tap.params !== props.route.params) {
+    setTap({ params: props.route.params, n: tap.n + 1 });
+  }
+  return <ChargePage key={tap.n} {...props} />;
+}
+
+function ChargePage({ navigation, route }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const id = route.params.chargeId;
@@ -77,7 +92,8 @@ export default function MoneyChargeScreen({ navigation, route }: Props) {
     "load this charge",
     [id],
   );
-  const d = detail.data;
+  // m#1088 LS N2: draw only the charge this page's route names.
+  const d = detail.data?.charge.id === id ? detail.data : null;
 
   if (!d) {
     return (

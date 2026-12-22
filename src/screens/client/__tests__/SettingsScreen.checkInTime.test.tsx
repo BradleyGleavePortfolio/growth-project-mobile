@@ -87,11 +87,9 @@ describe('Settings uses this account’s retained Day-1 check-in choice', () => 
     await fireEvent.changeText(view.getByLabelText('Confirm new password'), 'Test-passw0rd');
     await fireEvent.press(view.getByLabelText('Update password'));
     expect(updateSupabasePassword).toHaveBeenCalledWith('Test-passw0rd');
-    await fireEvent.press(view.getByText('Redo profile setup'));
-    expect(alert).toHaveBeenLastCalledWith('Redo profile setup', expect.any(String), expect.any(Array));
-    const resetButtons = alert.mock.calls[alert.mock.calls.length - 1][2]!;
-    await resetButtons.find((button) => button.text === 'Redo setup')!.onPress!();
-    expect(profileApi.update).toHaveBeenLastCalledWith({ onboardingCompleted: false });
+    // PROFILE-CACHE-M: client Settings has no "Redo profile setup" row, and nothing here marks setup undone.
+    expect(view.queryByText('Redo profile setup')).toBeNull();
+    expect(profileApi.update).not.toHaveBeenCalledWith({ onboardingCompleted: false });
     await fireEvent.press(view.getByText('Sign out'));
     await waitFor(() => expect(alert).toHaveBeenLastCalledWith('Sign out', 'Are you sure you want to sign out?', expect.any(Array)));
     const buttons = alert.mock.calls[alert.mock.calls.length - 1][2]!;

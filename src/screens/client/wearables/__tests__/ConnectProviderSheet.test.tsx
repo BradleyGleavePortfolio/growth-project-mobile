@@ -171,6 +171,7 @@ describe('ConnectProviderSheet — cloud OAuth provider', () => {
     expect(mockOpenAuthSessionAsync).toHaveBeenCalledWith(
       'https://provider.example/oauth',
       'tgp://wearables/connected',
+      { preferEphemeralSession: true },
     );
     expect(onConnected).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
