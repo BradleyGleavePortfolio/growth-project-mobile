@@ -92,20 +92,20 @@ function makeServer(knowsOffersBox = true) {
   return { kept, save, api: makeApi({ save: save as jest.Mock, getState: getState as jest.Mock }), P0: () => kept.answers.P0 as ConsentAnswer };
 }
 
-const openFlow = (api: ConsultationApi, coachless = false) =>
-  render(
-    <ConsultationFlow
-      userId="u1"
-      firstName="Maya"
-      coachName={coachless ? null : 'Bradley'}
-      coachless={coachless}
-      api={api}
-      onFinished={jest.fn()}
-      now={() => NOW}
-      autoAdvanceMs={0}
-      prepMinMs={0}
-    />,
-  );
+const flowOf = (api: ConsultationApi, coachless = false, userId = 'u1') => (
+  <ConsultationFlow
+    userId={userId}
+    firstName="Maya"
+    coachName={coachless ? null : 'Bradley'}
+    coachless={coachless}
+    api={api}
+    onFinished={jest.fn()}
+    now={() => NOW}
+    autoAdvanceMs={0}
+    prepMinMs={0}
+  />
+);
+const openFlow = (api: ConsultationApi, coachless = false) => render(flowOf(api, coachless));
 type Shown = Awaited<ReturnType<typeof openFlow>>;
 
 const settle = () => act(async () => { await new Promise((res) => setTimeout(res, 0)); });
@@ -232,6 +232,11 @@ describe('what each box does', () => {
     expect(size(BOX_2)).toBeGreaterThanOrEqual(14);
     expect(words(BOX_2).props.numberOfLines).toBeUndefined();
     expect(row(box2(r)).minHeight).toBeGreaterThanOrEqual(44);
+    // The square is smaller too, and the words of both boxes start at the same place.
+    const square = (b: ReturnType<typeof box1>) => StyleSheet.flatten((b.children[0] as typeof b).props.style) as Record<string, number>;
+    const room = (b: ReturnType<typeof box1>) => square(b).width + 2 * (square(b).marginHorizontal ?? 0);
+    expect(square(box2(r)).width).toBeLessThan(square(box1(r)).width);
+    expect(room(box2(r))).toBe(room(box1(r)));
     for (const k of ['borderRadius', 'borderWidth', 'borderColor', 'backgroundColor']) expect(row(box2(r))[k]).toBe(row(box1(r))[k]);
     await fireEvent.press(box1(r));
     await fireEvent.press(box2(r));
@@ -377,6 +382,31 @@ describe('a server without the new versions', () => {
     expect(server.P0()).not.toHaveProperty('plan_renewal_offers');
     await finishChapterOne(r);
     expect(server.kept.answers).toMatchObject({ G1: 'fat_loss', G2: ['energy'] });
+  });
+
+  it('the one-box page refused as well is as today: the client goes on and is not asked a third time', async () => {
+    const server = makeServer(false);
+    const r = await toAgreement(server.api);
+    await fireEvent.press(box1(r));
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    await waitFor(() => expect(r.getAllByRole('checkbox')).toHaveLength(1));
+    server.save.mockRejectedValue(refusal(400, 'invalid_answers'));
+    await fireEvent.press(box1(r));
+    await goOn(r);
+    expect(r.getByTestId('consult-screen-G1')).toBeTruthy();
+    expect(server.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('the next person on this phone starts with the two boxes', async () => {
+    const r = await toAgreement(makeServer(false).api);
+    await fireEvent.press(box1(r));
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    await waitFor(() => expect(r.getAllByRole('checkbox')).toHaveLength(1));
+    await r.rerender(flowOf(makeServer().api, false, 'u2'));
+    await waitFor(() => r.getByTestId('consult-screen-W1'));
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    await waitFor(() => r.getByTestId('consult-screen-P0'));
+    expect(ticks(r)).toEqual([false, false]);
   });
 
   it('a refused chapter save on a new server is not that: the page keeps its two boxes and its answer', async () => {
