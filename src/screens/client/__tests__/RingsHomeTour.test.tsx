@@ -7,6 +7,7 @@
  * away the way out of a beat, or a new beat with no way out, turns the walk red.
  */
 import React from 'react';
+import { Dimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { getTodayString } from '../../../utils/date';
@@ -87,7 +88,7 @@ import HomeScreen from '../HomeScreen';
 import TutorialHost from '../../../components/tutorial/TutorialHost';
 import { currentGate, currentStep } from '../../../tutorial/tutorialMachine';
 import { TUTORIAL_STEPS } from '../../../tutorial/tutorialSteps';
-import { __resetTutorialStoreForTests, setTutorialRoute, startClientTutorial, useTutorialStore } from '../../../tutorial/tutorialStore';
+import { __resetTutorialStoreForTests, registerTutorialTarget, setTutorialRoute, startClientTutorial, useTutorialStore } from '../../../tutorial/tutorialStore';
 import { loadTutorial, saveTutorial } from '../../../tutorial/tutorialStorage';
 import { emitTutorialSignal } from '../../../tutorial/tutorialEvents';
 import { queryClient } from '../../../services/queryClient';
@@ -227,6 +228,24 @@ describe('the tour on the new Home', () => {
     expect(screen.getByTestId('home-dial-food-spot')).toBeTruthy();
     await leaveGate();
     expect(screen.queryByTestId('home-dial-food-spot')).toBeNull();
+  });
+
+  it('large text on a small phone: the short line is used where the whole one would cover the dial', async () => {
+    await open();
+    await start();
+    await walk('macros');
+    const { height } = Dimensions.get('window');
+    const dial = { x: 24, y: 158, width: 90, height: 170 };
+    await act(async () => registerTutorialTarget('macro-card', dial));
+    const room = height - 34 - 64 - 12 - (dial.y + dial.height + 8); // the phone's own bottom, the tab bar, the gap, the spot's edge
+    const cardIs = (h: number) => fireEvent(screen.getByTestId('tutorial-card'), 'layout', { nativeEvent: { layout: { height: h } } });
+    await cardIs(room);
+    expect(line()).toMatch(/^Here are your daily numbers: 1,789 calories/); // it fits under the dial
+    await cardIs(room + 1);
+    expect(line()).toBe('Your daily numbers live on Home.');
+    await cardIs(200); // the shorter card fits, and the line does not flip back
+    expect(line()).toBe('Your daily numbers live on Home.');
+    expect(screen.getByLabelText('Continue')).toBeTruthy();
   });
 
   it('a tap on the Food dial ends step 5 as well, and still opens Food', async () => {

@@ -115,6 +115,8 @@ export interface SignalGate extends GateBase {
   signal: TutorialSignal;
   /** A button that ends the gate as well, offered on the new Home only (TOUR-STEP5-M: never a gate with no way out). */
   cta?: string;
+  /** Used in place of `line` where the whole line's card would cover the spot it points at (small phone, large text). */
+  shortLine?: (c: CopyContext) => string | undefined;
 }
 
 export type TutorialGate = AckGate | RouteGate | SignalGate;
@@ -292,7 +294,14 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
         target: 'tab:Home',
         line: () => `${NUMBERS_ON_HOME} Tap Home.`,
       },
-      { kind: 'signal', signal: 'macro_card_opened', target: 'macro-card', cta: 'Continue', line: macroLine },
+      {
+        kind: 'signal',
+        signal: 'macro_card_opened',
+        target: 'macro-card',
+        cta: 'Continue',
+        line: macroLine,
+        shortLine: (c) => (c.homeRings ? NUMBERS_ON_HOME : undefined),
+      },
     ],
     doneLine: () => 'You know your numbers now.',
     pendingLine: (c) =>
