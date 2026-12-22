@@ -5,9 +5,8 @@
  * Roman-voiced surface to render Roman's actual face, not a monogram. These are
  * the launch face assets, bundled at `assets/roman/{neutral,smile}.png` (with
  * @2x/@3x densities resolved by the Metro asset pipeline) so the face renders
- * offline, on first paint, with no network/CDN dependency. The monogram in
- * `RomanAvatar` is now ONLY an image-load-failure fallback (`onError`), never
- * the default render.
+ * offline, on first paint, with no network/CDN dependency. No letter stands in
+ * for Roman anywhere (owner #ALM-E119, 12-20).
  *
  * `neutral` — generic empty states (home/inbox/cohorts/cohort-members blank).
  * `smile`   — celebratory empty states only (moderation queue cleared).
@@ -25,18 +24,12 @@
  *
  * B27 (owner 10-08, S8): the face crops are re-derived from portrait.jpg (the
  * 330 px square at x 80, y 10, circle-masked) so Roman's crown is never cut.
- *
- * `monogram` is not a face asset; it is the in-row/`onError` text fallback, so
- * it maps to `null` here.
  */
 import type { ImageSourcePropType } from 'react-native';
 import type { RomanCrop } from './RomanAvatar';
 
-/**
- * Resolve the bundled face image for a crop. Returns `null` for `monogram`
- * (the text fallback) so the caller renders the monogram tile instead.
- */
-export function romanFaceAsset(crop: RomanCrop): ImageSourcePropType | null {
+/** The bundled face for a crop; anything but `smile` is the neutral face. */
+export function romanFaceAsset(crop: RomanCrop): ImageSourcePropType {
   switch (crop) {
     case 'smile':
       // React Native's Metro bundler resolves bundled image assets ONLY through
@@ -45,11 +38,9 @@ export function romanFaceAsset(crop: RomanCrop): ImageSourcePropType | null {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       return require('../../../assets/roman/smile.png') as ImageSourcePropType;
     case 'neutral':
+    default:
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       return require('../../../assets/roman/neutral.png') as ImageSourcePropType;
-    case 'monogram':
-    default:
-      return null;
   }
 }
 

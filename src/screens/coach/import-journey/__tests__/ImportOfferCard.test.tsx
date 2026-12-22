@@ -67,7 +67,7 @@ it.each(['light', 'dark'])('keeps %s controls readable, focus-visible, static an
   expect(StyleSheet.flatten(view.getByText('Continue').props.style).color).toBe(c.textOnDisabled);
 });
 
-it('keeps one Roman announcement if the existing neutral portrait falls back to its monogram', async () => {
+it('keeps one Roman announcement if the existing neutral portrait fails to load (a plain round takes its place)', async () => {
   const view = await render(<ImportOfferCard variant="resume" romanEnabled onResume={jest.fn()} />);
   const image = view.container.queryAll(node => node.props.onError && node.props.source)[0];
   expect(StyleSheet.flatten(image.props.style)).toMatchObject({ width: 48, height: 48 });

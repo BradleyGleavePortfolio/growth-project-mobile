@@ -5,8 +5,7 @@
  * string. Here RomanAvatar (neutral) sits beside the launch line so the voice
  * is never disembodied. RomanAvatar is the
  * existing Community component (reused, not forked — brief lane rule); it paints
- * the bundled brand face offline on first frame and falls back to the accessible
- * monogram only on image-load failure.
+ * the bundled brand face offline on first frame.
  *
  * Emotional target (DESIGN_INTELLIGENCE §5.1 step 1): the user should leave this
  * screen feeling WELCOMED and in capable hands — not "informed".

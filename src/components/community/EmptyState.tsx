@@ -2,7 +2,7 @@
  * CommunityEmptyState — friendly empty state with Roman voice + a PRIMARY
  * ACTION (UX HARD gate: no spinner-only empty states, no "Coming soon").
  *
- * Every Community empty surface renders: a Roman monogram accent, a stem of
+ * Every Community empty surface renders: Roman's face, a stem of
  * Roman copy (Phase 1 in-app scope only), and exactly one primary call to
  * action ("Be the first to post" / "Join your first cohort" / "Send your coach
  * a message"). Touch target is >= 48dp (accessible).
@@ -58,7 +58,7 @@ export default function CommunityEmptyState({
 
   return (
     <View style={styles.container} testID={testID}>
-      <RomanAvatar crop="monogram" size={48} testID="community-empty-roman" />
+      <RomanAvatar crop="neutral" size={48} testID="community-empty-roman" />
       <Text style={[styles.title, { color: semanticColors.textPrimary }]}>
         {title}
       </Text>

@@ -21,12 +21,10 @@
  *     border — top or bottom depending on `placement` — so the pill reads as a
  *     quiet seam in the layout rather than a floating chip.
  *   - Text: near-black serif (Cormorant Garamond) at small size.
- *   - Roman's mark anchors the line via the existing `RomanAvatar` in its
- *     compact `monogram` crop (the deep-gold "R" tile). The brief names
- *     "MonogramBadge" loosely, but that component renders a CLIENT monogram with
- *     a per-name hue and explicitly reserves the Roman mark for Roman; this pill
- *     is Roman's voice, so `RomanAvatar crop="monogram"` is the doctrine-correct
- *     mark and keeps the avatar contract in one place.
+ *   - Roman's face anchors the line via the existing `RomanAvatar`. The brief
+ *     names "MonogramBadge" loosely, but that component renders a CLIENT monogram
+ *     with a per-name hue; this pill is Roman's voice, so it carries Roman's face
+ *     and keeps the avatar contract in one place.
  *
  * Feature flag: the rendering decision is made by the CALLER (the screen),
  * which checks `featureFlags.romanCompetencePill` before mounting the pill.
@@ -70,8 +68,7 @@ export interface CompetencePillProps {
   testID?: string;
 }
 
-// Compact Roman monogram size for the pill row (matches RomanAvatar's dense
-// default register).
+// Roman's face in the pill row: compact, for a dense line.
 const MARK_SIZE = 18;
 
 export default function CompetencePill({
@@ -101,7 +98,7 @@ export default function CompetencePill({
       style={[styles.row, { backgroundColor: semanticColors.bgSurface }, borderStyle]}
     >
       <View accessibilityElementsHidden importantForAccessibility="no">
-        <RomanAvatar crop="monogram" size={MARK_SIZE} />
+        <RomanAvatar crop="neutral" size={MARK_SIZE} />
       </View>
       <Text style={[styles.text, { color: semanticColors.textPrimary }]}>{label}</Text>
     </View>
