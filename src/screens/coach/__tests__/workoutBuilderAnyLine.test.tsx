@@ -718,6 +718,17 @@ describe('a workout left, opened again and left again while its save is on its w
     await pass(10 * MIN);
     expect([mockEnv.world.asked, mockEnv.world.gets, mockEnv.net.size]).toEqual([asked, gets, 0]);
   });
+  it.each([[850, 200, 50], [1_000, 0, 200], [1_000, 200, 400]])('an exercise taken out %d ms after it was added, as its save is on its way, opened again %d ms later for %d ms: it stays out', async (bin, gap, stay) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    let p = await open();
+    await p.write('x', 0); await pass(5_000);
+    mockEnv.world.delay = { patch: 900, get: 700 };
+    await p.add('squat'); await pass(bin);
+    await p.press('Remove exercise', 2); await p.back(); await pass(gap);
+    p = await open('w1', stay);
+    await p.back(); await pass(30_000);
+    expect(kinds()).toEqual(['bench', 'plank']);
+  });
   // The phone is slow to write down what waits, so the first read of the second visit is still being finished when the save has landed.
   const slowPhone = async () => {
     const p = await go(700, 900, 0, 100);
