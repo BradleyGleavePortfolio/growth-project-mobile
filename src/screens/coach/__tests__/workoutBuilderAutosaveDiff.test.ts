@@ -234,6 +234,7 @@ describe('layChanges (ROW-NOTE-M): what the coach changed, on top of the newest 
     ['the order changed there', { mine: START, theirs: 'T2=plank 3, T1=bench 3', shows: 'plank 3, bench 3' }],
     ['the order changed there, a field here', { mine: 'a=bench 3 Slow, b=plank 3', theirs: 'T2=plank 3, T1=bench 3', shows: 'plank 3, bench 3 Slow', sends: ['T1 bench 3 Slow'] }],
     ['the order changed here, and a row added there', { mine: 'b=plank 3, a=bench 3', theirs: 'T1=bench 3, T2=plank 3, T3=row 3', shows: 'plank 3, bench 3, row 3', sends: ['T2 plank 3', 'T1 bench 3', 'order T2 T1 T3'] }],
+    ['the order changed here, and a row gone there: it stays gone', { base: `${START}, c=row 3`, mine: 'c=row 3, a=bench 3, b=plank 3', theirs: 'T1=bench 3, T3=row 3', shows: 'row 3, bench 3', sends: ['T3 row 3', 'T1 bench 3', 'order T3 T1'] }],
     ['nothing loaded: every row of the server stays', { base: '', mine: '', theirs: 'T1=bench 3, T2=plank 3', shows: 'bench 3, plank 3' }],
     ['nothing loaded, and a row added on the empty page', { base: '', mine: 'c=squat 4', theirs: 'T1=bench 3, T2=plank 3', shows: 'bench 3, plank 3, squat 4', sends: ['add squat 4'] }],
     ['an emptied plan', { mine: '', removed: ['a', 'b'], theirs: 'T1=bench 3, T2=plank 3', shows: '', sends: ['remove T1', 'remove T2'] }],
@@ -295,6 +296,17 @@ describe('layChanges (ROW-NOTE-M): what the coach changed, on top of the newest 
     const laid = layChanges(short('T1=bench 3, T2=plank 3'), [kept]);
     expect(seen(laid.mine)).toBe('bench 5, plank 3, squat 4');
     expect(steps(diffWorkingCopy(laid.base, laid.mine))).toEqual(['meta {"name":"Legs"}', 'T1 bench 5', 'add squat 4']);
+  });
+});
+
+describe('a row that is missing (ROW-NOTE-M)', () => {
+  const removes = (mine: string, removed?: string[]) =>
+    steps(diffWorkingCopy(short('T1=bench 3, T2=plank 3'), short(mine, {}, removed))).filter((s) => s.startsWith('remove'));
+
+  it('is never removed on the server unless the coach took it out', () => {
+    expect(removes('')).toEqual([]);
+    expect(removes('', [])).toEqual([]);
+    expect(removes('T2=plank 3', ['T1'])).toEqual(['remove T1']);
   });
 });
 

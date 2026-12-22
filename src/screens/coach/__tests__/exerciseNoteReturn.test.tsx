@@ -15,7 +15,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appQueryClient } from '../../../services/queryClient';
-import { autosaveMirrorKey } from '../../../storage/autosaveMirror';
+import { autosaveMirrorKey, clearAutosaveMirrorIfKey, readAutosaveMirror, writeAutosaveMirror } from '../../../storage/autosaveMirror';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
 type Row = {
@@ -511,6 +511,18 @@ describe('what is typed is not lost by leaving', () => {
   });
 });
 
+describe('what the phone writes down', () => {
+  it('a finished save clears its own entry, never the newer one written in the same moment', async () => {
+    const entry = (idempotencyKey: string) => ({
+      version: 1 as const, planId: 'plan-1', idempotencyKey, queuedAtMs: 1,
+      batch: { base_revision_index: 0, lock_token: '0'.repeat(16), ops: [], cause: 'autosave' as const },
+    });
+    await writeAutosaveMirror(entry('first'));
+    await Promise.all([clearAutosaveMirrorIfKey('plan-1', 'first'), writeAutosaveMirror(entry('second'))]);
+    expect((await readAutosaveMirror('plan-1'))?.idempotencyKey).toBe('second');
+  });
+});
+
 describe('what was changed elsewhere stays', () => {
   it.each([
     ['by Ask AI on the program page a minute ago', 1],
@@ -539,6 +551,34 @@ describe('what was changed elsewhere stays', () => {
     await settle();
     expect(mockServer.view).toEqual([['bench', NOTE, 5], ['plank', null, 5]]);
     expect(again.shown()).toEqual([NOTE, '']);
+  });
+
+  it('letters typed in the very moment the newer plan lands are kept', async () => {
+    const view = await openBuilder();
+    await view.leave();
+    mockServer.elsewhere((rows) => rows.map((r) => ({ ...r, sets: 5 })));
+    mockServer.lag.read = 1_000;
+    const again = await openBuilder(100);
+    await act(async () => {
+      await fireEvent.changeText(again.box(), NOTE);
+      await jest.advanceTimersByTimeAsync(1_000);
+    });
+    expect(again.shown()).toEqual([NOTE, '']);
+    await settle();
+    expect(mockServer.view).toEqual([['bench', NOTE, 5], ['plank', null, 5]]);
+  });
+
+  it('the plan is read again for another reason while the page is open: the page shows it at once, under the letters typed since', async () => {
+    const view = await openBuilder();
+    mockServer.elsewhere((rows) => rows.map((r) => ({ ...r, sets: 5 })));
+    await view.type(NOTE);
+    void client.invalidateQueries({ queryKey: ['workout-plans', 'plan-1'] });
+    await tick(300);
+    expect(view.getAllByLabelText('Sets').map((s) => s.props.value)).toEqual(['5', '5']);
+    expect(view.shown()).toEqual([NOTE, '']);
+    expect(mockServer.saves).toEqual([]);
+    await settle();
+    expect(mockServer.view).toEqual([['bench', NOTE, 5], ['plank', null, 5]]);
   });
 
   it('a second phone changed another exercise during the visit: its change stays', async () => {
@@ -663,6 +703,15 @@ describe('one visit', () => {
     await settle();
     expect(mockServer.kinds).toEqual(['bench', 'squat', 'plank']);
     expect(mockServer.refused).toEqual([409]);
+  });
+
+  it('and the same when the page is left at once', async () => {
+    const view = await openBuilder();
+    await view.addSquat();
+    await view.press('Move exercise up', 2);
+    await view.leave();
+    await tick(10_000);
+    expect(mockServer.kinds).toEqual(['bench', 'squat', 'plank']);
   });
 
   it('an exercise added and two others swapped within one save, and a note after it', async () => {
