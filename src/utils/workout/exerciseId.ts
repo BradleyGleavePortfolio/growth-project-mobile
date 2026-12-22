@@ -1,3 +1,5 @@
+import { exerciseById } from './exerciseSearch';
+
 /**
  * Deterministic fallback id for an exercise that came from a source which
  * does not carry a catalog id (legacy routines, AI-suggested freeform names).
@@ -53,11 +55,12 @@ export const isPhoneMadeId = (id: string): boolean => PHONE_MADE_ID.test(id.trim
  * The key the exercise catalog resolves (id, slug or source reference) for an
  * exercise's Watch video and instructions: its catalog id (a saved routine's
  * library id included), or, for an id the phone made (no catalog identity),
- * the name's slug. A made-up id is never sent to the catalog.
+ * the name's slug. A made-up id is never sent to the catalog. Words for an id
+ * ("childs-pose") open by the list's own id for them: the catalog's slug can differ.
  */
 export function catalogKey(exerciseId: string | undefined, name: string): string {
   const id = (exerciseId ?? '').trim();
-  return id && !PHONE_MADE_ID.test(id) ? id : slugifyExerciseName(name);
+  return id && !PHONE_MADE_ID.test(id) ? exerciseById(id)?.id ?? id : slugifyExerciseName(name);
 }
 
 // A name slug (lowercase words joined by dashes, at least one letter): the key

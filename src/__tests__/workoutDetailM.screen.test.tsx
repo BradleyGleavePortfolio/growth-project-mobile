@@ -306,6 +306,15 @@ it('case 7: a body-weight exercise reads BW x 12, with no Since week 1', async (
   expect(view.getAllByLabelText('body weight by 12').length).toBeGreaterThan(0);
 });
 
+it('case 7b: a weighted pull up is no body-weight exercise: its page never reads BW', async () => {
+  const s13 = session('2026-10-13', 0, 12);
+  serve({ data: answer([s13], s13) }, { data: { ...DETAIL, name: 'Weighted Pull Up', equipment: ['pull up bar'] } });
+  const view = await screen();
+  expect(within(await view.findByTestId('exercise-history-best')).queryAllByText(/BW/)).toHaveLength(0);
+  expect(view.queryAllByLabelText('body weight by 12')).toHaveLength(0);
+  expect(view.getAllByLabelText('0 pounds by 12').length).toBeGreaterThan(0);
+});
+
 it('case 8: two comments from two coaches (one former) both show under the session, oldest first, each with its name', async () => {
   const s = session('2026-10-13', 155, 6, [['Rowan Former', 'Keep the elbows in.'], ['Sam', 'Good depth today.']]);
   serve({ data: answer([s], s) });

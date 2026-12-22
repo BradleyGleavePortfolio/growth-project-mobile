@@ -71,6 +71,15 @@ it('catalogKey never gets a made-up id; real library ids still pass', () => {
   expect(catalogKey(undefined, 'Bench')).toBe('bench');
 });
 
+it('catalogKey of a name with an apostrophe is the server library\'s own word for it; a word the app knows opens by the list\'s id', () => {
+  // growth-project-backend scripts/seed-exercise-catalog.ts deriveSlug: every sign is a dash.
+  expect(catalogKey('ex_k3j2a', "Child's Pose")).toBe('child-s-pose');
+  expect(catalogKey(undefined, "World's Greatest Stretch")).toBe('world-s-greatest-stretch');
+  // A plan row made from a coach's typed name (aiWorkoutDraftDays): GET /exercise-catalog/:id finds a seed: id too.
+  expect(catalogKey('childs-pose', "Child's Pose")).toBe('seed:mob-009');
+  expect(catalogKey('no-such-lift', 'No Such Lift')).toBe('no-such-lift');
+});
+
 it('offline: the persisted routines cache and the phone routine store both keep the id', async () => {
   const routine: ApiRoutine = { id: 'routine-1', name: 'Push', exercises: [row({ catalog_exercise_id: LIB })] };
   // The routines query is persisted as JSON (src/services/queryClient.ts) and read back offline.
