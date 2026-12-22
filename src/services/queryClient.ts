@@ -109,7 +109,8 @@ export const QUERY_CACHE_KEY_PREFIX = 'TGP_RQ_CACHE_V1';
 // incompatibly. Cache entries with a different buster are discarded on
 // restore instead of being deserialized into mismatched TypeScript types.
 // v3 (CLIENT-NAME-2-M): lists saved before names were cleaned as they are read can hold an email address as a name.
-export const QUERY_CACHE_BUSTER = 'tgp-rq-v3-names';
+// v4 (EXERCISE-LIST-M): an older build kept what the outside exercise service answered.
+export const QUERY_CACHE_BUSTER = 'tgp-rq-v4-exercises';
 
 export const QUERY_CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours
 

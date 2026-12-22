@@ -4,7 +4,7 @@
 
 ## Purpose
 
-- Cache reference data (foods, recipes, exercises, lessons) so common screens render without a network round-trip.
+- Cache reference data (foods, recipes, lessons) so common screens render without a network round-trip.
 - Hold per-user UI state that doesn't need to be on the server (collapsed sections, last-used filters, local notification schedule).
 - Persist the AI Guide chat history locally so the conversation panel doesn't blank out when the app is offline.
 - Initialise schema lazily in `getDatabase()`; idempotent `CREATE TABLE IF NOT EXISTS` makes re-init safe across upgrades.
@@ -15,7 +15,7 @@
 | --- | --- |
 | `database.ts` | Opens `growthproject.db` once, sets WAL, runs `initDatabase` which executes every module's table-init function and seeds reference data. |
 | `chatDb.ts` | AsyncStorage-backed chat history keyed by user id. Trims to the last 50 messages on every write. |
-| `workoutDb.ts` | Routines, sessions, exercise library; seeds the exercise list. |
+| `workoutDb.ts` | Routines and sessions. `getAllExercises` answers our own exercise list, which ships inside the app (`src/data/exerciseList.ts`); it is not in the database. |
 | `habitsDb.ts` | Habit definitions + daily logs for offline-tolerant check-ins. |
 | `notificationsDb.ts` | Locally scheduled notification metadata so cancellation is possible after restart. |
 | `educationDb.ts` | Lessons tables and completion state, the flag-off `EducationScreen` cache; no seed (lessons come from `GET /lessons`). |
@@ -33,7 +33,7 @@
 App.tsx ─► initDatabase()
             ├─► getDatabase()  ─► openDatabaseAsync('growthproject.db')
             │                  ─► PRAGMA journal_mode=WAL
-            ├─► seed reference tables (foods, recipes, exercises, lessons)
+            ├─► seed reference tables (foods, recipes, lessons)
             └─► init feature tables (workouts, habits, education, community, notifications)
 
 Screens ──► dbModule.<read|write>()
@@ -67,10 +67,10 @@ None.
 
 | Symptom | Cause | Recovery |
 | --- | --- | --- |
-| `initDatabase` throws on cold start | A migration was added without an `IF NOT EXISTS` guard, or a seed file is corrupted | The error reaches Sentry; users on the affected version need a re-install. Schema changes must be additive. |
+| `initDatabase` throws on cold start | A migration was added without an `IF NOT EXISTS` guard, or a seed file is corrupted | The error reaches Sentry; users on the affected version need a re-install. Schema changes must be additive. The one exception is a table nothing reads any more (`coach_messages`, and `exercises` since EXERCISE-LIST-M): it is dropped best-effort, so no second exercise list stays on the phone, and an older build makes and fills it again. |
 | Chat history empty after upgrade | The storage key changed (or `MAX_MESSAGES` was reduced and the file was rewritten) | Acceptable — the conversation continues; missing context is replayed from `aiApi.getStructuredContext` on the next message. |
 | Foods search returns nothing | Seed didn't run, or the seed call threw and was caught | `seedFoodsIfNeeded` is idempotent; clearing app data and reopening reseeds. |
-| Recipes / exercises / lessons stale | Seed only runs when the table is empty — updated bundle data won't replace existing rows | Bump the seed-version sentinel in the relevant module to force a refresh. |
+| Recipes / lessons stale | Seed only runs when the table is empty — updated bundle data won't replace existing rows | Bump the seed-version sentinel in the relevant module to force a refresh. |
 
 ## Tests
 
