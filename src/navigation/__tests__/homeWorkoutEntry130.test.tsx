@@ -263,6 +263,16 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
     }
   });
 
+  it('something entered, then "Log it for Monday": the same workout, on that day', async () => {
+    const view = await openAndLeave(3, 'Knee felt fine');
+    const began = await saved();
+    const params = { routineName: 'Foundations', exercises: began?.exercisesJson, assignmentId: 'pending-assignment', resume: true, logDay: '2026-11-23' };
+    await act(async () => { navigation.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, params }); });
+    await fireEvent.changeText(await view.findByLabelText('Workout notes'), 'Knee felt fine.');
+    await waitFor(async () => expect((await saved())?.workoutNotes).toBe('Knee felt fine.'), { timeout: 3000 });
+    expect(await saved()).toMatchObject({ logDay: '2026-11-23', startedAtMs: began?.startedAtMs, idempotencyKey: began?.idempotencyKey });
+  });
+
   it('something entered: another workout never takes its sets, its name or its day', async () => {
     const view = await openAndLeave(2, 'Knee felt fine');
     const before = await saved();
