@@ -112,6 +112,7 @@ import { act, cleanup, configure, fireEvent, render, waitFor } from '@testing-li
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios';
+import { featureFlags } from '../config/featureFlags';
 import RootNavigator from '../navigation/RootNavigator';
 import api from '../services/api';
 import { queryClient } from '../services/queryClient';
@@ -124,6 +125,8 @@ import { setUserCache } from '../lib/userCache';
 import { authEvents } from '../utils/authEvents';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 
+/** What an old client's start asks today: the first win, but not in a build with the consultation on. */
+const CLIENT_START = featureFlags.consultationOnboarding ? [] : ['GET /me/first-win/status'];
 const TITLE = 'What is your name?';
 const NOT_SAVED = 'Your name did not save.';
 const ONCE = 'Check the spelling. You cannot change it in the app yet.';
@@ -246,7 +249,7 @@ describe('NAME-ASK-M: who is asked', () => {
   });
 
   it.each<[string, CurrentUser, string, string[], string[]]>([
-    ['client', { ...CLIENT, name: 'Jo Smith' }, 'nav-client', ['loading', 'student'], ['GET /me/first-win/status']],
+    ['client', { ...CLIENT, name: 'Jo Smith' }, 'nav-client', ['loading', 'student'], CLIENT_START],
     ['coach', { ...COACH, name: 'Jo Smith' }, 'nav-coach', ['loading', 'coach'], ['GET /coach/onboarding']],
     ['owner with no name', { ...COACH, role: 'owner' }, 'nav-coach', ['loading', 'coach'], []],
   ])('an old account, %s: straight in, no page for one frame, only the requests of today', async (_who, user, nav, states, asks) => {
