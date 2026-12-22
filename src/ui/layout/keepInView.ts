@@ -24,7 +24,7 @@ const ABOVE = 12; // the room left over a search that goes to the top
  * under its own top, where a new message at the bottom moves every row up. `onNewest` hears when the reader leaves the
  * newest message and is back.
  */
-export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, holds: boolean, onNewest?: (now: boolean) => void) {
+export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, holds = false, onNewest?: (now: boolean) => void) {
   const reduced = useReducedMotion();
   const atNewest = useRef(true);
   const last = useRef({ y: 0, height: 0, content: 0 });
