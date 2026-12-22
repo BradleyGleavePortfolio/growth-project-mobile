@@ -22,7 +22,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   StyleSheet,
@@ -30,6 +29,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../HapticPressable';
@@ -238,7 +238,7 @@ export default function ChallengeProgressSheet({
       onRequestClose={onClose}
       testID={testID}
     >
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.backdrop, { backgroundColor: semanticColors.overlay }]}>
+      <KeyboardAvoidingView style={[styles.backdrop, { backgroundColor: semanticColors.overlay }]}>
         <View
           style={[
             styles.sheet,

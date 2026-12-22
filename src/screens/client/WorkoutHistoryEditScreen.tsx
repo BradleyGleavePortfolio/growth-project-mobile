@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { WorkoutStackParamList } from '../../navigation/ClientNavigator';
@@ -14,6 +14,7 @@ import type { SessionSet } from './active-workout/types';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 import { loggedWorkoutEditPayload, loggedWorkoutExercises, type LoggedWorkout } from './active-workout/sessionQuality';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 export default function WorkoutHistoryEditScreen() {
   const keyboardOffset = useScreenAreaKeyboardOffset();
@@ -107,7 +108,7 @@ export default function WorkoutHistoryEditScreen() {
     }
   };
 
-  return <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <KeyboardAvoidingView keyboardVerticalOffset={keyboardOffset} style={styles.container}>
     <View style={styles.topBar} testID="workout-history-edit-top">
       <HapticPressable intent="light" style={styles.toolButton} onPress={close} disabled={saving} accessibilityLabel="Cancel workout editing">
         <Text style={styles.addSetText}>Cancel</Text>

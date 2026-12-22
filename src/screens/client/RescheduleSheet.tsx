@@ -20,6 +20,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import type { CoachingSession } from '../../api/schedulingApi';
 import {
   useCoachAvailability,
@@ -93,7 +94,7 @@ export default function RescheduleSheet({ session, onClose }: Props) {
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {/* The reason field sits last: the sheet scrolls it above the keyboard, and a time can be tapped with the keyboard up. */}
-      <ScrollView
+      <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={styles.container}
         automaticallyAdjustKeyboardInsets
@@ -254,7 +255,7 @@ export default function RescheduleSheet({ session, onClose }: Props) {
             Could not reschedule. Try again.
           </Text>
         ) : null}
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
     </Modal>
   );
 }

@@ -4,7 +4,6 @@ import {
   StyleSheet,
   Modal,
   TextInput,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   useWindowDimensions,
@@ -16,6 +15,7 @@ import { QuietText as Text } from '../../ui/progress/QuietBar';
 import HapticPressable from '../HapticPressable';
 import { QuietOverline } from '../../ui/sections/QuietSection';
 import { PrimaryButton, TextLink } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { SearchResult, unitOptionsFor } from '../../utils/log/types';
 import { calcMacros, parseQuantityInput } from '../../utils/log/macros';
 import PortionRuler from './PortionRuler';
@@ -129,7 +129,6 @@ export function QuantityPickerContent({
   return (
     <KeyboardAvoidingView
       style={styles.quantityModalContainer}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
         contentContainerStyle={styles.quantityModalContent}
