@@ -199,6 +199,8 @@ const ROUTES: Route[] = [
   }) },
   { method: 'GET', pattern: /^\/v1\/coach\/packages$/, handler: () => [{ id: 'demo-package', title: 'Upper body', is_active: true, published_at: '2026-05-01T09:00:00Z' }] },
   { method: 'GET', pattern: /^\/coach\/clients$/, handler: () => [DEMO_USER] },
+  // The Clients tab mounts with the app and asks whether its Broadcasts button shows (BroadcastsEntry).
+  { method: 'GET', pattern: /^\/coach\/broadcasts$/, handler: () => ({ items: [], next_cursor: null }) },
   { method: 'GET', pattern: /^\/coach\/invite-codes$/, handler: () => [] },
   { method: 'GET', pattern: /^\/v1\/coach\/money\/charges$/, handler: () => ({ charges: [{ id: 'demo-charge' }] }) },
   { method: 'GET', pattern: /^\/v1\/coach\/money\/summary$/, handler: (config) => ({

@@ -413,9 +413,10 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
 
   describe('t7: a tap always lands on the spaces home, whatever page was left open in Community', () => {
     beforeEach(() => Object.assign(mockFlags, { communityDm: true, communityEvents: true, communitySearch: true }));
-    const PAGES: [string, object?][] = [
-      ['CommunityDmThread', { recipientId: DANA.id }], ['CoachCommunityDmList'], ['CoachCommunityInbox'], ['CoachCommunityModeration'],
-      ['CoachCommunityEvents'], ['CoachCommunitySearch'], ['CoachCommunityCohortDetail', { cohortId: DANA.id }],
+    const PAGES: [string, object][] = [
+      ['CommunityDmThread', { recipientId: DANA.id }], ['CoachCommunityDmList', {}], ['CoachCommunityInbox', {}],
+      ['CoachCommunityModeration', {}], ['CoachCommunityEvents', {}], ['CoachCommunitySearch', {}],
+      ['CoachCommunityCohortDetail', { cohortId: DANA.id }],
     ];
 
     it.each(PAGES)('on %s: a tap on the selected tab', async (page, params) => {

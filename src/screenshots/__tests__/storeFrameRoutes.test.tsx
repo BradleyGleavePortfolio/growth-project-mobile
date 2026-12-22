@@ -53,8 +53,9 @@ const FRAME_SCREENS: Record<string, string> = {
   '05-messages': '../screens/client/MessagesScreen',
   '06-coach-overview': '../screens/coach/command-center/CommandCenterScreen',
 };
-// The coach navigator renders inside this host (it lays its overlay over every coach tab), so it is real too.
-const KEEP = new Set([...Object.values(FRAME_SCREENS), '../screens/coach/ed/FirstPaymentWowHost']);
+// The coach navigator renders inside this host (it lays its overlay over every coach tab), so it is real too. So is the
+// Clients tab's first page: it mounts with the app behind the coach frame (lazy: false) and makes its own reads.
+const KEEP = new Set([...Object.values(FRAME_SCREENS), '../screens/coach/ed/FirstPaymentWowHost', '../screens/coach/ClientsListScreen']);
 
 // Shallow every other leaf screen and sub-navigator the two navigators import; keep the routers and the
 // frames' screens real (the pattern of navigation/__tests__/clientTabLabels.test.tsx).

@@ -9,7 +9,8 @@ import { radius, spacing, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 
 /**
- * "Broadcasts" button in the coach Messages header. Shown only when the
+ * "Broadcasts" button in the coach Messages header and, while the Messages tab
+ * opens Community (chatOpensSpaces), on the Clients tab. Shown only when the
  * backend answers GET /coach/broadcasts: hidden while FEATURE_COACH_BROADCASTS
  * is off (503 broadcasts.disabled), on a backend without the module (404), and
  * while the probe is loading or failed.
@@ -21,7 +22,7 @@ export function BroadcastsEntry() {
   if (q.data !== true) return null;
   return (
     <Pressable
-      // COACH-CHAT-BACK: in the Messages stack with the six tabs; off, in Clients over the client list (B-332-7).
+      // COACH-CHAT-BACK: over the page the button is on with the six tabs; off, in Clients over the client list (B-332-7).
       onPress={() => openInboxScreen(navigation, 'CoachBroadcasts')}
       accessibilityRole="button"
       accessibilityLabel="Open broadcasts"
