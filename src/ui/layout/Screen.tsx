@@ -19,7 +19,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout } from '../../theme/tokens';
 import { useScreenAreaKeyboardOffset, useWindowInsets } from './ScreenArea';
-import { KeyboardAvoidingView } from './KeyboardAvoidingView';
+import { AndroidKeyboardSpace, KeyboardAvoidingView } from './KeyboardAvoidingView';
 
 export type ScreenEdge = 'top' | 'bottom';
 
@@ -43,6 +43,11 @@ export interface ScreenProps {
   header?: React.ReactNode; // above the scroll area (ScreenTopBar)
   footer?: React.ReactNode; // pinned: one PrimaryButton and at most one TextLink
   keyboardAware?: boolean; // footer rises with the keyboard (default true)
+  /**
+   * A page with a field in its scroll area and no footer, or one that stays put (keyboardAware false): the scroll area
+   * alone ends at the keyboard, so the field in use and what is under it can be reached; the rest of the page stays.
+   */
+  scrollClearsKeyboard?: boolean;
   centerContent?: boolean; // vertically centred content (prototype 00, 03)
   refreshControl?: React.ReactElement<RefreshControlProps>;
   contentStyle?: StyleProp<ViewStyle>;
@@ -61,6 +66,7 @@ export function Screen({
   header,
   footer,
   keyboardAware = true,
+  scrollClearsKeyboard,
   centerContent = false,
   refreshControl,
   contentStyle,
@@ -83,8 +89,9 @@ export function Screen({
   const content = [styles.content, centerContent && styles.centered, { paddingBottom: contentBottom }, contentStyle];
 
   const body = scroll ? (
-    <ScrollView
+    <AndroidKeyboardSpace enabled={!!scrollClearsKeyboard}><ScrollView
       ref={scrollRef}
+      automaticallyAdjustKeyboardInsets={scrollClearsKeyboard}
       testID={testID ? `${testID}-scroll` : undefined}
       style={styles.fill}
       contentContainerStyle={content}
@@ -94,7 +101,7 @@ export function Screen({
       refreshControl={refreshControl}
     >
       {children}
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   ) : (
     <View testID={testID ? `${testID}-scroll` : undefined} style={[styles.fill, content]}>
       {children}

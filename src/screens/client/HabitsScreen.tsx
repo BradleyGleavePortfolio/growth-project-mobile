@@ -339,6 +339,7 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
     // header owns the top inset and the tab bar the bottom (no paddingTop 60).
     <Screen
       edges={[]}
+      scrollClearsKeyboard
       testID="habits-screen"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />

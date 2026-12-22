@@ -289,14 +289,17 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   }, [messages.length, reduceMotion]);
 
   // Scroll to the newest turn whenever the thread grows (send + receive), and
-  // when the keyboard opens, so the latest message is never stranded (U3).
+  // when the keyboard opens, so the latest message is never stranded (U3). Android shortens the list after that event:
+  // while the keyboard is up the list follows its latest message as it shortens, until the reader scrolls.
+  const followLatest = useRef(false);
   useEffect(() => {
     scrollToLatest();
   }, [messages.length, sending, scrollToLatest]);
 
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', scrollToLatest);
-    return () => show.remove();
+    const show = Keyboard.addListener('keyboardDidShow', () => { followLatest.current = true; scrollToLatest(); });
+    const hide = Keyboard.addListener('keyboardDidHide', () => { followLatest.current = false; });
+    return () => { show.remove(); hide.remove(); };
   }, [scrollToLatest]);
 
   // Announce a freshly arrived Roman reply for screen-reader users, deduped by
@@ -662,6 +665,8 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
             onEndReachedThreshold={0.4}
             onEndReached={nextCursor != null ? loadOlder : undefined}
             onContentSizeChange={scrollToLatest}
+            onLayout={() => { if (followLatest.current) scrollToLatest(); }}
+            onScrollBeginDrag={() => { followLatest.current = false; }}
             // Expose the thread as a list so assistive tech communicates the
             // navigational structure; each row carries role="listitem" in
             // RomanMessageBubble (R3 P1-3). The ARIA `role` prop is used (not
