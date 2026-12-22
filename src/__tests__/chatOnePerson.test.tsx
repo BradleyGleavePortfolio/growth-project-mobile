@@ -33,7 +33,7 @@ jest.mock('../hooks/useBlockedUsersHydration', () => ({ useBlockedUsersHydration
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../components/coachless/CoachCodeSheet', () => {
   const RN = jest.requireActual('react-native');
-  return () => <RN.Text testID="code-sheet">Coach code sheet</RN.Text>;
+  return ({ onClose }: { onClose: () => void }) => <RN.Text testID="code-sheet" onPress={onClose}>Coach code sheet</RN.Text>;
 });
 
 import api from '../services/api';
@@ -66,11 +66,11 @@ afterEach(async () => {
 describe('Join a coach opens Messages with the code sheet, and it stays once the person is known', () => {
   const nav = createNavigationContainerRef();
   // Two calls lead there: RootNavigator openCoachThread (through EntitlementProvider messageCoach) and ClientPackagesScreen.
-  const target = ['Home', { screen: 'Messages', params: { openCoachCode: true } }] as const;
-  const fromRoot = () => nav.navigate(...(target as unknown as never));
+  const target = () => ['Home', { screen: 'Messages', params: { openCoachCode: true } }] as const; // new at every press, as there
+  const fromRoot = () => nav.navigate(...(target() as unknown as never));
   const Way = () => <Pressable accessibilityLabel="Join" onPress={fromRoot}><Text>page</Text></Pressable>;
   const Packages = ({ navigation }: { navigation: { getParent: () => { navigate: (...a: unknown[]) => void } } }) => (
-    <Pressable accessibilityLabel="Join" onPress={() => navigation.getParent().navigate(...target)}><Text>plans</Text></Pressable>
+    <Pressable accessibilityLabel="Join" onPress={() => navigation.getParent().navigate(...target())}><Text>plans</Text></Pressable>
   );
   const Home = () => <Stack.Navigator><Stack.Screen name="HomeMain" component={Way} /><Stack.Screen name="Messages" component={MessagesScreen} /></Stack.Navigator>;
   const More = () => (
@@ -102,6 +102,22 @@ describe('Join a coach opens Messages with the code sheet, and it stays once the
     await fireEvent.press(u.getByLabelText('Join'));
     await settle();
     expect(u.getByText('No coach connected')).toBeTruthy();
+    expect(u.queryByTestId('code-sheet')).toBeTruthy();
+  });
+
+  it.each(ways)('from %s a second time, once the sheet was closed', async (_way, tab, screen) => {
+    const u = await open();
+    const go = () => act(async () => { nav.navigate(...([tab, screen ? { screen } : undefined] as unknown as never)); });
+    const join = () => fireEvent.press(u.getAllByLabelText('Join').slice(-1)[0]);
+    await go();
+    await join();
+    await settle();
+    await fireEvent.press(u.getByTestId('code-sheet'));
+    expect(u.queryByTestId('code-sheet')).toBeNull();
+    await go();
+    await settle();
+    await join();
+    await settle();
     expect(u.queryByTestId('code-sheet')).toBeTruthy();
   });
 
