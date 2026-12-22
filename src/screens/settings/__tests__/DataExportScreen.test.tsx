@@ -7,6 +7,7 @@ import {
   DataExportResponseError,
 } from "../../../services/dataExportApi";
 import { authEvents } from "../../../utils/authEvents";
+import { SUPPORT_EMAIL } from "../../../constants/support";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -177,6 +178,24 @@ describe("DataExportScreen", () => {
     const { findByText, queryByText } = await render(<DataExportScreen />);
     await findByText("Diagnostic submission results");
     expect(queryByText(/bloodwork/i)).toBeNull();
+  });
+
+  // Operator DECISION 7947020957: the facts of the web page's DOWNLOAD_LEAVES_OUT_TEXT
+  // (backend src/public-pages/trust-pages.html.ts), in the app's own voice, so not its words.
+  it("DELETE-WORDS-M: says what the file leaves out, right under the list", async () => {
+    mockGetStatus.mockResolvedValue(null);
+    const { findByText, toJSON } = await render(<DataExportScreen />);
+    const line = `The file leaves out pictures, recordings and some records, such as payments, bookings and space memberships. To get those, email ${SUPPORT_EMAIL}. Messages you received in the chat with your coach are marked as left out, and direct messages other members sent you are not in it.`;
+    await findByText(line);
+    const drawn = JSON.stringify(toJSON());
+    const at = [
+      "Audit log entries about your account",
+      "The file leaves out pictures",
+      "The file is in JSON format",
+    ].map((words) => drawn.indexOf(words));
+    expect(at[0]).toBeGreaterThan(-1);
+    expect(at[1]).toBeGreaterThan(at[0]);
+    expect(at[2]).toBeGreaterThan(at[1]);
   });
 
   it("shows the Request button when no export exists (idle state)", async () => {
