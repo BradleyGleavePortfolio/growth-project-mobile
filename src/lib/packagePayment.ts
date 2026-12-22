@@ -903,7 +903,8 @@ export function describeBackendFailure(
     case "CONTRACT_SIGNATURE_REQUIRED":
       return notice("contract_required", PACKAGE_PAYMENT_COPY.contractRequired);
     case "PAYMENT_IN_PROGRESS":
-      return notice("in_progress", PACKAGE_PAYMENT_COPY.inProgress);
+      // PLANS-REREAD-3-M: "start again" is said, so the page reads first: it may be in force by then.
+      return notice("in_progress", PACKAGE_PAYMENT_COPY.inProgress, true);
     case "PAYMENT_RETRY":
       return step === "subscription_intent"
         ? notConfirmed()
@@ -911,7 +912,7 @@ export function describeBackendFailure(
     // B-342-2: backend #661 replay answers for a finished one-time key.
     case "PAYMENT_ALREADY_COMPLETE":
       return {
-        ...notice("already_complete", PACKAGE_PAYMENT_COPY.alreadyComplete),
+        ...notice("already_complete", PACKAGE_PAYMENT_COPY.alreadyComplete, true),
         openPlan: true,
         completed: true,
         retireKey: true,
