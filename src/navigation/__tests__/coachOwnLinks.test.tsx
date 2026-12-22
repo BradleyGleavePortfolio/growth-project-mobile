@@ -17,7 +17,7 @@ jest.mock('expo-web-browser', () => ({
   ...jest.requireActual('expo-web-browser'),
   openBrowserAsync: async (url: string) => mockOpenWeb(url),
 }));
-jest.mock('../../lib/userCache', () => ({ readUserCache: async () => mockUser, clearUserCache: jest.fn(), patchUserCache: jest.fn() }));
+jest.mock('../../lib/userCache', () => ({ readUserCache: async () => mockUser, readUserCacheSync: () => mockUser, clearUserCache: jest.fn(), patchUserCache: jest.fn() }));
 jest.mock('../../lib/pendingInviteCode', () => ({
   ...jest.requireActual('../../lib/pendingInviteCode'),
   writePendingInviteCode: async (code: string) => mockKeepCode(code),
