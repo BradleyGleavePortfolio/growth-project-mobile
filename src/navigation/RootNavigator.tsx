@@ -80,7 +80,7 @@ type AuthState =
 // for the reset-password path so the ResetPassword screen receives
 // the tokens via `route.params`. See navigation/deepLinkUtils.ts.
 import { emailVerifiedPath, fragmentToQuery } from './deepLinkUtils';
-import { readUserCache, clearUserCache, patchUserCache } from '../lib/userCache';
+import { readUserCache, readUserCacheSync, clearUserCache, patchUserCache } from '../lib/userCache';
 import { clientAgeConfirmed, onAgeConfirmationRequired } from '../lib/ageGate';
 import { AgeCheckNavigator } from '../screens/consultation/AgeCheckScreen';
 import NameAskNavigator from './NameAskNavigator';
@@ -481,8 +481,14 @@ export default function RootNavigator() {
   useEffect(
     () =>
       onAgeConfirmationRequired(() => {
+        // AGE-RECORD-M: only the refused account's date, also when another one signs in during the read.
+        const refused = readUserCacheSync();
         void readUserCache()
-          .then((u) => (u?.role === 'student' ? patchUserCache({ profile: { date_of_birth: null } }) : undefined))
+          .then((u) =>
+            u?.role === 'student' && (!refused || u.id === refused.id)
+              ? patchUserCache({ profile: { date_of_birth: null } })
+              : undefined,
+          )
           .catch((err: unknown) => logger.warn('RootNavigator', 'cached date of birth not cleared', err));
         const booting = clientPastAgeCheck.current;
         if (booting) bootGuard.begin();
@@ -780,6 +786,13 @@ export default function RootNavigator() {
       // A cached user without a string id cannot own a persisted cache key.
       setSessionUserId(typeof parsedUser.id === 'string' && parsedUser.id.trim() ? parsedUser.id : null);
       const role = user?.role;
+      // AGE-RECORD-M: this start may wait for an answer while its person signs out and the next one signs in. What it
+      // writes after a wait (the birth date, the setup flag, the support identity, the coach's setup row) is written
+      // only while this phone still holds this account. The page it opens has its own guard (isLatest).
+      const held = () => {
+        const now = readUserCacheSync();
+        return now !== null && now.id === parsedUser.id;
+      };
 
       // B-391-1: the owner account runs the platform from the coach app (Settings > Owner > Featured coach).
       // The coach routes accept role owner (RolesGuard owner bypass, CoachGuard, CoachOrOwnerGuard,
@@ -794,13 +807,15 @@ export default function RootNavigator() {
 
       if (role === 'coach') {
         // Sync Crisp identity so operators see the coach's account in the dashboard.
-        syncCrispIdentity({
-          // #306 r4 (Sol A2-R3): the server user id decides session ownership.
-          userId: typeof user.id === 'string' ? user.id : undefined,
-          email: user.email ?? '',
-          displayName: user.name,
-          role: 'coach',
-        });
+        if (held()) {
+          syncCrispIdentity({
+            // #306 r4 (Sol A2-R3): the server user id decides session ownership.
+            userId: typeof user.id === 'string' ? user.id : undefined,
+            email: user.email ?? '',
+            displayName: user.name,
+            role: 'coach',
+          });
+        }
         // Check coach onboarding wizard gate.
         // Backend contract: 404 means the wizard row has not been initialised
         // yet, and the mobile client is expected to POST /coach/onboarding/start
@@ -830,6 +845,7 @@ export default function RootNavigator() {
           const status = (err as { response?: { status?: number } })?.response?.status;
           if (status === 404) {
             // Wizard row missing — start it and enter the wizard.
+            if (!held()) return; // the request would go out in the next person's name
             try {
               await withStartupTimeout(api.post('/coach/onboarding/start', {}), 'coach setup start');
               setAuthState('coach_wizard');
@@ -901,7 +917,7 @@ export default function RootNavigator() {
         }
 
         // Sync: if backend says done but AsyncStorage doesn't, fix it
-        if ((profileDone || accountDone) && onboardingDone !== 'true') {
+        if ((profileDone || accountDone) && onboardingDone !== 'true' && held()) {
           await withStartupTimeout(AsyncStorage.setItem('onboarding_complete', 'true'), 'onboarding flag').catch(
             (err: unknown) => logger.warn('RootNavigator', 'onboarding flag not saved', err),
           );
@@ -922,8 +938,11 @@ export default function RootNavigator() {
         // (any way in that skipped the consultation) is asked once.
         const ageConfirmed = await clientAgeConfirmed(
           user?.profile,
-          () => withStartupTimeout(authApi.me(), 'age check'),
-          (dob) => patchUserCache({ profile: { date_of_birth: dob } }),
+          // AGE-RECORD-M: a record that names another account says nothing about this one (as in lib/nameAsk).
+          () => withStartupTimeout(authApi.me(), 'age check').then((res) => (res?.data?.id && res.data.id !== parsedUser.id ? {} : res)),
+          async (dob) => {
+            if (held()) await patchUserCache({ profile: { date_of_birth: dob } });
+          },
         );
         if (!ageConfirmed) {
           setAuthState('age_check');
@@ -961,13 +980,15 @@ export default function RootNavigator() {
         }
 
         // Sync Crisp identity so operators see the client's account in the dashboard.
-        syncCrispIdentity({
-          // #306 r4 (Sol A2-R3): the server user id decides session ownership.
-          userId: typeof user.id === 'string' ? user.id : undefined,
-          email: user.email ?? '',
-          displayName: user.name,
-          role: 'student',
-        });
+        if (held()) {
+          syncCrispIdentity({
+            // #306 r4 (Sol A2-R3): the server user id decides session ownership.
+            userId: typeof user.id === 'string' ? user.id : undefined,
+            email: user.email ?? '',
+            displayName: user.name,
+            role: 'student',
+          });
+        }
 
         // PackageSelectionSheet, once per 24 h after it was last shown or
         // skipped; on iPhone also on first Home after the consultation (#161-5

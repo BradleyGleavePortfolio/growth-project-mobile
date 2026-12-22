@@ -127,6 +127,20 @@ describe('Learn door on the You list (#LEARN-DOOR op 2, #LEARN-COACHLESS op 1)',
     }
   });
 
+  // LEARN-OFF-M: the row is listed only with learnHub on; with it on, its place, its words and its title stay.
+  it('with learnHub on, Learn stays last on More under its own title, and between Report and Shortcuts on You', async () => {
+    await show(MoreScreen);
+    expect(screen.getAllByRole('header').map((h) => h.props.children).at(-1)).toBe('Learning');
+    expect(screen.getByLabelText('Learn').props.accessibilityHint).toBe('Opens learning content');
+    expect(screen.getByText('Education and lessons')).toBeTruthy();
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).slice(-3)).toEqual(['Settings', 'Shortcuts', 'Learn']);
+    await screen.unmount();
+    await show(YouScreen);
+    const rows = screen.getAllByTestId(/^you-row-/).map((r) => r.props.testID);
+    const at = rows.indexOf('you-row-Learn');
+    expect(rows.slice(at - 1, at + 2)).toEqual(['you-row-Report', 'you-row-Learn', 'you-row-Widgets']);
+  });
+
   it('without a coach the row stays hidden when no lesson is kept, and no guidelines are read', async () => {
     mockUser = { id: 'me', coach_id: null };
     answer([], GUIDE);

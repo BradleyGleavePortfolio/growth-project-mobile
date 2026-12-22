@@ -48,10 +48,6 @@ jest.mock('../../../components/HapticPressable', () => {
     React.createElement(View, props) };
 });
 import ProfileScreen from '../ProfileScreen';
-import { featureFlags } from '../../../config/featureFlags';
-
-// Pins EXPO_PUBLIC_FF_LEARN_HUB off: this file keeps Learn as a quick route on the profile (ProfileScreen.tsx:187 moves it to the You list).
-jest.replaceProperty(featureFlags, 'learnHub', false);
 
 function focusSaved() {
   const cleanup = mockFocus.mock.calls.at(-2)?.[0]();
@@ -121,7 +117,7 @@ it('keeps all quick routes, every personal row, Edit and confirmed sign-out reac
   expect(view.queryByText('Widgets')).toBeNull();
   expect(view.getByLabelText('Shortcuts').props.accessibilityHint).toBe('Opens quick actions');
   for (const [label, route] of [['Settings', 'Settings'], ['My report', 'Report'], ['Shortcuts', 'Widgets'],
-    ['Learn', 'Learn'], ['Edit personal info', 'EditProfile']]) {
+    ['Edit personal info', 'EditProfile']]) {
     await fireEvent.press(view.getByLabelText(label)); expect(mockNavigate).toHaveBeenLastCalledWith(route);
   }
   const rows = view.getAllByLabelText(/Tap to edit\./);

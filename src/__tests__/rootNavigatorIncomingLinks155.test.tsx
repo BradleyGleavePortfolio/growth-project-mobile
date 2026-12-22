@@ -12,6 +12,7 @@ let mockRoots = ['Home', 'WorkoutTab', 'MoreTab', 'Log', 'ClientsStack', 'Messag
 
 jest.mock('../lib/userCache', () => ({
   readUserCache: async () => mockUser,
+  readUserCacheSync: () => mockUser,
   clearUserCache: jest.fn(),
   patchUserCache: jest.fn(),
 }));
