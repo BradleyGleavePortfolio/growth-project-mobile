@@ -771,7 +771,6 @@ export function useAutosave<TWorkingCopy>(
   // the mirror writer, and the backoff scheduler (all defined below) without a
   // circular useCallback dependency or a temporal-dead-zone hazard.
   const pumpRef = useRef<() => void>(() => undefined);
-  const flushRef = useRef<() => Promise<void>>(async () => undefined);
   const writeMirrorRef = useRef<(batch: PendingBatch<TWorkingCopy>) => Promise<boolean>>(
     async () => false,
   );
@@ -1383,8 +1382,7 @@ export function useAutosave<TWorkingCopy>(
     if (keptReadRef.current) await keptReadRef.current;
     if (mountedRef.current && newestRef.current) owners.set(planIdRef.current, meRef.current);
 
-    const base = lastSavedValueRef.current;
-    let ops = diffRef.current(base, latestValueRef.current);
+    let ops = diffRef.current(lastSavedValueRef.current, latestValueRef.current);
     // ROW-NOTE-M: taken back. The page as it is now waits in the place of what it was, here and on the phone, and goes the way
     // of a visit's first save: a 409, a read of the plan, and a comparison that says what is still to be sent, if anything.
     // (Its steps are never applied: they are the ones it takes the place of.)
@@ -1430,13 +1428,10 @@ export function useAutosave<TWorkingCopy>(
     // device cannot persist (fifty-failures #36/#50).
     const mirrored = await writeMirror(batch);
     mirrorHeldRef.current = mirrored;
-    // ROW-NOTE-M: a save was read back, or the coach did more, while the phone wrote it down: made again from what is there now.
-    if (newestRef.current && (lastSavedValueRef.current !== base || latestValueRef.current !== batch.snapshot)) return flushRef.current();
     safeSet(setHasPending, true);
     await sendBatch(batch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [safeSet, sendBatch, writeMirror, isTakenBack]);
-  flushRef.current = flush;
 
   /**
    * Re-anchor the diff baseline to the current working copy. Used by the screen
