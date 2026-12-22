@@ -35,20 +35,6 @@ the page's clock stands still, then moves on 900 ms before the picture so a fade
 (the unread "1" on the coach's Messages tab) ends. The coach frame also waits for
 its win. Web frames are react-native-web renders, **not native/device proof**.
 
-## The upload set
-
-- **App Store: the 1320×2868 set from the web capture in CI**, the
-  `raw-store-frames` artifact of the "Real app store frames" check. App Store
-  Connect scales it down for the smaller iPhones; look at the medium-display slot
-  when you upload. The 1206×2622 set is for review only: at that width the web
-  preview cuts the "Community" tab label.
-- **Take it again from the exact commit of the store build.** The check runs only
-  on a pull request that touches this folder, the capture scripts or `App.tsx`, so
-  a change to a screen does not renew the pictures by itself. Open every picture
-  at full size before the upload.
-- **Google Play needs its own 01.** `01-home` says "Apple Health" on the Steps
-  tile; an Android phone names Health Connect.
-
 For an equivalent local run after `npm ci` (Playwright is not in
 package.json; this is the workflow's own line):
 
@@ -67,6 +53,20 @@ with the selected profile's flags and screenshot mode yourself in that case.
 Remote EAS environment values are not read: supply any store-build flag
 overrides in the shell, particularly `EXPO_PUBLIC_FF_COACH_TABS_V2`, if used.
 The driver does not silently enable that flag.
+
+## The upload set
+
+- **App Store: the 1320×2868 set from the web capture in CI**, the
+  `raw-store-frames` artifact of the "Real app store frames" check. App Store
+  Connect scales it down for the smaller iPhones; look at the medium-display slot
+  when you upload. The 1206×2622 set is for review only: at that width the web
+  preview cuts the "Community" tab label.
+- **Take it again from the exact commit of the store build.** The check runs only
+  on a pull request that touches this folder, the capture scripts or `App.tsx`, so
+  a change to a screen does not renew the pictures by itself. Open every picture
+  at full size before the upload.
+- **Google Play needs its own 01.** `01-home` says "Apple Health" on the Steps
+  tile; an Android phone names Health Connect.
 
 ## Native capture (macOS, no EAS)
 
