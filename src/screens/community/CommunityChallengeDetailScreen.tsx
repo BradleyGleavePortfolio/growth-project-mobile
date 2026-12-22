@@ -71,6 +71,8 @@ import { dedupeById } from '../../utils/dedupeById';
 import type { CommunityRoute } from './communityNavTypes';
 import { describeCommunityFailure, type CommunityAction } from '../../api/communityErrors';
 import { useConversationClosed, useServerAnswered, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 
 const COMMENT_MAX = 2000; // mirror backend CreateChallengeCommentDto
 
@@ -121,6 +123,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   // comment). Every mutation has an onError that sets this, and the banner is
   // dismissible, so a failure is never silently swallowed.
   const [actionError, setActionError] = useState<string | null>(null);
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   // Imperative handle to the composer so the empty-state CTA can focus it.
   const composerRef = useRef<ComposerInputHandle>(null);
 
@@ -885,6 +888,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         </HapticPressable>
       ) : null}
 
+      <KeyboardAvoidingView style={styles.safe} keyboardVerticalOffset={keyboardOffset}>
       <FlatList
         data={hasComments && !closed ? commentData : []}
         accessibilityRole="list"
@@ -916,6 +920,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         placeholder="Send a word of encouragement…"
         testID="community-challenge-composer"
       />}
+      </KeyboardAvoidingView>
 
       <ChallengeProgressSheet
         visible={sheetOpen}

@@ -115,7 +115,8 @@ export default function CoachCodeSheet({
     if (visible) setCode(initialCode ?? '');
   }, [visible, initialCode]);
   // With the keyboard up at large text, Cancel sat under it (LO-845 N3): scroll to the end when the keyboard
-  // opens and when the check line or coach card grows the sheet, so Join and Cancel stay in view above it.
+  // opens, once Android has shortened the sheet for it (after that event), and when the check line or coach card
+  // grows the sheet, so Join and Cancel stay in view above it.
   const scrollRef = useRef<ScrollView>(null);
   const keyboardUp = useRef(false);
   const toEnd = useCallback(() => {
@@ -223,6 +224,7 @@ export default function CoachCodeSheet({
       <AndroidKeyboardSpace style={{ backgroundColor: sc.bgPrimary }}><ScrollView
         ref={scrollRef}
         onContentSizeChange={toEnd}
+        onLayout={toEnd}
         style={{ flex: 1, backgroundColor: sc.bgPrimary }}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"

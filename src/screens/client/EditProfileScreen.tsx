@@ -429,7 +429,7 @@ export default function EditProfileScreen() {
   })();
 
   return (
-    <Screen edges={['top']} contentStyle={styles.content}>
+    <Screen edges={['top']} scrollClearsKeyboard contentStyle={styles.content}>
       <View style={styles.header}>
         <HapticPressable
           intent="light"

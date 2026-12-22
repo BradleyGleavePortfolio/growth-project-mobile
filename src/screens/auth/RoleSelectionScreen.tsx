@@ -38,6 +38,7 @@ import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import { presentJoinFrom } from '../../lib/joinPackage';
 import { isCoachNotAcceptingRefusal } from '../../lib/coachNotAccepting';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, 'RoleSelection'>;
@@ -374,7 +375,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <AndroidKeyboardSpace style={styles.page}><ScrollView style={styles.page} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
@@ -520,7 +521,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
           </Text>
         </View>
       </View>
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 

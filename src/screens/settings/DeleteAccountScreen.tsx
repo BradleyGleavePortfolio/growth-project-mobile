@@ -42,6 +42,7 @@ import HapticPressable from '../../components/HapticPressable';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../theme/tokens';
 import { Headline, ScreenTopBar, useScreenInsets } from '../../ui';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { warningTap, successTap } from '../../utils/haptics';
 import { signOut } from '../../services/authActions';
@@ -600,7 +601,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
   return (
     <View style={styles.container}>
       {header}
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <AndroidKeyboardSpace><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         {status?.state === 'requested' ? (
           <View style={styles.card}>
             <Text style={styles.bodyText} testID="legacy-request-notice">
@@ -782,7 +783,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
         >
           <Text style={styles.cancelBtnText}>Cancel — keep my account</Text>
         </HapticPressable>
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
     </View>
   );
 }

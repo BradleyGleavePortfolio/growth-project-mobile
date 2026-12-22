@@ -54,7 +54,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Alert, FlatList, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  AccessibilityInfo, ActivityIndicator, Alert, FlatList, Keyboard, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View,
   type ViewToken,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -95,6 +95,8 @@ import { SpaceToast, showLeftToast } from '../../components/community/space-chat
 import { FoldLine, FollowLink, LeftLine, MutedMark } from '../../components/community/space-chat/SpaceStreamLines';
 import { canLeave, isLeft, isReply, weaveStream, type StreamExtra } from '../../components/community/space-chat/leaveMute';
 import { useSpaceLeaveMute } from '../../components/community/space-chat/useSpaceLeaveMute';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { colors, forestPop as fp, radius, schemeCard, schemeCardOutline, spacing, typography, voiceShades } from '../../theme/tokens';
 
 type Params = { CommunitySpaceChat: { cohortId: string; messageId?: string } };
@@ -449,7 +451,8 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   // lines keep clear of the home indicator / Android navigation bar themselves, in their own colour; with the keyboard
   // up the dock sits on the keyboard (no double gap). The coach's tab bar steps aside too (CoachNavigator, FIN-871R6 m#879 B2).
   const insets = useSafeAreaInsets();
-  const [keyboardUp, setKeyboardUp] = useState(false);
+  const [keyboardUp, setKeyboardUp] = useState(() => Keyboard.isVisible());
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   useEffect(() => {
     const up = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardUp(true));
     const down = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardUp(false));
@@ -536,7 +539,9 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
           ) : null}
         </View>
       </View>
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={s.flex} keyboardVerticalOffset={keyboardOffset}>
+      {/* What rises with the keyboard: the New messages pill floats over this view's bottom, not over the keyboard's. */}
+      <View style={s.flex}>
         {chat.noAccess ? (
           <View style={s.note} testID="space-chat-closed-note">
             <View style={s.noteDisc}><Ionicons name="chatbox-outline" size={26} color={fp.n700} /></View>
@@ -636,6 +641,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             <Text style={s.bandText}>{COACH_ONLY_LINE}</Text>
           </View>
         ) : null}
+      </View>
       </KeyboardAvoidingView>
       {info && cohort && !coachStack ? (
         <SpaceInfoSheet cohortId={cohortId} name={cohort.name} members={members} description={cohort.description} viewerId={client?.id}

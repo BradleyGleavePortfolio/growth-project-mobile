@@ -1,7 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   StyleSheet,
@@ -34,6 +32,7 @@ import { readCoachSharing } from '../../api/coachSharingApi';
 import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { layout, radius, typography, withAlpha } from '../../theme/tokens';
 import { Headline, Overline, PrimaryButton, QuietRow, Screen, ScreenTopBar, TextLink } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import SettingsSection from './settings/SettingsSection';
 import { preferenceSaveFailureOf } from '../settings/notificationPreferenceErrors';
 import { clientPrivacyText } from '../../lib/ai/aiCoachless';
@@ -447,7 +446,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
 
       {/* Password Modal */}
       <Modal visible={showPasswordModal} transparent animationType="slide">
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+        <KeyboardAvoidingView style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Change password</Text>

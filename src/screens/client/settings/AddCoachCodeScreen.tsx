@@ -95,7 +95,7 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
   };
 
   return (
-    <Screen edges={['top']} testID="add-coach-code" header={<ScreenTopBar onBack={() => navigation.goBack()} />}>
+    <Screen edges={['top']} scrollClearsKeyboard testID="add-coach-code" header={<ScreenTopBar onBack={() => navigation.goBack()} />}>
       {joined ? (
         <View>
           <Headline level="h1">Coach connected</Headline>

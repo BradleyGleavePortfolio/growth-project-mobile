@@ -25,6 +25,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { AuthStackParamList } from '../../navigation/AuthNavigator';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { radius, typography } from '../../theme/tokens';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import ResendVerificationLink from './ResendVerificationLink';
 
 type Props = {
@@ -52,7 +53,7 @@ export default function EmailVerifiedScreen({ navigation, route }: Props) {
       : 'Sign in with the email address and password used at sign-up to continue.';
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.container}>
+    <AndroidKeyboardSpace style={styles.page}><ScrollView style={styles.page} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={styles.content} accessible accessibilityRole="summary">
         <Ionicons
           name={linkProblem ? 'alert-circle-outline' : 'checkmark-circle-outline'}
@@ -99,7 +100,7 @@ export default function EmailVerifiedScreen({ navigation, route }: Props) {
           <Text style={styles.secondaryButtonText}>Contact support</Text>
         </TouchableOpacity>
       ) : null}
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 
