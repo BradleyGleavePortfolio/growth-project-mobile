@@ -133,32 +133,41 @@ export function TextLink({
 }: TextLinkProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const color = tone === 'accent' ? sc.accentText : tone === 'ink' ? sc.textPrimary : tone === 'onForest' ? sc.textOnAccent : sc.textMuted;
-  const inert = disabled || loading;
+  if (loading) {
+    return (
+      <Pressable
+        disabled
+        accessibilityRole={role}
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: true, busy: true }}
+        testID={testID}
+        style={[styles.link, { alignSelf: ALIGN[align] }, style]}
+      >
+        <ActivityIndicator color={color} testID={testID ? `${testID}-spinner` : undefined} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
-      onPress={inert ? undefined : onPress}
-      disabled={inert}
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inert, ...(loading ? { busy: true } : null) }}
+      accessibilityState={{ disabled }}
       hitSlop={8}
       testID={testID}
-      style={({ pressed }) => [styles.link, { alignSelf: ALIGN[align] }, pressed && !inert && styles.linkPressed, style]}
+      style={({ pressed }) => [styles.link, { alignSelf: ALIGN[align] }, pressed && !disabled && styles.linkPressed, style]}
     >
-      {loading ? (
-        <ActivityIndicator color={color} testID={testID ? `${testID}-spinner` : undefined} />
-      ) : (
-        <Text
-          style={[
-            size === 'small' ? styles.linkSmall : styles.linkBody,
-            { color: disabled ? sc.textOnDisabled : color },
-            underline && styles.underline,
-          ]}
-        >
-          {label}
-        </Text>
-      )}
+      <Text
+        style={[
+          size === 'small' ? styles.linkSmall : styles.linkBody,
+          { color: disabled ? sc.textOnDisabled : color },
+          underline && styles.underline,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
