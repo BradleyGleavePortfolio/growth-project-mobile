@@ -849,7 +849,11 @@ describe.each(SURFACES)('on $name', ({ open, buy, retry }) => {
     const [, key] = intents();
     await fireEvent.press(buy(ui));
     await settle();
-    if (buy(ui).props.accessibilityState.disabled) return; // Plans: no plan is sold until Check again has an answer
+    if (ui.queryByTestId('buy-plan-pkg-once')) { // Plans: no plan is sold until Check again has an answer
+      isOff(ui);
+      expect(intents()).toHaveLength(2);
+      return;
+    }
     expect(intents()).toHaveLength(3);
     expect(intents()[2]).toBe(key);
   });
