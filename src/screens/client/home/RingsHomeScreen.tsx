@@ -122,7 +122,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
     noSource,
   });
 
-  const green = sc.surface.masthead; // Home's one green: everything on this page that is or matches it reads this line
+  const green = sc.surface.forestBand; // Home's one green, as drawn (the owner's pick, 12-22): everything on this page that is or matches it reads this line
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: green }]} testID="home-ground">

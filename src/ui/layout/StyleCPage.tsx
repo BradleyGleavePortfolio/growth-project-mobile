@@ -32,7 +32,7 @@ export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, lo
   trailing?: React.ReactNode;
   /** Loading: two quiet bars stand in for the title (C_loading). */
   loading?: boolean;
-  /** HOME-C-M: the green of a page that does not stand on the Screen's forest (Home: surface.masthead, as Train and You);
+  /** HOME-C-M: the green of a page that does not stand on the Screen's forest (Home, whose scroll has the page colour behind its foot);
    *  the masthead then paints it itself and the status bar takes it. Unset: forestBand, painted by the Screen, as before. */
   ground?: string;
   testID?: string;

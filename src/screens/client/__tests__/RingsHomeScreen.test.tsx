@@ -377,7 +377,7 @@ it("coachless: Roman's line is locked, makes no insights read and opens Roman's 
 // HOME-C-M (#ALM-E182): the look only. Everything down to the dials stands on one forest masthead; the rest on the page.
 describe('the forest top of Style C', () => {
   const sc = lightTokens;
-  const green = sc.surface.masthead; // the page's one green (RingsHomeScreen)
+  const green = sc.surface.forestBand; // the page's one green (RingsHomeScreen)
   const cream = sc.textOnAccent;
   const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never) as Record<string, unknown>;
   const rgb = (c: string): number[] => (c.startsWith('#') ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
