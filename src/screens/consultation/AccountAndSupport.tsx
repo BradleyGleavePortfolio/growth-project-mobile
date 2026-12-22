@@ -1,0 +1,41 @@
+/**
+ * FIXAGE3 R9 (#AGE-R9-LABEL): the one way out on a page before the app, opening the four rows (training 6.2: five
+ * actions). The age step (AgeCheckScreen) and the name question (screens/auth/NameAskScreen, NAME-ASK-2-M) draw it.
+ */
+import React, { useState } from 'react';
+import { Alert, View } from 'react-native';
+import { type AccountExits as Exits, CONSULT_SUPPORT_SUBJECT, ESCAPE_COPY } from './RevealScreens';
+import { useConsultationStyles } from './components';
+import { TextLink } from '../../ui';
+import ActionMenu, { type ActionMenuOption } from '../../components/messaging/ActionMenu';
+import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
+
+const MENU: ActionMenuOption[] = [
+  { key: 'export', label: 'Download my data', icon: 'download-outline' },
+  { key: 'delete', label: 'Delete my account', icon: 'trash-outline', destructive: true },
+  { key: 'support', label: ESCAPE_COPY.support, icon: 'mail-outline' },
+  { key: 'signOut', label: ESCAPE_COPY.signOut, icon: 'log-out-outline' },
+];
+
+export function AccountAndSupport({ disabled, ...exits }: Exits & { disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const { s, palette } = useConsultationStyles();
+  const support = useSupportEmail(CONSULT_SUPPORT_SUBJECT);
+  const run: Record<string, (() => void) | undefined> = {
+    export: exits.onOpenDataExport,
+    delete: exits.onOpenDeleteAccount,
+    support: () => void support.open(),
+    signOut: exits.onSignOut && (() =>
+      Alert.alert(ESCAPE_COPY.signOutTitle, ESCAPE_COPY.signOutBody, [
+        { text: ESCAPE_COPY.cancel, style: 'cancel' },
+        { text: ESCAPE_COPY.signOut, style: 'destructive', onPress: exits.onSignOut },
+      ])),
+  };
+  return (
+    <View style={{ marginTop: 24 }}>
+      <TextLink label="Account and support" onPress={() => setOpen(true)} disabled={disabled} testID="age-account-support" />
+      <SupportEmailFallback handle={support} textStyle={s.body} linkColor={palette.accentText} testID="consult-support-fallback" />
+      <ActionMenu visible={open} options={MENU.filter((o) => run[o.key])} onSelect={(key) => run[key]?.()} onClose={() => setOpen(false)} />
+    </View>
+  );
+}

@@ -24,6 +24,7 @@ import {
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 
 /** Mirrors backend BOOKING_OPTION_LIMITS; the server's own limits win when sent. */
 export const BOOKING_OPTION_LIMITS: BookingOptionLimits = {
@@ -250,7 +251,7 @@ export default function CoachBookingOptionsScreen() {
     ) : null;
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" testID="coach-booking-options">
+    <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="coach-booking-options">
       <Text style={[typography.h2, { color: colors.textPrimary }]} accessibilityRole="header">
         Booking options
       </Text>
@@ -348,7 +349,7 @@ export default function CoachBookingOptionsScreen() {
           </Pressable>
         </View>
       ) : null}
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 

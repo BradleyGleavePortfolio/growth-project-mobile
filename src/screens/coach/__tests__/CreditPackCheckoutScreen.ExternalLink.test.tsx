@@ -17,6 +17,7 @@ import React from 'react';
 import {
   AccessibilityInfo,
   AppState,
+  DeviceEventEmitter,
   Keyboard,
   Linking,
   Platform,
@@ -416,6 +417,36 @@ describe('PACKSCREEN S3 selection (coachAiCredits on)', () => {
     await act(async () => shown.forEach((cb) => cb()));
     if (on) expect(toEnd).toHaveBeenCalledWith({ animated: true });
     else expect(toEnd).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('KEYBOARD-FOLLOWUP-M: Android shortens the page after it says the pad is up (flag %s): Buy scrolls into view again, and only then', async (on) => {
+    mockFlags.coachAiCredits = on;
+    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockClear();
+    const pad = (name: string, screenY: number) => act(async () => { DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY, width: 360, height: 248 } }); });
+    const shortened = () => fireEvent(screen.getByTestId('credit-pack-select'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 300 } } });
+    await render(<CreditPackCheckoutScreen route={routeWith('custom')} />);
+    await shortened();
+    expect(toEnd).not.toHaveBeenCalled();
+    await pad('keyboardDidShow', 504);
+    toEnd.mockClear();
+    await shortened();
+    expect(toEnd).toHaveBeenCalledTimes(on ? 1 : 0);
+    await pad('keyboardDidHide', 728);
+    toEnd.mockClear();
+    await shortened();
+    expect(toEnd).not.toHaveBeenCalled();
+  });
+
+  it.each([['120 down the page', 120, 108], ['at the very top', 6, 0]])('KEYBOARD-COACH-M: the amount box %s: Buy scrolls into view, but the box never leaves by the top', async (_name, top, to) => {
+    mockFlags.coachAiCredits = true;
+    jest.spyOn(TextInput.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number) => void) => void }, 'measureLayout').mockImplementation((_within, done) => done(32, top));
+    const [toEnd, scrollTo] = [jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockClear(), jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear()];
+    await render(<CreditPackCheckoutScreen route={routeWith('custom')} />);
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: 344, width: 360, height: 248 } }); });
+    await fireEvent(screen.getByTestId('credit-pack-select'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 264 } } });
+    expect(scrollTo.mock.calls).toEqual([[{ y: to, animated: true }], [{ y: to, animated: true }]]); // the phone itself stops at the end of the page
+    expect(toEnd).not.toHaveBeenCalled();
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { screenX: 0, screenY: 568, width: 360, height: 0 } }); });
   });
 
   it('Other amounts is the same full dark green button as Buy, with its own light haptic', async () => {

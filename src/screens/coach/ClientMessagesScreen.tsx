@@ -47,6 +47,7 @@ import { useThreadV2 } from '../../hooks/useThreadV2';
 import { messagingV2Api, toMessagingError, type ThreadScope } from '../../api/messagingV2Api';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { useNewestInView } from '../../ui/layout/keepInView';
 
 interface Message {
   id: string;
@@ -101,6 +102,7 @@ export default function ClientMessagesScreen() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const flatListRef = useRef<FlatList<Message>>(null);
+  const newestInView = useNewestInView(flatListRef);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // iMessage-grade action state.
@@ -407,6 +409,7 @@ export default function ClientMessagesScreen() {
 
       <FlatList
         ref={flatListRef}
+        {...newestInView}
         data={closed ? [] : visibleMessages /* FX-872: a closed chat shows no message text */}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.chatList}

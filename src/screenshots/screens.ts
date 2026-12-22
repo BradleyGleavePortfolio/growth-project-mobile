@@ -12,6 +12,8 @@ export interface ScreenshotTarget {
    * (06: coach Home v11, EXPO_PUBLIC_FF_COACH_HOME_V11 with COACH_TABS_V2). Either text means ready.
    */
   readyTextSwitchOn?: string;
+  /** A second text the page must also show before the picture: 06 without its win is a failed frame, not a picture. */
+  alsoReadyText?: string;
 }
 
 // One manifest for the app and both capture drivers. No caption is rendered.
@@ -20,8 +22,9 @@ export const SCREENSHOT_TARGETS: ScreenshotTarget[] = [
   { slug: '02-roman', audience: 'client', route: 'RomanChat', tab: 'MoreTab', readyText: 'top of your food log' },
   { slug: '03-workout', audience: 'client', route: 'ActiveWorkout', tab: 'WorkoutTab', readyText: 'Bench press' },
   { slug: '04-food', audience: 'client', route: 'Log', tab: 'Log', readyText: 'Oats with berries' },
-  { slug: '05-messages', audience: 'client', route: 'Messages', tab: 'Home', readyText: 'Travelling Thursday' },
-  { slug: '06-coach-overview', audience: 'coach', route: 'CommandCenter', readyText: 'All fourteen', readyTextSwitchOn: 'All 14 clients' },
+  { slug: '05-messages', audience: 'client', route: 'Messages', tab: 'Home', readyText: 'Traveling Thursday' },
+  { slug: '06-coach-overview', audience: 'coach', route: 'CommandCenter', readyText: 'All fourteen', readyTextSwitchOn: 'All 14 clients',
+    alsoReadyText: 'win this week' },
 ];
 
 // Apple's two iPhone slots: large display (6.9") and the required medium display (6.3").

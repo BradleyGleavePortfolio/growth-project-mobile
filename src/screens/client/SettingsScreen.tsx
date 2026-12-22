@@ -1,13 +1,12 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   StyleSheet,
   Switch,
   Alert,
   Modal,
+  ScrollView,
   TextInput,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
@@ -34,6 +33,7 @@ import { readCoachSharing } from '../../api/coachSharingApi';
 import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { layout, radius, typography, withAlpha } from '../../theme/tokens';
 import { Headline, Overline, PrimaryButton, QuietRow, Screen, ScreenTopBar, TextLink } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import SettingsSection from './settings/SettingsSection';
 import { preferenceSaveFailureOf } from '../settings/notificationPreferenceErrors';
 import { clientPrivacyText } from '../../lib/ai/aiCoachless';
@@ -447,7 +447,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
 
       {/* Password Modal */}
       <Modal visible={showPasswordModal} transparent animationType="slide">
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.modalOverlay}>
+        <KeyboardAvoidingView style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Change password</Text>
@@ -465,36 +465,39 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
                 <Ionicons name="close" size={24} color={colors.textSecondary} />
               </HapticPressable>
             </View>
-            <TextInput
-              style={styles.input}
-              placeholder="New password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              value={newPassword}
-              onChangeText={setNewPassword}
-              accessibilityLabel="New password"
-              textContentType="newPassword"
-            />
-            <TextInput
-              style={[styles.input, { marginTop: 12 }]}
-              placeholder="Confirm new password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              accessibilityLabel="Confirm new password"
-              textContentType="newPassword"
-            />
-            <Text style={[styles.rowHint, { marginTop: 10 }]}>
-              At least 8 characters, with an uppercase letter, a number and a special character.
-            </Text>
-            {passwordError ? (
-              <Text style={styles.passwordError} accessibilityLiveRegion="assertive">
-                {passwordError}
+            {/* On a short phone with large text these scroll above the keyboard, under a title and a Close that stay. */}
+            <ScrollView style={styles.modalBody} contentContainerStyle={styles.modalBodyEnd} keyboardShouldPersistTaps="handled" alwaysBounceVertical={false}>
+              <TextInput
+                style={styles.input}
+                placeholder="New password"
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry
+                value={newPassword}
+                onChangeText={setNewPassword}
+                accessibilityLabel="New password"
+                textContentType="newPassword"
+              />
+              <TextInput
+                style={[styles.input, { marginTop: 12 }]}
+                placeholder="Confirm new password"
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                accessibilityLabel="Confirm new password"
+                textContentType="newPassword"
+              />
+              <Text style={[styles.rowHint, { marginTop: 10 }]}>
+                At least 8 characters, with an uppercase letter, a number and a special character.
               </Text>
-            ) : null}
-            <PrimaryButton label="Update password" onPress={() => { void handleChangePassword(); }}
-              loading={passwordBusy} style={styles.saveBtn} />
+              {passwordError ? (
+                <Text style={styles.passwordError} accessibilityLiveRegion="assertive">
+                  {passwordError}
+                </Text>
+              ) : null}
+              <PrimaryButton label="Update password" onPress={() => { void handleChangePassword(); }}
+                loading={passwordBusy} style={styles.saveBtn} />
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -597,12 +600,15 @@ const makeStyles = (colors: ThemeColors) =>
     justifyContent: 'flex-end',
   },
   modalSheet: {
+    flexShrink: 1,
     backgroundColor: colors.background,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     padding: layout.gutter,
-    paddingBottom: 40,
+    paddingBottom: 0,
   },
+  modalBody: { flexGrow: 0 },
+  modalBodyEnd: { paddingBottom: 40 },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

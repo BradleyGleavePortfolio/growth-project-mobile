@@ -133,8 +133,9 @@ function Row({ person, query, onPick }: { person: SpaceMember; query: string; on
 // S1_F01: 52 pt rows (a 40 pt tile, 6 pt above and below), a 1 pt line between them.
 const ROW = 53;
 const s = StyleSheet.create({
+  // On a short phone with the keyboard up it is this list that gives way (its rows scroll), never the message box under it.
   sheet: {
-    backgroundColor: colors.cream, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
+    flexShrink: 1, backgroundColor: colors.cream, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
     borderWidth: 1, borderBottomWidth: 0, borderColor: voiceShades.hairline, paddingTop: spacing.sm,
   },
   grab: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: voiceShades.track },
