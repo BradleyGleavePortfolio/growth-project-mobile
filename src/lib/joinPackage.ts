@@ -48,7 +48,8 @@ const JoinSchema = z.object({
   // CODE-PACKAGES-PICK (#ALM-E109): a paid join may list every paid package of
   // the coach, the default (`package`) first. A bad list is dropped whole.
   options: z.array(JoinPackageSchema).optional().catch(undefined),
-  coach: z.object({ id: z.string().min(1), first_name: z.string() }),
+  // An email address saved as the coach's name is no name: read as blank, which every line has words for.
+  coach: z.object({ id: z.string().min(1), first_name: z.string().transform((v) => (nameOrNull(v) ? v : '')) }),
   code: z.string().min(1),
 });
 export type JoinOutcome = z.infer<typeof JoinSchema>;

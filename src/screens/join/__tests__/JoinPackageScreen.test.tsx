@@ -7,7 +7,7 @@ import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { JoinOutcome } from '../../../lib/joinPackage';
-import { readPendingJoin, presentJoinFrom, takePresentedJoin } from '../../../lib/joinPackage';
+import { joinOutcomeOf, readPendingJoin, presentJoinFrom, takePresentedJoin } from '../../../lib/joinPackage';
 import JoinPackageScreen from '../JoinPackageScreen';
 
 const mockStart = jest.fn();
@@ -102,7 +102,8 @@ it.each([
 
 // CLIENT-NAME-2-M: an address saved as the coach's name is no name; the page has its own words for none.
 it.each(['coach.sam@example.org', ''])('a coach saved as "%s": "1:1 coaching with your coach" and "Joining the coach ..."', async (first_name) => {
-  const ui = await render(<JoinPackageScreen join={{ ...PAID, coach: { ...PAID.coach, first_name } }} onClose={onClose} />);
+  const join = joinOutcomeOf({ join: { ...PAID, coach: { ...PAID.coach, first_name } } })!;
+  const ui = await render(<JoinPackageScreen join={join} onClose={onClose} />);
   expect(ui.getByText('1:1 coaching with your coach')).toBeTruthy();
   expect(ui.getByText('Joining the coach finishes when the payment goes through.')).toBeTruthy();
   for (const t of texts(ui)) expect(t).not.toMatch(/@| {2}|with \./);
