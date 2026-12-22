@@ -19,7 +19,8 @@ export interface Words { shown: string; spoken: string }
 /** An exercise's name, or nothing while it is not known: never a stand-in such as "Exercise". */
 export type NameOf = (exerciseId: string) => string | null | undefined;
 type Maybe<T> = T | null | undefined;
-type Row = Pick<Required<Was>, 'sets' | 'reps_or_duration_seconds'> & { unit?: unknown; weight_lbs?: number | null; rest_seconds?: number | null };
+type Row = Pick<Required<Was>, 'sets' | 'reps_or_duration_seconds'>
+  & { exercise_external_id?: string; unit?: unknown; weight_lbs?: number | null; rest_seconds?: number | null };
 
 const both = (text: string): Words => ({ shown: text, spoken: text });
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -43,7 +44,8 @@ export function changeWords(row: Row, was: Maybe<Was>, nameOf: NameOf): Words {
   const old = was ?? {};
   if (old.exercise_external_id !== undefined) {
     const name = nameOf(old.exercise_external_id);
-    return both(name ? `was ${name}` : '');
+    // One exercise can have two ids: a plan from sign-up holds an older one. With the same name it is not another exercise.
+    if (!name || !row.exercise_external_id || name !== nameOf(row.exercise_external_id)) return both(name ? `was ${name}` : '');
   }
   if (old.sets !== undefined || old.reps_or_duration_seconds !== undefined || old.unit !== undefined) {
     const [sets, count] = [old.sets ?? row.sets, old.reps_or_duration_seconds ?? row.reps_or_duration_seconds];

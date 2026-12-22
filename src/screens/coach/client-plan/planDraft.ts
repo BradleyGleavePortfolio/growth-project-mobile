@@ -123,10 +123,17 @@ export function roundsOf(draft: PlanDraft, key: string): number | null {
   return block.length > 1 ? Math.max(...block.map((r) => r.sets)) : null;
 }
 
-/** Sets, count, unit, rest and superset stay. Back at the exercise that was read, its own weight, note and choices return. */
-export const swapRow = (draft: PlanDraft, key: string, exerciseId: string): PlanDraft =>
-  step(draft, draft.rows.map((r) => (r.key !== key || r.exercise_external_id === exerciseId ? r
-    : { ...r, exercise_external_id: exerciseId, ...ownOf(readOf(draft.day, r), exerciseId) })));
+/**
+ * Sets, count, unit, rest and superset stay. Back at the exercise that was read, its own weight, note and choices return:
+ * also when it is picked by its id in the app's list (`key`), because every plan from sign-up holds older ids.
+ */
+export function swapRow(draft: PlanDraft, key: string, exerciseId: string): PlanDraft {
+  const row = draft.rows.find((r) => r.key === key);
+  const read = row && readOf(draft.day, row);
+  const id = read?.key === exerciseId ? read.exercise_external_id : exerciseId;
+  if (!row || row.exercise_external_id === id) return draft;
+  return step(draft, draft.rows.map((r) => (r === row ? { ...r, exercise_external_id: id, ...ownOf(read, id) } : r)));
+}
 
 export const canAdd = (draft: PlanDraft): boolean => draft.rows.length < MAX.rows;
 /** At the end, with what the builder gives a new exercise. */
