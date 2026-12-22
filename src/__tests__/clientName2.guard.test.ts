@@ -21,9 +21,6 @@ const LISTED: Record<string, string> = {
   'api/messagesApi.ts': 'the blocked list; blockedUsersStore.ts reads the name',
   'api/schedulingApi.ts': 'the bookable coach list; the calendar screens read the name (calendarUi)',
   'components/roman/RomanCrisisActions.tsx': 'its label is messageCoachLabel (HomeHeaderActions), which reads the helper',
-  'components/purchase/PlanActiveMoment.tsx': 'm#1097',
-  'screens/client/ClientPackagesScreen.tsx': 'm#1097',
-  'screens/client/PurchaseUnpackScreen.tsx': 'm#1097',
   'screens/client/kitchen/KitchenScreen.tsx': 'kitchen.ts coachFirst',
   'screens/client/mealplan/PlanMealScreen.tsx': 'planMeal.ts firstName',
 };
