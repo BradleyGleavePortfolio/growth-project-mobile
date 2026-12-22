@@ -178,12 +178,17 @@ function placed(root: Node, chartWidth: number, scale: number, atEnd: boolean) {
 const PHONES = [390, 375, 320];
 type Shot = { client: string; scale: number; chart: ReturnType<typeof placed> };
 type Opened = { toEnd: unknown[][]; snap: unknown };
-const seen = new Map<number, { shots: Shot[]; opened: Opened[] }>();
+const seen = new Map<number, Promise<{ shots: Shot[]; opened: Opened[] }>>();
+// The first test of each width loads the screen again and renders five clients; the default 5 s is short on a busy machine.
+jest.setTimeout(60000);
 
-/** Every client on a phone `width` pt wide, at 100% and 130% text (rendered once per width). */
-async function phone(width: number) {
-  const known = seen.get(width);
-  if (known) return known;
+/** Every client on a phone `width` pt wide, at 100% and 130% text (rendered once per width, shared by r1 to r5). */
+function phone(width: number) {
+  const shared = seen.get(width) ?? renderAll(width);
+  seen.set(width, shared);
+  return shared;
+}
+async function renderAll(width: number) {
   const Screen = screenAt(width);
   const shots: Shot[] = [];
   const opened: Opened[] = [];
@@ -191,7 +196,7 @@ async function phone(width: number) {
     const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockClear();
     mockGetAll.mockResolvedValue({ data: weeks(lbs) });
     const view = await render(<Screen />);
-    await waitFor(() => expect(view.getByText('Training volume')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Training volume')).toBeTruthy(), { timeout: 10000 });
     const root = view.toJSON() as unknown as Node;
     const scroller = all(root).find((n) => n.props?.horizontal === true && all(n).some((k) => text(k) === 'W8')) as Node;
     // The phone reports the row's size once it is laid out.
@@ -201,9 +206,7 @@ async function phone(width: number) {
     for (const scale of [1, 1.3]) shots.push({ client, scale, chart: placed(root, width - 48, scale, calls.length > 0) });
     await view.unmount();
   }
-  const result = { shots, opened };
-  seen.set(width, result);
-  return result;
+  return { shots, opened };
 }
 const faults = (shots: Shot[], find: (c: Shot['chart']) => string[]) =>
   shots.flatMap(({ client, scale, chart }) => find(chart).map((f) => `${client}, ${scale * 100}% text: ${f}`));
