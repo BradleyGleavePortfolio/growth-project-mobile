@@ -17,8 +17,9 @@ export interface SearchResult {
   // Grams in one "serving" of this food (e.g. 28 for almonds, 118 for a
   // medium banana). Used by calcMacros when the user picks unit='serving'.
   serving_size_grams?: number;
-  // FOOD-SEARCH-M-R: true only on an Open Food Facts row whose serving fields hold the label's own serving, checked by
-  // the server (FOOD-SEARCH-FIX-BE's CONTRACT, growth-project-backend#1292); absent on every other row.
+  // FOOD-SEARCH-M-R: true only on a row whose serving fields hold the label's own serving, checked by the server
+  // (FOOD-SEARCH-FIX-BE's CONTRACT, growth-project-backend#1292): an Open Food Facts row, and a USDA brand row may
+  // carry it too. Absent on every other row.
   label_serving?: boolean;
   brand?: string | null;
   image_url?: string | null;
@@ -48,6 +49,10 @@ export interface SearchResult {
   // FOOD-IMAGES-M (#192-E6): the food group the server sends (a stored row's category: tag, a live USDA hit's
   // category), set by the mappers; the add sheet draws its line drawing from it. Never food_category's value.
   food_group?: string;
+
+  // BRAND-FOODS-M: true on an Open Food Facts food, live or stored, set by the mappers; a list that shows one shows
+  // its credit line (OpenFoodFactsCredit). Absent on every other food and in a copy an older app version kept.
+  from_open_food_facts?: boolean;
 
   // Set for foods taken from the client's own log: the portion logged last
   // time (prefilled in the quantity picker) and whether this result came
