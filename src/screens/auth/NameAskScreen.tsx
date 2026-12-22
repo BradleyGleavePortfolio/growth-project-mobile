@@ -24,15 +24,17 @@ const LINES = {
   failed: 'Your name did not save.',
 } as const;
 
-type Props = { onDone: () => void; offline?: boolean } & AccountExits;
+/** `gone`: the start goes on from here, so nothing on the page works any more (NameAskNavigator). */
+type Props = { onDone: () => void; offline?: boolean; gone?: boolean } & AccountExits;
 
-export default function NameAskScreen({ onDone, offline = false, ...exits }: Props) {
+export default function NameAskScreen({ onDone, offline = false, gone = false, ...exits }: Props) {
   const { semanticColors: sc } = useTheme();
   const [who] = useState(readUserCacheSync);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<keyof typeof LINES | null>(null);
-  const [offerLater, setOfferLater] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [offerLater, setOfferLater] = useState(offline); // once Not now is there it stays: no button moves under a finger
+  const [aside, setAside] = useState(false); // Not now makes room for the keyboard, until the keyboard closes
+  const [sent, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [keyboard, setKeyboard] = useState(0); // 0 while it is down; up, it counts each showing (a new size is one)
   const sending = useRef(false);
@@ -42,7 +44,9 @@ export default function NameAskScreen({ onDone, offline = false, ...exits }: Pro
   const name = tidyName(text);
   const line = problem && LINES[problem];
   // The offline band takes its room from the page: on a short phone only the field and Continue fit over the keyboard.
-  const typingOffline = offline && keyboard > 0;
+  const typing = keyboard > 0;
+  const typingOffline = offline && typing;
+  const busy = sent || gone;
 
   useEffect(() => {
     mounted.current = true;
@@ -54,10 +58,20 @@ export default function NameAskScreen({ onDone, offline = false, ...exits }: Pro
       hidden.remove();
     };
   }, []);
+  // With the keyboard up a change of the connection moves neither button: a name can be given only once.
   useEffect(() => {
-    // The way out has stepped aside, so the field is the last thing on the page: it scrolls up over the keyboard.
+    setAside(typing && offline);
+  }, [typing]);
+  useEffect(() => {
+    if (!offline) return;
+    if (typing && !offerLater) setAside(true);
+    setOfferLater(true);
+  }, [offline]);
+  useEffect(() => {
+    // The way out has stepped aside, so the field is the last thing on the page: it scrolls up over the keyboard, and
+    // again when the offline band comes and takes its room.
     if (keyboard) scroll.current?.scrollToEnd({ animated: true });
-  }, [keyboard]);
+  }, [keyboard, typingOffline]);
   useEffect(() => {
     if (!line) return;
     scroll.current?.scrollToEnd({ animated: true });
@@ -101,7 +115,7 @@ export default function NameAskScreen({ onDone, offline = false, ...exits }: Pro
       footer={
         <>
           <PrimaryButton label={problem === 'failed' ? 'Try again' : 'Continue'} onPress={() => void send()} disabled={!name && !busy} loading={busy} />
-          {(offerLater || offline) && !typingOffline ? <TextLink label="Not now" onPress={leave} disabled={leaving} /> : null}
+          {offerLater && !aside ? <TextLink label="Not now" onPress={leave} disabled={leaving || gone} /> : null}
         </>
       }
     >
@@ -137,7 +151,7 @@ export default function NameAskScreen({ onDone, offline = false, ...exits }: Pro
         </View>
       ) : null}
       <View style={keyboard ? styles.away : undefined}>
-        <AccountAndSupport {...exits} disabled={busy} />
+        <AccountAndSupport {...exits} disabled={busy} subject="Help with my account" />
       </View>
     </Screen>
   );

@@ -9,6 +9,8 @@ import { useConsultationStyles } from './components';
 import { TextLink } from '../../ui';
 import ActionMenu, { type ActionMenuOption } from '../../components/messaging/ActionMenu';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
+import { unsentOnThisPhone } from '../../services/authActions';
+import { logger } from '../../utils/logger';
 
 const MENU: ActionMenuOption[] = [
   { key: 'export', label: 'Download my data', icon: 'download-outline' },
@@ -17,19 +19,32 @@ const MENU: ActionMenuOption[] = [
   { key: 'signOut', label: ESCAPE_COPY.signOut, icon: 'log-out-outline' },
 ];
 
-export function AccountAndSupport({ disabled, ...exits }: Exits & { disabled?: boolean }) {
+/** NAME-ASK-3-M: the box names the workouts and foods that go, as You and Settings do; it never waits on the network. */
+async function confirmSignOut(onSignOut: () => void): Promise<void> {
+  let body: string = ESCAPE_COPY.signOutBody;
+  try {
+    body = (await unsentOnThisPhone()) ?? body;
+  } catch (err) {
+    logger.warn('AccountAndSupport', 'unsent work not read', err);
+  }
+  Alert.alert(ESCAPE_COPY.signOutTitle, body, [
+    { text: ESCAPE_COPY.cancel, style: 'cancel' },
+    { text: ESCAPE_COPY.signOut, style: 'destructive', onPress: onSignOut },
+  ]);
+}
+
+type Props = Exits & { disabled?: boolean; /** The support mail's title. */ subject?: string };
+
+export function AccountAndSupport({ disabled, subject = CONSULT_SUPPORT_SUBJECT, ...exits }: Props) {
+  const { onSignOut } = exits;
   const [open, setOpen] = useState(false);
   const { s, palette } = useConsultationStyles();
-  const support = useSupportEmail(CONSULT_SUPPORT_SUBJECT);
+  const support = useSupportEmail(subject);
   const run: Record<string, (() => void) | undefined> = {
     export: exits.onOpenDataExport,
     delete: exits.onOpenDeleteAccount,
     support: () => void support.open(),
-    signOut: exits.onSignOut && (() =>
-      Alert.alert(ESCAPE_COPY.signOutTitle, ESCAPE_COPY.signOutBody, [
-        { text: ESCAPE_COPY.cancel, style: 'cancel' },
-        { text: ESCAPE_COPY.signOut, style: 'destructive', onPress: exits.onSignOut },
-      ])),
+    signOut: onSignOut && (() => void confirmSignOut(onSignOut)),
   };
   return (
     <View style={{ marginTop: 24 }}>
