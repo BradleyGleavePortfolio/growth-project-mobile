@@ -52,6 +52,7 @@ import { tutorialStorageKey } from '../tutorial/tutorialStorage';
 import { useTutorialStore } from '../tutorial/tutorialStore';
 import { deletionScheduledThisSession } from './deletionSchedule';
 import { releaseAgeHolds } from '../lib/ageGate';
+import { withStartupTimeout } from '../lib/startupTimebox';
 import { NOTIF_CATEGORY_PREFS_KEY } from '../storage/notificationCategoryPrefs';
 import { resetSettingsAtSignOut, SETTINGS_KEY as CLIENT_SETTINGS_KEY } from '../hooks/useSettings';
 
@@ -369,6 +370,11 @@ async function readUnsynced(userId: string) {
   return { queued, open: open ? 1 : 0, foods, messages, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
 }
 
+const toUnsyncedLogs = (left: Awaited<ReturnType<typeof readUnsynced>>): UnsyncedLogs => ({
+  workouts: left.queued + left.open, foods: left.foods, messages: left.others.reduce((sum, o) => sum + o.n, left.messages),
+  water: left.water, weighIns: left.weighIns,
+});
+
 /**
  * SESSION-KEEP-130: one bounded try to send the foods saved offline, the
  * finished workouts, the coach messages, space texts and voice notes waiting on this phone, then what is still unsent (a
@@ -397,10 +403,7 @@ export async function sendUnsyncedLogs(userId?: string | null): Promise<Unsynced
       clearTimeout(timer);
       left = await readUnsynced(id);
     }
-    return {
-      workouts: left.queued + left.open, foods: left.foods, messages: left.others.reduce((sum, o) => sum + o.n, left.messages),
-      water: left.water, weighIns: left.weighIns,
-    };
+    return toUnsyncedLogs(left);
   } catch (err) {
     logger.warn('AuthActions', 'sendUnsyncedLogs: unsynced logs not read', err);
     return { workouts: 0, foods: 0, messages: 0 };
@@ -417,6 +420,21 @@ export function unsyncedLogsMessage({ workouts, foods, messages, water = 0, weig
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
   const verb = workouts + foods + water + weighIns + messages === 1 ? 'has' : 'have';
   return `${list} ${verb} not synced yet and will be removed from this phone.`;
+}
+
+/** How long a sign-out box may wait for what is read on this phone. */
+const UNSENT_READ_MS = 1000;
+
+/**
+ * NAME-ASK-3-M: the same line for a box that must open at once, before the app: only read on this phone, nothing is
+ * sent. null when nothing waits; rejects when it cannot be read in UNSENT_READ_MS.
+ */
+export async function unsentOnThisPhone(): Promise<string | null> {
+  const read = async () => {
+    const id = await resolveSigningOutUserId();
+    return id ? unsyncedLogsMessage(toUnsyncedLogs(await readUnsynced(id))) : null;
+  };
+  return withStartupTimeout(read(), 'unsent work', UNSENT_READ_MS);
 }
 
 let signOutConfirmPending = false;
