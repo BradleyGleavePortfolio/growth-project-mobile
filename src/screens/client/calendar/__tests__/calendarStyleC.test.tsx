@@ -146,6 +146,8 @@ describe('book', () => {
     expect(within(sheet).getByText('Monday, October 7')).toBeTruthy();
     expect(within(sheet).getByText('9:00 AM to 9:30 AM')).toBeTruthy();
     expect(within(sheet).getByTestId('calendar-submit')).toBeTruthy();
+    // At the largest text the day and time stop growing, so the button stays in view.
+    expect(within(sheet).getByText('Monday, October 7').props.maxFontSizeMultiplier).toBe(1.3);
     expect(r.getByTestId(`calendar-slot-${LATER.start_at}`)).toBeTruthy();
   });
 

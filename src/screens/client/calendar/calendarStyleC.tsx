@@ -78,6 +78,9 @@ export function CalendarPage({ title, eyebrow, under, ring, bones, footer, testI
   );
 }
 
+/** Small text's line: a mark beside it stays level with the first line at every text size. */
+const LINE_HEIGHT = typography.bodySmall.lineHeight;
+
 /** The masthead's small line. */
 export function MastNote({ text, testID }: { text: string; testID?: string }) {
   return <MastLine muted testID={testID}>{text}</MastLine>;
@@ -85,9 +88,12 @@ export function MastNote({ text, testID }: { text: string; testID?: string }) {
 
 /** C_session: the status on the green, its dot gold when confirmed, a ring otherwise. */
 export function MastStatus({ text, confirmed, testID }: { text: string; confirmed: boolean; testID?: string }) {
+  const { fontScale } = useWindowDimensions();
   return (
     <View style={s.status}>
-      <View style={[s.dot, { borderColor: confirmed ? mast.rule : mast.muted }, confirmed && { backgroundColor: mast.rule }]} />
+      <View style={[s.markBox, { height: LINE_HEIGHT * fontScale }]}>
+        <View style={[s.dot, { borderColor: confirmed ? mast.rule : mast.muted }, confirmed && { backgroundColor: mast.rule }]} />
+      </View>
       <MastLine testID={testID} style={s.statusText}>{text}</MastLine>
     </View>
   );
@@ -177,7 +183,7 @@ export function ConfirmSheet({ children, testID }: { children: React.ReactNode; 
   const { height } = useWindowDimensions();
   return (
     <View style={[s.sheet, { backgroundColor: sc.bgSurface }]} testID={testID}>
-      <ScrollView style={{ maxHeight: height * 0.55 }} contentContainerStyle={s.sheetBody} alwaysBounceVertical={false}>{children}</ScrollView>
+      <ScrollView style={{ maxHeight: height * 0.6 }} contentContainerStyle={s.sheetBody} alwaysBounceVertical={false}>{children}</ScrollView>
     </View>
   );
 }
@@ -187,25 +193,26 @@ export function PartHead({ text, first }: { text: string; first?: boolean }) {
   return <Text style={[planStyleC.stopEyebrow, s.partHead, first && s.partFirst]} accessibilityRole="header">{text}</Text>;
 }
 
-/** Day and time, large, as the drawings set them. */
-export function DayAndTime({ day, time, timeTestID }: { day: string; time: string; timeTestID?: string }) {
+/** Day and time, large, as the drawings set them. `cap` holds their growth on the sheet, so its button stays in view. */
+export function DayAndTime({ day, time, timeTestID, cap }: { day: string; time: string; timeTestID?: string; cap?: number }) {
   const { semanticColors: sc } = useTheme();
   return (
     <>
-      <Text style={[s.day, { color: sc.textPrimary }]}>{day}</Text>
-      <Text style={[s.range, { color: sc.textPrimary }]} testID={timeTestID}>{time}</Text>
+      <Text maxFontSizeMultiplier={cap} style={[s.day, { color: sc.textPrimary }]}>{day}</Text>
+      <Text maxFontSizeMultiplier={cap} style={[s.range, { color: sc.textPrimary }]} testID={timeTestID}>{time}</Text>
     </>
   );
 }
 
 /** A small line, with a line icon before it when the drawing has one. Read out when it changes, as before. */
-export function SmallLine({ text, icon, testID }: { text: string; icon?: IconName; testID?: string }) {
+export function SmallLine({ text, icon, testID, cap }: { text: string; icon?: IconName; testID?: string; cap?: number }) {
   const { semanticColors: sc } = useTheme();
-  const line = <Text style={[s.small, icon ? s.grow : null]} testID={testID} accessibilityLiveRegion="polite">{text}</Text>;
+  const { fontScale } = useWindowDimensions();
+  const line = <Text maxFontSizeMultiplier={cap} style={[s.small, icon ? s.grow : null]} testID={testID} accessibilityLiveRegion="polite">{text}</Text>;
   if (!icon) return line;
   return (
     <View style={s.iconLine}>
-      <Ionicons name={icon} size={18} color={sc.accentText} style={s.lineIcon} {...HIDDEN} />
+      <View style={[s.markBox, s.lineIcon, { height: LINE_HEIGHT * fontScale }]} {...HIDDEN}><Ionicons name={icon} size={18} color={sc.accentText} /></View>
       {line}
     </View>
   );
@@ -274,8 +281,9 @@ const s = StyleSheet.create({
   titleCentred: { fontSize: 40, lineHeight: 50, textAlign: 'center' },
   ring: { width: 84, height: 84, borderRadius: radius.chip, borderWidth: 2, borderColor: mast.rule, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
   status: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.sm },
-  dot: { width: 8, height: 8, borderRadius: radius.chip, borderWidth: 1.5, marginTop: 7 },
-  statusText: { flex: 1, marginTop: 0, fontFamily: 'Inter_500Medium', fontWeight: '500' },
+  dot: { width: 8, height: 8, borderRadius: radius.chip, borderWidth: 1.5 },
+  markBox: { justifyContent: 'center' },
+  statusText: { flex: 1, marginTop: 0, lineHeight: LINE_HEIGHT, fontFamily: 'Inter_500Medium', fontWeight: '500' },
   card: { flexDirection: 'row', marginBottom: spacing.md },
   edge: { width: 3, backgroundColor: gold[500] },
   cardBody: { flex: 1, minWidth: 0, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingHorizontal: 14, paddingVertical: 14 },
@@ -300,8 +308,8 @@ const s = StyleSheet.create({
   day: { ...typography.h1, fontSize: 30, lineHeight: 38, letterSpacing: 0 },
   range: { ...typography.h2, lineHeight: 30, letterSpacing: 0, fontVariant: ['tabular-nums'] },
   iconLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: spacing.sm },
-  lineIcon: { marginTop: 6 },
-  noteBox: { backgroundColor: colors.cream, borderColor: gold.border, borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14, marginBottom: spacing.sm },
+  lineIcon: { marginTop: spacing.xs },
+  noteBox: { backgroundColor: colors.cream, borderColor: gold.border, borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14, paddingTop: 2, paddingBottom: 14, marginBottom: spacing.sm },
   middle: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.lg, paddingVertical: spacing['3xl'] },
   failed: { ...typography.h2, fontSize: 22, lineHeight: 29, letterSpacing: 0, textAlign: 'center' },
   empty: { alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.xl },

@@ -105,7 +105,7 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
       <CalendarPage
         testID="calendar-session"
         title="This link is incomplete"
-        footer={<PrimaryButton label="Open calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-session-open-home" />}
+        footer={<PrimaryButton wrap label="Open calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-session-open-home" />}
       >
         <View testID="calendar-session-incomplete-link"><QuietEmpty icon="calendar-outline" text="Open Calendar to find your session." /></View>
       </CalendarPage>
@@ -124,7 +124,7 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
       <CalendarPage
         testID="calendar-session"
         title={WEEK_COPY['C4-S-01']}
-        footer={<PrimaryButton label={WEEK_COPY['C1-S-47']} icon="refresh" onPress={() => void q.refetch()} disabled={q.isRefetching} testID="calendar-session-missing-retry" />}
+        footer={<PrimaryButton wrap label={WEEK_COPY['C1-S-47']} icon="refresh" onPress={() => void q.refetch()} disabled={q.isRefetching} testID="calendar-session-missing-retry" />}
       >
         <FailedNote message={calendarErrorMessage(q.error, 'load this session')} testID="calendar-session-missing" />
       </CalendarPage>
@@ -202,7 +202,7 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
       title={s.title}
       under={<MastStatus text={statusLabel(s.status)} confirmed={s.status === 'scheduled'} testID="calendar-session-status" />}
       footer={joinable && link ? (
-        <PrimaryButton
+        <PrimaryButton wrap
           label={link.kind === 'phone' ? `Call ${link.display}` : 'Join'}
           icon={link.kind === 'phone' ? 'call-outline' : 'videocam-outline'}
           onPress={() => void openCallLink(link, coachName).then((m) => { if (m) setMsg(m); })}

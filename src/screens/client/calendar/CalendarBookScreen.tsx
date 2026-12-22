@@ -295,7 +295,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
         footer={(
           <>
             {done.status === 'scheduled' ? <SideAction label="Add to phone calendar" icon="calendar-outline" onPress={() => void addToPhone(done)} testID="calendar-add-phone" /> : null}
-            <PrimaryButton
+            <PrimaryButton wrap
               label="Done"
               onPress={() => navigation.navigate('CalendarSession', { sessionId: done.id })}
               testID="calendar-book-finish"
@@ -328,7 +328,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
         footer={(
           <>
             {upcomingId ? (
-              <PrimaryButton
+              <PrimaryButton wrap
                 label="Open the session"
                 onPress={() => navigation.navigate('CalendarSession', { sessionId: upcomingId })}
                 testID="calendar-welcome-open"
@@ -371,7 +371,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
         title={heading}
         footer={(
           <>
-            <PrimaryButton label="Refresh open times" icon="refresh" onPress={() => {
+            <PrimaryButton wrap label="Refresh open times" icon="refresh" onPress={() => {
               void coaches.refetch();
               void types.refetch();
               if (type) void slotsQ.refetch();
@@ -413,7 +413,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
             <TypeCard key={t.id} title={`${t.name}, ${t.duration_minutes} minutes`} words={t.description} onPress={() => { setSelectedTypeId(t.id); setPicked(null); }} />
           )) : null}
           {type ? <SideAction label="Refresh open times" onPress={() => void slotsQ.refetch()} /> : null}
-          <PrimaryButton label="Message your coach" icon="chatbox-outline" onPress={openMessages} testID="calendar-fallback-message" />
+          <PrimaryButton wrap label="Message your coach" icon="chatbox-outline" onPress={openMessages} testID="calendar-fallback-message" />
           <SideAction kind="link" label="See Calendar" onPress={() => navigation.popTo('CalendarHome')} testID="calendar-fallback-home" />
         </View>
       </CalendarPage>
@@ -434,10 +434,10 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
           {picked ? (
             <View style={styles.block}>
               <View>
-                <DayAndTime day={formatDayLabel(new Date(picked.start_at), clientTz)} time={formatRange(picked.start_at, picked.end_at, clientTz)} />
-                {pickedCoachClock ? <SmallLine text={pickedCoachClock} /> : null}
+                <DayAndTime day={formatDayLabel(new Date(picked.start_at), clientTz)} time={formatRange(picked.start_at, picked.end_at, clientTz)} cap={1.3} />
+                {pickedCoachClock ? <SmallLine text={pickedCoachClock} cap={1.6} /> : null}
               </View>
-              <PrimaryButton
+              <PrimaryButton wrap
                 label={`${params.rescheduleSessionId ? 'Move to' : type.auto_approve ? 'Book' : 'Request'} ${formatTime(new Date(picked.start_at), clientTz)}`}
                 onPress={submit}
                 loading={busy}
