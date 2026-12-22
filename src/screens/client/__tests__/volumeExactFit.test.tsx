@@ -1,7 +1,7 @@
 /**
  * VOLUME-EXACT-M t5 (fit): on a 320 pt wide phone, with seven weeks of six-digit volume, every label on the Train tab's
  * Training volume chart stays on one line inside its column: numberOfLines 1, and the label shrinks to fit
- * (adjustsFontSizeToFit) no further than minimumFontScale. The columns take the card's whole 272 pt, as many whole weeks as
+ * (adjustsFontSizeToFit) no further than minimumFontScale. Since FIX-977-2 all eight start at the size the longest needs. The columns take the card's whole 272 pt, as many whole weeks as
  * fit at 42 pt or more (VOLUME-8-WEEKS-M; volumeExactLayout.test.tsx has the drawn sizes and gaps).
  *
  * How the fit is proved: a label's width is its characters' advances in Inter Medium (typography.eyebrow's font, the
@@ -152,12 +152,15 @@ describe('VOLUME-EXACT-M t5: at 320 pt wide, six-digit labels stay on one line i
       expect(min).toBeGreaterThan(0);
       expect(min).toBeLessThanOrEqual(1);
       const size = s.fontSize ?? NaN;
-      expect(size).toBe(11);
+      // FIX-977-2 (LO C1): the size the longest number needs in its week less 4 pt (9.9 pt), not 11 for each to shrink from.
+      expect(size).toBeCloseTo((272 / 6 - 4) / (6 * 0.648 + 0.269), 6);
+      expect(p.maxFontSizeMultiplier).toBe(1);
+      expect(widthAt(text, size, s.letterSpacing ?? 0)).toBeLessThanOrEqual(box);
       // At the smallest size it may reach, the label fits its column.
       expect(widthAt(text, size * min, s.letterSpacing ?? 0)).toBeLessThanOrEqual(box);
-      if (widthAt(text, size, s.letterSpacing ?? 0) > box) shrinks += 1;
+      if (widthAt(text, 11, s.letterSpacing ?? 0) > box) shrinks += 1;
     }
-    // The seven six-digit labels are wider than their 45.3 pt boxes at 11 pt, so the shrink is what keeps them whole.
+    // The seven six-digit labels are wider than their 45.3 pt boxes at 11 pt, so the smaller size is what keeps them whole.
     expect(shrinks).toBe(7);
   });
 });

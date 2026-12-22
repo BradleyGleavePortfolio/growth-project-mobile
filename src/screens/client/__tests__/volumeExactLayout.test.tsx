@@ -3,7 +3,8 @@
  * no side numbers"): every number on the Train tab's Training volume chart can be read on a phone, and all eight weeks are
  * in view. On 390, 375, 360 and 320 pt wide phones, with text at 100% and 130%, for a steady client (24,000 to 27,000 lb
  * every week), weeks at 50 to 80% of the best one, a client under 10,000 lb a week, six-digit weeks, a first week, two
- * weeks in, an empty week, a best week that was the first of the eight, and a client back after six weeks off:
+ * weeks in, an empty week, a best week that was the first of the eight, a client back after six weeks off, and weeks that
+ * cross 10,000 lb:
  * r1: no two numbers are closer than 3 pt;
  * r2: each number sits on its own bar (within 3 pt), and no bar is drawn over its number;
  * r3: no number is drawn under 9 pt;
@@ -12,7 +13,11 @@
  * r6: all eight weeks are in view, but where a number would go under 9 pt: over 100,000 lb a week at 375 and 360 wide
  *     (seven), and at 320 wide over 10,000 lb (seven) and over 100,000 lb (six);
  * r7: with all eight in view the chart fills the card and does not slide or spring under a finger;
- * r8: the chart draws, and a screen reader reads, each week's number and then its name, W1 to W8, and nothing else.
+ * r8: the chart draws, and a screen reader reads, each week's number and then its name, W1 to W8, and nothing else;
+ * r9 (FIX-977-2, LO C1): all the week numbers are drawn at one size, the one the longest needs, at any text size, so a
+ *     lighter week never reads bigger than a heavier one ("98,760" at 11 pt beside "104,220" at 9.3 pt);
+ * r10 (FIX-977-2): with smaller text on the phone (85%) no number goes under 9 pt either;
+ * r11 (FIX-977-2, LO N): this week's bar is the green one and the seven others are not.
  *
  * The phone's layout, not the web preview's (the web places this chart differently): React Native 0.85.3 lays a screen
  * out with Yoga and YGErrataAll (YogaLayoutableShadowNode.cpp:604), so a week's column that holds a `flex: 1` child is as
@@ -20,13 +25,14 @@
  * A column with no `flex` child is as tall as its parts and stands on the row's bottom edge. `placed` below does that sum
  * from the rendered styles; it was checked against the engine itself, compiled from node_modules, for these clients.
  *
- * A number's width is its Inter Medium tabular advances (digit 0.648 em, comma 0.269 em) at 11 pt x the text size, or the
- * room it has when that is less (adjustsFontSizeToFit). A phone shrinks as far as that takes: it does not read
+ * A number's width is its Inter Medium tabular advances (digit 0.648 em, comma 0.269 em) at its own size x the text size (no
+ * more than its maxFontSizeMultiplier), or the room it has when that is less (adjustsFontSizeToFit). A phone shrinks as far as that takes: it does not read
  * minimumFontScale, so the 9 pt floor has to come from the room.
  */
 import React from 'react';
 import * as ReactNative from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { lightTokens } from '../../../theme/tokens';
 
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { romanChat: false, clientTutorial: false } }));
 
@@ -112,6 +118,7 @@ const CLIENTS: Array<[string, number[]]> = [
   ['two weeks in', [0, 0, 0, 0, 0, 0, 15200, 16850]],
   ['best week first', [24600, 15200, 14100, 13900, 15000, 14200, 13800, 14500]],
   ['back after six weeks off', [21000, 24600, 0, 0, 0, 0, 0, 0]],
+  ['weeks that cross 10,000 lb', [8450, 9120, 9990, 10240, 11020, 9760, 10870, 9990]],
 ];
 /** Weeks in view when the tab opens, by phone width: heaviest week under 10,000 lb, under 100,000 lb, and over. */
 const IN_VIEW: Record<number, [number, number, number]> = { 390: [8, 8, 8], 375: [8, 8, 7], 360: [8, 8, 7], 320: [8, 7, 6] };
@@ -128,11 +135,13 @@ const side = (s: Style, k: 'padding' | 'margin', edge: 'Left' | 'Right' | 'Top' 
 const across = (s: Style, k: 'padding' | 'margin') => side(s, k, 'Left') + side(s, k, 'Right');
 
 const em = (t: string) => [...t].reduce((w, ch) => w + (ch === ',' ? 0.269 : 0.648), 0);
+/** The text size as this text takes it: a cap (maxFontSizeMultiplier) holds larger text, and its line, down. */
+const taken = (n: Node, scale: number) => Math.min(scale, (n.props?.maxFontSizeMultiplier as number | undefined) || Infinity);
 /** A number's drawn width and size in `room` pt. */
 function drawn(label: Node, room: number, scale: number) {
   const s = flat(label);
   const own = Math.min(room - across(s, 'margin'), s.width ?? Infinity, s.maxWidth ?? Infinity) - across(s, 'padding');
-  const natural = em(text(label)) * (s.fontSize ?? NaN) * scale;
+  const natural = em(text(label)) * (s.fontSize ?? NaN) * taken(label, scale);
   const width = label.props?.adjustsFontSizeToFit ? Math.min(natural, own) : natural;
   return { width, size: width / em(text(label)) };
 }
@@ -140,7 +149,7 @@ function drawn(label: Node, room: number, scale: number) {
 function tall(n: Node, scale: number): number {
   const s = flat(n);
   if (typeof s.height === 'number') return s.height;
-  const inside = typeof s.lineHeight === 'number' ? (text(n) ? s.lineHeight * scale : 0) : kids(n).reduce((h, k) => h + tall(k, scale), 0);
+  const inside = typeof s.lineHeight === 'number' ? (text(n) ? s.lineHeight * taken(n, scale) : 0) : kids(n).reduce((h, k) => h + tall(k, scale), 0);
   return Math.max(s.minHeight ?? 0, inside + side(s, 'padding', 'Top') + side(s, 'padding', 'Bottom'));
 }
 
@@ -177,10 +186,11 @@ function placed(root: Node, chartWidth: number, scale: number, atEnd: boolean) {
     const height = outer.reduce((h, x) => h + x, 0) + gap * (parts.length - 1);
     const top = room - height;
     const trackBottom = top + outer.slice(0, week).reduce((h, x) => h + x, 0) + gap * (week - 1);
-    const d = drawn(label, (s.width as number) - across(s, 'padding'), scale);
+    const roomFor = (s.width as number) - across(s, 'padding');
+    const d = drawn(label, roomFor, scale);
     const middle = i * pitch + (s.width as number) / 2 - offset;
     return {
-      text: text(label), size: d.size, left: middle - d.width / 2, right: middle + d.width / 2,
+      text: text(label), size: d.size, sizeAt: (k: number) => drawn(label, roomFor, k).size, left: middle - d.width / 2, right: middle + d.width / 2,
       top, bottom: top + heights[0], barTop: trackBottom - (flat(kids(track)[0]).height as number),
     };
   });
@@ -189,17 +199,22 @@ function placed(root: Node, chartWidth: number, scale: number, atEnd: boolean) {
   const read = all(chart).map(text).filter((t) => t !== '');
   const hidden = all(chart).filter(({ props: p = {} }) => p.accessible === false || p.accessibilityElementsHidden === true || p['aria-hidden'] === true
     || /^no/.test(String(p.importantForAccessibility ?? ''))).length;
-  return { numbers: numbers.filter((n) => n.text !== ''), view, pitch, content, inView, read, hidden };
+  const colours = kids(row).map((column) => {
+    const parts = kids(column);
+    const bar = kids(parts[parts.findIndex((k) => /^W\d$/.test(text(k))) - 1])[0];
+    return (StyleSheet.flatten(bar.props?.style as never) as { backgroundColor?: string }).backgroundColor;
+  });
+  return { numbers: numbers.filter((n) => n.text !== ''), view, pitch, content, inView, read, hidden, colours };
 }
 
 const PHONES = [390, 375, 360, 320];
 type Shot = { client: string; lbs: number[]; scale: number; chart: ReturnType<typeof placed> };
 type Opened = { toEnd: unknown[][]; snap: unknown; springs: unknown };
 const seen = new Map<number, Promise<{ shots: Shot[]; opened: Opened[] }>>();
-// The first test of each width loads the screen again and renders nine clients; the default 5 s is short on a busy machine.
+// The first test of each width loads the screen again and renders ten clients; the default 5 s is short on a busy machine.
 jest.setTimeout(60000);
 
-/** Every client on a phone `width` pt wide, at 100% and 130% text (rendered once per width, shared by r1 to r8). */
+/** Every client on a phone `width` pt wide, at 100% and 130% text (rendered once per width, shared by r1 to r9 and r11). */
 function phone(width: number) {
   const shared = seen.get(width) ?? renderAll(width);
   seen.set(width, shared);
@@ -298,4 +313,41 @@ describe.each(PHONES)('FIX-1096-1, VOLUME-8-WEEKS-M: the Training volume chart o
       client, read: lbs.flatMap((lb, i) => [...(lb > 0 ? [lb.toLocaleString('en-US')] : []), `W${i + 1}`]), hidden: 0,
     })));
   });
+
+  it('r9: all the week numbers are drawn at one size, the one the longest needs, at any text size', async () => {
+    const { shots } = await phone(width);
+    const at100 = shots.filter((s) => s.scale === 1);
+    expect(at100.flatMap(({ client, chart: { numbers, pitch } }) => {
+      const longest = Math.max(...numbers.map((n) => em(n.text)));
+      return [1, 1.15, 1.3, 1.5, 2].flatMap((k) => {
+        // The longest number's own size, as before this round: 11 pt x the text size, or its week less 4 pt when that is less.
+        const size = Math.min(11 * k, (pitch - 4) / longest);
+        return numbers.filter((n) => !(Math.abs(n.sizeAt(k) - size) < 0.01))
+          .map((n) => `${client}, ${Math.round(k * 100)}% text: ${n.text} at ${pt(n.sizeAt(k))}, not ${pt(size)}`);
+      });
+    })).toEqual([]);
+  });
+
+  it('r10: with smaller text on the phone (85%), no number is drawn under 9 pt', async () => {
+    const small = jest.spyOn(ReactNative.PixelRatio, 'getFontScale').mockReturnValue(0.85);
+    const Screen = screenAt(width);
+    for (const [client, lbs] of CLIENTS.filter(([c]) => c === 'steady' || c === 'six digits')) {
+      mockGetAll.mockResolvedValue({ data: weeks(lbs) });
+      const view = await render(<Screen />);
+      await waitFor(() => expect(view.getByText('Training volume')).toBeTruthy(), { timeout: 10000 });
+      const { numbers } = placed(view.toJSON() as unknown as Node, width - 48, 0.85, false);
+      expect(numbers).toHaveLength(8);
+      expect(numbers.filter((n) => !(n.size >= 9)).map((n) => `${client}: ${n.text} at ${pt(n.size)}`)).toEqual([]);
+      await view.unmount();
+    }
+    small.mockRestore();
+  });
+});
+
+it('r11: this week\'s bar is the green one and the seven others are not', async () => {
+  const { shots } = await phone(390);
+  const { accent, textMuted } = lightTokens;
+  expect(accent).not.toBe(textMuted);
+  expect(shots.map(({ client, chart }) => ({ client, colours: chart.colours })))
+    .toEqual(shots.map(({ client }) => ({ client, colours: [...Array(7).fill(textMuted), accent] })));
 });
