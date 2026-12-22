@@ -162,7 +162,6 @@ describe("DataExportScreen", () => {
     expect(getByText(/Weight, food, and water logs/)).toBeTruthy();
     expect(getByText(/Coaching messages you sent/)).toBeTruthy();
     expect(getByText(/Audit log entries about your account/)).toBeTruthy();
-    expect(getByText("Bloodwork panels and results")).toBeTruthy();
     expect(getByText("Onboarding answers")).toBeTruthy();
     expect(getByText("Calorie and macro targets")).toBeTruthy();
     // C-636-2 / backend archive inventory: recipes, Roman chats, AI consent.
@@ -171,6 +170,24 @@ describe("DataExportScreen", () => {
     expect(
       getByText("Your AI consent choices and when you made them"),
     ).toBeTruthy();
+  });
+
+  it("DELETE-WORDS-M: the list names no bloodwork, which nobody can enter yet", async () => {
+    mockGetStatus.mockResolvedValue(null);
+    const { findByText, queryByText } = await render(<DataExportScreen />);
+    await findByText("Diagnostic submission results");
+    expect(queryByText(/bloodwork/i)).toBeNull();
+  });
+
+  // The same words, whole, as the web pages /privacy and /consumer-health-privacy
+  // (backend src/public-pages/trust-pages.html.ts, DOWNLOAD_LEAVES_OUT_TEXT).
+  // Change them together or not at all.
+  it("DELETE-WORDS-M: says what the download leaves out, in the web page's words", async () => {
+    mockGetStatus.mockResolvedValue(null);
+    const { findByText } = await render(<DataExportScreen />);
+    await findByText(
+      "The download leaves out picture and recording files and some records, such as payments, bookings and space memberships. We send those on request. Messages you received in the chat with your coach are marked as left out, and direct messages other members sent you are not in it.",
+    );
   });
 
   it("shows the Request button when no export exists (idle state)", async () => {
