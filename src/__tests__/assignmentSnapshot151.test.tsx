@@ -28,6 +28,7 @@ const mockNavigation = {
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
   useRoute: () => ({ params: { assignmentId: 'asg-1' } }),
+  useFocusEffect: () => undefined,
 }));
 let mockUser = { id: 'client-a', role: 'client' };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
