@@ -222,6 +222,15 @@ describe('DeleteAccountScreen', () => {
       await waitFor(() => getByText(line));
     });
 
+    it('PRIVACY-WORDS-M (owner #ALM-E168, row 8): the bloodwork line names no uploaded files', async () => {
+      const line =
+        'Health and activity data synced from Apple Health or connected devices, and bloodwork you entered';
+      expect(PERMANENTLY_DELETED.filter((item) => /bloodwork/i.test(item))).toEqual([line]);
+      const { getByText, queryByText } = await renderScreen();
+      await waitFor(() => getByText(line));
+      expect(queryByText(/uploaded file/i)).toBeNull();
+    });
+
     it('C-313-1: uses the grace period the server reports', async () => {
       mockedDeletionApi.getDeletionStatus.mockResolvedValue(statusOf({ state: 'none', grace_days: 30 }));
       const { getAllByText, queryByText } = await renderScreen();

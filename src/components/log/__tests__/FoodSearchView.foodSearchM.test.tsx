@@ -8,9 +8,12 @@
 // Cases: c1 W1, c3 W4, c4 W3, c7 W7 (red at base); c8 U1, c9 U2, c10 U3, c14 (green at base); c15 (FOOD-SEARCH-M-R:
 // label words with no mark read as today).
 import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import FoodSearchView from '../FoodSearchView';
-import { mapFoodItem, type RawFoodItem } from '../../../utils/log/mapFoodItem';
+import { mapFoodItem, mapLogEntryToFood, type RawFoodItem } from '../../../utils/log/mapFoodItem';
+import { browseCopyKey, keepBrowseCopy, readBrowseCopy } from '../../../utils/log/browseCache';
+import { mergeWithLoggedMatches } from '../../../utils/log/quickLog';
 import type { SearchResult } from '../../../utils/log/types';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
@@ -201,5 +204,67 @@ describe('the Open Food Facts credit line', () => {
   ])('c14: %s: no credit line', async (_name, over) => {
     await view(over);
     expect(screen.queryAllByText(/Open Food Facts/)).toHaveLength(0);
+  });
+});
+
+// BRAND-FOODS-M: an Open Food Facts food the server stored has a plain id and the tag off:<code> (backend 088f4535
+// food.service.ts:1558; the search and the day read send a stored row's tags).
+describe('BRAND-FOODS-M: the credit line for a stored Open Food Facts food', () => {
+  type Over = Partial<React.ComponentProps<typeof FoodSearchView>>;
+  const storedRaw: RawFoodItem = { ...offRaw, id: '6f1c2a90-0000-4000-8000-00000000c001', tags: ['truth:checked', 'off:0000000012345'] };
+  const logged = (raw: RawFoodItem) => mapLogEntryToFood({ food_item: raw }) as SearchResult;
+  const stored = mapFoodItem(storedRaw);
+
+  it.each<[string, Over]>([
+    ['search results', { searchQuery: 'oat', searchResults: [stored] }],
+    ['Did you mean', { searchQuery: 'oaat', didYouMean: [stored] }],
+    ['Recent', { recentTab: 'recent', recentFoods: [logged(storedRaw)] }],
+    ['Frequent', { recentTab: 'frequent', frequentFoods: [logged(storedRaw)] }],
+  ])('m1 %s: one credit line', async (_place, over) => {
+    await view(over);
+    expect(screen.getByText('Oat crunch bar')).toBeTruthy();
+    expect(screen.getAllByText(CREDIT)).toHaveLength(1);
+  });
+
+  it('m2 the logged copy that takes the place of the live row keeps the line', async () => {
+    const searchResults = mergeWithLoggedMatches([logged(storedRaw)], [mapFoodItem(offRaw)]);
+    expect(searchResults.map((f) => f.id)).toEqual([storedRaw.id]);
+    await view({ searchQuery: 'oat', searchResults });
+    expect(screen.getAllByText(CREDIT)).toHaveLength(1);
+  });
+
+  it('m3 live and stored rows together, in the results and in Did you mean: still one line', async () => {
+    await view({ searchQuery: 'madeup', searchResults: [mapFoodItem(barRaw), stored], didYouMean: [mapFoodItem(canRaw), stored] });
+    expect(screen.getAllByText(CREDIT)).toHaveLength(1);
+  });
+
+  it.each<[string, RawFoodItem]>([
+    ['a stored USDA food', { ...usdaRaw, id: '6f1c2a90-0000-4000-8000-00000000c002', tags: ['usda:9900001', 'category:Beverages'] }],
+    ['a live USDA brand food with its label serving', { ...usdaRaw, tags: [], label_serving: true }],
+    ['a catalog food', { ...catalogRaw, tags: ['seed:common-foods', 'category:Fruits and Fruit Juices'] }],
+    ['an own food', { ...catalogRaw, name: 'My offcut bowl', tags: [] }],
+    ['a food with no tags', { ...catalogRaw, tags: null }],
+  ])('m4 %s: no credit line in any list', async (_kind, raw) => {
+    const s = await view({ searchQuery: 'x1', searchResults: [mapFoodItem(raw)], didYouMean: [mapFoodItem(raw)] });
+    expect(screen.queryAllByText(/Open Food Facts/)).toHaveLength(0);
+    await s.unmount();
+    await view({ recentFoods: [logged(raw)] });
+    expect(screen.getByText(raw.name as string)).toBeTruthy();
+    expect(screen.queryAllByText(/Open Food Facts/)).toHaveLength(0);
+  });
+
+  it('m5 the copy kept on the phone for no signal keeps the line', async () => {
+    await keepBrowseCopy('u1', { readFor: '2026-12-22', recentFoods: [logged(storedRaw)], frequentFoods: [], lastMeals: {} });
+    await view({ recentFoods: (await readBrowseCopy('u1'))?.recentFoods });
+    expect(screen.getAllByText(CREDIT)).toHaveLength(1);
+  });
+
+  it('m6 a copy an older app version kept still opens, its rows as they were', async () => {
+    const old = { id: storedRaw.id, name: 'Oat crunch bar', calories: 410, protein: 9, carbs: 62, fat: 14, serving_size: '100g',
+      serving_size_grams: 100, brand: 'Madeup Mills', image_url: null, nutrient_basis: 'PER_100G', food_category: 'generic' };
+    await AsyncStorage.setItem(browseCopyKey('u2'), JSON.stringify({ readFor: '2026-12-20', recentFoods: [old], frequentFoods: [old], lastMeals: {} }));
+    const copy = await readBrowseCopy('u2');
+    await view({ recentFoods: copy?.recentFoods, frequentFoods: copy?.frequentFoods });
+    expect(screen.getByLabelText('Oat crunch bar, Madeup Mills, 100 g, 9 g protein, 410 kcal')).toBeTruthy();
   });
 });

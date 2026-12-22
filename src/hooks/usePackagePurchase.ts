@@ -135,8 +135,11 @@ export interface UsePackagePurchaseOptions {
   recheckDelaysMs?: number[];
   /** Called once the plan is entitled (refresh the entitlement cache). */
   onEntitled?: () => void;
-  /** The surface's package list may be stale (price or terms moved). */
-  onReloadNeeded?: () => void;
+  /**
+   * The surface's package list may be stale (price or terms moved, or this
+   * checkout closed). `cause` is the notice's own.
+   */
+  onReloadNeeded?: (cause: string) => void;
   /**
    * Share links only: the link's token, sent with subscription-intent so a
    * refusal for a coach the client is not connected with is explained
@@ -358,7 +361,7 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
       set({ phase: "idle", notice: n, checking: false });
       if (n.reload) {
         try {
-          optsRef.current.onReloadNeeded?.();
+          optsRef.current.onReloadNeeded?.(n.cause);
         } catch {
           // best effort
         }
