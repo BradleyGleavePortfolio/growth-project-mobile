@@ -206,6 +206,7 @@ const open = async (page: Page): Promise<Rendered> => {
   );
   await page.open?.(view);
   await waitFor(() => expect([find(view, page.field), find(view, page.reach)].every(Boolean)).toBe(true));
+  await act(async () => { for (let i = 0; i < 5 || client.isFetching(); i += 1) await new Promise((done) => setTimeout(done, 0)); }); // every answer is on the page
   await layOut(view, page.reach);
   return view;
 };
