@@ -240,6 +240,12 @@ describe('layChanges (ROW-NOTE-M): what the coach changed, on top of the newest 
     ['a save that may have landed, and did: its new row is not added again', { mine: `${START}, c=squat 4 Deep`, sent: [`${START}, c=squat 4`], theirs: 'T1=bench 3, T2=plank 3, T3=squat 4', shows: 'bench 3, plank 3, squat 4 Deep', sends: ['T3 squat 4 Deep'] }],
     ['a save that did land, and the coach took the words back', { mine: START, sent: ['a=bench 3 Slow, b=plank 3'], theirs: 'T1=bench 3 Slow, T2=plank 3', shows: 'bench 3, plank 3', sends: ['T1 bench 3'] }],
     ['a save that did land, and the coach moved the rows back', { mine: START, sent: ['b=plank 3, a=bench 3'], theirs: 'T2=plank 3, T1=bench 3', shows: 'bench 3, plank 3', sends: ['T1 bench 3', 'T2 plank 3', 'order T1 T2'] }],
+    ['the same exercise three times, the first of two saves did land: the words taken back go from their own row', {
+      base: 'a=bench 3 One, b=bench 3, c=bench 3', sent: ['a=bench 3 One, b=bench 3 Two, c=bench 3', 'a=bench 3, b=bench 3 Two, c=bench 3'], mine: 'a=bench 3, b=bench 3 Two, c=bench 3',
+      theirs: 'T1=bench 3 One, T2=bench 3 Two, T3=bench 3', shows: 'bench 3, bench 3 Two, bench 3', sends: ['T1 bench 3'] }],
+    ['the same exercise twice, the words taken from the first row to the second, the first of two saves did land', {
+      base: 'a=bench 3, b=bench 3', sent: ['a=bench 3 One, b=bench 3', 'a=bench 3, b=bench 3 One'], mine: 'a=bench 3, b=bench 3 One',
+      theirs: 'T1=bench 3 One, T2=bench 3', shows: 'bench 3, bench 3 One', sends: ['T1 bench 3', 'T2 bench 3 One'] }],
   ])('%s', (_name, { base = START, mine, removed, sent = [], theirs, shows, sends = [] }) => {
     const laid = layChanges(short(theirs), [{ base: short(base), mine: short(mine, {}, removed), sent: sent.map((s) => short(s)) }]);
     expect(seen(laid.mine)).toBe(shows);
