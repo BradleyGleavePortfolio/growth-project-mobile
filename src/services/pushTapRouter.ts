@@ -24,7 +24,7 @@
  *  - Params are decoded to a bounded string map; the delivered-id dedupe set
  *    is bounded.
  */
-import type { NavigationAction } from '@react-navigation/native';
+import { CommonActions, type NavigationAction } from '@react-navigation/native';
 import { featureFlags } from '../config/featureFlags';
 import { creditPacksHidden } from '../config/purchaseSurfaces';
 import { incomingLinkPath, isPublicLinkPath, publicSpaceToken, resolveAppLink, UUID } from '../navigation/incomingLinks';
@@ -38,7 +38,7 @@ export interface PushNavigator {
   /** The container ref's dispatch: openTarget's RESET of the Messages stack (COACH-ROW-CHAT). */
   dispatch?(action: NavigationAction): void;
   getRootState():
-    | { routeNames?: readonly string[]; routes?: readonly { name: string; state?: { routes?: readonly { name: string }[] } }[] }
+    | { key?: string; routeNames?: readonly string[]; routes?: readonly { name: string; state?: { routes?: readonly { name: string }[] } }[] }
     | undefined;
 }
 
@@ -502,6 +502,17 @@ function openChat(nav: PushNavigator, chat: ReturnType<typeof chatTarget>): bool
   }
 }
 
+/**
+ * COMMUNITY-C-M: said to the tab bar itself, by its key. The client's Community tab and that tab's first page are both
+ * named CommunityTab, so with the tab in front an unaddressed navigate stayed in its own stack: from Community home a
+ * notice opened nothing, and from a page over it a second home slid in.
+ */
+function toTab(nav: PushNavigator, name: string, params: object): void {
+  const tabs = nav.getRootState()?.key;
+  if (tabs && nav.dispatch) nav.dispatch({ ...CommonActions.navigate(name, params), target: tabs });
+  else nav.navigate(name, params);
+}
+
 function deliverTarget(nav: PushNavigator, target: Target, params?: Record<string, string>): boolean {
   try {
     if (target.pop && holdsOpenWork(nav, target.root)) {
@@ -511,7 +522,7 @@ function deliverTarget(nav: PushNavigator, target: Target, params?: Record<strin
         state: { routes: [...target.beneath.map((name) => ({ name })), { name: target.screen, params }] },
       });
     } else if (target.screen) {
-      nav.navigate(target.root, {
+      toTab(nav, target.root, {
         screen: target.screen,
         params,
         ...(target.initial === false ? { initial: false } : {}),
