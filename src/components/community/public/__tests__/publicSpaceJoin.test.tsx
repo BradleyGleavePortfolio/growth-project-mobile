@@ -392,7 +392,8 @@ describe('PUBLIC-SPACE-JOIN-M: a public space link opens its preview, then sign-
 
   it('c11 app.json has the two s/ rows, pathPrefix "/s/"', () => {
     const app = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../app.json'), 'utf8'));
-    const rows = app.expo.android.intentFilters[0].data as Array<Record<string, string>>;
+    const filters = app.expo.android.intentFilters as Array<{ data: Array<Record<string, string>> }>;
+    const rows = filters.flatMap((filter) => filter.data);
     expect(rows).toContainEqual({ scheme: 'tgp', host: 's' });
     expect(rows).toContainEqual({ scheme: 'https', host: 'app.trygrowthproject.com', pathPrefix: '/s/' });
     expect(rows.filter((row) => row.pathPrefix === '/s')).toEqual([]);
