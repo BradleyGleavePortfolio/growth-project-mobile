@@ -29,6 +29,9 @@ const answers = (port) => new Promise((resolve) => {
   socket.on('error', () => resolve(false));
 });
 
+/** What the app says of a read that failed, or of an account that is not set up. None of it is on a page as it should be. */
+const TROUBLE = /did not load|could(?:n.t| not)|unavailable|try again|finish setting up/i;
+
 (async () => {
   const { chromium, devices } = require('playwright');
   const out = path.resolve(process.env.SCREENSHOT_OUT_DIR || 'screenshots/web');
@@ -92,15 +95,24 @@ const answers = (port) => new Promise((resolve) => {
           for (const text of target.alsoReadyText ?? []) await page.getByText(text, { exact: false }).first().waitFor({ timeout: 30000 });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(Number(process.env.SCREENSHOT_SETTLE_MS || 1500));
-          // The images on the settled page too (Roman's face): one that is still on its way would be missing.
-          await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0),
-            null, { timeout: 30000 });
+          // The images on the settled page too (Roman's face): one that is still on its way would be missing. One that did not
+          // load leaves the page (react-native-web), so a page with the face needs at least one.
+          await page.waitForFunction((least) => document.images.length >= least
+            && [...document.images].every((image) => image.complete && image.naturalWidth > 0), target.face ? 1 : 0, { timeout: 30000 });
+          // Half a file is drawn as half a face and called complete: read each image again as a whole.
+          await page.evaluate(async () => {
+            for (const { currentSrc } of document.images) if (currentSrc) await createImageBitmap(await (await fetch(currentSrc)).blob());
+          });
+          const fonts = await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'error').map((font) => font.family));
+          if (fonts.length) throw new Error(`A font did not load: ${fonts.join(', ')}`);
           // A fade is timed by the page's clock, which stands still, so it never ends (06: the unread "1" on Messages
           // stays invisible). Move the clock on, by less than the second 03's timer would show, and let the page draw.
           await page.evaluate((ms) => window.moveCaptureClock(ms), 900);
           await page.waitForTimeout(300);
           if (errors.length) throw new Error(errors.join('\n'));
           await page.getByTestId(`screenshot-${target.slug}`).waitFor({ timeout: 1000 });
+          const trouble = (await page.locator('body').innerText()).split('\n').find((line) => TROUBLE.test(line));
+          if (trouble) throw new Error(`The page says "${trouble}"`);
           const png = await page.screenshot({ path: path.join(dir, `${target.slug}.png`), animations: 'disabled' });
           if (png.readUInt32BE(16) !== size.width || png.readUInt32BE(20) !== size.height) {
             throw new Error(`Wrong PNG size: ${target.slug}`);

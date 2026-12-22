@@ -731,7 +731,8 @@ export default function ActiveWorkoutScreen() {
     // W-5 fix: prefer the catalog id when the upstream routine carries it
     // (coach-assigned workouts always do). A saved routine's exercises have
     // only the phone's fallback id (routine:...), which the catalog cannot
-    // resolve, so they open by the name's slug instead (catalogKey).
+    // resolve, so they open by the name instead: our own list's id for it,
+    // else its slug (catalogKey).
     const idOrSlug = catalogKey(exercise.exerciseId, exercise.exerciseName);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (navigation as any).navigate('ExerciseDetail', {

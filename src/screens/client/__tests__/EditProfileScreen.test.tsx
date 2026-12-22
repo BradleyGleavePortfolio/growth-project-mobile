@@ -16,7 +16,10 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: m
 jest.mock('../../../theme/useTheme', () => ({ useTheme: () => ({ semanticColors: mockColors }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../services/api', () => ({ profileApi: { update: (...args: unknown[]) => mockUpdate(...args) } }));
-jest.mock('../../../lib/userCache', () => ({ patchUserCache: (...args: unknown[]) => mockPatch(...args) }));
+jest.mock('../../../lib/userCache', () => ({
+  patchUserCache: (...args: unknown[]) => mockPatch(...args),
+  readUserCacheSync: () => ({ id: 'client' }), readUserCache: async () => ({ id: 'client' }), // the same person is signed in throughout
+}));
 jest.mock('../../../services/queryClient', () => ({ queryClient: { invalidateQueries: (...args: unknown[]) => mockInvalidate(...args) } }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({

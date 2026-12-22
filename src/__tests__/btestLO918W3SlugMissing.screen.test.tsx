@@ -50,14 +50,14 @@ const Stack = createNativeStackNavigator<WorkoutStackParamList>();
 
 const httpError = (status: number) => ({ response: { status } });
 
-// Watch video on a saved routine's exercise with no library id (every routine
-// today: production's catalog table has no rows) opens the exercise by its name
+// "How to do ..." on a saved routine's exercise with no library id, of a name our
+// own list does not know either (STORE-CAPTURE-4-M), opens the exercise by its name
 // slug. The catalog answers 404. /exercises only holds ExerciseDB ids and seed:
 // ids, so backend main 8a99e76f answers a slug with 500 (fetchApi throws a plain
 // Error on the upstream non-OK answer; HttpExceptionFilter makes it 500).
 // The library has no details for this exercise; W3 must show, not the
 // connection words with a Retry that can never work.
-const slugKey = catalogKey('routine:r1/barbell-bench-press', 'Barbell Bench Press');
+const slugKey = catalogKey('routine:r1/towel-curl', 'Towel Curl');
 
 function screen(idOrSlug: string) {
   return render(
@@ -72,7 +72,7 @@ function screen(idOrSlug: string) {
 beforeEach(() => get.mockReset());
 
 it('shows W3, not the connection words, when a saved routine exercise is not in the library (catalog 404, slug unknown to /exercises)', async () => {
-  expect(slugKey).toBe('barbell-bench-press');
+  expect(slugKey).toBe('towel-curl');
   get.mockImplementation((url: string) => Promise.reject(
     httpError(url.startsWith('/exercise-catalog/') ? 404 : 500),
   ));
