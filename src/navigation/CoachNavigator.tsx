@@ -133,7 +133,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // The legacy CoachHomeScreen is preserved in the Clients stack as a sub-screen
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
-import { chatOpensSpaces } from './coachInbox';
+import { chatOpensSpaces, onMessagesTap } from './coachInbox';
 import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
@@ -1002,8 +1002,9 @@ export default function CoachNavigator() {
         name="Messages"
         component={tabsV2 ? MessagesStackNavigator : MessagesScreen}
         // CHAT-COMMUNITY-M (#ALM-E146: "the main page of the slack system - NOT any other chat pages"): a tap, a second one
-        // too, lands on the spaces home, whatever page was left open in Community. The pop is dispatched to that stack, so
-        // a page that holds its Back (New space's usePreventRemove) is still asked; a nested navigate would skip it.
+        // too, lands on the spaces home, whatever page was left open in Community, and on its spaces, whichever half was
+        // (onMessagesTap). The pop is dispatched to that stack, so a page that holds its Back (New space's
+        // usePreventRemove) is still asked; a nested navigate would skip it.
         listeners={({ navigation }) => ({
           tabPress: (e) => {
             if (!chatOpensSpaces()) return;
@@ -1013,6 +1014,7 @@ export default function CoachNavigator() {
             if (community?.key && community.routes.length > 1) {
               navigation.dispatch({ ...StackActions.popToTop(), target: community.key });
             }
+            onMessagesTap.forEach((showSpaces) => showSpaces());
           },
         })}
         options={{

@@ -15,6 +15,12 @@ export const chatOpensSpaces = (): boolean =>
   featureFlags.coachTabsV2 && featureFlags.coachCommunity && (featureFlags.communityHomeV2 || featureFlags.communitySpaceChat);
 
 /**
+ * Called by that tap, and by nothing else: the mounted spaces home shows its Home half (the spaces), not an Activity half
+ * left open. The half is the page's own state, so popping the pages over it does not reach it.
+ */
+export const onMessagesTap = new Set<() => void>();
+
+/**
  * COACH-CHAT-BACK (owner op 1): where a client's chat opens from the inbox,
  * Overview, Money or the daily brief. With the six tabs it opens in Messages
  * over the inbox (`initial: false`), so the bar shows Messages and Back returns

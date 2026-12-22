@@ -327,7 +327,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           ) : null}
         </View>
         {/* CHAT-COMMUNITY-M: while the Messages tab opens Community, the Messages list's Broadcasts button is here too. */}
-        {chatOpensSpaces() ? <View style={s.broadcasts}><BroadcastsEntry /></View> : null}
+        {chatOpensSpaces() ? <View style={s.broadcasts}><BroadcastsEntry refreshing={refreshing} /></View> : null}
       </View>
       {teamEntry ? <HapticPressable intent="light" style={s.azRow} onPress={() => navigation.getParent()?.navigate('TeamStack')} accessibilityRole="button" accessibilityLabel="Team" testID="lookup-team-entry">
         <Ionicons name="briefcase-outline" size={20} color={colors.textSecondary} /><Text style={s.azName}>Team</Text><Ionicons name="chevron-forward" size={16} color={colors.textMuted} />

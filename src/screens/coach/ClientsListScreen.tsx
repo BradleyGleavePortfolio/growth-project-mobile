@@ -256,7 +256,7 @@ function ClientsRosterList({ navigation }: Props) {
         <View style={styles.heroRow}>
           <Text style={styles.hero} testID="clients-hero">{countKnown ? total : '—'}</Text>
           {/* CHAT-COMMUNITY-M: while the Messages tab opens Community, the Messages list's Broadcasts button is here too. */}
-          {chatOpensSpaces() ? <BroadcastsEntry /> : null}
+          {chatOpensSpaces() ? <BroadcastsEntry refreshing={refreshing} /> : null}
         </View>
         <Text style={styles.subtitle} testID="clients-count">
           {isLoading ? 'Loading clients' : loadError ? 'Client count unavailable' : countLine}
