@@ -7,9 +7,9 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { incomingLinkPath, isPublicLinkPath, resolveAppLink } from '../incomingLinks';
+import { incomingLinkPath, isPublicLinkPath, publicSpaceToken, resolveAppLink } from '../incomingLinks';
 
-jest.mock('../../config/featureFlags', () => ({ featureFlags: { communityTab: true } }));
+jest.mock('../../config/featureFlags', () => ({ featureFlags: { communityTab: true, coachCommunity: true } }));
 
 type Row = { scheme: string; host: string; pathPrefix?: string };
 type Filter = { action: string; autoVerify?: boolean; category: string[]; data: Row[] };
@@ -44,6 +44,19 @@ function appOpens(link: string): boolean {
   return linkPath !== null && (isPublicLinkPath(linkPath) || resolveAppLink(linkPath, 'student') !== null);
 }
 
+const SIGN_IN_SIDE = 'the sign-in side'; // signed in: RootNavigator keeps an invite code, or signs out for an accept link
+const AFTER_SIGN_IN = 'held until sign-in';
+type Who = 'signed out' | 'client' | 'coach';
+/** What answers the link for each person. A coach's invite link is asked for as coach/invite-codes (RootNavigator). */
+function opensFor(link: string, who: Who): string | null {
+  const linkPath = incomingLinkPath(link) as string;
+  const asked = who === 'coach' ? linkPath.replace(/^join\/.+/, 'coach/invite-codes') : linkPath;
+  if (isPublicLinkPath(asked)) return SIGN_IN_SIDE;
+  if (who === 'signed out') return publicSpaceToken(asked) ? 'PublicSpacePreview' : AFTER_SIGN_IN;
+  const target = resolveAppLink(asked, who === 'coach' ? 'coach' : 'student');
+  return target && (target.screen ?? target.root);
+}
+
 it('no filter mixes web and app schemes', () => {
   expect(filters.filter((filter) => filter.data.some(isWebRow) && !filter.data.every(isWebRow))).toEqual([]);
 });
@@ -58,11 +71,23 @@ it('asks Android to verify the web filter, and no app filter', () => {
 });
 
 /** One row per iPhone path. /invite/* is narrower here: the app has a screen only for /invite/accept/<token>. */
-const WEB_ROWS: Record<string, { pathPrefix: string; link: string }> = {
-  '/join/*': { pathPrefix: '/join', link: `${WEB}/join/GP-A1B2C3` },
-  '/invite/*': { pathPrefix: '/invite/accept', link: `${WEB}/invite/accept/tok_1` },
-  '/s/*': { pathPrefix: '/s/', link: `${WEB}/s/tok_1` },
-  '/billing/update-card': { pathPrefix: '/billing/update-card', link: `${WEB}/billing/update-card?from=email` },
+const WEB_ROWS: Record<string, { pathPrefix: string; link: string; opens: Record<Who, string | null> }> = {
+  '/join/*': {
+    pathPrefix: '/join', link: `${WEB}/join/GP-A1B2C3`,
+    opens: { 'signed out': SIGN_IN_SIDE, client: SIGN_IN_SIDE, coach: 'InviteCodes' },
+  },
+  '/invite/*': {
+    pathPrefix: '/invite/accept', link: `${WEB}/invite/accept/tok_1`,
+    opens: { 'signed out': SIGN_IN_SIDE, client: SIGN_IN_SIDE, coach: SIGN_IN_SIDE },
+  },
+  '/s/*': {
+    pathPrefix: '/s/', link: `${WEB}/s/tok_1`,
+    opens: { 'signed out': 'PublicSpacePreview', client: 'PublicSpacePreview', coach: 'CommunityStack' },
+  },
+  '/billing/update-card': {
+    pathPrefix: '/billing/update-card', link: `${WEB}/billing/update-card?from=email`,
+    opens: { 'signed out': AFTER_SIGN_IN, client: 'UpdateCard', coach: null }, // only a client is sent it
+  },
 };
 
 it('the web rows are the iPhone paths, one row each and nothing else', () => {
@@ -76,6 +101,12 @@ it.each(Object.values(WEB_ROWS))('$link goes to the app on both phones, and the 
   expect({ android: androidTakes(link), iphone: iphoneTakes(link), opens: appOpens(link) })
     .toEqual({ android: true, iphone: true, opens: true });
 });
+
+it.each(Object.values(WEB_ROWS).flatMap(({ link, opens }) => (Object.keys(opens) as Who[]).map((who) => [link, who, opens[who]] as const)))(
+  '%s, tried as %s, opens %s', (link, who, opens) => {
+    expect(opensFor(link, who)).toBe(opens);
+  },
+);
 
 it.each([
   ['a package link (the web pay page)', '/p/abc-123_DEF'],

@@ -5,7 +5,7 @@ import {
 } from '../../services/pushTapRouter';
 
 const ID = '137c1340-c8a2-45d6-a006-7a6e695ed845';
-const mockFlags = { clientCalendar: true, communityTab: true, coachBrief: true, coachTabsV2: true };
+const mockFlags = { clientCalendar: true, communityTab: true, coachBrief: true, coachTabsV2: true, coachCommunity: true };
 jest.mock('../../config/featureFlags', () => ({
   get featureFlags() { return mockFlags; },
 }));
@@ -67,6 +67,7 @@ it.each([
   [`coach/clients/${ID}/checkins`, 'ClientsStack', 'ClientDetail'],
   [`coach/sessions/${ID}`, 'CalendarStack', 'CoachBookingInbox'],
   ['coach/brief/today', 'SettingsStack', 'CoachBrief'],
+  ['coach/invite-codes', 'ClientsStack', 'InviteCodes'],
   ['messages', 'Messages', 'MessagesInbox'],
 ])('keeps the coach path %s out of client navigation', (path, root, screen) => {
   expect(resolveAppLink(path, 'coach')).toMatchObject({ root, screen });
@@ -95,6 +96,14 @@ it('respects feature gates rather than navigating into unmounted tabs', () => {
   expect(resolveAppLink('community', 'student')).toBeNull();
   expect(resolveAppLink('coach/brief/today', 'coach')).toBeNull();
   mockFlags.clientCalendar = mockFlags.communityTab = mockFlags.coachBrief = true;
+});
+
+it('a space link opens the coach\'s Community as it was left, or their Home without that tab; never the client preview', () => {
+  expect(resolveAppLink('s/tok_1?from=text', 'coach')).toEqual({ root: 'CommunityStack' });
+  mockFlags.coachCommunity = false;
+  expect(resolveAppLink('s/tok_1', 'coach')).toEqual({ root: 'CommandCenter' });
+  mockFlags.coachCommunity = true;
+  for (const path of ['s', 's/', 's/tok_1/extra', 's/%E0%A4%A']) expect(resolveAppLink(path, 'coach')).toBeNull();
 });
 
 describe('shared incoming-link queue identity and readiness', () => {
