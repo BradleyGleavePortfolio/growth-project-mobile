@@ -10,6 +10,7 @@ import { useWindowInsets } from '../../../ui/layout/ScreenArea';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { CoachMark } from '../../../components/purchase/PlanActiveMoment';
 import { oneToOneCoachingLabel } from '../../../config/purchaseSurfaces';
+import { nameOrNull } from '../../../utils/userName';
 
 export const CLIENT_PLAN_COPY = {
   about: 'About this plan',
@@ -30,9 +31,10 @@ function PlanInk({ children, fill = false }: { children: React.ReactNode; fill?:
   return <Animated.View style={[fill && { flex: 1 }, { opacity }]}>{children}</Animated.View>;
 }
 
-export function PlanMasthead({ title, coach, price, onBack }: {
+export function PlanMasthead({ title, coach: saved, price, onBack }: {
   title: string; coach: string | null; price?: string; onBack?: () => void;
 }) {
+  const coach = nameOrNull(saved);
   const { semanticColors: c } = useTheme();
   return (
     <View style={[s.masthead, { backgroundColor: c.surface.masthead }]}>
@@ -54,7 +56,8 @@ export function PlanMasthead({ title, coach, price, onBack }: {
   );
 }
 
-export function CoachNote({ description, coach, compact = false }: { description: string | null; coach: string | null; compact?: boolean }) {
+export function CoachNote({ description, coach: saved, compact = false }: { description: string | null; coach: string | null; compact?: boolean }) {
+  const coach = nameOrNull(saved);
   const { semanticColors: c } = useTheme();
   return description ? (
     <View style={s.note}>

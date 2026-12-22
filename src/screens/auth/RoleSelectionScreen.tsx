@@ -37,6 +37,7 @@ import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import { presentJoinFrom } from '../../lib/joinPackage';
 import { isCoachNotAcceptingRefusal } from '../../lib/coachNotAccepting';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
+import { nameOrNull, YOUR_COACH } from '../../utils/userName';
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, 'RoleSelection'>;
@@ -437,7 +438,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
             <>
               <Text style={styles.invitePreviewOk}>
                 You will be paired with{' '}
-                <Text style={styles.coachName}>{invitePreview.coach_name || invitePreview.business_name || 'your coach'}</Text>.
+                <Text style={styles.coachName}>{nameOrNull(invitePreview.coach_name) ?? (invitePreview.business_name || YOUR_COACH)}</Text>.
               </Text>
               <InviteCoachCardDetails
                 headline={invitePreview.headline}

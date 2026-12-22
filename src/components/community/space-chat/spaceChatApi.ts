@@ -27,9 +27,10 @@ import { call } from '../../../api/apiCall';
 import { boundRequestSignal, type AccountBinding } from '../../../services/accountBinding';
 import { crisisLineOwner, showCrisisLineFor } from '../../../lib/communityCrisisLine';
 import { cleanRead, type ReadMention, type SentMention } from './mentions';
+import { MemberName, RemoverName } from '../../../api/memberName';
 
 const SenderSchema = z
-  .object({ id: z.string(), name: z.string(), avatar_url: z.string().nullable().optional(), is_coach: z.boolean() })
+  .object({ id: z.string(), name: MemberName, avatar_url: z.string().nullable().optional(), is_coach: z.boolean() })
   .passthrough();
 const VoiceSchema = z
   .object({
@@ -41,12 +42,12 @@ const VoiceSchema = z
 /** SC-BE3 (LS-938R2 B2): a photo row's picture, a short-lived signed URL (null when storage cannot sign it) and its size. */
 const ImageSchema = z.object({ url: z.string().nullable(), width: z.number(), height: z.number() }).passthrough();
 /** b#1165 CONTRACT 6405215872 section 2: who removed a row (the space's coach, or the platform owner shown as the coach). */
-const RemovedBySchema = z.object({ role: z.string(), user_id: z.string(), name: z.string() }).passthrough();
+const RemovedBySchema = z.object({ role: z.string(), user_id: z.string(), name: RemoverName }).passthrough();
 /** SC-BE1: on a reply, the message it answers as this viewer may see it, or `gone` alone (deleted, removed, blocked either
  *  way, its author left). A shape this build cannot read is no quote, never a failed page. */
 const ParentSchema = z
   .object({
-    id: z.string(), gone: z.boolean(), kind: z.string().nullish(), sender_name: z.string().nullish(),
+    id: z.string(), gone: z.boolean(), kind: z.string().nullish(), sender_name: MemberName.nullish(),
     snippet: z.string().nullish(), voice_duration_ms: z.number().nullish(),
   })
   .passthrough();

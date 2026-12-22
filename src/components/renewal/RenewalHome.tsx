@@ -18,11 +18,12 @@ import api from '../../services/api';
 import { onPlanRenewalTap } from '../../services/pushTapRouter';
 import { settleHouseJoin, takeRenewalPopup, type Renewal, type RenewalCoach } from '../../lib/planRenewal';
 import { forestPop as fp, lightTokens, radius, shadows, typography } from '../../theme/tokens';
+import { nameOrNull, YOUR_COACH } from '../../utils/userName';
 
 export const RENEWAL_COPY = {
   title: { 0: 'Your plan ended today', 1: 'Your plan ended yesterday', 7: 'Your plan ended a week ago' },
-  body: (first: string) => `Pick a plan to keep working with ${first}.`,
-  ownCoach: (first: string) => `View Coach ${first}'s packages`,
+  body: (first: string) => `Pick a plan to keep working with ${first || YOUR_COACH}.`,
+  ownCoach: (first: string) => (first ? `View Coach ${first}'s packages` : `View ${YOUR_COACH}'s packages`),
   houseCoach: "Join TGP's Top Rated Coach",
   skip: 'Skip for now',
   banner: 'Renew now',
@@ -41,7 +42,7 @@ function useDetails(on: boolean): { name?: string; pkg?: string } {
     void Promise.all([coach, clientPaymentsApi.getPurchases(), clientPaymentsApi.getPackages()]).then(([name, buys, pkgs]) => {
       const last = buys.ok ? [...buys.data].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] : undefined;
       const pkg = last && pkgs.ok ? pkgs.data.find((p) => p.id === last.package_id)?.name : undefined;
-      if (live) setD({ name: typeof name === 'string' && name.trim() ? name : undefined, pkg });
+      if (live) setD({ name: typeof name === 'string' && nameOrNull(name) ? name : undefined, pkg });
     }, () => undefined);
     return () => { live = false; };
   }, [on]);
@@ -104,7 +105,7 @@ export default function RenewalHome({ style }: { style?: StyleProp<ViewStyle> } 
   };
   const own = () => close(() => setSheet(true));
   const house = (coach: RenewalCoach, from: RenewalCoach | null) => close(() => navigation.navigate('HouseCoachConfirm', { coach, from }));
-  const name = details.name ?? r.coach?.firstName ?? '';
+  const name = details.name ?? (r.coach ? r.coach.firstName || 'Your coach' : '');
   const ended = new Date(r.endedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   return (

@@ -56,6 +56,7 @@ import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoadi
 import { useMessageOutbox } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { nameOrNull } from '../../utils/userName';
 
 interface Message {
   id: string;
@@ -180,7 +181,7 @@ export default function MessagesScreen() {
   useEffect(() => {
     profileApi.get().then((res) => {
       const profile = res?.data as Record<string, unknown> | undefined;
-      const name = typeof profile?.coach_name === 'string' ? profile.coach_name : '';
+      const name = typeof profile?.coach_name === 'string' ? nameOrNull(profile.coach_name) : null;
       const id = typeof profile?.coach_id === 'string' ? profile.coach_id : '';
       if (name) setCoachName(name);
       if (id) setCoachId(id);

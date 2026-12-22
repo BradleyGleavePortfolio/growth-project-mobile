@@ -20,6 +20,7 @@ import { authApi } from '../services/api';
 import { logger } from '../utils/logger';
 import { purchasableFromCoachPackage } from './planTerms';
 import { patchUserCache } from './userCache';
+import { nameOrNull } from '../utils/userName';
 
 const KEY = 'pending_join_package.v1';
 
@@ -202,5 +203,5 @@ export async function clearPendingJoin(): Promise<void> {
 
 /** The coach's first name for copy; "the coach" when the coach has no name on file. */
 export function coachNameOf(join: JoinOutcome): string {
-  return join.coach.first_name.trim() || 'the coach';
+  return nameOrNull(join.coach.first_name) ?? 'the coach';
 }

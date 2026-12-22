@@ -15,6 +15,7 @@ import { formatPortion } from '../../../utils/log/quickLog';
 import { countsInDay } from '../../../utils/log/queuedDay';
 import { MEAL_SECTIONS } from '../../../utils/log/types';
 import { formatPlanNumber as n } from '../mealplan/planStyleC';
+import { firstNameOrNull } from '../../../utils/userName';
 
 // ─── Words (137-2: every one approved (operator, #203-E15) or main's) ─────────────────────────────────────────────
 export const WORDS = {
@@ -207,4 +208,4 @@ export function planCard(plan: ClientTodayResponse | null | undefined, daily: un
 }
 
 /** The coach's first name from GET /v1/clients/me/coach, as the Food day reads it (FoodDayView.tsx coachFirst). */
-export const coachFirst = (data: { name?: string } | undefined): string | null => (data?.name ?? '').trim().split(/\s+/)[0] || null;
+export const coachFirst = (data: { name?: string } | undefined): string | null => firstNameOrNull(data?.name);

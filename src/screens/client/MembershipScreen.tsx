@@ -34,6 +34,7 @@ import { HELP_CONTACT_URL } from '../../config/env';
 import { radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { nameOrNull } from '../../utils/userName';
 type FoundingInfo = { rank: number; total: number; isFoundingMember: boolean };
 type PlanRead = PaymentsResult<ClientPaymentStatus>;
 
@@ -180,7 +181,7 @@ export default function MembershipScreen() {
     if (mounted.current) setRefreshing(false);
   }, [load, refreshEntitlement]);
 
-  const coachName = coach?.name || coach?.business_name;
+  const coachName = nameOrNull(coach?.name) ?? coach?.business_name;
   const hasCoach = Boolean(currentUser?.coach_id);
   const status = membershipStatus({ hasCoach, coachName, plan, entitlementActive });
   const notice =
