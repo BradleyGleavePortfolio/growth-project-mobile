@@ -1,0 +1,283 @@
+/**
+ * CONSULT-C-M: the consultation and its result pages in the owner's picked first-day look (C7 Style B, #ALM-E182;
+ * planning/MOCKUP3/C7/style-b: B_consult, B_goal, B_training, B_screening, B_food, B_under16, B_loading, B_offline,
+ * B_plan, B_food1). The look only: words, labels, testIDs, handlers and their arguments are the ones on main.
+ */
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { featureFlags } from '../../../config/featureFlags';
+import { StatusBarBand, STATUS_BAR_BONE } from '../../../components/StatusBarBand';
+import { colors, lightTokens, radius, typography } from '../../../theme/tokens';
+import { HapticService } from '../../../ui/haptics/haptics.service';
+import { RoundBack } from '../../auth/AuthStyleB';
+import QuestionScreen, { TILE_SCREENS } from '../QuestionScreen';
+import ConsultationFlow from '../ConsultationFlow';
+import { CompleteProblemScreen, EscapeRow, MacroRevealScreen, PausedScreen, PlanRevealScreen, SummaryScreen } from '../RevealScreens';
+import { SCREENS, screenById } from '../../../lib/consultation/definitions';
+import { P8_COPY } from '../../../lib/consultation/copy';
+import { chapterProgress } from '../../../lib/consultation/engine';
+import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
+import { makeApi, resetStores, RESULT } from '../../../lib/consultation/__fixtures__/flowHarness';
+import type { Answers, ScreenDef } from '../../../lib/consultation/types';
+
+jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
+jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
+jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'US' }] }));
+jest.mock('../../../tutorial/tutorialStore', () => ({ startClientTutorial: () => true }));
+jest.mock('../../../config/featureFlags', () => {
+  const actual = jest.requireActual('../../../config/featureFlags');
+  return { ...actual, featureFlags: { ...actual.featureFlags, consultTilesV2: true } };
+});
+
+const FOREST = lightTokens.surface.forestBand;
+const HIDDEN = { includeHiddenElements: true };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const flat = (el: any) => StyleSheet.flatten(typeof el.props.style === 'function' ? el.props.style({ pressed: false }) : el.props.style) ?? {};
+const ctx = { firstName: 'Maya', coachName: 'Bradley', now: NOW };
+const noop = () => undefined;
+let tick: jest.SpyInstance;
+
+beforeEach(async () => {
+  tick = jest.spyOn(HapticService, 'selection').mockResolvedValue(undefined);
+  await resetStores();
+});
+afterEach(() => tick.mockRestore());
+
+/** The nearest ancestor (or the element itself) that paints this ground. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ground(el: any): string | undefined {
+  for (let n = el; n; n = n.parent) {
+    const bg = flat(n).backgroundColor;
+    if (bg && bg !== 'transparent') return bg as string;
+  }
+  return undefined;
+}
+
+async function renderQ(id: string, answers: Answers = {}) {
+  const h = { onAnswer: jest.fn(), onNext: jest.fn(), onBack: jest.fn(), onFinishLater: jest.fn() };
+  const screen = screenById(id) as ScreenDef;
+  const r = await render(
+    <QuestionScreen screen={screen} answers={answers} progress={screen.chapter ? chapterProgress(id, answers) : null} ctx={ctx} now={NOW}
+      escape={(stopped) => (stopped ? <EscapeRow onSignOut={noop} onOpenDataExport={noop} onOpenDeleteAccount={noop} /> : null)} {...h} />,
+  );
+  return { r, ...h };
+}
+
+it('every question wears the look; the agreement keeps its own boxes and takes the frame only', () => {
+  expect(featureFlags.consultTilesV2).toBe(true);
+  expect(SCREENS.map((x) => x.id).filter((id) => !TILE_SCREENS.has(id))).toEqual(['P0']);
+});
+
+describe('the frame of every question (B_goal, B_screening)', () => {
+  it('one row: the round Back of the sign-in pages, the eight chapter bars, Finish later', async () => {
+    const { r, onBack, onFinishLater } = await renderQ('G1');
+    const auth = await render(<RoundBack onBack={noop} testID="auth" />);
+    const back = r.getByTestId('consult-back');
+    for (const k of ['width', 'height', 'borderRadius', 'backgroundColor'] as const) expect(flat(back)[k]).toBe(flat(auth.getByTestId('auth-back'))[k]);
+    const row = within(r.getByTestId('consult'));
+    expect(row.getByTestId('consult-back')).toBeTruthy();
+    expect(row.getByText('Finish later')).toBeTruthy();
+    const bars = row.getByTestId('consult-progress');
+    expect(bars.props.accessibilityValue).toMatchObject({ now: 1, max: 8, text: 'Chapter 1 of 8, Goals' });
+    expect(bars.children).toHaveLength(8);
+    for (const seg of bars.children) expect(flat(seg)).toMatchObject({ height: 4, borderRadius: radius.chip });
+    await fireEvent.press(back);
+    await fireEvent.press(r.getByTestId('consult-finish-later'));
+    expect([onBack, onFinishLater].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+  });
+
+  it('the agreement: the round Back beside its fixed title', async () => {
+    const { r } = await renderQ('P0');
+    expect(flat(r.getByTestId('consult-back'))).toMatchObject({ width: 48, backgroundColor: colors.cream });
+    expect(within(r.getByTestId('consult')).getByText('Before we start')).toBeTruthy();
+  });
+
+  it('the screening count sits in a cream pill; what is left of the time stays', async () => {
+    const { r } = await renderQ('P4');
+    expect(ground(r.getByText('Question 4 of 7'))).toBe(colors.cream);
+    expect(r.getByText('About 2 minutes left')).toBeTruthy();
+    expect(r.getByText('Pause')).toBeTruthy();
+  });
+});
+
+describe('the questions', () => {
+  it("Roman's line is a forest card: the face, the name, the words in Inter; the same label for a screen reader", async () => {
+    const { r } = await renderQ('G1');
+    const words = r.getByTestId('roman-line-text');
+    expect(ground(words)).toBe(FOREST);
+    expect(flat(words)).toMatchObject({ fontFamily: typography.body.fontFamily, color: lightTokens.textOnAccent });
+    const card = r.getByLabelText("Roman says: Let's start with what you want, and why it matters.");
+    expect(flat(card)).toMatchObject({ borderRadius: radius.sheet });
+    expect(within(card).getByText('Roman')).toBeTruthy();
+  });
+
+  it('small grey words on the page are graphite', async () => {
+    const { r } = await renderQ('G1');
+    for (const t of ['Chapter 1 of 8 · Goals', 'Your goal sets the direction of your daily calories.']) expect(flat(r.getByText(t)).color).toBe(colors.graphite);
+  });
+
+  it('T3: No and Yes side by side, the chosen one forest; the areas as pills; the note in a surface card', async () => {
+    const { r, onAnswer } = await renderQ('T3', { T3: 'yes', T3_areas: ['knee'] });
+    const no = r.getByTestId('consult-option-no');
+    const yes = r.getByTestId('consult-option-yes');
+    expect(flat(no)).toMatchObject({ flex: 1, minHeight: 64, borderRadius: radius.card, backgroundColor: colors.cream });
+    expect(flat(yes)).toMatchObject({ flex: 1, backgroundColor: lightTokens.accent });
+    expect(flat(no.parent).flexDirection).toBe('row');
+    expect(yes.props.accessibilityState).toMatchObject({ selected: true, checked: true });
+    expect(flat(r.getByTestId('consult-detail-chip-knee')).backgroundColor).toBe(lightTokens.accent);
+    expect(flat(r.getByTestId('consult-detail-chip-hip'))).toMatchObject({ backgroundColor: colors.cream, minHeight: 44 });
+    expect(ground(r.getByTestId('consult-detail-text-T3'))).toBe(lightTokens.bgSurface);
+    expect(ground(r.getByText('Anything Bradley should know? (optional)'))).toBe(lightTokens.bgSurface);
+    await fireEvent.press(no);
+    await fireEvent.press(yes);
+    await fireEvent.press(r.getByTestId('consult-detail-chip-hip'));
+    await fireEvent.changeText(r.getByTestId('consult-detail-text-T3'), 'Left knee');
+    expect(onAnswer.mock.calls).toEqual([
+      ['T3', 'no', { advance: true }],
+      ['T3', 'yes', { advance: false }],
+      ['T3_areas', ['knee', 'hip']],
+      ['T3_note', 'Left knee'],
+    ]);
+    expect(tick).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([['L2', '7_8'], ['T4', '45_60'], ['S2', 'evening'], ['C1', '2026-10-01']])('%s: one answer of a few is a full-width tile, as every other single choice', async (id, chosen) => {
+    const { r, onAnswer } = await renderQ(id, { [id]: chosen });
+    const tile = r.getByTestId(`consult-chip-${chosen}`);
+    expect(flat(tile)).toMatchObject({ minHeight: 64, borderRadius: radius.card, backgroundColor: lightTokens.accent });
+    expect(tile.props.accessibilityRole).toBe('radio');
+    expect(tile.props.accessibilityState).toMatchObject({ selected: true, checked: true });
+    await fireEvent.press(tile);
+    expect(onAnswer).toHaveBeenCalledWith(id, chosen, { advance: id !== 'C1' });
+  });
+
+  it.each([['S1', '4'], ['N3', '3']])('%s: the large grid in cream, the chosen number forest', async (id, chosen) => {
+    const { r } = await renderQ(id, { [id]: chosen });
+    expect(flat(r.getByTestId(`consult-chip-${chosen}`))).toMatchObject({ backgroundColor: lightTokens.accent, width: '48.5%' });
+    expect(flat(r.getByTestId('consult-chip-2'))).toMatchObject({ backgroundColor: colors.cream, minHeight: 64, borderRadius: radius.card });
+  });
+
+  it.each([['G2', 'energy', 'family'], ['T2', 'weights', 'running'], ['S3b', 'barbell', 'other'], ['N5', 'time', 'cravings']])('%s: more than one answer stays pills', async (id, on, off) => {
+    const { r, onNext } = await renderQ(id, { [id]: [on] });
+    expect(flat(r.getByTestId(`consult-chip-${on}`)).backgroundColor).toBe(lightTokens.accent);
+    expect(flat(r.getByTestId(`consult-chip-${off}`))).toMatchObject({ backgroundColor: colors.cream, borderRadius: radius.chip });
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('W1: the greeting, Roman on forest, how long it takes in a pill (B_consult)', async () => {
+    const { r, onNext } = await renderQ('W1');
+    expect(ground(r.getByTestId('roman-line-text'))).toBe(FOREST);
+    expect(ground(r.getByText('About five minutes.'))).toBe(colors.cream);
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('P8: the habits and what happens next are two cream cards; no safety word moves', async () => {
+    const { r } = await renderQ('P8', { P1: 'yes' });
+    for (const t of [P8_COPY.guidanceTitle, P8_COPY.guidance[0], P8_COPY.nextTitle, P8_COPY.next[0], P8_COPY.physician]) expect(ground(r.getByText(t))).toBe(colors.cream);
+    for (const t of [P8_COPY.intro, P8_COPY.emergency, P8_COPY.disclaimer]) expect(r.getByText(t)).toBeTruthy();
+  });
+
+  it('too young to join: the words on a forest card, the ways out under it, one forest button (B_under16)', async () => {
+    const { r } = await renderQ('B2', { B2: '2015-01-01' });
+    await fireEvent.press(r.getByTestId('consult-continue'));
+    const title = r.getByText('TGP Fitness is for ages 16 and up.');
+    expect(ground(title)).toBe(FOREST);
+    expect(title.props.accessibilityRole).toBe('header');
+    expect(ground(r.getByText('If the date was entered by mistake, go back and change it.'))).toBe(FOREST);
+    for (const id of ['consult-data-export', 'consult-delete-account', 'consult-support', 'consult-sign-out']) expect(r.getByTestId(id)).toBeTruthy();
+    expect(r.queryByTestId('consult-back')).toBeNull();
+  });
+});
+
+describe('the result pages', () => {
+  it('your answers: a forest head, one cream tile for each part, Roman on forest', async () => {
+    const r = await render(<SummaryScreen answers={fullAnswers()} ctx={ctx} now={NOW} onEdit={noop} onBack={noop} onPrepare={noop} />);
+    const title = r.getByText('Your consultation');
+    expect(ground(title)).toBe(FOREST);
+    expect(title.props.accessibilityRole).toBe('header');
+    expect(ground(r.getByText('Prepared for Maya · 30 September'))).toBe(FOREST);
+    for (const t of ['Your goal', 'Your body', 'Your week', 'Care notes', 'How you eat', 'Safety screening']) expect(ground(r.getByText(t))).toBe(colors.cream);
+    expect(ground(r.getByTestId('roman-line-text'))).toBe(FOREST);
+  });
+
+  it('preparing: the whole page is forest, with the face, the line and a bar (B_loading)', async () => {
+    const r = await render(<SummaryScreen answers={fullAnswers()} ctx={ctx} now={NOW} onEdit={noop} onBack={noop} onPrepare={noop} preparing />);
+    expect(flat(r.getByTestId('consult-screen-PREP')).backgroundColor).toBe(FOREST);
+    expect(r.getByTestId('consult-preparing').props).toMatchObject({ accessibilityRole: 'progressbar', accessibilityLabel: 'Preparing your plan' });
+    expect(flat(r.getByText('Preparing your plan')).color).toBe(lightTokens.textOnAccent);
+    expect(r.getByText("One moment. I'm working through your numbers.")).toBeTruthy();
+    expect(r.queryByText('Your goal')).toBeNull();
+  });
+
+  it.each([['full', ['Protein', 'Carbs', 'Fat']], ['simple', ['Protein']]] as const)('daily targets, %s: forest from edge to edge, a tile for each number, a cream button', async (mode, tiles) => {
+    const r = await render(<MacroRevealScreen result={{ ...RESULT, macro_display_mode: mode }} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+    expect(flat(r.getByTestId('consult-screen-MACRO')).backgroundColor).toBe(FOREST);
+    expect(flat(r.getByTestId('macro-calories')).color).toBe(lightTokens.textOnAccent);
+    for (const l of tiles) expect(flat(r.getByLabelText(new RegExp(`^${l} \\d+ grams$`)))).toMatchObject({ borderWidth: 1, borderRadius: radius.card });
+    expect(r.getAllByLabelText(/ grams$/)).toHaveLength(tiles.length);
+    expect(flat(r.getByTestId('consult-macro-next')).backgroundColor).toBe(lightTokens.textOnAccent);
+    // The long explanation opens on paper, not on the green.
+    await fireEvent.press(r.getByTestId('macro-why'));
+    expect(ground(r.getByText(/^Calories are your overall energy budget/))).toBe(lightTokens.bgPrimary);
+  });
+
+  it('your plan: forest, the week in rings with the first day filled, the two numbers, a cream button (B_plan)', async () => {
+    const r = await render(<PlanRevealScreen result={RESULT} answers={fullAnswers({ P1: 'yes' })} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
+    expect(flat(r.getByTestId('consult-screen-PLAN')).backgroundColor).toBe(FOREST);
+    expect(flat(r.getByTestId('plan-name')).color).toBe(lightTokens.textOnAccent);
+    expect(flat(r.getByTestId('plan-first-day-ring')).backgroundColor).toBe(lightTokens.textOnAccent);
+    expect(r.getAllByTestId('plan-day', HIDDEN)).toHaveLength(6);
+    expect(r.getByLabelText('Calories 1,789')).toBeTruthy();
+    expect(r.getByLabelText('Protein 150 grams')).toBeTruthy();
+    expect(r.queryByLabelText(/^Carbs/)).toBeNull();
+    expect(flat(r.getByTestId('consult-finish')).backgroundColor).toBe(lightTokens.textOnAccent);
+    expect(r.getByLabelText(`Roman says: ${RESULT.program.why.join(' ')}`)).toBeTruthy();
+  });
+
+  it('paused and could not save: the words on a forest card, one forest button', async () => {
+    const paused = await render(<PausedScreen ctx={ctx} onResume={noop} />);
+    expect(ground(paused.getByText('Your place is kept.'))).toBe(FOREST);
+    expect(ground(paused.getByTestId('roman-line-text'))).toBe(FOREST);
+    expect(flat(paused.getByTestId('consult-resume')).backgroundColor).toBe(lightTokens.accent);
+    const problem = await render(<CompleteProblemScreen problem="network" onAction={noop} onBack={noop} />);
+    for (const el of [problem.getByTestId('consult-problem-roman'), problem.getByText("I couldn't reach the server."), problem.getByText(/^Your answers are saved on this phone/)]) expect(ground(el)).toBe(FOREST);
+  });
+});
+
+describe('the status bar', () => {
+  const insets = { top: 47, bottom: 34, left: 0, right: 0 };
+  const page = (child: React.ReactNode) => (
+    <SafeAreaInsetsContext.Provider value={insets}>
+      <NavigationContainer><View>{child}</View></NavigationContainer>
+      <StatusBarBand />
+    </SafeAreaInsetsContext.Provider>
+  );
+  const band = (r: Awaited<ReturnType<typeof render>>) => flat(r.getByTestId('status-bar-band', HIDDEN)).backgroundColor;
+  const plan = <PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />;
+  const macros = <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />;
+
+  it('is forest on the forest pages and goes back when the page closes', async () => {
+    const r = await render(page(macros));
+    expect(band(r)).toBe(FOREST);
+    await r.rerender(page(plan));
+    expect(band(r)).toBe(FOREST);
+    await r.rerender(page(<PausedScreen ctx={ctx} onResume={noop} />));
+    expect(band(r)).toBe(STATUS_BAR_BONE);
+  });
+
+  it('the first loading page is forest with the spinner alone', async () => {
+    const api = makeApi({ getState: jest.fn(() => new Promise(() => undefined)) });
+    const r = await render(page(<ConsultationFlow userId="u1" firstName="Maya" api={api as never} onFinished={jest.fn()} now={() => NOW} />));
+    await waitFor(() => r.getByTestId('consult-loading'));
+    expect(flat(r.getByTestId('consult-loading')).backgroundColor).toBe(FOREST);
+    expect(r.getByLabelText('Loading your consultation').props.color).toBe(lightTokens.textOnAccent);
+    expect(r.queryByText(/./)).toBeNull();
+    expect(band(r)).toBe(FOREST);
+    await r.unmount();
+  });
+});
