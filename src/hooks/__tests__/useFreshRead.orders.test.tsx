@@ -196,3 +196,17 @@ it('another payment starts while a tap waits: that tap is over, also after the p
   expect(w.sold).toBe(0);
   await unmount();
 });
+
+it('a page read failed and a front read is on its way: a tap shows the busy look, not the line, while it waits', async () => {
+  const { w, hook, events, run, unmount } = await openPage(false);
+  await run(events['page read']);
+  await run(() => w.reads[0].end(false));
+  await run(events['front read']);
+  expect(hook().failed).toBe(true);
+  await run(events.tap);
+  expect(hook()).toMatchObject({ held: true, failed: false, reading: true });
+  await run(() => w.reads[0].end(true));
+  expect(w.faults).toEqual([]);
+  expect(w.sold).toBe(1);
+  await unmount();
+});

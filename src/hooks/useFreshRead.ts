@@ -72,6 +72,7 @@ export function useFreshRead(
   const hold = useCallback((from: number) => {
     heldFrom.current = from;
     setHeld(true);
+    setFailed(false);
   }, []);
 
   const read = useCallback(async (why: FreshReadReason): Promise<void> => {
@@ -119,7 +120,7 @@ export function useFreshRead(
     const pkg = tapped.current;
     if (heldFrom.current) return; // a newer tap waits already
     tapped.current = null;
-    if (freed && pkg && front.current && latest.current.canRead()) latest.current.goOn(pkg);
+    if (pkg && front.current) latest.current.goOn(pkg);
   }, [freed]);
 
   useEffect(() => {
