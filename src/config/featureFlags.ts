@@ -226,15 +226,16 @@ export const featureFlags = {
   adminControlRoom: readFlag('EXPO_PUBLIC_FF_ADMIN_CONTROL_ROOM', isDev),
   /** Private community hub — rooms, cohorts, announcements, coach-led threads. */
   privateCommunityHub: readFlag('EXPO_PUBLIC_FF_PRIVATE_COMMUNITY_HUB', isDev),
-  /** Voice-note attachment surfaces inside the community hub. Stays OFF
-   *  even in dev until the upload pipeline ships, to avoid suggesting the
-   *  feature is available. */
-  communityVoiceNotes: readFlag('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', false),
+  /** Voice notes in community chat: hold the mic to record, rows play them back. ON in v1 on iPhone and Android
+   *  (#203-E181, SWITCH-ON-M under #ALM-E116), free for every member. The server's own switch is the off switch:
+   *  while it is off the server answers 404 and the phone shows one calm line with Try again. "false" here hides it all. */
+  communityVoiceNotes: readFlag('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', true),
   /** SC-M1: a space opens as one chat stream (CommunitySpaceChatScreen). OFF: today's space screens. */
   communitySpaceChat: readFlag('EXPO_PUBLIC_FF_COMMUNITY_SPACE_CHAT', false),
   /** COMMUNITY-MENTIONS-M (#ALM-E88): "@" in a space chat lists who can read it, a pick sends a tag, rows draw tags.
-   *  Needs growth-project-backend#1288 live (production refuses the field until then). OFF: today's box, send and rows. */
-  communitySpaceMentions: readFlag('EXPO_PUBLIC_FF_COMMUNITY_MENTIONS', false),
+   *  ON in v1 (#203-E181 (4), SWITCH-ON-M under #ALM-E116): the server half, growth-project-backend#1288, is live.
+   *  "false" here gives today's box, send and rows. */
+  communitySpaceMentions: readFlag('EXPO_PUBLIC_FF_COMMUNITY_MENTIONS', true),
   /** Verified-progress signoff surfaces. Coach + client see status chips
    *  and submission flow even before the backend signoff endpoints land. */
   verifiedProgressSignoff: readFlag(

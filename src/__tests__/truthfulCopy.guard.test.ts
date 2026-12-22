@@ -29,6 +29,8 @@ let mockDrops: Record<string, unknown> = { ok: true, data: [] };
 let mockPairStatus = 'unavailable';
 let mockUser: import('../hooks/useCurrentUser').CurrentUser = { id: 'client', email: 'client@example.test' };
 let mockConsent = [true, true];
+// GET /coach/connect/status for the package editor's Share (ALM-D119); null keeps the default reply.
+let mockConnect: Record<string, unknown> | null = null;
 const mockStart = jest.fn(), mockRetry = jest.fn(), mockCancel = jest.fn();
 jest.mock('../theme/ThemeProvider', () => ({ useTheme: () => ({
   colors: require('../constants/colors').default, tokens: require('../theme/tokens').default,
@@ -46,7 +48,7 @@ jest.mock('../utils/haptics', () => ({ mediumTap: jest.fn(), successTap: jest.fn
 jest.mock('../config/purchaseSurfaces', () => ({ ...jest.requireActual('../config/purchaseSurfaces'), nonP2PPurchasesHidden: () => false }));
 jest.mock('../config/featureFlags', () => ({ featureFlags: { deliverables: false, privateCommunityHub: true } }));
 jest.mock('../services/api', () => ({
-  __esModule: true, default: { get: jest.fn(async (url: string) => ({ data: url.includes('consent') ? {
+  __esModule: true, default: { get: jest.fn(async (url: string) => ({ data: url === '/coach/connect/status' && mockConnect ? mockConnect : url.includes('consent') ? {
     coach_id: 'coach', owner_access: false, consents: [{ scope: 'fitness.workouts', granted: mockConsent[0] }, { scope: 'fitness.food_macros', granted: mockConsent[1] }],
   } : { id: 'coach', name: 'Coach Lee' } })) },
   aiApi: { getStructuredContext: jest.fn(async () => ({ data: { coach: null } })) },
@@ -90,7 +92,7 @@ beforeEach(() => {
   jest.clearAllMocks(); mockParams = { purchaseId: 'purchase' };
   mockPayment = { ok: true, data: { state: 'active', purchase_id: 'purchase', package_id: 'package', package_name: 'Strength' } };
   mockDrops = { ok: true, data: [] }; mockPairStatus = 'unavailable';
-  mockUser = { id: 'client', email: 'client@example.test' }; mockConsent = [true, true];
+  mockUser = { id: 'client', email: 'client@example.test' }; mockConsent = [true, true]; mockConnect = null;
   jest.spyOn(require('react-native').AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -177,15 +179,27 @@ it('keeps real package editing, preview and navigation, not a dead share row', a
 });
 it('retains real package sharing and the create/open-package routes', async () => {
   jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+  // ALM-D119 (#ALM-E131): Share shows once GET /coach/connect/status reads "active".
+  mockConnect = { state: 'active', charges_enabled: true, payouts_enabled: true };
   const s = await render(React.createElement(CoachPackageEditScreen, {
-    navigation: jest.requireMock('@react-navigation/native').useNavigation(), route: { key: 'share', name: 'CoachPackageEdit', params: { packageId: 'package', initialPackage: { ...mockPackage, shareToken: 'real-token' } } },
+    navigation: jest.requireMock('@react-navigation/native').useNavigation(), route: { key: 'share', name: 'CoachPackageEdit', params: { packageId: 'package', initialPackage: { ...mockPackage, shareToken: 'real-token', publishedAt: '2026-10-01' } } },
   } as React.ComponentProps<typeof CoachPackageEditScreen>));
-  await fireEvent.press(s.getByLabelText('Share package link')); expect(Share.share).toHaveBeenCalled();
+  await fireEvent.press(await s.findByLabelText('Share package link')); expect(Share.share).toHaveBeenCalled();
   require('../api/packagesApi').coachPackagesApi.list.mockResolvedValueOnce({ data: [mockPackage] });
   const list = await render(React.createElement(CoachPackagesListScreen, { navigation: jest.requireMock('@react-navigation/native').useNavigation() }));
   await waitFor(() => expect(list.getByLabelText('Edit Strength')).toBeTruthy());
   await fireEvent.press(list.getByLabelText('Create package')); expect(mockNavigate).toHaveBeenLastCalledWith('CoachPackageEdit', { packageId: null });
   await fireEvent.press(list.getByLabelText('Edit Strength')); expect(mockNavigate).toHaveBeenLastCalledWith('CoachPackageEdit', { packageId: 'package', initialPackage: mockPackage });
+});
+it('tells a coach who cannot take payments yet the approved Get paid line, not a Share that cannot sell (ALM-D119, #ALM-E131)', async () => {
+  mockConnect = { state: 'details_needed', charges_enabled: false, payouts_enabled: false };
+  const s = await render(React.createElement(CoachPackageEditScreen, {
+    navigation: jest.requireMock('@react-navigation/native').useNavigation(), route: { key: 'getpaid', name: 'CoachPackageEdit', params: { packageId: 'package', initialPackage: { ...mockPackage, shareToken: 'real-token', publishedAt: '2026-10-01' } } },
+  } as React.ComponentProps<typeof CoachPackageEditScreen>));
+  expect(await s.findByText('Finish Get paid setup to share this package.')).toBeTruthy();
+  await fireEvent.press(s.getByRole('button', { name: 'Get paid' }));
+  expect(mockNavigate).toHaveBeenLastCalledWith('CoachSetup', { section: 'get_paid' });
+  expect(s.queryByLabelText('Share package link')).toBeNull();
 });
 it('does not promise import enablement and keeps pairing Copy/Cancel/Review/Retry', async () => {
   const s = await render(React.createElement(ExtensionPairingPanel, { platformId: 'everfit' }));

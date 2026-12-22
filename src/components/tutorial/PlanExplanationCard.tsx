@@ -27,6 +27,7 @@ import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { nextAssignment } from '../../utils/workout/nextAssignment';
 import { getTodayString } from '../../utils/date';
 import { builtScreenOn, drawnPlanName } from '../../utils/workout/planDisplayName';
+import { nameOrNull } from '../../utils/userName';
 
 /**
  * The closing line under "Why this plan". A coached client's coach can change
@@ -159,7 +160,7 @@ const onPlanBeat = (t: TutorialState | undefined) => t?.status === 'active' && c
  */
 export default function PlanExplanationCard(): React.ReactElement | null {
   const program = useTutorialStore((s) => s.payload?.program ?? null);
-  const coachName = useTutorialStore((s) => s.payload?.coach?.display_name ?? null);
+  const coachName = useTutorialStore((s) => nameOrNull(s.payload?.coach?.display_name)); // never an address (FIX-1092-1 b)
   const planBeat = useTutorialStore((s) => onPlanBeat(s.tutorial));
   const coachless = useCoachlessClient();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();

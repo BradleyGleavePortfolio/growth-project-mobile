@@ -4,13 +4,15 @@
 
 | Group | Existing rows and controls |
 |---|---|
-| Account | Initial, name, email, password modal (sign-up and reset rules, plain failure copy), Light/System appearance, haptics, supported-device biometric unlock, Redo profile setup (its confirm says logs and coach plans are kept), account deletion, sign out |
+| Account | Initial, name, email, password modal (sign-up and reset rules, plain failure copy), Light/System appearance, haptics, supported-device biometric unlock, account deletion, sign out |
 | Training and food | Meals-per-day and water-goal steppers with the existing bounds and profile writes |
 | Notifications | Check-in reminders, retained account-specific check-in time, Fasting alerts, Summary emails (each with one line saying what it does), detailed Notification preferences destination |
 | Privacy and data | Trust & Privacy, Coach sharing, Blocked users, My data export destination |
 | Roman | Roman and AI consent destination, under the existing consultation/roman feature gate; no empty group when that entry is unavailable |
 | Support | Support inbox, feature-gated tutorial resume/restart or disabled in-progress state |
 | About | Existing version and tagline |
+
+No "Redo profile setup" (PROFILE-CACHE-M): once the server keeps setup done at sign-in (backend #1323), a redo would be undone at the next sign-in, and a client who finished setup must not be asked again. The row, its confirm and its `PUT /profile` with `onboardingCompleted: false` are gone; nothing on this screen marks setup undone.
 
 Sign out (SESSION-KEEP-130): before the confirm opens, one bounded try (4 s) sends the foods saved offline, the finished workouts and the coach messages still waiting on this phone. The confirm then names anything still unsent, for example "1 workout and 2 foods have not synced yet and will be removed from this phone.", and otherwise asks "Are you sure you want to sign out?" (`prepareSignOutConfirm` in `services/authActions.ts`; Profile uses the same confirm).
 

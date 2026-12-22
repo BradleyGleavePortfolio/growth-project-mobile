@@ -52,7 +52,11 @@ export async function reauthenticateWithGoogle(): Promise<GoogleReauthResult> {
       `${env.SUPABASE_URL}/auth/v1/authorize?provider=google` +
       `&redirect_to=${encodeURIComponent(redirectUri)}` +
       `&prompt=select_account`;
-    const result = await WebBrowser.openAuthSessionAsync(authorizeUrl, redirectUri);
+    // GOOGLE-FOLLOWUP-M (#ALM-E135): a private window on iPhone, so iOS shows no
+    // "Wants to Use ... to Sign In" box first (Android ignores the option).
+    const result = await WebBrowser.openAuthSessionAsync(authorizeUrl, redirectUri, {
+      preferEphemeralSession: true,
+    });
     if (result.type === 'cancel' || result.type === 'dismiss') {
       return { success: false, cancelled: true };
     }

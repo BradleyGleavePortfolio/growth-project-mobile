@@ -8,10 +8,11 @@
  * with specific text. App Store Connect also rejects such a binary at upload
  * (ITMS-90683).
  *
- * B-PLAYREV-1: voice notes are off in every store profile, so the Android
- * build must not declare RECORD_AUDIO. expo-audio adds it unless
- * `recordAudioAndroid` is false; the manifest merger can also restore it from
- * a library, so it is blocked as well.
+ * B-PLAYREV-1, flipped by SWITCH-ON-M (#203-E181, #ALM-E116): voice notes are
+ * on in every store profile, by the reader's default, so the Android build
+ * declares RECORD_AUDIO (expo-audio adds it with `recordAudioAndroid` true) and
+ * nothing blocks it. Background recording and playback stay off, so no
+ * foreground service comes with it (voicePermissions.pin.test.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -63,15 +64,15 @@ describe('B-IOSREV-1: iOS camera and photo-library purpose strings', () => {
   });
 });
 
-describe('B-PLAYREV-1: no Android microphone permission while voice notes are off', () => {
+describe('B-PLAYREV-1: the Android microphone permission is declared now that voice notes are on', () => {
   const audioEntry = () => app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-audio');
 
-  test('expo-audio is configured with recordAudioAndroid false', () => {
-    expect(audioEntry()[1].recordAudioAndroid).toBe(false);
+  test('expo-audio is configured with recordAudioAndroid true', () => {
+    expect(audioEntry()[1].recordAudioAndroid).toBe(true);
   });
 
   test.each([undefined, '1'])(
-    'the real expo-audio plugin adds no RECORD_AUDIO and the permission is blocked (TGP_ANDROID_HEALTH_CONNECT=%s)',
+    'the real expo-audio plugin adds RECORD_AUDIO and nothing blocks it (TGP_ANDROID_HEALTH_CONNECT=%s)',
     (value) => {
       if (value === undefined) delete process.env.TGP_ANDROID_HEALTH_CONNECT;
       else process.env.TGP_ANDROID_HEALTH_CONNECT = value;
@@ -80,17 +81,17 @@ describe('B-PLAYREV-1: no Android microphone permission while voice notes are of
       const withAudio = pluginModule.default || pluginModule;
       const entry = result.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-audio');
       const withPlugin = withAudio(result, entry[1]);
-      expect(withPlugin.android.permissions ?? []).not.toContain(RECORD_AUDIO);
-      expect(withPlugin.android.blockedPermissions).toContain(RECORD_AUDIO);
+      expect(withPlugin.android.permissions ?? []).toContain(RECORD_AUDIO);
+      expect(withPlugin.android.blockedPermissions ?? []).not.toContain(RECORD_AUDIO);
     },
   );
 
-  test('voice notes stay off in every store profile, so no screen records audio', () => {
+  test('voice notes are on by the reader\'s default and unset in every profile; the recorder route needs the flag', () => {
     const flags = fs.readFileSync(path.join(ROOT, 'src/config/featureFlags.ts'), 'utf8');
-    expect(flags).toMatch(/communityVoiceNotes: readFlag\('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', false\)/);
+    expect(flags).toMatch(/communityVoiceNotes: readFlag\('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', true\)/);
     for (const [name, profile] of Object.entries(eas.build)) {
       const v = profile.env?.EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES;
-      expect([name, v === undefined || v === 'false']).toEqual([name, true]);
+      expect([name, v === undefined]).toEqual([name, true]);
     }
     // The only recording surface is the voice composer route, registered only
     // with the flag on.

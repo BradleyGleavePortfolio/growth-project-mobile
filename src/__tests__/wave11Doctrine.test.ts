@@ -11,7 +11,7 @@
 import { aiDisclaimer, AI_BADGES, FORBIDDEN_AI_CLAIMS } from '../lib/aiHonestyCopy';
 import { featureFlags } from '../config/featureFlags';
 
-// Pins EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES off: 'stays OFF by default' checks the shipped default.
+// Pins the shipped default of EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES: ON since SWITCH-ON-M (#203-E181, #ALM-E116).
 const shippedDefault = (key: string): typeof featureFlags => {
   const saved = process.env[key];
   delete process.env[key];
@@ -55,11 +55,11 @@ describe('aiHonestyCopy', () => {
 
 describe('featureFlags defaults (production)', () => {
   // The flags module reads __DEV__ at import time — these tests assert the
-  // *shape* and that voice notes specifically are OFF even in dev. Production
-  // defaults are exercised by build-time env vars; tests ensure no flag is
-  // accidentally hard-coded `true`.
-  it('communityVoiceNotes stays OFF by default (no false promises)', () => {
-    expect(shippedDefault('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES').communityVoiceNotes).toBe(false);
+  // *shape* and the voice-notes default. Production defaults are exercised by
+  // build-time env vars. Voice notes ship ON in v1 (SWITCH-ON-M, #203-E181,
+  // #ALM-E116): the upload pipeline is live and the server switch is the kill.
+  it('communityVoiceNotes is ON by default (voice notes ship in v1)', () => {
+    expect(shippedDefault('EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES').communityVoiceNotes).toBe(true);
   });
 
   it('every flag is a boolean', () => {
