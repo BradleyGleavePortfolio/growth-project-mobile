@@ -17,6 +17,9 @@ import CoachHomeV11 from '../../screens/coach/home-v11/CoachHomeV11';
 jest.mock('@sentry/react-native', () => ({
   init: jest.fn(), captureException: jest.fn(), captureMessage: jest.fn(), addBreadcrumb: jest.fn(), setUser: jest.fn(),
 }));
+// The capture's phone: normal text size (Jest's own window is at 200 %, where the Home draws no win line).
+const mockWindow = { width: 440, height: 956, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn() }),
