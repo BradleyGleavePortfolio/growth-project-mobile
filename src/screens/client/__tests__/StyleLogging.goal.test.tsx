@@ -110,7 +110,8 @@ describe.each(DEVICES)('at $name', (device) => {
   it('viewer: the page clears the status bar by 12 pt and keeps the 24 pt gutter (C2_history "TRAIN" cap row 118 = 47 + 12 pt, col 48)', async () => {
     const view = await mount(device, <ClientWorkoutViewerScreen />);
     const content = flat({ props: { style: view.getByTestId('assigned-workouts-scroll').props.contentContainerStyle } });
-    expect(content.paddingTop).toBe(device.insets.top + layout.statusBarGap);
+    // WORKOUT-C-M: the Back row stays over the list, so the page itself clears the status bar.
+    expect(flat(view.getByTestId('assigned-workouts')).paddingTop).toBe(device.insets.top + layout.statusBarGap);
     expect(content.paddingHorizontal).toBe(layout.gutter);
   });
 
