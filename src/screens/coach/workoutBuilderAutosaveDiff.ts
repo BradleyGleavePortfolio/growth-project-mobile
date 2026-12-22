@@ -51,6 +51,8 @@ import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerci
 export interface AutosaveDraftRow {
   /** Server row uuid, or undefined for an unsaved (just-added) row. */
   rowId?: string;
+  /** ROW-NOTE-M: the row's own name on this phone (its clientId), which outlives every rowId. Never sent. */
+  key?: string;
   exerciseExternalId: string;
   sets: number;
   repsOrDurationSeconds: number;
@@ -109,13 +111,56 @@ function rowFieldsDiffer(a: AutosaveDraftRow, b: AutosaveDraftRow): boolean {
 }
 
 /**
+ * ROW-NOTE-M: every save gives every row of the plan a new id on the server and archives the old one, so an id the phone
+ * read before a save names nothing after it. `next` with the ids `prev` (the last copy read back) holds: the same row by
+ * its key, or by an id that is still there; and a row whose id is gone takes the first free row of the same exercise.
+ */
+function withLiveIds(prev: AutosaveDraftRow[], next: AutosaveDraftRow[]): AutosaveDraftRow[] {
+  const free = new Set(prev.flatMap((r) => (r.rowId ? [r.rowId] : [])));
+  const idOfKey = new Map(prev.flatMap((r) => (r.key && r.rowId ? [[r.key, r.rowId] as const] : [])));
+  const known = next.map((r) => {
+    const id = (r.key && idOfKey.get(r.key)) ?? r.rowId;
+    return id && free.delete(id) ? { ...r, rowId: id } : null;
+  });
+  return next.map((r, i) => {
+    if (known[i] || !r.rowId) return known[i] ?? r;
+    const same = prev.find((p) => p.rowId && free.has(p.rowId) && p.exerciseExternalId === r.exerciseExternalId);
+    if (!same?.rowId) return r;
+    free.delete(same.rowId);
+    return { ...r, rowId: same.rowId };
+  });
+}
+
+/**
+ * ROW-NOTE-M: what a save stored, under the ids (and in the order) the server's rows have after it. Null when the server
+ * holds other exercises than the save sent, because someone else changed the plan since.
+ */
+export function savedCopyWithIds(
+  saved: WorkoutBuilderWorkingCopy,
+  server: AutosaveDraftRow[],
+): WorkoutBuilderWorkingCopy | null {
+  const left = saved.rows.slice();
+  const rows: AutosaveDraftRow[] = [];
+  for (const row of server) {
+    const same = left.filter((r) => r.exerciseExternalId === row.exerciseExternalId);
+    // An exercise that is in the plan twice: the one with these very numbers and note.
+    const hit = same.find((r) => !rowFieldsDiffer(r, row)) ?? same[0];
+    if (!hit) return null;
+    left.splice(left.indexOf(hit), 1);
+    rows.push({ ...hit, rowId: row.rowId });
+  }
+  return left.length === 0 ? { meta: saved.meta, rows } : null;
+}
+
+/**
  * The ordered diff from `prev` (last saved) to `next` (current working copy).
  * Returns [] when nothing the backend cares about changed (the hook no-ops).
  */
 export function diffWorkingCopy(
   prev: WorkoutBuilderWorkingCopy,
-  next: WorkoutBuilderWorkingCopy,
+  current: WorkoutBuilderWorkingCopy,
 ): AutosaveOp[] {
+  const next = { ...current, rows: withLiveIds(prev.rows, current.rows) };
   const ops: AutosaveOp[] = [];
 
   // ── plan_meta ──────────────────────────────────────────────────────────────
