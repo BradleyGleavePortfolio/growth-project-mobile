@@ -1,8 +1,9 @@
 /**
- * B-SMALLFIX-135 (m#650 review U1): a coached client without an active plan
- * who taps Coach guidelines on Train is told the real reason (access), with
- * the plans action the rest of the app uses. The connection line is kept
- * only for a real failed read.
+ * B-SMALLFIX-135 (m#650 review U1): a read the server refuses for access (402)
+ * says so, with the plans action the rest of the app uses. The connection line
+ * is kept only for a real failed read.
+ * LEARN-OFF-M (#LEARN-LOCK): the server answers every client, so the page asks
+ * it whatever the plan is: a lapsed plan reads the coach's guidelines.
  */
 import React from 'react';
 import { AxiosHeaders, type AxiosResponse } from 'axios';
@@ -46,19 +47,41 @@ function accessError() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  getGuidelines.mockReset();
   mockStatus = 'unknown';
   mockHidden = false;
 });
 
-it('a plan known to be inactive: no read, the access line and View plans, never the connection line', async () => {
-  mockStatus = 'inactive';
+it.each(['inactive', 'checking', 'unknown', 'active'])("plan %s: the coach's guidelines are read and shown, with no lock", async (status) => {
+  mockStatus = status;
+  getGuidelines.mockResolvedValueOnce(ok({ title: 'Training notes', description: 'Use a steady pace.' }));
   const screen = await render(<CoachGuidelinesScreen />);
-  expect(screen.getByText(GUIDELINES_ACCESS_TITLE)).toBeTruthy();
+  expect(await screen.findByText('Use a steady pace.')).toBeTruthy();
+  expect(screen.queryByText(GUIDELINES_ACCESS_TITLE)).toBeNull();
+  expect(screen.queryByText('View plans')).toBeNull();
+  expect(getGuidelines).toHaveBeenCalledTimes(1);
+});
+
+it('a plan that lapses while the page is open leaves the guidelines on it', async () => {
+  mockStatus = 'active';
+  getGuidelines.mockResolvedValueOnce(ok({ title: 'Training notes', description: 'Use a steady pace.' }));
+  const screen = await render(<CoachGuidelinesScreen />);
+  expect(await screen.findByText('Use a steady pace.')).toBeTruthy();
+  mockStatus = 'inactive';
+  await screen.rerender(<CoachGuidelinesScreen />);
+  expect(screen.getByText('Use a steady pace.')).toBeTruthy();
+  expect(screen.queryByText(GUIDELINES_ACCESS_TITLE)).toBeNull();
+});
+
+it('a lapsed plan the server refuses (402): the access line and View plans, never the connection line', async () => {
+  mockStatus = 'inactive';
+  getGuidelines.mockRejectedValueOnce(accessError());
+  const screen = await render(<CoachGuidelinesScreen />);
+  expect(await screen.findByText(GUIDELINES_ACCESS_TITLE)).toBeTruthy();
   expect(screen.getByText(GUIDELINES_ACCESS_BODY)).toBeTruthy();
   expect(GUIDELINES_ACCESS_BODY).toBe("Your coach's guidelines open when your plan with them is active.");
   expect(screen.queryByText(CONNECTION)).toBeNull();
   expect(screen.queryByText('Retry')).toBeNull();
-  expect(getGuidelines).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'View plans' }));
   expect(mockOpenPlans).toHaveBeenCalledTimes(1);
 });
@@ -74,7 +97,9 @@ it('a 402 from the guard while access is still unknown shows the access line, no
 it('hidden iOS build: the action is Message your coach, as on every other coach-managed gate', async () => {
   mockStatus = 'inactive';
   mockHidden = true;
+  getGuidelines.mockRejectedValueOnce(accessError());
   const screen = await render(<CoachGuidelinesScreen />);
+  expect(await screen.findByText(GUIDELINES_ACCESS_TITLE)).toBeTruthy();
   expect(screen.queryByText('View plans')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Message your coach' }));
   expect(mockMessageCoach).toHaveBeenCalledTimes(1);
@@ -91,25 +116,18 @@ it('a real failed read keeps the connection line and Retry, with no access line'
   expect(await screen.findByText('Training notes')).toBeTruthy();
 });
 
-it('an active plan reads and shows the guidelines', async () => {
-  mockStatus = 'active';
-  getGuidelines.mockResolvedValueOnce(ok({ title: 'Training notes', description: 'Use a steady pace.' }));
-  const screen = await render(<CoachGuidelinesScreen />);
-  expect(await screen.findByText('Use a steady pace.')).toBeTruthy();
-  expect(screen.queryByText(GUIDELINES_ACCESS_TITLE)).toBeNull();
-});
-
-it('once the plan is active again the guidelines load in place', async () => {
+it('after a 402, once the plan is active again the guidelines load in place', async () => {
   mockStatus = 'inactive';
+  getGuidelines.mockRejectedValueOnce(accessError());
   const screen = await render(<CoachGuidelinesScreen />);
-  expect(screen.getByText(GUIDELINES_ACCESS_TITLE)).toBeTruthy();
+  expect(await screen.findByText(GUIDELINES_ACCESS_TITLE)).toBeTruthy();
   mockStatus = 'checking';
   await screen.rerender(<CoachGuidelinesScreen />);
   expect(screen.getByText(GUIDELINES_ACCESS_TITLE)).toBeTruthy();
-  expect(getGuidelines).not.toHaveBeenCalled();
+  expect(getGuidelines).toHaveBeenCalledTimes(1);
   getGuidelines.mockResolvedValueOnce(ok({ title: 'Training notes', description: 'Use a steady pace.' }));
   mockStatus = 'active';
   await screen.rerender(<CoachGuidelinesScreen />);
   expect(await screen.findByText('Use a steady pace.')).toBeTruthy();
-  expect(getGuidelines).toHaveBeenCalledTimes(1);
+  expect(getGuidelines).toHaveBeenCalledTimes(2);
 });

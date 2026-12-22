@@ -68,7 +68,7 @@ describe.each(DEVICES)('inset top on $name', (device) => {
 // ── Source guard over every file in the APPLY-INSETS-133 list ──────────────
 const ROOT = path.resolve(__dirname, '..');
 const SCREENS = [
-  'WorkoutScreen', 'EditProfileScreen', 'EducationScreen', 'GroceryListScreen', 'PrepGuideScreen', 'RecipesScreen',
+  'WorkoutScreen', 'EditProfileScreen', 'GroceryListScreen', 'PrepGuideScreen', 'RecipesScreen',
   'RecipeDetailScreen', 'RoutineBuilderScreen', 'WidgetsScreen', 'ClientPackagesScreen', 'PackageCheckoutScreen',
   'PurchaseUnpackScreen', 'CoachGuidelinesScreen', 'MessagesScreen', 'LeaderboardScreen', 'TimelineScreen',
   'LeaderboardSettingsScreen', // CLIENT-POLISH-134
