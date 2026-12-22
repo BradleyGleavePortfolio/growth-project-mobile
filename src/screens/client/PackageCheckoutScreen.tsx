@@ -37,12 +37,12 @@ import { isValidPackageShareToken } from '../../utils/packageShare';
 import { mediumTap } from '../../utils/haptics';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
-import { purchaseAtRest, useFreshRead, type FreshReadReason } from '../../hooks/useFreshRead';
+import { purchaseAtRest, useFreshRead } from '../../hooks/useFreshRead';
 import { usePaymentSheetAppearance } from '../../components/purchase/usePaymentSheetAppearance';
 import PlanTermsBlock from '../../components/purchase/PlanTermsBlock';
 import PurchaseFeedback, { styleCSuccess } from '../../components/purchase/PurchaseFeedback';
 import { PlanActiveBar, usePlanMoment } from '../../components/purchase/PlanActiveMoment';
-import { isCurrentPlan, planTerms, purchasableFromPublicPackage } from '../../lib/planTerms';
+import { isCurrentPlan, planTerms, purchasableFromPublicPackage, sameTerms } from '../../lib/planTerms';
 import { track } from '../../lib/analytics';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, type SemanticTokens, type Tokens } from '../../theme/tokens';
@@ -172,26 +172,24 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
     load();
   }, [load, shareToken]);
 
-  // PLANS-REREAD-M: a notice reads the plan and the client's purchases again; a return to the front only the
-  // purchases. A failed read keeps the plan and the notice that are drawn.
+  // PLANS-REREAD-M: the plan and the client's purchases again. A failed read keeps the plan and the notice
+  // that are drawn. PLANS-REREAD-2-M: the plan each time, so a tap that waited goes on at the price shown.
   const askAgain = useCallback(
-    async (why: FreshReadReason) => {
+    async () => {
       const [bought, plan] = await Promise.all([
         clientPaymentsApi.getPurchases(),
-        why === 'foreground'
-          ? null
-          : publicPackagesApi.getByShareToken(shareToken).then(
-              (res) => ({ pkg: withRealName(res.data), error: null }),
-              (err: unknown) => ({ pkg: null, error: loadErrorOf(err) }),
-            ),
+        publicPackagesApi.getByShareToken(shareToken).then(
+          (res) => ({ pkg: withRealName(res.data), error: null }),
+          (err: unknown) => ({ pkg: null, error: loadErrorOf(err) }),
+        ),
       ]);
       return {
-        good: bought.ok,
+        good: bought.ok && (!plan.error || !!plan.error.gone),
         show: () => {
           if (bought.ok) setPurchases(bought.data);
-          if (plan?.pkg) setPkg(plan.pkg);
-          if (plan?.error?.gone) setError(plan.error);
-          setRereadError(plan?.error ?? NOT_LOADED);
+          if (plan.pkg) setPkg(plan.pkg);
+          if (plan.error?.gone) setError(plan.error);
+          setRereadError(plan.error ?? NOT_LOADED);
         },
       };
     },
@@ -200,6 +198,9 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
   const canRead = useRef<() => boolean>(() => false);
   const { read, mayBuy, held, failed, reading } = useFreshRead(askAgain, {
     canRead: () => canRead.current(),
+    goOn: (was) => {
+      if (sellable && !bought && sameTerms(sellable, was) && navigation.isFocused?.() !== false) handlePay();
+    },
     onAccountChange: () => setPurchases([]),
   });
 
@@ -226,7 +227,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
   const sellable = useMemo(() => (pkg ? purchasableFromPublicPackage(pkg) : null), [pkg]);
 
   const handlePay = useCallback(() => {
-    if (!sellable || !mayBuy()) return;
+    if (!sellable || !mayBuy(sellable)) return;
     mediumTap();
     track('package_checkout_started', {
       share_token: shareToken,
@@ -237,9 +238,10 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
 
   const leave = useCallback(() => {
     purchase.reset();
+    void read('notice'); // Back can lead here again: what was just paid is not for sale
     // Membership plans (same More stack): the new plan shows there.
     navigation.navigate('ClientPackages');
-  }, [navigation, purchase]);
+  }, [navigation, purchase, read]);
 
   // C5 Style C: close this sheet onto Membership plans, then open what the
   // purchase unlocks above it (Back lands on the list with the new plan).
