@@ -3,7 +3,7 @@
  * names the coach's 1:1 coaching first. 1TO1-FU-M (#186-P4 op 1): on the plan sheet, when only the
  * coach's name fails to load there is no error; the line reads "1:1 coaching with your coach" and the
  * plan can still be chosen. ClientPackagesScreen (the Style C rows, out of this job) keeps its own rule
- * (LS-1TO1 B1: no sale until the coach is named). The plan sheet is one component mounted by five
+ * (LS-1TO1 B1: no sale until the coach is read). The plan sheet is one component mounted by five
  * surfaces; each mount's props x both platforms x every coach-name read outcome is a row.
  * The other purchase starters (usePackagePurchase callers) are listed with the rule they meet.
  */
@@ -81,7 +81,7 @@ it.each(ROWS)('%s on %s, coach name %s', async (_s, os, _r, props, coach, name) 
 const SRC = join(__dirname, '..', '..');
 const STARTERS: Array<[string, RegExp, string]> = [
   ['components/PackageSelectionSheet.tsx', /const ctaDisabled = !selected \|\| busy;/, 'rows above: the coach, or your coach when only the name fails (#186-P4 op 1)'],
-  ['screens/client/ClientPackagesScreen.tsx', /const blocked = [^;]*!coachName;/, 'Buy not enabled until the coach is named'],
+  ['screens/client/ClientPackagesScreen.tsx', /const blocked = [^;]*!coachRead;/, 'Buy not enabled until the coach is read; an answered empty name is "your coach" (BUY-NONAME-M)'],
   ['screens/client/PackageCheckoutScreen.tsx', /oneToOneCoachingLabel\(pkg\?\.coach\?\.displayName\)/, 'the storefront read names the coach or refuses (b#1183)'],
   ['screens/join/JoinPackageScreen.tsx', /oneToOneCoachingLabel\(join\.coach\.first_name\)/, 'the join names the coach or refuses (b#1183 planJoin)'],
 ];
