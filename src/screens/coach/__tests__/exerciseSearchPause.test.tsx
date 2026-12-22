@@ -68,9 +68,9 @@ const refused = (status: number, code?: string) => ({ response: { status, data: 
 
 /** An answer the case lands by hand. */
 function held() {
-  let land!: (value: unknown) => void;
-  const promise = new Promise((resolve) => { land = resolve; });
-  return { promise, land };
+  let give!: (value: unknown) => void;
+  const promise = new Promise((resolve) => { give = resolve; });
+  return { promise, give };
 }
 
 let client: QueryClient;
@@ -86,6 +86,8 @@ afterEach(() => {
 });
 
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+/** Lets an answer that has landed reach the screen (React Query tells its readers on the next tick). */
+const land = () => wait(1);
 
 async function openBuilder() {
   const view = await render(
@@ -167,6 +169,7 @@ describe('EXERCISE-SEARCH-M: a search is sent once typing has paused', () => {
     const view = await openBuilder();
     await view.type('squat');
     await wait(PAUSE_MS);
+    await land();
     expect(view.getByText('squat row')).toBeTruthy();
     await view.type('');
     expect(view.queryByText('squat row')).toBeNull();
@@ -183,8 +186,8 @@ describe('EXERCISE-SEARCH-M: a search is sent once typing has paused', () => {
     await wait(PAUSE_MS);
     expect(asked()).toHaveLength(1);
     expect(view.getByText(SEARCHING)).toBeTruthy();
-    answer.land(found('Squat'));
-    await wait(1);
+    answer.give(found('Squat'));
+    await land();
     expect(view.getByText('Squat')).toBeTruthy();
     expect(view.queryByText(SEARCHING)).toBeNull();
   });
@@ -195,6 +198,7 @@ describe('EXERCISE-SEARCH-M: an answer for older text never shows under newer te
     const view = await openBuilder();
     await view.type('squat');
     await wait(PAUSE_MS);
+    await land();
     expect(view.getByText('squat row')).toBeTruthy();
     await view.type('squat j');
     expect(view.queryByText('squat row')).toBeNull();
@@ -202,6 +206,7 @@ describe('EXERCISE-SEARCH-M: an answer for older text never shows under newer te
     expect(asked()).toHaveLength(1);
     expect(view.queryByText('squat row')).toBeNull();
     await wait(1);
+    await land();
     expect(view.getByText('squat j row')).toBeTruthy();
     expect(view.queryByText('squat row')).toBeNull();
   });
@@ -214,14 +219,14 @@ describe('EXERCISE-SEARCH-M: an answer for older text never shows under newer te
     await view.type('squat');
     await wait(PAUSE_MS);
     await view.type('bench');
-    old.land(found('Squat'));
-    await wait(1);
+    old.give(found('Squat'));
+    await land();
     expect(asked()).toHaveLength(1);
     expect(view.queryByText('Squat')).toBeNull();
     await wait(PAUSE_MS);
     expect(view.queryByText('Squat')).toBeNull();
-    next.land(found('Bench press'));
-    await wait(1);
+    next.give(found('Bench press'));
+    await land();
     expect(view.getByText('Bench press')).toBeTruthy();
     expect(view.queryByText('Squat')).toBeNull();
   });
@@ -231,12 +236,14 @@ describe('EXERCISE-SEARCH-M: an answer for older text never shows under newer te
     const view = await openBuilder();
     await view.type('squatt');
     await wait(PAUSE_MS);
+    await land();
     expect(view.getByText('No exercise matches “squatt”. Try a shorter word.')).toBeTruthy();
     await view.type('squat');
     await wait(PAUSE_MS - 1);
     expect(asked()).toHaveLength(1);
     expect(view.queryByText(/No exercise matches/)).toBeNull();
     await wait(1);
+    await land();
     expect(view.getByText('Squat')).toBeTruthy();
   });
 });
@@ -270,7 +277,7 @@ describe('EXERCISE-SEARCH-M: a failed search says so and offers Try again', () =
     const view = await openBuilder();
     await view.type('squat ');
     await wait(PAUSE_MS);
-    await wait(1);
+    await land();
     const answer = held();
     mockSearch.mockReturnValueOnce(answer.promise);
     await act(async () => { await fireEvent.press(view.getByLabelText('Try again')); });
@@ -278,7 +285,7 @@ describe('EXERCISE-SEARCH-M: a failed search says so and offers Try again', () =
     expect(asked()).toEqual([{ q: 'squat', limit: 8 }, { q: 'squat', limit: 8 }]);
     expect(view.getByText(SEARCHING)).toBeTruthy();
     expect(view.queryByText(FAILED)).toBeNull();
-    answer.land(found('Squat'));
+    answer.give(found('Squat'));
     await wait(5_000);
     expect(asked()).toHaveLength(2);
     expect(view.getByText('Squat')).toBeTruthy();
@@ -290,7 +297,7 @@ describe('EXERCISE-SEARCH-M: a failed search says so and offers Try again', () =
     const view = await openBuilder();
     await view.type('squat');
     await wait(PAUSE_MS);
-    await wait(1);
+    await land();
     expect(view.getByText(FAILED)).toBeTruthy();
     await view.type('squat j');
     expect(view.queryByText(FAILED)).toBeNull();
@@ -310,7 +317,7 @@ describe('EXERCISE-SEARCH-M: a search that works looks as it did', () => {
     const view = await openBuilder();
     await view.type('  lunge twst ');
     await wait(PAUSE_MS);
-    await wait(1);
+    await land();
     expect(view.getByText('No exercise matches “lunge twst”. Try a shorter word.')).toBeTruthy();
     expect(view.queryByText(FAILED)).toBeNull();
     expect(view.queryByText(SEARCHING)).toBeNull();
@@ -321,7 +328,7 @@ describe('EXERCISE-SEARCH-M: a search that works looks as it did', () => {
     const view = await openBuilder();
     await view.type('lunge');
     await wait(PAUSE_MS);
-    await wait(1);
+    await land();
     await act(async () => { await fireEvent.press(view.getByText('Walking lunge')); });
     expect(view.getAllByLabelText('Remove exercise')).toHaveLength(1);
   });
@@ -330,7 +337,7 @@ describe('EXERCISE-SEARCH-M: a search that works looks as it did', () => {
     const view = await openBuilder();
     await view.type('squat');
     await wait(PAUSE_MS);
-    await wait(1);
+    await land();
     mockSearch.mockRejectedValue(refused(403));
     await act(async () => { void client.invalidateQueries({ queryKey: ['exercises', 'search'] }); });
     await wait(5_000);
@@ -347,7 +354,7 @@ describe('EXERCISE-SEARCH-M: a search that works looks as it did', () => {
     await wait(60_000);
     await view.type('squat');
     await wait(PAUSE_MS);
-    await wait(1);
+    await land();
     expect(asked()).toHaveLength(1);
     expect(view.getByText('squat row')).toBeTruthy();
   });
