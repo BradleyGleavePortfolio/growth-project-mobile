@@ -158,6 +158,7 @@ export default function ProfileScreen() {
       <View style={styles.actionsGrid}>
         <HapticPressable
           intent="light"
+          containerStyle={styles.actionCell}
           style={styles.actionBtn}
           onPress={() => navigation.navigate('Settings')}
           accessibilityRole="button"
@@ -169,6 +170,7 @@ export default function ProfileScreen() {
         </HapticPressable>
         <HapticPressable
           intent="light"
+          containerStyle={styles.actionCell}
           style={styles.actionBtn}
           onPress={() => navigation.navigate('Report')}
           accessibilityRole="button"
@@ -180,6 +182,7 @@ export default function ProfileScreen() {
         </HapticPressable>
         <HapticPressable
           intent="light"
+          containerStyle={styles.actionCell}
           style={styles.actionBtn}
           onPress={() => navigation.navigate('Widgets')}
           accessibilityRole="button"
@@ -193,6 +196,7 @@ export default function ProfileScreen() {
           // LEARN-A: with learnHub on, Learn opens from the You list only, once the coach has written something.
           <HapticPressable
             intent="light"
+            containerStyle={styles.actionCell}
             style={styles.actionBtn}
             onPress={() => navigation.navigate('Learn')}
             accessibilityRole="button"
@@ -309,8 +313,12 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     rowGap: 12,
     marginBottom: 36,
   },
-  actionBtn: {
+  // NAME-LEFTOVERS-M: the grid lays out HapticPressable's outer view, so the width sits there; on the button inside it
+  // 48% was taken of the tile's own words, and a phone cut them.
+  actionCell: {
     width: '48%',
+  },
+  actionBtn: {
     minHeight: 88,
     alignItems: 'flex-start',
     justifyContent: 'space-between',

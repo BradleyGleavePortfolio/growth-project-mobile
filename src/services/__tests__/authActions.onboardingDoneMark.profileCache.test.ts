@@ -7,6 +7,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOut } from '../authActions';
+import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
 
 jest.mock('../api', () => ({
   usersApi: { updatePushToken: jest.fn(async () => ({ data: {} })) },
@@ -74,5 +75,30 @@ describe('PROFILE-CACHE-M: the per-account setup done mark and sign-out', () => 
     expect(await AsyncStorage.getItem(MARK_A)).toBeNull();
     expect(await AsyncStorage.getItem(MARK_B)).toBe('true');
     expect(await AsyncStorage.getItem('onboarding_complete')).toBeNull();
+  });
+});
+
+// NAME-LEFTOVERS-M: the saved tour (place, plan name, coach name, daily numbers) is kept the same way.
+describe('the saved app tour and sign-out', () => {
+  const TOUR_A = tutorialStorageKey('person-A');
+  const TOUR_B = tutorialStorageKey('person-B');
+  const saved = JSON.stringify({ state: { status: 'active' }, payload: { coach: { display_name: 'Sam' } } });
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    await AsyncStorage.setItem(TOUR_A, saved);
+    await AsyncStorage.setItem(TOUR_B, saved);
+  });
+
+  it('an ordinary sign-out keeps every account\'s place in the tour', async () => {
+    await signOut('person-A');
+    expect(await AsyncStorage.getItem(TOUR_A)).toBe(saved);
+    expect(await AsyncStorage.getItem(TOUR_B)).toBe(saved);
+  });
+
+  it('a confirmed account deletion removes that account\'s saved tour only', async () => {
+    await signOut('person-A', { accountDeleted: true });
+    expect(await AsyncStorage.getItem(TOUR_A)).toBeNull();
+    expect(await AsyncStorage.getItem(TOUR_B)).toBe(saved);
   });
 });
