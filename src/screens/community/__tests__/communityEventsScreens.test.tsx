@@ -57,6 +57,7 @@ const mockRouteParams: { current: Record<string, unknown> } = { current: {} };
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
   useRoute: () => ({ params: mockRouteParams.current }),
+  useFocusEffect: () => undefined,
 }));
 
 // ── Current user + community/me ───────────────────────────────────────────────
