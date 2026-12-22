@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing['2xl'],
     borderRadius: radius.button,
   },
-  ctaText: { ...typography.bodyMd, color: lightTokens.textOnAccent },
+  ctaText: { ...typography.bodyMd, color: lightTokens.textOnAccent, textAlign: 'center' },
 });
 
 export default SleepRecoveryErrorState;

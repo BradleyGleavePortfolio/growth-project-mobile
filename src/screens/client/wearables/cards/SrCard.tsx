@@ -9,7 +9,7 @@
  */
 
 import React, { createContext, useContext, useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
 import type { IoniconName } from '../../../../types/common';
@@ -21,7 +21,12 @@ const StyleC = createContext(false);
 export const SrStyleC = ({ children }: { children: React.ReactNode }) => <StyleC.Provider value>{children}</StyleC.Provider>;
 
 /** The Style C words of these cards, or null where they keep their own. */
-export const useSrStyleC = () => (useContext(StyleC) ? srC : null);
+export const useSrStyleC = () => {
+  const { fontScale } = useWindowDimensions();
+  // The longest word of a small label needs about 70 pt: with large text on a narrow phone the two numbers of a card
+  // stand one under the other, so no word breaks between two letters.
+  return useContext(StyleC) ? { ...srC, stat: { minWidth: 70 * fontScale } } : null;
+};
 const figure = { ...typography.h2, letterSpacing: 0, color: brand.ink, fontVariant: ['lining-nums' as const, 'tabular-nums' as const] };
 const small = { ...typography.bodySmall, color: brand.graphite };
 const srC = StyleSheet.create({
@@ -35,6 +40,7 @@ const srC = StyleSheet.create({
   label: { ...small, lineHeight: 20 },
   legend: { ...small, color: brand.ink },
   note: small,
+  stats: { flexWrap: 'wrap' },
   empty: { backgroundColor: lightTokens.data.trackLight },
 });
 

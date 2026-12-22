@@ -31,7 +31,7 @@
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useNavigation,
@@ -219,6 +219,7 @@ function MetricDetailLegacy() {
     .map((w, i) => (i === 0 && !(w.length > 1 && w === w.toUpperCase()) ? w.toLowerCase() : w))
     .join(' ');
   const { semanticColors: sc } = useTheme();
+  const { fontScale } = useWindowDimensions();
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -394,7 +395,7 @@ function MetricDetailLegacy() {
           <HealthCard testID="metric-goal">
             <Overline accessibilityRole="header" style={healthText.section}>Goal</Overline>
             <View style={styles.reading} accessible accessibilityLabel={`Starter goal, ${goalValue}${goalNote ? `, ${goalNote}` : ''}`}>
-              <View style={styles.goalMain}>
+              <View style={[styles.goalMain, { minWidth: 60 * fontScale }]}>
                 <Text style={[styles.readingValue, { color: sc.textPrimary }]}>Starter goal</Text>
                 {goalNote != null && <Text style={[healthText.small, styles.figures]}>{goalNote}</Text>}
               </View>
@@ -510,11 +511,14 @@ const styles = StyleSheet.create({
     marginTop: 0,
     textAlign: 'center',
   },
+  // With large text on a narrow phone the number goes under the words, so no word breaks between two letters.
   reading: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    alignContent: 'center',
     justifyContent: 'space-between',
-    gap: spacing.md,
+    columnGap: spacing.md,
     minHeight: layout.touchMin,
     paddingVertical: 10,
   },

@@ -50,15 +50,15 @@ export function RespirationCard({ respiration, colors, revealDelay = 0 }: Respir
       <Text style={[styles.copy, c?.copy, spo2NeedsAttention ? { color: colors.textPrimary } : null]} testID="respiration-copy">
         {copy}
       </Text>
-      <View style={styles.statsRow}>
-        <View style={styles.stat}>
+      <View style={[styles.statsRow, c?.stats]}>
+        <View style={[styles.stat, c?.stat]}>
           <Text style={[styles.statLabel, c?.label]}>Breathing rate</Text>
           <Text style={[styles.statValue, c?.figure]} testID="respiration-rate">
             {respiratoryRate !== null ? `${respiratoryRate.toFixed(1)}` : '—'}
             {respiratoryRate !== null ? <Text style={[styles.statUnit, c?.unit]}> br/min</Text> : null}
           </Text>
         </View>
-        <View style={styles.stat}>
+        <View style={[styles.stat, c?.stat]}>
           <Text style={[styles.statLabel, c?.label]}>Blood oxygen</Text>
           <Text style={[styles.statValue, c?.figure, { color: spo2Color }]} testID="respiration-spo2">
             {spo2 !== null ? `${Math.round(spo2)}` : '—'}

@@ -35,14 +35,14 @@ export function SleepConsistencyCard({ consistency, colors, revealDelay = 0 }: S
       <Text style={[styles.copy, c?.copy]} testID="consistency-copy">
         {copy}
       </Text>
-      <View style={styles.statsRow}>
-        <View style={styles.stat}>
+      <View style={[styles.statsRow, c?.stats]}>
+        <View style={[styles.stat, c?.stat]}>
           <Text style={[styles.statLabel, c?.label]}>Bedtime window</Text>
           <Text style={[styles.statValue, c?.figure]} testID="consistency-bedtime">
             {consistency.bedtimeSpreadMin !== null ? `±${formatMinutes(Math.round(consistency.bedtimeSpreadMin / 2))}` : '—'}
           </Text>
         </View>
-        <View style={styles.stat}>
+        <View style={[styles.stat, c?.stat]}>
           <Text style={[styles.statLabel, c?.label]}>Wake window</Text>
           <Text style={[styles.statValue, c?.figure]} testID="consistency-wake">
             {consistency.wakeSpreadMin !== null ? `±${formatMinutes(Math.round(consistency.wakeSpreadMin / 2))}` : '—'}

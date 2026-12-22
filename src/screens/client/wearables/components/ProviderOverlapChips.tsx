@@ -154,6 +154,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -164,6 +165,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     ...typography.bodySmall,
+    flexShrink: 1,
     fontFamily: 'Inter_500Medium',
   },
 });

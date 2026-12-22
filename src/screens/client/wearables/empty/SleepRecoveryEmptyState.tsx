@@ -101,7 +101,7 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    ctaText: { ...typography.bodyMd, color: lightTokens.textOnAccent },
+    ctaText: { ...typography.bodyMd, color: lightTokens.textOnAccent, textAlign: 'center' },
   });
 }
 
