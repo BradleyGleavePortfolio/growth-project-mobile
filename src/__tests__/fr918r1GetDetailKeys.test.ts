@@ -29,9 +29,9 @@ beforeEach(() => mockGet.mockReset());
 
 describe('getDetail keeps the catalog 404 for a catalog-only key', () => {
   it.each([
-    ['a routine exercise name slug', catalogKey('routine:r1/barbell-bench-press', 'Barbell Bench Press')],
-    ['a one-word name slug', catalogKey('ex_abc123', 'Plank')],
-    ['a slug with digits', catalogKey('manual:x', '90/90 Hip Switch')],
+    ['a routine exercise name slug', catalogKey('routine:r1/towel-curl', 'Towel Curl')],
+    ['a one-word name slug', catalogKey('ex_abc123', 'Finisher')],
+    ['a slug with digits', catalogKey('manual:x', '21/21 Finisher')],
     ['a library uuid', '3f1c2b9e-8d4a-4c1b-9e2f-0a1b2c3d4e5f'],
   ])('%s (%s) never calls /exercises', async (_label, key) => {
     mockGet.mockImplementation((url: string) => Promise.reject(
