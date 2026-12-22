@@ -986,6 +986,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     return (
       <Screen
         testID="create-account-verify"
+        keyboardAware={false}
         header={inboxStep ? <StepBars step={inboxStep} /> : undefined}
         footer={
           <PrimaryButton
