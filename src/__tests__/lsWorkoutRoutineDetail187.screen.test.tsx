@@ -91,8 +91,8 @@ it('B-LS-WORKOUT-2 opens the existing exercise instructions from a saved routine
   expect((await exerciseCatalogApi.getDetail(seed.id)).data.instructions)
     .toEqual(['Lower under control.']);
   const live = await render(<ActiveWorkoutScreen />);
-  await waitFor(() => expect(live.getByLabelText('Watch video for Barbell Bench Press')).toBeTruthy());
-  await act(async () => { fireEvent.press(live.getByLabelText('Watch video for Barbell Bench Press')); });
+  await waitFor(() => expect(live.getByLabelText('How to do Barbell Bench Press')).toBeTruthy());
+  await act(async () => { fireEvent.press(live.getByLabelText('How to do Barbell Bench Press')); });
   expect(mockNavigate).toHaveBeenCalledTimes(1);
   const [screen, params] = mockNavigate.mock.calls[0];
   expect(screen).toBe('ExerciseDetail');
