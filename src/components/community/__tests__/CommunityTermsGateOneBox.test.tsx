@@ -113,7 +113,13 @@ beforeEach(() => {
 });
 
 describe('CommunityTermsGate after the one-box Before we start (STORE-E4)', () => {
-  it.each([CONSULT_CONSENT_ONE_BOX_COPY_VERSION, CONSULT_CONSENT_ONE_BOX_COACH_FREE_COPY_VERSION])(
+  it.each([
+    CONSULT_CONSENT_ONE_BOX_COPY_VERSION,
+    CONSULT_CONSENT_ONE_BOX_COACH_FREE_COPY_VERSION,
+    // RENEWAL-BOX-M (owner #ALM-E168): the same agreement with the offers in their own box.
+    'consult-consent-v20',
+    'consult-consent-v19-coach-free',
+  ])(
     'a client who agreed to %s opens Community straight away and the phone remembers it',
     async (version) => {
       const read = jest.fn(async () => stateWith(version));
