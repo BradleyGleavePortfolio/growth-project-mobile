@@ -1,7 +1,7 @@
 /**
- * PRIVACY-C-M (owner #ALM-E182): Trust & Privacy, Delete account, Request my data, Coach sharing and Blocked users in
- * the green Style C (MOCKUP3/C9/style-c C_privacy, C_delete, C_delete_auth, C_delete_done, C_export, C_coach on the
- * You page's masthead). The look only: what each control does and says is held by the suites that were here before.
+ * PRIVACY-C-M (owner #ALM-E182): Trust & Privacy, Delete account, Request my data, Coach sharing, Blocked users and
+ * Support in the green Style C (MOCKUP3/C9/style-c C_privacy, C_delete, C_delete_auth, C_delete_done, C_export, C_coach,
+ * C_help on the You page's masthead). The look only: what each control does and says is held by the suites that were here before.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -17,6 +17,7 @@ import BlockedUsersScreen from '../BlockedUsersScreen';
 import CoachSharingScreen from '../CoachSharingScreen';
 import DataExportScreen from '../DataExportScreen';
 import DeleteAccountScreen, { PERMANENTLY_DELETED } from '../DeleteAccountScreen';
+import SupportInboxScreen from '../../support/SupportInboxScreen';
 
 const mockGoBack = jest.fn();
 /** The stack the page is in, and what holds that stack: the app's tab bar, or nothing in the flows before it. */
@@ -49,6 +50,8 @@ jest.mock('../../../services/api', () => ({
     requestDeletion: jest.fn(async () => ({ data: mockScheduled })), cancelDeletion: jest.fn(async () => { throw new Error('off'); }),
   },
 }));
+let mockSupport = 'opened';
+jest.mock('../../../services/support/crisp.service', () => ({ openSupportChat: () => mockSupport }));
 let mockSharing: Record<string, unknown> = {};
 jest.mock('../../../api/coachSharingApi', () => ({ readCoachSharing: jest.fn(async () => mockSharing) }));
 let mockExport: () => Promise<unknown> = async () => null;
@@ -71,6 +74,7 @@ const PAGES: Record<string, { back: string; el: () => React.ReactElement }> = {
   'Request my data': { back: 'Go back', el: () => <DataExportScreen /> },
   'Coach sharing': { back: 'Back', el: () => <CoachSharingScreen /> },
   'Blocked users': { back: 'Go back', el: () => <BlockedUsersScreen /> },
+  Support: { back: 'Go back', el: () => <SupportInboxScreen navigation={mockNavigation as never} preSignIn={!mockTabs} /> },
 };
 const show = async (page: string) => {
   const ui = await render(
@@ -93,7 +97,7 @@ const type = async (ui: Awaited<ReturnType<typeof show>>) => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  mockTabs = true; mockProviders = ['email']; mockDeletion = OPEN; mockSharing = { kind: 'ok', state: { coachId: 'c' } }; mockExport = async () => null; mockBlocked = [];
+  mockTabs = true; mockSupport = 'opened'; mockProviders = ['email']; mockDeletion = OPEN; mockSharing = { kind: 'ok', state: { coachId: 'c' } }; mockExport = async () => null; mockBlocked = [];
   await useBlockedUsersStore.getState().reset();
 });
 
@@ -110,14 +114,15 @@ describe.each(Object.keys(PAGES))('%s', (title) => {
   });
 });
 
-it('the pages read every colour from the theme, and Coach sharing has no second bar over its green top', () => {
+it('the pages read every colour from the theme, and no route draws a second bar over the green top', () => {
   const src = path.resolve(__dirname, '../../..');
   for (const f of ['screens/TrustCenterScreen.tsx', 'screens/settings/DeleteAccountScreen.tsx', 'screens/settings/DataExportScreen.tsx',
-    'screens/settings/CoachSharingScreen.tsx', 'screens/settings/BlockedUsersScreen.tsx']) {
+    'screens/settings/CoachSharingScreen.tsx', 'screens/settings/BlockedUsersScreen.tsx', 'screens/support/SupportInboxScreen.tsx']) {
     const code = fs.readFileSync(path.join(src, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     expect({ f, own: code.match(/['"`]#[0-9A-Fa-f]{3,8}['"`]|rgba?\(|colors\.error|surface\.sage/) }).toEqual({ f, own: null });
   }
   expect(fs.readFileSync(path.join(src, 'navigation/ClientNavigator.tsx'), 'utf8')).toMatch(/name="CoachSharing" component=\{CoachSharingScreen\} \/>/);
+  expect(fs.readFileSync(path.join(src, 'navigation/ProgramsStackNavigator.tsx'), 'utf8')).toMatch(/component=\{SupportInboxScreen\}\s+options=\{\{ headerShown: false \}\}/);
 });
 
 describe('Trust & Privacy', () => {
@@ -243,5 +248,25 @@ describe('Blocked users', () => {
     const ui = await show('Blocked users');
     expect(white(ui.getByText('No blocked users'))).toBe(true);
     expect(flat(ui.getByText('No blocked users')).fontFamily).toMatch(/^CormorantGaramond/);
+  });
+});
+
+describe('Support', () => {
+  it.each([['signed in', true], ['before sign-in, with no tab bar', false]])('%s: the chat on a white card with the one forest button, Report a problem as a row', async (_name, tabs) => {
+    mockTabs = tabs;
+    const ui = await show('Support');
+    expect(white(ui.getByText('Live Support'))).toBe(true);
+    expect(flat(ui.getByText('Live Support')).fontFamily).toMatch(/^CormorantGaramond/);
+    expect(flat(ui.getByTestId('support-chat-open'))).toMatchObject({ backgroundColor: lightTokens.accent, minHeight: layout.buttonHeight, borderRadius: radius.button });
+    expect(white(ui.getByText('Report a problem by email'))).toBe(true);
+    expect(flat(ui.getByTestId('support-report-problem')).minHeight).toBe(layout.rowMinHeight);
+    expect(flat(ui.getByText(/^Support is separate from Roman/)).color).toBe(colors.graphite);
+  });
+
+  it.each([['blocked', 'support-chat-open'], ['unavailable', 'support-email']])('%s: what happened stands on the same card over its button', async (state, action) => {
+    mockSupport = state;
+    const ui = await show('Support');
+    expect(white(ui.getByTestId(`support-chat-${state}`))).toBe(true);
+    expect(flat(ui.getByTestId(action)).backgroundColor).toBe(lightTokens.accent);
   });
 });

@@ -10,7 +10,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import * as CrispSDK from 'crisp-sdk-react-native';
 
 jest.mock('../../../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }) }),
+  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }), semanticColors: jest.requireActual('../../../theme/tokens').lightTokens }),
 }));
 
 import SupportInboxScreen from '../SupportInboxScreen';
