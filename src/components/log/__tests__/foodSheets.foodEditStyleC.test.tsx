@@ -107,6 +107,7 @@ describe('A plan that could not load, over the older log', () => {
   it('is handed to the log, which draws it on its page and not above its masthead', async () => {
     await render(gate((notice) => <><Text testID="masthead">Food log</Text><Text testID="page">Page</Text>{notice}</>));
     await waitFor(() => expect(screen.getByTestId('food-day-plan-error')).toBeTruthy());
+    expect(screen.getByTestId('masthead')).toBeTruthy();
     const drawn = JSON.stringify(screen.toJSON());
     expect(drawn.indexOf('"masthead"')).toBeLessThan(drawn.indexOf('food-day-plan-error'));
     expect(screen.getByTestId('food-day-plan-error-retry')).toBeTruthy();
