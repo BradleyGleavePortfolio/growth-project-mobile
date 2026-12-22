@@ -1,4 +1,4 @@
-# backend-main 8fa0f6242c924893eb98345bbccfedd8c1b15cb4
+# backend-main 865c846337c37e2557526bfd15aca1b591c84759
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -259,6 +259,7 @@ GET /api/habits
 GET /api/habits/logs
 GET /api/habits/summary
 GET /api/health/deep
+GET /api/health/roman
 GET /api/insights/holistic
 GET /api/internal/owner-console/enterprise/rollup
 GET /api/internal/owner-console/metrics/churn
@@ -516,6 +517,7 @@ PATCH /api/scheduling/session-types/:id
 PATCH /api/talent-marketplace/applicants/:id/stage
 PATCH /api/talent-marketplace/applicants/me
 PATCH /api/talent-marketplace/listings/:id
+PATCH /api/users/me/name
 PATCH /api/users/me/preferences
 PATCH /api/users/me/push-token
 PATCH /api/v1/admin/payments/coaches/:id/fee-policy
