@@ -84,4 +84,20 @@ describe('no name', () => {
     expect(nameOrNull(null)).toBeNull();
     expect(firstNameOrNull('')).toBeNull();
   });
+
+  it.each<[string, unknown, unknown]>([
+    ['a number', 42, ADDRESS],
+    ['an object', { first: 'Sam' }, ADDRESS],
+    ['true', true, undefined],
+  ])('a damaged record: %s is no name', (_label, name, email) => {
+    const person = { firstName: name, name, email } as unknown as Parameters<typeof fullNameFor>[0];
+    expect(nameOrNull(name as string, email as string)).toBeNull();
+    expect(firstNameFor(person)).toBeNull();
+    expect(fullNameFor(person)).toBeNull();
+    expect(initialsFor(person)).toBe('');
+  });
+
+  it('a damaged record: an address that is not text takes no name away', () => {
+    expect(nameOrNull('Sam Carter', 42 as unknown as string)).toBe('Sam Carter');
+  });
 });

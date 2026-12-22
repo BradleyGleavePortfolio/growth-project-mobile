@@ -38,6 +38,7 @@ import { prefsStorage } from "../storage/mmkv";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTheme, ThemeColors } from "../theme/ThemeProvider";
 import { radius } from "../theme/tokens";
+import { AndroidKeyboardSpace } from "../ui/layout/KeyboardAvoidingView";
 import {
   advanceWizardTo,
   stepBlob,
@@ -199,9 +200,10 @@ function StepLayout({
       style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
       testID={`wizard-step-${stepNumber}-safe-area`}
     >
-      <ScrollView
+      <AndroidKeyboardSpace><ScrollView
         contentContainerStyle={styles.inner}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         testID={`wizard-step-${stepNumber}-scroll`}
       >
         {/* Step indicator */}
@@ -251,7 +253,7 @@ function StepLayout({
             <Text style={styles.backText}>Back</Text>
           </TouchableOpacity>
         ) : null}
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
     </View>
   );
 }

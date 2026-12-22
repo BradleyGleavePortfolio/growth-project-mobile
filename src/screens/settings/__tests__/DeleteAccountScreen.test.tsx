@@ -222,12 +222,26 @@ describe('DeleteAccountScreen', () => {
       await waitFor(() => getByText(line));
     });
 
-    it('PRIVACY-WORDS-M (owner #ALM-E168, row 8): the bloodwork line names no uploaded files', async () => {
-      const line =
-        'Health and activity data synced from Apple Health or connected devices, and bloodwork you entered';
-      expect(PERMANENTLY_DELETED.filter((item) => /bloodwork/i.test(item))).toEqual([line]);
-      const { getByText, queryByText } = await renderScreen();
+    // DELETE-WORDS-M: these lines mirror, word for word, the web page /help/delete-account
+    // (backend src/public-pages/help-pages.html.ts, "What we delete"). A store reviewer can hold
+    // the two side by side, so change them together or not at all.
+    it.each([
+      [/workout logs/i, 'Food, water, fasting, weight and workout logs, meal photos, check-ins and habits'],
+      [/Apple Health/i, 'Health and activity data synced from Apple Health or connected devices'],
+      [
+        /community posts/i,
+        'Your messages, community posts and photos, comments, direct messages, voice notes and reactions',
+      ],
+    ])('DELETE-WORDS-M: the line matching %s is the web page line, whole', async (topic, line) => {
+      expect(PERMANENTLY_DELETED.filter((item) => topic.test(item))).toEqual([line]);
+      const { getByText } = await renderScreen();
       await waitFor(() => getByText(line));
+    });
+
+    it('DELETE-WORDS-M: no line names bloodwork or uploaded files, which nobody can add', async () => {
+      const { queryByText, getByText } = await renderScreen();
+      await waitFor(() => getByText(/Your profile, body measurements/i));
+      expect(queryByText(/bloodwork/i)).toBeNull();
       expect(queryByText(/uploaded file/i)).toBeNull();
     });
 

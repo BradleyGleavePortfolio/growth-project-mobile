@@ -14,7 +14,7 @@ jest.mock('../../../services/api', () => ({
 }));
 
 import React from 'react';
-import { AccessibilityInfo, Keyboard, Platform, ScrollView } from 'react-native';
+import { AccessibilityInfo, ActionSheetIOS, Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NameAskScreen from '../NameAskScreen';
@@ -165,4 +165,91 @@ it('the button is pinned over the keyboard (the shared Screen) and the field scr
   const toEnd = jest.spyOn(ScrollView.prototype as unknown as { scrollToEnd: () => void }, 'scrollToEnd');
   await act(async () => shown.forEach((fn) => fn()));
   expect(toEnd).toHaveBeenCalled();
+});
+
+it('the phone does not correct the name on its own: one that can be saved only once is saved as typed', async () => {
+  const view = await page();
+  expect(view.getByLabelText('Full name').props.autoCorrect).toBe(false);
+});
+
+it('with the keyboard up the way out steps aside, so the field and Continue are what is left over it; down, it is back', async () => {
+  const on: Record<string, () => void> = {};
+  jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, fn: () => void) => {
+    on[event] = fn;
+    return { remove: jest.fn() };
+  }) as unknown as typeof Keyboard.addListener);
+  const view = await page();
+  const link = () => view.queryByRole('button', { name: 'Account and support' });
+  expect(link()).toBeTruthy();
+  expect(within(view.getByTestId('name-ask-scroll')).getByText('Account and support')).toBeTruthy(); // never in the pinned foot
+  await act(async () => on.keyboardDidShow());
+  expect(link()).toBeNull();
+  await act(async () => on.keyboardDidHide());
+  expect(link()).toBeTruthy();
+});
+
+it('no connection: Not now is there before anything is typed; two taps on it leave once, and it leaves during a try', async () => {
+  let answer: (v: unknown) => void = () => undefined;
+  mockSaveName.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+  await setUserCache({ id: 'u1', email: EMAIL, role: 'student', name: '' });
+  const view = await render(<NameAskScreen onDone={onDone} offline />);
+  await type(view, 'Jo Smith');
+  await press(view);
+  const later = view.getByRole('button', { name: 'Not now' });
+  expect(later).toBeEnabled();
+  await act(async () => {
+    fireEvent.press(later);
+    fireEvent.press(later);
+  });
+  expect(view.getByRole('button', { name: 'Not now' })).toBeDisabled();
+  await act(async () => answer({ data: { id: 'u1', name: 'Jo Smith' } }));
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+it('no connection, the keyboard up: Not now makes room for the field, and is back as soon as the keyboard closes', async () => {
+  const on: Record<string, () => void> = {};
+  jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, fn: () => void) => {
+    on[event] = fn;
+    return { remove: jest.fn() };
+  }) as unknown as typeof Keyboard.addListener);
+  await setUserCache({ id: 'u1', email: EMAIL, role: 'student', name: '' });
+  const view = await render(<NameAskScreen onDone={onDone} offline />);
+  const room = () => StyleSheet.flatten(view.getByTestId('name-ask-scroll').props.contentContainerStyle).paddingBottom;
+  expect(view.getByRole('button', { name: 'Not now' })).toBeEnabled();
+  await act(async () => on.keyboardDidShow());
+  expect(view.queryByText('Not now')).toBeNull();
+  expect(room()).toBe(0);
+  await act(async () => on.keyboardDidHide());
+  expect(view.getByRole('button', { name: 'Not now' })).toBeEnabled();
+  expect(room()).toBeGreaterThan(0);
+  // With a connection nothing is given up for the keyboard: Not now after a failed save stays, as before.
+  await view.rerender(<NameAskScreen onDone={onDone} />);
+  mockSaveName.mockRejectedValueOnce(new Error('Network Error'));
+  await type(view, 'Jo Smith');
+  await press(view);
+  await act(async () => on.keyboardDidShow());
+  expect(view.getByRole('button', { name: 'Not now' })).toBeEnabled();
+  expect(room()).toBeGreaterThan(0);
+});
+
+it('a try that fails after Not now says nothing and gives the page no second life', async () => {
+  let refuse: (err: unknown) => void = () => undefined;
+  mockSaveName.mockImplementation(() => new Promise((_resolve, reject) => { refuse = reject; }));
+  await setUserCache({ id: 'u1', email: EMAIL, role: 'student', name: '' });
+  const view = await render(<NameAskScreen onDone={onDone} offline />);
+  await type(view, 'Jo Smith');
+  await press(view);
+  await press(view, 'Not now');
+  await act(async () => refuse(new Error('Network Error')));
+  expect(view.queryByText('Your name did not save.')).toBeNull();
+  expect(view.getByRole('button', { name: 'Continue' })).toBeBusy();
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+it('the way out shows only the rows that lead somewhere', async () => {
+  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+  await setUserCache({ id: 'u1', email: EMAIL, role: 'student', name: '' });
+  const view = await render(<NameAskScreen onDone={onDone} onSignOut={jest.fn()} />);
+  await press(view, 'Account and support');
+  expect(sheet.mock.calls.map(([menu]) => menu.options)).toEqual([['Contact support', 'Sign out', 'Cancel']]);
 });

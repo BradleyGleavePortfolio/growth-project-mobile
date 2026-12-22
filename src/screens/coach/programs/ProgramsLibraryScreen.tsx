@@ -18,6 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { layout, radius, typography } from "../../../theme/tokens";
+import { AndroidKeyboardSpace } from "../../../ui/layout/KeyboardAvoidingView";
 import { useProgramList, useSavedWorkouts } from "../../../hooks/usePrograms";
 import type {
   ProgramStatusFilter,
@@ -201,8 +202,10 @@ export default function ProgramsLibraryScreen() {
         style={[styles.screen, { backgroundColor: colors.background }]}
         edges={["top"]}
       >
-        <FlatList
+        <AndroidKeyboardSpace><FlatList
           data={savedItems}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           keyExtractor={(w) => w.id}
           ListHeaderComponent={header}
           contentContainerStyle={styles.list}
@@ -236,7 +239,7 @@ export default function ProgramsLibraryScreen() {
               <LoadingRow label="Loading more" />
             ) : null
           }
-        />
+        /></AndroidKeyboardSpace>
       </SafeAreaView>
     );
   }
@@ -246,8 +249,10 @@ export default function ProgramsLibraryScreen() {
       style={[styles.screen, { backgroundColor: colors.background }]}
       edges={["top"]}
     >
-      <FlatList
+      <AndroidKeyboardSpace><FlatList
         data={programItems}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         keyExtractor={(p) => p.id}
         ListHeaderComponent={header}
         contentContainerStyle={styles.list}
@@ -283,7 +288,7 @@ export default function ProgramsLibraryScreen() {
             <LoadingRow label="Loading more" />
           ) : null
         }
-      />
+      /></AndroidKeyboardSpace>
     </SafeAreaView>
   );
 }
