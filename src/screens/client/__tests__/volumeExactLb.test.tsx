@@ -2,10 +2,10 @@
  * VOLUME-EXACT-M (owner #ALM-E132 item 11, "the volume total should be to the exact lb - not rounding"): every number
  * on the Train tab's Training volume chart is the exact whole lb with thousands commas (formatVolume in
  * utils/weekUtils.ts), never a "k" form and never a decimal. Each row mounts the real WorkoutScreen with sessions in
- * chosen weeks and reads the chart: the three side labels (top, middle, 0) and each week's bar label, W1 to W8.
- * t1: side labels. t2: bar labels. t3: a week logged in kg (saved as fractional lb) reads a whole lb. t6: the badge and
- * the muscle rows read the chart's number style on a phone set to another region.
- * Members t1 to t3 are red on m#977's head (a03974c6), t6 on m#1096's round 1 head (f31eb45b).
+ * chosen weeks and reads the chart: each week's bar label, W1 to W8, and any text beside the bars.
+ * t1: the heaviest week, and no side labels (VOLUME-8-WEEKS-M, owner #ALM-E167). t2: bar labels. t3: a week logged in kg
+ * (saved as fractional lb) reads a whole lb. t6: the badge and the muscle rows read the chart's number style on a phone
+ * set to another region.
  */
 import React from 'react';
 import { AppState, StyleSheet } from 'react-native';
@@ -94,19 +94,16 @@ const all = (node: Node | string | null | undefined, out: Node[] = []): Node[] =
 const texts = (n: Node): string[] => all(n).flatMap((x) => (x.children ?? []).filter((c): c is string => typeof c === 'string'));
 const kids = (n: Node) => (n.children ?? []).filter((c): c is Node => typeof c === 'object');
 
-/** The volume chart: a row of the side axis (three text leaves) and the horizontal bar scroller. */
+/** The volume chart: the box that holds the horizontal bar scroller, and any text beside the bars (`side`). */
 function chart(view: { toJSON: () => unknown }) {
-  const found = all(view.toJSON() as Node).filter((n) => {
-    const [axis, bars] = kids(n);
-    return kids(n).length === 2 && bars?.props?.horizontal === true && kids(axis).length === 3
-      && kids(axis).every((t) => kids(t).length === 0);
-  });
+  const isBars = (n: Node) => n.props?.horizontal === true && texts(n).some((t) => /^W\d$/.test(t));
+  const found = all(view.toJSON() as Node).filter((n) => kids(n).some(isBars));
   expect(found).toHaveLength(1);
-  const [axis, bars] = kids(found[0]);
+  const bars = kids(found[0]).find(isBars) as Node;
   // Each week: [bar label, bar track, week label "W<n>"].
   const columns = all(bars).filter((n) => kids(n).length === 3 && /^W\d$/.test(texts(kids(n)[2]).join('')));
   return {
-    side: kids(axis).map((t) => texts(t).join('')),
+    side: kids(found[0]).filter((n) => n !== bars).flatMap(texts),
     bars: columns.map((c) => texts(kids(c)[0]).join('')),
     weeks: columns.map((c) => texts(kids(c)[2]).join('')),
     heights: columns.map((c) => {
@@ -137,35 +134,36 @@ beforeEach(() => {
   jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
 });
 
-describe('VOLUME-EXACT-M t1: the side labels read the exact lb with commas', () => {
-  it('member (t1): a 12,345 lb top week reads "12,345", "6,173" (half of 12,345 is 6,172.5, rounded) and "0", never "12k"', async () => {
+// VOLUME-8-WEEKS-M (owner #ALM-E167, "all 8 weeks no side numbers"): the side scale is gone. The heaviest week's number,
+// which was the scale's top, reads on its own bar; the half and the 0 were marks of the scale and belong to no week.
+describe('VOLUME-EXACT-M t1: the heaviest week reads the exact lb with commas on its bar, and no number stands beside the bars', () => {
+  it('member (t1): a 12,345 lb top week reads "12,345" on its bar, with no "12,345", "6,173" and "0" at the side, never "12k"', async () => {
     const view = await show(weeks([0, 0, 0, 0, 0, 0, 0, 12345]));
     const c = chart(view);
-    expect(c.side).toEqual(['12,345', '6,173', '0']);
+    expect({ side: c.side, bars: c.bars }).toEqual({ side: [], bars: ['', '', '', '', '', '', '', '12,345'] });
+    expect(view.queryByText('6,173')).toBeNull();
     expect(view.queryByText('12k')).toBeNull();
     expect(view.queryByText('6k')).toBeNull();
-    noRounding(c.side);
+    noRounding(c.bars);
   });
 
   it('member (t1): the same with the Train top on (clientTrainV2, as the store profile sets it)', async () => {
     mockFlags.clientTrainV2 = true;
     const view = await show(weeks([0, 0, 0, 0, 0, 0, 0, 12345]));
-    expect(chart(view).side).toEqual(['12,345', '6,173', '0']);
+    const c = chart(view);
+    expect({ side: c.side, bars: c.bars }).toEqual({ side: [], bars: ['', '', '', '', '', '', '', '12,345'] });
   });
 
   it.each([
-    // heaviest week (lb) | side labels, top to bottom
-    [1000, ['1,000', '500', '0']],
-    [1999, ['1,999', '1,000', '0']],
-    [123456, ['123,456', '61,728', '0']],
-  ] as const)('member (t1): a %s lb top week reads %j', async (lb, side) => {
+    // heaviest week (lb) | its number
+    [1000, '1,000'],
+    [1999, '1,999'],
+    [123456, '123,456'],
+    [999, '999'], // under 1,000 there is no comma
+  ] as const)('member (t1): a %s lb top week reads %j on its bar and nothing at the side', async (lb, number) => {
     const view = await show(weeks([0, 0, 0, 0, 0, 0, 0, lb]));
-    expect(chart(view).side).toEqual([...side]);
-  });
-
-  it('control (t1): a 999 lb top week reads "999", "500", "0" (under 1,000 there is no comma)', async () => {
-    const view = await show(weeks([0, 0, 0, 0, 0, 0, 0, 999]));
-    expect(chart(view).side).toEqual(['999', '500', '0']);
+    const c = chart(view);
+    expect({ side: c.side, bars: c.bars }).toEqual({ side: [], bars: ['', '', '', '', '', '', '', number] });
   });
 });
 
@@ -189,22 +187,22 @@ describe('VOLUME-EXACT-M t2: each bar label reads the exact lb with commas', () 
 });
 
 describe('VOLUME-EXACT-M t3: a week logged in kg reads a whole lb, no decimal', () => {
-  it('member (t3): 3 sets of 20 kg x 10 (1,322.77 lb) read "1,323" on the bar and the top label', async () => {
+  it('member (t3): 3 sets of 20 kg x 10 (1,322.77 lb) read "1,323" on the bar and nothing at the side', async () => {
     const view = await show([session(0, [[KG20, 10], [KG20, 10], [KG20, 10]])]);
     const c = chart(view);
     expect(c.bars[7]).toBe('1,323');
-    expect(c.side).toEqual(['1,323', '662', '0']);
-    noRounding([...c.side, ...c.bars]);
+    expect(c.side).toEqual([]);
+    noRounding(c.bars);
     // The week's badge and the muscle breakdown's chest row already read the whole lb with commas; they still do.
     expect(view.getAllByText('1,323 lb')).toHaveLength(2);
   });
 
-  it('control (t3): a light kg week, 2 sets of 2.5 kg x 3 (33.07 lb), reads "33" with no decimal', async () => {
+  it('member (t3): a light kg week, 2 sets of 2.5 kg x 3 (33.07 lb), reads "33" with no decimal, and nothing at the side', async () => {
     const view = await show([session(0, [[2.5 / 0.45359237, 3], [2.5 / 0.45359237, 3]])]);
     const c = chart(view);
     expect(c.bars[7]).toBe('33');
-    expect(c.side).toEqual(['33', '17', '0']);
-    noRounding([...c.side, ...c.bars]);
+    expect(c.side).toEqual([]);
+    noRounding(c.bars);
   });
 });
 

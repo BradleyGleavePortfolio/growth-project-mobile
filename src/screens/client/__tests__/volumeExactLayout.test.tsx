@@ -1,12 +1,18 @@
 /**
- * FIX-1096-1 (m#1096 audit round 1, LO B1, C1 and F1, LS B1 and B2): every number on the Train tab's Training volume
- * chart can be read on a phone. On 390, 375 and 320 pt wide phones, with text at 100% and 130%, for a steady client
- * (24,000 to 27,000 lb every week), weeks at 50 to 80% of the best one, six-digit weeks, a first week and an empty week:
- * r1: no two numbers are closer than 3 pt (week to week, and the side labels to the first week on show);
+ * FIX-1096-1 (m#1096 audit round 1, LO B1, C1 and F1, LS B1 and B2) and VOLUME-8-WEEKS-M (owner #ALM-E167, "all 8 weeks
+ * no side numbers"): every number on the Train tab's Training volume chart can be read on a phone, and all eight weeks are
+ * in view. On 390, 375, 360 and 320 pt wide phones, with text at 100% and 130%, for a steady client (24,000 to 27,000 lb
+ * every week), weeks at 50 to 80% of the best one, a client under 10,000 lb a week, six-digit weeks, a first week, two
+ * weeks in, an empty week, a best week that was the first of the eight, and a client back after six weeks off:
+ * r1: no two numbers are closer than 3 pt;
  * r2: each number sits on its own bar (within 3 pt), and no bar is drawn over its number;
  * r3: no number is drawn under 9 pt;
  * r4: no number is cut by the chart's edges, and this week (W8) is on show when the tab opens;
- * r5: the chart opens at its right end and comes to rest on whole weeks.
+ * r5: the chart opens at its right end and comes to rest on whole weeks;
+ * r6: all eight weeks are in view, but where a number would go under 9 pt: over 100,000 lb a week at 375 and 360 wide
+ *     (seven), and at 320 wide over 10,000 lb (seven) and over 100,000 lb (six);
+ * r7: with all eight in view the chart fills the card and does not slide or spring under a finger;
+ * r8: the chart draws, and a screen reader reads, each week's number and then its name, W1 to W8, and nothing else.
  *
  * The phone's layout, not the web preview's (the web places this chart differently): React Native 0.85.3 lays a screen
  * out with Yoga and YGErrataAll (YogaLayoutableShadowNode.cpp:604), so a week's column that holds a `flex: 1` child is as
@@ -102,7 +108,14 @@ const CLIENTS: Array<[string, number[]]> = [
   ['six digits', [98760, 104220, 110045, 99310, 120400, 126415, 118900, 122350]],
   ['first week', [0, 0, 0, 0, 0, 0, 0, 3240]],
   ['an empty week', [24000, 25350, 26100, 0, 26250, 24600, 26900, 27000]],
+  ['under 10,000 lb', [7980, 8450, 9120, 8875, 9990, 9015, 8760, 9340]],
+  ['two weeks in', [0, 0, 0, 0, 0, 0, 15200, 16850]],
+  ['best week first', [24600, 15200, 14100, 13900, 15000, 14200, 13800, 14500]],
+  ['back after six weeks off', [21000, 24600, 0, 0, 0, 0, 0, 0]],
 ];
+/** Weeks in view when the tab opens, by phone width: heaviest week under 10,000 lb, under 100,000 lb, and over. */
+const IN_VIEW: Record<number, [number, number, number]> = { 390: [8, 8, 8], 375: [8, 8, 7], 360: [8, 8, 7], 320: [8, 7, 6] };
+const weeksInView = (width: number, lbs: number[]) => IN_VIEW[width][Math.max(...lbs) < 10000 ? 0 : Math.max(...lbs) < 100000 ? 1 : 2];
 
 type Node = { props?: Record<string, unknown>; children?: Array<Node | string> | null };
 type Style = Record<string, number | undefined>;
@@ -135,10 +148,10 @@ function tall(n: Node, scale: number): number {
 function placed(root: Node, chartWidth: number, scale: number, atEnd: boolean) {
   const isWeek = (n: Node) => kids(n).some((k) => /^W\d$/.test(text(k)));
   const row = all(root).find((n) => kids(n).length === 8 && kids(n).every(isWeek)) as Node;
-  const chart = all(root).find((n) => kids(n).length === 2 && kids(n)[1].props?.horizontal === true && all(n).includes(row)) as Node;
-  const axis = kids(chart)[0];
-  const axisWidth = flat(axis).width as number;
-  const view = chartWidth - axisWidth;
+  const scroller = all(root).find((n) => n.props?.horizontal === true && all(n).includes(row)) as Node;
+  const chart = all(root).find((n) => kids(n).includes(scroller)) as Node;
+  // The scroller has the room its neighbours in the chart leave (none do, since the side numbers went).
+  const view = chartWidth - kids(chart).filter((n) => n !== scroller).reduce((w, n) => w + (flat(n).width ?? NaN), 0);
   const r = flat(row);
   const room = (r.height as number) - side(r, 'padding', 'Top') - side(r, 'padding', 'Bottom');
   const between = r.columnGap ?? r.gap ?? 0;
@@ -169,20 +182,22 @@ function placed(root: Node, chartWidth: number, scale: number, atEnd: boolean) {
       top, bottom: top + heights[0], barTop: trackBottom - (flat(kids(track)[0]).height as number),
     };
   });
-  const a = flat(axis);
-  const sides = kids(axis).map((l) => ({ text: text(l), ...drawn(l, axisWidth - across(a, 'padding'), scale) }));
-  // The side labels sit at the axis's right (alignItems flex-end), before its padding; the bars start after it.
-  return { numbers: numbers.filter((n) => n.text !== ''), sides, view, pitch, sideRight: -side(a, 'padding', 'Right') };
+  const inView = kids(row).flatMap((c, i) => (i * pitch - offset > -0.01 && i * pitch + (flat(c).width as number) - offset < view + 0.01 ? [`W${i + 1}`] : []));
+  // Every line of text in the chart, in the order a screen reader takes them (an empty one is not read), and what is hidden from it.
+  const read = all(chart).map(text).filter((t) => t !== '');
+  const hidden = all(chart).filter(({ props: p = {} }) => p.accessible === false || p.accessibilityElementsHidden === true || p['aria-hidden'] === true
+    || /^no/.test(String(p.importantForAccessibility ?? ''))).length;
+  return { numbers: numbers.filter((n) => n.text !== ''), view, pitch, content, inView, read, hidden };
 }
 
-const PHONES = [390, 375, 320];
-type Shot = { client: string; scale: number; chart: ReturnType<typeof placed> };
-type Opened = { toEnd: unknown[][]; snap: unknown };
+const PHONES = [390, 375, 360, 320];
+type Shot = { client: string; lbs: number[]; scale: number; chart: ReturnType<typeof placed> };
+type Opened = { toEnd: unknown[][]; snap: unknown; springs: unknown };
 const seen = new Map<number, Promise<{ shots: Shot[]; opened: Opened[] }>>();
-// The first test of each width loads the screen again and renders five clients; the default 5 s is short on a busy machine.
+// The first test of each width loads the screen again and renders nine clients; the default 5 s is short on a busy machine.
 jest.setTimeout(60000);
 
-/** Every client on a phone `width` pt wide, at 100% and 130% text (rendered once per width, shared by r1 to r5). */
+/** Every client on a phone `width` pt wide, at 100% and 130% text (rendered once per width, shared by r1 to r8). */
 function phone(width: number) {
   const shared = seen.get(width) ?? renderAll(width);
   seen.set(width, shared);
@@ -202,8 +217,9 @@ async function renderAll(width: number) {
     // The phone reports the row's size once it is laid out.
     await fireEvent(view.getByText('W8'), 'contentSizeChange', 0, 0);
     const calls = toEnd.mock.calls.map((c) => [...c]);
-    opened.push({ toEnd: calls, snap: scroller.props?.snapToInterval });
-    for (const scale of [1, 1.3]) shots.push({ client, scale, chart: placed(root, width - 48, scale, calls.length > 0) });
+    // Not set, a sideways list springs under a finger on an iPhone even when it has nowhere to go (ScrollView.js:1753).
+    opened.push({ toEnd: calls, snap: scroller.props?.snapToInterval, springs: scroller.props?.alwaysBounceHorizontal ?? true });
+    for (const scale of [1, 1.3]) shots.push({ client, lbs, scale, chart: placed(root, width - 48, scale, calls.length > 0) });
     await view.unmount();
   }
   return { shots, opened };
@@ -218,14 +234,12 @@ beforeEach(() => {
   jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
 });
 
-describe.each(PHONES)('FIX-1096-1: the Training volume chart on a phone %i pt wide', (width) => {
+describe.each(PHONES)('FIX-1096-1, VOLUME-8-WEEKS-M: the Training volume chart on a phone %i pt wide', (width) => {
   it('r1: no two numbers are closer than 3 pt', async () => {
     const { shots } = await phone(width);
     expect(faults(shots, (c) => {
       const n = c.numbers;
       const pairs = n.slice(1).map((b, i) => ({ pair: `${n[i].text} | ${b.text}`, apart: b.left - n[i].right }));
-      const first = onShow(c)[0];
-      if (first) pairs.push({ pair: `side label | ${first.text}`, apart: first.left - c.sideRight });
       return pairs.filter((p) => !(p.apart >= 2.99)).map((p) => `${p.pair} ${pt(p.apart)} apart`);
     })).toEqual([]);
   });
@@ -241,8 +255,7 @@ describe.each(PHONES)('FIX-1096-1: the Training volume chart on a phone %i pt wi
 
   it('r3: no number is drawn under 9 pt', async () => {
     const { shots } = await phone(width);
-    expect(faults(shots, (c) => [...c.sides, ...c.numbers].filter((n) => !(n.size >= 9))
-      .map((n) => `${n.text} at ${pt(n.size)}`))).toEqual([]);
+    expect(faults(shots, (c) => c.numbers.filter((n) => !(n.size >= 9)).map((n) => `${n.text} at ${pt(n.size)}`))).toEqual([]);
   });
 
   it('r4: no number is cut by the chart\'s edges, and this week is on show', async () => {
@@ -250,14 +263,37 @@ describe.each(PHONES)('FIX-1096-1: the Training volume chart on a phone %i pt wi
     expect(faults(shots, (c) => [
       ...c.numbers.filter((n) => !(n.top >= -0.01)).map((n) => `${n.text} cut at the top by ${pt(-n.top)}`),
       ...onShow(c).filter((n) => n.left < -0.01 || n.right > c.view + 0.01).map((n) => `${n.text} cut at the side`),
-      ...(onShow(c).includes(c.numbers[c.numbers.length - 1]) ? [] : ['this week is not on show']),
+      ...(c.inView.includes('W8') ? [] : ['this week is not on show']),
     ])).toEqual([]);
   });
 
   it('r5: the chart opens at its right end, without a slide, and rests on whole weeks', async () => {
     const { shots, opened } = await phone(width);
-    expect(opened).toEqual(CLIENTS.map(() => ({ toEnd: [[{ animated: false }]], snap: shots[0].chart.pitch })));
-    const { view, pitch } = shots[0].chart;
-    expect(view / pitch).toBeCloseTo(Math.round(view / pitch), 6);
+    const at100 = shots.filter((s) => s.scale === 1);
+    expect(opened.map(({ toEnd, snap }) => ({ toEnd, snap }))).toEqual(at100.map((s) => ({ toEnd: [[{ animated: false }]], snap: s.chart.pitch })));
+    for (const { chart: { view, pitch } } of shots) expect(view / pitch).toBeCloseTo(Math.round(view / pitch), 6);
+  });
+
+  it('r6: all eight weeks are in view, but where a number would go under 9 pt', async () => {
+    const { shots } = await phone(width);
+    const from = (n: number) => ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'].slice(8 - n);
+    expect(shots.map(({ client, scale, chart }) => ({ client, scale, inView: chart.inView })))
+      .toEqual(shots.map(({ client, scale, lbs }) => ({ client, scale, inView: from(weeksInView(width, lbs)) })));
+  });
+
+  it('r7: with all eight in view, the weeks fill the card and nothing slides or springs', async () => {
+    const { shots, opened } = await phone(width);
+    const all8 = shots.filter((s) => weeksInView(width, s.lbs) === 8);
+    expect(all8.length).toBeGreaterThan(0);
+    expect(all8.map((s) => ({ client: s.client, view: s.chart.view, content: +s.chart.content.toFixed(6) })))
+      .toEqual(all8.map((s) => ({ client: s.client, view: width - 48, content: width - 48 })));
+    expect(opened.map((o) => o.springs)).toEqual(CLIENTS.map(() => false));
+  });
+
+  it('r8: the chart reads each week\'s number and then its name, W1 to W8, and nothing else', async () => {
+    const { shots } = await phone(width);
+    expect(shots.map(({ client, chart }) => ({ client, read: chart.read, hidden: chart.hidden }))).toEqual(shots.map(({ client, lbs }) => ({
+      client, read: lbs.flatMap((lb, i) => [...(lb > 0 ? [lb.toLocaleString('en-US')] : []), `W${i + 1}`]), hidden: 0,
+    })));
   });
 });

@@ -1,8 +1,8 @@
 /**
  * VOLUME-EXACT-M t5 (fit): on a 320 pt wide phone, with seven weeks of six-digit volume, every label on the Train tab's
  * Training volume chart stays on one line inside its column: numberOfLines 1, and the label shrinks to fit
- * (adjustsFontSizeToFit) no further than minimumFontScale. The side axis is 44 pt and the columns are as many whole
- * weeks as fit beside it at 44 pt or more (FIX-1096-1; volumeExactLayout.test.tsx has the drawn sizes and gaps).
+ * (adjustsFontSizeToFit) no further than minimumFontScale. The columns take the card's whole 272 pt, as many whole weeks as
+ * fit at 42 pt or more (VOLUME-8-WEEKS-M; volumeExactLayout.test.tsx has the drawn sizes and gaps).
  *
  * How the fit is proved: a label's width is its characters' advances in Inter Medium (typography.eyebrow's font, the
  * chart's 11 pt tabular figures), measured from `@expo-google-fonts/inter` Inter_500Medium.ttf: a digit is at most
@@ -97,23 +97,22 @@ const widthAt = (text: string, size: number, spacing: number) =>
   [...text].reduce((w, ch) => w + (EM[ch] ?? Infinity) * size + spacing, 0);
 
 type Label = { text: string; box: number; node: Node };
+/** Every number label of the chart: each week's, and any beside the bars (its box is the room its own block has). */
 function labels(view: { toJSON: () => unknown }): Label[] {
-  const found = all(view.toJSON() as Node).filter((n) => {
-    const [axis, bars] = kids(n);
-    return kids(n).length === 2 && bars?.props?.horizontal === true && kids(axis).length === 3
-      && kids(axis).every((t) => kids(t).length === 0);
-  });
+  const isBars = (n: Node) => n.props?.horizontal === true && texts(n).some((t) => /^W\d$/.test(t));
+  const found = all(view.toJSON() as Node).filter((n) => kids(n).some(isBars));
   expect(found).toHaveLength(1);
-  const [axis, bars] = kids(found[0]);
+  const bars = kids(found[0]).find(isBars) as Node;
+  const beside = kids(found[0]).filter((n) => n !== bars);
   const columns = all(bars).filter((n) => kids(n).length === 3 && /^W\d$/.test(texts(kids(n)[2]).join('')));
   expect(columns).toHaveLength(8);
   return [
-    ...kids(axis).map((t) => ({ text: texts(t).join(''), box: flat(axis).width ?? NaN, node: t })),
+    ...beside.flatMap((b) => kids(b).map((t) => ({ text: texts(t).join(''), box: flat(b).width ?? NaN, node: t }))),
     ...columns.map((c) => ({ text: texts(kids(c)[0]).join(''), box: flat(c).width ?? NaN, node: kids(c)[0] })),
   ];
 }
 
-// Seven weeks of six-digit volume (W1 empty); the heaviest, 999,999 lb, is the side's top label.
+// Seven weeks of six-digit volume (W1 empty), the heaviest 999,999 lb.
 const SIX_DIGITS = [0, 100000, 234567, 345678, 456789, 567890, 678901, 999999];
 
 async function show() {
@@ -130,18 +129,16 @@ beforeEach(() => {
 
 describe('VOLUME-EXACT-M t5: at 320 pt wide, six-digit labels stay on one line in their columns', () => {
   // FIX-1096-1 (LO B1, C1): 32 pt left no space between two weeks and drew six digits at 7.7 pt.
-  it('control (layout): the side axis is 44 pt and each week\'s column 45.6 pt (five whole weeks in 228 pt)', async () => {
+  // VOLUME-8-WEEKS-M: with no side axis the weeks have the card's whole 272 pt, six of them at 42 pt or more.
+  it('member (layout): nothing stands beside the weeks and each week\'s column is 45.3 pt (six whole weeks in 272 pt)', async () => {
     const view = await show();
-    const l = labels(view);
-    expect(l.slice(0, 3).map((x) => x.box)).toEqual([44, 44, 44]);
-    expect(l.slice(3).map((x) => x.box)).toEqual(Array(8).fill(45.6));
+    expect(labels(view).map((x) => x.box)).toEqual(Array(8).fill(272 / 6));
   });
 
   it('member (t5): every label is one line and shrinks to fit, never below a size where it would not fit', async () => {
     const view = await show();
     const l = labels(view);
     expect(l.map((x) => x.text)).toEqual([
-      '999,999', '500,000', '0',
       '', '100,000', '234,567', '345,678', '456,789', '567,890', '678,901', '999,999',
     ]);
     let shrinks = 0;
@@ -160,7 +157,7 @@ describe('VOLUME-EXACT-M t5: at 320 pt wide, six-digit labels stay on one line i
       expect(widthAt(text, size * min, s.letterSpacing ?? 0)).toBeLessThanOrEqual(box);
       if (widthAt(text, size, s.letterSpacing ?? 0) > box) shrinks += 1;
     }
-    // The six-digit labels are wider than their 44 and 45.6 pt boxes at 11 pt, so the shrink is what keeps them whole.
-    expect(shrinks).toBe(9);
+    // The seven six-digit labels are wider than their 45.3 pt boxes at 11 pt, so the shrink is what keeps them whole.
+    expect(shrinks).toBe(7);
   });
 });
