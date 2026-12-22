@@ -142,17 +142,17 @@ const BY_ID: ReadonlyMap<string, PickerExercise> = new Map(PICKER_ROWS.map((row)
 export const exerciseById = (id: string): PickerExercise | undefined =>
   BY_ID.get(id) ?? (/^\d+$/.test(id) ? undefined : exerciseByName(PICKER_ROWS, id));
 
-/** A name as it was saved; capitals and spaces at its ends do not count. */
-export const savedName = (name: string): string => name.trim().toLowerCase();
+/** A name as it was saved; capitals and spaces at its ends do not count. A saved exercise with no name reads "". */
+export const savedName = (name: string | null | undefined): string => (name ?? '').trim().toLowerCase();
 
 // Every past exercise is compared with today's at each draw of the live workout, so a name is looked up once.
-const KEYS = new Map<string, string>();
+const KEYS = new Map<string | null | undefined, string>();
 /**
  * One key for one exercise, for every page that groups or compares lifts: the list's own name for any name of a row,
  * else the name itself.
  */
-export function exerciseNameKey(name: string): string {
-  const key = KEYS.get(name) ?? savedName(exerciseByName(PICKER_ROWS, name)?.name ?? name);
+export function exerciseNameKey(name: string | null | undefined): string {
+  const key = KEYS.get(name) ?? savedName(exerciseByName(PICKER_ROWS, name ?? '')?.name ?? name);
   KEYS.set(name, key);
   return key;
 }

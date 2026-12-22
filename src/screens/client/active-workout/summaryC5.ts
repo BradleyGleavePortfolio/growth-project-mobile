@@ -10,7 +10,7 @@
  */
 import { previousSets, type LoggedWorkout } from './sessionQuality';
 import type { SessionExercise } from './types';
-import { exerciseNameKey, savedName } from '../../../utils/workout/exerciseSearch';
+import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
 import { trainWeek } from '../train/TrainToday';
 import type { WorkoutWeek } from '../../coach/client-detail/thisWeek';
@@ -71,13 +71,6 @@ export function nameRecord(records: ReadonlyArray<{ name: string; weight: number
     .reduce<{ name: string; weight: number } | null>((best, r) => (best == null || r.weight > best.weight ? r : best), null);
 }
 
-/**
- * True for a block under a name that has this record. Another old name of the same row can have a heavier best of its
- * own (sessionQuality weightsBefore): its sets at this weight are no record.
- */
-export const hasRecord = (exercise: SessionExercise, records: ReadonlyArray<{ name: string; weight: number }>, weight: number) =>
-  records.some((r) => r.weight === weight && savedName(r.name) === savedName(exercise.exerciseName));
-
 export function whatMoved(
   exercises: ReadonlyArray<SessionExercise>,
   history: LoggedWorkout[],
@@ -100,14 +93,13 @@ export function whatMoved(
     const record = nameRecord(records, key);
     if (record) {
       const atRecord = weighed
-        .filter((other) => exerciseNameKey(other.exerciseName) === key && hasRecord(other, records, record.weight))
+        .filter((other) => exerciseNameKey(other.exerciseName) === key)
         .flatMap(tickedSets)
         .filter((set) => set.weight === record.weight);
       if (atRecord.length > 0 && !recordDrawn.has(key)) {
         recordDrawn.add(key);
         const reps = Math.max(...atRecord.map((set) => set.reps));
-        const name = hasRecord(exercise, records, record.weight) ? exercise.exerciseName : record.name;
-        lines.push({ kind: 'best', exercise: name, weight: record.weight, text: SUMMARY_COPY.best(name, record.weight, reps) });
+        lines.push({ kind: 'best', exercise: record.name, weight: record.weight, text: SUMMARY_COPY.best(record.name, record.weight, reps) });
       }
       continue;
     }

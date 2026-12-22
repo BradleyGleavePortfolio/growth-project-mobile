@@ -7,7 +7,7 @@
  * no history, clock or storage.
  */
 import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
-import { SUMMARY_COPY, carriesLb, hasRecord, nameRecord } from './summaryC5';
+import { SUMMARY_COPY, carriesLb, nameRecord } from './summaryC5';
 import type { SessionExercise, SessionSet } from './types';
 
 export interface BlockBest {
@@ -41,7 +41,6 @@ export function blockBests(
     let first = Infinity;
     exercises.forEach((exercise, i) => {
       if (!carriesLb(exercise, bodyWeight) || exerciseNameKey(exercise.exerciseName) !== key) return;
-      if (!hasRecord(exercise, records, record.weight)) return;
       const sets = atRecord(exercise, record.weight);
       if (sets.length === 0) return;
       const order = Math.min(...sets.map((set) => set.doneOrder ?? Infinity));

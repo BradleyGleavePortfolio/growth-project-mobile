@@ -34,15 +34,15 @@ export interface LoggedWorkout {
 }
 
 /**
- * API returns newest first. Match names because saved workouts have no catalog id: the exact saved name first, then
- * any name of the same exercise (EXERCISE-LIST-M), so two old names of one row ("Rope Pushdown", "Tricep Pushdown")
- * do not show each other's weight.
+ * API returns newest first. Match names because saved workouts have no catalog id. Under the list's own name: the
+ * newest sets of the exercise, whatever name they were saved with (EXERCISE-LIST-M). Under an old name: that exact name
+ * first, so "Rope Pushdown" does not show the weight of "Tricep Pushdown", then any name of the exercise.
  * LS-928R2 B1: only a past exercise counted in today's unit is offered (a saved
  * row with no asked_unit counts reps); reps and seconds are never converted.
  */
 export function previousSets(history: LoggedWorkout[], name: string, unit?: unknown): SessionSet[] {
   const today = unitOf({ unit });
-  for (const keyOf of [savedName, exerciseNameKey]) {
+  for (const keyOf of savedName(name) === exerciseNameKey(name) ? [exerciseNameKey] : [savedName, exerciseNameKey]) {
     for (const workout of history) {
       const exercise = workout.exercises?.find((e) => keyOf(e.exercise_name) === keyOf(name)
         && unitOf({ unit: e.asked_unit }) === today);
@@ -58,17 +58,12 @@ export function previousSets(history: LoggedWorkout[], name: string, unit?: unkn
   return [];
 }
 
-/**
- * The saved weights a new best of this exercise must beat: those of the exact name and of the list's own name for it,
- * and for the list's own name those of every name, so 215 lb of Back Squat is no best after 225 lb of Barbell Squat.
- * Two old names of one row keep a best each; with nothing of its own, a name is held to the other's.
- */
+/** The saved weights a new best must beat: one exercise has one best, whatever name its sets were saved with. */
 function weightsBefore(history: LoggedWorkout[], name: string): number[] {
   const key = exerciseNameKey(name);
-  const today = savedName(name);
-  const past = history.flatMap((w) => w.exercises ?? []).filter((e) => exerciseNameKey(e.exercise_name) === key);
-  const own = past.filter((e) => today === key || [key, today].includes(savedName(e.exercise_name)));
-  return (own.length > 0 ? own : past).flatMap((e) => e.weight_per_set);
+  return history.flatMap((w) => w.exercises ?? [])
+    .filter((e) => exerciseNameKey(e.exercise_name) === key)
+    .flatMap((e) => e.weight_per_set);
 }
 
 export function moveExercise(exercises: SessionExercise[], index: number, direction: -1 | 1) {
