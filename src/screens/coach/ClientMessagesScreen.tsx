@@ -6,8 +6,6 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
   Keyboard,
   Alert,
@@ -48,6 +46,7 @@ import {
 import { useThreadV2 } from '../../hooks/useThreadV2';
 import { messagingV2Api, toMessagingError, type ThreadScope } from '../../api/messagingV2Api';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 interface Message {
   id: string;
@@ -359,7 +358,6 @@ export default function ClientMessagesScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={keyboardOffset}
     >
       <View style={[styles.chatHeader, headerTop]} testID="coach-thread-header">

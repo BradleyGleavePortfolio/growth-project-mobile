@@ -36,7 +36,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -46,6 +45,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTheme, type ThemeColors } from '../../../theme/ThemeProvider';
@@ -188,7 +188,7 @@ export function AskAiActionSheet({
       testID="ask-ai-action-sheet"
     >
       {/* The sheet rises above the keyboard; the form scrolls so Send to AI is never hidden (as LogPlannedMealButton). */}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.scrim} testID="ask-ai-keyboard-avoider">
+      <KeyboardAvoidingView style={styles.scrim} testID="ask-ai-keyboard-avoider">
         <Pressable style={styles.scrimPress} onPress={handleClose} />
         <View style={styles.sheet}>
           <View style={styles.headerRow}>

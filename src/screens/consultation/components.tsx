@@ -30,6 +30,7 @@ import { footerBottomPadding, Headline, PrimaryButton, ScreenTopBar, TextLink } 
 import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ChapterProgress, OptionDef } from '../../lib/consultation/types';
@@ -253,7 +254,7 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
       />
       {progress ? <ProgressBar progress={progress} /> : null}
       {/* Opus C-6: the notes inputs scroll above the keyboard on iOS. */}
-      <ScrollView
+      <AndroidKeyboardSpace><ScrollView
         ph-no-capture
         contentContainerStyle={s.scroll}
         keyboardShouldPersistTaps="handled"
@@ -262,7 +263,7 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
         testID="consult-scroll"
       >
         {children}
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
       {footer ? (
         <View ph-no-capture style={[s.footer, { paddingBottom: footerBottomPadding(insets.bottom) }]} testID="consult-footer">
           {footer}

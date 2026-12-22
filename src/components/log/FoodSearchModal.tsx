@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Modal,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   Animated,
@@ -16,6 +15,7 @@ import { layout, radius, typography, withAlpha, type SemanticTokens } from '../.
 import { useTheme } from '../../theme/useTheme';
 import { TextLink } from '../../ui';
 import { useWindowInsets } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { SearchResult, MEAL_SECTIONS } from '../../utils/log/types';
 import { MealType } from '../../types';
 import type { PastMeal } from '../../hooks/useFoodBrowse';
@@ -169,7 +169,6 @@ export default function FoodSearchModal(props: Props) {
     <Modal testID="food-search-sheet" visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={[styles.over, { paddingTop: insets.top }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         enabled={!portionOpen}
       >
         <Pressable testID="food-search-dim" style={[StyleSheet.absoluteFill, styles.dim]} onPress={shut}

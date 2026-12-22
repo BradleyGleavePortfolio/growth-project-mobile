@@ -491,7 +491,10 @@ describe('UI-4 Search first (15 or more)', () => {
     await fireEvent.press(screen.getByLabelText('Cancel'));
     await fireEvent.press(screen.getByTestId('lookup-nudge-m2')); // same client: the draft is kept
     // Send and Cancel stay above the keyboard (the test renderer keeps host views only, so this reads the form's source).
-    expect(fs.readFileSync(path.join(__dirname, '..', 'client-detail', 'NudgeModal.tsx'), 'utf8')).toMatch(/<KeyboardAvoidingView behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\} style=\{styles\.nudgeModalOverlay\}>/);
+    // ANDROID-KEYBOARD-M: the app's one keyboard view, which holds both phones' rules.
+    const form = fs.readFileSync(path.join(__dirname, '..', 'client-detail', 'NudgeModal.tsx'), 'utf8');
+    expect(form).toMatch(/import \{ KeyboardAvoidingView \} from '[./]+\/ui\/layout\/KeyboardAvoidingView';/);
+    expect(form).toMatch(/<KeyboardAvoidingView style=\{styles\.nudgeModalOverlay\}>/);
     for (const l of ['Cancel', 'Send nudge']) expect(StyleSheet.flatten(screen.getByLabelText(l).props.style).minHeight).toBeGreaterThanOrEqual(44);
     expect(screen.getByPlaceholderText('Write a short message...').props.value).toBe('For Ben only');
     await fireEvent.press(screen.getByLabelText('Cancel'));

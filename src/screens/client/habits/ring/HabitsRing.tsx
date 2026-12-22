@@ -23,6 +23,7 @@ import { QuietLoading } from '../../../../ui/states/QuietStates';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { colors, layout, radius, typography, type SemanticTokens } from '../../../../theme/tokens';
 import { getTodayString } from '../../../../utils/date';
+import { firstNameOrNull } from '../../../../utils/userName';
 import { plannedToday } from '../../../../components/home/rings/homeTiles';
 import {
   IDEAS, RING_COPY as C, dayName, dayOfMonth, doneOn, firstDay, longDate, mondayOf, plusDays, runLine,
@@ -40,7 +41,8 @@ export interface HabitsRingProps {
   onSaved?: () => void;
 }
 
-const firstName = (name?: string | null) => name?.trim().split(/\s+/)[0] || undefined;
+// CLIENT-NAME-M: a coach saved under an email address has no name (userName.ts): the coach lines are left out, as with no name.
+const firstName = (name?: string | null) => firstNameOrNull(name) ?? undefined;
 // GET /habits/summary for the week from `from` (Monday to Sunday).
 const summaryOf = (from: string) => ({
   queryKey: ['habits', 'summary', from],

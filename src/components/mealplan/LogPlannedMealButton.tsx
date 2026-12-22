@@ -10,7 +10,7 @@
  * Undo; offline it queues them exactly like the Food log.
  */
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -30,6 +30,7 @@ import { dayForNewLog } from '../../utils/logDay';
 import { track } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { errorMessage } from '../../types/common';
 
 export interface PlannedMeal {
@@ -208,7 +209,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
       {note && !sheet ? <Text style={styles.muted} accessibilityLiveRegion="polite">{note}</Text> : null}
       {sheet ? (
         <Modal visible transparent animationType="fade" onRequestClose={close}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
+          <KeyboardAvoidingView style={styles.overlay}>
             <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
             <View style={styles.sheet} accessibilityViewIsModal>
               <Text style={styles.overline}>Log this meal</Text>

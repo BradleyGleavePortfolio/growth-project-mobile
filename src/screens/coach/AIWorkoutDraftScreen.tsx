@@ -22,9 +22,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -38,6 +36,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { layout, radius } from '../../theme/tokens';
 import { Screen } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import coachAiApi from '../../api/coachAi';
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import type {
@@ -486,7 +485,7 @@ export default function AIWorkoutDraftScreen() {
         animationType="fade"
         onRequestClose={() => setShowRejectModal(false)}
       >
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.rejectOverlay}>
+        <KeyboardAvoidingView style={styles.rejectOverlay}>
           <View style={styles.rejectCard}>
             <Text style={styles.rejectTitle}>Reject draft</Text>
             <Text style={styles.rejectDesc}>

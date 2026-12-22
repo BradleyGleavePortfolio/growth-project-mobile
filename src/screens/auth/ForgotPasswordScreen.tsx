@@ -15,6 +15,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { lightTokens, radius, type SemanticTokens } from '../../theme/tokens';
 import { Headline, Lede, PrimaryButton, Screen, TextLink } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { authStyleB, FieldCard, RoundBack, styleBFieldStyles } from './AuthStyleB';
 
 type Props = {
@@ -110,7 +111,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <AndroidKeyboardSpace style={{ backgroundColor: colors.bgPrimary }}><ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       {/* Round 3: a11y labels on back, email input, reset CTA */}
       <TouchableOpacity
         style={styles.backButton}
@@ -197,7 +198,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
       )}
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 

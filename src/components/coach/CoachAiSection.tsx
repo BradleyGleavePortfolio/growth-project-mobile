@@ -23,6 +23,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -417,7 +418,7 @@ export default function CoachAiSection({
         <View style={styles.modalContainer}>
           <ModalHeader title="Generate workout program" onClose={closeModal} />
           {/* Notes and Generate sit low: the sheet scrolls them above the keyboard. */}
-          <ScrollView contentContainerStyle={styles.modalContent} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
+          <AndroidKeyboardSpace><ScrollView contentContainerStyle={styles.modalContent} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
             <Text style={styles.fieldLabel}>Weeks ({weeks})</Text>
             <NumberStepper
               value={weeks}
@@ -487,7 +488,7 @@ export default function CoachAiSection({
                 {submitting ? 'Generating…' : 'Generate'}
               </Text>
             </TouchableOpacity>
-          </ScrollView>
+          </ScrollView></AndroidKeyboardSpace>
         </View>
       </Modal>
 

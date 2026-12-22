@@ -37,8 +37,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -99,6 +97,7 @@ import type { AiBuilderRef } from '../../api/aiBuilderApi';
 import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 /** S-MWB-3: the undo / redo barrier phases (see the screen body). */
 type HistoryOutcome = 'applied' | 'elsewhere';
@@ -1631,7 +1630,6 @@ export default function CoachWorkoutBuilderScreen() {
     <KeyboardAvoidingView
       keyboardVerticalOffset={keyboardOffset}
       style={[styles.screen, { paddingTop: insets.top + layout.statusBarGap }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {/* REDO-COACH-133: a deep flow with no stack header gets the reference's
           back chevron and breathing room under the status bar. */}
