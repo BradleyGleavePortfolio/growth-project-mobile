@@ -152,7 +152,7 @@ beforeEach(() => {
 
 let client: QueryClient;
 const open = async () => {
-  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 }, mutations: { gcTime: 0 } } });
   const r = await render(<QueryClientProvider client={client}><Screen /></QueryClientProvider>);
   await r.findByTestId('space-chat-row-kim-text');
   return r;
@@ -180,6 +180,11 @@ const blockWords = async (r: R, id: string, door: Door): Promise<string | null> 
   if (words) expect(sheet.getByText(words)).toBeTruthy();
   await fireEvent.press(sheet.getByTestId(door === 'dots' ? `${at}-close` : `${at}-cancel`));
   return words;
+};
+/** What Jo's reply quotes (screen readers hear it in the row's label, so the chip is hidden from them). */
+const quoteWords = (r: R) => {
+  const hidden = { includeHiddenElements: true };
+  return within(r.getByTestId('space-chat-quote-jo-reply', hidden)).getAllByText(/./, hidden).map((t) => t.props.children as string);
 };
 const blocksSent = () => mockApi.post.mock.calls.filter(([u]) => u === BLOCKS).map(([, body]) => body);
 
@@ -226,6 +231,7 @@ describe('BS2: never on the member\'s own coach, nor on a coach while their own 
   it.each(each([
     ['their own coach\'s space', { role: 'student', coach_id: 'coach-2' }],
     ['the phone was not told their coach', { role: 'student' }],
+    ['the phone holds an empty coach', { role: 'student', coach_id: '' }],
     ['the phone was not told their role', { coach_id: 'coach-1' }],
   ] as const))('BS2 by the %s: %s: Report and no Block on the space\'s coach', async (door, _why, account) => {
     mockUser = { id: 'me-1', name: 'Dana Reyes', ...account };
@@ -288,7 +294,7 @@ describe('BS4: the block itself, in the menu\'s own words and call', () => {
 
   it.each(DOORS)('BS4 by the %s: Block sends one block; that coach\'s rows and quotes go, everyone else and the box stay', async (door) => {
     const r = await open();
-    expect(within(r.getByTestId('space-chat-quote-jo-reply')).getByText('Kim Lee')).toBeTruthy();
+    expect(quoteWords(r)).toEqual(['Kim Lee', 'body kim-text']);
     await askBlock(r, 'kim-text', door);
     await answer('Block');
     expect(blocksSent()).toEqual([{ user_id: 'coach-2' }]);
@@ -296,7 +302,7 @@ describe('BS4: the block itself, in the menu\'s own words and call', () => {
     await waitFor(() => expect(r.queryByTestId('space-chat-row-kim-text')).toBeNull());
     expect(r.queryByTestId('space-chat-row-kim-voice')).toBeNull();
     for (const id of ['mine', 'jo-reply', 'jo-text', 'sam-text']) expect(r.getByTestId(`space-chat-row-${id}`)).toBeTruthy();
-    expect(within(r.getByTestId('space-chat-quote-jo-reply')).getByText('Message removed')).toBeTruthy();
+    expect(quoteWords(r)).toEqual(['Message removed']);
     expect(r.getByTestId('space-chat-composer')).toBeTruthy();
     expect(r.queryByTestId('space-chat-no-access')).toBeNull();
     expect(r.queryByTestId('space-chat-sheet')).toBeNull();
