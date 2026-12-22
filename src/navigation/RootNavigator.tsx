@@ -1000,6 +1000,15 @@ export default function RootNavigator() {
     }
   };
 
+  // NAME-ASK-3-M: an account page still open when the start goes on is kept by the age step, whose stack has the same
+  // screen names, but alone: the step itself goes under it, so Go back works.
+  useEffect(() => {
+    if (authState !== 'age_check' || !navigationRef.isReady()) return;
+    const { routes, routeNames } = navigationRef.getRootState() ?? {};
+    if (!routes?.[0] || routes[0].name === routeNames[0]) return;
+    navigationRef.reset({ index: routes.length, routes: [{ name: routeNames[0] }, ...(routes as { name: string }[])] });
+  }, [authState]);
+
   // NAME-ASK-M: the name page is done with (saved, a name was there already, or Not now): on with the start.
   const leaveNameAsk = () => {
     if (sessionUserId) nameAskedFor.add(sessionUserId);
