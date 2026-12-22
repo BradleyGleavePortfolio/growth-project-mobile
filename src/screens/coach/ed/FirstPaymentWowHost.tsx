@@ -40,6 +40,7 @@ import { errorMessage } from '../../../types/common';
 import { logger } from '../../../utils/logger';
 import FirstPaymentWowScreen from './FirstPaymentWowScreen';
 import { hasSeenFirstPayment, markFirstPaymentSeen } from './firstPaymentGate';
+import { nameOrNull } from '../../../utils/userName';
 
 export interface FirstPaymentWowHostProps {
   readonly children: React.ReactNode;
@@ -86,8 +87,9 @@ export default function FirstPaymentWowHost({
   const user = useCurrentUser();
   const coachId = user?.id;
   // Resolve the coach's display name in the operator-chosen form (§6). We use
-  // the cached user's first name; the celebration copy reads naturally with it.
-  const coachName = (user?.firstName ?? user?.name ?? 'Coach').trim() || 'Coach';
+  // the cached user's first name; the celebration copy reads naturally with it. CLIENT-NAME-M: a saved name that is the
+  // account's address, or its part before the at sign, is no name (userName.ts), so it reads "Coach".
+  const coachName = nameOrNull(user?.firstName, user?.email) ?? nameOrNull(user?.name, user?.email) ?? 'Coach';
 
   const [event, setEvent] = useState<FirstPaymentDisplayEvent | null>(null);
 

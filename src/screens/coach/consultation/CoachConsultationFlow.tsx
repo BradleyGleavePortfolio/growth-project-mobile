@@ -22,10 +22,12 @@ import { withStartupTimeout } from '../../../lib/startupTimebox';
 import type { CoachConsultAnswers, CoachStepId } from '../../../lib/coachConsultation/types';
 import { STEP_COMPONENTS, type StepRegistry } from './registry';
 import type { CoachCredits } from '../../../components/coach/credits/useCoachCredits';
+import { isAddressName, nameOrNull, type NamedPerson } from '../../../utils/userName';
 
 export interface CoachConsultationFlowProps {
   userId: string;
-  user: { firstName?: string; name?: string } | null;
+  /** The cached user; `email` lets the name helper tell the saved address apart from a name (CLIENT-NAME-M). */
+  user: NamedPerson | null;
   /** Called once the server has the consultation and the coach app gate reads complete. */
   onComplete: () => void;
   onSignOut?: () => void;
@@ -83,7 +85,12 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
       const serverDraft = server && server.status !== 'not_started' ? server : null;
       const winner = local && (!local.synced || !serverDraft) ? local : serverDraft;
       const a: CoachConsultAnswers = { ...(winner?.answers ?? server?.answers ?? {}) };
-      if (a.display_name === undefined && user?.name) a.display_name = user.name.trim();
+      // CLIENT-NAME-M: K1 never pre-fills an address as the coach's name. The server's fresh-start answers carry the saved
+      // sign-up name, which can be the account's address or its part before the at sign (userName.ts); so can a phone
+      // draft from an earlier pre-fill. Then "Your name" starts empty, as for a coach with no saved name.
+      const own = nameOrNull(user?.name, user?.email);
+      if (a.display_name === undefined && own) a.display_name = own;
+      if (a.display_name && isAddressName(a.display_name, user?.email)) a.display_name = '';
       acked.current = winner && (winner === serverDraft || local?.synced) ? 0 : -1;
       setAnswersState(a);
       setStep(resumeStep(winner?.step ?? null, a, ctx));
