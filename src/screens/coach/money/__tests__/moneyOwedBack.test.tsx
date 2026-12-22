@@ -438,3 +438,104 @@ describe("o4 on one charge's page", () => {
     ]);
   });
 });
+
+// PLANS-REREAD-M: what the row is, in one line under it.
+describe("o5 the line under the row", () => {
+  const FEES = "The fees on sales that were refunded or charged back.";
+  const OPEN = "The part still open is held from your next sales.";
+  const noteOf = (
+    held: number | null | undefined,
+    owed: number | null | undefined = 520,
+    refunded = 9480,
+  ) =>
+    breakdownRows({
+      ...readTotals(wireTotals({ gross: 10000, refunded, net: -520 }, owed)),
+      priceCents: 10000,
+      heldFromNextSaleCents: held,
+    }).find((r) => r.key === "owed_back")?.note;
+
+  it("something is still held: both sentences", () => {
+    expect(noteOf(520)).toBe(`${FEES} ${OPEN}`);
+  });
+
+  it.each([
+    ["0", 0],
+    ["null (an older server)", null],
+    ["not known on this page", undefined],
+  ])("held is %s: the fees only", (_n, held) => {
+    expect(noteOf(held)).toBe(FEES);
+  });
+
+  // Stripe refused to take the share back, or the fees were more than the sale: the row is then
+  // not only fees on refunded sales, so the first sentence would not be true.
+  it("nothing was taken back: the fees sentence is left out", () => {
+    expect(noteOf(10000, 10000, 0)).toBe(OPEN);
+    expect(noteOf(0, 10000, 0)).toBeUndefined();
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["null", null],
+    ["0", 0],
+  ])("the row's own number is %s: no row and no line", (_n, owed) => {
+    const rows = breakdownRows({
+      ...readTotals(wireTotals({ gross: 10000, refunded: 9480 }, owed)),
+      priceCents: 10000,
+      heldFromNextSaleCents: 520,
+    });
+    expect(rows.some((r) => r.key === "owed_back" || r.note)).toBe(false);
+  });
+
+  const page = (held: number | null) =>
+    mockGet.mockImplementation(async (url: string, cfg?: { params?: Record<string, string> }) => {
+      const answers: Record<string, unknown> = {
+        "/v1/coach/money/summary": {
+          ...wireSummary({
+            totals: wireTotals({ gross: 10000, processing: 320, platform_fee: 200, refunded: 9480, net: -520 }, 520),
+            held_from_next_sale_cents: held,
+          }),
+          window: { from: cfg?.params?.from, to: cfg?.params?.to },
+        },
+        "/v1/coach/money/attention": { count: 0, items: [] },
+        "/v1/coach/money/charges": { charges: [], next_cursor: null },
+        "/coach/connect/payouts": [],
+        "/coach/connect/metrics": { active_clients: 1, clients_added_30d: 0 },
+        "/coach/connect/status": { account_id: "acct", state: "active", charges_enabled: true, payouts_enabled: true },
+      };
+      return { data: answers[url] };
+    });
+
+  it.each([
+    ["with something held", 520, `${FEES} ${OPEN}`],
+    ["with nothing held", 0, FEES],
+  ])("on Money, %s: drawn, and each row taken away is spoken with minus", async (_n, held, line) => {
+    page(held);
+    const r = await render(<MoneyScreen />);
+    await fireEvent.press(await r.findByTestId("money-net-toggle"));
+    const rows = within(r.getByTestId("money-net-breakdown"));
+    expect(rows.getByText(line)).toBeTruthy();
+    expect(
+      rows.getAllByLabelText(/: (minus )?-?\$/).map((n) => n.props.accessibilityLabel),
+    ).toEqual([
+      "Clients paid: $100.00",
+      "Card processing (Stripe): minus $3.20",
+      "TGP fee (2%): minus $2.00",
+      "Refunds and chargebacks: minus $94.80",
+      `Refund and chargeback costs: minus $5.20. ${line}`,
+      "Net to you: -$5.20",
+    ]);
+  });
+
+  it("on one charge's page: the fees line is drawn, and nothing about the hold", async () => {
+    mockGet.mockResolvedValue({ data: wireCharge(520) });
+    const r = await render(
+      <MoneyChargeScreen
+        navigation={{ goBack: jest.fn(), navigate: jest.fn() } as never}
+        route={{ key: "k", name: "CoachMoneyCharge", params: { chargeId: "ch_1" } } as never}
+      />,
+    );
+    const rows = within(await r.findByTestId("money-charge-breakdown"));
+    expect(rows.getByText(FEES)).toBeTruthy();
+    expect(rows.queryByText(new RegExp(OPEN))).toBeNull();
+  });
+});
