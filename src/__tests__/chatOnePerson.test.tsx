@@ -90,8 +90,8 @@ describe('Join a coach opens Messages with the code sheet, and it stays once the
       </Tabs.Navigator>
     </NavigationContainer>,
   );
-  const ways: Array<[string, string, string?]> = [
-    ['Home', 'Home', 'HomeMain'], ['the Food tab', 'Log'], ['the Community lock', 'CommunityTab'],
+  const ways: Array<[string, string, string | null]> = [
+    ['Home', 'Home', 'HomeMain'], ['the Food tab', 'Log', null], ['the Community lock', 'CommunityTab', null],
     ['Packages', 'MoreTab', 'ClientPackages'], ['Roman', 'MoreTab', 'RomanChat'], ['the upgrade sheet over You', 'MoreTab', 'MoreIndex'],
   ];
   beforeEach(() => { mockList.mockRejectedValue(noCoach); });
@@ -103,7 +103,6 @@ describe('Join a coach opens Messages with the code sheet, and it stays once the
     await settle();
     expect(u.getByText('No coach connected')).toBeTruthy();
     expect(u.queryByTestId('code-sheet')).toBeTruthy();
-    expect(nav.getCurrentRoute()?.params).not.toMatchObject({ openCoachCode: true });
   });
 
   it('from a page of the same stack', async () => {

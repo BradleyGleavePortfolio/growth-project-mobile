@@ -114,7 +114,7 @@ describe('pushTapRouter', () => {
       it('no other tap is told, nor one of a coach', () => {
         client();
         off = onMessageTap(told);
-        ['Habits', 'NotificationCenter', 'PlanRenewal', 'WorkoutMain', 'Log'].forEach((screen, i) => routePushTap(screen, undefined, `o${i}`));
+        ['Habits', 'NotificationCenter', 'MoreIndex', 'WorkoutMain', 'Log'].forEach((screen, i) => routePushTap(screen, undefined, `o${i}`));
         routePushTap('NotificationCenter', undefined, 'o9', 'tgp://home');
         attachPushNavigator(makeNav(COACH_TABS));
         setPushSession(COACH_A);
