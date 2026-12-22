@@ -12,8 +12,8 @@
  * Exercise rows are populated by searching the ExerciseDB-backed
  * catalog via useExerciseSearch. Reorder is intentionally simple —
  * up/down arrow buttons on each row instead of pulling in a
- * drag-and-drop dependency. Sets, reps_or_duration_seconds, rest, and
- * notes are inline numeric inputs.
+ * drag-and-drop dependency. Sets, reps_or_duration_seconds and rest are
+ * inline numeric inputs; the note for the client is a text box under them.
  *
  * Palette note: every color comes from useTheme() semantic tokens, including
  * the primary action's accent fill and its on-accent label.
@@ -43,10 +43,12 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import type { Exercise } from '../../api/exerciseLibraryApi';
 import type {
   UpsertExerciseRowInput,
+  WorkoutPlan,
   WorkoutPlanExercise,
   WorkoutType,
 } from '../../api/workoutBuilderApi';
@@ -63,7 +65,7 @@ import { Overline, PrimaryButton, ScreenTopBar, useScreenInsets } from '../../ui
 import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
-import { useAutosave } from '../../hooks/useAutosave';
+import { useAutosave, type AutosaveNewest } from '../../hooks/useAutosave';
 import { generateClientId } from '../../utils/clientId';
 import AutosaveStatusPill from '../../components/workout/AutosaveStatusPill';
 import RevisionHistorySheet from '../../components/coach/ai-entry/RevisionHistorySheet';
@@ -84,10 +86,14 @@ import {
 } from './workoutBuilderUndo';
 import {
   diffWorkingCopy,
+  layChanges,
+  storedCopy,
+  type AutosaveDraftRow,
   type WorkoutBuilderWorkingCopy,
 } from './workoutBuilderAutosaveDiff';
 import { describeAutosaveRefusal } from './workoutBuilderAccess';
 import CoachExerciseName from '../../components/coach/workout-builder/CoachExerciseName';
+import RowNoteInput, { createFoundNames } from '../../components/coach/workout-builder/RowNoteInput';
 import LoadFailedNotice from '../../components/coach/LoadFailedNotice';
 import AiBuilderSheet from '../../components/coach/ai-builder/AiBuilderSheet';
 import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
@@ -96,6 +102,7 @@ import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/us
 import type { AiBuilderRef } from '../../api/aiBuilderApi';
 import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
+import { noteRoom, noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
@@ -157,14 +164,12 @@ const typeWord = (t: WorkoutType) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export interface DraftExerciseRow {
   /**
-   * Stable per-row CLIENT identifier, generated once when the row first exists
-   * on this device (a server-loaded row gets one on adoption; a brand-new row
-   * gets one in `addExercise`). It persists with the row for its whole life and
-   * is NEVER sent to the server — the autosave working copy (and the legacy PUT
-   * payload) carry only server-facing fields, so the wire contract / DB schema
-   * are unchanged (R69). MWB-4 #237 (D-045) uses it to track a row deleted in
-   * the autosave insert/adoption window (when it has no `row_id` yet) so the
-   * post-insert refetch does not resurrect it.
+   * Stable per-row CLIENT identifier: for a row the server sent, the id it had
+   * there when this page first saw it; for a brand-new row, one minted in
+   * `addExercise`. It persists with the row for its whole life, through every new
+   * id a save gives the row (layChanges pairs them), and is NEVER sent to the
+   * server (R69). A row the coach takes out is remembered by it (D-045), so a
+   * plan read later does not bring the row back.
    */
   clientId: string;
   /**
@@ -186,7 +191,10 @@ export interface DraftExerciseRow {
   rest_seconds: number | null;
   weight_lbs: number | null;
   superset_group_id: string | null;
+  /** The coach's words as typed; noteToSave gives what is sent. */
   notes: string | null;
+  /** ROW-NOTE-M: the old "REPS." or "SECONDS." a saved note began with. Never shown; noteToSave puts it back. */
+  note_marker?: string;
 }
 
 /**
@@ -233,7 +241,7 @@ export function buildSetExercisesPayload(
       // unit sends none (the byte-identical legacy row).
       ...unitField(r.unit),
       rest_seconds: r.rest_seconds ?? undefined,
-      notes: r.notes ?? undefined,
+      notes: noteToSave(r) ?? undefined,
     }));
   }
   return rows.map((r, idx) => ({
@@ -245,50 +253,69 @@ export function buildSetExercisesPayload(
     weight_lbs: r.weight_lbs ?? undefined,
     rest_seconds: r.rest_seconds ?? undefined,
     superset_group_id: r.superset_group_id ?? undefined,
-    notes: r.notes ?? undefined,
+    notes: noteToSave(r) ?? undefined,
   }));
 }
 
-/**
- * The server-facing fields that identify a row's CONTENT (everything the
- * backend persists EXCEPT identity + order). Shared by the local DraftExerciseRow
- * and a server WorkoutPlanExercise so a row deleted before its row_id existed
- * can be matched back to the server row the post-insert refetch resurrects
- * (D-045). Order is intentionally excluded — the resurrected row may land at a
- * different index than where it was added/deleted.
- */
-function rowCompositeSignature(row: {
-  exercise_external_id: string;
-  sets: number;
-  reps_or_duration_seconds: number;
-  rest_seconds: number | null;
-  weight_lbs: number | null;
-  superset_group_id: string | null;
-  notes: string | null;
-}): string {
-  return JSON.stringify([
-    row.exercise_external_id,
-    row.sets,
-    row.reps_or_duration_seconds,
-    row.rest_seconds,
-    row.weight_lbs,
-    row.superset_group_id,
-    row.notes,
-  ]);
-}
+/** A server exercise row as the page holds it. */
+const draftRow = (e: WorkoutPlanExercise): DraftExerciseRow => ({
+  clientId: e.id,
+  row_id: e.id,
+  exercise_external_id: e.exercise_external_id,
+  display_name: e.exercise_external_id,
+  sets: e.sets,
+  reps_or_duration_seconds: e.reps_or_duration_seconds,
+  ...unitField(e.unit),
+  rest_seconds: e.rest_seconds,
+  weight_lbs: e.weight_lbs,
+  superset_group_id: e.superset_group_id,
+  ...readRowNote(e),
+});
 
-/** Composite signature for a server exercise row (same field order as above). */
-function serverRowCompositeSignature(e: WorkoutPlanExercise): string {
-  return rowCompositeSignature({
-    exercise_external_id: e.exercise_external_id,
-    sets: e.sets,
-    reps_or_duration_seconds: e.reps_or_duration_seconds,
-    rest_seconds: e.rest_seconds,
-    weight_lbs: e.weight_lbs,
-    superset_group_id: e.superset_group_id,
-    notes: e.notes,
+/** A row of the page as the autosave compares it. */
+const copyRow = (r: DraftExerciseRow): AutosaveDraftRow => ({
+  key: r.clientId,
+  rowId: r.row_id,
+  exerciseExternalId: r.exercise_external_id,
+  sets: r.sets,
+  repsOrDurationSeconds: r.reps_or_duration_seconds,
+  ...unitField(r.unit),
+  restSeconds: r.rest_seconds,
+  weightLbs: r.weight_lbs,
+  supersetGroupId: r.superset_group_id,
+  notes: noteToSave(r),
+  ...(r.note_marker ? { noteMarker: r.note_marker } : {}),
+});
+
+/** And back. A row that is on the page keeps its name, and its note as typed when that is the same note. */
+function draftRows(rows: AutosaveDraftRow[], page: DraftExerciseRow[]): DraftExerciseRow[] {
+  const known = new Map(page.map((r) => [r.clientId, r]));
+  return rows.map((r) => {
+    const clientId = r.key ?? generateClientId();
+    const cur = known.get(clientId);
+    const typed = cur && noteToSave(cur) === r.notes ? { notes: cur.notes, note_marker: cur.note_marker } : { note_marker: r.noteMarker, ...readRowNote(r) };
+    return {
+      clientId,
+      row_id: r.rowId,
+      exercise_external_id: r.exerciseExternalId,
+      display_name: cur?.display_name ?? r.exerciseExternalId,
+      sets: r.sets,
+      reps_or_duration_seconds: r.repsOrDurationSeconds,
+      ...unitField(r.unit),
+      rest_seconds: r.restSeconds,
+      weight_lbs: r.weightLbs,
+      superset_group_id: r.supersetGroupId,
+      ...typed,
+    };
   });
 }
+
+const planMeta = (plan: WorkoutPlan) => ({ name: plan.name ?? '', type: plan.type ?? 'strength' });
+/** The server's plan as the autosave compares it. */
+const serverCopyOf = (plan: WorkoutPlan): WorkoutBuilderWorkingCopy => ({
+  meta: planMeta(plan),
+  rows: plan.exercises.map((e) => copyRow(draftRow(e))),
+});
 
 export default function CoachWorkoutBuilderScreen() {
   const keyboardOffset = useScreenAreaKeyboardOffset();
@@ -300,13 +327,19 @@ export default function CoachWorkoutBuilderScreen() {
 
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
+  const { fontScale } = useWindowDimensions();
+  // ROW-NOTE-M: the note box is one line high at rest, as every box here, and grows with its text.
+  const noteAtRest = Math.max(styles.input.minHeight, typography.body.lineHeight * fontScale + 2 * spacing.sm + 2);
 
   const qc = useQueryClient();
   const {
     data: existingPlan,
     refetch: refetchPlan,
     isError: planLoadFailed,
+    isFetchedAfterMount: planIsRead,
   } = useWorkoutPlan(planId);
+  // Autosave runs on a plan that exists (see the wiring below).
+  const autosaveEnabled = featureFlags.mwbAutosave && isEditing && Boolean(planId);
   const createMut = useCreateWorkoutPlan();
   const updateMut = useUpdateWorkoutPlan();
   const setExercisesMut = useSetWorkoutExercises();
@@ -324,11 +357,17 @@ export default function CoachWorkoutBuilderScreen() {
   // saved workout) is usually not in the query cache yet, so the initialisers
   // above ran with no plan and the editor showed a blank name, the wrong type
   // and a disabled Save. Fill the plan details in once, the first time the
-  // plan arrives, unless the coach already typed into one of them.
+  // plan arrives, unless the coach already typed into one of them. With autosave
+  // on, the name and the type come with the newest plan (showLaid), and the
+  // duration follows it here until the coach types one.
   const metaHydratedRef = useRef(Boolean(existingPlan));
   const metaTouchedRef = useRef(false);
+  const durationTouchedRef = useRef(false);
   useEffect(() => {
-    if (metaHydratedRef.current || !existingPlan) return;
+    if (autosaveEnabled && existingPlan && !durationTouchedRef.current) {
+      setDuration(existingPlan.duration_estimate_minutes != null ? String(existingPlan.duration_estimate_minutes) : '');
+    }
+    if (metaHydratedRef.current || !existingPlan || autosaveEnabled) return;
     metaHydratedRef.current = true;
     if (metaTouchedRef.current) return;
     setName(existingPlan.name ?? '');
@@ -338,48 +377,18 @@ export default function CoachWorkoutBuilderScreen() {
         ? String(existingPlan.duration_estimate_minutes)
         : '',
     );
-  }, [existingPlan]);
+  }, [existingPlan, autosaveEnabled]);
   const planLoading = isEditing && !existingPlan;
-  // Map a server exercise row into a local DraftExerciseRow, reusing the stable
-  // clientId we already minted for that server row_id when one exists so the
-  // identity survives a refetch/adoption (and the deletedKeysRef bookkeeping
-  // below can match it). A row_id we have never seen gets a fresh clientId.
-  const rowIdToClientIdRef = useRef<Map<string, string>>(new Map());
-  const clientIdForServerRow = useCallback((serverRowId: string): string => {
-    const existing = rowIdToClientIdRef.current.get(serverRowId);
-    if (existing) return existing;
-    const minted = generateClientId();
-    rowIdToClientIdRef.current.set(serverRowId, minted);
-    return minted;
-  }, []);
-
-  const [rows, setRows] = useState<DraftExerciseRow[]>(() =>
-    (existingPlan?.exercises ?? []).map((e) => ({
-      clientId: clientIdForServerRow(e.id),
-      row_id: e.id,
-      exercise_external_id: e.exercise_external_id,
-      display_name: e.exercise_external_id,
-      sets: e.sets,
-      reps_or_duration_seconds: e.reps_or_duration_seconds,
-      ...unitField(e.unit),
-      rest_seconds: e.rest_seconds,
-      weight_lbs: e.weight_lbs,
-      superset_group_id: e.superset_group_id,
-      notes: e.notes,
-    })),
-  );
+  const [rows, setRows] = useState<DraftExerciseRow[]>(() => (existingPlan?.exercises ?? []).map(draftRow));
+  // ROW-NOTE-M: the catalog names the row headers have read, for the note box's spoken name.
+  const [names] = useState(createFoundNames);
   // The outline edit action focuses an already-visible field, never hides it.
   const setsInputRefs = useRef(new Map<string, TextInput>());
 
-  // MWB-4 #237 (D-045): clientIds of rows the coach has removed. A row deleted
-  // BEFORE its server row_id was adopted produces NO remove_exercise op (the
-  // diff needs a row_id), so the dirty signal can stay false and the
-  // post-insert refetch's full-replace adoption would otherwise RESURRECT it.
-  // We record the stable clientId on removal (regardless of row_id presence)
-  // and the adoption effect filters server rows through this set so the delete
-  // is preserved — then re-issued as a remove_exercise once the server row_id
-  // is known. Entries are pruned once the server confirms the row is gone.
-  const deletedKeysRef = useRef<Set<string>>(new Set());
+  // MWB-4 #237 (D-045): clientIds of the rows the coach took out. Only these are
+  // ever removed on the server (diffWorkingCopy): a row that is missing for any
+  // other reason, as on a page whose plan has not loaded, is left alone.
+  const removedRef = useRef<Set<string>>(new Set());
 
   // Search box state — local-only.
   const [search, setSearch] = useState<string>('');
@@ -459,12 +468,13 @@ export default function CoachWorkoutBuilderScreen() {
     setSearch('');
   }, []);
 
-  const moveRow = useCallback((idx: number, dir: -1 | 1) => {
+  const moveRow = useCallback((clientId: string, dir: -1 | 1) => {
     if (historyGateRef.current) return;
     setRows((cur) => {
       const next = cur.slice();
+      const idx = cur.findIndex((r) => r.clientId === clientId);
       const target = idx + dir;
-      if (target < 0 || target >= next.length) return cur;
+      if (idx < 0 || target < 0 || target >= next.length) return cur;
       const tmp = next[idx] as DraftExerciseRow;
       next[idx] = next[target] as DraftExerciseRow;
       next[target] = tmp;
@@ -472,47 +482,17 @@ export default function CoachWorkoutBuilderScreen() {
     });
   }, []);
 
-  // Composite signature of a deleted id-less row -> the clientIds removed with
-  // that signature. A row deleted before adoption has no row_id, so the only
-  // way to recognise the server row that the post-insert refetch resurrects is
-  // to match its server-facing fields (D-045). Stored as a FIFO list per
-  // signature so two identical rows added-then-one-deleted are matched one for
-  // one rather than both being dropped.
-  const deletedSignaturesRef = useRef<Map<string, string[]>>(new Map());
-
-  const removeRow = useCallback((idx: number) => {
+  const removeRow = useCallback((clientId: string) => {
     if (historyGateRef.current) return;
-    setRows((cur) => {
-      const target = cur[idx];
-      // Record the stable clientId of the removed row REGARDLESS of whether it
-      // has a server row_id yet (D-045). If it was deleted in the id-less
-      // insert/adoption window the diff cannot emit a remove_exercise, so this
-      // is the only durable record of the coach's intent; the adoption effect
-      // reads it to keep the row deleted (and re-issue the server-side remove
-      // once the row_id is known) instead of letting the refetch resurrect it.
-      if (target) {
-        deletedKeysRef.current.add(target.clientId);
-        // Index by composite signature too, so a resurrected server row with a
-        // brand-new row_id (the id-less insert the coach then deleted) can be
-        // matched back to this clientId and dropped.
-        const sig = rowCompositeSignature(target);
-        const list = deletedSignaturesRef.current.get(sig) ?? [];
-        list.push(target.clientId);
-        deletedSignaturesRef.current.set(sig, list);
-      }
-      return cur.filter((_, i) => i !== idx);
-    });
+    removedRef.current.add(clientId);
+    setRows((cur) => cur.filter((r) => r.clientId !== clientId));
   }, []);
 
-  const updateRow = useCallback(
-    (idx: number, patch: Partial<DraftExerciseRow>) => {
-      if (historyGateRef.current) return;
-      setRows((cur) =>
-        cur.map((r, i) => (i === idx ? { ...r, ...patch } : r)),
-      );
-    },
-    [],
-  );
+  // By the row's own name, never its place: a newer plan may move it between a draw and a tap.
+  const updateRow = useCallback((clientId: string, patch: Partial<DraftExerciseRow>) => {
+    if (historyGateRef.current) return;
+    setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...patch } : r)));
+  }, []);
 
   // ─── MWB-4 autosave wiring (flag-gated) ────────────────────────────────────
   // The hook is ALWAYS mounted (hooks cannot be conditional), but `enabled` is
@@ -522,7 +502,6 @@ export default function CoachWorkoutBuilderScreen() {
   // its legacy form. Autosave only runs when EDITING an existing plan: a brand
   // new (not-yet-created) plan has no planId to PATCH, so it stays on the
   // explicit-Create path until first save.
-  const autosaveEnabled = featureFlags.mwbAutosave && isEditing && Boolean(planId);
 
   // The working copy the diff runs over. Memoised on the editable fields so an
   // unrelated re-render does not churn a new reference (which would re-arm the
@@ -530,133 +509,24 @@ export default function CoachWorkoutBuilderScreen() {
   // plan_meta op set covers name/type/duration_weeks/week/day, not the legacy
   // duration_estimate_minutes), so duration edits stay on the explicit-Save
   // path; name + type + the row set are what autosave streams.
+  // A row an earlier visit took out may never have been on this page: then only this number says that there is one more.
+  const removedCount = removedRef.current.size;
   const workingCopy = useMemo<WorkoutBuilderWorkingCopy>(
     () => ({
       meta: { name, type },
-      rows: rows.map((r) => ({
-        rowId: r.row_id,
-        exerciseExternalId: r.exercise_external_id,
-        sets: r.sets,
-        repsOrDurationSeconds: r.reps_or_duration_seconds,
-        ...unitField(r.unit),
-        restSeconds: r.rest_seconds,
-        weightLbs: r.weight_lbs,
-        supersetGroupId: r.superset_group_id,
-        notes: r.notes,
-      })),
+      rows: rows.map(copyRow),
+      removed: [...removedRef.current],
     }),
-    [name, type, rows],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [name, type, rows, removedCount],
   );
 
-  // True when the current working copy still holds at least one row that was
-  // added on-device and has NOT yet adopted a server id (rowId undefined). Such
-  // a row autosaves as an id-less `upsert_exercise` ("insert"); after that
-  // insert lands the server has assigned it a real id we do not yet hold, so we
-  // MUST refetch to adopt it before the next edit/delete/reorder of that row —
-  // otherwise the diff treats it as brand-new again (duplicate insert) or skips
-  // its delete (no row_id to remove). This is the P1 data-integrity trigger.
-  const hasIdlessRows = useMemo(
-    () => workingCopy.rows.some((r) => r.rowId === undefined),
-    [workingCopy.rows],
-  );
-  const hasIdlessRowsRef = useRef(hasIdlessRows);
-  hasIdlessRowsRef.current = hasIdlessRows;
-
-  // After a successful autosave that included an id-less insert, refetch the
-  // plan so the server-assigned row ids flow back in. The re-baseline effect
-  // below then folds them into `rows` (once pending clears) and re-anchors the
-  // autosave diff baseline, so a follow-up edit/delete/reorder of that row
-  // names the real id instead of re-inserting it. We only refetch when an
-  // id-less row was actually in play — a pure metadata/known-row save needs no
-  // id adoption, so we avoid a needless network round-trip.
-  // Bumped each time we ASK for a post-save/post-conflict refetch to fold
-  // server-assigned row ids back in. It is a STATE (not a ref) on purpose: the
-  // id-only merge adoption below lists it as a dependency, so the merge effect
-  // re-runs the moment a refetch is requested even when `existingPlan`'s
-  // reference is otherwise stable. The bump also gates the merge so it only
-  // ever runs in response to a genuine refetch we triggered — never an
-  // incidental `existingPlan` churn — matching production, where `existingPlan`
-  // changes only when a refetch resolves.
-  const [refetchSeq, setRefetchSeq] = useState(0);
-  const refetchSeqRef = useRef(0);
-  const adoptedRefetchSeqRef = useRef(0);
-  // MWB-4 #237 R11 (P1): the conflict handler must AWAIT authoritative server
-  // truth (refetch + re-anchor the autosave diff baseline) BEFORE the hook
-  // rebases + re-sends the pending batch, otherwise the resend diffs a stale
-  // local baseline and the full-row upsert can erase a concurrent server edit.
-  // The re-anchor uses `autosave.rebaselineTo` + `buildServerWorkingCopy`, both
-  // declared AFTER the `useAutosave` call that `onAutosaveConflict` is passed
-  // into, so we route the re-anchor through this ref (populated once those are
-  // in scope) to keep the handler defined before the hook without a TDZ cycle.
-  const rebaselineToServerRef = useRef<
-    ((exercises: WorkoutPlanExercise[]) => void) | null
-  >(null);
-  // True once the screen has folded server data into local rows at least once.
-  // The very first arrival of `existingPlan` is a legitimate full adopt even
-  // though no refetch was requested; after that, only a fresh refetch we
-  // triggered re-runs the adoption so incidental renders never clobber.
-  const initialLoadDoneRef = useRef(false);
-
-  // MWB-4 #237 R9 (P1): adoption gate for the terminal-200 replay window.
-  //
-  // LIFECYCLE — `replayAdoptionPending` spans the WHOLE replay reconciliation,
-  // not just the in-flight network leg:
-  //   RAISE  : `onAutosaveReplay` fires (a mirrored batch was found on mount and
-  //            is being replayed). We record the refetchSeq that the replay's
-  //            forced refetch bumped (`replayRefetchSeqRef`) and raise the flag.
-  //   HOLD   : through the terminal outcome of the replay (200 / 409 / reject)
-  //            AND through the post-replay refetch DELIVERING AND the adoption
-  //            effect folding refreshed server truth into `rows` AND the
-  //            autosave baseline reanchoring to that adopted copy. `canSave`
-  //            includes `!replayAdoptionPending`, so an explicit full-replace
-  //            Save cannot fire from stale pre-refetch rows in this window (the
-  //            terminal-200 race the R8 audit flagged: `replayInFlight` alone
-  //            clears on the replay 200, BEFORE adoption completes).
-  //   CLEAR  : (1) adoption success — the replay-driven refetch's seq has been
-  //            adopted into rows AND the baseline reanchored AND the replay is
-  //            no longer in flight (cleared in the rebaseline effect for the
-  //            clean path, inline after `rebaselineTo` for the D-045 drop path);
-  //            (2) refetch HARD-FAILURE — the forced refetch rejects or resolves
-  //            with an error, so refreshed truth will never arrive; we DEGRADE
-  //            rather than lock Save forever, clearing the flag and leaving the
-  //            existing conflict/offline refresh UX to recover;
-  //            (3) unmount/remount — the flag is component state, so a remount
-  //            starts clear and the mount-mirror replay re-raises it.
-  const [replayAdoptionPending, setReplayAdoptionPending] = useState(false);
-  const replayAdoptionPendingRef = useRef(false);
-  // The refetchSeq the replay's forced refetch bumped to. Adoption only clears
-  // the gate once the adopted sequence has caught up to (>=) this value, so an
-  // earlier incidental adoption can never clear a later replay's gate.
-  const replayRefetchSeqRef = useRef(0);
-  // Set true once the replay-driven refetch has been adopted into `rows` AND the
-  // autosave baseline has reanchored to it. A dedicated effect then releases
-  // `replayAdoptionPending` once the replay is also no longer in flight. Reset
-  // to false whenever the gate is (re)raised so a later replay starts fresh.
-  const replayAdoptionAdoptedRef = useRef(false);
-  const setReplayAdoptionPendingFlag = useCallback((next: boolean) => {
-    if (replayAdoptionPendingRef.current === next) return;
-    replayAdoptionPendingRef.current = next;
-    setReplayAdoptionPending(next);
-  }, []);
-
-  // MWB-4 #237 R10 (P1): the replay's forced refetch HARD-FAILED (rejected or
-  // resolved with an error), so refreshed server truth never arrived. We must
-  // NOT silently clear the adoption gate into a normal enabled Save — that would
-  // reopen the stale full-replace window the gate exists to close (a Save built
-  // from pre-refetch rows would erase the rescued edit). Instead we surface a
-  // RECOVERABLE refresh state: `canSave` stays false, the status pill shows the
-  // calm "Edited elsewhere — tap to refresh" conflict affordance, and tapping it
-  // RE-RUNS the refetch. A later refetch success clears this and runs the normal
-  // adoption + rebaseline, releasing the gate. The Refresh affordance is the
-  // user-visible path out, so Save is never locked forever (fifty-failures
-  // #28/#36).
-  const [replayRefetchFailed, setReplayRefetchFailed] = useState(false);
-  const replayRefetchFailedRef = useRef(false);
-  const setReplayRefetchFailedFlag = useCallback((next: boolean) => {
-    if (replayRefetchFailedRef.current === next) return;
-    replayRefetchFailedRef.current = next;
-    setReplayRefetchFailed(next);
-  }, []);
+  // MWB-4 #237 R9/R10 (P1): the refetch that a replay of an older version's kept
+  // steps drives. While it runs, explicit Save waits for it. When it HARD-FAILS,
+  // Save stays blocked and the status pill shows the calm "Edited elsewhere — tap
+  // to refresh" affordance; tapping it re-runs the refetch, and a success releases
+  // Save, so it is never locked forever (fifty-failures #28/#36).
+  const [replayRefetch, setReplayRefetch] = useState<'idle' | 'running' | 'failed'>('idle');
 
   // S-MWB-2 builder undo/redo: session stacks of plan revision indexes (see
   // workoutBuilderUndo.ts). A confirmed save makes "the state before it"
@@ -677,145 +547,100 @@ export default function CoachWorkoutBuilderScreen() {
   }, []);
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
 
-  const onAutosaveSaved = useCallback((next?: { headRevisionIndex: number }) => {
-    if (!autosaveEnabled) return;
-    if (next && next.headRevisionIndex > 0) {
+  /** The last plan of the server that the page is drawn on. */
+  const laidPlanRef = useRef(existingPlan);
+  const copyToLay = useCallback((plan: WorkoutPlan) => {
+    laidPlanRef.current = plan;
+    return serverCopyOf(plan);
+  }, []);
+  const onAutosaveSaved = useCallback(async (
+    next: { headRevisionIndex: number },
+  ): Promise<WorkoutBuilderWorkingCopy | undefined> => {
+    if (!autosaveEnabled) return undefined;
+    if (next.headRevisionIndex > 0) {
       const before = next.headRevisionIndex - 1;
       const cur = undoStackRef.current;
       if (cur[cur.length - 1] !== before) setUndoStack([...cur, before]);
       setRedoStack([]);
     }
-    if (!hasIdlessRowsRef.current) return;
-    refetchSeqRef.current += 1;
-    setRefetchSeq(refetchSeqRef.current);
-    void refetchPlan();
-  }, [autosaveEnabled, refetchPlan, setUndoStack, setRedoStack]);
+    // ROW-NOTE-M: every save, even a new plan name, gives every row of the plan a new id on the server, and a save that
+    // names an old one is refused. So the plan is read back after each save, before the next one is sent (the hook
+    // waits for this). It also keeps the cached plan current, so the workout opens again with what was saved.
+    // The hook lays what the coach typed meanwhile over that copy, and compares once more.
+    const before = laidPlanRef.current;
+    const read = await refetchPlan();
+    if (read?.isError) throw new Error('the saved workout plan was not read back');
+    // The very plan from before the save is older than it, and is not laid over what was saved.
+    if (!read?.data?.exercises || read.data === before) return undefined;
+    return copyToLay(read.data);
+  }, [autosaveEnabled, copyToLay, refetchPlan, setUndoStack, setRedoStack]);
 
   // On a 409 the plan moved ahead (the first-autosave bootstrap, a replay of an
-  // already-applied batch, or an edit from another device). The hook has
-  // already fast-forwarded its lock token + index from the conflict body AND
-  // kept the user's local ops pending; it will RE-DIFF them against the server
-  // head and re-submit on the fresh baseline. Our job here is to bring the
-  // server head in (refetch) so that re-baseline is honest. We deliberately do
-  // NOT clear the local rows: the post-refetch re-baseline effect below is
-  // gated on `!autosave.hasPending`, so it never clobbers the coach's in-flight
-  // edit — the hook's rebase carries those ops to the server, and the refetch
-  // only folds in server-assigned row ids once the pending batch settles.
-  // (Note: as of #237 R13 the first-autosave bootstrap stale-lock 409 ALSO
-  // calls and AWAITS this handler — it must adopt server truth before rebasing,
-  // because a concurrent edit can land between screen load and the coach's
-  // first keystroke (see useAutosave.ts bootstrap-409 path). What differs is
-  // only the UX/backoff/budget treatment, NOT whether adoption runs: a bootstrap
-  // 409 stays in the quiet 'syncing' state, is EXEMPT from the conflict budget
-  // and backoff, and re-sends immediately after adoption; a real external-edit
-  // conflict surfaces the visible 'conflict' state and is subject to the budget
-  // and backoff. The refetch + re-baseline work this handler does is identical
-  // for both paths.)
-  //
-  // MWB-4 #237 R11 (P1): this handler returns a Promise the hook AWAITS before
-  // it rebases + re-sends the pending batch. We refetch the plan, and once the
-  // authoritative server copy arrives we re-anchor the autosave diff baseline
-  // to it (rebaselineToServerRef -> autosave.rebaselineTo). Only after that
-  // does the hook re-diff the pending ops, so the resend expresses the coach's
-  // delta ON TOP OF server truth rather than a stale full-row upsert that would
-  // erase a concurrent server edit (e.g. another field reset to null). If the
-  // refetch hard-fails (rejects or resolves with an error) we throw so the hook
-  // treats it as a failed adoption and surfaces manual recovery instead of
-  // resending over a possibly-stale baseline. A malformed conflict body arrives
-  // here as `undefined`; we still refetch so the coach sees the latest server
-  // truth, but the hook does not auto-resend that doomed batch.
+  // already-applied batch, or an edit from another device). The hook has already
+  // fast-forwarded its lock token + index from the conflict body and AWAITS this
+  // handler: we read the plan and lay what the coach changed over it, so the
+  // resend expresses the coach's delta ON TOP OF server truth (MWB-4 #237 R11 P1,
+  // R13 D-001/D-002) and what the server changed is on the page. The bootstrap
+  // 409 of a first save takes the same path; only its UX differs. If the read
+  // fails we throw, and nothing is sent on a baseline that may be old.
+  const layNewestRef = useRef<(serverCopy: WorkoutBuilderWorkingCopy) => void>(() => undefined);
   const onAutosaveConflict = useCallback(async (): Promise<void> => {
     if (!autosaveEnabled) return;
-    refetchSeqRef.current += 1;
-    setRefetchSeq(refetchSeqRef.current);
     const result = await refetchPlan();
     if (result?.isError) {
       throw new Error('workout plan refetch failed on autosave conflict');
     }
-    const serverExercises = result?.data?.exercises;
-    if (serverExercises) {
-      // Anchor lastSavedValueRef to the refetched server truth so the hook's
-      // subsequent rebase diffs against it, not the stale local baseline.
-      rebaselineToServerRef.current?.(serverExercises);
-    }
-  }, [autosaveEnabled, refetchPlan]);
+    if (result?.data?.exercises) layNewestRef.current(copyToLay(result.data));
+  }, [autosaveEnabled, copyToLay, refetchPlan]);
 
-  // A mirrored batch was found on mount and is being replayed after a force-
-  // quit/relaunch (MWB-4 #237 R6 P1). The replay can land the rescued edit on
-  // the server, but this freshly-mounted builder may be showing a STALE plan:
-  // `useWorkoutPlan` has a 5-minute staleTime and React Query persists the
-  // cache for cold-start hydration, so the cached copy can predate the rescued
-  // edit. We therefore force-INVALIDATE the single-plan key (and the list) so
-  // their staleTime can no longer suppress a network read, then drive an
-  // unconditional refetch + bump `refetchSeq` so the adoption effect re-runs
-  // and rebaselines the form from refreshed server truth. This is NOT gated on
-  // `hasIdlessRows` (unlike `onAutosaveSaved`): on replay we must reconcile the
-  // cache even when every local row already has an id, otherwise the stale
-  // cached plan survives and the subsequent explicit-Save full-replace would
-  // erase the rescued edit. The hook holds `replayInFlight` true until the
-  // replay settles, which blocks explicit Save so it cannot race this refetch.
-  //
-  // R9 P1: `replayInFlight` alone clears the moment the replay lands a 200, but
-  // the adoption effect only folds the refreshed truth into `rows` on a LATER
-  // render — leaving a window where Save re-enables over stale rows. We close it
-  // by ALSO raising `replayAdoptionPending` here (recording the refetchSeq this
-  // refetch bumps), which `canSave` honours until the refetch has delivered and
-  // been adopted and the baseline reanchored.
-  //
-  // R10 P1: if the forced refetch HARD-FAILS (rejects or resolves with an
-  // error) refreshed server truth never arrives. We must NOT silently clear the
-  // gate into a normal enabled Save — that reopens the stale full-replace window
-  // the gate exists to close. Instead we KEEP the gate raised and set
-  // `replayRefetchFailed`, which surfaces a recoverable refresh affordance on
-  // the status pill ("Edited elsewhere — tap to refresh"). Tapping it re-runs
-  // this same refetch; a later success clears the failed flag and runs the
-  // normal adoption + rebaseline, which releases the gate. The Refresh
-  // affordance is the user-visible path out, so Save is never locked forever
-  // (fifty-failures #28/#36).
+  // An older version of the app kept a batch as steps alone, and it was found on
+  // mount (MWB-4 #237 R6 P1). The cached plan may be older than those steps, so we
+  // force-INVALIDATE the single-plan key (and the list), then drive an
+  // unconditional refetch. The hook holds `replayInFlight` until the replay
+  // settles; `replayRefetch` holds explicit Save through this read as well.
   const runReplayRefetch = useCallback(() => {
     if (!autosaveEnabled) return;
     if (planId) {
       void qc.invalidateQueries({ queryKey: ['workout-plans', planId] });
     }
     void qc.invalidateQueries({ queryKey: ['workout-plans'] });
-    refetchSeqRef.current += 1;
-    setRefetchSeq(refetchSeqRef.current);
-    // Record the seq this replay refetch targets and raise the adoption gate
-    // BEFORE awaiting the refetch, so Save is held from the first render after
-    // replay detection (not only once the network resolves). A retry after a
-    // prior hard-failure clears the failed flag for the duration of the attempt
-    // so the pill reads as in-progress rather than still-failed.
-    replayRefetchSeqRef.current = refetchSeqRef.current;
-    replayAdoptionAdoptedRef.current = false;
-    setReplayAdoptionPendingFlag(true);
-    setReplayRefetchFailedFlag(false);
-    void refetchPlan()
-      .then((result) => {
-        // React Query's refetch resolves with a QueryObserverResult even on a
-        // failed fetch; treat an error result as a hard failure.
-        if (result?.isError) {
-          // Keep the gate raised (Save stays blocked) and surface the
-          // recoverable refresh state instead of reopening a stale Save.
-          setReplayRefetchFailedFlag(true);
-        }
-      })
-      .catch(() => {
-        // The refetch rejected outright — refreshed truth will not arrive on
-        // this attempt. Keep Save blocked and surface the refresh affordance.
-        setReplayRefetchFailedFlag(true);
-      });
-  }, [
-    autosaveEnabled,
-    planId,
-    qc,
-    refetchPlan,
-    setReplayAdoptionPendingFlag,
-    setReplayRefetchFailedFlag,
-  ]);
+    setReplayRefetch('running');
+    // React Query's refetch resolves with a QueryObserverResult even on a failed
+    // fetch; an error result and a rejection are both a hard failure.
+    void refetchPlan().then(
+      (result) => setReplayRefetch(result?.isError ? 'failed' : 'idle'),
+      () => setReplayRefetch('failed'),
+    );
+  }, [autosaveEnabled, planId, qc, refetchPlan]);
 
-  const onAutosaveReplay = useCallback(() => {
-    runReplayRefetch();
-  }, [runReplayRefetch]);
+  // ROW-NOTE-M: the newest plan comes first. The hook reads it when the page opens, before anything is sent, lays what the
+  // coach changed over it row by row, field by field, and the page shows the result.
+  const showLaid = useCallback((laid: WorkoutBuilderWorkingCopy, seen: WorkoutBuilderWorkingCopy) => {
+    // A space at the end is not saved, and stays in the box: the coach may be thinking of the next word.
+    setName((cur) => (cur === seen.meta.name && cur.trim() !== laid.meta.name.trim() ? laid.meta.name : cur));
+    setType((cur) => (cur === seen.meta.type ? laid.meta.type : cur));
+    laid.removed?.forEach((key) => removedRef.current.add(key));
+    setRows((cur) => {
+      // Letters typed since `seen` was drawn go on top as well.
+      const page = { ...seen, rows: cur.map(copyRow), removed: [...removedRef.current] };
+      const next = layChanges(laid, [{ base: seen, mine: page }]).mine.rows;
+      // New ids alone change nothing on the page, and do not draw it.
+      const words = (list: AutosaveDraftRow[]) => JSON.stringify(list.map((r) => ({ ...r, rowId: undefined })));
+      return words(next) === words(page.rows) ? cur : draftRows(next, cur);
+    });
+  }, []);
+  const newest = useMemo<AutosaveNewest<WorkoutBuilderWorkingCopy>>(() => ({
+    isRead: planIsRead !== false,
+    read: async () => {
+      // The read the page opened with, when it is still on its way.
+      const read = await refetchPlan({ cancelRefetch: false });
+      if (read?.isError || !read?.data?.exercises) throw new Error('the workout plan was not read');
+      return copyToLay(read.data);
+    },
+    lay: layChanges,
+    stored: storedCopy,
+    show: showLaid,
+  }), [copyToLay, planIsRead, refetchPlan, showLaid]);
 
   const autosave = useAutosave<WorkoutBuilderWorkingCopy>({
     planId: planId ?? '',
@@ -826,7 +651,8 @@ export default function CoachWorkoutBuilderScreen() {
     enabled: autosaveEnabled,
     onSaved: onAutosaveSaved,
     onConflict: onAutosaveConflict,
-    onReplay: onAutosaveReplay,
+    onReplay: runReplayRefetch,
+    newest,
   });
   const autosaveHasPendingRef = useRef(false);
   autosaveHasPendingRef.current = autosave.hasPending;
@@ -850,408 +676,45 @@ export default function CoachWorkoutBuilderScreen() {
     return unsubscribe;
   }, [autosaveEnabled, navigation, autosaveFlush]);
 
-  // Server exercise-set identity: the joined row-id list. When this changes a
-  // refetch (post-409, post-insert id adoption, or initial load) has brought in
-  // a different set of persisted rows, so the local rows must re-baseline to it.
-  const serverRowSignature = useMemo(
-    () => (existingPlan?.exercises ?? []).map((e) => e.id).join(','),
-    [existingPlan?.exercises],
-  );
-
-  // After we adopt server rows into local state we must ALSO re-anchor the
-  // autosave hook's diff baseline to that adopted copy (otherwise the next diff
-  // runs id-less-saved-baseline vs has-ids and re-inserts the row). The adopt
-  // is a `setRows` (async state update), so we record the signature we are
-  // adopting here and let a follow-up effect call `autosave.rebaseline()` once
-  // the working copy actually reflects it.
-  const pendingRebaselineSigRef = useRef<string | null>(null);
-  const autosaveRebaseline = autosave.rebaseline;
-  const autosaveRebaselineTo = autosave.rebaselineTo;
-  const autosaveRebaselineToConflict = autosave.rebaselineToConflict;
-
-  // Build the FULL server working copy (every server row, with its real
-  // row_id). Used as the explicit diff baseline when the non-pending adoption
-  // DROPS a resurrected-then-deleted row from the local rows (D-045): anchoring
-  // the baseline to the full server truth makes the very next diff emit a
-  // remove_exercise for the dropped row's now-known row_id, re-deleting it on
-  // the server instead of letting the refetch resurrect it.
-  const buildServerWorkingCopy = useCallback(
-    (
-      exercises: WorkoutPlanExercise[],
-      // MWB-4 #237 R10 (P1): the diff baseline's meta. Defaults to the LOCAL
-      // `name`/`type` (the D-045 non-replay drop path preserves the coach's
-      // local meta edits), but the replay-adoption drop path passes the
-      // refreshed SERVER meta so the inline rebaseline anchors to the same
-      // server truth we fold into local state — otherwise a follow-up edit would
-      // diff against stale baseline meta and emit a spurious plan_meta op.
-      metaOverride?: WorkoutBuilderWorkingCopy['meta'],
-    ): WorkoutBuilderWorkingCopy => ({
-      meta: metaOverride ?? { name, type },
-      rows: exercises.map((e) => ({
-        rowId: e.id,
-        exerciseExternalId: e.exercise_external_id,
-        sets: e.sets,
-        repsOrDurationSeconds: e.reps_or_duration_seconds,
-        ...unitField(e.unit),
-        restSeconds: e.rest_seconds,
-        weightLbs: e.weight_lbs,
-        supersetGroupId: e.superset_group_id,
-        notes: e.notes,
-      })),
-    }),
-    [name, type],
-  );
-
-  // MWB-4 #237 R11 (P1): publish the server-truth re-anchor through the ref the
-  // (earlier-declared) `onAutosaveConflict` reads. After the conflict refetch
-  // resolves, the handler anchors the autosave diff baseline to the refetched
-  // server copy via `autosave.rebaselineTo`, so the hook's subsequent rebase
-  // diffs the coach's pending ops against authoritative server truth (never a
-  // stale local baseline that would emit field-erasing full-row upserts). The
-  // rebaseline refuses to run while a batch is in flight/queued.
-  //
-  // MWB-4 #237 R13 (D-002): the conflict-adoption anchor MUST use
-  // `rebaselineToConflict`, NOT `rebaselineTo`. During the conflict await the
-  // in-flight slot is already vacated by the failed send, but the coach may
-  // have made an edit WHILE request A was in flight, leaving `pendingNextRef`
-  // non-null. `rebaselineTo` refuses to run with a queued edit (it must never
-  // discard a genuine pending edit), so it would SILENTLY NO-OP here and the
-  // hook's subsequent rebase would diff the STALE baseline and re-clobber the
-  // concurrent server field. `rebaselineToConflict` instead adopts server truth
-  // AND re-derives the queued local delta on top of it, so the queued edit
-  // survives and the concurrent server field is preserved.
+  // A plan read for another reason (undo, Ask AI, a refresh elsewhere in the app)
+  // is laid under the coach's changes too. Each copy once: one that is on the
+  // page already, or came during a save, is never brought back later.
+  const autosaveAdopt = autosave.adopt;
+  const { rebaselineToConflict } = autosave;
   useEffect(() => {
-    rebaselineToServerRef.current = (exercises: WorkoutPlanExercise[]) => {
-      autosaveRebaselineToConflict(buildServerWorkingCopy(exercises));
-    };
-    return () => {
-      rebaselineToServerRef.current = null;
-    };
-  }, [autosaveRebaselineToConflict, buildServerWorkingCopy]);
+    layNewestRef.current = rebaselineToConflict;
+    if (!autosaveEnabled || !existingPlan || laidPlanRef.current === existingPlan) return;
+    if (autosaveAdopt(serverCopyOf(existingPlan))) laidPlanRef.current = existingPlan;
+  }, [autosaveEnabled, existingPlan, autosaveAdopt, rebaselineToConflict]);
 
-  // Adopt server rows when a refetch (post-409, post-insert id adoption, or
-  // initial load) brings in fresh server rows WITH their ids.
-  //
-  // Two modes, chosen by `autosave.hasPending`:
-  //   - NOT pending (no unsaved coach edit): a full replace from server truth.
-  //     The server copy IS the truth, so we mirror it verbatim and record the
-  //     adopted signature for the rebaseline below.
-  //   - PENDING (the D-042 race: the coach edited the just-inserted row before
-  //     this refetch resolved): a full replace would CLOBBER the coach's edit.
-  //     Instead we MERGE only the server-assigned row_ids into the matching
-  //     id-less local rows — preserving every locally-edited field and the
-  //     local order. That way the coach's edit survives AND the next autosave
-  //     names the adopted server row id (a single upsert WITH the id, never a
-  //     duplicate id-less insert). We do NOT record a rebaseline signature in
-  //     this mode: the pending batch still owns the delta, and the rebaseline
-  //     effect's own guard would refuse mid-flight anyway.
-  // `autosave.hasPending` stays in the dependency array so a refetch that
-  // landed while a batch was pending is adopted the moment that batch clears.
+  /** The whole of a plan the server has just made, as it is there. */
+  const drawPlan = useCallback((plan: WorkoutPlan) => {
+    const meta = planMeta(plan);
+    setName(meta.name);
+    setType(meta.type);
+    setRows(plan.exercises.map(draftRow));
+  }, []);
+
+  // One tap saves once: busy from the tap on, through the read before the save.
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const pageGoneRef = useRef(false);
   useEffect(() => {
-    if (!autosaveEnabled) return;
-    if (!existingPlan) return;
-    const serverExercises = existingPlan.exercises;
-    // Only adopt when there is a FRESH reason to: the very first time server
-    // data arrives (initial load) OR a refetch WE triggered has advanced the
-    // sequence. Re-running on every incidental render would let a stale
-    // `existingPlan` clobber locally-saved-but-not-yet-refetched edits — the
-    // exact regression the D-042 race exposes once an edit settles and the
-    // post-flush render fires this effect again with `hasPending` back to
-    // false.
-    const hasFreshRefetch = refetchSeq !== adoptedRefetchSeqRef.current;
-    if (initialLoadDoneRef.current && !hasFreshRefetch) return;
+    pageGoneRef.current = false;
+    return () => { pageGoneRef.current = true; };
+  }, []);
 
-    if (!autosave.hasPending) {
-      // MWB-4 #237 R10 (P1): on the REPLAY-adoption path, adopt the full server
-      // truth — plan metadata as well as rows. A replayed `plan_meta` rename
-      // lands on the server during the replay, but `name`/`type` were
-      // initialised once from the pre-replay `existingPlan` (:178-181) and the
-      // row-only adoption below never refreshes them, so the rebaseline anchors
-      // to stale meta and the next explicit full-replace Save reverts the
-      // rescued rename. We therefore fold the refreshed server `name`/`type`
-      // into local state here so they ride into the working copy the rebaseline
-      // re-anchors to. Scope: ONLY when this clean adoption is satisfying an
-      // active replay gate whose forced refetch seq this render covers — a
-      // normal (non-replay) refetch must NOT clobber unsaved local meta edits
-      // the coach made after it was requested. (duration stays on the
-      // explicit-Save path per the autosave-meta note at :319-324, so it is not
-      // part of the streamed truth and is left untouched here.)
-      const isReplayAdoption =
-        replayAdoptionPendingRef.current &&
-        refetchSeqRef.current >= replayRefetchSeqRef.current;
-      if (isReplayAdoption) {
-        setName(existingPlan.name ?? '');
-        setType(existingPlan.type ?? 'strength');
-      }
-      // D-045 — delete-before-adoption guard. A server row is DROPPED from the
-      // adopted local rows when it is the resurrection of a row the coach
-      // deleted in the id-less insert/adoption window. We recognise it two
-      // ways: (1) a server row_id we already mapped to a clientId now in
-      // `deletedKeysRef`, or (2) a server row_id we have never seen whose
-      // composite signature matches a row removed while still id-less
-      // (`deletedSignaturesRef`). Matching consumes one entry per signature so
-      // identical rows are dropped one-for-one. Kept rows are mapped verbatim
-      // from server truth (the FULL replace); dropped rows are re-deleted by
-      // the rebaselineTo below.
-      const sigPool = new Map<string, string[]>();
-      for (const [sig, list] of deletedSignaturesRef.current) {
-        sigPool.set(sig, list.slice());
-      }
-      const keptExercises: WorkoutPlanExercise[] = [];
-      const droppedRowIds: string[] = [];
-      for (const e of serverExercises) {
-        // (1) Known server row_id whose clientId was deleted.
-        const mappedClientId = rowIdToClientIdRef.current.get(e.id);
-        if (mappedClientId && deletedKeysRef.current.has(mappedClientId)) {
-          droppedRowIds.push(e.id);
-          continue;
-        }
-        // (2) Unseen server row_id matching a deleted id-less row by signature.
-        if (!mappedClientId) {
-          const sig = serverRowCompositeSignature(e);
-          const pending = sigPool.get(sig);
-          if (pending && pending.length > 0) {
-            const clientId = pending.shift() as string;
-            // Bind this server row_id to the deleted clientId so a later
-            // refetch (before the remove lands) keeps recognising + dropping
-            // it, and so the cleanup below can prune it once the server row
-            // is gone.
-            rowIdToClientIdRef.current.set(e.id, clientId);
-            droppedRowIds.push(e.id);
-            continue;
-          }
-        }
-        keptExercises.push(e);
-      }
-
-      setRows(
-        keptExercises.map((e) => ({
-          clientId: clientIdForServerRow(e.id),
-          row_id: e.id,
-          exercise_external_id: e.exercise_external_id,
-          display_name: e.exercise_external_id,
-          sets: e.sets,
-          reps_or_duration_seconds: e.reps_or_duration_seconds,
-          ...unitField(e.unit),
-          rest_seconds: e.rest_seconds,
-          weight_lbs: e.weight_lbs,
-          superset_group_id: e.superset_group_id,
-          notes: e.notes,
-        })),
-      );
-
-      // Cleanup (D-045 step 6): prune any tracked-deleted clientId whose mapped
-      // server row_id is no longer in server truth — the remove_exercise has
-      // landed, so the intent is fulfilled and we must stop filtering (else a
-      // later re-add of the same exercise could be wrongly dropped).
-      const liveServerRowIds = new Set(serverExercises.map((e) => e.id));
-      for (const [rowId, clientId] of rowIdToClientIdRef.current) {
-        if (
-          deletedKeysRef.current.has(clientId) &&
-          !liveServerRowIds.has(rowId)
-        ) {
-          deletedKeysRef.current.delete(clientId);
-          rowIdToClientIdRef.current.delete(rowId);
-        }
-      }
-
-      if (droppedRowIds.length > 0) {
-        // We dropped a resurrected-then-deleted row. Anchor the diff baseline to
-        // the FULL server copy (which still holds those rows) so the next diff
-        // emits a remove_exercise for each dropped row_id and re-deletes it on
-        // the server. Do NOT set pendingRebaselineSigRef here: that path would
-        // re-anchor to the (filtered) local copy and erase the pending delete.
-        // MWB-4 #237 R10 (P1): on the replay-adoption path we just folded the
-        // refreshed server `name`/`type` into local state, so anchor the inline
-        // baseline to the SAME server meta (not the stale local closure values,
-        // which setState has not yet updated this render).
-        autosaveRebaselineTo(
-          buildServerWorkingCopy(
-            serverExercises,
-            isReplayAdoption
-              ? {
-                  name: existingPlan.name ?? '',
-                  type: existingPlan.type ?? 'strength',
-                }
-              : undefined,
-          ),
-        );
-        pendingRebaselineSigRef.current = null;
-        // R9 P1: this drop path reanchors the baseline INLINE (no follow-up
-        // rebaseline effect, since the signature is cleared). Mark the replay's
-        // refetch as adopted-and-reanchored if this adoption covers it; the
-        // dedicated clearing effect below releases the gate once the replay is
-        // also no longer in flight.
-        if (refetchSeqRef.current >= replayRefetchSeqRef.current) {
-          replayAdoptionAdoptedRef.current = true;
-        }
-      } else {
-        // Clean full replace (no outstanding delete): re-anchor to the adopted
-        // copy once `workingCopy` reflects it, exactly as before.
-        pendingRebaselineSigRef.current = serverRowSignature;
-      }
-      // A full replace fully reconciles to server truth, so any outstanding
-      // merge request is satisfied; record the load + adopted sequence.
-      initialLoadDoneRef.current = true;
-      adoptedRefetchSeqRef.current = refetchSeqRef.current;
-      return;
-    }
-    // Pending AND a fresh refetch we triggered is outstanding: this is the
-    // D-042 race — the coach edited the just-inserted row before the post-save
-    // refetch resolved. We must NOT clobber that edit, so we MERGE only the
-    // server-assigned row ids (preserving every edited field and local order).
-    // Build a FIFO pool of server row ids per external id, then consume
-    // already-adopted ids first so we never assign one twice, and hand the
-    // remaining ids to id-less local rows that match by external id. Order and
-    // all edited fields are taken from the LOCAL row.
-    setRows((cur) => {
-      const idsByExternal = new Map<string, string[]>();
-      for (const e of serverExercises) {
-        const list = idsByExternal.get(e.exercise_external_id) ?? [];
-        list.push(e.id);
-        idsByExternal.set(e.exercise_external_id, list);
-      }
-      // Reserve ids already held by local rows so they are not re-handed out.
-      for (const r of cur) {
-        if (r.row_id === undefined) continue;
-        const list = idsByExternal.get(r.exercise_external_id);
-        if (!list) continue;
-        const at = list.indexOf(r.row_id);
-        if (at !== -1) list.splice(at, 1);
-      }
-      let mutated = false;
-      const merged = cur.map((r) => {
-        if (r.row_id !== undefined) return r;
-        const list = idsByExternal.get(r.exercise_external_id);
-        if (!list || list.length === 0) return r;
-        const adoptedId = list.shift() as string;
-        mutated = true;
-        // Bind the adopted server row_id to this row's stable clientId so the
-        // D-045 delete-tracking + cleanup can recognise it on a later refetch.
-        rowIdToClientIdRef.current.set(adoptedId, r.clientId);
-        return { ...r, row_id: adoptedId };
-      });
-      // Return the SAME reference when nothing changed so we never spin an
-      // extra render / re-arm the debounce on a no-op adoption.
-      if (!mutated) return cur;
-      return merged;
-    });
-    // Record the adopted server signature so the rebaseline effect re-anchors
-    // the autosave diff baseline to the merged copy once the coach's pending
-    // batch clears. Without this the baseline stays at the id-LESS insert
-    // snapshot, so a follow-up delete of the merged row has no row_id to name
-    // (silent skip) and a follow-up reorder cannot reference it.
-    pendingRebaselineSigRef.current = serverRowSignature;
-    // The outstanding refetch has now been folded in; record it so a later
-    // incidental render does not re-merge.
-    initialLoadDoneRef.current = true;
-    adoptedRefetchSeqRef.current = refetchSeq;
-  }, [
-    autosaveEnabled,
-    autosave.hasPending,
-    existingPlan,
-    serverRowSignature,
-    refetchSeq,
-    clientIdForServerRow,
-    autosaveRebaselineTo,
-    buildServerWorkingCopy,
-  ]);
-
-  // The current local row-id signature, derived from the working copy the hook
-  // diffs over. Equals `serverRowSignature` only once the `setRows` adoption
-  // above has flushed into state.
-  const localRowSignature = useMemo(
-    () => workingCopy.rows.map((r) => r.rowId ?? '').join(','),
-    [workingCopy.rows],
-  );
-
-  // Once the adopted server rows are actually in the working copy AND nothing
-  // is pending, re-anchor the autosave diff baseline to that copy. This is the
-  // P1 fix: it makes the server's truth (with real row ids) the new "last
-  // saved" baseline, so a follow-up edit of a just-inserted row emits a single
-  // upsert WITH its row_id (not a duplicate insert), a delete emits
-  // remove_exercise, and a reorder names the adopted id. The hook's own guard
-  // also refuses to re-anchor mid-flight, so a coach editing during adoption
-  // keeps their pending ops.
-  //
-  // NOTE on the gate: phase-1 above only ran because `hasPending` was false, so
-  // the rows we adopted were NOT racing a coach edit. Folding those server rows
-  // into the working copy is itself a diff (id-less row -> row-with-id), which
-  // now (D-042) flips the hook's dirty signal and therefore `hasPending` true.
-  // We must NOT block on `hasPending` here or the baseline could never advance
-  // and the row id would never be adopted. Instead we rely on (a) the adopted
-  // signature being in place (`pendingRebaselineSigRef === localRowSignature`)
-  // and (b) `autosave.rebaseline()`'s OWN internal guard, which refuses to run
-  // while a real batch is in flight or queued. That keeps a genuine coach edit
-  // made during the refetch window safe (it lands in the queue, rebaseline
-  // no-ops) while still letting the pure-adoption case re-anchor.
-  useEffect(() => {
-    if (!autosaveEnabled) return;
-    if (pendingRebaselineSigRef.current === null) return;
-    if (pendingRebaselineSigRef.current !== localRowSignature) return;
-    pendingRebaselineSigRef.current = null;
-    autosaveRebaseline();
-    // R9 P1: the baseline has now reanchored to the adopted server truth. If
-    // this adoption covers the replay's refetch seq, mark it adopted-and-
-    // reanchored; the clearing effect below releases the replay gate once the
-    // replay is also no longer in flight.
-    if (refetchSeqRef.current >= replayRefetchSeqRef.current) {
-      replayAdoptionAdoptedRef.current = true;
-    }
-  }, [autosaveEnabled, autosave.hasPending, localRowSignature, autosaveRebaseline]);
-
-  // R9 P1: release the replay adoption gate once BOTH (a) the replay-driven
-  // refetch has been adopted into `rows` and the baseline reanchored
-  // (`replayAdoptionAdoptedRef`, set by whichever adoption path ran) AND (b) the
-  // replay is no longer in flight (the hook clears `replayInFlight` at the
-  // terminal 200/409/reject). Splitting the clear into this effect decouples it
-  // from the ordering of adoption vs. the replay settling: whichever lands last
-  // triggers this re-run and the gate drops exactly once both hold.
-  //
-  // R10 P1: a refetch HARD-FAILURE no longer clears the gate — it keeps the gate
-  // raised and sets `replayRefetchFailed` so the pill surfaces a recoverable
-  // refresh affordance (Save stays blocked, never reopening a stale full-replace
-  // window). A successful retry runs the adoption that sets
-  // `replayAdoptionAdoptedRef`, so the gate releases here exactly as on a
-  // first-try success.
-  useEffect(() => {
-    if (!replayAdoptionPending) return;
-    if (!replayAdoptionAdoptedRef.current) return;
-    if (autosave.replayInFlight) return;
-    setReplayAdoptionPendingFlag(false);
-  }, [replayAdoptionPending, autosave.replayInFlight, localRowSignature, setReplayAdoptionPendingFlag]);
-
-  // Block explicit Save while a mirrored batch is being replayed on mount
-  // (MWB-4 #237 R6 P1) AND through the adoption of the refreshed server truth
-  // that the replay drives (R9 P1). Explicit Save sends a full-replace built
-  // from the current `rows`; if it fired before the replay settled OR before the
-  // forced refetch was folded into `rows` and the autosave baseline reanchored,
-  // it would replace the just-rescued server edit with the stale pre-refetch
-  // rows and silently revert the rescue.
-  //
-  // GATE LIFECYCLE (post-R9):
-  //   - `replayInFlight` holds from replay start to the terminal network outcome
-  //     (200 / 409 / hard reject) — the in-flight leg.
-  //   - `replayAdoptionPending` extends the hold PAST that terminal outcome:
-  //     raised in `onAutosaveReplay`, it stays set until the post-replay refetch
-  //     has DELIVERED, been adopted into `rows`, and the baseline has reanchored
-  //     (cleared in the effect above).
-  //   - `replayRefetchFailed` (R10 P1) holds the gate when the forced refetch
-  //     hard-fails: rather than clearing into a stale full-replace Save, Save
-  //     stays blocked and the pill surfaces a recoverable "tap to refresh"
-  //     affordance whose tap re-runs the refetch. A later success adopts truth
-  //     and releases the gate. A remount re-raises the pending gate from the
-  //     mirror. The Refresh affordance guarantees Save is never locked forever.
-  // Together they span: replay detection -> terminal outcome -> adoption ->
-  // baseline reanchor, exactly the window in which a full-replace Save is unsafe.
+  // Block explicit Save while a kept batch is being replayed on mount (MWB-4 #237
+  // R6 P1), and through the refetch that drives (R9/R10 P1): Save is a full
+  // replace, so it must not race the rescued edit.
   // AUDIT-07-125: never send a full-replace Save for a plan that has not
   // loaded yet; its exercise list would be empty and erase the saved one.
   const saveReady =
+    !saving &&
     !planLoading &&
     !editorLocked &&
     !autosave.replayInFlight &&
-    !replayAdoptionPending &&
-    !replayRefetchFailed &&
+    replayRefetch === 'idle' &&
     !createMut.isPending &&
     !updateMut.isPending &&
     !setExercisesMut.isPending;
@@ -1260,9 +723,14 @@ export default function CoachWorkoutBuilderScreen() {
   // screen on the saved plan with the sheet open: the save, close and reopen the coach used to do by hand.
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
 
+  const autosaveLayOver = autosave.layOver;
   const onSave = useCallback(async (forAi = false) => {
     const trimmedName = name.trim() || (forAi ? NEW_WORKOUT_NAME : '');
-    if (!trimmedName) return;
+    if (!trimmedName || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    let input = { name: trimmedName, type };
+    let saveRows = rows;
     const durationParsed = duration.trim() ? parseInt(duration.trim(), 10) : undefined;
     const cleanDuration =
       typeof durationParsed === 'number' &&
@@ -1273,19 +741,24 @@ export default function CoachWorkoutBuilderScreen() {
 
     try {
       let resolvedPlanId = planId;
+      if (autosaveEnabled) {
+        // ROW-NOTE-M: this save replaces the whole plan, so it too goes on top of the newest one.
+        const read = await refetchPlan();
+        if (read?.isError) throw new Error('the workout plan was not read before the save');
+        if (read?.data?.exercises) {
+          const laid = autosaveLayOver(serverCopyOf(read.data));
+          input = { ...laid.meta, name: laid.meta.name.trim() };
+          saveRows = draftRows(laid.rows, rows);
+        }
+      }
       if (isEditing && planId) {
         await updateMut.mutateAsync({
           planId,
-          input: {
-            name: trimmedName,
-            type,
-            duration_estimate_minutes: cleanDuration,
-          },
+          input: { ...input, duration_estimate_minutes: cleanDuration },
         });
       } else {
         const created = await createMut.mutateAsync({
-          name: trimmedName,
-          type,
+          ...input,
           duration_estimate_minutes: cleanDuration,
         });
         resolvedPlanId = created.id;
@@ -1301,7 +774,7 @@ export default function CoachWorkoutBuilderScreen() {
         // requires isEditing + planId) so a freshly created plan saved under the
         // flag still gets the fuller, parity-correct payload.
         const payload: UpsertExerciseRowInput[] = buildSetExercisesPayload(
-          rows,
+          saveRows,
           featureFlags.mwbAutosave,
         );
         await setExercisesMut.mutateAsync({
@@ -1311,15 +784,22 @@ export default function CoachWorkoutBuilderScreen() {
       }
       if (forAi && resolvedPlanId) return navigation.replace(route.name, { planId: resolvedPlanId, openAi: true });
       Alert.alert('Plan saved', 'Workout plan saved successfully.');
-      navigation.goBack();
+      // Left meanwhile with the back arrow: the page on top now is another one.
+      if (!pageGoneRef.current) navigation.goBack();
     } catch {
       if (forAi) return setAiSaveError(NEW_WORKOUT_SAVE_FAILED);
       Alert.alert(
         'Could not save workout',
         'The workout could not be saved. Try again in a moment.',
       );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }, [
+    autosaveEnabled,
+    autosaveLayOver,
+    refetchPlan,
     createMut,
     duration,
     isEditing,
@@ -1366,11 +846,10 @@ export default function CoachWorkoutBuilderScreen() {
         );
         return;
       }
-      const meta = { name: plan.name ?? '', type: plan.type ?? 'strength' };
       const adopted = autosave.adoptServerHead({
         headRevisionIndex: args.head,
         lockToken: args.lockToken,
-        serverCopy: buildServerWorkingCopy(plan.exercises, meta),
+        serverCopy: serverCopyOf(plan),
       });
       if (!adopted) {
         // A save is still in flight or queued. Leave the screen as it is and
@@ -1397,25 +876,7 @@ export default function CoachWorkoutBuilderScreen() {
         setUndoStack([]);
         setRedoStack([]);
       }
-      deletedKeysRef.current.clear();
-      deletedSignaturesRef.current.clear();
-      setName(meta.name);
-      setType(meta.type);
-      setRows(
-        plan.exercises.map((e) => ({
-          clientId: clientIdForServerRow(e.id),
-          row_id: e.id,
-          exercise_external_id: e.exercise_external_id,
-          display_name: e.exercise_external_id,
-          sets: e.sets,
-          reps_or_duration_seconds: e.reps_or_duration_seconds,
-          ...unitField(e.unit),
-          rest_seconds: e.rest_seconds,
-          weight_lbs: e.weight_lbs,
-          superset_group_id: e.superset_group_id,
-          notes: e.notes,
-        })),
-      );
+      drawPlan(plan);
       setHistoryNotice(
         args.outcome === 'elsewhere'
           ? HISTORY_EDITED_ELSEWHERE
@@ -1428,12 +889,11 @@ export default function CoachWorkoutBuilderScreen() {
     [
       refetchPlan,
       autosave,
-      buildServerWorkingCopy,
+      drawPlan,
       runReplayRefetch,
       setHistoryGate,
       setUndoStack,
       setRedoStack,
-      clientIdForServerRow,
     ],
   );
 
@@ -1585,23 +1045,18 @@ export default function CoachWorkoutBuilderScreen() {
       const [token, head] = [ref?.lock_token, ref?.revision_index];
       const fresh = await refetchPlan().catch(() => null);
       const plan = fresh && !fresh.isError ? fresh.data : undefined;
-      const meta = { name: plan?.name ?? '', type: plan?.type ?? 'strength' };
-      const serverCopy = plan ? buildServerWorkingCopy(plan.exercises, meta) : null;
+      const serverCopy = plan ? serverCopyOf(plan) : null;
       const adopted = !!serverCopy && !!token && head !== undefined && autosave.adoptServerHead({ headRevisionIndex: head, lockToken: token, serverCopy });
       setAiApplied((c) => c + count);
       setAiToast({ text: appliedToast(count), undo: adopted });
       if (!plan || !serverCopy) return runReplayRefetch();
-      if (!adopted) autosave.rebaselineTo(serverCopy);
       setUndoStack(adopted ? [...undoStackRef.current, before] : []);
       setRedoStack([]);
-      deletedKeysRef.current.clear();
-      deletedSignaturesRef.current.clear();
-      setName(meta.name);
-      setType(meta.type);
-      setRows(plan.exercises.map((e) => ({ clientId: clientIdForServerRow(e.id), row_id: e.id, exercise_external_id: e.exercise_external_id, display_name: e.exercise_external_id,
-        sets: e.sets, reps_or_duration_seconds: e.reps_or_duration_seconds, ...unitField(e.unit), rest_seconds: e.rest_seconds, weight_lbs: e.weight_lbs, superset_group_id: e.superset_group_id, notes: e.notes })));
+      // Without a head to stand on, what the coach has typed since goes over the new plan.
+      if (adopted) drawPlan(plan);
+      else autosave.adopt(serverCopy);
     },
-    [autosave, refetchPlan, buildServerWorkingCopy, runReplayRefetch, setUndoStack, setRedoStack, clientIdForServerRow],
+    [autosave, refetchPlan, drawPlan, runReplayRefetch, setUndoStack, setRedoStack],
   );
   // Job 6 (AIB-FINISH-127): a client's copy. Ask AI sends client_id; the server checks the link and consent and uses that
   // client's consultation limits. The copy reaches the client only through the Assign button in ClientCopyBar.
@@ -1637,20 +1092,19 @@ export default function CoachWorkoutBuilderScreen() {
   const historyBlocked =
     editorLocked ||
     autosave.replayInFlight ||
-    replayAdoptionPending ||
-    replayRefetchFailed;
+    replayRefetch !== 'idle';
   // AIB-6: revision history sheet. Shown with Ask AI: the status and revisions routes ship together (b#808).
   const [revisionsOpen, setRevisionsOpen] = useState(false);
 
-  const pillStatus = replayRefetchFailed ? 'conflict' : autosave.status;
+  const pillStatus = replayRefetch === 'failed' ? 'conflict' : autosave.status;
   const onPillPress = useCallback(() => {
     if (historyGateRef.current) return;
-    if (replayRefetchFailedRef.current) {
+    if (replayRefetch === 'failed') {
       runReplayRefetch();
       return;
     }
     void autosave.flush();
-  }, [runReplayRefetch, autosave]);
+  }, [replayRefetch, runReplayRefetch, autosave]);
 
   return (
     <KeyboardAvoidingView
@@ -1836,6 +1290,7 @@ export default function CoachWorkoutBuilderScreen() {
           value={duration}
           onChangeText={(next) => {
             metaTouchedRef.current = true;
+            durationTouchedRef.current = true;
             setDuration(next);
           }}
           editable={!editorLocked}
@@ -1855,7 +1310,7 @@ export default function CoachWorkoutBuilderScreen() {
         ) : (
           rows.map((row, idx) => (
             <View
-              key={`${row.exercise_external_id}-${idx}`}
+              key={row.clientId}
               style={[styles.rowCard, { borderColor: sc.surface.sageLine, backgroundColor: sc.bgSurface }]}
             >
               {/* LS-928 B5: the K3 Style C row (C_row) treatment: the exercise on a
@@ -1865,6 +1320,7 @@ export default function CoachWorkoutBuilderScreen() {
                   <CoachExerciseName
                     id={row.exercise_external_id}
                     fallback={row.display_name}
+                    onName={names.set}
                     prefix={`${idx + 1}. `}
                     style={[typography.h2, styles.rowName, { color: sc.textOnAccent }]}
                   />
@@ -1874,7 +1330,7 @@ export default function CoachWorkoutBuilderScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Move exercise up"
                     accessibilityState={{ disabled: editorLocked || idx === 0 }}
-                    onPress={() => moveRow(idx, -1)}
+                    onPress={() => moveRow(row.clientId, -1)}
                     disabled={editorLocked || idx === 0}
                     style={[styles.controlBtn, (editorLocked || idx === 0) && styles.historyButtonDisabled]}
                   >
@@ -1884,7 +1340,7 @@ export default function CoachWorkoutBuilderScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Move exercise down"
                     accessibilityState={{ disabled: editorLocked || idx === rows.length - 1 }}
-                    onPress={() => moveRow(idx, 1)}
+                    onPress={() => moveRow(row.clientId, 1)}
                     disabled={editorLocked || idx === rows.length - 1}
                     style={[styles.controlBtn, (editorLocked || idx === rows.length - 1) && styles.historyButtonDisabled]}
                   >
@@ -1906,7 +1362,7 @@ export default function CoachWorkoutBuilderScreen() {
                     accessibilityLabel="Remove exercise"
                     accessibilityState={{ disabled: editorLocked }}
                     disabled={editorLocked}
-                    onPress={() => removeRow(idx)}
+                    onPress={() => removeRow(row.clientId)}
                     style={[styles.controlBtn, editorLocked && styles.historyButtonDisabled]}
                   >
                     <Ionicons name="trash-outline" size={20} color={sc.textOnAccent} />
@@ -1930,7 +1386,7 @@ export default function CoachWorkoutBuilderScreen() {
                       accessibilityRole="button"
                       accessibilityState={{ disabled: editorLocked, selected: on }}
                       disabled={editorLocked}
-                      onPress={() => updateRow(idx, { unit: u })}
+                      onPress={() => updateRow(row.clientId, { unit: u })}
                       style={[styles.countSegment, i === 0 ? styles.countSegmentFirst : styles.countSegmentLast, on && { backgroundColor: sc.accent }]}
                     >
                       <Text style={[typography.bodyMd, styles.countSegmentText, { color: on ? sc.textOnAccent : sc.textPrimary }]}>
@@ -1955,7 +1411,7 @@ export default function CoachWorkoutBuilderScreen() {
                   value={row.sets}
                   step={1}
                   min={1}
-                  onChange={(v) => updateRow(idx, { sets: v })}
+                  onChange={(v) => updateRow(row.clientId, { sets: v })}
                   sc={sc}
                 />
                 <StepperField
@@ -1964,7 +1420,8 @@ export default function CoachWorkoutBuilderScreen() {
                   editable={!editorLocked}
                   value={row.reps_or_duration_seconds}
                   step={unitOf(row) === 'seconds' ? 5 : 1}
-                  onChange={(v) => updateRow(idx, { reps_or_duration_seconds: v })}
+                  min={1}
+                  onChange={(v) => updateRow(row.clientId, { reps_or_duration_seconds: v })}
                   sc={sc}
                   divider
                 />
@@ -1974,11 +1431,29 @@ export default function CoachWorkoutBuilderScreen() {
                   editable={!editorLocked}
                   value={row.rest_seconds ?? 0}
                   step={15}
-                  onChange={(v) => updateRow(idx, { rest_seconds: v })}
+                  onChange={(v) => updateRow(row.clientId, { rest_seconds: v })}
                   sc={sc}
                   divider
                 />
               </View>
+              <Text style={[typography.bodyMd, styles.noteLabel, { color: sc.textPrimary }]}>Note for your client</Text>
+              <RowNoteInput
+                testID={`row-${idx}-note`}
+                names={names}
+                id={row.exercise_external_id}
+                name={row.display_name === row.exercise_external_id ? undefined : row.display_name}
+                twiceAt={rows.some((r) => r !== row && r.exercise_external_id === row.exercise_external_id) ? idx + 1 : undefined}
+                value={row.notes ?? ''}
+                // The unit is named with the note, so no word in it can change how the server counts the row.
+                onChangeText={(notes) => updateRow(row.clientId, { notes, unit: unitOf(row) })}
+                editable={!editorLocked}
+                multiline
+                scrollEnabled={false}
+                maxLength={noteRoom(row)}
+                placeholder="1 mile, easy pace"
+                placeholderTextColor={sc.textMuted}
+                style={[styles.input, styles.noteInput, { minHeight: noteAtRest }]}
+              />
               </View>
             </View>
           ))
@@ -2047,7 +1522,7 @@ export default function CoachWorkoutBuilderScreen() {
         <PrimaryButton
           label={isEditing ? 'Save changes' : 'Create plan'}
           disabled={!canSave}
-          loading={createMut.isPending || updateMut.isPending || setExercisesMut.isPending}
+          loading={saving || createMut.isPending || updateMut.isPending || setExercisesMut.isPending}
           onPress={() => {
             if (inRetryTaps()) return;
             void onSave();
@@ -2079,7 +1554,9 @@ export default function CoachWorkoutBuilderScreen() {
 /**
  * LS-928 B5: one line of the K3 Style C row's stepper card. The number
  * stays typeable (the same field as before); minus and plus move it by `step`
- * and never below `min` or past 9999 (the field's four digits).
+ * and never below `min` or past 9999 (the field's four digits). A box that is
+ * emptied, or has a number under `min`, keeps what is typed until it is left,
+ * and is `min` then: the server refuses a whole save for one number under 1.
  */
 function StepperField(props: {
   label: string;
@@ -2094,6 +1571,9 @@ function StepperField(props: {
   inputRef?: (input: TextInput | null) => void;
 }) {
   const { label, spoken, value, onChange, sc, step, min = 0, editable = true, divider, inputRef } = props;
+  // Only for the number it was typed over: an undo or a newer plan shows its own.
+  const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
+  const draft = typed?.over === value ? typed.text : undefined;
   const clamp = (n: number) => Math.min(9999, Math.max(min, n));
   const canDown = editable && value > min;
   const canUp = editable && value < 9999;
@@ -2104,7 +1584,10 @@ function StepperField(props: {
       accessibilityLabel={`${dir < 0 ? 'Decrease' : 'Increase'} ${spoken}`}
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
-      onPress={() => onChange(clamp(value + dir * step))}
+      onPress={() => {
+        setTyped(null);
+        onChange(clamp(value + dir * step));
+      }}
       style={[stepperStyles.button, { borderColor: sc.textPrimary, backgroundColor: sc.bgSurface }, !enabled && { opacity: 0.4 }]}
     >
       <Ionicons name={dir < 0 ? 'remove-outline' : 'add-outline'} size={22} color={sc.textPrimary} />
@@ -2118,11 +1601,18 @@ function StepperField(props: {
         <TextInput
           ref={inputRef}
           accessibilityLabel={label}
-          value={String(value)}
+          value={draft ?? String(value)}
           editable={editable}
           onChangeText={(t) => {
             const parsed = parseInt(t.replace(/[^0-9]/g, ''), 10);
-            onChange(Number.isFinite(parsed) ? parsed : 0);
+            const next = Number.isFinite(parsed) ? parsed : 0;
+            setTyped(next < min ? { text: t, over: value } : null);
+            if (next >= min) onChange(next);
+          }}
+          onBlur={() => {
+            if (draft === undefined) return;
+            setTyped(null);
+            onChange(min);
           }}
           keyboardType="number-pad"
           style={[typography.h4, stepperStyles.value, { color: sc.textPrimary }]}
@@ -2224,6 +1714,9 @@ function makeStyles(sc: SemanticTokens) {
     rowBody: { padding: spacing.lg },
     stepperCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
     rowInputs: { flexDirection: 'row', gap: spacing.sm },
+    // K3 Style C row: the note's label in the row's label type, as "Count by" above it.
+    noteLabel: { marginTop: spacing.md, marginBottom: spacing.sm },
+    noteInput: { textAlignVertical: 'top' },
     // K3 C row (BEAUTY-928, as drawn): "Count by" at the start in the row's
     // label type, and one joined Reps | Seconds control at the end: a forest
     // outline with radius 12 (radius.input, segmented controls), the chosen
