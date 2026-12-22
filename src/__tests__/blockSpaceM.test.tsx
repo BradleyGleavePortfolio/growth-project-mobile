@@ -86,6 +86,7 @@ jest.mock('../services/api', () => ({ __esModule: true, default: mockApi }));
 const Screen = require('../screens/community/CommunitySpaceChatScreen').default;
 const Safety = require('../screens/community/CommunitySafetyScreen').default;
 const Row = require('../components/community/space-chat/SpaceChatRow').default;
+const { canBlockInSpace } = require('../components/community/space-chat/spaceBlock');
 const { resetReportedVoiceNotes } = require('../components/community/VoiceReportedFold');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
@@ -254,6 +255,11 @@ describe('BS2: never on the member\'s own coach, nor on a coach while their own 
     await r.rerender(<QueryClientProvider client={client}><Screen /></QueryClientProvider>);
     expect(await blockWords(r, 'kim-text', door)).toBeNull();
   });
+});
+
+it('BS2: the rule alone: never on the viewer\'s own message, nor on one with no author', () => {
+  expect(canBlockInSpace(mockUser, msg('a', '2026-10-22T08:00:00.000Z', ME))).toBe(false);
+  expect(canBlockInSpace(mockUser, msg('b', '2026-10-22T08:00:00.000Z', { id: '', name: '' }))).toBe(false);
 });
 
 describe('BS2: a row drawn without the rule', () => {
