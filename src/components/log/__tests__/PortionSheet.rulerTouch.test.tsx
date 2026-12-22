@@ -48,6 +48,7 @@ describe('a swipe up or down that starts on the ruler is a scroll of the sheet',
   it.each<[string, [number, number][]]>([
     ['straight up', [[234, 420], [234, 415], [235, 370], [235, 300]]],
     ['straight down', [[234, 420], [234, 426], [233, 500]]],
+    ['only a little way up', [[234, 420], [235, 415]]],
     ['up, drifting sideways on the way', [[234, 420], [236, 414], [246, 380], [270, 300]]],
     ['so fast that the first move is already both ways', [[234, 420], [252, 360], [266, 300]]],
   ])('%s: the amount stays, and the sheet may take the touch', async (_, path) => {
@@ -82,6 +83,13 @@ describe('what was meant for the ruler still is', () => {
     expect(ruler().props.onResponderTerminationRequest()).toBe(false);
     await finger([174, 420], [168, 417], [150, 360]);
     expect(amount()).toBe('180');
+  });
+
+  it('a quick sideways drag is one from its first move, though that move is a little up as well', async () => {
+    await open();
+    await finger([174, 420], [150, 412]);
+    expect(amount()).toBe('170');
+    expect(ruler().props.onResponderTerminationRequest()).toBe(false);
   });
 
   it('a tap with a small tremble goes to its mark', async () => {
