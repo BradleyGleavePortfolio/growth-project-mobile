@@ -88,6 +88,8 @@ export interface SpaceChatRowProps {
   onDiscard?: () => void;
   viewerUserId?: string | null;
   viewerCoachId?: string | null;
+  /** BLOCK-SPACE-M: whether the row's three-dots menu offers Block (canBlockInSpace). Unset, no Block on a coach's row. */
+  blockable?: boolean;
   offline: boolean;
   onDelete?: () => Promise<void>;
   /** FR-871R6 (m#887 Opus B1): Remove for everyone, for the space's coach on someone else's row (owner #174-4). */
@@ -267,7 +269,8 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
             authorUserId={p.authorId}
             authorName={p.name}
             viewerUserId={p.viewerUserId}
-            viewerCoachId={p.isCoach && !isOwn ? p.authorId : p.viewerCoachId}
+            viewerCoachId={p.viewerCoachId}
+            blockable={p.blockable ?? !p.isCoach}
             contentNoun={p.voice ? 'voice note' : 'message'}
             context={context}
             reported={reported}

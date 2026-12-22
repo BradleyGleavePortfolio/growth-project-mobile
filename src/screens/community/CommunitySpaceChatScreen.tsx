@@ -67,6 +67,7 @@ import SpaceChatMic from '../../components/community/space-chat/SpaceChatMic';
 import SpaceInfoSheet from '../../components/community/space-chat/SpaceInfoSheet';
 import SpaceMessageSheet from '../../components/community/space-chat/SpaceMessageSheet';
 import SafetyMenu, { type SafetyMenuHandle } from '../../components/community/SafetyMenu';
+import { canBlockInSpace } from '../../components/community/space-chat/spaceBlock';
 import { markVoiceNoteReported, useReportedVoiceNotes } from '../../components/community/VoiceReportedFold';
 import { formatDuration } from '../../components/community/voiceFormat';
 import { firstLine, photoLine, quoteOf, quoteOfTarget, voiceLine } from '../../components/community/space-chat/SpaceReplyQuote';
@@ -392,7 +393,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         id={m.id} name={m.sender?.name ?? ''} avatarUrl={m.sender?.avatar_url} isCoach={!!m.sender?.is_coach}
         createdAt={m.created_at} body={m.body} voice={m.voice_note} authorId={m.sender_user_id}
         image={m.kind === 'image' ? m.image ?? null : undefined}
-        viewerUserId={client?.id} viewerCoachId={client?.coach_id} offline={!isOnline}
+        viewerUserId={client?.id} viewerCoachId={client?.coach_id} blockable={canBlockInSpace(client, m)} offline={!isOnline}
         onDelete={() => chat.remove(m.id, m.voice_note?.id)} onBlocked={chat.dropAuthor}
         onRemove={isCoachViewer ? () => chat.removeForEveryone(m.id, m.voice_note?.id) : undefined}
         removed={spaceRemovedLine(m, client?.id)} onSafety={safetyRoute ? () => navigation.navigate('CommunitySafety') : undefined}
@@ -428,7 +429,6 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const reportedIds = useReportedVoiceNotes();
   const reportIdOf = (m: SpaceMessage) => (m.voice_note ? m.voice_note.id : m.id);
   const heldTheirs = heldNow && heldNow.sender_user_id !== client?.id ? heldNow : undefined;
-  const heldCoach = !!heldTheirs && (!!heldTheirs.sender?.is_coach || heldTheirs.sender_user_id === client?.coach_id);
   const [safety, setSafety] = useState<{ id: string; to: 'reasons' | 'block'; n: number } | null>(null);
   const safetyMenu = useRef<SafetyMenuHandle>(null);
   const safetyOf = (m: SpaceMessage, to: 'reasons' | 'block') => () => setSafety((was) => ({ id: m.id, to, n: (was?.n ?? 0) + 1 }));
@@ -646,15 +646,14 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
         <SpaceMessageSheet onClose={() => setHeld(null)} onCopy={copyOf(heldNow)}
           onReply={heldReply ? () => setReply(heldReply) : undefined}
           onReport={heldTheirs && !reportedIds.has(reportIdOf(heldTheirs)) ? safetyOf(heldTheirs, 'reasons') : undefined}
-          onBlock={heldTheirs && heldTheirs.sender_user_id && !heldCoach ? safetyOf(heldTheirs, 'block') : undefined}
+          onBlock={heldTheirs && canBlockInSpace(client, heldTheirs) ? safetyOf(heldTheirs, 'block') : undefined}
           blockName={heldTheirs ? heldTheirs.sender?.name?.trim() || 'this member' : undefined} {...threadRows(heldNow)} />
       ) : null}
       {safety && safetyNow ? (
         <SafetyMenu
           key={`${safetyNow.id}-${safety.n}`} ref={safetyMenu} trigger={false}
           targetType="message" targetId={safetyNow.id} authorUserId={safetyNow.sender_user_id} authorName={safetyNow.sender?.name ?? ''}
-          viewerUserId={client?.id}
-          viewerCoachId={safetyNow.sender?.is_coach && safetyNow.sender_user_id !== client?.id ? safetyNow.sender_user_id : client?.coach_id}
+          viewerUserId={client?.id} viewerCoachId={client?.coach_id} blockable={canBlockInSpace(client, safetyNow)}
           contentNoun={safetyNow.voice_note ? 'voice note' : 'message'}
           context={{ name: safetyNow.sender?.name ?? '', detail: safetyNow.voice_note ? `voice note · ${formatDuration(safetyNow.voice_note.duration_ms)}`
             : safetyNow.kind === 'image' ? photoLine(safetyNow.body) : (safetyNow.body ?? '') }}
