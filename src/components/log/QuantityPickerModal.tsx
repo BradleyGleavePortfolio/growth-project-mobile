@@ -309,6 +309,8 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     marginLeft: 6,
   },
   summary: {
+    // Named here, not only by QuietText: the edit sheet draws this style on a plain Text (FOODEDIT-C-M).
+    fontFamily: typography.body.fontFamily,
     fontSize: 14,
     lineHeight: 20.02,
     color: sc.textMuted,
