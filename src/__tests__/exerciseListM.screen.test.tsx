@@ -4,7 +4,7 @@
  * plan page. Only the edges are stand-ins: the phone's database file, the server and the workout store.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { routineToSessionExercises } from '../utils/workout/workoutLogging';
@@ -124,6 +124,14 @@ describe('Add exercise in the live workout', () => {
     await fireEvent.changeText(search, 'z');
     expect(view.getByText('Zercher Squat')).toBeTruthy();
     expect(view.queryByText('Bodyweight Squat')).toBeNull();
+  });
+
+  it('the chip row keeps its height above the long list', async () => {
+    const { view } = await picker();
+    let row = view.getByText('Stretching').parent;
+    while (row && !row.props.horizontal) row = row.parent;
+    // A scroll view shrinks by default, by its share of the content: next to 382 rows this one was 0 or 1 point high.
+    expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 0 });
   });
 
   it('"press up" finds Push Up; it reads BW, an added weight shows, and it saves with its name and muscle', async () => {

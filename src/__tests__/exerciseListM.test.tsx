@@ -169,6 +169,14 @@ describe('typing in a picker', () => {
     expect((await pick(typed)).slice(0, 3)).toEqual(first);
   });
 
+  it.each([
+    ['walk', ['Walk', 'Walking Lunge']], // the exact name, though Walking Lunge is higher in the list
+    ['waist', ['Plank', 'Side Plank', 'Dead Bug']], ['upper arms', ['Bench Dip', 'Ring Dip', 'Assisted Dip']],
+    ['leverage machine', ['Assisted Pull Up', 'Assisted Dip', 'Leg Press']], ['lower back', ['Superman', 'Deadlift', 'Rack Pull']],
+  ])('"%s", an exact name or a word the list has another word for, answers %j first', async (typed, first) => {
+    expect((await pick(typed)).slice(0, first.length)).toEqual(first);
+  });
+
   it('nothing typed, spaces or signs: the whole list in its own order; another alphabet: an honest empty answer', async () => {
     const all = (await rows()).map((r) => r.name);
     for (const typed of ['', '   ', '--']) expect(await pick(typed)).toEqual(all);
@@ -181,7 +189,7 @@ describe('typing in a picker', () => {
     expect(await pick('foam', 'chest')).toEqual([]);
     expect(await pick('stretching')).toHaveLength(39);
     // "stretching" holds the letters "chin": a stretch is no answer to it.
-    expect((await pick('chin', 'stretching'))).toEqual([]);
+    expect(await pick('chin', 'stretching')).toEqual([]);
   });
 
   it('a row with no other names, target or body part is still found by name, muscle and tool', () => {
