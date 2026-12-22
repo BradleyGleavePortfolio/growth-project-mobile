@@ -14,11 +14,13 @@ const mockGetById = jest.fn();
 jest.mock('../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { getById: (...a: unknown[]) => mockGetById(...a) } }));
 // The phone's database file at its edge: the tables it holds, and the rows of the old exercise table.
 let mockTables: Map<string, Array<Record<string, unknown>>>;
+let mockDropFails = false;
 jest.mock('expo-sqlite', () => ({
   openDatabaseAsync: async () => ({
     execAsync: async (sql: string) => {
       for (const [, made, dropped] of sql.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)|DROP TABLE IF EXISTS (\w+)/g)) {
         if (made && !mockTables.has(made)) mockTables.set(made, []);
+        if (dropped && mockDropFails) throw new Error('database is locked');
         if (dropped) mockTables.delete(dropped);
       }
     },
@@ -36,7 +38,9 @@ import { bodyWeightMap, byIdQuery } from '../hooks/exerciseByIdQuery';
 import { useBodyWeightExercises } from '../hooks/useBodyWeightExercises';
 import { useExerciseNames } from '../hooks/useExerciseNames';
 import { MUSCLES } from '../screens/client/active-workout/ExerciseImage';
+import { blockBests } from '../screens/client/active-workout/blockBest';
 import { previousSets, workoutSummary, type LoggedWorkout } from '../screens/client/active-workout/sessionQuality';
+import { whatMoved } from '../screens/client/active-workout/summaryC5';
 import { isBodyWeightEquipment } from '../utils/workout/bodyWeight';
 import { prettifyExerciseName } from '../utils/workout/buildActiveWorkout';
 
@@ -55,6 +59,7 @@ let qc: QueryClient;
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 beforeEach(() => {
   mockTables = new Map([['exercises', []]]);
+  mockDropFails = false;
   mockGetById.mockReset();
   mockGetById.mockImplementation(offline);
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
@@ -118,6 +123,16 @@ describe('opening the app', () => {
     expect(mockTables.has('exercises')).toBe(false);
     expect([...mockTables.keys()]).toEqual(expect.arrayContaining(['workout_routines', 'workout_sessions', 'exercise_logs']));
     expect(await rows()).toHaveLength(392);
+  });
+
+  it('a drop that fails does not stop the start: the tables a workout needs are there, the list answers, and the next start drops it', async () => {
+    mockDropFails = true;
+    await expect(initDatabase()).resolves.toBeUndefined();
+    expect([...mockTables.keys()]).toEqual(expect.arrayContaining(['exercises', 'workout_routines', 'workout_sessions', 'exercise_logs']));
+    expect(await rows()).toHaveLength(392);
+    mockDropFails = false;
+    await initDatabase();
+    expect(mockTables.has('exercises')).toBe(false);
   });
 });
 
@@ -183,6 +198,17 @@ describe('typing in a picker', () => {
     for (const typed of ['', '   ', '--']) expect(await pick(typed)).toEqual(all);
     expect(await pick('\u043f\u043b\u0430\u043d\u043a\u0430')).toEqual([]);
     expect((await pick('  PUSH  UPS '))[0]).toBe('Push Up');
+  });
+
+  it('an accent, written as one letter or as two, changes nothing', async () => {
+    const plain = await pick('push up');
+    expect(await pick('p\u00fbsh \u00fap')).toEqual(plain);
+    expect(await pick('pu\u0302sh u\u0301p')).toEqual(plain);
+  });
+
+  it('only the first 100 letters are read', async () => {
+    expect((await pick(`push up${' '.repeat(93)}zzz`))[0]).toBe('Push Up');
+    expect(await pick(`push up${' '.repeat(92)}zzz`)).toEqual([]);
   });
 
   it('a chip and typed words apply together, and the chip\'s own word finds its rows', async () => {
@@ -279,9 +305,56 @@ describe('old names', () => {
     expect(helper().exerciseByName(list, '')).toBeUndefined();
   });
 
+  const lift = (name: string, ...weights: number[]) => ({ exerciseId: name, exerciseName: name, sets: weights.map((weight) => ({ weight, reps: 8, completed: true })) });
+
+  it('the previous sets are the ones of the exact name, however old, and else the newest under another name of the row', () => {
+    const history = [saved('Tricep Pushdown', 60), saved('Rope Pushdown', 35), saved('Rope Pushdown', 30)];
+    expect(previousSets(history, 'rope pushdown ')[0].weight).toBe(35);
+    expect(previousSets(history, 'Tricep Pushdown')[0].weight).toBe(60);
+    expect(previousSets(history, 'Triceps Pushdown')[0].weight).toBe(60);
+    expect(previousSets(history.slice(0, 1), 'Rope Pushdown')[0].weight).toBe(60);
+    // A row of the exact name counted in seconds is no answer to reps: the other name's is.
+    const timed = saved('Rope Pushdown', 20);
+    timed.exercises[0].asked_unit = 'seconds';
+    expect(previousSets([timed, ...history.slice(0, 1)], 'Rope Pushdown')[0].weight).toBe(60);
+  });
+
+  it.each([
+    // Two old names of one row, the reviewers' pair: each is held to its own best.
+    ['Rope Pushdown', 40, [['Tricep Pushdown', 60], ['Rope Pushdown', 35]], true],
+    ['Tricep Pushdown', 40, [['Tricep Pushdown', 60], ['Rope Pushdown', 35]], false],
+    // The list's own name counts for every name, and every name for it: 215 is no best after 225.
+    ['Back Squat', 215, [['Back Squat', 205], ['Barbell Squat', 225]], false],
+    ['Barbell Squat', 215, [['Barbell Squat', 205], ['Back Squat', 225]], false],
+    ['Triceps Pushdown', 40, [['Triceps Pushdown', 30], ['Rope Pushdown', 35], ['Tricep Pushdown', 60]], false],
+    // Only the other old name was ever saved.
+    ['Rope Pushdown', 40, [['Tricep Pushdown', 60]], false],
+    ['Rope Pushdown', 65, [['Tricep Pushdown', 60]], true],
+  ] as Array<[string, number, Array<[string, number]>, boolean]>)('%s at %d lb after %j: a best is %p', (name, weight, before, best) => {
+    const { records } = workoutSummary([lift(name, weight)], before.map(([n, w]) => saved(n, w)));
+    expect(records).toEqual(best ? [{ name, weight }] : []);
+  });
+
+  it('two names of one row in one workout draw one star and one What moved line, on the block and under the name that lifted it', () => {
+    const drawn = (exercises: Array<ReturnType<typeof lift>>, history: LoggedWorkout[]) => {
+      const { records } = workoutSummary(exercises, history);
+      return {
+        stars: blockBests(exercises, records, {}).map((b) => b?.weight ?? null),
+        moved: whatMoved(exercises, history, records, {}).map((l) => [l.kind, l.exercise, l.weight]),
+      };
+    };
+    const squat = [saved('Barbell Squat', 200)];
+    expect(drawn([lift('Barbell Squat', 205), lift('Back Squat', 215)], squat)).toEqual({ stars: [null, 215], moved: [['best', 'Back Squat', 215]] });
+    expect(drawn([lift('Back Squat', 215), lift('Barbell Squat', 215)], squat)).toEqual({ stars: [215, null], moved: [['best', 'Back Squat', 215]] });
+    // Tricep Pushdown warmed up at 40, under its own best of 60: the best of 40 is Rope Pushdown's.
+    const two = [saved('Tricep Pushdown', 60), saved('Rope Pushdown', 35)];
+    expect(drawn([lift('Tricep Pushdown', 40, 60), lift('Rope Pushdown', 40)], two)).toEqual({ stars: [null, 40], moved: [['best', 'Rope Pushdown', 40]] });
+  });
+
   it.each([
     ['seed:push-001', 'Barbell Bench Press'], ['seed:mob-002', "World's Greatest Stretch"], ['seed:push-999', 'Exercise'],
-    ['0025', 'Exercise'], ['seed:dumbbell_row', 'Dumbbell Row'], ['incline-dumbbell-press', 'Incline Dumbbell Press'], ['', ''],
+    ['0025', 'Exercise'], ['9090', 'Exercise'], ['barbell-back-squat', 'Back Squat'], ['push-up', 'Push Up'], ['no-such-lift', 'No Such Lift'],
+    ['ex_k3j9x2', 'Ex K3j9x2'], ['seed:dumbbell_row', 'Dumbbell Row'], ['incline-dumbbell-press', 'Incline Dumbbell Press'], ['', ''],
   ])('the id %p reads %p with no answer from the server', (id, name) => {
     expect(prettifyExerciseName(id)).toBe(name);
   });
@@ -294,6 +367,19 @@ describe('body weight', () => {
     ['sandbag', false], ['barbell', false], ['band', false], ['machine', false], ['medicine ball', false],
   ])('equipment %p -> %p', (equipment, expected) => {
     expect(isBodyWeightEquipment(equipment)).toBe(expected);
+  });
+
+  it.each([['Weighted Pull Up', 'pull up bar'], ['WEIGHTED dip', 'dip bars'], [' weighted chin up', 'body weight']])(
+    '%s has a weight to enter, whatever its equipment (%s)', (name, equipment) => {
+      expect(bodyWeightMap(['seed:x'], [{ data: { name, equipment } as never }])).toEqual({ 'seed:x': false });
+      expect(bodyWeightMap(['seed:x'], [{ data: { name: `Un${name.trim()}`, equipment } as never }])).toEqual({ 'seed:x': true });
+    });
+
+  it('a weighted pull up carries pounds, so What moved compares it', async () => {
+    const { result } = await renderHook(() => useBodyWeightExercises(['ex_old'], { ex_old: 'Weighted Pull-Ups' }), { wrapper });
+    await waitFor(() => expect(result.current.ex_old).toBe(false));
+    const today = [{ ...session('Weighted Pull-Ups', 50), exerciseId: 'ex_old' }];
+    expect(whatMoved(today, [saved('Weighted Pull Up', 45)], [], result.current).map((l) => l.text)).toEqual(['Weighted Pull-Ups: 5 lb more on every set']);
   });
 
   const ROWS: Array<[string, string, boolean]> = [
@@ -312,6 +398,14 @@ describe('body weight', () => {
     const { result } = await renderHook(() => useBodyWeightExercises(['ex_old'], { ex_old: name }), { wrapper });
     await waitFor(() => expect(mockGetById).toHaveBeenCalled());
     await waitFor(() => expect(result.current.ex_old).toBe(expected));
+  });
+
+  it('an id of digits, one the phone made and words the list does not know have no name and no body weight here', async () => {
+    // "9090" is another name of 90/90 Hip Switch: as an id it is an outside one, on the server too.
+    const ids = ['0025', '9090', 'ex_k3j9x2', 'routine:r1/push-up', 'manual:push-up', 'plan-exercise:push-up', 'no-such-lift'];
+    const { result } = await renderHook(() => useExerciseNames(ids), { wrapper });
+    expect(result.current.names).toEqual({});
+    expect(result.current.bodyWeight).toEqual({});
   });
 
   it('names and body weight of a plan come from the list until the server answers; its answer is first', async () => {
