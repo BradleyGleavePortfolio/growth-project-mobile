@@ -73,7 +73,7 @@ All list screens support:
 | Component | File | Purpose |
 |---|---|---|
 | `KpiTile` | `src/components/command-center/KpiTile.tsx` | Single numeric KPI tile with label, value, optional subtext. The value is always ink; there is no colour prop. |
-| `LoadFailedNotice` | `src/components/coach/LoadFailedNotice.tsx` | Calm failed-read block: one sentence and a forest "Try again" text button (44 pt). Also used by `TeamManagementScreen`. |
+| `LoadFailedNotice` | `src/components/coach/LoadFailedNotice.tsx` | Calm failed-read block: one sentence and a forest "Try again" text button (44 pt). Also used by `TeamManagementScreen` and `CoachWorkoutBuilderScreen`. |
 | `AlertRow` | `src/components/command-center/AlertRow.tsx` | Client alert row with left-border bucket accent and dismiss button |
 | `MessagePreviewRow` | `src/components/command-center/MessagePreviewRow.tsx` | Inbox thread row with avatar initial, unread badge, timestamp |
 | `MockDataBanner` | `src/components/command-center/MockDataBanner.tsx` | Preview mode banner shown when `__USING_MOCK_DATA = true` |
