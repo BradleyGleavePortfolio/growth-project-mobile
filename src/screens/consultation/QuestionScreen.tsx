@@ -56,6 +56,7 @@ import {
   UnitTabs,
   Wheel,
   s,
+  useFittedTitle,
 } from './components';
 import { Headline } from '../../ui';
 
@@ -148,6 +149,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
   const validation = validateScreen(screen, answers, now);
   const options = optionsFor(screen, now);
   const tiles = tilesOn(screen.id);
+  const greeting = useFittedTitle(f(screen.question) ?? '', 40);
 
   const header = (
     <QuestionHeader
@@ -183,7 +185,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
   ) : null;
 
   const continueBtn = (enabled: boolean, onPress: () => void = () => onNext()) => (
-    <PrimaryButton label={screen.cta ?? 'Continue'} onPress={onPress} disabled={!enabled} testID="consult-continue" />
+    <PrimaryButton wrap label={screen.cta ?? 'Continue'} onPress={onPress} disabled={!enabled} testID="consult-continue" />
   );
 
   const detail = screen.detail && detailShown(screen, answers) ? (
@@ -351,7 +353,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
           <View style={{ paddingTop: tiles ? 0 : 48 }}>
             <FadeIn><Text style={[s.eyebrow, tiles && s.eyebrowB]}>{screen.eyebrow}</Text></FadeIn>
             <FadeIn delayIndex={1}>
-              <Headline level="display" style={[{ marginTop: 16 }, tiles && s.greeting]}>{f(screen.question)}</Headline>
+              <Headline level="display" style={[{ marginTop: 16 }, tiles && [s.questionB, greeting]]}>{f(screen.question)}</Headline>
             </FadeIn>
             {screen.roman ? (
               <FadeIn delayIndex={2} style={{ marginTop: tiles ? 20 : 12 }}>
@@ -424,7 +426,7 @@ function DobBody(props: BodyProps) {
         // action, so the stop screen shows five actions (training 6.2).
         onBack={null}
         onFinishLater={null}
-        footer={<PrimaryButton label="Change my date of birth" onPress={() => setStopped(false)} testID="consult-under-age-change" />}
+        footer={<PrimaryButton wrap label="Change my date of birth" onPress={() => setStopped(false)} testID="consult-under-age-change" />}
         look={frameLook()}
         testID="consult-screen-UNDER_AGE"
       >

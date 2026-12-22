@@ -28,7 +28,7 @@ import {
   trainingDayPattern,
   weeksEyebrow,
 } from '../../lib/consultation/copy';
-import { FadeIn, ForestCard, Frame, PREP_BAR, PrimaryButton, RomanCard, RomanLine, TextLink, useConsultationStyles } from './components';
+import { FadeIn, ForestCard, Frame, PREP_BAR, PrimaryButton, RomanCard, RomanLine, TextLink, useConsultationStyles, useFittedTitle } from './components';
 import { SUPPORT_EMAIL } from '../../constants/support';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { nameOrNull } from '../../utils/userName';
@@ -141,6 +141,7 @@ export function SummaryScreen({
   const forName = ctx.firstName?.trim() ? `Prepared for ${ctx.firstName.trim()} · ` : '';
   const prepare = (
     <PrimaryButton
+      wrap
       label={offline && !preparing ? REVEAL_COPY.offlineCta : 'Prepare my plan'}
       onPress={onPrepare}
       disabled={preparing || offline}
@@ -281,17 +282,18 @@ export type AccountExits = { onSignOut?: () => void; onOpenDataExport?: () => vo
 /** Download my data and Delete my account (when the host opens them) above support and sign out. */
 export function EscapeRow({ onSignOut, onOpenDataExport, onOpenDeleteAccount }: AccountExits) {
   const { s, palette } = useConsultationStyles();
-  const tone = 'accent' as const; // the forest underline of every link in this look
+  // One tile of forest lines, the whole width each, like the rows of your answers.
+  const row = (line: boolean) => ({ tone: 'accent', underline: false, style: [s.wayOut, line && s.wayOutLine] }) as const;
   // Sol B-324-1: if no email app opens, the address (selectable), Copy and
   // Try again show in place, not in a dismissible alert.
   const supportEmail = useSupportEmail(CONSULT_SUPPORT_SUBJECT);
   return (
-    <View style={{ marginTop: 24 }} testID="consult-escape">
-      {onOpenDataExport ? <TextLink label="Download my data" tone={tone} onPress={onOpenDataExport} testID="consult-data-export" /> : null}
-      {onOpenDeleteAccount ? <TextLink label="Delete my account" tone={tone} onPress={onOpenDeleteAccount} testID="consult-delete-account" /> : null}
+    <View style={[s.answerTile, s.waysOut]} testID="consult-escape">
+      {onOpenDataExport ? <TextLink {...row(true)} label="Download my data" onPress={onOpenDataExport} testID="consult-data-export" /> : null}
+      {onOpenDeleteAccount ? <TextLink {...row(true)} label="Delete my account" onPress={onOpenDeleteAccount} testID="consult-delete-account" /> : null}
       <TextLink
+        {...row(!!onSignOut)}
         label={ESCAPE_COPY.support}
-        tone={tone}
         role="link"
         testID="consult-support"
         onPress={() => {
@@ -301,8 +303,8 @@ export function EscapeRow({ onSignOut, onOpenDataExport, onOpenDeleteAccount }: 
       <SupportEmailFallback handle={supportEmail} textStyle={s.body} linkColor={palette.accentText} testID="consult-support-fallback" />
       {onSignOut ? (
         <TextLink
+          {...row(false)}
           label={ESCAPE_COPY.signOut}
-          tone={tone}
           testID="consult-sign-out"
           onPress={() =>
             Alert.alert(ESCAPE_COPY.signOutTitle, ESCAPE_COPY.signOutBody, [
@@ -334,14 +336,15 @@ export function CompleteProblemScreen({
   const c = PROBLEM_COPY[problem];
   const ref = problem === 'unknown' || problem === 'invalid_answers' ? referenceLine(reference) : null;
   return (
-    <Frame look="tiles" onBack={onBack} testID={`consult-problem-${problem}`} footer={<PrimaryButton label={c.cta} onPress={onAction} testID="consult-problem-action" />}>
+    <Frame look="tiles" onBack={onBack} testID={`consult-problem-${problem}`} footer={<PrimaryButton wrap label={c.cta} onPress={onAction} testID="consult-problem-action" />}>
       {/* Prototype 44 CalmError: Roman's face, a serif sentence, no red, no error haptic. */}
       <ForestCard style={{ marginTop: 8 }}>
         <View testID="consult-problem-roman">
           <RomanAvatar crop="neutral" size={40} />
         </View>
         <Headline style={[s.forestTitle, { marginTop: 14 }]}>{c.head}</Headline>
-        <Text style={[s.onForestMuted, { marginTop: 12 }]}>{c.body}</Text>
+        {/* The cap keeps the support address on two lines at 320 pt: its last letter never stands alone. */}
+        <Text style={[s.onForestMuted, { marginTop: 12 }]} maxFontSizeMultiplier={1.8}>{c.body}</Text>
       </ForestCard>
       {ref ? (
         <Text style={[s.small, s.grey, { marginTop: 16 }]} selectable testID="consult-problem-reference">
@@ -358,7 +361,7 @@ export function CompleteProblemScreen({
 export function PausedScreen({ ctx, onResume, ...exits }: { ctx: CopyContext; onResume: () => void } & AccountExits) {
   const { s } = useConsultationStyles();
   return (
-    <Frame look="tiles" testID="consult-paused" footer={<PrimaryButton label="Continue my consultation" onPress={onResume} testID="consult-resume" />}>
+    <Frame look="tiles" testID="consult-paused" footer={<PrimaryButton wrap label="Continue my consultation" onPress={onResume} testID="consult-resume" />}>
       <ForestCard>
         <Headline style={s.forestTitle}>Your place is kept.</Headline>
         <RomanLine onForest text={fillCopy(REVEAL_COPY.paused, ctx)} />
@@ -400,7 +403,7 @@ export function MacroRevealScreen({
     ? [['Protein', m.protein_g]]
     : [['Protein', m.protein_g], ['Carbs', m.carbs_g], ['Fat', m.fat_g]]) as ReadonlyArray<readonly [string, number]>;
   return (
-    <Frame look="forest" testID="consult-screen-MACRO" footer={<PrimaryButton label="Next: your plan" tone="cream" onPress={onNext} testID="consult-macro-next" />}>
+    <Frame look="forest" testID="consult-screen-MACRO" footer={<PrimaryButton wrap label="Next: your plan" tone="cream" onPress={onNext} testID="consult-macro-next" />}>
       <FadeIn><Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>Your daily targets</Text></FadeIn>
       <FadeIn delayIndex={1} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 12 }}>
         <Text style={[s.display, s.dayTotal]} accessibilityLabel={`${fmt(m.calories)} calories a day`} testID="macro-calories">
@@ -467,11 +470,12 @@ export function PlanRevealScreen({
   const firstDay = firstSessionWeekday(answers.C1);
   const length = sessionLengthLine(answers.T4);
   const why = p.why.filter(Boolean).join(' ');
+  const nameSize = useFittedTitle(p.name, 44);
   return (
-    <Frame look="forest" onBack={onBack} testID="consult-screen-PLAN" footer={<PrimaryButton label="Show me around" tone="cream" onPress={onFinish} testID="consult-finish" />}>
+    <Frame look="forest" onBack={onBack} testID="consult-screen-PLAN" footer={<PrimaryButton wrap label="Show me around" tone="cream" onPress={onFinish} testID="consult-finish" />}>
       <FadeIn><Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>{weeksEyebrow(p.weeks)}</Text></FadeIn>
       <FadeIn delayIndex={1}>
-        <Headline level="display" style={[s.onTile, { marginTop: 10 }]} testID="plan-name">{p.name}</Headline>
+        <Headline level="display" style={[s.onTile, { marginTop: 10 }, nameSize]} testID="plan-name">{p.name}</Headline>
         {screened ? (
           <Text style={[s.small, s.onTileMuted, { marginTop: 8 }]} testID="plan-physician-line">
             {fillCopy(REVEAL_COPY.physicianStart, c2)}
@@ -516,9 +520,7 @@ export function PlanRevealScreen({
         </View>
       </FadeIn>
       <Disclosure label="Why this plan" testID="plan-why">
-        {p.why.map((w) => (
-          <Text key={w} style={s.listItem}>{w}</Text>
-        ))}
+        <View>{p.why.map((w) => <Text key={w} style={s.listItem}>{w}</Text>)}</View>
         <Text style={s.small}>{fillCopy(REVEAL_COPY.planAdjust, c2)}</Text>
       </Disclosure>
     </Frame>

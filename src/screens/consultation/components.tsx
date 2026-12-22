@@ -159,6 +159,18 @@ export function RomanLine({ text, size = 28, onForest }: { text: string; size?: 
   );
 }
 
+/**
+ * The size for a serif title that holds a name (a program's, a person's): its longest word fits the page at this
+ * width and text size, so no letter ever stands alone on a line. A Cormorant letter is under half its size wide.
+ */
+export function useFittedTitle(text: string, size: number): { fontSize: number; lineHeight: number } {
+  const { width, fontScale } = useWindowDimensions();
+  const longest = Math.max(1, ...text.split(/[\s-]+/).map((word) => word.length));
+  const room = Math.floor((width - 2 * layout.gutter) / (longest * 0.5 * Math.min(1.4, fontScale)));
+  const fontSize = Math.max(24, Math.min(size, room));
+  return { fontSize, lineHeight: Math.ceil(fontSize * SERIF_MIN_LINE_RATIO) };
+}
+
 /** A forest card with 24 pt corners (B_under16, B_food1). */
 export function ForestCard({ style, ...view }: ViewProps) {
   const { s } = useConsultationStyles();
@@ -480,7 +492,7 @@ export function Chip({
       testID={testID}
       style={({ pressed }) => [s.chip, big && s.chipBig, selected && s.chipSel, tiles && s.tileChip, tiles && big && s.tileBig, on && s.tileOn, on && !big && s.chipOn, pressed && s.pressed]}
     >
-      <Text style={[big ? s.chipBigText : s.chipText, selected && s.chipTextSel, on && s.onTile, capped && !selected && s.chipCapped]}>
+      <Text style={[big ? s.chipBigText : s.chipText, tiles && s.chipLabel, selected && s.chipTextSel, on && s.onTile, capped && !selected && s.chipCapped]}>
         {option.label}
       </Text>
       {selected ? <Ionicons name="checkmark" size={14} color={on ? palette.onAccent : palette.accentText} style={s.chipCheck} /> : null}
@@ -783,7 +795,6 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   // B_goal's title is 28 pt and set tight, B_training's 24; the greeting (B_consult) 40.
   questionB: { marginTop: spacing.lg, letterSpacing: 0 },
   questionBig: { fontSize: 28, lineHeight: 35 },
-  greeting: { fontSize: 40, lineHeight: 50, letterSpacing: 0 },
   forestTitle: { color: palette.onAccent, letterSpacing: 0 },
   why: { ...typography.bodySmall, color: palette.muted, marginTop: spacing.sm },
   answers: { marginTop: spacing.xl, gap: spacing.sm },
@@ -923,7 +934,9 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   onTileMuted: { color: palette.onAccentMuted },
   tileRing: { width: 24, height: 24, borderRadius: radius.chip, borderWidth: 1.5, borderColor: palette.stone },
   tileCheck: { width: 24, height: 24, borderRadius: radius.chip, backgroundColor: palette.onAccent, alignItems: 'center', justifyContent: 'center' },
-  tileChip: { borderWidth: 1, backgroundColor: palette.tile },
+  // At the largest text a long area takes a second line inside its pill.
+  tileChip: { borderWidth: 1, backgroundColor: palette.tile, maxWidth: '100%', paddingVertical: 6 },
+  chipLabel: { flexShrink: 1, textAlign: 'center' },
   pills: { justifyContent: 'flex-start', gap: spacing.sm },
   pillText: { color: palette.ink },
   // The result pages (B_plan, B_food1, B_loading, B_offline): on the forest, then your answers' tiles.
@@ -951,6 +964,9 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   creamCard: { marginTop: spacing.md, marginBottom: 0, borderWidth: 1, borderColor: palette.border },
   answerTile: { marginTop: 10, borderWidth: 1, borderColor: palette.border, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 14, backgroundColor: palette.tile },
   answerHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 40 },
+  waysOut: { marginTop: spacing.lg, paddingVertical: spacing.xs },
+  wayOut: { alignSelf: 'stretch', minHeight: 50, paddingHorizontal: 0 },
+  wayOutLine: { borderBottomWidth: 1, borderBottomColor: palette.border },
   answerEdit: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
   wheelCard: { backgroundColor: palette.tile, borderWidth: 1, borderColor: palette.border, borderRadius: radius.card, paddingHorizontal: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.xs },
   wheelCardLabel: { textAlign: 'center', color: palette.small },

@@ -24,6 +24,8 @@ import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consult
 import { makeApi, resetStores, RESULT } from '../../../lib/consultation/__fixtures__/flowHarness';
 import type { Answers, ScreenDef } from '../../../lib/consultation/types';
 
+let mockWindow = { width: 390, height: 844, scale: 2, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
 jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'US' }] }));
@@ -249,6 +251,36 @@ describe('the result pages', () => {
     expect(flat(paused.getByTestId('consult-resume')).backgroundColor).toBe(lightTokens.accent);
     const problem = await render(<CompleteProblemScreen problem="network" onAction={noop} onBack={noop} />);
     for (const el of [problem.getByTestId('consult-problem-roman'), problem.getByText("I couldn't reach the server."), problem.getByText(/^Your answers are saved on this phone/)]) expect(ground(el)).toBe(FOREST);
+  });
+});
+
+describe('a small phone and the largest text', () => {
+  afterEach(() => { mockWindow = { width: 390, height: 844, scale: 2, fontScale: 1 }; });
+
+  it('a long word in a plan name or a first name never breaks: the title gets smaller', async () => {
+    const program = { ...RESULT.program, name: 'Strength and conditioning' };
+    const size = async (fontScale: number, width: number) => {
+      mockWindow = { ...mockWindow, width, fontScale };
+      const r = await render(<PlanRevealScreen result={{ ...RESULT, program }} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
+      const { fontSize, lineHeight } = flat(r.getByTestId('plan-name'));
+      await r.unmount();
+      expect(lineHeight).toBeGreaterThanOrEqual(1.25 * fontSize);
+      return fontSize;
+    };
+    expect(await size(1, 390)).toBe(44);
+    expect(await size(1.3, 320)).toBeLessThanOrEqual(34);
+  });
+
+  it('the step bars take their own line; a long area wraps inside its pill; no button cuts its words', async () => {
+    mockWindow = { ...mockWindow, width: 320, fontScale: 2 };
+    const { r } = await renderQ('T3', { T3: 'yes' });
+    expect(flat(r.getByTestId('consult-progress').parent).flexDirection).toBe('row');
+    expect(r.getByTestId('consult-progress').parent).not.toBe(r.getByTestId('consult-back').parent);
+    expect(within(r.getByTestId('consult')).getByTestId('consult-progress')).toBeTruthy();
+    expect(flat(r.getByTestId('consult-detail-chip-upper_back_neck')).maxWidth).toBe('100%');
+    expect(flat(r.getByText('Upper back or neck')).flexShrink).toBe(1);
+    const paused = await render(<PausedScreen ctx={ctx} onResume={noop} />);
+    expect(paused.getByText('Continue my consultation').props.numberOfLines).toBe(2);
   });
 });
 
