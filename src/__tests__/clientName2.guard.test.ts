@@ -11,7 +11,7 @@ const READS = /clients\/me\/coach['"`]/;
 const HELPER = /utils\/userName['"]/;
 const LISTED: Record<string, string> = {
   'api/schedulingApi.ts': 'the bookable coach list; the calendar screens read the name (calendarUi)',
-  'components/PackageSelectionSheet.tsx': 'm#1087 holds it; its 1:1 line is oneToOneCoachingLabel',
+  'components/PackageSelectionSheet.tsx': 'm#1087',
   'components/roman/RomanCrisisActions.tsx': 'its label is messageCoachLabel (HomeHeaderActions), which reads the helper',
   'components/purchase/PlanActiveMoment.tsx': 'm#1097',
   'screens/client/ClientMacrosScreen.tsx': 'm#1095',
