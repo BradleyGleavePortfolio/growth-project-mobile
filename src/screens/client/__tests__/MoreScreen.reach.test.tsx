@@ -217,7 +217,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
     ["Timeline", "Timeline"], ["Membership", "Membership"],
     ["Recipes", "Recipes"], ["Fasting", "Fast"], ["Community", "Community"],
     ["Profile", "ProfileMain"], ["Settings", "Settings"], ["Report", "Report"],
-    ["Learn", "Learn"], ["Shortcuts", "Widgets"], ["Grocery list", "GroceryList"],
+    ["Shortcuts", "Widgets"], ["Grocery list", "GroceryList"],
     ["Prep guide", "PrepGuide"],
   ];
   afterEach(() => {
@@ -261,7 +261,7 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       "More", ...(tutorial ? ["Health and devices"] : []),
       ...(roman ? ["Guidance and community"] : []), "Your plan",
       ...(!tutorial && wearableRows.length ? ["Health and devices"] : []),
-      ...(!roman ? ["Guidance and community"] : []), "Food and preparation", "Account", "Learning",
+      ...(!roman ? ["Guidance and community"] : []), "Food and preparation", "Account",
     ]);
     const healthLabels = wearableRows.map(([label]) => label);
     const guidanceLabels = [...(roman ? ["Roman"] : []), "Community"];
@@ -270,8 +270,17 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       "Meal plan", "Macro targets", "Food this week", "Progress", "Habits and check-in", "Timeline",
       "Exercise library", "Membership", "Report", ...(!tutorial ? healthLabels : []),
       ...(!roman ? guidanceLabels : []), "Recipes", "Fasting", "Grocery list",
-      "Prep guide", "Profile", "Settings", "Shortcuts", "Learn",
+      "Prep guide", "Profile", "Settings", "Shortcuts",
     ]);
+  });
+
+  it("with learnHub off there is no Learn row and no Learning title (LEARN-OFF-M)", async () => {
+    await render(<MoreScreen />);
+    for (const words of [/learn/i, /lesson/i, /course/i]) {
+      expect(screen.queryByText(words)).toBeNull();
+      expect(screen.queryByLabelText(words)).toBeNull();
+    }
+    expect(screen.getByLabelText("Shortcuts")).toBeTruthy();
   });
 
   it("one list: Grocery list stays and no row opens the retired Shopping list (CF-ONE-LIST-128)", async () => {
