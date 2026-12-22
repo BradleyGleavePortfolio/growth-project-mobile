@@ -89,6 +89,19 @@ describe('a code with two packages', () => {
     expect(ui.getByTestId('join-package-pay').props.accessibilityState).not.toMatchObject({ busy: true });
   });
 
+  // PLANS-REREAD-3-M: the same for the two other answers that come around a payment that went through.
+  it.each([[503, 'PAYMENT_IN_PROGRESS', PACKAGE_PAYMENT_COPY.inProgress], [409, 'PAYMENT_ALREADY_COMPLETE', PACKAGE_PAYMENT_COPY.alreadyComplete]] as const)(
+    '%s %s: the words stay, the code is not sent again, and nothing says the paid package is free', async (status, code, words) => {
+      mockPost.mockRejectedValue(refuse(status, code));
+      const ui = await render(<JoinPackageScreen join={JOIN} onClose={jest.fn()} />);
+      await fireEvent.press(ui.getByTestId('join-package-pay'));
+      await waitFor(() => expect(ui.getByTestId('payment-error')).toBeTruthy());
+      await settle();
+      expect(mockAttach).not.toHaveBeenCalled();
+      expect(ui.getByTestId('payment-error').props.children).toBe(words);
+      expect(ui.queryByText('This package is free')).toBeNull();
+    });
+
   it('a package the coach removed still reads the code again, through the real hook', async () => {
     mockPost.mockRejectedValue(refuse(404, 'PACKAGE_NOT_FOUND'));
     mockAttach.mockResolvedValue({ data: { role: 'student', coach_id: null, already_attached: false, join: JOIN } });

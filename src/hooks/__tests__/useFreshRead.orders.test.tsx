@@ -13,11 +13,14 @@
 import { useState } from 'react';
 import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
+import * as freshRead from '../useFreshRead';
 import { FOREGROUND_GAP_MS, useFreshRead, type FreshAnswer } from '../useFreshRead';
 import { authEvents } from '../../utils/authEvents';
 import type { PurchasablePackage } from '../../lib/planTerms';
 
 const PKG = { id: 'pkg-once' } as PurchasablePackage;
+/** The packages a payment of which may be on its way (the rule before PLANS-REREAD-3-M knew none). */
+const maybePaid = (freshRead as { maybePaid?: Set<string> }).maybePaid ?? new Set<string>();
 type Sent = { end: (good: boolean) => void };
 
 let clock = 0;
@@ -210,3 +213,92 @@ it('a page read failed and a front read is on its way: a tap shows the busy look
   expect(w.sold).toBe(1);
   await unmount();
 });
+
+it('two reads fail, the newer one first, then a tap: it reads, so Buy is not left busy with nothing on its way', async () => {
+  const { w, hook, events, run, unmount } = await openPage(false);
+  await run(events['page read']);
+  await run(events['front read']);
+  await run(() => w.reads[1].end(false));
+  await run(() => w.reads[0].end(false));
+  await run(events.tap);
+  expect(w.faults).toEqual([]);
+  expect(w.reads).toHaveLength(1);
+  await run(() => w.reads[0].end(true));
+  expect(hook().held).toBe(false);
+  expect(w.sold).toBe(1);
+  await unmount();
+});
+
+it('a tap waits for the newest read and an older one fails: no line, and the tap still goes on', async () => {
+  const { w, hook, events, run, unmount } = await openPage(false);
+  await run(events['page read']);
+  await run(events['front read']);
+  await run(events.tap);
+  await run(() => w.reads[0].end(false));
+  expect(hook()).toMatchObject({ held: true, failed: false });
+  await run(() => w.reads[0].end(true));
+  expect(w.sold).toBe(1);
+  await unmount();
+});
+
+/**
+ * PLANS-REREAD-3-M: this phone paid and the payment is not in force yet. Until it is, the server refuses a new
+ * start ("still being set up") and the page reads again; from then on nothing on the server refuses it.
+ */
+it('paid here and not confirmed yet: no order of five events sells it again once it is in force', async () => {
+  const faults = new Map<string, string>();
+  let orders = 0;
+  const walk = async (order: string[]): Promise<void> => {
+    maybePaid.clear();
+    maybePaid.add(PKG.id);
+    let [inForce, shown, inForceAtTap, asks, sold] = [false, false, false, false, 0];
+    let reads: ((good: boolean) => void)[] = [];
+    const start = () => {
+      if (!result.current.mayBuy(PKG)) return;
+      if (inForce) sold += 1;
+      else asks = true;
+      if (inForceAtTap && sold) faults.set('sold twice', order.join(', '));
+    };
+    const { result, unmount } = await renderHook(() => useFreshRead(() => new Promise<FreshAnswer>((resolve) => {
+      const bought = inForce;
+      const end = (good: boolean) => {
+        reads = reads.filter((r) => r !== end);
+        resolve({ good, show: () => { if (good) shown = bought; } });
+      };
+      reads.push(end);
+    }), { canRead: () => true, goOn: () => { if (!shown) start(); } }));
+    const run = async (name: string): Promise<boolean> => {
+      let did = true;
+      await act(async () => {
+        if (name === 'in force') { did = !inForce; inForce = true; }
+        else if (name === 'front read') { clock += FOREGROUND_GAP_MS; toFront(); }
+        else if (name === 'tap') {
+          did = !result.current.held && !shown;
+          if (!did) return;
+          inForceAtTap = inForce;
+          start();
+        } else reads[name.startsWith('older') ? 0 : reads.length - 1](name.endsWith('good'));
+      });
+      if (asks) { asks = false; await act(async () => { void result.current.read('notice'); }); }
+      const { held, failed } = result.current;
+      if (held && !failed && !reads.length) faults.set('dead Buy', order.join(', '));
+      return did;
+    };
+    let alive = true;
+    for (const name of order) alive = await run(name);
+    if (alive) {
+      orders += 1;
+      while (reads.length) await run('newest good');
+      if (result.current.held || result.current.failed) faults.set('a good read does not lead out', order.join(', '));
+    }
+    const open = reads.length;
+    await unmount();
+    if (!alive || order.length === 5) return;
+    const answers = open > 1 ? ['newest good', 'newest bad', 'older good', 'older bad'] : open ? ['newest good', 'newest bad'] : [];
+    for (const next of ['tap', 'front read', 'in force', ...answers]) await walk([...order, next]);
+  };
+  await walk([]);
+  maybePaid.clear();
+  expect(Object.fromEntries(faults)).toEqual({});
+  expect(orders).toBeGreaterThan(300);
+}, 60_000);
