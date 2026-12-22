@@ -44,7 +44,7 @@ export default function HomeDial({ label, view, onPress, accessibilityLabel, tes
             <Circle
               testID={`${testID}-fill`}
               cx={46} cy={46} r={R} fill="none" stroke={sc.accent} strokeWidth={STROKE}
-              strokeLinecap="round" strokeDasharray={`${fill} ${C}`} rotation={-90} origin="46, 46"
+              strokeLinecap="round" strokeDasharray={`${fill} ${C}`} transform="rotate(-90 46 46)"
             />
           ) : null}
         </Svg>
