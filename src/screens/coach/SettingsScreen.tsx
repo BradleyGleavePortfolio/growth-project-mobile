@@ -14,6 +14,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { fullNameFor, initialsFor } from '../../utils/userName';
 import { useHeadCoachHandlesMoney } from '../../lib/money/headCoachRole';
 // Security: sign-out now flows through authActions which clears tokens
 // (in SecureStore), AsyncStorage, and notifies the auth event emitter —
@@ -420,7 +421,8 @@ export default function SettingsScreen() {
     ]);
   };
 
-  const initials = `${currentUser?.firstName?.[0] || ''}${currentUser?.lastName?.[0] || ''}`;
+  // NAME-FALLBACK-M: the saved name (sign-in answers carry name only), never an address.
+  const initials = initialsFor(currentUser);
 
   const formatPermanentDate = (iso?: string | null): string | null => {
     if (!iso) return null;
@@ -460,8 +462,7 @@ export default function SettingsScreen() {
 
       <ProfileSection
         initials={initials}
-        firstName={currentUser?.firstName}
-        lastName={currentUser?.lastName}
+        name={fullNameFor(currentUser)}
         email={currentUser?.email}
         bioText={bioText}
         onOpenBio={() => {
