@@ -8,6 +8,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { colors, lightTokens, radius, typography } from '../../theme/tokens';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import RomanAvatar from '../roman/RomanAvatar';
+import { atStart } from '../../utils/userName';
 import type { RomanDraftContext } from './RomanDraftMark';
 
 export function focusRomanControl(node: View | Text | null): void {
@@ -74,7 +75,7 @@ export function RomanDraftSheet({ context, onClose, onDismiss }: {
             <Text ref={title} accessibilityRole="header" style={styles.title}>Drafted with Roman</Text>
             <Text style={styles.body}>{context.isSender
               ? `Roman wrote the first draft and you sent it. ${context.client} sees this mark on the message too.`
-              : `Roman, the assistant in this app, wrote a first draft of this message for ${context.coach}. ${context.coach} chose to send it to you.`}</Text>
+              : `Roman, the assistant in this app, wrote a first draft of this message for ${context.coach}. ${atStart(context.coach)} chose to send it to you.`}</Text>
             <Text style={styles.body}>{context.isSender
               ? 'The mark stays if you changed the draft before sending.'
               : `Roman drafts for ${context.coach} only while you allow AI help. You can change this later in Settings > Privacy.`}</Text>
