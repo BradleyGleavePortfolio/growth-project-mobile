@@ -6,6 +6,7 @@
 import { exerciseLibraryApi, type Exercise } from '../api/exerciseLibraryApi';
 import { isBodyWeightEquipment } from '../utils/workout/bodyWeight';
 import { isPhoneMadeId } from '../utils/workout/exerciseId';
+import { exerciseById } from '../utils/workout/exerciseSearch';
 
 const FIFTEEN_MIN_MS = 15 * 60 * 1000;
 
@@ -33,13 +34,15 @@ export const byIdQuery = (id: string) => ({
   staleTime: FIFTEEN_MIN_MS,
   // An id the phone made (ex_..., LO-928 C1) is asked once and never again.
   retry: isPhoneMadeId(id) ? false : catalogReadRetry,
+  // EXERCISE-LIST-M: only an answer about our own list is written to the phone's storage.
+  meta: { persist: id.startsWith('seed:') },
 });
 
-/** ids whose catalog equipment is body weight (true); ids not read yet are absent. */
+/** ids whose catalog equipment is body weight (true): the server's answer, else the list in the app; other ids not read yet are absent. */
 export function bodyWeightMap(unique: string[], results: ReadonlyArray<{ data?: Exercise }>): Record<string, boolean> {
   const out: Record<string, boolean> = {};
   unique.forEach((id, i) => {
-    const data = results[i]?.data;
+    const data = results[i]?.data ?? exerciseById(id);
     if (data) out[id] = isBodyWeightEquipment(data.equipment);
   });
   return out;

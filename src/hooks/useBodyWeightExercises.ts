@@ -6,14 +6,16 @@
  *
  * BW-LOCAL-M (agent 203): given the rows' names, an id the catalog can never
  * answer (one the phone made, or a library uuid) is looked up in the phone's
- * own exercise list, by id, then by name. A catalog answer always wins.
+ * own exercise list, by id, then by name (EXERCISE-LIST-M: an old name finds
+ * its row through the row's other names). A catalog answer always wins.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, useQueries, useQueryClient } from '@tanstack/react-query';
 import { bodyWeightMap, byIdQuery, uniqueIds } from './exerciseByIdQuery';
 import { getAllExercises, type Exercise as ListExercise } from '../db/workoutDb';
 import { isBodyWeightEquipment } from '../utils/workout/bodyWeight';
-import { isPhoneMadeId, libraryExerciseId, slugifyExerciseName } from '../utils/workout/exerciseId';
+import { isPhoneMadeId, libraryExerciseId } from '../utils/workout/exerciseId';
+import { exerciseByName } from '../utils/workout/exerciseSearch';
 
 // Used only where a screen is rendered without a QueryClientProvider (some
 // host-wiring tests of the live workout): nothing is fetched or kept there.
@@ -32,13 +34,12 @@ const listCanAnswer = (id: string) => isPhoneMadeId(id) || libraryExerciseId(id)
 /** The catalog's map plus the phone list's answer for ids the catalog has none for. */
 export function withPhoneList(
   catalog: Record<string, boolean>, unique: string[], names: Record<string, string>,
-  list: ReadonlyArray<Pick<ListExercise, 'id' | 'name' | 'equipment'>>,
+  list: readonly ListExercise[],
 ): Record<string, boolean> {
   const out = { ...catalog };
   unique.forEach((id) => {
     if (id in catalog || !listCanAnswer(id)) return;
-    const slug = slugifyExerciseName(names[id] ?? '');
-    const row = list.find((e) => e.id === id) ?? (slug ? list.find((e) => slugifyExerciseName(e.name) === slug) : undefined);
+    const row = list.find((e) => e.id === id) ?? exerciseByName(list, names[id] ?? '');
     if (row) out[id] = isBodyWeightEquipment(row.equipment);
   });
   return out;

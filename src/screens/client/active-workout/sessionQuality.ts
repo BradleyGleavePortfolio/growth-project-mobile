@@ -1,4 +1,5 @@
 import type { Exercise, SessionExercise, SessionSet } from './types';
+import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { toServerMuscleGroup } from '../../../utils/workout/muscleGroup';
 import { setVolume, unitField, unitOf } from '../../../utils/workout/exerciseUnit';
 
@@ -32,17 +33,16 @@ export interface LoggedWorkout {
   exercises: LoggedExercise[];
 }
 
-const nameKey = (name: string) => name.trim().toLowerCase();
-
 /**
- * API returns newest first. Match names because saved workouts have no catalog id.
+ * API returns newest first. Match names because saved workouts have no catalog id
+ * (EXERCISE-LIST-M: an old name and the list row it is another name of are one exercise).
  * LS-928R2 B1: only a past exercise counted in today's unit is offered (a saved
  * row with no asked_unit counts reps); reps and seconds are never converted.
  */
 export function previousSets(history: LoggedWorkout[], name: string, unit?: unknown): SessionSet[] {
   const today = unitOf({ unit });
   for (const workout of history) {
-    const exercise = workout.exercises?.find((e) => nameKey(e.exercise_name) === nameKey(name)
+    const exercise = workout.exercises?.find((e) => exerciseNameKey(e.exercise_name) === exerciseNameKey(name)
       && unitOf({ unit: e.asked_unit }) === today);
     if (exercise?.sets_completed) {
       return Array.from({ length: exercise.sets_completed }, (_, i) => ({
@@ -122,7 +122,7 @@ export function workoutSummary(exercises: SessionExercise[], history: LoggedWork
   const sets = done.flatMap((e) => e.sets.filter((s) => s.completed));
   const records = done.flatMap((exercise) => {
     const prior = history.flatMap((w) => (w.exercises ?? [])
-      .filter((e) => nameKey(e.exercise_name) === nameKey(exercise.exerciseName))
+      .filter((e) => exerciseNameKey(e.exercise_name) === exerciseNameKey(exercise.exerciseName))
       .flatMap((e) => e.weight_per_set));
     const best = Math.max(0, ...exercise.sets.filter((s) => s.completed && s.reps > 0).map((s) => s.weight));
     return prior.length && best > Math.max(...prior)

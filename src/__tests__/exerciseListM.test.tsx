@@ -180,6 +180,8 @@ describe('typing in a picker', () => {
     expect(await pick('foam', 'stretching')).toEqual(['Foam Roll Quads', 'Foam Roll Calves', 'Foam Roll Lats', 'Foam Roll Upper Back', 'Foam Rolling']);
     expect(await pick('foam', 'chest')).toEqual([]);
     expect(await pick('stretching')).toHaveLength(39);
+    // "stretching" holds the letters "chin": a stretch is no answer to it.
+    expect((await pick('chin', 'stretching'))).toEqual([]);
   });
 
   it('a row with no other names, target or body part is still found by name, muscle and tool', () => {

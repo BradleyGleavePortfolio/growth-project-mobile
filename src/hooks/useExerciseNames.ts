@@ -3,8 +3,10 @@
  *
  * Coach-assigned plans store only `exercise_external_id`. One cached
  * GET /exercises/:id per distinct id (same key as useExerciseById, so the
- * Exercise Detail screen reuses the result). A failed lookup is simply
- * absent from the map; callers fall back to a prettified id.
+ * Exercise Detail screen reuses the result). Until the server answers, or
+ * when it cannot, a `seed:` id has its name and equipment from the list in the
+ * app (EXERCISE-LIST-M). Any other failed lookup is simply absent from the
+ * map; callers fall back to a prettified id.
  *
  * `loading` is true while any lookup is still in flight (not when it has
  * failed, and not when it is paused offline), so a caller can wait for the
@@ -14,6 +16,7 @@ import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { bodyWeightMap, byIdQuery, uniqueIds } from './exerciseByIdQuery';
 import { isPhoneMadeId } from '../utils/workout/exerciseId';
+import { exerciseById } from '../utils/workout/exerciseSearch';
 
 /** Title-case a catalog name ("barbell bench press" -> "Barbell Bench Press"). */
 export function displayExerciseName(name: string): string {
@@ -27,7 +30,7 @@ export function displayExerciseName(name: string): string {
 export interface ExerciseNames {
   names: Record<string, string>;
   loading: boolean;
-  /** FIX-928-BW: ids whose catalog equipment is body weight (true), from the same read. */
+  /** FIX-928-BW: ids whose equipment is body weight (true), from the same answer as the name. */
   bodyWeight: Record<string, boolean>;
 }
 
@@ -42,7 +45,7 @@ export function useExerciseNames(ids: string[]): ExerciseNames {
     const out: Record<string, string> = {};
     const list = joined.split('\u0000');
     unique.forEach((id, i) => {
-      const n = list[i];
+      const n = list[i] || exerciseById(id)?.name;
       if (n) out[id] = displayExerciseName(n);
     });
     return out;

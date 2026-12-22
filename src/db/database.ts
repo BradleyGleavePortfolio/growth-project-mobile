@@ -8,7 +8,7 @@ import * as SQLite from 'expo-sqlite';
 // The CREATE TABLE statements for `recipes`, `meal_plans`,
 // and `fasting_sessions` are retained below for older builds that may still
 // reference them; nothing in the current build writes to them.
-import { initWorkoutTables, seedExercisesIfNeeded } from './workoutDb';
+import { initWorkoutTables } from './workoutDb';
 import { initNotificationsTable } from './notificationsDb';
 import { initHabitsTables } from './habitsDb';
 import { initEducationTables } from './educationDb';
@@ -185,7 +185,13 @@ export async function initDatabase(): Promise<void> {
   // Foods and recipes are now fetched live via the server API.
   // seedLessonsIfNeeded removed (LEARN-A): no screen read the seeded rows; lessons come from GET /lessons.
   // seedCommunityIfNeeded() removed — community feed is now backend-driven (see useCommunityFeed).
-  await seedExercisesIfNeeded();
+  // EXERCISE-LIST-M: the old `exercises` table held 152 rows of a second exercise list. The list is in the app now
+  // (src/data/exerciseList.ts) and nothing reads the table.
+  try {
+    await database.execAsync('DROP TABLE IF EXISTS exercises;');
+  } catch {
+    // Best-effort, as above: a table left behind is never read.
+  }
 }
 
 // seedCoachIfNeeded + seedDemoClients were removed along with the dead mock-auth path.
