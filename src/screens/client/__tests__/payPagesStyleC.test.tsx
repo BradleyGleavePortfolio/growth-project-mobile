@@ -191,19 +191,24 @@ describe('the paper page', () => {
   });
 
   it.each([
-    ['paid', true],
-    ['declined', false],
-  ])('the answer %s: the filled green seal is for good news only (a12)', async (outcome, sealed) => {
-    jest.spyOn(dunningApi, 'getPaymentQuote').mockResolvedValue({ quote_id: 'q1', lines: [], totals: [], disputes: [] } as never);
-    const response = { outcome, card: { brand: 'visa', last4: '4444', exp_month: 12, exp_year: 2030 }, amount_paid_cents: sealed ? 14900 : 0, amount_due_cents: 0,
-      currency: 'usd', access_restored: sealed, payment_intent_client_secret: null, decline_code: null, message: null };
+    ['paid', 'filled'],
+    ['processing', 'ring'], // not confirmed yet: no filled check
+    ['declined', 'none'],
+    ['approval_required', 'none'],
+  ])('the answer %s: a filled green seal is only for money that arrived (a12)', async (outcome, seal) => {
+    const quote = { quote_id: 'q1', lines: [], totals: [{ currency: 'usd', amount_cents: 14900 }], disputes: [] };
+    jest.spyOn(dunningApi, 'getPaymentQuote').mockResolvedValue(quote as never);
+    const response = { outcome, card_last4: '4444', card_brand: 'visa', amount_paid_cents: null, amount_due_cents: null, currency: 'usd', paid_totals: [], due_totals: [],
+      access_restored: false, access_state: null, quote: outcome === 'approval_required' ? quote : null, payment_intent_client_secret: null, decline_code: null, disputes: null, message: null };
     mockRun.mockResolvedValue({ kind: 'done', response, setupIntentId: 's1' });
     const s = await update();
     await fireEvent.press(s.getByTestId('update-card-add'));
     const answer = await s.findByTestId(`update-card-result-${outcome}`);
-    expect(answer.props.accessibilityRole).toBe('alert');
-    expect(goldTop(answer)).toHaveLength(sealed ? 1 : 0);
-    expect(all(answer).filter((n) => css(n).width === 76 && css(n).backgroundColor === lightTokens.accent)).toHaveLength(sealed ? 1 : 0);
+    const seals = all(answer).filter((n) => css(n).width === 76).map((n) => (css(n).backgroundColor === lightTokens.accent ? 'filled' : 'ring'));
+    expect(seals).toEqual(seal === 'none' ? [] : [seal]);
+    expect(goldTop(answer)).toHaveLength(seal === 'none' ? 0 : 1);
+    // The figure stands only while it is what the button would charge.
+    expect(s.queryAllByTestId('update-card-figure', { includeHiddenElements: true })).toHaveLength(outcome === 'declined' ? 1 : 0);
   });
 
   it('with large text on a short phone the actions follow the page, so nothing is out of reach', async () => {
