@@ -154,7 +154,7 @@ Source of truth for the answers: `PLAY_STORE_READINESS.md` § 4. Summary copy-pa
 - **Personal info**: name, email — collected, shared with backend over TLS, required.
 - **Personal info**: phone — collected (optional), shared with backend over TLS.
 - **Health & fitness**: workouts, weight, body metrics, food/nutrition logs — collected, shared with backend (and the user's coach), TLS, required for the feature.
-- **Photos & videos**: on Android, only a video a coach picks and uploads, over TLS, optional. Meal photos and space chat photos are added on iPhone only. The app scans no barcodes.
+- **Photos & videos**: on Android, only a video a coach picks and uploads to Mux, over TLS, optional. Meal photos and space chat photos are added on iPhone only. The app scans no barcodes.
 - **App activity**: PostHog analytics, optional, PII-stripped client-side (`src/lib/analytics.ts → stripPII`).
 - **Crashes / diagnostics**: Sentry, optional, no PII.
 - **Audio / Location / Contacts / SMS / Calendar**: not collected.

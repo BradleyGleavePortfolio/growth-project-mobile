@@ -600,7 +600,9 @@ describe("DataExportScreen", () => {
 
     await findByText("Your last export is not available");
     await findByText(/It did not finish, or its file could not be kept/);
-    await findByText(/email support@thegrowthproject\.site/);
+    await findByText(
+      /If that does not work either, email support@thegrowthproject\.site\./,
+    );
   });
 
   // ── Expired state ──────────────────────────────────────────────────────────
@@ -688,7 +690,9 @@ describe("DataExportScreen fix round 1", () => {
   it("the FAILED state gives the single support address", async () => {
     mockGetStatus.mockResolvedValue({ ...pendingRecord(), status: "FAILED" });
     const failed = await render(<DataExportScreen />);
-    await failed.findByText(/email support@thegrowthproject\.site/);
+    await failed.findByText(
+      /If that does not work either, email support@thegrowthproject\.site\./,
+    );
     const text = JSON.stringify(failed.toJSON());
     for (const retired of RETIRED_ADDRESSES)
       expect(text).not.toContain(retired);
