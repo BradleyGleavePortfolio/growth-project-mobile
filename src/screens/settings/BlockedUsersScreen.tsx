@@ -14,12 +14,11 @@ import {
   Pressable,
   Alert,
   ActivityIndicator,
-  useWindowDimensions,
 } from 'react-native';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../theme/tokens';
-import { StyleCYouMasthead, styleCCard } from '../../ui/layout/StyleCYouPage';
+import { StyleCYouMasthead, styleCCard, useRowRoom } from '../../ui/layout/StyleCYouPage';
 import { StyleCButton, StyleCEdgeCard, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
 import {
   useBlockedUsersStore,
@@ -38,8 +37,7 @@ export default function BlockedUsersScreen(): React.ReactElement {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const sc = useTheme().semanticColors;
   const card = styleCCard(sc);
-  // Large text: Unblock moves under the name, where the shared row puts its value too.
-  const under = useWindowDimensions().fontScale >= 1.5;
+  const room = useRowRoom();
   const store = useBlockedUsersStore();
   const currentUser = useCurrentUser();
   const [working, setWorking] = useState<string | null>(null);
@@ -146,7 +144,9 @@ export default function BlockedUsersScreen(): React.ReactElement {
             </Text>
           </View>
         )}
-        renderItem={({ item, index }) => (
+        renderItem={({ item, index }) => {
+          const under = room.under(item.displayName, UNBLOCK, 0.6, true);
+          return (
           <View style={[styles.row, { backgroundColor: card.backgroundColor, borderColor: card.borderColor },
             index === 0 && styles.first, index === store.blocked.length - 1 && styles.last, under && styles.wrap]}>
             <View style={[styles.avatar, { backgroundColor: sc.surface.forestBand }]}>
@@ -179,11 +179,15 @@ export default function BlockedUsersScreen(): React.ReactElement {
               )}
             </Pressable>
           </View>
-        )}
+          );
+        }}
       />
     </StyleCYouScreen>
   );
 }
+
+/** The word on the button and, in letters, the air beside it: what the row's sum counts for it. A long name sends it under the name. */
+const UNBLOCK = 'Unblock....';
 
 const styles = StyleSheet.create({
   list: { flexGrow: 1, paddingBottom: 48 },

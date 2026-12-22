@@ -39,7 +39,7 @@ import HapticPressable from '../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
 
 import { layout } from '../theme/tokens';
-import { StyleCGroup, StyleCRow, StyleCSection, styleCCard, styleCRow } from '../ui/layout/StyleCYouPage';
+import { StyleCGroup, StyleCRow, StyleCRowIcon, StyleCSection, styleCCard, styleCRow } from '../ui/layout/StyleCYouPage';
 import { StyleCBullet, StyleCYouScreen, styleCWords as words } from '../ui/layout/StyleCYouParts';
 import { track } from '../lib/analytics';
 import { dataExportApi } from '../services/dataExportApi';
@@ -77,7 +77,7 @@ function ActionRow({ icon, busy = false, children, ...press }: {
   const sc = useTheme().semanticColors;
   return (
     <HapticPressable {...press} style={styleCRow.row} disabled={busy} accessibilityRole="button">
-      <View style={styleCRow.icon}><Ionicons name={icon} size={22} color={sc.accentText} /></View>
+      <StyleCRowIcon name={icon} />
       <View style={styles.fill}>{children}</View>
       {busy ? <ActivityIndicator size="small" color={sc.accent} /> : <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />}
     </HapticPressable>

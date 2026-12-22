@@ -33,12 +33,11 @@ import {
   View,
   Text,
   StyleSheet,
-  TextInput,
   ActivityIndicator,
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, typography } from '../../theme/tokens';
-import { StyleCProblem, StyleCSection, styleCCard, styleCField } from '../../ui/layout/StyleCYouPage';
+import { StyleCInput, StyleCProblem, StyleCSection, styleCCard } from '../../ui/layout/StyleCYouPage';
 import { StyleCButton, StyleCEdgeCard, StyleCList, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { warningTap, successTap } from '../../utils/haptics';
@@ -582,15 +581,14 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
         <Text style={words.body}>
           Type <Text style={words.strong}>DELETE</Text> or your email address to continue:
         </Text>
-        <TextInput
-          style={[styleCField(sc), confirmTextIsValid && { borderColor: sc.textPrimary }]}
+        <StyleCInput
+          style={confirmTextIsValid ? { borderColor: sc.textPrimary } : null}
           value={confirmText}
           onChangeText={(t) => {
             setConfirmText(t);
             setError(null);
           }}
           placeholder={userEmail ? `Type DELETE or ${userEmail}` : 'Type DELETE'}
-          placeholderTextColor={sc.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="off"
@@ -606,15 +604,13 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
           {`To continue, ${methodsText}.`}
         </Text>
         {showPassword ? (
-          <TextInput
-            style={styleCField(sc)}
+          <StyleCInput
             value={password}
             onChangeText={(t) => {
               setPassword(t);
               setError(null);
             }}
             placeholder="Password"
-            placeholderTextColor={sc.textMuted}
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
