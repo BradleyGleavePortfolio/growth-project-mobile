@@ -256,8 +256,8 @@ export const linking: LinkingOptions<Record<string, object | undefined>> = {
           } as Record<string, unknown>)
         : {}),
       // MoreTab linking — combines:
-      //   • PackageCheckout (`tgp://p/:token`, `https://app.trygrowthproject.com/p/:token`)
-      //     — universal-link entry for a coach's package share link. The
+      //   • PackageCheckout (`tgp://p/:token`), a coach's package link in the app.
+      //     The web link (/p/:token) stays in the browser on both phones. The
       //     `parse` rejects malformed/oversized/path-like tokens so garbage
       //     from a tampered link never reaches the screen or any API path
       //     interpolation. PackageCheckoutScreen still validates at mount
@@ -506,7 +506,8 @@ export default function RootNavigator() {
   // RoleSelection / settings flow can surface it later. Today that is a
   // no-op marker in AsyncStorage; the in-app attach flow remains the
   // canonical entry point. The bare invite path still works for
-  // unauthenticated users via the linking config.
+  // unauthenticated users via the linking config. A signed-in coach gets
+  // their own invite codes instead, and no code is kept (FIX-1104-1).
   useEffect(() => {
     const handleUrl = async (url: string | null | undefined) => {
       if (!url) return;
@@ -584,7 +585,10 @@ export default function RootNavigator() {
 
       if (isInvite) {
         const code = extractJoinPathCode(url);
-        if (code) {
+        const role = (await readUserCache())?.role;
+        if (role === 'coach' || role === 'owner') {
+          routeAppLink('coach/invite-codes');
+        } else if (code) {
           // Stash the inbound code through the single pendingInviteCode
           // helper so PendingInviteBanner (Home) actually sees it. The old
           // code wrote `pending_invite_code:<scope>` while the reader used
