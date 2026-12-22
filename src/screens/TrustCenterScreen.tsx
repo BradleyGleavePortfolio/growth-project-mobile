@@ -22,7 +22,7 @@
  *   account_deletion_requested
  */
 
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -38,9 +38,9 @@ import * as Clipboard from 'expo-clipboard';
 import HapticPressable from '../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Spacing } from '../theme/index';
-import { layout, radius, typography } from '../theme/tokens';
-import { Headline, Lede, Screen, ScreenTopBar } from '../ui';
+import { layout } from '../theme/tokens';
+import { StyleCGroup, StyleCRow, StyleCSection, styleCCard, styleCRow } from '../ui/layout/StyleCYouPage';
+import { StyleCBullet, StyleCYouScreen, styleCWords as words } from '../ui/layout/StyleCYouParts';
 import { track } from '../lib/analytics';
 import { dataExportApi } from '../services/dataExportApi';
 import { readCoachSharing } from '../api/coachSharingApi';
@@ -60,95 +60,36 @@ import {
 } from './trustCenterLinkFailure';
 import type { LinkFailure } from './trustCenterLinkFailure';
 import { SupportEmailFallback, useSupportEmail } from '../components/support/SupportEmailFallback';
-import { useTheme, ThemeColors } from '../theme/ThemeProvider';
+import { useTheme } from '../theme/ThemeProvider';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { deletionErrorCopy } from './settings/deletionErrors';
 
-// ─── Metadata row component ───────────────────────────────────────────────────
+// ─── A row that acts ─────────────────────────────────────────────────────────
 
-function MetaRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
-  const { colors } = useTheme();
-  const metaStyles = useMemo(() => makeMetaStyles(colors), [colors]);
+/** A row of the card that keeps its own press feedback and is read by its title alone. */
+function ActionRow({ icon, label, detail, busy = false, ...press }: {
+  icon: keyof typeof Ionicons.glyphMap; label: string; detail: string; busy?: boolean; intent: 'medium' | 'warning'; onPress: () => void;
+}) {
+  const sc = useTheme().semanticColors;
   return (
-    <View style={metaStyles.row}>
-      <Ionicons name={icon} size={18} color={colors.textMuted} style={metaStyles.icon} />
-      <View style={metaStyles.textGroup}>
-        <Text style={metaStyles.label}>{label}</Text>
-        <Text style={metaStyles.value}>{value}</Text>
+    <HapticPressable {...press} style={styleCRow.row} disabled={busy} accessibilityRole="button" accessibilityLabel={label}>
+      <View style={styleCRow.icon}><Ionicons name={icon} size={22} color={sc.accentText} /></View>
+      <View style={styles.fill}>
+        <Text style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text>
+        <Text style={words.small}>{detail}</Text>
       </View>
-    </View>
+      {busy ? <ActivityIndicator size="small" color={sc.accent} /> : <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />}
+    </HapticPressable>
   );
 }
-
-const makeMetaStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    gap: 12,
-  },
-  icon: {
-    marginTop: 2,
-  },
-  textGroup: {
-    flex: 1,
-  },
-  label: {
-    ...typography.eyebrow,
-    color: colors.textMuted,
-    marginBottom: 4,
-  },
-  value: {
-    fontSize: typography.body.fontSize,
-    fontWeight: '500',
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-
-  });
 
 // ─── Bullet item ─────────────────────────────────────────────────────────────
 
 function BulletItem({ text }: { text: string }) {
-  const { colors } = useTheme();
-  const bulletStyles = useMemo(() => makeBulletStyles(colors), [colors]);
   // K1 / K2: no coach sentence for a client with no coach; the 57c exception after a coached promise.
   const shown = clientPrivacyText(text);
-  if (!shown) return null;
-  return (
-    <View style={bulletStyles.row}>
-      <View style={bulletStyles.dot} />
-      <Text style={bulletStyles.text}>{shown}</Text>
-    </View>
-  );
+  return shown ? <StyleCBullet>{shown}</StyleCBullet> : null;
 }
-
-const makeBulletStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 10,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: radius.chip,
-    backgroundColor: colors.textMuted,
-    marginTop: 7,
-  },
-  text: {
-    flex: 1,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
-    color: colors.textSecondary,
-  },
-
-  });
 
 // ─── Link failure notice ─────────────────────────────────────────────────────
 
@@ -162,8 +103,8 @@ type CopyState = 'idle' | 'copied' | 'copy_failed';
  * fallback if no email app opens.
  */
 function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: LinkFailure }) {
-  const { colors } = useTheme();
-  const noticeStyles = useMemo(() => makeNoticeStyles(colors), [colors]);
+  const sc = useTheme().semanticColors;
+  const linkText = [words.strong, styles.link, { color: sc.accentText }];
   const [copyState, setCopyState] = useState<CopyState>('idle');
   // Checklist (b): a copy result that lands after the notice is gone writes nothing.
   const alive = useRef(true);
@@ -187,25 +128,25 @@ function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: 
   }, [link.url]);
 
   return (
-    <View style={noticeStyles.wrap} testID="trust-link-failure" accessibilityLiveRegion="polite">
-      <Text style={noticeStyles.text} accessibilityRole="alert" testID="trust-link-failure-message">
+    <View style={styles.notice} testID="trust-link-failure" accessibilityLiveRegion="polite">
+      <Text style={words.body} accessibilityRole="alert" testID="trust-link-failure-message">
         {linkFailureMessage(link, failure)}
       </Text>
       {showAddress ? (
         <>
-          <Text selectable style={[noticeStyles.text, noticeStyles.address]} testID="trust-link-failure-address">
+          <Text selectable style={words.strong} testID="trust-link-failure-address">
             {link.url}
           </Text>
-          <View style={noticeStyles.actions}>
+          <View style={styles.actions}>
             <Pressable
               onPress={() => void copyAddress()}
               accessibilityRole="button"
               accessibilityLabel={`Copy the web address of the ${link.pageName}`}
               hitSlop={8}
-              style={noticeStyles.action}
+              style={styles.action}
               testID="trust-link-failure-copy"
             >
-              <Text style={noticeStyles.actionText}>{LINK_FAILURE_ACTIONS.copy}</Text>
+              <Text style={linkText}>{LINK_FAILURE_ACTIONS.copy}</Text>
             </Pressable>
             {unexpected ? (
               <Pressable
@@ -213,16 +154,16 @@ function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: 
                 accessibilityRole="button"
                 accessibilityLabel="Email support"
                 hitSlop={8}
-                style={noticeStyles.action}
+                style={styles.action}
                 testID="trust-link-failure-email"
               >
-                <Text style={noticeStyles.actionText}>{LINK_FAILURE_ACTIONS.email}</Text>
+                <Text style={linkText}>{LINK_FAILURE_ACTIONS.email}</Text>
               </Pressable>
             ) : null}
           </View>
           {copyState !== 'idle' ? (
             <Text
-              style={noticeStyles.text}
+              style={words.body}
               accessibilityLiveRegion="polite"
               testID="trust-link-failure-copy-status"
             >
@@ -234,60 +175,19 @@ function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: 
       {unexpected ? (
         <SupportEmailFallback
           handle={supportEmail}
-          textStyle={noticeStyles.text}
-          linkColor={colors.primary}
+          textStyle={words.body}
+          linkColor={sc.accentText}
           testID="trust-link-failure-support"
-          centered
         />
       ) : null}
     </View>
   );
 }
 
-const makeNoticeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-  wrap: {
-    alignSelf: 'stretch',
-    marginTop: 8,
-    marginBottom: 4,
-    paddingVertical: Spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    gap: 8,
-  },
-  text: {
-    fontSize: typography.bodySmall.fontSize,
-    lineHeight: typography.body.lineHeight,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  address: {
-    color: colors.textPrimary,
-    fontWeight: '600',
-  },
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 24,
-  },
-  action: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  actionText: {
-    color: colors.primary,
-    fontWeight: '600',
-    fontSize: typography.bodySmall.fontSize,
-    textDecorationLine: 'underline',
-  },
-
-  });
-
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function TrustCenterScreen({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const sc = useTheme().semanticColors;
   const [exportBusy, setExportBusy] = useState(false);
   const user = useCurrentUser();
   const crisisText = useRomanCrisisSentence();
@@ -395,219 +295,95 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
   }, [navigation]);
 
   return (
-    <Screen
-      edges={['top']}
-      scroll={false}
-      contentStyle={styles.frame}
-      header={<ScreenTopBar onBack={() => navigation?.goBack?.()} backLabel="Go back" />}
+    <StyleCYouScreen
+      navigation={navigation}
+      backLabel="Go back"
+      title="Trust & Privacy"
+      line="Your health data is sensitive. Here is exactly how it is protected."
+      scrollRef={scrollRef}
     >
-    <ScrollView
-      ref={scrollRef}
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.heroSection}>
-        <Headline level="h1">Trust & Privacy</Headline>
-        <Lede style={styles.heroSubtitle}>
-          Your health data is sensitive. Here is exactly how it is protected.
-        </Lede>
-      </View>
-
       {/* ── Section 1: Security metadata ─────────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Security status</Text>
-        <View style={styles.card}>
-          <MetaRow
-            icon="lock-closed-outline"
-            label="Encryption"
-            value="Encrypted in transit; secure token storage"
-          />
-        </View>
-      </View>
+      <StyleCSection title="Security status" heading={false}>
+        <StyleCGroup>
+          <StyleCRow icon="lock-closed-outline" label="Encryption" detail="Encrypted in transit; secure token storage" />
+        </StyleCGroup>
+      </StyleCSection>
 
       {/* ── Section 2: User actions ───────────────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>What you can do</Text>
-        <View style={styles.card}>
-          {/* Data export */}
-          <HapticPressable
+      <StyleCSection title="What you can do" heading={false}>
+        <StyleCGroup>
+          <ActionRow
             intent="medium"
-            style={styles.actionBtn}
+            icon="download-outline"
+            label="Request data export"
+            detail="Usually ready to download in about a minute"
             onPress={handleDataExport}
-            disabled={exportBusy}
-            accessibilityRole="button"
-            accessibilityLabel="Request data export"
-          >
-            <View style={styles.actionIconWrap}>
-              <Ionicons name="download-outline" size={18} color={colors.primary} />
-            </View>
-            <View style={styles.actionBtnText}>
-              <Text style={styles.actionBtnLabel}>Request data export</Text>
-              <Text style={styles.actionBtnSub}>Usually ready to download in about a minute</Text>
-            </View>
-            {exportBusy ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-            )}
-          </HapticPressable>
-
-          <View style={styles.divider} />
-
-          {/* Account deletion */}
-          <HapticPressable
+            busy={exportBusy}
+          />
+          <ActionRow
             intent="warning"
-            style={styles.actionBtn}
+            icon="trash-outline"
+            label="Delete account"
+            detail="A grace period to change your mind before permanent deletion"
             onPress={handleDeleteAccount}
-            accessibilityRole="button"
-            accessibilityLabel="Delete account"
-          >
-            <View style={styles.actionIconWrap}>
-              <Ionicons name="trash-outline" size={18} color={colors.error} />
-            </View>
-            <View style={styles.actionBtnText}>
-              <Text style={[styles.actionBtnLabel, styles.dangerText]}>Delete account</Text>
-              <Text style={styles.actionBtnSub}>A grace period to change your mind before permanent deletion</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </HapticPressable>
-        </View>
-      </View>
+          />
+        </StyleCGroup>
+      </StyleCSection>
 
       {/* ── Section 3: Transparency bullets ──────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Full transparency</Text>
-        <View style={styles.card}>
-          <Text style={styles.bulletGroupLabel}>Who can see your data</Text>
+      <StyleCSection title="Full transparency" heading={false}>
+        <View style={[styleCCard(sc), styles.card]}>
+          <Text style={words.strong}>Who can see your data</Text>
           <BulletItem text="You — always" />
           {coachLine ? <BulletItem text={coachLine} /> : null}
           <BulletItem text="Members of your community spaces — the content you choose to share there. If you opt in to a leaderboard, other clients of your coach can also see your display name and participation score." />
           <BulletItem text={crisisText(trustRomanLine(coachView))} />
           <BulletItem text="Service providers that run the app for TGP Fitness, such as Anthropic for Roman, only as described in the Privacy Policy" />
           <BulletItem text="Your data is never sold, and your health data is never used for advertising" />
-
-          <Text style={[styles.bulletGroupLabel, { marginTop: 16 }]}>Security and storage</Text>
+        </View>
+        <View style={[styleCCard(sc), styles.card]}>
+          <Text style={words.strong}>Security and storage</Text>
           <BulletItem text="Data sent to TGP Fitness servers is encrypted in transit." />
           <BulletItem text="Authentication tokens use iOS Keychain or Android Keystore-backed secure storage." />
           <BulletItem text="Some app data is cached on this device. The Privacy Policy describes server storage and access." />
         </View>
-      </View>
+      </StyleCSection>
 
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>Questions or concerns?</Text>
-        {trustCenterLinks().map((link) => (
-          <React.Fragment key={link.testID}>
-            <Text
-              testID={link.testID}
-              style={styles.footerLink}
-              accessibilityRole="link"
-              accessibilityLabel={link.accessibilityLabel}
-              onPress={() => void handleOpenLink(link)}
-            >
-              {link.label}
-            </Text>
-            {linkFailure?.link.id === link.id ? (
-              <LinkFailureNotice
-                key={linkFailure.attempt}
-                link={linkFailure.link}
-                failure={linkFailure.failure}
-              />
-            ) : null}
-          </React.Fragment>
-        ))}
-      </View>
-    </ScrollView>
-    </Screen>
+      <StyleCSection title="Questions or concerns?" heading={false}>
+        <StyleCGroup>
+          {trustCenterLinks().map((link) => (
+            <React.Fragment key={link.testID}>
+              <Pressable
+                testID={link.testID}
+                style={({ pressed }) => [styleCRow.row, pressed && styles.pressed]}
+                accessibilityRole="link"
+                accessibilityLabel={link.accessibilityLabel}
+                onPress={() => void handleOpenLink(link)}
+              >
+                <Text style={[styleCRow.label, styles.fill, { color: sc.textPrimary }]}>{link.label}</Text>
+                <Ionicons name="open-outline" size={20} color={sc.textMuted} />
+              </Pressable>
+              {linkFailure?.link.id === link.id ? (
+                <LinkFailureNotice
+                  key={linkFailure.attempt}
+                  link={linkFailure.link}
+                  failure={linkFailure.failure}
+                />
+              ) : null}
+            </React.Fragment>
+          ))}
+        </StyleCGroup>
+      </StyleCSection>
+    </StyleCYouScreen>
   );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-  frame: { paddingHorizontal: 0 },
-  container: {
-    flex: 1,
-  },
-  content: {
-    paddingBottom: 48,
-  },
-  heroSection: {
-    paddingHorizontal: layout.gutter,
-    paddingTop: 8,
-    paddingBottom: 28,
-    gap: 8,
-  },
-  heroSubtitle: {
-    maxWidth: 320,
-  },
-  section: {
-    paddingHorizontal: layout.gutter,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    ...typography.eyebrow,
-    color: colors.textMuted,
-    marginBottom: 4,
-  },
-  card: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    paddingVertical: Spacing.sm,
-  },
-  actionIconWrap: {
-    width: 24,
-    alignItems: 'center',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginVertical: 4,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-  },
-  actionBtnText: {
-    flex: 1,
-  },
-  actionBtnLabel: {
-    fontSize: typography.body.fontSize,
-    fontWeight: '500',
-    color: colors.primary,
-  },
-  actionBtnSub: {
-    fontSize: typography.bodySmall.fontSize,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  dangerText: {
-    color: colors.error,
-  },
-  bulletGroupLabel: {
-    ...typography.eyebrow,
-    color: colors.textMuted,
-    marginTop: 8,
-    marginBottom: 12,
-  },
-  footer: {
-    paddingHorizontal: layout.gutter,
-    alignItems: 'center',
-    paddingTop: 8,
-  },
-  footerText: {
-    fontSize: typography.bodySmall.fontSize,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  footerLink: {
-    color: colors.primary,
-    fontWeight: '500',
-    fontSize: typography.bodySmall.fontSize,
-    paddingVertical: 12,
-  },
-
-  });
+const styles = StyleSheet.create({
+  fill: { flex: 1, minWidth: 0 },
+  card: { padding: 16, gap: 10 },
+  pressed: { opacity: 0.6 },
+  notice: { paddingHorizontal: 16, paddingBottom: 16, gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
+  action: { minHeight: layout.touchMin, justifyContent: 'center' },
+  link: { textDecorationLine: 'underline' },
+});

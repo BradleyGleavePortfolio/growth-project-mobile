@@ -26,23 +26,20 @@
  * on every control.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TextInput,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import HapticPressable from '../../components/HapticPressable';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
-import { layout, radius, typography } from '../../theme/tokens';
-import { Headline, ScreenTopBar, useScreenInsets } from '../../ui';
-import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
+import { useTheme } from '../../theme/ThemeProvider';
+import { colors, typography } from '../../theme/tokens';
+import { StyleCProblem, StyleCSection, styleCCard, styleCField } from '../../ui/layout/StyleCYouPage';
+import { StyleCButton, StyleCEdgeCard, StyleCList, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { warningTap, successTap } from '../../utils/haptics';
 import { signOut } from '../../services/authActions';
@@ -183,9 +180,8 @@ function reauthErrorMessage(err: unknown, method: ReauthMethod): string {
 }
 
 export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const insets = useScreenInsets();
+  const sc = useTheme().semanticColors;
+  const card = [styleCCard(sc), styles.card];
   const currentUser = useCurrentUser();
 
   const [phase, setPhase] = useState<LoadPhase>('loading');
@@ -404,30 +400,14 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
     ]);
   };
 
-  // Insets from safe-area-context plus the shared gap under the status bar.
-  const header = (
-    <View style={{ paddingTop: insets.top + layout.statusBarGap, paddingLeft: insets.left, paddingRight: insets.right }}>
-      <ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />
-      <Headline level="h1" style={styles.topTitle}>Delete account</Headline>
-    </View>
+  // `key`: each view of the page starts at its top, the scheduled one with the date first.
+  const page = (key: string, children: React.ReactNode, screen: Partial<React.ComponentProps<typeof StyleCYouScreen>> = {}) => (
+    <StyleCYouScreen key={key} testID="delete-account" navigation={navigation} backLabel="Go back" title="Delete account" {...screen}>
+      {children}
+    </StyleCYouScreen>
   );
-
-  const errorView = error ? (
-    <Text style={styles.errorText} accessibilityLiveRegion="assertive">
-      {error}
-    </Text>
-  ) : null;
-
-  const deletedList = (
-    <View style={styles.card}>
-      {PERMANENTLY_DELETED.map((item) => (
-        <View key={item} style={styles.listRow}>
-          <Ionicons name="close-circle-outline" size={16} color={colors.textMuted} />
-          <Text style={styles.listText}>{item}</Text>
-        </View>
-      ))}
-    </View>
-  );
+  const section = (title: string, children: React.ReactNode) => <StyleCSection title={title} heading={false}>{children}</StyleCSection>;
+  const errorView = error ? <StyleCProblem live="assertive">{error}</StyleCProblem> : null;
 
   const graceDays =
     typeof status?.grace_days === 'number' && status.grace_days > 0 ? status.grace_days : null;
@@ -435,55 +415,25 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
   const isAppleAccount = providers?.includes('apple') ?? false;
 
   if (phase === 'loading') {
-    return (
-      <View style={styles.container}>
-        {header}
-        <View style={styles.centered}>
-          <ActivityIndicator color={colors.primary} accessibilityLabel="Loading deletion status" />
-        </View>
-      </View>
-    );
+    return page('loading', <ActivityIndicator color={sc.accent} style={styles.wait} accessibilityLabel="Loading deletion status" />);
   }
 
   // ── Completed ──────────────────────────────────────────────────────────────
   if (phase === 'deleted') {
-    return (
-      <View style={styles.container}>
-        {header}
-        <View style={styles.centered}>
-          <Text style={styles.statusDate} testID="deletion-complete">
-            Your account has been deleted
-          </Text>
-          <Text style={[styles.bodyText, { marginTop: 12, textAlign: 'center' }]}>
-            Your personal data has been removed. You are being signed out of this device.
-          </Text>
-        </View>
-      </View>
-    );
+    return page('deleted', <>
+      <Text style={words.title} testID="deletion-complete">Your account has been deleted</Text>
+      <Text style={words.body}>
+        Your personal data has been removed. You are being signed out of this device.
+      </Text>
+    </>);
   }
 
   // ── Status unknown ─────────────────────────────────────────────────────────
   if (phase === 'error') {
-    return (
-      <View style={styles.container}>
-        {header}
-        <View style={styles.centered}>
-          <Text style={styles.bodyText} testID="status-error">
-            {statusError}
-          </Text>
-          <HapticPressable
-            intent="light"
-            style={styles.keepBtn}
-            onPress={() => loadStatus()}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            testID="status-retry"
-          >
-            <Text style={styles.keepBtnText}>Try again</Text>
-          </HapticPressable>
-        </View>
-      </View>
-    );
+    return page('error', <>
+      <StyleCProblem testID="status-error">{statusError}</StyleCProblem>
+      <StyleCButton label="Try again" onPress={() => loadStatus()} testID="status-retry" />
+    </>);
   }
 
   // ── Status view: deletion scheduled ────────────────────────────────────────
@@ -497,83 +447,60 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       appleAccount: isAppleAccount,
       providersUnknown: providers === null && (providersChecked || confirmedWith !== null),
     });
-    return (
-      <View style={styles.container}>
-        {header}
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.warningBanner}>
-            <Ionicons name="time-outline" size={20} color={colors.error} />
-            <Text style={styles.warningText} testID="deletion-scheduled-banner">
-              Your account is scheduled for deletion.
+    return page('scheduled', <>
+      <StyleCEdgeCard icon="time-outline">
+        <Text style={words.strong} testID="deletion-scheduled-banner">
+          Your account is scheduled for deletion.
+        </Text>
+      </StyleCEdgeCard>
+      {section('Permanent deletion date', <>
+        <Text maxFontSizeMultiplier={1.3} style={styles.date} testID="deletion-date">
+          {date ?? 'When the grace period ends'}
+        </Text>
+        <Text style={words.body} testID="deletion-timing">
+          {date
+            ? `After ${date}, your account and the data listed below are permanently deleted. This is finished within a day of that date and cannot be undone.`
+            : 'When the grace period ends, your account and the data listed below are permanently deleted, usually within a day. This cannot be undone.'}
+        </Text>
+        <Text style={words.body}>
+          {cancellable
+            ? 'Until then you can keep using the app, and you can cancel the deletion here at any time.'
+            : 'The grace period has ended, so this deletion can no longer be cancelled.'}
+        </Text>
+        {appleOutcome === 'revoked' ? (
+          <View style={card}>
+            <Text style={words.body} testID="apple-revoked">
+              Apple confirmed that this app no longer has access to your Apple Account.
             </Text>
           </View>
-          <Text style={styles.sectionHeading}>Permanent deletion date</Text>
-          <View style={styles.card}>
-            <Text style={styles.statusDate} testID="deletion-date">
-              {date ?? 'When the grace period ends'}
-            </Text>
-            <Text style={[styles.bodyText, { marginTop: 12 }]} testID="deletion-timing">
-              {date
-                ? `After ${date}, your account and the data listed below are permanently deleted. This is finished within a day of that date and cannot be undone.`
-                : 'When the grace period ends, your account and the data listed below are permanently deleted, usually within a day. This cannot be undone.'}
-            </Text>
-            <Text style={[styles.bodyText, { marginTop: 12 }]}>
-              {cancellable
-                ? 'Until then you can keep using the app, and you can cancel the deletion here at any time.'
-                : 'The grace period has ended, so this deletion can no longer be cancelled.'}
+        ) : null}
+        {appleFallback ? (
+          <View style={card}>
+            <Text style={words.body} testID="apple-fallback">
+              {appleFallback}
             </Text>
           </View>
-          {appleOutcome === 'revoked' ? (
-            <View style={styles.card}>
-              <Text style={styles.bodyText} testID="apple-revoked">
-                Apple confirmed that this app no longer has access to your Apple Account.
-              </Text>
-            </View>
-          ) : null}
-          {appleFallback ? (
-            <View style={styles.card}>
-              <Text style={styles.bodyText} testID="apple-fallback">
-                {appleFallback}
-              </Text>
-            </View>
-          ) : null}
-          <Text style={styles.sectionHeading}>Permanently deleted</Text>
-          {deletedList}
-          <Text style={styles.sectionHeading}>Subscriptions and payments</Text>
-          <View style={styles.card}>
-            <Text style={styles.bodyText}>{BILLING_NOTE}</Text>
-          </View>
-          {errorView}
-          {cancellable ? (
-            <HapticPressable
-              intent="light"
-              style={[styles.keepBtn, busy && styles.deleteBtnDisabled]}
-              onPress={handleKeepAccount}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel deletion and keep my account"
-              testID="keep-account-button"
-            >
-              {busy ? (
-                <ActivityIndicator color={colors.textOnPrimary} />
-              ) : (
-                <Text style={styles.keepBtnText}>Keep my account</Text>
-              )}
-            </HapticPressable>
-          ) : null}
-          <HapticPressable
-            intent="light"
-            style={styles.cancelBtn}
-            onPress={() => signOut()}
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-            testID="sign-out-button"
-          >
-            <Text style={styles.cancelBtnText}>Sign out</Text>
-          </HapticPressable>
-        </ScrollView>
-      </View>
-    );
+        ) : null}
+      </>)}
+      {section('Permanently deleted', <StyleCList items={PERMANENTLY_DELETED} />)}
+      {section('Subscriptions and payments', <View style={card}><Text style={words.body}>{BILLING_NOTE}</Text></View>)}
+    </>, {
+      // Always in sight (C_delete_done): what went wrong, the way back, and Sign out.
+      footer: <>
+        {errorView}
+        {cancellable ? (
+          <StyleCButton
+            look="outline"
+            label="Keep my account"
+            accessibilityLabel="Cancel deletion and keep my account"
+            onPress={handleKeepAccount}
+            busy={busy}
+            testID="keep-account-button"
+          />
+        ) : null}
+        <StyleCButton look="link" label="Sign out" onPress={() => signOut()} testID="sign-out-button" />
+      </>,
+    });
   }
 
   // ── Request form (also finishes a legacy unconfirmed request) ─────────────
@@ -600,378 +527,168 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       ? `${methods.slice(0, -1).join(', ')} or ${methods[methods.length - 1]}`
       : methods[0];
 
-  return (
-    <View style={styles.container}>
-      {header}
-      <AndroidKeyboardSpace><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        {status?.state === 'requested' ? (
-          <View style={styles.card}>
-            <Text style={styles.bodyText} testID="legacy-request-notice">
-              You asked to delete your account earlier, but that request was not confirmed, so
-              nothing is scheduled yet. Confirm below to schedule the deletion.
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={styles.warningBanner}>
-          <Ionicons name="warning-outline" size={20} color={colors.error} />
-          <Text style={styles.warningText}>
-            Deletion becomes permanent when the {gracePeriod} ends.
-          </Text>
-        </View>
-
-        <Text style={styles.sectionHeading}>What happens when you delete your account</Text>
-        <View style={styles.card}>
-          <Text style={styles.bodyText}>
-            When you confirm below, deletion of the account{' '}
-            <Text style={styles.bodyBold}>{userEmail}</Text> is scheduled straight away. You will
-            see the exact date on the next screen.
-          </Text>
-          <Text style={[styles.bodyText, { marginTop: 12 }]}>
-            There is a <Text style={styles.bodyBold}>{gracePeriod}</Text>. During that time you can
-            keep using the app and cancel the deletion from Settings, Delete account.
-          </Text>
-          <Text style={[styles.bodyText, { marginTop: 12 }]}>
-            When it ends, your personal data is permanently deleted, usually within a day. You will
-            not be able to recover your account or any data after that.
-          </Text>
-        </View>
-
-        <Text style={styles.sectionHeading}>Permanently deleted</Text>
-        {deletedList}
-        <Text
-          style={[styles.bodyText, { marginTop: 8, fontSize: 13, color: colors.textMuted }]}
-          testID="apple-note"
-        >
-          {APPLE_FORM_NOTE}
+  return page('form', <>
+    {status?.state === 'requested' ? (
+      <View style={card}>
+        <Text style={words.body} testID="legacy-request-notice">
+          You asked to delete your account earlier, but that request was not confirmed, so
+          nothing is scheduled yet. Confirm below to schedule the deletion.
         </Text>
+      </View>
+    ) : null}
 
-        <Text style={styles.sectionHeading}>What is kept</Text>
-        <View style={styles.card}>
-          {KEPT_RECORDS.map((item) => (
-            <View key={item} style={styles.listRow}>
-              <Ionicons name="shield-checkmark-outline" size={16} color={colors.textMuted} />
-              <Text style={styles.listText}>{item}</Text>
-            </View>
-          ))}
-        </View>
+    <StyleCEdgeCard icon="alert-circle-outline">
+      <Text style={words.strong}>
+        Deletion becomes permanent when the {gracePeriod} ends.
+      </Text>
+    </StyleCEdgeCard>
 
-        <Text style={styles.sectionHeading}>Subscriptions and payments</Text>
-        <View style={styles.card}>
-          <Text style={styles.bodyText}>{BILLING_NOTE}</Text>
-        </View>
+    {section('What happens when you delete your account', (
+      <View style={card}>
+        <Text style={words.body}>
+          When you confirm below, deletion of the account{' '}
+          <Text style={words.strong}>{userEmail}</Text> is scheduled straight away. You will
+          see the exact date on the next screen.
+        </Text>
+        <Text style={words.body}>
+          There is a <Text style={words.strong}>{gracePeriod}</Text>. During that time you can
+          keep using the app and cancel the deletion from Settings, Delete account.
+        </Text>
+        <Text style={words.body}>
+          When it ends, your personal data is permanently deleted, usually within a day. You will
+          not be able to recover your account or any data after that.
+        </Text>
+      </View>
+    ))}
 
-        <View style={styles.exportReminder}>
-          <Ionicons name="download-outline" size={18} color={colors.primary} />
-          <Text style={styles.exportReminderText}>
-            Before deleting, consider downloading a copy of your data from My data in Settings,
-            under Privacy and data.
-          </Text>
-        </View>
+    {section('Permanently deleted', <>
+      <StyleCList items={PERMANENTLY_DELETED} />
+      <Text style={words.small} testID="apple-note">
+        {APPLE_FORM_NOTE}
+      </Text>
+    </>)}
+    {section('What is kept', <StyleCList items={KEPT_RECORDS} />)}
+    {section('Subscriptions and payments', <View style={card}><Text style={words.body}>{BILLING_NOTE}</Text></View>)}
 
-        <Text style={styles.sectionHeading}>Step 1: Confirm your intent</Text>
-        <View style={styles.card}>
-          <Text style={styles.bodyText}>
-            Type <Text style={styles.bodyBold}>DELETE</Text> or your email address to continue:
-          </Text>
+    <StyleCEdgeCard icon="download-outline">
+      <Text style={words.body}>
+        Before deleting, consider downloading a copy of your data from My data in Settings,
+        under Privacy and data.
+      </Text>
+    </StyleCEdgeCard>
+
+    {section('Step 1: Confirm your intent', (
+      <View style={card}>
+        <Text style={words.body}>
+          Type <Text style={words.strong}>DELETE</Text> or your email address to continue:
+        </Text>
+        <TextInput
+          style={[styleCField(sc), confirmTextIsValid && { borderColor: sc.textPrimary }]}
+          value={confirmText}
+          onChangeText={(t) => {
+            setConfirmText(t);
+            setError(null);
+          }}
+          placeholder={userEmail ? `Type DELETE or ${userEmail}` : 'Type DELETE'}
+          placeholderTextColor={colors.graphite}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          accessibilityLabel="Type DELETE or your email to confirm account deletion"
+          testID="confirm-input"
+        />
+      </View>
+    ))}
+
+    {section('Step 2: Confirm it is you', (
+      <View style={card}>
+        <Text style={words.body} testID="reauth-methods">
+          {`To continue, ${methodsText}.`}
+        </Text>
+        {showPassword ? (
           <TextInput
-            style={[styles.confirmInput, confirmTextIsValid && styles.confirmInputValid]}
-            value={confirmText}
+            style={styleCField(sc)}
+            value={password}
             onChangeText={(t) => {
-              setConfirmText(t);
+              setPassword(t);
               setError(null);
             }}
-            placeholder={userEmail ? `Type DELETE or ${userEmail}` : 'Type DELETE'}
-            placeholderTextColor={colors.textMuted}
+            placeholder="Password"
+            placeholderTextColor={colors.graphite}
+            secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
-            autoComplete="off"
-            accessibilityLabel="Type DELETE or your email to confirm account deletion"
-            testID="confirm-input"
+            autoComplete="password"
+            textContentType="password"
+            accessibilityLabel="Your password"
+            testID="password-input"
           />
-        </View>
-
-        <Text style={styles.sectionHeading}>Step 2: Confirm it is you</Text>
-        <View style={styles.card}>
-          <Text style={styles.bodyText} testID="reauth-methods">
-            {`To continue, ${methodsText}.`}
-          </Text>
-          {showPassword ? (
-            <TextInput
-              style={styles.reauthInput}
-              value={password}
-              onChangeText={(t) => {
-                setPassword(t);
-                setError(null);
-              }}
-              placeholder="Password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="password"
-              textContentType="password"
-              accessibilityLabel="Your password"
-              testID="password-input"
-            />
-          ) : null}
-        </View>
-
-        {errorView}
-
-        {showPassword ? (
-          <HapticPressable
-            intent="warning"
-            style={[styles.deleteBtn, !passwordEnabled && styles.deleteBtnDisabled]}
-            onPress={handleDeleteWithPassword}
-            disabled={!passwordEnabled}
-            accessibilityRole="button"
-            accessibilityLabel="Confirm with password and delete my account"
-            accessibilityHint="Schedules deletion and starts the grace period"
-            testID="confirm-button"
-          >
-            {busy ? (
-              <ActivityIndicator color={colors.textOnPrimary} />
-            ) : (
-              <Text style={styles.deleteBtnText}>Delete my account</Text>
-            )}
-          </HapticPressable>
         ) : null}
+      </View>
+    ))}
 
-        {showApple ? (
-          <>
-            {showPassword ? <Text style={styles.orText}>or</Text> : null}
-            <HapticPressable
-              intent="warning"
-              style={[styles.appleBtn, !providerEnabled && styles.deleteBtnDisabled]}
-              onPress={handleDeleteWithApple}
-              disabled={!providerEnabled}
-              accessibilityRole="button"
-              accessibilityLabel="Confirm with Apple and delete my account"
-              accessibilityHint="Opens Sign in with Apple, then schedules deletion"
-              testID="apple-confirm-button"
-            >
-              <Ionicons name="logo-apple" size={18} color={colors.background} />
-              <Text style={styles.appleBtnText}>Confirm with Apple and delete</Text>
-            </HapticPressable>
-          </>
-        ) : null}
+    {errorView}
 
-        {showGoogle ? (
-          <>
-            {showPassword || showApple ? <Text style={styles.orText}>or</Text> : null}
-            <HapticPressable
-              intent="warning"
-              style={[styles.appleBtn, !providerEnabled && styles.deleteBtnDisabled]}
-              onPress={handleDeleteWithGoogle}
-              disabled={!providerEnabled}
-              accessibilityRole="button"
-              accessibilityLabel="Confirm with Google and delete my account"
-              accessibilityHint="Opens Google sign-in, then schedules deletion"
-              testID="google-confirm-button"
-            >
-              <Ionicons name="logo-google" size={18} color={colors.background} />
-              <Text style={styles.appleBtnText}>Confirm with Google and delete</Text>
-            </HapticPressable>
-          </>
-        ) : null}
+    {showPassword ? (
+      <StyleCButton
+        intent="warning"
+        look="ink"
+        label="Delete my account"
+        onPress={handleDeleteWithPassword}
+        busy={busy}
+        disabled={!passwordEnabled && !busy}
+        accessibilityLabel="Confirm with password and delete my account"
+        accessibilityHint="Schedules deletion and starts the grace period"
+        testID="confirm-button"
+      />
+    ) : null}
 
-        <HapticPressable
-          intent="light"
-          style={styles.cancelBtn}
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel, go back to Settings"
-        >
-          <Text style={styles.cancelBtnText}>Cancel — keep my account</Text>
-        </HapticPressable>
-      </ScrollView></AndroidKeyboardSpace>
-    </View>
-  );
+    {showApple ? (
+      <>
+        {showPassword ? <Text style={styles.or}>or</Text> : null}
+        <StyleCButton
+          intent="warning"
+          look={showPassword ? 'inkOutline' : 'ink'}
+          icon="logo-apple"
+          label="Confirm with Apple and delete"
+          onPress={handleDeleteWithApple}
+          disabled={!providerEnabled}
+          accessibilityLabel="Confirm with Apple and delete my account"
+          accessibilityHint="Opens Sign in with Apple, then schedules deletion"
+          testID="apple-confirm-button"
+        />
+      </>
+    ) : null}
+
+    {showGoogle ? (
+      <>
+        {showPassword || showApple ? <Text style={styles.or}>or</Text> : null}
+        <StyleCButton
+          intent="warning"
+          look={showPassword || showApple ? 'inkOutline' : 'ink'}
+          icon="logo-google"
+          label="Confirm with Google and delete"
+          onPress={handleDeleteWithGoogle}
+          disabled={!providerEnabled}
+          accessibilityLabel="Confirm with Google and delete my account"
+          accessibilityHint="Opens Google sign-in, then schedules deletion"
+          testID="google-confirm-button"
+        />
+      </>
+    ) : null}
+
+    <StyleCButton
+      look="outline"
+      label="Cancel — keep my account"
+      onPress={() => navigation.goBack()}
+      accessibilityLabel="Cancel, go back to Settings"
+    />
+  </>, { scrollClearsKeyboard: true });
 }
 
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
-    topTitle: {
-      paddingHorizontal: layout.gutter,
-      paddingTop: 8,
-      paddingBottom: 4,
-    },
-    content: {
-      paddingHorizontal: 24,
-      paddingBottom: 48,
-    },
-    warningBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-      paddingVertical: 14,
-      marginBottom: 8,
-    },
-    warningText: {
-      flex: 1,
-      fontSize: 14,
-      color: colors.error,
-      fontWeight: '500',
-    },
-    sectionHeading: {
-      ...typography.eyebrow,
-      color: colors.textMuted,
-      marginBottom: 8,
-      marginTop: 24,
-    },
-    card: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-      paddingVertical: 14,
-    },
-    bodyText: {
-      fontSize: 15,
-      color: colors.textPrimary,
-      lineHeight: 22,
-    },
-    bodyBold: {
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
-    listRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 10,
-      paddingVertical: 5,
-    },
-    listText: {
-      flex: 1,
-      fontSize: 14,
-      color: colors.textPrimary,
-      lineHeight: 20,
-    },
-    exportReminder: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 10,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      paddingVertical: 14,
-      marginTop: 24,
-    },
-    exportReminderText: {
-      flex: 1,
-      fontSize: 13,
-      color: colors.textSecondary,
-      lineHeight: 19,
-    },
-    confirmInput: {
-      marginTop: 12,
-      backgroundColor: colors.background,
-      borderRadius: radius.input,
-      borderWidth: 1,
-      borderColor: colors.border,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 15,
-      color: colors.textPrimary,
-    },
-    confirmInputValid: {
-      borderColor: colors.error,
-    },
-    errorText: {
-      marginTop: 10,
-      fontSize: 13,
-      color: colors.error,
-      textAlign: 'center',
-    },
-    deleteBtn: {
-      marginTop: 28,
-      backgroundColor: colors.error,
-      borderRadius: radius.button,
-      minHeight: layout.buttonHeight,
-      justifyContent: 'center',
-      paddingVertical: 16,
-      alignItems: 'center',
-    },
-    deleteBtnDisabled: {
-      opacity: 0.4,
-    },
-    deleteBtnText: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: colors.textOnPrimary,
-    },
-    cancelBtn: {
-      marginTop: 14,
-      minHeight: 44,
-      paddingVertical: 14,
-      alignItems: 'center',
-    },
-    cancelBtnText: {
-      fontSize: 15,
-      color: colors.textSecondary,
-    },
-    reauthInput: {
-      marginTop: 12,
-      backgroundColor: colors.background,
-      borderRadius: radius.input,
-      borderWidth: 1,
-      borderColor: colors.border,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 15,
-      color: colors.textPrimary,
-    },
-    orText: {
-      marginTop: 14,
-      fontSize: 13,
-      color: colors.textMuted,
-      textAlign: 'center',
-    },
-    appleBtn: {
-      marginTop: 14,
-      backgroundColor: colors.textPrimary,
-      borderRadius: radius.button,
-      minHeight: layout.buttonHeight,
-      justifyContent: 'center',
-      paddingVertical: 16,
-      alignItems: 'center',
-      flexDirection: 'row',
-      gap: 8,
-    },
-    appleBtnText: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: colors.background,
-    },
-    statusDate: {
-      fontFamily: 'CormorantGaramond_500Medium',
-      fontSize: 26,
-      lineHeight: 33,
-      color: colors.textPrimary,
-      marginTop: 6,
-    },
-    keepBtn: {
-      marginTop: 28,
-      backgroundColor: colors.primary,
-      borderRadius: radius.button,
-      minHeight: layout.buttonHeight,
-      justifyContent: 'center',
-      paddingVertical: 16,
-      alignItems: 'center',
-    },
-    keepBtnText: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: colors.textOnPrimary,
-    },
-    centered: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-  });
+const styles = StyleSheet.create({
+  card: { padding: 16, gap: 12 },
+  date: { ...typography.display, color: colors.ink, marginTop: -8 },
+  or: { ...words.small, textAlign: 'center' },
+  wait: { marginTop: 48 },
+});
