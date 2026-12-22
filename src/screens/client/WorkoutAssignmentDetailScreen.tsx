@@ -34,6 +34,7 @@ import {
   prettifyExerciseName,
 } from '../../utils/workout/buildActiveWorkout';
 import { assignmentPrescription } from '../../utils/workout/assignmentPrescription';
+import { noteForClient } from '../../utils/coach/exerciseNote';
 import { countWord } from '../../utils/workout/exerciseUnit';
 import { blocksOf, TRAIN_COPY } from './train/TrainToday';
 import { sectionHead, useCoachItalic, wsc } from './workouts/workoutStyleC';
@@ -258,9 +259,9 @@ export default function WorkoutAssignmentDetailScreen() {
                         Updated by your coach
                       </Text>
                     ) : null}
-                    {ex.notes ? (
+                    {noteForClient(ex.notes) ? (
                       <Text style={[typography.h3, italic, styles.note, { color: sc.textPrimary }]}>
-                        {ex.notes}
+                        {noteForClient(ex.notes)}
                       </Text>
                     ) : null}
                   </View>
