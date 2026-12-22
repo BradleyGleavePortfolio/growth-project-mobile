@@ -12,10 +12,6 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { layout, lightTokens } from '../../../theme/tokens';
 import ProfileScreen from '../ProfileScreen';
-import { featureFlags } from '../../../config/featureFlags';
-
-// Pins EXPO_PUBLIC_FF_LEARN_HUB off: this file keeps Learn as a quick route on the profile (ProfileScreen.tsx:187 moves it to the You list).
-jest.replaceProperty(featureFlags, 'learnHub', false);
 
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
@@ -66,7 +62,7 @@ it.each([[360, 800, 24], [390, 844, 47]])('%ix%i: under the status bar, name as 
   expect(StyleSheet.flatten(ui.getAllByText('avery@example.test')[0].props.style).color).toBe(lightTokens.textMuted);
   await fireEvent.press(ui.getByLabelText('Back'));
   expect(mockGoBack).toHaveBeenCalled();
-  for (const label of ['Settings', 'My report', 'Shortcuts', 'Learn', 'Edit personal info', 'Sign out']) {
+  for (const label of ['Settings', 'My report', 'Shortcuts', 'Edit personal info', 'Sign out']) {
     expect(ui.getByLabelText(label)).toBeTruthy();
   }
 });

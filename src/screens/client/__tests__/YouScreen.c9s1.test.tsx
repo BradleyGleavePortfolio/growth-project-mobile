@@ -177,7 +177,7 @@ describe('You home', () => {
     const rows = screen.getAllByTestId(/^you-row-/).filter((r) => !/-(plans|notifications)$/.test(r.props.testID));
     expect(rows.map((r) => r.props.accessibilityLabel.split(',')[0])).toEqual([
       'Health and sleep', 'Connected devices', 'Meal plan', 'Macro targets', 'Food this week', 'Progress', 'Habits and check-in', 'Timeline',
-      'Exercise library', 'Community', 'Membership', 'Recipes', 'Fasting', 'Settings', 'Report', 'Learn', 'Shortcuts',
+      'Exercise library', 'Community', 'Membership', 'Recipes', 'Fasting', 'Settings', 'Report', 'Shortcuts',
       'Grocery list', 'Prep guide',
     ]);
     for (const r of rows) {
@@ -190,6 +190,18 @@ describe('You home', () => {
       else expect(tabs[tab[0]]).toContain(tab[1].screen);
     }
     expect(screen.queryByText('Profile')).toBeNull(); // Profile's home is Edit
+  });
+
+  it('LEARN-OFF-M: with learnHub off, coached or coachless, nothing on You says Learn, a lesson or a course', async () => {
+    for (const coached of [true, false]) {
+      mockUser = coached ? COACHED : { ...COACHED, coach_id: undefined };
+      mockNeedsCoach = !coached;
+      await draw();
+      expect(screen.getByTestId('you-row-Report')).toBeTruthy();
+      expect(screen.queryByTestId('you-row-Learn')).toBeNull();
+      for (const words of [/learn/i, /lesson/i, /course/i]) expect(screen.queryByText(words)).toBeNull();
+      await screen.unmount();
+    }
   });
 
   it('#SLEEP-PLACE op 2: Sleep and recovery leads Health and devices and opens Recovery; #TIMELINE-DOOR op 1: no Timeline row', async () => {

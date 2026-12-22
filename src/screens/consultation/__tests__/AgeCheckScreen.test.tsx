@@ -24,6 +24,7 @@ import { Alert, StyleSheet } from 'react-native';
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import AgeCheckScreen from '../AgeCheckScreen';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { setUserCache } from '../../../lib/userCache';
 import { MIN_CLIENT_AGE, clientAgeConfirmed, confirmsMinClientAge } from '../../../lib/ageGate';
 
 const now = new Date();
@@ -53,7 +54,8 @@ async function yearsLater(r: Awaited<ReturnType<typeof render>>, n: number) {
 let alert: jest.SpyInstance;
 let success: jest.SpyInstance;
 let error: jest.SpyInstance;
-beforeEach(() => {
+beforeEach(async () => {
+  await setUserCache({ id: 'client-A', email: 'a@example.com', role: 'student' }); // the step opens for a signed-in client only
   mockUpdate.mockReset();
   mockUpdate.mockResolvedValue({ data: {} });
   mockPatchCache.mockReset();

@@ -18,7 +18,7 @@
 | `workoutDb.ts` | Routines and sessions. `getAllExercises` answers our own exercise list, which ships inside the app (`src/data/exerciseList.ts`); it is not in the database. |
 | `habitsDb.ts` | Habit definitions + daily logs for offline-tolerant check-ins. |
 | `notificationsDb.ts` | Locally scheduled notification metadata so cancellation is possible after restart. |
-| `educationDb.ts` | Lessons tables and completion state, the flag-off `EducationScreen` cache; no seed (lessons come from `GET /lessons`). |
+| `educationDb.ts` | Creates the two lessons tables that installed phones already have. Nothing reads or writes them: the page that did is gone (LEARN-OFF-M), and Learn reads `GET /lessons`. |
 | `communityDb.ts` | Local cache of leaderboard / wins; refreshed on focus. |
 
 > Removed in the nutrition P0 cleanup: `recipesDb.ts`, `mealPlanDb.ts`,
