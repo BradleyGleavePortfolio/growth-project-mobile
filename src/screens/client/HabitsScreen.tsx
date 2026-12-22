@@ -353,7 +353,7 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
             />
           ) : undefined}
         >
-          {(coach) => todayCheckInQ.isLoading ? (
+          {todayCheckInQ.isLoading ? (
             <CheckInLoading sc={sc} />
           ) : todayCheckInQ.isError && todayCheckInQ.data === undefined ? (
             <CheckInError
@@ -408,7 +408,6 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
                 setSleepHours={setSleepHours}
                 notes={notes}
                 setNotes={setNotes}
-                coach={coach}
                 sc={sc}
                 styles={styles}
               />

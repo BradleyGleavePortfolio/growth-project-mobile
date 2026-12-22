@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import type { SemanticTokens } from '../../../theme/tokens';
+import { useCheckInCoach } from './CheckInPage';
 import { ENERGY_LABELS, MOOD_LABELS } from './constants';
 import type { HabitsStyles } from './styles';
 
@@ -56,7 +57,6 @@ export function MoodEnergyPicker({
   setSleepHours,
   notes,
   setNotes,
-  coach,
   sc,
   styles,
 }: {
@@ -68,11 +68,10 @@ export function MoodEnergyPicker({
   setSleepHours: React.Dispatch<React.SetStateAction<number>>;
   notes: string;
   setNotes: (s: string) => void;
-  /** The coach's first name; without one the note is "Notes". */
-  coach?: string | null;
   sc: SemanticTokens;
   styles: HabitsStyles;
 }) {
+  const coach = useCheckInCoach();
   return (
     <>
       <View style={styles.section}>

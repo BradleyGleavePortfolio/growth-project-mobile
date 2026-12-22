@@ -4,7 +4,7 @@
  * for Sam" and the greeting; the paper overlaps it; Save is pinned at the foot and rises with the keyboard. The look only: the answers,
  * the reads and the save stay in HabitsScreen.
  */
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type RefreshControlProps, type ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NavigationContext, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -90,6 +90,10 @@ function useCoachFirst(): string | null {
   return coachless ? null : firstNameOrNull(coaches?.find((c) => c.coach_id === user?.coach_id)?.name);
 }
 
+/** The coach's first name for what stands on the page (the note's label); null with no coach, or no name to say. */
+const CoachFirst = createContext<string | null>(null);
+export const useCheckInCoach = () => useContext(CoachFirst);
+
 /** The small line over the greeting: with the coach's name while that stands on one line, else without it. */
 function useSmallLine(coach: string | null) {
   const { width, fontScale } = useWindowDimensions();
@@ -110,8 +114,7 @@ export interface CheckInPageProps {
   refreshControl: React.ReactElement<RefreshControlProps>;
   footer?: React.ReactNode;
   sc: SemanticTokens;
-  /** The answers; they are given the coach's first name, or null with no coach (or no name to say). */
-  children: (coach: string | null) => React.ReactNode;
+  children: React.ReactNode;
 }
 
 /** Over Save, as the drawing has it: who sees this. The server sends the coach every check-in while they coach the client. */
@@ -170,7 +173,7 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, footer, sc, c
           >
             {onBar ? null : <CheckInTabs daily onHabits={onHabits} />}
           </PlanMasthead>
-          <PaperPage bg={sc.bgPrimary} testID="checkin-paper">{children(coach)}{seesPinned ? null : sees}</PaperPage>
+          <PaperPage bg={sc.bgPrimary} testID="checkin-paper"><CoachFirst.Provider value={coach}>{children}</CoachFirst.Provider>{seesPinned ? null : sees}</PaperPage>
         </Screen>
       </KeyboardAvoidingView>
     </View>
