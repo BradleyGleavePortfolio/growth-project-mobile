@@ -45,11 +45,16 @@ const STATUS_COPY: Record<PackageSubscriber['status'], { label: string; tone: 'o
   granted: { label: 'Access granted', tone: 'ok' },
   pending: { label: 'Not paid yet', tone: 'muted' },
   payment_failed: { label: 'Payment failed', tone: 'attention' },
-  expired: { label: 'Access ended', tone: 'muted' },
+  expired: { label: 'Checkout not finished', tone: 'muted' },
   revoked: { label: 'Access revoked', tone: 'muted' },
   refunded: { label: 'Refunded', tone: 'muted' },
   unknown: { label: 'Status from TGP', tone: 'muted' },
 };
+
+/** COACH-NET-M: without access, these never had any, so the line does not mention it. */
+const NEVER_HAD_ACCESS: ReadonlySet<PackageSubscriber['status']> = new Set([
+  'pending', 'expired', 'payment_failed', 'trialing',
+]);
 
 function formatDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
@@ -209,19 +214,19 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
             // part out of the line, never a dash and never "null".
             const started = formatDate(item.startedAt);
             const renews = formatDate(item.nextRenewalAt);
+            const access = item.entitlementActive
+              ? 'Access active'
+              : NEVER_HAD_ACCESS.has(item.status) ? null : 'Access ended';
+            const meta = [
+              access,
+              started && `Started ${started}`,
+              item.cancelAtPeriodEnd ? 'Renewal canceled' : renews && `Renews ${renews}`,
+            ].filter(Boolean).join(' \u00b7 ');
             return (
               <View style={styles.row}>
                 <View style={styles.rowMain}>
                   <Text style={styles.rowName}>{item.name || item.email || 'Client'}</Text>
-                  <Text style={styles.rowMeta}>
-                    {item.entitlementActive ? 'Access active' : 'Access ended'}
-                    {started ? ` · Started ${started}` : ''}
-                    {item.cancelAtPeriodEnd
-                      ? ' · Renewal canceled'
-                      : renews
-                      ? ` · Renews ${renews}`
-                      : ''}
-                  </Text>
+                  {meta ? <Text style={styles.rowMeta}>{meta}</Text> : null}
                 </View>
                 <View style={styles.rowRight}>
                   <View

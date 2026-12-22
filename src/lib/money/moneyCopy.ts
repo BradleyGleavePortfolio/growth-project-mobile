@@ -197,6 +197,7 @@ export function breakdownRows(t: {
   headCoachSplitCents: number;
   refundedCents: number;
   headCoachIncomeCents?: number;
+  owedBackCents?: number | null;
   netCents: number;
   processingPaidBy: MoneyTotals["processingPaidBy"];
 }): BreakdownRow[] {
@@ -269,6 +270,17 @@ export function breakdownRows(t: {
             sign: -1,
           },
     );
+  }
+  // COACH-NET-M: the server has already taken this off the net. The row only
+  // names it, so the rows add up; the phone never works the net out itself.
+  const owedBack = t.owedBackCents ?? 0;
+  if (owedBack > 0) {
+    rows.push({
+      key: "owed_back",
+      label: "Refund and chargeback costs",
+      cents: owedBack,
+      sign: -1,
+    });
   }
   rows.push({ key: "net", label: "Net to you", cents: t.netCents, sign: 0 });
   return rows;

@@ -558,6 +558,15 @@ const SUBSCRIBER_STATUSES: readonly PackageSubscriber['status'][] = [
   'active', 'past_due', 'canceled', 'trialing', 'paid', 'pending',
   'payment_failed', 'expired', 'granted', 'revoked', 'refunded',
 ];
+/** COACH-NET-M: a plan's first payment still open, or never made in time. */
+const FIRST_PAYMENT_STATUSES: Readonly<Record<string, PackageSubscriber['status']>> = {
+  incomplete: 'pending',
+  incomplete_expired: 'expired',
+};
+function subscriberStatus(sent: string): PackageSubscriber['status'] {
+  const known = SUBSCRIBER_STATUSES.find((s) => s === sent);
+  return known ?? FIRST_PAYMENT_STATUSES[sent] ?? 'unknown';
+}
 
 function adaptSubscribers(id: string, raw: BackendSubscribersPage): PackageSubscribersResponse {
   return {
@@ -570,8 +579,7 @@ function adaptSubscribers(id: string, raw: BackendSubscribersPage): PackageSubsc
     subscribers: raw.subscribers.map((p) => ({
       id: p.id, userId: p.client_user_id, name: p.client?.name ?? '',
       email: p.client?.email ?? '', startedAt: p.created_at,
-      status: SUBSCRIBER_STATUSES.includes(p.status as PackageSubscriber['status'])
-        ? p.status as PackageSubscriber['status'] : 'unknown',
+      status: subscriberStatus(p.status),
       rawStatus: p.status, amountCents: p.amount_cents, currency: p.currency,
       entitlementActive: p.entitlement_active, cancelAtPeriodEnd: p.cancel_at_period_end,
       nextRenewalAt: p.billing_type === 'recurring' && !p.cancel_at_period_end &&
