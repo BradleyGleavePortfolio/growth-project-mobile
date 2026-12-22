@@ -76,5 +76,5 @@ it('the page: 215 lb is not shown as a New best over the 225 lb lifted twelve da
   await waitFor(() => expect(within(tile).getByText(/lb \u00d7 5$/)).toBeTruthy());
   expect(within(tile).queryByText('215 lb \u00d7 5')).toBeNull();
   expect(within(tile).getByText('225 lb \u00d7 5')).toBeTruthy();
-  expect(within(tile).getByText('Barbell Squat')).toBeTruthy();
+  expect(within(tile).getByText(/^Barbell Squat, /)).toBeTruthy();
 });
