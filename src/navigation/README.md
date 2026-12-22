@@ -70,7 +70,7 @@ App.tsx mounts RootNavigator
    │     ├─ AsyncStorage.getItem('needs_role_selection') // gate after Google / codeless signup
    │     ├─ AsyncStorage.getItem('onboarding_complete')  // student-only
    │     │
-   │     └─► setAuthState('unauthenticated' | 'onboarding' | 'age_check' | 'coach' | 'student')
+   │     └─► setAuthState('unauthenticated' | 'name_ask' | 'onboarding' | 'age_check' | 'coach' | 'student')
    │
    ├─► onAgeConfirmationRequired ─► 'age_check'        // a 403 AGE_CONFIRMATION_REQUIRED in the client app
    │
@@ -80,6 +80,8 @@ App.tsx mounts RootNavigator
 ```
 
 Age gate (AGEGATE16, owner #C8-UNDER18-B): every client confirms 16 or older before the client app. A client past setup whose cached profile has no 16+ `date_of_birth` is checked once against `GET /auth/me` (`lib/ageGate.clientAgeConfirmed`); a server date is cached, no date opens `'age_check'` (`screens/consultation/AgeCheckScreen`, the consultation's own B2 question and under-16 stop screen), and saving it re-runs `bootstrapAuth`. No answer from the server (failed, timed out or unusable) opens `'age_check'` too, never the app (FIXAGE R2); the backend refuses client routes with 403 `AGE_CONFIRMATION_REQUIRED`, which `services/api` reports and which moves `'student'`, `'package_prompt'` or `'day1win'` to `'age_check'`. Setup (`'onboarding'`, which asks B2 itself), coaches and owners are never interrupted. FIXAGE2 R7: the cache lets a client in only if every cached date (`date_of_birth`, legacy `dob`) is 16+; `patchUserCache` writes one date under both names; a refusal clears the cached date and, during a cold start past the age check, wins over that run (`bootGuard.begin()`). FIXAGE2 R5: `signOut()` first calls `releaseAgeHolds()`, so no Sign out waits on the age step. `AgeCheckNavigator` (AgeCheck, DeleteAccount, DataExport) keeps every way out: on the question one "Account and support" link opens the shared `ActionMenu` sheet (Download my data, Delete my account, Contact support, Sign out); the stop screen shows those four rows (FIXAGE3 R9). The consultation's own under-16 stop and paused screens show the same four (`ConsultationOnboardingNavigator`, AGEDELETE).
+
+Name question (NAME-ASK-M, owner ALM-D145): a client or coach whose saved name is no real name (`utils/userName`) gets `'name_ask'` (`screens/auth/NameAskScreen`) at most once per open of the app, after sign-in and the role and before setup and the age step. `lib/nameAsk.lacksName` decides from the cached user alone, so a person with a name sees and requests nothing new; owners, a known payment lock and a deletion on its way are never asked. A coach still in setup gives the name on K1 (`CoachWizardNavigator` then keeps it on the phone); a coach past setup is asked only when `GET /auth/me`, read beside the setup read for a coach with no name on the phone and for at most 2 s, says the server has none either. Saved, 409 and 403 go on; any other failure offers Try again and Not now, and the next open asks again. A push tap or link waits behind the page.
 
 Deep links are parsed by `linking` in `RootNavigator`:
 
@@ -94,13 +96,13 @@ config:
 This means:
 
 - `tgp://join` and `tgp://join/AB12CD` both resolve to `CreateAccount`. The optional param is parsed straight through.
-- `https://app.trygrowthproject.com/join/AB12CD` resolves the same way **after** Android App Links / iOS Universal Links verify silently. Until the hosted association files are live, the URL opens a chooser (Android) or Safari (iOS) — at which point the user can paste the code into the welcome screen manually.
-- Public signup links do not replace a signed-in navigator: an invite code is saved for the existing attach flow. Authenticated app links use the role-aware queue described above.
+- `https://app.trygrowthproject.com/join/AB12CD` resolves the same way **after** Android App Links / iOS Universal Links verify silently. Until the domain is verified, the URL opens the invite page in the browser (Android 12 and later, iPhone) or a chooser (Android 11 and older). The page shows the code to paste into the app and a button that opens the app.
+- Public signup links do not replace a signed-in navigator: a client's invite code is saved for the existing attach flow, and a coach gets their own invite codes with nothing saved. Authenticated app links use the role-aware queue described above; there a coach's `s/<token>` link opens Community, or Home without that tab.
 
 ## App-store / deep-link dependencies
 
-- Android intent filters are declared in `app.json → expo.android.intentFilters` and must match the linking prefixes here. The two declared shapes are `tgp://join` and `https://app.trygrowthproject.com/join`.
-- `autoVerify: true` on the Android filter requires `https://app.trygrowthproject.com/.well-known/assetlinks.json` to be hosted with the SHA-256 of the Play App Signing key.
+- Android intent filters are declared in `app.json → expo.android.intentFilters` and must match the linking prefixes here. There are two filters: one for the `tgp://` links, and one for the web links the app has a screen for (`/join`, `/invite/accept`, `/billing/update-card`, `/s/`). Never mix the two kinds in one filter: Android then verifies neither. `/p` and `/reset-password` stay on the web.
+- `autoVerify: true` on the web filter requires `https://app.trygrowthproject.com/.well-known/assetlinks.json` to be hosted with the SHA-256 of every key that signs an installed build: the test APK's and, once Google Play signs the app, the Play App Signing key.
 - iOS `expo.ios.associatedDomains: ['applinks:app.trygrowthproject.com']` requires `https://app.trygrowthproject.com/.well-known/apple-app-site-association` with the bundle id `com.growthproject.app` and the matching team id.
 - The custom scheme `tgp://` is also used for Supabase OAuth return (`tgp://auth/callback`). It is not registered as a screen here because the OAuth WebBrowser closes the auth session itself; control returns to whichever screen kicked off the sign-in. Don't repurpose this path without checking `utils/googleAuth.ts`.
 

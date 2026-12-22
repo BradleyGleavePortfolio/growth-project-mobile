@@ -141,10 +141,11 @@ interface SignupAttempt {
 
 /**
  * STORE-E4 (agent 185; owner #184-E5 / #184-E6 op 1, PERM-W4, copied exactly): the coach's required box,
- * in place of the optional Roman box. Create account (and Apple / Google) stay off until it is ticked.
+ * in place of the optional Roman box. Owner #ALM-E168 added its last sentence, word for word the client box's.
+ * Create account (and Apple / Google) stay off until it is ticked.
  */
 export const COACH_SIGNUP_AGREEMENT_LABEL =
-  'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices.';
+  'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices. Photos I post in Community are checked for safety by OpenAI.';
 
 function firstStep(arrivedWithCode: boolean, roleChoice: boolean | null): Step {
   if (arrivedWithCode) return 'register';

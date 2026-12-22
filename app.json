@@ -28,7 +28,7 @@
         "NSFaceIDUsageDescription": "TGP Fitness uses Face ID only to unlock the app, when you turn on Biometric unlock in Settings.",
         "NSHealthShareUsageDescription": "TGP Fitness reads your Apple Health data for training, recovery, and check-ins. Your coach can use data you share, and Roman can use daily summaries when you allow AI access.",
         "NSHealthUpdateUsageDescription": "TGP Fitness does not write data to Apple Health.",
-        "NSCameraUsageDescription": "TGP Fitness uses the camera only when you choose to take a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.",
+        "NSCameraUsageDescription": "TGP Fitness uses the camera only when you choose it: to take a photo of a meal to keep with your food log, or to scan your card when you pay.",
         "NSPhotoLibraryUsageDescription": "TGP Fitness opens your photo library only when you choose a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.",
         "NSPhotoLibraryAddUsageDescription": "TGP Fitness saves an image to your photo library only when you choose Save Image, for example a progress card or an invite QR code."
       },
@@ -113,7 +113,8 @@
             "NSPrivacyCollectedDataTypeTracking": false,
             "NSPrivacyCollectedDataTypePurposes": [
               "NSPrivacyCollectedDataTypePurposeAppFunctionality",
-              "NSPrivacyCollectedDataTypePurposeAnalytics"
+              "NSPrivacyCollectedDataTypePurposeAnalytics",
+              "NSPrivacyCollectedDataTypePurposeDeveloperAdvertising"
             ]
           },
           {
@@ -221,7 +222,9 @@
             "NSPrivacyCollectedDataTypeLinked": true,
             "NSPrivacyCollectedDataTypeTracking": false,
             "NSPrivacyCollectedDataTypePurposes": [
-              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality",
+              "NSPrivacyCollectedDataTypePurposeAnalytics",
+              "NSPrivacyCollectedDataTypePurposeDeveloperAdvertising"
             ]
           },
           {
@@ -270,7 +273,6 @@
       "intentFilters": [
         {
           "action": "VIEW",
-          "autoVerify": true,
           "data": [
             {
               "scheme": "tgp",
@@ -285,6 +287,28 @@
               "host": "reset-password"
             },
             {
+              "scheme": "tgp",
+              "host": "p"
+            },
+            {
+              "scheme": "tgp",
+              "host": "billing"
+            },
+            {
+              "scheme": "tgp",
+              "host": "s"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
               "scheme": "https",
               "host": "app.trygrowthproject.com",
               "pathPrefix": "/join"
@@ -297,29 +321,7 @@
             {
               "scheme": "https",
               "host": "app.trygrowthproject.com",
-              "pathPrefix": "/reset-password"
-            },
-            {
-              "scheme": "tgp",
-              "host": "p"
-            },
-            {
-              "scheme": "https",
-              "host": "app.trygrowthproject.com",
-              "pathPrefix": "/p"
-            },
-            {
-              "scheme": "tgp",
-              "host": "billing"
-            },
-            {
-              "scheme": "https",
-              "host": "app.trygrowthproject.com",
               "pathPrefix": "/billing/update-card"
-            },
-            {
-              "scheme": "tgp",
-              "host": "s"
             },
             {
               "scheme": "https",
@@ -399,7 +401,7 @@
         "expo-image-picker",
         {
           "photosPermission": "TGP Fitness opens your photo library only when you choose a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.",
-          "cameraPermission": "TGP Fitness uses the camera only when you choose to take a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.",
+          "cameraPermission": "TGP Fitness uses the camera only when you choose it: to take a photo of a meal to keep with your food log, or to scan your card when you pay.",
           "microphonePermission": "TGP Fitness uses your microphone only while you record a voice note for your coaching community."
         }
       ],
