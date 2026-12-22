@@ -53,7 +53,7 @@ The corresponding iOS notes live alongside each item in parentheses where they d
 > - Financial info: purchase, renewal, refund and invoice metadata (Stripe holds card numbers).
 > - Analytics (PostHog) and diagnostics (Sentry) start automatically when configured, so they are not "optional" unless an
 >   in-app opt-out exists.
-> - Permissions (10-07 build): no `RECORD_AUDIO` (voice notes are off; `recordAudioAndroid: false` and blocked), calendar
+> - Permissions: `RECORD_AUDIO` is on, for voice notes in community spaces (approved answers: [APP_PRIVACY_ANSWERS_V1.md](https://github.com/BradleyGleavePortfolio/tgp-agent-context/blob/main/planning/store/APP_PRIVACY_ANSWERS_V1.md)), calendar
 >   read/write blocked, notifications asked from Home (not at first launch). The camera opens on iPhone only,
 >   for a photo of a meal (kept with the food log) and for Stripe's card scan when paying; Android does not ask for the camera.
 >   The iOS photo-library strings cover a photo of a meal, a photo in a chat, and Save Image.
@@ -67,10 +67,10 @@ The form must be filled in to match what the app actually does. Current behavior
 | Personal info — phone           | Yes        | Yes (backend)      | Yes (TLS)            | Optional  | Coach communication                                                 |
 | Health & fitness — workouts, weight, body metrics | Yes | Yes (backend, coach) | Yes | Required (for the feature) | Core product use                                  |
 | Health & fitness — food / nutrition logs | Yes | Yes (backend, coach) | Yes | Required (for the feature) | Core product use                                  |
-| Photos & videos                 | Yes        | Yes (Mux)          | Yes                  | Optional  | On Android, only a video a coach picks and uploads. Meal photos and space chat photos are added on iPhone only. The app scans no barcodes |
+| Photos & videos                 | Videos yes, photos no | No (Mux works for TGP) | Yes         | Optional  | On Android, only a video a coach picks and uploads. Meal photos and space chat photos are added on iPhone only. The app scans no barcodes. Type from [APP_PRIVACY_ANSWERS_V1.md](https://github.com/BradleyGleavePortfolio/tgp-agent-context/blob/main/planning/store/APP_PRIVACY_ANSWERS_V1.md) |
 | App activity — analytics events | Yes        | Yes (PostHog)      | Yes                  | Optional  | Product analytics. PII is stripped via `stripPII` in `lib/analytics.ts` before send |
 | Crashes / diagnostics           | Yes        | Yes (Sentry)       | Yes                  | Optional  | Stability — initialised in `services/sentry.ts`; no-ops without DSN |
-| Audio                           | No         | n/a                | n/a                  | n/a       | We do not record audio                                              |
+| Audio                           | Yes        | No (the storage company works for TGP) | Yes | Optional | Voice notes in community spaces. Type from [APP_PRIVACY_ANSWERS_V1.md](https://github.com/BradleyGleavePortfolio/tgp-agent-context/blob/main/planning/store/APP_PRIVACY_ANSWERS_V1.md) |
 | Location                        | No         | n/a                | n/a                  | n/a       | We do not request location                                          |
 | Contacts / SMS / Calendar       | No         | n/a                | n/a                  | n/a       |                                                                     |
 
