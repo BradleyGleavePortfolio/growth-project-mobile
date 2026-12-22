@@ -766,7 +766,8 @@ export const featureFlags = {
    * Learn as one page for what the client's coach wrote: the guidelines card,
    * the numbered lessons with one next step, and the lesson view with Mark as
    * complete (boards 3, 4, 11-13). The server is the only record of
-   * completions. OFF in every build; with it off Learn is exactly main's.
+   * completions. OFF in every build; with it off there is no Learn page and no
+   * row or button that opens one.
    *
    * env: EXPO_PUBLIC_FF_LEARN_HUB
    */
