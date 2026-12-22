@@ -9,6 +9,9 @@
  * services/api instance answers from the real mock adapter. Only the leaf screens no frame opens are shallow
  * (their imports pull native video and camera modules); every frame's own screen, the tab bar, the providers
  * and their hooks run for real, so each read they make reaches the mock.
+ *
+ * STORE-CAPTURE-2-M: the words those frames draw are read back too, so a number in one picture that another picture
+ * contradicts is a red test here (02-roman once gave two numbers that 04-food, the page it points to, does not show).
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -100,15 +103,70 @@ class Catch extends React.Component<{ children: React.ReactNode; onError: (e: Er
 const { queryClient, settleAndClearQueryCache } = require('../../services/queryClient') as typeof import('../../services/queryClient');
 let view: { unmount: () => void } | undefined;
 let urlSpy: jest.SpyInstance | undefined;
-// Even when a frame fails, its screen unmounts (the workout's clock interval stops) and the cache empties.
-afterEach(async () => {
+async function closeFrame(): Promise<void> {
   view?.unmount();
   view = undefined;
   await settleAndClearQueryCache(queryClient);
   urlSpy?.mockRestore();
-});
+}
+// Even when a frame fails, its screen unmounts (the workout's clock interval stops) and the cache empties.
+afterEach(closeFrame);
 
 const { SCREENSHOT_TARGETS } = require('../screens') as typeof import('../screens');
+
+/** Opens one frame as the capture opens it, waits for the texts the capture waits for, and lets it settle. */
+async function openFrame(target: (typeof SCREENSHOT_TARGETS)[number]): Promise<Error[]> {
+  warnings.length = 0;
+  errors.length = 0;
+  const thrown: Error[] = [];
+  urlSpy = jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(`tgp://screenshot/${target.slug}`);
+  const { ScreenshotNavigator } = require('../ScreenshotNavigator') as typeof import('../ScreenshotNavigator');
+  const { ThemeProvider } = require('../../theme/ThemeProvider') as typeof import('../../theme/ThemeProvider');
+  view = await render(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <Catch onError={(e) => thrown.push(e)}><ScreenshotNavigator /></Catch>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  // The capture waits for the frame's ready text, then lets it settle before it checks the console.
+  const ready = new RegExp([target.readyText, target.readyTextSwitchOn].filter(Boolean).join('|'));
+  expect((await screen.findAllByText(ready, {}, { timeout: 15000 })).length).toBeGreaterThan(0);
+  if (target.alsoReadyText) {
+    expect((await screen.findAllByText(new RegExp(target.alsoReadyText), {}, { timeout: 15000 })).length).toBeGreaterThan(0);
+  }
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)); });
+  return thrown;
+}
+
+/** Each frame's words in the order it draws them, kept from the case that drew it (drawn here when none has). */
+const drawn: Record<string, string> = {};
+function readWords(): string {
+  const out: string[] = [];
+  const walk = (node: unknown) => {
+    if (typeof node === 'string') out.push(node);
+    else if (Array.isArray(node)) node.forEach(walk);
+    else walk((node as { children?: unknown[] | null } | null)?.children ?? []);
+  };
+  walk(screen.toJSON());
+  return out.join(' ').replace(/\p{Co}/gu, ' ').replace(/\s+/g, ' '); // \p{Co}: an icon font's own letters
+}
+async function wordsOf(slug: string): Promise<string> {
+  if (drawn[slug] === undefined) {
+    await openFrame(SCREENSHOT_TARGETS.find((t) => t.slug === slug)!);
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0), { timeout: 15000 });
+    drawn[slug] = readWords();
+    await closeFrame();
+  }
+  return drawn[slug];
+}
+
+/** The numbers `pattern` picks out of a frame's words; words without them fail by name. */
+function numbersIn(words: string, pattern: RegExp): number[] {
+  const found = words.match(pattern);
+  if (!found) throw new Error(`No ${pattern} in: ${words.slice(0, 700)}`);
+  return found.slice(1).map((v) => Number(v.replace(/,/g, '')));
+}
 
 describe('App Store frames in screenshot mode', () => {
   it('every frame in SCREENSHOT_TARGETS has its screen listed here, and the rest are shallow', () => {
@@ -119,23 +177,7 @@ describe('App Store frames in screenshot mode', () => {
   it.each(SCREENSHOT_TARGETS.map((t) => [t.slug, t] as const))(
     '%s reads only routes the screenshot mock answers',
     async (slug, target) => {
-      warnings.length = 0;
-      errors.length = 0;
-      const thrown: Error[] = [];
-      urlSpy = jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(`tgp://screenshot/${slug}`);
-      const { ScreenshotNavigator } = require('../ScreenshotNavigator') as typeof import('../ScreenshotNavigator');
-      const { ThemeProvider } = require('../../theme/ThemeProvider') as typeof import('../../theme/ThemeProvider');
-      view = await render(
-        <QueryClientProvider client={queryClient}>
-          <ThemeProvider>
-            <Catch onError={(e) => thrown.push(e)}><ScreenshotNavigator /></Catch>
-          </ThemeProvider>
-        </QueryClientProvider>,
-      );
-      // The capture waits for the frame's ready text, then lets it settle before it checks the console.
-      const ready = new RegExp([target.readyText, target.readyTextSwitchOn].filter(Boolean).join('|'));
-      expect((await screen.findAllByText(ready, {}, { timeout: 15000 })).length).toBeGreaterThan(0);
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)); });
+      const thrown = await openFrame(target);
       expect(warnings.filter((w) => w.includes(MISS))).toEqual([]);
       // Then every read the frame started has answered (a read that starts after another answers is checked too).
       await waitFor(() => expect(queryClient.isFetching()).toBe(0), { timeout: 15000 });
@@ -143,7 +185,35 @@ describe('App Store frames in screenshot mode', () => {
       expect(thrown).toEqual([]);
       // The capture also fails a frame on any console error.
       expect(errors).toEqual([]);
+      drawn[slug] = readWords();
     },
     60000,
   );
+
+  it('01-home, 02-roman and 04-food agree: what is left today, and the dinner on the plan', async () => {
+    const [home, roman, food] = [await wordsOf('01-home'), await wordsOf('02-roman'), await wordsOf('04-food')];
+    const [kcalLeft, eaten, target] = numbersIn(home, /([\d,]+) kcal left Food ([\d,]+) of ([\d,]+)/);
+    const [protein, proteinTarget] = numbersIn(home, /Protein (\d+) g of (\d+)/);
+    expect(eaten + kcalLeft).toBe(target);
+
+    const left = numbersIn(food, /([\d,]+) kcal and (\d+) g protein left\./);
+    expect(left).toEqual([kcalLeft, proteinTarget - protein]);
+    // The answer sends the reader to the top of the food log, so that is where the line is.
+    expect(food.indexOf('protein left.')).toBeLessThan(food.indexOf('BREAKFAST'));
+
+    expect(roman).toContain('What do I have left today?');
+    expect(numbersIn(roman, /([\d,]+) kcal and (\d+) g of protein\. It is at the top of your food log\./)).toEqual(left);
+    expect(numbersIn(roman, /Dinner on your plan is ([\d,]+) kcal\./)).toEqual(numbersIn(food, /UP NEXT, DINNER ([\d,]+) KCAL/));
+  }, 180000);
+
+  it('01-home draws two of the three habits done', async () => {
+    expect(await wordsOf('01-home')).toContain('Habits 2 of 3 Hydrate and Walk after lunch done. Lights out by 10:30 open.');
+  }, 60000);
+
+  it('06-coach-overview draws the win, the unread 1 on the Messages tab, and what the demo coach earned', async () => {
+    const coach = await wordsOf('06-coach-overview');
+    expect(coach).toContain('1 win this week');
+    expect(coach).toContain('Calendar 1 Messages');
+    expect(numbersIn(coach, /Earnings \u00B7 this month \$([\d,]+)/)).toEqual([2850]);
+  }, 60000);
 });

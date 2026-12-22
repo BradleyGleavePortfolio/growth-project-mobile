@@ -1240,7 +1240,7 @@ export const usersApi = {
   updatePushToken: (token: string | null) =>
     api.patch('/users/me/push-token', { token }),
   // NAME-ASK-M: a missing name, saved once. 200 is the GET /auth/me body; 409 name_already_set; 400 name_is_address.
-  saveName: (name: string) => api.patch<{ name?: string }>('/users/me/name', { name }),
+  saveName: (name: string) => api.patch<{ id?: string; name?: string }>('/users/me/name', { name }),
   // Psych #2: Trust as Emotion
   requestDataExport: () =>
     api.post<{ requested: boolean; eta: string }>('/users/me/data-export'),
