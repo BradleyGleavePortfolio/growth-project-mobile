@@ -343,6 +343,7 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
           tabsOnBar={featureFlags.habitsRing}
           onHabits={() => setTab('habits')}
           sc={sc}
+          justSaved={checkInToast}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
           footer={asked ? (
             <PrimaryButton
@@ -390,13 +391,15 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
 
               {/* ED.6 — coach-is-watching micro-signal, gated by the mobile flag; it
                   renders only once a coach has reviewed today's check-in. */}
-              {featureFlags.romanCompetencePill && checkInSaved ? (
-                <CompetencePill
-                  reviewedAt={coachReviewedAt}
-                  surface="checkIn"
-                  placement="bottom"
-                  testID="checkin-competence-pill"
-                />
+              {featureFlags.romanCompetencePill && checkInSaved && coachReviewedAt ? (
+                <View style={styles.reviewed}>
+                  <CompetencePill
+                    reviewedAt={coachReviewedAt}
+                    surface="checkIn"
+                    placement="bottom"
+                    testID="checkin-competence-pill"
+                  />
+                </View>
               ) : null}
 
               <MoodEnergyPicker

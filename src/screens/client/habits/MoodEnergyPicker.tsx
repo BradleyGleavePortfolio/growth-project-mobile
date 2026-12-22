@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import type { SemanticTokens } from '../../../theme/tokens';
-import { useCheckInCoach } from './CheckInPage';
+import { useCheckInPage } from './CheckInPage';
 import { ENERGY_LABELS, MOOD_LABELS } from './constants';
 import type { HabitsStyles } from './styles';
 
@@ -71,7 +71,7 @@ export function MoodEnergyPicker({
   sc: SemanticTokens;
   styles: HabitsStyles;
 }) {
-  const coach = useCheckInCoach();
+  const { coach, note, onNoteTouch } = useCheckInPage();
   return (
     <>
       <View style={styles.section}>
@@ -114,6 +114,8 @@ export function MoodEnergyPicker({
       <View style={styles.section}>
         <Text style={styles.prompt}>{coach ? `A line for ${coach} (optional)` : 'Notes'}</Text>
         <TextInput
+          ref={note}
+          onPressIn={onNoteTouch}
           style={styles.notesInput}
           accessibilityLabel="Check-in notes"
           placeholder="Anything worth noting about today"

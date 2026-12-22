@@ -5,16 +5,18 @@
  * the reads and the save stay in HabitsScreen.
  */
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type RefreshControlProps, type ScrollView } from 'react-native';
+import { Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent, type RefreshControlProps, type ScrollView, type TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NavigationContext, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../../components/HapticPressable';
 import { useCoachlessClient } from '../../../hooks/useCoachlessClient';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useMyCoaches } from '../../../hooks/useCalendar';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { colors, layout, lightTokens, radius, typography, type SemanticTokens } from '../../../theme/tokens';
 import { Screen } from '../../../ui';
 import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
+import { placeOnPage } from '../../../ui/layout/keepInView';
 import { getGreeting } from '../../../utils/date';
 import { firstNameFor, firstNameOrNull } from '../../../utils/userName';
 import type { HabitsStyles } from './styles';
@@ -29,18 +31,18 @@ const MAST_SCALE = 1.3;
 const mastScale = (width: number) => (width < 360 ? 1.1 : MAST_SCALE);
 /** How far in the phone's own bar starts its left button; the web bar starts at the edge. */
 const barInset = (width: number) => (Platform.OS === 'web' ? 0 : Platform.OS === 'ios' && width >= 414 ? 20 : 16);
-/** The chevron's own empty space at its left, so the drawn arrow stands on the page's margin and not its box. */
-const CHEVRON_PAD = 7;
 
-/** Back, on the page's left margin (C_checkin). */
-function BackArrow({ onBack }: { onBack: () => void }) {
+/** Back on the phone's bar, the same on both tabs: the sign of the phone it is on, on the page's left margin (C_checkin). */
+export function BackArrow({ onBack, testID }: { onBack: () => void; testID: string }) {
   const { width } = useWindowDimensions();
+  // With the sign, its own empty space at its left, so the drawn arrow stands on the margin and not its box.
+  const [sign, pad] = Platform.OS === 'android' ? (['arrow-back', 3] as const) : (['chevron-back', 7] as const);
   return (
     <HapticPressable
-      intent="light" disableAnimation onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" testID="checkin-back"
-      style={({ pressed }) => [s.back, { marginLeft: layout.gutter - CHEVRON_PAD - barInset(width) }, pressed && s.pressed]}
+      intent="light" disableAnimation onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" testID={testID}
+      style={({ pressed }) => [s.back, { marginLeft: layout.gutter - pad - barInset(width) }, pressed && s.pressed]}
     >
-      <Ionicons name="chevron-back" size={24} color={mast.ink} />
+      <Ionicons name={sign} size={24} color={mast.ink} />
     </HapticPressable>
   );
 }
@@ -74,7 +76,7 @@ function ForestBar({ navigation, tabs, onHabits }: { navigation: NavigationProp<
     navigation.setOptions({
       headerStyle: { backgroundColor: mast.ground },
       headerTintColor: mast.ink,
-      headerLeft: navigation.canGoBack?.() ? () => <BackArrow onBack={() => navigation.goBack()} /> : undefined,
+      headerLeft: navigation.canGoBack?.() ? () => <BackArrow onBack={() => navigation.goBack()} testID="checkin-back" /> : undefined,
       headerRight: tabs ? () => <CheckInTabs onHabits={() => habits.current()} /> : undefined,
     });
     return () => navigation.setOptions({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink, headerLeft: undefined, headerRight: undefined });
@@ -82,17 +84,21 @@ function ForestBar({ navigation, tabs, onHabits }: { navigation: NavigationProp<
   return null;
 }
 
-/** The coach's first name, from the same read and by the same rule as the Habits, Progress and Train pages; none with no coach. */
-function useCoachFirst(): string | null {
+/**
+ * The coach's first name, from the same read and by the same rule as the Habits, Progress and Train pages; none with no coach.
+ * `waiting`: that read is still on its way for the first time, so the page keeps the name's place and does not move when it comes.
+ */
+function useCoachFirst(): { coach: string | null; waiting: boolean } {
   const user = useCurrentUser();
   const coachless = useCoachlessClient();
-  const coaches = useMyCoaches(!!user?.id && !coachless).data;
-  return coachless ? null : firstNameOrNull(coaches?.find((c) => c.coach_id === user?.coach_id)?.name);
+  const { data: coaches, isLoading } = useMyCoaches(!!user?.id && !coachless);
+  if (coachless) return { coach: null, waiting: false };
+  return { coach: firstNameOrNull(coaches?.find((c) => c.coach_id === user?.coach_id)?.name), waiting: isLoading };
 }
 
-/** The coach's first name for what stands on the page (the note's label); null with no coach, or no name to say. */
-const CoachFirst = createContext<string | null>(null);
-export const useCheckInCoach = () => useContext(CoachFirst);
+/** For what stands on the page: the coach's first name (null with no coach, or no name to say), and the note's own box and touch. */
+const OnPage = createContext<{ coach: string | null; note?: React.RefObject<TextInput | null>; onNoteTouch?: (e: GestureResponderEvent) => void }>({ coach: null });
+export const useCheckInPage = () => useContext(OnPage);
 
 /** The small line over the greeting: with the coach's name while that stands on one line, else without it. */
 function useSmallLine(coach: string | null) {
@@ -112,33 +118,35 @@ export interface CheckInPageProps {
   tabsOnBar: boolean;
   onHabits: () => void;
   refreshControl: React.ReactElement<RefreshControlProps>;
+  /** Just after a save: the page shows its top, where it says so. */
+  justSaved: boolean;
   footer?: React.ReactNode;
   sc: SemanticTokens;
   children: React.ReactNode;
 }
 
-/** Over Save, as the drawing has it: who sees this. The server sends the coach every check-in while they coach the client. */
-function CoachSees({ coach, sc }: { coach: string; sc: SemanticTokens }) {
+/** Over Save, as the drawing has it: who sees this. The server sends the coach every check-in while they coach the client. No name yet: its room. */
+function CoachSees({ coach, sc }: { coach: string | null; sc: SemanticTokens }) {
   return (
-    <View style={s.sees} testID="checkin-coach-sees">
+    <View style={[s.sees, !coach && s.kept]} accessibilityElementsHidden={!coach} importantForAccessibility={coach ? 'auto' : 'no-hide-descendants'} testID="checkin-coach-sees">
       <View style={[s.seesMark, { backgroundColor: sc.accent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={[s.seesInitial, { color: sc.textOnAccent }]} maxFontSizeMultiplier={1}>{coach.charAt(0).toUpperCase()}</Text>
+        <Text style={[s.seesInitial, { color: sc.textOnAccent }]} maxFontSizeMultiplier={1}>{coach?.charAt(0).toUpperCase()}</Text>
       </View>
-      <Text style={[s.seesText, { color: sc.textMuted }]}>{`${coach} sees check-ins`}</Text>
+      <Text style={[s.seesText, { color: sc.textMuted }]}>{coach ? `${coach} sees check-ins` : '\u00A0'}</Text>
     </View>
   );
 }
 
-export function CheckInPage({ tabsOnBar, onHabits, refreshControl, footer, sc, children }: CheckInPageProps) {
+export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, footer, sc, children }: CheckInPageProps) {
   const navigation = useContext(NavigationContext) as NavigationProp<ParamListBase> | undefined;
   const onBar = tabsOnBar && !!navigation;
   const name = firstNameFor(useCurrentUser());
-  const coach = useCoachFirst();
+  const { coach, waiting } = useCoachFirst();
   const small = useSmallLine(coach);
   const { width, height, fontScale } = useWindowDimensions();
   // Large text, or larger text on a short phone: the line ends the page, so what is pinned leaves room for the answers.
   const seesPinned = fontScale <= (height < 600 ? 1 : MAST_SCALE);
-  const sees = coach && footer ? <CoachSees coach={coach} sc={sc} /> : null;
+  const sees = (coach || waiting) && footer ? <CoachSees coach={coach} sc={sc} /> : null;
 
   // iPhone: React Native's keyboard view counts from its parent, so what stands above the page (the back bar, the offline
   // band) is measured and handed to it. Android's asks for its own place.
@@ -147,15 +155,27 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, footer, sc, c
   const place = useCallback(() => {
     if (Platform.OS === 'ios') page.current?.measure((_x, _y, _w, _h, _pageX, pageY) => setAbove(pageY || 0));
   }, []);
-  // The note is the last box on the page: once the keyboard is up and the page has shortened, it stands over Save.
+  // The note is the last box on the page: once its keyboard is up and the page has shortened, it stands over Save. In a note
+  // longer than the room there, the line that was tapped does (iPhone itself stops at the end of the page).
   const scroll = useRef<ScrollView>(null);
+  const note = useRef<TextInput>(null);
+  const tapped = useRef(0);
   useEffect(() => {
     if (Platform.OS !== 'ios') return undefined; // Android brings the box in use into view by itself
     const shown = Keyboard.addListener('keyboardDidShow', () => {
-      if (TextInput.State.currentlyFocusedInput()) scroll.current?.scrollToEnd({ animated: false });
+      if (!note.current?.isFocused()) return; // a field on another page
+      const box = placeOnPage(scroll.current, note.current);
+      if (box) scroll.current?.scrollTo({ y: box.top + tapped.current - layout.touchMin, animated: false });
+      else scroll.current?.scrollToEnd({ animated: false });
     });
     return () => shown.remove();
   }, []);
+  const still = useReducedMotion();
+  useEffect(() => {
+    if (!justSaved) return;
+    note.current?.blur(); // on a short phone the keyboard would leave no room to see it
+    scroll.current?.scrollTo({ y: 0, animated: !still });
+  }, [justSaved, still]);
 
   return (
     <View ref={page} style={s.fill} onLayout={place}>
@@ -165,15 +185,15 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, footer, sc, c
           <PlanMasthead
             ground={mast.ground} foot="short" eyebrow={small.words} onEyebrowLayout={small.onLayout} title={name ? `${getGreeting()}, ${name}` : getGreeting()}
             titleStyle={s.title} maxScale={mastScale(width)} testID="checkin-masthead"
-            leading={coach ? (
-              <View style={s.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="checkin-coach-initial">
-                <Text style={s.initial} maxFontSizeMultiplier={1}>{coach.charAt(0).toUpperCase()}</Text>
+            leading={coach || waiting ? (
+              <View style={[s.avatar, !coach && s.kept]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="checkin-coach-initial">
+                <Text style={s.initial} maxFontSizeMultiplier={1}>{coach?.charAt(0).toUpperCase()}</Text>
               </View>
             ) : undefined}
           >
             {onBar ? null : <CheckInTabs daily onHabits={onHabits} />}
           </PlanMasthead>
-          <PaperPage bg={sc.bgPrimary} testID="checkin-paper"><CoachFirst.Provider value={coach}>{children}</CoachFirst.Provider>{seesPinned ? null : sees}</PaperPage>
+          <PaperPage bg={sc.bgPrimary} testID="checkin-paper"><OnPage.Provider value={{ coach, note, onNoteTouch: (e) => { tapped.current = e.nativeEvent.locationY; } }}>{children}</OnPage.Provider>{seesPinned ? null : sees}</PaperPage>
         </Screen>
       </KeyboardAvoidingView>
     </View>
@@ -232,6 +252,7 @@ const s = StyleSheet.create({
   light: { color: mast.ink },
   muted: { color: mast.muted },
   pressed: { opacity: 0.7 },
+  kept: { opacity: 0 },
   back: { width: layout.touchMin, height: layout.touchMin, justifyContent: 'center' },
   sees: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 12 },
   seesMark: { width: 20, height: 20, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },

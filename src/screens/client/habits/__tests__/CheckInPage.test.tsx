@@ -50,6 +50,7 @@ type Node = { type: string; parent: Node | null; props: Record<string, unknown> 
 const parents = (node: Node): Node[] => (node.parent ? [node.parent, ...parents(node.parent)] : []);
 const styleOf = (node: unknown) => (StyleSheet.flatten((node as Node).props.style as never) ?? {}) as Record<string, unknown>;
 const realOS = Platform.OS;
+const flags = featureFlags as { romanCompetencePill: boolean };
 /** All the room between two parts of the page, wherever it is set: under the first, over the second, or the gap of what holds both. */
 function room(first: Node, second: Node): number {
   const [a, b] = [[first, ...parents(first)], [second, ...parents(second)]];
@@ -68,7 +69,7 @@ beforeEach(() => {
   mockMirror = null;
   mockCoaches = [{ coach_id: 'coach-1', name: 'Sam Carter' }];
   mockKept = false;
-  featureFlags.romanCompetencePill = false;
+  flags.romanCompetencePill = false;
   mockList.mockReset().mockResolvedValue({ data: [] });
   mockSave.mockReset().mockResolvedValue({ data: {} });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -391,7 +392,7 @@ describe('each state, in the same look', () => {
   });
 
   it.each([['reviewed', new Date(Date.now() - 2 * 3600000).toISOString()], ['not reviewed', null]])('done and %s by the coach', async (name, coach_reviewed_at) => {
-    featureFlags.romanCompetencePill = true;
+    flags.romanCompetencePill = true;
     mockList.mockResolvedValue({ data: [{ ...ROW, coach_reviewed_at }] });
     const view = await open();
     const [saved, question] = [await view.findByText('Saved for today. Change anything and update.'), view.getByText('How are you feeling?')] as unknown as Node[];

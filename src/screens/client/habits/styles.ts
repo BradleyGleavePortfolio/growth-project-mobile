@@ -62,6 +62,8 @@ export const makeStyles = (sc: SemanticTokens) =>
   savedRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 },
   savedMark: { width: 44, height: 44, borderRadius: radius.chip, backgroundColor: sc.accent, alignItems: 'center', justifyContent: 'center' },
   savedText: { ...typography.body, flex: 1, color: sc.textPrimary },
+  // The line that says the coach has looked: a card of its own, clear of the first question.
+  reviewed: { marginBottom: 20, borderRadius: radius.card, overflow: 'hidden' },
   // C8 C_checkin: each question over its answers, 24 pt apart, no lines between them.
   section: { marginBottom: 24, gap: 10 },
   prompt: { ...typography.h4, color: sc.textPrimary },
