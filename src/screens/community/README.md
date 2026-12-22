@@ -1,8 +1,8 @@
 # Client Community
 
-Every page of the client's stack has a Back on the left of its bar in every state
-(`communityBack`: one page back, or Community home when nothing is beneath it). In a
-member's space chat the space list button stands beside the bell, and a long space
+Every page a client opens from Community home has a way back in every state. The space
+chat, a lesson, a challenge and an event use `communityBack`: one page back, or Community
+home when nothing is beneath it. In a member's space chat the space list button stands beside the bell, and a long space
 name takes the size at which its words stay whole (`space-chat/fitSpaceName`).
 Tests: `COMMUNITYCM.back.test.tsx`.
 
