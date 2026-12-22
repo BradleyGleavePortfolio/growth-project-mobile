@@ -8,8 +8,8 @@
  *     state without any network/CDN dependency.
  *   - A string `source` override (a future backend `avatar_url`) renders an
  *     <Image> with that uri.
- *   - The monogram tile is reachable ONLY when the crop is explicitly
- *     `monogram`, or when the resolved image fails to load (`onError`).
+ *   - ROMAN-FACE-M (#ALM-E119): there is no monogram any more. No crop draws a
+ *     letter; an image that fails to load leaves a plain round of its size.
  *
  * ConfirmModal:
  *   - The `destructive` variant (the default) paints the confirm button with
@@ -48,7 +48,7 @@ function flatten(style: unknown): Record<string, unknown> {
   return (style as Record<string, unknown>) ?? {};
 }
 
-describe('RomanAvatar — bundled face is the default, monogram only on fallback', () => {
+describe('RomanAvatar — bundled face is the default, never a letter', () => {
   it('renders an <Image> (NOT the monogram) for the neutral crop by default', async () => {
     const { getByTestId } = await render(
       <RomanAvatar crop="neutral" size={64} testID="roman" />,
@@ -86,27 +86,25 @@ describe('RomanAvatar — bundled face is the default, monogram only on fallback
     });
   });
 
-  it('renders the monogram tile (NOT an Image) when the crop is explicitly monogram', async () => {
-    const { getByTestId, getByText } = await render(
-      <RomanAvatar crop="monogram" size={28} testID="roman" />,
+  it('renders the face (an Image, no "R") when an older caller or answer still says monogram', async () => {
+    const { getByTestId, queryByText } = await render(
+      <RomanAvatar crop={'monogram' as never} size={28} testID="roman" />,
     );
-    const node = getByTestId('roman');
-    expect(node.type).not.toBe('Image');
-    // The monogram tile contains the "R" text mark.
-    expect(getByText('R')).toBeTruthy();
+    expect(getByTestId('roman').type).toBe('Image');
+    expect(queryByText('R')).toBeNull();
   });
 
-  it('falls back to the monogram tile only after the image fails to load (onError)', async () => {
-    const { getByTestId, getByText } = await render(
+  it('leaves a plain round with no letter after the image fails to load (onError)', async () => {
+    const { getByTestId, queryByText } = await render(
       <RomanAvatar crop="neutral" size={64} testID="roman" />,
     );
     const image = getByTestId('roman');
     expect(image.type).toBe('Image');
-    // Simulate a load failure: the monogram tile takes over.
+    // Simulate a load failure: the plain round takes over.
     await fireEvent(image, 'error', { nativeEvent: { error: 'load failed' } });
     const after = getByTestId('roman');
     expect(after.type).not.toBe('Image');
-    expect(getByText('R')).toBeTruthy();
+    expect(queryByText('R')).toBeNull();
   });
 });
 
