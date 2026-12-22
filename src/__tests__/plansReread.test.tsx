@@ -112,7 +112,7 @@ let onLink: unknown = null;
 let holding = false;
 let held: Held[] = [];
 /** '' = all reads work; 'purchases' = only that read fails; 'all' = no network. */
-let down: '' | 'purchases' | 'all' = '';
+let down: '' | 'purchases' | 'packages' | 'all' = '';
 const noNetwork = () => new Error('Network Error');
 const refuse = (code: string) => {
   throw Object.assign(new Error('Request failed with status code 409'), {
@@ -145,7 +145,7 @@ beforeEach(() => {
   ];
   mockPresent.mockResolvedValue({ error: { code: 'Canceled' } });
   mockGet.mockImplementation(async (url: string) => {
-    if (down === 'all') throw noNetwork();
+    if (down === 'all' || (down === 'packages' && /packages/.test(url))) throw noNetwork();
     if (url === '/v1/clients/me/coach') return { data: { name: 'Coach Lee' } };
     if (url === '/v1/clients/me/coach/packages') return { data: { packages: onSale } };
     if (url.startsWith('/v1/packages/public/join/')) return { data: onLink };
@@ -589,6 +589,34 @@ describe.each(SURFACES)('on $name', ({ open, buy, retry }) => {
     expect(intents()).toHaveLength(0);
     await answer(onTheirWay(), [BOUGHT]);
     isCurrentPlan(ui);
+    expect(intents()).toHaveLength(0);
+  });
+
+  it('f9 the purchases were read but the price was not: the tap stops, with the line to try again', async () => {
+    const ui = await ready();
+    cardStep();
+    holding = true;
+    down = 'packages';
+    await toFront();
+    await fireEvent.press(buy(ui));
+    await answer(onTheirWay(), []);
+    expect(intents()).toHaveLength(0);
+    isOff(ui);
+    expect(retry(ui)).toBeTruthy();
+  });
+
+  it('g4 sign-out while a tap waits: it never goes on for the next person', async () => {
+    const ui = await ready();
+    cardStep();
+    holding = true;
+    await toFront();
+    await fireEvent.press(buy(ui));
+    holding = false;
+    await act(async () => { authEvents.emit('logout'); });
+    await act(async () => { authEvents.emit('login'); });
+    await answer(onTheirWay(), []);
+    clock += 10_000;
+    await toFront();
     expect(intents()).toHaveLength(0);
   });
 

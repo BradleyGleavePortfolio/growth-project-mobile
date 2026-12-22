@@ -6,9 +6,11 @@
  *
  *  - Buy is off only while a read is on its way or the line to try again shows.
  *  - A tap on Buy opens the card step, or waits, or ends in the line, or in "Current plan". It is never lost.
+ *  - A tap that is over (it failed, another payment started, a sign-out) never goes on later.
  *  - A package that is already paid is never sold once a read has started after the payment.
  *  - Whatever happened, answers (or the line) lead out of it without leaving the page.
  */
+import { useState } from 'react';
 import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 import { FOREGROUND_GAP_MS, useFreshRead, type FreshAnswer } from '../useFreshRead';
@@ -48,14 +50,19 @@ async function openPage(paid: boolean) {
     };
     w.reads.push(sent);
   });
-  const { result, unmount } = await renderHook(() => useFreshRead(ask, {
-    canRead: () => !w.paying,
-    goOn: (pkg) => {
-      if (w.shown) w.waits = false;
-      else buy(pkg);
-    },
-    onAccountChange: () => { w.shown = false; },
-  }));
+  let draw: (n: number) => void = () => undefined;
+  const { result, unmount } = await renderHook(() => {
+    draw = useState(0)[1];
+    return useFreshRead(ask, {
+      canRead: () => !w.paying,
+      goOn: (pkg) => {
+        if (!w.waits) w.faults.push('a tap that was over went on');
+        if (w.shown) w.waits = false;
+        else buy(pkg);
+      },
+      onAccountChange: () => { w.shown = false; },
+    });
+  });
   const hook = () => result.current;
   const buy = (pkg: PurchasablePackage) => {
     w.waits = !hook().mayBuy(pkg);
@@ -64,6 +71,7 @@ async function openPage(paid: boolean) {
     w.sold += 1;
     w.paying = true;
   };
+  let n = 0;
   const events: Record<string, () => boolean | void> = {
     'page read': () => { void hook().read('page'); },
     'front read': () => {
@@ -79,6 +87,7 @@ async function openPage(paid: boolean) {
     'own payment': () => {
       w.waits = false;
       w.paying = !w.paying;
+      draw((n += 1));
       if (w.paying) return;
       w.own = true;
       void hook().read('notice');
@@ -173,5 +182,17 @@ it('a tap in the moment between a good answer and its drawing still waits for th
   expect(w.sold).toBe(0);
   await run(() => w.reads[0].end(true));
   expect(w.sold).toBe(1);
+  await unmount();
+});
+
+it('another payment starts while a tap waits: that tap is over, also after the payment has ended', async () => {
+  const { w, events, run, unmount } = await openPage(false);
+  await run(events['front read']);
+  await run(events.tap);
+  await run(events['own payment']);
+  await run(events['own payment']);
+  await run(() => w.reads[1].end(true));
+  expect(w.faults).toEqual([]);
+  expect(w.sold).toBe(0);
   await unmount();
 });

@@ -54,6 +54,7 @@ export function useFreshRead(
   const latest = useRef({ ask, ...opts });
   useEffect(() => {
     latest.current = { ask, ...opts };
+    if (!opts.canRead()) tapped.current = null; // a payment started, or the page is gone: the tap is over
   });
   const mounted = useRef(true);
   /** The newest read sent, the newest one that ended, and the newest good answer drawn. */
