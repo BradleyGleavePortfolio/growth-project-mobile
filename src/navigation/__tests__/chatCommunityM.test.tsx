@@ -24,14 +24,17 @@
  *    another tab, on the page itself, and after a push covered a full-screen space chat (no bar there).
  * t8 a page that holds its Back is asked first (New space steps back with its entries kept), and an unsent broadcast
  *    stays open under its own tab and still asks before it closes.
- * t9 Broadcasts has a door on the Clients tab, on both client lists, exactly while the tab opens Community.
+ * t9 Broadcasts has a door on the Clients tab, on both client lists, exactly while the tab opens Community. A first read
+ *    that failed is read again on the list's pull and when the phone is back online (fix round 2).
+ * t10 (fix round 2) the spaces home has two halves, Home (the spaces) and Activity. A tap shows Home, whatever half was
+ *    left open; everything else (Back, a link, the Messages list's Community button) leaves the half as it was.
  *
  * Real: CoachNavigator, CoachCommunityNavigator, the coach's MessagesScreen with both lists and its three header
  * entries, the push router and coachInbox. Stand-ins: HTTP, realtime, the signed-in coach, the server switches, the
  * theme, icons, the terms gate, the drafts card, and every other screen (labels, as coachTabsV2.test.tsx does; Overview
  * and the client's file are probes that make their screen's openInboxChat call). The spaces home is a leaf with the
- * real page's testID, checked against CoachSpacesHomeScreen.tsx in t1. New space and the broadcast composer are real,
- * and so are both client lists in t9.
+ * real page's testID, checked against CoachSpacesHomeScreen.tsx in t1, and the real page in t10. New space and the
+ * broadcast composer are real, and so are both client lists in t9.
  */
 import React from 'react';
 import { Alert, Animated, Platform, Text, View } from 'react-native';
@@ -58,12 +61,13 @@ jest.mock('../../theme/ThemeProvider', () => ({
 }));
 // Both lists read empty, except in t5, which puts one client on them (the inbox rows and the roster).
 const mockLists: { inbox: object[]; roster: object[] } = { inbox: [], roster: [] };
+const mockCommunity: Record<string, object> = {}; // t10: the server's answers for the real spaces home, by path
 jest.mock('../../services/api', () => ({
   __esModule: true,
   default: {
     get: (url: string) => Promise.resolve(String(url).startsWith('/coach/messages/inbox')
       ? { data: { items: mockLists.inbox, next_cursor: null, total_unread: mockLists.inbox.length, closed_client_ids: [] } }
-      : { data: {} }),
+      : { data: mockCommunity[String(url).split('?')[0]] ?? {}, headers: {} }),
     post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn(),
   },
   coachApi: {
@@ -74,12 +78,16 @@ jest.mock('../../services/api', () => ({
 jest.mock('../../services/realtime', () => ({ subscribeToMessages: () => () => undefined, onRealtimeAuthRefresh: () => () => undefined }));
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c0ac4000-0000-4000-8000-0000000000c1', role: 'coach' }) }));
 // The server switch messaging_core_v2 picks the list: on, CoachInboxV2; off, the older list. Both draw the header.
-// `broadcasts` is the server's answer the Broadcasts button waits for (FEATURE_COACH_BROADCASTS).
-const mockServer = { v2: true, broadcasts: true };
+// `broadcasts` is the server's answer the Broadcasts button waits for (FEATURE_COACH_BROADCASTS); 'failed' is no answer.
+const mockServer: { v2: boolean; broadcasts: boolean | 'failed'; broadcastReads: number } = { v2: true, broadcasts: true, broadcastReads: 0 };
 jest.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: { messaging_core_v2: mockServer.v2 }, isLoading: false }) }));
 // The header's other two entries are real; their reads answer so both draw (none waiting, broadcasts on).
 jest.mock('../../hooks/useCoachCommunity', () => ({ ...jest.requireActual('../../hooks/useCoachCommunity'), useCoachFlagged: () => ({ data: [] }) }));
-jest.mock('../../api/broadcastsApi', () => ({ ...jest.requireActual('../../api/broadcastsApi'), broadcastsAvailable: async () => mockServer.broadcasts }));
+jest.mock('../../api/broadcastsApi', () => ({ ...jest.requireActual('../../api/broadcastsApi'), broadcastsAvailable: async () => {
+  mockServer.broadcastReads += 1;
+  if (mockServer.broadcasts === 'failed') throw new Error('Network Error');
+  return mockServer.broadcasts;
+} }));
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../screens/coach/inboxStyleB', () => ({
   ...jest.requireActual('../../screens/coach/inboxStyleB'),
@@ -123,9 +131,19 @@ jest.doMock('../../screens/coach/ClientsListScreen', () => ({
     return mockClients.real ? <Real {...props} /> : <Text>ClientsListScreen</Text>;
   },
 }));
+// The spaces home: a leaf, or in t10 the real page (its Activity half uses the inbox page's own time words).
+const mockSpaces = { real: false };
 jest.doMock('../../screens/community/CoachSpacesHomeScreen', () => ({
   __esModule: true,
-  default: () => <View testID="coach-home"><Text>CoachSpacesHomeScreen</Text></View>,
+  default: () => {
+    const Real = jest.requireActual('../../screens/community/CoachSpacesHomeScreen').default;
+    return mockSpaces.real ? <Real /> : <View testID="coach-home"><Text>CoachSpacesHomeScreen</Text></View>;
+  },
+}));
+jest.doMock('../../screens/community/CoachCommunityInboxScreen', () => ({
+  ...jest.requireActual('../../screens/community/CoachCommunityInboxScreen'),
+  __esModule: true,
+  default: () => <Text>CoachCommunityInboxScreen</Text>,
 }));
 jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({
   __esModule: true, default: ({ children }: { children: React.ReactNode }) => children,
@@ -155,6 +173,7 @@ for (const [screen, label] of [['command-center/CommandCenterScreen', 'Overview 
 }
 const CoachNavigator = require('../CoachNavigator').default;
 const { useCoachStore } = require('../../store/coachStore');
+const NetInfo = require('@react-native-community/netinfo');
 const { __resetPushTapRouterForTests, attachPushNavigator, routePushTap, setPushSession } = require('../../services/pushTapRouter');
 
 const ref = createNavigationContainerRef<ParamListBase>();
@@ -209,8 +228,10 @@ beforeEach(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
   for (const k of Object.keys(mockFlags)) delete mockFlags[k];
   Object.assign(mockFlags, { mwbPrograms: true, teamMode: true, coachBrief: true, coachBriefGate: false, romanChat: true }, BUILD);
-  Object.assign(mockServer, { v2: true, broadcasts: true });
+  Object.assign(mockServer, { v2: true, broadcasts: true, broadcastReads: 0 });
   mockClients.real = false;
+  mockSpaces.real = false;
+  for (const k of Object.keys(mockCommunity)) delete mockCommunity[k];
   mockLists.inbox = [];
   mockLists.roster = [];
   __resetPushTapRouterForTests();
@@ -553,6 +574,166 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
 
     it.each(['communityHomeV2', 'communitySpaceChat'])('%s off alone: the tab still opens Community, so the door stays on Clients', async (off) => {
       expect((await openClients([off])).getByTestId(DOOR)).toBeTruthy();
+    });
+
+    // Fix round 2 (LO C1, LS C1). The Clients tab mounts with the app, so its one read is made at start-up.
+    const pull = async (view: View_) => {
+      await act(async () => { view.getByTestId(lookup ? 'lookup-scroll' : 'clients-list').props.refreshControl.props.onRefresh(); });
+      await settle();
+    };
+
+    it('a first read that failed is read again on the pull, and only then', async () => {
+      mockServer.broadcasts = 'failed';
+      const view = await openClients();
+      expect(view.queryByTestId(DOOR)).toBeNull();
+      await pull(view); // still no answer
+      expect(view.queryByTestId(DOOR)).toBeNull();
+      mockServer.broadcasts = true;
+      await pull(view);
+      expect(view.getByTestId(DOOR)).toBeTruthy();
+      expect(mockServer.broadcastReads).toBe(3);
+      await pull(view); // answered: a pull asks nothing more
+      expect(mockServer.broadcastReads).toBe(3);
+    });
+
+    it('a first read that failed is read again when the phone is back online', async () => {
+      mockServer.broadcasts = 'failed';
+      const view = await openClients();
+      await act(async () => NetInfo.__setState({ isConnected: false, isInternetReachable: false }));
+      await settle();
+      expect(view.queryByTestId(DOOR)).toBeNull();
+      mockServer.broadcasts = true;
+      await act(async () => NetInfo.__setState({ isConnected: true, isInternetReachable: true }));
+      await settle();
+      expect(view.getByTestId(DOOR)).toBeTruthy();
+    });
+  });
+
+  describe('t10: a tap shows the spaces, not the Activity half left open (the real spaces home)', () => {
+    const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
+    const space = { id: id(12), name: 'Everyone', kind: 'chat' };
+    beforeEach(() => {
+      mockSpaces.real = true;
+      // One space, and one unread reply in Activity, as the server sends them (CoachActivity.test.tsx).
+      Object.assign(mockCommunity, {
+        '/community/me': { feature_flag_state: 'enabled', workspace_id: id(1), membership: null, unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
+          flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false } },
+        '/community/cohorts': { cohorts: [{ ...space, workspace_id: id(1), member_count: 12, is_default: true, visibility: 'clients', unread_count: 0 }] },
+        '/community/me/activity': { filter: 'all', next_before: null, unread_count: 1, items: [{
+          id: id(201), kind: 'reply', created_at: '2026-11-27T10:00:00.000Z', unread: true, workspace_id: id(1), space,
+          message: { kind: 'text', excerpt: 'Very filling.', voice_duration_ms: null }, thread_message_id: id(401),
+          actor: { id: id(301), name: 'Maya', is_coach: false, avatar_url: null },
+        }] },
+      });
+    });
+    /** What the coach looks at on the spaces home: the half picked in the switch, and what is drawn under it. */
+    const half = (view: View_) => ({
+      home: view.getByTestId('coach-home-tab-home').props.accessibilityState.selected,
+      spaces: view.queryByTestId('coach-home-new-space') !== null,
+      activity: view.queryByTestId('coach-activity-list') !== null,
+    });
+    const HOME = { home: true, spaces: true, activity: false };
+    const ACTIVITY = { home: false, spaces: false, activity: true };
+    const lookAtActivity = async () => {
+      const view = await mount();
+      await tapChatTab(view);
+      expect(half(view)).toEqual(HOME); // the first open
+      await fireEvent.press(view.getByTestId('coach-home-tab-activity'));
+      await settle();
+      expect(half(view)).toEqual(ACTIVITY);
+      return view;
+    };
+    const openActivityRow = async (view: View_) => {
+      await fireEvent.press(view.getByTestId(`coach-activity-row-${id(201)}`));
+      await settle();
+      expect(community()).toEqual(['CommunityStack', ['CoachCommunityHome', 'CommunitySpaceChat']]);
+    };
+
+    it('Activity left open, then Clients, then Messages: the spaces', async () => {
+      const view = await lookAtActivity();
+      await tapTab(view, 'Clients, tab, 6 of 6');
+      expect(focusedTab()).toBe('ClientsStack');
+      await tapChatTab(view);
+      expect(community()).toEqual(SPACES_HOME);
+      expect(half(view)).toEqual(HOME);
+    });
+
+    it('on Activity, a second tap on Messages: the spaces', async () => {
+      const view = await lookAtActivity();
+      await tapChatTab(view);
+      expect(community()).toEqual(SPACES_HOME);
+      expect(half(view)).toEqual(HOME);
+    });
+
+    it('a chat opened from an Activity row, left by a link, then Messages: the spaces', async () => {
+      const view = await lookAtActivity();
+      await openActivityRow(view);
+      await act(async () => ref.navigate('ClientsStack')); // the space chat is full screen, with no bar
+      await settle();
+      await tapChatTab(view);
+      expect(community()).toEqual(SPACES_HOME);
+      expect(half(view)).toEqual(HOME);
+    });
+
+    it('the Inbox opened over Activity, then Messages: the spaces', async () => {
+      const view = await lookAtActivity();
+      await openIn('CommunityStack', 'CoachCommunityInbox');
+      await tapChatTab(view);
+      expect(community()).toEqual(SPACES_HOME);
+      expect(half(view)).toEqual(HOME);
+    });
+
+    it('New space over Activity holds its typed words first; the next tap shows the spaces', async () => {
+      const view = await lookAtActivity();
+      await openIn('CommunityStack', 'CoachCommunityNewSpace');
+      await fireEvent.changeText(view.getByTestId('new-space-name'), 'Early lifters');
+      await fireEvent.press(view.getByTestId('new-space-next'));
+      await settle();
+      await tapChatTab(view);
+      expect(top()).toBe('CoachCommunityNewSpace');
+      expect(view.getByTestId('new-space-name').props.value).toBe('Early lifters');
+      await tapChatTab(view);
+      expect(community()).toEqual(SPACES_HOME);
+      expect(half(view)).toEqual(HOME);
+    });
+
+    it('the page is asked only while it is mounted', async () => {
+      const { onMessagesTap } = require('../coachInbox');
+      const view = await mount();
+      expect(onMessagesTap.size).toBe(0);
+      await tapChatTab(view);
+      expect(onMessagesTap.size).toBe(1);
+      await view.unmount();
+      expect(onMessagesTap.size).toBe(0);
+    });
+
+    it('control: Back from a chat opened out of an Activity row returns to Activity', async () => {
+      const view = await lookAtActivity();
+      await openActivityRow(view);
+      await act(async () => ref.goBack());
+      await settle();
+      expect(community()).toEqual(SPACES_HOME);
+      expect(half(view)).toEqual(ACTIVITY);
+    });
+
+    it("control: the Messages list's Community button opens the half that was left open, as before", async () => {
+      const view = await lookAtActivity();
+      await act(async () => ref.navigate('Messages', { screen: 'MessagesInbox' }));
+      await settle();
+      await fireEvent.press(view.getByTestId('messages-community-entry'));
+      await settle();
+      expect(community()).toEqual(SPACES_HOME);
+      expect(half(view)).toEqual(ACTIVITY);
+    });
+
+    it('control: a link to a space chat, then Back, leaves Activity open', async () => {
+      const view = await lookAtActivity();
+      await tapTab(view, 'Clients, tab, 6 of 6');
+      await openIn('CommunityStack', 'CommunitySpaceChat', { cohortId: space.id });
+      await act(async () => ref.goBack());
+      await settle();
+      expect(community()).toEqual(SPACES_HOME);
+      expect(half(view)).toEqual(ACTIVITY);
     });
   });
 });
