@@ -35,3 +35,7 @@ export function noteToSave(row: RowNote): string | null {
 
 /** How many letters the coach can type on this row. */
 export const noteRoom = (row: RowNote): number => NOTE_MAX - (row.note_marker ? row.note_marker.length + 1 : 0);
+
+/** The note as the client reads it: without the marker, and nothing when no words are left. */
+export const noteForClient = (notes: string | null | undefined): string | undefined =>
+  readRowNote({ notes: notes ?? null }).notes?.trim() || undefined;

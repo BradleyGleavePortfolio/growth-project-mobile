@@ -14,11 +14,12 @@
  *   - A row with no server id yet (just added on-device)        -> upsert_exercise
  *     WITHOUT row_id (the server inserts + assigns one; the screen adopts the
  *     id on the next refetch).
- *   - A previously-known row that is gone from the next copy     -> remove_exercise
+ *   - A row the coach took out (`removed` names it)              -> remove_exercise
  *     (needs the server row_id; a never-saved row that is added-then-removed
- *     produces no op at all).
+ *     produces no op at all). A row that is only missing from the next copy, as
+ *     on a page whose plan has not loaded, produces none.
  *   - The live order changed                                     -> reorder over the
- *     surviving server row_ids.
+ *     surviving server row_ids, once every row has one.
  *   - Plan name / type changed                                   -> plan_meta.
  *
  * Ordering matters: meta first, then upserts (so a row exists before a reorder
@@ -62,6 +63,8 @@ export interface AutosaveDraftRow {
   weightLbs: number | null;
   supersetGroupId: string | null;
   notes: string | null;
+  /** ROW-NOTE-M: the old first word of the note, kept while the coach has written nothing after it. Never sent by itself. */
+  noteMarker?: string;
 }
 
 /** Plan-level meta the autosave diff can carry. */
@@ -74,6 +77,8 @@ export interface AutosaveDraftMeta {
 export interface WorkoutBuilderWorkingCopy {
   meta: AutosaveDraftMeta;
   rows: AutosaveDraftRow[];
+  /** ROW-NOTE-M: the keys of the rows the coach took out. Only these are ever removed on the server. */
+  removed?: string[];
 }
 
 /** Build the strict-schema row payload from a working-copy row. */
@@ -112,8 +117,8 @@ function rowFieldsDiffer(a: AutosaveDraftRow, b: AutosaveDraftRow): boolean {
 
 /**
  * ROW-NOTE-M: every save gives every row of the plan a new id on the server and archives the old one, so an id the phone
- * read before a save names nothing after it. `next` with the ids `prev` (the last copy read back) holds: the same row by
- * its key, or by an id that is still there; and a row whose id is gone takes the first free row of the same exercise.
+ * read before a save names nothing after it. `next` with the ids `prev` (the last copy read) holds: the same row by its
+ * key, or by an id that is still there; and a row whose id is gone takes the first free row of the same exercise.
  */
 function withLiveIds(prev: AutosaveDraftRow[], next: AutosaveDraftRow[]): AutosaveDraftRow[] {
   const free = new Set(prev.flatMap((r) => (r.rowId ? [r.rowId] : [])));
@@ -132,24 +137,151 @@ function withLiveIds(prev: AutosaveDraftRow[], next: AutosaveDraftRow[]): Autosa
 }
 
 /**
- * ROW-NOTE-M: what a save stored, under the ids (and in the order) the server's rows have after it. Null when the server
- * holds other exercises than the save sent, because someone else changed the plan since.
+ * ROW-NOTE-M: the copy the server holds once `next` is saved over `prev`. A new row goes to the end there, and no other
+ * row moves in that save, so the place the coach gave it is still to be sent.
  */
-export function savedCopyWithIds(
-  saved: WorkoutBuilderWorkingCopy,
-  server: AutosaveDraftRow[],
-): WorkoutBuilderWorkingCopy | null {
-  const left = saved.rows.slice();
-  const rows: AutosaveDraftRow[] = [];
-  for (const row of server) {
-    const same = left.filter((r) => r.exerciseExternalId === row.exerciseExternalId);
-    // An exercise that is in the plan twice: the one with these very numbers and note.
-    const hit = same.find((r) => !rowFieldsDiffer(r, row)) ?? same[0];
-    if (!hit) return null;
-    left.splice(left.indexOf(hit), 1);
-    rows.push({ ...hit, rowId: row.rowId });
+export function storedCopy(prev: WorkoutBuilderWorkingCopy, next: WorkoutBuilderWorkingCopy): WorkoutBuilderWorkingCopy {
+  const rows = withLiveIds(prev.rows, next.rows);
+  if (rows.every((r) => r.rowId)) return { ...next, rows };
+  const byId = new Map(rows.map((r) => [r.rowId, r]));
+  const known = prev.rows.flatMap((r) => (r.rowId && byId.get(r.rowId)) || []);
+  return { ...next, rows: [...known, ...rows.filter((r) => !known.includes(r))] };
+}
+
+/** ROW-NOTE-M: one change that waits: the copy the coach started from, and the copy as typed. */
+export interface CopyChange {
+  base: WorkoutBuilderWorkingCopy;
+  mine: WorkoutBuilderWorkingCopy;
+  /** Copies that were sent and got no answer: the server may hold them. */
+  sent?: WorkoutBuilderWorkingCopy[];
+}
+/** What the phone kept: a change, or the steps alone that an older version of the app kept. */
+export type KeptChange = CopyChange | { steps: AutosaveOp[] };
+
+/** Pair each of the server's rows with the row of this phone it is: the server's key, and the phone's. */
+function namesOf(theirs: AutosaveDraftRow[], { base, sent = [] }: CopyChange): Map<string, string> {
+  const names = new Map<string, string>();
+  const used = new Set<string>();
+  const pair = (rows: AutosaveDraftRow[], same: (their: AutosaveDraftRow, ours: AutosaveDraftRow) => boolean) => {
+    for (const their of theirs) {
+      if (!their.key || names.has(their.key)) continue;
+      const ours = rows.find((r) => r.key && !used.has(r.key) && r.exerciseExternalId === their.exerciseExternalId && same(their, r));
+      if (!ours?.key) continue;
+      names.set(their.key, ours.key);
+      used.add(ours.key);
+    }
+  };
+  // Nobody has saved since: the very row. Then the row as it was sent (the last copy first) or as it was before.
+  pair(base.rows, (their, r) => r.key === their.key || (!!r.rowId && r.rowId === their.rowId));
+  for (const copy of [...[...sent].reverse(), base]) pair(copy.rows, (their, r) => !rowFieldsDiffer(their, r));
+  // Changed there: the same exercise, the one with most in common first.
+  for (let least = ROW_FIELDS.length; least >= 0; least -= 1) {
+    pair(base.rows, (their, r) => ROW_FIELDS.filter((f) => fieldOf(their, f) === fieldOf(r, f)).length >= least);
   }
-  return left.length === 0 ? { meta: saved.meta, rows } : null;
+  return names;
+}
+
+const ROW_FIELDS = ['sets', 'repsOrDurationSeconds', 'unit', 'restSeconds', 'weightLbs', 'supersetGroupId', 'notes'] as const;
+const fieldOf = (row: AutosaveDraftRow, field: (typeof ROW_FIELDS)[number]) => (field === 'unit' ? unitOf(row) : row[field]);
+
+/** `extra` put into `list`, each before the row it stood before in `order`; last when nothing stood after it. */
+function weave(list: string[], extra: string[], order: string[]): string[] {
+  const out = list.slice();
+  for (const key of extra.slice().reverse()) {
+    const next = order.slice(order.indexOf(key) + 1).find((k) => out.includes(k));
+    out.splice(next === undefined ? out.length : out.indexOf(next), 0, key);
+  }
+  return out;
+}
+
+/** An older version's steps as a change of the plan they are laid on. Its removals and its order are left out. */
+function changeOfSteps(theirs: WorkoutBuilderWorkingCopy, steps: AutosaveOp[]): CopyChange {
+  const meta = { ...theirs.meta };
+  const rows = theirs.rows.slice();
+  steps.forEach((op, i) => {
+    if (op.op === 'plan_meta') Object.assign(meta, op.meta);
+    if (op.op !== 'upsert_exercise') return;
+    const { payload: p } = op;
+    const at = op.row_id ? rows.findIndex((r) => r.rowId === op.row_id) : rows.length;
+    const row: AutosaveDraftRow = {
+      key: rows[at]?.key ?? `kept-${i}`, rowId: op.row_id, exerciseExternalId: p.exercise_external_id, sets: p.sets,
+      repsOrDurationSeconds: p.reps_or_duration_seconds, ...unitField(p.unit), restSeconds: p.rest_seconds ?? null,
+      weightLbs: p.weight_lbs ?? null, supersetGroupId: p.superset_group_id ?? null, notes: p.notes ?? null,
+    };
+    // A row with an id that is gone is left out, and so is a new row the server has already.
+    if (at < 0 || (!op.row_id && theirs.rows.some((r) => !rowFieldsDiffer(r, row)))) return;
+    rows[at] = row;
+  });
+  return { base: theirs, mine: { meta, rows } };
+}
+
+/**
+ * ROW-NOTE-M: the three-way comparison. `theirs` is the server's newest plan; each change is what the coach started from
+ * and typed. The answer is what the page shows and what the next save is compared with, both under this phone's row keys:
+ *   - a field, the name or the type the coach changed has the coach's value; every other has the server's;
+ *   - a row the coach added is there, a row the coach took out is not, a row that is gone on the server stays gone;
+ *   - the order is the server's, unless the coach moved something.
+ * A copy that was sent and got no answer may be on the server: its values there are the coach's own earlier ones.
+ */
+export function layChanges(
+  theirs: WorkoutBuilderWorkingCopy,
+  changes: KeptChange[],
+): Required<CopyChange> {
+  return changes.reduce<Required<CopyChange>>((below, kept) => {
+    const change = 'steps' in kept ? changeOfSteps(below.mine, kept.steps) : kept;
+    const { base, mine, sent = [] } = change;
+    const names = namesOf(below.mine.rows, change);
+    const named = (copy: WorkoutBuilderWorkingCopy): WorkoutBuilderWorkingCopy => ({
+      ...copy,
+      rows: copy.rows.map((r) => ({ ...r, key: names.get(r.key ?? '') ?? r.key })),
+      ...(copy.removed ? { removed: copy.removed.map((k) => names.get(k) ?? k) } : {}),
+    });
+    const server = named(below.mine);
+    const rowsOf = (copy: WorkoutBuilderWorkingCopy) => new Map(copy.rows.map((r) => [r.key ?? '', r]));
+    const [there, was, now, ...tried] = [server, base, mine, ...sent].map(rowsOf) as Map<string, AutosaveDraftRow>[];
+    /** The coach changed it, or the server has it from the coach already. */
+    const isOurs = <T>(before: T, typed: T, onServer: T, triedValues: T[]) =>
+      typed !== before || triedValues.some((v) => v !== before && v === onServer);
+    const removed = [...new Set([...(server.removed ?? []), ...(mine.removed ?? [])])];
+
+    // The rows: those of both, each with its own fields; the server's others; and the coach's new ones.
+    const rows = new Map<string, AutosaveDraftRow>();
+    for (const [key, their] of there) {
+      if (removed.includes(key)) continue;
+      const typed = now.get(key);
+      const before = was.get(key) ?? their;
+      const row: AutosaveDraftRow = { ...their };
+      for (const field of typed ? ROW_FIELDS : []) {
+        const copies = tried.flatMap((copy) => copy.get(key) ?? []).map((r) => fieldOf(r, field));
+        if (typed && isOurs(fieldOf(before, field), fieldOf(typed, field), fieldOf(their, field), copies)) Object.assign(row, { [field]: typed[field] });
+      }
+      // A row the server names no unit for keeps the one the page has.
+      rows.set(key, { ...row, ...unitField(row.unit ?? typed?.unit) });
+    }
+    const added = [...now.keys()].filter((key) => !there.has(key) && !was.has(key));
+    for (const key of added) rows.set(key, { ...(now.get(key) as AutosaveDraftRow), rowId: undefined });
+
+    // The order: the coach's when the coach moved something, else the server's, with the others woven in.
+    const [theirOrder, ourOrder] = [[...there.keys()], [...now.keys()]].map((keys) => keys.filter((k) => rows.has(k)));
+    const both = (keys: Iterable<string>) => [...keys].filter((k) => there.has(k) && was.has(k) && now.has(k)).join();
+    const moved = isOurs(both(was.keys()), both(now.keys()), both(there.keys()), tried.map((copy) => both(copy.keys())));
+    const isNewHere = (k: string) => now.has(k) && !was.has(k);
+    const order = moved
+      ? weave(ourOrder, theirOrder.filter((k) => !now.has(k)), theirOrder)
+      : weave(theirOrder.filter((k) => !isNewHere(k)), ourOrder.filter(isNewHere), ourOrder);
+
+    const name = isOurs(base.meta.name.trim(), mine.meta.name.trim(), server.meta.name.trim(), sent.map((c) => c.meta.name.trim()));
+    const type = isOurs(base.meta.type, mine.meta.type, server.meta.type, sent.map((c) => c.meta.type));
+    return {
+      base: named(below.base),
+      mine: {
+        meta: { name: (name ? mine : server).meta.name, type: (type ? mine : server).meta.type },
+        rows: order.map((key) => rows.get(key) as AutosaveDraftRow),
+        removed,
+      },
+      sent: [...below.sent.map(named), ...sent],
+    };
+  }, { base: theirs, mine: theirs, sent: [] });
 }
 
 /**
@@ -219,19 +351,20 @@ export function diffWorkingCopy(
   });
 
   // ── remove_exercise ─────────────────────────────────────────────────────────
-  // A previously-saved row that is gone from the next copy. (An unsaved row that
-  // was added then removed never had an id, so it correctly produces no op.)
+  // A previously-saved row the coach took out. (An unsaved row that was added
+  // then removed never had an id, so it correctly produces no op.) A row that is
+  // merely missing here was never loaded, and is left alone.
   for (const r of prev.rows) {
-    if (r.rowId && !nextSavedIds.has(r.rowId)) {
+    if (r.rowId && !nextSavedIds.has(r.rowId) && (!r.key || next.removed?.includes(r.key))) {
       ops.push({ op: 'remove_exercise', row_id: r.rowId });
     }
   }
 
   // ── reorder ──────────────────────────────────────────────────────────────────
-  // Only when the order of the SURVIVING server rows actually changed. New rows
-  // (no id) cannot appear in a reorder (it requires uuids); they take their
-  // order from their upsert payload, and the next refetch folds them into the
-  // server-id ordering. We compare the surviving-id sequences prev→next.
+  // Only when the order of the SURVIVING server rows actually changed. A reorder
+  // must name every live row, and a new row has no id yet: while there is one,
+  // the order waits for the save that follows the read-back (storedCopy).
+  // We compare the surviving-id sequences prev→next.
   const prevSurvivingIds = prev.rows
     .filter((r) => r.rowId && nextSavedIds.has(r.rowId))
     .map((r) => r.rowId as string);
@@ -240,6 +373,7 @@ export function diffWorkingCopy(
     .map((r) => r.rowId as string);
   const orderChanged =
     nextSavedIdSeq.length > 1 &&
+    nextSavedIdSeq.length === next.rows.length &&
     (prevSurvivingIds.length !== nextSavedIdSeq.length ||
       prevSurvivingIds.some((id, i) => id !== nextSavedIdSeq[i]));
   if (orderChanged) {
