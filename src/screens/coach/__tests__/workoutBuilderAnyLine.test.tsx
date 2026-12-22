@@ -211,7 +211,8 @@ async function boot() {
   jest.spyOn(Alert, 'alert').mockImplementation((title) => { mockEnv.told.push(title); });
   newClient();
 }
-function shutdown() { mockEnv.client.clear(); jest.useRealTimers(); jest.restoreAllMocks(); }
+/** The sign-out at the end lets go of every page the test left waiting. */
+function shutdown() { authEvents.emit('logout'); mockEnv.client.clear(); jest.useRealTimers(); jest.restoreAllMocks(); }
 async function pass(ms: number, step = 40) {
   const end = Date.now() + ms;
   let bad = 0;
@@ -268,12 +269,12 @@ async function endApp(p: Page) {
   const kept = await AsyncStorage.getItem(autosaveMirrorKey('w1'));
   const up = mockEnv.world.up;
   mockEnv.world.up = false;
+  await act(async () => { authEvents.emit('logout'); }); // what a page still does on its way out does not happen
   await p.v.unmount();
   await pass(40_000);
   mockEnv.world.up = up;
   if (kept) await AsyncStorage.setItem(autosaveMirrorKey('w1'), kept);
   else await AsyncStorage.removeItem(autosaveMirrorKey('w1'));
-  mockEnv.net.clear();
   mockEnv.client.clear();
   newClient();
 }
@@ -494,11 +495,57 @@ describe('what the coach took back, and the app is ended with no warning', () =>
     p = await open('w1', 20_000);
     expect(kinds()).toEqual(['bench', 'plank']);
   });
+  it('a note taken back with no line, later in a visit: the page never says that someone else changed the workout', async () => {
+    mockEnv.world.plan('w1', [{}]);
+    const p = await open();
+    await p.write('slow', 0); await pass(5_000);
+    await net(false);
+    await p.write('fast', 0); await pass(2_000);
+    await p.write('slow', 0); await pass(2_000);
+    await net(true);
+    const said = new Set<string>();
+    for (let i = 0; i < 60; i += 1) { await pass(40); said.add(p.pill()); }
+    expect([...said].filter((words) => /elsewhere/i.test(words))).toEqual([]);
+    expect(mockEnv.world.notes('w1')).toEqual(['slow']);
+  });
+  it('an exercise taken out while its own save is on its way, the page left and opened again before that save has landed', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    let p = await open();
+    await p.write('x', 0); await pass(5_000);
+    mockEnv.world.delay = { patch: 3_000, get: 200 };
+    await p.add('squat'); await pass(900);
+    await p.press('Remove exercise', 2); await p.back();
+    p = await open('w1', 20_000);
+    expect(kinds()).toEqual(['bench', 'plank']);
+    expect(p.count()).toBe(2);
+  });
+  it('an exercise taken out as its save lands, the page left, opened again and left: it is out on every page', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    let p = await open();
+    await p.write('x', 0); await pass(5_000);
+    await p.add('squat'); await pass(890);
+    await p.press('Remove exercise', 2); await p.back(); await pass(200);
+    p = await open('w1', 6_000);
+    await p.back(); await pass(MIN);
+    p = await open('w1', 6_000);
+    expect([kinds(), p.count()]).toEqual([['bench', 'plank'], 2]);
+  });
+  it('the last of three tries is what waits, not one before it: an exercise added, taken out, a failed Save changes, the line back', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    await net(false);
+    await p.add('squat'); await pass(1_300);
+    await p.press('Remove exercise', 2); await pass(300);
+    await p.save(); await pass(10_000);
+    await net(true); await pass(20_000);
+    expect([kinds(), p.count()]).toEqual([['bench', 'plank'], 2]);
+    expect(mockEnv.world.log).toEqual([]); // the exercise was never sent
+  });
   it('a value that is taken back after two others, one of them stored with its answer cut, and three more lost tries', async () => {
     mockEnv.world.plan('w1', [{ note: 'slow' }]);
     const p = await open();
     await p.press('Increase sets', 0); await pass(5_000);
-    mockEnv.world.failPatch = ['drop', 'dropAnswer', 'drop', 'drop', 'drop', 'drop'];
+    mockEnv.world.failPatch = ['drop', 'dropAnswer', 'drop', 'drop', 'drop'];
     await p.write('one', 0); await pass(900);
     await p.write('two', 0); await pass(1_100);
     await p.write('slow', 0); await pass(2 * MIN);
@@ -533,6 +580,12 @@ describe('Save changes', () => {
     await p.press('Increase sets');
     await p.save(); await pass(500);
     await p.save(); await pass(8_000);
+    expect([mockEnv.world.puts, mockEnv.told, mockEnv.goBack]).toEqual([1, ['Plan saved'], 1]);
+  });
+  it('two taps in one moment save once', async () => {
+    const p = await open();
+    await act(async () => { const button = p.v.getByTestId('builder-save'); void fireEvent.press(button); void fireEvent.press(button); });
+    await pass(8_000);
     expect([mockEnv.world.puts, mockEnv.told, mockEnv.goBack]).toEqual([1, ['Plan saved'], 1]);
   });
   it('the button is busy from the tap on, and can be tapped again after a save that failed', async () => {
