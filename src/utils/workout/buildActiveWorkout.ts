@@ -31,6 +31,8 @@ export interface SessionExerciseSeed {
   unit?: ExerciseUnit;
   /** The row's order on the assignment, sent back as plan_order (b#1219). */
   planOrder?: number;
+  /** CLIENT-FRESH-READ-M: rows next to each other with the same one are a superset, so a started workout is drawn as it began. */
+  supersetGroupId?: string;
 }
 
 export function buildActiveWorkoutExercises(
@@ -59,6 +61,7 @@ function exerciseToSessionSeed(ex: SeedRow): SessionExerciseSeed {
     ...(coachNote ? { coachNote } : {}),
     ...unitField(ex.unit),
     ...(typeof ex.order === 'number' ? { planOrder: ex.order } : {}),
+    ...(ex.superset_group_id ? { supersetGroupId: ex.superset_group_id } : {}),
   };
 }
 

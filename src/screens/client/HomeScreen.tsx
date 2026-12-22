@@ -58,6 +58,7 @@ import { getTodayString } from '../../utils/date';
 import { homeDateLine } from './homeDate';
 import { isWorkoutDoneToday, type WorkoutRowLike } from '../../utils/workout/workoutDoneToday';
 import { assignmentPlanName } from '../../utils/workout/assignmentPrescription';
+import { isInProgress } from '../../utils/workout/startedWorkout';
 import { dayAssignment, drawnPlanName, homeBuilt } from '../../utils/workout/planDisplayName';
 import CoachErrorState from '../../components/community/coach/CoachErrorState';
 import { featureFlags } from '../../config/featureFlags';
@@ -201,7 +202,9 @@ export default function HomeScreen() {
         // CLIENT-DAY-FIXES-M: the rings Home offers Train's workout for the day; the classic Home its first open row.
         const pending = assignments.status !== 'fulfilled' ? undefined : homeBuilt() ? dayAssignment(assignments.value)
           : assignments.value.find((assignment) => !assignment.completed_at);
-        const savedWorkout = active.status === 'fulfilled' ? active.value?.session ?? null : null;
+        const saved = active.status === 'fulfilled' ? active.value?.session ?? null : null;
+        // CLIENT-FRESH-READ-M: opened with nothing entered, and the coach changed its exercises since: nothing to resume.
+        const savedWorkout = saved && isInProgress(saved, assignments.status === 'fulfilled' ? assignments.value : null) ? saved : null;
         if (!cancelled) {
           setWorkoutDone(done);
           setPendingPlanName((pending && drawnPlanName(assignmentPlanName(pending)?.trim(), 'home')) || null);

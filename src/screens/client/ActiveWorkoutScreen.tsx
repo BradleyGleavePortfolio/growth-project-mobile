@@ -217,6 +217,8 @@ export default function ActiveWorkoutScreen() {
   // gate the initial empty `sessionExercises` value would overwrite a
   // real stored session before we got a chance to load it.
   const [hydrated, setHydrated] = useState(false);
+  // CLIENT-FRESH-READ-M: the workout the rows on the screen belong to (the effect after the restore keeps it).
+  const rowsOfRef = useRef<{ routineName: string; exercises: string; assignmentId?: string } | null>(null);
   // Suppresses the persistence write between the user tapping "Finish"
   // (where we clear the stored session) and the navigation completing.
   const finishingRef = useRef(false);
@@ -349,6 +351,7 @@ export default function ActiveWorkoutScreen() {
       // only up to the session's last change, then carries on from now.
       pausedMsRef.current = resumedPausedMs(session, isStale, now);
       idempotencyKeyRef.current = session.idempotencyKey;
+      rowsOfRef.current = { routineName: session.routineName, exercises: session.exercisesJson, assignmentId: session.assignmentId };
       setSessionExercises(session.sessionExercises);
       setWorkoutNotes(session.workoutNotes ?? '');
       const elapsedMs = Math.max(0, now - session.startedAtMs - pausedMsRef.current);
@@ -433,6 +436,33 @@ export default function ActiveWorkoutScreen() {
     // above makes the body idempotent regardless.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
+
+  // CLIENT-FRESH-READ-M: a start while this logger stands open under Train only changes its route. With nothing entered
+  // it takes that workout, on a new clock; a workout under way stays the one it is, with the list it began with.
+  const routeDay = route.params.logDay;
+  useEffect(() => {
+    if (!hydrated || finishingRef.current) return undefined;
+    const own = rowsOfRef.current;
+    if (own && (own.exercises !== exercisesJson || (own.assignmentId ?? '') !== (assignmentId ?? ''))) {
+      if (!isUntouchedSession({ exercisesJson: own.exercises, sessionExercises, workoutNotes })) {
+        // After the tab above has set this route: in the same breath it would write over it.
+        const back = setTimeout(() => navigation.setParams({ ...own, logDay: logDayRef.current }), 0);
+        return () => clearTimeout(back);
+      }
+      logDayRef.current = undefined;
+      idempotencyKeyRef.current = assignmentId ? randomUuid() : '';
+      sessionStartTimeRef.current = new Date();
+      sessionStartMsRef.current = sessionStartTimeRef.current.getTime();
+      pausedMsRef.current = 0;
+      setSessionExercises(defaultSessionExercises);
+      recomputeElapsed();
+    }
+    // The same workout, opened from the card for a missed day: it takes that day, as a logger that opens does.
+    if (routeDay) logDayRef.current = routeDay;
+    rowsOfRef.current = { routineName, exercises: exercisesJson, assignmentId };
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the route brings another workout or day, never on a tick or a note
+  }, [hydrated, exercisesJson, assignmentId, routeDay]);
 
   // (Fix #2) Removed AsyncStorage user_data read — the backend resolves the
   // current user from the JWT, so we don't need a local user_id to write
