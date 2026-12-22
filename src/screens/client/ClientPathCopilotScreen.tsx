@@ -56,6 +56,7 @@ import { copilotAnswerKey } from './copilot/copilotErasure';
 import { useCopilotAsk, type CopilotTurn } from './copilot/useCopilotAsk';
 import { ledger, ledgerGutter, ledgerType } from './copilot/ledger';
 import { CalmIn, CopilotRefusal, LedgerButton, RomanNotice } from './copilot/RomanNotice';
+import { firstNameOrNull } from '../../utils/userName';
 
 export const COPILOT_RECENT_KEY = ['copilot', 'recent'] as const;
 type Params = { view?: 'questions' | 'answer'; item?: PastQuestion };
@@ -64,7 +65,7 @@ type Nav = NativeStackNavigationProp<ParamListBase>;
 /** The coach's first name for "Send to {coach}" and the status lines, or "your coach" when it is not known yet. */
 export function useCoachFirstName(): string {
   const { data } = useMyCoaches();
-  return data?.[0]?.name?.trim().split(/\s+/)[0] || C.yourCoach;
+  return firstNameOrNull(data?.[0]?.name) ?? C.yourCoach; // CLIENT-NAME-M: an address is no name (userName.ts)
 }
 
 export default function ClientPathCopilotScreen() {

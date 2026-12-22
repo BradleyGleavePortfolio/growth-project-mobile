@@ -30,13 +30,7 @@ import { authEvents } from '../utils/authEvents';
 import { logger } from '../utils/logger';
 import { patchUserCache } from '../lib/userCache';
 import { signOut } from '../services/authActions';
-
-function firstNameOf(user: { firstName?: string; name?: string } | null): string | null {
-  if (!user) return null;
-  if (user.firstName?.trim()) return user.firstName.trim();
-  const n = user.name?.trim();
-  return n ? n.split(/\s+/)[0] : null;
-}
+import { firstNameFor } from '../utils/userName';
 
 const Stack = createNativeStackNavigator();
 
@@ -62,7 +56,8 @@ export default function ConsultationOnboardingNavigator() {
         {({ navigation }) => (
           <ConsultationFlow
             userId={user.id}
-            firstName={firstNameOf(user)}
+            // CLIENT-NAME-M: no first name for an address or its part before the at sign (userName.ts): "Good morning."
+            firstName={firstNameFor(user)}
             coachName={null}
             coachless={!user.coach_id}
             onFinished={onFinished}
