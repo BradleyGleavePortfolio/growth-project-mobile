@@ -176,16 +176,36 @@ describe("DataExportScreen", () => {
   it("DELETE-WORDS-M: the list names no bloodwork, which nobody can enter yet", async () => {
     mockGetStatus.mockResolvedValue(null);
     const { findByText, queryByText } = await render(<DataExportScreen />);
-    await findByText("Diagnostic submission results");
+    await findByText("Audit log entries about your account");
     expect(queryByText(/bloodwork/i)).toBeNull();
   });
 
-  // Operator DECISION 7947020957: the facts of the web page's DOWNLOAD_LEAVES_OUT_TEXT
+  // Operator DECISION 7948586387, B3: no screen of the app can fill either row.
+  it.each([/build week/i, /diagnostic/i])(
+    "DELETE-WORDS-2-M: the list has no row matching %s, which nobody can fill",
+    async (row) => {
+      mockGetStatus.mockResolvedValue(null);
+      const { findByText, queryByText } = await render(<DataExportScreen />);
+      await findByText("Audit log entries about your account");
+      expect(queryByText(row)).toBeNull();
+    },
+  );
+
+  it("DELETE-WORDS-2-M: the last note says when the data is gone for good", async () => {
+    mockGetStatus.mockResolvedValue(null);
+    const { findByText, queryByText } = await render(<DataExportScreen />);
+    await findByText(
+      "If you plan to delete your account, download your data first. Once the deletion completes, your data cannot be recovered.",
+    );
+    expect(queryByText(/deletion is confirmed/i)).toBeNull();
+  });
+
+  // Operator DECISION 7947020957, words of DECISION 7948586387 (B1): the facts of the web page's DOWNLOAD_LEAVES_OUT_TEXT
   // (backend src/public-pages/trust-pages.html.ts), in the app's own voice, so not its words.
   it("DELETE-WORDS-M: says what the file leaves out, right under the list", async () => {
     mockGetStatus.mockResolvedValue(null);
     const { findByText, toJSON } = await render(<DataExportScreen />);
-    const line = `The file leaves out pictures, recordings and some records, such as payments, bookings and space memberships. To get those, email ${SUPPORT_EMAIL}. Messages you received in the chat with your coach are marked as left out, and direct messages other members sent you are not in it.`;
+    const line = `The file leaves out pictures, recordings and some records, such as payments, bookings and space memberships. To get those, email ${SUPPORT_EMAIL} and wait for them before you delete your account. Messages you received in a coaching chat are marked as left out, and direct messages other members sent you are not in it.`;
     await findByText(line);
     const drawn = JSON.stringify(toJSON());
     const at = [

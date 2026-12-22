@@ -157,7 +157,7 @@ Source of truth for the answers: `PLAY_STORE_READINESS.md` § 4. Summary copy-pa
 - **Photos & videos**: on Android, only a video a coach picks and uploads to Mux, over TLS, optional. Meal photos and space chat photos are added on iPhone only. The app scans no barcodes.
 - **App activity**: PostHog analytics, optional, PII-stripped client-side (`src/lib/analytics.ts → stripPII`).
 - **Crashes / diagnostics**: Sentry, optional, no PII.
-- **Audio / Location / Contacts / SMS / Calendar**: not collected.
+- **Audio**: voice notes in community spaces, optional. **Location**: approximate only, worked out from the internet address. **Contacts / SMS / Calendar**: not collected. Type from [APP_PRIVACY_ANSWERS_V1.md](https://github.com/BradleyGleavePortfolio/tgp-agent-context/blob/main/planning/store/APP_PRIVACY_ANSWERS_V1.md).
 
 When the next feature lands that touches any new category, the diff is the table in `PLAY_STORE_READINESS.md` — update both that file and this one.
 

@@ -819,7 +819,7 @@ export default function DataExportScreen() {
 
       <Text style={styles.legalNote}>
         If you plan to delete your account, download your data first. Once
-        deletion is confirmed your data cannot be recovered.
+        the deletion completes, your data cannot be recovered.
       </Text>
     </Screen>
   );
@@ -828,8 +828,8 @@ export default function DataExportScreen() {
 // ─── What's included ──────────────────────────────────────────────────────────
 
 // The same facts as the web privacy pages (backend src/public-pages/trust-pages.html.ts,
-// DOWNLOAD_LEAVES_OUT_TEXT) in the app's own voice (operator DECISION 7947020957 on #1119).
-const FILE_LEAVES_OUT = `The file leaves out pictures, recordings and some records, such as payments, bookings and space memberships. To get those, email ${SUPPORT_EMAIL}. Messages you received in the chat with your coach are marked as left out, and direct messages other members sent you are not in it.`;
+// DOWNLOAD_LEAVES_OUT_TEXT) in the app's own voice (operator DECISION 7948586387 on #1119).
+const FILE_LEAVES_OUT = `The file leaves out pictures, recordings and some records, such as payments, bookings and space memberships. To get those, email ${SUPPORT_EMAIL} and wait for them before you delete your account. Messages you received in a coaching chat are marked as left out, and direct messages other members sent you are not in it.`;
 
 const INCLUDED_DATA = [
   "Profile and account details",
@@ -842,9 +842,7 @@ const INCLUDED_DATA = [
   "Check-ins (morning and evening)",
   "Meal plans",
   "Coaching messages you sent",
-  "Build Week progress",
   "Lesson completions",
-  "Diagnostic submission results",
   "Notification preferences",
   "Community wins you posted",
   "Recipes you created and recipes you saved",
