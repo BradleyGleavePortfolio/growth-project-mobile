@@ -457,7 +457,7 @@ Bottom tabs are icons-only (no labels). Four tabs, in order:
 1. **Home** — accessibility label `Home`, route name `Home`. Wraps `HomeStack` (`HomeMain`, `Habits`, `Notifications`, `Messages`).
 2. **Train** — accessibility label `Train`, route name `WorkoutTab`. Wraps `WorkoutStack` (`WorkoutMain`, `ActiveWorkout`, `RoutineBuilder`, `CoachGuidelines`).
 3. **Log** — accessibility label `Log food`, route name `Log`. Single screen (`LogScreen`).
-4. **Profile** — accessibility label `Profile and more`, route name `MoreTab`. Wraps `MoreStack`, which houses `MoreIndex`, `ProfileMain`, `Recipes`, `RecipeDetail`, `GroceryList`, `PrepGuide`, `Fast`, `Community`, `Progress`, `Settings`, `Widgets`, `Report`, `Learn`, `Plan`, `TrustCenter`, `Preferences`, `AIGuide`, and `Membership`. There is no global floating chat widget — the AI surface is `AIGuide`, reached from the **Guidance** row on `MoreScreen`. The `TrophyShare` route was removed in #63 alongside the celebration chrome. `RecipeDetail` accepts a serialisable `{ recipeId: string }` only.
+4. **Profile** — accessibility label `Profile and more`, route name `MoreTab`. Wraps `MoreStack`, which houses `MoreIndex`, `ProfileMain`, `Recipes`, `RecipeDetail`, `GroceryList`, `PrepGuide`, `Fast`, `Community`, `Progress`, `Settings`, `Widgets`, `Report`, `Learn` (only with `learnHub` on), `Plan`, `TrustCenter`, `Preferences`, `AIGuide`, and `Membership`. There is no global floating chat widget — the AI surface is `AIGuide`, reached from the **Guidance** row on `MoreScreen`. The `TrophyShare` route was removed in #63 alongside the celebration chrome. `RecipeDetail` accepts a serialisable `{ recipeId: string }` only.
 
 The route names (`Home` / `WorkoutTab` / `Log` / `MoreTab`) are what `navigate()` calls and the linking config use; the user-facing labels live only in the accessibility props because the bar is icon-only. See `src/navigation/ClientNavigator.tsx`.
 
@@ -771,7 +771,7 @@ Operator-action checklist for the TestFlight launch of the fitness mobile app. E
 
 | Variable | Used in (file:line) | Where to set | How to generate / source |
 |---|---|---|---|
-| `EXPO_PUBLIC_FEATURE_BLOODWORK` | `src/config/featureFlags.ts:42` | EAS secret (eas.json env block, profile `production`) | OPTIONAL — Phase 2. Default `false`. The first version of the app must ship with bloodwork hidden (enforced by `src/__tests__/bloodworkFeatureFlag.test.ts`). |
+| `EXPO_PUBLIC_FEATURE_BLOODWORK` | `src/config/featureFlags.ts:169` | `"false"` in the store build's block of `eas.json`; store nothing in EAS | OPTIONAL, v1.1. Default `false`. The first version of the app ships with bloodwork hidden: `src/__tests__/bloodworkFeatureFlag.test.ts` pins the default, `src/config/__tests__/allOnSwitches.test.ts` the store build's value. |
 | `EXPO_PUBLIC_WAVE11_MOCK` | `src/services/wave11Adapters.ts:25` | EAS secret (eas.json env block, profile `development` only) | OPTIONAL — dev only. Forces wave-11 adapters to return mocked data so screens render without a live backend. Never set in `production`. |
 | `EXPO_PUBLIC_SCREENSHOT_MODE` | `src/screenshots/mode.ts:8` | EAS secret (eas.json env block, profile `preview` only) | OPTIONAL — screenshot capture only. Drives the App Store / Play Store screenshot fixtures. Leave unset in `production`. |
 

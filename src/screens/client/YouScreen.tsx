@@ -35,7 +35,7 @@ import { Overline, PrimaryButton, QuietTextButton, Screen, TextLink, useScreenIn
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, schemeCard, typography, type SemanticTokens } from '../../theme/tokens';
 import {
-  MORE_ITEMS,
+  moreItems,
   NEW_ROW,
   ROMAN_MORE_ITEM,
   WEARABLE_MORE_ITEMS,
@@ -336,7 +336,7 @@ export default function YouScreen() {
   const kept = [
     ...(featureFlags.romanChat ? [ROMAN_MORE_ITEM] : []),
     ...plan.filter((item) => !item.highlight),
-    ...MORE_ITEMS.filter((item) => item.target.screen !== 'ProfileMain'),
+    ...moreItems().filter((item) => item.target.screen !== 'ProfileMain'),
   ];
 
   return (

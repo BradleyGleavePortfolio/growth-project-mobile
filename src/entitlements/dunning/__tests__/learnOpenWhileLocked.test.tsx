@@ -1,6 +1,7 @@
 /**
  * PF-4-M (C-PF-1, #LEARN-LOCK): the course and Learn screens stay open through the Day-10 lock behind the
  * switch that shows them, as their server routes do. With the switch off they keep the lockout.
+ * LEARN-OFF-M: the coach's guidelines open from Train whatever the switch says, so they never lock.
  */
 import React from 'react';
 import { Text } from 'react-native';
@@ -51,7 +52,7 @@ async function lockedOn(route: string) {
 
 const ROWS: ReadonlyArray<[route: string, flag: Flag | null]> = [
   ['Course', 'learnCourses'], ['CourseWeek', 'learnCourses'], ['CourseLesson', 'learnCourses'], ['CourseComplete', 'learnCourses'],
-  ['Learn', 'learnHub'], ['LearnLesson', 'learnHub'], ['CoachGuidelines', 'learnHub'],
+  ['Learn', 'learnHub'], ['LearnLesson', 'learnHub'],
   ['Home', null], ['RomanChat', null], ['Progress', null],
 ];
 
@@ -71,6 +72,14 @@ describe('PF-4-M: Learn and the course stay open while locked behind their switc
       expect(await lockoutShows(route)).toBe(!(on && flag !== null));
     },
   );
+
+  it.each([[false], [true]])("the coach's guidelines stay open while locked (switches on: %s)", async (on) => {
+    mockFlags.learnHub = on;
+    mockFlags.learnCourses = on;
+    expect(await lockoutShows('CoachGuidelines')).toBe(false);
+    const over = { type: 'stack', index: 1, routes: [{ name: 'CoachGuidelines' }, { name: 'ProgressDetail' }] };
+    expect(backReachesOpenScreen(over)).toBe(true);
+  });
 
   it('each switch opens only its own screens', async () => {
     mockFlags.learnCourses = true;
