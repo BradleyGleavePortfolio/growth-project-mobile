@@ -67,7 +67,7 @@ export function PrimaryButton({
     }
     if (inert) return;
     if (haptic) void HapticService.softImpact();
-    onPress(e);
+    return onPress(e); // a caller that waits for an async press (tests) sees it finish
   };
   return (
     <Pressable

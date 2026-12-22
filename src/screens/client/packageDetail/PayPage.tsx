@@ -1,6 +1,6 @@
 /**
  * PayPage (PAYPAGES-C-M): the one page of the payment trouble and plan pages (Update your card, Your plan is paused,
- * the return from a checkout, Membership), as MOCK-C5 style C draws them (C_fixcard, C_declined, C_locked, C_success,
+ * the return from a checkout, Membership, and Your plans while it loads or without a coach), as MOCK-C5 style C draws them (C_fixcard, C_declined, C_locked, C_success,
  * C_plans, C_ending, C_loading). The masthead is the built plan pages' own (PlanMasthead). Presentation only: no words,
  * no requests and no haptics live here, and no part of it decides what a page shows.
  */
@@ -27,10 +27,10 @@ const PIN_MIN_HEIGHT = 560;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /** Body and small grey words on the light page (owner #168-13). */
-export function usePayInk(): { body: string; quiet: string } {
-  const { semanticColors: sc, colorScheme } = useTheme();
+export function payInk({ semanticColors: sc, colorScheme }: Pick<ReturnType<typeof useTheme>, 'semanticColors' | 'colorScheme'>): { body: string; quiet: string } {
   return colorScheme === 'dark' ? { body: sc.textPrimary, quiet: sc.textMuted } : { body: colors.graphite, quiet: colors.graphite };
 }
+export const usePayInk = () => payInk(useTheme());
 
 function OverlayBand({ color }: { color: string }) {
   useStatusBarBandWhile(color, true);
@@ -86,7 +86,8 @@ export function PayCard({ edge, children, testID, role, style }: {
   const { semanticColors: sc } = useTheme();
   return (
     <View testID={testID} accessibilityRole={role}
-      style={[s.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }, edge === 'left' && s.cardLeft, edge === 'none' && s.cardWarm, style]}>
+      style={[s.card, edge === 'left' && s.cardLeft, edge === 'none' && s.cardWarm,
+        { backgroundColor: sc.bgSurface, borderColor: edge === 'none' ? gold.border : sc.border, ...(edge === 'left' && { borderLeftColor: colors.camel }) }, style]}>
       {edge === 'top' ? <View style={s.cardRule} /> : null}
       {children}
     </View>
@@ -174,8 +175,8 @@ export function PaySeal({ icon, busy = false }: { icon?: IconName; busy?: boolea
 }
 
 /** The still card shown while a plan loads (C_loading): nothing moves. */
-export function PayLoadingCard({ testID }: { testID?: string }) {
-  return <PayCard edge="left" testID={testID}><StyleCLoadingLines rows={2} /></PayCard>;
+export function PayLoadingCard({ testID, rows = 2 }: { testID?: string; rows?: number }) {
+  return <PayCard edge="left" testID={testID}><StyleCLoadingLines rows={rows} /></PayCard>;
 }
 
 /** Words on the paper. */
@@ -193,8 +194,8 @@ const s = StyleSheet.create({
   footerLine: { height: StyleSheet.hairlineWidth, marginHorizontal: -layout.gutter, marginTop: -layout.footerTopGap, marginBottom: 4 },
   flowing: { gap: layout.footerItemGap, marginTop: 8 },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: 16, overflow: 'hidden', gap: 8 },
-  cardLeft: { borderLeftWidth: 3, borderLeftColor: colors.camel },
-  cardWarm: { borderWidth: 1, borderColor: gold.border },
+  cardLeft: { borderLeftWidth: 3, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
+  cardWarm: { borderWidth: 1 },
   cardRule: { position: 'absolute', top: 0, left: 16, right: 16, height: 2, backgroundColor: colors.romanAccent },
   dashClip: { height: 1, overflow: 'hidden' },
   dash: { height: 2, borderWidth: 1, borderStyle: 'dashed' },

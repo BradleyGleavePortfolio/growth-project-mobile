@@ -28,8 +28,9 @@ import {
   clientPaymentsApi,
   type ClientPaymentStatus,
 } from '../../api/clientPaymentsApi';
+import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui';
-import { PayCard, PayLink, PayLinks, PayPage, PaySeal, payText, usePayInk } from './packageDetail/PayPage';
+import { PayCard, PayLink, PayLinks, PayPage, PaySeal, payInk, payText } from './packageDetail/PayPage';
 import { featureFlags } from '../../config/featureFlags';
 
 type CheckoutReturnRoute = RouteProp<
@@ -38,7 +39,7 @@ type CheckoutReturnRoute = RouteProp<
 >;
 
 export default function CheckoutReturnScreen() {
-  const body = [payText.body, payText.center, { color: usePayInk().body }];
+  const body = [payText.body, payText.center, { color: payInk(useTheme()).body }];
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const route = useRoute<CheckoutReturnRoute>();
   const outcome = route.params?.outcome ?? 'success';
