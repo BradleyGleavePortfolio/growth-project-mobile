@@ -46,6 +46,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { readCoachChatClosed, useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { firstNameOrNull } from '../../utils/userName';
 import { colors as palette, gold, layout, motion, radius, typography } from '../../theme/tokens';
 
 const ROMAN_WEARABLE_BODY = 'Wearable insights come from Roman too, so they start when you join a coach.';
@@ -107,7 +108,6 @@ export function useRomanHistory(enabled: boolean, chats: RomanChatsApi = romanCh
   return { count: current?.count ?? null };
 }
 
-const firstName = (name: string | null) => name?.split(/\s+/)[0] ?? null;
 const ok = <T,>(r: PromiseSettledResult<T>) => (r.status === 'fulfilled' ? r.value : undefined);
 
 /** Reads on focus and every 30 s while the list is open; a failed read keeps the last good value. */
@@ -253,7 +253,9 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
       </View>
     );
   } else {
-    const first = closed ? null : firstName(coach.name); // first name, as Home's "Message Sam"; none while closed
+    // First name, as Home's "Message Sam"; none while closed. CLIENT-NAME-M: none for a coach saved under an email
+    // address (userName.ts), so the card's own no-name words show.
+    const first = closed ? null : firstNameOrNull(coach.name);
     const unread = coach.unread > 99 ? '99+' : String(coach.unread);
     const coachLabel = `${first ? `${first}, your coach` : 'Your coach'}${coach.unread > 0 ? `, ${unread} unread` : ''}${coach.preview ? `. ${coach.preview}` : ''}`;
     const privacy = `${first ?? 'Your coach'} never sees this chat, with one safety exception.`;
