@@ -9,7 +9,8 @@
  * Always mounted: nothing here reads the network, so no navigator remounts when the signal comes and goes.
  * - useWindowInsets(): the window's insets, for what draws from the window's top while inside the area (a Modal).
  * - useScreenAreaKeyboardOffset(): on iPhone the area's top in the window, for a screen's KeyboardAvoidingView, which
- *   counts its own place from its parent and so misses whatever sits above the area; 0 on Android and with no area.
+ *   counts its own place from its parent and so misses whatever sits above the area; 0 on Android (whose keyboard view
+ *   asks for its real place, KeyboardAvoidingView.tsx) and with no area.
  * Imports neither the src/ui barrel nor Screen.tsx (Screen imports this file; RootNavigator imports it directly).
  */
 import React, { createContext, useContext } from 'react';

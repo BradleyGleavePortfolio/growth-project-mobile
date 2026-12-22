@@ -531,7 +531,9 @@ describe('SAVED-MEAL-SAVE-M: Save a meal from today (Style 2 Menu)', () => {
       await loaded();
       const avoider = screen.getByTestId('kitchen-sheet-avoider');
       const frame = fs.readFileSync(path.join(SRC, 'screens', 'client', 'kitchen', 'SavedMealSheet.tsx'), 'utf8');
-      expect(frame).toMatch(/<KeyboardAvoidingView behavior=\{Platform\.OS === 'ios' \? 'padding' : undefined\} style=\{s\.avoid\}/);
+      // ANDROID-KEYBOARD-M: the app's one keyboard view (iPhone: React Native's padding view), not a view of its own.
+      expect(frame).toMatch(/import \{ KeyboardAvoidingView \} from '[./]+\/ui\/layout\/KeyboardAvoidingView';/);
+      expect(frame).toMatch(/<KeyboardAvoidingView style=\{s\.avoid\}/);
       expect(StyleSheet.flatten(avoider.props.style).justifyContent).toBe('flex-end');
       const foot = screen.getByTestId('kitchen-sheet-foot');
       expect(within(foot).getByTestId('save-name')).toBeTruthy();

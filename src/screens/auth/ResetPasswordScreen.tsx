@@ -48,6 +48,7 @@ import { lightTokens, radius, type SemanticTokens } from '../../theme/tokens';
 import { env } from '../../config/env';
 import { Headline, Lede, PrimaryButton, Screen } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { authStyleB, FieldCard, RoundBack, styleBFieldStyles } from './AuthStyleB';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ResetPassword'>;
@@ -195,7 +196,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <AndroidKeyboardSpace style={{ backgroundColor: colors.bgPrimary }}><ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <TouchableOpacity
         style={styles.backButton}
         onPress={() => navigation.navigate('Login')}
@@ -307,7 +308,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         </View>
       )}
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 

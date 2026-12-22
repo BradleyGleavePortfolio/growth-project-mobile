@@ -27,8 +27,6 @@
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   StyleSheet,
@@ -39,6 +37,7 @@ import {
   ScrollView,
   TextInput,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/useTheme';
@@ -298,7 +297,7 @@ export default function CoachCommunityCohortDetailScreen(): React.ReactElement {
         onRequestClose={() => setInviteOpen(false)}
         testID="coach-community-cohort-detail-invite-modal"
       >
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        <KeyboardAvoidingView
           style={[
             styles.scrim,
             { backgroundColor: withAlpha(semanticColors.textPrimary, 0.45) },

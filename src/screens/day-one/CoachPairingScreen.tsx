@@ -16,8 +16,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -39,6 +37,7 @@ import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice
 import { writeResumeState } from './resume';
 import type { Day1OnboardingParamList } from '../../navigation/Day1OnboardingNavigator';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 type Props = {
   navigation: NativeStackNavigationProp<Day1OnboardingParamList, 'CoachPairing'>;
@@ -117,7 +116,6 @@ export default function CoachPairingScreen({ navigation, route }: Props) {
       <KeyboardAvoidingView
         keyboardVerticalOffset={keyboardOffset}
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
           <View style={styles.copy}>

@@ -18,8 +18,6 @@
  */
 import React, { useCallback, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   StyleSheet,
@@ -29,6 +27,7 @@ import {
   ScrollView,
   TextInput,
 } from 'react-native';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme/useTheme';
 import { spacing, radius, withAlpha, colors, layout } from '../../theme/tokens';
@@ -238,7 +237,7 @@ export default function CoachCommunityCohortsScreen(): React.ReactElement {
         onRequestClose={() => setModalOpen(false)}
         testID="coach-community-cohorts-modal"
       >
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        <KeyboardAvoidingView
           style={[
             styles.scrim,
             { backgroundColor: withAlpha(semanticColors.textPrimary, 0.45) },

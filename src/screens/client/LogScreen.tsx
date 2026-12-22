@@ -9,7 +9,6 @@ import {
   RefreshControl,
   Modal,
   TextInput,
-  KeyboardAvoidingView,
   Platform,
   AccessibilityInfo,
 } from 'react-native';
@@ -67,6 +66,7 @@ import { Screen, Headline, Overline, PrimaryButton, TextLink, QuietTextButton, u
 import HapticPressable from '../../components/HapticPressable';
 import { errorMessage } from '../../types/common';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 // PLAN-SWAPS-M: the tab's navigation (R7) and the app's query cache (R4) where there are any (FoodDayView's pattern);
 // none outside a navigator or a query provider (a test, a render harness).
@@ -1022,7 +1022,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         onRequestClose={handleEditCancel}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.editModalBackdrop}
           testID="log-edit-backdrop"
         >

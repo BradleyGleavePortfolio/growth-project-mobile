@@ -8,7 +8,7 @@
  * Its state lives and dies with the sheet, which lives in one client's file (ClientDetailScreen keys it by client).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { coachApi } from '../../../services/api';
@@ -21,6 +21,7 @@ import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetwork
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, forestPop, neutral, radius, schemeCard, typography } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { askRomanToDraft } from '../home-v11/DraftSheets';
 import { SEMI, styleA } from '../home-v11/HomeParts';
 import { RomanMark } from '../home-v11/RomanMark';
@@ -182,7 +183,7 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={dismiss}>
-      <KeyboardAvoidingView style={s.scrim} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={s.scrim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel="Close" testID="checkin-draft-scrim" />
         <View style={[s.sheet, { paddingBottom: bottom + 12 }]} testID="checkin-draft-sheet">
           <View style={s.head}>

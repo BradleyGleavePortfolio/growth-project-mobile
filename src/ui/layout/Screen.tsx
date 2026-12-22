@@ -6,8 +6,6 @@
  */
 import React, { useContext } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +19,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout } from '../../theme/tokens';
 import { useScreenAreaKeyboardOffset, useWindowInsets } from './ScreenArea';
+import { KeyboardAvoidingView } from './KeyboardAvoidingView';
 
 export type ScreenEdge = 'top' | 'bottom';
 
@@ -123,7 +122,6 @@ export function Screen({
       {keyboardAware && footer ? (
         <KeyboardAvoidingView
           style={styles.fill}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           keyboardVerticalOffset={inModal ? 0 : keyboardOffset}
         >
           {inner}

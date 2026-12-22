@@ -6,8 +6,6 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
   Keyboard,
   Alert,
 } from 'react-native';
@@ -53,6 +51,7 @@ import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkSta
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useMessageOutbox } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
@@ -717,7 +716,6 @@ export default function MessagesScreen() {
     <>
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={keyboardOffset}
     >
       {styleB ? bHeader(true) : <View style={[styles.chatHeader, headerTop]}>

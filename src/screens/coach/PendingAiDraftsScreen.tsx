@@ -58,6 +58,7 @@ import { coachAiExecutionApi } from '../../api/coachAiExecutionApi';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../ui/states/QuietStates';
 import { PATH_DRAFTS_KEY, PathChangeDrafts, usePathChangeDrafts } from './copilot/PathChangeDrafts';
 import { useScreenInsets } from '../../ui/layout/Screen';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { draftKinds } from './inboxStyleB';
 import { readStateOf, romanDraftsCount } from './romanDraftsCount';
 import { checkInDraftOf, type CheckInDraft } from './checkInDrafts';
@@ -202,7 +203,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
   return (
     <ErrorBoundary>
       <View style={[styles.root, { paddingTop: insets.top }]} testID="pending-ai-drafts-screen">
-        <FlatList
+        <AndroidKeyboardSpace><FlatList
           data={renderable}
           // The Copilot editors' number pad has no Done key: lift content over it, first tap lands, drag dismisses.
           keyboardShouldPersistTaps="handled"
@@ -262,7 +263,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
             )
           }</View>}
           testID="pending-ai-drafts-list"
-        />
+        /></AndroidKeyboardSpace>
         {reviewing ? (
           <CheckInDraftSheet
             clientId={reviewing.clientId}

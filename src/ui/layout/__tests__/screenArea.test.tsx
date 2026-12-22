@@ -233,16 +233,18 @@ describe("e, h. the shared Screen: its keyboard view counts the area's place; a 
   };
   const gap = layout.statusBarGap;
   it.each([
+    // Android draws no React Native keyboard view (ANDROID-KEYBOARD-M): the shared one asks the phone for its real place,
+    // band included, as src/__tests__/androidKeyboard.test.tsx shows.
     // e: a screen under the band (not in a Modal)
     ['e. iPhone, offline', 'ios', false, 'offline', 0 + gap, 101, 'padding'],
     ['e. iPhone, online', 'ios', false, 'online', 47 + gap, 0, 'padding'],
-    ['e. Android, offline', 'android', false, 'offline', 0 + gap, 0, 'height'],
-    ['e. Android, online', 'android', false, 'online', 24 + gap, 0, 'height'],
+    ['e. Android, offline', 'android', false, 'offline', 0 + gap, 0, undefined],
+    ['e. Android, online', 'android', false, 'online', 24 + gap, 0, undefined],
     // h: a Screen drawn inside a Modal, which draws from the window's top over the band in its own window
     ['h. iPhone, offline', 'ios', true, 'offline', 47 + gap, 0, 'padding'],
     ['h. iPhone, online', 'ios', true, 'online', 47 + gap, 0, 'padding'],
-    ['h. Android, offline', 'android', true, 'offline', 24 + gap, 0, 'height'],
-    ['h. Android, online', 'android', true, 'online', 24 + gap, 0, 'height'],
+    ['h. Android, offline', 'android', true, 'offline', 24 + gap, 0, undefined],
+    ['h. Android, online', 'android', true, 'online', 24 + gap, 0, undefined],
   ] as const)('%s', async (_name, os, inModal, state, top, offset, behavior) => {
     const got = await mountScreen(os, inModal, state);
     expect(got.top).toBe(top);

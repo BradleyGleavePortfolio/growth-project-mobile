@@ -11,12 +11,20 @@
  *    keyboard down so the whole sheet shows it.
  * 2. Class guard: every <TextInput> a <Modal> block draws (itself or through a
  *    child component, resolved from that child's own file) must sit INSIDE a
- *    keyboard-safe element (a padding KeyboardAvoidingView, a ScrollView with
- *    automaticallyAdjustKeyboardInsets, or the shared Screen, whose footer
- *    rises with the keyboard), and a growing multiline field there must sit in
- *    a ScrollView or cap its height. Exceptions are listed with their reason.
+ *    keyboard-safe element, on both phones (the shared KeyboardAvoidingView, a
+ *    ScrollView with automaticallyAdjustKeyboardInsets inside an
+ *    AndroidKeyboardSpace, or the shared Screen, whose footer rises with the
+ *    keyboard), and a growing multiline field there must sit in a ScrollView
+ *    or cap its height. Exceptions are listed with their reason.
  *    A new sheet that forgets the keyboard fails here. It checks fields, not
  *    buttons: that the buttons stay in view is shown by the renders.
+ * 3. Android (ANDROID-KEYBOARD-M): the app draws edge to edge, so Android
+ *    shrinks neither the screen nor a Modal for the keyboard. A file that sets
+ *    no Android behaviour fails here, screens and sheets alike: every keyboard
+ *    view is the shared one (src/ui/layout/KeyboardAvoidingView.tsx, which
+ *    holds both phones' rules), and every scroll view or list that lifts
+ *    itself on iPhone only sits in an AndroidKeyboardSpace.
+ *    androidKeyboard.test.tsx shows what the shared view does.
  */
 import fs from 'fs';
 import path from 'path';
@@ -182,10 +190,13 @@ describe('Ask AI sheet rides above the keyboard', () => {
 // together with the components it renders (same file or a relative import,
 // two levels deep), so a field drawn by a child form counts too.
 const SRC = path.join(__dirname, '..');
-const KEYBOARD_SAFE = [
-  /<KeyboardAvoidingView[^>]*behavior=\{Platform\.OS === ['"]ios['"] \? ['"]padding['"]/,
-  /automaticallyAdjustKeyboardInsets/,
-  /<Screen\b/, // src/ui/layout/Screen: its footer sits in a KeyboardAvoidingView
+type Phone = 'ios' | 'android';
+/** What each element keeps clear of the keyboard, by its opening tag. A field is safe when both phones are covered around it. */
+const KEYBOARD_SAFE: Array<[RegExp, Phone[]]> = [
+  [/^<KeyboardAvoidingView\b/, ['ios', 'android']], // the shared one: `ANDROID-KEYBOARD-M` below fails any other
+  [/^<Screen\b/, ['ios', 'android']], // src/ui/layout/Screen: its footer sits in a KeyboardAvoidingView
+  [/^<ScrollView\b[\s\S]*\bautomaticallyAdjustKeyboardInsets\b/, ['ios']], // Android ignores the prop
+  [/^<AndroidKeyboardSpace\b/, ['android']],
 ];
 /** Modals with a text field that need no keyboard handling, and why (file:first line of the Modal). */
 const NOT_NEEDED: Record<string, string> = {
@@ -292,10 +303,10 @@ function openTagEnd(code: string, from: number): number {
   return code.length;
 }
 
-/** True when position `at` sits INSIDE an open keyboard-safe element of `chunk` (containment, not presence). */
-function insideSafe(chunk: string, at: number): boolean {
-  const stack: boolean[] = [];
-  const tag = /<(\/?)(KeyboardAvoidingView|ScrollView|Screen)\b/g;
+/** True when position `at` sits INSIDE open elements of `chunk` that keep it safe on `phones` (containment, not presence). */
+function insideSafe(chunk: string, at: number, phones: Phone[] = ['ios', 'android']): boolean {
+  const stack: Phone[][] = [];
+  const tag = /<(\/?)(KeyboardAvoidingView|ScrollView|Screen|AndroidKeyboardSpace)\b/g;
   for (let m = tag.exec(chunk); m && m.index < at; m = tag.exec(chunk)) {
     if (m[1]) {
       stack.pop();
@@ -303,9 +314,10 @@ function insideSafe(chunk: string, at: number): boolean {
     }
     const end = openTagEnd(chunk, m.index);
     if (chunk[end - 1] === '/') continue; // self-closing: wraps nothing
-    stack.push(KEYBOARD_SAFE.some((re) => re.test(chunk.slice(m!.index, end + 1))));
+    const open = chunk.slice(m.index, end + 1);
+    stack.push(KEYBOARD_SAFE.flatMap(([re, covers]) => (re.test(open) ? covers : [])));
   }
-  return stack.some(Boolean);
+  return phones.every((phone) => stack.some((covers) => covers.includes(phone)));
 }
 
 /**
@@ -362,8 +374,9 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+const all: Code[] = walk(SRC).map((f) => ({ rel: path.relative(SRC, f).split(path.sep).join('/'), code: stripComments(fs.readFileSync(f, 'utf8')) }));
+
 describe('every Modal with a text field is keyboard-safe', () => {
-  const all: Code[] = walk(SRC).map((f) => ({ rel: path.relative(SRC, f).split(path.sep).join('/'), code: stripComments(fs.readFileSync(f, 'utf8')) }));
   const byRel = new Map(all.map((f) => [f.rel, f.code]));
   const lookup: Lookup = (rel) => byRel.get(rel);
   const withModal = all.filter(({ rel, code }) => rel.endsWith('.tsx') && /<Modal\b/.test(code));
@@ -406,9 +419,59 @@ describe('every Modal with a text field is keyboard-safe', () => {
   });
 });
 
+// ANDROID-KEYBOARD-M
+const SHARED_VIEW = 'ui/layout/KeyboardAvoidingView.tsx';
+/** Files another open pull request was changing (ANDROID-KEYBOARD-M): each takes the shared view when that one is in, and its row goes. */
+const HELD: Record<string, string> = {
+  'screens/community/CommunitySpaceChatScreen.tsx': 'm#1098',
+  'screens/client/SettingsScreen.tsx': 'm#1095',
+};
+/** Why a file leaves its page under the Android keyboard, or []. */
+function androidProblems(rel: string, code: string): string[] {
+  const problems: string[] = [];
+  const fromReactNative = Array.from(code.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]react-native['"]/g), (m) => m[1]).join(',');
+  if (rel !== SHARED_VIEW && !HELD[rel] && /\bKeyboardAvoidingView\b/.test(fromReactNative)) {
+    problems.push(`${rel}: takes KeyboardAvoidingView from react-native, which does nothing on Android. Import it from src/${SHARED_VIEW}`);
+  }
+  for (const m of code.matchAll(/\bautomaticallyAdjustKeyboardInsets\b/g)) {
+    if (!insideSafe(code, m.index ?? 0, ['android'])) {
+      problems.push(`${rel}: lifts itself on iPhone only (automaticallyAdjustKeyboardInsets). Put it in an AndroidKeyboardSpace (src/${SHARED_VIEW})`);
+    }
+  }
+  return problems;
+}
+
+describe('ANDROID-KEYBOARD-M: every keyboard place has an Android behaviour', () => {
+  it('no file takes the keyboard view from react-native, and no scroll view lifts itself on iPhone only', () => {
+    expect(all.flatMap(({ rel, code }) => androidProblems(rel, code))).toEqual([]);
+  });
+
+  it('every held file still exists', () => {
+    for (const rel of Object.keys(HELD)) expect(all.some((f) => f.rel === rel)).toBe(true);
+  });
+
+  it('fails a file that sets no Android behaviour, and passes the shared view', () => {
+    const bare = "import {\n  KeyboardAvoidingView, Platform,\n} from 'react-native';\n<KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}><TextInput /></KeyboardAvoidingView>";
+    expect(androidProblems('a/New.tsx', bare)).toEqual([expect.stringContaining('takes KeyboardAvoidingView from react-native')]);
+    const shared = "import { View } from 'react-native';\nimport { KeyboardAvoidingView } from '../ui/layout/KeyboardAvoidingView';\n<KeyboardAvoidingView><TextInput /></KeyboardAvoidingView>";
+    expect(androidProblems('a/New.tsx', shared)).toEqual([]);
+    const scroll = '<ScrollView automaticallyAdjustKeyboardInsets><TextInput /></ScrollView>';
+    expect(androidProblems('a/New.tsx', scroll)).toEqual([expect.stringContaining('lifts itself on iPhone only')]);
+    expect(androidProblems('a/New.tsx', `<AndroidKeyboardSpace>${scroll}</AndroidKeyboardSpace>`)).toEqual([]);
+    expect(androidProblems('a/New.tsx', `<AndroidKeyboardSpace><View /></AndroidKeyboardSpace>${scroll}`)).toHaveLength(1);
+  });
+});
+
 describe('the guard itself catches the holes the lenses found', () => {
   const none: Lookup = () => undefined;
-  const avoid = "<KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>";
+  const avoid = '<KeyboardAvoidingView>';
+  it('ANDROID-KEYBOARD-M: a sheet whose scroll view lifts itself on iPhone only fails until Android has its space', () => {
+    const scroll = '<ScrollView automaticallyAdjustKeyboardInsets><TextInput /></ScrollView>';
+    const file = `<Modal>${scroll}</Modal>`;
+    expect(modalProblems('x.tsx', file, modalBlocks(file)[0].text, none)).toHaveLength(1);
+    const both = `<Modal><AndroidKeyboardSpace>${scroll}</AndroidKeyboardSpace></Modal>`;
+    expect(modalProblems('x.tsx', both, modalBlocks(both)[0].text, none)).toEqual([]);
+  });
   it('a Screen elsewhere in the file does not pass a bare Modal (LO-845 B2)', () => {
     const file = `<Screen /><Modal transparent><View><TextInput value={a} /></View></Modal>`;
     const [b] = modalBlocks(file);

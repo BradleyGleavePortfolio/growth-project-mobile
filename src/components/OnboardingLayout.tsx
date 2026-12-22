@@ -5,8 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  KeyboardAvoidingView,
-  Platform,
   Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +12,7 @@ import { Colors } from '../constants/colors';
 import StepTransitionView from './onboarding/StepTransitionView';
 import { featureFlags } from '../config/featureFlags';
 import { useScreenAreaKeyboardOffset } from '../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../ui/layout/KeyboardAvoidingView';
 
 interface Props {
   step: number;
@@ -58,7 +57,6 @@ export default function OnboardingLayout({
     <KeyboardAvoidingView
       keyboardVerticalOffset={keyboardOffset}
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.topBar}>
         {onBack ? (
