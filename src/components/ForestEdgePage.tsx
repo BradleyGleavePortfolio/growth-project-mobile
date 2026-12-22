@@ -51,9 +51,10 @@ export interface ForestEdgePageProps {
 export function ForestEdgePage({ mark, title, titleTestID, body, action, testID }: ForestEdgePageProps): React.ReactElement {
   const insets = useScreenInsets();
   const window = useWindowDimensions();
-  const [height, setHeight] = useState<number | null>(null);
-  // An error boundary can also wrap one part of a page: with the room of a card it is a card, and the clock stays.
-  const card = height !== null && height < window.height * CARD_BELOW;
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const height = size ? size.height : null;
+  // An error boundary can also wrap one part of a page: short of the full width, or low, it is a card and the clock stays.
+  const card = size !== null && (size.width < window.width - 1 || size.height < window.height * CARD_BELOW);
   // A tab bar under the page already clears the gesture bar.
   const bottom = height !== null && height < window.height - insets.bottom ? 0 : insets.bottom;
   const words = (
@@ -64,7 +65,7 @@ export function ForestEdgePage({ mark, title, titleTestID, body, action, testID 
     </>
   );
   return (
-    <View testID={testID} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[s.root, card ? s.card : [s.fill, { paddingTop: insets.top }]]}>
+    <View testID={testID} onLayout={(e) => setSize(e.nativeEvent.layout)} style={[s.root, card ? s.card : [s.fill, { paddingTop: insets.top }]]}>
       {card ? <View style={s.words}>{words}</View> : (
         <>
           <EdgeBand />
@@ -83,8 +84,7 @@ export function ForestEdgePage({ mark, title, titleTestID, body, action, testID 
   );
 }
 
-/** The width of a centred sentence on these pages and under the green top. */
-export const EDGE_LINE = 300;
+const LINE = 300;
 const CARD_BELOW = 0.6;
 const SEAL = 76;
 const s = StyleSheet.create({
@@ -99,7 +99,7 @@ const s = StyleSheet.create({
   },
   title: { ...typography.h1, letterSpacing: 0, color: sc.textOnAccent, textAlign: 'center', marginTop: spacing.sm },
   // Short of the full width, so a two-line sentence breaks near its middle and not before its last word.
-  body: { ...typography.body, color: sc.textOnAccent, textAlign: 'center', maxWidth: EDGE_LINE },
+  body: { ...typography.body, color: sc.textOnAccent, textAlign: 'center', maxWidth: LINE },
   foot: { paddingHorizontal: layout.gutter, paddingTop: layout.footerTopGap },
   button: {
     alignSelf: 'stretch', minHeight: layout.buttonHeight, borderRadius: radius.button, paddingHorizontal: layout.gutter, paddingVertical: 12,

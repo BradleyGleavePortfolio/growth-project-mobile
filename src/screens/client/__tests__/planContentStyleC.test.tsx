@@ -168,6 +168,12 @@ describe('the rows of both pages', () => {
     expect(css(v.getByText(soon)).textAlign).toBe('right');
   });
 
+  it('a name that ends in a lone figure keeps it with the word before', async () => {
+    mockDrops = Promise.resolve({ ok: true, data: [{ ...TWO.data[0], display_title: 'Strength base, weeks 1 to 4' }] });
+    const v = await included('deliverables-list');
+    expect(v.getByText('Strength base, weeks 1 to 4').props.children).toBe('Strength base, weeks 1 to\u00a04');
+  });
+
   it('a waiting row that names a step, not a day, keeps its sentence under the title', async () => {
     mockDrops = Promise.resolve({ ok: true, data: [later('3', { fire_at: null, cadence_kind: 'on_completion', display_caption: 'Week 1' })] });
     const v = await unpack('purchase-unpack-list');

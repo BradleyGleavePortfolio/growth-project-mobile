@@ -46,7 +46,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { EdgeMasthead, edgeInk } from '../../components/EdgeMasthead';
-import { EDGE_LINE, EdgeSeal } from '../../components/ForestEdgePage';
+import { EdgeSeal } from '../../components/ForestEdgePage';
 import type { SemanticTokens, Tokens } from '../../theme/tokens';
 import {
   clientPaymentsApi,
@@ -317,7 +317,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
     centred: { flexGrow: 1, justifyContent: 'center' },
     empty: { alignItems: 'center' },
     emptyTitle: { ...tokens.typography.h2, color: semanticColors.textPrimary, marginTop: 20, textAlign: 'center' },
-    emptyBody: { ...tokens.typography.body, color: ink, textAlign: 'center', marginTop: 8, maxWidth: EDGE_LINE },
+    emptyBody: { ...tokens.typography.body, color: ink, textAlign: 'center', marginTop: 8 },
     retry: { marginTop: 24 },
   });
 };

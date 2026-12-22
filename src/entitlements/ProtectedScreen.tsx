@@ -41,7 +41,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { layout, spacing, typography } from '../theme/tokens';
 import { PrimaryButton, Screen } from '../ui';
 import { EdgeMasthead, edgeInk } from '../components/EdgeMasthead';
-import { EDGE_LINE, EdgeSeal } from '../components/ForestEdgePage';
+import { EdgeSeal } from '../components/ForestEdgePage';
 import { nonP2PPurchasesHidden } from '../config/purchaseSurfaces';
 import {
   COACH_MANAGED_BODY, COACH_MANAGED_TITLE, COACHLESS_BODY, COACHLESS_TITLE, COACHLESS_CTA,
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   page: { paddingTop: spacing.xl, gap: layout.gutter },
-  body: { ...typography.body, textAlign: 'center', alignSelf: 'center', maxWidth: EDGE_LINE },
+  body: { ...typography.body, textAlign: 'center' },
 });
 
 export default ProtectedScreen;

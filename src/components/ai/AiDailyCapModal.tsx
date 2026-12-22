@@ -8,7 +8,7 @@
  * without its counter: the app is not told the numbers here.
  */
 import React from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AI_DAILY_CAP_DISMISS,
   AI_DAILY_CAP_TITLE,
@@ -54,14 +54,17 @@ export default function AiDailyCapModal({
           accessibilityViewIsModal
           accessibilityRole="alert"
           accessibilityLiveRegion="assertive"
+          testID={`${testID}-sheet`}
         >
           <View style={[styles.grip, { backgroundColor: sc.border }]} />
-          <Text style={[styles.title, { color: sc.textPrimary }]} accessibilityRole="header" testID={`${testID}-title`}>
-            {AI_DAILY_CAP_TITLE}
-          </Text>
-          <Text style={[styles.body, { color: edgeInk(sc) }]} testID={`${testID}-body`}>
-            {body}
-          </Text>
+          <ScrollView style={styles.words} alwaysBounceVertical={false} testID={`${testID}-words`}>
+            <Text style={[styles.title, { color: sc.textPrimary }]} accessibilityRole="header" testID={`${testID}-title`}>
+              {AI_DAILY_CAP_TITLE}
+            </Text>
+            <Text style={[styles.body, { color: edgeInk(sc) }]} testID={`${testID}-body`}>
+              {body}
+            </Text>
+          </ScrollView>
           <PrimaryButton label={AI_DAILY_CAP_DISMISS} onPress={onClose} testID={`${testID}-ok`} />
         </View>
       </View>
@@ -71,8 +74,10 @@ export default function AiDailyCapModal({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 10 },
+  sheet: { maxHeight: '92%', borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 10 },
   grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.chip, marginBottom: layout.gutter },
+  // As tall as its words; with the largest text on a small phone they roll and OK stays in reach.
+  words: { flexGrow: 0, flexShrink: 1 },
   title: { ...typography.h2, letterSpacing: 0, textAlign: 'center' },
   body: { ...typography.body, textAlign: 'center', marginTop: 10, marginBottom: layout.gutter },
 });

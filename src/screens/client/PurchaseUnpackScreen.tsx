@@ -83,7 +83,7 @@ import {
 import { paidAmount } from '../../lib/planTerms';
 import { featureFlags } from '../../config/featureFlags';
 import { EdgeMasthead, edgeInk, useFooterPins } from '../../components/EdgeMasthead';
-import { EDGE_LINE, EdgeSeal } from '../../components/ForestEdgePage';
+import { EdgeSeal } from '../../components/ForestEdgePage';
 import { PrimaryButton, TextLink } from '../../ui';
 import api from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -639,7 +639,6 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       color: edgeInk(semanticColors),
       textAlign: 'center',
       marginTop: 8,
-      maxWidth: EDGE_LINE,
     },
     retryBtn: {
       marginTop: 18,

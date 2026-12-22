@@ -305,7 +305,8 @@ export function DropRow({ drop, variant, onPress }: DropRowProps) {
             variant === 'upcoming' && styles.rowTitleLocked,
           ]}
         >
-          {title}
+          {/* A lone last letter or figure ("weeks 1 to 4") never wraps onto a line of its own. */}
+          {title.replace(/ (\S)$/, '\u00a0$1')}
         </Text>
         {drop.display_caption && variant === 'delivered' ? (
           <Text style={styles.rowDesc}>

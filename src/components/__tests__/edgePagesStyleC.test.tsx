@@ -148,9 +148,9 @@ describe('something went wrong', () => {
     expect(band(v)).toBe(STATUS_BAR_BONE);
   });
 
-  it('inside a page: a forest card that leaves the status bar alone', async () => {
+  it.each([['one part of a page', 342, 280], ['the same with the largest text', 342, 1200], ['a low part, edge to edge', 750, 280]])('inside a page (%s): a forest card that leaves the status bar alone', async (_n, width, height) => {
     const v = await render(page(<ErrorBoundary><Boom /></ErrorBoundary>));
-    await fireEvent(v.getByTestId('error-boundary'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 342, height: 280 } } });
+    await fireEvent(v.getByTestId('error-boundary'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } } });
     expect(css(v.getByTestId('error-boundary'))).toMatchObject({ backgroundColor: FOREST, borderRadius: radius.sheet });
     // Its height is its own: a flex here folds it to nothing inside a scrolling page.
     expect(css(v.getByTestId('error-boundary')).flex).toBeUndefined();
@@ -299,12 +299,17 @@ describe('join a coach', () => {
 describe('Roman\'s daily limit', () => {
   it('is the picked sheet: grip, centred serif title, graphite body, one forest button at the foot', async () => {
     const v = await render(page(<AiDailyCapModal cap={{ resetsAt: new Date(2026, 9, 14, 17) }} audience="client" onClose={jest.fn()} />));
-    const box = v.getByTestId('ai-daily-cap-title').parent as unknown as Node;
+    const box = v.getByTestId('ai-daily-cap-sheet') as unknown as Node;
     expect(box.props.accessibilityRole).toBe('alert');
     expect(css(box)).toMatchObject({ borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, backgroundColor: lightTokens.bgSurface });
     expect(css(box.parent).justifyContent).toBe('flex-end');
     expect(css(v.getByText(AI_DAILY_CAP_TITLE))).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', textAlign: 'center' });
     expect(css(v.getByTestId('ai-daily-cap-body'))).toMatchObject({ color: colors.graphite, textAlign: 'center' });
     expectButton(v.getByTestId('ai-daily-cap-ok'), v.getByText('OK'), 'paper');
+    // The largest text on a small phone: the words roll inside the sheet and OK stays in reach.
+    expect(css(box).maxHeight).toBe('92%');
+    const parents = (id: string) => { const ids: unknown[] = []; for (let n = v.getByTestId(id) as unknown as Node | null; n; n = n.parent) ids.push(n.props?.testID); return ids; };
+    expect(parents('ai-daily-cap-body')).toContain('ai-daily-cap-words');
+    expect(parents('ai-daily-cap-ok')).not.toContain('ai-daily-cap-words');
   });
 });

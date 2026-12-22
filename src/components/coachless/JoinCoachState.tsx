@@ -19,7 +19,7 @@ import { NavigationContext, NavigationRouteContext, type Route } from '@react-na
 import { Lede, PrimaryButton, Screen, TextLink, type ScreenEdge } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { EdgeMasthead, edgeInk, useFooterPins } from '../EdgeMasthead';
-import { EDGE_LINE, EdgeSeal } from '../ForestEdgePage';
+import { EdgeSeal } from '../ForestEdgePage';
 import RomanAvatar from '../roman/RomanAvatar';
 import { AI_REFUSAL_ACTIONS } from '../ai/AiRefusalNotice';
 import { useOpenSupport } from '../ai/useOpenSupport';
@@ -244,7 +244,7 @@ function CoachlessLockWithFormer({ title, body, testID = 'join-coach-state', tap
 
 const styles = StyleSheet.create({
   page: { paddingTop: spacing.xl, gap: spacing.xl },
-  line: { marginTop: 0, alignSelf: 'center', maxWidth: EDGE_LINE },
+  line: { marginTop: 0 },
   help: { gap: spacing.sm },
   // C3 B_coachless: the crisis line behind its ink edge.
   crisis: { marginTop: 0, borderLeftWidth: 2, paddingLeft: spacing.md },
