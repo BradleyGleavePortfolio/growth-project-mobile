@@ -20,6 +20,8 @@ import type { WearableConnection } from '../api/wearablesConnectionsApi';
 import type { SamplesResponse } from '../api/wearablesSamplesApi';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 import type { ApiHabitLog } from '../hooks/useApi';
+import type { CoachHomeDay } from '../screens/coach/home-v11/homeDay';
+import type { AtRiskResponse } from '../services/commandCenterApi';
 import { bucketDateLocal } from '../utils/date';
 
 const DEMO_USER_ID = 'demo-user-screenshot';
@@ -55,7 +57,9 @@ export const DEMO_USER: CurrentUser = {
 };
 
 // ─── /log/daily ──────────────────────────────────────────────────────────────
-// Wire shape per src/store/clientStore.ts expectations.
+// Wire shape per src/store/clientStore.ts expectations. The capture's clock reads 5:00 pm (2026-05-02T17:00:00Z), so
+// three of the plan's four meals are logged and dinner is still to come. Each log carries the plan meal it was logged
+// for (`plan_slot_id`, DEMO_PLAN_MEALS below) with the same name and numbers, so the Food day ticks it off as planned.
 
 export const DEMO_FOOD_LOGS = [
   {
@@ -63,6 +67,7 @@ export const DEMO_FOOD_LOGS = [
     user_id: DEMO_USER_ID,
     food_item_id: 'food-oats',
     meal_type: 'breakfast' as const,
+    plan_slot_id: 'slot-0',
     quantity_multiplier: 1,
     logged_at: '2026-05-02T08:12:00Z',
     food_item: {
@@ -78,6 +83,7 @@ export const DEMO_FOOD_LOGS = [
     user_id: DEMO_USER_ID,
     food_item_id: 'food-chicken-rice',
     meal_type: 'lunch' as const,
+    plan_slot_id: 'slot-1',
     quantity_multiplier: 1,
     logged_at: '2026-05-02T13:04:00Z',
     food_item: {
@@ -93,6 +99,7 @@ export const DEMO_FOOD_LOGS = [
     user_id: DEMO_USER_ID,
     food_item_id: 'food-yogurt',
     meal_type: 'snack' as const,
+    plan_slot_id: 'slot-2',
     quantity_multiplier: 1,
     logged_at: '2026-05-02T16:30:00Z',
     food_item: {
@@ -101,21 +108,6 @@ export const DEMO_FOOD_LOGS = [
       protein_g: 22,
       carbs_g: 14,
       fat_g: 11,
-    },
-  },
-  {
-    id: 'log-dinner',
-    user_id: DEMO_USER_ID,
-    food_item_id: 'food-salmon',
-    meal_type: 'dinner' as const,
-    quantity_multiplier: 1,
-    logged_at: '2026-05-02T19:15:00Z',
-    food_item: {
-      name: 'Salmon, sweet potato, asparagus',
-      calories: 640,
-      protein_g: 42,
-      carbs_g: 38,
-      fat_g: 28,
     },
   },
 ];
@@ -153,9 +145,9 @@ export const DEMO_WEIGHT_HISTORY = (() => {
 const DEMO_PLAN_ID = 'plan-this-week';
 const DEMO_PLAN_AT = '2026-04-29T15:00:00Z';
 const DEMO_PLAN_MEALS = [
-  ['breakfast', 'Oats, berries, whey', 410, 32, 52, 9],
-  ['lunch', 'Chicken, jasmine rice, greens', 620, 48, 70, 14],
-  ['snack', 'Greek yogurt, almonds', 240, 22, 12, 12],
+  ['breakfast', 'Oats with berries', 410, 18, 62, 9],
+  ['lunch', 'Chicken, rice, greens', 620, 48, 70, 14],
+  ['snack', 'Greek yogurt, almonds', 240, 22, 14, 11],
   ['dinner', 'Salmon, sweet potato, asparagus', 640, 42, 55, 24],
 ] as const;
 
@@ -262,50 +254,24 @@ export const DEMO_RECIPES = [
 // ─── /fasting/history ────────────────────────────────────────────────────────
 
 export const DEMO_FASTING_HISTORY = (() => {
-  // One in-progress fast (started ~10h ago) plus a handful of completed 16:8
-  // fasts over the past two weeks. FastingScreen reads `start_time` /
-  // `end_time` / `target_hours` (snake_case from API), and treats a row with
-  // no `end_time` as the active session — that's what drives the live timer.
-  const now = new Date('2026-05-02T07:00:00Z');
-  const out: Array<{
-    id: string;
-    user_id: string;
-    start_time: string;
-    end_time: string | null;
-    target_hours: number;
-    completed: boolean;
-    protocol: string;
-  }> = [];
-
-  const activeStart = new Date(now);
-  activeStart.setUTCHours(activeStart.getUTCHours() - 10); // 10h elapsed of a 16h target
-  out.push({
-    id: 'fast-active',
-    user_id: DEMO_USER_ID,
-    start_time: activeStart.toISOString(),
-    end_time: null,
-    target_hours: 16,
-    completed: false,
-    protocol: '16:8',
+  // Eight finished overnight fasts, 20:00 to 08:00 on the phone's own clock, newest first: the last one ended just
+  // before breakfast was logged. No row is left without an `end_time`: the Home tile and FastingScreen read such a
+  // row as a fast still running, and a day with three meals logged has none.
+  const now = new Date();
+  const last = new Date(now);
+  last.setHours(8, 0, 0, 0);
+  if (last > now) last.setDate(last.getDate() - 1); // before 8 am the last finished fast is yesterday's
+  return Array.from({ length: 8 }, (_, i) => {
+    const end = new Date(last);
+    end.setDate(end.getDate() - i);
+    const start = new Date(end);
+    start.setDate(start.getDate() - 1);
+    start.setHours(20, 0, 0, 0);
+    return {
+      id: `fast-${i + 1}`, user_id: DEMO_USER_ID, start_time: start.toISOString(), end_time: end.toISOString(),
+      target_hours: 12, completed: true, protocol: '12:12',
+    };
   });
-
-  for (let i = 1; i <= 8; i++) {
-    const start = new Date(now);
-    start.setDate(start.getDate() - i);
-    start.setUTCHours(20, 0, 0, 0);
-    const end = new Date(start);
-    end.setUTCHours(end.getUTCHours() + 16);
-    out.push({
-      id: `fast-${i}`,
-      user_id: DEMO_USER_ID,
-      start_time: start.toISOString(),
-      end_time: end.toISOString(),
-      target_hours: 16,
-      completed: true,
-      protocol: '16:8',
-    });
-  }
-  return out;
 })();
 
 // ─── /habits ─────────────────────────────────────────────────────────────────
@@ -493,6 +459,61 @@ export const DEMO_MESSAGES_INBOX = {
 } satisfies InboxResponse;
 
 export const DEMO_MESSAGES_PINS = { items: [] } satisfies PinsResponse;
+
+// ─── The coach's day (frame 06) ───────────────────────────────────────────────
+// GET /coach/clients, /coach/messages/unread-count, /coach/command-center/at-risk and the overview's `home`, from one
+// roster, so they agree. Riley is the one client with a message the coach has not opened (the messages frame's last
+// one), so Riley alone needs the coach; no one else is new this week, quiet for three days or waiting for a review.
+// The others have no person's name, as only Riley's may show in a picture (they are on the Clients tab, not frame 06).
+
+/** Per client, newest first: days since they joined, days since they last logged, and whether they are at risk. */
+const DEMO_ROSTER: ReadonlyArray<readonly [joined: number, logged: number, atRisk?: boolean]> = [
+  [17, 0], [24, 0], [45, 0], [66, 1], [80, 0], [95, 2, true], [120, 0], [140, 0], [160, 1], [185, 2, true], [210, 0], [240, 0],
+  [270, 0], [300, 1, true],
+];
+
+export function demoCoachDay(now: Date = new Date()) {
+  const daysAgo = (n: number) => { const d = new Date(now); d.setDate(d.getDate() - n); return d; };
+  const clients = DEMO_ROSTER.map(([joined, logged], i) => ({
+    id: i === 0 ? DEMO_USER_ID : `demo-client-${i + 1}`,
+    name: i === 0 ? DEMO_USER.name : `Demo client ${i + 1}`,
+    email: i === 0 ? DEMO_USER.email : `client-${i + 1}@demo.invalid`,
+    role: 'student', coach_id: DEMO_COACH_ID, archived_at: null, created_at: daysAgo(joined).toISOString(), profile: null,
+    activity: {
+      shared: true, last_active_on: bucketDateLocal(daysAgo(logged)),
+      last_workout_on: bucketDateLocal(daysAgo(i === 0 ? 0 : logged + 1)), check_ins_to_review: 0,
+    },
+  }));
+  const atRisk = clients.filter((_, i) => DEMO_ROSTER[i][2]).map((c) => ({
+    user_id: c.id, display_name: c.name, bucket: 'amber' as const, risk_score: null, last_active_at: daysAgo(2).toISOString(),
+    top_factor: 'No weight logged in last 14 days', days_since_checkin: 2,
+  }));
+  const reached = atRisk.slice(0, 2).map((r) => r.user_id);
+  const waiting = DEMO_MESSAGES.filter((m) => m.sender_role === 'client');
+  return {
+    clients,
+    atRisk: { items: atRisk, total_at_risk: atRisk.length } satisfies AtRiskResponse,
+    unread: {
+      total: waiting.length, by_client: { [DEMO_USER_ID]: waiting.length },
+      oldest_unread_at_by_client: { [DEMO_USER_ID]: waiting[0].created_at }, closed_client_ids: [] as string[],
+    },
+    // The server's own rules (backend coach-home-day.ts): this week's wins, then today's counts. Every check-in is
+    // reviewed (the overview's pending_actions is 0); Reach-outs aims at the at-risk clients, five at most.
+    home: {
+      wins: { count: 1, items: [{
+        id: 'lifting_best:demo-set', kind: 'lifting_best', client_id: DEMO_USER_ID, client_name: DEMO_USER.name ?? '', at: now.toISOString(),
+        exercise: 'Bench press', weight_lbs: 135, reps: 8, // the set the workout frame shows (DEMO_WORKOUT_PARAMS)
+        draft: { capability: 'draft.coach_message', subject_user_id: DEMO_USER_ID,
+          message: 'Write a short, warm congratulations to this client for a new best on "Bench press" this week: 135 lb for 8 reps.' },
+      }] },
+      rings: {
+        check_ins: { reviewed: 7, submitted: 7 },
+        replies: { answered: 4, received: 5 },
+        reach_outs: { contacted: reached.length, goal: Math.min(5, atRisk.length), contacted_ids: reached },
+      },
+    } satisfies CoachHomeDay,
+  };
+}
 
 export const DEMO_ROMAN_SESSION = {
   id: 'demo-roman', surface: 'client', messageCount: 2,
