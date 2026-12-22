@@ -13,6 +13,7 @@ import {
 import { KeepTail, keepTailPieces } from '../screens/coach/home-v11/KeepTail';
 import { HomeSheet, reachOutAsk } from '../screens/coach/home-v11/DraftSheets';
 import { forestPop } from '../theme/tokens';
+import { romanFaceAsset } from '../components/roman/romanAvatarAssets';
 import { useBlockedUsersStore } from '../store/blockedUsersStore';
 import { prefsStorage } from '../storage/mmkv';
 
@@ -88,6 +89,9 @@ beforeEach(() => {
   mockReject.mockResolvedValue({ ok: true });
 });
 
+/** ROMAN-FACE-M (#ALM-E119): what a mark draws: its pictures, and any letters in it. */
+const drawnIn = (mark: Parameters<typeof within>[0]) => [mark.queryAll((n) => n.type === 'Image').map((n) => n.props.source), within(mark).queryAllByText(/./, { includeHiddenElements: true }).length];
+const ROMANS_FACE = [[romanFaceAsset('neutral')], 0];
 async function renderHome() {
   const view = await render(<CommandCenterScreen />);
   await waitFor(() => expect(view.queryAllByTestId(/^home-(hero-zero|hero-wins|hero-today|tiles)$/).length).toBeGreaterThan(0)); // the overview is in
@@ -187,9 +191,9 @@ describe('plan ended on the coach Home', () => {
   it("asks first, asks b#1130's draft route, and sends only on Send", async () => {
     const v = await renderHome();
     await press(v, 'home-plan-ended', 'plan-ended-row-c1');
-    // K2's ask carries Roman's mark (deep disc, gold ring, gold serif R), hidden from screen readers: the button names Roman.
+    // K2's ask carries Roman's mark (Roman's face, #ALM-E119), hidden from screen readers: the button names Roman.
     const mark = within(v.getByTestId('plan-ended-ask')).getByTestId('roman-mark', { includeHiddenElements: true });
-    expect([mark.props.importantForAccessibility, within(mark).getByText('R', { includeHiddenElements: true }).props.style]).toEqual(['no-hide-descendants', expect.arrayContaining([expect.objectContaining({ fontFamily: 'CormorantGaramond_500Medium', color: '#D4B96B' })])]);
+    expect([mark.props.importantForAccessibility, drawnIn(mark)]).toEqual(['no-hide-descendants', ROMANS_FACE]);
     await press(v, 'plan-ended-ask');
     expect(v.getByText('Ask Roman to write to Maya?')).toBeTruthy();
     // the K3 context chip: RN3-34 in KeepTail's pieces, as on P1/K2, so "12-week block" moves down whole at large text and
@@ -210,6 +214,15 @@ describe('plan ended on the coach Home', () => {
     await act(async () => { fireEvent.press(v.getByTestId('home-draft-send')); });
     expect(mockApprove).toHaveBeenCalledWith('dr-9');
     await waitFor(() => expect(churnReads()).toBe(before + 1)); // "Messaged" comes from the re-read
+  });
+  it("ROMAN-FACE-M: Roman's card on Home, Ask Roman to write and the draft sheet's head each draw Roman's face, no letter", async () => {
+    const v = await renderHome();
+    const hidden = { includeHiddenElements: true };
+    expect(drawnIn(v.getByTestId('home-roman-mark', hidden))).toEqual(ROMANS_FACE);
+    await press(v, 'home-plan-ended', 'plan-ended-row-c1');
+    expect(drawnIn(within(v.getByTestId('plan-ended-ask')).getByTestId('roman-mark', hidden))).toEqual(ROMANS_FACE);
+    await press(v, 'plan-ended-ask');
+    expect(drawnIn(within(v.getByTestId('home-draft-head')).getByTestId('roman-mark', hidden))).toEqual(ROMANS_FACE);
   });
   it("says Roman can't write while draft.coach_message is off, and Not now leaves nothing pending", async () => {
     mockPost.mockResolvedValue({ data: { enabled: false, reply: '', approval: { required: false, draft_id: null } } });
