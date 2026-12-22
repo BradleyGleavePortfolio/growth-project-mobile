@@ -18,6 +18,7 @@ const mockOpenPlans = jest.fn();
 const mockMessageCoach = jest.fn();
 let mockStatus = 'unknown';
 let mockHidden = false;
+let mockSignedIn = true;
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ status: mockStatus, openPlans: mockOpenPlans, messageCoach: mockMessageCoach }),
 }));
@@ -26,7 +27,7 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: jest.fn() }) }));
 jest.mock('../../../hooks/useCurrentUser', () => {
   const user = { id: 'student', coach_id: 'coach-1' };
-  return { useCurrentUser: () => user };
+  return { useCurrentUser: () => (mockSignedIn ? user : null) };
 });
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: {}, semanticColors: jest.requireActual('../../../theme/tokens').lightTokens }),
@@ -50,6 +51,7 @@ beforeEach(() => {
   getGuidelines.mockReset();
   mockStatus = 'unknown';
   mockHidden = false;
+  mockSignedIn = true;
 });
 
 it.each(['inactive', 'checking', 'unknown', 'active'])("plan %s: the coach's guidelines are read and shown, with no lock", async (status) => {
@@ -60,6 +62,17 @@ it.each(['inactive', 'checking', 'unknown', 'active'])("plan %s: the coach's gui
   expect(screen.queryByText(GUIDELINES_ACCESS_TITLE)).toBeNull();
   expect(screen.queryByText('View plans')).toBeNull();
   expect(getGuidelines).toHaveBeenCalledTimes(1);
+});
+
+it('an inactive plan before the app has read who is signed in: no lock words, then the guidelines', async () => {
+  mockStatus = 'inactive';
+  mockSignedIn = false;
+  const screen = await render(<CoachGuidelinesScreen />);
+  expect(screen.queryByText(GUIDELINES_ACCESS_TITLE)).toBeNull();
+  getGuidelines.mockResolvedValueOnce(ok({ title: 'Training notes', description: 'Use a steady pace.' }));
+  mockSignedIn = true;
+  await screen.rerender(<CoachGuidelinesScreen />);
+  expect(await screen.findByText('Use a steady pace.')).toBeTruthy();
 });
 
 it('a plan that lapses while the page is open leaves the guidelines on it', async () => {
