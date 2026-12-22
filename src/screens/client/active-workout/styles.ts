@@ -277,7 +277,8 @@ export const makeStyles = (colors: ThemeColors) =>
     borderColor: sc.border,
   },
   searchInput: { fontFamily: 'Inter_400Regular', flex: 1, fontSize: 16, color: colors.textPrimary },
-  muscleFilter: { maxHeight: 44, marginBottom: 8 },
+  // A scroll view shrinks by default, by its share of the content: next to the long list this row was 0 to 2 points high.
+  muscleFilter: { flexGrow: 0, flexShrink: 0, maxHeight: 44, marginBottom: 8 },
   muscleFilterContent: { paddingHorizontal: layout.gutter, gap: 8, alignItems: 'center' },
   // Pill chips; the chosen one is outlined in forest, never filled (one filled action per screen).
   muscleChip: {

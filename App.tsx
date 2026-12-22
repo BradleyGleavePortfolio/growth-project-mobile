@@ -207,8 +207,8 @@ function App() {
         // would hang the boot.
         await seedDemoUser();
       } else {
-        // Initialize SQLite database: create tables, seed exercises (152),
-        // recipes, foods, lessons, community data, etc.
+        // Initialize SQLite database: create the tables and drop the old ones.
+        // Nothing is seeded; the exercise list ships in the app (src/data/exerciseList.ts).
         // NOTE: seedCoachIfNeeded() was removed along with the dead SQLite auth path.
         // Auth lives exclusively on the backend now; the local `users` table is no longer used.
         await initDatabase();

@@ -1,3 +1,4 @@
+import type { PickerExercise } from '../../../utils/workout/exerciseSearch';
 import type { ExerciseUnit } from '../../../utils/workout/exerciseUnit';
 
 export interface SessionExercise {
@@ -48,13 +49,7 @@ export interface RoutineExercise {
   planOrder?: number;
 }
 
-export interface Exercise {
-  id: string;
-  name: string;
-  muscle: string;
-  equipment: string;
-  imageUrl?: string;
-}
+export type Exercise = PickerExercise;
 
 export type RouteParams = {
   ActiveWorkout: {

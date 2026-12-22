@@ -139,14 +139,15 @@ describe('coach-assigned workout names (B: client saw "Push 001" / "Exercise")',
     await waitFor(() => expect(screen.getByText('Start workout')).toBeTruthy(), { timeout: 6000 });
     await fireEvent.press(startButton(screen));
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(startedNames()).toEqual(['Push 001', 'Exercise']);
+    // EXERCISE-LIST-M: the list in the app holds this seed: id, so its real name is the fallback.
+    expect(startedNames()).toEqual(['Barbell Bench Press', 'Exercise']);
   }, 10000);
 
-  it('falls back to the prettified id when a lookup fails', async () => {
+  it('falls back to the name in the app\'s own list when a lookup fails', async () => {
     mockAssignment = { data: PLAN, isLoading: false, isError: false };
     mockGetById.mockRejectedValue(new Error('503'));
     const { findByText } = await render(wrap(<WorkoutAssignmentDetailScreen />));
-    expect(await findByText('Push 001')).toBeTruthy();
+    expect(await findByText('Barbell Bench Press')).toBeTruthy();
   });
 });
 
