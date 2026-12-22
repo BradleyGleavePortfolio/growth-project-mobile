@@ -38,6 +38,7 @@ import { useEndedSessionsByStatus, useUpcomingSessionsByStatus } from '../../hoo
 import type { CoachingSession, SchedulingSessionStatus } from '../../api/schedulingApi';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { formatSessionSpan } from '../../calendar/calendarTime';
 import { normalizeCallLinkInput, resolveCallLink } from '../../api/schedulingApi';
@@ -255,9 +256,11 @@ export default function CoachBookingInboxScreen() {
   }
 
   return (
-    <ScrollView
+    <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
     >
       <Text style={[typography.h2, { color: colors.textPrimary }]}>
         Pending requests
@@ -447,7 +450,7 @@ export default function CoachBookingInboxScreen() {
           <Text style={[typography.body, { color: colors.textPrimary }]}>Show more past sessions</Text>
         </TouchableOpacity>
       ) : null}
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 
