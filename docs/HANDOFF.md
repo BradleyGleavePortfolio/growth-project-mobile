@@ -66,7 +66,7 @@ Single source of truth for the native shell. Anything platform-specific is read 
 | `expo.ios.bundleIdentifier` | `com.growthproject.app` | Immutable once published. Used to template `apple-app-site-association`. |
 | `expo.ios.buildNumber` | integer-as-string | Bump per TestFlight upload. |
 | `expo.ios.associatedDomains` | `["applinks:app.trygrowthproject.com"]` | Required for iOS Universal Links to verify against the marketing host. |
-| `expo.ios.infoPlist.NSCameraUsageDescription` | string | Required for barcode scanning. |
+| `expo.ios.infoPlist.NSCameraUsageDescription` | string | Shown when the camera first opens: for a photo of a meal, or for Stripe's card scan in the payment sheet. iPhone only; Android does not ask for the camera. |
 | `expo.ios.infoPlist.ITSAppUsesNonExemptEncryption` | `false` | Skips the export-compliance prompt on TestFlight. |
 | `expo.android.package` | `com.growthproject.app` | Immutable once on Play. Templated into `assetlinks.json`. Must equal `expo.ios.bundleIdentifier`; the validator enforces this. |
 | `expo.android.versionCode` | positive integer | Must increase monotonically per Play upload. We use `appVersionSource: "local"` so this is bumped manually. |

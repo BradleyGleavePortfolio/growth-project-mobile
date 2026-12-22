@@ -130,7 +130,7 @@ git status --porcelain   # must be empty before `eas build`
 | `android.permission.WAKE_LOCK` | `expo-notifications` | no | Trigger scheduled local notifications |
 | `android.permission.RECEIVE_BOOT_COMPLETED` | `expo-notifications` | no | Re-arm scheduled notifications after device reboot |
 
-Camera permission is **not** declared because barcode scanning is currently behind a feature gate that is not enabled in the production profile. Adding that flow later means the iOS `NSCameraUsageDescription` in `app.json` becomes load-bearing on Android too — Expo will auto-add `<uses-permission android:name="android.permission.CAMERA"/>`.
+Camera permission is **not** declared because nothing on Android opens the camera: `android.permission.CAMERA` is in `blockedPermissions` in `app.json`. The camera opens on iPhone only, for a photo of a meal and for Stripe's card scan when paying. The app scans no barcodes.
 
 Run after the first AAB is built (one-time audit):
 
@@ -154,7 +154,7 @@ Source of truth for the answers: `PLAY_STORE_READINESS.md` § 4. Summary copy-pa
 - **Personal info**: name, email — collected, shared with backend over TLS, required.
 - **Personal info**: phone — collected (optional), shared with backend over TLS.
 - **Health & fitness**: workouts, weight, body metrics, food/nutrition logs — collected, shared with backend (and the user's coach), TLS, required for the feature.
-- **Photos & videos**: barcode camera frames stay on device, never uploaded.
+- **Photos & videos**: on Android, only a video a coach picks and uploads to Mux, over TLS, optional. Meal photos and space chat photos are added on iPhone only. The app scans no barcodes.
 - **App activity**: PostHog analytics, optional, PII-stripped client-side (`src/lib/analytics.ts → stripPII`).
 - **Crashes / diagnostics**: Sentry, optional, no PII.
 - **Audio / Location / Contacts / SMS / Calendar**: not collected.
