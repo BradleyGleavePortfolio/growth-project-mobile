@@ -24,6 +24,7 @@ import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { colors as palette, layout, typography, radius, withAlpha } from '../../theme/tokens';
 import { PrimaryButton, TextLink, Screen } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { StyleCCheck, StyleCDashes, StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -285,8 +286,9 @@ export default function GroceryListScreen() {
 
   return (
     <Screen edges={['top']} scroll={false} {...page} testID="grocery-prep-screen">
-      <FlatList
+      <AndroidKeyboardSpace style={{ backgroundColor: sc.bgPrimary }}><FlatList
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         testID="list-scroll"
         style={{ backgroundColor: sc.bgPrimary }}
         ListHeaderComponent={(
@@ -401,7 +403,7 @@ export default function GroceryListScreen() {
             return renderItem({ item });
           }}
           showsVerticalScrollIndicator={false}
-        />
+        /></AndroidKeyboardSpace>
     </Screen>
   );
 }

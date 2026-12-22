@@ -454,9 +454,13 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   const [keyboardUp, setKeyboardUp] = useState(() => Keyboard.isVisible());
   const keyboardOffset = useScreenAreaKeyboardOffset();
   useEffect(() => {
-    const up = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardUp(true));
-    const down = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardUp(false));
-    return () => { up.remove(); down.remove(); };
+    // iPhone says it before the keyboard moves ("will") and after ("did"). Both are heard: a space opened while the keyboard
+    // of the page before is going has missed the first (LS-1106 C2). Android only says the second.
+    const subs = [
+      ...(['keyboardWillShow', 'keyboardDidShow'] as const).map((name) => Keyboard.addListener(name, () => setKeyboardUp(true))),
+      ...(['keyboardWillHide', 'keyboardDidHide'] as const).map((name) => Keyboard.addListener(name, () => setKeyboardUp(false))),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
   }, []);
   const dockInset = keyboardUp ? 0 : insets.bottom;
   const lineInset = dockInset ? { paddingBottom: spacing.lg + dockInset } : null;
