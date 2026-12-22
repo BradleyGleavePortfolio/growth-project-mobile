@@ -9,7 +9,9 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import BiometricUnlockSetting from '../../../../components/BiometricUnlockSetting';
 import { StatusBarBand } from '../../../../components/StatusBarBand';
+import { featureFlags } from '../../../../config/featureFlags';
 import { colors, gold, layout, lightTokens, radius } from '../../../../theme/tokens';
 import RomanAiConsentScreen from '../../../settings/RomanAiConsentScreen';
 import SettingsScreen from '../../SettingsScreen';
@@ -38,7 +40,7 @@ jest.mock('../../../../api/coachlessApi', () => ({
 jest.mock('../../../../services/authActions', () => ({ signOut: jest.fn(), prepareSignOutConfirm: jest.fn(async () => null) }));
 jest.mock('../../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ refreshEntitlement: jest.fn(async () => true) }) }));
 jest.mock('../../../../hooks/useBiometricGate', () => ({
-  isBiometricSupportedOnDevice: jest.fn(async () => false), getBiometricOptIn: jest.fn(async () => false), setBiometricOptIn: jest.fn(),
+  isBiometricSupportedOnDevice: jest.fn(async () => true), getBiometricOptIn: jest.fn(async () => false), setBiometricOptIn: jest.fn(),
 }));
 
 const navigation = { goBack: mockGoBack, navigate: jest.fn() } as never;
@@ -120,6 +122,27 @@ describe('Settings', () => {
     const why = ui.getByText('At least 8 characters.');
     expect(why.props.accessibilityLiveRegion).toBe('assertive');
     expect(flat(up(why)[0])).toMatchObject({ borderLeftWidth: 3, borderLeftColor: gold[500] });
+  });
+});
+
+describe('Settings, the two rows that are parts of their own', () => {
+  it('Biometric unlock and the tour have the look of the rows beside them', async () => {
+    const tour = jest.replaceProperty(featureFlags, 'clientTutorial', true);
+    const ui = await show(PAGES.Settings());
+    const beside = flat(ui.getByText('Haptics enabled'));
+    for (const words of ['Biometric unlock', 'Take the tour']) {
+      expect(flat(ui.getByText(words))).toEqual(beside);
+      expect(card(ui.getByText(words))).toBeTruthy();
+    }
+    expect(flat(ui.getByText(/^Require Face ID/)).color).toBe(colors.graphite);
+    expect(flat(ui.getByTestId('tutorial-settings-button'))).toMatchObject({ minHeight: layout.rowMinHeight, paddingHorizontal: 16 });
+    expect(flat(ui.getByTestId('tutorial-settings-button')).borderBottomWidth).toBeUndefined();
+    tour.restore();
+  });
+
+  it('Biometric unlock keeps its own look where no card is asked for (the coach Settings page)', async () => {
+    const ui = await show(<BiometricUnlockSetting />);
+    expect(flat(ui.getByText('Biometric unlock')).fontSize).toBe(15);
   });
 });
 
