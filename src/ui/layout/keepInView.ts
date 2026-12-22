@@ -2,7 +2,10 @@
  * KEYBOARD-COACH-M: what a page keeps in view when the keyboard shortens it.
  */
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import { Keyboard, Platform, TextInput, type FlatList, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView } from 'react-native';
+import {
+  Keyboard, Platform, TextInput,
+  type FlatList, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView,
+} from 'react-native';
 
 type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
 const NEAR = 40; // a reader this close to the newest message is reading it
@@ -31,6 +34,14 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
   return { onLayout: follow, onScroll, scrollEventThrottle: 16 };
 }
 
+/** Where a box sits on a scroll view's page, as the phone answers it: at once. Null when there is no answer. */
+export function placeOnPage(page: ScrollView | null, box: Pick<HostInstance, 'measureLayout'> | null | undefined): { top: number; height: number } | null {
+  const place = { on: null as { top: number; height: number } | null };
+  // React Native 0.85 has getInnerViewRef on every ScrollView, but not in its types.
+  if (page) box?.measureLayout((page as unknown as { getInnerViewRef: () => HostInstance }).getInnerViewRef(), (_x, top, _width, height) => { place.on = { top, height }; });
+  return place.on;
+}
+
 /**
  * For a scroll view inside the shared KeyboardAvoidingView. An iPhone brings the box in use into view only in a scroll
  * view that lifts itself, and one that did both would lift twice; so this does it there, no further than the top of the
@@ -42,12 +53,9 @@ export function useFieldInView() {
   useEffect(() => {
     if (Platform.OS !== 'ios') return undefined;
     const shown = Keyboard.addListener('keyboardDidShow', () => {
-      const page = scroll.current;
-      if (!page) return;
-      TextInput.State.currentlyFocusedInput()?.measureLayout(page.getInnerViewRef() as never, (_x, top, _width, height) => {
-        const to = Math.min(top, top + height - room.current);
-        if (to > y.current) page.scrollTo({ y: to, animated: true });
-      });
+      const box = placeOnPage(scroll.current, TextInput.State.currentlyFocusedInput());
+      const to = box ? Math.min(box.top, box.top + box.height - room.current) : 0;
+      if (to > y.current) scroll.current?.scrollTo({ y: to, animated: true });
     });
     return () => shown.remove();
   }, [room, y]);

@@ -155,7 +155,7 @@ const shape = (node: Drawn | Drawn[] | null): unknown => (Array.isArray(node) ? 
 const drawn = (view: Rendered) => JSON.stringify(shape(view.toJSON() as unknown as Drawn));
 
 const nothing = () => undefined;
-const props = (params: object = {}) => ({ navigation: mockNavigation, route: { key: 'k', name: 'Here', params } }) as never;
+const props = (params: object = {}) => ({ navigation: mockNavigation, route: { key: 'k', name: 'Here', params } }) as unknown as { navigation: never; route: never };
 const needs = { quiet: mockPeople.map(({ id }, i) => ({ client: { id, firstName: 'Client', lastName: `${i}`, email: `${id}@example.org`, status: 'active' }, reason: { text: 'Quiet for 8 days', action: null, ok: false } })) };
 const Needs = () => (
   <NeedsYouList {...({ areas: { safety: [], alerts: [], fresh: [], routine: [], attention: 9, routineCount: 0, total: 9, ...needs }, rosterCount: 9, loading: false, error: null, alertsFailed: false,

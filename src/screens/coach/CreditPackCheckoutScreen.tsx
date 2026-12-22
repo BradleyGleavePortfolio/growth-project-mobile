@@ -66,6 +66,7 @@ import {
   Platform,
   StatusBar,
 } from 'react-native';
+import { placeOnPage } from '../../ui/layout/keepInView';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 import WebView, {
@@ -191,11 +192,9 @@ export default function CreditPackCheckoutScreen({
   const customRef = useRef<TextInput>(null);
   /** Towards Buy, at the end of the page, but never past the amount box in use (on a short phone, or with large text). */
   const showBuy = useCallback(() => {
-    const page = selectScroll.current;
-    const box = { top: null as number | null }; // answered at once
-    if (page) customRef.current?.measureLayout(page.getInnerViewRef() as never, (_x, top) => { box.top = top; });
-    if (box.top === null) page?.scrollToEnd({ animated: true });
-    else page?.scrollTo({ y: Math.max(0, box.top - ABOVE_BOX), animated: true }); // the phone stops at the end of the page
+    const box = placeOnPage(selectScroll.current, customRef.current);
+    if (!box) selectScroll.current?.scrollToEnd({ animated: true });
+    else selectScroll.current?.scrollTo({ y: Math.max(0, box.top - ABOVE_BOX), animated: true }); // the phone stops at the end of the page
   }, []);
   const buyIntoView = () => {
     if (concierge && Keyboard.isVisible()) showBuy();
