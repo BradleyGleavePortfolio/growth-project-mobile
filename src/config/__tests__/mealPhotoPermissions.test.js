@@ -9,12 +9,17 @@
  *
  * DM-PARITY-STORE-STRINGS-M (owner 203-D79 op 1): in both lines, and so in the plugin entry, "a support chat" became
  * "a chat", so the lines also cover the 1:1 chats the DM-PARITY rows bring photos to.
+ *
+ * PRIVACY-WORDS-M (owner #ALM-E168, row 6; #ALM-E174): the camera line names the meal photo and the card scan that
+ * Stripe's payment sheet offers on iPhone. A chat photo comes from the photo library, so the library line keeps both uses.
  */
+const fs = require('fs');
+const path = require('path');
 const app = require('../../../app.json').expo;
 const configure = require('../../../app.config');
 
 const CAMERA =
-  'TGP Fitness uses the camera only when you choose to take a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.';
+  'TGP Fitness uses the camera only when you choose it: to take a photo of a meal to keep with your food log, or to scan your card when you pay.';
 const LIBRARY =
   'TGP Fitness opens your photo library only when you choose a photo: a photo of a meal to keep with your food log, or a photo to send in a chat.';
 const RECORD_AUDIO = 'android.permission.RECORD_AUDIO';
@@ -82,6 +87,44 @@ describe('the two iPhone lines (R9)', () => {
     // Mods run last-added first: placed after expo-audio, the picker's line runs before expo-audio writes its own.
     const at = (name) => app.plugins.findIndex((p) => (Array.isArray(p) ? p[0] : p) === name);
     expect(at('expo-image-picker')).toBeGreaterThan(at('expo-audio'));
+  });
+});
+
+describe('the lines match the code (#ALM-E168, row 6)', () => {
+  const SRC = path.join(__dirname, '../..');
+  const sources = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === '__tests__' ? [] : sources(full);
+      return /\.(ts|tsx|js)$/.test(entry.name) ? [full] : [];
+    });
+  const filesWith = (pattern) =>
+    sources(SRC)
+      .filter((file) => pattern.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => path.relative(SRC, file).split(path.sep).join('/'))
+      .sort();
+
+  test('the app opens the camera for a meal photo only; a chat photo comes from the photo library', () => {
+    expect(filesWith(/\blaunchCameraAsync\b|\bexpo-camera\b|\bvision-camera\b/)).toEqual(['utils/log/mealPhoto.ts']);
+    expect(filesWith(/\blaunchImageLibraryAsync\(/)).toEqual([
+      'components/community/space-chat/spaceChatPhotos.ts',
+      'utils/log/mealPhoto.ts',
+    ]);
+  });
+
+  // Stripe's sheet offers "Scan Card" on iPhone (PaymentSheet.ts:95 of its installed package). If the app stops
+  // opening that sheet, this turns red and the card words have to go.
+  test('the camera text names the card scan for as long as the app opens Stripe\'s payment sheet', () => {
+    const opensSheet = filesWith(/\bsdk\.presentPaymentSheet\(/).length > 0;
+    for (const text of [app.ios.infoPlist.NSCameraUsageDescription, entry(app)[1].cameraPermission]) {
+      expect(/, or to scan your card when you pay\.$/.test(text)).toBe(opensSheet);
+    }
+  });
+
+  test('both camera texts are the same and name no chat; both photo library texts are the same', () => {
+    expect(app.ios.infoPlist.NSCameraUsageDescription).toBe(entry(app)[1].cameraPermission);
+    expect(app.ios.infoPlist.NSCameraUsageDescription).not.toMatch(/chat/);
+    expect(app.ios.infoPlist.NSPhotoLibraryUsageDescription).toBe(entry(app)[1].photosPermission);
   });
 });
 
