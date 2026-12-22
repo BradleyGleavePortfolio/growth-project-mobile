@@ -35,12 +35,13 @@ const row = (extra: Record<string, unknown>) => ({
   default_sets: 3, default_reps: 8, default_rest_seconds: 60, ...extra,
 });
 
-it('an old routine with no ids, and a server answer of null, keep the name-slug rule', () => {
+it('an old routine with no ids, and a server answer of null, open by the name: the list\'s own id for it, else its slug', () => {
   for (const exercise of [row({}), row({ catalog_exercise_id: null })]) {
     const routine = { id: 'routine-old', name: 'Old', exercises: [exercise] } as ApiRoutine;
     const [session] = routineToSessionExercises(routine);
     expect(session.exerciseId).toBe(routineExerciseId('routine-old', 'Barbell Bench Press'));
-    expect(catalogKey(session.exerciseId, session.exerciseName)).toBe('barbell-bench-press');
+    expect(catalogKey(session.exerciseId, session.exerciseName)).toBe('seed:push-001');
+    expect(catalogKey(session.exerciseId, 'Towel Curl')).toBe('towel-curl');
     const builder = routineToBuilderExercises(routine);
     expect(builder[0].catalogExerciseId).toBeNull();
     expect(buildRoutinePayload('Old', builder).exercises[0]).not.toHaveProperty('catalog_exercise_id');
@@ -66,15 +67,18 @@ it('catalogKey never gets a made-up id; real library ids still pass', () => {
     routineExerciseId('routine-1', 'Bench'), routineExerciseId('', 'Bench'), manualExerciseId('Bench'),
     'plan-exercise:pe-1', 'assignment-exercise:2', 'logged:0', 'session:s-1/bench', 'ex_k3j2a',
   ];
-  for (const id of madeUp) expect(catalogKey(id, 'Bench')).toBe('bench');
+  for (const id of madeUp) expect(catalogKey(id, 'Towel Curl')).toBe('towel-curl');
+  for (const id of madeUp) expect(catalogKey(id, 'Bench')).toBe('seed:push-001');
   for (const id of [LIB, 'seed:push-001', '0001']) expect(catalogKey(id, 'Bench')).toBe(id);
-  expect(catalogKey(undefined, 'Bench')).toBe('bench');
+  for (const id of [LIB, 'seed:push-002', '0001']) expect(catalogKey(id, 'Barbell Bench Press')).toBe(id);
+  expect(catalogKey(undefined, 'Towel Curl')).toBe('towel-curl');
+  expect(catalogKey(undefined, 'Bench')).toBe('seed:push-001');
 });
 
 it('catalogKey of a name with an apostrophe is the server library\'s own word for it; a word the app knows opens by the list\'s id', () => {
   // growth-project-backend scripts/seed-exercise-catalog.ts deriveSlug: every sign is a dash.
-  expect(catalogKey('ex_k3j2a', "Child's Pose")).toBe('child-s-pose');
-  expect(catalogKey(undefined, "World's Greatest Stretch")).toBe('world-s-greatest-stretch');
+  expect(catalogKey('ex_k3j2a', "Sam's Finisher")).toBe('sam-s-finisher');
+  expect(catalogKey(undefined, "World's Best Finisher")).toBe('world-s-best-finisher');
   // A plan row made from a coach's typed name (aiWorkoutDraftDays): GET /exercise-catalog/:id finds a seed: id too.
   expect(catalogKey('childs-pose', "Child's Pose")).toBe('seed:mob-009');
   expect(catalogKey('no-such-lift', 'No Such Lift')).toBe('no-such-lift');
