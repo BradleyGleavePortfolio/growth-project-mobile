@@ -20,6 +20,10 @@ it('keeps every check-in action with a single readable word per mood choice', as
       sc={semanticColors} styles={makeStyles(semanticColors)} />;
   }
   const view = await render(<Picker />);
+  // The chosen answer is told to a screen reader, not only filled: the third of five in both rows, and no other.
+  for (const words of [MOOD_LABELS, ENERGY_LABELS]) {
+    expect([1, 2, 3, 4, 5].map((n) => view.getByLabelText(words[n]).props.accessibilityState)).toEqual([1, 2, 3, 4, 5].map((n) => ({ checked: n === 3 })));
+  }
   for (let value = 1; value <= 5; value += 1) {
     const label = view.getByText(MOOD_LABELS[value]);
     expect(label.props.style).toEqual(expect.arrayContaining([expect.objectContaining({

@@ -4,7 +4,7 @@
  * white answers, the pinned Save, and each state. What is saved and read is HabitsCheckInGate's.
  */
 import React from 'react';
-import { Alert, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -31,15 +31,18 @@ jest.mock('../../../../services/api', () => {
 });
 let mockUser: Record<string, unknown>;
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
-jest.mock('../../../../lib/userCache', () => ({ ...jest.requireActual('../../../../lib/userCache'), readUserCacheSync: () => null }));
-let mockCoaches: Array<{ coach_id: string; name: string }>;
-jest.mock('../../../../hooks/useCalendar', () => ({ useMyCoaches: (on: boolean) => ({ data: on ? mockCoaches : undefined }) }));
+let mockMirror: Record<string, unknown> | null;
+jest.mock('../../../../lib/userCache', () => ({ ...jest.requireActual('../../../../lib/userCache'), readUserCacheSync: () => mockMirror }));
+let mockCoaches: Array<{ coach_id: string; name: string }> | undefined;
+let mockKept: boolean; // the list the phone kept from before is there without being asked for
+jest.mock('../../../../hooks/useCalendar', () => ({ useMyCoaches: (on: boolean) => ({ data: on || mockKept ? mockCoaches : undefined, isLoading: on && !mockCoaches }) }));
 jest.mock('../../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, status: 'active', checking: false, confirmedActive: true, refreshEntitlement: jest.fn(), openPlans: jest.fn() }),
 }));
 jest.mock('../../../../utils/date', () => ({ ...jest.requireActual('../../../../utils/date'), getGreeting: () => 'Good morning', getTodayString: () => '2026-10-14' }));
 
-import { colors, lightTokens } from '../../../../theme/tokens';
+import { featureFlags } from '../../../../config/featureFlags';
+import { colors, lightTokens, radius } from '../../../../theme/tokens';
 import HabitsScreen from '../../HabitsScreen';
 import { PlanMasthead } from '../../mealplan/planStyleC';
 
@@ -47,13 +50,25 @@ type Node = { type: string; parent: Node | null; props: Record<string, unknown> 
 const parents = (node: Node): Node[] => (node.parent ? [node.parent, ...parents(node.parent)] : []);
 const styleOf = (node: unknown) => (StyleSheet.flatten((node as Node).props.style as never) ?? {}) as Record<string, unknown>;
 const realOS = Platform.OS;
+/** All the room between two parts of the page, wherever it is set: under the first, over the second, or the gap of what holds both. */
+function room(first: Node, second: Node): number {
+  const [a, b] = [[first, ...parents(first)], [second, ...parents(second)]];
+  const both = a.find((n) => b.includes(n)) as Node;
+  const px = (n: Node, ...names: string[]) => Number(names.map((name) => styleOf(n)[name]).find((v) => typeof v === 'number') ?? 0);
+  const under = (n: Node, i: number) => px(n, 'marginBottom', 'marginVertical', 'margin') + (i ? px(n, 'paddingBottom', 'paddingVertical', 'padding') : 0);
+  const over = (n: Node, i: number) => px(n, 'marginTop', 'marginVertical', 'margin') + (i ? px(n, 'paddingTop', 'paddingVertical', 'padding') : 0);
+  return a.slice(0, a.indexOf(both)).reduce((sum, n, i) => sum + under(n, i), 0) + b.slice(0, b.indexOf(both)).reduce((sum, n, i) => sum + over(n, i), 0) + px(both, 'rowGap', 'gap');
+}
 const ROW = { date: '2026-10-14', mood: 4, energy: 3, sleep_hours: 7.5, notes: 'Legs a little heavy.' };
 
 let client: QueryClient;
 let bar: Array<Record<string, unknown>>;
 beforeEach(() => {
   mockUser = { id: 'client-1', role: 'student', email: 'jordan@example.org', name: 'Jordan Lee', firstName: 'Jordan', coach_id: 'coach-1' };
+  mockMirror = null;
   mockCoaches = [{ coach_id: 'coach-1', name: 'Sam Carter' }];
+  mockKept = false;
+  featureFlags.romanCompetencePill = false;
   mockList.mockReset().mockResolvedValue({ data: [] });
   mockSave.mockReset().mockResolvedValue({ data: {} });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -127,6 +142,26 @@ describe('the masthead', () => {
     await waitFor(() => expect(view.getByTestId('checkin-masthead')).toBeTruthy());
   });
 
+  // 24 in all on both phones: the phone starts its left button 16 in, and the drawn sign has 7 or 3 of empty space before it.
+  it.each<['ios' | 'android', string, number]>([['ios', 'chevron-back', 24 - 16 - 7], ['android', 'arrow-back', 24 - 16 - 3]])(
+    'on %s Back is the sign of the phone, the same and in the same place on both tabs', async (os, sign, marginLeft) => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+      const view = await open();
+      const back = (id: string) => {
+        const button = view.getByTestId(id);
+        expect(button.props.accessibilityLabel).toBe('Back');
+        expect(styleOf(button)).toEqual(expect.objectContaining({ width: 44, height: 44, marginLeft }));
+        expect(parents(view.getByTestId(`icon-${sign}`) as unknown as Node)).toContain(button);
+      };
+      back('checkin-back');
+      await fireEvent.press(view.getByTestId('habits-tab-habits'));
+      await waitFor(() => back('habits-ring-back'));
+      expect(bar.at(-1)).toEqual(expect.objectContaining({ headerLeft: expect.any(Function), headerRight: expect.any(Function) }));
+      await fireEvent.press(view.getByTestId('habits-ring-back'));
+      await waitFor(() => expect(view.getByText('Home page')).toBeTruthy());
+      expect(bar.at(-1)).toEqual({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink, headerLeft: undefined, headerRight: undefined });
+    });
+
   it('says only Daily check-in when the name would take a second line', async () => {
     mockCoaches = [{ coach_id: 'coach-1', name: 'Maximiliana-Alexandrina Hall' }];
     const view = await open();
@@ -151,6 +186,7 @@ describe("the coach's words", () => {
 
   it.each<[string, () => void]>([
     ['no coach', () => { mockUser = { ...mockUser, coach_id: null }; }],
+    ['no coach any more, with the old record and the old list still on the phone', () => { mockMirror = { ...mockUser, coach_id: null }; mockKept = true; }],
     ['a coach whose saved name is an address', () => { mockCoaches = [{ coach_id: 'coach-1', name: 'sam@example.org' }]; }],
   ])('%s: Daily check-in and Notes, and no line about a coach', async (_name, set) => {
     set();
@@ -160,6 +196,25 @@ describe("the coach's words", () => {
     expect(view.getByText('Notes')).toBeTruthy();
     expect(view.queryByTestId('checkin-coach-initial', { includeHiddenElements: true })).toBeNull();
     expect(view.queryByText(/sees check-ins|A line for/)).toBeNull();
+  });
+
+  it("keeps the coach's place on the masthead and over Save while the name is on its way, and says nothing there", async () => {
+    mockCoaches = undefined;
+    const view = await open();
+    await ready(view);
+    const place = (id: string) => {
+      const box = view.getByTestId(id, { includeHiddenElements: true });
+      const { opacity, ...room } = styleOf(box);
+      return { room, opacity, hidden: box.props.accessibilityElementsHidden };
+    };
+    const [initial, sees] = [place('checkin-coach-initial'), place('checkin-coach-sees')];
+    expect([initial.opacity, initial.hidden, sees.opacity, sees.hidden]).toEqual([0, true, 0, true]);
+    expect(view.queryByText(/sees check-ins/, { includeHiddenElements: true })).toBeNull();
+    mockCoaches = [{ coach_id: 'coach-1', name: 'Sam Carter' }];
+    await act(async () => Dimensions.set({ window: { width: 390, height: 845, scale: 3, fontScale: 1 } })); // the page is drawn again
+    expect(view.getByText('Sam sees check-ins')).toBeTruthy();
+    expect(place('checkin-coach-initial')).toEqual({ ...initial, opacity: undefined });
+    expect(place('checkin-coach-sees')).toEqual({ room: sees.room, opacity: undefined, hidden: false });
   });
 });
 
@@ -208,6 +263,7 @@ describe('Save', () => {
     // The page starts 91 down (the clock and the back bar) and ends at 761, where the tab bar starts.
     jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, 390, 670, 0, 91));
     jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({} as never);
+    jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(true);
     const end = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
     const view = await open();
     await ready(view);
@@ -220,6 +276,60 @@ describe('Save', () => {
     expect(Math.max(...up().map((n) => Number(styleOf(n).paddingBottom ?? 0)))).toBe(761 - 508);
     await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', keyboard); });
     expect(end).toHaveBeenCalledWith({ animated: false });
+  });
+
+  const keyboardUp = () => act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: 508, width: 390, height: 336 } }); });
+  const scrolls = () => [jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockClear(), jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear()];
+
+  it('on iPhone stays where it is while a field on another page has the keyboard', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
+    jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({} as never); // some field, not this page's note
+    jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(false);
+    const [end, to] = scrolls();
+    await ready(await open());
+    await keyboardUp();
+    expect(end).not.toHaveBeenCalled();
+    expect(to).not.toHaveBeenCalled();
+  });
+
+  it('on iPhone keeps the line that was tapped in a long note just under the top of what is left', async () => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
+    jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({} as never);
+    jest.spyOn(TextInput.prototype, 'isFocused').mockReturnValue(true);
+    // The note starts 540 down the page. The phone itself stops at the page's end, so a short note stands as before.
+    jest.spyOn(TextInput.prototype as unknown as { measureLayout: (page: unknown, done: (...at: number[]) => void) => void }, 'measureLayout').mockImplementation((_page, done) => done(24, 540, 342, 420));
+    const [, to] = scrolls();
+    const view = await open();
+    await ready(view);
+    await fireEvent(view.getByLabelText('Check-in notes'), 'pressIn', { nativeEvent: { locationY: 63 } });
+    await keyboardUp();
+    expect(to.mock.calls).toEqual([[{ y: 540 + 63 - 44, animated: false }]]);
+  });
+
+  it.each([[false, 'moves'], [true, 'goes at once']])('after a save (reduce motion %s) the note lets go of the keyboard and the page %s to its top, where it says so', async (still) => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(still as boolean);
+    let answer!: (reply: unknown) => void;
+    mockSave.mockReturnValue(new Promise((done) => { answer = done; }));
+    const [, to] = scrolls();
+    const blur = jest.spyOn(TextInput.prototype, 'blur').mockClear();
+    const view = await open();
+    await ready(view);
+    await fireEvent.press(view.getByText('Save check-in'));
+    expect(to).not.toHaveBeenCalled(); // not before the server has it
+    await act(async () => answer({ data: {} }));
+    expect(await view.findByText('Check-in saved')).toBeTruthy();
+    expect(to.mock.calls).toEqual([[{ y: 0, animated: !still }]]);
+    expect(blur).toHaveBeenCalledTimes(1);
+  });
+
+  it('rests while it saves: one tap, one check-in', async () => {
+    mockSave.mockReturnValue(new Promise(() => undefined));
+    const view = await open();
+    await ready(view);
+    await fireEvent.press(view.getByTestId('checkin-save'));
+    await waitFor(() => expect(view.getByTestId('checkin-save').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true, busy: true })));
+    await fireEvent.press(view.getByTestId('checkin-save'));
+    expect(mockSave).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -278,6 +388,28 @@ describe('each state, in the same look', () => {
     await waitFor(() => expect(view.getByText('Update check-in')).toBeTruthy());
     expect(view.getByText('Saved for today. Change anything and update.')).toBeTruthy();
     expect(styleOf(parents(view.getByTestId('icon-checkmark') as unknown as Node)[0]).backgroundColor).toBe(lightTokens.accent);
+  });
+
+  it.each([['reviewed', new Date(Date.now() - 2 * 3600000).toISOString()], ['not reviewed', null]])('done and %s by the coach', async (name, coach_reviewed_at) => {
+    featureFlags.romanCompetencePill = true;
+    mockList.mockResolvedValue({ data: [{ ...ROW, coach_reviewed_at }] });
+    const view = await open();
+    const [saved, question] = [await view.findByText('Saved for today. Change anything and update.'), view.getByText('How are you feeling?')] as unknown as Node[];
+    if (name === 'not reviewed') {
+      expect(view.queryByTestId('checkin-competence-pill')).toBeNull();
+      expect(room(saved, question)).toBe(16 + 20); // to the gold line, and the room under it; nothing stands in for the coach's
+      return;
+    }
+    expect(view.getByText('Your coach reviewed this 2 hours ago.')).toBeTruthy();
+    const line = view.getByTestId('checkin-competence-pill') as unknown as Node;
+    expect(room(line, question)).toBe(20);
+    expect(styleOf(parents(line)[0])).toEqual(expect.objectContaining({ borderRadius: radius.card, overflow: 'hidden' }));
+  });
+
+  it('pulled down: the wheel is light on the green (one colour on iPhone, its own disc on Android)', async () => {
+    const view = await open();
+    const page = parents(view.getByTestId('checkin-paper') as unknown as Node).find((n) => n.props.refreshControl) as Node;
+    expect((page.props.refreshControl as React.ReactElement<object>).props).toEqual(expect.objectContaining({ tintColor: lightTokens.textOnAccent, colors: [lightTokens.accent] }));
   });
 
   it('saved now: said aloud', async () => {
