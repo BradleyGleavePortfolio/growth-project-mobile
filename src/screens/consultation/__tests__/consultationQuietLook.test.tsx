@@ -167,3 +167,14 @@ it.each([['coach.sam@example.org', 'your coach'], ['', 'your coach'], ['Sam Cart
     expect(plan.getByText(new RegExp(`Message ${who}\\.`))).toBeTruthy();
     expect(plan.queryByText(/@/)).toBeNull();
   });
+
+it('a coach saved as an address on the result: the name the setup already holds is drawn', async () => {
+  const [result, held] = [{ ...RESULT, coach: { id: 'coach-1', display_name: 'coach.sam@example.org' } }, { firstName: 'Maya', coachName: 'Sam Carter' }];
+  const macros = await render(<MacroRevealScreen result={result} answers={fullAnswers()} ctx={held} onNext={jest.fn()} />);
+  await fireEvent.press(macros.getByTestId('macro-why'));
+  expect(macros.getByText(/Message Sam Carter any time/)).toBeTruthy();
+  await macros.unmount();
+  const plan = await render(<PlanRevealScreen result={result} answers={fullAnswers()} ctx={held} now={NOW} onBack={jest.fn()} onFinish={jest.fn()} />);
+  await fireEvent.press(plan.getByTestId('plan-why'));
+  expect(plan.getByText(/Message Sam Carter\./)).toBeTruthy();
+});

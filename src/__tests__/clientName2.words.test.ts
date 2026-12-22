@@ -17,7 +17,7 @@ import { coachNameOf, type JoinOutcome } from '../lib/joinPackage';
 import { previewPendingInviteCoachName } from '../lib/pendingInviteCode';
 import { oneToOneCoachingLabel } from '../config/purchaseSurfaces';
 import { fillCopy } from '../lib/consultation/engine';
-import { normalizeDunningStatus } from '../entitlements/dunning/dunningApi';
+import { normalizeCardUpdate, normalizeDunningStatus, normalizePaymentQuote } from '../entitlements/dunning/dunningApi';
 import { formerCoachOf } from '../components/community/FormerCoach';
 import type { CommunityMeResponse } from '../api/communityApi';
 import { CommunityCommentSchema, CommunityPostSchema } from '../api/communityApi';
@@ -27,6 +27,7 @@ import { CommunityGroupSearchSchema } from '../api/communitySearchApi';
 import { normalizeWin } from '../api/communityWinsApi';
 import { parseWeek } from '../api/copilotApi';
 import { PublicSpacePreviewSchema } from '../api/publicSpacesApi';
+import { RemovedBySchema } from '../api/communityRemovedRows';
 import { SpaceMessageSchema } from '../components/community/space-chat/spaceChatApi';
 
 const ADDRESS = 'coach.sam@example.org';
@@ -39,6 +40,10 @@ const join = (first_name: string) => ({ coach: { id: 'k1', first_name } }) as un
 const me = (coach_display_name: string) =>
   ({ former_coach_dms: [{ workspace_id: 'w', coach_user_id: 'k0', coach_display_name }] }) as unknown as CommunityMeResponse;
 const dunning = (coach_name: string) => normalizeDunningStatus({ enabled: true, state: 'past_due', kind: 'payment', purchase_id: 'p', coach_name });
+const quote = (coach_name: string) => normalizePaymentQuote({ quote_id: 'q', complete: true, totals: [{ currency: 'usd', amount_cents: 100 }],
+  lines: [{ invoice_id: 'i', purchase_id: 'p', currency: 'usd', amount_cents: 100, coach_name }], disputes: [{ purchase_id: 'd', coach_name }] });
+const disputed = (coach_name: string) => normalizeCardUpdate({ outcome: 'saved', amount_paid_cents: 0, amount_due_cents: 0, paid_totals: [], due_totals: [],
+  plans: [{ purchase_id: 'd', dispute_open: true, coach_name }] }).disputes?.[0];
 const preview = async (coach_name: string) => {
   jest.mocked(authApi.getInvitePreview).mockResolvedValue({ data: { valid: true, coach_name } } as never);
   return previewPendingInviteCoachName('GP-TOP');
@@ -57,6 +62,9 @@ const COACH_PLACES: Array<[string, (name: string) => unknown, unknown, unknown]>
   ['the setup reveal, mid sentence', (n) => fillCopy('Message {coach}.', { coachName: n }), 'Message your coach.', `Message ${REAL}.`],
   ['the setup reveal, starting a sentence', (n) => fillCopy('{Coach} has been told.', { coachName: n }), 'Your coach has been told.', `${REAL} has been told.`],
   ['the payment problem pages', (n) => dunning(n).coach_name, null, REAL],
+  ['a line of the payment quote', (n) => quote(n).lines[0].coach_name, null, REAL],
+  ['a disputed plan on the quote', (n) => quote(n).disputes[0].coach_name, null, REAL],
+  ['a disputed plan after a new card', (n) => disputed(n)?.coach_name, null, REAL],
   ['the former coach', (n) => formerCoachOf(me(n), 'k1')?.name, null, REAL],
   ['Your path', (n) => parseWeek({ number: 1, coach_first_name: n })?.coach, null, REAL],
 ];
@@ -96,6 +104,18 @@ describe.each(MEMBER_PLACES)("another member's saved name: %s", (_place, read, n
     expect(read(REAL)).toBe(REAL);
     expect(read('Sam  Carter')).toBe('Sam  Carter');
   });
+});
+
+const remover = (name: string) => ({ role: 'coach' as const, user_id: 'k', name });
+/** The coach who removed a row: with '' each placeholder reads "Removed by Coach", never "Removed by Coach Member". */
+const REMOVER_PLACES: Array<[string, (name: string) => unknown]> = [
+  ['a Hall post or comment', (n) => RemovedBySchema.parse(remover(n)).name],
+  ['a voice note', (n) => VoiceNoteViewSchema.parse({ ...voice, removed_by: remover(n) }).removed_by?.name],
+  ['a space chat message', (n) => SpaceMessageSchema.parse({ id: 'm', cohort_id: 'c', sender_user_id: 'a', body: null, kind: 'text', created_at: '',
+    deleted: true, removed_by: remover(n) }).removed_by?.name],
+];
+it.each(REMOVER_PLACES)('the coach who removed %s: an address or no name is no name; a real name is unchanged', (_place, read) => {
+  expect([...NAMELESS, REAL].map(read)).toEqual([...NAMELESS.map(() => ''), REAL]);
 });
 
 describe("a public space's page", () => {
