@@ -20,7 +20,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useNavigation, NavigationProp, ParamListBase, RouteProp, useRoute } from '@react-navigation/native';
 
@@ -30,7 +30,7 @@ import {
 } from '../../api/clientPaymentsApi';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui';
-import { PayCard, PayLink, PayLinks, PayPage, PaySeal, payInk, payText } from './packageDetail/PayPage';
+import { PayCard, PayLink, PayLinks, PayLoadingCard, PayPage, PaySeal, payInk, payText } from './packageDetail/PayPage';
 import { featureFlags } from '../../config/featureFlags';
 
 type CheckoutReturnRoute = RouteProp<
@@ -39,7 +39,9 @@ type CheckoutReturnRoute = RouteProp<
 >;
 
 export default function CheckoutReturnScreen() {
-  const body = [payText.body, payText.center, { color: payInk(useTheme()).body }];
+  const theme = useTheme();
+  const { semanticColors } = theme;
+  const body = [payText.body, payText.center, { color: payInk(theme).body }];
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const route = useRoute<CheckoutReturnRoute>();
   const outcome = route.params?.outcome ?? 'success';
@@ -291,12 +293,11 @@ export default function CheckoutReturnScreen() {
   if (loading) {
     return (
       <PayPage title="Confirming payment…">
-        <PayCard edge="top" style={styles.card}>
-          <PaySeal busy />
-          <Text style={body}>
-            Checking payment and access status.
-          </Text>
-        </PayCard>
+        <ActivityIndicator color={semanticColors.accent} size="large" style={styles.checking} />
+        <Text style={body}>
+          Checking payment and access status.
+        </Text>
+        <View style={styles.still}><PayLoadingCard edge="none" testID="checkout-return-loading" /></View>
       </PayPage>
     );
   }
@@ -369,4 +370,8 @@ export default function CheckoutReturnScreen() {
   );
 }
 
-const styles = StyleSheet.create({ card: { gap: 16, paddingVertical: 24 } });
+const styles = StyleSheet.create({
+  card: { gap: 16, paddingVertical: 24 },
+  checking: { marginTop: 24, marginBottom: 8 },
+  still: { marginTop: 16 },
+});

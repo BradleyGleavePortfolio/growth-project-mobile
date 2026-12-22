@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import { PayCard, PayDash, PayLink, PayLinks, PayPage, PaySecondary, payText, usePayInk } from '../../screens/client/packageDetail/PayPage';
+import { PayCard, PayDash, PayLink, PayLinks, PayPage, PaySeal, PaySecondary, payText, usePayInk } from '../../screens/client/packageDetail/PayPage';
 import { PrimaryButton } from '../../ui';
 import {
   approvalFor,
@@ -363,11 +363,13 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
     : null;
 
   // C_fixcard's amount card. The figure is the one the intro (or the line above the button) already names; it is
-  // hidden from screen readers, and it goes once money has moved or the plan is not one a card can fix.
+  // hidden from screen readers, and it goes once money has moved, a new amount waits for approval, or no card can fix the plan.
   const figure =
-    inDunning(status) && !dispute && !settled && !result?.response.amount_paid_cents
+    inDunning(status) && !dispute && !settled && pending?.kind !== 'approval' && !result?.response.paid_totals.length
       ? (quoteTotal ?? formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null))
       : null;
+  /** A payment still processing is no good news yet: a clock, never the filled check. */
+  const arrived = result?.response.outcome === 'paid' || result?.response.outcome === 'saved';
   const small = [payText.small, { color: ink.quiet }];
 
   return (
@@ -454,8 +456,9 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
       ) : null}
       {outcome ? (
         <PayCard edge={outcome.tone === 'done' ? 'top' : 'none'} testID={`update-card-result-${result?.response.outcome}`} role="alert">
-          <Text style={[payText.cardTitle, { color: semanticColors.textPrimary }]}>{outcome.title}</Text>
-          <Text style={[payText.body, { color: ink.body }]}>{outcome.body}</Text>
+          {outcome.tone === 'done' ? <PaySeal icon={arrived ? 'checkmark' : 'time-outline'} filled={arrived} /> : null}
+          <Text style={[payText.cardTitle, { color: semanticColors.textPrimary }, outcome.tone === 'done' && payText.center]}>{outcome.title}</Text>
+          <Text style={[payText.body, { color: ink.body }, outcome.tone === 'done' && payText.center]}>{outcome.body}</Text>
         </PayCard>
       ) : null}
       {error ? (

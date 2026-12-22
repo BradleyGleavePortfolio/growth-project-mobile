@@ -164,19 +164,19 @@ export function PayLink({ label, onPress, disabled = false, busy = false, testID
   );
 }
 
-/** The round seal of C_success, with a mark for the state in place of the coach's initial. */
-export function PaySeal({ icon, busy = false }: { icon?: IconName; busy?: boolean }) {
+/** The round seal of C_success with a mark for the state in place of the coach's initial; filled for good news (a12). */
+export function PaySeal({ icon, filled = false }: { icon: IconName; filled?: boolean }) {
   const { semanticColors: sc } = useTheme();
   return (
-    <View style={[s.seal, { backgroundColor: sc.bgSurface }]}>
-      {busy ? <ActivityIndicator color={sc.accent} size="large" /> : <Ionicons name={icon} size={36} color={sc.accentText} />}
+    <View style={[s.seal, { backgroundColor: filled ? sc.accent : sc.bgSurface }, filled && { borderColor: sc.accent }]}>
+      <Ionicons name={icon} size={36} color={filled ? sc.textOnAccent : sc.accentText} />
     </View>
   );
 }
 
-/** The still card shown while a plan loads (C_loading): nothing moves. */
-export function PayLoadingCard({ testID, rows = 2 }: { testID?: string; rows?: number }) {
-  return <PayCard edge="left" testID={testID}><StyleCLoadingLines rows={rows} /></PayCard>;
+/** The still card shown while a plan (C_loading) or a payment's answer (a05, no edge) is read: nothing in it moves. */
+export function PayLoadingCard({ testID, rows = 2, edge = 'left' }: { testID?: string; rows?: number; edge?: 'left' | 'none' }) {
+  return <PayCard edge={edge} testID={testID}><StyleCLoadingLines rows={rows} /></PayCard>;
 }
 
 /** Words on the paper. */
