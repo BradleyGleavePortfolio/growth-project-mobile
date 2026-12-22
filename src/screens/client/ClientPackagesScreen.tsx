@@ -267,7 +267,7 @@ export default function ClientPackagesScreen() {
     };
   }, []);
   const focused = React.useRef(false);
-  const canRead = React.useRef(() => false);
+  const canRead = React.useRef<() => boolean>(() => false);
   const { read, mayBuy, held, failed, reading } = useFreshRead(askPlans, {
     canRead: () => canRead.current(),
     onAccountChange: (signedIn) => {

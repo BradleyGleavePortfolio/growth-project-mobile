@@ -197,7 +197,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
     },
     [shareToken],
   );
-  const canRead = useRef(() => false);
+  const canRead = useRef<() => boolean>(() => false);
   const { read, mayBuy, held, failed, reading } = useFreshRead(askAgain, {
     canRead: () => canRead.current(),
     onAccountChange: () => setPurchases([]),

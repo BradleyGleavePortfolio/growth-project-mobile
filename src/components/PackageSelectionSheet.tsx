@@ -225,7 +225,7 @@ export default function PackageSelectionSheet({
     },
     [houseId],
   );
-  const canRead = useRef(() => false);
+  const canRead = useRef<() => boolean>(() => false);
   const { read, mayBuy, held, failed, reading } = useFreshRead(askAgain, {
     canRead: () => canRead.current(),
     onAccountChange: () => setPurchases([]),
