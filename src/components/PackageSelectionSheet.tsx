@@ -51,7 +51,7 @@ import { houseCoachPackagesPath, markShownOnce } from '../lib/planRenewal';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useEntitlement } from '../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../hooks/usePackagePurchase';
-import { purchaseAtRest, useFreshRead } from '../hooks/useFreshRead';
+import { asksToBuy, purchaseAtRest, useFreshRead } from '../hooks/useFreshRead';
 import { clientPaymentsApi, type ClientPurchase } from '../api/clientPaymentsApi';
 import { PLANS_LOAD_ERROR } from '../constants/packageCoachingCopy';
 import { usePaymentSheetAppearance } from './purchase/usePaymentSheetAppearance';
@@ -228,10 +228,12 @@ export default function PackageSelectionSheet({
     [houseId],
   );
   const canRead = useRef<() => boolean>(() => false);
-  const { read, mayBuy, held, failed, reading } = useFreshRead(askAgain, {
+  const { read, mayBuy, sayYes, held, failed, reading } = useFreshRead(askAgain, {
     canRead: () => canRead.current(),
     goOn: (was) => {
-      if (selected && !isCurrentPlan(purchases, selected.id) && sameTerms(selected, was)) handleSelectPlan();
+      if (!selected || isCurrentPlan(purchases, selected.id)) return;
+      if (sameTerms(selected, was)) handleSelectPlan();
+      else purchase.askNewTerms(was, selected);
     },
     onAccountChange: () => setPurchases([]),
   });
@@ -252,8 +254,7 @@ export default function PackageSelectionSheet({
   canRead.current = () => visible && ready && !loading && purchaseAtRest(purchase);
 
   // The closed checkout's package is a current plan now, so "choose the plan again" is done.
-  const boughtMeanwhile =
-    state.notice?.cause === 'checkout_closed' && !!state.packageId && isCurrentPlan(purchases, state.packageId);
+  const boughtMeanwhile = asksToBuy(purchase) && !!state.packageId && isCurrentPlan(purchases, state.packageId);
   useEffect(() => {
     if (boughtMeanwhile) clearNotice();
   }, [boughtMeanwhile, clearNotice]);
@@ -449,6 +450,7 @@ export default function PackageSelectionSheet({
             purchase={purchase}
             onContinue={finish}
             onOpenPlan={openPlan}
+            onSayYes={sayYes}
             openPlanLabel={onOpenPlan ? undefined : 'Continue to the app'}
             moment={successShown ? moment : undefined}
           />

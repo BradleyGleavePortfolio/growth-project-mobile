@@ -73,6 +73,7 @@ import {
   type PurchasablePackage,
   type SaleKind,
 } from "../lib/planTerms";
+import { maybePaid } from "./useFreshRead";
 
 export type PurchasePhase =
   | "idle"
@@ -103,6 +104,8 @@ export interface PriceChange {
   message?: string;
   /** The confirm button label for a terms review. */
   confirmLabel?: string;
+  /** PLANS-REREAD-3-M: the page saw the new terms itself, before anything was sent; the yes goes through its own rule. */
+  atPage?: boolean;
 }
 
 export interface PurchaseState {
@@ -300,6 +303,7 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
     const onAccountChange = () => {
       epochRef.current += 1;
       attemptsRef.current.clear();
+      maybePaid.clear();
       confirmingRef.current = null;
       oneTimeUnknownRef.current = null;
       if (mountedRef.current) setState(IDLE);
@@ -351,6 +355,7 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
     (n: PackagePaymentNotice, pkg?: PurchasablePackage) => {
       // B-342-2 / B-343-3: the backend's machine flags drive the next step.
       if (pkg && n.retireKey) retireAttempt(pkg);
+      if (pkg && n.cause === "in_progress") maybePaid.add(pkg.id);
       if (n.completed) {
         try {
           optsRef.current.onEntitled?.();
@@ -462,7 +467,10 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
       });
       try {
         presented = await sdk.presentPaymentSheet();
+        if (!presented?.error || isUncertainSheetResult(presented.error))
+          maybePaid.add(pkg.id);
       } catch {
+        maybePaid.add(pkg.id);
         if (!live()) return STALE;
         // The native call threw after the sheet was shown: the payment may
         // have committed (B-334-3).
@@ -1216,6 +1224,19 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
     [buyOneTime, buySubscription, claimFree, showNotice],
   );
 
+  /** PLANS-REREAD-3-M: the terms moved while a tap waited for the page's read: ask first, as the checkout does. */
+  const askNewTerms = useCallback(
+    (was: PurchasablePackage, now: PurchasablePackage) => {
+      setState({
+        ...IDLE,
+        packageId: now.id,
+        saleKind: saleKindOf(now),
+        priceChange: { ...priceChangeFor(was, now), atPage: true },
+      });
+    },
+    [],
+  );
+
   /** Continue at the new price after PACKAGE_PRICE_CHANGED (same attempt key). */
   const confirmNewPrice = useCallback(async () => {
     const change = state.priceChange;
@@ -1273,6 +1294,7 @@ export function usePackagePurchase(opts: UsePackagePurchaseOptions) {
     state,
     busy,
     start,
+    askNewTerms,
     confirmNewPrice,
     checkAgain,
     reset,
