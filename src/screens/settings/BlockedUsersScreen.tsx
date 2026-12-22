@@ -14,6 +14,7 @@ import {
   Pressable,
   Alert,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -37,6 +38,8 @@ export default function BlockedUsersScreen(): React.ReactElement {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const sc = useTheme().semanticColors;
   const card = styleCCard(sc);
+  // Large text: Unblock moves under the name, where the shared row puts its value too.
+  const under = useWindowDimensions().fontScale >= 1.5;
   const store = useBlockedUsersStore();
   const currentUser = useCurrentUser();
   const [working, setWorking] = useState<string | null>(null);
@@ -145,9 +148,9 @@ export default function BlockedUsersScreen(): React.ReactElement {
         )}
         renderItem={({ item, index }) => (
           <View style={[styles.row, { backgroundColor: card.backgroundColor, borderColor: card.borderColor },
-            index === 0 && styles.first, index === store.blocked.length - 1 && styles.last]}>
+            index === 0 && styles.first, index === store.blocked.length - 1 && styles.last, under && styles.wrap]}>
             <View style={[styles.avatar, { backgroundColor: sc.surface.forestBand }]}>
-              <Text style={[styles.avatarText, { color: sc.textOnAccent }]}>
+              <Text maxFontSizeMultiplier={1} style={[styles.avatarText, { color: sc.textOnAccent }]}>
                 {item.displayName
                   .split(/\s+/)
                   .filter(Boolean)
@@ -156,7 +159,7 @@ export default function BlockedUsersScreen(): React.ReactElement {
                   .join('') || '?'}
               </Text>
             </View>
-            <View style={styles.who}>
+            <View style={[styles.who, under && styles.whoOver]}>
               <Text style={words.strong}>{item.displayName}</Text>
               <Text style={[words.small, styles.when]}>
                 Blocked {new Date(item.blockedAt).toLocaleDateString()}
@@ -165,7 +168,7 @@ export default function BlockedUsersScreen(): React.ReactElement {
             <Pressable
               onPress={() => handleUnblock(item)}
               disabled={working === item.id}
-              style={({ pressed }) => [styles.unblock, { borderColor: sc.accent }, (pressed || working === item.id) && styles.dim]}
+              style={({ pressed }) => [styles.unblock, { borderColor: sc.accent }, under && styles.unblockUnder, (pressed || working === item.id) && styles.dim]}
               accessibilityRole="button"
               accessibilityLabel={`Unblock ${item.displayName}`}
             >
@@ -184,7 +187,7 @@ export default function BlockedUsersScreen(): React.ReactElement {
 
 const styles = StyleSheet.create({
   list: { flexGrow: 1, paddingBottom: 48 },
-  head: { gap: 24, marginBottom: 24 },
+  head: { gap: 16, marginBottom: 16 },
   aside: { marginHorizontal: layout.gutter },
   wait: { marginTop: 24 },
   empty: { padding: 16, gap: 8 },
@@ -197,7 +200,10 @@ const styles = StyleSheet.create({
   last: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   avatar: { width: 40, height: 40, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...typography.h3 },
-  who: { flex: 1, minWidth: 0 },
+  who: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  wrap: { flexWrap: 'wrap' },
+  whoOver: { flexBasis: '60%' },
+  unblockUnder: { marginLeft: 52 }, // under the name: past the 40 pt circle and its gap
   when: { fontVariant: ['tabular-nums'] },
   unblock: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, borderRadius: radius.button, borderWidth: 1 },
   dim: { opacity: 0.6 },

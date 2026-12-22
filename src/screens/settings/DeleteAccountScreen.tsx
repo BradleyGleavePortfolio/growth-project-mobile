@@ -590,7 +590,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
             setError(null);
           }}
           placeholder={userEmail ? `Type DELETE or ${userEmail}` : 'Type DELETE'}
-          placeholderTextColor={colors.graphite}
+          placeholderTextColor={sc.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="off"
@@ -614,7 +614,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
               setError(null);
             }}
             placeholder="Password"
-            placeholderTextColor={colors.graphite}
+            placeholderTextColor={sc.textMuted}
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
