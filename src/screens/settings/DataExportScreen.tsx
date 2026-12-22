@@ -666,8 +666,6 @@ export default function DataExportScreen() {
         ))}
       </View>
 
-      <Text style={styles.caption}>{DOWNLOAD_LEAVES_OUT}</Text>
-
       <Text style={styles.caption}>
         The file is in JSON format and can be opened in any text editor or
         imported into compatible tools. It is kept for {KEEP_DAYS} days after it
@@ -826,11 +824,6 @@ export default function DataExportScreen() {
 }
 
 // ─── What's included ──────────────────────────────────────────────────────────
-
-// Word for word DOWNLOAD_LEAVES_OUT_TEXT on the web privacy pages (backend
-// src/public-pages/trust-pages.html.ts): change both together.
-const DOWNLOAD_LEAVES_OUT =
-  "The download leaves out picture and recording files and some records, such as payments, bookings and space memberships. We send those on request. Messages you received in the chat with your coach are marked as left out, and direct messages other members sent you are not in it.";
 
 const INCLUDED_DATA = [
   "Profile and account details",
