@@ -6,10 +6,12 @@
 import React from 'react';
 import { Dimensions, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosHeaders, type AxiosResponse } from 'axios';
 import type { FoodLog } from '../../../types';
 import LogScreen from '../LogScreen';
 import { logApi } from '../../../services/api';
+import { featureFlags } from '../../../config/featureFlags';
 import { colors, gold, lightTokens as sc, radius } from '../../../theme/tokens';
 
 const almonds: FoodLog = {
@@ -31,6 +33,12 @@ const mockStore = {
   logWater: jest.fn(),
 };
 const mockPending = jest.fn(() => 0);
+// The Food day's switch, off here (this log is the page) unless a case turns it on (this log is the Food day's fallback).
+jest.mock('../../../config/featureFlags', () => {
+  const real = jest.requireActual('../../../config/featureFlags');
+  return { ...real, featureFlags: { ...real.featureFlags, foodPlanChecklist: false } };
+});
+const flags = featureFlags as { foodPlanChecklist: boolean };
 jest.mock('../../../store/clientStore', () => ({ useClientStore: () => mockStore }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'user' }) }));
 jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => ({ calories: 2000, protein: 150, carbs: 200, fat: 60 }) }));
@@ -75,6 +83,7 @@ beforeEach(() => {
   Dimensions.set({ window: phone, screen: phone });
   Object.assign(mockStore, { foodLogs: [almonds, soup], hasLoadedDay: true, loadError: null });
   mockPending.mockReturnValue(0);
+  flags.foodPlanChecklist = false;
   const response: AxiosResponse = { data: {}, status: 200, statusText: 'OK', headers: {}, config: { headers: new AxiosHeaders() } };
   jest.mocked(logApi.updateEntry).mockResolvedValue(response);
 });
@@ -192,8 +201,11 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     expect(page().queryByText('Calories left')).toBeNull();
   });
 
-  it('keeps the forest above the page for a pull or a bounce, and in the strip under the status bar', async () => {
-    await render(<LogScreen />);
+  it.each([['off', false], ['on', true]])('keeps the forest above the page for a pull or a bounce, and under the status bar: Food day %s', async (_, on) => {
+    flags.foodPlanChecklist = on;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await render(<QueryClientProvider client={client}><LogScreen /></QueryClientProvider>);
+    await screen.findByTestId('food-log-masthead');
     const forest = (node: Json | string | null): Flat[] => (!node || typeof node === 'string' ? [] : [
       ...(flat(node as { props: { style?: unknown } }).backgroundColor === sc.surface.forestBand ? [flat(node as { props: { style?: unknown } })] : []),
       ...(node.children ?? []).flatMap(forest),
@@ -201,7 +213,8 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     const all = forest(screen.toJSON() as Json);
     // Down to the masthead's first line: the Food day leaves its top inset empty over this log.
     expect(all.some((s) => s.position === 'absolute' && s.top === -1000 && Number(s.height) >= 1012 && s.left === -24)).toBe(true);
-    expect(all.some((s) => s.position === 'absolute' && s.top === 0 && Number(s.height) >= 12)).toBe(true);
+    // With the switch off the page keeps its top inset while it scrolls: that strip is pinned, and forest.
+    expect(all.some((s) => s.position === 'absolute' && s.top === 0 && Number(s.height) >= 12)).toBe(!on);
   });
 
   it('says an empty day on the page', async () => {

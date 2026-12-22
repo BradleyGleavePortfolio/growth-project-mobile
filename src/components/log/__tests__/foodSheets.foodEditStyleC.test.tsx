@@ -12,6 +12,7 @@ import LogPlannedMealButton from '../../mealplan/LogPlannedMealButton';
 import { FoodDayGate } from '../FoodDayView';
 import ManualFoodEntryForm from '../ManualFoodEntryForm';
 import { colors, lightTokens as sc, radius } from '../../../theme/tokens';
+import { getTodayString } from '../../../utils/date';
 
 const mockGet = jest.fn();
 jest.mock('../../../services/api', () => ({
@@ -98,7 +99,7 @@ describe('The allergy question', () => {
 describe('A plan that could not load, over the older log', () => {
   const gate = (children: React.ComponentProps<typeof FoodDayGate>['children']) => (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <FoodDayGate on coached selectedDate="2026-10-06" foodLogs={[]} eaten={{ calories: 0, protein: 0 }} targets={null} ready saving={false}
+      <FoodDayGate on coached selectedDate={getTodayString()} foodLogs={[]} eaten={{ calories: 0, protein: 0 }} targets={null} ready saving={false}
         notes={null} water={null} onDateChange={jest.fn()} onLogPlanned={jest.fn()} onRepeat={jest.fn()} onSomethingElse={jest.fn()} onEditFood={jest.fn()}>
         {children}
       </FoodDayGate>
