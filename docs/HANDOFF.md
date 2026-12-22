@@ -77,17 +77,23 @@ Single source of truth for the native shell. Anything platform-specific is read 
 
 ### 3.1 Android intent filters
 
+Two filters, shown here with their `join` rows only:
+
 ```
 {
   "action": "VIEW",
+  "data": [{ "scheme": "tgp", "host": "join" }],
+  "category": ["BROWSABLE", "DEFAULT"]
+},
+{
+  "action": "VIEW",
   "autoVerify": true,
-  "data": [
-    { "scheme": "tgp", "host": "join" },
-    { "scheme": "https", "host": "app.trygrowthproject.com", "pathPrefix": "/join" }
-  ],
+  "data": [{ "scheme": "https", "host": "app.trygrowthproject.com", "pathPrefix": "/join" }],
   "category": ["BROWSABLE", "DEFAULT"]
 }
 ```
+
+Keep them apart: Android verifies a domain only for a filter whose schemes are all web schemes. The `https` rows are the paths iPhone opens in the app (`src/navigation/__tests__/androidAppLinks.test.ts`).
 
 Both shapes route to `CreateAccountScreen` via the linking config in `src/navigation/RootNavigator.tsx`:
 
@@ -183,7 +189,7 @@ Required Supabase config: redirect URI `tgp://auth/callback` must be allowlisted
 Coach package share links use a separate shape; `src/utils/packageShare.ts` builds them and `RootNavigator` routes them into the client `PackageCheckout` screen:
 
 - `tgp://p/<shareToken>`
-- `https://app.trygrowthproject.com/p/<shareToken>`
+- `https://app.trygrowthproject.com/p/<shareToken>` (a tap outside the app opens the web pay page on both phones)
 
 Anything else returns `null`. The parser deliberately does not throw on malformed input; a `null` result means "let the navigator handle it".
 

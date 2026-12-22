@@ -51,8 +51,8 @@ Required manual confirmations:
    fasting notification cancel path, and sign-out notification
    unregister path all work on device.
 7. Universal links for `https://app.trygrowthproject.com/join/<code>`,
-   `/invite/accept/<token>`, `/reset-password`, and `/p/<token>` open
-   the app silently after the hosted AASA file is verified.
+   `/invite/accept/<token>`, `/s/<token>`, and `/billing/update-card`
+   open the app silently. `/p/<token>` stays on the web pay page.
 
 If a release build is required, also run:
 
@@ -97,30 +97,39 @@ Required manual confirmations:
 6. The exercise detail screen renders `VideoView` and the
    fullscreen + PiP controls work.
 
-## 4. Android App Links — placeholder fingerprint (audit P2-2)
+## 4. Android App Links
 
-`docs/well-known/assetlinks.json` still contains
-`REPLACE_WITH_PLAY_APP_SIGNING_SHA256_FINGERPRINT`. This is a
-deployment-side artifact, not a code change: the real SHA-256 must be
-pulled from Google Play Console (Setup → App integrity → App signing key
-certificate → SHA-256 fingerprint), pasted into the JSON, and the file
-must be hosted at:
+`app.json` has two Android filters. Android verifies a domain only for a
+filter whose schemes are all web schemes, so the `https` rows (with
+`autoVerify`) and the `tgp` rows never share one. The `https` rows are the
+paths iPhone opens in the app, and
+`src/navigation/__tests__/androidAppLinks.test.ts` pins both rules.
 
-```
-https://app.trygrowthproject.com/.well-known/assetlinks.json
-```
+The server answers
+`https://app.trygrowthproject.com/.well-known/assetlinks.json` itself, from
+`ANDROID_CERT_SHA256_FINGERPRINTS` or `ANDROID_SHA256_FINGERPRINT`
+(growth-project-backend `src/invite-landing/well-known.controller.ts`).
+Production does not start with neither set, and never serves an empty list.
+`docs/well-known/assetlinks.json` is a template that nothing serves; its
+placeholder says nothing about production.
 
-After hosting, verify with:
+Owner step still open: check that the setting names the key that signed the
+installed app. That is the EAS keystore for a test APK and, once Google Play
+signs the app, the Play App Signing key (Play Console, Setup → App integrity
+→ App signing key certificate). It takes both, separated by a comma. Never
+write a fingerprint in this repo.
+
+With a new build installed, verify with:
 
 ```bash
 adb shell pm get-app-links com.growthproject.app
-# Look for "Domain verification state: verified" for app.trygrowthproject.com
+# Look for "app.trygrowthproject.com: verified"
 ```
 
-Until the fingerprint is real and hosted, `https://app.trygrowthproject.com/...`
-deep links will open a chooser on first launch instead of jumping silently
-into the app. The release validator (`npm run validate:release`) treats this
-as a blocking gate (P2-3 fix: now exits non-zero).
+Until the domain is verified, `https://app.trygrowthproject.com/...` links
+open the browser on Android 12 and later, and a chooser on older versions.
+The release validator (`npm run validate:release`) still stops on the
+template's placeholder (P2-3 fix: exits non-zero).
 
 ## 5. Documented audit deferrals
 

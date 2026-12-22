@@ -270,7 +270,6 @@
       "intentFilters": [
         {
           "action": "VIEW",
-          "autoVerify": true,
           "data": [
             {
               "scheme": "tgp",
@@ -285,6 +284,28 @@
               "host": "reset-password"
             },
             {
+              "scheme": "tgp",
+              "host": "p"
+            },
+            {
+              "scheme": "tgp",
+              "host": "billing"
+            },
+            {
+              "scheme": "tgp",
+              "host": "s"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
               "scheme": "https",
               "host": "app.trygrowthproject.com",
               "pathPrefix": "/join"
@@ -297,29 +318,7 @@
             {
               "scheme": "https",
               "host": "app.trygrowthproject.com",
-              "pathPrefix": "/reset-password"
-            },
-            {
-              "scheme": "tgp",
-              "host": "p"
-            },
-            {
-              "scheme": "https",
-              "host": "app.trygrowthproject.com",
-              "pathPrefix": "/p"
-            },
-            {
-              "scheme": "tgp",
-              "host": "billing"
-            },
-            {
-              "scheme": "https",
-              "host": "app.trygrowthproject.com",
               "pathPrefix": "/billing/update-card"
-            },
-            {
-              "scheme": "tgp",
-              "host": "s"
             },
             {
               "scheme": "https",
