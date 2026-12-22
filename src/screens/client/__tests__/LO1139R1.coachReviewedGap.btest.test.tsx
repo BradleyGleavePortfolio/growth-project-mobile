@@ -1,5 +1,5 @@
 // LO-1139 round 1, B1: a client whose coach has read today's check-in opens the page. The line "Your coach reviewed this
-// 2 hours ago." must stand clear of the question under it, as it does on main (24 + 18 pt). At the PR head the gap is 0.
+// 2 hours ago." must stand clear of the question under it, as it does on main (18 pt and a hairline). At the PR head the gap is 0.
 import React from 'react';
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { render, waitFor } from '@testing-library/react-native';
