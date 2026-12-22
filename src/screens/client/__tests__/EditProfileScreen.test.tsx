@@ -188,8 +188,9 @@ describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
     return mockUpdate.mock.calls[0][0] as Record<string, unknown>;
   };
 
-  it('eats everything, trains at home, trains for an event: Home setup, no goal chosen, nothing left to fill in', async () => {
+  it('eats everything, trains at home, trains for an event: None and Home setup picked, no goal, nothing left to fill in', async () => {
     await open({ ...SIGNED_UP, ...ALL_THREE });
+    expect(chosen(['None', 'Nut Allergy', 'Dairy Allergy'])).toEqual(['None']);
     expect(chosen(PLACES)).toEqual(['Home setup']);
     expect(chosen(GOALS)).toEqual([]);
     expect(screen.getByText('Save')).toBeTruthy();
@@ -203,6 +204,13 @@ describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
       sex: 'female', dob: '1992-04-15', target_weight: 165, current_weight: 172, height_cm: 178, activity_level: 'moderate',
       diet_type: 'omnivore', workout_days_per_week: 3, gym_membership: 'home_gym',
     });
+  });
+
+  it('an allergy added to "Nothing" takes its place, and only the allergy is sent', async () => {
+    await open({ ...SIGNED_UP, ...ALL_THREE });
+    await fireEvent.press(screen.getByLabelText('Nut Allergy'));
+    expect(chosen(['None', 'Nut Allergy'])).toEqual(['Nut Allergy']);
+    expect(await save()).toMatchObject({ diet_restrictions: ['Nut Allergy'] });
   });
 
   it('restrictions edited and cleared here are sent as an empty list', async () => {
@@ -237,6 +245,7 @@ describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
 
   it('an old account nobody asked about allergies: still open here, and a save never answers for the client', async () => {
     await open(NEVER_ASKED);
+    expect(chosen(['None'])).toEqual([]);
     expect(screen.getByText('Save progress')).toBeTruthy();
     expect(await save()).not.toHaveProperty('diet_restrictions');
   });
