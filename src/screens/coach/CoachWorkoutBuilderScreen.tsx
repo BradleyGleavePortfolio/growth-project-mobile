@@ -395,7 +395,7 @@ export default function CoachWorkoutBuilderScreen() {
   // Set by Try again: until its answer is drawn the notice keeps its room, so no other button moves under the thumb.
   const [retrying, setRetrying] = useState(false);
   const holdNotice = retrying && searchFetching && !searchResult;
-  // Quick taps that follow Try again are that one tap: its answer may move the save button to where they land.
+  // Quick taps that follow Try again are that one tap: its answer may put a row or the save button where they land.
   const lastRetryTap = useRef(0);
   const inRetryTaps = () => {
     const now = Date.now();
@@ -2004,7 +2004,7 @@ export default function CoachWorkoutBuilderScreen() {
                 key={ex.id}
                 accessibilityRole="button"
                 disabled={editorLocked}
-                onPress={() => addExercise(ex)}
+                onPress={() => { if (!inRetryTaps()) addExercise(ex); }}
                 style={[styles.searchHit, { borderColor: sc.border }]}
               >
                 <View style={{ flex: 1 }}>
