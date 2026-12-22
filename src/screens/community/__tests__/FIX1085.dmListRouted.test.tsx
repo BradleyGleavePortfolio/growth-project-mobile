@@ -15,6 +15,7 @@ jest.mock('../../../theme/useTheme', () => {
 });
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
+  useFocusEffect: () => undefined, // the page's bar paints the status band while in front
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
