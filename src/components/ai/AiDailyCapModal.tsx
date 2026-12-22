@@ -4,10 +4,11 @@
  * words verbatim; the body gives the reset time in the person's local time and
  * what keeps working. One "OK" closes it; nothing else on the surface is
  * blocked, so a later message (including a crisis message, which the server
- * never caps) can still be sent.
+ * never caps) can still be sent. EDGES-C-M: the picked sheet (MOCK-C3 B_cap),
+ * without its counter: the app is not told the numbers here.
  */
-import React, { useMemo } from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 import {
   AI_DAILY_CAP_DISMISS,
   AI_DAILY_CAP_TITLE,
@@ -15,7 +16,11 @@ import {
   type AiDailyCap,
   type AiDailyCapAudience,
 } from '../../lib/ai/aiDailyCap';
-import { useTheme, type ThemeColors } from '../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
+import { layout, radius, typography } from '../../theme/tokens';
+import { PrimaryButton } from '../../ui';
+import { useBottomInset } from '../../ui/layout/StyleCPage';
+import { edgeInk } from '../EdgeMasthead';
 
 export interface AiDailyCapModalProps {
   /** The cap to show; null hides the pop-up. */
@@ -31,8 +36,8 @@ export default function AiDailyCapModal({
   onClose,
   testID = 'ai-daily-cap',
 }: AiDailyCapModalProps): React.ReactElement {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc } = useTheme();
+  const bottom = useBottomInset();
   const body = cap ? aiDailyCapBody(cap, audience) : '';
 
   return (
@@ -43,71 +48,31 @@ export default function AiDailyCapModal({
       onRequestClose={onClose}
       testID={testID}
     >
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, { backgroundColor: sc.overlay }]}>
         <View
-          style={styles.card}
+          style={[styles.sheet, { backgroundColor: sc.bgSurface, paddingBottom: bottom + layout.footerBottomMin }]}
           accessibilityViewIsModal
           accessibilityRole="alert"
           accessibilityLiveRegion="assertive"
         >
-          <Text style={styles.title} accessibilityRole="header" testID={`${testID}-title`}>
+          <View style={[styles.grip, { backgroundColor: sc.border }]} />
+          <Text style={[styles.title, { color: sc.textPrimary }]} accessibilityRole="header" testID={`${testID}-title`}>
             {AI_DAILY_CAP_TITLE}
           </Text>
-          <Text style={styles.body} testID={`${testID}-body`}>
+          <Text style={[styles.body, { color: edgeInk(sc) }]} testID={`${testID}-body`}>
             {body}
           </Text>
-          <TouchableOpacity
-            style={styles.button}
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel={AI_DAILY_CAP_DISMISS}
-            testID={`${testID}-ok`}
-          >
-            <Text style={styles.buttonLabel}>{AI_DAILY_CAP_DISMISS}</Text>
-          </TouchableOpacity>
+          <PrimaryButton label={AI_DAILY_CAP_DISMISS} onPress={onClose} testID={`${testID}-ok`} />
         </View>
       </View>
     </Modal>
   );
 }
 
-function makeStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: 'rgba(10,10,9,0.55)',
-      justifyContent: 'center',
-      paddingHorizontal: 24,
-    },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      padding: 24,
-      gap: 12,
-    },
-    title: {
-      fontSize: 20,
-      lineHeight: 26,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
-    body: {
-      fontSize: 15,
-      lineHeight: 22,
-      color: colors.textSecondary,
-    },
-    button: {
-      marginTop: 8,
-      minHeight: 48,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.primary,
-    },
-    buttonLabel: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: colors.textOnPrimary,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, paddingTop: 10 },
+  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.chip, marginBottom: layout.gutter },
+  title: { ...typography.h2, letterSpacing: 0, textAlign: 'center' },
+  body: { ...typography.body, textAlign: 'center', marginTop: 10, marginBottom: layout.gutter },
+});

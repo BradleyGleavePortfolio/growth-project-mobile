@@ -31,24 +31,28 @@ function PlanInk({ children, fill = false }: { children: React.ReactNode; fill?:
   return <Animated.View style={[fill && { flex: 1 }, { opacity }]}>{children}</Animated.View>;
 }
 
-export function PlanMasthead({ title, coach: saved, price, onBack }: {
+export function PlanMasthead({ title, coach: saved, price, onBack, eyebrow, ground, backTestID, maxScale }: {
   title: string; coach: string | null; price?: string; onBack?: () => void;
+  /** The pay pages (PayPage): the small line over the title, the page's own green, the Back id, the text size limit. */
+  eyebrow?: string; ground?: string; backTestID?: string; maxScale?: number;
 }) {
   const coach = nameOrNull(saved);
   const { semanticColors: c } = useTheme();
   return (
-    <View style={[s.masthead, { backgroundColor: c.surface.masthead }]}>
+    <View style={[s.masthead, { backgroundColor: ground ?? c.surface.masthead }]}>
       <View style={s.headingRow}>
         {onBack ? (
-          <TouchableOpacity onPress={onBack} style={s.back} accessibilityRole="button" accessibilityLabel="Back">
+          <TouchableOpacity onPress={onBack} style={s.back} accessibilityRole="button" accessibilityLabel="Back" testID={backTestID}>
             <Ionicons name="chevron-back" size={24} color={c.textOnAccent} />
           </TouchableOpacity>
         ) : null}
         <View style={s.headingText}>
-          <Text style={[s.title, { color: c.textOnAccent }]} accessibilityRole="header">{title}</Text>
+          {eyebrow ? <Text style={[s.eyebrow, { color: c.textOnMastheadMuted }]} maxFontSizeMultiplier={maxScale}>{eyebrow}</Text> : null}
+          <Text style={[s.title, { color: c.textOnAccent }]} accessibilityRole="header" maxFontSizeMultiplier={maxScale}>{title}</Text>
           {price ? <Text style={[s.meta, { color: c.textOnAccent }]}>{price}</Text> : null}
         </View>
-        {coach ? <CoachMark name={coach} size={44} /> : null}
+        {/* '' keeps the disc's place, with CoachMark's own check, until the coach's name is known (null draws none). */}
+        {coach || saved === '' ? <CoachMark name={coach} size={44} /> : null}
       </View>
       <View style={[s.rule, { backgroundColor: colors.camel }]} />
       <View style={[s.paperEdge, { backgroundColor: c.bgPrimary }]} />
@@ -151,6 +155,7 @@ const s = StyleSheet.create({
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headingText: { flex: 1, minWidth: 0 },
   title: { ...typography.h2 },
+  eyebrow: { ...typography.eyebrow, marginBottom: 2 },
   meta: { ...typography.bodySmall, marginTop: 6 },
   back: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   initial: { ...typography.h2, fontStyle: 'italic' },

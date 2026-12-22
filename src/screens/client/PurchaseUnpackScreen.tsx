@@ -18,9 +18,9 @@
  *       drops endpoint intentionally does not carry receipt fields. The
  *       amount paid is the server's first_charge_cents for the purchase
  *       (C5-S1; amount_cents of a subscription is its renewal). With
- *       clientBillingV2 on, the header is the Style C masthead (serif
- *       name, "{amount} paid", the coach's initial) and the footer is
- *       Done with a View deliverables link.
+ *       clientBillingV2 on, the page is MOCK-C5 C_unlocks (EDGES-C-M): the
+ *       green masthead (serif name, "{amount} paid", the coach's initial,
+ *       Back) and a pinned footer, Done with a View deliverables link.
  *
  * Sections:
  *   • Receipt header — package name, amount paid, "Next charge {date}"
@@ -82,8 +82,9 @@ import {
 } from './deliverables/dropRow';
 import { paidAmount } from '../../lib/planTerms';
 import { featureFlags } from '../../config/featureFlags';
-import { CoachMark } from '../../components/purchase/PlanActiveMoment';
-import { AccentRule, PrimaryButton, TextLink } from '../../ui';
+import { EdgeMasthead, edgeInk, useFooterPins } from '../../components/EdgeMasthead';
+import { EdgeSeal } from '../../components/ForestEdgePage';
+import { PrimaryButton, TextLink } from '../../ui';
 import api from '../../services/api';
 import { logger } from '../../utils/logger';
 import { nameOrNull } from '../../utils/userName';
@@ -160,6 +161,7 @@ interface PurchaseUnpackContentProps {
   onOpenDrop: (drop: ScheduledDropView) => void;
   onDone: () => void;
   onGoToDeliverables: () => void;
+  onBack?: () => void;
   styles: ReturnType<typeof makeStyles>;
   semanticColors: SemanticTokens;
   tokens: Tokens;
@@ -175,10 +177,13 @@ function PurchaseUnpackContent({
   onOpenDrop,
   onDone,
   onGoToDeliverables,
+  onBack,
   styles,
   semanticColors,
   tokens,
 }: PurchaseUnpackContentProps) {
+  const v2 = featureFlags.clientBillingV2;
+  const pinned = useFooterPins();
   const visible = useMemo(() => {
     if (!dropsResult.ok)
       return { unlocked: [] as ScheduledDropView[], coming: [] as ScheduledDropView[] };
@@ -203,24 +208,7 @@ function PurchaseUnpackContent({
   }, [dropsResult]);
 
   // ─── Receipt header ──────────────────────────────────────────────────
-  const ReceiptHeader = featureFlags.clientBillingV2 ? (
-    <View testID="purchase-unpack-receipt">
-      <View style={styles.mastRow}>
-        <View style={styles.mastText}>
-          {receipt.packageName ? (
-            <Text style={styles.mastName} accessibilityRole="header">
-              {receipt.packageName}
-            </Text>
-          ) : null}
-          {receipt.amountDisplay ? (
-            <Text style={styles.mastPaid}>{receipt.amountDisplay} paid</Text>
-          ) : null}
-        </View>
-        <CoachMark name={coachName} size={44} />
-      </View>
-      <AccentRule />
-    </View>
-  ) : (
+  const ReceiptHeader = (
     <View style={styles.receiptCard} testID="purchase-unpack-receipt">
       <View style={styles.celebrateRow}>
         <Ionicons name="checkmark-circle" size={28} color={tokens.colors.forest} />
@@ -244,145 +232,117 @@ function PurchaseUnpackContent({
     </View>
   );
 
+  // One page for every state: today's receipt card at its head, or (clientBillingV2) the green masthead over the paper
+  // with the actions pinned under a hairline, as C_unlocks draws them.
+  const page = (testID: string, body: React.ReactNode, actions: React.ReactNode) => {
+    const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />;
+    if (!v2) {
+      return (
+        <Screen edges={['top']} testID={testID} contentStyle={styles.content} refreshControl={refreshControl}>
+          {ReceiptHeader}
+          {body}
+          {actions}
+        </Screen>
+      );
+    }
+    return (
+      <Screen
+        edges={[]}
+        testID={testID}
+        keyboardAware={false}
+        contentStyle={styles.paper}
+        refreshControl={refreshControl}
+        header={<UnpackMasthead receipt={receipt} coachName={coachName} onBack={onBack} />}
+        footer={pinned ? <><View style={styles.footerLine} />{actions}</> : undefined}
+      >
+        {body}
+        {pinned ? null : <View style={styles.flowing}>{actions}</View>}
+      </Screen>
+    );
+  };
+  const note = (icon: keyof typeof Ionicons.glyphMap, title: string, text: string, color: string = semanticColors.textMuted, action?: React.ReactNode) => (
+    <View style={v2 ? styles.emptyV2 : styles.empty}>
+      {v2 ? <EdgeSeal icon={icon} /> : <Ionicons name={icon} size={36} color={color} />}
+      <Text style={v2 ? styles.emptyTitleV2 : styles.emptyTitle}>{title}</Text>
+      <Text style={v2 ? styles.emptyBodyV2 : styles.emptyBody}>{text}</Text>
+      {action}
+    </View>
+  );
+  const doneOnly = v2 ? <PrimaryButton label="Done" onPress={onDone} testID="purchase-unpack-done" /> : (
+    <View style={styles.footerCtas}>
+      <TouchableOpacity
+        style={styles.ctaPrimary}
+        onPress={onDone}
+        accessibilityRole="button"
+        testID="purchase-unpack-done"
+      >
+        <Text style={styles.ctaPrimaryText}>Done</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   // ─── States: graceful + error ────────────────────────────────────────
   if (!dropsResult.ok && dropsResult.reason === 'not_configured') {
     // 404/501 — PR-15A hasn't deployed yet OR coach hasn't enabled
     // deliverables. NEVER strand the buyer with an error banner; the
     // purchase was successful, surface that calmly.
-    return (
-      <Screen
-        edges={['top']}
-        testID="purchase-unpack-not-configured"
-        contentStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={semanticColors.accent}
-          />
-        }
-      >
-        {ReceiptHeader}
-        <View style={styles.empty}>
-          <Ionicons name="cube-outline" size={36} color={semanticColors.textMuted} />
-          <Text style={styles.emptyTitle}>Purchase complete</Text>
-          <Text style={styles.emptyBody}>
-            Items appear in Deliverables when they are released.
-          </Text>
-        </View>
-        <View style={styles.footerCtas}>
-          <TouchableOpacity
-            style={styles.ctaPrimary}
-            onPress={onDone}
-            accessibilityRole="button"
-            testID="purchase-unpack-done"
-          >
-            <Text style={styles.ctaPrimaryText}>Done</Text>
-          </TouchableOpacity>
-        </View>
-      </Screen>
+    return page(
+      'purchase-unpack-not-configured',
+      note('cube-outline', 'Purchase complete', 'Items appear in Deliverables when they are released.'),
+      doneOnly,
     );
   }
 
   if (!dropsResult.ok) {
-    return (
-      <Screen
-        edges={['top']}
-        testID="purchase-unpack-error"
-        contentStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={semanticColors.accent}
-          />
-        }
-      >
-        {ReceiptHeader}
-        <View style={styles.empty}>
-          <Ionicons name="alert-circle-outline" size={36} color={tokens.colors.error} />
-          <Text style={styles.emptyTitle}>What is included did not load</Text>
-          <Text style={styles.emptyBody}>
-            Your purchase went through. Check your connection and try again,
-            or open Deliverables from your packages screen later.
-          </Text>
-          <TouchableOpacity
-            style={styles.retryBtn}
-            onPress={onRetry}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading what's included"
-            testID="purchase-unpack-retry"
-          >
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.footerCtas}>
-          <TouchableOpacity
-            style={styles.ctaSecondary}
-            onPress={onDone}
-            accessibilityRole="button"
-            testID="purchase-unpack-done"
-          >
-            <Text style={styles.ctaSecondaryText}>Done</Text>
-          </TouchableOpacity>
-        </View>
-      </Screen>
+    const errorTitle = 'What is included did not load';
+    const errorText = 'Your purchase went through. Check your connection and try again, or open Deliverables from your packages screen later.';
+    if (v2) {
+      return page('purchase-unpack-error', note('cloud-offline-outline', errorTitle, errorText), (
+        <>
+          <PrimaryButton label="Retry" accessibilityLabel="Retry loading what's included" onPress={onRetry} testID="purchase-unpack-retry" />
+          <TextLink label="Done" onPress={onDone} tone="accent" testID="purchase-unpack-done" />
+        </>
+      ));
+    }
+    return page(
+      'purchase-unpack-error',
+      note('alert-circle-outline', errorTitle, errorText, tokens.colors.error, (
+        <TouchableOpacity
+          style={styles.retryBtn}
+          onPress={onRetry}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading what's included"
+          testID="purchase-unpack-retry"
+        >
+          <Text style={styles.retryBtnText}>Retry</Text>
+        </TouchableOpacity>
+      )),
+      <View style={styles.footerCtas}>
+        <TouchableOpacity
+          style={styles.ctaSecondary}
+          onPress={onDone}
+          accessibilityRole="button"
+          testID="purchase-unpack-done"
+        >
+          <Text style={styles.ctaSecondaryText}>Done</Text>
+        </TouchableOpacity>
+      </View>,
     );
   }
 
   // ─── Empty (no buyer-visible drops yet) ──────────────────────────────
   if (visible.unlocked.length === 0 && visible.coming.length === 0) {
-    return (
-      <Screen
-        edges={['top']}
-        testID="purchase-unpack-empty"
-        contentStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={semanticColors.accent}
-          />
-        }
-      >
-        {ReceiptHeader}
-        <View style={styles.empty}>
-          <Ionicons name="hourglass-outline" size={36} color={semanticColors.textMuted} />
-          <Text style={styles.emptyTitle}>Nothing released yet.</Text>
-          <Text style={styles.emptyBody}>
-            {coachName ? `Items appear here when ${coachName} releases them.` : 'Items appear here when they are released.'}
-          </Text>
-        </View>
-        <View style={styles.footerCtas}>
-          <TouchableOpacity
-            style={styles.ctaPrimary}
-            onPress={onDone}
-            accessibilityRole="button"
-            testID="purchase-unpack-done"
-          >
-            <Text style={styles.ctaPrimaryText}>Done</Text>
-          </TouchableOpacity>
-        </View>
-      </Screen>
+    return page(
+      'purchase-unpack-empty',
+      note('hourglass-outline', 'Nothing released yet.', coachName ? `Items appear here when ${coachName} releases them.` : 'Items appear here when they are released.'),
+      doneOnly,
     );
   }
 
   // ─── Healthy: unlocked + coming sections ─────────────────────────────
-  return (
-    <Screen
-      edges={['top']}
-      testID="purchase-unpack-list"
-      contentStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={semanticColors.accent}
-        />
-      }
-    >
-      {ReceiptHeader}
-
+  return page(
+    'purchase-unpack-list',
+    <>
       {visible.unlocked.length > 0 ? (
         <>
           <Text style={styles.sectionTitle}>Ready now</Text>
@@ -416,17 +376,18 @@ function PurchaseUnpackContent({
           ))}
         </>
       ) : null}
-
-      {featureFlags.clientBillingV2 ? (
-        <View style={styles.footerV2}>
-          <PrimaryButton label="Done" onPress={onDone} testID="purchase-unpack-done" />
-          <TextLink
-            label="View deliverables"
-            onPress={onGoToDeliverables}
-            testID="purchase-unpack-go-to-deliverables"
-          />
-        </View>
-      ) : (
+    </>,
+    v2 ? (
+      <>
+        <PrimaryButton label="Done" onPress={onDone} testID="purchase-unpack-done" />
+        <TextLink
+          label="View deliverables"
+          onPress={onGoToDeliverables}
+          tone="accent"
+          testID="purchase-unpack-go-to-deliverables"
+        />
+      </>
+    ) : (
       <View style={styles.footerCtas}>
         <TouchableOpacity
           style={styles.ctaSecondary}
@@ -445,8 +406,18 @@ function PurchaseUnpackContent({
           <Text style={styles.ctaPrimaryText}>Done</Text>
         </TouchableOpacity>
       </View>
-      )}
-    </Screen>
+    ),
+  );
+}
+
+/** C_unlocks' masthead. Two still bars stand in until the plan's name is known; with none, what was paid is the title. */
+function UnpackMasthead({ receipt, coachName, onBack, loading = false }: { receipt: Receipt; coachName: string | null; onBack?: () => void; loading?: boolean }) {
+  const paid = receipt.amountDisplay ? `${receipt.amountDisplay} paid` : null;
+  const title = receipt.packageName ?? paid;
+  return (
+    <View testID="purchase-unpack-receipt">
+      <EdgeMasthead title={title ?? (loading ? null : '')} sub={receipt.packageName ? paid ?? undefined : undefined} coach={coachName ?? ''} onBack={onBack} />
+    </View>
   );
 }
 
@@ -559,8 +530,17 @@ export default function PurchaseUnpackScreen() {
     });
   }, [navigation, purchaseId, receipt.packageName]);
 
+  const onBack = navigation.canGoBack?.() ? () => navigation.goBack() : undefined;
+
   if (!dropsResult) {
-    return <SkeletonScreen count={6} testID="purchase-unpack-skeleton" />;
+    const skeleton = <SkeletonScreen count={6} testID="purchase-unpack-skeleton" />;
+    if (!featureFlags.clientBillingV2) return skeleton;
+    return (
+      <View style={styles.fill}>
+        <UnpackMasthead receipt={receipt} coachName={coachName} onBack={onBack} loading />
+        {skeleton}
+      </View>
+    );
   }
 
   return (
@@ -574,6 +554,7 @@ export default function PurchaseUnpackScreen() {
       onOpenDrop={onOpenDrop}
       onDone={onDone}
       onGoToDeliverables={onGoToDeliverables}
+      onBack={onBack}
       styles={styles}
       semanticColors={semanticColors} tokens={tokens}
     />
@@ -625,15 +606,11 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     },
     sectionTitle: {
       ...tokens.typography.eyebrow,
-      color: semanticColors.textMuted,
+      color: edgeInk(semanticColors),
       marginTop: 18,
       marginBottom: 4,
     },
-    sectionSub: {
-      fontSize: 12,
-      color: semanticColors.textMuted,
-      marginBottom: 8,
-    },
+    sectionSub: { ...tokens.typography.bodySmall, color: edgeInk(semanticColors), marginBottom: 4 },
     empty: { alignItems: 'center', paddingVertical: 36, paddingHorizontal: 12 },
     emptyTitle: {
       ...tokens.typography.h3,
@@ -663,17 +640,14 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       gap: 10,
       marginTop: 28,
     },
-    // C5 Style C (clientBillingV2): masthead and footer.
-    mastRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-    mastText: { flex: 1 },
-    mastName: { ...tokens.typography.h1, color: semanticColors.textPrimary },
-    mastPaid: {
-      ...tokens.typography.body,
-      color: semanticColors.textMuted,
-      fontVariant: ['tabular-nums'],
-      marginTop: 2,
-    },
-    footerV2: { marginTop: 28, gap: 8, alignItems: 'center' },
+    // MOCK-C5 C_unlocks (clientBillingV2): the paper, the pinned footer's hairline, the states' words.
+    fill: { flex: 1, backgroundColor: semanticColors.bgPrimary },
+    paper: { paddingTop: 0, paddingBottom: 24 },
+    footerLine: { height: StyleSheet.hairlineWidth, marginHorizontal: -24, marginTop: -12, marginBottom: 4, backgroundColor: semanticColors.border },
+    flowing: { gap: 8, marginTop: 28 },
+    emptyV2: { alignItems: 'center', paddingTop: 24 },
+    emptyTitleV2: { ...tokens.typography.h2, color: semanticColors.textPrimary, marginTop: 20, textAlign: 'center' },
+    emptyBodyV2: { ...tokens.typography.body, color: edgeInk(semanticColors), marginTop: 8, textAlign: 'center' },
     ctaPrimary: {
       flex: 1,
       backgroundColor: semanticColors.accent,

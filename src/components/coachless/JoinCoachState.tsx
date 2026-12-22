@@ -3,6 +3,8 @@
  * no coach meets on Roman and Community. One serif headline, one muted line,
  * one forest "Join a coach" (EntitlementProvider.messageCoach: the coach-code
  * sheet on Messages). Copy never says "your coach": there is none yet.
+ * EDGES-C-M (owner #ALM-E182): the headline and Back stand on the green top (EdgeMasthead), a mark in a gold ring over
+ * the line; this departs from S3_nocoach, which draws no green. The former coach's card keeps its white look.
  * COMMUNITY-DM-FORMER-REACH-M (owner ALM-D5: "as it shows in style C for v1"; 203-D12): on Community, her one former
  * coach's card (Style 3 S3_nocoach, in row 1b's form) sits under the line, and it opens that one thread here.
  * FIX-DMFR-M-1 (OPERATOR RULING 7213408207 item 2): the card follows the phone's DM switch like every other DM entry
@@ -14,7 +16,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { NavigationContext, NavigationRouteContext, type Route } from '@react-navigation/native';
-import { Headline, Lede, PrimaryButton, Screen, ScreenTopBar, TextLink, type ScreenEdge } from '../../ui';
+import { Lede, PrimaryButton, Screen, TextLink, type ScreenEdge } from '../../ui';
+import { useTheme } from '../../theme/ThemeProvider';
+import { EdgeMasthead, edgeInk, useFooterPins } from '../EdgeMasthead';
+import { EdgeSeal } from '../ForestEdgePage';
 import RomanAvatar from '../roman/RomanAvatar';
 import { AI_REFUSAL_ACTIONS } from '../ai/AiRefusalNotice';
 import { useOpenSupport } from '../ai/useOpenSupport';
@@ -84,24 +89,23 @@ export default function JoinCoachState({
   testID = 'join-coach-state',
 }: JoinCoachStateProps): React.ReactElement {
   const { messageCoach } = useEntitlement();
+  const ink = { color: edgeInk(useTheme().semanticColors) };
+  const pinned = useFooterPins();
+  const join = action ? null : <PrimaryButton label={JOIN_A_COACH} onPress={messageCoach} testID={`${testID}-join`} />;
   return (
     <Screen
-      edges={edges}
-      scroll={!!extra}
-      centerContent
-      // S3_nocoach draws no bar over the page with the card: an empty one would push the card under the button.
-      header={extra && !onBack ? undefined : <ScreenTopBar onBack={onBack} testID={`${testID}-top`} />}
-      footer={action ? undefined : <PrimaryButton label={JOIN_A_COACH} onPress={messageCoach} testID={`${testID}-join`} />}
+      edges={edges.filter((edge) => edge !== 'top')} // the masthead takes the top
+      header={<EdgeMasthead title={title} onBack={onBack} backTestID={`${testID}-top-back`} />}
+      footer={pinned && join ? join : undefined}
+      contentStyle={styles.page}
       testID={testID}
     >
-      <View style={styles.block}>
-        {roman ? <RomanAvatar size={40} /> : null}
-        <Headline level="h2">{title}</Headline>
-        <Lede>{body}</Lede>
-        {extra ? <View style={styles.extra}>{extra}</View> : null}
-        {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} /> : null}
-        {roman && !action ? <RomanLockHelp testID={testID} /> : null}
-      </View>
+      {roman ? <EdgeSeal><RomanAvatar size={72} /></EdgeSeal> : <EdgeSeal icon="people-outline" />}
+      <Lede align="center" style={[styles.line, ink]}>{body}</Lede>
+      {extra ? <View style={styles.extra}>{extra}</View> : null}
+      {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} wrap /> : null}
+      {roman && !action ? <RomanLockHelp testID={testID} /> : null}
+      {pinned ? null : join}
     </Screen>
   );
 }
@@ -109,11 +113,12 @@ export default function JoinCoachState({
 /** b#900 lens: never only a join wall. The app's crisis line, as is, and Contact support. */
 function RomanLockHelp({ testID }: { testID: string }): React.ReactElement {
   const openSupport = useOpenSupport();
+  const { semanticColors: sc } = useTheme();
   return (
-    <View style={styles.block} testID={`${testID}-help`}>
-      <Lede size="small" testID={`${testID}-crisis`}>{COMMUNITY_REPORT_CRISIS_LINE}</Lede>
+    <View style={styles.help} testID={`${testID}-help`}>
+      <Lede size="small" testID={`${testID}-crisis`} style={[styles.crisis, { color: edgeInk(sc), borderLeftColor: sc.textPrimary }]}>{COMMUNITY_REPORT_CRISIS_LINE}</Lede>
       {openSupport ? (
-        <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={openSupport} size="small" align="start" testID={`${testID}-support`} />
+        <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={openSupport} size="small" tone="accent" testID={`${testID}-support`} />
       ) : null}
     </View>
   );
@@ -237,7 +242,11 @@ function CoachlessLockWithFormer({ title, body, testID = 'join-coach-state', tap
 }
 
 const styles = StyleSheet.create({
-  block: { gap: spacing.md },
-  // S3_nocoach: the card 16 pt from the screen's sides (the page's 24 pt gutter, 8 out), 6 more above it.
-  extra: { marginTop: 6, marginHorizontal: -layout.gutter },
+  page: { paddingTop: spacing.xl, gap: spacing.xl },
+  line: { marginTop: 0 },
+  help: { gap: spacing.sm },
+  // C3 B_coachless: the crisis line behind its ink edge.
+  crisis: { marginTop: 0, borderLeftWidth: 2, paddingLeft: spacing.md },
+  // S3_nocoach: the card 16 pt from the screen's sides (it brings its own margins; the page's 24 pt gutter is let out).
+  extra: { marginHorizontal: -layout.gutter },
 });

@@ -33,6 +33,8 @@ import type {
 } from '@react-navigation/native';
 
 import { useTheme } from '../../../theme/ThemeProvider';
+import { edgeInk } from '../../../components/EdgeMasthead';
+import { useCoachItalic } from '../workouts/workoutStyleC';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
 import type {
   ScheduledDropAssetType,
@@ -282,13 +284,17 @@ export function DropRow({ drop, variant, onPress }: DropRowProps) {
       ? `${typeLabel}, ${title}. ${caption}.${tappable ? ' Tap to open.' : ''}`
       : `${typeLabel}, ${title}. ${caption}. Locked.`;
 
+  // MOCK-C5 C_unlocks: the day a thing opens stands on the right in the coach's italic; a step that opens it is a
+  // sentence, so it keeps its place under the title.
+  const dated = variant === 'upcoming' && !!drop.fire_at;
+  const italic = useCoachItalic();
   const Inner = (
     <View style={styles.row}>
       <View style={styles.iconWrap}>
         <Ionicons
           name={variant === 'upcoming' ? 'lock-closed-outline' : icon}
-          size={20}
-          color={semanticColors.textMuted}
+          size={22}
+          color={semanticColors.accentText}
         />
       </View>
       <View style={styles.rowBody}>
@@ -306,10 +312,11 @@ export function DropRow({ drop, variant, onPress }: DropRowProps) {
             {drop.display_caption}
           </Text>
         ) : null}
-        <Text style={styles.rowMeta}>{caption}</Text>
+        {dated ? null : <Text style={variant === 'upcoming' ? [styles.unlock, italic] : styles.rowMeta}>{caption}</Text>}
       </View>
+      {dated ? <Text style={[styles.unlock, italic, styles.unlockDay]}>{caption}</Text> : null}
       {variant === 'delivered' && tappable ? (
-        <Ionicons name="open-outline" size={20} color={semanticColors.textPrimary} />
+        <Ionicons name="chevron-forward" size={20} color={semanticColors.textPrimary} />
       ) : null}
     </View>
   );
@@ -340,8 +347,9 @@ export function DropRow({ drop, variant, onPress }: DropRowProps) {
   );
 }
 
-const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
-  StyleSheet.create({
+const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
+  const ink = edgeInk(semanticColors);
+  return StyleSheet.create({
     rowTouchable: {
       minHeight: 44,
     },
@@ -351,32 +359,19 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       gap: 12,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: semanticColors.border,
-      paddingVertical: 20,
+      paddingVertical: 14,
     },
-    iconWrap: {
-      width: 36,
-      height: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    rowBody: { flex: 1 },
-    rowTypeLabel: {
-      ...tokens.typography.eyebrow,
-      color: semanticColors.textMuted,
-      marginBottom: 6,
-    },
-    rowTitle: { ...tokens.typography.bodyMd, color: semanticColors.textPrimary },
-    rowTitleLocked: { color: semanticColors.textMuted },
-    rowDesc: {
-      ...tokens.typography.bodySmall,
-      color: semanticColors.textMuted,
-      marginTop: 2,
-    },
-    rowMeta: {
-      ...tokens.typography.bodySmall, color: semanticColors.textMuted, marginTop: 6,
-      fontVariant: ['tabular-nums'],
-    },
+    iconWrap: { width: 24, alignItems: 'center' },
+    rowBody: { flex: 1, minWidth: 0 },
+    rowTypeLabel: { ...tokens.typography.eyebrow, color: ink, marginBottom: 4 },
+    rowTitle: { ...tokens.typography.bodyMd, lineHeight: 22, color: semanticColors.textPrimary },
+    rowTitleLocked: { color: ink },
+    rowDesc: { ...tokens.typography.bodySmall, color: ink, marginTop: 2 },
+    rowMeta: { ...tokens.typography.bodySmall, color: ink, marginTop: 2, fontVariant: ['tabular-nums'] },
+    unlock: { ...tokens.typography.h3, fontSize: 17, lineHeight: 22, letterSpacing: 0, color: ink, marginTop: 2 },
+    unlockDay: { textAlign: 'right', maxWidth: '38%', marginTop: 0 },
   });
+};
 
 // Test surface — pure helpers exposed for unit tests.
 export const __test = {
