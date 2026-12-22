@@ -24,12 +24,7 @@ import { HapticService } from '../haptics/haptics.service';
 // primitives must not introduce a literal corner or change the global tokens.
 const kitchenRadius = (radius.button + radius.card) / 2;
 
-function ForestBand() {
-  useStatusBarBand(useTheme().semanticColors.surface.forestBand);
-  return null;
-}
-
-export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, loading, children, compact, ownBand }: {
+export interface StyleCMastheadProps {
   title?: string; onBack?: () => void; backLabel?: string; children?: React.ReactNode;
   /** A variable-length title (a recipe name) keeps the 32 pt h1; the screen titles are 40 pt (ctx#457). */
   compact?: boolean;
@@ -37,30 +32,47 @@ export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, lo
   trailing?: React.ReactNode;
   /** Loading: two quiet bars stand in for the title (C_loading). */
   loading?: boolean;
-  /** The screen draws the masthead on another green and mounts the status-bar band itself (BELL-C-M: MastheadBand). */
-  ownBand?: boolean;
+}
+
+export function StyleCMasthead(props: StyleCMastheadProps) {
+  useStatusBarBand(useTheme().semanticColors.surface.forestBand);
+  return <StyleCMastheadView {...props} />;
+}
+
+/** The Back chevron (44 pt) and one optional control, light on the green: the masthead's first row. */
+export function StyleCBackRow({ onBack, backLabel = 'Back', trailing }: Pick<StyleCMastheadProps, 'onBack' | 'backLabel' | 'trailing'>) {
+  const sc = useTheme().semanticColors;
+  return (
+    <View style={s.bar}>
+      {onBack ? (
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel} style={s.icon}>
+          <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
+        </Pressable>
+      ) : <View />}
+      {trailing}
+    </View>
+  );
+}
+
+/**
+ * The masthead as drawn, without its status-bar band, for a page family on another green (StyleCYouPage.tsx).
+ * `foot` 'round' ends it as the You page does: 24 pt bottom corners, no gold rule, the cards on the page below.
+ */
+export function StyleCMastheadView({ title, onBack, backLabel, trailing, loading, children, compact, foot = 'paper', above, style }: StyleCMastheadProps & {
+  foot?: 'paper' | 'round'; /** Words over the title. */ above?: React.ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const sc = useTheme().semanticColors;
   const bar = { backgroundColor: withAlpha(sc.textOnAccent, 0.16) };
   return (
-    <View style={s.head}>
-      {ownBand ? null : <ForestBand />}
-      {onBack || trailing ? (
-        <View style={s.bar}>
-          {onBack ? (
-            <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel} style={s.icon}>
-              <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
-            </Pressable>
-          ) : <View />}
-          {trailing}
-        </View>
-      ) : null}
+    <View style={[s.head, foot === 'round' && s.headRound, style]}>
+      {onBack || trailing ? <StyleCBackRow onBack={onBack} backLabel={backLabel} trailing={trailing} /> : null}
+      {above}
       {loading ? <View style={s.loading}><View style={[s.barTitle, bar]} /><View style={[s.barLine, bar]} /></View> : null}
       {title && !loading ? (
         <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={[typography.h1, !compact && s.title, { color: sc.textOnAccent }]}>{title}</Text>
       ) : null}
       {children}
-      <View style={[s.rule, { backgroundColor: gold[300] }]} />
+      {foot === 'paper' ? <View style={[s.rule, { backgroundColor: gold[300] }]} /> : null}
     </View>
   );
 }
@@ -237,8 +249,10 @@ const s = StyleSheet.create({
   // Keep the entire Back/Save row inside scroll hosts (marginTop 0). 16 pt from the gold rule to the paper, as
   // drawn; the 8 pt the column rises comes back here, so the paper's top does not move.
   head: { marginTop: 0, paddingHorizontal: layout.gutter, paddingBottom: radius.sheet + 16 },
+  // C_you: 28 pt under the last line, then the page.
+  headRound: { paddingBottom: 28, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: -10, marginBottom: 2, zIndex: 1 },
-  icon: { minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: layout.touchMin, height: layout.touchMin, minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 40, lineHeight: 45, letterSpacing: 0.4 },
   rule: { height: 1, marginTop: 18 },
   mastSub: { marginTop: 8, lineHeight: 23.2, letterSpacing: 0, fontVariant: ['tabular-nums'] },

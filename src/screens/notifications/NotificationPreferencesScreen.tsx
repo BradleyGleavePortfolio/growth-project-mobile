@@ -59,7 +59,7 @@ import {
 } from '../settings/planRenewalOffers';
 import HapticPressable from '../../components/HapticPressable';
 import { Screen } from '../../ui';
-import { StyleCLoadingLines, StyleCMasthead, StyleCPaper, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { StyleCLoadingLines, StyleCMastheadView, StyleCPaper, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { MastheadBand, mast } from '../client/workouts/workoutStyleC';
 import { GROUND, HEADLINE_MAX, LABEL_MAX, STACK_FROM } from './ground';
 import { colors as palette, layout, radius, typography } from '../../theme/tokens';
@@ -360,8 +360,7 @@ export default function NotificationPreferencesScreen() {
     <Screen edges={['top']} scroll={false} testID="notification-preferences"
       style={styles.ground} contentStyle={pageStyle.contentStyle}>
       <MastheadBand color={GROUND} />
-      <StyleCMasthead
-        ownBand
+      <StyleCMastheadView
         compact
         title="Notification settings"
         onBack={() => navigation.goBack()}

@@ -31,7 +31,7 @@ import { useNavigation, type NavigationProp, type ParamListBase } from '@react-n
 import HapticPressable from '../../components/HapticPressable';
 import { markOf } from '../../components/ForegroundNotificationBanner';
 import { PrimaryButton, QuietTextButton, Screen } from '../../ui';
-import { StyleCLoadingLines, StyleCMasthead, StyleCMastText, StyleCPaper, StyleCThumb, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { StyleCLoadingLines, StyleCMastheadView, StyleCMastText, StyleCPaper, StyleCThumb, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { MastheadBand, mast, useCoachItalic } from '../client/workouts/workoutStyleC';
 import { GROUND, HEADLINE_MAX, LABEL_MAX, STACK_FROM } from './ground';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -431,8 +431,7 @@ export default function NotificationCenterScreen() {
       contentStyle={page.contentStyle}
     >
       <MastheadBand color={GROUND} />
-      <StyleCMasthead
-        ownBand
+      <StyleCMastheadView
         compact
         title="Notifications"
         onBack={() => navigation.goBack()}
@@ -449,7 +448,7 @@ export default function NotificationCenterScreen() {
           </StyleCMastText>
           <MastLink label="Notification preferences" onPress={() => navigation.navigate('NotificationPreferences')} />
         </View>
-      </StyleCMasthead>
+      </StyleCMastheadView>
 
       <StyleCPaper>
         {state.isLoadingFirst && <View style={styles.loading}><StyleCLoadingLines rows={7} lead="ring" /></View>}

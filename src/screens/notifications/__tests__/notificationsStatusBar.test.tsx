@@ -1,6 +1,6 @@
 /**
  * BELL-C-M: with the real navigator and the real band, the phone's status bar stands on the masthead's own green with
- * light icons on both pages and goes back to bone on close; the kitchen's masthead (no ownBand) keeps its own green.
+ * light icons on both pages and goes back to bone on close; the kitchen's masthead (StyleCMasthead) keeps its own green.
  */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
