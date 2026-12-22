@@ -13,6 +13,7 @@ import {
   View,
   type GestureResponderEvent,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -107,6 +108,7 @@ export interface TextLinkProps {
   underline?: boolean;
   align?: 'center' | 'start' | 'end';
   role?: 'button' | 'link'; // "link" when it opens a web page
+  labelStyle?: StyleProp<TextStyle>; // e.g. centred when a long label takes a second line
   disabled?: boolean;
   accessibilityHint?: string;
   testID?: string;
@@ -128,6 +130,7 @@ export function TextLink({
   accessibilityHint,
   testID,
   style,
+  labelStyle,
 }: TextLinkProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const color = tone === 'accent' ? sc.accentText : tone === 'ink' ? sc.textPrimary : tone === 'onForest' ? sc.textOnAccent : sc.textMuted;
@@ -148,6 +151,7 @@ export function TextLink({
           size === 'small' ? styles.linkSmall : styles.linkBody,
           { color: disabled ? sc.textOnDisabled : color },
           underline && styles.underline,
+          labelStyle,
         ]}
       >
         {label}

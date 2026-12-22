@@ -70,7 +70,7 @@ import { PrimaryButton, QuietOverline, Screen } from '../../ui';
 import { PayCard, PayLoadingCard, PayPage, payText, usePayInk } from './packageDetail/PayPage';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { DunningBanner as SmartDunningBanner } from '../../entitlements/dunning/DunningBanner';
-import type { SemanticTokens, Tokens } from '../../theme/tokens';
+import { layout, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
@@ -435,7 +435,7 @@ export default function ClientPackagesScreen() {
     if (!featureFlags.clientBillingV2) return <SkeletonScreen count={5} />;
     // C_loading: the loaded page's own title and Back, over still cards.
     return (
-      <PayPage title={oneToOneCoachingLabel(coachName)} coach={coachName} onBack={onBack} backTestID="client-packages-back">
+      <PayPage title={oneToOneCoachingLabel(coachName)} coach={coachName} onBack={onBack} backTestID="client-packages-back" topGap={layout.statusBarGap}>
         {[0, 1, 2].map((i) => <PayLoadingCard key={i} rows={1} testID="client-packages-loading" />)}
       </PayPage>
     );

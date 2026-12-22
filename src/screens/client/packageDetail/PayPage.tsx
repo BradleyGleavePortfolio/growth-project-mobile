@@ -22,7 +22,7 @@ export const payGreen = (sc: SemanticTokens): string => sc.surface.masthead;
 /** The masthead stays put above the page, so its words stop growing here; everything on the paper grows freely. */
 const MASTHEAD_MAX_SCALE = 1.3;
 /** Room a pinned footer needs, in points of the reader's own text size; with less, the actions follow the page. */
-const PIN_MIN_HEIGHT = 560;
+const PIN_MIN_HEIGHT = 600;
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -37,7 +37,7 @@ function OverlayBand({ color }: { color: string }) {
   return null;
 }
 
-export function PayPage({ title, eyebrow, coach = null, onBack, backTestID, testID, overlay = false, refreshControl, footer, children }: {
+export function PayPage({ title, eyebrow, coach = null, onBack, backTestID, testID, overlay = false, topGap = 0, refreshControl, footer, children }: {
   title: string;
   eyebrow?: string;
   coach?: string | null;
@@ -46,6 +46,8 @@ export function PayPage({ title, eyebrow, coach = null, onBack, backTestID, test
   testID?: string;
   /** Drawn over the whole app and its tab bar (the paused page): it has no focus of its own and clears the gesture bar. */
   overlay?: boolean;
+  /** Extra room over the masthead, for a page that becomes one that starts lower (Your plans while it loads). */
+  topGap?: number;
   refreshControl?: React.ReactElement<RefreshControlProps>;
   /** The page's actions: pinned under a hairline, or after the page when the text is too large for the phone. */
   footer?: React.ReactNode;
@@ -66,7 +68,7 @@ export function PayPage({ title, eyebrow, coach = null, onBack, backTestID, test
       header={
         <>
           {overlay ? <OverlayBand color={ground} /> : <MastheadBand color={ground} />}
-          <View style={[s.head, { backgroundColor: ground, paddingTop: top }]}>
+          <View style={[s.head, { backgroundColor: ground, paddingTop: top + topGap }]}>
             <PlanMasthead title={title} eyebrow={eyebrow} coach={coach} onBack={onBack} backTestID={backTestID} ground={ground} maxScale={MASTHEAD_MAX_SCALE} />
           </View>
         </>
@@ -158,7 +160,7 @@ export function PayLink({ label, onPress, disabled = false, busy = false, testID
   const { semanticColors: sc } = useTheme();
   return (
     <View style={s.link}>
-      <TextLink label={label} onPress={onPress} disabled={disabled} tone="accent" testID={testID} />
+      <TextLink label={label} onPress={onPress} disabled={disabled} tone="accent" testID={testID} style={s.linkText} labelStyle={payText.center} />
       {busy ? <ActivityIndicator size="small" color={sc.accentText} /> : null}
     </View>
   );
@@ -208,6 +210,7 @@ const s = StyleSheet.create({
   secondary: { minHeight: layout.buttonHeight, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: layout.gutter, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0.1, textAlign: 'center' },
   links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 20 },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' },
+  linkText: { flexShrink: 1 },
   seal: { alignSelf: 'center', width: 76, height: 76, borderRadius: radius.chip, borderWidth: 2, borderColor: colors.romanAccent, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
 });
