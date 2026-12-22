@@ -422,36 +422,43 @@ export function unsyncedLogsMessage({ workouts, foods, messages, water = 0, weig
   return `${list} ${verb} not synced yet and will be removed from this phone.`;
 }
 
-/** How long a sign-out box may wait for what is read on this phone. */
-const UNSENT_READ_MS = 1000;
-
-/**
- * NAME-ASK-3-M: the same line for a box that must open at once, before the app: only read on this phone, nothing is
- * sent. null when nothing waits; rejects when it cannot be read in UNSENT_READ_MS.
- */
-export async function unsentOnThisPhone(): Promise<string | null> {
-  const read = async () => {
-    const id = await resolveSigningOutUserId();
-    return id ? unsyncedLogsMessage(toUnsyncedLogs(await readUnsynced(id))) : null;
-  };
-  return withStartupTimeout(read(), 'unsent work', UNSENT_READ_MS);
-}
-
 let signOutConfirmPending = false;
+
+/** One sign-out question at a time, whichever page asks: null while an earlier one is still sending or reading. */
+async function oneSignOutConfirm(text: () => Promise<string>): Promise<string | null> {
+  if (signOutConfirmPending) return null;
+  signOutConfirmPending = true;
+  try {
+    return await text();
+  } finally {
+    signOutConfirmPending = false;
+  }
+}
 
 /**
  * The sign-out confirm text, after one try to send what is waiting
  * (sendUnsyncedLogs). null while an earlier call is still sending, so a
  * second tap on Sign out opens no second confirm.
  */
-export async function prepareSignOutConfirm(userId?: string | null): Promise<string | null> {
-  if (signOutConfirmPending) return null;
-  signOutConfirmPending = true;
-  try {
-    return unsyncedLogsMessage(await sendUnsyncedLogs(userId)) ?? 'Are you sure you want to sign out?';
-  } finally {
-    signOutConfirmPending = false;
-  }
+export function prepareSignOutConfirm(userId?: string | null): Promise<string | null> {
+  return oneSignOutConfirm(async () => unsyncedLogsMessage(await sendUnsyncedLogs(userId)) ?? 'Are you sure you want to sign out?');
+}
+
+/** How long a sign-out box may wait for what is read on this phone. */
+const UNSENT_READ_MS = 1000;
+
+/**
+ * NAME-ASK-3-M: the same question for a box that must open at once, before the app: it only counts what waits on this
+ * phone and never waits for a request. `nothing` is the text when nothing waits; rejects when it cannot be read in
+ * UNSENT_READ_MS. Counting starts the space texts' outbox (services/signOutQueues), so with a connection a space text
+ * that waits can go out then, as it does when the spaces open; no other queue sends.
+ */
+export function prepareSignOutConfirmOnPhone(nothing: string): Promise<string | null> {
+  const read = async () => {
+    const id = await resolveSigningOutUserId();
+    return (id && unsyncedLogsMessage(toUnsyncedLogs(await readUnsynced(id)))) || nothing;
+  };
+  return oneSignOutConfirm(() => withStartupTimeout(read(), 'unsent work', UNSENT_READ_MS));
 }
 
 export interface SignOutOptions {

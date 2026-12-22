@@ -66,7 +66,6 @@ import ExerciseDetailScreen from '../screens/client/ExerciseDetailScreen';
 import NotificationsScreen from '../screens/client/NotificationsScreen';
 import MessagesScreen from '../screens/client/MessagesScreen';
 import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';
-import EducationScreen from '../screens/client/EducationScreen';
 import LearnScreen from '../screens/client/learn/LearnScreen';
 import LearnLessonScreen from '../screens/client/learn/LearnLessonScreen';
 import LearnGuidelinesScreen from '../screens/client/learn/LearnGuidelinesScreen';
@@ -623,9 +622,9 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <MoreStackNav.Screen name="AddCoachCode" component={AddCoachCodeScreen} />
       <MoreStackNav.Screen name="Widgets"      component={WidgetsScreen} />
       <MoreStackNav.Screen name="Report"       component={ReportScreen} />
-      <MoreStackNav.Screen name="Learn"        component={featureFlags.learnHub ? LearnScreen : EducationScreen} />
       {featureFlags.learnHub && (
         <>
+          <MoreStackNav.Screen name="Learn" component={LearnScreen} />
           <MoreStackNav.Screen name="LearnLesson" component={LearnLessonScreen} />
           <MoreStackNav.Screen name="CoachGuidelines" component={LearnGuidelinesScreen} />
         </>

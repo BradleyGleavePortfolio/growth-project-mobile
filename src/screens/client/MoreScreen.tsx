@@ -285,6 +285,9 @@ export const WEARABLE_MORE_ITEMS: MoreItem[] = [
   },
 ];
 
+/** LEARN-A: Learn is a row only with learnHub on (More and You); off, the build has no Learn page. */
+export const moreItems = (): MoreItem[] => (featureFlags.learnHub ? MORE_ITEMS : MORE_ITEMS.filter((i) => i.target.screen !== 'Learn'));
+
 export default function MoreScreen() {
   const { semanticColors: colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -296,10 +299,10 @@ export default function MoreScreen() {
       // The client tutorial spotlights the wearables rows, so they stay at the
       // top there (unchanged); elsewhere they follow the plan rows.
       if (featureFlags.clientTutorial) {
-        return [...WEARABLE_MORE_ITEMS, ...roman, ...plan, ...MORE_ITEMS];
+        return [...WEARABLE_MORE_ITEMS, ...roman, ...plan, ...moreItems()];
       }
       const wearables = showsWearableRows() ? WEARABLE_MORE_ITEMS : [];
-      return [...roman, ...plan, ...wearables, ...MORE_ITEMS];
+      return [...roman, ...plan, ...wearables, ...moreItems()];
     },
     [],
   );
