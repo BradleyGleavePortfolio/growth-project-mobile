@@ -12,6 +12,11 @@
  *  t2 Apple, email                                          t6 a finish the server never got (this phone's mark)
  *  t3 Google once the answer has user.profile (b#1323)      t8 one GET /auth/me at sign-in and one at the finish
  *  t4 never finished: the setup questions, every provider
+ *
+ * SIGNIN-MARK-FOLLOWUP-M (owner #ALM-E132; LS-1093 C1 and C2, LO-1093 C2 and F4, LS-1091-MU C1):
+ *  t9  the mark comes only from this account's own evidence   t11 two sign-ins at once
+ *  t10 Create account's Google and Apple, finished elsewhere  t12 a read that never answers is given up
+ *  t13 a finished person is never asked again: every sign-in way, this phone or a new one
  */
 const mockSecure: Record<string, string | null> = {};
 jest.mock('../services/secureStorage', () => ({
@@ -29,12 +34,14 @@ const mockMe = jest.fn();
 const mockLogin = jest.fn();
 const mockGetSignupPolicy = jest.fn();
 const mockProfileUpdate = jest.fn();
+const mockSelectRole = jest.fn();
 jest.mock('../services/api', () => ({
   __esModule: true,
   authApi: {
     me: (...a: unknown[]) => mockMe(...a),
     login: (...a: unknown[]) => mockLogin(...a),
     getSignupPolicy: (...a: unknown[]) => mockGetSignupPolicy(...a),
+    selectRole: (...a: unknown[]) => mockSelectRole(...a),
   },
   usersApi: { updatePushToken: jest.fn(async () => ({ data: {} })) },
   profileApi: {
@@ -64,11 +71,22 @@ jest.mock('../components/AppleSignInButton', () => {
   };
 });
 const mockNav = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), canGoBack: jest.fn(() => false) };
-// The signed-out app shows the real Login screen.
+// The signed-out app shows the real Login screen, and from it the real Create account and role step screens.
 jest.mock('../navigation/AuthNavigator', () => {
   const R = jest.requireActual('react');
-  const Login = jest.requireActual('../screens/auth/LoginScreen').default;
-  return () => R.createElement(Login, { navigation: mockNav, route: { key: 'login', name: 'Login' } });
+  const screens: Record<string, unknown> = {
+    Login: jest.requireActual('../screens/auth/LoginScreen').default,
+    CreateAccount: jest.requireActual('../screens/auth/CreateAccountScreen').default,
+    RoleSelection: jest.requireActual('../screens/auth/RoleSelectionScreen').default,
+  };
+  return () => {
+    const [at, setAt] = R.useState({ key: 'login', name: 'Login' });
+    const navigation = R.useMemo(() => {
+      const go = (name: string, params?: object) => setAt({ key: name, name, params });
+      return { ...mockNav, navigate: go, replace: go };
+    }, []);
+    return R.createElement(screens[at.name], { navigation, route: at });
+  };
 });
 // The client app: what Home's FINISH YOUR PROFILE works from (the cached profile, lib/profileCompletion).
 jest.mock('../navigation/ClientNavigator', () => {
@@ -179,6 +197,7 @@ import { queryClient } from '../services/queryClient';
 import { signOut } from '../services/authActions';
 import { authEvents } from '../utils/authEvents';
 import { clearUserCache, patchUserCache, readUserCache, setUserCache } from '../lib/userCache';
+import { PROFILE_REFRESH_MS } from '../lib/profileOnboarding';
 import { __resetSignupPolicyCacheForTests } from '../lib/signupPolicy';
 import { finalizeLeanOnboarding } from '../lib/finalizeLeanOnboarding';
 import { saveOnboardingData } from '../utils/onboardingStore';
@@ -304,6 +323,24 @@ async function landing(view: Awaited<ReturnType<typeof mount>>): Promise<Landing
   return seen.where as Landing;
 }
 
+/** The sign-in way a table row names. */
+const signInWays = {
+  Google: googleSignIn,
+  Apple: appleSignIn,
+  email: emailSignIn,
+} as const;
+type Way = keyof typeof signInWays;
+const policyFor = (way: Way) => (way === 'Apple' ? POLICY_DIRECT : POLICY_GOOGLE);
+
+/** What the real Google and Apple helpers leave after the server's answer: the token and the cached user. */
+function providerAnswers(user: typeof CLIENT_A & { coach_id?: string }, isNew: boolean) {
+  return async () => {
+    mockSecure['supabase_token'] = user.id === CLIENT_A.id ? 'jwt-A' : 'jwt-B';
+    await AsyncStorage.setItem('user_data', JSON.stringify(user));
+    return { success: true, is_new_user: isNew, server_confirmed: true, user: { ...user } };
+  };
+}
+
 /** The Login screen has its signup policy, so a provider tap signs straight in. */
 async function loginReady(view: Awaited<ReturnType<typeof mount>>) {
   await view.findByLabelText('Password');
@@ -336,6 +373,7 @@ beforeEach(async () => {
   mockSignInWithGoogle.mockReset();
   mockSignInWithApple.mockReset();
   mockProfileUpdate.mockReset().mockResolvedValue({ data: {} });
+  mockSelectRole.mockReset().mockResolvedValue({ data: { role: 'student', coach_id: null } });
   mockGetSignupPolicy.mockReset().mockResolvedValue({ data: POLICY_GOOGLE });
   __resetSignupPolicyCacheForTests();
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -462,7 +500,8 @@ describe('t6: a setup finish saved on this phone that never reached the server',
     serverAnswers[CLIENT_A.id] = SERVER_PROFILE_NEW;
     await saveOnboardingData({ primaryGoal: 'build_muscle', fitnessLevel: 'new', intent: 'explore' });
     await AsyncStorage.setItem('lean_onboarding_done', 'true');
-    await seedSignedIn(CLIENT_A, { date_of_birth: '1990-01-01' }, 'true');
+    // SIGNIN-MARK-FOLLOWUP-M: with the cached profile's flag, as the finish on this phone writes it (see finishedOnThisPhone).
+    await seedSignedIn(CLIENT_A, { onboardingCompleted: true, date_of_birth: '1990-01-01' }, 'true');
     const view = await mount();
     expect(await landing(view)).toBe('app');
     mockProfileUpdate.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { isAxiosError: true }));
@@ -558,5 +597,156 @@ describe('t8: the GET /auth/me read runs once at sign-in and once at the setup f
     expect(await landing(view)).toBe('app');
     await waitFor(async () => expect(await AsyncStorage.getItem(MARK_A)).toBe('true'));
     expect(mockMe).not.toHaveBeenCalled();
+  });
+});
+
+describe('t9: the done mark comes only from this account\'s own evidence, never from a flag another account left', () => {
+  /** A finished here and signed out, but that sign-out's clear of the shared flag failed. */
+  async function flagLeftByA() {
+    serverAnswers[CLIENT_B.id] = SERVER_PROFILE_NEW;
+    const view = await finishedOnThisPhone(CLIENT_A);
+    await signOutHere(view, CLIENT_A.id);
+    await AsyncStorage.setItem('onboarding_complete', 'true');
+    return view;
+  }
+
+  it('a start that has only the flag never writes a mark, so B is asked setup at the next sign-in', async () => {
+    const view = await flagLeftByA();
+    // B is signed in with no restore (the app closed during the sign-in read): token, cached user, auth event.
+    mockSecure['supabase_token'] = 'jwt-B';
+    await setUserCache({ ...CLIENT_B });
+    await act(async () => {
+      authEvents.emit();
+    });
+    expect(await landing(view)).toBe('app');
+    expect(await AsyncStorage.getItem(MARK_B)).toBeNull();
+    await signOutHere(view, CLIENT_B.id);
+    await emailSignIn(view, CLIENT_B, SERVER_PROFILE_NEW);
+    expect(await landing(view)).toBe('setup');
+    expect(await AsyncStorage.getItem(MARK_B)).toBeNull();
+    expect(await AsyncStorage.getItem(MARK_A)).toBe('true');
+  });
+
+  it('a new account that comes in through the role step gets the setup questions, with the flag gone', async () => {
+    const view = await flagLeftByA();
+    mockSignInWithGoogle.mockImplementationOnce(providerAnswers(CLIENT_B, true));
+    await loginReady(view);
+    await fireEvent.press(await view.findByLabelText('Continue with Google'));
+    await fireEvent.press(await view.findByTestId('role-continue'));
+    expect(await landing(view)).toBe('setup');
+    expect(await AsyncStorage.getItem('onboarding_complete')).toBeNull();
+    expect(await AsyncStorage.getItem(MARK_B)).toBeNull();
+    expect((await readUserCache())?.id).toBe(CLIENT_B.id);
+  });
+
+  it('a finished person whose phone has only the flag (an earlier build) keeps a mark from the account\'s own server answer', async () => {
+    serverAnswers[CLIENT_A.id] = SERVER_PROFILE_DONE;
+    await seedSignedIn(CLIENT_A, { date_of_birth: '1990-01-01' }, 'true');
+    const view = await mount();
+    expect(await landing(view)).toBe('app');
+    expect(await AsyncStorage.getItem(MARK_A)).toBe('true');
+    // The mark then holds even when the next sign-in's read fails (no date of birth cached: the age question).
+    await signOutHere(view, CLIENT_A.id);
+    meFails = true;
+    await googleSignIn(view, CLIENT_A);
+    expect(await landing(view)).toBe('age');
+  });
+});
+
+describe('t10: Create account\'s Google and Apple buttons, a client who finished setup on another phone', () => {
+  it.each([
+    ['Google, no coach: Continue on the role step', 'Google', undefined],
+    ['Apple, with a coach: the role step passes on its own', 'Apple', 'coach-1'],
+  ] as const)('%s, then straight into the app', async (_case, way, coachId) => {
+    serverAnswers[CLIENT_A.id] = SERVER_PROFILE_DONE;
+    const view = await mount();
+    await loginReady(view);
+    await fireEvent.press(view.getByLabelText('Sign up'));
+    await fireEvent.press(await view.findByTestId('role-choice-client'));
+    await fireEvent.press(view.getByTestId('role-choice-continue'));
+    const answer = providerAnswers({ ...CLIENT_A, ...(coachId ? { coach_id: coachId } : {}) }, false);
+    if (way === 'Google') mockSignInWithGoogle.mockImplementationOnce(answer);
+    else mockSignInWithApple.mockImplementationOnce(answer);
+    await fireEvent.press(
+      way === 'Google' ? await view.findByLabelText('Continue with Google') : await view.findByTestId('apple-button'),
+    );
+    if (!coachId) await fireEvent.press(await view.findByTestId('role-continue'));
+    expect(await landing(view)).toBe('app');
+    expect(await AsyncStorage.getItem(MARK_A)).toBe('true');
+    expect(mockSecure['supabase_token']).toBe('jwt-A');
+  });
+});
+
+describe('t11: two accounts signing in at once on Login (LS-1091-MU C1)', () => {
+  it('A\'s late account read leaves no done mark or flag for B, now and after B signs out', async () => {
+    serverAnswers[CLIENT_B.id] = SERVER_PROFILE_NEW;
+    const view = await finishedOnThisPhone(CLIENT_A);
+    await signOutHere(view, CLIENT_A.id);
+    let answerA: (() => void) | null = null;
+    mockMe.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerA = () => resolve({ data: { ...CLIENT_A, profile: SERVER_PROFILE_DONE } });
+        }),
+    );
+    // Not awaited: the press settles only when A's sign-in ends, and B signs in while A's read is still out.
+    const signInA = googleSignIn(view, CLIENT_A);
+    await waitFor(() => expect(answerA).not.toBeNull());
+    await emailSignIn(view, CLIENT_B, SERVER_PROFILE_NEW);
+    expect(await landing(view)).toBe('setup');
+    await act(async () => {
+      answerA?.();
+      await signInA;
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    expect(await landing(view)).toBe('setup');
+    expect((await readUserCache())?.id).toBe(CLIENT_B.id);
+    expect(await AsyncStorage.getItem('onboarding_complete')).toBeNull();
+    expect(await AsyncStorage.getItem(MARK_B)).toBeNull();
+    expect(await AsyncStorage.getItem(MARK_A)).toBe('true');
+    await signOutHere(view, CLIENT_B.id);
+    await emailSignIn(view, CLIENT_B, SERVER_PROFILE_NEW);
+    expect(await landing(view)).toBe('setup');
+  });
+});
+
+describe('t12: the account read at sign-in is given up after PROFILE_REFRESH_MS', () => {
+  it('a read that never answers: a client who never finished gets the setup questions, still signed in', async () => {
+    const view = await mount();
+    await view.findByLabelText('Password');
+    mockMe.mockReset().mockImplementation(() => new Promise(() => undefined));
+    await googleSignIn(view, CLIENT_B);
+    await waitFor(() => expect(view.getByTestId('nav-onboarding')).toBeTruthy(), { timeout: PROFILE_REFRESH_MS + 3000 });
+    expect(mockSecure['supabase_token']).toBe('jwt-B');
+    expect(await AsyncStorage.getItem(MARK_B)).toBeNull();
+  }, PROFILE_REFRESH_MS + 8000);
+});
+
+describe('t13: a client who finished setup is never asked again, on any sign-in way', () => {
+  it.each(['Google', 'Apple', 'email'] as const)('%s on a new phone: the app, the mark kept, still signed in', async (way) => {
+    mockGetSignupPolicy.mockResolvedValue({ data: policyFor(way) });
+    serverAnswers[CLIENT_A.id] = SERVER_PROFILE_DONE;
+    const view = await mount();
+    await view.findByLabelText('Password');
+    await signInWays[way](view, CLIENT_A, way === 'email' ? SERVER_PROFILE_DONE : undefined);
+    expect(await landing(view)).toBe('app');
+    expect(await AsyncStorage.getItem(MARK_A)).toBe('true');
+    expect(mockSecure['supabase_token']).toBe('jwt-A');
+  });
+
+  it.each([
+    ['Google', 'age'],
+    ['Apple', 'age'],
+    ['email', 'app'],
+  ] as const)('%s on this phone with the account read failing: never the setup questions', async (way, where) => {
+    mockGetSignupPolicy.mockResolvedValue({ data: policyFor(way) });
+    const view = await finishedOnThisPhone(CLIENT_A);
+    await signOutHere(view, CLIENT_A.id);
+    meFails = true;
+    // Google and Apple answer no profile today, so with no read there is no date of birth: the age question.
+    await signInWays[way](view, CLIENT_A, way === 'email' ? SERVER_PROFILE_DONE : undefined);
+    expect(await landing(view)).toBe(where);
+    expect(await AsyncStorage.getItem(MARK_A)).toBe('true');
+    expect(mockSecure['supabase_token']).toBe('jwt-A');
   });
 });
