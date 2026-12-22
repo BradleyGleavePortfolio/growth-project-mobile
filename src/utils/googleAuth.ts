@@ -20,6 +20,7 @@ import { authApi } from '../services/api';
 import { env } from '../config/env';
 import { errorMessage } from '../types/common';
 import { readInviteAttachOutcome } from '../lib/inviteAttachOutcome';
+import { clearUserCache } from '../lib/userCache';
 import { presentJoinFrom } from '../lib/joinPackage';
 import { toAuthErrorDetail, type AuthErrorDetail } from './authErrorDetail';
 import { decodeBase64Url } from './authProviders';
@@ -366,6 +367,9 @@ async function googleSignIn(
         }
       }
 
+      // SIGNIN-MARK-FOLLOWUP-M: the user cache reads this key only when it holds nobody, so an account that stopped at
+      // the role step is dropped first; else the role step would work on that person's identity.
+      await clearUserCache();
       await AsyncStorage.setItem('user_data', JSON.stringify(user));
 
       return {
