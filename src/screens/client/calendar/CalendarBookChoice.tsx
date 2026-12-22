@@ -33,6 +33,12 @@ export function CalendarBookChoice({ offered, coaches, gone, onPick, onMessage, 
       <View key={g.coach.coach_id}><DayLine label={atStart(coachWords(g.coach.name))} />{g.types.map(card)}</View>
     ))
     : offered.map(card);
+  // Said aloud: this page can take the place of the times the client was on.
+  const goneNote = (
+    <View accessibilityRole="alert" accessibilityLiveRegion="polite" testID="calendar-book-gone">
+      <QuietEmpty icon="calendar-outline" text={TYPE_GONE} />
+    </View>
+  );
   const ways = (
     <>
       <PrimaryButton wrap label="Message your coach" icon="chatbox-outline" onPress={onMessage} testID="calendar-fallback-message" />
@@ -42,14 +48,14 @@ export function CalendarBookChoice({ offered, coaches, gone, onPick, onMessage, 
   if (offered.length === 0) {
     return (
       <CalendarPage testID="calendar-book" title={WEEK_COPY['C4-S-09']}>
-        <QuietEmpty icon="calendar-outline" text={gone ? TYPE_GONE : WEEK_COPY['BOOK-PICK-2']} />
+        {gone ? goneNote : <QuietEmpty icon="calendar-outline" text={WEEK_COPY['BOOK-PICK-2']} />}
         {ways}
       </CalendarPage>
     );
   }
   return (
     <CalendarPage testID="calendar-book" title={WEEK_COPY['C4-S-09']} under={gone ? null : <MastNote text={WEEK_COPY['BOOK-PICK-1']} />}>
-      {gone ? <><QuietEmpty icon="calendar-outline" text={TYPE_GONE} /><View style={styles.ask}><PageText>{WEEK_COPY['BOOK-PICK-1']}</PageText></View></> : null}
+      {gone ? <>{goneNote}<View style={styles.ask}><PageText>{WEEK_COPY['BOOK-PICK-1']}</PageText></View></> : null}
       {choice}
     </CalendarPage>
   );

@@ -302,6 +302,8 @@ describe('a type that is gone', () => {
     await waitFor(() => road.page().getByText(GONE));
     expect(road.page().getByRole('button', { name: 'Check-in call, 30 minutes' })).toBeTruthy();
     expect(road.page().queryByTestId('calendar-submit')).toBeNull();
+    // The page changed under the client: a screen reader is told.
+    expect(road.page().getByTestId('calendar-book-gone').props).toMatchObject({ accessibilityRole: 'alert', accessibilityLiveRegion: 'polite' });
   });
 
   it('"Pick another time" on an old request whose type is gone: the sentence, then the choice, even of one', async () => {
