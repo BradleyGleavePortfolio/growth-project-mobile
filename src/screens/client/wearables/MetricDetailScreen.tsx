@@ -351,7 +351,7 @@ function MetricDetailLegacy() {
               <PeriodTabs variant="dark" periods={['7D', '30D']} value={period} onChange={(p) => { if (p !== '90D') setPeriod(p); }} />
             </View>
           )}
-          <View style={styles.figureBlock} testID="metric-hero">
+          <View style={[styles.figureBlock, hasData && isWeight && styles.overChart]} testID="metric-hero">
             <Text style={mastText.line}>{caption}</Text>
             <Text style={[styles.hero, isWeight && styles.heroWeight, mastText.ink]} maxFontSizeMultiplier={1.4} accessibilityLabel={`${caption}: ${headline}`}>
               <Figure text={headline} />
@@ -463,6 +463,10 @@ function MetricDetailLegacy() {
 const styles = StyleSheet.create({
   figureBlock: {
     marginTop: spacing.lg,
+  },
+  // The weight chart starts at its own top edge: the words keep clear of its first scale line.
+  overChart: {
+    marginBottom: spacing.md,
   },
   hero: {
     ...typography.display,
