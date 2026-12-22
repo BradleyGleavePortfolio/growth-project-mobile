@@ -129,7 +129,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     if (!route.params?.openCoachCode) return;
     setShowCoachCode(true);
     navigation.setParams({ openCoachCode: undefined });
-  }, [route.params?.openCoachCode, navigation]);
+  }, [route.params, navigation]); // the params, not the word in them: each "Join a coach" brings new ones
   const [coachName, setCoachName] = useState('');
   const [coachId, setCoachId] = useState('');
   // BLOCK-ALL-M: a block either way closes the chat; a refused send keeps its text in the draft (or the outbox).
