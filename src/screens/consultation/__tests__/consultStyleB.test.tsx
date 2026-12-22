@@ -11,7 +11,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { featureFlags } from '../../../config/featureFlags';
 import { StatusBarBand, STATUS_BAR_BONE } from '../../../components/StatusBarBand';
-import { colors, lightTokens, radius, typography } from '../../../theme/tokens';
+import { colors, layout, lightTokens, radius, typography } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { RoundBack } from '../../auth/AuthStyleB';
 import QuestionScreen, { TILE_SCREENS } from '../QuestionScreen';
@@ -271,11 +271,18 @@ describe('a small phone and the largest text', () => {
     expect(await size(1.3, 320)).toBeLessThanOrEqual(34);
   });
 
+  it("the plan's two tiles keep the word and the number whole", async () => {
+    mockWindow = { ...mockWindow, width: 320, fontScale: 2 };
+    const r = await render(<PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
+    for (const word of ['Calories', 'Protein']) expect(r.getByText(word).props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.3);
+    expect(r.getByText('1,789').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+  });
+
   it('the step bars take their own line; a long area wraps inside its pill; no button cuts its words', async () => {
     mockWindow = { ...mockWindow, width: 320, fontScale: 2 };
     const { r } = await renderQ('T3', { T3: 'yes' });
-    expect(flat(r.getByTestId('consult-progress').parent).flexDirection).toBe('row');
-    expect(r.getByTestId('consult-progress').parent).not.toBe(r.getByTestId('consult-back').parent);
+    // On their own line the bars start at the page margin; beside Back they do not.
+    expect(flat(r.getByTestId('consult-progress').parent).paddingHorizontal).toBe(layout.gutter);
     expect(within(r.getByTestId('consult')).getByTestId('consult-progress')).toBeTruthy();
     expect(flat(r.getByTestId('consult-detail-chip-upper_back_neck')).maxWidth).toBe('100%');
     expect(flat(r.getByText('Upper back or neck')).flexShrink).toBe(1);

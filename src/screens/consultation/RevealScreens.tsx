@@ -62,8 +62,9 @@ function NumberTile({ label, value, unit, big, testID }: { label: string; value:
     <View accessible accessibilityLabel={`${label} ${value}${unit ? ' grams' : ''}`} style={[s.numberTile, { minWidth }]}>
       {big ? (
         <>
-          <Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>{label}</Text>
-          <Text style={[s.number, s.numberBig]} maxFontSizeMultiplier={1.4}>
+          {/* The caps are the mastheads' own (StyleCMastText): half of a 320 pt page holds the word and the number whole. */}
+          <Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]} maxFontSizeMultiplier={1.3}>{label}</Text>
+          <Text style={[s.number, s.numberBig]} maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit>
             {value}
             {unit ? <Text style={s.numberUnit}>{` ${unit}`}</Text> : null}
           </Text>
