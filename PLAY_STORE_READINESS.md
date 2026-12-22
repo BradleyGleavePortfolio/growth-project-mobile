@@ -54,8 +54,9 @@ The corresponding iOS notes live alongside each item in parentheses where they d
 > - Analytics (PostHog) and diagnostics (Sentry) start automatically when configured, so they are not "optional" unless an
 >   in-app opt-out exists.
 > - Permissions (10-07 build): no `RECORD_AUDIO` (voice notes are off; `recordAudioAndroid: false` and blocked), calendar
->   read/write blocked, notifications asked from Home (not at first launch). iOS camera and photo-library strings exist for the
->   support chat and Save Image only; nothing is collected from the camera.
+>   read/write blocked, notifications asked from Home (not at first launch). The camera opens on iPhone only,
+>   for a photo of a meal (kept with the food log) and for Stripe's card scan when paying; Android does not ask for the camera.
+>   The iOS photo-library strings cover a photo of a meal, a photo in a chat, and Save Image.
 > - Keep "collected" and "shared" separate: sending data to The Growth Project's own backend is collection, not sharing.
 
 The form must be filled in to match what the app actually does. Current behavior:
@@ -81,7 +82,7 @@ Confirm the form with whichever account types are listed in the live privacy pol
 
 `app.json` only declares one runtime permission today:
 
-- iOS: `NSCameraUsageDescription` — barcode scanning. The Android equivalent (`<uses-permission android:name="android.permission.CAMERA"/>`) will be auto-added by Expo when a camera-using plugin is included, or must be added explicitly if barcode scanning lands.
+- iOS: `NSCameraUsageDescription` — for a photo of a meal and for Stripe's card scan when paying. Android does not ask for the camera: `android.permission.CAMERA` is in `blockedPermissions`.
 - Push: `expo-notifications` is in plugins; on Android this generates the `POST_NOTIFICATIONS` permission automatically. Required because the runtime permission prompt is fired in `App.tsx → requestNotificationPermissions()`.
 
 ## 5. Screenshots
