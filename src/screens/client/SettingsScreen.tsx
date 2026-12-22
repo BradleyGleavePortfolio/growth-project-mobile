@@ -39,6 +39,7 @@ import { Headline, Overline, PrimaryButton, QuietRow, Screen, ScreenTopBar, Text
 import SettingsSection from './settings/SettingsSection';
 import { preferenceSaveFailureOf } from '../settings/notificationPreferenceErrors';
 import { clientPrivacyText } from '../../lib/ai/aiCoachless';
+import { nameOrNull } from '../../utils/userName';
 
 // Same rules and wording as ResetPasswordScreen checkPassword and sign-up
 // (backend RegisterDto); first failure only. checkPassword is local to that
@@ -309,7 +310,9 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
     handleProfileSettingUpdate('waterGoalOz', next);
   };
 
-  const initial = currentUser?.name?.trim().charAt(0).toUpperCase() || '';
+  // CLIENT-NAME-M (FIX-1095-1 b): the account's address, or its part before the at sign, is no name (userName.ts).
+  const name = nameOrNull(currentUser?.name, currentUser?.email);
+  const initial = name?.charAt(0).toUpperCase() || '';
 
   return (
     <Screen edges={['top']} testID="settings-screen" header={<ScreenTopBar onBack={() => navigation.goBack()} />}>
@@ -322,7 +325,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
               <Text style={styles.avatarText}>{initial}</Text>
             </View>
           ) : null}
-          <QuietRow label="Name" value={currentUser?.name || 'No name set'} />
+          <QuietRow label="Name" value={name || 'No name set'} />
           <QuietRow label="Email" detail={currentUser?.email} />
           {currentUser && !currentUser.coach_id ? (
             <QuietRow label="Add a coach code" detail="Connect this account to a coach." testID="settings-add-coach-code"

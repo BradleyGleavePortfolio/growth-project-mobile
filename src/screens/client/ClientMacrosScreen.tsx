@@ -72,8 +72,10 @@ export default function ClientMacrosScreen() {
     void daily.refetch();
   }, [refetch, daily.refetch]);
 
-  // CLIENT-NAME-M: a coach saved under an email address has no name (userName.ts): "Your target" and "Target note".
-  const coachName = data && data.coach_id === coach.data?.id ? firstNameOrNull(coach.data?.name) ?? undefined : undefined;
+  // Who set the target: the client's own coach (the note is "Note from your coach"), or someone else ("Target note").
+  const setByCoach = !!data?.coach_id && data.coach_id === coach.data?.id;
+  // CLIENT-NAME-M: a coach saved under an email address has no name to draw (userName.ts): the eyebrow is "Your target".
+  const coachName = setByCoach ? firstNameOrNull(coach.data?.name) ?? undefined : undefined;
   const eaten = { calories: consumed('total_calories'), protein: consumed('total_protein_g'), carbs: consumed('total_carbs_g'), fat: consumed('total_fat_g'), fiber: null };
   const italic = useCoachItalic();
 
@@ -134,7 +136,7 @@ export default function ClientMacrosScreen() {
           </View>
         ) : data ? (
           <>
-            <TargetCard target={data} mode={mode} styles={styles} sc={sc} coachName={coachName} eaten={eaten} italic={italic} />
+            <TargetCard target={data} mode={mode} styles={styles} sc={sc} setByCoach={setByCoach} eaten={eaten} italic={italic} />
             {daily.isError && !totals ? <Text style={[typography.bodySmall, styles.after, { color: sc.textMuted }]} accessibilityLiveRegion="polite">Today's food totals did not load. Pull to retry.</Text>
               : daily.isLoading ? <Text style={[typography.bodySmall, styles.after, { color: sc.textMuted }]}>Loading today's food totals...</Text> : null}
           </>
@@ -163,7 +165,7 @@ function TargetCard({
   mode = 'full',
   styles,
   sc,
-  coachName,
+  setByCoach,
   eaten,
   italic,
 }: {
@@ -171,7 +173,7 @@ function TargetCard({
   mode?: MacroDisplayMode;
   styles: Styles;
   sc: SemanticTokens;
-  coachName?: string;
+  setByCoach: boolean;
   eaten: Record<'calories' | 'protein' | 'carbs' | 'fat' | 'fiber', number | null>;
   italic: StyleProp<TextStyle>;
 }) {
@@ -201,7 +203,7 @@ function TargetCard({
       {target.notes ? (
         <View style={[styles.note, schemeCard]} testID="macros-note">
           <Text style={[planStyleC.eyebrow, { color: sc.accentText, marginBottom: spacing.sm }]}>
-            {coachName ? 'Note from your coach' : 'Target note'}
+            {setByCoach ? 'Note from your coach' : 'Target note'}
           </Text>
           <Text style={[planStyleC.name, italic, { color: sc.textPrimary }]}>
             {target.notes}
