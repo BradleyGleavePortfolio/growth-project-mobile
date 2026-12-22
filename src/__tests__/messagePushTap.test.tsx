@@ -86,7 +86,7 @@ const start = async (signedIn = true) => {
   };
   const ids = async () => ((await lists()).slice(-1)[0].props.data as { id: string }[]).map((m) => m.id);
   const at = async (y: number) => fireEvent.scroll((await lists())[0], { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: 2800 }, layoutMeasurement: { width: 360, height: 560 } } });
-  const front = () => (nav.getCurrentRoute() as { name: string }).name;
+  const front = () => (nav.getCurrentRoute() as unknown as { name: string }).name;
   /** The chat is open and the client reads further up. */
   const furtherUp = async () => {
     await go('Home', { screen: 'Messages' });

@@ -15,7 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { coachApi } from '../../services/api';
-import { useCurrentUser } from '../../hooks/useCurrentUser';
+import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { usePersonOnPage } from '../../hooks/usePersonOnPage';
 import { subscribeToMessages } from '../../services/realtime';
 
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
@@ -44,12 +45,12 @@ import {
   type ThreadV2Fields,
 } from '../../components/messaging/threadV2';
 import { useThreadV2 } from '../../hooks/useThreadV2';
-import { messagingV2Api, toMessagingError, type ThreadScope } from '../../api/messagingV2Api';
+import { messagingV2Api, toMessagingError, type ThreadMessage, type ThreadScope } from '../../api/messagingV2Api';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
-import { THREAD_PAGE, mergeById, newestFrom, olderAfter, withNewestPage } from '../../components/messaging/threadPage';
+import { THREAD_PAGE, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
 
 interface Message {
   id: string;
@@ -69,10 +70,11 @@ const FALLBACK_POLL_MS = 60000;
 /** One page per client: another client starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function ClientMessagesScreen() {
   const { clientId } = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>().params;
-  return <CoachThread key={`${useCurrentUser()?.id}/${clientId}`} />;
+  const { person, start } = usePersonOnPage();
+  return <CoachThread key={`${start}/${clientId}`} currentUser={person} />;
 }
 
-function CoachThread() {
+function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -83,7 +85,6 @@ function CoachThread() {
   const route = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>();
   const navigation = useNavigation<NativeStackNavigationProp<ClientsStackParamList>>();
   const { clientId, clientName, initialDraft } = route.params;
-  const currentUser = useCurrentUser();
 
   const [messages, setMessages] = useState<Message[]>([]);
   const onPage = useRef(messages);
@@ -135,8 +136,19 @@ function CoachThread() {
   // otherwise flash through. Fails open on API failure.
   const { serverHydrationComplete } = useBlockedUsersHydration(currentUser?.id);
 
-  /** Reads the newest page into the chat (threadPage: what was there and joins it stays). */
-  const readNewest = useCallback(async (): Promise<Message[]> => {
+  const scope: ThreadScope = useMemo(() => ({ role: 'coach', clientId }), [clientId]);
+
+  // v2: read up to the newest client message in the page just fetched, so a
+  // message that lands after the fetch is never marked read unseen.
+  const { onNewest, arrived, inFront } = useReadOnScreen(async (upTo) => {
+    if (!thread.enabled) await coachApi.markClientThreadRead(clientId);
+    else if (upTo) await messagingV2Api.markReadUpTo(scope, upTo);
+  });
+  /**
+   * Reads the newest page into the chat (threadPage: what was there and joins it stays). The one way in for every read of
+   * it, so what it brings is marked by the one rule.
+   */
+  const readNewest = useCallback(async (): Promise<void> => {
     const asked = onPage.current;
     const res = await coachApi.getClientMessages(clientId, { limit: THREAD_PAGE });
     setThreadClosed(closedByHeader(res)); // same batch as `answered`: never a render with a box first; closed until a read answers without the header
@@ -146,24 +158,20 @@ function CoachThread() {
     const there = onPage.current;
     setMessages((prev) => withNewestPage(prev, list, asked));
     setHasMoreOlder((before) => olderAfter(before, there, list));
-    return list;
-  }, [clientId]);
+    arrived(newestFrom(list, 'client'));
+  }, [clientId, arrived]);
 
-  const loadInitial = useCallback(async (): Promise<Message[] | null> => {
+  const loadInitial = useCallback(async (): Promise<void> => {
     try {
-      const list = await readNewest();
+      await readNewest();
       setError('');
-      return list;
     } catch (err) {
       console.error('ClientMessagesScreen: load failed', err);
       setError('Could not load messages. Pull to retry.');
-      return null;
     } finally {
       setLoading(false);
     }
   }, [readNewest]);
-
-  const scope: ThreadScope = useMemo(() => ({ role: 'coach', clientId }), [clientId]);
 
   const loadOlder = useCallback(async () => {
     if (loadingOlder || !hasMoreOlder || messages.length === 0) return;
@@ -189,39 +197,32 @@ function CoachThread() {
     }
   }, [clientId, loadingOlder, hasMoreOlder, messages]);
 
-  const loadSinceNewest = useCallback(async (): Promise<Message[] | null> => {
+  const loadSinceNewest = useCallback(async (): Promise<void> => {
     try {
-      return await readNewest();
+      await readNewest();
     } catch {
       /* silent — poll retries next tick */
-      return null;
     }
   }, [readNewest]);
 
-  const onThreadChanged = useCallback(() => {
+  const onThreadChanged = useCallback((answer: ThreadMessage) => {
+    setMessages((prev) => withAnswer(prev, normalizeMessage(answer, clientId)));
     void loadSinceNewest();
-  }, [loadSinceNewest]);
+  }, [loadSinceNewest, clientId]);
   const thread = useThreadV2(scope, onThreadChanged);
 
-  // v2: read up to the newest client message in the page just fetched, so a
-  // message that lands after the fetch is never marked read unseen.
-  const { onNewest, arrived, inFront } = useReadOnScreen(async (upTo) => {
-    if (!thread.enabled) await coachApi.markClientThreadRead(clientId);
-    else if (upTo) await messagingV2Api.markReadUpTo(scope, upTo);
-  });
   const { toNewest, keepPlace } = useNewestInView(flatListRef, messages.length >= THREAD_PAGE, onNewest);
 
   useFocusEffect(
     useCallback(() => {
       const away = inFront();
-      const took = (list: Message[] | null) => { if (list) arrived(newestFrom(list, 'client')); };
-      void loadInitial().then(took);
+      void loadInitial();
 
       // Every ping for this chat reaches the coach's own topic, the coach's
       // own server-side sends included (MSGRT). A client message that is on
       // screen is read (AUDIT-03-125 U1).
       const refetchAndRead = () => {
-        void loadSinceNewest().then(took);
+        void loadSinceNewest();
       };
       const unsubSelf = currentUser?.id
         ? subscribeToMessages(
@@ -244,7 +245,7 @@ function CoachThread() {
         pollRef.current = null;
       };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loadInitial, loadSinceNewest, arrived, inFront, clientId, currentUser?.id, thread.enabled]),
+    }, [loadInitial, loadSinceNewest, inFront, clientId, currentUser?.id, thread.enabled]),
   );
 
   const handleSend = async () => {

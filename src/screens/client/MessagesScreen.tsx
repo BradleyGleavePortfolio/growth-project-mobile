@@ -15,7 +15,8 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/ClientNavigator';
 import { messagesApi, profileApi } from '../../services/api';
-import { useCurrentUser } from '../../hooks/useCurrentUser';
+import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { usePersonOnPage } from '../../hooks/usePersonOnPage';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
 import { subscribeToMessages } from '../../services/realtime';
@@ -45,8 +46,9 @@ import {
   resolveSenderRole,
   type ThreadV2Fields,
 } from '../../components/messaging/threadV2';
+import { onMessageTap } from '../../services/pushTapRouter';
 import { useThreadV2 } from '../../hooks/useThreadV2';
-import { messagingV2Api, toMessagingError, type ThreadScope } from '../../api/messagingV2Api';
+import { messagingV2Api, toMessagingError, type ThreadMessage, type ThreadScope } from '../../api/messagingV2Api';
 import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -54,7 +56,7 @@ import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoadi
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
-import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withNewestPage } from '../../components/messaging/threadPage';
+import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
 import { useMessageOutbox } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
@@ -90,10 +92,11 @@ const keepForNextStart = (uid: string, rows: Message[]) => void cacheStorage.set
 
 /** One page per person: another account starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function MessagesScreen() {
-  return <ClientThread key={useCurrentUser()?.id} />;
+  const { person, start } = usePersonOnPage();
+  return <ClientThread key={start} currentUser={person} />;
 }
 
-function ClientThread() {
+function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
   const colors = useThreadColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -105,7 +108,6 @@ function ClientThread() {
   const textOnPrimaryFaint = colors.textMuted;
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const route = useRoute<RouteProp<HomeStackParamList, 'Messages'>>();
-  const currentUser = useCurrentUser();
   const { flags } = useFeatureFlags();
   // C3B-THREAD: Style B thread (MOCK-C3 slice 1). Off: main's thread, unchanged.
   const styleB = featureFlags.c3StyleB;
@@ -177,6 +179,7 @@ function ClientThread() {
       try {
         const parsed = JSON.parse(cached) as Message[];
         if (Array.isArray(parsed) && parsed.length > 0) {
+          onPage.current = parsed; // on the page before the next read asks: a row the server no longer has goes
           setMessages(parsed);
           setLoading(false);
         }
@@ -211,8 +214,14 @@ function ClientThread() {
     }
   }, []);
 
-  /** Reads the newest page; null when the read failed. */
-  const load = useCallback(async (): Promise<Message[] | null> => {
+  // v2: read up to the newest coach message actually loaded, so a message
+  // that lands after this fetch is never marked read unseen.
+  const { onNewest, arrived, inFront } = useReadOnScreen(async (upTo) => {
+    if (!thread.enabled) await messagesApi.markRead();
+    else if (upTo) await messagingV2Api.markReadUpTo(CLIENT_SCOPE, upTo);
+  });
+  /** Reads the newest page. The one way in for every read of it, so what it brings is marked by the one rule. */
+  const load = useCallback(async (): Promise<void> => {
     const asked = onPage.current;
     try {
       const res = await messagesApi.list({ limit: THREAD_PAGE });
@@ -234,7 +243,7 @@ function ClientThread() {
           return current;
         });
       }
-      return list;
+      arrived(newestFrom(list, 'coach'));
     } catch (err) {
       const code = errorCode(err);
       if (errorStatus(err) === 409 || code === 'NO_COACH_ASSIGNED') {
@@ -244,15 +253,15 @@ function ClientThread() {
         console.error('client MessagesScreen: load failed', err);
         setError('Messages could not be loaded. Tap to try again.');
       }
-      return null;
     } finally {
       setLoading(false);
     }
-  }, [currentUser?.id, loadCoachReview]);
+  }, [currentUser?.id, loadCoachReview, arrived]);
 
-  const onThreadChanged = useCallback(() => {
+  const onThreadChanged = useCallback((answer: ThreadMessage) => {
+    setMessages((prev) => withAnswer(prev, normalizeMessage(answer, currentUser?.id)));
     void load();
-  }, [load]);
+  }, [load, currentUser?.id]);
   const thread = useThreadV2(noCoach ? null : CLIENT_SCOPE, onThreadChanged);
 
   const loadOlder = useCallback(async () => {
@@ -276,33 +285,30 @@ function ClientThread() {
     }
   }, [loadingOlder, hasMoreOlder, messages, currentUser?.id]);
 
-  // v2: read up to the newest coach message actually loaded, so a message
-  // that lands after this fetch is never marked read unseen.
-  const { onNewest, arrived, inFront } = useReadOnScreen(async (upTo) => {
-    if (!thread.enabled) await messagesApi.markRead();
-    else if (upTo) await messagingV2Api.markReadUpTo(CLIENT_SCOPE, upTo);
-  });
-  const { toNewest, keepPlace } = useNewestInView(flatListRef, messages.length >= THREAD_PAGE, onNewest);
-  const readAgain = useCallback(async () => {
-    const list = await load();
-    if (list) arrived(newestFrom(list, 'coach'));
-  }, [load, arrived]);
+  const { toNewest, showNewest, keepPlace } = useNewestInView(flatListRef, messages.length >= THREAD_PAGE, onNewest);
 
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
       const away = inFront();
-      void readAgain();
+      // A tap heard while the chat is in front reads it again; one that brought it here is read by the opening below.
+      let opened = false;
+      const untapped = onMessageTap(() => {
+        showNewest();
+        if (opened) void load();
+      });
+      opened = true;
+      void load();
 
       const unsubscribe = currentUser?.id
         ? subscribeToMessages(
             currentUser.id,
             () => {
-              void readAgain();
+              void load();
             },
             thread.enabled
               ? () => {
-                  void readAgain();
+                  void load();
                   void thread.refresh();
                 }
               : undefined,
@@ -310,17 +316,18 @@ function ClientThread() {
         : () => {};
 
       pollRef.current = setInterval(() => {
-        void readAgain();
+        void load();
       }, FALLBACK_POLL_MS);
 
       return () => {
         away();
+        untapped();
         unsubscribe();
         if (pollRef.current) clearInterval(pollRef.current);
         pollRef.current = null;
       };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [readAgain, inFront, currentUser?.id, thread.enabled]),
+    }, [load, inFront, showNewest, currentUser?.id, thread.enabled]),
   );
 
   const handleSend = async () => {

@@ -39,6 +39,18 @@ export function withNewestPage<M extends Row>(there: M[], page: M[], asked: M[])
   return mergeById(stay, page);
 }
 
+/**
+ * The server's answer to a pin, an unpin, an edit or a delete goes into its row, also one the newest page no longer
+ * covers. Only what these change: that answer comes without the words of the quote and without the card.
+ */
+export function withAnswer<M extends Row & { body: string; v2?: { deleted: boolean; edited_at: string | null; pinned_at: string | null } }>(there: M[], answer: M): M[] {
+  const now = answer.v2;
+  if (!now) return there;
+  return there.map((m) => (m.id === answer.id && m.v2
+    ? { ...m, body: answer.body, v2: { ...m.v2, deleted: now.deleted, edited_at: now.edited_at, pinned_at: now.pinned_at } }
+    : m));
+}
+
 /** Whether Load older has something to bring after that read; `before` is the answer until then. */
 export const olderAfter = (before: boolean, there: Row[], page: Row[]) => page.length >= THREAD_PAGE && (before || !joins(there, page));
 

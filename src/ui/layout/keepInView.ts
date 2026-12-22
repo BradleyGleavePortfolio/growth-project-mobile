@@ -61,9 +61,14 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, ho
     isAtNewest(true);
     setTimeout(() => toEnd(!reduced), 50);
   }, [isAtNewest, toEnd, reduced]);
+  /** A message whose notification was tapped: the same, at once and without a slide (the page may just be coming back). */
+  const showNewest = useCallback(() => {
+    toEnd(false);
+    isAtNewest(true);
+  }, [isAtNewest, toEnd]);
   const onLayout = useCallback((e: LayoutChangeEvent) => { size.current.height = e.nativeEvent.layout.height; follow(); }, [follow]);
   const onContentSizeChange = useCallback((_width: number, content: number) => { size.current.content = content; follow(); }, [follow]);
-  return { toNewest, keepPlace: { onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 16, maintainVisibleContentPosition: holds ? KEEP_FIRST : undefined } };
+  return { toNewest, showNewest, keepPlace: { onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 16, maintainVisibleContentPosition: holds ? KEEP_FIRST : undefined } };
 }
 const KEEP_FIRST = { minIndexForVisible: 0 }; // the first message in view stays where it is when rows are added over it
 
