@@ -153,7 +153,7 @@ export default function ProfileScreen() {
     return (
       <>
         <View style={below ? styles.labelOver : styles.labelBeside}><Text style={styles.rowLabel}>{label}</Text></View>
-        <Text style={[styles.rowValue, missing ? styles.rowValueMissing : null, below ? styles.valueUnder : styles.valueBeside]}>{value}</Text>
+        <Text style={[styles.rowValue, missing ? styles.rowValueMissing : null, below ? styles.valueUnder : styles.valueBeside]}>{room.address(value, 8.5)}</Text>
       </>
     );
   };
@@ -174,7 +174,9 @@ export default function ProfileScreen() {
           </View>
         ) : null}
       >
-        {currentUser?.email ? <StyleCMastText kind="muted">{currentUser.email}</StyleCMastText> : null}
+        {currentUser?.email ? (
+          <View accessible accessibilityLabel={currentUser.email}><StyleCMastText kind="muted">{room.address(currentUser.email, 7.5)}</StyleCMastText></View>
+        ) : null}
         {/* Current client-coach sharing state */}
         {privacyCopy ? <StyleCMastText style={styles.privacyLine}>{privacyCopy}</StyleCMastText> : null}
       </StyleCYouMasthead>
