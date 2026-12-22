@@ -70,7 +70,6 @@ import CourseBanner from './learn/CourseBanner';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_WIDTH = SCREEN_WIDTH - 48;
-const CHART_AXIS_WIDTH = 44;
 
 interface WeeklyVolume {
   week: string;
@@ -91,28 +90,22 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
   if (!data.length) return null;
   const maxVol = Math.max(...data.map((d) => d.volume), 1);
   const BAR_HEIGHT = 160;
-  const BAR_WIDTH = Math.min(28, (CHART_WIDTH - 32) / data.length - 6);
-  // FIX-1096-1: as many whole weeks as fit at 44 pt or more. 44 pt keeps five digits at 11 pt and six above 9 pt; whole
-  // weeks, because the scroller's left edge would cut a week's number ("25,350" read "5,350").
-  const barsWidth = CHART_WIDTH - CHART_AXIS_WIDTH;
-  const columnWidth = barsWidth / Math.min(data.length, Math.floor(barsWidth / 44));
+  const BAR_WIDTH = Math.min(28, CHART_WIDTH / data.length - 10);
+  // VOLUME-8-WEEKS-M (owner #ALM-E167): all eight weeks are in view wherever they fit. A week needs 6 pt for each character
+  // of the longest number ("27,000" 36 pt, "126,415" 42 pt) to draw it at 9 pt or more, 3 pt clear of the next. Where eight
+  // do not fit: whole weeks, because the scroller's left edge would cut a week's number ("25,350" read "5,350").
+  const columnWidth = CHART_WIDTH / Math.min(data.length, Math.floor(CHART_WIDTH / (6 * formatVolume(maxVol).length)));
 
   return (
     <View style={chart.container}>
-      {/* Y-axis labels. VOLUME-EXACT-M (owner #ALM-E132 item 11): every chart number is the exact whole lb with
-          commas (12,345), never "k"; a label wider than its column stays on one line and shrinks to fit. */}
-      <View style={chart.yAxis}>
-        {[1, 0.5, 0].map((f, i) => (
-          <Text key={i} style={chart.yLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
-            {formatVolume(Math.round(maxVol * f))}
-          </Text>
-        ))}
-      </View>
-      {/* Bars: opens at its right end, so this week shows, and rests on whole weeks. */}
+      {/* VOLUME-EXACT-M (owner #ALM-E132 item 11): each week's number is the exact whole lb with commas (12,345), never
+          "k"; one wider than its column stays on one line and shrinks to fit. With all eight weeks in view nothing slides,
+          and alwaysBounceHorizontal keeps an iPhone from springing; with fewer, it opens on this week and rests on whole weeks. */}
       <ScrollView
         ref={scroller}
         horizontal
         showsHorizontalScrollIndicator={false}
+        alwaysBounceHorizontal={false}
         style={{ flex: 1 }}
         snapToInterval={columnWidth}
         onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}
@@ -1025,18 +1018,6 @@ const makeChart = (sc: SemanticTokens) =>
     alignItems: 'flex-end',
     marginTop: 12,
     height: 180,
-  },
-  yAxis: {
-    width: CHART_AXIS_WIDTH,
-    height: 160,
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    paddingBottom: 20,
-    paddingRight: 2,
-  },
-  yLabel: {
-    ...chartLabel,
-    color: sc.textMuted,
   },
   barsContainer: {
     flexDirection: 'row',
