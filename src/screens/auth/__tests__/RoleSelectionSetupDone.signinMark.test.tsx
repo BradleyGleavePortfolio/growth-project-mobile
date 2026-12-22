@@ -49,8 +49,10 @@ const EXITS = [
 ] as const;
 
 describe.each(EXITS)('role step, %s', (_exit, params, extra, leave) => {
-  async function leaveStep(done: boolean) {
-    mockMe.mockReset().mockResolvedValue({ data: { ...B, profile: { onboardingCompleted: done } } });
+  async function leaveStep(done: boolean | 'no answer') {
+    mockMe.mockReset();
+    if (done === 'no answer') mockMe.mockRejectedValue(new Error('Network Error'));
+    else mockMe.mockResolvedValue({ data: { ...B, profile: { onboardingCompleted: done } } });
     // What another account left on this phone, and B held at the role step.
     await AsyncStorage.setItem('onboarding_complete', 'true');
     await AsyncStorage.setItem('needs_role_selection', 'true');
@@ -70,5 +72,10 @@ describe.each(EXITS)('role step, %s', (_exit, params, extra, leave) => {
 
   it('an account that finished setup elsewhere leaves with its flag and its mark', async () => {
     expect(await leaveStep(true)).toEqual(['true', 'true']);
+  });
+
+  it('an account that finished setup on this phone keeps both when its account read fails', async () => {
+    await AsyncStorage.setItem('onboarding_done:client-B', 'true');
+    expect(await leaveStep('no answer')).toEqual(['true', 'true']);
   });
 });
