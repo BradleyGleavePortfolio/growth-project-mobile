@@ -351,6 +351,14 @@ describe('old names', () => {
     expect(drawn([lift('Tricep Pushdown', 40, 60), lift('Rope Pushdown', 40)], two)).toEqual({ stars: [null, 40], moved: [['best', 'Rope Pushdown', 40]] });
   });
 
+  it('the reps beside a best are of the name that lifted it, not of a warm up at that weight under the row\'s other old name', () => {
+    const before = [saved('Tricep Pushdown', 60), saved('Rope Pushdown', 35)];
+    const five = { ...lift('Rope Pushdown', 40), sets: [{ weight: 40, reps: 5, completed: true }] };
+    const today = [lift('Tricep Pushdown', 40, 60), five];
+    expect(whatMoved(today, before, workoutSummary(today, before).records, {}).map((l) => l.text))
+      .toEqual(['Rope Pushdown: 40 \u00d7 5, heaviest in your last 50 saved workouts']);
+  });
+
   it.each([
     ['seed:push-001', 'Barbell Bench Press'], ['seed:mob-002', "World's Greatest Stretch"], ['seed:push-999', 'Exercise'],
     ['0025', 'Exercise'], ['9090', 'Exercise'], ['barbell-back-squat', 'Back Squat'], ['push-up', 'Push Up'], ['no-such-lift', 'No Such Lift'],
