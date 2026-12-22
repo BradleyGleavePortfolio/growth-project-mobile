@@ -154,6 +154,8 @@ describe('M4a: iOS privacy manifest', () => {
   });
 
   // Collected type -> purposes, and the code that collects it (file must contain the anchor).
+  // The types, links and purposes are the approved App Privacy form's (owner #ALM-E168, choice 3 for the marketing
+  // purpose; planning/store/APP_PRIVACY_ANSWERS_V1.md section 2 in the records repo).
   // `also`: more [file, anchor] pairs that must exist, one for each further collector or purpose.
   // ProductPersonalization: Roman's answers are built from the client's saved data (backend
   // roman-client-context.service.ts: first name, age, sex, goals, injuries, diet, weight, logs,
@@ -169,8 +171,9 @@ describe('M4a: iOS privacy manifest', () => {
     ['UserID', ['AppFunctionality', 'Analytics'], 'src/services/sentry.ts', 'Sentry.setUser({ id: user.id })'],
     // The Expo push token (APNs device token + Expo install ID) is kept on the account until sign-out
     // (PATCH /users/me/push-token). PostHog also keeps a device_id that survives sign-out and sends it
-    // with the account ID to its flags API, hence Analytics too.
-    ['DeviceID', ['AppFunctionality', 'Analytics'], 'src/services/pushNotifications.ts', 'Notifications.getExpoPushTokenAsync()'],
+    // with the account ID to its flags API, hence Analytics too. A plan renewal offer is sent to that
+    // push address, hence DeveloperAdvertising (Apple's "Developer's Advertising or Marketing").
+    ['DeviceID', ['AppFunctionality', 'Analytics', 'DeveloperAdvertising'], 'src/services/pushNotifications.ts', 'Notifications.getExpoPushTokenAsync()', { also: [['src/analytics/events.ts', "'plan_renewal'"]] }],
     ['EmailsOrTextMessages', ['AppFunctionality', 'ProductPersonalization'], 'src/api/messagesApi.ts', "api.post('/messages', {", { also: [ROMAN_TURN] }],
     ['PhotosorVideos', ['AppFunctionality'], 'src/api/coachMediaApi.ts', 'uploadAsync(url, file.uri', { also: [['src/api/mealPhotoApi.ts', 'uploadAsync(data.upload_url, uri']] }],
     ['OtherUserContent', ['AppFunctionality', 'ProductPersonalization'], 'src/api/communityWinsApi.ts', "api.post<unknown>('/community/wins'", { also: [ROMAN_TURN] }],
@@ -192,7 +195,8 @@ describe('M4a: iOS privacy manifest', () => {
     ['CoarseLocation', ['Analytics'], 'src/lib/analytics.ts', '_client = new PostHog(key, {'],
     // Pregnancy or childbirth answer in the consultation (on in production, eas.json).
     ['SensitiveInfo', ['AppFunctionality', 'ProductPersonalization'], 'src/lib/consultation/definitions.ts', 'Are you currently pregnant, or have you given birth in the last 6 months?', { also: [ROMAN_TURN] }],
-    ['PurchaseHistory', ['AppFunctionality'], 'src/lib/packagePayment.ts', 'export const PAYMENT_INTENT_PATH = "/v1/checkout/payment-intent"'],
+    // Purchase events also go to PostHog (Analytics), and an ended plan starts the renewal offers.
+    ['PurchaseHistory', ['AppFunctionality', 'Analytics', 'DeveloperAdvertising'], 'src/lib/packagePayment.ts', 'export const PAYMENT_INTENT_PATH = "/v1/checkout/payment-intent"', { also: [['src/screens/client/PackageCheckoutScreen.tsx', "track('package_checkout_opened'"], ['src/components/renewal/RenewalHome.tsx', 'plan_renewal']] }],
     // The card is typed into the in-app Stripe sheet and TGP keeps its brand, last four and expiry
     // (coach payout accounts: bank name and last four), so the payment-service exemption does not apply.
     ['PaymentInfo', ['AppFunctionality'], 'src/entitlements/dunning/updateCard.ts', 'setupIntentClientSecret: setup.setup_intent_client_secret'],
