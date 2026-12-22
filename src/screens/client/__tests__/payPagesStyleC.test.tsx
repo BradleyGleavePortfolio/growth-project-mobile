@@ -38,6 +38,8 @@ jest.mock('../../../theme/ThemeProvider', () => {
 });
 let mockDunning: unknown = null;
 jest.mock('../../../entitlements/dunning/DunningLockoutProvider', () => ({ useDunning: () => mockDunning }));
+const mockRun = jest.fn();
+jest.mock('../../../entitlements/dunning/updateCard', () => ({ runNativeCardUpdate: (...a: unknown[]) => mockRun(...a), confirmWithBank: jest.fn(), handleStripeReturnUrl: jest.fn() }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, refreshEntitlement: jest.fn() }) }));
 const mockEmail = 'maximiliana.featherstonehaugh.worthington@example.test';
 jest.mock('../../../hooks/useCurrentUser', () => ({
@@ -57,7 +59,7 @@ jest.mock('../../../api/clientPaymentsApi', () => ({
 
 import { UpdateCardScreen } from '../../../entitlements/dunning/UpdateCardScreen';
 import { DunningLockoutScreen } from '../../../entitlements/dunning/DunningLockoutScreen';
-import type { ClientDunningStatus } from '../../../entitlements/dunning/dunningApi';
+import { dunningApi, type ClientDunningStatus } from '../../../entitlements/dunning/dunningApi';
 import CheckoutReturnScreen from '../CheckoutReturnScreen';
 import MembershipScreen from '../MembershipScreen';
 import { colors, lightTokens, typography } from '../../../theme/tokens';
@@ -159,7 +161,9 @@ describe('the green masthead of every pay page', () => {
     await waitFor(() => expect(s.getByText(title)).toBeTruthy());
     expectMasthead(s.getByText(title));
     expect(mockBand).toHaveBeenLastCalledWith(GREEN);
-    expect(goldTop(s.root)).toHaveLength(1);
+    // Checking: the words stand free over a still card (PATHS-BUY-START a05); every answer is a card with the gold rule.
+    expect(goldTop(s.root)).toHaveLength(name === 'checking' ? 0 : 1);
+    expect(s.queryAllByTestId('checkout-return-loading')).toHaveLength(name === 'checking' ? 1 : 0);
   });
 
   it('takes its green from one place', () => {
@@ -184,6 +188,22 @@ describe('the paper page', () => {
     expect(inside(add, 'update-card-screen-scroll')).toBe(false);
     expect(css(s.getByTestId('update-card-end-plan')).borderWidth).toBeUndefined();
     expect(css(s.getByTestId('update-card-intro')).color).toBe(colors.graphite);
+  });
+
+  it.each([
+    ['paid', true],
+    ['declined', false],
+  ])('the answer %s: the filled green seal is for good news only (a12)', async (outcome, sealed) => {
+    jest.spyOn(dunningApi, 'getPaymentQuote').mockResolvedValue({ quote_id: 'q1', lines: [], totals: [], disputes: [] } as never);
+    const response = { outcome, card: { brand: 'visa', last4: '4444', exp_month: 12, exp_year: 2030 }, amount_paid_cents: sealed ? 14900 : 0, amount_due_cents: 0,
+      currency: 'usd', access_restored: sealed, payment_intent_client_secret: null, decline_code: null, message: null };
+    mockRun.mockResolvedValue({ kind: 'done', response, setupIntentId: 's1' });
+    const s = await update();
+    await fireEvent.press(s.getByTestId('update-card-add'));
+    const answer = await s.findByTestId(`update-card-result-${outcome}`);
+    expect(answer.props.accessibilityRole).toBe('alert');
+    expect(goldTop(answer)).toHaveLength(sealed ? 1 : 0);
+    expect(all(answer).filter((n) => css(n).width === 76 && css(n).backgroundColor === lightTokens.accent)).toHaveLength(sealed ? 1 : 0);
   });
 
   it('with large text on a short phone the actions follow the page, so nothing is out of reach', async () => {
