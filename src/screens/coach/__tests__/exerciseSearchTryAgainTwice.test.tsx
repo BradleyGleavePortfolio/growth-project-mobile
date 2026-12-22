@@ -185,9 +185,8 @@ async function openWithFailedSearch(plan: 'a new plan' | 'a saved plan' = 'a new
   const button = (id: string) => view.queryByTestId(id, { includeHiddenElements: true });
   const band = (id: string) => bandBelowBox(button(id) as unknown as Node, box as unknown as Node);
   const saveTop = () => band('builder-save')[0];
-  /** A tap at this height below the search box: the screen feels a touch, then whatever button is there now is pressed. */
+  /** A tap at this height below the search box presses whatever button is there now. */
   const tapAt = async (y: number) => {
-    await fireEvent(view.getByText('Add exercise (search)'), 'touchStart');
     const hit = [RETRY, 'builder-save'].map((id) => ({ node: button(id), id })).find(({ node, id }) => node && band(id)[0] <= y && y <= band(id)[1]);
     if (hit?.node) await fireEvent.press(hit.node);
   };

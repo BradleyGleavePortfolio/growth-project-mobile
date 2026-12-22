@@ -396,11 +396,11 @@ export default function CoachWorkoutBuilderScreen() {
   const [retrying, setRetrying] = useState(false);
   const holdNotice = retrying && searchFetching && !searchResult;
   // Quick taps that follow Try again are that one tap: its answer may move the save button to where they land.
-  const lastRetryTouch = useRef(0);
+  const lastRetryTap = useRef(0);
   const inRetryTaps = () => {
     const now = Date.now();
-    if (now - lastRetryTouch.current >= RETRY_TAPS_MS) return false;
-    lastRetryTouch.current = now;
+    if (now - lastRetryTap.current >= RETRY_TAPS_MS) return false;
+    lastRetryTap.current = now;
     return true;
   };
   const searchNotice = (
@@ -409,7 +409,7 @@ export default function CoachWorkoutBuilderScreen() {
       testID="exercise-search-error"
       onRetry={() => {
         if (inRetryTaps()) return;
-        lastRetryTouch.current = Date.now();
+        lastRetryTap.current = Date.now();
         setRetrying(true);
         void searchAgain();
       }}
@@ -1660,7 +1660,7 @@ export default function CoachWorkoutBuilderScreen() {
       {/* REDO-COACH-133: a deep flow with no stack header gets the reference's
           back chevron and breathing room under the status bar. */}
       <ScreenTopBar onBack={() => navigation.goBack()} testID="builder-top-bar" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" onTouchStart={inRetryTaps}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.headerRow}>
           <Text style={[typography.h1, styles.title, { color: sc.textPrimary }]}>
             {isEditing ? 'Edit workout plan' : 'New workout plan'}
