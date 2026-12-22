@@ -362,15 +362,22 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
     ? `The card on file ends in ${status.card_last4}${inDunning(status) && !dispute && !result ? ' and was declined' : ''}.`
     : null;
 
+  const approving = pending?.kind === 'approval';
   // C_fixcard's amount card. The figure is the one the intro (or the line above the button) already names; it is
   // hidden from screen readers, and it goes once money has moved, a new amount waits for approval, or no card can fix the plan.
   const figure =
-    inDunning(status) && !dispute && !settled && pending?.kind !== 'approval' && !result?.response.paid_totals.length
+    inDunning(status) && !dispute && !settled && !approving && !result?.response.paid_totals.length
       ? (quoteTotal ?? formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null))
       : null;
   /** A payment still processing is no good news yet: a clock, never the filled check. */
   const arrived = result?.response.outcome === 'paid' || result?.response.outcome === 'saved';
   const small = [payText.small, { color: ink.quiet }];
+  // Over the button it speaks for; while a new amount waits for approval it stays up in the page, away from that button.
+  const quoteLine = quoteTotal && !settled ? (
+    <Text style={small} testID="update-card-quote">
+      {`Saving this card pays ${quoteTotal} now.`}
+    </Text>
+  ) : null;
 
   return (
     <PayPage
@@ -385,11 +392,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
       }
       footer={
         <>
-          {quoteTotal && !settled ? (
-            <Text style={small} testID="update-card-quote">
-              {`Saving this card pays ${quoteTotal} now.`}
-            </Text>
-          ) : null}
+          {approving ? null : quoteLine}
           {settled ? (
             <PrimaryButton label="Done" onPress={leave} haptic={false} testID="update-card-done" />
           ) : resumeLabel ? (
@@ -444,6 +447,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
           <PayDash />
         </PayCard>
       ) : null}
+      {approving ? quoteLine : null}
       {quoteDisputeNote ? (
         <Text style={small} testID="update-card-quote-dispute">
           {quoteDisputeNote}
