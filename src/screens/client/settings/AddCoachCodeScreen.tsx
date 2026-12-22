@@ -11,7 +11,7 @@
  * cached user gains its coach and the session is re-read.
  */
 import React, { useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { coachlessFailureOf, redeemCoachCode } from '../../../api/coachlessApi';
 import { keepsIdempotencyKey, refusalLine } from '../../../components/coachless/coachlessCopy';
 import { extractInviteCode } from '../../../lib/inviteCodeInput';
@@ -24,8 +24,12 @@ import { useEntitlement } from '../../../entitlements/EntitlementProvider';
 import { authEvents } from '../../../utils/authEvents';
 import { logger } from '../../../utils/logger';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, radius, typography } from '../../../theme/tokens';
-import { Headline, Lede, PrimaryButton, Screen, ScreenTopBar } from '../../../ui';
+import { colors as palette, layout, typography } from '../../../theme/tokens';
+import { PrimaryButton, Screen } from '../../../ui';
+import { StyleCThumb } from '../../../ui/layout/StyleCPage';
+import {
+  StyleCProblem, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCField, styleCYouContent,
+} from '../../../ui/layout/StyleCYouPage';
 
 /** The code to send: the one inside a pasted join link, else the text as typed. */
 export function coachCodeFromInput(text: string): string {
@@ -38,7 +42,7 @@ interface Props {
 }
 
 export default function AddCoachCodeScreen({ navigation }: Props) {
-  const { semanticColors: sc, colors } = useTheme();
+  const { semanticColors: sc } = useTheme();
   const { refreshEntitlement } = useEntitlement();
   const sharingVersion = useCoachSharingNotice();
   const [code, setCode] = useState('');
@@ -95,61 +99,53 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
   };
 
   return (
-    <Screen edges={['top']} scrollClearsKeyboard testID="add-coach-code" header={<ScreenTopBar onBack={() => navigation.goBack()} />}>
+    <Screen edges={['top']} scrollClearsKeyboard testID="add-coach-code" contentStyle={styleCYouContent}
+      header={<StyleCYouBar onBack={() => navigation.goBack()} />}>
       {joined ? (
-        <View>
-          <Headline level="h1">Coach connected</Headline>
-          <Lede style={styles.lede}>Coach features now appear across the app.</Lede>
-          <PrimaryButton label="Done" onPress={() => navigation.goBack()} testID="add-coach-code-done" />
-        </View>
+        <>
+          <StyleCYouMasthead title="Coach connected" line="Coach features now appear across the app." />
+          <StyleCYouBody style={styles.body}>
+            <View style={styles.picture}><StyleCThumb icon="people-outline" size={96} /></View>
+            <PrimaryButton label="Done" onPress={() => navigation.goBack()} testID="add-coach-code-done" />
+          </StyleCYouBody>
+        </>
       ) : (
-        <View>
-          <Headline level="h1">Add a coach code</Headline>
-          <Lede style={styles.lede}>Enter the code a coach shared to connect this account.</Lede>
-          {error ? (
-            <Text style={[styles.error, { color: colors.error }]} accessibilityRole="alert" testID="add-coach-code-error">
-              {error}
-            </Text>
-          ) : null}
-          <TextInput
-            value={code}
-            onChangeText={(t) => {
-              // A pasted join link shows (and sends) the code inside it.
-              setCode(t.includes('/') ? extractInviteCode(t) ?? t : t);
-              if (error) setError('');
-            }}
-            placeholder="Coach code"
-            placeholderTextColor={sc.textMuted}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            autoComplete="off"
-            returnKeyType="done"
-            onSubmitEditing={() => { void join(); }}
-            editable={!busy}
-            accessibilityLabel="Coach code"
-            testID="add-coach-code-input"
-            style={[styles.input, { borderColor: sc.border, color: sc.textPrimary }]}
-          />
-          <CoachSharingNotice version={trimmed ? sharingVersion : null} style={styles.notice} />
-          <PrimaryButton label="Join coach" onPress={() => { void join(); }} loading={busy}
-            accessibilityHint="Connects this account to the coach with this code" testID="add-coach-code-join" />
-        </View>
+        <>
+          <StyleCYouMasthead title="Add a coach code" line="Enter the code a coach shared to connect this account." />
+          <StyleCYouBody style={styles.body}>
+            {error ? <StyleCProblem role="alert" testID="add-coach-code-error">{error}</StyleCProblem> : null}
+            <TextInput
+              value={code}
+              onChangeText={(t) => {
+                // A pasted join link shows (and sends) the code inside it.
+                setCode(t.includes('/') ? extractInviteCode(t) ?? t : t);
+                if (error) setError('');
+              }}
+              placeholder="Coach code"
+              placeholderTextColor={palette.graphite}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              autoComplete="off"
+              returnKeyType="done"
+              onSubmitEditing={() => { void join(); }}
+              editable={!busy}
+              accessibilityLabel="Coach code"
+              testID="add-coach-code-input"
+              style={[styleCField(sc), styles.code]}
+            />
+            <CoachSharingNotice version={trimmed ? sharingVersion : null} style={styles.notice} />
+            <PrimaryButton label="Join coach" onPress={() => { void join(); }} loading={busy}
+              accessibilityHint="Connects this account to the coach with this code" testID="add-coach-code-join" />
+          </StyleCYouBody>
+        </>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  lede: { marginTop: 8, marginBottom: layout.sectionGap },
-  error: { ...typography.bodySmall, marginBottom: 12 },
-  input: {
-    ...typography.body,
-    minHeight: layout.buttonHeight,
-    paddingHorizontal: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.input,
-    letterSpacing: 1,
-    marginBottom: 12,
-  },
-  notice: { marginTop: 4, marginBottom: 16 },
+  body: { paddingTop: layout.gutter },
+  picture: { alignItems: 'center', paddingVertical: 16 },
+  code: { letterSpacing: 1 },
+  notice: { ...typography.bodySmall, lineHeight: 20, marginBottom: 0, color: palette.graphite },
 });

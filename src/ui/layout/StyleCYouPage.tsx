@@ -12,10 +12,10 @@
  * Back stays put while the page scrolls, as ScreenTopBar did. These parts hold no words, data or navigation.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Switch, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeProvider';
-import { colors, gold, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
+import { colors, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { MastheadBand } from '../../screens/client/workouts/workoutStyleC';
 import { HapticService } from '../haptics/haptics.service';
 import { QuietOverline as Overline } from '../sections/QuietSection';
@@ -84,7 +84,7 @@ export function StyleCGroup({ children, note, testID, style }: { children?: Reac
   const sc = useTheme().semanticColors;
   const line = { backgroundColor: sc.surface.sageLine };
   return (
-    <View testID={testID} style={[s.card, { backgroundColor: sc.bgSurface, borderColor: sc.surface.sageLine }, style]}>
+    <View testID={testID} style={[styleCCard(sc), s.clip, style]}>
       {React.Children.toArray(children).map((row, i) => (
         <View key={(React.isValidElement(row) && row.key) || i}>
           {row}
@@ -110,6 +110,8 @@ export interface StyleCRowProps {
   chevron?: boolean;
   tone?: 'ink' | 'danger';
   haptic?: 'selection' | 'softImpact' | 'warning';
+  /** The action is on its way: a spinner for the chevron, and no second press. */
+  busy?: boolean;
   /** A control at the right; it brings its own label. */
   trailing?: React.ReactNode;
   accessibilityHint?: string;
@@ -117,7 +119,7 @@ export interface StyleCRowProps {
 }
 
 /** One row of a card. It reads as QuietRow does: "label, detail, value". */
-export function StyleCRow({ label, detail, value, icon, onPress, checked, chevron, tone = 'ink', haptic = 'selection', trailing, accessibilityHint, testID }: StyleCRowProps) {
+export function StyleCRow({ label, detail, value, icon, onPress, checked, chevron, tone = 'ink', haptic = 'selection', busy = false, trailing, accessibilityHint, testID }: StyleCRowProps) {
   const { semanticColors: sc, colors: theme } = useTheme();
   const under = useWindowDimensions().fontScale >= STACKS;
   const radio = checked !== undefined;
@@ -126,23 +128,24 @@ export function StyleCRow({ label, detail, value, icon, onPress, checked, chevro
   const body = (
     <>
       {radio ? <View style={[s.ring, { borderColor: checked ? sc.accent : sc.textMuted }]}>{checked ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View> : null}
-      {icon ? <View style={s.icon}><Ionicons name={icon as React.ComponentProps<typeof Ionicons>['name']} size={22} color={tone === 'danger' ? ink : sc.accentText} /></View> : null}
+      {icon ? <View style={styleCRow.icon}><Ionicons name={icon as React.ComponentProps<typeof Ionicons>['name']} size={22} color={tone === 'danger' ? ink : sc.accentText} /></View> : null}
       <View style={s.words}>
-        <Text maxFontSizeMultiplier={GROWS} style={[s.label, { color: ink }]}>{label}</Text>
+        <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: ink }]}>{label}</Text>
         {detail ? <Text maxFontSizeMultiplier={GROWS} style={s.detail}>{detail}</Text> : null}
         {under ? valueText : null}
       </View>
       {under ? null : valueText}
       {trailing}
-      {chevron ?? (!!onPress && !radio) ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
+      {busy ? <ActivityIndicator size="small" color={sc.accent} />
+        : chevron ?? (!!onPress && !radio) ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
     </>
   );
   const says = [label, detail, value].filter(Boolean).join(', ');
-  if (!onPress) return <View testID={testID} style={s.row} {...(trailing ? null : { accessible: true, accessibilityLabel: says })}>{body}</View>;
+  if (!onPress) return <View testID={testID} style={styleCRow.row} {...(trailing ? null : { accessible: true, accessibilityLabel: says })}>{body}</View>;
   return (
-    <Pressable testID={testID} onPress={() => { void HapticService[haptic](); onPress(); }}
+    <Pressable testID={testID} disabled={busy} onPress={() => { void HapticService[haptic](); onPress(); }}
       accessibilityRole={radio ? 'radio' : 'button'} accessibilityLabel={says} accessibilityHint={accessibilityHint}
-      accessibilityState={radio ? { checked } : undefined} style={({ pressed }) => [s.row, pressed && s.pressed]}>
+      accessibilityState={radio ? { checked } : undefined} style={({ pressed }) => [styleCRow.row, pressed && s.pressed]}>
       {body}
     </Pressable>
   );
@@ -159,14 +162,19 @@ export function StyleCSwitchRow({ label, detail, on, onChange }: { label: string
   );
 }
 
-/** A warm line with the gold edge (C_error) for what went wrong, read out when it appears. */
-export function StyleCProblem({ children, live = 'polite', testID }: { children: React.ReactNode; live?: 'polite' | 'assertive'; testID?: string }) {
+/** A warm line with the gold edge (C_error) for what went wrong; `live` or `role` has it read out when it appears. */
+export function StyleCProblem({ children, live, role, testID }: { children: React.ReactNode; live?: 'polite' | 'assertive'; role?: 'alert'; testID?: string }) {
   const sc = useTheme().semanticColors;
   return (
-    <View style={[s.problem, { backgroundColor: withAlpha(sc.data.trackLight, 0.42) }]}>
-      <Text testID={testID} accessibilityLiveRegion={live} style={[typography.bodySmall, { color: sc.textPrimary }]}>{children}</Text>
+    <View style={s.problem}>
+      <Text testID={testID} accessibilityRole={role} accessibilityLiveRegion={live} style={[typography.bodySmall, { color: sc.textPrimary }]}>{children}</Text>
     </View>
   );
+}
+
+/** The white card itself, for one that holds words and a button and not rows. */
+export function styleCCard(sc: SemanticTokens): ViewStyle {
+  return { backgroundColor: sc.bgSurface, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sc.surface.sageLine };
 }
 
 /** A text field on the page or in a sheet: white, 12 pt corners. Its placeholder is graphite too. */
@@ -176,6 +184,13 @@ export function styleCField(sc: SemanticTokens): TextStyle {
     borderWidth: 1, borderColor: sc.border, backgroundColor: sc.bgSurface, color: sc.textPrimary,
   };
 }
+
+/** A card row's own styles, for a row that is a button of its own kind. */
+export const styleCRow = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  icon: { width: 28, alignItems: 'center' },
+  label: { ...typography.bodyMd, lineHeight: 22 },
+});
 
 const s = StyleSheet.create({
   // C_app: the Back row starts at the status bar's lower edge, so it rises over Screen's own gap.
@@ -187,19 +202,16 @@ const s = StyleSheet.create({
   section: { marginTop: 8 },
   sectionTitle: { marginLeft: 4, marginBottom: 10, color: colors.graphite },
   cards: { gap: 16 },
-  card: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  clip: { overflow: 'hidden' },
   hairline: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
   pressed: { opacity: 0.6 },
-  icon: { width: 28, alignItems: 'center' },
   ring: { width: 22, height: 22, borderRadius: radius.chip, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 11, height: 11, borderRadius: radius.chip },
   words: { flex: 1, minWidth: 0 },
-  label: { ...typography.bodyMd, lineHeight: 22 },
   detail: { ...typography.bodySmall, lineHeight: 20, marginTop: 2, color: colors.graphite },
   note: { marginTop: 0, paddingHorizontal: 16, paddingBottom: 16 },
   value: { ...typography.body, lineHeight: 22, color: colors.graphite, fontVariant: ['tabular-nums'] },
   valueRight: { flexShrink: 0, maxWidth: '60%', textAlign: 'right' },
   valueUnder: { marginTop: 2 },
-  problem: { borderLeftWidth: 3, borderLeftColor: gold[500], borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 12 },
+  problem: { backgroundColor: colors.cream, borderLeftWidth: 3, borderLeftColor: gold[500], borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 12 },
 });
