@@ -38,8 +38,10 @@ interface AlertRowProps {
   bucket?: RiskBucket;
   onPress: () => void;
   onDismiss?: () => void;
-  /** Lines of `message` before it truncates (default 3). */
+  /** Lines of `message` before it truncates (default 3; 0 is no limit). */
   messageLines?: number;
+  /** Lines of `clientName` before it truncates (default 1; 0 is no limit). */
+  titleLines?: number;
   /** Visible label for what tapping the row does, e.g. "Message Sam". */
   actionLabel?: string;
   /**
@@ -62,6 +64,7 @@ export default function AlertRow({
   onPress,
   onDismiss,
   messageLines = 3,
+  titleLines = 1,
   actionLabel,
   quote,
   hideClientName = false,
@@ -91,7 +94,7 @@ export default function AlertRow({
       <View style={styles.content}>
         {hideClientName ? null : (
           <View style={styles.header}>
-            <Text style={styles.clientName} numberOfLines={1}>
+            <Text style={styles.clientName} numberOfLines={titleLines}>
               {clientName}
             </Text>
             {bucketLabel ? (

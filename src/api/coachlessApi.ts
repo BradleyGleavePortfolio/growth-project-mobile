@@ -19,6 +19,7 @@ import { z } from 'zod';
 import api from '../services/api';
 import { plansChanged } from '../lib/packagePayment';
 import { isCoachNotAcceptingRefusal, isNotAcceptingCode } from '../lib/coachNotAccepting';
+import { nameOrNull } from '../utils/userName';
 
 export const COACHLESS_REQUEST_TIMEOUT_MS = 15_000;
 
@@ -34,9 +35,12 @@ const FeaturedPackageSchema = z.object({
 });
 export type FeaturedPackage = z.infer<typeof FeaturedPackageSchema>;
 
+/** The coach's saved name; an email address saved as one is no name (''). */
+const CoachName = z.string().transform((n) => (n.trim() && !nameOrNull(n) ? '' : n));
+
 const CoachCardSchema = z.object({
   id: z.string(),
-  name: z.string(),
+  name: CoachName,
   photo_url: z.string().nullable(),
   business_name: z.string().nullable(),
   bio: z.string().nullable(),
@@ -56,7 +60,7 @@ export const CoachlessHomeSchema = z.object({
   roman_card_hidden_reason: z.string().nullable(),
   featured_coach: z
     .object({
-      name: z.string(),
+      name: CoachName,
       photo_url: z.string().nullable(),
       business_name: z.string().nullable(),
       package: FeaturedPackageSchema.nullable(),

@@ -108,6 +108,16 @@ beforeEach(() => {
 });
 
 describe('PackageCheckoutScreen — buyer flow', () => {
+  // CLIENT-NAME-2-M: an address saved as the coach's name is no name, on the title and on the list.
+  it.each([['coach.sam@example.org', 'your coach'], ['Coach Lee', 'Coach Lee']])('a plan from a coach saved as "%s" is 1:1 coaching with %s', async (displayName, who) => {
+    mockGetByShareToken.mockResolvedValue({ data: { ...PKG, coach: { ...PKG.coach, displayName } } });
+    const { navigation, route } = makeProps();
+    const r = await render(<PackageCheckoutScreen navigation={navigation} route={route} />);
+    expect(await r.findByTestId('package-detail-one-to-one')).toHaveTextContent(`1:1 coaching with ${who}`);
+    expect(r.getByTestId('package-checkout-title')).toHaveTextContent(`1:1 coaching with ${who}`);
+    expect(r.queryByText(/coach\.sam/)).toBeNull();
+  });
+
   it('loads the package and renders it via PackageDetailSurface (buyer mode)', async () => {
     mockGetByShareToken.mockResolvedValue({ data: PKG });
     const props = makeProps();

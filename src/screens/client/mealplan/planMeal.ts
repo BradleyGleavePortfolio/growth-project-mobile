@@ -8,6 +8,7 @@ import type {
 } from '../../../api/mealTemplatesApi';
 import type { SearchResult } from '../../../utils/log/types';
 import { clockOf } from '../../../utils/log/foodTimeline';
+import { firstNameOrNull } from '../../../utils/userName';
 
 /** Grouped whole numbers, as the meal plan page writes them (planStyleC formatPlanNumber). */
 const n = (v: number) => Math.round(v).toLocaleString('en-US');
@@ -35,7 +36,7 @@ export const footnoteFor = (label: SlotLabel) =>
   `What you log here fills the ${MEAL_WORD[label] ?? 'meal'}. Extras never tick a plan meal.`;
 
 /** The coach's first name, as the Food day reads it (FoodDayView.tsx coachFirst). */
-export const firstName = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] ?? '';
+export const firstName = (name: string | null | undefined) => firstNameOrNull(name) ?? '';
 
 /** "{kcal} kcal, {p} g protein, {c} g carbs, {f} g fat." (C2-C-09). */
 const fourNumbers = (kcal: number, p: number, c: number, f: number) => `${n(kcal)} kcal, ${n(p)} g protein, ${n(c)} g carbs, ${n(f)} g fat.`;

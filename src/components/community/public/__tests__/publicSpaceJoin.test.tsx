@@ -25,7 +25,7 @@ let mockCohorts: { data?: { cohorts: Array<Record<string, unknown>> }; isLoading
 
 jest.mock('../../../../services/api', () => ({ __esModule: true, default: mockApi }));
 jest.mock('../../../../config/featureFlags', () => ({
-  featureFlags: { communityTab: true, communitySpaceChat: true },
+  featureFlags: { communityTab: true, communitySpaceChat: true, coachCommunity: true },
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -392,7 +392,8 @@ describe('PUBLIC-SPACE-JOIN-M: a public space link opens its preview, then sign-
 
   it('c11 app.json has the two s/ rows, pathPrefix "/s/"', () => {
     const app = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../app.json'), 'utf8'));
-    const rows = app.expo.android.intentFilters[0].data as Array<Record<string, string>>;
+    const filters = app.expo.android.intentFilters as Array<{ data: Array<Record<string, string>> }>;
+    const rows = filters.flatMap((filter) => filter.data);
     expect(rows).toContainEqual({ scheme: 'tgp', host: 's' });
     expect(rows).toContainEqual({ scheme: 'https', host: 'app.trygrowthproject.com', pathPrefix: '/s/' });
     expect(rows.filter((row) => row.pathPrefix === '/s')).toEqual([]);
@@ -491,7 +492,7 @@ describe('PUBLIC-SPACE-JOIN-M: unchanged', () => {
     expect(root.navigate).not.toHaveBeenCalled();
   });
 
-  it('U4 a coach account opens s/<token>: nothing', () => {
+  it('U4 a coach account opens s/<token>: their Community, never the preview (FIX-1104-1)', () => {
     const router = require(ROUTER);
     const { resolveAppLink } = require(LINKS);
     const root = fakeRoot(COACH_ROUTES);
@@ -499,8 +500,8 @@ describe('PUBLIC-SPACE-JOIN-M: unchanged', () => {
     router.setPushSession({ kind: 'app', userId: 'coach-1', role: 'coach' });
     router.routeAppLink(`s/${TOKEN}`);
     router.flushPendingPushTap();
-    expect(root.navigate).not.toHaveBeenCalled();
-    expect(resolveAppLink(`s/${TOKEN}`, 'coach')).toBeNull();
+    expect(root.navigate.mock.calls).toEqual([['CommunityStack', undefined]]);
+    expect(resolveAppLink(`s/${TOKEN}`, 'coach')).toEqual({ root: 'CommunityStack' });
   });
 });
 
@@ -516,10 +517,10 @@ describe('PUBLIC-SPACE-JOIN-M class: the public-space token in memory only, noth
     return JSON.stringify([saved, Array.from(secure.entries())]);
   };
   const members: Array<[string, () => Promise<void> | void]> = [
-    ['resolveAppLink: s/<token> opens the preview for a client, nothing for a coach', () => {
+    ['resolveAppLink: s/<token> opens the preview for a client, a coach\'s Community without the token', () => {
       const { resolveAppLink } = require(LINKS);
       expect(resolveAppLink(`s/${TOKEN}`, 'student')).toEqual({ root: 'CommunityTab', screen: 'PublicSpacePreview', params: { token: TOKEN }, initial: false });
-      expect(resolveAppLink(`s/${TOKEN}`, 'coach')).toBeNull();
+      expect(resolveAppLink(`s/${TOKEN}`, 'coach')).toEqual({ root: 'CommunityStack' });
     }],
     ['routeAppLink: held in memory to sign-in', () => {
       const router = require(ROUTER);

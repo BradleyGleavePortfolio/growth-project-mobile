@@ -125,6 +125,7 @@ export function buildCopyContext(
     coachLinked: s.coachLinked,
     calendarAvailable: featureFlags.clientCalendar,
     communityAvailable: featureFlags.communityTab,
+    homeRings: featureFlags.clientHomeRings,
     outcomes: s.tutorial.outcomes,
   };
 }
@@ -222,7 +223,8 @@ export async function hydrateTutorial(
     // payload left over from a different signed-in user never carries over.
     payload: (cur.userId === null ? cur.payload : null) ?? saved?.payload ?? null,
     pendingStart: cur.userId === null ? cur.pendingStart : null,
-    liveMacros: cur.userId === userId ? cur.liveMacros : null,
+    // Numbers read before the saved tour are this person's too (TutorialHost hands them over only for a known user).
+    liveMacros: cur.userId === null || cur.userId === userId ? cur.liveMacros : null,
     targets: {},
     celebration: null,
     notice: null,
@@ -232,6 +234,9 @@ export async function hydrateTutorial(
   if (pending) {
     useTutorialStore.setState({ pendingStart: null });
     dispatchTutorial({ type: 'START', restart: pending.restart });
+  } else {
+    // The route came in before the saved tour did, and a tap on the tab one is on sends none: "Tap Home." would stay.
+    dispatchTutorial({ type: 'OPENED' });
   }
   persist(useTutorialStore.getState());
 }

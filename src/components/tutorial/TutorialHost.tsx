@@ -61,11 +61,13 @@ function TutorialEffects(): null {
 
   useEffect(() => attachTutorialSignals(), []);
 
+  const userId = user?.id;
   useEffect(() => {
     if (macrosQuery.data === undefined) return;
     reportMacroDisplay(macrosQuery.data);
-    setTutorialLiveMacros(macrosFromTarget(macrosQuery.data));
-  }, [macrosQuery.data]);
+    // Only for a known user: the store keeps them for the tour it reads next, which must be this person's.
+    if (userId) setTutorialLiveMacros(macrosFromTarget(macrosQuery.data));
+  }, [macrosQuery.data, userId]);
 
   useEffect(() => {
     if (!hydrated || hasPayload || status === 'not_started') return;

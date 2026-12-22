@@ -51,7 +51,7 @@ export function messageCoachLabel(coachName?: string | null): string {
   return first ? `Message ${first}` : 'Message your coach';
 }
 
-/** Roman's monogram, dimmed, with an ink lock badge: Roman opens with a coach (139-15). */
+/** Roman's face, dimmed, with an ink lock badge: Roman opens with a coach (139-15). */
 export function LockedRomanAvatar({ size = 28 }: { size?: number }) {
   const { semanticColors: sc } = useTheme();
   return (
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   ringsRow: { marginBottom: 20 },
   lockedText: { marginLeft: 12, flexShrink: 1 },
   lockedName: { lineHeight: 22 },
-  // Paler, as drawn, while Roman's "R" keeps 4.5:1 on its gold circle.
+  // Paler, as drawn: the lock badge says the rest.
   dimmed: { opacity: 0.8 },
   lock: {
     position: 'absolute', right: -5, bottom: -5, width: 18, height: 18, borderRadius: radius.chip, borderWidth: 2,

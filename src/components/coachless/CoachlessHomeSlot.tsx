@@ -194,7 +194,7 @@ export function Banner({
             <Image source={{ uri: coach.photo_url }} style={styles.photo} accessibilityIgnoresInvertColors />
           ) : null}
           <View style={{ flex: 1 }}>
-            <Text style={[styles.coachName, { color: sc.textPrimary }]}>{coach.name}</Text>
+            {coach.name ? <Text style={[styles.coachName, { color: sc.textPrimary }]}>{coach.name}</Text> : null}
             {coach.business_name ? (
               <Text style={[styles.small, { color: sc.textMuted }]}>{coach.business_name}</Text>
             ) : null}

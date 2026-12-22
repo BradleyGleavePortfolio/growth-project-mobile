@@ -9,6 +9,7 @@
  */
 import api from '../services/api';
 import { logger } from '../utils/logger';
+import { nameOrNull } from '../utils/userName';
 
 export interface CoachSharingState {
   coachId: string;
@@ -52,8 +53,7 @@ export function parseFirstSignInSharing(body: unknown, version: string): FirstSi
   if (!body || typeof body !== 'object') return null;
   const b = body as { applies?: unknown; notice_version?: unknown; coach_name?: unknown };
   if (b.applies !== true || b.notice_version !== version) return null;
-  const name = typeof b.coach_name === 'string' ? b.coach_name.trim() : '';
-  return { version, coachName: name || null };
+  return { version, coachName: typeof b.coach_name === 'string' ? nameOrNull(b.coach_name) : null };
 }
 
 export async function readFirstSignInSharing(version: string): Promise<FirstSignInSharing | null> {

@@ -114,6 +114,8 @@ export interface PackageSubscriber {
   amountCents: number;
   currency: string;
   entitlementActive: boolean;
+  /** Access is or was given, by what the server sends (false: it was not, or nothing says so). */
+  hadAccess: boolean;
   cancelAtPeriodEnd: boolean;
 }
 
@@ -544,6 +546,7 @@ interface BackendSubscriber {
   entitlement_active: boolean;
   cancel_at_period_end: boolean;
   current_period_end?: string | null;
+  access_expires_at?: string | null;
   created_at: string;
 }
 interface BackendSubscribersPage {
@@ -558,6 +561,18 @@ const SUBSCRIBER_STATUSES: readonly PackageSubscriber['status'][] = [
   'active', 'past_due', 'canceled', 'trialing', 'paid', 'pending',
   'payment_failed', 'expired', 'granted', 'revoked', 'refunded',
 ];
+/** COACH-NET-M: a plan's first payment still open, or never made in time. */
+const FIRST_PAYMENT_STATUSES: ReadonlyMap<string, PackageSubscriber['status']> = new Map([
+  ['incomplete', 'pending'],
+  ['incomplete_expired', 'expired'],
+]);
+function subscriberStatus(sent: string, access: boolean): PackageSubscriber['status'] {
+  // PLANS-REREAD-M: 'trialing' with no access is a trial whose card was never saved (backend
+  // isNeverEntitledAttempt), so it has not started and nothing is paid.
+  if (sent === 'trialing' && !access) return 'pending';
+  const known = SUBSCRIBER_STATUSES.find((s) => s === sent);
+  return known ?? FIRST_PAYMENT_STATUSES.get(sent) ?? 'unknown';
+}
 
 function adaptSubscribers(id: string, raw: BackendSubscribersPage): PackageSubscribersResponse {
   return {
@@ -570,12 +585,14 @@ function adaptSubscribers(id: string, raw: BackendSubscribersPage): PackageSubsc
     subscribers: raw.subscribers.map((p) => ({
       id: p.id, userId: p.client_user_id, name: p.client?.name ?? '',
       email: p.client?.email ?? '', startedAt: p.created_at,
-      status: SUBSCRIBER_STATUSES.includes(p.status as PackageSubscriber['status'])
-        ? p.status as PackageSubscriber['status'] : 'unknown',
+      status: subscriberStatus(p.status, p.entitlement_active),
       rawStatus: p.status, amountCents: p.amount_cents, currency: p.currency,
       entitlementActive: p.entitlement_active, cancelAtPeriodEnd: p.cancel_at_period_end,
+      // On a one-time purchase the server writes this date only when it gives access; a renewing plan
+      // carries Stripe's date either way, so there it proves nothing.
+      hadAccess: p.entitlement_active || (p.billing_type === 'one_time' && !!p.access_expires_at),
       nextRenewalAt: p.billing_type === 'recurring' && !p.cancel_at_period_end &&
-        ['active', 'past_due', 'trialing'].includes(p.status)
+        (['active', 'past_due'].includes(p.status) || (p.status === 'trialing' && p.entitlement_active))
         ? p.current_period_end ?? null : null,
     })),
   };

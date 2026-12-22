@@ -42,3 +42,21 @@ it('keeps verified insight detail and its optional action', async () => {
   await fireEvent.press(screen.getByLabelText('View holistic insights'));
   expect(onPress).toHaveBeenCalledTimes(1);
 });
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+const AVATAR = 'https://example.org/a.png';
+it.each([
+  ['coach.sam@example.org', "You're working with your coach.", 'C', 'Your coach avatar'],
+  ['', "You're working with your coach.", 'C', 'Your coach avatar'],
+  [null, "You're working with your coach.", 'C', 'Your coach avatar'],
+  ['Bradley Gleave', "You're working with Bradley Gleave.", 'BG', 'Bradley Gleave avatar'],
+])('a coach saved as %s: the sentence, the letters and the picture label', async (name, line, letters, label) => {
+  mockUser.coach_id = 'c1';
+  mockGet.mockResolvedValue({ data: { id: 'c1', name } });
+  const plain = await render(<CoachIntroductionBanner />);
+  expect(await screen.findByText(line)).toBeTruthy();
+  expect(screen.getByText(letters)).toBeTruthy();
+  await plain.unmount();
+  mockGet.mockResolvedValue({ data: { id: 'c1', name, avatar_url: AVATAR } });
+  await render(<CoachIntroductionBanner />);
+  expect(await screen.findByLabelText(label)).toBeTruthy();
+});

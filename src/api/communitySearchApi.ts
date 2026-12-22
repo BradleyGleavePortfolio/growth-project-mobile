@@ -26,6 +26,7 @@ import { z } from 'zod';
 import axios from 'axios';
 import api from '../services/api';
 import { CommunityApiError } from './communityApi';
+import { MemberName } from './memberName';
 
 /** Max search-term length (mirror backend SEARCH_QUERY_MAX_LEN). */
 export const SEARCH_QUERY_MAX_LEN = 200;
@@ -183,7 +184,7 @@ export const communitySearchApi = {
 // b#1273: version 2). Spaces and people come on the first page only; `nextCursor` pages the messages (newest first).
 // A message carries its words as plain text with the matched ranges (`highlights`, [start, end) in the text).
 
-const SearchPersonSchema = z.object({ id: z.string(), name: z.string(), isCoach: z.boolean() }).strict();
+const SearchPersonSchema = z.object({ id: z.string(), name: MemberName, isCoach: z.boolean() }).strict();
 
 export const CommunityGroupSearchSchema = z
   .object({

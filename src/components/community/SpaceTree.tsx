@@ -36,6 +36,7 @@ import type { CommunityLockedRow } from '../../api/communityApi';
 import { LeftSpaceRow } from './SpaceLeftRows';
 import { splitCohorts } from './space-chat/leaveMute';
 import { foldCount, isSection, layerSpaces } from './spaceLayers';
+import { firstNameOrNull, YOUR_COACH, atStart } from '../../utils/userName';
 
 export type SpaceTarget =
   | { kind: 'space'; id: string }
@@ -44,7 +45,7 @@ export type SpaceTarget =
   | { kind: 'packages' };
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-/** LOCKED-SECTIONS-M: why she cannot open it, and her coach's first name, which every one of its words uses. */
+/** LOCKED-SECTIONS-M: why she cannot open it, and her coach's first name (or YOUR_COACH), which every one of its words uses. */
 export type SpaceLock = { coach: string } & ({ by: 'package'; pkg: string } | { by: 'coach' });
 export interface SpaceRow { key: string; label: string; icon: IconName | '#'; meta?: string; chip?: string; badge?: number; target: SpaceTarget; left?: boolean; lock?: SpaceLock }
 /** A header and what it holds. `layer`: one of the coach's own sections (COMMUNITY-TREE-LAYERS-M), whose rows sit one
@@ -54,7 +55,6 @@ export type SpaceItem = SpaceRow | SpaceSection;
 
 /** SC-BE2 caps a space's count at 99, meaning 99 or more: drawn "99+" like any count over 99. */
 const spaceBadge = (n: number | undefined) => (n != null && n >= 99 ? 100 : n);
-const firstWord = (v: unknown) => (typeof v === 'string' ? (v.trim().split(/\s+/)[0] ?? '') : '');
 /** The Direct messages section's key and title, for useSpaceTree's sections and SpaceTree's `dmsEnd`. */
 const DMS = { key: 'dms', title: 'Direct messages' };
 
@@ -63,7 +63,7 @@ const DMS = { key: 'dms', title: 'Direct messages' };
 export const LOCKED = {
   title: 'Locked for you', // LSM-1
   hint: 'Shows how to join',
-  reason: (l: SpaceLock) => (l.by === 'package' ? `With ${l.pkg}` : `${l.coach} picks who joins`), // LSM-2, LSM-3
+  reason: (l: SpaceLock) => (l.by === 'package' ? `With ${l.pkg}` : `${atStart(l.coach)} picks who joins`), // LSM-2, LSM-3
   /** The open row's line. LSM-7 speaks of a section's spaces, so a space locked to a package shows the way in alone. */
   line: (l: SpaceLock, section: boolean) =>
     l.by === 'coach' ? `Ask ${l.coach} in your messages if you'd like to join.` : section ? 'Its spaces open for you when you have that plan.' : null, // LSM-8, LSM-7
@@ -123,10 +123,11 @@ export function useSpaceTree() {
   // FR-880R2 (owner 10-23 "Dissapear", Sol B2): a closed coaching chat, either person's block, leaves Community Home
   // and the drawer: no row, no name, no count. The row waits for the first answer so it never shows and then goes.
   const coachChat = useCoachChatClosed(coachId);
-  const first = firstWord(coachName.data);
-  // LOCKED-SECTIONS-M: every locked row's words name her coach, so they wait for his first name, and leave with a
+  const first = typeof coachName.data === 'string' ? firstNameOrNull(coachName.data) : null;
+  // LOCKED-SECTIONS-M: every locked row's words name her coach, so they wait for that read (a coach it answers with no
+  // name is "your coach", so the ways in stay), and leave with a
   // closed coaching chat as his row does (no name, and no Message button that leads nowhere).
-  const lockCoach = first && coachChat.known && !coachChat.closed ? first : null;
+  const lockCoach = coachName.data !== undefined && coachChat.known && !coachChat.closed ? first ?? YOUR_COACH : null;
   const shut = lockCoach ? (cohorts.data?.locked ?? []).flatMap((c) => {
     const lock = lockOf(c, lockCoach);
     return lock ? [{ ...c, lock }] : [];

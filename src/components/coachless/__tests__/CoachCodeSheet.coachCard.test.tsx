@@ -12,7 +12,7 @@ jest.mock('../../../services/api', () => ({
   authApi: { getSignupPolicy: async () => ({ data: { invite_code_required: true, providers: ['email'] } }) },
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
-  useEntitlement: () => ({ refreshEntitlement: jest.fn() }),
+  useEntitlement: () => ({ refreshEntitlement: jest.fn(async () => undefined) }),
 }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../lib/userCache', () => ({ patchUserCache: async () => undefined }));
@@ -125,4 +125,45 @@ it.each(['GP-TOP', 'GP-BRADLEY'])('typing vanity %s sends one check after the pa
   await act(async () => jest.advanceTimersByTime(1200));
   expect(checks()).toEqual([['/coachless/coach-code/check', { code }, expect.anything()]]);
   expect(screen.getByText('Coach: Alex Rivera')).toBeTruthy();
+});
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+describe.each(['coach.sam@example.org', ''])('CLIENT-NAME-2-M: a coach with no real name (%s)', (name) => {
+  const joined = (coach: Record<string, unknown>, over: Record<string, unknown> = {}) => {
+    mockPost.mockImplementation(async (url: string) => ({ data: url === '/coachless/coach-code/check' ? { valid: true, coach }
+      : { status: 'attached', coach, already_attached: false, grant: null, next: { featured_package: null, packages_available: 0 }, ...over } }));
+  };
+  const join = async () => {
+    await renderSheet();
+    await screen.findByTestId('coach-code-valid');
+    await fireEvent.press(screen.getByTestId('coach-code-join'));
+    await screen.findByTestId('coach-code-welcome');
+  };
+
+  it('the code reads "You will be paired with your coach."; with a business name, that', async () => {
+    checkReturns({ ...BASE, name });
+    const plain = await renderSheet();
+    expect(await screen.findByText('You will be paired with your coach.')).toBeTruthy();
+    await plain.unmount();
+    checkReturns({ ...BASE, name, business_name: 'Forge Strength' });
+    await renderSheet();
+    expect(await screen.findByText('Coach: Forge Strength')).toBeTruthy();
+  });
+
+  it('after joining: the title, the next step and the button say "your coach"', async () => {
+    joined({ ...BASE, name });
+    await join();
+    expect(screen.getByText("You're working with your coach.")).toBeTruthy();
+    expect(screen.getByText('Your coach has no plan to buy in the app yet. Send a message to get started.')).toBeTruthy();
+    expect(screen.getByText('Message your coach')).toBeTruthy();
+    expect(screen.queryByText(/@/)).toBeNull();
+  });
+
+  it('after joining a coach with a business name: that name, once', async () => {
+    joined({ ...BASE, name, business_name: 'Forge Strength' }, { next: { featured_package: null, packages_available: 2 } });
+    await join();
+    expect(screen.getByText('Forge Strength is now your coach.')).toBeTruthy();
+    expect(screen.queryByText('Forge Strength')).toBeNull();
+    expect(screen.getByText('Next, choose a plan from Forge Strength.')).toBeTruthy();
+  });
 });

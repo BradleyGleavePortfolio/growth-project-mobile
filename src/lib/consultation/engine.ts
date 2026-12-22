@@ -20,6 +20,7 @@ import {
   CONSULT_CONSENT_MEMORY_COPY_VERSION,
   CONSULT_CONSENT_PRE_BRAND_COPY_VERSIONS,
 } from './consentVersion';
+import { nameOrNull } from '../../utils/userName';
 
 /** The P0 versions this build displays (owner 62 / 62y2: the coach-free one; CRISIS-APP-COPY: v9 / v10, v10 / v11-coach-free). */
 const CURRENT_CONSENT_VERSIONS: readonly unknown[] = [
@@ -431,7 +432,7 @@ export function greetingFor(now: Date): string {
 
 export function fillCopy(source: string, ctx: CopyContext): string {
   const text = ctx.coachless ? (COACHLESS_COPY[source] ?? source) : source;
-  const coach = ctx.coachless ? '' : ctx.coachName?.trim() || '';
+  const coach = ctx.coachless ? '' : nameOrNull(ctx.coachName) ?? '';
   const first = ctx.firstName?.trim() || '';
   return text
     .replace(/\{coach\}/g, coach || 'your coach')

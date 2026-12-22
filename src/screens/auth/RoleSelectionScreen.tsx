@@ -33,11 +33,13 @@ import InviteCoachCardDetails from '../../components/invite/InviteCoachCardDetai
 import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import { clearRoleSelectionPending } from '../../lib/roleSelectionGate';
 import { isNetworkFailure, unknownAuthFailure } from '../../utils/authFailure';
+import { nameOrNull, YOUR_COACH } from '../../utils/userName';
 import { radius, typography } from '../../theme/tokens';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import { presentJoinFrom } from '../../lib/joinPackage';
 import { isCoachNotAcceptingRefusal } from '../../lib/coachNotAccepting';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, 'RoleSelection'>;
@@ -374,7 +376,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <AndroidKeyboardSpace style={styles.page}><ScrollView style={styles.page} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
@@ -440,7 +442,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
             <>
               <Text style={styles.invitePreviewOk}>
                 You will be paired with{' '}
-                <Text style={styles.coachName}>{invitePreview.coach_name || invitePreview.business_name || 'your coach'}</Text>.
+                <Text style={styles.coachName}>{nameOrNull(invitePreview.coach_name) ?? nameOrNull(invitePreview.business_name) ?? YOUR_COACH}</Text>.
               </Text>
               <InviteCoachCardDetails
                 headline={invitePreview.headline}
@@ -520,7 +522,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
           </Text>
         </View>
       </View>
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 

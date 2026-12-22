@@ -80,7 +80,7 @@ export const coachCommunityKeys = {
  * reloads once when the phone comes back online: an offline first open loads
  * on its own (the inbox card promises it) and kept rows catch up.
  */
-function useRefetchOnReconnect(
+export function useRefetchOnReconnect(
   refetch: (o: { cancelRefetch: boolean }) => unknown,
   when = true,
 ): void {

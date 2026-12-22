@@ -54,6 +54,7 @@ import { grantState, keepsIdempotencyKey, refusalLine } from './coachlessCopy';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import CoachSharingNotice from '../coachSharing/CoachSharingNotice';
 import InviteCoachCardDetails from '../invite/InviteCoachCardDetails';
+import { nameOrNull, YOUR_COACH, atStart } from '../../utils/userName';
 
 /** Typing pause before a code that is not TGP- + 7 or GP- + 6 (e.g. vanity) is checked. */
 export const CHECK_DEBOUNCE_MS = 1200;
@@ -80,6 +81,8 @@ type Check =
   | { state: 'refused'; failure: CoachlessFailure };
 
 const norm = (s: string) => s.trim().toUpperCase();
+/** Left over the code box when the keyboard is up: the clock (24 on Android) and a little air. */
+const ABOVE_BOX = 32;
 
 export function featuredPlanLine(result: RedeemResult): string | null {
   const pkg = result.next.featured_package;
@@ -114,12 +117,17 @@ export default function CoachCodeSheet({
   useEffect(() => {
     if (visible) setCode(initialCode ?? '');
   }, [visible, initialCode]);
-  // With the keyboard up at large text, Cancel sat under it (LO-845 N3): scroll to the end when the keyboard
-  // opens and when the check line or coach card grows the sheet, so Join and Cancel stay in view above it.
+  // With the keyboard up at large text, Cancel sat under it (LO-845 N3): scroll towards the end when the keyboard
+  // opens, once Android has shortened the sheet for it (after that event), and when the check line or coach card
+  // grows the sheet, so Join and Cancel come into view above it. Never past the box in use: where all of it does not
+  // fit, the sheet stops with the box just under the clock and Join is a scroll away (LS-1106 C1, LO-1106 C1).
   const scrollRef = useRef<ScrollView>(null);
   const keyboardUp = useRef(false);
+  const boxTop = useRef<number | null>(null); // the code box, from the top of the sheet; null on the welcome, which has none
   const toEnd = useCallback(() => {
-    if (keyboardUp.current) scrollRef.current?.scrollToEnd({ animated: true });
+    if (!keyboardUp.current) return;
+    if (boxTop.current === null) scrollRef.current?.scrollToEnd({ animated: true });
+    else scrollRef.current?.scrollTo({ y: Math.max(0, boxTop.current - ABOVE_BOX), animated: true }); // the phone stops at the end
   }, []);
   useEffect(() => {
     if (!visible) return undefined;
@@ -196,6 +204,7 @@ export default function CoachCodeSheet({
         if (!paidFirst) onAttached(result);
         return;
       }
+      boxTop.current = null;
       setWelcome(result);
       onAttached(result);
     } catch (err) {
@@ -223,6 +232,7 @@ export default function CoachCodeSheet({
       <AndroidKeyboardSpace style={{ backgroundColor: sc.bgPrimary }}><ScrollView
         ref={scrollRef}
         onContentSizeChange={toEnd}
+        onLayout={toEnd}
         style={{ flex: 1, backgroundColor: sc.bgPrimary }}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -253,6 +263,7 @@ export default function CoachCodeSheet({
             <TextInput
               value={code}
               onChangeText={(t) => setCode(t.toUpperCase())}
+              onLayout={(e) => { boxTop.current = e.nativeEvent.layout.y; }}
               autoCapitalize="characters"
               autoCorrect={false}
               autoComplete="off"
@@ -277,7 +288,7 @@ export default function CoachCodeSheet({
               ) : check.state === 'valid' ? (
                 <>
                   <Text style={[styles.small, { color: sc.textPrimary }]} testID="coach-code-valid">
-                    {`Coach: ${check.coach.name}`}
+                    {pairedLine(check.coach)}
                   </Text>
                   <InviteCoachCardDetails
                     headline={check.coach.headline}
@@ -289,7 +300,7 @@ export default function CoachCodeSheet({
             </View>
             <CoachSharingNotice
               version={sharingVersion}
-              coachName={check.state === 'valid' ? check.coach.name : null}
+              coachName={check.state === 'valid' ? coachOf(check.coach) : null}
             />
             <Pressable
               onPress={() => void join()}
@@ -319,6 +330,10 @@ export default function CoachCodeSheet({
   );
 }
 
+/** The coach by name, else by business name; null with neither. */
+const coachOf = (c: CoachCard): string | null => nameOrNull(c.name) ?? nameOrNull(c.business_name);
+const pairedLine = (c: CoachCard) => (coachOf(c) ? `Coach: ${coachOf(c)}` : `You will be paired with ${YOUR_COACH}.`);
+
 function Welcome({
   result,
   onDone,
@@ -332,6 +347,8 @@ function Welcome({
 }) {
   const { semanticColors: sc } = useTheme();
   const { coach } = result;
+  const named = coachOf(coach);
+  const who = named ?? YOUR_COACH;
   const grant = grantState(result.grant?.status);
   const plan = featuredPlanLine(result);
   const next =
@@ -343,21 +360,21 @@ function Welcome({
         <Image source={{ uri: coach.photo_url }} style={styles.photo} accessibilityIgnoresInvertColors />
       ) : null}
       <Text style={[styles.title, { color: sc.textPrimary }]}>
-        {result.already_attached ? `${coach.name} is already your coach.` : `${coach.name} is now your coach.`}
+        {!named ? `You're working with ${YOUR_COACH}.` : result.already_attached ? `${named} is already your coach.` : `${named} is now your coach.`}
       </Text>
-      {coach.business_name ? (
+      {coach.business_name && coach.business_name !== named ? (
         <Text style={[styles.body, { color: sc.textMuted }]}>{coach.business_name}</Text>
       ) : null}
       <Text style={[styles.body, { color: sc.textPrimary }]} testID="coach-code-next">
         {next === 'done'
-          ? `Your plan with ${coach.name} is active.`
+          ? `Your plan with ${who} is active.`
           : next === 'plan'
             ? plan
               ? `Next, start the plan: ${plan}.`
-              : `Next, choose a plan from ${coach.name}.`
+              : `Next, choose a plan from ${who}.`
             : grant === 'pending'
-              ? `This code includes a plan with ${coach.name}. It turns on once the onboarding agreement is accepted. Message ${coach.name} if it does not show in Membership soon.`
-              : `${coach.name} has no plan to buy in the app yet. Send a message to get started.`}
+              ? `This code includes a plan with ${who}. It turns on once the onboarding agreement is accepted. Message ${who} if it does not show in Membership soon.`
+              : `${atStart(who)} has no plan to buy in the app yet. Send a message to get started.`}
       </Text>
       <Pressable
         onPress={next === 'done' ? onDone : next === 'plan' ? onChoosePlan : onMessage}
@@ -366,7 +383,7 @@ function Welcome({
         style={({ pressed }) => [styles.cta, { backgroundColor: sc.accent, opacity: pressed ? 0.85 : 1 }]}
       >
         <Text style={[styles.ctaText, { color: sc.textOnAccent }]}>
-          {next === 'done' ? 'Done' : next === 'plan' ? 'Choose a plan' : `Message ${coach.name}`}
+          {next === 'done' ? 'Done' : next === 'plan' ? 'Choose a plan' : `Message ${who}`}
         </Text>
       </Pressable>
       {next !== 'done' ? (

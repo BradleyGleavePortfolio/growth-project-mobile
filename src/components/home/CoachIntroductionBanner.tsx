@@ -24,6 +24,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { prefsStorage } from '../../storage/mmkv';
 import api from '../../services/api';
 import { useNoticeSlot } from './HomeNoticeSlot';
+import { nameOrNull, YOUR_COACH } from '../../utils/userName';
 
 // ─── MMKV Keys ────────────────────────────────────────────────────────────────
 // R15: per-user scope so a different client on the same device cannot inherit
@@ -108,7 +109,9 @@ export default function CoachIntroductionBanner() {
   // Loaded
   if (loadState !== 'loaded' || !coach) return null;
 
-  const initials = coach.name
+  const name = nameOrNull(coach.name);
+  // No name: the letter Home draws for a coach (TutorialHomeSlot).
+  const initials = (name ?? 'C')
     .split(' ')
     .map((w) => w[0] ?? '')
     .slice(0, 2)
@@ -123,7 +126,7 @@ export default function CoachIntroductionBanner() {
           <Image
             source={{ uri: coach.avatar_url }}
             style={styles.avatar}
-            accessibilityLabel={`${coach.name} avatar`}
+            accessibilityLabel={`${name ?? 'Your coach'} avatar`}
           />
         ) : (
           <View style={styles.avatarFallback}>
@@ -134,7 +137,7 @@ export default function CoachIntroductionBanner() {
 
       {/* Text */}
       <Text style={styles.bannerText} testID="coach-intro-name">
-        You're working with {coach.name}.
+        You're working with {name ?? YOUR_COACH}.
       </Text>
 
       {/* Dismiss */}

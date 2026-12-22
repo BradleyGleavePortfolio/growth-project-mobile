@@ -13,13 +13,14 @@ import { z } from 'zod';
 import api from '../services/api';
 import { call } from './apiCall';
 import { CommunityCommentSchema, CommunityPostSchema } from './communityApi';
+import { RemoverName } from './memberName';
 
 /** Contract section 1: without it, coach-removed rows are left out (today's answer). */
 export const REMOVED_ROWS_HEADERS = { 'X-Client-Removed-Rows': '1' } as const;
 
 /** The coach who removed it, as on voice notes (exactly these three keys). */
 export const RemovedBySchema = z
-  .object({ role: z.literal('coach'), user_id: z.string(), name: z.string() })
+  .object({ role: z.literal('coach'), user_id: z.string(), name: RemoverName })
   .strict();
 export type RemovedBy = z.infer<typeof RemovedBySchema>;
 

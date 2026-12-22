@@ -35,6 +35,7 @@ import axios from 'axios';
 import api, { type BoundRequestConfig } from '../services/api';
 import { boundRequestSignal, type AccountBinding } from '../services/accountBinding';
 import { CommunityApiError } from './communityApi';
+import { MemberName, RemoverName } from './memberName';
 
 // ─── Server limits (mirror backend community-voice.dto.ts) ───────────────────
 
@@ -83,7 +84,7 @@ export const VoiceRemovedBySchema = z
   .object({
     role: z.literal('coach'),
     user_id: z.string(),
-    name: z.string(),
+    name: RemoverName,
   })
   .strict();
 export type VoiceRemovedBy = z.infer<typeof VoiceRemovedBySchema>;
@@ -108,7 +109,7 @@ export const VoiceNoteViewSchema = z
     has_waveform: z.boolean(),
     created_at: z.string(),
     // Studio keys (backend #1122; OPERATOR RULING 6304777236), optional so an older server still parses.
-    author_name: z.string().optional(),
+    author_name: MemberName.optional(),
     author_is_coach: z.boolean().optional(),
     waveform_peaks: z.array(z.number()).nullable().optional(),
     heard_at: z.string().nullable().optional(),

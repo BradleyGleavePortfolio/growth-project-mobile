@@ -55,7 +55,8 @@ import type { CalendarStackParamList } from '../../../navigation/calendarRoutes'
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, spacing, typography } from '../../../theme/tokens';
 import { useOpenMessages } from './CalendarHomeScreen';
-import { Body, Note, PrimaryButton, SecondaryButton, Title, calendarStyles } from './calendarUi';
+import { Body, Note, PrimaryButton, SecondaryButton, Title, calendarStyles, coachWords } from './calendarUi';
+import { atStart } from '../../../utils/userName';
 
 type Props = NativeStackScreenProps<CalendarStackParamList, 'CalendarBook'>;
 
@@ -73,7 +74,7 @@ export function bookedMessage(session: CoachingSession, coachName: string, moved
     return `Requested, waiting for your coach. Check Calendar for ${coachName}'s response.${copyNote}`;
   }
   if (session.status === 'pending_provider') return `Your time is reserved. The call link is being prepared. Open Calendar to check its status.${copyNote}`;
-  const base = moved ? `Moved. ${coachName} has the new time.` : `Booked. ${coachName} will see it in the booking inbox.`;
+  const base = moved ? `Moved. ${atStart(coachName)} has the new time.` : `Booked. ${atStart(coachName)} will see it in the booking inbox.`;
   const linkNote = session.meeting_link_status === 'pending' ? ' Call link not added yet.' : '';
   return `${base}${linkNote}${copyNote}`;
 }
@@ -148,7 +149,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const moving = useSession(params.rescheduleSessionId);
   const coachId = params.coachId ?? moving.data?.coach_id ?? coaches.data?.[0]?.coach_id;
   const coach = coaches.data?.find((c) => c.coach_id === coachId);
-  const coachName = coach?.name ?? 'your coach';
+  const coachName = coachWords(coach?.name);
   const types = useBookableTypes(coachId);
 
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
@@ -350,10 +351,10 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
         <Body muted>
           {!type
             ? params.welcome
-              ? `${coachName} has not opened welcome calls yet. You can see other times in Calendar, or ask in your conversation.`
+              ? `${atStart(coachName)} has not opened welcome calls yet. You can see other times in Calendar, or ask in your conversation.`
               : 'This appointment type is no longer offered.'
             : page > 0
-              ? `There are no open times from ${paging.rangeLabel}. ${coachName} can suggest one in your conversation.`
+              ? `There are no open times from ${paging.rangeLabel}. ${atStart(coachName)} can suggest one in your conversation.`
               : `There are no open times in the next ${firstPageSpan(windowDays)}. ${paging.hasLater ? 'Show later times to look further ahead, or ask' : 'Ask'} ${coachName} to suggest one in your conversation.`}
         </Body>
         {type ? pageButtons : null}
@@ -371,7 +372,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     <View>
       <Title>{bookingWelcome ? `Book your welcome call with ${coachName}` : type.name}</Title>
       <Note
-        text={`${type.duration_minutes} minutes. ${type.auto_approve ? 'Confirmed right away.' : `${coachName} confirms each request.`} Times are in your time zone.`}
+        text={`${type.duration_minutes} minutes. ${type.auto_approve ? 'Confirmed right away.' : `${atStart(coachName)} confirms each request.`} Times are in your time zone.`}
       />
       {paging.hasLater || paging.hasEarlier ? (
         <Note text={`Showing open times from ${paging.rangeLabel}.`} testID="calendar-times-range" />

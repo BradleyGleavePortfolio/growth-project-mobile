@@ -29,6 +29,7 @@ import {
 import { FadeIn, Frame, PrimaryButton, RomanLine, TextLink, useConsultationStyles } from './components';
 import { SUPPORT_EMAIL } from '../../constants/support';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
+import { nameOrNull } from '../../utils/userName';
 
 function Disclosure({ label, children, testID }: { label: string; children: React.ReactNode; testID?: string }) {
   const { s, palette } = useConsultationStyles();
@@ -332,7 +333,7 @@ export function MacroRevealScreen({
 }) {
   const { s, palette } = useConsultationStyles();
   const m = result.macros;
-  const coach = result.coach?.display_name || ctx.coachName || null;
+  const coach = nameOrNull(result.coach?.display_name) ?? ctx.coachName ?? null;
   const c2 = { ...ctx, coachName: coach };
   // Opus C-4 / contract item 8: never-trackers see calories and protein only
   // in week one. The full targets are still set on the server.
@@ -411,7 +412,7 @@ export function PlanRevealScreen({
 }) {
   const { s, palette } = useConsultationStyles();
   const p = result.program;
-  const coach = result.coach?.display_name || ctx.coachName || null;
+  const coach = nameOrNull(result.coach?.display_name) ?? ctx.coachName ?? null;
   const c2 = { ...ctx, coachName: coach };
   const days = trainingDayPattern(p.days_per_week);
   const screened = anyScreeningYes(answers);

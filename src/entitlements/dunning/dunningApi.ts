@@ -1,5 +1,6 @@
 import api from '../../services/api';
 import { generateIdempotencyKey } from '../../utils/idempotency';
+import { nameOrNull } from '../../utils/userName';
 
 /**
  * Client read of the signed-in client's non-payment status (S-DUNNING).
@@ -100,7 +101,7 @@ export function normalizeDunningStatus(raw: unknown): ClientDunningStatus {
     lockout_at: kind === 'dispute' || kind === 'refund' ? null : str(r.lockout_at),
     locked_at: str(r.locked_at),
     day: num(r.day),
-    coach_name: str(r.coach_name),
+    coach_name: nameOrNull(str(r.coach_name)),
     card_last4: str(r.card_last4),
     card_brand: str(r.card_brand),
     ...(typeof r.billing_paused === 'boolean' ? { billing_paused: r.billing_paused } : {}),
@@ -298,7 +299,7 @@ export function normalizePaymentQuote(raw: unknown, route: string = ROUTE_QUOTE)
     return {
       invoice_id: invoice,
       purchase_id: purchase,
-      coach_name: str(x.coach_name),
+      coach_name: nameOrNull(str(x.coach_name)),
       currency,
       amount_cents: amount,
     };
@@ -332,7 +333,7 @@ function normalizeDispute(d: unknown): QuoteDispute {
   const x = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>;
   return {
     purchase_id: str(x.purchase_id) ?? '',
-    coach_name: str(x.coach_name),
+    coach_name: nameOrNull(str(x.coach_name)),
     currency: str(x.currency),
     amount_cents: cents(x.amount_cents),
   };
@@ -353,7 +354,7 @@ function confirmDisputes(plans: unknown, quote: PaymentQuote | null): QuoteDispu
       if (x.dispute_open !== true) return;
       const id = str(x.purchase_id) ?? `plan-${i}`;
       if (out.has(id)) return;
-      out.set(id, { purchase_id: id, coach_name: str(x.coach_name), currency: str(x.currency), amount_cents: null });
+      out.set(id, { purchase_id: id, coach_name: nameOrNull(str(x.coach_name)), currency: str(x.currency), amount_cents: null });
     });
   }
   return [...out.values()];

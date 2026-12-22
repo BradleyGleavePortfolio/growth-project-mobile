@@ -11,6 +11,7 @@ import type {
   PayoutStatus,
 } from "../../api/coachMoneyApi";
 import { chargeHeld } from "../../api/coachMoneyApi";
+import { SUPPORT_EMAIL } from "../../constants/support";
 import { formatCurrencyCents } from "../../utils/currency";
 import { requirementLabels } from "../coachSetup/connectCopy";
 
@@ -189,6 +190,17 @@ export interface BreakdownRow {
   note?: string;
 }
 
+/** One row as a screen reader says it: the amount taken away with "minus", then the line under it. */
+export const spokenRow = (r: BreakdownRow, currency: string): string =>
+  `${r.label}: ${r.sign < 0 ? "minus " : ""}${money(r.cents, currency)}${r.note ? `. ${r.note}` : ""}`;
+
+const OWED_BACK_COPY = {
+  fees: "The fees on sales that were refunded or charged back.",
+  // The server collects the oldest debt first and every period ends now, so while anything is held
+  // the newest debt of the period is still open.
+  open: "The part still open is held from your next sales.",
+};
+
 export function breakdownRows(t: {
   priceCents: number;
   processingCents: number;
@@ -196,6 +208,9 @@ export function breakdownRows(t: {
   headCoachSplitCents: number;
   refundedCents: number;
   headCoachIncomeCents?: number;
+  owedBackCents?: number | null;
+  /** What TGP still holds from the next sales; left out where the page does not know it. */
+  heldFromNextSaleCents?: number | null;
   netCents: number;
   processingPaidBy: MoneyTotals["processingPaidBy"];
 }): BreakdownRow[] {
@@ -269,6 +284,26 @@ export function breakdownRows(t: {
           },
     );
   }
+  // COACH-NET-M: the server has already taken this off the net. The row only
+  // names it, so the rows add up; the phone never works the net out itself.
+  const owedBack = t.owedBackCents ?? 0;
+  if (owedBack > 0) {
+    rows.push({
+      key: "owed_back",
+      label: "Refund and chargeback costs",
+      cents: owedBack,
+      sign: -1,
+      // PLANS-REREAD-M: only what is true. With nothing taken back, the amount is a share Stripe
+      // refused to reverse (or fees above the sale itself), not fees on refunded sales.
+      note:
+        [
+          t.refundedCents > 0 ? OWED_BACK_COPY.fees : null,
+          (t.heldFromNextSaleCents ?? 0) > 0 ? OWED_BACK_COPY.open : null,
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined,
+    });
+  }
   rows.push({ key: "net", label: "Net to you", cents: t.netCents, sign: 0 });
   return rows;
 }
@@ -281,9 +316,12 @@ export interface AttentionCopy {
   actionLabel: string;
 }
 
+/** The two states (a dispute, an inquiry) that still wait for an answer to the bank. */
+const disputeWaits = (raw: string): boolean =>
+  raw === "needs_response" || raw === "warning_needs_response";
+
 function disputeStatus(raw: string): string {
-  if (raw === "needs_response" || raw === "warning_needs_response")
-    return "Needs a response";
+  if (disputeWaits(raw)) return "Needs a response";
   if (raw === "under_review" || raw === "warning_under_review")
     return "Under review with the bank";
   return humanize(raw);
@@ -322,8 +360,16 @@ export function attentionCopy(a: AttentionItem): AttentionCopy {
       [amount, disputeStatus(d.status)].filter(Boolean).join(". ") + ".",
     ];
     if (d.reason) lines.push(`Reason given: ${humanize(d.reason)}.`);
-    const due = shortDate(d.evidenceDueBy);
-    if (due) lines.push(`Evidence is due by ${due}.`);
+    // #ALM-E166: the charge is on TGP's Stripe account, so TGP answers the
+    // bank; the coach sends proof while there is still an answer to give.
+    if (disputeWaits(d.status)) {
+      lines.push(
+        `TGP answers the bank for you. Email proof of your coaching, such as the program you built or session dates, to ${SUPPORT_EMAIL} as soon as you can.`,
+      );
+      const due = d.evidenceDueBy;
+      if (due && Date.parse(due) > Date.now())
+        lines.push(`The bank's deadline is ${shortDate(due)}.`);
+    }
     return {
       title: `${who} disputed a charge`,
       lines,

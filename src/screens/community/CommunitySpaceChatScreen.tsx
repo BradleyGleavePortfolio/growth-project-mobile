@@ -54,7 +54,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Alert, FlatList, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+  AccessibilityInfo, ActivityIndicator, Alert, FlatList, Keyboard, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View,
   type ViewToken,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -79,13 +79,14 @@ import type { VoiceOutboxItem } from '../../hooks/useVoiceOutbox';
 import SpaceChatRow, { DayLine, HashGlyph, MenuGlyph, NewMessagesLine, SMALL_GREY, spaceDay } from '../../components/community/space-chat/SpaceChatRow';
 import { isCoachRemoved, spaceRemovedLine } from '../../components/community/space-chat/removed/SpaceRemovedPlaceholder';
 import { useSpaceChat, type PendingRow } from '../../components/community/space-chat/useSpaceChat';
-import { sentAsRead } from '../../components/community/space-chat/mentions';
+import { sentAsRead, tagName } from '../../components/community/space-chat/mentions';
 import SpaceChatPlus from '../../components/community/space-chat/SpaceChatPlus';
 import { discardSpacePhoto, retrySpacePhoto, useSpacePhotos, type SpacePhotoRow } from '../../components/community/space-chat/spaceChatPhotos';
 import { type SpaceMessage } from '../../components/community/space-chat/spaceChatApi';
 import { CLOSED_LINE, ConversationClosedLine, useServerAnswered } from '../../components/messaging/ConversationClosed';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { CommunityApiError } from '../../api/apiCall';
+import { memberName } from '../../api/memberName';
 import { useCommunityCohorts } from '../../hooks/useCommunity';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { isEffectivelyOnline, useNetworkStatus } from '../../hooks/useNetworkStatus';
@@ -95,6 +96,8 @@ import { SpaceToast, showLeftToast } from '../../components/community/space-chat
 import { FoldLine, FollowLink, LeftLine, MutedMark } from '../../components/community/space-chat/SpaceStreamLines';
 import { canLeave, isLeft, isReply, weaveStream, type StreamExtra } from '../../components/community/space-chat/leaveMute';
 import { useSpaceLeaveMute } from '../../components/community/space-chat/useSpaceLeaveMute';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { colors, forestPop as fp, radius, schemeCard, schemeCardOutline, spacing, typography, voiceShades } from '../../theme/tokens';
 
 type Params = { CommunitySpaceChat: { cohortId: string; messageId?: string } };
@@ -162,8 +165,13 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   // SC-M4: her photos into this space (iPhone), in memory only, until the server list carries them.
   const photos = useSpacePhotos(cohortId, client?.id ?? null, isOnline, chat.messages, chat.noAccess);
 
-  const myName = useMemo(() => chat.messages.find((m) => m.sender_user_id === client?.id)?.sender?.name
-    ?? client?.name ?? [client?.firstName, client?.lastName].filter(Boolean).join(' '), [chat.messages, client]);
+  // NAME-LEFTOVERS-M: a row still on the phone reads the name the server's row will carry: the space's rule (tagName),
+  // then "Member" for an address or no name (memberName). A server that sends no visibility: the whole name, as before.
+  const myName = useMemo(() => {
+    const saved = client?.name ?? [client?.firstName, client?.lastName].filter(Boolean).join(' ');
+    return chat.messages.find((m) => m.sender_user_id === client?.id)?.sender?.name
+      ?? memberName(visibility === undefined ? saved : tagName(saved, visibility));
+  }, [chat.messages, client, visibility]);
 
   // Oldest -> newest with day lines and the New messages line, then reversed for the inverted list.
   const items = useMemo(() => {
@@ -449,11 +457,16 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
   // lines keep clear of the home indicator / Android navigation bar themselves, in their own colour; with the keyboard
   // up the dock sits on the keyboard (no double gap). The coach's tab bar steps aside too (CoachNavigator, FIN-871R6 m#879 B2).
   const insets = useSafeAreaInsets();
-  const [keyboardUp, setKeyboardUp] = useState(false);
+  const [keyboardUp, setKeyboardUp] = useState(() => Keyboard.isVisible());
+  const keyboardOffset = useScreenAreaKeyboardOffset();
   useEffect(() => {
-    const up = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboardUp(true));
-    const down = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardUp(false));
-    return () => { up.remove(); down.remove(); };
+    // iPhone says it before the keyboard moves ("will") and after ("did"). Both are heard: a space opened while the keyboard
+    // of the page before is going has missed the first (LS-1106 C2). Android only says the second.
+    const subs = [
+      ...(['keyboardWillShow', 'keyboardDidShow'] as const).map((name) => Keyboard.addListener(name, () => setKeyboardUp(true))),
+      ...(['keyboardWillHide', 'keyboardDidHide'] as const).map((name) => Keyboard.addListener(name, () => setKeyboardUp(false))),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
   }, []);
   const dockInset = keyboardUp ? 0 : insets.bottom;
   const lineInset = dockInset ? { paddingBottom: spacing.lg + dockInset } : null;
@@ -536,7 +549,9 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
           ) : null}
         </View>
       </View>
-      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={s.flex} keyboardVerticalOffset={keyboardOffset}>
+      {/* What rises with the keyboard: the New messages pill floats over this view's bottom, not over the keyboard's. */}
+      <View style={s.flex}>
         {chat.noAccess ? (
           <View style={s.note} testID="space-chat-closed-note">
             <View style={s.noteDisc}><Ionicons name="chatbox-outline" size={26} color={fp.n700} /></View>
@@ -569,8 +584,10 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             ) : null}
           </ScrollView>
         ) : (
+          // s.flex: what is left over is the messages', so they give way first when the keyboard and the "@" list are up.
           <FlatList
             ref={listRef}
+            style={s.flex}
             inverted
             data={stream}
             keyExtractor={(i) => i.key}
@@ -636,6 +653,7 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             <Text style={s.bandText}>{COACH_ONLY_LINE}</Text>
           </View>
         ) : null}
+      </View>
       </KeyboardAvoidingView>
       {info && cohort && !coachStack ? (
         <SpaceInfoSheet cohortId={cohortId} name={cohort.name} members={members} description={cohort.description} viewerId={client?.id}

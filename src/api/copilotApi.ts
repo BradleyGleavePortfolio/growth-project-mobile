@@ -12,6 +12,7 @@
  * (capability check or truthful fallback): 404 on the client read, the old bare array on the coach read.
  */
 import api from '../services/api';
+import { nameOrNull } from '../utils/userName';
 
 export type SourceKind = 'plan' | 'check_in' | 'food_log' | 'workout_log';
 /** One fact Roman used (b#1129). `n` is the [n] Roman cites; the label and detail are the server's words (CP-A-17). */
@@ -96,7 +97,7 @@ export function parseWeek(v: unknown): CopilotWeek | null {
   const w: Record<string, unknown> = rec(v.workouts) ? v.workouts : {};
   return {
     number: count(v.number) && v.number > 0 ? v.number : null,
-    coach: str(v.coach_first_name) ? v.coach_first_name : null,
+    coach: str(v.coach_first_name) ? nameOrNull(v.coach_first_name) : null,
     target: rec(t) && kcal(t.kcal) && iso(t.from) ? { kcal: t.kcal, from: t.from, previous: kcal(t.previous_kcal) ? t.previous_kcal : null } : null,
     workouts: { done: count(w.done) ? w.done : 0, total: count(w.total) ? w.total : 0 },
     lastCheckIn: str(v.last_check_in) && /^\d{4}-\d{2}-\d{2}$/.test(v.last_check_in) ? v.last_check_in : null,

@@ -32,6 +32,7 @@ import {
 import { messagesModerationApi } from '../../api/messagesApi';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { YOUR_COACH } from '../../utils/userName';
 import { track } from '../../lib/analytics';
 
 export type ContactViewRouteParams = {
@@ -73,6 +74,9 @@ export default function ContactView(): React.ReactElement {
       .map((s) => s[0]?.toUpperCase() ?? '')
       .join('');
   }, [displayName]);
+
+  // The chat passes "Your Coach" for a coach with no name. Those words are not a name, so they have no first word.
+  const who = displayName.toLowerCase() === YOUR_COACH ? YOUR_COACH : displayName.split(' ')[0];
 
   const handleBlock = useCallback(() => {
     Alert.alert(
@@ -181,7 +185,7 @@ export default function ContactView(): React.ReactElement {
               ) : (
                 <>
                   <Ionicons name="person-add-outline" size={18} color={colors.error} />
-                  <Text style={styles.dangerText}>Unblock {displayName.split(' ')[0]}</Text>
+                  <Text style={styles.dangerText}>Unblock {who}</Text>
                 </>
               )}
             </Pressable>
@@ -203,7 +207,7 @@ export default function ContactView(): React.ReactElement {
               ) : (
                 <>
                   <Ionicons name="ban-outline" size={18} color={colors.error} />
-                  <Text style={styles.dangerText}>Block {displayName.split(' ')[0]}</Text>
+                  <Text style={styles.dangerText}>Block {who}</Text>
                 </>
               )}
             </Pressable>

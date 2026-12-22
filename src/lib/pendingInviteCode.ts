@@ -29,6 +29,7 @@ import { presentJoinFrom } from './joinPackage';
 import { isCoachNotAcceptingRefusal } from './coachNotAccepting';
 import { inviteAttachErrorMessage } from './inviteAttachOutcome';
 import { logger } from '../utils/logger';
+import { nameOrNull } from '../utils/userName';
 
 const KEY = 'pending_invite_code';
 
@@ -90,7 +91,7 @@ export async function readPendingInviteCode(): Promise<string | null> {
 export async function previewPendingInviteCoachName(code: string): Promise<string | null> {
   try {
     const { data } = await authApi.getInvitePreview(code);
-    return data?.valid === true ? clean(data.coach_name) : null;
+    return data?.valid === true ? nameOrNull(data.coach_name) : null;
   } catch {
     return null;
   }

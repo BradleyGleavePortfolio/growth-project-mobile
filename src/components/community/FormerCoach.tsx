@@ -32,6 +32,7 @@ import {
 import { CLOSED_LINE, ConversationClosedLine, type ClosedBy } from '../messaging/ConversationClosed';
 import { firstNameOf, initialsOf } from '../../screens/community/coach-dm/coachDm';
 import { dmActivity } from './DmRow';
+import { nameOrNull } from '../../utils/userName';
 
 /** W1 / W11 (approved, operator #203-E15): the relation, and the title when the phone has no name. */
 export const FORMER_COACH = 'Former coach';
@@ -54,7 +55,7 @@ export interface FormerCoach { workspaceId: string; coachId: string; name: strin
 export function formerCoachOf(me: CommunityMeResponse | undefined, myCoachId: string | null | undefined): FormerCoach | null {
   const first = me?.former_coach_dms?.[0];
   if (!first || first.coach_user_id === myCoachId) return null;
-  return { workspaceId: first.workspace_id, coachId: first.coach_user_id, name: first.coach_display_name?.trim() || null };
+  return { workspaceId: first.workspace_id, coachId: first.coach_user_id, name: nameOrNull(first.coach_display_name) };
 }
 
 /** KT-2: formerCoachOf with my block applied at once, so a coach I block leaves the card before /me is read again

@@ -20,6 +20,7 @@
 import { z } from 'zod';
 import api from '../../../services/api';
 import { call } from '../../../api/apiCall';
+import { MemberName } from '../../../api/memberName';
 
 export const NOTIFY_MODES = ['all', 'mute_low', 'mute_all'] as const;
 export type NotifyMode = (typeof NOTIFY_MODES)[number];
@@ -34,7 +35,7 @@ export type SpaceNotify = z.infer<typeof NotifySchema>;
 const LeaveSchema = z.object({ cohort_id: z.string(), left_at: z.string().nullable() }).passthrough();
 export type SpaceLeave = z.infer<typeof LeaveSchema>;
 const LeftSchema = z
-  .object({ cohort_id: z.string(), left: z.array(z.object({ user_id: z.string(), name: z.string(), left_at: z.string() }).passthrough()) })
+  .object({ cohort_id: z.string(), left: z.array(z.object({ user_id: z.string(), name: MemberName, left_at: z.string() }).passthrough()) })
   .passthrough();
 export type SpaceLeftRow = z.infer<typeof LeftSchema>['left'][number];
 const ThreadSchema = z

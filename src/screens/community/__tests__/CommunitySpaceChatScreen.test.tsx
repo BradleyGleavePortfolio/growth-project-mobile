@@ -72,9 +72,11 @@ let mockRealSafety = false;
 let mockPurpose: unknown;
 // MERGEUP-CCBH-1: a chat space one can leave (LEAVE-MUTE-M), listed only where a case asks for it.
 let mockChatSpace = false;
+// NAME-LEFTOVERS-M: who can see the space (the server's rule for full or first names); undefined = the field is absent.
+let mockVisibility: unknown;
 const cohorts = () => [
   { id: 'c-every', workspace_id: 'ws', name: 'Everyone', is_default: true, kind: 'default', member_count: 1000, my_role: mockRole,
-    ...(mockPurpose === undefined ? {} : { description: mockPurpose }) },
+    ...(mockPurpose === undefined ? {} : { description: mockPurpose }), ...(mockVisibility === undefined ? {} : { visibility: mockVisibility }) },
   { id: 'c-ann', workspace_id: 'ws', name: 'Announcements', is_default: false, kind: 'announcement', posting_policy: 'coach', member_count: 24, my_role: mockRole },
   ...(mockChatSpace ? [{ id: 'c-chat', workspace_id: 'ws', name: 'Morning crew', is_default: false, kind: 'chat', member_count: 14, my_role: mockRole, left_at: null }] : []),
 ];
@@ -177,6 +179,7 @@ beforeEach(() => {
   ];
   readAnswer = { last_read_at: '2026-10-22T09:00:00.000Z', last_read_message_id: 'm1' };
   mockPurpose = undefined;
+  mockVisibility = undefined;
   membersAnswer = { members: [person('coach-1', 'Sam', 'coach'), person('u-2', 'Jo'), person('me-1', 'Dana')], next_cursor: null };
   mockApi.get.mockReset().mockImplementation(async (url: string) => {
     if (url.endsWith('/read')) {
@@ -462,6 +465,42 @@ it('a send in flight says Sending…', async () => {
   await fireEvent.press(r.getByTestId('space-chat-composer-send'));
   expect(await r.findByText('Sending…')).toBeTruthy();
   expect(r.getByTestId('space-chat-composer-field').props.value).toBe('');
+});
+
+// NAME-LEFTOVERS-M: a person's own waiting message reads the name the message that replaces it will carry. `answered` is
+// the server's name for the sender (member-display-name.ts): the full name in a 'clients' space, else the first word.
+it.each([
+  ['an address', { name: 'dana@example.org' }, undefined, 'dana@example.org', 'Member'],
+  ['an Apple relay address, in a space of all clients', { name: 'x7k2q9@privaterelay.example.org' }, 'clients', 'x7k2q9@privaterelay.example.org', 'Member'],
+  ['nothing', { name: '' }, 'clients', 'Member', 'Member'],
+  ['an address as the first name only', { name: undefined, firstName: 'dana@example.org' }, 'clients', 'dana@example.org', 'Member'],
+  ['a real name, in a space of all clients', { name: 'Dana Reyes' }, 'clients', 'Dana Reyes', 'Dana Reyes'],
+  ['a real name, in a space some clients are in', { name: 'Dana Reyes' }, 'members', 'Dana', 'Dana'],
+  ['a real name, from a server that sends no visibility', { name: 'Dana Reyes' }, undefined, 'Dana Reyes', 'Dana Reyes'],
+])('own waiting message, saved as %s: the same name before and after the server answers', async (_label, saved, visibility, answered, shown) => {
+  mockUser = { id: 'me-1', coach_id: 'coach-1', ...saved } as typeof mockUser;
+  mockVisibility = visibility;
+  let answer = () => {};
+  mockApi.post.mockImplementation(async (url: string) => {
+    if (url.endsWith('/read')) return { data: { ok: true } };
+    await new Promise<void>((done) => { answer = done; });
+    const sent = msg('m9', new Date().toISOString(), { id: 'me-1', name: answered }, { body: 'Nice work' });
+    page = [sent, ...page];
+    return { data: { message: sent } };
+  });
+  const r = await open();
+  await r.findByTestId('space-chat-row-m3');
+  await fireEvent.changeText(r.getByTestId('space-chat-composer-field'), 'Nice work');
+  await fireEvent.press(r.getByTestId('space-chat-composer-send'));
+  const label = async () => String((await r.findByLabelText(/(^|\. )[^.]*Nice work$/)).props.accessibilityLabel);
+  await r.findByText('Sending\u2026');
+  const before = await label();
+  await act(async () => answer());
+  await r.findByTestId('space-chat-row-m9');
+  await waitFor(() => expect(r.queryByText('Sending\u2026')).toBeNull());
+  const after = await label();
+  expect([before.split(',')[0], after.split(',')[0]]).toEqual([shown, shown]);
+  expect(r.queryByText(/@example|x7k2q9/)).toBeNull();
 });
 
 it.each([['no connection', false, null], ['connected, internet not reachable', true, false]] as const)('written offline (%s): Waiting to send, then sent when back online', async (_l, isOnline, reachable) => {
@@ -1149,6 +1188,17 @@ describe('FR-871R7 (m#871 Sol B871-1 / Opus B1): a member\'s Space info: what th
     await fireEvent.press(r.getByTestId('space-info-people-error-retry'));
     await r.findByTestId('space-info-people');
     expect(memberCalls()).toHaveLength(2);
+  });
+
+  // CLIENT-NAME-2-M: an address saved as a name is no name: "Member", the server's own word for none.
+  it('a person saved as an address is "Member" in the list; a real name is unchanged', async () => {
+    membersAnswer = { members: [person('me-1', 'Dana'), person('u-2', 'jo@example.org')], next_cursor: null };
+    const r = await sheetOpen();
+    const row = await r.findByTestId('space-info-person-u-2');
+    expect(row.props.accessibilityLabel).toBe('Member');
+    expect(within(row).getByText('M')).toBeTruthy();
+    expect(r.getByLabelText('Dana, you')).toBeTruthy();
+    expect(r.queryByText(/@/)).toBeNull();
   });
 
   it('offline: the connection line, and Try again lists them once the line is back', async () => {

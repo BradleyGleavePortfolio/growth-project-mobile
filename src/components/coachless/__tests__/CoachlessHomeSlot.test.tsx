@@ -5,7 +5,7 @@
  * mocked, so every test proves component -> coachlessApi -> exact route.
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockGet = jest.fn();
@@ -141,6 +141,15 @@ describe('CoachlessHomeSlot gate', () => {
 });
 
 describe('CoachlessHomeSlot banner and story', () => {
+  // CLIENT-NAME-2-M: an address saved as the coach's name is no name: the business name alone, with no blank line above it.
+  it.each(['coach.sam@example.org', ''])('a featured coach saved as "%s" shows the business name and the plan only', async (name) => {
+    const home = homeAccepting();
+    mockGet.mockResolvedValue({ data: { ...home, featured_coach: { ...home.featured_coach, name, business_name: 'Forge Strength' } } });
+    await renderSlot();
+    const card = await screen.findByTestId('coachless-featured-coach');
+    expect(within(card).getAllByText(/^/).map((n) => n.props.children)).toEqual(['Forge Strength', 'Monthly coaching, $49.00 a month']);
+  });
+
   it('shows Join a coach with the offer and featured coach; Join a coach -> live check -> Join -> welcome -> plan sheet', async () => {
     routePost({
       '/coachless/coach-code/check': () => ({ data: { valid: true, coach: COACH } }),

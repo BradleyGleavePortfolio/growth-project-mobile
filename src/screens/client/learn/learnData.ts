@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api, { coachApi, lessonsApi } from '../../../services/api';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { readUserCacheSync } from '../../../lib/userCache';
+import { firstNameOrNull } from '../../../utils/userName';
 
 export interface LearnLesson {
   id: string;
@@ -75,7 +76,7 @@ export function useLearn() {
   const guidelines = useQuery({ queryKey: ['learn-guidelines', user?.id, coachId], queryFn: readGuidelines, enabled });
   const qc = useQueryClient();
   const known = lessons.data !== undefined && (!enabled || guidelines.data !== undefined);
-  const name = str(coach.data?.name).split(/\s+/)[0] || null;
+  const name = firstNameOrNull(str(coach.data?.name));
   // No coach: kept lessons, or not read yet (Learn opens only from the You row, which shows a coachless client only once a kept lesson is read).
   const former = !coachId && (lessons.data === undefined || lessons.data.length > 0);
   return {

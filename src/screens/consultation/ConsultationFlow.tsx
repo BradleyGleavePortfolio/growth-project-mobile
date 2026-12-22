@@ -71,6 +71,7 @@ import {
 } from '../../lib/consultation/aiConsent';
 import { AI_WITHDRAW_NOTICE, welcomeBackLine } from '../../lib/consultation/copy';
 import { CONSULTATION_VERSION, screenById } from '../../lib/consultation/definitions';
+import { CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS } from '../../lib/consultation/consentVersion';
 import {
   answersForSave,
   chapterProgress,
@@ -106,7 +107,7 @@ import {
   type FirstSignInSharing,
 } from '../../lib/coachSharingFirstSignIn';
 import { reconcileResume } from '../../lib/consultation/resume';
-import type { AnswerValue, Answers, ChapterId } from '../../lib/consultation/types';
+import type { AnswerValue, Answers, ChapterId, ConsentAnswer } from '../../lib/consultation/types';
 import { logger } from '../../utils/logger';
 import { shortReference, supportReferenceOf } from '../../utils/correlation';
 import { reportUnexpected, UnexpectedFailure } from '../../lib/consultation/report';
@@ -122,6 +123,7 @@ import {
   PlanRevealScreen,
   SummaryScreen,
 } from './RevealScreens';
+import { nameOrNull } from '../../utils/userName';
 
 export type ConsultationApi = Pick<typeof consultationApi, 'save' | 'getState' | 'complete'> & {
   /** Box 2 on P0 shows the ledger's state: GET /me/ai-consent (R2a). */
@@ -247,6 +249,8 @@ export default function ConsultationFlow({
   /** The last failed intake save: status, machine code and support reference. */
   const lastSaveFailure = useRef<UnexpectedFailure>({ status: null });
   const [consentError, setConsentError] = useState<ConsentError>(null);
+  /** RENEWAL-BOX-M: this server refused the agreement with the offers box, so P0 shows the one-box screen. */
+  const [oneBoxOnly, setOneBoxOnly] = useState(false);
   /** B-SHARE-GUEST-127: the coach-sharing sentence on P0 (null: none), sent once on P0 Continue. */
   const [coachSharing, setCoachSharing] = useState<FirstSignInSharing | null>(null);
   const coachSharingRef = useRef<FirstSignInSharing | null>(null);
@@ -345,7 +349,7 @@ export default function ConsultationFlow({
   // coach-sharing notice carries (prototype 03 "Before Bradley builds ...").
   const ctx: CopyContext = {
     firstName,
-    coachName: coachless ? null : result?.coach?.display_name ?? coachName ?? coachSharing?.coachName ?? null,
+    coachName: coachless ? null : nameOrNull(result?.coach?.display_name) ?? nameOrNull(coachName) ?? coachSharing?.coachName ?? null,
     coachless,
     now,
   };
@@ -510,6 +514,18 @@ export default function ConsultationFlow({
             code: machineCodeOf(err),
             requestId: status === null ? null : supportReferenceOf(err),
           };
+          // RENEWAL-BOX-M: a server without the offers box refuses that P0 (sent alone, so the refusal is about it)
+          // and stores nothing. The client is asked again on the one-box screen that server knows.
+          const p0 = snapshot.P0 as ConsentAnswer;
+          if (
+            p0Only &&
+            lastSaveFailure.current.code === 'invalid_answers' &&
+            CONSULT_CONSENT_OFFERS_BOX_COPY_VERSIONS.includes(p0.copy_version)
+          ) {
+            logger.warn('ConsultationFlow', 'server without the offers box; back to the one-box agreement');
+            setOneBoxOnly(true);
+            return backToAgreement(null);
+          }
           if (status === 400) {
             logger.warn('ConsultationFlow', 'save rejected: invalid answers; kept on this device');
             return 'invalid';
@@ -554,6 +570,7 @@ export default function ConsultationFlow({
     aiChain.current = Promise.resolve();
     handedOff.current = null;
     preparing.current = false;
+    setOneBoxOnly(false);
     const live = () => gen === generation.current;
     (async () => {
       const local = await readLocalState(userId, nowFn());
@@ -1267,7 +1284,7 @@ export default function ConsultationFlow({
         onBack={prev ? () => void onBack() : null}
         onFinishLater={screen.chapter === 0 ? null : onFinishLater}
         romanOverride={welcomeBackId === screen.id ? welcomeBackLine(screen.chapter) : null}
-        consent={{ error: consentError, aiAllowed: aiShown, aiReady, aiUnconfirmed, aiUnknown, aiMemory, aiCrisis, aiHealth, coachSharing }}
+        consent={{ error: consentError, aiAllowed: aiShown, aiReady, aiUnconfirmed, aiUnknown, aiMemory, aiCrisis, aiHealth, coachSharing, oneBoxOnly }}
         escape={(stopped) => (stopped ? <EscapeRow {...exits} /> : null)}
       />
     );

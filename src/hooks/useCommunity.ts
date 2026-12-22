@@ -49,6 +49,7 @@ import { refreshVoiceQueries } from './voiceQueryKeys';
 import { communitySearchKeys } from './useCommunitySearch';
 import api from '../services/api';
 import { refreshDmReadsIn } from '../services/dmReads';
+import { nameOrNull } from '../utils/userName';
 
 // ─── Query keys (stable, namespaced) ─────────────────────────────────────────
 
@@ -84,7 +85,7 @@ export function useMyCoachName(coachId: string | null | undefined): { name: stri
     staleTime: 300_000,
     queryFn: async () => (await api.get<{ name?: unknown }>('/v1/clients/me/coach')).data?.name ?? null,
   });
-  const name = typeof q.data === 'string' && q.data.trim() ? q.data.trim() : null;
+  const name = typeof q.data === 'string' ? nameOrNull(q.data) : null;
   return { name, settled: !coachId || q.isSuccess || q.isError || q.fetchStatus === 'paused' };
 }
 

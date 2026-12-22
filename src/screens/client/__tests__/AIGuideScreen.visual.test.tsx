@@ -84,3 +84,13 @@ it('a service failure shows the failure note and never says limited guidance is 
   expect(await screen.findByText(/Guidance could not answer this time because of a problem with the TGP Fitness service\./)).toBeTruthy();
   expect(screen.queryByText('Limited guidance is available for this reply.')).toBeNull();
 });
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it.each([['coach.sam@example.org', undefined, null], ['coach.sam@example.org', 'Forge Strength', 'Coach · Forge Strength'], ['Taylor', 'Forge Strength', 'Coach · Taylor']])(
+  'the coach label for a coach saved as %s (business %s)', async (name, business_name, label) => {
+    jest.mocked(aiApi.getStructuredContext).mockResolvedValueOnce({ data: { coach: { name, business_name } } } as Awaited<ReturnType<typeof aiApi.getStructuredContext>>);
+    const screen = await render(<AIGuideScreen />);
+    await fireEvent.press(await screen.findByText('Recovery'));
+    await screen.findByText('Training notes received.');
+    expect(screen.queryAllByText(/^Coach ·/).map((n) => [n.props.children].flat().join(''))).toEqual(label ? [label] : []);
+  });

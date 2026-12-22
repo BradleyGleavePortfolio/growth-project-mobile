@@ -18,6 +18,7 @@ import { QuietError, QuietLoading, loadFailureMessage } from '../../../ui/states
 import { getTodayString } from '../../../utils/date';
 import { unitOf, type WeightUnit } from './progressV2';
 import { loadWeekReview, reviewTrend, reviewWeek, sleepLine, weekDates, workoutLine, type WeekReviewData } from './weekReview';
+import { nameOrNull } from '../../../utils/userName';
 
 const HABIT_CIRCUMFERENCE = 2 * Math.PI * 38;
 type Nav = Pick<NavigationProp<ParamListBase>, 'goBack'> & { getState?: () => { index: number; routes: ReadonlyArray<{ name: string }> } };
@@ -27,7 +28,7 @@ export default function WeekInReviewScreen({ navigation }: { navigation: Nav }) 
   const coachless = useCoachlessClient();
   const coaches = useMyCoaches(!!user?.id && !coachless).data;
   const coach = coaches?.find((c) => c.coach_id === user?.coach_id) ?? coaches?.[0];
-  const initial = coachless ? '' : coach?.name.trim().charAt(0).toUpperCase() ?? '';
+  const initial = coachless ? '' : nameOrNull(coach?.name)?.charAt(0).toUpperCase() ?? '';
   // Remount on identity change: no summary or late response crosses accounts.
   return <WeekReviewPage key={user?.id ?? 'signed-out'} userId={user?.id} unit={unitOf(user?.profile?.weight_unit)} initial={initial} navigation={navigation} />;
 }

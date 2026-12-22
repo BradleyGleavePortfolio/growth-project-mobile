@@ -55,3 +55,9 @@ it('m#860 FIX R3 (Opus C4): on a home-indicator iPhone (34 inset) the foot adds 
   const s = await mount(null);
   expect(StyleSheet.flatten(s.getByTestId('house-confirm-foot').props.style)).toMatchObject({ paddingTop: 12, paddingBottom: 8 });
 });
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it('a current coach with no name is "Your current coach"', async () => {
+  const s = await mount({ id: 'coach-1', firstName: '' });
+  expect(s.getByText('Your current coach stops being your coach once you pay, and no longer sees your logs.')).toBeTruthy();
+});

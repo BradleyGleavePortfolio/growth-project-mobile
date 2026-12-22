@@ -41,7 +41,11 @@ const PERM_W2 = "Nothing is sent until you continue. Roman's AI is a separate ch
 const PERM_W3 =
   "Roman's AI runs on Anthropic, an outside AI company. Allow it to use your information to answer you? You can turn it off at any time in Settings > Privacy.";
 const PERM_W4 =
-  'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices.';
+  'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices. Photos I post in Community are checked for safety by OpenAI.';
+
+/** The label the coach's box draws on Create account and on Login's role step. */
+const COACH_LABEL = () =>
+  /COACH_SIGNUP_AGREEMENT_LABEL =\s*'([^']*)'/.exec(read('screens/auth/CreateAccountScreen.tsx'))?.[1] ?? '';
 
 /** Backend b#1188 pins (src/onboarding/consult-consent-copy.ts). */
 const BACKEND_V19_SHA = '0959f38db47448d99d943c995b0a857454d181f3ec803e96967882b3d575ccea';
@@ -52,6 +56,12 @@ describe('one-box Before we start (STORE-E4)', () => {
     expect(ONE_BOX_CHECKBOX_LABEL).toBe(PERM_W1);
     expect(ONE_BOX_CHECKBOX_LABEL_COACH_FREE).toBe(PERM_W1.replace(' and my coach', ''));
     expect(ONE_BOX_FOOTER).toBe(PERM_W2);
+  });
+
+  it('the coach box ends with the same photo sentence as the client box (owner #ALM-E168)', () => {
+    const sentence = 'Photos I post in Community are checked for safety by OpenAI.';
+    for (const label of [ONE_BOX_CHECKBOX_LABEL, ONE_BOX_CHECKBOX_LABEL_COACH_FREE]) expect(label).toContain(` ${sentence}`);
+    expect(COACH_LABEL().endsWith(` ${sentence}`)).toBe(true);
   });
 
   it('the record hash is the hash of the screen text and equals the backend pins', () => {
@@ -74,7 +84,9 @@ describe('one-box Before we start (STORE-E4)', () => {
     const p0 = (copy_version: string) => ({ agreed: true, agreed_at: '2026-10-30T03:00:00.000Z', copy_version }) as never;
     for (const v of CONSULT_CONSENT_ONE_BOX_COPY_VERSIONS) expect(isConsentAnswerCurrent(p0(v))).toBe(true);
     expect(isConsentAnswerCurrent(p0(CONSULT_CONSENT_COPY_VERSION))).toBe(true);
-    expect(isConsentAnswerCurrent(p0('consult-consent-v20'))).toBe(false);
+    // RENEWAL-BOX-M: v20 is a screen of this build now; the next number is not.
+    expect(isConsentAnswerCurrent(p0('consult-consent-v20'))).toBe(true);
+    expect(isConsentAnswerCurrent(p0('consult-consent-v21'))).toBe(false);
     expect(consentScreenCopy(false).version).toBe(CONSULT_CONSENT_COPY_VERSION);
   });
 

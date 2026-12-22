@@ -44,6 +44,7 @@ import ClientLookupScreen from '../lookup/ClientLookupScreen';
 import { useCoachStore } from '../../../store/coachStore';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { featureFlags } from '../../../config/featureFlags';
+import { romanFaceAsset } from '../../../components/roman/romanAvatarAssets';
 
 // Pins EXPO_PUBLIC_FF_COACH_TABS_V2 off: this file opens chats over the Clients list (coachInbox.ts:18 sends them to Messages when on).
 jest.replaceProperty(featureFlags, 'coachTabsV2', false);
@@ -299,12 +300,13 @@ describe('L2: blocked clients never show (b#1141; owner: hide all messaging)', (
 });
 
 describe("L2: Roman's mark (RENEWAL3 L2, Sol B2)", () => {
-  it('puts the deep disc, gold ring and gold serif R on the row button, hidden from screen readers', async () => {
+  it("puts Roman's face on the row button, no letter, hidden from screen readers (ROMAN-FACE-M, #ALM-E119)", async () => {
     await mount();
     await fireEvent.press(screen.getByTestId('lookup-chip-ended'));
     const mark = within(screen.getByTestId('lookup-roman-maya')).getByTestId('roman-mark', { includeHiddenElements: true });
     expect(mark.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(within(mark).getByText('R', { includeHiddenElements: true })).toBeTruthy();
+    expect(mark.queryAll((n) => n.type === 'Image').map((n) => n.props.source)).toEqual([romanFaceAsset('neutral')]);
+    expect(within(mark).queryByText(/./, { includeHiddenElements: true })).toBeNull();
     await fireEvent.press(screen.getByTestId('lookup-roman-maya'));
     expect(within(screen.getByTestId('home-draft-head')).getByTestId('roman-mark', { includeHiddenElements: true })).toBeTruthy(); // K3a's head
   });

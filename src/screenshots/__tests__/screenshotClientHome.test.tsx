@@ -58,7 +58,7 @@ import HomeScreen from '../../screens/client/HomeScreen';
 let mockRings = true;
 const mockDay = {
   // The demo day's totals are what the /log/daily fixture adds up to (Home reads the store).
-  foodLogs: [], dailyTotals: { calories: 1030, protein: 73, carbs: 100, fat: 38 }, waterOz: 48, selectedDate: getTodayString(),
+  foodLogs: [], dailyTotals: { calories: 1270, protein: 88, carbs: 146, fat: 34 }, waterOz: 48, selectedDate: getTodayString(),
   hasLoadedDay: true, loadDayData: jest.fn(), loadProfile: jest.fn(), isLoading: false, loadError: null as string | null,
   logWater: jest.fn(async () => undefined),
 };

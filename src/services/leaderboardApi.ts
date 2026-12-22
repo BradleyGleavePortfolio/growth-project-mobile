@@ -9,10 +9,12 @@
 //   * Display names are coach-roster visible only; never platform-wide.
 
 import api from './api';
+import { memberName } from '../api/memberName';
 
 export interface LeaderboardEntry {
   rank: number;
   userId: string;
+  /** "Member" when the server holds no real name: an email address saved as the name is none (api/memberName.ts). */
   displayName: string;
   combinedScore: number;
   /** Change since the previous nightly computation. Null on first computation. */
@@ -55,7 +57,7 @@ export interface OptInResponse {
  */
 export async function getLeaderboard(): Promise<LeaderboardResponse> {
   const { data } = await api.get<LeaderboardResponse>('/me/leaderboard');
-  return data;
+  return { ...data, entries: data.entries.map((e) => ({ ...e, displayName: memberName(e.displayName) })) };
 }
 
 /**

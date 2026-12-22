@@ -14,7 +14,8 @@
  *   - route:  satisfied when the real navigator focuses one of `routes`.
  *   - signal: satisfied when the real product emits `signal` (see
  *             tutorialEvents.ts). `allowDefer` (any gate) adds an explicit
- *             "Later" that leaves the step.
+ *             "Later" that leaves the step; `cta` adds a button that ends the
+ *             gate too, for the new Home, which draws no targets card.
  *
  * Copy is Roman's butler voice (AI_BUTLER_ROMAN_IDENTITY_SPEC §1): short,
  * complete sentences, no contractions, no exclamation points, no emoji, no
@@ -77,6 +78,8 @@ export interface CopyContext {
   /** The Calendar and Community tabs are in this build (completion line). */
   calendarAvailable?: boolean;
   communityAvailable?: boolean;
+  /** The new Home (clientHomeRings) is this build's Home: its Food dial shows the targets, and it has no targets card. */
+  homeRings?: boolean;
   /** How each step of this tour ended so far (the closing line reads it). */
   outcomes?: Partial<Record<TutorialStepId, TutorialStepOutcome>>;
 }
@@ -110,6 +113,10 @@ export interface RouteGate extends GateBase {
 export interface SignalGate extends GateBase {
   kind: 'signal';
   signal: TutorialSignal;
+  /** A button that ends the gate as well, offered on the new Home only (TOUR-STEP5-M: never a gate with no way out). */
+  cta?: string;
+  /** Used in place of `line` where the whole line's card would cover the spot it points at (small phone, large text). */
+  shortLine?: (c: CopyContext) => string | undefined;
 }
 
 export type TutorialGate = AckGate | RouteGate | SignalGate;
@@ -156,15 +163,18 @@ function assigned(c: CopyContext): string {
   return c.coachLinked ? `${c.coachName} assigned you ${name}.` : `Your plan is ${name}.`;
 }
 
+const NUMBERS_ON_HOME = 'Your daily numbers live on Home.';
+
+/** The new Home has no "How to use these numbers" button, so its line never names one. */
 function macroLine(c: CopyContext): string {
   const m = c.macros;
-  const tail = 'Tap How to use these numbers any time for what each one means.';
-  if (!m) return tail;
+  const tail = c.homeRings ? '' : ' Tap How to use these numbers any time for what each one means.';
+  if (!m) return tail.trim() || NUMBERS_ON_HOME;
   const setBy = c.coachLinked ? `${c.coachName} set these for you.` : 'They come from your answers.';
   if (c.macroMode === 'simple') {
-    return `This first week keeps it to two numbers: ${n(m.calories)} calories and ${n(m.protein_g)} grams of protein. Carbohydrate and fat are already worked out for you, and they will join these on Home when the week is done. ${tail}`;
+    return `This first week keeps it to two numbers: ${n(m.calories)} calories and ${n(m.protein_g)} grams of protein. Carbohydrate and fat are already worked out for you, and they will join these on Home when the week is done.${tail}`;
   }
-  return `Here are your daily numbers: ${n(m.calories)} calories, ${n(m.protein_g)} grams of protein, ${n(m.carbs_g)} grams of carbohydrate and ${n(m.fat_g)} grams of fat. ${setBy} ${tail}`;
+  return `Here are your daily numbers: ${n(m.calories)} calories, ${n(m.protein_g)} grams of protein, ${n(m.carbs_g)} grams of carbohydrate and ${n(m.fat_g)} grams of fat. ${setBy}${tail}`;
 }
 
 /** No coach linked: no coach is named. */
@@ -282,9 +292,16 @@ export const TUTORIAL_STEPS: readonly TutorialStepDef[] = [
         kind: 'route',
         routes: ['HomeMain'],
         target: 'tab:Home',
-        line: () => 'Your daily numbers live on Home. Tap Home.',
+        line: () => `${NUMBERS_ON_HOME} Tap Home.`,
       },
-      { kind: 'signal', signal: 'macro_card_opened', target: 'macro-card', line: macroLine },
+      {
+        kind: 'signal',
+        signal: 'macro_card_opened',
+        target: 'macro-card',
+        cta: 'Continue',
+        line: macroLine,
+        shortLine: (c) => (c.homeRings ? NUMBERS_ON_HOME : undefined),
+      },
     ],
     doneLine: () => 'You know your numbers now.',
     pendingLine: (c) =>

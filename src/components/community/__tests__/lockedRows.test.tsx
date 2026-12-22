@@ -37,6 +37,7 @@ const mockApi = { get: jest.fn(), post: jest.fn() };
 jest.mock('../../../services/api', () => ({ __esModule: true, default: mockApi }));
 jest.mock('../../../screens/community/CommunityChallengesScreen', () => () => null);
 let mockChat = { known: true, closed: false };
+let mockCoachName: string | null = 'Sam Carter';
 jest.mock('../../../hooks/useCoachChatClosed', () => ({ useCoachChatClosed: () => mockChat }));
 
 let mockRows: Array<Record<string, unknown>> = [];
@@ -119,10 +120,11 @@ beforeEach(() => {
   mockRows = OPEN();
   mockLocked = LOCKED();
   mockChat = { known: true, closed: false };
+  mockCoachName = 'Sam Carter';
   mockApi.get.mockImplementation(async (url: string) => {
     if (url === '/messages/unread-count') return { data: { total: 0 } };
     if (url === '/messages?limit=1') return { data: [], headers: {} };
-    return { data: { name: 'Sam Carter' } };
+    return { data: { name: mockCoachName } };
   });
 });
 afterEach(() => client?.clear());
@@ -403,4 +405,20 @@ describe('LOCKED-SECTIONS-M the wire: `locked` in GET /community/cohorts (LOCKED
     expect(odd.cohorts.map((c) => c.name)).toEqual(['Everyone']);
     expect(odd.locked ?? []).toEqual([]);
   });
+});
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it.each(['coach.sam@example.org', '', null])('a coach with no real name (%s) is "your coach" on the coach row and the locked rows, and the ways in stay', async (name) => {
+  mockCoachName = name;
+  mockLocked = [...LOCKED(), locked('l-recipes', 'Recipe swap', 'chat', null, 6, PLAN)];
+  await mount(<CommunityHomeScreen />);
+  const calls = await screen.findByTestId('space-row-l-calls');
+  expect(calls.props.accessibilityLabel).toBe('Small group calls, Locked for you, Your coach picks who joins');
+  expect(screen.getByTestId('space-row-coach').props.accessibilityLabel).toBe('Your coach');
+  await fireEvent.press(calls);
+  expect(screen.getByText("Ask your coach in your messages if you'd like to join.")).toBeTruthy();
+  expect(within(screen.getByTestId('locked-way-l-calls')).getByText('Message your coach')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('space-row-l-recipes'));
+  expect(within(screen.getByTestId('locked-way-l-recipes')).getByText("See your coach's packages")).toBeTruthy();
+  expect(screen.queryByText(/@/)).toBeNull();
 });

@@ -13,7 +13,7 @@ import type { RouteProp } from '@react-navigation/native';
 import HapticPressable from '../../../components/HapticPressable';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { CoachTeamEntryContext } from '../../../navigation/coachTeamEntry';
-import { openInboxChat } from '../../../navigation/coachInbox';
+import { chatOpensSpaces, openInboxChat } from '../../../navigation/coachInbox';
 import { coachLandingTab } from '../../../navigation/coachLanding';
 import PushPermissionCard from '../../../components/home/PushPermissionCard';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
@@ -41,6 +41,7 @@ import { needsYouReason, useCoachBlockList } from '../home-v11/blockList';
 import { useLookupNudge } from './useLookupNudge';
 import ClientPeekSheet, { type PeekPair, type PeekTarget } from './ClientPeekSheet';
 import NeedsYouList from './NeedsYouList';
+import { BroadcastsEntry } from '../broadcasts/BroadcastsEntry';
 import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCenterApi';
 import { readOpenAlerts } from '../command-center/coachHomeSources';
 import { needsYouAreas } from '../../../utils/coach/needsYou';
@@ -319,9 +320,15 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           </HapticPressable>
         </View>
       </View>
-      {known ? (
-        <Text style={s.count} testID="lookup-count">{roster.length} {archived ? 'archived' : 'active'} {roster.length === 1 ? 'client' : 'clients'}</Text>
-      ) : null}
+      <View style={s.countRow}>
+        <View style={s.countSlot}>
+          {known ? (
+            <Text style={s.count} testID="lookup-count">{roster.length} {archived ? 'archived' : 'active'} {roster.length === 1 ? 'client' : 'clients'}</Text>
+          ) : null}
+        </View>
+        {/* CHAT-COMMUNITY-M: while the Messages tab opens Community, the Messages list's Broadcasts button is here too. */}
+        {chatOpensSpaces() ? <View style={s.broadcasts}><BroadcastsEntry refreshing={refreshing} /></View> : null}
+      </View>
       {teamEntry ? <HapticPressable intent="light" style={s.azRow} onPress={() => navigation.getParent()?.navigate('TeamStack')} accessibilityRole="button" accessibilityLabel="Team" testID="lookup-team-entry">
         <Ionicons name="briefcase-outline" size={20} color={colors.textSecondary} /><Text style={s.azName}>Team</Text><Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
       </HapticPressable> : null}
@@ -534,7 +541,12 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     inviteText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', color: sem.textOnAccent },
     riskPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: colors.primary },
     riskText: { color: colors.primary },
-    count: { ...typography.bodySmall, color: colors.textMuted, marginTop: 2 },
+    // The count and, at the right under the pills, Broadcasts, as far below them (8) as they are apart. Like the title's
+    // row, the button wraps under the count when large text leaves no room beside it.
+    countRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, marginTop: 2 },
+    countSlot: { flexGrow: 1 },
+    count: { ...typography.bodySmall, color: colors.textMuted },
+    broadcasts: { marginVertical: 6 },
     sentence: { ...typography.bodySmall, color: colors.textPrimary, marginTop: 14, marginBottom: 8 },
     row: { flexDirection: 'row', alignItems: 'center', minHeight: 64, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: sem.border },
     rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, minHeight: 64 },

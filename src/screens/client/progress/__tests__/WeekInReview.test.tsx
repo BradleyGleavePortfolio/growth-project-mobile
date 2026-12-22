@@ -8,6 +8,7 @@ import { toUnit, type WeightUnit } from '../progressV2';
 const week = { start: '2026-10-05', end: '2026-10-11' };
 let mockUser: { id: string; coach_id?: string; profile: { weight_unit?: 'kg' } } | null = { id: 'client-a', profile: {} };
 let mockCoachless = false;
+let mockCoachName = 'Sam Rivera';
 const mockGet = jest.fn();
 const mockWorkouts = jest.fn();
 const mockAssignments = jest.fn();
@@ -26,7 +27,7 @@ jest.mock('../../../../services/api', () => ({
 jest.mock('../../../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { listMyAssignments: () => mockAssignments() } }));
 jest.mock('../../../../api/wearablesSamplesApi', () => ({ wearablesSamplesApi: { getSamples: (...args: unknown[]) => mockSleep(...args) } }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => mockCoachless }));
-jest.mock('../../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'c1', name: 'Sam Rivera', timezone: null }] }) }));
+jest.mock('../../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'c1', name: mockCoachName, timezone: null }] }) }));
 jest.mock('../../../../api/macrosApi', () => ({ macrosApi: { currentForSelf: jest.fn() } }));
 jest.mock('../../../../hooks/useMacroTargets', () => ({ useMacroTargets: jest.fn() }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
@@ -51,6 +52,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockUser = { id: 'client-a', coach_id: 'c1', profile: {} };
   mockCoachless = false;
+  mockCoachName = 'Sam Rivera';
   mockSleep.mockResolvedValue({ series: [] });
   mockGet.mockResolvedValue({ data: { habits: [{ done: 16, planned: 21 }] } });
   mockWorkouts.mockResolvedValue({ data: [{ date: '2026-10-07' }, { date: '2026-10-13' }] });
@@ -294,4 +296,12 @@ it('a late result for the previous account cannot replace the current account', 
   await act(async () => { finish({ data: [{ date: week.start, protein_g: 132 }] }); });
   expect(v.getByTestId('week-error')).toBeTruthy();
   expect(v.queryByLabelText(/Protein, average:/)).toBeNull();
+});
+
+// CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
+it('a coach saved as an address gives the masthead no initial', async () => {
+  mockCoachName = 'sam@example.org';
+  const v = await render(<WeekInReviewScreen navigation={navigation} />);
+  await waitFor(() => expect(v.getByLabelText('Protein, average: 132 g')).toBeTruthy());
+  expect(v.queryByText('S', { includeHiddenElements: true })).toBeNull();
 });

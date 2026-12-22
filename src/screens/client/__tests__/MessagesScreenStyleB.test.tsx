@@ -12,6 +12,7 @@ import { Alert, Animated, Platform, StyleSheet, type StyleProp, type ViewStyle }
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import api from '../../../services/api';
 import * as Clipboard from 'expo-clipboard';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { gold, lightTokens } from '../../../theme/tokens';
 import { StyleBBubble, dayB, timeB } from '../../../components/messaging/StyleBThread';
@@ -167,6 +168,15 @@ describe('client MessagesScreen with c3StyleB ON', () => {
     expect(flat(u.getByLabelText('Send message'))).toMatchObject({ width: 44, height: 44 });
   });
 
+  // CLIENT-NAME-2-M: an address saved as the coach's name is no name: the words this screen has for none.
+  it('a coach saved as an address: the header and its label read as with no name', async () => {
+    mockProfileGet.mockResolvedValue({ data: { coach_id: 'coach-9', coach_name: 'coach.sam@example.org' } });
+    const u = await render(<App />);
+    expect(await u.findByLabelText('View coach contact details')).toBeTruthy();
+    expect(u.getByText('Your Coach')).toBeTruthy();
+    expect(u.queryByText(/coach\.sam/)).toBeNull();
+  });
+
   it('ROMANMARK: each drafted coach message carries the mark on its bottom inner corner; typed, voice, deleted and own rows none', async () => {
     Object.defineProperty(featureFlags, 'romanDraftMark', { value: true });
     mockList.mockResolvedValue({ data: [
@@ -184,6 +194,26 @@ describe('client MessagesScreen with c3StyleB ON', () => {
       await fireEvent.press(u.getAllByTestId('roman-draft-mark')[0]);
       expect(flat(u.getByText('Drafted by Roman'))).toMatchObject({ fontStyle: 'italic', textDecorationLine: 'underline' });
       expect(u.getAllByText(timeB(recent)).length).toBeGreaterThan(0); // times stay under the bubbles, as on every Style B row
+    } finally { Object.defineProperty(featureFlags, 'romanDraftMark', { value: false }); }
+  });
+
+  // NAME-LEFTOVERS-M: the screen hands the sheet the shared words for a coach with no name.
+  it.each([
+    ['an address', 'coach.sam@example.org', 'your coach', 'Your coach'],
+    ['nothing', '', 'your coach', 'Your coach'],
+    ['a real name', 'Sam Carter', 'Sam', 'Sam'],
+  ])('ROMANMARK: a coach saved as %s, in the mark and in the sheet', async (_label, saved, inside, first) => {
+    Object.defineProperty(featureFlags, 'romanDraftMark', { value: true });
+    mockProfileGet.mockResolvedValue({ data: { coach_id: 'coach-9', coach_name: saved } });
+    mockList.mockResolvedValue({ data: [row({ id: 'd1', sender_id: 'coach-9', body: 'First draft', ai_draft_id: 'a1' })] });
+    try {
+      const u = await render(
+        <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}><MessagesScreen /></SafeAreaInsetsContext.Provider>,
+      );
+      await fireEvent.press(await u.findByLabelText(`Roman helped draft this message. ${first} sent it.`));
+      await fireEvent.press(u.getByLabelText('Drafted by Roman'));
+      expect(u.getByText(new RegExp(`wrote a first draft of this message for ${inside}\\. ${first} chose to send it to you\\.$`))).toBeTruthy();
+      expect(u.getByText(new RegExp(`^Roman drafts for ${inside} only while you allow AI help\\.`))).toBeTruthy();
     } finally { Object.defineProperty(featureFlags, 'romanDraftMark', { value: false }); }
   });
 

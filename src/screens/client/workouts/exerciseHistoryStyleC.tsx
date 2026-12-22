@@ -17,6 +17,7 @@ import type { ExerciseHistory, HistoryPoint, HistorySession, TopSet } from '../.
 import { sectionHead, useCoachItalic } from './workoutStyleC';
 import { readsBW } from '../../../utils/workout/bodyWeight';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
+import { nameOrNull } from '../../../utils/userName';
 
 // ─── The rules ──────────────────────────────────────────────────────────────
 
@@ -262,7 +263,7 @@ export function ExerciseHistoryStyleC({ history, bodyWeight }: { history: Exerci
                 )}
               </View>
               {(row.coach_comments ?? []).map((c, k) => (
-                <Text key={k} style={[s.comment, k > 0 && s.commentNext, italic]}>{`${c.coach_name}: ${c.body}`}</Text>
+                <Text key={k} style={[s.comment, k > 0 && s.commentNext, italic]}>{`${nameOrNull(c.coach_name) ?? 'Coach'}: ${c.body}`}</Text>
               ))}
             </View>
             <Text style={[s.small, s.sets]}>{`${row.sets} ${row.sets === 1 ? 'set' : 'sets'}`}</Text>

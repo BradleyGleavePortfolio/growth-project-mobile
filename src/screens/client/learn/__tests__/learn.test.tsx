@@ -105,6 +105,16 @@ describe('Learn', () => {
     expect(mockNav.navigate).toHaveBeenLastCalledWith('LearnLesson', { id: 'l2' });
   });
 
+  // CLIENT-NAME-2-M: an address saved as the coach's name is no name.
+  it('a coach saved as an address is "your coach", as with no name', async () => {
+    jest.mocked(api.get).mockImplementation(() => ok({ name: 'coach.sam@example.org' }) as never);
+    await show(LearnScreen);
+    expect(await screen.findByText('1 of 3 done')).toBeTruthy();
+    expect(screen.getByText('From your coach')).toBeTruthy();
+    expect(screen.getByText("Your coach's guidelines and lessons for you.")).toBeTruthy();
+    expect(screen.queryByText(/@/)).toBeNull();
+  });
+
   it("says an older server's 402 in today's words with no plans button, and the lessons stay open", async () => {
     guidelines.mockImplementation(() => Promise.reject({ response: { status: 402, data: { error: 'CLIENT_ENTITLEMENT_REQUIRED' } } }));
     await show(LearnScreen);
