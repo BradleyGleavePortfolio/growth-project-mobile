@@ -90,6 +90,7 @@ import {
 } from './workoutBuilderAutosaveDiff';
 import { describeAutosaveRefusal } from './workoutBuilderAccess';
 import CoachExerciseName from '../../components/coach/workout-builder/CoachExerciseName';
+import LoadFailedNotice from '../../components/coach/LoadFailedNotice';
 import AiBuilderSheet from '../../components/coach/ai-builder/AiBuilderSheet';
 import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
 import { AiMomentumLine, AiWinToast } from '../../components/coach/ai-builder/AiFunLayer';
@@ -381,10 +382,14 @@ export default function CoachWorkoutBuilderScreen() {
   // Search box state — local-only.
   const [search, setSearch] = useState<string>('');
   const searchEnabled = search.trim().length >= 2;
-  const { data: searchResult, isFetching: searchFetching, isSuccess: searchDone } = useExerciseSearch(
-    { q: search.trim(), limit: 8 },
-    { enabled: searchEnabled },
-  );
+  // The hook sends the search once typing has paused.
+  const {
+    data: searchResult,
+    isFetching: searchFetching,
+    isSuccess: searchDone,
+    isError: searchFailed,
+    refetch: searchAgain,
+  } = useExerciseSearch({ q: search.trim(), limit: 8 }, { enabled: searchEnabled });
 
   // S-MWB-3 (B-328-5 / B-328-6): the history barrier. Raised BEFORE the
   // pre-undo flush and held until the server copy has been adopted (or the
@@ -1990,7 +1995,7 @@ export default function CoachWorkoutBuilderScreen() {
             ))}
           </View>
         ) : null}
-        {/* Item 10 (WE_A): a line while it searches, and one after an empty answer; a failed search shows neither. */}
+        {/* Item 10 (WE_A): a line while it searches, one after an empty answer, and the house notice after a failed one. */}
         {searchEnabled && searchFetching ? (
           <View style={styles.searchLine} accessibilityLiveRegion="polite">
             <ActivityIndicator size="small" color={sc.textMuted} />
@@ -2000,6 +2005,10 @@ export default function CoachWorkoutBuilderScreen() {
           <Text style={[typography.body, styles.searchNote, { color: sc.textMuted }]} accessibilityLiveRegion="polite">
             {`No exercise matches “${search.trim()}”. Try a shorter word.`}
           </Text>
+        ) : searchEnabled && searchFailed && !searchResult?.items?.length ? (
+          <View accessibilityLiveRegion="polite">
+            <LoadFailedNotice message="Exercises did not load." onRetry={() => void searchAgain()} testID="exercise-search-error" />
+          </View>
         ) : null}
 
         {/* The one filled forest action (DS-PRIMITIVES-133 PrimaryButton). */}
