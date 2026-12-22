@@ -45,8 +45,8 @@ jest.mock('../../../services/api', () => ({
   __esModule: true, default: { get: jest.fn(async () => { throw new Error('off'); }), post: jest.fn() },
   isAccountDeletedError: () => false,
   deletionApi: {
-    getDeletionStatus: jest.fn(async () => mockDeletion), issueRecentAuthToken: (...a: unknown[]) => mockIssue(...a),
-    requestDeletion: jest.fn(async () => { mockDeletion = SCHEDULED; return SCHEDULED; }), cancelDeletion: jest.fn(async () => { throw new Error('off'); }),
+    getDeletionStatus: jest.fn(async () => ({ data: mockDeletion })), issueRecentAuthToken: (...a: unknown[]) => mockIssue(...a),
+    requestDeletion: jest.fn(async () => ({ data: mockScheduled })), cancelDeletion: jest.fn(async () => { throw new Error('off'); }),
   },
 }));
 let mockSharing: Record<string, unknown> = {};
@@ -60,9 +60,9 @@ let mockBlocked: unknown[] = [];
 jest.mock('../../../api/messagesApi', () => ({ messagesModerationApi: { listBlocked: jest.fn(async () => ({ blocked: mockBlocked })), unblock: jest.fn() } }));
 
 const OPEN = { state: 'none', grace_days: 14 };
-const SCHEDULED = { state: 'confirmed', grace_days: 14, purge_after: '2027-01-05T12:00:00Z', cancellable: true };
+const mockScheduled = { state: 'confirmed', grace_days: 14, purge_after: '2027-01-05T12:00:00Z', cancellable: true };
 const READY = { id: 'e', status: 'READY', created_at: '2026-12-22T09:00:00Z', completed_at: '2026-12-22T09:01:00Z', expires_at: '2026-12-29T09:01:00Z',
-  file_size_bytes: 4200000, download_token: 't', next_request_at: '2099-01-01T09:00:00Z' };
+  file_size_bytes: 4200000, download_token: 't', download_available: true, next_request_at: '2099-01-01T09:00:00Z' };
 const TWO = [{ blockedId: 'b1', displayName: 'Robin Vale', blockedAt: '2026-10-01T10:00:00Z' }, { blockedId: 'b2', displayName: 'Casey Holt', blockedAt: '2026-11-01T10:00:00Z' }];
 
 const PAGES: Record<string, { back: string; el: () => React.ReactElement }> = {
@@ -169,7 +169,7 @@ describe('Delete account', () => {
   });
 
   it('sent: the page starts at its top again, with the date first in the large serif', async () => {
-    mockIssue.mockResolvedValue({ recent_auth_token: 'r' });
+    mockIssue.mockResolvedValue({ data: { token: 'r' } });
     const ui = await show('Delete account');
     const before = ui.getByTestId('delete-account-scroll');
     await type(ui);
@@ -180,7 +180,7 @@ describe('Delete account', () => {
   });
 
   it('already scheduled: Keep my account is outlined in forest and always in sight at the foot, clear of the phone bar with no tab bar', async () => {
-    mockDeletion = SCHEDULED;
+    mockDeletion = mockScheduled;
     const ui = await show('Delete account');
     const keep = ui.getByTestId('keep-account-button');
     expect(flat(keep)).toMatchObject({ borderColor: lightTokens.accent, borderWidth: 1, minHeight: layout.buttonHeight });
@@ -236,7 +236,7 @@ describe('Blocked users', () => {
     expect(first.borderBottomLeftRadius).toBeUndefined();
     expect(last).toMatchObject({ borderBottomLeftRadius: radius.card });
     expect(flat(ui.getByLabelText('Unblock Robin Vale'))).toMatchObject({ minHeight: layout.touchMin, borderColor: lightTokens.accent, borderRadius: radius.button });
-    expect(flat(ui.getByText(/^Blocked \d/)).color ?? colors.graphite).toBe(colors.graphite);
+    for (const when of ui.getAllByText(/^Blocked \d/)) expect(flat(when).color).toBe(colors.graphite);
   });
 
   it('no one blocked: the page says so in serif words on a white card', async () => {

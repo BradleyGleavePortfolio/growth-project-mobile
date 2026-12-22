@@ -5,7 +5,7 @@
  * block actions. Renders the local zustand store; each row offers an Unblock
  * button that calls DELETE /users/:id/block + removes the row from the store.
  */
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -16,9 +16,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../theme/tokens';
-import { Headline, Lede, Screen, ScreenTopBar } from '../../ui';
+import { StyleCYouMasthead, styleCCard } from '../../ui/layout/StyleCYouPage';
+import { StyleCButton, StyleCEdgeCard, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
 import {
   useBlockedUsersStore,
   BlockedUser,
@@ -34,8 +35,8 @@ const LIST_STALE = 'This list may be out of date. Check your connection, then ta
 
 export default function BlockedUsersScreen(): React.ReactElement {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const sc = useTheme().semanticColors;
+  const card = styleCCard(sc);
   const store = useBlockedUsersStore();
   const currentUser = useCurrentUser();
   const [working, setWorking] = useState<string | null>(null);
@@ -105,153 +106,100 @@ export default function BlockedUsersScreen(): React.ReactElement {
     [store],
   );
 
-  return (
-    <Screen
-      edges={['top']}
-      scroll={false}
-      contentStyle={styles.frame}
-      header={<ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />}
-    >
-      <View style={styles.titleBlock}>
-        <Headline level="h1">Blocked users</Headline>
-        <Lede>People you have blocked in messages are listed here.</Lede>
-      </View>
+  const retry = <StyleCButton look="outline" label="Retry" onPress={handleRetry} accessibilityLabel="Retry loading block list" />;
+  const failed = !!fetchError && store.blocked.length === 0;
 
-      {loading ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="small" color={colors.primary} />
-        </View>
-      ) : fetchError && store.blocked.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>Couldn't load your block list</Text>
-          <Text style={styles.emptyBody}>{fetchError}</Text>
-          <Pressable
-            onPress={handleRetry}
-            style={({ pressed }) => [
-              styles.unblockBtn,
-              pressed && styles.unblockBtnPressed,
-              { marginTop: 8 },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading block list"
-          >
-            <Text style={styles.unblockText}>Retry</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <FlatList
-          data={store.blocked}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          ItemSeparatorComponent={() => <View style={styles.hairline} />}
-          ListHeaderComponent={
-            fetchError ? (
-              <View style={styles.stale} accessibilityLiveRegion="polite">
-                <Text style={styles.emptyBody}>{LIST_STALE}</Text>
-                <Pressable onPress={handleRetry} style={styles.unblockBtn} accessibilityRole="button" accessibilityLabel="Retry loading block list">
-                  <Text style={styles.unblockText}>Retry</Text>
-                </Pressable>
-              </View>
-            ) : null
-          }
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>No blocked users</Text>
-              <Text style={styles.emptyBody}>
-                When you block someone from a conversation, they'll appear here.
+  return (
+    <StyleCYouScreen navigation={navigation} backLabel="Go back" scroll={false}>
+      <FlatList
+        data={loading ? [] : store.blocked}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.head}>
+            <StyleCYouMasthead title="Blocked users" line="People you have blocked in messages are listed here." />
+            {fetchError && !failed && !loading ? (
+              <StyleCEdgeCard edge="gold" style={styles.aside} accessibilityLiveRegion="polite">
+                <Text style={words.body}>{LIST_STALE}</Text>
+                {retry}
+              </StyleCEdgeCard>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={loading ? (
+          <ActivityIndicator size="small" color={sc.accent} style={styles.wait} />
+        ) : failed ? (
+          <StyleCEdgeCard edge="gold" style={styles.aside}>
+            <Text style={words.title}>Couldn't load your block list</Text>
+            <Text style={words.body}>{fetchError}</Text>
+            {retry}
+          </StyleCEdgeCard>
+        ) : (
+          <View style={[card, styles.aside, styles.empty]}>
+            <Text style={words.title}>No blocked users</Text>
+            <Text style={words.body}>
+              When you block someone from a conversation, they'll appear here.
+            </Text>
+          </View>
+        )}
+        renderItem={({ item, index }) => (
+          <View style={[styles.row, { backgroundColor: card.backgroundColor, borderColor: card.borderColor },
+            index === 0 && styles.first, index === store.blocked.length - 1 && styles.last]}>
+            <View style={[styles.avatar, { backgroundColor: sc.surface.forestBand }]}>
+              <Text style={[styles.avatarText, { color: sc.textOnAccent }]}>
+                {item.displayName
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((s) => s[0]?.toUpperCase() ?? '')
+                  .join('') || '?'}
               </Text>
             </View>
-          }
-          renderItem={({ item }) => (
-            <View style={styles.row}>
-              <View style={styles.rowLeft}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>
-                    {item.displayName
-                      .split(/\s+/)
-                      .filter(Boolean)
-                      .slice(0, 2)
-                      .map((s) => s[0]?.toUpperCase() ?? '')
-                      .join('') || '?'}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowName}>{item.displayName}</Text>
-                  <Text style={styles.rowMeta}>
-                    Blocked {new Date(item.blockedAt).toLocaleDateString()}
-                  </Text>
-                </View>
-              </View>
-              <Pressable
-                onPress={() => handleUnblock(item)}
-                disabled={working === item.id}
-                style={({ pressed }) => [
-                  styles.unblockBtn,
-                  pressed && styles.unblockBtnPressed,
-                  working === item.id && styles.unblockBtnDisabled,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Unblock ${item.displayName}`}
-              >
-                {working === item.id ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <Text style={styles.unblockText}>Unblock</Text>
-                )}
-              </Pressable>
+            <View style={styles.who}>
+              <Text style={words.strong}>{item.displayName}</Text>
+              <Text style={[words.small, styles.when]}>
+                Blocked {new Date(item.blockedAt).toLocaleDateString()}
+              </Text>
             </View>
-          )}
-        />
-      )}
-    </Screen>
+            <Pressable
+              onPress={() => handleUnblock(item)}
+              disabled={working === item.id}
+              style={({ pressed }) => [styles.unblock, { borderColor: sc.accent }, (pressed || working === item.id) && styles.dim]}
+              accessibilityRole="button"
+              accessibilityLabel={`Unblock ${item.displayName}`}
+            >
+              {working === item.id ? (
+                <ActivityIndicator size="small" color={sc.accent} />
+              ) : (
+                <Text maxFontSizeMultiplier={1.6} style={[styles.unblockText, { color: sc.accentText }]}>Unblock</Text>
+              )}
+            </Pressable>
+          </View>
+        )}
+      />
+    </StyleCYouScreen>
   );
 }
 
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-    frame: { paddingHorizontal: 0 },
-    titleBlock: { paddingHorizontal: layout.gutter, paddingTop: 8, paddingBottom: 20, gap: 8 },
-    list: { paddingHorizontal: layout.gutter, paddingBottom: 48, flexGrow: 1,
-      borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-    hairline: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-    stale: { paddingVertical: 12, gap: 8, alignItems: 'flex-start' },
-    loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    empty: { paddingTop: 40, gap: 8 },
-    emptyTitle: { ...typography.h3, color: colors.textPrimary },
-    emptyBody: { ...typography.bodySmall, fontSize: 15, color: colors.textSecondary },
-
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 14,
-      gap: 12,
-    },
-    rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
-    avatar: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.chip,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    avatarText: { color: colors.textSecondary, fontSize: 14, fontWeight: '500' },
-    rowName: { fontSize: 16, color: colors.textPrimary, fontWeight: '500' },
-    rowMeta: { fontSize: 13, color: colors.textMuted, marginTop: 2, fontVariant: ['tabular-nums'] },
-
-    unblockBtn: {
-      minHeight: 44,
-      minWidth: 88,
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      borderRadius: radius.button,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.primary,
-    },
-    unblockBtnPressed: { opacity: 0.7 },
-    unblockBtnDisabled: { opacity: 0.5 },
-    unblockText: { fontSize: 15, color: colors.primary, fontWeight: '500' },
-  });
+const styles = StyleSheet.create({
+  list: { flexGrow: 1, paddingBottom: 48 },
+  head: { gap: 24, marginBottom: 24 },
+  aside: { marginHorizontal: layout.gutter },
+  wait: { marginTop: 24 },
+  empty: { padding: 16, gap: 8 },
+  // One white card over all rows: the first brings its top corners, the last its bottom ones.
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginHorizontal: layout.gutter,
+    borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  first: { borderTopWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  last: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  avatar: { width: 40, height: 40, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { ...typography.h3 },
+  who: { flex: 1, minWidth: 0 },
+  when: { fontVariant: ['tabular-nums'] },
+  unblock: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, borderRadius: radius.button, borderWidth: 1 },
+  dim: { opacity: 0.6 },
+  unblockText: { ...typography.bodyMd, lineHeight: 22 },
+});
