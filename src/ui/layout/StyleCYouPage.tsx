@@ -1,0 +1,225 @@
+/**
+ * The pages behind You in Style C (SETTINGS-C-M, owner #ALM-E182; MOCKUP3/C9/style-c C_profile, C_app, C_coach on the
+ * built You page's masthead): the deep forest top with Back, a serif title and one small line, then white cards of
+ * one-line rows on the page colour. Built from StyleCPage.tsx (the masthead's drawing, its words) and workoutStyleC.tsx
+ * (the status-bar band). A screen keeps its Screen wrapper:
+ *
+ *   <Screen edges={['top']} contentStyle={styleCYouContent} header={<StyleCYouBar onBack={back} />}>
+ *     <StyleCYouMasthead title="Settings" line="Account, privacy and this phone" />
+ *     <StyleCYouBody><StyleCSection title="Support"><StyleCGroup><StyleCRow label="Support" /></StyleCGroup></StyleCSection></StyleCYouBody>
+ *   </Screen>
+ *
+ * Back stays put while the page scrolls, as ScreenTopBar did. These parts hold no words, data or navigation.
+ */
+import React from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../theme/ThemeProvider';
+import { colors, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
+import { MastheadBand } from '../../screens/client/workouts/workoutStyleC';
+import { HapticService } from '../haptics/haptics.service';
+import { QuietOverline as Overline } from '../sections/QuietSection';
+import { useScreenInsets } from './Screen';
+import { StyleCBackRow, StyleCMastheadView, StyleCMastText } from './StyleCPage';
+
+/** The one place this family's green is chosen: surface.masthead, as You; surface.forestBand is Food's. */
+const ground = (sc: SemanticTokens) => sc.surface.masthead;
+
+/** Row words grow to twice their size; past that a long word would break by letters on a 320 pt phone. */
+const GROWS = 2;
+/** From here a row's value goes under its label. */
+const STACKS = 1.5;
+
+/** contentStyle of the screen's Screen: the masthead reaches both edges, the body brings the gutter. */
+export const styleCYouContent: ViewStyle = { flexGrow: 1, paddingHorizontal: 0, paddingBottom: 0 };
+
+/** Screen's header: Back (and one optional control) on the green, from the very top edge; the status bar turns light. */
+export function StyleCYouBar({ onBack, backLabel, trailing }: { onBack?: () => void; backLabel?: string; trailing?: React.ReactNode }) {
+  const color = { backgroundColor: ground(useTheme().semanticColors) };
+  const inset = useScreenInsets().top;
+  return (
+    <View style={[s.top, color]}>
+      <MastheadBand color={color.backgroundColor} />
+      {/* The inset itself, green while the page slides in and the band is not its own yet; no higher (the offline band). */}
+      <View testID="you-bar-inset" style={[s.overTop, color, { height: inset }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" />
+      <StyleCBackRow onBack={onBack} backLabel={backLabel} trailing={trailing} />
+    </View>
+  );
+}
+
+/** The serif title and one small line on the green; scrolls with the page. `eyebrow` sits over the title, `mark` (a round initial) over both. */
+export function StyleCYouMasthead({ title, line, eyebrow, mark, children }: {
+  title: string; line?: React.ReactNode; eyebrow?: string; mark?: React.ReactNode; children?: React.ReactNode;
+}) {
+  const sc = useTheme().semanticColors;
+  const color = { backgroundColor: ground(sc) };
+  return (
+    <View>
+      {/* A pull or a bounce shows more green over the masthead, never the page. */}
+      <View style={[s.pull, color]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" />
+      <StyleCMastheadView compact foot="round" title={title} style={color}
+        above={<>{mark}{eyebrow ? <StyleCMastText kind="eyebrow" style={s.eyebrow}>{eyebrow}</StyleCMastText> : null}</>}>
+        {line ? <StyleCMastText style={{ color: sc.textOnMastheadMuted }}>{line}</StyleCMastText> : null}
+        {children}
+      </StyleCMastheadView>
+    </View>
+  );
+}
+
+/** What sits on the page colour under the masthead: 24 pt margins, 16 pt between cards. */
+export function StyleCYouBody({ children, style }: { children?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[s.body, style]}>{children}</View>;
+}
+
+/** A small-caps title over one card or more. `heading` false: a label that is no heading for a screen reader. `trailing`: a 44 pt link beside the title. */
+export function StyleCSection({ title, heading = true, trailing, testID, children }: {
+  title: React.ReactNode; heading?: boolean; trailing?: React.ReactNode; testID?: string; children?: React.ReactNode;
+}) {
+  const head = <Overline accessibilityRole={heading ? 'header' : undefined} style={[s.sectionTitle, trailing ? s.besideTitle : null]}>{title}</Overline>;
+  return (
+    <View testID={testID} style={s.section}>
+      {trailing ? <View style={s.titleRow}>{head}{trailing}</View> : head}
+      <View style={s.cards}>{children}</View>
+    </View>
+  );
+}
+
+/** The white card: every child is a row, with a hairline between two. A row that draws nothing adds no second line. */
+export function StyleCGroup({ children, note, testID, style }: { children?: React.ReactNode; /** Small words under the last row. */ note?: string; testID?: string; style?: StyleProp<ViewStyle> }) {
+  const sc = useTheme().semanticColors;
+  const line = { backgroundColor: sc.surface.sageLine };
+  return (
+    <View testID={testID} style={[styleCCard(sc), s.clip, style]}>
+      {React.Children.toArray(children).map((row, i) => (
+        <View key={(React.isValidElement(row) && row.key) || i}>
+          {row}
+          {i > 0 ? <View style={[s.hairline, line]} pointerEvents="none" /> : null}
+        </View>
+      ))}
+      {note ? <Text maxFontSizeMultiplier={GROWS} style={[s.detail, s.note]}>{note}</Text> : null}
+    </View>
+  );
+}
+
+export interface StyleCRowProps {
+  label: string;
+  /** Second, smaller line. */
+  detail?: string;
+  /** At the right (tabular numerals); under the label with large text. */
+  value?: string;
+  icon?: string;
+  onPress?: () => void;
+  /** A choice in a radio group: the drawn ring at the left, no chevron. */
+  checked?: boolean;
+  /** Defaults to true when the row is pressable and no radio. */
+  chevron?: boolean;
+  tone?: 'ink' | 'danger';
+  haptic?: 'selection' | 'softImpact' | 'warning';
+  /** The action is on its way: a spinner for the chevron, and no second press. */
+  busy?: boolean;
+  /** A control at the right; it brings its own label. */
+  trailing?: React.ReactNode;
+  accessibilityHint?: string;
+  testID?: string;
+}
+
+/** One row of a card. It reads as QuietRow does: "label, detail, value". */
+export function StyleCRow({ label, detail, value, icon, onPress, checked, chevron, tone = 'ink', haptic = 'selection', busy = false, trailing, accessibilityHint, testID }: StyleCRowProps) {
+  const { semanticColors: sc, colors: theme } = useTheme();
+  const under = useWindowDimensions().fontScale >= STACKS;
+  const radio = checked !== undefined;
+  const ink = tone === 'danger' ? theme.error : sc.textPrimary;
+  const valueText = value ? <Text maxFontSizeMultiplier={GROWS} style={[s.value, under ? s.valueUnder : s.valueRight]}>{value}</Text> : null;
+  const body = (
+    <>
+      {radio ? <View style={[s.ring, { borderColor: checked ? sc.accent : sc.textMuted }]}>{checked ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View> : null}
+      {icon ? <View style={styleCRow.icon}><Ionicons name={icon as React.ComponentProps<typeof Ionicons>['name']} size={22} color={tone === 'danger' ? ink : sc.accentText} /></View> : null}
+      <View style={s.words}>
+        <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: ink }]}>{label}</Text>
+        {detail ? <Text maxFontSizeMultiplier={GROWS} style={s.detail}>{detail}</Text> : null}
+        {under ? valueText : null}
+      </View>
+      {under ? null : valueText}
+      {trailing}
+      {busy ? <ActivityIndicator size="small" color={sc.accent} />
+        : chevron ?? (!!onPress && !radio) ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
+    </>
+  );
+  const says = [label, detail, value].filter(Boolean).join(', ');
+  if (!onPress) return <View testID={testID} style={styleCRow.row} {...(trailing ? null : { accessible: true, accessibilityLabel: says })}>{body}</View>;
+  return (
+    <Pressable testID={testID} disabled={busy} onPress={() => { void HapticService[haptic](); onPress(); }}
+      accessibilityRole={radio ? 'radio' : 'button'} accessibilityLabel={says} accessibilityHint={accessibilityHint}
+      accessibilityState={radio ? { checked } : undefined} style={({ pressed }) => [styleCRow.row, pressed && s.pressed]}>
+      {body}
+    </Pressable>
+  );
+}
+
+/** A row with a switch: forest when on, the warm border colour when off (C_app). */
+export function StyleCSwitchRow({ label, detail, on, onChange }: { label: string; detail?: string; on: boolean; onChange: (on: boolean) => void }) {
+  const sc = useTheme().semanticColors;
+  return (
+    <StyleCRow label={label} detail={detail} trailing={(
+      <Switch accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={detail} value={on} onValueChange={onChange}
+        trackColor={{ false: sc.border, true: sc.accent }} thumbColor={sc.textOnAccent} ios_backgroundColor={sc.border} />
+    )} />
+  );
+}
+
+/** A warm line with the gold edge (C_error) for what went wrong; `live` or `role` has it read out when it appears. */
+export function StyleCProblem({ children, live, role, testID }: { children: React.ReactNode; live?: 'polite' | 'assertive'; role?: 'alert'; testID?: string }) {
+  const sc = useTheme().semanticColors;
+  return (
+    <View style={s.problem}>
+      <Text testID={testID} accessibilityRole={role} accessibilityLiveRegion={live} style={[typography.bodySmall, { color: sc.textPrimary }]}>{children}</Text>
+    </View>
+  );
+}
+
+/** The white card itself, for one that holds words and a button and not rows. */
+export function styleCCard(sc: SemanticTokens): ViewStyle {
+  return { backgroundColor: sc.bgSurface, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sc.surface.sageLine };
+}
+
+/** A text field on the page or in a sheet: white, 12 pt corners. Its placeholder is graphite too. */
+export function styleCField(sc: SemanticTokens): TextStyle {
+  return {
+    ...typography.body, lineHeight: 22, minHeight: 52, paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.input,
+    borderWidth: 1, borderColor: sc.border, backgroundColor: sc.bgSurface, color: sc.textPrimary,
+  };
+}
+
+/** A card row's own styles, for a row that is a button of its own kind. */
+export const styleCRow = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
+  icon: { width: 28, alignItems: 'center' },
+  label: { ...typography.bodyMd, lineHeight: 22 },
+});
+
+const s = StyleSheet.create({
+  // C_app: the Back row starts at the status bar's lower edge, so it rises over Screen's own gap.
+  top: { marginTop: -layout.statusBarGap, paddingHorizontal: layout.gutter },
+  overTop: { position: 'absolute', left: 0, right: 0, bottom: '100%' },
+  pull: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 1000 },
+  eyebrow: { marginTop: 0, marginBottom: 6 },
+  body: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingTop: 16, paddingBottom: layout.gutter, gap: 16 },
+  section: { marginTop: 8 },
+  sectionTitle: { marginLeft: 4, marginBottom: 10, color: colors.graphite },
+  // The 44 pt link grows into the gap over the title, so the title stands where every other one does.
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: -14 },
+  besideTitle: { flex: 1, marginBottom: 0 },
+  cards: { gap: 16 },
+  clip: { overflow: 'hidden' },
+  hairline: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  pressed: { opacity: 0.6 },
+  ring: { width: 22, height: 22, borderRadius: radius.chip, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 11, height: 11, borderRadius: radius.chip },
+  words: { flex: 1, minWidth: 0 },
+  detail: { ...typography.bodySmall, lineHeight: 20, marginTop: 2, color: colors.graphite },
+  note: { marginTop: 0, paddingHorizontal: 16, paddingBottom: 16 },
+  value: { ...typography.body, lineHeight: 22, color: colors.graphite, fontVariant: ['tabular-nums'] },
+  valueRight: { flexShrink: 0, maxWidth: '60%', textAlign: 'right' },
+  valueUnder: { marginTop: 2 },
+  problem: { backgroundColor: colors.cream, borderLeftWidth: 3, borderLeftColor: gold[500], borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 12 },
+});

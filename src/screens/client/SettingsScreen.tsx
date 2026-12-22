@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Switch,
   Alert,
   Modal,
   ScrollView,
@@ -31,8 +30,12 @@ import { featureFlags } from '../../config/featureFlags';
 import { coachSharingCopy } from '../../components/coachSharing/coachSharingCopy';
 import { readCoachSharing } from '../../api/coachSharingApi';
 import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-navigation/native';
-import { layout, radius, typography, withAlpha } from '../../theme/tokens';
-import { Headline, Overline, PrimaryButton, QuietRow, Screen, ScreenTopBar, TextLink } from '../../ui';
+import { colors as palette, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
+import { PrimaryButton, Screen, TextLink } from '../../ui';
+import {
+  StyleCGroup, StyleCProblem, StyleCRow, StyleCSection, StyleCSwitchRow, StyleCYouBar, StyleCYouBody, StyleCYouMasthead,
+  styleCField, styleCRow, styleCYouContent,
+} from '../../ui/layout/StyleCYouPage';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import SettingsSection from './settings/SettingsSection';
 import { preferenceSaveFailureOf } from '../settings/notificationPreferenceErrors';
@@ -80,8 +83,8 @@ const SERVER_SWITCHES: Record<ServerSwitchKey, {
 };
 
 export default function SettingsScreen({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
-  const { colors, appearanceOverride, setAppearanceOverride } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, semanticColors: sc, appearanceOverride, setAppearanceOverride } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, sc), [colors, sc]);
   const currentUser = useCurrentUser();
   // signOut imported directly — no store wiring needed.
   const { settings, updateSetting } = useSettings();
@@ -259,20 +262,15 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
     }
   };
 
-  const renderSwitch = (label: string, description: string, value: boolean, onChange: (v: boolean) => void) => (
-    <View style={styles.row}>
-      <View style={styles.switchText}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        <Text style={styles.rowHint}>{description}</Text>
-      </View>
-      <Switch
-        accessibilityLabel={label}
-        accessibilityHint={description}
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ false: colors.border, true: colors.primary }}
-        thumbColor={colors.textOnPrimary}
-      />
+  const stepper = (value: number, less: string, more: string, step: (sign: 1 | -1) => void) => (
+    <View style={styles.stepper}>
+      <HapticPressable intent="light" onPress={() => step(-1)} style={styles.stepBtn} accessibilityLabel={less}>
+        <Ionicons name="remove" size={18} color={colors.textPrimary} />
+      </HapticPressable>
+      <Text style={styles.stepValue}>{value}</Text>
+      <HapticPressable intent="light" onPress={() => step(1)} style={styles.stepBtn} accessibilityLabel={more}>
+        <Ionicons name="add" size={18} color={colors.textPrimary} />
+      </HapticPressable>
     </View>
   );
 
@@ -292,167 +290,143 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
   const initial = name?.charAt(0).toUpperCase() || '';
 
   return (
-    <Screen edges={['top']} testID="settings-screen" header={<ScreenTopBar onBack={() => navigation.goBack()} />}>
-        <Headline level="h1">Settings</Headline>
-        <Overline style={styles.overline}>Account, privacy and this phone</Overline>
-
+    <Screen edges={['top']} testID="settings-screen" contentStyle={styleCYouContent}
+      header={<StyleCYouBar onBack={() => navigation.goBack()} />}>
+      <StyleCYouMasthead title="Settings" line="Account, privacy and this phone" />
+      <StyleCYouBody>
         <SettingsSection title="Account" id="account">
           {initial ? (
             <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Text style={styles.avatarText}>{initial}</Text>
+              <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
             </View>
           ) : null}
-          <QuietRow label="Name" value={name || 'No name set'} />
-          <QuietRow label="Email" detail={currentUser?.email} />
-          {currentUser && !currentUser.coach_id ? (
-            <QuietRow label="Add a coach code" detail="Connect this account to a coach." testID="settings-add-coach-code"
-              onPress={() => navigation.navigate('AddCoachCode')} />
-          ) : null}
-          <QuietRow label="Change password" onPress={() => setShowPasswordModal(true)} />
+          <StyleCGroup>
+            <StyleCRow icon="person-outline" label="Name" value={name || 'No name set'} />
+            <StyleCRow icon="mail-outline" label="Email" detail={currentUser?.email} />
+            {currentUser && !currentUser.coach_id ? (
+              <StyleCRow icon="person-add-outline" label="Add a coach code" detail="Connect this account to a coach." testID="settings-add-coach-code"
+                onPress={() => navigation.navigate('AddCoachCode')} />
+            ) : null}
+            <StyleCRow icon="lock-closed-outline" label="Change password" onPress={() => setShowPasswordModal(true)} />
+          </StyleCGroup>
           {/* Appearance remains on this screen, with light rendering for launch. */}
-          <View style={[styles.row, styles.rowStacked]}>
-            <Text style={styles.rowLabel}>Appearance</Text>
-            <View style={styles.appearanceRow}>
+          <StyleCSection title="Appearance" heading={false}>
+            <StyleCGroup note="Light appearance is used for both options.">
               {(['light', 'system'] as const).map((option: AppearanceOverride) => (
-                <HapticPressable
-                  key={option}
-                  intent="light"
-                  style={styles.radioOption}
-                  onPress={() => setAppearanceOverride(option)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={option.charAt(0).toUpperCase() + option.slice(1)}
-                  accessibilityState={{ checked: appearanceOverride === option }}
-                >
-                  <View style={[styles.radioCircle, appearanceOverride === option && styles.radioCircleActive]}>
-                    {appearanceOverride === option && <View style={styles.radioInner} />}
-                  </View>
-                  <Text style={[styles.radioLabel, appearanceOverride === option && styles.radioLabelActive]}>
-                    {option.charAt(0).toUpperCase() + option.slice(1)}
-                  </Text>
-                </HapticPressable>
+                <StyleCRow key={option} label={option.charAt(0).toUpperCase() + option.slice(1)} haptic="softImpact"
+                  checked={appearanceOverride === option} onPress={() => setAppearanceOverride(option)} />
               ))}
-            </View>
-            <Text style={styles.rowHint}>Light appearance is used for both options.</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Haptics enabled</Text>
-            <Switch
-              value={settings.hapticsEnabled}
-              onValueChange={(v) => updateSetting('hapticsEnabled', v)}
-              trackColor={{ false: colors.border, true: colors.primary }}
-              thumbColor={colors.textOnPrimary}
-              accessibilityLabel="Haptics enabled"
-              accessibilityRole="switch"
-            />
-          </View>
-          <BiometricUnlockSetting />
-          {/* Settings > Account > Delete account (D2 contract wording). */}
-          <HapticPressable
-            intent="warning"
-            style={styles.row}
-            onPress={() => navigation.navigate('DeleteAccount')}
-            accessibilityRole="button"
-            accessibilityLabel="Delete account"
-            testID="settings-delete-account"
-            accessibilityHint="Opens the account deletion screen with a 14-day grace period"
-          >
-            <Text style={[styles.rowLabel, { color: colors.error }]}>Delete account</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </HapticPressable>
-          <TextLink label="Sign out" tone="ink" underline={false} align="start" style={styles.signOut}
+            </StyleCGroup>
+          </StyleCSection>
+          <StyleCGroup>
+            <StyleCSwitchRow label="Haptics enabled" on={settings.hapticsEnabled} onChange={(v) => updateSetting('hapticsEnabled', v)} />
+            <BiometricUnlockSetting card />
+          </StyleCGroup>
+          <StyleCGroup>
+            {/* Settings > Account > Delete account (D2 contract wording). */}
+            <HapticPressable
+              intent="warning"
+              style={styleCRow.row}
+              onPress={() => navigation.navigate('DeleteAccount')}
+              accessibilityRole="button"
+              accessibilityLabel="Delete account"
+              testID="settings-delete-account"
+              accessibilityHint="Opens the account deletion screen with a 14-day grace period"
+            >
+              <View style={styleCRow.icon}><Ionicons name="trash-outline" size={22} color={colors.error} /></View>
+              <Text maxFontSizeMultiplier={2} style={[styleCRow.label, styles.fill, { color: colors.error }]}>Delete account</Text>
+              <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+            </HapticPressable>
+          </StyleCGroup>
+          <TextLink label="Sign out" tone="ink" underline={false} align="start"
             onPress={() => { void handleSignOut(); }} />
         </SettingsSection>
 
         <SettingsSection title="Training and food" id="training-food">
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Meals per day</Text>
-            <View style={styles.stepper}>
-              <HapticPressable intent="light" onPress={() => stepMeals(-1)} style={styles.stepBtn} accessibilityLabel="Decrease meals per day">
-                <Ionicons name="remove" size={18} color={colors.textPrimary} />
-              </HapticPressable>
-              <Text style={styles.stepValue}>{settings.mealsPerDay}</Text>
-              <HapticPressable intent="light" onPress={() => stepMeals(1)} style={styles.stepBtn} accessibilityLabel="Increase meals per day">
-                <Ionicons name="add" size={18} color={colors.textPrimary} />
-              </HapticPressable>
-            </View>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Water goal (fl oz)</Text>
-            <View style={styles.stepper}>
-              <HapticPressable intent="light" onPress={() => stepWater(-10)} style={styles.stepBtn} accessibilityLabel="Decrease water goal">
-                <Ionicons name="remove" size={18} color={colors.textPrimary} />
-              </HapticPressable>
-              <Text style={styles.stepValue}>{settings.waterGoalOz}</Text>
-              <HapticPressable intent="light" onPress={() => stepWater(10)} style={styles.stepBtn} accessibilityLabel="Increase water goal">
-                <Ionicons name="add" size={18} color={colors.textPrimary} />
-              </HapticPressable>
-            </View>
-          </View>
+          <StyleCGroup>
+            <StyleCRow label="Meals per day"
+              trailing={stepper(settings.mealsPerDay, 'Decrease meals per day', 'Increase meals per day', stepMeals)} />
+            <StyleCRow label="Water goal (fl oz)"
+              trailing={stepper(settings.waterGoalOz, 'Decrease water goal', 'Increase water goal', (sign) => stepWater(sign * 10))} />
+          </StyleCGroup>
         </SettingsSection>
 
         <SettingsSection title="Notifications" id="notifications">
-          {renderSwitch('Check-in reminders', 'A reminder after two days without a check-in.',
-            serverSwitchOn('dailyCheckin'), (v) => { void handleServerToggle('dailyCheckin', v); })}
-          {checkInLabel ? (
-            <QuietRow label="Check-in time" detail="The time you plan to check in each day." value={checkInLabel} />
-          ) : null}
-          {renderSwitch('Fasting alerts', 'A notification on this phone when your fasting window ends.',
-            settings.fastingAlerts, handleFastingAlertsToggle)}
-          {renderSwitch('Summary emails', 'Progress summaries sent to your email.',
-            serverSwitchOn('weeklySummary'), (v) => { void handleServerToggle('weeklySummary', v); })}
-          {notificationError ? (
-            <Text style={styles.saveError} accessibilityLiveRegion="polite">{notificationError}</Text>
-          ) : null}
+          <StyleCGroup>
+            <StyleCSwitchRow label="Check-in reminders" detail="A reminder after two days without a check-in."
+              on={serverSwitchOn('dailyCheckin')} onChange={(v) => { void handleServerToggle('dailyCheckin', v); }} />
+            {checkInLabel ? (
+              <StyleCRow label="Check-in time" detail="The time you plan to check in each day." value={checkInLabel} />
+            ) : null}
+            <StyleCSwitchRow label="Fasting alerts" detail="A notification on this phone when your fasting window ends."
+              on={settings.fastingAlerts} onChange={handleFastingAlertsToggle} />
+            <StyleCSwitchRow label="Summary emails" detail="Progress summaries sent to your email."
+              on={serverSwitchOn('weeklySummary')} onChange={(v) => { void handleServerToggle('weeklySummary', v); }} />
+          </StyleCGroup>
+          {notificationError ? <StyleCProblem live="polite">{notificationError}</StyleCProblem> : null}
           {/* Audit P1: the canonical NotificationPreferences screen (every channel). */}
-          <QuietRow label="Notification preferences" onPress={() => navigation.navigate('NotificationSettings')}
-            accessibilityHint="Opens detailed channel and quiet-hour controls" />
+          <StyleCGroup>
+            <StyleCRow icon="notifications-outline" label="Notification preferences" onPress={() => navigation.navigate('NotificationSettings')}
+              accessibilityHint="Opens detailed channel and quiet-hour controls" />
+          </StyleCGroup>
         </SettingsSection>
 
         <SettingsSection title="Privacy and data" id="privacy">
-          <QuietRow label="Trust & Privacy" detail="How your data is protected." onPress={() => navigation.navigate('TrustCenter')}
-            accessibilityHint="Opens the Trust Center with security details and privacy controls" />
-          {/* B-SHARE-127: which logs the coach can see (four toggles). */}
-          {hasCoach ? (
-            <QuietRow label={coachSharingCopy.settingsRow} onPress={() => navigation.navigate('CoachSharing')}
-              accessibilityHint={coachSharingCopy.settingsRowHint} testID="settings-coach-sharing" />
-          ) : null}
-          {/* Apple 1.2: blocks can be seen and undone from Settings. */}
-          <QuietRow label="Blocked users" onPress={() => navigation.navigate('BlockedUsers')}
-            accessibilityHint="View and manage the users you have blocked" />
-          {/* Phase 10 — GDPR Article 20 data portability */}
-          <QuietRow label="My data" detail="Request a copy of your data." onPress={() => navigation.navigate('DataExport')}
-            accessibilityHint="Download a copy of your personal data" />
+          <StyleCGroup>
+            <StyleCRow icon="shield-checkmark-outline" label="Trust & Privacy" detail="How your data is protected." onPress={() => navigation.navigate('TrustCenter')}
+              accessibilityHint="Opens the Trust Center with security details and privacy controls" />
+            {/* B-SHARE-127: which logs the coach can see (four toggles). */}
+            {hasCoach ? (
+              <StyleCRow icon="share-outline" label={coachSharingCopy.settingsRow} onPress={() => navigation.navigate('CoachSharing')}
+                accessibilityHint={coachSharingCopy.settingsRowHint} testID="settings-coach-sharing" />
+            ) : null}
+            {/* Apple 1.2: blocks can be seen and undone from Settings. */}
+            <StyleCRow icon="ban-outline" label="Blocked users" onPress={() => navigation.navigate('BlockedUsers')}
+              accessibilityHint="View and manage the users you have blocked" />
+            {/* Phase 10: GDPR Article 20 data portability */}
+            <StyleCRow icon="download-outline" label="My data" detail="Request a copy of your data." onPress={() => navigation.navigate('DataExport')}
+              accessibilityHint="Download a copy of your personal data" />
+          </StyleCGroup>
         </SettingsSection>
 
         {featureFlags.consultationOnboarding || featureFlags.romanChat ? (
           <SettingsSection title="Roman" id="roman">
-            <QuietRow label="Roman and AI" onPress={() => navigation.navigate('RomanAiConsent')}
-              accessibilityHint={clientPrivacyText("Allow or withdraw Roman and your coach's AI tools using your information") || undefined}
-              testID="settings-roman-ai" />
+            <StyleCGroup>
+              <StyleCRow icon="chatbubble-ellipses-outline" label="Roman and AI" onPress={() => navigation.navigate('RomanAiConsent')}
+                accessibilityHint={clientPrivacyText("Allow or withdraw Roman and your coach's AI tools using your information") || undefined}
+                testID="settings-roman-ai" />
+            </StyleCGroup>
           </SettingsSection>
         ) : null}
 
         <SettingsSection title="Support" id="support">
-          <QuietRow label="Support" detail="Chat with the support team." onPress={() => navigation.navigate('SupportInbox')}
-            accessibilityHint="Opens the live support chat" />
-          <ClientTutorialSetting />
+          <StyleCGroup>
+            <StyleCRow icon="help-buoy-outline" label="Support" detail="Chat with the support team." onPress={() => navigation.navigate('SupportInbox')}
+              accessibilityHint="Opens the live support chat" />
+            <ClientTutorialSetting />
+          </StyleCGroup>
         </SettingsSection>
 
         <SettingsSection title="About" id="about">
-          <View style={styles.about}>
-            <Text style={styles.aboutText}>TGP Fitness v1.0.0</Text>
-            <Text style={styles.aboutSub}>A daily practice.</Text>
-          </View>
+          <StyleCGroup>
+            <View style={[styleCRow.row, styles.about]}>
+              <Text style={styles.aboutText}>TGP Fitness v1.0.0</Text>
+              <Text style={styles.aboutSub}>A daily practice.</Text>
+            </View>
+          </StyleCGroup>
         </SettingsSection>
+      </StyleCYouBody>
 
       {/* Password Modal */}
       <Modal visible={showPasswordModal} transparent animationType="slide">
         <KeyboardAvoidingView style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
+            <View testID="password-grabber" style={styles.grab} />
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Change password</Text>
+              <Text maxFontSizeMultiplier={1.4} style={styles.modalTitle}>Change password</Text>
               <HapticPressable
                 intent="light"
+                style={styles.modalClose}
                 onPress={() => {
                   setShowPasswordModal(false);
                   setPasswordError('');
@@ -462,7 +436,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
                 accessibilityRole="button"
                 accessibilityLabel="Close"
               >
-                <Ionicons name="close" size={24} color={colors.textSecondary} />
+                <Ionicons name="close" size={24} color={colors.textPrimary} />
               </HapticPressable>
             </View>
             {/* On a short phone with large text these scroll above the keyboard, under a title and a Close that stay. */}
@@ -470,7 +444,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
               <TextInput
                 style={styles.input}
                 placeholder="New password"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={palette.graphite}
                 secureTextEntry
                 value={newPassword}
                 onChangeText={setNewPassword}
@@ -478,22 +452,20 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
                 textContentType="newPassword"
               />
               <TextInput
-                style={[styles.input, { marginTop: 12 }]}
+                style={styles.input}
                 placeholder="Confirm new password"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={palette.graphite}
                 secureTextEntry
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 accessibilityLabel="Confirm new password"
                 textContentType="newPassword"
               />
-              <Text style={[styles.rowHint, { marginTop: 10 }]}>
+              <Text style={styles.hint}>
                 At least 8 characters, with an uppercase letter, a number and a special character.
               </Text>
               {passwordError ? (
-                <Text style={styles.passwordError} accessibilityLiveRegion="assertive">
-                  {passwordError}
-                </Text>
+                <StyleCProblem live="assertive">{passwordError}</StyleCProblem>
               ) : null}
               <PrimaryButton label="Update password" onPress={() => { void handleChangePassword(); }}
                 loading={passwordBusy} style={styles.saveBtn} />
@@ -505,58 +477,21 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
   );
 }
 
-const makeStyles = (colors: ThemeColors) =>
+const makeStyles = (colors: ThemeColors, sc: SemanticTokens) =>
   StyleSheet.create({
-  overline: {
-    marginTop: 4,
-  },
+  fill: { flex: 1 },
+  // C_profile: the 64 pt forest round with a light serif initial.
   avatar: {
-    width: 56,
-    height: 56,
+    width: 64,
+    height: 64,
     borderRadius: radius.chip,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    backgroundColor: sc.surface.forestBand,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 20,
-    marginBottom: 4,
   },
   avatarText: {
     ...typography.h2,
-    color: colors.textPrimary,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: layout.rowMinHeight,
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  rowStacked: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: 8,
-  },
-  rowLabel: {
-    ...typography.body,
-    lineHeight: 22,
-    color: colors.textPrimary,
-  },
-  switchText: {
-    flex: 1,
-    paddingRight: 12,
-    gap: 2,
-  },
-  rowHint: {
-    ...typography.bodySmall,
-    color: colors.textMuted,
-  },
-  saveError: {
-    ...typography.bodySmall,
-    color: colors.textPrimary,
-    paddingVertical: 12,
+    color: sc.textOnAccent,
   },
   stepper: {
     flexDirection: 'row',
@@ -567,7 +502,7 @@ const makeStyles = (colors: ThemeColors) =>
     width: layout.touchMin,
     height: layout.touchMin,
     borderRadius: radius.chip,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
@@ -579,100 +514,54 @@ const makeStyles = (colors: ThemeColors) =>
     minWidth: 40,
     textAlign: 'center',
   },
-  signOut: {
-    marginTop: 8,
-  },
   about: {
-    paddingVertical: 16,
-    gap: 4,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 2,
   },
   aboutText: {
-    ...typography.bodySmall,
+    ...typography.bodyMd,
+    lineHeight: 22,
     color: colors.textPrimary,
   },
   aboutSub: {
     ...typography.bodySmall,
-    color: colors.textMuted,
+    color: palette.graphite,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: withAlpha(colors.textPrimary, 0.4),
+    backgroundColor: withAlpha(colors.textPrimary, 0.42),
     justifyContent: 'flex-end',
   },
+  // The sheet of StyleCSheet (StyleCPage.tsx) with room for two fields.
   modalSheet: {
     flexShrink: 1,
     backgroundColor: colors.background,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
-    padding: layout.gutter,
-    paddingBottom: 0,
+    paddingHorizontal: layout.gutter,
+    paddingTop: 10,
   },
+  grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.chip, backgroundColor: colors.border },
   modalBody: { flexGrow: 0 },
-  modalBodyEnd: { paddingBottom: 40 },
+  modalBodyEnd: { paddingBottom: 40, gap: 12 },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginTop: 12,
+    marginBottom: 12,
   },
   modalTitle: {
     ...typography.h2,
+    flexShrink: 1,
     color: colors.textPrimary,
   },
-  input: {
-    ...typography.body,
-    backgroundColor: colors.background,
-    borderRadius: radius.input,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    color: colors.textPrimary,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  passwordError: {
+  modalClose: { width: layout.touchMin, height: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center' },
+  input: styleCField(sc),
+  hint: {
     ...typography.bodySmall,
-    color: colors.error,
-    marginTop: 10,
+    color: palette.graphite,
   },
-  saveBtn: {
-    marginTop: 20,
-  },
-  appearanceRow: {
-    flexDirection: 'row',
-    gap: 20,
-  },
-  radioOption: {
-    minHeight: layout.touchMin,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  radioCircle: {
-    width: 18,
-    height: 18,
-    borderRadius: radius.chip,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioCircleActive: {
-    borderColor: colors.primary,
-  },
-  radioInner: {
-    width: 8,
-    height: 8,
-    borderRadius: radius.chip,
-    backgroundColor: colors.primary,
-  },
-  radioLabel: {
-    ...typography.bodySmall,
-    fontSize: 15,
-    color: colors.textSecondary,
-  },
-  radioLabelActive: {
-    color: colors.textPrimary,
-    fontFamily: 'Inter_500Medium',
-    fontWeight: '500' as const,
-  },
+  saveBtn: { marginTop: 8 },
   });

@@ -1,18 +1,18 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { featureFlags } from '../../../config/featureFlags';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { typography } from '../../../theme/tokens';
 import { dispatchTutorial, startClientTutorial, useTutorialStore } from '../../../tutorial/tutorialStore';
+import { styleCRow } from '../../../ui/layout/StyleCYouPage';
 
 /**
  * The existing tour actions, presented as one row inside Support. "Take the
  * tour again" only once a tour has been completed; before that, "Take the tour".
  */
 export default function ClientTutorialSetting() {
-  const { colors } = useTheme();
+  const { colors, semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const status = useTutorialStore((s) => s.tutorial.status);
   if (!featureFlags.clientTutorial) return null;
@@ -32,23 +32,12 @@ export default function ClientTutorialSetting() {
       accessibilityLabel={label}
       accessibilityState={{ disabled: status === 'active' }}
       accessibilityHint="Roman shows you around the app"
-      style={[styles.row, { borderBottomColor: colors.border }]}
+      style={styleCRow.row}
       testID="tutorial-settings-button"
     >
-      <Text style={[styles.label, { color: colors.textPrimary }]}>{label}</Text>
-      {status !== 'active' ? <Ionicons name="chevron-forward" size={18} color={colors.textMuted} /> : null}
+      <View style={styleCRow.icon}><Ionicons name="compass-outline" size={22} color={sc.accentText} /></View>
+      <View style={{ flex: 1 }}><Text maxFontSizeMultiplier={2} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text></View>
+      {status !== 'active' ? <Ionicons name="chevron-forward" size={20} color={colors.textMuted} /> : null}
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    minHeight: 52,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  label: { ...typography.bodySmall, fontSize: 15 },
-});

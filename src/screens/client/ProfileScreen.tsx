@@ -5,6 +5,9 @@
  * - MilestoneCabinet now renders as MilestoneList (date · note rows).
  * - Closing CTA replaced by date list per brief.
  * - Radius literals cleaned to tokens.
+ *
+ * SETTINGS-C-M (owner #ALM-E182, MOCKUP3/C9/style-c C_profile): the green Style C of the You page. The person stands
+ * on the masthead; the tiles, saved answers, targets and milestones are white cards on the page colour.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -12,6 +15,7 @@ import {
   Text,
   StyleSheet,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,8 +33,12 @@ import { resolveIdentityTitle } from '../../lib/identityTitle';
 import MilestoneCabinet from '../../components/community/MilestoneCabinet';
 import { track } from '../../lib/analytics';
 import { useEffect } from 'react';
-import { layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
-import { Headline, Lede, Overline, Screen, ScreenTopBar, TextLink } from '../../ui';
+import { colors as palette, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
+import { Screen, TextLink } from '../../ui';
+import { StyleCMastText } from '../../ui/layout/StyleCPage';
+import {
+  StyleCGroup, StyleCSection, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCCard, styleCRow, styleCYouContent,
+} from '../../ui/layout/StyleCYouPage';
 import { useTheme } from '../../theme/ThemeProvider';
 import { getProfileCompletion } from '../../lib/profileCompletion';
 import { buildProfileRows, buildTargetRows, type ProfileValues } from './profileDisplay';
@@ -136,23 +144,33 @@ export default function ProfileScreen() {
   const name = nameOrNull(currentUser?.name, currentUser?.email);
   const initial = name?.charAt(0).toUpperCase() || '';
 
+  // With large text a row's answer goes under its label, where it has the whole card's width.
+  const under = useWindowDimensions().fontScale >= 1.5;
+  const rowWords = (label: string, value: string, missing: boolean) => (
+    <>
+      <View style={under ? styles.labelOver : styles.labelBeside}><Text style={styles.rowLabel}>{label}</Text></View>
+      <Text style={[styles.rowValue, missing ? styles.rowValueMissing : null, under ? null : styles.valueBeside]}>{value}</Text>
+    </>
+  );
+
   return (
-    <Screen edges={['top']} testID="profile-screen"
-      header={<ScreenTopBar onBack={navigation.goBack ? () => navigation.goBack() : undefined} />}>
-      {/* Names are headline-sized (CATALOG): the person is the h1, the page name the overline. */}
-      <View style={styles.identity}>
-        {initial ? (
+    <Screen edges={['top']} testID="profile-screen" contentStyle={styleCYouContent}
+      header={<StyleCYouBar onBack={navigation.goBack ? () => navigation.goBack() : undefined} />}>
+      {/* The person is the h1, the page name the small line over it. */}
+      <StyleCYouMasthead
+        title={name || 'No name set'}
+        eyebrow="Profile"
+        mark={initial ? (
           <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={styles.avatarText}>{initial}</Text>
+            <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
           </View>
         ) : null}
-        <Overline>Profile</Overline>
-        <Headline level="h1">{name || 'No name set'}</Headline>
-        {currentUser?.email ? <Text style={styles.email}>{currentUser.email}</Text> : null}
+        line={currentUser?.email || undefined}
+      >
         {/* Current client-coach sharing state */}
-        {privacyCopy ? <Lede size="small" style={styles.privacyLine}>{privacyCopy}</Lede> : null}
-      </View>
-
+        {privacyCopy ? <StyleCMastText style={styles.privacyLine}>{privacyCopy}</StyleCMastText> : null}
+      </StyleCYouMasthead>
+      <StyleCYouBody>
       {/* Quick Actions — 2×2 grid */}
       <View style={styles.actionsGrid}>
         <HapticPressable
@@ -164,7 +182,7 @@ export default function ProfileScreen() {
           accessibilityLabel="Settings"
           accessibilityHint="Opens app settings"
         >
-          <Ionicons name="settings-outline" size={24} color={sc.textMuted} />
+          <Ionicons name="settings-outline" size={24} color={sc.accentText} />
           <Text style={styles.actionText}>Settings</Text>
         </HapticPressable>
         <HapticPressable
@@ -176,7 +194,7 @@ export default function ProfileScreen() {
           accessibilityLabel="My report"
           accessibilityHint="Opens your progress report"
         >
-          <Ionicons name="document-text-outline" size={24} color={sc.textMuted} />
+          <Ionicons name="document-text-outline" size={24} color={sc.accentText} />
           <Text style={styles.actionText}>My report</Text>
         </HapticPressable>
         <HapticPressable
@@ -188,104 +206,84 @@ export default function ProfileScreen() {
           accessibilityLabel="Shortcuts"
           accessibilityHint="Opens quick actions"
         >
-          <Ionicons name="apps-outline" size={24} color={sc.textMuted} />
+          <Ionicons name="apps-outline" size={24} color={sc.accentText} />
           <Text style={styles.actionText}>Shortcuts</Text>
         </HapticPressable>
       </View>
 
-      <View style={styles.section}>
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Personal info</Text>
-          <HapticPressable
-            intent="light"
-            style={styles.editLink}
-            onPress={() => {
-              track('profile_edit_opened', { source: 'profile_section_header' });
-              navigation.navigate('EditProfile');
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Edit personal info"
-          >
-            <Text style={styles.editLinkText}>Edit</Text>
-          </HapticPressable>
-        </View>
+      <StyleCSection title="Personal info" trailing={(
+        <HapticPressable
+          intent="light"
+          style={styles.editLink}
+          onPress={() => {
+            track('profile_edit_opened', { source: 'profile_section_header' });
+            navigation.navigate('EditProfile');
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Edit personal info"
+        >
+          <Text style={styles.editLinkText}>Edit</Text>
+        </HapticPressable>
+      )}>
         {!completion.isComplete ? (
-          <Text style={styles.sectionStatus}>
+          <Text style={[styles.small, styles.completion]}>
             {completion.percentComplete}% complete · {completion.missing.length} field
             {completion.missing.length === 1 ? '' : 's'} to add
           </Text>
         ) : null}
-        {profileItems.map((item) => (
-          <HapticPressable
-            key={item.label}
-            intent="light"
-            style={styles.row}
-            onPress={() => {
-              track('profile_edit_opened', { source: 'profile_row', field: item.label });
-              navigation.navigate('EditProfile');
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.label}: ${item.value}. Tap to edit.`}
-          >
-            <Text style={styles.rowLabel}>{item.label}</Text>
-            <Text style={[styles.rowValue, item.missing ? styles.rowValueMissing : null]}>
-              {item.value}
-            </Text>
-          </HapticPressable>
-        ))}
-      </View>
+        <StyleCGroup>
+          {profileItems.map((item) => (
+            <HapticPressable
+              key={item.label}
+              intent="light"
+              style={[styleCRow.row, under ? styles.rowUnder : null]}
+              onPress={() => {
+                track('profile_edit_opened', { source: 'profile_row', field: item.label });
+                navigation.navigate('EditProfile');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.label}: ${item.value}. Tap to edit.`}
+            >
+              {rowWords(item.label, item.value, item.missing)}
+            </HapticPressable>
+          ))}
+        </StyleCGroup>
+      </StyleCSection>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Daily targets</Text>
-        {targetStatusCopy ? (
-          <Text style={styles.sectionStatus}>{targetStatusCopy}</Text>
-        ) : null}
-        {targetItems.map((item) => (
-          <View key={item.label} style={styles.row}>
-            <Text style={styles.rowLabel}>{item.label}</Text>
-            <Text style={[styles.rowValue, styles.targetValue]}>
-              {item.value}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <StyleCSection title="Daily targets">
+        <StyleCGroup>
+          {targetStatusCopy ? <Text style={[styles.small, styles.status]}>{targetStatusCopy}</Text> : null}
+          {targetItems.map((item) => (
+            <View key={item.label} style={[styleCRow.row, under ? styles.rowUnder : null]}>
+              {rowWords(item.label, item.value, false)}
+            </View>
+          ))}
+        </StyleCGroup>
+      </StyleCSection>
 
-      {/* Wave 3: MilestoneCabinet renders as MilestoneList */}
-      <View style={styles.milestoneCabinetSection}>
-        <MilestoneCabinet isFoundingMember={foundingData?.isFoundingMember ?? false} />
-      </View>
+      <MilestoneCabinet isFoundingMember={foundingData?.isFoundingMember ?? false} />
 
       <TextLink label="Sign out" tone="ink" underline={false} style={styles.signOut}
         onPress={() => { void handleSignOut(); }} />
+      </StyleCYouBody>
     </Screen>
   );
 }
 
-// Semantic colours only (U2: the old static grey text was about 2.3:1 on bone; textMuted clears AA).
+// Theme colours only. Small words on the page and on white are the palette's graphite (#ALM-E182's reading rule).
 const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
-  identity: {
-    paddingTop: 8,
-    marginBottom: 28,
-    gap: 6,
-  },
   avatar: {
     width: 64,
     height: 64,
     borderRadius: radius.chip,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: sc.border,
+    backgroundColor: sc.surface.forestBand,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,
   },
   avatarText: {
-    ...typography.h2,
-    color: sc.textPrimary,
-  },
-  email: {
-    ...typography.bodySmall,
-    color: sc.textMuted,
-    fontVariant: ['tabular-nums'],
+    ...typography.h1,
+    color: sc.textOnAccent,
   },
   privacyLine: {
     marginTop: 6,
@@ -303,82 +301,74 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     width: '48%',
   },
   actionBtn: {
+    ...styleCCard(sc),
     minHeight: 88,
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     padding: 16,
-    borderRadius: radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: sc.border,
   },
   actionText: {
     ...typography.bodyMd,
     lineHeight: 22,
     color: sc.textPrimary,
   },
-  section: {
-    marginBottom: 32,
-  },
-  sectionTitle: {
-    ...typography.eyebrow,
-    color: sc.textMuted,
-    marginBottom: 12,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
   editLink: {
     minHeight: layout.touchMin,
     minWidth: layout.touchMin,
     justifyContent: 'center',
     alignItems: 'flex-end',
+    paddingRight: 4,
   },
   editLinkText: {
-    ...typography.bodySmall,
-    fontFamily: 'Inter_500Medium',
+    ...typography.bodyMd,
+    lineHeight: 22,
     color: sc.accentText,
   },
-  sectionStatus: {
+  small: {
     ...typography.bodySmall,
-    color: sc.textMuted,
-    marginBottom: 12,
+    lineHeight: 20,
+    color: palette.graphite,
   },
-  rowValueMissing: {
-    color: sc.textMuted,
-    fontWeight: '400' as const,
+  completion: {
+    marginLeft: 4,
   },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: layout.rowMinHeight,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: sc.border,
+  status: {
+    padding: 16,
+  },
+  rowUnder: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 2,
   },
   rowLabel: {
     ...typography.body,
     lineHeight: 22,
-    color: sc.textMuted,
     flex: 1,
-    paddingRight: 12,
+    color: palette.graphite,
   },
   rowValue: {
-    ...typography.body,
+    ...typography.bodyMd,
     lineHeight: 22,
-    color: sc.textPrimary,
-    fontWeight: '500' as const,
     flexShrink: 1,
-    maxWidth: '55%',
-    textAlign: 'right',
-  },
-  targetValue: {
+    color: sc.textPrimary,
     fontVariant: ['tabular-nums'],
   },
-  milestoneCabinetSection: {
-    marginBottom: 24,
+  rowValueMissing: {
+    ...typography.body,
+    lineHeight: 22,
+    color: palette.graphite,
+  },
+  labelBeside: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  labelOver: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+  },
+  valueBeside: {
+    maxWidth: '55%',
+    textAlign: 'right',
   },
   signOut: {
     marginTop: 8,
