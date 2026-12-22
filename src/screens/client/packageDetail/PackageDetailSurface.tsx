@@ -66,6 +66,10 @@ interface Props {
   onPay?: () => void;
   /** Buyer-only: disables/spins the CTA while a checkout session is in flight. */
   paying?: boolean;
+  /** Buyer-only: the pay CTA is off with its label shown (the page could not check the client's purchases). */
+  payOff?: boolean;
+  /** Buyer-only: the client has this package now, so the CTA is off and says so, as on Plans. */
+  currentPlan?: boolean;
   /** Buyer-only: plan terms and purchase feedback, rendered above the pay CTA. */
   purchaseSlot?: React.ReactNode;
   /** Buyer-only: the pay CTA label from the plan terms (e.g. "Subscribe for $49.00 a month"). */
@@ -94,6 +98,8 @@ export default function PackageDetailSurface({
   mode,
   onPay,
   paying = false,
+  payOff = false,
+  currentPlan = false,
   purchaseSlot,
   payLabel: payLabelOverride,
   hidePay = false,
@@ -107,9 +113,10 @@ export default function PackageDetailSurface({
   // dimming the enabled accent button with parent opacity, which dragged the
   // 16px label below AA (audited ~3.60:1 in dark mode). The token pair clears
   // AA on both modes (see tokens.ts / scopedTokenGate).
-  const isDisabled = paying || isPreview;
+  const isDisabled = paying || payOff || currentPlan || isPreview;
   const onAccentColor = isDisabled ? semanticColors.textOnDisabled : semanticColors.textOnAccent;
   const payLabel =
+    (!isPreview && currentPlan && 'Current plan') ||
     (!isPreview && payLabelOverride) ||
     (pkg.trialDays ? 'Start free trial' : `Pay ${formatCurrencyCents(pkg.priceCents, pkg.currency)}`);
 
@@ -155,13 +162,13 @@ export default function PackageDetailSurface({
         disabled={isDisabled}
         accessibilityRole="button"
         accessibilityState={{ disabled: isDisabled }}
-        accessibilityLabel={isPreview ? 'Checkout disabled in preview' : 'Continue to payment'}
+        accessibilityLabel={isPreview ? 'Checkout disabled in preview' : currentPlan ? 'Current plan' : 'Continue to payment'}
       >
         {paying ? (
           <ActivityIndicator color={onAccentColor} />
         ) : (
           <>
-            <Ionicons name="lock-closed-outline" size={16} color={onAccentColor} />
+            {currentPlan ? null : <Ionicons name="lock-closed-outline" size={16} color={onAccentColor} />}
             <Text style={[styles.payBtnText, isDisabled && styles.payBtnTextDisabled]}>{payLabel}</Text>
           </>
         )}

@@ -51,6 +51,9 @@ import { houseCoachPackagesPath, markShownOnce } from '../lib/planRenewal';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useEntitlement } from '../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../hooks/usePackagePurchase';
+import { purchaseAtRest, useFreshRead, type FreshReadReason } from '../hooks/useFreshRead';
+import { clientPaymentsApi, type ClientPurchase } from '../api/clientPaymentsApi';
+import { PLANS_LOAD_ERROR } from '../constants/packageCoachingCopy';
 import { usePaymentSheetAppearance } from './purchase/usePaymentSheetAppearance';
 import PlanTermsBlock from './purchase/PlanTermsBlock';
 import PurchaseFeedback, { styleCSuccess } from './purchase/PurchaseFeedback';
@@ -60,6 +63,7 @@ import { oneToOneCoachingLabel } from '../config/purchaseSurfaces';
 import { HouseJoined } from './renewal/CoachMonogram';
 import { forestPop } from '../theme/tokens';
 import {
+  isCurrentPlan,
   planTerms,
   priceLabel,
   purchasableFromCoachPackage,
@@ -79,6 +83,30 @@ async function readCoachName(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+type PackageList = { list: PurchasablePackage[]; desc: Record<string, string> };
+
+/** The packages this sheet can sell, with their descriptions. Throws when the read fails. */
+async function readPackages(houseId: string | undefined): Promise<PackageList> {
+  const res = await api.get<{ packages: unknown[] } | unknown[]>(
+    houseId ? houseCoachPackagesPath(houseId) : '/v1/clients/me/coach/packages',
+  );
+  // Backend may return { packages: [...] } or a bare array
+  const data = res.data;
+  const raw: unknown[] = Array.isArray(data)
+    ? data
+    : (data as { packages?: unknown[] })?.packages ?? [];
+  const desc: Record<string, string> = {};
+  const list: PurchasablePackage[] = [];
+  for (const row of raw) {
+    const p = purchasableFromCoachPackage(row);
+    if (!p) continue;
+    list.push(p);
+    const d = (row as { description?: unknown }).description;
+    if (typeof d === 'string' && d) desc[p.id] = d;
+  }
+  return { list, desc };
 }
 
 export type CoachPackage = PurchasablePackage;
@@ -165,7 +193,8 @@ export default function PackageSelectionSheet({
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // passed 24h suppression check
-  const [reloadTick, setReloadTick] = useState(0);
+  // PLANS-REREAD-M: the client's purchases, once a notice or a return to the front has read them.
+  const [purchases, setPurchases] = useState<ClientPurchase[]>([]);
   const [coachName, setCoachName] = useState<string | null>(null);
 
   // Latest-ref pattern: callers may pass an inline onDismiss that re-creates
@@ -175,6 +204,32 @@ export default function PackageSelectionSheet({
   useEffect(() => {
     onDismissRef.current = onDismiss;
   }, [onDismiss]);
+
+  // PLANS-REREAD-M: price or terms moved, or the checkout closed, since the list loaded: read the list and
+  // the purchases again. A failed read keeps the list and the notice already on screen.
+  const askAgain = useCallback(
+    async (why: FreshReadReason) => {
+      const [bought, fresh] = await Promise.all([
+        clientPaymentsApi.getPurchases(),
+        why === 'foreground' ? null : readPackages(houseId).catch(() => null),
+      ]);
+      return {
+        good: bought.ok,
+        show: () => {
+          if (bought.ok) setPurchases(bought.data);
+          if (!fresh?.list.length) return;
+          setPackages(fresh.list);
+          setDescriptions(fresh.desc);
+        },
+      };
+    },
+    [houseId],
+  );
+  const canRead = useRef<() => boolean>(() => false);
+  const { read, mayBuy, held, failed, reading } = useFreshRead(askAgain, {
+    canRead: () => canRead.current(),
+    onAccountChange: () => setPurchases([]),
+  });
 
   const purchase = usePackagePurchase({
     surface: 'sheet',
@@ -186,10 +241,17 @@ export default function PackageSelectionSheet({
     onEntitled: () => {
       void refreshEntitlement().catch(() => false);
     },
-    // Price or terms moved since the list loaded: show the current ones.
-    onReloadNeeded: () => setReloadTick((t) => t + 1),
+    onReloadNeeded: () => void read('notice'),
   });
-  const { state } = purchase;
+  const { state, clearNotice } = purchase;
+  canRead.current = () => visible && ready && !loading && purchaseAtRest(purchase);
+
+  // The closed checkout's package is a current plan now, so "choose the plan again" is done.
+  const boughtMeanwhile =
+    state.notice?.cause === 'checkout_closed' && !!state.packageId && isCurrentPlan(purchases, state.packageId);
+  useEffect(() => {
+    if (boughtMeanwhile) clearNotice();
+  }, [boughtMeanwhile, clearNotice]);
 
   // ── 24h suppression gate ──────────────────────────────────────────────────
   useEffect(() => {
@@ -224,39 +286,20 @@ export default function PackageSelectionSheet({
     return () => { cancelled = true; };
   }, [visible, dismissedKey, recordShown, skipSnoozeCheck, currentUser?.id]);
 
-  // ── Fetch packages when ready (and after a price / terms change) ──────────
+  // ── Fetch packages when ready ─────────────────────────────────────────────
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    const firstLoad = reloadTick === 0;
-    if (firstLoad) {
-      setLoading(true);
-      setSelectedId(null);
-    }
+    setLoading(true);
+    setSelectedId(null);
     (async () => {
       try {
         // #161-5 / FR-1TO1R2: the list is labelled 1:1 coaching with the coach by name, as on ClientPackages.
-        const coachRead: Promise<string | null> | string | null = houseName ?? (firstLoad ? readCoachName() : null);
-        const res = await api.get<{ packages: unknown[] } | unknown[]>(
-          houseId ? houseCoachPackagesPath(houseId) : '/v1/clients/me/coach/packages',
-        );
-        // Backend may return { packages: [...] } or a bare array
-        const data = res.data;
-        const raw: unknown[] = Array.isArray(data)
-          ? data
-          : (data as { packages?: unknown[] })?.packages ?? [];
-        const desc: Record<string, string> = {};
-        const list: PurchasablePackage[] = [];
-        for (const row of raw) {
-          const p = purchasableFromCoachPackage(row);
-          if (!p) continue;
-          list.push(p);
-          const d = (row as { description?: unknown }).description;
-          if (typeof d === 'string' && d) desc[p.id] = d;
-        }
+        const coachRead: Promise<string | null> | string | null = houseName ?? readCoachName();
+        const { list, desc } = await readPackages(houseId);
         if (cancelled) return;
         if (list.length === 0) {
-          if (firstLoad) onDismissRef.current();
+          onDismissRef.current();
           return;
         }
         const name = await coachRead;
@@ -264,31 +307,32 @@ export default function PackageSelectionSheet({
         if (name) setCoachName(name);
         setPackages(list);
         setDescriptions(desc);
-        if (firstLoad && initialPackageId && list.some((p) => p.id === initialPackageId)) {
+        if (initialPackageId && list.some((p) => p.id === initialPackageId)) {
           setSelectedId(initialPackageId);
         }
         setLoading(false);
       } catch {
-        // API error on the first load — dismiss quietly; a failed reload
-        // keeps the list and the notice already on screen.
-        if (!cancelled && firstLoad) onDismissRef.current();
+        // API error on the first load — dismiss quietly.
+        if (!cancelled) onDismissRef.current();
       }
     })();
     return () => { cancelled = true; };
-  }, [ready, reloadTick, initialPackageId, houseId, houseName]);
+  }, [ready, initialPackageId, houseId, houseName]);
 
   const selected = packages.find((p) => p.id === selectedId) ?? null;
 
   const handleSelectPlan = useCallback(() => {
-    if (!selected) return;
+    if (!selected || !mayBuy()) return;
     void purchase.start(selected);
-  }, [purchase, selected]);
+  }, [purchase, selected, mayBuy]);
 
   // ── Skip ──────────────────────────────────────────────────────────────────
   const busy = purchase.busy;
   const done = state.phase === 'success' || state.phase === 'confirm_slow' || state.phase === 'confirmed_pending';
   // CODE-PACKAGES-FOLLOWUP (m#1083 LO C1): an unclear card result waits for "Check again"; no other plan till then.
   const unclear = !!state.notice?.checkAgain;
+  // PLANS-REREAD-M: nor while the read a notice asked for has not answered well.
+  const locked = busy || done || unclear || held;
   const finish = useCallback(() => onPaymentSuccess(state.phase === 'success'), [onPaymentSuccess, state.phase]);
   // LS-914R2 B2: the success actions sit in a pinned bar under the sheet's
   // scroll (C5). The house-coach join keeps its own close.
@@ -314,8 +358,10 @@ export default function PackageSelectionSheet({
 
   if (!visible || !ready) return null;
 
+  const alreadyBought = !!selected && isCurrentPlan(purchases, selected.id);
   const ctaDisabled = !selected || busy;
-  const ctaLabel = selected ? planTerms(selected).cta : 'Select this plan';
+  const ctaOff = ctaDisabled || held || alreadyBought;
+  const ctaLabel = alreadyBought ? 'Current plan' : selected ? planTerms(selected).cta : 'Select this plan';
 
   return (
     <Modal
@@ -354,6 +400,8 @@ export default function PackageSelectionSheet({
             packages.map((pkg) => {
               const isSelected = pkg.id === selectedId;
               const description = descriptions[pkg.id];
+              // As on Plans, a current plan shows no terms to buy it.
+              const withTerms = isSelected && !alreadyBought;
               // FIX-1087-1 (LO C2 = LS C2): the picked plan's terms sit right after its radio, outside it, so
               // screen readers reach them; the card's bottom moves below them, so it looks as one.
               return (
@@ -362,16 +410,16 @@ export default function PackageSelectionSheet({
                     style={[
                       styles.packageCard,
                       isSelected && styles.packageCardSelected,
-                      isSelected && styles.packageCardOverTerms,
+                      withTerms && styles.packageCardOverTerms,
                     ]}
                     onPress={() => {
-                      if (busy || done || unclear) return;
+                      if (locked) return;
                       setSelectedId(pkg.id);
                       purchase.clearNotice();
                     }}
                     accessibilityRole="radio"
                     accessibilityLabel={`${pkg.name}, ${priceLabel(pkg)}`}
-                    accessibilityState={{ selected: isSelected, disabled: busy || done || unclear }}
+                    accessibilityState={{ selected: isSelected, disabled: locked }}
                     testID={`package-card-${pkg.id}`}
                   >
                     <Text style={styles.packageName}>{pkg.name}</Text>
@@ -382,7 +430,7 @@ export default function PackageSelectionSheet({
                       </Text>
                     ) : null}
                   </Pressable>
-                  {isSelected ? (
+                  {withTerms ? (
                     <View style={styles.packageTerms} testID={`package-card-terms-${pkg.id}`}>
                       <PlanTermsBlock pkg={pkg} />
                     </View>
@@ -399,22 +447,28 @@ export default function PackageSelectionSheet({
             openPlanLabel={onOpenPlan ? undefined : 'Continue to the app'}
             moment={successShown ? moment : undefined}
           />
+          {failed ? (
+            <TouchableOpacity onPress={() => void read('page')} style={styles.retryRow} accessibilityRole="button"
+              testID="sheet-reread-retry">
+              <Text style={styles.subtext}>{PLANS_LOAD_ERROR}</Text>
+            </TouchableOpacity>
+          ) : null}
 
           {/* CTA */}
           {done || state.priceChange ? null : (
             <TouchableOpacity
               style={[
                 styles.ctaBtn,
-                ctaDisabled && styles.ctaBtnDisabled,
+                ctaOff && styles.ctaBtnDisabled,
               ]}
               onPress={handleSelectPlan}
-              disabled={ctaDisabled}
+              disabled={ctaOff}
               accessibilityRole="button"
               accessibilityLabel={ctaLabel}
-              accessibilityState={{ disabled: ctaDisabled, busy }}
+              accessibilityState={{ disabled: ctaOff, busy: busy || reading }}
               testID="select-plan-btn"
             >
-              <Text style={[styles.ctaBtnText, ctaDisabled && styles.ctaBtnTextDisabled]}>{ctaLabel}</Text>
+              <Text style={[styles.ctaBtnText, ctaOff && styles.ctaBtnTextDisabled]}>{ctaLabel}</Text>
             </TouchableOpacity>
           )}
 
@@ -544,6 +598,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       fontSize: 14,
       color: semanticColors.textOnAccent,
     },
+    retryRow: { minHeight: 44, justifyContent: 'center' },
     // Skip
     skipBtn: {
       paddingVertical: 16,
