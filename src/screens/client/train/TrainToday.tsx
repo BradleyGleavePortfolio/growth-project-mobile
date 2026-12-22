@@ -31,6 +31,7 @@ import { layout, radius, schemeCard, typography } from '../../../theme/tokens';
 import { PrimaryButton, QuietTextButton, useScreenInsets } from '../../../ui';
 import { DayLetter, DayMark, SegmentedRing, type DayState } from '../../../ui/charts/StyleCMarks';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { noteForClient } from '../../../utils/coach/exerciseNote';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
@@ -265,7 +266,7 @@ export function TrainDay({ workout: featured, hasAny, state, coachless, coachId,
   }
 
   // The day's note first; before the coach writes one, the first coach note in its rows (plan C1 section 8).
-  const note = coachless ? undefined : workout.client_note?.trim() || plan.exercises.find((e) => e.notes?.trim())?.notes?.trim();
+  const note = coachless ? undefined : workout.client_note?.trim() || plan.exercises.map((e) => noteForClient(e.notes)).find(Boolean);
   const changes = new Map(((workout.roman_adjusted_sets ?? []) as Change[]).map((x) => [x.order, x]));
   const isToday = dayOf(workout) === today;
   const when = isToday
