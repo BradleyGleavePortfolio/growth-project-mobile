@@ -112,7 +112,7 @@ describe('the lines match the code (#ALM-E168, row 6)', () => {
     ]);
   });
 
-  // Stripe's sheet offers "Scan Card" on iPhone (PaymentSheet.ts:95 of @stripe/stripe-react-native). If the app stops
+  // Stripe's sheet offers "Scan Card" on iPhone (PaymentSheet.ts:95 of its installed package). If the app stops
   // opening that sheet, this turns red and the card words have to go.
   test('the camera text names the card scan for as long as the app opens Stripe\'s payment sheet', () => {
     const opensSheet = filesWith(/\bsdk\.presentPaymentSheet\(/).length > 0;
