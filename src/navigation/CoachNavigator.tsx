@@ -934,14 +934,10 @@ export default function CoachNavigator() {
         },
       })}
       screenListeners={({ navigation, route }) => ({
-        tabPress: (e) => {
+        tabPress: () => {
           HapticService.selection();
-          // CHAT-COMMUNITY-M: the Messages tab opens Community; while Community is open a tap on it changes nothing.
-          if (route.name === 'Messages' && chatOpensSpaces()) {
-            e.preventDefault();
-            navigation.navigate('CommunityStack');
-            return;
-          }
+          // CHAT-COMMUNITY-M: the Messages tab's own listener opens Community; no jump back to the Messages list here.
+          if (route.name === 'Messages' && chatOpensSpaces()) return;
           // COACHTABS: the selected tab under an open entry route goes back to itself.
           const { routes, index } = navigation.getState();
           if (entryTabOf(routes[index].name) === route.name) {
@@ -1011,6 +1007,14 @@ export default function CoachNavigator() {
       <Tab.Screen
         name="Messages"
         component={tabsV2 ? MessagesStackNavigator : MessagesScreen}
+        // CHAT-COMMUNITY-M: a tap on the tab opens Community (the spaces home); while Community is open it changes nothing.
+        listeners={({ navigation }) => ({
+          tabPress: (e) => {
+            if (!chatOpensSpaces()) return;
+            e.preventDefault();
+            navigation.navigate('CommunityStack');
+          },
+        })}
         options={{
           tabBarAccessibilityLabel: unreadBadge !== undefined
             ? `Messages, ${unreadBadge}`
