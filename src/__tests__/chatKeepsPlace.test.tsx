@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, FlatList, Platform } from 'react-native';
+import { Alert, AppState, FlatList, Platform } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import api from '../services/api';
 
@@ -18,12 +18,18 @@ jest.mock('../theme/ThemeProvider', () => ({ useTheme: () => ({
   semanticColors: jest.requireActual('../theme/tokens').lightTokens,
 }) }));
 const mockStored = new Map<string, string>();
+/** What the phone kept, for a build whose storage answers at once. */
+const mockCold = new Map<string, string>();
 jest.mock('../storage/mmkv', () => {
-  const store = { getString: () => undefined, getStringAsync: async () => undefined, set: async (k: string, v: string) => { mockStored.set(k, v); }, delete: async () => undefined };
+  const store = { getString: (k: string) => mockCold.get(k), getStringAsync: async () => undefined, set: async (k: string, v: string) => { mockStored.set(k, v); }, delete: async () => undefined };
   return { prefsStorage: store, cacheStorage: store };
 });
 type Ask = { before?: string; limit: number };
 type Row = { id: string; coach_id: string; client_id: string; sender_id: string; body: string; created_at: string };
+type Drawn = { data: Array<Row & { v2?: { deleted?: boolean; pinned_at?: string | null; edited_at?: string | null; reply_to?: { preview: string } | null } }> };
+/** What the list was last given, an empty chat too. */
+const drawn = { last: {} as Drawn };
+const listRender = FlatList.prototype.render;
 const mockRead = jest.fn();
 const mockLegacyRead = jest.fn(async (..._a: unknown[]) => ({ data: {} }));
 jest.mock('../services/api', () => ({
@@ -40,6 +46,8 @@ jest.mock('../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: 
 const mockUser = { id: '' };
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ ...mockUser }) }));
 jest.mock('../lib/userCache', () => ({ ...jest.requireActual('../lib/userCache'), readUserCacheSync: () => ({ ...mockUser }) }));
+const mockNet = { isOnline: true, isInternetReachable: true };
+jest.mock('../hooks/useNetworkStatus', () => ({ ...jest.requireActual('../hooks/useNetworkStatus'), useNetworkStatus: () => ({ ...mockNet }) }));
 jest.mock('../hooks/useBlockedUsersHydration', () => ({ useBlockedUsersHydration: () => ({ serverHydrationComplete: true }) }));
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 const mockParams = { clientId: 'client-1', clientName: 'Alice Smith' };
@@ -87,6 +95,8 @@ describe.each(chats)('$chat', ({ Page, me, other, thread, styleB }) => {
     await AsyncStorage.clear();
     jest.replaceProperty(featureFlags, 'c3StyleB', styleB);
     mockStored.clear();
+    mockCold.clear();
+    mockNet.isOnline = true;
     mockFlags.messaging_core_v2 = true;
     mockUser.id = me;
     mockParams.clientId = 'client-1';
@@ -98,6 +108,7 @@ describe.each(chats)('$chat', ({ Page, me, other, thread, styleB }) => {
       return { data: sent };
     });
     (api.post as jest.Mock).mockImplementation(async (url: string, body: never) => (/messages$/.test(url) ? send(body) : { data: {} }));
+    jest.spyOn(FlatList.prototype, 'render').mockImplementation(function render(this: FlatList) { drawn.last = this.props as unknown as Drawn; return listRender.call(this); });
     jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
     listeners = [];
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, heard) => {
@@ -293,6 +304,135 @@ describe.each(chats)('$chat', ({ Page, me, other, thread, styleB }) => {
     });
   });
 
+  describe('any length of chat: what is on the page after Load older and another read', () => {
+    it.each([0, 1, 29, 30, 31, 100, 101, 200, 600].flatMap((n) => [0, 1, 2, 5].map((taps) => [n, taps] as const)))('%i messages, %i taps', async (n, taps) => {
+      threads[thread] = rows(n);
+      const u = await render(<Page />);
+      await settle();
+      const shown = () => drawn.last.data;
+      let on = Math.min(n, 100);
+      for (let i = 0; i < taps; i += 1) {
+        if (!u.queryByText('Load older')) break;
+        await fireEvent.press(u.getByText('Load older'));
+        await settle();
+        on = Math.min(n, on + 100);
+      }
+      expect(shown().map((m) => m.id)).toEqual(rows(n).slice(n - on).map((m) => m.id));
+      if (n > 1) threads[thread] = threads[thread].map((m) => (m.id === `n${n - 1}` ? { ...m, body: 'new words' } : m.id === `n${n - 2}` ? ({ ...m, body: null, deleted: true } as never) : m));
+      await arrive(row(n), row(n + 1, { created_at: row(n).created_at }));
+      expect(shown().map((m) => m.id)).toEqual(rows(n + 2).slice(n - on).map((m) => m.id));
+      if (n > 1) {
+        expect(shown().find((m) => m.id === `n${n - 1}`)?.body).toBe('new words');
+        expect(shown().find((m) => m.id === `n${n - 2}`)?.v2?.deleted).toBe(true);
+      }
+      expect(Boolean(u.queryByText('Load older'))).toBe(on < n || (n % 100 === 0 && n > 0 && on === n && taps === n / 100 - 1));
+      await act(async () => { mockFocus.leave(); mockFocus.back(); });
+      await settle();
+      expect(shown()).toHaveLength(on + 2);
+    });
+  });
+
+  describe('a message shows its own change, also one older than the newest page', () => {
+    const PIN = '2026-11-02T00:00:00.000Z';
+    const change = (id: string, o: object) => { threads[thread] = threads[thread].map((m) => (m.id === id ? ({ ...m, ...o } as Row) : m)); };
+    /** As the server answers an action: the row with its change, without the words of the message it replies to. */
+    const said = (id: string) => ({ ...threads[thread].find((m) => m.id === id)!, reply_to: { id: 'n1', sender_id: null, kind: 'unavailable', preview: '' } });
+    const serve = () => {
+      (api.get as jest.Mock).mockImplementation(async (url: string) => ({ data: { items: String(url).endsWith('/pins') ? threads[thread].filter((m) => (m as never as { pinned_at?: string }).pinned_at) : [], next_cursor: null, total_unread: 0 } }));
+      const idOf = (url: string) => /messages\/(n\d+)/.exec(url)![1];
+      (api.post as jest.Mock).mockImplementation(async (url: string) => { if (!url.endsWith('/pin')) return { data: {} }; change(idOf(url), { pinned_at: PIN }); return { data: said(idOf(url)) }; });
+      (api.patch as jest.Mock).mockImplementation(async (url: string, b: { body: string }) => { change(idOf(url), { body: b.body, edited_at: PIN }); return { data: said(idOf(url)) }; });
+      (api.delete as jest.Mock).mockImplementation(async (url: string) => { change(idOf(url), url.endsWith('/pin') ? { pinned_at: null } : { body: null, deleted: true, pinned_at: null }); return { data: said(idOf(url)) }; });
+    };
+    /** 130 messages of the last hours, all on the page; n5 is mine, a reply, and not in the newest 100. */
+    const openAll = async (o: object = {}) => {
+      threads[thread] = rows(130).map((m, i) => ({ ...m, created_at: new Date(Date.now() - (130 - i) * 60000).toISOString() }));
+      change('n5', { sender_id: me, reply_to_id: 'n1', reply_to: { id: 'n1', sender_id: other, kind: 'text', preview: 'what was asked' }, ...o });
+      serve();
+      const u = await render(<Page />);
+      await settle();
+      await fireEvent.press(u.getByText('Load older'));
+      await settle();
+      const n5 = () => drawn.last.data.find((m) => m.id === 'n5')!;
+      const menu = async () => { await fireEvent(u.getAllByLabelText(/Message: number 5(\D|$)/)[0], 'longPress'); };
+      const choose = async (what: string) => { await menu(); await fireEvent.press(u.getByText(what)); await settle(); };
+      return { u, n5, menu, choose };
+    };
+
+    it('Unpin: the row, the bar and the menu agree', async () => {
+      const c = await openAll({ pinned_at: PIN });
+      expect(c.n5().v2?.pinned_at).toBe(PIN);
+      expect(c.u.queryByTestId('thread-pinned-bar')).toBeTruthy();
+      await c.choose('Unpin');
+      expect(api.delete).toHaveBeenCalledTimes(1);
+      expect(c.n5().v2?.pinned_at ?? null).toBeNull();
+      expect(c.u.queryByTestId('thread-pinned-bar')).toBeNull();
+      await c.menu();
+      expect(c.u.queryByText('Pin')).toBeTruthy();
+    });
+
+    it('Pin: the row, the bar and the menu agree, and the reply keeps its quote', async () => {
+      const c = await openAll();
+      await c.choose('Pin');
+      expect(c.n5().v2?.pinned_at).toBe(PIN);
+      expect(c.n5().v2?.reply_to?.preview).toBe('what was asked');
+      expect(c.u.queryByTestId('thread-pinned-bar')).toBeTruthy();
+      await c.menu();
+      expect(c.u.queryByText('Unpin')).toBeTruthy();
+      expect(drawn.last.data.map((m) => m.id)).toEqual(rows(130).map((m) => m.id));
+    });
+
+    it('Edit: the new words are there', async () => {
+      const c = await openAll();
+      await c.choose('Edit');
+      await fireEvent.changeText(c.u.getByLabelText('Edited message text'), 'better words');
+      await fireEvent.press(c.u.getByLabelText('Save edit'));
+      await settle();
+      expect(c.n5().body).toBe('better words');
+      expect(c.n5().v2?.edited_at).toBe(PIN);
+      expect(c.n5().v2?.reply_to?.preview).toBe('what was asked');
+    });
+
+    it('Delete for everyone: the words are gone', async () => {
+      const c = await openAll({ pinned_at: PIN });
+      jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.find((b) => b.text === 'Delete')?.onPress?.());
+      await c.choose('Delete for everyone');
+      expect(c.n5().v2?.deleted).toBe(true);
+      expect(c.n5().body).toBe('');
+      expect(c.u.queryByTestId('thread-pinned-bar')).toBeNull();
+    });
+
+    it.each([['Unpin', 'delete', { pinned_at: PIN }], ['Pin', 'post', {}], ['Delete for everyone', 'delete', {}]] as const)('%s that fails leaves the row as it was', async (what, way, o) => {
+      const c = await openAll(o);
+      jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.find((b) => b.text === 'Delete')?.onPress?.());
+      (api[way] as jest.Mock).mockImplementation(async () => { throw Object.assign(new Error('down'), { isAxiosError: true, response: { status: 500, data: {} } }); });
+      const before = c.n5();
+      await c.choose(what);
+      expect(api[way]).toHaveBeenCalled();
+      expect(c.n5()).toEqual(before);
+    });
+  });
+
+  if (!isCoach) {
+    it("a new coach who has not written yet: nothing of the last coach's chat stays, on the page or on the phone", async () => {
+      mockCold.set('messages_thread_client_client-1', JSON.stringify(rows(3).map((m) => ({ ...m, sender_role: 'coach' }))));
+      threads[thread] = [];
+      await render(<Page />);
+      await settle();
+      expect(drawn.last.data).toEqual([]);
+      expect(JSON.parse(mockStored.get('messages_thread_client_client-1')!)).toEqual([]);
+    });
+
+    it('opens from the copy on the phone, then the page joins it', async () => {
+      mockCold.set('messages_thread_client_client-1', JSON.stringify(rows(100).map((m) => ({ ...m, sender_role: 'coach' }))));
+      threads[thread] = rows(107);
+      await render(<Page />);
+      await settle();
+      expect(drawn.last.data.map((m) => m.id)).toEqual(rows(107).map((m) => m.id));
+      expect(JSON.parse(mockStored.get('messages_thread_client_client-1')!)).toHaveLength(100);
+    });
+  }
+
   describe.each([['up to a message', true], ['the old way', false]])('read when it was on the screen, %s', (_way, v2) => {
     beforeEach(() => { mockFlags.messaging_core_v2 = v2; });
     const upTo = (id: string) => (v2 ? id : 'everything');
@@ -356,6 +496,58 @@ describe.each(chats)('$chat', ({ Page, me, other, thread, styleB }) => {
       await settle();
       expect(marks()).toEqual([upTo('n4'), upTo('n5')]);
     });
+
+    it('the first read fails and a tap tries again: what is then on the screen is read', async () => {
+      threads[thread] = rows(5);
+      mockRead.mockImplementationOnce(async () => { throw Object.assign(new Error('offline'), { isAxiosError: true }); });
+      const u = await render(<Page />);
+      await settle();
+      expect(marks()).toEqual([]);
+      await fireEvent.press(u.getByText(/could not be loaded|Could not load messages/i));
+      await settle();
+      expect(drawn.last.data).toHaveLength(5);
+      expect(marks()).toEqual([upTo('n4')]);
+    });
+
+    if (!isCoach && styleB) {
+      it('the signal comes back: what is then on the screen is read', async () => {
+        threads[thread] = rows(5);
+        mockNet.isOnline = false;
+        mockRead.mockImplementation(async () => { throw Object.assign(new Error('offline'), { isAxiosError: true }); });
+        const u = await render(<Page />);
+        await settle();
+        mockRead.mockImplementation(async (ask: Ask, id: string) => answer(ask, id));
+        mockNet.isOnline = true;
+        await u.rerender(<Page />);
+        await settle();
+        expect(drawn.last.data).toHaveLength(5);
+        expect(marks()).toEqual([upTo('n4')]);
+      });
+    }
+
+    it('the phone is locked (an iPhone says inactive first): not read until it is open again', async () => {
+      await open(5);
+      appIs('inactive');
+      await arrive(row(5));
+      appIs('background');
+      appIs('inactive');
+      expect(marks()).toEqual([upTo('n4')]);
+      await act(async () => appIs('active'));
+      expect(marks()).toEqual([upTo('n4'), upTo('n5')]);
+    });
+
+    if (v2) {
+      it('the page reads again after an action of the reader: what came with it is read', async () => {
+        const c = await open(5);
+        (api.post as jest.Mock).mockImplementation(async (url: string) => ({ data: url.endsWith('/pin') ? { ...row(2), pinned_at: row(9).created_at } : {} }));
+        threads[thread] = rows(6);
+        await fireEvent(c.u.getAllByLabelText(/Message: number 2/)[0], 'longPress');
+        await fireEvent.press(c.u.getByText('Pin'));
+        await settle();
+        expect(c.ids()).toContain('n5');
+        expect(marks()).toEqual(['n4', 'n5']);
+      });
+    }
 
     it('a mark that did not reach the server is sent again with the next read', async () => {
       await open(5);
