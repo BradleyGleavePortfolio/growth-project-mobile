@@ -46,7 +46,7 @@ import { colors, lightTokens, radius } from '../../../../theme/tokens';
 import HabitsScreen from '../../HabitsScreen';
 import { PlanMasthead } from '../../mealplan/planStyleC';
 
-type Node = { type: string; parent: Node | null; props: Record<string, unknown> };
+type Node = { type: string; parent: Node | null; children: Array<Node | string>; props: Record<string, unknown> };
 const parents = (node: Node): Node[] => (node.parent ? [node.parent, ...parents(node.parent)] : []);
 const styleOf = (node: unknown) => (StyleSheet.flatten((node as Node).props.style as never) ?? {}) as Record<string, unknown>;
 const realOS = Platform.OS;
@@ -160,7 +160,7 @@ describe('the masthead', () => {
       expect(bar.at(-1)).toEqual(expect.objectContaining({ headerLeft: expect.any(Function), headerRight: expect.any(Function) }));
       await fireEvent.press(view.getByTestId('habits-ring-back'));
       await waitFor(() => expect(view.getByText('Home page')).toBeTruthy());
-      expect(bar.at(-1)).toEqual({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink, headerLeft: undefined, headerRight: undefined });
+      expect(bar.at(-1)).toStrictEqual({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink, headerLeft: undefined, headerRight: undefined });
     });
 
   it('says only Daily check-in when the name would take a second line', async () => {
@@ -398,7 +398,10 @@ describe('each state, in the same look', () => {
     const [saved, question] = [await view.findByText('Saved for today. Change anything and update.'), view.getByText('How are you feeling?')] as unknown as Node[];
     if (name === 'not reviewed') {
       expect(view.queryByTestId('checkin-competence-pill')).toBeNull();
-      expect(room(saved, question)).toBe(16 + 20); // to the gold line, and the room under it; nothing stands in for the coach's
+      expect(room(saved, question)).toBe(16 + 20); // to the gold line, and the room under it
+      const both = parents(saved).find((n) => parents(question).includes(n)) as Node;
+      const at = (n: Node) => both.children.findIndex((c) => parents(n).includes(c as Node));
+      expect(at(question) - at(saved)).toBe(1); // nothing between them, not even an empty card
       return;
     }
     expect(view.getByText('Your coach reviewed this 2 hours ago.')).toBeTruthy();
