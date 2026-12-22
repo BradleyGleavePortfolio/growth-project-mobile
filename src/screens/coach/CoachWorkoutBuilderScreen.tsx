@@ -43,6 +43,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import type { Exercise } from '../../api/exerciseLibraryApi';
 import type {
@@ -84,6 +85,7 @@ import {
 } from './workoutBuilderUndo';
 import {
   diffWorkingCopy,
+  savedCopyWithIds,
   type WorkoutBuilderWorkingCopy,
 } from './workoutBuilderAutosaveDiff';
 import { describeAutosaveRefusal } from './workoutBuilderAccess';
@@ -96,6 +98,7 @@ import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/us
 import type { AiBuilderRef } from '../../api/aiBuilderApi';
 import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
+import { noteRoom, noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
@@ -151,6 +154,9 @@ type RouteParam = { planId?: string; openAi?: boolean; clientId?: string; client
 const AUTOSAVE_BOOTSTRAP_LOCK_TOKEN = '0000000000000000';
 const AUTOSAVE_BOOTSTRAP_BASE_INDEX = 0;
 
+/** ROW-NOTE-M: the note box shows this many lines at rest and grows with its text. */
+const NOTE_LINES = 2;
+
 const WORKOUT_TYPES: WorkoutType[] = ['strength', 'cardio', 'mobility'];
 /** Item 9 (WE_A): the pill shows "Strength"; the type sent to the server stays lower case. */
 const typeWord = (t: WorkoutType) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -186,7 +192,10 @@ export interface DraftExerciseRow {
   rest_seconds: number | null;
   weight_lbs: number | null;
   superset_group_id: string | null;
+  /** The coach's words as typed; noteToSave gives what is sent. */
   notes: string | null;
+  /** ROW-NOTE-M: the old "REPS." or "SECONDS." a saved note began with. Never shown; noteToSave puts it back. */
+  note_marker?: string;
 }
 
 /**
@@ -233,7 +242,7 @@ export function buildSetExercisesPayload(
       // unit sends none (the byte-identical legacy row).
       ...unitField(r.unit),
       rest_seconds: r.rest_seconds ?? undefined,
-      notes: r.notes ?? undefined,
+      notes: noteToSave(r) ?? undefined,
     }));
   }
   return rows.map((r, idx) => ({
@@ -245,7 +254,7 @@ export function buildSetExercisesPayload(
     weight_lbs: r.weight_lbs ?? undefined,
     rest_seconds: r.rest_seconds ?? undefined,
     superset_group_id: r.superset_group_id ?? undefined,
-    notes: r.notes ?? undefined,
+    notes: noteToSave(r) ?? undefined,
   }));
 }
 
@@ -286,7 +295,7 @@ function serverRowCompositeSignature(e: WorkoutPlanExercise): string {
     rest_seconds: e.rest_seconds,
     weight_lbs: e.weight_lbs,
     superset_group_id: e.superset_group_id,
-    notes: e.notes,
+    notes: noteToSave(readRowNote(e)),
   });
 }
 
@@ -300,6 +309,7 @@ export default function CoachWorkoutBuilderScreen() {
 
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
+  const { fontScale } = useWindowDimensions();
 
   const qc = useQueryClient();
   const {
@@ -365,9 +375,12 @@ export default function CoachWorkoutBuilderScreen() {
       rest_seconds: e.rest_seconds,
       weight_lbs: e.weight_lbs,
       superset_group_id: e.superset_group_id,
-      notes: e.notes,
+      ...readRowNote(e),
     })),
   );
+  // ROW-NOTE-M: the catalog names the row headers have read, for the note box's spoken name.
+  const [catalogNames, setCatalogNames] = useState<Record<string, string>>({});
+  const onExerciseName = useCallback((id: string, found: string) => setCatalogNames((cur) => ({ ...cur, [id]: found })), []);
   // The outline edit action focuses an already-visible field, never hides it.
   const setsInputRefs = useRef(new Map<string, TextInput>());
 
@@ -495,7 +508,7 @@ export default function CoachWorkoutBuilderScreen() {
         // Index by composite signature too, so a resurrected server row with a
         // brand-new row_id (the id-less insert the coach then deleted) can be
         // matched back to this clientId and dropped.
-        const sig = rowCompositeSignature(target);
+        const sig = rowCompositeSignature({ ...target, notes: noteToSave(target) });
         const list = deletedSignaturesRef.current.get(sig) ?? [];
         list.push(target.clientId);
         deletedSignaturesRef.current.set(sig, list);
@@ -534,6 +547,7 @@ export default function CoachWorkoutBuilderScreen() {
     () => ({
       meta: { name, type },
       rows: rows.map((r) => ({
+        key: r.clientId,
         rowId: r.row_id,
         exerciseExternalId: r.exercise_external_id,
         sets: r.sets,
@@ -542,34 +556,13 @@ export default function CoachWorkoutBuilderScreen() {
         restSeconds: r.rest_seconds,
         weightLbs: r.weight_lbs,
         supersetGroupId: r.superset_group_id,
-        notes: r.notes,
+        notes: noteToSave(r),
       })),
     }),
     [name, type, rows],
   );
 
-  // True when the current working copy still holds at least one row that was
-  // added on-device and has NOT yet adopted a server id (rowId undefined). Such
-  // a row autosaves as an id-less `upsert_exercise` ("insert"); after that
-  // insert lands the server has assigned it a real id we do not yet hold, so we
-  // MUST refetch to adopt it before the next edit/delete/reorder of that row —
-  // otherwise the diff treats it as brand-new again (duplicate insert) or skips
-  // its delete (no row_id to remove). This is the P1 data-integrity trigger.
-  const hasIdlessRows = useMemo(
-    () => workingCopy.rows.some((r) => r.rowId === undefined),
-    [workingCopy.rows],
-  );
-  const hasIdlessRowsRef = useRef(hasIdlessRows);
-  hasIdlessRowsRef.current = hasIdlessRows;
-
-  // After a successful autosave that included an id-less insert, refetch the
-  // plan so the server-assigned row ids flow back in. The re-baseline effect
-  // below then folds them into `rows` (once pending clears) and re-anchors the
-  // autosave diff baseline, so a follow-up edit/delete/reorder of that row
-  // names the real id instead of re-inserting it. We only refetch when an
-  // id-less row was actually in play — a pure metadata/known-row save needs no
-  // id adoption, so we avoid a needless network round-trip.
-  // Bumped each time we ASK for a post-save/post-conflict refetch to fold
+  // Bumped each time we ASK for a post-conflict/post-replay refetch to fold
   // server-assigned row ids back in. It is a STATE (not a ref) on purpose: the
   // id-only merge adoption below lists it as a dependency, so the merge effect
   // re-runs the moment a refetch is requested even when `existingPlan`'s
@@ -677,18 +670,30 @@ export default function CoachWorkoutBuilderScreen() {
   }, []);
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
 
-  const onAutosaveSaved = useCallback((next?: { headRevisionIndex: number }) => {
-    if (!autosaveEnabled) return;
-    if (next && next.headRevisionIndex > 0) {
+  const onAutosaveSaved = useCallback(async (
+    next: { headRevisionIndex: number },
+    saved: WorkoutBuilderWorkingCopy,
+  ): Promise<WorkoutBuilderWorkingCopy | undefined> => {
+    if (!autosaveEnabled) return undefined;
+    if (next.headRevisionIndex > 0) {
       const before = next.headRevisionIndex - 1;
       const cur = undoStackRef.current;
       if (cur[cur.length - 1] !== before) setUndoStack([...cur, before]);
       setRedoStack([]);
     }
-    if (!hasIdlessRowsRef.current) return;
-    refetchSeqRef.current += 1;
-    setRefetchSeq(refetchSeqRef.current);
-    void refetchPlan();
+    // ROW-NOTE-M: every save, even a new plan name, gives every row of the plan a new id on the server, and a save that
+    // names an old one is refused. So the plan is read back after each save, before the next one is sent (the hook
+    // waits for this). It also keeps the cached plan current, so the workout opens again with what was saved.
+    const read = await refetchPlan();
+    if (read?.isError || read?.isFetching) throw new Error('the saved workout plan was not read back');
+    if (!read?.data?.exercises) return undefined;
+    const copy = savedCopyWithIds(saved, read.data.exercises);
+    if (!copy) throw new Error('the workout plan changed right after the save');
+    // The rows on screen take the ids only: what the coach typed meanwhile stays.
+    const ids = new Map(copy.rows.map((r) => [r.key, r.rowId]));
+    for (const { key, rowId } of copy.rows) if (key && rowId) rowIdToClientIdRef.current.set(rowId, key);
+    setRows((cur) => cur.map((r) => (ids.has(r.clientId) ? { ...r, row_id: ids.get(r.clientId) } : r)));
+    return copy;
   }, [autosaveEnabled, refetchPlan, setUndoStack, setRedoStack]);
 
   // On a 409 the plan moved ahead (the first-autosave bootstrap, a replay of an
@@ -748,11 +753,10 @@ export default function CoachWorkoutBuilderScreen() {
   // edit. We therefore force-INVALIDATE the single-plan key (and the list) so
   // their staleTime can no longer suppress a network read, then drive an
   // unconditional refetch + bump `refetchSeq` so the adoption effect re-runs
-  // and rebaselines the form from refreshed server truth. This is NOT gated on
-  // `hasIdlessRows` (unlike `onAutosaveSaved`): on replay we must reconcile the
-  // cache even when every local row already has an id, otherwise the stale
-  // cached plan survives and the subsequent explicit-Save full-replace would
-  // erase the rescued edit. The hook holds `replayInFlight` true until the
+  // and rebaselines the form from refreshed server truth. On replay we must
+  // reconcile the cache even when every local row already has an id, otherwise
+  // the stale cached plan survives and the subsequent explicit-Save
+  // full-replace would erase the rescued edit. The hook holds `replayInFlight` true until the
   // replay settles, which blocks explicit Save so it cannot race this refetch.
   //
   // R9 P1: `replayInFlight` alone clears the moment the replay lands a 200, but
@@ -892,11 +896,11 @@ export default function CoachWorkoutBuilderScreen() {
         exerciseExternalId: e.exercise_external_id,
         sets: e.sets,
         repsOrDurationSeconds: e.reps_or_duration_seconds,
-        ...unitField(e.unit),
+        ...unitField(e.unit ?? readRowNote(e).unit),
         restSeconds: e.rest_seconds,
         weightLbs: e.weight_lbs,
         supersetGroupId: e.superset_group_id,
-        notes: e.notes,
+        notes: noteToSave(readRowNote(e)),
       })),
     }),
     [name, type],
@@ -1036,7 +1040,7 @@ export default function CoachWorkoutBuilderScreen() {
           rest_seconds: e.rest_seconds,
           weight_lbs: e.weight_lbs,
           superset_group_id: e.superset_group_id,
-          notes: e.notes,
+          ...readRowNote(e),
         })),
       );
 
@@ -1413,7 +1417,7 @@ export default function CoachWorkoutBuilderScreen() {
           rest_seconds: e.rest_seconds,
           weight_lbs: e.weight_lbs,
           superset_group_id: e.superset_group_id,
-          notes: e.notes,
+          ...readRowNote(e),
         })),
       );
       setHistoryNotice(
@@ -1599,7 +1603,7 @@ export default function CoachWorkoutBuilderScreen() {
       setName(meta.name);
       setType(meta.type);
       setRows(plan.exercises.map((e) => ({ clientId: clientIdForServerRow(e.id), row_id: e.id, exercise_external_id: e.exercise_external_id, display_name: e.exercise_external_id,
-        sets: e.sets, reps_or_duration_seconds: e.reps_or_duration_seconds, ...unitField(e.unit), rest_seconds: e.rest_seconds, weight_lbs: e.weight_lbs, superset_group_id: e.superset_group_id, notes: e.notes })));
+        sets: e.sets, reps_or_duration_seconds: e.reps_or_duration_seconds, ...unitField(e.unit), rest_seconds: e.rest_seconds, weight_lbs: e.weight_lbs, superset_group_id: e.superset_group_id, ...readRowNote(e) })));
     },
     [autosave, refetchPlan, buildServerWorkingCopy, runReplayRefetch, setUndoStack, setRedoStack, clientIdForServerRow],
   );
@@ -1865,6 +1869,7 @@ export default function CoachWorkoutBuilderScreen() {
                   <CoachExerciseName
                     id={row.exercise_external_id}
                     fallback={row.display_name}
+                    onName={onExerciseName}
                     prefix={`${idx + 1}. `}
                     style={[typography.h2, styles.rowName, { color: sc.textOnAccent }]}
                   />
@@ -1979,6 +1984,21 @@ export default function CoachWorkoutBuilderScreen() {
                   divider
                 />
               </View>
+              <Text style={[typography.bodyMd, styles.noteLabel, { color: sc.textPrimary }]}>Note for your client</Text>
+              <TextInput
+                testID={`row-${idx}-note`}
+                accessibilityLabel={`Note for ${catalogNames[row.exercise_external_id] ?? row.display_name}`}
+                value={row.notes ?? ''}
+                // The unit is named with the note, so no word in it can change how the server counts the row.
+                onChangeText={(notes) => updateRow(idx, { notes, unit: unitOf(row) })}
+                editable={!editorLocked}
+                multiline
+                scrollEnabled={false}
+                maxLength={noteRoom(row)}
+                placeholder="1 mile, easy pace"
+                placeholderTextColor={sc.textMuted}
+                style={[styles.input, styles.noteInput, { minHeight: NOTE_LINES * typography.body.lineHeight * fontScale + 2 * spacing.sm + 2 }]}
+              />
               </View>
             </View>
           ))
@@ -2224,6 +2244,9 @@ function makeStyles(sc: SemanticTokens) {
     rowBody: { padding: spacing.lg },
     stepperCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
     rowInputs: { flexDirection: 'row', gap: spacing.sm },
+    // K3 Style C row: the note's label in the row's label type, as "Count by" above it.
+    noteLabel: { marginTop: spacing.md, marginBottom: spacing.sm },
+    noteInput: { textAlignVertical: 'top' },
     // K3 C row (BEAUTY-928, as drawn): "Count by" at the start in the row's
     // label type, and one joined Reps | Seconds control at the end: a forest
     // outline with radius 12 (radius.input, segmented controls), the chosen

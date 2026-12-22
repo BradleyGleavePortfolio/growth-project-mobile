@@ -138,6 +138,12 @@ export const AUTOSAVE_MAX_CONFLICT_ATTEMPTS = 5;
  */
 export const AUTOSAVE_CONFLICT_BACKOFF_BASE_MS = 250;
 
+/**
+ * ROW-NOTE-M: how long a save's read-back (the promise `onSaved` returned) may hold the next save before it counts as
+ * failed. A phone that lost its connection right after a save must say "Offline", not wait in silence.
+ */
+export const AUTOSAVE_READ_BACK_MS = 10_000;
+
 /** Compute the nth (0-indexed) conflict-retry delay with ±25% jitter, capped. */
 export function computeConflictBackoffDelayMs(
   attempt: number,
@@ -191,7 +197,16 @@ export interface UseAutosaveArgs<TWorkingCopy> {
    * Called after a successful flush with the new (index, token, savedAt) so the
    * caller can advance its optimistic-concurrency base for the next batch.
    */
-  onSaved?: (next: { headRevisionIndex: number; lockToken: string; savedAt: string }) => void;
+  onSaved?: (
+    next: { headRevisionIndex: number; lockToken: string; savedAt: string },
+    /** The working copy this save stored. */
+    saved: TWorkingCopy,
+    /**
+     * ROW-NOTE-M: a caller whose rows get new server ids with every save returns a promise of `saved` as the server now
+     * names it. Until it settles no save is sent; what is typed meanwhile is queued (and mirrored), then sent against
+     * that copy. If it rejects, the next save starts where a fresh visit does: a 409, a refetch and a rebase.
+     */
+  ) => void | Promise<TWorkingCopy | undefined>;
   /**
    * Called on a 409 so the caller can rebase its local state to the server head
    * before the hook re-submits the pending batch on the fresh baseline. The
@@ -445,6 +460,8 @@ export function useAutosave<TWorkingCopy>(
   // forcing the caller to re-thread props synchronously) but is also surfaced.
   const indexRef = useRef(baseRevisionIndex);
   const tokenRef = useRef(lockToken);
+  /** The token a visit starts with. */
+  const bootTokenRef = useRef(lockToken);
   const [version, setVersion] = useState(baseRevisionIndex);
   const [tokenState, setTokenState] = useState(lockToken);
 
@@ -474,6 +491,8 @@ export function useAutosave<TWorkingCopy>(
   // edit writes to pendingNext and NEVER clobbers currentInFlight.
   const currentInFlightRef = useRef<PendingBatch<TWorkingCopy> | null>(null);
   const pendingNextRef = useRef<PendingBatch<TWorkingCopy> | null>(null);
+  // ROW-NOTE-M: set while a save's read-back is on its way (see `onSaved`). Nothing is sent until it settles.
+  const readBackRef = useRef<object | null>(null);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedSettleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -657,6 +676,37 @@ export function useAutosave<TWorkingCopy>(
     async () => false,
   );
   const scheduleBackoffRef = useRef<() => void>(() => undefined);
+  const rebaselineToConflictRef = useRef<(serverCopy: TWorkingCopy) => void>(() => undefined);
+
+  /** ROW-NOTE-M: hold the queue until the caller has read back what a save stored (see `onSaved`). */
+  const settleReadBack = useCallback(
+    async (readBack: Promise<TWorkingCopy | undefined>): Promise<void> => {
+      const mine = {};
+      readBackRef.current = mine;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('read-back took too long')), AUTOSAVE_READ_BACK_MS);
+      });
+      try {
+        const copy = await Promise.race([readBack, late]);
+        // An undo that landed meanwhile (adoptServerHead) has set a newer baseline.
+        if (readBackRef.current !== mine) return;
+        if (copy) rebaselineToConflictRef.current(copy);
+        // The queued batch now names the live rows: that is what a relaunch must replay.
+        if (copy && pendingNextRef.current) mirrorHeldRef.current = await writeMirrorRef.current(pendingNextRef.current);
+      } catch (err) {
+        if (readBackRef.current !== mine) return;
+        logger.warn('[useAutosave] the save was not read back - the next one starts afresh', { planId, err });
+        tokenRef.current = bootTokenRef.current;
+        hasSavedRef.current = false;
+        if (pendingNextRef.current) pendingNextRef.current = { ...pendingNextRef.current, lockToken: bootTokenRef.current };
+      } finally {
+        clearTimeout(timer);
+        if (readBackRef.current === mine) readBackRef.current = null;
+      }
+    },
+    [planId],
+  );
 
   /**
    * Perform one network flush of `batch`. Exactly one runs at a time
@@ -676,12 +726,13 @@ export function useAutosave<TWorkingCopy>(
    */
   const sendBatch = useCallback(
     async (batch: PendingBatch<TWorkingCopy>): Promise<void> => {
-      if (currentInFlightRef.current !== null) {
+      if (currentInFlightRef.current !== null || readBackRef.current !== null) {
         // A request is already running — this batch becomes the queued next one
         // (its own key) so the in-flight completion picks it up. We never drop
         // it and never overwrite the in-flight batch.
         pendingNextRef.current = batch;
         safeSet(setHasPending, true);
+        if (readBackRef.current !== null) safeSet(setStatus, 'saving');
         return;
       }
       currentInFlightRef.current = batch;
@@ -749,12 +800,13 @@ export function useAutosave<TWorkingCopy>(
         safeSet(setLastSavedAt, Number.isFinite(savedMs) ? savedMs : Date.now());
         safeSet(setStatus, 'saved');
         safeSet(setRefusal, null);
-        onSavedRef.current?.({
+        const readBack = onSavedRef.current?.({
           headRevisionIndex: res.head_revision_index,
           lockToken: res.lock_token,
           savedAt: res.saved_at,
-        });
+        }, batch.snapshot);
         safeSet(setHasPending, computeHasPending());
+        if (readBack) await settleReadBack(readBack);
         // Drain a batch that arrived while we were in flight.
         pumpRef.current();
       } catch (err) {
@@ -1004,7 +1056,7 @@ export function useAutosave<TWorkingCopy>(
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [planId, safeSet, clearBackoffTimer, clearReplayInFlight, computeHasPending, rebaseBatch, setDirty, setMirrorDegradedFlag],
+    [planId, safeSet, clearBackoffTimer, clearReplayInFlight, computeHasPending, rebaseBatch, setDirty, setMirrorDegradedFlag, settleReadBack],
   );
 
   /**
@@ -1062,7 +1114,7 @@ export function useAutosave<TWorkingCopy>(
    */
   const pump = useCallback((): void => {
     if (!enabledRef.current) return;
-    if (currentInFlightRef.current !== null) return;
+    if (currentInFlightRef.current !== null || readBackRef.current !== null) return;
     const next = pendingNextRef.current;
     if (!next) return;
     pendingNextRef.current = null;
@@ -1272,6 +1324,7 @@ export function useAutosave<TWorkingCopy>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [setDirty, safeSet, computeHasPending],
   );
+  rebaselineToConflictRef.current = rebaselineToConflict;
 
   const adoptServerHead = useCallback(
     (next: {
@@ -1290,6 +1343,7 @@ export function useAutosave<TWorkingCopy>(
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
       }
+      readBackRef.current = null; // This head is newer than the save still being read back.
       indexRef.current = next.headRevisionIndex;
       tokenRef.current = next.lockToken;
       setVersion(next.headRevisionIndex);
