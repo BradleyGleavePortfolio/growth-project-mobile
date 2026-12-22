@@ -101,7 +101,9 @@ export async function refreshCachedProfile(userId: unknown): Promise<CurrentUser
     if ((await readUserCache())?.id !== id) return null;
     await patchUserCache({ profile: me.profile as CurrentUser["profile"] });
     if (profileOnboardingCompleted(me.profile as ProfileOnboardingFlags)) await markOnboardingDone(id);
-    return readUserCacheSync()?.profile ?? null;
+    // Another account may have become the cached one while the profile was saved: never its profile.
+    const cached = readUserCacheSync();
+    return cached?.id === id ? cached.profile ?? null : null;
   } catch {
     return null;
   }
@@ -117,8 +119,8 @@ export function noteOnboardingShown(userId: unknown): void {
 }
 
 /**
- * PROFILE-CACHE-M: RootNavigator's setup check runs this on a start that
- * knows this account is done while this phone has no mark for it (just after
+ * PROFILE-CACHE-M: RootNavigator's setup check runs this on a start whose
+ * cached profile says done while this phone has no mark for it (just after
  * the setup finish, or the first start of this build): the mark is kept. Only
  * after the setup finish (an account this run sent to the setup questions) is
  * the profile read once too; any other start reads nothing (AGEGATE16: a
@@ -134,12 +136,15 @@ export async function keepOnboardingDone(userId: unknown): Promise<CurrentUser["
 
 /**
  * PROFILE-CACHE-M: every Login sign-in (email, Google, Apple) runs this once
- * the account is cached. Setup counts as done when the sign-in answer's
+ * the account is cached, and so does every way out of the role step
+ * (RoleSelectionScreen, SIGNIN-MARK-FOLLOWUP-M). Setup counts as done when the sign-in answer's
  * profile says so, when the one GET /auth/me read says so, or when this phone
  * holds this account's mark. Then the mark is kept and `onboarding_complete`
  * (RootNavigator's flag) is set, so a returning client goes straight in.
  * Otherwise a flag left on the phone is removed, so it can never let this
- * account skip the setup questions. Clients only. Never throws.
+ * account skip the setup questions. The flag is one for the phone, so it is
+ * written only while this account is still the cached one: another sign-in may
+ * have finished during the read. Clients only. Never throws.
  */
 export async function restoreOnboardingDoneAtSignIn(
   user: { id?: unknown; role?: unknown; profile?: ProfileOnboardingFlags | null } | null | undefined,
@@ -152,12 +157,10 @@ export async function restoreOnboardingDoneAtSignIn(
       profileOnboardingCompleted(user?.profile) ||
       profileOnboardingCompleted(fresh) ||
       (await hasOnboardingDoneMark(id));
-    if (done) {
-      await markOnboardingDone(id);
-      await AsyncStorage.setItem("onboarding_complete", "true");
-    } else {
-      await AsyncStorage.removeItem("onboarding_complete");
-    }
+    if (done) await markOnboardingDone(id);
+    if (readUserCacheSync()?.id !== id) return;
+    if (done) await AsyncStorage.setItem("onboarding_complete", "true");
+    else await AsyncStorage.removeItem("onboarding_complete");
   } catch {
     // RootNavigator's own setup check still runs.
   }

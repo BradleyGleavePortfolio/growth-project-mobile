@@ -32,6 +32,7 @@ import { toAuthErrorDetail, type AuthErrorDetail } from './authErrorDetail';
 import api from '../services/api';
 import { secureStorage } from '../services/secureStorage';
 import { presentJoinFrom } from '../lib/joinPackage';
+import { clearUserCache } from '../lib/userCache';
 import {
   COACH_SIGNUP_UNAVAILABLE,
   COACH_SIGNUP_UNCONFIRMED,
@@ -251,6 +252,8 @@ export async function signInWithApple(
       await secureStorage.setItem('supabase_refresh_token', refresh_token);
     }
     if (user) {
+      // SIGNIN-MARK-FOLLOWUP-M: as googleAuth, an account that stopped at the role step never stays in the user cache.
+      await clearUserCache();
       await AsyncStorage.setItem('user_data', JSON.stringify(user));
     }
 
