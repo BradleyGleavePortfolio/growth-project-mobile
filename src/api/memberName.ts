@@ -8,5 +8,7 @@ import { z } from 'zod';
 import { nameOrNull } from '../utils/userName';
 
 export const MEMBER = 'Member';
-export const MemberName = z.string().transform((n) => (nameOrNull(n) ? n : MEMBER));
+/** The rule itself, for a read with no schema (the Leaderboard). */
+export const memberName = (n: string | null | undefined): string => (n && nameOrNull(n) ? n : MEMBER);
+export const MemberName = z.string().transform(memberName);
 export const RemoverName = z.string().transform((n) => (nameOrNull(n) ? n : ''));
