@@ -178,7 +178,11 @@ export default function CoachBillingScreen({ navigation }: Props) {
       // Use openAuthSessionAsync so the sheet closes the moment the
       // portal redirects back to the app's tgp:// return URL. The old
       // openBrowserAsync path stayed open until the user tapped Done.
-      const result = await WebBrowser.openAuthSessionAsync(url, 'tgp://');
+      // GOOGLE-FOLLOWUP-M (#ALM-E135): a private window on iPhone, so iOS
+      // shows no "Wants to Use ... to Sign In" box before Stripe's page.
+      const result = await WebBrowser.openAuthSessionAsync(url, 'tgp://', {
+        preferEphemeralSession: true,
+      });
       // After the sheet closes, refresh the status so any state change
       // made inside the portal (subscribe, update card, cancel) is
       // visible immediately. `openAuthSessionAsync` returns `success`

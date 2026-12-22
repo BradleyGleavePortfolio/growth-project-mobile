@@ -6,7 +6,7 @@ import type { SessionFencePass } from './sessionFence';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { authEvents } from '../utils/authEvents';
-import { profileApi, usersApi } from './api';
+import { usersApi } from './api';
 import { secureStorage } from './secureStorage';
 import { setSentryUser } from './sentry';
 import {
@@ -47,6 +47,7 @@ import { COACH_RECOVERY_GATE_KEY, ROLE_SELECTION_OWNER_KEY } from '../lib/roleSe
 import { DAY1_ANSWERS_KEY_PREFIX } from '../screens/day-one/answers';
 import { firstPaymentSeenKey } from '../screens/coach/ed/firstPaymentGate';
 import { ROMAN_JOIN_OFFER_KEY_PREFIX } from '../lib/romanJoinOffer';
+import { onboardingDoneKey } from '../lib/profileOnboarding';
 import { deletionScheduledThisSession } from './deletionSchedule';
 import { releaseAgeHolds } from '../lib/ageGate';
 import { NOTIF_CATEGORY_PREFS_KEY } from '../storage/notificationCategoryPrefs';
@@ -458,11 +459,12 @@ export interface SignOutOptions {
 /**
  * The signing-out account's keys that an ordinary sign-out keeps on purpose
  * (the first-payment shown mark, firstPaymentGate; the Roman join-offer mark,
- * lib/romanJoinOffer) and that only a confirmed or scheduled account deletion
- * removes. Only that account's keys: another account on this phone keeps its own.
+ * lib/romanJoinOffer; PROFILE-CACHE-M: the setup done mark, lib/profileOnboarding)
+ * and that only a confirmed or scheduled account deletion removes. Only that
+ * account's keys: another account on this phone keeps its own.
  */
 function deletedAccountKeys(userId: string): string[] {
-  return [firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`];
+  return [firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`, onboardingDoneKey(userId)];
 }
 
 export async function signOut(userId?: string | null, opts: SignOutOptions = {}): Promise<void> {
@@ -689,17 +691,5 @@ export function resetUserScopedStores(): void {
     } catch (err) {
       logger.warn('AuthActions', `resetUserScopedStores: ${name} reset failed`, err);
     }
-  }
-}
-
-// Used by the Settings screen's "Reset Onboarding" action. Previously lived on
-// the old authStore as `refreshProfile`; kept as a thin async helper so callers
-// can await it.
-export async function refreshProfile(): Promise<void> {
-  try {
-    await profileApi.get();
-  } catch (err) {
-    // Non-critical: the next screen that reads profile will hit the same endpoint.
-    logger.error('AuthActions', 'refreshProfile failed', err);
   }
 }

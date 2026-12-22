@@ -14,7 +14,6 @@ import {
   Pressable,
   // TouchableOpacity retained for auth buttons — safe pattern
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Spacing, Radius, Shadow } from '../../theme';
 import { layout, lightTokens, radius, typography as Typography, type SemanticTokens } from '../../theme/tokens';
@@ -58,7 +57,7 @@ import { setUserCache } from '../../lib/userCache';
 import { openPrivacyPolicyPage, openTermsOfService } from '../../lib/legalLinks';
 import { purgePersistedQueryCacheForAllUsers } from '../../services/queryClient';
 import { getLastKnownSignupPolicy, loadSignupPolicy } from '../../lib/signupPolicy';
-import { profileOnboardingCompleted } from '../../lib/profileOnboarding';
+import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import {
   clearSignupRoleNotice,
   setSignupRoleNotice,
@@ -342,10 +341,9 @@ export default function LoginScreen({ navigation, route }: Props) {
       // removed before the first persistence pass writes new data for this user.
       await purgePersistedQueryCacheForAllUsers();
 
-      // Restore onboarding status from backend profile — prevents re-onboarding on re-login
-      if (profileOnboardingCompleted(user.profile)) {
-        await AsyncStorage.setItem('onboarding_complete', 'true');
-      }
+      // Restore setup done (the profile, this phone's mark or one GET /auth/me) so a returning client is not
+      // asked again (PROFILE-CACHE-M, lib/profileOnboarding).
+      await restoreOnboardingDoneAtSignIn(user);
 
       // Psych Report #4: Analytics — identify + signed_in event
       identify(user.id, { role: user.role });
@@ -431,6 +429,8 @@ export default function LoginScreen({ navigation, route }: Props) {
           // this user's first persistence pass, matching the email sign-in path.
           if (result.user) await setUserCache(result.user);
           await purgePersistedQueryCacheForAllUsers();
+          // PROFILE-CACHE-M: the Google answer may carry no profile; restore setup done as the email path does.
+          await restoreOnboardingDoneAtSignIn(result.user);
           // Psych Report #4: Analytics
           if (result.user?.id) identify(result.user.id, { role: result.user.role });
           track(AnalyticsEvents.LOGIN_COMPLETED, { method: 'google' });
@@ -542,6 +542,8 @@ export default function LoginScreen({ navigation, route }: Props) {
           // this user's first persistence pass, matching the email sign-in path.
           if (result.user) await setUserCache(result.user);
           await purgePersistedQueryCacheForAllUsers();
+          // PROFILE-CACHE-M: the Apple answer may carry no profile; restore setup done as the email path does.
+          await restoreOnboardingDoneAtSignIn(result.user);
           if (result.user?.id) identify(result.user.id, { role: result.user.role });
           track(AnalyticsEvents.LOGIN_COMPLETED, { method: 'apple' });
           await enterAppOrFinishRoleSelection(result.user);
@@ -598,6 +600,17 @@ export default function LoginScreen({ navigation, route }: Props) {
     );
   }
 
+  // D28 and B-IOSREV-2: the sign-up screen's agreement line, with both links. Login's form shows it, and so does the
+  // Google role step under Continue, where the PERM-W4 box names both pages (GOOGLE-FOLLOWUP-M, LS-1084-2 C2).
+  const legalLine = (
+    <Text style={styles.legalText} testID="login-legal">
+      By continuing, you agree to the{' '}
+      <Text style={styles.legalLink} onPress={openTermsOfService} accessibilityRole="link" testID="login-terms-link">Terms of Service</Text>
+      {' '}and the{' '}
+      <Text style={styles.legalLink} onPress={openPrivacyPolicyPage} accessibilityRole="link" testID="login-privacy-link">Privacy Policy</Text>.
+    </Text>
+  );
+
   // GOOGLE-SIGNIN-DIRECT-M: CreateAccount's role step and words (#203-E185).
   if (googleRoleStep) {
     const v2 = authStyleB();
@@ -615,14 +628,17 @@ export default function LoginScreen({ navigation, route }: Props) {
           )
         }
         footer={
-          <PrimaryButton
-            label="Continue"
-            onPress={() => (googleRole ? handleGoogleLogin(true, googleRole) : undefined)}
-            disabled={!googleRole || googleCoachTermsMissing}
-            onDisabledPress={googleCoachTermsMissing ? showGoogleCoachTerms : undefined}
-            loading={googleLoading}
-            testID="role-choice-continue"
-          />
+          <>
+            <PrimaryButton
+              label="Continue"
+              onPress={() => (googleRole ? handleGoogleLogin(true, googleRole) : undefined)}
+              disabled={!googleRole || googleCoachTermsMissing}
+              onDisabledPress={googleCoachTermsMissing ? showGoogleCoachTerms : undefined}
+              loading={googleLoading}
+              testID="role-choice-continue"
+            />
+            {legalLine}
+          </>
         }
       >
         <View style={styles.roleHeader}>
@@ -732,12 +748,7 @@ export default function LoginScreen({ navigation, route }: Props) {
           <TextLink label="Forgot password?" tone="accent" align="start" onPress={() => navigation.navigate('ForgotPassword')} />
           <TextLink label="Contact support" tone="accent" align="end" onPress={() => navigation.navigate('SupportInbox')} testID="login-support" />
         </View>
-        <Text style={styles.legalText} testID="login-legal">
-          By continuing, you agree to the{' '}
-          <Text style={styles.legalLink} onPress={openTermsOfService} accessibilityRole="link" testID="login-terms-link">Terms of Service</Text>
-          {' '}and the{' '}
-          <Text style={styles.legalLink} onPress={openPrivacyPolicyPage} accessibilityRole="link" testID="login-privacy-link">Privacy Policy</Text>.
-        </Text>
+        {legalLine}
       </Screen>
     );
   }
@@ -881,27 +892,7 @@ export default function LoginScreen({ navigation, route }: Props) {
 
         {/* D28: a first Google or Apple sign-in creates an account, so the
             sign-up screen's agreement line (B-IOSREV-2) shows here too. */}
-        <Text style={styles.legalText} testID="login-legal">
-          By continuing, you agree to the{' '}
-          <Text
-            style={styles.legalLink}
-            onPress={openTermsOfService}
-            accessibilityRole="link"
-            testID="login-terms-link"
-          >
-            Terms of Service
-          </Text>{' '}
-          and the{' '}
-          <Text
-            style={styles.legalLink}
-            onPress={openPrivacyPolicyPage}
-            accessibilityRole="link"
-            testID="login-privacy-link"
-          >
-            Privacy Policy
-          </Text>
-          .
-        </Text>
+        {legalLine}
 
         {/* C13: role choice is on, so a first provider sign-in would create
             an account before the role question. Ask first. */}
