@@ -66,7 +66,8 @@ import {
   type PaymentsResult,
 } from '../../api/clientPaymentsApi';
 import { useTheme } from '../../theme/ThemeProvider';
-import { QuietOverline, Screen } from '../../ui';
+import { PrimaryButton, QuietOverline, Screen } from '../../ui';
+import { PayCard, PayLoadingCard, PayPage, payText, usePayInk } from './packageDetail/PayPage';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { DunningBanner as SmartDunningBanner } from '../../entitlements/dunning/DunningBanner';
 import type { SemanticTokens, Tokens } from '../../theme/tokens';
@@ -191,6 +192,7 @@ const planKey = (r: PaymentsResult<ClientPaymentStatus> | null): string =>
 
 export default function ClientPackagesScreen() {
   const { semanticColors, tokens } = useTheme();
+  const ink = usePayInk();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const noCoach = useCoachlessClient();
@@ -411,40 +413,32 @@ export default function ClientPackagesScreen() {
     }
   }, [navigation]);
 
+  const onBack = navigation.canGoBack?.() ? () => navigation.goBack() : undefined;
   if (noCoach) {
     return (
-      <Screen edges={['top']} contentStyle={styles.content}>
-        {navigation.canGoBack?.() ? (
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={styles.backBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            testID="client-packages-back"
-          >
-            <Ionicons name="arrow-back" size={24} color={semanticColors.textPrimary} />
-          </TouchableOpacity>
-        ) : null}
-        <View style={styles.gate} testID="client-packages-coachless">
-          <Text style={styles.gateTitle}>{COACHLESS_TITLE}</Text>
-          <Text style={styles.gateBody}>{COACHLESS_BODY}</Text>
-          <TouchableOpacity
-            style={styles.cta}
+      <PayPage title={COACHLESS_TITLE} onBack={onBack} backTestID="client-packages-back">
+        <PayCard edge="top" testID="client-packages-coachless" style={{ gap: 16 }}>
+          <Text style={[payText.body, { color: ink.body, marginTop: 6 }]}>{COACHLESS_BODY}</Text>
+          <PrimaryButton
+            label={COACHLESS_CTA}
+            haptic={false}
             onPress={() => navigation.getParent()?.navigate('Home', {
               screen: 'Messages', params: { openCoachCode: true },
             })}
-            accessibilityRole="button"
-            accessibilityLabel={COACHLESS_CTA}
-          >
-            <Text style={styles.ctaText}>{COACHLESS_CTA}</Text>
-          </TouchableOpacity>
-        </View>
-      </Screen>
+          />
+        </PayCard>
+      </PayPage>
     );
   }
 
   if (!packages || !status) {
-    return <SkeletonScreen count={5} />;
+    if (!featureFlags.clientBillingV2) return <SkeletonScreen count={5} />;
+    // C_loading: the loaded page's own title and Back, over still cards.
+    return (
+      <PayPage title={oneToOneCoachingLabel(coachName)} coach={coachName} onBack={onBack} backTestID="client-packages-back">
+        {[0, 1, 2].map((i) => <PayLoadingCard key={i} rows={1} testID="client-packages-loading" />)}
+      </PayPage>
+    );
   }
 
   // PR-1: derive "your coach has not enabled self-serve checkout" from
