@@ -11,22 +11,31 @@
 //   - Tap to mark read + deep-link routing to the appropriate screen
 //   - "Mark all read" action
 //   - Neutral empty state and notification preferences
+//
+// BELL-C-M (C4 Style C, C_inbox): the deep forest masthead of its neighbours (Home, You, Calendar) over the paper page,
+// rows under italic day headings, a round tan icon tile and a gold-brown unread dot. The look only.
 
-import React, { useCallback, useEffect, useReducer, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import {
   View,
   Text,
   FlatList,
+  Pressable,
   RefreshControl,
   ActivityIndicator,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
-import { SkeletonList } from '../../ui/skeletons/Skeleton';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
-import { Headline, Overline, QuietTextButton, Screen, ScreenTopBar, TextLink } from '../../ui';
+import { PrimaryButton, QuietTextButton, Screen } from '../../ui';
+import { StyleCLoadingLines, StyleCMasthead, StyleCMastText, StyleCPaper, StyleCThumb, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { MastheadBand, mast, useCoachItalic } from '../client/workouts/workoutStyleC';
+import { GROUND } from './ground';
 import { useTheme } from '../../theme/ThemeProvider';
-import { layout, radius, typography } from '../../theme/tokens';
+import { colors as palette, gold, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
+import type { IoniconName } from '../../types/common';
 import {
   AppNotification,
   NotificationPage,
@@ -40,16 +49,53 @@ import { incomingLinkPath, isPublicLinkPath } from '../../navigation/incomingLin
 import { featureFlags } from '../../config/featureFlags';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 
+/** Whole calendar days on this phone's clock from the row's day to today (a 23 or 25 hour day still counts as one). */
+function daysBack(iso: string, now: Date): number {
+  const then = new Date(iso);
+  return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+    - new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime()) / 86400000);
+}
+
+/** Past 24 hours the days are calendar days, so a row never says "Yesterday" under an older heading. */
 function relativeTime(iso: string): string {
-  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  const now = new Date();
+  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60000);
   if (minutes < 1) return 'Just now';
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
+  const days = daysBack(iso, now);
   return days === 1 ? 'Yesterday' : days < 7 ? `${days}d ago`
     : new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
+
+/**
+ * The day heading over a row (C_inbox): coach Home's three (RN3-29), then the month for anything a week old or more.
+ * A row the server sent without a readable time carries 1970 (createdAtOf), so it gets no heading.
+ */
+function dayGroup(iso: string, now: Date): string {
+  if (new Date(iso).getTime() === 0) return '';
+  const days = daysBack(iso, now);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return 'Earlier this week';
+  return new Date(iso).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+/** The line drawing in the row's tile: what the row opens, else its kind. Decorative; the row's words say it. */
+const SCREEN_MARKS: Readonly<Record<string, IoniconName>> = {
+  CalendarSession: 'calendar-outline', CoachBookingInbox: 'calendar-outline', WorkoutMain: 'barbell-outline',
+  Messages: 'chatbubble-outline', Community: 'people-outline', UpdateCard: 'card-outline', Membership: 'card-outline', ClientPackages: 'card-outline',
+  Deliverables: 'bag-outline', ClientConsultation: 'document-text-outline', CoachBrief: 'document-text-outline',
+  CoachSafetyAlert: 'warning-outline',
+};
+const KIND_MARKS: Readonly<Record<AppNotification['kind'], IoniconName>> = {
+  coach: 'person-outline', milestone: 'flag-outline', check_in: 'checkmark-circle-outline', message: 'chatbubble-outline',
+  build_week: 'lock-open-outline', reminder: 'time-outline', tip: 'bulb-outline', system: 'notifications-outline',
+};
+const markFor =(n: AppNotification): IoniconName =>
+  (n.actionScreen !== undefined && Object.prototype.hasOwnProperty.call(SCREEN_MARKS, n.actionScreen)
+    ? SCREEN_MARKS[n.actionScreen] : KIND_MARKS[n.kind]) ?? 'notifications-outline';
 
 // ─── Deep-link routing table ──────────────────────────────────────────────────
 // Maps notification.actionScreen to a navigate() call. Keep in sync with
@@ -193,9 +239,22 @@ const INITIAL_STATE: State = {
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
+/** A text action on the masthead: light and underlined, 44 pt. Its size stops at 1.5 so the list keeps its room. */
+function MastLink({ label, hint, onPress, end }: { label: string; hint?: string; onPress: () => void; end?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} hitSlop={8}
+      style={({ pressed }) => [mastLink.target, end && mastLink.end, pressed && mastLink.pressed]}>
+      <Text maxFontSizeMultiplier={1.5} style={mastLink.text}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export default function NotificationCenterScreen() {
-  const { colors } = useTheme();
-  const styles = React.useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc, colorScheme } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const styles = useMemo(() => makeStyles(sc, colorScheme === 'dark'), [sc, colorScheme]);
+  const italic = useCoachItalic();
+  const page = useStyleCScreen();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
   const loadingMoreRef = useRef(false);
@@ -284,51 +343,87 @@ export default function NotificationCenterScreen() {
     }
   }, []);
 
+  // The first row of each day carries its heading, so paging, the row order and the list itself stay as they are.
+  const headings = useMemo(() => {
+    const now = new Date();
+    const first = new Map<string, string>();
+    let last: string | null = null;
+    for (const n of state.notifications) {
+      const group = dayGroup(n.createdAt, now);
+      if (group !== last) first.set(n.id, group);
+      last = group;
+    }
+    return first;
+  }, [state.notifications]);
+
+  // At the largest text sizes the time takes its own line, so a title never breaks inside a word beside it.
+  const stacked = fontScale >= 1.6;
   const renderItem = useCallback(
     ({ item }: { item: AppNotification }) => {
       const opens = notificationOpens(item);
+      const heading = headings.get(item.id);
       return (
+        <>
+        {heading ? (
+          <View style={styles.dayRow}>
+            <Text accessibilityRole="header" style={[styles.day, italic]}>{heading}</Text>
+            <View style={styles.dayRule} />
+          </View>
+        ) : null}
         <HapticPressable intent="light" onPress={() => handlePress(item)} style={styles.row}
           disabled={item.read && !opens}
           accessibilityRole={item.read && !opens ? 'text' : 'button'}
           accessibilityLabel={`${item.read ? '' : 'Unread. '}${item.title}${item.body ? `. ${item.body}` : ''}`}
           accessibilityHint={opens ? 'Open notification' : item.read ? undefined : 'Mark as read'}>
+          <View style={styles.tile} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            <Ionicons name={markFor(item)} size={18} color={sc.accentText} />
+          </View>
           <View style={styles.rowContent}>
-            <View style={styles.rowTitleLine}>
-              {!item.read && <View style={styles.unreadDot} accessibilityLabel="Unread" />}
-              <Text style={[styles.rowTitle, !item.read && styles.rowTitleUnread]}>{item.title}</Text>
+            <View style={[styles.rowTitleLine, stacked && styles.rowTitleStacked]}>
+              <View style={[styles.rowTitleWords, !stacked && styles.fill]}>
+                {!item.read && (
+                  <View style={[styles.dotBox, { height: ROW_LINE * fontScale }]}>
+                    <View style={styles.unreadDot} accessibilityLabel="Unread" />
+                  </View>
+                )}
+                <Text style={[styles.rowTitle, !item.read && styles.rowTitleUnread]}>{item.title}</Text>
+              </View>
               <Text style={styles.rowTime}>{relativeTime(item.createdAt)}</Text>
             </View>
             {item.body ? <Text style={styles.rowBody}>{item.body}</Text> : null}
           </View>
         </HapticPressable>
+        </>
       );
     },
-    [handlePress, styles],
+    [handlePress, styles, headings, italic, stacked, fontScale, sc],
   );
 
   // A failed load says what happened and offers a quiet retry in place.
   const ListFooter = state.isLoadingMore ? (
     <ActivityIndicator
-      color={colors.primary}
+      color={sc.accent}
       style={styles.loadingMore}
       accessibilityLabel="Loading more notifications"
     />
   ) : state.error && state.notifications.length > 0 ? (
     <View style={styles.inlineError} accessibilityLiveRegion="polite">
-      <Text style={styles.emptyBody}>{state.error}</Text>
+      <Text style={styles.noticeText}>{state.error}</Text>
       <QuietTextButton label="Try again" onPress={() => { void loadMore(); }} testID="notification-more-retry" />
     </View>
   ) : null;
 
   const ListEmpty = !state.isLoadingFirst ? (
     <View style={styles.emptyContainer} accessibilityLiveRegion="polite">
-      <Text style={styles.emptyTitle}>{state.error ?? 'No notifications.'}</Text>
+      <View style={styles.emptyWords}>
+        {state.error ? <Ionicons name="alert-circle-outline" size={36} color={sc.accentText} accessibilityElementsHidden importantForAccessibility="no" />
+          : <StyleCThumb icon="notifications-outline" size={96} />}
+        <Text style={[styles.emptyTitle, !state.error && italic]}>{state.error ?? 'No notifications.'}</Text>
+        {state.error ? null : <Text style={styles.emptyBody}>Coach notes, reminders and milestones arrive here.</Text>}
+      </View>
       {state.error ? (
-        <QuietTextButton label="Try again" onPress={() => { void loadFirst(); }} testID="notification-retry" />
-      ) : (
-        <Text style={styles.emptyBody}>Coach notes, reminders and milestones arrive here.</Text>
-      )}
+        <PrimaryButton label="Try again" haptic={false} onPress={() => { void loadFirst(); }} testID="notification-retry" />
+      ) : null}
     </View>
   ) : null;
 
@@ -337,82 +432,104 @@ export default function NotificationCenterScreen() {
       edges={['top']}
       scroll={false}
       testID="notification-center"
-      contentStyle={styles.frame}
-      header={(
-        <ScreenTopBar
-          onBack={() => navigation.goBack()}
-          backLabel="Go back"
-          trailing={state.unreadCount > 0 ? (
-            <TextLink label="Mark all read" size="small" tone="accent" underline={false}
-              accessibilityHint="Marks every notification as read" onPress={() => { void handleMarkAllRead(); }} />
-          ) : undefined}
-        />
-      )}
+      style={styles.ground}
+      contentStyle={page.contentStyle}
     >
-      <View style={styles.titleBlock}>
-        <Headline level="h1">Notifications</Headline>
-        <Overline style={styles.overline}>
+      <MastheadBand color={GROUND} />
+      <StyleCMasthead
+        ownBand
+        compact
+        title="Notifications"
+        onBack={() => navigation.goBack()}
+        backLabel="Go back"
+        trailing={state.unreadCount > 0 ? (
+          <MastLink end label="Mark all read" hint="Marks every notification as read" onPress={() => { void handleMarkAllRead(); }} />
+        ) : undefined}
+      >
+        <StyleCMastText kind="muted" style={styles.unreadLine}>
           {state.unreadCount > 0
             ? `${state.unreadCount} unread notification${state.unreadCount !== 1 ? 's' : ''}`
             : 'Nothing unread'}
-        </Overline>
-        <TextLink label="Notification preferences" size="small" align="start"
-          onPress={() => navigation.navigate('NotificationPreferences')} />
-      </View>
+        </StyleCMastText>
+        <MastLink label="Notification preferences" onPress={() => navigation.navigate('NotificationPreferences')} />
+      </StyleCMasthead>
 
-      {state.isLoadingFirst && <SkeletonList count={8} />}
+      <StyleCPaper>
+        {state.isLoadingFirst && <View style={styles.loading}><StyleCLoadingLines rows={7} lead="ring" /></View>}
 
-      {!state.isLoadingFirst && (
-        <FlatList
-          testID="notification-list"
-          data={state.notifications}
-          renderItem={renderItem}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.3}
-          ListFooterComponent={ListFooter}
-          ListEmptyComponent={ListEmpty}
-          refreshControl={
-            <RefreshControl
-              testID="notification-refresh"
-              refreshing={state.isRefreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
-            />
-          }
-        />
-      )}
+        {!state.isLoadingFirst && (
+          <FlatList
+            testID="notification-list"
+            data={state.notifications}
+            renderItem={renderItem}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={ListFooter}
+            ListEmptyComponent={ListEmpty}
+            refreshControl={
+              <RefreshControl
+                testID="notification-refresh"
+                refreshing={state.isRefreshing}
+                onRefresh={onRefresh}
+                tintColor={sc.accent}
+                colors={[sc.accent]}
+              />
+            }
+          />
+        )}
+      </StyleCPaper>
     </Screen>
   );
 }
 
-const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) =>
-  StyleSheet.create({
-    frame: { paddingHorizontal: 0 },
-    titleBlock: { paddingHorizontal: layout.gutter, paddingTop: 8, paddingBottom: 12 },
-    overline: { marginTop: 4, marginBottom: 8, fontVariant: ['tabular-nums'] },
-    row: { minHeight: layout.rowMinHeight, paddingVertical: 18,
-      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
-    rowContent: { flex: 1, gap: 6 },
-    rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    rowTitle: { ...typography.bodySmall, fontSize: 15, color: colors.textPrimary, flex: 1 },
-    rowTitleUnread: { fontFamily: 'Inter_500Medium', fontWeight: '500' },
-    rowBody: { ...typography.bodySmall, fontSize: 14, color: colors.textSecondary },
-    rowTime: { ...typography.bodySmall, fontSize: 13, color: colors.textMuted, fontVariant: ['tabular-nums'] },
-    unreadDot: { width: 6, height: 6, borderRadius: radius.chip, backgroundColor: colors.primary },
-    listContent: {
-      paddingHorizontal: layout.gutter,
-      paddingBottom: 40,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.divider,
-      flexGrow: 1,
-    },
+const ROW_LINE = 22;
+
+const mastLink = StyleSheet.create({
+  target: { minHeight: layout.touchMin, justifyContent: 'center', alignSelf: 'flex-start' },
+  end: { alignSelf: 'center', marginRight: 10 },
+  pressed: { opacity: 0.6 },
+  text: { ...typography.bodyMd, fontSize: 14, lineHeight: 20, letterSpacing: 0, color: mast.ink, textDecorationLine: 'underline' },
+});
+
+const makeStyles = (sc: SemanticTokens, dark: boolean) => {
+  // Body and small grey text on light ground is graphite (owner #168-13); a dark scheme keeps the theme's.
+  const small = dark ? sc.textMuted : palette.graphite;
+  return StyleSheet.create({
+    ground: { backgroundColor: GROUND },
+    fill: { flex: 1 },
+    unreadLine: { marginTop: 2, fontVariant: ['tabular-nums'] },
+    dayRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 18, paddingBottom: 2 },
+    day: { ...typography.h3, letterSpacing: 0, color: small, flexShrink: 1 },
+    dayRule: { flex: 1, minWidth: 24, height: StyleSheet.hairlineWidth, backgroundColor: sc.border },
+    row: { minHeight: layout.rowMinHeight, flexDirection: 'row', gap: 12, paddingVertical: 14,
+      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border },
+    // C_inbox: a 36 pt round tan tile with the kind's line drawing in forest.
+    tile: { width: 36, height: 36, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: withAlpha(gold[500], 0.16) },
+    rowContent: { flex: 1, minWidth: 0, gap: 2 },
+    rowTitleLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    rowTitleStacked: { flexDirection: 'column', gap: 0 },
+    rowTitleWords: { flexDirection: 'row', gap: 6 },
+    rowTitle: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', fontWeight: '500', fontSize: 15, lineHeight: ROW_LINE,
+      letterSpacing: 0, color: sc.textPrimary, flexShrink: 1 },
+    rowTitleUnread: { fontFamily: 'Inter_600SemiBold', fontWeight: '600' },
+    rowBody: { ...typography.bodySmall, fontSize: 14, lineHeight: 20, letterSpacing: 0, color: small },
+    rowTime: { ...typography.bodySmall, fontSize: 12, lineHeight: ROW_LINE, letterSpacing: 0, color: small, fontVariant: ['tabular-nums'] },
+    dotBox: { justifyContent: 'center' },
+    // gold 700, as StyleCThumb's line: 4:1 on the page, past the 3:1 a mark needs.
+    unreadDot: { width: 8, height: 8, borderRadius: radius.chip, backgroundColor: gold[700] },
+    loading: { paddingHorizontal: layout.gutter, paddingTop: 12 },
+    listContent: { paddingHorizontal: layout.gutter, paddingBottom: 40, flexGrow: 1 },
     loadingMore: { paddingVertical: 20 },
-    inlineError: { paddingVertical: 16, gap: 4 },
-    emptyContainer: { flex: 1, paddingTop: 48, gap: 8 },
-    emptyTitle: { ...typography.h3, color: colors.textPrimary },
-    emptyBody: { ...typography.bodySmall, color: colors.textSecondary },
+    inlineError: { marginTop: 16, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, borderRadius: radius.card,
+      borderLeftWidth: 3, borderLeftColor: sc.accent, backgroundColor: sc.bgSurface },
+    noticeText: { ...typography.bodySmall, color: small },
+    emptyContainer: { flex: 1, paddingTop: 24 },
+    emptyWords: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingBottom: 24 },
+    emptyTitle: { ...typography.h2, letterSpacing: 0, textAlign: 'center', color: sc.textPrimary },
+    emptyBody: { ...typography.body, letterSpacing: 0, textAlign: 'center', color: small },
   });
+};

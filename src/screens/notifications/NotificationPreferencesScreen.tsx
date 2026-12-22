@@ -22,6 +22,8 @@
 // and is never on before the server says so. A failed read is the failed-load
 // state below, whose Try again reads both again. Mute all does not hide or lock
 // it: the yes can always be taken back.
+// BELL-C-M (C4 Style C, C_settings): the notifications list's masthead over the paper page in every state, white
+// grouped cards, one line per switch. The look only.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -29,7 +31,6 @@ import {
   Text,
   Switch,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
   Platform,
@@ -55,16 +56,24 @@ import {
   planRenewalOffersForRole,
   planRenewalOffersFromServer,
 } from '../settings/planRenewalOffers';
-import type { IoniconName } from '../../types/common';
 import HapticPressable from '../../components/HapticPressable';
+import { Screen } from '../../ui';
+import { StyleCLoadingLines, StyleCMasthead, StyleCPaper, useStyleCScreen } from '../../ui/layout/StyleCPage';
+import { MastheadBand, mast } from '../client/workouts/workoutStyleC';
+import { GROUND } from './ground';
+import { colors as palette, layout, radius, typography } from '../../theme/tokens';
 
 function usePreferenceColors() {
-  const { semanticColors: sc } = useTheme();
-  return useMemo(() => ({
-    background: sc.bgPrimary, surface: sc.bgPrimary, border: sc.border,
-    primary: sc.accent, textOnPrimary: sc.textOnAccent,
-    textPrimary: sc.textPrimary, textSecondary: sc.textMuted, textMuted: sc.textMuted,
-  }), [sc]);
+  const { semanticColors: sc, colorScheme } = useTheme();
+  return useMemo(() => {
+    // Body and small grey text on light ground is graphite (owner #168-13); a dark scheme keeps the theme's.
+    const small = colorScheme === 'dark' ? sc.textMuted : palette.graphite;
+    return {
+      background: sc.bgPrimary, card: sc.bgSurface, border: sc.border,
+      primary: sc.accent, textOnPrimary: sc.textOnAccent, switchOff: sc.data.planned,
+      textPrimary: sc.textPrimary, textSecondary: small, textMuted: small,
+    };
+  }, [sc, colorScheme]);
 }
 
 // ─── Copy table ───────────────────────────────────────────────────────────────
@@ -120,41 +129,37 @@ interface SectionHeaderProps {
 function SectionHeader({ title }: SectionHeaderProps) {
   const colors = usePreferenceColors();
   return (
-    <Text
-      style={{
-        fontFamily: 'Inter_500Medium',
-        fontSize: 11,
-        lineHeight: 13,
-        letterSpacing: 1.98,
-        textTransform: 'uppercase',
-        color: colors.textMuted,
-        marginBottom: 8,
-        marginTop: 24,
-        paddingHorizontal: 20,
-      }}
-      accessibilityRole="header"
-    >
+    <Text style={[rowStyles.section, { color: colors.textMuted }]} accessibilityRole="header">
       {title}
     </Text>
   );
 }
 
+/** A white grouped card (radius 16, hairline edge). */
+function Card({ children, testID }: { children: React.ReactNode; testID?: string }) {
+  const colors = usePreferenceColors();
+  return <View testID={testID} style={[rowStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>{children}</View>;
+}
+
 interface ToggleRowProps {
   label: string;
-  description: string;
+  description?: string;
   value: boolean;
   disabled?: boolean;
   onValueChange: (v: boolean) => void;
   accessibilityLabel: string;
+  /** A line above: the row follows another in its card. */
+  ruled?: boolean;
 }
 
-function ToggleRow({ label, description, value, disabled, onValueChange, accessibilityLabel }: ToggleRowProps) {
+/** One line: the words at the left, the forest switch at the right. */
+function ToggleRow({ label, description, value, disabled, onValueChange, accessibilityLabel, ruled }: ToggleRowProps) {
   const colors = usePreferenceColors();
   return (
-    <View style={[rowStyles.row, { borderBottomColor: colors.border }]}>
+    <View style={[rowStyles.row, ruled && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
       <View style={rowStyles.text}>
-        <Text style={[rowStyles.label, { color: colors.textPrimary }]}>{label}</Text>
-        <Text style={[rowStyles.description, { color: colors.textSecondary }]}>{description}</Text>
+        <Text style={[description ? rowStyles.label : rowStyles.channel, { color: colors.textPrimary }]}>{label}</Text>
+        {description ? <Text style={[rowStyles.description, { color: colors.textSecondary }]}>{description}</Text> : null}
       </View>
       <Switch
         style={{ minHeight: 44 }}
@@ -163,7 +168,7 @@ function ToggleRow({ label, description, value, disabled, onValueChange, accessi
         disabled={disabled}
         accessibilityLabel={accessibilityLabel}
         accessibilityRole="switch"
-        trackColor={{ false: colors.textMuted, true: colors.primary }}
+        trackColor={{ false: colors.switchOff, true: colors.primary }}
         thumbColor={Platform.OS === 'android' ? (value ? colors.textOnPrimary : colors.background) : undefined}
       />
     </View>
@@ -171,29 +176,13 @@ function ToggleRow({ label, description, value, disabled, onValueChange, accessi
 }
 
 const rowStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    marginBottom: 2,
-    gap: 12,
-  },
-  text: {
-    flex: 1,
-    gap: 4,
-  },
-  label: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 15,
-    lineHeight: 20,
-  },
-  description: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 13,
-    lineHeight: 19,
-  },
+  section: { ...typography.eyebrow, marginTop: 24, marginBottom: 10 },
+  card: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, marginBottom: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 6, gap: 12 },
+  text: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 6 },
+  label: { ...typography.bodyMd, fontSize: 16, lineHeight: 22, letterSpacing: 0 },
+  channel: { ...typography.body, fontSize: 15, lineHeight: 20, letterSpacing: 0 },
+  description: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, letterSpacing: 0 },
 });
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
@@ -222,6 +211,7 @@ export default function NotificationPreferencesScreen() {
   const colors = usePreferenceColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation();
+  const pageStyle = useStyleCScreen();
 
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -360,63 +350,58 @@ export default function NotificationPreferencesScreen() {
     [prefs, save],
   );
 
+  // Every state keeps the masthead: the green, Back and the title never blink while the settings load.
+  const page = (body: React.ReactNode) => (
+    <Screen edges={['top']} scroll={false} testID="notification-preferences"
+      style={styles.ground} contentStyle={pageStyle.contentStyle}>
+      <MastheadBand color={GROUND} />
+      <StyleCMasthead
+        ownBand
+        compact
+        title="Notification settings"
+        onBack={() => navigation.goBack()}
+        backLabel="Go back"
+        trailing={isSaving ? (
+          <ActivityIndicator color={mast.ink} size="small" accessibilityLabel="Saving" style={styles.saving} />
+        ) : undefined}
+      />
+      <StyleCPaper>{body}</StyleCPaper>
+    </Screen>
+  );
+
   if (isLoading) {
-    return (
-      <View style={[styles.container, styles.centered]}>
-        <ActivityIndicator color={colors.primary} accessibilityLabel="Loading preferences" />
-      </View>
-    );
+    return page(<View style={styles.loading}><StyleCLoadingLines rows={5} label="Loading preferences" /></View>);
   }
 
-  if (!prefs) return (
-    <View style={styles.container}>
-      <TouchableOpacity style={[styles.backTarget, { marginTop: 56, alignSelf: 'flex-start', marginLeft: 20 }]} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
-        <Ionicons name="arrow-back-outline" size={24} color={colors.textPrimary} />
-      </TouchableOpacity>
-      <View style={[styles.centered, { flex: 1 }]}>
-        <Text style={styles.notice}>{READ_FAILED_COPY}</Text>
-        <HapticPressable style={[styles.backTarget, { backgroundColor: colors.primary, paddingHorizontal: 20, marginTop: 16 }]} onPress={() => setLoadAttempt((n) => n + 1)} accessibilityRole="button" accessibilityLabel="Try again">
-          <Text style={[styles.kindLabel, { color: colors.textOnPrimary }]}>Try again</Text>
-        </HapticPressable>
+  if (!prefs) return page(
+    <View style={styles.failed}>
+      <View style={styles.failedWords}>
+        <Ionicons name="alert-circle-outline" size={36} color={colors.primary} accessibilityElementsHidden importantForAccessibility="no" />
+        <Text style={[styles.failedText, { color: colors.textPrimary }]}>{READ_FAILED_COPY}</Text>
       </View>
+      <HapticPressable style={[styles.primary, { backgroundColor: colors.primary }]} onPress={() => setLoadAttempt((n) => n + 1)} accessibilityRole="button" accessibilityLabel="Try again">
+        <Text style={[styles.primaryLabel, { color: colors.textOnPrimary }]}>Try again</Text>
+      </HapticPressable>
     </View>
   );
 
-  return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backTarget}
-          onPress={() => navigation.goBack()}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name={'arrow-back-outline' as IoniconName} size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Notification settings</Text>
-        {isSaving ? (
-          <ActivityIndicator color={colors.primary} size="small" accessibilityLabel="Saving" />
-        ) : (
-          <View style={styles.headerSpacer} />
-        )}
-      </View>
-
+  return page(
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
         {/* Mute all */}
         <SectionHeader title="Global" />
-        <ToggleRow
-          label="Mute all notifications"
-          description={MUTE_ALL_COPY}
-          value={prefs.muteAll}
-          disabled={isSaving}
-          onValueChange={setMuteAll}
-          accessibilityLabel="Mute all notifications"
-        />
+        <Card>
+          <ToggleRow
+            label="Mute all notifications"
+            description={MUTE_ALL_COPY}
+            value={prefs.muteAll}
+            disabled={isSaving}
+            onValueChange={setMuteAll}
+            accessibilityLabel="Mute all notifications"
+          />
+        </Card>
 
         {saveFailure ? (
           <Text
@@ -431,17 +416,22 @@ export default function NotificationPreferencesScreen() {
 
         {/* Quiet hours: fixed, stated, never sent (B-NOTIF-6). */}
         <SectionHeader title="Quiet hours" />
-        <View
-          testID="quiet-hours-fixed"
-          accessible
-          accessibilityLabel={`${QUIET_HOURS_COPY.label}. ${QUIET_HOURS_COPY.description}`}
-          style={styles.quietRow}
-        >
-          <Text style={[styles.kindLabel, { color: colors.textPrimary }]}>{QUIET_HOURS_COPY.label}</Text>
-          <Text style={[styles.kindDescription, { color: colors.textSecondary }]}>
-            {QUIET_HOURS_COPY.description}
-          </Text>
-        </View>
+        <Card>
+          <View
+            testID="quiet-hours-fixed"
+            accessible
+            accessibilityLabel={`${QUIET_HOURS_COPY.label}. ${QUIET_HOURS_COPY.description}`}
+            style={styles.quiet}
+          >
+            <View style={styles.quietHead}>
+              <Ionicons name="moon-outline" size={18} color={colors.primary} style={styles.quietIcon} />
+              <Text style={[rowStyles.label, styles.fill, { color: colors.textPrimary }]}>{QUIET_HOURS_COPY.label}</Text>
+            </View>
+            <Text style={[rowStyles.description, { color: colors.textSecondary }]}>
+              {QUIET_HOURS_COPY.description}
+            </Text>
+          </View>
+        </Card>
 
         {/* Per-kind, per-channel toggles */}
         <SectionHeader title="Notification types" />
@@ -452,64 +442,41 @@ export default function NotificationPreferencesScreen() {
         {ORDERED_KINDS.map((kind) => {
           const { label, description } = KIND_COPY[kind];
           return (
-            <View
-              key={kind}
-              style={styles.kindBlock}
-            >
+            <Card key={kind}>
               <View style={styles.kindHeader}>
-                <Text style={[styles.kindLabel, { color: colors.textPrimary }]}>{label}</Text>
-                <Text style={[styles.kindDescription, { color: colors.textSecondary }]}>
+                <Text style={[rowStyles.label, { color: colors.textPrimary }]}>{label}</Text>
+                <Text style={[rowStyles.description, { color: colors.textSecondary }]}>
                   {description}
                 </Text>
               </View>
-              <View style={styles.channelToggles}>
-                {CHANNELS.map((channel) => (
-                  <View key={channel} style={styles.channelToggle}>
-                    <Text style={[styles.channelLabel, { color: colors.textMuted }]}>
-                      {CHANNEL_LABELS[channel]}
-                    </Text>
-                    <Switch
-                      style={{ minHeight: 44 }}
-                      value={prefs.channels[kind][channel]}
-                      onValueChange={(v) => setKindChannel(kind, channel, v)}
-                      // Mute all stops every channel, email too (backend
-                      // gate: muted blocks all of them).
-                      disabled={prefs.muteAll || isSaving}
-                      accessibilityLabel={`${label} via ${CHANNEL_LABELS[channel]}`}
-                      accessibilityRole="switch"
-                      trackColor={{ false: colors.textMuted, true: colors.primary }}
-                      thumbColor={Platform.OS === 'android'
-                        ? (prefs.channels[kind][channel] ? colors.textOnPrimary : colors.background)
-                        : undefined}
-                    />
-                  </View>
-                ))}
-              </View>
-            </View>
+              {CHANNELS.map((channel) => (
+                <ToggleRow
+                  key={channel}
+                  ruled
+                  label={CHANNEL_LABELS[channel]}
+                  value={prefs.channels[kind][channel]}
+                  onValueChange={(v) => setKindChannel(kind, channel, v)}
+                  // Mute all stops every channel, email too (backend
+                  // gate: muted blocks all of them).
+                  disabled={prefs.muteAll || isSaving}
+                  accessibilityLabel={`${label} via ${CHANNEL_LABELS[channel]}`}
+                />
+              ))}
+            </Card>
           );
         })}
 
         {renewalOffers !== null ? (
-          <View style={[styles.kindBlock, styles.offerBlock]} testID="plan-renewal-offers-row">
-            <View style={styles.offerText}>
-              <Text style={[styles.kindLabel, { color: colors.textPrimary }]}>{PLAN_RENEWAL_OFFERS_COPY.label}</Text>
-              <Text style={[styles.kindDescription, { color: colors.textSecondary }]}>
-                {PLAN_RENEWAL_OFFERS_COPY.description}
-              </Text>
-            </View>
-            <Switch
-              style={{ minHeight: 44 }}
+          <Card testID="plan-renewal-offers-row">
+            <ToggleRow
+              label={PLAN_RENEWAL_OFFERS_COPY.label}
+              description={PLAN_RENEWAL_OFFERS_COPY.description}
               value={renewalOffers}
               onValueChange={setPlanRenewalOffers}
               disabled={isSaving}
               accessibilityLabel={PLAN_RENEWAL_OFFERS_COPY.label}
-              accessibilityRole="switch"
-              trackColor={{ false: colors.textMuted, true: colors.primary }}
-              thumbColor={Platform.OS === 'android'
-                ? (renewalOffers ? colors.textOnPrimary : colors.background)
-                : undefined}
             />
-          </View>
+          </Card>
         ) : null}
         {renewalOffers !== null && renewalFailure ? (
           <Text
@@ -534,122 +501,37 @@ export default function NotificationPreferencesScreen() {
               accessibilityLabel="Try again"
               accessibilityState={{ disabled: isSaving }}
             >
-              <Text style={[styles.kindLabel, { color: colors.primary }]}>Try again</Text>
+              <Text style={[rowStyles.label, { color: colors.primary }]}>Try again</Text>
             </HapticPressable>
           </View>
         ) : null}
-
-        <View style={styles.footerSpacer} />
-      </ScrollView>
-    </View>
+      </ScrollView>,
   );
 }
 
 const makeStyles = (colors: ReturnType<typeof usePreferenceColors>) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
+    ground: { backgroundColor: GROUND },
+    fill: { flex: 1 },
+    saving: { minWidth: layout.touchMin, minHeight: layout.touchMin },
+    loading: { paddingHorizontal: layout.gutter, paddingTop: 20 },
+    failed: { flex: 1, paddingHorizontal: layout.gutter, paddingTop: 24, paddingBottom: 40 },
+    failedWords: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 12, paddingBottom: 24 },
+    failedText: { ...typography.h2, letterSpacing: 0, textAlign: 'center' },
+    primary: {
+      minHeight: layout.buttonHeight, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center',
+      paddingHorizontal: layout.gutter, paddingVertical: 12,
     },
-    centered: {
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      paddingTop: 56,
-      paddingBottom: 12,
-    },
-    title: {
-      flex: 1, textAlign: 'center',
-      fontFamily: 'CormorantGaramond_400Regular',
-      fontSize: 24,
-      lineHeight: 29,
-      color: colors.textPrimary,
-      letterSpacing: 0.5,
-    },
-    headerSpacer: {
-      width: 44,
-    },
-    backTarget: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-    scrollContent: {
-      paddingBottom: 48,
-    },
-    channelHeader: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 13,
-      lineHeight: 16,
-      paddingHorizontal: 20,
-      marginBottom: 6,
-    },
-    quietRow: {
-      marginHorizontal: 16,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-      padding: 14,
-      gap: 4,
-    },
+    primaryLabel: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0.1, textAlign: 'center' },
+    scrollContent: { paddingHorizontal: layout.gutter, paddingBottom: 80 },
+    channelHeader: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, letterSpacing: 0, marginTop: -4, marginBottom: 10 },
+    quiet: { paddingVertical: 14, gap: 4 },
+    quietHead: { flexDirection: 'row', gap: 10 },
+    quietIcon: { marginTop: 2 },
     notice: {
-      color: colors.textPrimary,
-      fontFamily: 'Inter_400Regular',
-      fontSize: 13,
-      lineHeight: 19,
-      paddingHorizontal: 20,
-      marginTop: 16,
+      ...typography.bodySmall, fontSize: 13, lineHeight: 19, letterSpacing: 0, color: colors.textPrimary,
+      paddingLeft: 12, borderLeftWidth: 3, borderLeftColor: colors.primary, marginTop: 4, marginBottom: 4,
     },
-    kindBlock: {
-      marginHorizontal: 16,
-      marginBottom: 2,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-      padding: 14,
-    },
-    gateRetry: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 20 },
-    offerBlock: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    offerText: {
-      flex: 1,
-      gap: 4,
-    },
-    kindHeader: {
-      marginBottom: 12,
-      gap: 4,
-    },
-    kindLabel: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 15,
-      lineHeight: 20,
-    },
-    kindDescription: {
-      fontFamily: 'Inter_400Regular',
-      fontSize: 13,
-      lineHeight: 19,
-    },
-    channelToggles: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      paddingTop: 8,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-    },
-    channelToggle: {
-      alignItems: 'center',
-      gap: 6,
-    },
-    channelLabel: {
-      fontFamily: 'Inter_500Medium',
-      fontSize: 11,
-      lineHeight: 13,
-      letterSpacing: 1.2,
-      textTransform: 'uppercase',
-    },
-    footerSpacer: {
-      height: 32,
-    },
+    kindHeader: { paddingVertical: 12, gap: 2 },
+    gateRetry: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 15 },
   });

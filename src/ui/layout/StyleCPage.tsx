@@ -24,7 +24,12 @@ import { HapticService } from '../haptics/haptics.service';
 // primitives must not introduce a literal corner or change the global tokens.
 const kitchenRadius = (radius.button + radius.card) / 2;
 
-export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, loading, children, compact }: {
+function ForestBand() {
+  useStatusBarBand(useTheme().semanticColors.surface.forestBand);
+  return null;
+}
+
+export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, loading, children, compact, ownBand }: {
   title?: string; onBack?: () => void; backLabel?: string; children?: React.ReactNode;
   /** A variable-length title (a recipe name) keeps the 32 pt h1; the screen titles are 40 pt (ctx#457). */
   compact?: boolean;
@@ -32,12 +37,14 @@ export function StyleCMasthead({ title, onBack, backLabel = 'Back', trailing, lo
   trailing?: React.ReactNode;
   /** Loading: two quiet bars stand in for the title (C_loading). */
   loading?: boolean;
+  /** The screen draws the masthead on another green and mounts the status-bar band itself (BELL-C-M: MastheadBand). */
+  ownBand?: boolean;
 }) {
   const sc = useTheme().semanticColors;
-  useStatusBarBand(sc.surface.forestBand);
   const bar = { backgroundColor: withAlpha(sc.textOnAccent, 0.16) };
   return (
     <View style={s.head}>
+      {ownBand ? null : <ForestBand />}
       {onBack || trailing ? (
         <View style={s.bar}>
           {onBack ? (
