@@ -31,6 +31,8 @@ export interface PrimaryButtonProps {
   accessibilityLabel?: string;
   /** A long label may take a second line and the button grows (default: one line). */
   wrap?: boolean;
+  /** The press hands back what `onPress` returned, as a TouchableOpacity does, so a caller can wait for it (default: nothing). */
+  awaitable?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   /** 'cream': cream fill and forest label, only on a full-forest screen (C7 Style B Welcome). */
@@ -39,8 +41,6 @@ export interface PrimaryButtonProps {
   expanded?: boolean;
   /** Still looks and reads disabled, but a press runs this (no haptic) to show what the button waits for. */
   onDisabledPress?: () => void;
-  /** The press hands back what `onPress` returned, as a TouchableOpacity does, so a caller can wait for it (default: nothing). */
-  awaitable?: boolean;
 }
 
 export function PrimaryButton({
@@ -52,12 +52,12 @@ export function PrimaryButton({
   accessibilityHint,
   accessibilityLabel,
   wrap = false,
+  awaitable = false,
   testID,
   style,
   tone = 'forest',
   expanded,
   onDisabledPress,
-  awaitable = false,
 }: PrimaryButtonProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const inert = disabled || loading;
