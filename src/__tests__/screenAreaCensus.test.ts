@@ -54,7 +54,9 @@ const keyboardTags = (text: string) => Array.from(text.matchAll(/<KeyboardAvoidi
 const PASSES_OFFSET = /keyboardVerticalOffset=\{(?:inModal \? 0 : )?keyboardOffset\}/;
 const CALLS_OFFSET = /const keyboardOffset = useScreenAreaKeyboardOffset\(\);/;
 
-type Kind = 'SCREEN' | 'MODAL' | 'SHEET' | `WAITS m#${number}`;
+// MEASURED: a screen's own view under the phone's own back bar. The area's offset knows the offline band but not that bar,
+// so the page asks the phone where it starts (pageY: the bar and the band together) and passes that.
+type Kind = 'SCREEN' | 'MEASURED' | 'MODAL' | 'SHEET' | `WAITS m#${number}`;
 // file -> kind (or, for a mixed file, one kind per view in source order), count, and why (the Modal at file:line, or
 // the screen it roots); lines at mobile main 27fd81d1.
 type KeyboardRow = [Kind | Kind[], number, string];
@@ -94,7 +96,8 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/client/LogScreen.tsx': ['MODAL', 1, '<Modal> :911'],
   'screens/client/ProgressScreen.tsx': ['MODAL', 1, '<Modal> :643'],
   'screens/client/SettingsScreen.tsx': ['MODAL', 1, '<Modal> :470'],
-  'screens/client/habits/AddHabitSheet.tsx': ['MODAL', 1, '<Modal> :40'],
+  'screens/client/habits/CheckInPage.tsx': ['MEASURED', 1, "the daily check-in, under the Home stack's back bar: Save is pinned and rises with the page"],
+  'screens/client/habits/AddHabitSheet.tsx': ['MODAL', 1, '<Modal> :44'],
   'screens/client/kitchen/SavedMealSheet.tsx': ['MODAL', 1, "<Modal> :119 (KitchenSheet, the Kitchen's sheet frame; the Name field's padding view)"],
   'screens/client/progress/LogWeightSheetV2.tsx': ['MODAL', 1, '<Modal> :117'],
   'screens/coach/AIWorkoutDraftScreen.tsx': ['MODAL', 1, '<Modal> :491'],
@@ -151,6 +154,12 @@ describe('every KeyboardAvoidingView in src is classified, and only a screen-lev
 
   it.each(Object.entries(KEYBOARD).filter(([, row]) => kindsOf(row).includes('SCREEN')))('SCREEN %s passes the area offset', (f, row) => {
     expect(viewProblems(f, read(f), row, 'SCREEN')).toEqual([]);
+  });
+
+  it.each(Object.entries(KEYBOARD).filter(([, row]) => kindsOf(row).includes('MEASURED')))('MEASURED %s passes where the phone says it starts', (f) => {
+    const text = read(f);
+    expect(keyboardTags(text).map((tag) => /keyboardVerticalOffset=\{above\}/.test(tag))).toEqual([true]);
+    expect(text).toMatch(/\.measure\(\(_x, _y, _w, _h, _pageX, pageY\) => setAbove\(pageY \|\| 0\)\)/);
   });
 
   it.each(Object.entries(KEYBOARD).filter(([, row]) => kindsOf(row).some(inModal)))('%s (in a Modal) passes no area offset', (f, row) => {

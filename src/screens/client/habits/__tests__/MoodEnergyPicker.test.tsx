@@ -23,7 +23,7 @@ it('keeps every check-in action with a single readable word per mood choice', as
   for (let value = 1; value <= 5; value += 1) {
     const label = view.getByText(MOOD_LABELS[value]);
     expect(label.props.style).toEqual(expect.arrayContaining([expect.objectContaining({
-      fontSize: 13, textTransform: 'none', letterSpacing: 0,
+      fontSize: 15, textTransform: 'none', letterSpacing: 0,
     })]));
     // "Exhausted" / "Energized" are wider than a fifth of a 360 pt screen: shrink to fit, never an ellipsis.
     for (const word of [MOOD_LABELS[value], ENERGY_LABELS[value]]) {
