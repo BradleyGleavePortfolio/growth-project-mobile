@@ -47,8 +47,10 @@ export function StyleCYouBar({ onBack, backLabel, trailing }: { onBack?: () => v
   );
 }
 
-/** The serif title and one small line on the green; scrolls with the page. `eyebrow` sits over the title. */
-export function StyleCYouMasthead({ title, line, eyebrow, children }: { title: string; line?: React.ReactNode; eyebrow?: string; children?: React.ReactNode }) {
+/** The serif title and one small line on the green; scrolls with the page. `eyebrow` sits over the title, `mark` (a round initial) over both. */
+export function StyleCYouMasthead({ title, line, eyebrow, mark, children }: {
+  title: string; line?: React.ReactNode; eyebrow?: string; mark?: React.ReactNode; children?: React.ReactNode;
+}) {
   const sc = useTheme().semanticColors;
   const color = { backgroundColor: ground(sc) };
   return (
@@ -56,7 +58,7 @@ export function StyleCYouMasthead({ title, line, eyebrow, children }: { title: s
       {/* A pull or a bounce shows more green over the masthead, never the page. */}
       <View style={[s.pull, color]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" />
       <StyleCMastheadView compact foot="round" title={title} style={color}
-        above={eyebrow ? <StyleCMastText kind="eyebrow" style={s.eyebrow}>{eyebrow}</StyleCMastText> : null}>
+        above={<>{mark}{eyebrow ? <StyleCMastText kind="eyebrow" style={s.eyebrow}>{eyebrow}</StyleCMastText> : null}</>}>
         {line ? <StyleCMastText style={{ color: sc.textOnMastheadMuted }}>{line}</StyleCMastText> : null}
         {children}
       </StyleCMastheadView>
@@ -69,11 +71,14 @@ export function StyleCYouBody({ children, style }: { children?: React.ReactNode;
   return <View style={[s.body, style]}>{children}</View>;
 }
 
-/** A small-caps title over one card or more. `heading` false: a label that is no heading for a screen reader. */
-export function StyleCSection({ title, heading = true, testID, children }: { title: React.ReactNode; heading?: boolean; testID?: string; children?: React.ReactNode }) {
+/** A small-caps title over one card or more. `heading` false: a label that is no heading for a screen reader. `trailing`: a 44 pt link beside the title. */
+export function StyleCSection({ title, heading = true, trailing, testID, children }: {
+  title: React.ReactNode; heading?: boolean; trailing?: React.ReactNode; testID?: string; children?: React.ReactNode;
+}) {
+  const head = <Overline accessibilityRole={heading ? 'header' : undefined} style={[s.sectionTitle, trailing ? s.besideTitle : null]}>{title}</Overline>;
   return (
     <View testID={testID} style={s.section}>
-      <Overline accessibilityRole={heading ? 'header' : undefined} style={s.sectionTitle}>{title}</Overline>
+      {trailing ? <View style={s.titleRow}>{head}{trailing}</View> : head}
       <View style={s.cards}>{children}</View>
     </View>
   );
@@ -201,6 +206,9 @@ const s = StyleSheet.create({
   body: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingTop: 16, paddingBottom: layout.gutter, gap: 16 },
   section: { marginTop: 8 },
   sectionTitle: { marginLeft: 4, marginBottom: 10, color: colors.graphite },
+  // The 44 pt link grows into the gap over the title, so the title stands where every other one does.
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: -14 },
+  besideTitle: { flex: 1, marginBottom: 0 },
   cards: { gap: 16 },
   clip: { overflow: 'hidden' },
   hairline: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth },

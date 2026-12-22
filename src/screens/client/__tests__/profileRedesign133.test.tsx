@@ -59,7 +59,9 @@ it.each([[360, 800, 24], [390, 844, 47]])('%ix%i: under the status bar, name as 
   const name = StyleSheet.flatten(ui.getByRole('header', { name: 'Avery Stone' }).props.style);
   expect(name.fontFamily).toMatch(/^CormorantGaramond/);
   expect(name.lineHeight).toBeGreaterThanOrEqual(1.2 * name.fontSize);
-  expect(StyleSheet.flatten(ui.getAllByText('avery@example.test')[0].props.style).color).toBe(lightTokens.textMuted);
+  // SETTINGS-C-M (#ALM-E182): the email stands on the green masthead now, in the masthead's muted light.
+  expect(StyleSheet.flatten(ui.getAllByText('avery@example.test')[0].props.style).color).toBe(lightTokens.textOnMastheadMuted);
+  expect(contrast(lightTokens.textOnMastheadMuted, lightTokens.surface.masthead)).toBeGreaterThanOrEqual(4.5);
   await fireEvent.press(ui.getByLabelText('Back'));
   expect(mockGoBack).toHaveBeenCalled();
   for (const label of ['Settings', 'My report', 'Shortcuts', 'Edit personal info', 'Sign out']) {
