@@ -3,8 +3,9 @@
  * on the Train tab's Training volume chart is the exact whole lb with thousands commas (formatVolume in
  * utils/weekUtils.ts), never a "k" form and never a decimal. Each row mounts the real WorkoutScreen with sessions in
  * chosen weeks and reads the chart: the three side labels (top, middle, 0) and each week's bar label, W1 to W8.
- * t1: side labels. t2: bar labels. t3: a week logged in kg (saved as fractional lb) reads a whole lb.
- * Members are red on m#977's head (a03974c6); the bars' heights are a control that holds on both.
+ * t1: side labels. t2: bar labels. t3: a week logged in kg (saved as fractional lb) reads a whole lb. t6: the badge and
+ * the muscle rows read the chart's number style on a phone set to another region.
+ * Members t1 to t3 are red on m#977's head (a03974c6), t6 on m#1096's round 1 head (f31eb45b).
  */
 import React from 'react';
 import { AppState, StyleSheet } from 'react-native';
@@ -179,10 +180,11 @@ describe('VOLUME-EXACT-M t2: each bar label reads the exact lb with commas', () 
     noRounding(c.bars);
   });
 
-  it('control (bars and layout unchanged): each bar is max(4, volume / top x 136) high', async () => {
+  // FIX-1096-1 (LO F1, LS B2): 98, not 136, so the heaviest week's number, gaps and week name fit above it at 130% text.
+  it('control (bars): each bar is max(4, volume / top x 98) high', async () => {
     const view = await show(weeks([0, 0, 0, 999, 1000, 1500, 12345, 0]));
     const top = 12345;
-    expect(chart(view).heights).toEqual([0, 0, 0, 999, 1000, 1500, 12345, 0].map((v) => Math.max(4, (v / top) * (160 - 24))));
+    expect(chart(view).heights).toEqual([0, 0, 0, 999, 1000, 1500, 12345, 0].map((v) => Math.max(4, (v / top) * (160 - 62))));
   });
 });
 
@@ -203,5 +205,25 @@ describe('VOLUME-EXACT-M t3: a week logged in kg reads a whole lb, no decimal', 
     expect(c.bars[7]).toBe('33');
     expect(c.side).toEqual(['33', '17', '0']);
     noRounding([...c.side, ...c.bars]);
+  });
+});
+
+describe('VOLUME-EXACT-M t6: the badge and the muscle rows read the chart\'s number style (LS C2)', () => {
+  it('member (t6): on a phone set to Germany, a 12,345 lb week reads "12,345 lb" in both, as the chart does', async () => {
+    // The phone's own number style is what toLocaleString() uses when no region is named.
+    const real = Number.prototype.toLocaleString;
+    const spy = jest.spyOn(Number.prototype, 'toLocaleString').mockImplementation(function (this: number, region, options) {
+      return real.call(this, region ?? 'de-DE', options);
+    });
+    try {
+      expect((12345).toLocaleString()).toBe('12.345');
+      const view = await show(weeks([0, 0, 0, 0, 0, 0, 0, 12345]));
+      expect(chart(view).bars[7]).toBe('12,345');
+      const lb = all(view.toJSON() as unknown as Node).map((n) => (n.children ?? []).filter((c) => typeof c === 'string').join(''))
+        .filter((t) => /^[\d.,]+ lb$/.test(t));
+      expect(lb).toEqual(['12,345 lb', '12,345 lb']); // the badge, then the chest row
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

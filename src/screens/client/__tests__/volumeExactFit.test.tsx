@@ -1,8 +1,8 @@
 /**
  * VOLUME-EXACT-M t5 (fit): on a 320 pt wide phone, with seven weeks of six-digit volume, every label on the Train tab's
  * Training volume chart stays on one line inside its column: numberOfLines 1, and the label shrinks to fit
- * (adjustsFontSizeToFit) no further than minimumFontScale. The chart's layout does not change (the 32 pt side axis,
- * one column of the bar's width + 8 pt per week).
+ * (adjustsFontSizeToFit) no further than minimumFontScale. The side axis is 44 pt and the columns are as many whole
+ * weeks as fit beside it at 44 pt or more (FIX-1096-1; volumeExactLayout.test.tsx has the drawn sizes and gaps).
  *
  * How the fit is proved: a label's width is its characters' advances in Inter Medium (typography.eyebrow's font, the
  * chart's 11 pt tabular figures), measured from `@expo-google-fonts/inter` Inter_500Medium.ttf: a digit is at most
@@ -129,11 +129,12 @@ beforeEach(() => {
 });
 
 describe('VOLUME-EXACT-M t5: at 320 pt wide, six-digit labels stay on one line in their columns', () => {
-  it('control (layout unchanged): the side axis is 32 pt and each week\'s column 32 pt (a 24 pt bar + 8)', async () => {
+  // FIX-1096-1 (LO B1, C1): 32 pt left no space between two weeks and drew six digits at 7.7 pt.
+  it('control (layout): the side axis is 44 pt and each week\'s column 45.6 pt (five whole weeks in 228 pt)', async () => {
     const view = await show();
     const l = labels(view);
-    expect(l.slice(0, 3).map((x) => x.box)).toEqual([32, 32, 32]);
-    expect(l.slice(3).map((x) => x.box)).toEqual(Array(8).fill(32));
+    expect(l.slice(0, 3).map((x) => x.box)).toEqual([44, 44, 44]);
+    expect(l.slice(3).map((x) => x.box)).toEqual(Array(8).fill(45.6));
   });
 
   it('member (t5): every label is one line and shrinks to fit, never below a size where it would not fit', async () => {
@@ -159,7 +160,7 @@ describe('VOLUME-EXACT-M t5: at 320 pt wide, six-digit labels stay on one line i
       expect(widthAt(text, size * min, s.letterSpacing ?? 0)).toBeLessThanOrEqual(box);
       if (widthAt(text, size, s.letterSpacing ?? 0) > box) shrinks += 1;
     }
-    // The six-digit labels are wider than 32 pt at 11 pt, so the shrink is what keeps them whole.
+    // The six-digit labels are wider than their 44 and 45.6 pt boxes at 11 pt, so the shrink is what keeps them whole.
     expect(shrinks).toBe(9);
   });
 });
