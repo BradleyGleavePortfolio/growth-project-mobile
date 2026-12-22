@@ -70,7 +70,7 @@ const REQUIRED_CONFIRMATION = 'DELETE';
 export const PERMANENTLY_DELETED: readonly string[] = [
   'Your profile, body measurements and consultation answers',
   'Food, water, fasting, weight and workout logs, check-ins and habits',
-  'Health and activity data synced from Apple Health or connected devices, and bloodwork you entered, including uploaded files',
+  'Health and activity data synced from Apple Health or connected devices, and bloodwork you entered',
   'Your conversations with Roman, the AI assistant',
   'Your messages, community posts, comments, direct messages, voice notes and reactions',
   // SMALL-T1: clients keep the coach's lessons they completed or are enrolled in, with their
