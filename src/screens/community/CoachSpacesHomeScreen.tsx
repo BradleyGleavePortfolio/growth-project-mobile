@@ -54,6 +54,7 @@ import { forestPop as fp, layout, lightTokens, typography } from '../../theme/to
 import type { CoachCommunityNav, CoachCommunityRoute } from './coachCommunityNavTypes';
 import { membersLabel } from './CoachCommunityInboxScreen';
 import CoachDmEntry from './coach-dm/CoachDmEntryRow';
+import { onMessagesTap } from '../../navigation/coachInbox';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Tag = { label: string; icon: IconName; tone: 'outline' | 'pale' | 'deep' };
@@ -127,8 +128,14 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
   const me = useCommunityMe();
   const workspaceId = me.data?.feature_flag_state === 'enabled' ? (me.data.workspace_id ?? null) : null;
   const workspace = useCommunityWorkspace(workspaceId);
-  // COACH-COMMUNITY-ACTIVITY-M: Home or Activity (k01, c11), Home first on every open; the Activity segment's number.
+  // COACH-COMMUNITY-ACTIVITY-M: Home or Activity (k01, c11), Home first on every open and on every tap on Messages (the
+  // page stays mounted under its tab; #ALM-E146); the Activity segment's number.
   const [tab, setTab] = useState<HomeTab>('home');
+  useEffect(() => {
+    const showSpaces = () => setTab('home');
+    onMessagesTap.add(showSpaces);
+    return () => { onMessagesTap.delete(showSpaces); };
+  }, []);
   const activity = useActivityCount();
   const reports = Array.isArray(flagged.data) ? flagged.data.length : null;
   const firstPage = inbox.data ? qc.getQueryData<InfiniteData<CoachInboxPage>>(coachCommunityKeys.inbox())?.pages[0]?.items ?? [] : [];

@@ -15,8 +15,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import { featureFlags } from '../../config/featureFlags';
 import ClientLookupScreen from './lookup/ClientLookupScreen';
+import { BroadcastsEntry } from './broadcasts/BroadcastsEntry';
 import { CoachTeamEntryContext } from '../../navigation/coachTeamEntry';
 import { coachLandingTab } from '../../navigation/coachLanding';
+import { chatOpensSpaces } from '../../navigation/coachInbox';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCoachStore } from '../../store/coachStore';
 
@@ -251,7 +253,11 @@ function ClientsRosterList({ navigation }: Props) {
             <Text style={[styles.invitePillText, quietInvite && styles.riskPillText]}>Invite</Text>
           </HapticPressable>
         </View>
-        <Text style={styles.hero} testID="clients-hero">{countKnown ? total : '—'}</Text>
+        <View style={styles.heroRow}>
+          <Text style={styles.hero} testID="clients-hero">{countKnown ? total : '—'}</Text>
+          {/* CHAT-COMMUNITY-M: while the Messages tab opens Community, the Messages list's Broadcasts button is here too. */}
+          {chatOpensSpaces() ? <BroadcastsEntry refreshing={refreshing} /> : null}
+        </View>
         <Text style={styles.subtitle} testID="clients-count">
           {isLoading ? 'Loading clients' : loadError ? 'Client count unavailable' : countLine}
         </Text>
@@ -427,6 +433,13 @@ const makeStyles = (colors: ThemeColors) =>
     fontVariant: ['tabular-nums'],
     color: colors.textPrimary,
     marginTop: 4,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: 10,
   },
   pushCardWrap: {
     paddingHorizontal: 24,
