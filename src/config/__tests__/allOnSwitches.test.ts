@@ -8,8 +8,10 @@
  * name. `undefined` means the switch is not set, so the reader's default (off) applies.
  *
  * Holds (not "true" on purpose, OR-1217-7 a): TEAM_MODE is "false" in every profile (D7, #203-E159);
- * GOOGLE_PAY_ENABLED is "false" (D4, #203-E159); COMMUNITY_VOICE_NOTES stays unset until voice notes are proven
- * (OR-1217-3); the two stub screens ADMIN_CONTROL_ROOM and PRIVATE_COMMUNITY_HUB stay unset (#203-E162);
+ * GOOGLE_PAY_ENABLED is "false" (D4, #203-E159); COMMUNITY_VOICE_NOTES and COMMUNITY_MENTIONS stay unset in eas.json
+ * on purpose: both are on by the reader's own default (featureFlags.ts, SWITCH-ON-M, #203-E181, #ALM-E116), which R1
+ * below proves for a release build under every store profile, and eas.json is never edited for them (owner rule);
+ * the two stub screens ADMIN_CONTROL_ROOM and PRIVATE_COMMUNITY_HUB stay unset (#203-E162);
  * IMPORT_REVIEW (#ALM-D84 op 3) and COMMUNITY_AI_TRIAGE (v1.1) stay unset; both credit-pack links (store rules,
  * featureFlags.ts) and IOS_HIDE_NON_P2P_PURCHASES (App Review) stay as they were; the two mocks
  * USE_MOCK_COMMAND_CENTER and NOTIFICATIONS_MOCK stay "false"; TGP_ANDROID_HEALTH_CONNECT is a build switch, "1".
@@ -121,10 +123,11 @@ const TABLE: Row[] = [
   ['EXPO_PUBLIC_FF_IOS_US_CREDIT_PACK_LINK', U, T, T],
   ['EXPO_PUBLIC_FF_ANDROID_CREDIT_PACK_LINK', U, U, T],
   on('EXPO_PUBLIC_FF_IOS_HIDE_NON_P2P_PURCHASES'),
-  // The ruled holds (OR-1217-7 a): Google Pay "false" (D4); voice notes unset (OR-1217-3); the two stub screens unset
-  // (#203-E162); the two mocks "false".
+  // The ruled holds (OR-1217-7 a): Google Pay "false" (D4); the two stub screens unset (#203-E162); the two mocks
+  // "false". Voice notes and mentions are unset here and on by the reader's default (SWITCH-ON-M, R1 below).
   ['EXPO_PUBLIC_GOOGLE_PAY_ENABLED', F, F, F],
   ['EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', U, U, U],
+  ['EXPO_PUBLIC_FF_COMMUNITY_MENTIONS', U, U, U],
   ['EXPO_PUBLIC_FF_ADMIN_CONTROL_ROOM', U, U, U],
   ['EXPO_PUBLIC_FF_PRIVATE_COMMUNITY_HUB', U, U, U],
   ['EXPO_PUBLIC_USE_MOCK_COMMAND_CENTER', F, F, F],
@@ -156,4 +159,37 @@ describe('build 10: every phone switch on in the store profiles (ALL-ON-M)', () 
       Object.entries(saved).forEach(([k, v]) => (v === undefined ? delete process.env[k] : ((process.env as Env)[k] = v)));
     }
   });
+
+  // R1 (SWITCH-ON-M, #203-E181, #ALM-E116): eas.json leaves both names unset (the rows above), so a store build gets
+  // the reader's default. In a release build (NODE_ENV as the launch A profile's environment, found by shape) under
+  // each store profile's env, voice notes and mentions are on; the name set to "false" still turns each one off.
+  const RELEASE = eas.build[launchA].environment as string;
+  const SWITCHED = ['EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', 'EXPO_PUBLIC_FF_COMMUNITY_MENTIONS'];
+  type Read = { communityVoiceNotes: boolean; communitySpaceMentions: boolean };
+  const readUnder = (env: Env): Read => {
+    const keys = [...new Set([...Object.keys(env), ...SWITCHED])];
+    const saved: Env = { NODE_ENV: process.env.NODE_ENV };
+    keys.forEach((k) => (saved[k] = process.env[k]));
+    let out: Read = { communityVoiceNotes: false, communitySpaceMentions: false };
+    try {
+      (process.env as Env).NODE_ENV = RELEASE;
+      keys.forEach((k) => (env[k] === undefined ? delete process.env[k] : (process.env[k] = env[k])));
+      jest.isolateModules(() => {
+        const { featureFlags } = require('../featureFlags');
+        out = { communityVoiceNotes: featureFlags.communityVoiceNotes, communitySpaceMentions: featureFlags.communitySpaceMentions };
+      });
+    } finally {
+      Object.entries(saved).forEach(([k, v]) => (v === undefined ? delete process.env[k] : ((process.env as Env)[k] = v)));
+    }
+    return out;
+  };
+  it.each(Object.keys(STORE) as (keyof typeof STORE)[])(
+    'R1 voice notes and mentions are on in a release build under the %s store env; "false" turns each off',
+    (which) => {
+      const env = STORE[which];
+      expect(readUnder(env)).toEqual({ communityVoiceNotes: true, communitySpaceMentions: true });
+      expect(readUnder({ ...env, EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES: 'false' })).toEqual({ communityVoiceNotes: false, communitySpaceMentions: true });
+      expect(readUnder({ ...env, EXPO_PUBLIC_FF_COMMUNITY_MENTIONS: 'false' })).toEqual({ communityVoiceNotes: true, communitySpaceMentions: false });
+    },
+  );
 });

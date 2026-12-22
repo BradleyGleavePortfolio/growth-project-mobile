@@ -527,6 +527,26 @@ describe('eas-update-guard', () => {
       const h = harness({ list: (scope) => ({ status: 0, stdout: scope === 'project' ? `${REMOTE_OK}\nSOME_BUILD_ONLY_SECRET=${SECRET_MARKER}` : EMPTY_SCOPE }) });
       expect(runMain([...PROD, '--dry-run'], { h }).code).toBe(0);
     });
+
+    // SWITCH-ON-M (#203-E181, #ALM-E116): eas.json leaves voice notes and mentions unset, so the reader's default (on)
+    // applies in a build. An EAS variable of the same name is not a parity error (there is no eas.json value to
+    // differ from), so the guard lets it through and it reaches the update bundle: an EAS "false" would turn the
+    // switch off on that channel. This pins that known gap; the PR body tells the owner to check for such a variable.
+    it.each(['EXPO_PUBLIC_FF_COMMUNITY_VOICE_NOTES', 'EXPO_PUBLIC_FF_COMMUNITY_MENTIONS'])(
+      'SWITCH-ON-M: a project variable %s=false passes the guard and reaches the bundle',
+      (name) => {
+        const channel = PROD[PROD.indexOf('--channel') + 1];
+        const target = guard.loadChannels(ROOT)[channel];
+        expect(target.env).not.toHaveProperty(name);
+        const { errors, values } = guard.analyzeRemote(target, channel, { project: new Map([[name, ['false']]]), account: new Map() });
+        expect(errors).toEqual([]);
+        expect(guard.bundleEnv({ PATH: '/bin' }, target, values)[name]).toBe('false');
+        const h = harness({ list: withProject({ ...GOOD, [name]: 'false' }) });
+        const res = runMain([...PROD, '--dry-run'], { h });
+        expect(res.code).toBe(0);
+        expect(res.logs.join('\n')).toMatch(/all checks passed/);
+      },
+    );
   });
 
   describe('B-305-8: no diagnostic ever contains a configured value', () => {
