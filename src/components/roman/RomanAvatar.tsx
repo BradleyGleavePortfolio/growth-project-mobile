@@ -5,8 +5,8 @@
  *   - `neutral` — generic empty states. Renders Roman's neutral face.
  *   - `smile`   — success / recovery / milestone moments only (e.g. a cleared
  *     moderation queue). Renders Roman's pleased face with a celebratory ring.
- *   - `monogram` — compact spots (dense in-app rows) and the universal
- *     image-load-failure fallback. Renders the deep-gold "R" tile.
+ *   There is no letter crop: Roman's face shows everywhere Roman appears
+ *   (owner #ALM-E119, 12-20), in the smallest rows too.
  *
  * FACE+VOICE CONTRACT (fixer R2 — Option A, RESOLVED):
  *   The operator-locked rule requires Roman's literal face on every Roman-voiced
@@ -21,15 +21,12 @@
  *   over the bundled asset when supplied, so a backend-served face can swap in
  *   without another code change.
  *
- *   The monogram is reached ONLY when (a) the crop is explicitly `monogram`, or
- *   (b) the resolved face image fails to load at runtime (`onError`). It is
- *   never the default for an empty-state surface — that was the launch blocker
- *   this fix removes.
+ *   An override that fails to load (`onError`) gives way to the bundled face. If
+ *   that fails too, a plain round of the same size shows, never a letter.
  */
 import React from 'react';
 import {
   View,
-  Text,
   Image,
   StyleSheet,
   type ImageSourcePropType,
@@ -38,7 +35,7 @@ import { colors } from '../../theme/tokens';
 import { romanFaceAsset } from './romanAvatarAssets';
 
 /** Approved crops used on Community surfaces (subset of the §4 matrix). */
-export type RomanCrop = 'monogram' | 'smile' | 'neutral';
+export type RomanCrop = 'smile' | 'neutral';
 
 /**
  * Spec §3.8 expression invariant. Named after the SPEC register rather than the
@@ -50,7 +47,7 @@ export type RomanCrop = 'monogram' | 'smile' | 'neutral';
 export type RomanExpression = 'neutral' | 'slight_smile';
 
 export interface RomanAvatarProps {
-  /** Which approved crop to show. Defaults to the compact monogram. */
+  /** Which approved crop to show. Defaults to the neutral face. */
   crop?: RomanCrop;
   /**
    * Optional §3.8 expression register. When set it selects the crop asset for
@@ -65,8 +62,7 @@ export interface RomanAvatarProps {
    * a future backend `avatar_url`) or a resolved React Native image source
    * (bundled `require()` / `{ uri }`). When provided it takes precedence over
    * the bundled brand asset selected by `crop`. When absent, the bundled face
-   * for the crop renders. When the chosen image fails to load, the monogram
-   * fallback renders.
+   * for the crop renders, as it does when the override fails to load.
    */
   source?: string | ImageSourcePropType | null;
   /** Pixel size of the square avatar. Default 28 (dense row). */
@@ -74,23 +70,18 @@ export interface RomanAvatarProps {
   testID?: string;
 }
 
-// Deep-gold accent + dark glyph ink for the Roman avatar, sourced from design
-// tokens (ROMAN_VOICE_POLICY §8). Tokenized in the roman/ lane — no raw hex.
+// Deep-gold accent for the Roman avatar, sourced from design tokens
+// (ROMAN_VOICE_POLICY §8). Tokenized in the roman/ lane — no raw hex.
 const ROMAN_ACCENT = colors.romanAccent;
-const ROMAN_INK = colors.romanInk;
 
-/** Normalize the `source` prop / bundled asset into an Image `source` value. */
-function resolveSource(
+/** The faces to try, in order: the override, if there is one, then the app's own. */
+function facesFor(
   override: string | ImageSourcePropType | null | undefined,
   crop: RomanCrop,
-): ImageSourcePropType | null {
-  if (typeof override === 'string') {
-    return override.length > 0 ? { uri: override } : null;
-  }
-  if (override != null) return override;
-  // No override: use the bundled brand face for neutral/smile (null for
-  // monogram, which renders the text tile).
-  return romanFaceAsset(crop);
+): ImageSourcePropType[] {
+  const bundled = romanFaceAsset(crop);
+  if (!override) return [bundled];
+  return [typeof override === 'string' ? { uri: override } : override, bundled];
 }
 
 /** Map a §3.8 expression register onto the underlying crop asset. */
@@ -99,7 +90,7 @@ function cropForExpression(expression: RomanExpression): RomanCrop {
 }
 
 export default function RomanAvatar({
-  crop = 'monogram',
+  crop = 'neutral',
   expression,
   source,
   size = 28,
@@ -115,18 +106,16 @@ export default function RomanAvatar({
         ? 'Roman, pleased'
         : 'Roman';
   // The celebratory ring distinguishes the smile crop from neutral (carried on
-  // both the face image and the monogram fallback).
+  // both the face image and the plain round).
   const showRing = effectiveCrop === 'smile';
 
-  // Track an image-load failure so we can fall back to the accessible monogram
-  // tile WITHOUT silently showing a broken image. This is the ONLY path to the
-  // monogram for a neutral/smile crop.
-  const [failed, setFailed] = React.useState(false);
-  // Reset the failure flag if the resolved image identity changes.
-  const resolved = resolveSource(source, effectiveCrop);
+  // How many of the faces failed to load: the next one is tried, then the round.
+  const [failed, setFailed] = React.useState(0);
+  // Start over if the resolved image identity changes.
+  const face: ImageSourcePropType | undefined = facesFor(source, effectiveCrop)[failed];
   const resolvedKey = typeof source === 'string' ? source : effectiveCrop;
   React.useEffect(() => {
-    setFailed(false);
+    setFailed(0);
   }, [resolvedKey]);
 
   const ringStyle = {
@@ -134,14 +123,15 @@ export default function RomanAvatar({
     borderWidth: showRing ? 1 : 0,
   };
 
-  if (resolved != null && !failed) {
+  if (face) {
     return (
       <Image
+        key={failed}
         testID={testID}
         accessibilityRole="image"
         accessibilityLabel={a11y}
-        source={resolved}
-        onError={() => setFailed(true)}
+        source={face}
+        onError={() => setFailed(failed + 1)}
         style={[
           styles.face,
           { width: size, height: size, borderRadius: size / 2 },
@@ -151,36 +141,26 @@ export default function RomanAvatar({
     );
   }
 
-  // Monogram fallback: explicit `monogram` crop, or an image that failed to
-  // load. Accessible, crop-aware label + celebratory ring preserved.
+  // No picture could load: a plain round, with the same label and ring.
   return (
     <View
       testID={testID}
       accessibilityRole="image"
       accessibilityLabel={a11y}
       style={[
-        styles.tile,
+        styles.plain,
         { width: size, height: size, borderRadius: size / 2 },
         ringStyle,
       ]}
-    >
-      <Text style={[styles.mark, { fontSize: size * 0.5 }]}>R</Text>
-    </View>
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  tile: {
+  plain: {
     backgroundColor: ROMAN_ACCENT,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   face: {
     backgroundColor: 'transparent',
-  },
-  mark: {
-    color: ROMAN_INK,
-    fontWeight: '600',
-    letterSpacing: 0.2,
   },
 });
