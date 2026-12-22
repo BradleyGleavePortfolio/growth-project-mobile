@@ -234,6 +234,8 @@ describe('a muscle, a body part or a tool is what matched: advanced rows come la
 
   it('a better match stays first, a name that matched moves nothing, and the whole list keeps its order', async () => {
     expect((await pick('handstand push up', 'shoulders'))[0]).toBe('Handstand Push Up');
+    // The first two are advanced, the third is not: the score counts before the level.
+    expect((await pick('handstand', 'shoulders')).slice(0, 3)).toEqual(['Handstand Hold', 'Handstand Push Up', 'Wall Handstand Hold']);
     const squats = await pick('squat');
     expect(squats.indexOf('Pistol Squat')).toBeLessThan(squats.indexOf('Jump Squat'));
     expect(await pick('')).toEqual((await rows()).map((r) => r.name));
