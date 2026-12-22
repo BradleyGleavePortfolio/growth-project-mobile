@@ -17,6 +17,7 @@ import React from 'react';
 import {
   AccessibilityInfo,
   AppState,
+  DeviceEventEmitter,
   Keyboard,
   Linking,
   Platform,
@@ -416,6 +417,24 @@ describe('PACKSCREEN S3 selection (coachAiCredits on)', () => {
     await act(async () => shown.forEach((cb) => cb()));
     if (on) expect(toEnd).toHaveBeenCalledWith({ animated: true });
     else expect(toEnd).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('KEYBOARD-FOLLOWUP-M: Android shortens the page after it says the pad is up (flag %s): Buy scrolls into view again, and only then', async (on) => {
+    mockFlags.coachAiCredits = on;
+    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockClear();
+    const pad = (name: string, screenY: number) => act(async () => { DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY, width: 360, height: 248 } }); });
+    const shortened = () => fireEvent(screen.getByTestId('credit-pack-select'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 300 } } });
+    await render(<CreditPackCheckoutScreen route={routeWith('custom')} />);
+    await shortened();
+    expect(toEnd).not.toHaveBeenCalled();
+    await pad('keyboardDidShow', 504);
+    toEnd.mockClear();
+    await shortened();
+    expect(toEnd).toHaveBeenCalledTimes(on ? 1 : 0);
+    await pad('keyboardDidHide', 728);
+    toEnd.mockClear();
+    await shortened();
+    expect(toEnd).not.toHaveBeenCalled();
   });
 
   it('Other amounts is the same full dark green button as Buy, with its own light haptic', async () => {
