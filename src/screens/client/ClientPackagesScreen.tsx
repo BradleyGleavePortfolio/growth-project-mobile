@@ -81,7 +81,7 @@ import { PlanActiveActions, PlanActiveBar, usePlanMoment } from '../../component
 import YourPlansPanel from '../../components/purchase/YourPlansPanel';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
-import { money, planTerms, priceLabel } from '../../lib/planTerms';
+import { money, planTerms, priceLabel, sameTerms } from '../../lib/planTerms';
 import { CLIENT_PLAN_COPY, ClientPlanPage, PlanMasthead, PlanOfferCard } from './packageDetail/ClientPlanPresentation';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
 import { nameOrNull } from '../../utils/userName';
@@ -244,8 +244,8 @@ export default function ClientPackagesScreen() {
   // FW-MONEY-128 B-1: the refund line's own support action.
   const refundSupport = useSupportEmail('Refund request');
 
-  // The plan whose Buy was tapped while a read was on its way.
-  const [waitingId, setWaitingId] = useState<string | null>(null);
+  // The plan whose Buy was tapped last.
+  const [tappedId, setTappedId] = useState<string | null>(null);
   // PLANS-REREAD-M: every read of this page goes through one rule (useFreshRead).
   const drawnPlan = React.useRef('');
   const askPlans = useCallback(async (why: FreshReadReason) => {
@@ -270,13 +270,19 @@ export default function ClientPackagesScreen() {
   const canRead = React.useRef<() => boolean>(() => false);
   const { read, mayBuy, held, failed, reading } = useFreshRead(askPlans, {
     canRead: () => canRead.current(),
+    goOn: (was) => {
+      const pkg = packages?.ok ? packages.data.find((p) => p.id === was.id) : undefined;
+      // The plan page it was tapped on was closed meanwhile.
+      if (!pkg?.purchasable || (featureFlags.clientBillingV2 && openPlanId !== pkg.id)) return;
+      if (status?.ok && status.data.package_id !== pkg.id && sameTerms(pkg.purchasable, was)) handleBuy(pkg);
+    },
     onAccountChange: (signedIn) => {
       // Nothing of the last person stays: the page starts over.
       setPackages(null);
       setStatus(null);
       setShownPlanIds(null);
       setOpenPlanId(null);
-      setWaitingId(null);
+      setTappedId(null);
       setCoachName(null);
       setCoachRead(false);
       drawnPlan.current = '';
@@ -345,12 +351,8 @@ export default function ClientPackagesScreen() {
   const handleBuy = useCallback(
     (pkg: ClientCoachPackage) => {
       if (!pkg.purchasable) return;
-      if (!mayBuy()) {
-        setWaitingId(pkg.id);
-        return;
-      }
-      setWaitingId(null);
-      void purchase.start(pkg.purchasable);
+      setTappedId(pkg.id);
+      if (mayBuy(pkg.purchasable)) void purchase.start(pkg.purchasable);
     },
     [purchase, mayBuy],
   );
@@ -359,9 +361,10 @@ export default function ClientPackagesScreen() {
   // reloaded so the Current plan card shows the new plan.
   const finishPurchase = useCallback(() => {
     setOpenPlanId(null);
+    setTappedId(null);
     purchase.reset();
-    void load();
-  }, [purchase, load]);
+    void read('notice');
+  }, [purchase, read]);
 
   // C5 Style C: from the success moment to what the purchase unlocks.
   const seeUnlocks = useCallback(
@@ -463,8 +466,10 @@ export default function ClientPackagesScreen() {
       </TouchableOpacity>
     ) : null;
 
-  // A read that failed says so next to the plan it is about, else above the list.
-  const rereadFor = purchase.state.packageId ?? openPlanId ?? (held ? waitingId : null);
+  // A read that failed says so at the plan that is open, else at the one tapped last (a purchase starts with a
+  // tap), else, or when that plan has left the list, above the list.
+  const rereadId = openPlanId ?? tappedId;
+  const rereadFor = packages.ok && packages.data.some((p) => p.id === rereadId) ? rereadId : null;
   const rereadRetry = failed ? (
     <TouchableOpacity onPress={load} style={styles.errorBanner} accessibilityRole="button" testID="plans-reread-retry">
       <Ionicons name="alert-circle-outline" size={18} color={semanticColors.textPrimary} />
