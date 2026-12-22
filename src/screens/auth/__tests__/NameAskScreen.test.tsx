@@ -14,7 +14,7 @@ jest.mock('../../../services/api', () => ({
 }));
 
 import React from 'react';
-import { AccessibilityInfo, Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
+import { AccessibilityInfo, ActionSheetIOS, Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NameAskScreen from '../NameAskScreen';
@@ -244,4 +244,12 @@ it('a try that fails after Not now says nothing and gives the page no second lif
   expect(view.queryByText('Your name did not save.')).toBeNull();
   expect(view.getByRole('button', { name: 'Continue' })).toBeBusy();
   expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+it('the way out shows only the rows that lead somewhere', async () => {
+  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+  await setUserCache({ id: 'u1', email: EMAIL, role: 'student', name: '' });
+  const view = await render(<NameAskScreen onDone={onDone} onSignOut={jest.fn()} />);
+  await press(view, 'Account and support');
+  expect(sheet.mock.calls.map(([menu]) => menu.options)).toEqual([['Contact support', 'Sign out', 'Cancel']]);
 });
