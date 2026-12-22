@@ -63,8 +63,6 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
   const term = useDebouncedValue(q.trim(), 300);
   const bank = useQuery({ queryKey: ['food-search', term], enabled: term.length >= 2, staleTime: 60_000,
     queryFn: async () => (((await foodApi.search(term, 20)).data?.results ?? []) as RawFoodItem[]).map(mapFoodItem).filter(known) });
-  /** The food bank rows on screen: none while the search is short, has failed or has not answered. */
-  const foods = term.length < 2 || bank.error ? [] : bank.data ?? [];
   const [food, setFood] = useState<SearchResult | null>(null);
   const [qty, setQty] = useState('1');
   const [unit, setUnit] = useState('serving');
@@ -155,21 +153,23 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
               : bank.error ? <LoadFailed title="The food bank didn’t load." error={bank.error} onRetry={() => void bank.refetch()} retrying={bank.isFetching} />
               : !bank.data ? <Loading label="Searching the food bank" />
               : !bank.data.length ? <Text style={muted}>{`No foods match “${term}”.`}</Text> : (
-                <View style={card}>
-                  {bank.data.map((f, i) => (
-                    <HapticPressable key={`${f.id}-${i}`} accessibilityRole="button" accessibilityLabel={`${f.name}, ${foodLine(f)}`} accessibilityHint="Opens the portion"
-                      accessibilityState={{ disabled: busy }} disabled={busy} testID={`food-${i}`} style={row(i)}
-                      onPress={() => { create.reset(); setQty('1'); setUnit('serving'); setFood(f); }}>
-                      {f.image_url ? <Image source={{ uri: f.image_url }} style={styles.thumb} /> : <FoodImage name={f.name} brand={f.brand ?? undefined} size={44} />}
-                      <View style={ms.fill}>
-                        <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{f.name}</Text>
-                        <Text style={muted}>{foodLine(f)}</Text>
-                      </View>
-                    </HapticPressable>
-                  ))}
-                </View>
+                <>
+                  <View style={card}>
+                    {bank.data.map((f, i) => (
+                      <HapticPressable key={`${f.id}-${i}`} accessibilityRole="button" accessibilityLabel={`${f.name}, ${foodLine(f)}`} accessibilityHint="Opens the portion"
+                        accessibilityState={{ disabled: busy }} disabled={busy} testID={`food-${i}`} style={row(i)}
+                        onPress={() => { create.reset(); setQty('1'); setUnit('serving'); setFood(f); }}>
+                        {f.image_url ? <Image source={{ uri: f.image_url }} style={styles.thumb} /> : <FoodImage name={f.name} brand={f.brand ?? undefined} size={44} />}
+                        <View style={ms.fill}>
+                          <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{f.name}</Text>
+                          <Text style={muted}>{foodLine(f)}</Text>
+                        </View>
+                      </HapticPressable>
+                    ))}
+                  </View>
+                  {bank.data.some((f) => f.from_open_food_facts) ? <OpenFoodFactsCredit /> : null}
+                </>
               )}
-            {foods.some((f) => f.from_open_food_facts) ? <OpenFoodFactsCredit /> : null}
           </View>
         </>
       )}
