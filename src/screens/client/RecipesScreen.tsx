@@ -30,7 +30,7 @@ import { typography, radius, SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen } from '../../ui';
 import { StyleCEmpty, StyleCLoadingLines, StyleCMasthead, StyleCNotice, StyleCPaper, StyleCThumb, usePullToRefresh, useStyleCScreen } from '../../ui/layout/StyleCPage';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
-import { patchUserCache } from '../../lib/userCache';
+import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 import { track } from '../../lib/analytics';
 
 const ALLERGY_PROMPT_FLAG = 'allergy_prompt_shown';
@@ -166,8 +166,15 @@ export default function RecipesScreen() {
 
   const handleAllergySubmit = useCallback(
     async (restrictions: string[]) => {
+      // PROFILE-SAVE-M: a late answer writes and counts nothing once this phone holds another account, or none.
+      const who = readUserCacheSync() ?? (await readUserCache());
+      const held = () => {
+        const now = readUserCacheSync();
+        return who !== null && now !== null && now.id === who.id;
+      };
       try {
         await profileApi.update({ diet_restrictions: restrictions });
+        if (!held()) return;
         // Read the library again: recipes declaring a newly saved allergen leave it.
         refreshRecipeReads(queryClient);
         // Save the answer in the user cache that useCurrentUser reads, so Edit Profile shows it
@@ -177,11 +184,13 @@ export default function RecipesScreen() {
         } catch {
           // Cache refresh is best-effort.
         }
+        if (!held()) return;
         track('allergy_prompt_answered');
       } catch {
         // Backend save failed — still mark prompt seen so we don't loop;
         // user can fix from Edit Profile.
       }
+      if (!held()) return;
       await dismissAllergyPromptForever();
     },
     [dismissAllergyPromptForever, queryClient],
