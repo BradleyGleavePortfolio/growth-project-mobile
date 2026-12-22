@@ -13,7 +13,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Headline } from '../../ui';
+import { Headline, type TextLinkProps } from '../../ui';
 import type { Answers } from '../../lib/consultation/types';
 import type { CompleteOnboardingResponse } from '../../api/consultationApi';
 import { anyScreeningYes, CopyContext, fillCopy } from '../../lib/consultation/engine';
@@ -283,7 +283,7 @@ export type AccountExits = { onSignOut?: () => void; onOpenDataExport?: () => vo
 export function EscapeRow({ onSignOut, onOpenDataExport, onOpenDeleteAccount }: AccountExits) {
   const { s, palette } = useConsultationStyles();
   // One tile of forest lines, the whole width each, like the rows of your answers.
-  const row = (line: boolean) => ({ tone: 'accent', underline: false, style: [s.wayOut, line && s.wayOutLine] }) as const;
+  const row = (line: boolean): Partial<TextLinkProps> => ({ tone: 'accent', underline: false, style: [s.wayOut, line && s.wayOutLine] });
   // Sol B-324-1: if no email app opens, the address (selectable), Copy and
   // Try again show in place, not in a dismissible alert.
   const supportEmail = useSupportEmail(CONSULT_SUPPORT_SUBJECT);
