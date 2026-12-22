@@ -121,7 +121,7 @@ const leaves = (file: string, keep: string[] = []) => {
   }
 };
 leaves('CoachNavigator.tsx', ['../screens/coach/MessagesScreen', '../screens/coach/broadcasts/BroadcastComposerScreen']);
-leaves('CoachCommunityNavigator.tsx', ['../screens/community/CoachNewSpaceScreen']);
+leaves('CoachCommunityNavigator.tsx', ['../screens/community/CoachNewSpaceScreen', '../screens/community/coach-dm/CoachDmNewScreen']);
 // The Clients tab's first page: a label, or in t9 the real one (which picks between its two lists by coachClientLookup).
 const mockClients = { real: false };
 jest.doMock('../../screens/coach/ClientsListScreen', () => ({
@@ -490,6 +490,49 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       await openIn('ClientsStack', 'ClientDetail', { clientId: DANA.id, clientName: DANA.name });
       await tapTab(view, 'Clients, tab, 6 of 6');
       expect([focusedTab(), stackOf('ClientsStack')]).toEqual(['ClientsStack', ['ClientsList']]);
+    });
+  });
+
+  describe('KEYBOARD-COACH-M: New message opens a chat in its own stack, and only while its page is open', () => {
+    const NEW = ['CoachCommunityHome', 'CoachCommunityDmList', 'CoachCommunityDmNew'];
+    /** New message over the direct messages, a tap on Dana, and the server's answer held back. */
+    const tapDana = async () => {
+      Object.assign(mockFlags, { communityDm: true });
+      Object.assign(mockCommunity, { '/community/me': { feature_flag_state: 'enabled', workspace_id: COACH, membership: null, unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
+        flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false } } });
+      mockLists.roster = [rosterRow(DANA)];
+      let answer: () => void = () => undefined;
+      require('../../services/api').default.post.mockImplementation(() => new Promise((done) => { answer = () => done({ data: { thread: { thread_id: 't', workspace_id: COACH, other_user_id: DANA.id, created_at: null, last_message_at: null } }, headers: {} }); }));
+      const view = await mount();
+      await tapChatTab(view);
+      for (const page of NEW.slice(1)) await act(async () => ref.navigate('CommunityStack', { screen: page }));
+      await settle();
+      expect(community()).toEqual(['CommunityStack', NEW]);
+      await fireEvent.press(view.getByTestId(`coach-dm-new-row-${DANA.id}`));
+      return { view, answered: async () => { await act(async () => answer()); await settle(); } };
+    };
+
+    it('control: the page still in front, and the chat takes its place', async () => {
+      const { answered } = await tapDana();
+      await answered();
+      expect(community()).toEqual(['CommunityStack', [...NEW.slice(0, 2), 'CommunityDmThread']]);
+    });
+
+    it('the page was left by a tap on its tab: a late answer opens nothing', async () => {
+      const { view, answered } = await tapDana();
+      await tapChatTab(view);
+      expect(community()).toEqual(SPACES_HOME);
+      await answered();
+      expect(community()).toEqual(SPACES_HOME);
+      expect(view.getByTestId('coach-home')).toBeTruthy();
+    });
+
+    it("another tab is in front: the chat takes New message's place in its own stack, and that tab stays as it was", async () => {
+      const { view, answered } = await tapDana();
+      await tapTab(view, 'Clients, tab, 6 of 6');
+      await answered();
+      expect([focusedTab(), stackOf('ClientsStack')]).toEqual(['ClientsStack', ['ClientsList']]);
+      expect(stackOf('CommunityStack')).toEqual([...NEW.slice(0, 2), 'CommunityDmThread']);
     });
   });
 
