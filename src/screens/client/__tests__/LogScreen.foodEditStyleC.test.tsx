@@ -196,7 +196,8 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
       ...(node.children ?? []).flatMap(forest),
     ]);
     const all = forest(screen.toJSON() as Json);
-    expect(all.some((s) => s.position === 'absolute' && s.top === -1000 && s.height === 1000 && s.left === -24)).toBe(true);
+    // Down to the masthead's first line: the Food day leaves its top inset empty over this log.
+    expect(all.some((s) => s.position === 'absolute' && s.top === -1000 && Number(s.height) >= 1012 && s.left === -24)).toBe(true);
     expect(all.some((s) => s.position === 'absolute' && s.top === 0 && Number(s.height) >= 12)).toBe(true);
   });
 

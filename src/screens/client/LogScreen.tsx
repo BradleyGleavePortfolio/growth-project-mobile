@@ -890,7 +890,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           />
         }
       >
-        <View style={styles.overscroll} pointerEvents="none" importantForAccessibility="no" accessibilityElementsHidden />
+        <View style={[styles.overscroll, { height: 1000 + insets.top + layout.statusBarGap }]} pointerEvents="none" importantForAccessibility="no" accessibilityElementsHidden />
         {/* UI-3: behind featureFlags.foodPlanChecklist the day's plan checklist shows first; with no plan, this Food log. */}
         <FoodDayGate
           on={styleCDay}
@@ -1194,8 +1194,9 @@ const makeStyles = (colors: SemanticTokens) =>
   // The day sits as close to what follows it as the Food day's title does (DaySelector's own space is a section's).
   mastDay: { marginBottom: 12 - layout.sectionGap },
   topForest: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.surface.forestBand },
-  // Above the page (a pull or a bounce) the ground stays the masthead's forest, never a cream line.
-  overscroll: { position: 'absolute', left: -layout.gutter, right: -layout.gutter, top: -1000, height: 1000, backgroundColor: colors.surface.forestBand },
+  // Above the page (a pull or a bounce), and in the top inset FoodDayView leaves over the older log, the ground stays
+  // the masthead's forest, never a cream line.
+  overscroll: { position: 'absolute', left: -layout.gutter, right: -layout.gutter, top: -1000, backgroundColor: colors.surface.forestBand },
   errorBlock: { marginTop: 0, marginBottom: layout.sectionPadY, paddingBottom: 0 },
   editModalBackdrop: {
     flex: 1,
