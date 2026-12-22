@@ -101,6 +101,14 @@ describe('t1: a coach who loaded with no drawable name keeps the card', () => {
   });
 });
 
+describe('t1: the longer no-name label fits a small phone', () => {
+  // 320 pt wide with 130% text: "Message your coach" is wider than the button, so it takes a second line, never "Message your c...".
+  it('the button\'s label may take a second line', async () => {
+    const view = await show({ name: NO_NAMES[0][1] });
+    expect((await view.findByText('Message your coach')).props.numberOfLines).toBe(2);
+  });
+});
+
 describe('t3: what stays the same', () => {
   it('a real name: the name, its initial and "Message Sam", no person icon', async () => {
     const view = await show({ name: 'Sam Carter' });
