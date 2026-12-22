@@ -194,6 +194,7 @@ describe('Pair with your coach', () => {
     const view = await page();
     await type(view);
     expect(flat(await view.findByText('Coach Avery')).color).toBe(lightTokens.textOnAccent);
+    expect(view.getByText('C', { includeHiddenElements: true })).toBeTruthy();
     expect(greens(view)).toBe(2);
   });
   it.each([['Sam Carter', 'beside', undefined], ['Alexandrina Featherstonehaughworthington-Montgomery', 'under', '100%']] as const)(
