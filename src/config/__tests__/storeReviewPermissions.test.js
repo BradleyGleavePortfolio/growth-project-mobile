@@ -33,10 +33,10 @@ afterEach(() => {
 describe('B-IOSREV-1: iOS camera and photo-library purpose strings', () => {
   test.each([
     // DM-PARITY-STORE-STRINGS-M (owner 203-D79 op 1): the library line names both uses, to its end; "a chat", not "a support chat".
-    // PRIVACY-WORDS-M (owner #ALM-E168): the camera line names the meal photo only.
+    // PRIVACY-WORDS-M (owner #ALM-E168, #ALM-E174): the camera line names the meal photo and the card scan.
     [
       'NSCameraUsageDescription',
-      /camera only when you choose to take a photo: a photo of a meal to keep with your food log\.$/,
+      /camera only when you choose it: to take a photo of a meal to keep with your food log, or to scan your card when you pay\.$/,
     ],
     [
       'NSPhotoLibraryUsageDescription',
