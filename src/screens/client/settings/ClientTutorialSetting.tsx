@@ -5,7 +5,7 @@ import { useNavigation, type NavigationProp, type ParamListBase } from '@react-n
 import { featureFlags } from '../../../config/featureFlags';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { dispatchTutorial, startClientTutorial, useTutorialStore } from '../../../tutorial/tutorialStore';
-import { styleCRow } from '../../../ui/layout/StyleCYouPage';
+import { StyleCRowIcon, styleCRow } from '../../../ui/layout/StyleCYouPage';
 
 /**
  * The existing tour actions, presented as one row inside Support. "Take the
@@ -35,7 +35,7 @@ export default function ClientTutorialSetting() {
       style={styleCRow.row}
       testID="tutorial-settings-button"
     >
-      <View style={styleCRow.icon}><Ionicons name="compass-outline" size={22} color={sc.accentText} /></View>
+      <StyleCRowIcon name="compass-outline" />
       <View style={{ flex: 1 }}><Text maxFontSizeMultiplier={2} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text></View>
       {status !== 'active' ? <Ionicons name="chevron-forward" size={20} color={colors.textMuted} /> : null}
     </Pressable>

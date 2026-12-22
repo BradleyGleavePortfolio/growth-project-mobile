@@ -138,7 +138,7 @@ describe('the white card and its rows', () => {
     expect(value().textAlign).toBeUndefined();
   });
 
-  it.each([[390, 1, true, false], [360, 1.3, true, false], [320, 1.3, false, true], [390, 2, false, true]])(
+  it.each([[390, 1, true, false], [360, 1.3, true, false], [320, 1.3, false, false], [390, 2, false, true]])(
     'at %i wide and text times %s no word breaks: the icon and the place of the value follow the room there is', async (width, scale, icon, under) => {
       const { StyleCGroup, StyleCRow } = kit();
       mockWidth = width; mockFontScale = scale;
@@ -146,6 +146,13 @@ describe('the white card and its rows', () => {
       expect(!!ui.queryByTestId('icon-person-outline')).toBe(icon);
       expect((ui.getByText('Name').parent as never as { children: unknown[] }).children.length > 1).toBe(under);
     });
+
+  it('a value with no room left goes under its label before a word breaks', async () => {
+    const { StyleCRow } = kit();
+    mockWidth = 320;
+    const ui = await render(<StyleCRow icon="person-outline" label="Name" value="Alexandria Featherstonehaugh" />);
+    expect((ui.getByText('Name').parent as never as { children: unknown[] }).children).toHaveLength(2);
+  });
 
   it('a wide control (a stepper) goes under its label when the words need the room', async () => {
     const { StyleCRow } = kit();
