@@ -94,7 +94,7 @@ async function finished(page: 'book' | 'move') {
 const sent = (page: 'book' | 'move') => (page === 'move' ? api.rescheduleSession : api.requestSession);
 
 /** What lies over the whole of the button's block and takes a finger that comes down now. */
-const cover = (r: Shown) => r.getByTestId('calendar-confirm').queryAll((n) => {
+const cover = (r: Shown) => r.getByTestId('calendar-book-footer').queryAll((n) => {
   const s = flat(n);
   return s.position === 'absolute' && [s.top, s.right, s.bottom, s.left].every((v) => v === 0) && n.props.onStartShouldSetResponder?.() === true;
 });
@@ -131,6 +131,7 @@ it('after a time was taken the sheet holds only the reason: the button that join
   await fireEvent.press(r.getByTestId('calendar-submit'));
   await waitFor(() => r.getByTestId('calendar-book-error'));
   await waitFor(() => expect(r.queryByTestId('calendar-submit')).toBeNull());
+  await waitFor(() => expect(cover(r).length).toBe(0)); // nothing left over from the first time chosen
   jest.useFakeTimers();
   await fireEvent.press(time(r, TEN));
   await tapButton(r, 200);
