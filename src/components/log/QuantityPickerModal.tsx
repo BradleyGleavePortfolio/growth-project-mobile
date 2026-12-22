@@ -300,7 +300,8 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     lineHeight: 60,
     color: sc.textPrimary,
     textAlign: 'center',
-    fontVariant: ['oldstyle-nums'],
+    // Figures of one height, as every large number in the app; proportional, so the 1 stands close to the 5 (m#1138).
+    fontVariant: ['lining-nums'],
   },
   amountUnit: {
     fontFamily: typography.body.fontFamily,

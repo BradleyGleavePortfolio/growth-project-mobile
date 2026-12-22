@@ -134,37 +134,35 @@ export default function AllergySafetyPrompt({
       <View style={styles.backdrop}>
         <View style={[styles.sheet, { paddingBottom: footerBottomPadding(insets.bottom) }]} accessibilityViewIsModal testID="allergy-sheet">
           <SheetGrip />
-          <Text style={styles.eyebrow}>BEFORE YOU BROWSE</Text>
-          <Text style={styles.headline} accessibilityRole="header">Anything to avoid?</Text>
-          <Text style={styles.lede}>{LEDE[rule]}</Text>
-
-          <ScrollView
-            style={styles.chipsScroll}
-            contentContainerStyle={styles.chipsContainer}
-            showsVerticalScrollIndicator={false}
-          >
-            {RESTRICTION_OPTIONS.map((label) => {
-              const isSelected = selected.includes(label);
-              return (
-                <Pressable
-                  key={label}
-                  onPress={() => toggle(label)}
-                  style={[styles.chip, isSelected ? styles.chipSelected : null]}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected: isSelected }}
-                >
-                  <Text
-                    style={[
-                      styles.chipLabel,
-                      isSelected ? styles.chipLabelSelected : null,
-                    ]}
+          {/* Words and choices in one scroll: at large text the words alone fill the sheet, and the choices must still be reached. */}
+          <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} testID="allergy-scroll">
+            <Text style={styles.eyebrow}>BEFORE YOU BROWSE</Text>
+            <Text style={styles.headline} accessibilityRole="header">Anything to avoid?</Text>
+            <Text style={styles.lede}>{LEDE[rule]}</Text>
+            <View style={styles.chipsContainer}>
+              {RESTRICTION_OPTIONS.map((label) => {
+                const isSelected = selected.includes(label);
+                return (
+                  <Pressable
+                    key={label}
+                    onPress={() => toggle(label)}
+                    style={[styles.chip, isSelected ? styles.chipSelected : null]}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected: isSelected }}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text
+                      style={[
+                        styles.chipLabel,
+                        isSelected ? styles.chipLabelSelected : null,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </ScrollView>
 
           <Pressable
@@ -229,7 +227,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginBottom: 16,
   },
-  chipsScroll: {
+  scroll: {
     flexGrow: 0,
     flexShrink: 1,
   },
