@@ -4,6 +4,10 @@
  * The Train tab's Training volume chart, mounted on a 390 pt wide phone with everyday five-digit weeks.
  * B1: two weeks side by side must read as two numbers. Each label shrinks to fill its whole column, and the columns
  *     touch, so nothing is left between "11,230" and "12,345".
+ * B2: every week's number must be on show. A column is its number, its bar and its week name; when these are taller
+ *     than the room in the chart, the number is hidden: on a phone the bar is drawn over it (the column keeps to the
+ *     room and the bar runs up past its track), in the web previews it is pushed out above the top edge. Either way
+ *     the number is lost by the points the column is over.
  *
  * How a label's width is known: Inter Medium's tabular advances (the chart's font), read from Inter_500Medium.ttf:
  * a digit 0.648 em, a comma 0.269 em, a space 0.267 em. A label draws at its own size, or shrinks to the room it has
@@ -91,6 +95,17 @@ const flat = (n: Node) => (StyleSheet.flatten(n.props?.style as never) ?? {}) as
 const sides = (s: Box, k: 'margin' | 'padding') =>
   (s[`${k}Left`] ?? s[`${k}Horizontal`] ?? s[k] ?? 0) + (s[`${k}Right`] ?? s[`${k}Horizontal`] ?? s[k] ?? 0);
 
+/** The height a node needs: its own height, a line of text, or its children down the page with their gaps. */
+function need(n: Node): number {
+  const s = flat(n);
+  const outside = (s.marginTop ?? s.marginVertical ?? s.margin ?? 0) + (s.marginBottom ?? s.marginVertical ?? s.margin ?? 0);
+  if (typeof s.height === 'number') return outside + s.height;
+  const inside = (s.paddingTop ?? s.paddingVertical ?? s.padding ?? 0) + (s.paddingBottom ?? s.paddingVertical ?? s.padding ?? 0);
+  const c = kids(n);
+  const content = c.length === 0 ? s.lineHeight ?? 0 : c.reduce((h, k) => h + need(k), 0) + (c.length - 1) * (s.rowGap ?? s.gap ?? 0);
+  return outside + Math.max(content + inside, s.minHeight ?? 0);
+}
+
 const DIGIT = 0.648;
 const COMMA = 0.269;
 const SPACE = 0.267;
@@ -145,5 +160,28 @@ describe('LS-1096-r1 B1: neighbouring weeks read as separate numbers', () => {
       return left < SPACE * Math.min(a.size, b.size) ? [`${a.text}|${b.text}: ${left.toFixed(1)} pt apart`] : [];
     });
     expect(touching).toEqual([]);
+  });
+});
+
+describe('LS-1096-r1 B2: every week\'s number is on show', () => {
+  /** Each week's number that is hidden, and by how much. */
+  const hidden = ({ row, columns }: ReturnType<typeof chart>) => {
+    const r = flat(row);
+    const room = (r.height ?? NaN) - (r.paddingTop ?? r.paddingVertical ?? r.padding ?? 0) - (r.paddingBottom ?? r.paddingVertical ?? r.padding ?? 0);
+    expect(room).toBeGreaterThan(0);
+    return columns.flatMap(({ column, text }) => {
+      const over = need(column) - room;
+      return over > 0 ? [`${text}: ${over.toFixed(1)} pt over`] : [];
+    });
+  };
+
+  it('a client who trains evenly (11,800 to 12,600 lb a week) can read every week\'s number', async () => {
+    const c = await show([11800, 12100, 12400, 11900, 12600, 12200, 12000, 12500]);
+    expect(hidden(c)).toEqual([]);
+  });
+
+  it('the heaviest week\'s number, "18,400", is on show above its bar', async () => {
+    const c = await show([10450, 11230, 12345, 11980, 10875, 18400, 11605, 12120]);
+    expect(hidden(c)).toEqual([]);
   });
 });
