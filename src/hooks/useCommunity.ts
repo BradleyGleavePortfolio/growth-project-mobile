@@ -306,7 +306,11 @@ export function useSendDm(
       qc.setQueryData<CommunityDmMessage[]>(key, [optimistic, ...prev]);
       return { prev };
     },
-    onSuccess: (_message, input) => ended?.sent(input),
+    onSuccess: (_message, input) => {
+      ended?.sent(input);
+      // COMMUNITY-C-M: the list behind New message is read again (as the coach's is), so it stops saying there is nothing.
+      void qc.invalidateQueries({ queryKey: communityKeys.dmThreads(workspaceId) });
+    },
     onError: (err, input, ctx) => {
       if (ctx?.prev) {
         qc.setQueryData(
