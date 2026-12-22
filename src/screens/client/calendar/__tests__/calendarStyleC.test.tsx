@@ -32,6 +32,8 @@ import CalendarBookScreen from '../CalendarBookScreen';
 import CalendarSessionScreen from '../CalendarSessionScreen';
 
 const api = schedulingApi as jest.Mocked<typeof schedulingApi>;
+/** The Calendar's own green (operator, 12-22); the page names it once, in calendarStyleC GROUND. */
+const GREEN = lightTokens.surface.masthead;
 const COACH = { coach_id: 'coach-1', name: 'Sam', timezone: 'America/New_York' };
 const TYPE = {
   id: 'st-1', coach_id: 'coach-1', name: 'Progress review', description: 'Bring your questions.', duration_minutes: 30,
@@ -77,11 +79,11 @@ type View = Awaited<ReturnType<typeof show>>;
 const masthead = async (r: View) => waitFor(() => r.getByTestId('calendar-masthead'));
 
 describe('the forest masthead', () => {
-  it('book: the forest band, a light serif title in the regular weight, and the paper page', async () => {
+  it('book: the Calendar's green, a light serif title in the regular weight, and the paper page', async () => {
     const r = await book();
     await waitFor(() => r.getByTestId('calendar-type-card'));
     const top = await masthead(r);
-    expect(flat(top).backgroundColor).toBe(lightTokens.surface.forestBand);
+    expect(flat(top).backgroundColor).toBe(GREEN);
     const title = within(top).getByRole('header');
     expect(flat(title)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', color: lightTokens.textOnAccent });
     expect(flat(r.getByTestId('calendar-paper'))).toMatchObject({ backgroundColor: lightTokens.bgPrimary, borderTopLeftRadius: radius.sheet });
@@ -91,9 +93,9 @@ describe('the forest masthead', () => {
     const r = await book();
     await masthead(r);
     expect(options.setOptions).toHaveBeenLastCalledWith({
-      headerStyle: { backgroundColor: lightTokens.surface.forestBand }, headerTintColor: lightTokens.textOnAccent,
+      headerStyle: { backgroundColor: GREEN }, headerTintColor: lightTokens.textOnAccent,
     });
-    expect(useStatusBarBand).toHaveBeenCalledWith(lightTokens.surface.forestBand);
+    expect(useStatusBarBand).toHaveBeenCalledWith(GREEN);
     await r.unmount();
     expect(options.setOptions).toHaveBeenLastCalledWith({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink });
   });
@@ -112,7 +114,7 @@ describe('the forest masthead', () => {
     ['session, broken link', () => open({})],
   ])('stays in every state: %s', async (_name, start) => {
     const r = await start();
-    expect(flat(await masthead(r)).backgroundColor).toBe(lightTokens.surface.forestBand);
+    expect(flat(await masthead(r)).backgroundColor).toBe(GREEN);
     expect(flat(r.getByTestId('calendar-paper')).backgroundColor).toBe(lightTokens.bgPrimary);
   });
 });
