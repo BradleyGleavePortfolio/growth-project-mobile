@@ -69,7 +69,7 @@ it.each([
   home.clear();
 
   mockGet.mockImplementation(silent);
-  const gym = new QueryClient();
+  const gym = new QueryClient({ defaultOptions: { queries: { gcTime: 2000 } } }); // so the run ends once the silent reads are dropped
   const again = createIdentityPersistence(`member-${ids[0]}`, { client: gym });
   await again.restore();
   const atGym = await page(gym, ids);
