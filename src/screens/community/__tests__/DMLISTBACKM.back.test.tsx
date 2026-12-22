@@ -247,6 +247,7 @@ describe('DM-LIST-BACK-M: the two more pages of this stack with no Back at all',
     await act(async () => { nav.dispatch(CommonActions.navigate('CommunityComposer', { mode: 'dm', recipientId: '' })); });
     await settle();
     expect(css(view.getByTestId('community-composer-header')).backgroundColor).toBe(fp.deep);
+    expect(band(view)).toBe(fp.deep);
     expect(view.getByRole('header', { name: 'New message' })).toBeTruthy();
     await fireEvent.press(view.getByTestId('community-composer-header-back'));
     await settle();
