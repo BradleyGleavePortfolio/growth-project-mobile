@@ -516,6 +516,17 @@ describe('KEYBOARD-COACH-2-M: a chat keeps the reader\'s place', () => {
     expect(await longer(1580)).toBe(1);
   });
 
+  it('the page stops short of the newest on its own, with the last rows not measured yet: it goes on, until the reader drags it up', async () => {
+    const { list, at, longer } = await chat();
+    await at(840);
+    expect(await longer(2400)).toBe(1);
+    await at(700, 2400);
+    expect(await longer(2500)).toBe(1);
+    await fireEvent(list, 'scrollBeginDrag', { nativeEvent: {} });
+    await at(600, 2500);
+    expect(await longer(2600)).toBe(0);
+  });
+
   it('Load older messages: the page does not go to the newest, and the list keeps the message the reader was on in place', async () => {
     const [rows, older] = [many('m', 100, 2), many('old', 3, 200)];
     mockRows.length = 0;
@@ -523,12 +534,12 @@ describe('KEYBOARD-COACH-2-M: a chat keeps the reader\'s place', () => {
     const { u, list, at, longer } = await chat(/Message: m 0\b/);
     await at(840);
     await at(0);
+    // The phone keeps the first message in view where it is; React Native counts the Load older row over the messages.
+    expect(list.props.maintainVisibleContentPosition).toEqual({ minIndexForVisible: 1 });
     mockGetClientMessages.mockResolvedValueOnce({ data: { messages: older } });
     await fireEvent.press(u.getByLabelText('Load older messages'));
     await u.findByLabelText(/Message: old 0/);
     expect(await longer(1700)).toBe(0);
-    // 0 is the oldest message drawn; React Native counts the Load older row over it.
-    expect(list.props.maintainVisibleContentPosition).toEqual({ minIndexForVisible: 1 });
   });
 
   it.each([['', false], [', without a slide when motion is reduced', true]])("the reader's own message goes to the bottom, also from further up%s", async (_name, reduced) => {

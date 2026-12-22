@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { AccessibilityInfo, Alert, DeviceEventEmitter, FlatList, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -91,6 +91,8 @@ jest.mock('../api/coachCodesApi', () => ({
 
 import { CoachSetupWizard } from '../navigation/CoachWizardNavigator';
 import { screenById } from '../lib/consultation/definitions';
+import K1Card from '../screens/coach/consultation/steps/K1Card';
+import { Screen } from '../ui/layout/Screen';
 import QuestionScreen from '../screens/consultation/QuestionScreen';
 import AIWorkoutDraftScreen from '../screens/coach/AIWorkoutDraftScreen';
 import ClientReassignModal from '../screens/coach/ClientReassignModal';
@@ -418,6 +420,45 @@ describe('KEYBOARD-COACH-2-M: a consultation note on an iPhone while it grows', 
     const { scrollTo, keyboard } = await start({ top: 640, height: 72 });
     await keyboard();
     expect(scrollTo.mock.calls).toEqual([[{ y: 472, animated: false }]]);
+  });
+});
+
+describe("KEYBOARD-COACH-2-M: a box low on a page of the shared Screen, whose footer rises", () => {
+  const page = React.createRef<ScrollView>();
+  const Card = () => <K1Card answers={{}} setAnswers={nothing} onNext={nothing} onBack={null} onFinishLater={nothing} progress={null} eyebrow="Your practice" firstName="" completing={false} />;
+  const box = (footer: boolean, own = {}) => () => <Screen testID="page" scrollRef={page} footer={footer ? <View testID="next" /> : null} {...own}><TextInput testID="box" /></Screen>;
+  /** The phones of the audit: the page ends `room` down once Continue stands on the keyboard. */
+  const at = async (id: string, el: () => React.ReactElement, room: number, [top, height]: readonly [number, number], os: 'ios' | 'android' = 'ios') => {
+    answerAs(os);
+    const view = await open({ name: id, field: id, reach: id, el });
+    jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(24, top, 327, height) } as never);
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(nothing as never);
+    await fireEvent(scrollOf(view, id) as unknown as Press, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: room } }, persist: nothing });
+    expect(scrollTo).not.toHaveBeenCalled(); // the keyboard is closed
+    await emit('keyboardDidShow', SHOWN);
+    return scrollTo.mock.calls.map(([to]) => (to as { y: number }).y);
+  };
+
+  it.each([
+    ['name', [372, 44], [16, 99, 191]], ['business', [457, 44], [101, 184, 276]], ['bio', [555, 88], [243, 326, 418]],
+  ] as const)("iPhone, the coach's first setup page: %s ends right over Continue at 390, 375 and 320 wide", async (field, place, moves) => {
+    for (const [i, room] of [400, 317, 225].entries()) {
+      expect(await at(`coach-consult-K1-${field}`, Card, room, place)).toEqual([moves[i]]);
+      await cleanup();
+    }
+  });
+
+  it("a page's own hold on its scroll area still works, and a box in view stays", async () => {
+    expect(await at('box', box(true), 317, [100, 44])).toEqual([]);
+    expect(page.current).not.toBeNull();
+  });
+
+  it.each([
+    ['Android does it by itself', box(true), 'android'], ['no footer', box(false), 'ios'], ['a scroll area that lifts itself', box(false, { scrollClearsKeyboard: true }), 'ios'],
+    ['a footer that stays put', box(true, { keyboardAware: false, scrollClearsKeyboard: true }), 'ios'],
+  ] as const)('left as it is: %s', async (_name, el, os) => {
+    expect(await at('box', el, 317, [555, 88], os)).toEqual([]);
+    expect(page.current).not.toBeNull();
   });
 });
 

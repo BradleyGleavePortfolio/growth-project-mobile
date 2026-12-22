@@ -31,6 +31,7 @@ jest.mock('../../../theme/ThemeProvider', () => {
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../../ui', () => ({ Overline: jest.requireActual('react-native').Text, useScreenInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../lookup/ClientPeekSheet', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../../ui/skeletons', () => ({ SkeletonClientCard: () => null }));
 jest.mock('../../../components/home/PushPermissionCard', () => () => null);
 
 import ClientsListScreen from '../ClientsListScreen';
