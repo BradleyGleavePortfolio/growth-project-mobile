@@ -12,6 +12,7 @@ import { useCoachStore } from '../../store/coachStore';
 import { useClientStore } from '../../store/clientStore';
 import { useFastingStore } from '../../store/fastingStore';
 import { foregroundBannerStore } from '../../store/foregroundBannerStore';
+import { useTutorialStore } from '../../tutorial/tutorialStore';
 
 jest.mock('../api', () => ({
   usersApi: { updatePushToken: jest.fn(async () => ({ data: {} })) },
@@ -167,6 +168,18 @@ describe('signOut → store resets (Hunter #2 P1-7)', () => {
     resetUserScopedStores();
     expect(dunningLockoutStore.isLocked()).toBe(false);
     expect(dunningLockoutStore.lastSignal()).toBeNull();
+  });
+
+  it('NAME-LEFTOVERS-M: empties the tour of the signed-out client (numbers, plan, coach name, place)', async () => {
+    const empty = useTutorialStore.getInitialState();
+    useTutorialStore.setState({
+      userId: 'user-A', hydrated: true, firstName: 'Maya', coachLinked: true,
+      payload: { macros: { calories: 1789 }, program: { id: 'p1', name: 'Foundations' }, coach: { id: 'c1', display_name: 'Sam' } } as never,
+      liveMacros: { calories: 1789, protein_g: 150, carbs_g: 185, fat_g: 50 },
+      pendingStart: { restart: true },
+    });
+    await signOut();
+    expect(useTutorialStore.getState()).toEqual(empty);
   });
 
   it('does not throw if a store reset throws — logout event must still proceed', async () => {

@@ -5,6 +5,7 @@ import MessageBubble from '../MessageBubble';
 import { StyleBBubble, timeB } from '../StyleBThread';
 import { RomanDraftSheet } from '../RomanDraftSheet';
 import { ROMAN_DRAFT_HINT } from '../RomanDraftMark';
+import { YOUR_COACH } from '../../../utils/userName';
 import { bubbleV2Fields, readThreadV2Fields } from '../threadV2';
 import { featureFlags } from '../../../config/featureFlags';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -160,4 +161,18 @@ it.each([false, true])('sheet motion, content and every dismissal (reduced=%s)',
     expect(Animated.timing).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ toValue: 0, duration: reduced ? 150 : 250 }));
     await u.unmount();
   }
+});
+
+// NAME-LEFTOVERS-M: a coach with no name is "your coach" inside a sentence and "Your coach" where one begins.
+it.each([
+  [YOUR_COACH, 'your coach', 'Your coach'],
+  ['Sam', 'Sam', 'Sam'],
+])('a client reads the sheet and hears the mark for "%s"', async (coach, inside, first) => {
+  const u = await render(<MessageBubble message={{ ...base, drafted: true }} isMe={false} onLongPress={jest.fn()}
+    draftContext={{ ...context, coach }} />);
+  expect(u.getByTestId('roman-draft-mark').props.accessibilityLabel).toBe(`Roman helped draft this message. ${first} sent it.`);
+  await fireEvent.press(u.getByTestId('roman-draft-mark'));
+  await fireEvent.press(u.getByLabelText('Drafted by Roman'));
+  expect(u.getByText(`Roman, the assistant in this app, wrote a first draft of this message for ${inside}. ${first} chose to send it to you.`)).toBeTruthy();
+  expect(u.getByText(`Roman drafts for ${inside} only while you allow AI help. You can change this later in Settings > Privacy.`)).toBeTruthy();
 });

@@ -97,6 +97,25 @@ describe('RoleSelection retry step', () => {
     expect(view.queryByTestId('role-coach-card')).toBeNull();
   });
 
+  // NAME-LEFTOVERS-M: the server saves an email address as the name of some coaches; a new client never reads it here.
+  it.each([
+    ['an address', { coach_name: 'coach.sam@example.org' }, 'your coach'],
+    ['an Apple relay address', { coach_name: 'x7k2q9@privaterelay.example.org', business_name: null }, 'your coach'],
+    ['an address, with a business name', { coach_name: 'coach.sam@example.org', business_name: 'Peak Barbell' }, 'Peak Barbell'],
+    ['an address for both', { coach_name: 'coach.sam@example.org', business_name: 'coach.sam@example.org' }, 'your coach'],
+    ['an empty name', { coach_name: '' }, 'your coach'],
+    ['an empty name, with a business name', { coach_name: '', business_name: 'Peak Barbell' }, 'Peak Barbell'],
+    ['a real name', { coach_name: 'Sam Carter', business_name: 'Peak Barbell' }, 'Sam Carter'],
+  ])('the code box pairs a new client with a coach saved as %s', async (_label, coach, shown) => {
+    mockPreview.mockResolvedValue({ data: { valid: true, ...coach } });
+    const view = await render(<RoleSelectionScreen navigation={{} as never} route={route()} />);
+    await fireEvent.changeText(view.getByTestId('role-invite-code-input'), 'GP-TEST1');
+    await fireEvent(view.getByTestId('role-invite-code-input'), 'blur');
+    const line = await view.findByText(/^You will be paired with/);
+    expect(line).toHaveTextContent(`You will be paired with ${shown}.`);
+    expect(view.queryByText(/coach\.sam|x7k2q9/)).toBeNull();
+  });
+
   it('shows friendly retry copy with the code prefilled', async () => {
     const { findByTestId, getByTestId, getByText, queryByText } = await render(
       <RoleSelectionScreen navigation={{} as never} route={route({ inviteAttachError: 'coach_inactive', inviteCode: 'GP-TEST1' })} />,
