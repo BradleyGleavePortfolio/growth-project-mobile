@@ -108,6 +108,7 @@ export interface TextLinkProps {
   align?: 'center' | 'start' | 'end';
   role?: 'button' | 'link'; // "link" when it opens a web page
   disabled?: boolean;
+  loading?: boolean; // spinner, presses ignored, label kept for screen readers
   accessibilityHint?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -125,33 +126,39 @@ export function TextLink({
   align = 'center',
   role = 'button',
   disabled = false,
+  loading = false,
   accessibilityHint,
   testID,
   style,
 }: TextLinkProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const color = tone === 'accent' ? sc.accentText : tone === 'ink' ? sc.textPrimary : tone === 'onForest' ? sc.textOnAccent : sc.textMuted;
+  const inert = disabled || loading;
   return (
     <Pressable
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
+      onPress={inert ? undefined : onPress}
+      disabled={inert}
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled: inert, ...(loading ? { busy: true } : null) }}
       hitSlop={8}
       testID={testID}
-      style={({ pressed }) => [styles.link, { alignSelf: ALIGN[align] }, pressed && !disabled && styles.linkPressed, style]}
+      style={({ pressed }) => [styles.link, { alignSelf: ALIGN[align] }, pressed && !inert && styles.linkPressed, style]}
     >
-      <Text
-        style={[
-          size === 'small' ? styles.linkSmall : styles.linkBody,
-          { color: disabled ? sc.textOnDisabled : color },
-          underline && styles.underline,
-        ]}
-      >
-        {label}
-      </Text>
+      {loading ? (
+        <ActivityIndicator color={color} testID={testID ? `${testID}-spinner` : undefined} />
+      ) : (
+        <Text
+          style={[
+            size === 'small' ? styles.linkSmall : styles.linkBody,
+            { color: disabled ? sc.textOnDisabled : color },
+            underline && styles.underline,
+          ]}
+        >
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }

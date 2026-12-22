@@ -113,6 +113,9 @@ export default function ResendVerificationLink({ email, onContactSupport, testID
   const action = status === 'sent' ? RESEND_COPY.again : RESEND_COPY.action;
   const label = sending ? RESEND_COPY.sending : secondsLeft > 0 ? `${action} in ${secondsLeft}s` : action;
   const disabled = sending || secondsLeft > 0;
+  // LO-1136 B2: beside a second link the count is one width from 60 to 1, so that link keeps its place on a 390 wide
+  // phone. The figure space is as wide as a figure; a screen reader hears the plain label.
+  const steady = !!beside && secondsLeft > 0;
 
   const button = (
     <TouchableOpacity
@@ -127,7 +130,9 @@ export default function ResendVerificationLink({ email, onContactSupport, testID
       {sending ? (
         <ActivityIndicator color={colors.accentText} />
       ) : (
-        <Text style={[styles.link, styleB && (disabled ? styles.waiting : styles.underlined)]}>{label}</Text>
+        <Text style={[styles.link, styleB && (disabled ? styles.waiting : styles.underlined), steady && styles.figures]}>
+          {steady ? label.replace(/ (\d)s$/, ' \u2007$1s') : label}
+        </Text>
       )}
     </TouchableOpacity>
   );
@@ -164,7 +169,7 @@ export default function ResendVerificationLink({ email, onContactSupport, testID
           Contact support
         </Text>
       ) : null}
-      {beside ? <View style={styles.row}>{button}{beside}</View> : button}
+      {beside ? <View style={[styles.row, steady && styles.close]}>{button}{beside}</View> : button}
     </View>
   );
 }
@@ -195,9 +200,11 @@ const makeStyles = (colors: SemanticTokens) =>
     snug: { marginTop: 0 },
     start: { textAlign: 'left' },
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 16 },
+    close: { columnGap: 8 },
     flush: { paddingHorizontal: 0 },
     card: { borderWidth: 1, borderColor: colors.border, borderBottomWidth: 1, borderRadius: radius.card, backgroundColor: colors.bgSurface, paddingHorizontal: 16, minHeight: 56 },
     graphite: { color: palette.graphite },
     underlined: { ...typography.body, textDecorationLine: 'underline' },
     waiting: { ...typography.bodySmall, color: palette.graphite },
+    figures: { fontVariant: ['tabular-nums'] },
   });

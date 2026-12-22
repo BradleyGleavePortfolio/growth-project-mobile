@@ -23,8 +23,8 @@
  * BJ_invite_expired. A refusal draws an icon, never a coach: the server names none.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { StackActions, type NavigationProp, type RouteProp } from '@react-navigation/native';
 import { invitesApi } from '../../api/invites';
 import type { AcceptInviteResponse } from '../../types/invites';
@@ -43,7 +43,7 @@ type FailureReason = 'expired' | 'already_accepted' | 'invalid' | 'network';
 type LocalState =
   | { kind: 'loading' }
   | { kind: 'accepted'; payload: Extract<AcceptInviteResponse, { accepted: true }>; authed: boolean }
-  | { kind: 'failed'; reason: FailureReason };
+  | { kind: 'failed'; reason: FailureReason; retry?: 'waiting' | 'answered' };
 
 /**
  * Map a (possibly server-supplied) status string to a closed failure
@@ -85,17 +85,19 @@ export default function AcceptInviteScreen({
   const token = route.params?.token;
   const [state, setState] = useState<LocalState>({ kind: 'loading' });
 
-  const accept = useCallback(async () => {
+  const accept = useCallback(async (again = false) => {
+    const fail = (reason: FailureReason) => setState({ kind: 'failed', reason, retry: again ? 'answered' : undefined });
     // Fail closed on malformed/missing tokens — no network call.
     if (!token || !isValidInviteToken(token)) {
-      setState({ kind: 'failed', reason: 'invalid' });
+      fail('invalid');
       return;
     }
-    setState({ kind: 'loading' });
+    // The green waiting page is for the first look only; Try again keeps its light page and waits on its own link.
+    setState(again ? { kind: 'failed', reason: 'network', retry: 'waiting' } : { kind: 'loading' });
     try {
       const res = await invitesApi.acceptInvite(token);
       if (!res.accepted) {
-        setState({ kind: 'failed', reason: mapBackendReason(res.reason) });
+        fail(mapBackendReason(res.reason));
         return;
       }
       const sessionToken = await secureStorage.getItem('supabase_token');
@@ -105,13 +107,27 @@ export default function AcceptInviteScreen({
       // Never render raw exception strings to the user — log details for
       // operators and surface a fixed-copy network failure to the UI.
       console.error('AcceptInviteScreen: accept failed', errorMessage(err));
-      setState({ kind: 'failed', reason: 'network' });
+      fail('network');
     }
   }, [token]);
 
   useEffect(() => {
     void accept();
   }, [accept]);
+
+  // One press, one request, also for two taps before the page is drawn again.
+  const retrying = useRef(false);
+  const onRetry = useCallback(async () => {
+    if (retrying.current) return;
+    retrying.current = true;
+    await accept(true);
+    retrying.current = false;
+  }, [accept]);
+  // The page stays where it is over a retry, so a screen reader is told the answer.
+  useEffect(() => {
+    if (state.kind !== 'failed' || state.retry !== 'answered') return;
+    AccessibilityInfo.announceForAccessibility(`${failureTitle(state.reason)}. ${failureBody(state.reason)}`);
+  }, [state]);
 
   const onContinue = useCallback(async () => {
     if (state.kind !== 'accepted') return;
@@ -161,7 +177,7 @@ export default function AcceptInviteScreen({
           <>
             <PrimaryButton wrap haptic={false} label={failureCta(state.reason)} onPress={onBackToWelcome} testID="accept-failed-cta" />
             {state.reason === 'network' && (
-              <TextLink label="Try again" tone="accent" onPress={() => void accept()} testID="accept-retry" />
+              <TextLink label="Try again" tone="accent" loading={state.retry === 'waiting'} onPress={() => void onRetry()} testID="accept-retry" />
             )}
           </>
         }

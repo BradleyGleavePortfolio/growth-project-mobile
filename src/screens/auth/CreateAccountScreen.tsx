@@ -12,6 +12,7 @@ import {
   Platform,
   Alert,
   Keyboard,
+  type LayoutChangeEvent,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -299,6 +300,18 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     }
   }, [reduceMotion]);
   const [verifyLoading, setVerifyLoading] = useState(false);
+  // LO-1136 B1: "I verified my email" is pinned under the page, so its answer is brought into sight and said, once per
+  // press, when its tile has its place. TalkBack reads the live tile itself.
+  const inboxScrollRef = useRef<ScrollView>(null);
+  const inboxWordsY = useRef(0);
+  const answerDue = useRef(false);
+  const showAnswer = (e: LayoutChangeEvent) => {
+    if (!answerDue.current) return;
+    answerDue.current = false;
+    const y = inboxWordsY.current + e.nativeEvent.layout.y - Spacing.lg;
+    inboxScrollRef.current?.scrollTo({ y: Math.max(0, y), animated: !reduceMotion });
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error);
+  };
   const [error, setError] = useState('');
   const [recheckLoading, setRecheckLoading] = useState(false);
   const [recheckNote, setRecheckNote] = useState('');
@@ -782,6 +795,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   };
 
   const handleCheckVerified = async () => {
+    answerDue.current = true;
     setVerifyLoading(true);
     setError('');
 
@@ -987,6 +1001,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
       <Screen
         testID="create-account-verify"
         keyboardAware={false}
+        scrollRef={inboxScrollRef}
         header={inboxStep ? <StepBars step={inboxStep} /> : undefined}
         footer={
           <PrimaryButton
@@ -1006,7 +1021,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
             <Text style={look.onForestStrong}>{email}</Text>
           </Text>
         </StyleBHero>
-        <View style={styles.verifyContent}>
+        <View style={styles.verifyContent} onLayout={(e) => { inboxWordsY.current = e.nativeEvent.layout.y; }}>
           <Text style={[look.body, look.centre]}>
             Confirm the link, then return here to continue.
           </Text>
@@ -1036,7 +1051,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
           ) : null}
 
           {error ? (
-            <StyleBNotice accessible accessibilityRole="alert">
+            <StyleBNotice accessible accessibilityRole="alert" accessibilityLiveRegion="assertive" onLayout={showAnswer}>
               <Text style={look.strong}>{error}</Text>
               {errorLogIn ? (
                 <Text
