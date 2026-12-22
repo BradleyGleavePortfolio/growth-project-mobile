@@ -15,6 +15,7 @@ import { Screen } from '../../../ui/layout/Screen';
 import { TextLink } from '../../../ui/buttons/PrimaryButton';
 import HapticPressable from '../../../components/HapticPressable';
 import FoodImage from '../../../components/FoodImage';
+import OpenFoodFactsCredit from '../../../components/log/OpenFoodFactsCredit';
 import QuantityPickerModal from '../../../components/log/QuantityPickerModal';
 import { QuietOverline } from '../../../ui/sections/QuietSection';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -62,6 +63,8 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
   const term = useDebouncedValue(q.trim(), 300);
   const bank = useQuery({ queryKey: ['food-search', term], enabled: term.length >= 2, staleTime: 60_000,
     queryFn: async () => (((await foodApi.search(term, 20)).data?.results ?? []) as RawFoodItem[]).map(mapFoodItem).filter(known) });
+  /** The food bank rows on screen: none while the search is short, has failed or has not answered. */
+  const foods = term.length < 2 || bank.error ? [] : bank.data ?? [];
   const [food, setFood] = useState<SearchResult | null>(null);
   const [qty, setQty] = useState('1');
   const [unit, setUnit] = useState('serving');
@@ -166,6 +169,7 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
                   ))}
                 </View>
               )}
+            {foods.some((f) => f.from_open_food_facts) ? <OpenFoodFactsCredit /> : null}
           </View>
         </>
       )}
