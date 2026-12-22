@@ -44,7 +44,7 @@ export default function NotificationBadge({ count, onForest }: NotificationBadge
       accessibilityLabel={`${label} unread notifications`}
       accessibilityRole="text"
     >
-      <Text style={[styles.label, { color: onForest ? sc.textPrimary : colors.textOnPrimary }]} numberOfLines={1}>
+      <Text style={[styles.label, { color: onForest ? sc.textPrimary : colors.textOnPrimary }]} numberOfLines={1} maxFontSizeMultiplier={onForest ? 1.2 : undefined}>
         {label}
       </Text>
     </View>

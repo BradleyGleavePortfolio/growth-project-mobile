@@ -37,7 +37,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
         accessibilityLabel={spoken}
         style={({ pressed }) => [styles.main, accessory ? styles.mainWithAccessory : null, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <Text style={[typography.eyebrow, { color: colors.graphite }]} numberOfLines={1}>{label}</Text>
+        <Text style={[typography.eyebrow, { color: colors.graphite }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{label}</Text>
         <Text style={[prompt ? styles.prompt : styles.value, { color: prompt ? sc.accentText : sc.textPrimary }]}
           numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3}>
           {view.value}

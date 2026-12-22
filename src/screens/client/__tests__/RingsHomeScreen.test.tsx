@@ -461,6 +461,8 @@ describe('the forest top of Style C', () => {
     const view = await render(<HomeScreen />);
     expect(flat(await screen.findByText('Message Jordan')).color).toBe(cream);
     expect(flat(await screen.findByLabelText('1 unread notifications')).backgroundColor).toBe(cream);
+    // The count's round is a fixed 18 pt: its digits stop before the largest text sizes would cut them.
+    expect(within(screen.getByLabelText('1 unread notifications')).getByText('1').props.maxFontSizeMultiplier).toBe(1.2);
     await view.unmount();
     mockUser.coach_id = '';
     await render(<HomeScreen />);

@@ -63,8 +63,8 @@ export default function HomeDial({ label, view, onPress, accessibilityLabel, tes
           ) : null}
         </View>
       </View>
-      <Text style={[styles.label, words]} numberOfLines={1}>{label}</Text>
-      <Text style={[styles.sub, words]} numberOfLines={2}>{view.sub || ' '}</Text>
+      <Text style={[styles.label, words]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{label}</Text>
+      <Text style={[styles.sub, words]} numberOfLines={4}>{view.sub || ' '}</Text>
     </Pressable>
   );
 }
