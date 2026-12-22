@@ -309,7 +309,11 @@ it('the older Home keeps its own step 5: the targets card, its words and no Cont
   await open();
   await start();
   await walk('macros');
-  expect(line()).toMatch(/Sam set these for you\. Tap How to use these numbers any time for what each one means\.$/);
+  const whole = /Sam set these for you\. Tap How to use these numbers any time for what each one means\.$/;
+  expect(line()).toMatch(whole);
+  await act(async () => registerTutorialTarget('macro-card', { x: 24, y: 158, width: 300, height: 170 }));
+  await fireEvent(screen.getByTestId('tutorial-card'), 'layout', { nativeEvent: { layout: { height: 5000 } } });
+  expect(line()).toMatch(whole); // no short line here, at any text size
   expect(screen.queryByTestId('tutorial-ack')).toBeNull();
   expect(screen.queryByTestId('home-dial-food-spot')).toBeNull();
   await fireEvent.press(screen.getByLabelText('How to use these numbers'));
