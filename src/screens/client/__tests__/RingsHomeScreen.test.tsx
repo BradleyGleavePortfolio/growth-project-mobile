@@ -30,6 +30,7 @@ const mockConnectionReads = {
 };
 let mockConnections: keyof typeof mockConnectionReads = 'connected';
 const mockUser: { id: string; coach_id: string; profile: Record<string, unknown> } = { id: 'u1', coach_id: 'c1', profile: {} };
+let mockUserRead = true;
 const mockDay = {
   foodLogs: [], dailyTotals: { calories: 1030, protein: 73, carbs: 100, fat: 38 }, waterOz: 48, selectedDate: getTodayString(),
   hasLoadedDay: true, loadDayData: jest.fn(), loadProfile: jest.fn(), isLoading: false, loadError: null as string | null,
@@ -42,7 +43,7 @@ jest.mock('../../../config/featureFlags', () => {
   Object.defineProperty(flags, 'romanChat', { get: () => mockRomanChat });
   return { featureFlags: flags };
 });
-jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => (mockUserRead ? mockUser : null) }));
 jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => ({ calories: 1850, protein: 150, carbs: 200, fat: 60 }) }));
 jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => 0 }));
 jest.mock('../../../store/clientStore', () => ({ useClientStore: Object.assign(() => mockDay, { getState: () => mockDay }) }));
@@ -108,6 +109,7 @@ const { start: weekStart } = require('../../../components/home/rings/homeRings')
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockUserRead = true;
   mockUser.coach_id = 'c1'; mockUser.profile = { workout_days_per_week: 3 };
   mockRomanChat = true; mockSleepData = undefined; mockCheckIn = null; mockFitness = undefined;
   mockSleepRead = 'ok'; mockCheckInRead = 'ok';
@@ -410,6 +412,16 @@ describe('the forest top of Style C', () => {
     }
     expect(page.getByLabelText('Start Full Body A')).toBeTruthy();
     expect(flat(screen.getByTestId('home-page'))).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24 });
+  });
+
+  it('before the signed-in person is read the same green top stands there, so no sand flashes ahead of Home', async () => {
+    mockUserRead = false;
+    await render(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 0, left: 0, right: 0 }}><StatusBarBand /><HomeScreen /></SafeAreaInsetsContext.Provider>);
+    const waiting = screen.getByTestId('home-waiting', { includeHiddenElements: true });
+    expect(flat(waiting).backgroundColor).toBe(green);
+    expect(flat(screen.getByTestId('home-waiting-masthead', { includeHiddenElements: true })).backgroundColor).toBe(green);
+    expect(flat(screen.getByTestId('status-bar-band')).backgroundColor).toBe(green);
+    expect(screen.queryAllByText(/./, { includeHiddenElements: true })).toHaveLength(0); // no words
   });
 
   it('gives the phone\'s top strip the same green while Home is open, and gives it back when Home closes', async () => {

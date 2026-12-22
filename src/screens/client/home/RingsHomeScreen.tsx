@@ -17,7 +17,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, radius, typography } from '../../../theme/tokens';
+import { layout, radius, typography, withAlpha, type SemanticTokens } from '../../../theme/tokens';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useTodayCheckIn } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
@@ -32,7 +32,8 @@ import { PrimaryButton } from '../../../ui';
 import { StyleCMasthead, StyleCPaper } from '../../../ui/layout/StyleCPage';
 import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
 import CoachlessHomeSlot from '../../../components/coachless/CoachlessHomeSlot';
-import HomeDial from '../../../components/home/rings/HomeDial';
+import HomeDial, { DIAL_SIZE, TRACK_ALPHA } from '../../../components/home/rings/HomeDial';
+import { SkeletonList } from '../../../ui/skeletons/Skeleton';
 import { foodDial, lastNightSleep, noHealthSource, sleepDial, trainDial, type DialView, type ReadState } from '../../../components/home/rings/homeRings';
 import HomeRomanLine from '../../../components/home/rings/HomeRomanLine';
 import HomeTiles, { type HomeTilesProps } from '../../../components/home/rings/HomeTiles';
@@ -72,6 +73,31 @@ const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q
 
 const dialLabel = (name: string, v: DialView): string =>
   [name, `${v.value}${v.unit ? ` ${v.unit}` : ''}`, v.sub].filter(Boolean).join(', ');
+
+/** Home's one green, as drawn (the owner's pick, 12-22): everything on this page that is or matches it reads this line. */
+const homeGreen = (sc: SemanticTokens): string => sc.surface.forestBand;
+
+/** Before the signed-in person is read: Home's own green top with quiet marks where the actions, the date and the dials
+ *  come, and the grey bars on the page, so no sand page flashes ahead of Home. No words; hidden from a screen reader, as the bars were. */
+export function RingsHomeWaiting() {
+  const { semanticColors: sc } = useTheme();
+  const quiet = withAlpha(sc.textOnAccent, 0.16);
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: homeGreen(sc) }]} testID="home-waiting"
+      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <StyleCMasthead ground={homeGreen(sc)} testID="home-waiting-masthead">
+        <View style={styles.waitingActions}><View style={[styles.waitingBar, { backgroundColor: quiet }]} /></View>
+        <View style={[styles.waitingBar, { backgroundColor: quiet }]} />
+        <View style={styles.waitingDials}>
+          {['food', 'train', 'sleep'].map((dial) => (
+            <View key={dial} style={styles.waitingDial}><View style={[styles.waitingRing, { borderColor: withAlpha(sc.textOnAccent, TRACK_ALPHA) }]} /></View>
+          ))}
+        </View>
+      </StyleCMasthead>
+      <StyleCPaper><SkeletonList count={5} /></StyleCPaper>
+    </SafeAreaView>
+  );
+}
 
 export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }: RingsHomeScreenProps) {
   const { semanticColors: sc } = useTheme();
@@ -122,7 +148,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
     noSource,
   });
 
-  const green = sc.surface.forestBand; // Home's one green, as drawn (the owner's pick, 12-22): everything on this page that is or matches it reads this line
+  const green = homeGreen(sc);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: green }]} testID="home-ground">
@@ -208,4 +234,10 @@ const styles = StyleSheet.create({
   cta: { marginTop: 20 },
   pay: { marginTop: 24, marginBottom: 0, paddingTop: 0, paddingBottom: 0, borderTopWidth: 0 }, // the page's own top edge stands for its rule; the Roman line or the button below brings its own gap
   notices: { marginTop: layout.sectionGap },
+  // The real parts' own heights (the 44 pt row, the date, the dials with their two lines), so nothing jumps when Home comes.
+  waitingActions: { height: 50, justifyContent: 'center', paddingTop: 6, marginBottom: 20 },
+  waitingBar: { width: 150, height: 13, borderRadius: radius.chip },
+  waitingDials: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18, paddingBottom: 45 },
+  waitingDial: { width: '33%', alignItems: 'center' },
+  waitingRing: { width: DIAL_SIZE - 5, height: DIAL_SIZE - 5, margin: 2.5, borderRadius: DIAL_SIZE / 2, borderWidth: 7 }, // HomeDial's own ring
 });
