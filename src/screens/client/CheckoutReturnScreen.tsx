@@ -19,17 +19,8 @@
  * the charge had succeeded. Both bugs are fixed here.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Animated,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, StyleSheet, Text } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useNavigation, NavigationProp, ParamListBase, RouteProp, useRoute } from '@react-navigation/native';
 
@@ -37,8 +28,8 @@ import {
   clientPaymentsApi,
   type ClientPaymentStatus,
 } from '../../api/clientPaymentsApi';
-import { useTheme } from '../../theme/ThemeProvider';
-import type { SemanticTokens, Tokens } from '../../theme/tokens';
+import { PrimaryButton } from '../../ui';
+import { PayCard, PayLink, PayLinks, PayPage, PaySeal, payText, usePayInk } from './packageDetail/PayPage';
 import { featureFlags } from '../../config/featureFlags';
 
 type CheckoutReturnRoute = RouteProp<
@@ -47,8 +38,7 @@ type CheckoutReturnRoute = RouteProp<
 >;
 
 export default function CheckoutReturnScreen() {
-  const { semanticColors, tokens } = useTheme();
-  const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
+  const body = [payText.body, payText.center, { color: usePayInk().body }];
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const route = useRoute<CheckoutReturnRoute>();
   const outcome = route.params?.outcome ?? 'success';
@@ -286,47 +276,44 @@ export default function CheckoutReturnScreen() {
 
   if (outcome === 'cancel') {
     return (
-      <View style={styles.container}>
-        <Ionicons name="close-circle-outline" size={64} color={semanticColors.textMuted} />
-        <Text style={styles.title}>Checkout canceled</Text>
-        <Text style={styles.body}>
-          No charge was made. You can try again whenever you're ready.
-        </Text>
-        <TouchableOpacity style={styles.cta} onPress={goPackages} accessibilityRole="button">
-          <Text style={styles.ctaText}>Back to plans</Text>
-        </TouchableOpacity>
-      </View>
+      <PayPage title="Checkout canceled" footer={<PrimaryButton label="Back to plans" onPress={goPackages} haptic={false} />}>
+        <PayCard edge="top" style={styles.card}>
+          <PaySeal icon="close" />
+          <Text style={body}>
+            No charge was made. You can try again whenever you're ready.
+          </Text>
+        </PayCard>
+      </PayPage>
     );
   }
 
   if (loading) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator color={semanticColors.accent} size="large" />
-        <Text style={styles.title}>Confirming payment…</Text>
-        <Text style={styles.body}>
-          Checking payment and access status.
-        </Text>
-      </View>
+      <PayPage title="Confirming payment…">
+        <PayCard edge="top" style={styles.card}>
+          <PaySeal busy />
+          <Text style={body}>
+            Checking payment and access status.
+          </Text>
+        </PayCard>
+      </PayPage>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.container}>
-        <Ionicons name="alert-circle-outline" size={64} color={tokens.semantic.warning.icon} />
-        <Text style={styles.title}>Payment confirmation unavailable</Text>
-        <Text style={styles.body}>
-          The app could not verify this payment. {error}
-        </Text>
-        <Text style={styles.body}>
-          Check Membership for the current plan status. Contact support if a
-          charge appears without access.
-        </Text>
-        <TouchableOpacity style={styles.cta} onPress={goHome} accessibilityRole="button">
-          <Text style={styles.ctaText}>Go to home</Text>
-        </TouchableOpacity>
-      </View>
+      <PayPage title="Payment confirmation unavailable" footer={<PrimaryButton label="Go to home" onPress={goHome} haptic={false} />}>
+        <PayCard edge="top" style={styles.card}>
+          <PaySeal icon="alert" />
+          <Text style={body}>
+            The app could not verify this payment. {error}
+          </Text>
+          <Text style={body}>
+            Check Membership for the current plan status. Contact support if a
+            charge appears without access.
+          </Text>
+        </PayCard>
+      </PayPage>
     );
   }
 
@@ -338,114 +325,47 @@ export default function CheckoutReturnScreen() {
     const packageName = status?.package_name?.trim();
     const hasUnpack = featureFlags.deliverables && !!status?.purchase_id;
     const primaryLabel = hasUnpack ? "See what's included" : 'Go to home';
+    const reveal = { opacity: contentOpacity, transform: [{ translateY: contentTranslate }] };
     return (
-      <View style={styles.container}>
-        <Animated.View
-          style={[
-            styles.successBadge,
-            { opacity: badgeOpacity, transform: [{ scale: badgeScale }] },
-          ]}
-        >
-          <Ionicons name="checkmark-circle" size={88} color={tokens.colors.forest} />
-        </Animated.View>
-        <Animated.View
-          style={{ opacity: contentOpacity, transform: [{ translateY: contentTranslate }], alignItems: 'center' }}
-        >
-          <Text style={styles.successEyebrow}>You're in</Text>
-          <Text style={styles.title}>
-            {packageName ? `Welcome to ${packageName}` : "You're subscribed"}
-          </Text>
-          <Text style={styles.body}>
-            {packageName
-              ? `Your spot in ${packageName} is confirmed. Here's what happens next.`
-              : 'Your subscription is confirmed. Here\'s what happens next.'}
-          </Text>
-          <TouchableOpacity
-            style={styles.cta}
-            onPress={hasUnpack ? goUnpack : goHome}
-            accessibilityRole="button"
-            accessibilityLabel={primaryLabel}
-          >
-            <Text style={styles.ctaText}>{primaryLabel}</Text>
-          </TouchableOpacity>
-          {hasUnpack ? (
-            <TouchableOpacity
-              style={styles.secondaryLink}
-              onPress={goHome}
-              accessibilityRole="button"
-              accessibilityLabel="Go to home"
-            >
-              <Text style={styles.secondaryLinkText}>Go to home</Text>
-            </TouchableOpacity>
-          ) : null}
-        </Animated.View>
-      </View>
+      <PayPage
+        eyebrow="You're in"
+        title={packageName ? `Welcome to ${packageName}` : "You're subscribed"}
+        footer={
+          <Animated.View style={reveal}>
+            <PrimaryButton label={primaryLabel} onPress={hasUnpack ? goUnpack : goHome} haptic={false} />
+            {hasUnpack ? <PayLinks><PayLink label="Go to home" onPress={goHome} /></PayLinks> : null}
+          </Animated.View>
+        }
+      >
+        <PayCard edge="top" style={styles.card}>
+          <Animated.View style={{ opacity: badgeOpacity, transform: [{ scale: badgeScale }] }}>
+            <PaySeal icon="checkmark" />
+          </Animated.View>
+          <Animated.View style={reveal}>
+            <Text style={body}>
+              {packageName
+                ? `Your spot in ${packageName} is confirmed. Here's what happens next.`
+                : 'Your subscription is confirmed. Here\'s what happens next.'}
+            </Text>
+          </Animated.View>
+        </PayCard>
+      </PayPage>
     );
   }
 
   // Paid but not yet entitled (webhook lag) — calm "almost there" state.
   return (
-    <View style={styles.container}>
-      <Ionicons name="time-outline" size={64} color={tokens.semantic.warning.icon} />
-      <Text style={styles.title}>Access not confirmed</Text>
-      <Text style={styles.body}>
-        {status?.package_name
-          ? `Access to ${status.package_name} is not confirmed yet. Check Membership for the current plan status.`
-          : 'Access is not confirmed yet. Check Membership for the current plan status.'}
-      </Text>
-      <TouchableOpacity style={styles.cta} onPress={goHome} accessibilityRole="button">
-        <Text style={styles.ctaText}>Go to home</Text>
-      </TouchableOpacity>
-    </View>
+    <PayPage title="Access not confirmed" footer={<PrimaryButton label="Go to home" onPress={goHome} haptic={false} />}>
+      <PayCard edge="top" style={styles.card}>
+        <PaySeal icon="time-outline" />
+        <Text style={body}>
+          {status?.package_name
+            ? `Access to ${status.package_name} is not confirmed yet. Check Membership for the current plan status.`
+            : 'Access is not confirmed yet. Check Membership for the current plan status.'}
+        </Text>
+      </PayCard>
+    </PayPage>
   );
 }
 
-const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 32,
-      backgroundColor: semanticColors.bgPrimary,
-    },
-    successBadge: {
-      marginBottom: 4,
-    },
-    successEyebrow: {
-      fontSize: 12,
-      fontWeight: '600',
-      letterSpacing: 1.2,
-      textTransform: 'uppercase',
-      color: tokens.colors.forest,
-      marginTop: 16,
-      textAlign: 'center',
-    },
-    title: {
-      ...tokens.typography.h2,
-      color: semanticColors.textPrimary,
-      marginTop: 8,
-      textAlign: 'center',
-    },
-    body: {
-      fontSize: 14,
-      color: semanticColors.textMuted,
-      lineHeight: 20,
-      textAlign: 'center',
-      marginTop: 12,
-    },
-    cta: {
-      marginTop: 28,
-      backgroundColor: semanticColors.accent,
-      paddingHorizontal: 28,
-      paddingVertical: 12,
-      borderRadius: 10,
-    },
-    ctaText: { color: semanticColors.textOnAccent, fontWeight: '600', fontSize: 15 },
-    secondaryLink: { marginTop: 14, paddingVertical: 6 },
-    secondaryLinkText: {
-      color: semanticColors.textMuted,
-      fontWeight: '500',
-      fontSize: 14,
-    },
-  });
+const styles = StyleSheet.create({ card: { gap: 16, paddingVertical: 24 } });

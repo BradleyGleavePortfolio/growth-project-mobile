@@ -1,16 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-} from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, RefreshControl, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import type { SemanticTokens } from '../../theme/tokens';
+import { PayCard, PayLink, PayLinks, PayPage, PayRow, PaySection, payText, usePayInk } from '../../screens/client/packageDetail/PayPage';
+import { PrimaryButton } from '../../ui';
 import { formatDunningAmount, formatDunningDate, type ClientDunningStatus } from './dunningApi';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { SUPPORT_EMAIL } from '../../constants/support';
@@ -173,7 +165,7 @@ export function DunningLockoutScreen({
   onOpenHabits,
 }: DunningLockoutScreenProps) {
   const { semanticColors } = useTheme();
-  const styles = useMemo(() => makeStyles(semanticColors), [semanticColors]);
+  const ink = usePayInk();
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<DunningErrorCopy | null>(null);
   // B-353-1: a lockout that went away (account switch, unlock) never shows a
@@ -237,149 +229,74 @@ export function DunningLockoutScreen({
   const card = status?.card_last4 && status && !dispute ? ` The card ending ${status.card_last4} was declined.` : '';
   const coachLabel = status?.coach_name ? `Message ${status.coach_name}` : 'Message your coach';
 
+  const small = [payText.small, { color: ink.quiet }];
+
   return (
-    <SafeAreaView style={styles.root} testID="dunning-lockout-screen">
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        {onBack ? (
-          <TouchableOpacity style={styles.back} onPress={onBack} accessibilityRole="button" testID="dunning-lockout-back">
-            <Text style={styles.rowText}>Back</Text>
-          </TouchableOpacity>
-        ) : null}
-        <Text style={styles.eyebrow}>Payment</Text>
-        <Text style={styles.title} accessibilityRole="header">
-          {lockoutTitle(status)}
-        </Text>
-        <Text style={styles.body} testID="dunning-lockout-summary">
-          {lockoutSummary(status)}
-          {card}
-        </Text>
-        <Text style={styles.body} testID="dunning-lockout-next-step">
-          {lockoutNextStep(status)}
-        </Text>
-        {loadError ? (
-          <Text style={styles.notice} testID="dunning-lockout-load-error">
+    <PayPage
+      overlay
+      testID="dunning-lockout-screen"
+      eyebrow="Payment"
+      title={lockoutTitle(status)}
+      coach={status?.coach_name ?? null}
+      onBack={onBack}
+      backTestID="dunning-lockout-back"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
+      <Text style={[payText.body, { color: ink.body }]} testID="dunning-lockout-summary">
+        {lockoutSummary(status)}
+        {card}
+      </Text>
+      <Text style={small} testID="dunning-lockout-next-step">
+        {lockoutNextStep(status)}
+      </Text>
+      {loadError ? (
+        <PayCard edge="none">
+          <Text style={[payText.body, { color: ink.body }]} testID="dunning-lockout-load-error">
             {loadError.message}
           </Text>
-        ) : null}
+        </PayCard>
+      ) : null}
 
-        {/* R-DISPUTE-PAUSE: for a dispute or inquiry the coach is the only way
-            back, so Message coach leads and there is no card or End my plan
-            path (D2c sends neither route). */}
-        {dispute ? null : (
-          <TouchableOpacity
-            style={styles.primary}
-            onPress={handleUpdateCard}
-            accessibilityRole="button"
-            testID="dunning-lockout-update-card"
-          >
-            <Text style={styles.primaryText}>Update card</Text>
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          style={dispute ? styles.primary : styles.secondary}
-          onPress={onMessageCoach}
-          accessibilityRole="button"
-          testID="dunning-lockout-message-coach"
-        >
-          <Text style={dispute ? styles.primaryText : styles.secondaryText}>{coachLabel}</Text>
-        </TouchableOpacity>
-
-        {dispute ? null : (
-          <TouchableOpacity
-            style={[styles.secondary, ending && styles.disabled]}
-            onPress={handleEndPlan}
-            disabled={ending}
-            accessibilityRole="button"
-            testID="dunning-lockout-end-plan"
-          >
-            {ending ? (
-              <ActivityIndicator color={semanticColors.textPrimary} />
-            ) : (
-              <Text style={styles.secondaryText}>End my plan</Text>
-            )}
-          </TouchableOpacity>
-        )}
-        {endError ? (
-          <Text style={styles.notice} testID="dunning-lockout-end-error">
+      {/* R-DISPUTE-PAUSE: for a dispute or inquiry the coach is the only way
+          back, so Message coach leads and there is no card or End my plan
+          path (D2c sends neither route). */}
+      {dispute ? (
+        <PrimaryButton label={coachLabel} onPress={onMessageCoach} haptic={false} wrap testID="dunning-lockout-message-coach" />
+      ) : (
+        <View>
+          <PrimaryButton label="Update card" onPress={handleUpdateCard} haptic={false} testID="dunning-lockout-update-card" />
+          <PayLinks>
+            <PayLink label={coachLabel} onPress={onMessageCoach} testID="dunning-lockout-message-coach" />
+            <PayLink label="End my plan" onPress={handleEndPlan} disabled={ending} busy={ending} testID="dunning-lockout-end-plan" />
+          </PayLinks>
+        </View>
+      )}
+      {endError ? (
+        <PayCard edge="none">
+          <Text style={[payText.body, { color: ink.body }]} testID="dunning-lockout-end-error">
             {endError.message}
           </Text>
-        ) : null}
+        </PayCard>
+      ) : null}
 
-        <Text style={styles.sectionLabel}>{dispute ? 'Still available' : 'Still available while your plan is paused'}</Text>
-        {onOpenFood ? <Row label="Log food" onPress={onOpenFood} styles={styles} testID="dunning-lockout-food" /> : null}
-        {onOpenTrain ? <Row label="Log a workout" onPress={onOpenTrain} styles={styles} testID="dunning-lockout-train" /> : null}
-        {onOpenHabits ? <Row label="Habits and check-in" onPress={onOpenHabits} styles={styles} testID="dunning-lockout-habits" /> : null}
-        <Row label="Download my data" onPress={onOpenDataExport} styles={styles} testID="dunning-lockout-data-export" />
-        <Row label="Delete my account" onPress={onOpenDeleteAccount} styles={styles} testID="dunning-lockout-delete-account" />
-        <Row label="Email support" onPress={handleContactSupport} styles={styles} testID="dunning-lockout-support" />
-        <SupportEmailFallback
-          handle={supportEmail}
-          textStyle={styles.notice}
-          linkColor={semanticColors.textPrimary}
-          testID="dunning-lockout-support-fallback"
-        />
+      <View>
+        <PaySection>{dispute ? 'Still available' : 'Still available while your plan is paused'}</PaySection>
+        {onOpenFood ? <PayRow icon="restaurant-outline" label="Log food" onPress={onOpenFood} testID="dunning-lockout-food" /> : null}
+        {onOpenTrain ? <PayRow icon="barbell-outline" label="Log a workout" onPress={onOpenTrain} testID="dunning-lockout-train" /> : null}
+        {onOpenHabits ? <PayRow icon="checkmark-outline" label="Habits and check-in" onPress={onOpenHabits} testID="dunning-lockout-habits" /> : null}
+        <PayRow icon="download-outline" label="Download my data" onPress={onOpenDataExport} testID="dunning-lockout-data-export" />
+        <PayRow icon="trash-outline" label="Delete my account" onPress={onOpenDeleteAccount} testID="dunning-lockout-delete-account" />
+        <PayRow icon="mail-outline" label="Email support" onPress={handleContactSupport} testID="dunning-lockout-support" />
+        <SupportEmailFallback handle={supportEmail} textStyle={small} linkColor={semanticColors.accentText} testID="dunning-lockout-support-fallback" />
         {supportEmail.state !== 'idle' && referenceNote ? (
-          <Text style={styles.notice} selectable testID="dunning-lockout-support-reference">
+          <Text style={small} selectable testID="dunning-lockout-support-reference">
             {referenceNote}
           </Text>
         ) : null}
-        <Row label="Sign out" onPress={onSignOut} styles={styles} testID="dunning-lockout-sign-out" />
+        <PayRow icon="log-out-outline" label="Sign out" onPress={onSignOut} testID="dunning-lockout-sign-out" />
+      </View>
 
-        {dispute ? null : <Text style={styles.footnote}>Already paid? Pull down to check again.</Text>}
-      </ScrollView>
-    </SafeAreaView>
+      {dispute ? null : <Text style={small}>Already paid? Pull down to check again.</Text>}
+    </PayPage>
   );
 }
-
-function Row({
-  label,
-  onPress,
-  styles,
-  testID,
-}: {
-  label: string;
-  onPress: () => void;
-  styles: ReturnType<typeof makeStyles>;
-  testID: string;
-}) {
-  return (
-    <TouchableOpacity style={styles.row} onPress={onPress} accessibilityRole="button" testID={testID}>
-      <Text style={styles.rowText}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
-const makeStyles = (c: SemanticTokens) =>
-  StyleSheet.create({
-    root: { flex: 1, backgroundColor: c.bgPrimary },
-    content: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 40 },
-    eyebrow: { fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: c.textMuted, marginBottom: 8 },
-    title: { fontSize: 26, fontWeight: '600', color: c.textPrimary, marginBottom: 16 },
-    body: { fontSize: 15, lineHeight: 22, color: c.textPrimary, marginBottom: 12 },
-    notice: { fontSize: 13, lineHeight: 19, color: c.accentText, marginTop: 8, marginBottom: 4 },
-    primary: {
-      backgroundColor: c.accent,
-      paddingVertical: 14,
-      alignItems: 'center',
-      marginTop: 12,
-    },
-    disabled: { opacity: 0.6 },
-    primaryText: { color: c.textOnAccent, fontSize: 15, fontWeight: '600' },
-    secondary: {
-      borderWidth: 1,
-      borderColor: c.border,
-      paddingVertical: 14,
-      alignItems: 'center',
-      marginTop: 12,
-    },
-    secondaryText: { color: c.textPrimary, fontSize: 15, fontWeight: '500' },
-    sectionLabel: { fontSize: 13, color: c.textMuted, marginTop: 32, marginBottom: 4 },
-    back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: 8 },
-    row: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
-    rowText: { fontSize: 15, color: c.textPrimary },
-    footnote: { fontSize: 12, color: c.textMuted, marginTop: 24 },
-  });

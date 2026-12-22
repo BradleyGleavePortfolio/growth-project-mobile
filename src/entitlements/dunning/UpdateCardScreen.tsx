@@ -1,18 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Linking, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import type { SemanticTokens } from '../../theme/tokens';
+import { PayCard, PayDash, PayLink, PayLinks, PayPage, PaySecondary, payText, usePayInk } from '../../screens/client/packageDetail/PayPage';
+import { PrimaryButton } from '../../ui';
 import {
   approvalFor,
   dunningApi,
@@ -128,7 +118,7 @@ export function sheetButtonLabel(quote: PaymentQuote | null | undefined): string
 export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
   const dunning = useDunning();
   const { semanticColors, colorScheme } = useTheme();
-  const styles = useMemo(() => makeStyles(semanticColors), [semanticColors]);
+  const ink = usePayInk();
   const status = dunning?.status ?? null;
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<DunningErrorCopy | null>(null);
@@ -366,258 +356,125 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
         : pending?.kind === 'in_progress'
           ? 'Check again'
           : null;
+  const addLabel = result?.response.outcome === 'declined' ? 'Try a different card' : 'Add a card';
   // C-353-2: "declined" only for a failed payment and before this visit saved a card.
   const cardOnFile = status?.card_last4
     ? `The card on file ends in ${status.card_last4}${inDunning(status) && !dispute && !result ? ' and was declined' : ''}.`
     : null;
 
-  return (
-    <SafeAreaView style={styles.root} testID="update-card-screen">
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={Boolean(dunning?.refreshing)} onRefresh={() => void dunning?.refresh()} />
-        }
-      >
-        <TouchableOpacity onPress={leave} accessibilityRole="button" testID="update-card-back" style={styles.back}>
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.eyebrow}>Payment</Text>
-        <Text style={styles.title} accessibilityRole="header">
-          Update your card
-        </Text>
-        <Text style={styles.body} testID="update-card-intro">
-          {updateCardIntro(status)}
-        </Text>
-        {cardOnFile ? <Text style={styles.meta}>{cardOnFile}</Text> : null}
-        {quoteTotal && !settled ? (
-          <Text style={styles.meta} testID="update-card-quote">
-            {`Saving this card pays ${quoteTotal} now.`}
-          </Text>
-        ) : null}
-        {quoteDisputeNote ? (
-          <Text style={styles.meta} testID="update-card-quote-dispute">
-            {quoteDisputeNote}
-          </Text>
-        ) : null}
-        {busy === 'confirming' ? (
-          <Text style={styles.meta} testID="update-card-confirming" accessibilityRole="alert">
-            Confirming your payment with the server. This can take a few seconds.
-          </Text>
-        ) : null}
+  // C_fixcard's amount card. The figure is the one the intro (or the line above the button) already names; it is
+  // hidden from screen readers, and it goes once money has moved or the plan is not one a card can fix.
+  const figure =
+    inDunning(status) && !dispute && !settled && !result?.response.amount_paid_cents
+      ? (quoteTotal ?? formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null))
+      : null;
+  const small = [payText.small, { color: ink.quiet }];
 
-        {outcome ? (
-          <View
-            style={[styles.result, outcome.tone === 'done' ? styles.resultDone : styles.resultAction]}
-            testID={`update-card-result-${result?.response.outcome}`}
-            accessibilityRole="alert"
-          >
-            <Text style={styles.resultTitle}>{outcome.title}</Text>
-            <Text style={styles.resultBody}>{outcome.body}</Text>
+  return (
+    <PayPage
+      testID="update-card-screen"
+      eyebrow="Payment"
+      title="Update your card"
+      coach={status?.coach_name ?? null}
+      onBack={leave}
+      backTestID="update-card-back"
+      refreshControl={
+        <RefreshControl refreshing={Boolean(dunning?.refreshing)} onRefresh={() => void dunning?.refresh()} tintColor={semanticColors.accent} />
+      }
+      footer={
+        <>
+          {quoteTotal && !settled ? (
+            <Text style={small} testID="update-card-quote">
+              {`Saving this card pays ${quoteTotal} now.`}
+            </Text>
+          ) : null}
+          {settled ? (
+            <PrimaryButton label="Done" onPress={leave} haptic={false} testID="update-card-done" />
+          ) : resumeLabel ? (
+            <PrimaryButton label={resumeLabel} onPress={resume} disabled={busy !== null} loading={busy !== null} haptic={false} wrap testID="update-card-resume" />
+          ) : needsBank ? (
+            <PrimaryButton label="Confirm with my bank" onPress={resume} disabled={busy !== null} loading={busy === 'bank'} haptic={false} wrap testID="update-card-confirm-bank" />
+          ) : null}
+          {needsBank ? (
+            <PaySecondary label="Use a different card" onPress={startCard} disabled={busy !== null} testID="update-card-different" />
+          ) : null}
+          {settled || needsBank ? null : resumeLabel ? (
+            <PaySecondary label={addLabel} onPress={startCard} disabled={busy !== null} loading={busy === 'card'} testID="update-card-add" />
+          ) : (
+            <PrimaryButton label={addLabel} onPress={startCard} disabled={busy !== null} loading={busy === 'card'} haptic={false} wrap testID="update-card-add" />
+          )}
+          <PayLinks>
+            {dispute && inDunning(status) && dunning ? (
+              <PayLink
+                label={status?.coach_name ? `Message ${status.coach_name}` : 'Message your coach'}
+                onPress={dunning.messageCoach}
+                testID="update-card-message-coach"
+              />
+            ) : null}
+            {/* R-DISPUTE-PAUSE: no End my plan for a dispute or inquiry (D2c has no cancel route). */}
+            {inDunning(status) && !dispute && status?.purchase_id && !settled ? (
+              <PayLink label="End my plan instead" onPress={endPlan} disabled={busy !== null} busy={busy === 'cancel'} testID="update-card-end-plan" />
+            ) : null}
+            <PayLink label="Email support" onPress={contactSupport} testID="update-card-support" />
+          </PayLinks>
+          <SupportEmailFallback handle={supportEmail} textStyle={small} linkColor={semanticColors.accentText} testID="update-card-support-fallback" />
+          {supportEmail.state !== 'idle' && supportReferenceNote ? (
+            <Text style={small} selectable testID="update-card-support-reference">
+              {supportReferenceNote}
+            </Text>
+          ) : null}
+        </>
+      }
+    >
+      <Text style={[payText.body, { color: ink.body }]} testID="update-card-intro">
+        {updateCardIntro(status)}
+      </Text>
+      {cardOnFile || figure ? (
+        <PayCard edge="top">
+          <View style={styles.amount}>
+            {cardOnFile ? <Text style={[small, styles.amountText]}>{cardOnFile}</Text> : null}
+            {figure ? (
+              <Text style={[payText.figure, { color: semanticColors.textPrimary }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden testID="update-card-figure">
+                {figure}
+              </Text>
+            ) : null}
           </View>
-        ) : null}
-        {error ? (
-          <Text style={styles.notice} testID="update-card-error" accessibilityRole="alert">
+          <PayDash />
+        </PayCard>
+      ) : null}
+      {quoteDisputeNote ? (
+        <Text style={small} testID="update-card-quote-dispute">
+          {quoteDisputeNote}
+        </Text>
+      ) : null}
+      {busy === 'confirming' ? (
+        <Text style={small} testID="update-card-confirming" accessibilityRole="alert">
+          Confirming your payment with the server. This can take a few seconds.
+        </Text>
+      ) : null}
+      {outcome ? (
+        <PayCard edge={outcome.tone === 'done' ? 'top' : 'none'} testID={`update-card-result-${result?.response.outcome}`} role="alert">
+          <Text style={[payText.cardTitle, { color: semanticColors.textPrimary }]}>{outcome.title}</Text>
+          <Text style={[payText.body, { color: ink.body }]}>{outcome.body}</Text>
+        </PayCard>
+      ) : null}
+      {error ? (
+        <PayCard edge="none">
+          <Text style={[payText.body, { color: ink.body }]} testID="update-card-error" accessibilityRole="alert">
             {error.message}
           </Text>
-        ) : null}
-
-        {settled ? (
-          <TouchableOpacity style={styles.primary} onPress={leave} accessibilityRole="button" testID="update-card-done">
-            <Text style={styles.primaryText}>Done</Text>
-          </TouchableOpacity>
-        ) : resumeLabel ? (
-          <TouchableOpacity
-            style={[styles.primary, busy ? styles.disabled : null]}
-            onPress={resume}
-            disabled={busy !== null}
-            accessibilityRole="button"
-            testID="update-card-resume"
-          >
-            {busy ? (
-              <ActivityIndicator color={semanticColors.textOnDisabled} />
-            ) : (
-              <Text style={styles.primaryText}>{resumeLabel}</Text>
-            )}
-          </TouchableOpacity>
-        ) : needsBank ? (
-          <TouchableOpacity
-            style={[styles.primary, busy ? styles.disabled : null]}
-            onPress={resume}
-            disabled={busy !== null}
-            accessibilityRole="button"
-            testID="update-card-confirm-bank"
-          >
-            {busy === 'bank' ? (
-              <ActivityIndicator color={semanticColors.textOnDisabled} />
-            ) : (
-              <Text style={styles.primaryText}>Confirm with my bank</Text>
-            )}
-          </TouchableOpacity>
-        ) : null}
-        {needsBank ? (
-          <TouchableOpacity
-            style={styles.secondary}
-            onPress={startCard}
-            disabled={busy !== null}
-            accessibilityRole="button"
-            testID="update-card-different"
-          >
-            <Text style={styles.secondaryText}>Use a different card</Text>
-          </TouchableOpacity>
-        ) : null}
-        {settled || needsBank ? null : (
-          <TouchableOpacity
-            style={[styles.primary, busy ? styles.disabled : null]}
-            onPress={startCard}
-            disabled={busy !== null}
-            accessibilityRole="button"
-            testID="update-card-add"
-          >
-            {busy === 'card' ? (
-              <ActivityIndicator color={semanticColors.textOnDisabled} />
-            ) : (
-              <Text style={styles.primaryText}>
-                {result?.response.outcome === 'declined' ? 'Try a different card' : 'Add a card'}
-              </Text>
-            )}
-          </TouchableOpacity>
-        )}
-
-        {dispute && inDunning(status) ? (
-          <TouchableOpacity
-            style={styles.secondary}
-            onPress={dunning?.messageCoach}
-            accessibilityRole="button"
-            testID="update-card-message-coach"
-          >
-            <Text style={styles.secondaryText}>
-              {status?.coach_name ? `Message ${status.coach_name}` : 'Message your coach'}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {/* R-DISPUTE-PAUSE: no End my plan for a dispute or inquiry (D2c has no cancel route). */}
-        {inDunning(status) && !dispute && status?.purchase_id && !settled ? (
-          <TouchableOpacity
-            style={styles.secondary}
-            onPress={endPlan}
-            disabled={busy !== null}
-            accessibilityRole="button"
-            testID="update-card-end-plan"
-          >
-            {busy === 'cancel' ? (
-              <ActivityIndicator color={semanticColors.textPrimary} />
-            ) : (
-              <Text style={styles.secondaryText}>End my plan instead</Text>
-            )}
-          </TouchableOpacity>
-        ) : null}
-
-        <TouchableOpacity
-          style={styles.row}
-          onPress={contactSupport}
-          accessibilityRole="button"
-          testID="update-card-support"
-        >
-          <Text style={styles.rowText}>Email support</Text>
-        </TouchableOpacity>
-        <SupportEmailFallback
-          handle={supportEmail}
-          textStyle={styles.notice}
-          linkColor={semanticColors.textPrimary}
-          testID="update-card-support-fallback"
-        />
-        {supportEmail.state !== 'idle' && supportReferenceNote ? (
-          <Text style={styles.notice} selectable testID="update-card-support-reference">
-            {supportReferenceNote}
-          </Text>
-        ) : null}
-
-        <Text style={styles.footnote}>
-          Card details go straight to Stripe, the payment provider. TGP Fitness never sees your full card number.
-        </Text>
-      </ScrollView>
-    </SafeAreaView>
+        </PayCard>
+      ) : null}
+      <Text style={small}>
+        Card details go straight to Stripe, the payment provider. TGP Fitness never sees your full card number.
+      </Text>
+    </PayPage>
   );
 }
 
 export default UpdateCardScreen;
 
-const makeStyles = (c: SemanticTokens) =>
-  StyleSheet.create({
-    root: { flex: 1, backgroundColor: c.bgPrimary },
-    content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 40 },
-    back: { alignSelf: 'flex-start', paddingVertical: 8, marginBottom: 16 },
-    backText: { fontSize: 15, color: c.accentText },
-    eyebrow: {
-      fontSize: 12,
-      letterSpacing: 1,
-      textTransform: 'uppercase',
-      color: c.textMuted,
-      marginBottom: 8,
-    },
-    title: {
-      fontSize: 26,
-      fontWeight: '600',
-      color: c.textPrimary,
-      marginBottom: 16,
-    },
-    body: {
-      fontSize: 15,
-      lineHeight: 22,
-      color: c.textPrimary,
-      marginBottom: 8,
-    },
-    meta: { fontSize: 13, lineHeight: 19, color: c.textMuted, marginBottom: 8 },
-    result: {
-      borderWidth: 1,
-      padding: 14,
-      marginTop: 12,
-      backgroundColor: c.bgSurface,
-    },
-    resultDone: { borderColor: c.border },
-    resultAction: { borderColor: c.accent },
-    resultTitle: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: c.textPrimary,
-      marginBottom: 4,
-    },
-    resultBody: { fontSize: 14, lineHeight: 20, color: c.textPrimary },
-    notice: {
-      fontSize: 13,
-      lineHeight: 19,
-      color: c.accentText,
-      marginTop: 12,
-    },
-    primary: {
-      backgroundColor: c.accent,
-      paddingVertical: 14,
-      alignItems: 'center',
-      marginTop: 20,
-    },
-    disabled: { backgroundColor: c.disabledBg },
-    primaryText: { color: c.textOnAccent, fontSize: 15, fontWeight: '600' },
-    secondary: {
-      borderWidth: 1,
-      borderColor: c.border,
-      paddingVertical: 14,
-      alignItems: 'center',
-      marginTop: 12,
-    },
-    secondaryText: { color: c.textPrimary, fontSize: 15, fontWeight: '500' },
-    row: {
-      paddingVertical: 14,
-      marginTop: 24,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.border,
-    },
-    rowText: { fontSize: 15, color: c.textPrimary },
-    footnote: {
-      fontSize: 12,
-      lineHeight: 17,
-      color: c.textMuted,
-      marginTop: 24,
-    },
-  });
+const styles = StyleSheet.create({
+  amount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, rowGap: 4, paddingTop: 6 },
+  amountText: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
+});

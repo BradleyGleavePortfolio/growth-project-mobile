@@ -11,16 +11,8 @@
  * the screen read everything again. Billing actions stay on ClientPackages.
  */
 
-import React, { useCallback, useEffect, useState, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-  Linking,
-  RefreshControl,
-} from 'react-native';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { View, Text, StyleSheet, Linking, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
@@ -31,9 +23,10 @@ import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { nonP2PPurchasesHidden } from '../../config/purchaseSurfaces';
 import { HELP_CONTACT_URL } from '../../config/env';
 
-import { radius, typography, type SemanticTokens } from '../../theme/tokens';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { layout, radius, typography } from '../../theme/tokens';
+import { useTheme } from '../../theme/ThemeProvider';
+import { HapticService } from '../../ui/haptics/haptics.service';
+import { PayCard, PayDash, PayLoadingCard, PayPage, PayRowFace, PaySection, payText, usePayInk } from './packageDetail/PayPage';
 import { nameOrNull } from '../../utils/userName';
 type FoundingInfo = { rank: number; total: number; isFoundingMember: boolean };
 type PlanRead = PaymentsResult<ClientPaymentStatus>;
@@ -120,8 +113,8 @@ export function membershipStatus(input: {
 }
 
 export default function MembershipScreen() {
-  const { colors, semanticColors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, semanticColors), [colors, semanticColors]);
+  const { semanticColors } = useTheme();
+  const ink = usePayInk();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
   const { entitlementActive, refreshEntitlement } = useEntitlement();
@@ -197,6 +190,12 @@ export default function MembershipScreen() {
       )
     : null;
 
+  // The masthead's Back keeps the light touch this page's Back always had.
+  const onBack = () => {
+    void HapticService.softImpact();
+    navigation.goBack();
+  };
+
   const onContactCoach = () => {
     // The Messages screen is the in-app channel to the coach. It's already
     // registered on the Home stack — go to the Home tab and push Messages.
@@ -208,53 +207,46 @@ export default function MembershipScreen() {
     }
   };
 
-  return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
-        <HapticPressable
-          intent="light"
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={styles.backBtn}
-        >
-          <Ionicons name="arrow-back" size={24} color={semanticColors.textPrimary} />
-        </HapticPressable>
-        <Text style={styles.headerTitle} accessibilityRole="header">
-          Membership
-        </Text>
-        <View style={styles.backBtn} />
-      </View>
+  const small = [payText.small, { color: ink.quiet }];
+  const serif = [payText.cardTitle, { color: semanticColors.textPrimary }];
 
-      <ScrollView
-        testID="membership-scroll"
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
-        }
-      >
-        {loading ? (
-          <View style={styles.loadingWrap}>
-            <ActivityIndicator color={semanticColors.accent} />
-          </View>
-        ) : (
-          <>
+  return (
+    <PayPage
+      testID="membership"
+      title="Membership"
+      coach={coachName ?? null}
+      onBack={onBack}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
+      }
+    >
+      {loading ? (
+        <PayLoadingCard testID="membership-loading" />
+      ) : (
+        <>
+          <PayCard edge="left">
             {/* Status: the real plan (B-3) */}
-            <View style={styles.card} testID="membership-status">
-              <Text style={styles.eyebrow}>STATUS</Text>
-              <Text style={styles.statusValue}>{status.value}</Text>
-              {status.planName ? <Text style={styles.planName}>{status.planName}</Text> : null}
-              {status.detail ? <Text style={styles.statusSub}>{status.detail}</Text> : null}
+            <View style={styles.status} testID="membership-status">
+              <Text style={[typography.eyebrow, { color: ink.quiet }]}>STATUS</Text>
+              {status.planName ? (
+                <View style={styles.statusRow}>
+                  <View style={[styles.dot, { borderColor: semanticColors.accentText }, status.value === 'Active' && { backgroundColor: semanticColors.accentText }]} />
+                  <Text style={[styles.statusText, { color: semanticColors.textPrimary }]}>{status.value}</Text>
+                </View>
+              ) : (
+                <Text style={serif}>{status.value}</Text>
+              )}
+              {status.planName ? <Text style={serif}>{status.planName}</Text> : null}
+              {status.detail ? <Text style={[payText.body, { color: ink.body }]}>{status.detail}</Text> : null}
               {notice ? (
-                <Text style={styles.noticeText} accessibilityLiveRegion="polite">
+                <Text style={small} accessibilityLiveRegion="polite">
                   {notice}
                 </Text>
               ) : null}
               {founding?.isFoundingMember && founding.rank > 0 ? (
-                <View style={styles.foundingRow}>
-                  <Ionicons name="bookmark" size={14} color={colors.warning} />
-                  <Text style={styles.foundingText}>
+                <View style={styles.statusRow}>
+                  <Ionicons name="bookmark" size={14} color={semanticColors.accentText} />
+                  <Text style={[small, styles.shrink]}>
                     Founding member · No. {founding.rank} of {founding.total}
                   </Text>
                 </View>
@@ -265,18 +257,18 @@ export default function MembershipScreen() {
                 plans holds the next charge, Update card and End my plan. */}
             <HapticPressable
               intent="medium"
-              style={styles.primaryAction}
+              style={[styles.primaryAction, { backgroundColor: semanticColors.accent }]}
               onPress={() => navigation.navigate('ClientPackages')}
               accessibilityRole="button"
               accessibilityLabel={plansLabel}
               accessibilityHint="Opens your plans and the plans your coach offers"
               testID="membership-plans"
             >
-              <Text style={styles.primaryActionLabel}>{plansLabel}</Text>
+              <Text style={[styles.primaryActionLabel, { color: semanticColors.textOnAccent }]}>{plansLabel}</Text>
             </HapticPressable>
 
             {/* Detail rows */}
-            <View style={styles.detailGroup}>
+            <View>
               {currentUser?.email ? (
                 <DetailRow label="ACCOUNT" value={currentUser.email} />
               ) : null}
@@ -285,28 +277,30 @@ export default function MembershipScreen() {
                 <DetailRow label="MEMBER SINCE" value={memberSince} />
               ) : null}
             </View>
+          </PayCard>
 
-            {/* How it works */}
-            <View style={styles.explainBlock}>
-              <Text style={styles.explainTitle}>How access works</Text>
-              <Text style={styles.explainBody}>
-                TGP Fitness is a coach-managed platform. Your coach
-                invites you, sets your training and nutrition plan, and may
-                offer plans you can buy in the app. A plan bought in the app
-                shows above. A renewing plan can be ended at any time in Your
-                plans. For questions about a plan, message your coach.
-              </Text>
-            </View>
+          {/* How it works */}
+          <View style={styles.explain}>
+            <PaySection>How access works</PaySection>
+            <Text style={[payText.body, { color: ink.body }]}>
+              TGP Fitness is a coach-managed platform. Your coach
+              invites you, sets your training and nutrition plan, and may
+              offer plans you can buy in the app. A plan bought in the app
+              shows above. A renewing plan can be ended at any time in Your
+              plans. For questions about a plan, message your coach.
+            </Text>
+          </View>
 
+          <View>
             <HapticPressable
               intent="light"
-              style={styles.secondaryAction}
+              style={[styles.row, { borderBottomColor: semanticColors.border }]}
               onPress={onContactCoach}
               accessibilityRole="button"
               accessibilityLabel="Message your coach"
               accessibilityHint="Opens the in-app messages channel to your coach"
             >
-              <Text style={styles.secondaryActionLabel}>Message your coach</Text>
+              <PayRowFace icon="chatbubble-outline" label="Message your coach" />
             </HapticPressable>
 
             {/* Secondary — the contact support page for general inquiries.
@@ -320,7 +314,7 @@ export default function MembershipScreen() {
               <HapticPressable
                 testID="membership-website-link"
                 intent="light"
-                style={styles.secondaryAction}
+                style={[styles.row, { borderBottomColor: semanticColors.border }]}
                 onPress={() =>
                   Linking.openURL(HELP_CONTACT_URL).catch(() => undefined)
                 }
@@ -328,104 +322,40 @@ export default function MembershipScreen() {
                 accessibilityLabel="Contact support"
                 accessibilityHint="Opens the contact support page in your browser"
               >
-                <Text style={styles.secondaryActionLabel}>
-                  Contact support
-                </Text>
+                <PayRowFace icon="help-circle-outline" label="Contact support" />
               </HapticPressable>
             )}
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+          </View>
+        </>
+      )}
+    </PayPage>
   );
 }
 
+/** A fact of the card over its dashed line; a value too long for its line moves under its label, never cut. */
 function DetailRow({ label, value }: { label: string; value: string }) {
-  const { colors, semanticColors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, semanticColors), [colors, semanticColors]);
+  const { semanticColors } = useTheme();
   return (
-    <View style={styles.detailRow}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue} numberOfLines={1}>
-        {value}
-      </Text>
-    </View>
+    <>
+      <View style={styles.detailRow}>
+        <Text style={[typography.eyebrow, { color: usePayInk().quiet }]}>{label}</Text>
+        <Text style={[payText.small, styles.detailValue, { color: semanticColors.textPrimary }]}>{value}</Text>
+      </View>
+      <PayDash />
+    </>
   );
 }
 
-// A23 calm: bone page, hairlines instead of filled boxes, theme colours only.
-const makeStyles = (colors: ThemeColors, sc: SemanticTokens) =>
-  StyleSheet.create({
-  container: { flex: 1, backgroundColor: sc.bgPrimary },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
-  },
-  backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: {
-    ...typography.h3,
-    color: sc.textPrimary,
-  },
-  content: { padding: 24, paddingBottom: 64, gap: 24 },
-  loadingWrap: { paddingVertical: 80, alignItems: 'center' },
-  card: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: sc.border,
-    paddingTop: 18,
-  },
-  eyebrow: { ...typography.eyebrow, color: sc.textMuted, marginBottom: 8 },
-  statusValue: { ...typography.h2, color: sc.textPrimary, marginBottom: 6 },
-  planName: { ...typography.bodyMd, color: sc.textPrimary },
-  statusSub: { ...typography.bodySmall, color: sc.textMuted },
-  foundingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 12,
-  },
-  foundingText: { ...typography.caption, color: colors.warning },
-  detailGroup: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: sc.border,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: sc.border,
-  },
-  detailLabel: { ...typography.eyebrow, color: sc.textMuted },
-  detailValue: {
-    ...typography.bodySmall,
-    color: sc.textPrimary,
-    maxWidth: '60%',
-    textAlign: 'right',
-  },
-  explainBlock: { gap: 8 },
-  explainTitle: { ...typography.h3, color: sc.textPrimary },
-  explainBody: { ...typography.body, color: sc.textMuted },
-  noticeText: { ...typography.bodySmall, color: sc.textPrimary, marginTop: 12 },
-  primaryAction: {
-    backgroundColor: sc.accent,
-    borderRadius: radius.button,
-    minHeight: 48,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryActionLabel: { ...typography.bodyMd, color: sc.textOnAccent },
-  secondaryAction: {
-    minHeight: 44,
-    paddingVertical: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryActionLabel: { ...typography.bodyMd, color: sc.textPrimary },
-
-  });
+const styles = StyleSheet.create({
+  status: { gap: 6 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  statusText: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0, flexShrink: 1 },
+  shrink: { flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: radius.chip, borderWidth: 1.5 },
+  primaryAction: { borderRadius: radius.button, minHeight: layout.buttonHeight, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
+  primaryActionLabel: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center' },
+  detailRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, rowGap: 2, paddingVertical: 11 },
+  detailValue: { flexGrow: 1, textAlign: 'right' },
+  explain: { gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+});
