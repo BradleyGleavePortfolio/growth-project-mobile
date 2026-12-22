@@ -9,7 +9,7 @@
  * button under it is in the same scroll area.
  */
 import React from 'react';
-import { Alert, DeviceEventEmitter, FlatList, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, DeviceEventEmitter, FlatList, Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -51,7 +51,7 @@ jest.mock('../services/api', () => {
       getSignupPolicy: jest.fn(async () => ({ data: { invite_code_required: false, providers: ['email'] } })), getInvitePreview: answer() },
     isAccountDeletedError: () => false,
     deletionApi: { getDeletionStatus: jest.fn(async () => ({ data: { state: 'none' } })) },
-    profileApi: group(), notificationsApi: group(), habitsApi: group(), checkInsApi: group(), workoutApi: group(), consentApi: group(),
+    profileApi: group(), notificationsApi: group(), habitsApi: group(), checkInsApi: group(), workoutApi: group(), consentApi: group(), listsApi: group(),
   };
 });
 jest.mock('../api/coachSharingApi', () => ({ readCoachSharing: jest.fn(async () => ({ kind: 'ok', state: {} })) }));
@@ -91,6 +91,7 @@ jest.mock('../components/community/SpaceDrawer', () => ({ SpaceListButton: () =>
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import BloodworkEntryScreen from '../screens/client/BloodworkEntryScreen';
 import EditProfileScreen from '../screens/client/EditProfileScreen';
+import GroceryListScreen from '../screens/client/GroceryListScreen';
 import HabitsScreen from '../screens/client/HabitsScreen';
 import SettingsScreen from '../screens/client/SettingsScreen';
 import AddCoachCodeScreen from '../screens/client/settings/AddCoachCodeScreen';
@@ -136,7 +137,7 @@ afterEach(async () => {
   answerAs(realOS);
 });
 
-const find = (view: Rendered, id: string) => (view.queryByTestId(id) ?? view.getByLabelText(id)) as unknown as Node;
+const find = (view: Rendered, id: string) => (view.queryByTestId(id) ?? view.queryByLabelText(id) ?? view.getByPlaceholderText(id)) as unknown as Node;
 const parents = (node: Node): Node[] => (node.parent ? [node.parent, ...parents(node.parent)] : []);
 const paddingOf = (node: Node) => (StyleSheet.flatten(node.props.style as never) as { paddingBottom?: number } | undefined)?.paddingBottom ?? 0;
 const paddings = (view: Rendered, id: string) => parents(find(view, id)).filter((n) => n.type === 'View').map(paddingOf);
@@ -175,6 +176,7 @@ const SCROLLS: Page[] = [
   { name: 'the daily check-in', field: 'Check-in notes', button: 'Save check-in', el: () => <HabitsScreen initialTab="checkin" /> },
   { name: 'Add a coach code', field: 'Coach code', button: 'Join coach', el: () => <AddCoachCodeScreen navigation={nav} /> },
   { name: 'Lab results', field: 'Reference high (optional)', button: 'Submit to coach for review', el: () => <BloodworkEntryScreen /> },
+  { name: 'the grocery list, its Qty, Unit and Add line', field: 'Qty', button: 'Add item', el: () => <GroceryListScreen /> },
   { name: "the coach's code at sign-up", field: 'role-invite-code-input', button: 'role-continue', el: () => <RoleSelectionScreen navigation={nav} route={route({})} /> },
   { name: 'Delete account', field: 'password-input', button: 'confirm-button', el: () => <DeleteAccountScreen navigation={nav} /> },
   { name: 'a new email link', field: 'link-problem-resend-email', button: 'Contact support', el: () => <EmailVerifiedScreen navigation={nav} route={route({ status: 'link_problem' })} /> },
@@ -265,6 +267,36 @@ describe('iPhone: the same pages', () => {
     await layOut(view, page.field, PHONE.height - 96);
     await emit('keyboardWillShow', up);
     expect(lifted(view, page.field, field)).toEqual([LIFT]);
+  });
+});
+
+// From the LS seat's LS1106.spaceGapAfterKeyboard: the page before puts the keyboard down and the space opens in that
+// quarter second, when the keyboard still counts as visible and iPhone's "will hide" has already passed.
+describe('iPhone: a space opened while the keyboard of the page before is going', () => {
+  const [up, down] = [event(PHONE.keyboardTop, LIFT), event(PHONE.height, 0)];
+  const gap = (view: Rendered) => paddingOf(find(view, 'space-chat-composer'));
+  beforeEach(() => answerAs('ios'));
+
+  const openAsItGoes = async () => {
+    expect(Keyboard.isVisible()).toBe(false); // in the app the keyboard module is awake long before this page
+    await emit('keyboardWillShow', up);
+    await emit('keyboardDidShow', up);
+    await emit('keyboardWillHide', down);
+    return open(SPACE);
+  };
+
+  it('the message box keeps clear of the home indicator once the keyboard is gone', async () => {
+    const view = await openAsItGoes();
+    await emit('keyboardDidHide', down);
+    expect(gap(view)).toBe(8 + PHONE.bar);
+  });
+
+  it('the box tapped before the old keyboard is quite gone: no second gap over the new one', async () => {
+    const view = await openAsItGoes();
+    await emit('keyboardWillShow', up);
+    await emit('keyboardDidHide', down);
+    await emit('keyboardDidShow', up);
+    expect(gap(view)).toBeLessThan(PHONE.bar);
   });
 });
 

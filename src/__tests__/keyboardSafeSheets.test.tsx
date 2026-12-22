@@ -463,12 +463,12 @@ const PAGE_NOT_NEEDED: Record<string, string> = {
   // The field is near the top of the page and nothing under it has to be reached while typing.
   'screens/client/ExerciseLibraryScreen.tsx': 'search, at the top',
   'screens/client/RecipesScreen.tsx': 'search, at the top',
-  'screens/client/GroceryListScreen.tsx': 'the add row, first under the title, its Add button beside the fields',
   'screens/community/CommunityFindScreen.tsx': 'search, at the top',
   'screens/community/CoachCommunitySearchScreen.tsx': 'search, at the top (MemberCommunitySearchScreen draws it too)',
   'screens/coach/MessagesScreen.tsx': 'search, at the top (CoachInboxV2 too)',
   // Covered in a way this scan cannot follow.
-  'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, whose scroll area lifts itself (androidKeyboard.test.tsx)',
+  'screens/client/GroceryListScreen.tsx': "the add row is in the list's own header: the list lifts itself on iPhone, inside Android's space (keyboardPages.test.tsx)",
+  'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, whose scroll area lifts itself (androidKeyboard.test.tsx): right for the box, not for Continue, which sits under that area and which KEYBOARD-COACH-M lifts',
   'screens/auth/CreateAccountScreen.tsx > screens/auth/ResendVerificationLink.tsx': 'given the email of the sign-up, so it draws no field',
   // Coach pages.
   'components/coach/UniversalClientSearch.tsx': COACH_NEXT,
