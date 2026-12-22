@@ -1,0 +1,256 @@
+/**
+ * COMMUNITY-C-M: a client in a space chat has a Back (DECISION 7961868379 on m#1132: no Back, no tab bar and no row for
+ * Community home). First in the bar, 44 pt, one page back in the Community stack; with nothing beneath it, Community home.
+ * The space list button and the coach's bar stay as they were, and the space's name still takes whole words.
+ * Real: React Navigation (tabs and a native stack), the pages, the hooks, StatusBarBand. Stood in: HTTP, the theme, icons,
+ * storage, realtime, the signed-in person. Fictional people.
+ */
+import React from 'react';
+import { StyleSheet, Text } from 'react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CommonActions, createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+
+const mockGet = jest.fn();
+jest.mock('../../../services/api', () => ({
+  __esModule: true,
+  default: { get: (...a: unknown[]) => mockGet(...a), post: jest.fn(async () => ({ data: { ok: true } })), patch: jest.fn(), put: jest.fn(), delete: jest.fn() },
+  coachApi: {},
+}));
+jest.mock('../../../config/featureFlags', () => {
+  const actual = jest.requireActual('../../../config/featureFlags');
+  const on: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(actual.featureFlags)) on[k] = typeof v === 'boolean' ? true : v;
+  return { ...actual, featureFlags: on };
+});
+const mockTheme = () => {
+  const tokens = jest.requireActual('../../../theme/tokens');
+  return { colors: jest.requireActual('../../../constants/colors').default, tokens: tokens.default, semanticColors: tokens.lightTokens, colorScheme: 'light', isDark: false };
+};
+jest.mock('../../../theme/useTheme', () => ({ useTheme: () => mockTheme() }));
+jest.mock('../../../theme/ThemeProvider', () => ({ useTheme: () => mockTheme() }));
+// A phone with a notch: 47 pt above the page.
+jest.mock('react-native-safe-area-context', () => {
+  const mock = require('react-native-safe-area-context/jest/mock').default;
+  return { ...mock, useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }) };
+});
+jest.mock('@expo/vector-icons', () => {
+  const Icon = () => null;
+  return { Ionicons: Icon, MaterialIcons: Icon, Feather: Icon };
+});
+jest.mock('../../../storage/mmkv', () => ({
+  cacheStorage: { getString: () => undefined, getStringAsync: async () => undefined, set: async () => undefined, delete: async () => undefined, getAllKeys: async () => [] },
+  prefsStorage: { getString: () => undefined, getStringAsync: async () => undefined, set: () => undefined },
+}));
+jest.mock('../../../api/communityRealtime', () => new Proxy({ __esModule: true }, {
+  get: (target, key) => (key in target ? target[key as keyof typeof target] : () => () => undefined),
+}));
+const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
+const mockUser = { id: '00000010-0000-4000-8000-000000000000', role: 'student', name: 'Jordan Lee', firstName: 'Jordan', coach_id: '00000020-0000-4000-8000-000000000000' };
+jest.mock('../../../hooks/useCurrentUser', () => ({ ...jest.requireActual('../../../hooks/useCurrentUser'), useCurrentUser: () => mockUser }));
+
+import CommunitySpaceChatScreen from '../CommunitySpaceChatScreen';
+import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
+import { forestPop as fp } from '../../../theme/tokens';
+
+jest.setTimeout(60_000); // the first page of a run loads every module
+
+const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
+const WS = uuid(1);
+const COACH = mockUser.coach_id;
+const SPACE = uuid(40);
+const space = (extra: object = {}) => ({
+  id: SPACE, workspace_id: WS, name: 'Everyone', description: null, is_default: true, kind: 'default', visibility: 'clients',
+  posting_policy: 'all', replies_enabled: true, member_count: 24, my_role: 'client', status: 'active', left_at: null, ...extra,
+});
+const message = {
+  id: uuid(50), cohort_id: SPACE, sender_user_id: COACH, body: 'Week 3 starts Monday.', kind: 'text', created_at: '2026-12-20T10:00:00.000Z',
+  updated_at: '2026-12-20T10:00:00.000Z', edited: false, deleted: false, parent_message_id: null, voice_note: null,
+  sender: { id: COACH, name: 'Sam Carter', avatar_url: null, is_coach: true },
+};
+const failed = (status = 503) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: {} } });
+const never = () => new Promise(() => undefined);
+
+type Read = () => unknown;
+let reads: Record<string, Read>;
+
+const nav = createNavigationContainerRef<ParamListBase>();
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+const page = (id: string) => () => <Text testID={id}>{id}</Text>;
+function CommunityStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="CommunityTab">{page('community-home')}</Stack.Screen>
+      <Stack.Screen name="CommunityFind">{page('search')}</Stack.Screen>
+      <Stack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} />
+    </Stack.Navigator>
+  );
+}
+function CoachStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="CoachCommunityHome">{page('coach-home')}</Stack.Screen>
+      <Stack.Screen name="CoachCommunityCohortDetail">{page('space-settings')}</Stack.Screen>
+      <Stack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} />
+    </Stack.Navigator>
+  );
+}
+let client: QueryClient;
+const mount = (Community: () => React.ReactElement = CommunityStack) => render(
+  <QueryClientProvider client={client}>
+    <NavigationContainer ref={nav}>
+      <Tab.Navigator initialRouteName="CommunityStack" screenOptions={{ headerShown: false }}>
+        <Tab.Screen name="Home">{page('home-tab')}</Tab.Screen>
+        <Tab.Screen name="CommunityStack" component={Community} />
+      </Tab.Navigator>
+    </NavigationContainer>
+    <StatusBarBand />
+  </QueryClientProvider>,
+);
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+const go = async (name: string, params?: object) => {
+  await act(async () => { nav.dispatch(CommonActions.navigate(name, params)); });
+  await settle();
+};
+type View = Awaited<ReturnType<typeof mount>>;
+const routes = () => {
+  const tabs = nav.getRootState();
+  const tab = tabs.routes[tabs.index ?? 0] as { name: string; state?: { routes: { name: string }[] } };
+  return [tab.name, ...(tab.state?.routes ?? []).map((r) => r.name)];
+};
+const css = (el: { props: { style?: unknown } }) => StyleSheet.flatten(
+  (typeof el.props.style === 'function' ? el.props.style({ pressed: false }) : el.props.style) as never,
+) as Record<string, unknown>;
+const band = (view: View) => css(view.getByTestId('status-bar-band')).backgroundColor;
+/** Back is the first button of the page, 44 by 44, on the green; a tap lands on `lands`. */
+async function expectBack(view: View, lands: string[], reached: string) {
+  expect(band(view)).toBe(fp.deep);
+  const back = view.getByLabelText('Back');
+  expect(back.props.accessibilityRole).toBe('button');
+  expect(css(back)).toMatchObject({ width: 44, height: 44 });
+  expect(view.getAllByRole('button')[0].props.accessibilityLabel).toBe('Back');
+  await fireEvent.press(back);
+  await settle();
+  expect(routes()).toEqual(['CommunityStack', ...lands]);
+  expect(view.getByTestId(reached)).toBeTruthy();
+  expect(band(view)).toBe(STATUS_BAR_BONE);
+}
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  reads = {
+    '/community/me': () => ({
+      feature_flag_state: 'enabled', workspace_id: WS, former_coach_dms: [], membership: null,
+      flags: { community_api: true, community_dm: true, community_realtime: true, community_push: true, community_telemetry: true },
+      unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
+    }),
+    '/community/cohorts': () => ({ feature_flag_state: 'enabled', cohorts: [space()] }),
+    [`/community/cohorts/${SPACE}/messages`]: () => ({ messages: [message], next_before: null }),
+    [`/community/cohorts/${SPACE}/read`]: () => ({ last_read_at: null, last_read_message_id: null }),
+  };
+  mockGet.mockReset().mockImplementation(async (url: string) => {
+    const read = reads[url.split('?')[0]];
+    if (!read) throw failed(404);
+    return { data: await read(), headers: {} };
+  });
+});
+afterEach(() => client.clear());
+
+describe('COMMUNITY-C-M A: a client in a space chat has a Back', () => {
+  const MESSAGES = `/community/cohorts/${SPACE}/messages`;
+  it.each<[string, () => void, string]>([
+    ['with messages', () => undefined, 'space-chat-list'],
+    ['a new space, no message yet', () => { reads[MESSAGES] = () => ({ messages: [], next_before: null }); }, 'space-chat-empty'],
+    ['Announcements, only the coach posts', () => { reads['/community/cohorts'] = () => ({ feature_flag_state: 'enabled', cohorts: [space({ kind: 'announcement', name: 'Announcements', posting_policy: 'coach' })] }); }, 'space-chat-hint'],
+    ['still loading', () => { reads[MESSAGES] = never; }, 'space-chat-loading'],
+    ['the messages did not load', () => { reads[MESSAGES] = () => { throw failed(); }; }, 'space-chat-error'],
+    ['the space list did not load', () => { reads['/community/cohorts'] = () => { throw failed(); }; }, 'space-chat-error'],
+    ['closed to this person', () => { reads[MESSAGES] = () => { throw failed(403); }; }, 'space-chat-no-access'],
+    ['a space this person left', () => { reads['/community/cohorts'] = () => ({ feature_flag_state: 'enabled', cohorts: [space({ left_at: '2026-12-01T10:00:00.000Z' })] }); }, 'space-chat-left'],
+  ])('A1 %s: Back returns to Community home', async (_name, arrange, reached) => {
+    arrange();
+    const view = await mount();
+    await go('CommunitySpaceChat', { cohortId: SPACE });
+    expect(await view.findByTestId(reached, {}, { timeout: 20_000 })).toBeTruthy();
+    await expectBack(view, ['CommunityTab'], 'community-home');
+  });
+
+  it('A2 opened from a search result: Back returns to the results', async () => {
+    const view = await mount();
+    await go('CommunityFind');
+    await go('CommunitySpaceChat', { cohortId: SPACE });
+    await expectBack(view, ['CommunityTab', 'CommunityFind'], 'search');
+  });
+
+  it('A3 opened with nothing beneath it: Back goes to Community home, not to the last tab', async () => {
+    const view = await mount();
+    await act(async () => {
+      nav.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'CommunityStack', state: { index: 0, routes: [{ name: 'CommunitySpaceChat', params: { cohortId: SPACE } }] } }] }));
+    });
+    await settle();
+    await fireEvent.press(view.getByLabelText('Back'));
+    await settle();
+    expect(routes()).toEqual(['CommunityStack', 'CommunityTab']);
+    expect(view.getByTestId('community-home')).toBeTruthy();
+  });
+
+  it.each([['from Community home', [] as string[]], ['from a search result', ['CommunityFind']]])('A4 two quick taps on Back, %s: one page back, never out of Community', async (_name, over) => {
+    const view = await mount();
+    for (const name of over) await go(name);
+    await go('CommunitySpaceChat', { cohortId: SPACE });
+    const back = view.getByLabelText('Back');
+    await act(async () => { back.props.onClick?.({ stopPropagation: () => undefined }); back.props.onClick?.({ stopPropagation: () => undefined }); });
+    await settle();
+    expect(routes()).toEqual(['CommunityStack', 'CommunityTab', ...over]);
+  });
+
+  it('A5 the space list button is still there, right after Back, and opens the list', async () => {
+    const view = await mount();
+    await go('CommunitySpaceChat', { cohortId: SPACE });
+    expect(view.getAllByRole('button').slice(0, 2).map((b) => b.props.accessibilityLabel)).toEqual(['Back', 'Open space list']);
+    await fireEvent.press(view.getByLabelText('Open space list'));
+    expect(view.getByTestId('space-list')).toBeTruthy();
+  });
+
+  it('A6 the coach\'s bar is as it was: Open space list first, no second Back', async () => {
+    const view = await mount(CoachStack);
+    await go('CommunitySpaceChat', { cohortId: SPACE });
+    expect(view.queryByLabelText('Back')).toBeNull();
+    await fireEvent.press(view.getByLabelText('Open space list'));
+    await settle();
+    expect(routes()).toEqual(['CommunityStack', 'CoachCommunityHome']);
+  });
+});
+
+describe('COMMUNITY-C-M A: the space\'s name beside Back takes whole words', () => {
+  // The widths of the longest word (or the longest pair that shares a line) in Inter SemiBold, in em, from the app's own font file.
+  const names: [string, number][] = [['Announcements', 7.955], ['Everyone', 4.56], ['Weekly accountability', 6.877], ['Spring 8-week program', 7.11]];
+  /** The name as drawn, and the room the bar leaves it: the page less the bar's 6 pt sides, four 44 pt buttons and the hash. */
+  const drawn = async (name: string, width: number, fontScale: number) => {
+    Object.assign(mockWindow, { width, fontScale });
+    reads['/community/cohorts'] = () => ({ feature_flag_state: 'enabled', cohorts: [space({ name })] });
+    const view = await mount();
+    await go('CommunitySpaceChat', { cohortId: SPACE });
+    expect(view.getByLabelText('Back')).toBeTruthy();
+    const size = css(await view.findByText(name)).fontSize as number;
+    const hash = view.queryByTestId('space-chat-hash', { includeHiddenElements: true });
+    await view.unmount();
+    return { size, room: width - 12 - 4 * 44 - (hash ? 20 : 0) };
+  };
+  afterEach(() => { Object.assign(mockWindow, { width: 390, fontScale: 1 }); });
+
+  it.each([[320, 1], [320, 1.3], [320, 3.1], [360, 1], [360, 1.3], [360, 2], [390, 1], [390, 1.3], [390, 3.1]])('A7 %d wide, text at %d: no word is broken, nothing is cut', async (width, scale) => {
+    for (const [name, em] of names) {
+      const { size, room } = await drawn(name, width, scale);
+      expect(size * scale * em).toBeLessThanOrEqual(room);
+      expect(size * scale).toBeGreaterThanOrEqual(15); // still a title
+    }
+  });
+  it('A8 where there is room the name keeps its 19 pt', async () => {
+    for (const [name] of names) expect((await drawn(name, 390, 1)).size).toBe(19);
+  });
+});
