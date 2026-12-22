@@ -346,6 +346,11 @@ function MetricDetailLegacy() {
     <Screen edges={['top']} contentStyle={healthContent} header={bar} testID="metric-detail">
       {masthead(
         <>
+          {hasData && isWeight && (
+            <View style={styles.tabs}>
+              <PeriodTabs variant="dark" periods={['7D', '30D']} value={period} onChange={(p) => { if (p !== '90D') setPeriod(p); }} />
+            </View>
+          )}
           <View style={styles.figureBlock} testID="metric-hero">
             <Text style={mastText.line}>{caption}</Text>
             <Text style={[styles.hero, isWeight && styles.heroWeight, mastText.ink]} maxFontSizeMultiplier={1.4} accessibilityLabel={`${caption}: ${headline}`}>
@@ -353,11 +358,7 @@ function MetricDetailLegacy() {
             </Text>
             {hasData && change != null && <Text style={[mastText.line, styles.change]}>{change}</Text>}
           </View>
-          {hasData && isWeight ? (
-            <View style={styles.tabs}>
-              <PeriodTabs variant="dark" periods={['7D', '30D']} value={period} onChange={(p) => { if (p !== '90D') setPeriod(p); }} />
-            </View>
-          ) : hasData ? (
+          {hasData && isWeight ? null : hasData ? (
             <View style={styles.chartWrap}>
               <RevolutGlowChart
                 data={chartData}

@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -32,6 +32,8 @@ import MetricDetailScreen from '../MetricDetailScreen';
 import ConnectionsScreen from '../ConnectionsScreen';
 import ConnectProviderSheet from '../ConnectProviderSheet';
 import SleepRecoveryScreen from '../SleepRecoveryScreen';
+import WearablesShell from '../WearablesShell';
+import { featureFlags } from '../../../../config/featureFlags';
 import { SleepConsistencyCard } from '../cards/SleepConsistencyCard';
 import { RevolutGlowChart } from '../charts/RevolutGlowChart';
 import { StatusBarBand } from '../../../../components/StatusBarBand';
@@ -56,7 +58,7 @@ const ground = (n: unknown): unknown => {
 const Stack = createNativeStackNavigator();
 const nav = createNavigationContainerRef<Record<string, object | undefined>>();
 const Before = () => <Text>Before</Text>;
-async function open(name: 'Metric' | 'Connections', params?: object) {
+async function open(name: 'Metric' | 'Connections' | 'Health', params?: object) {
   const view = await render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: INSETS }}>
       <NavigationContainer ref={nav}>
@@ -64,6 +66,7 @@ async function open(name: 'Metric' | 'Connections', params?: object) {
           <Stack.Screen name="Before" component={Before} />
           <Stack.Screen name="Metric" component={MetricDetailScreen} />
           <Stack.Screen name="Connections" component={ConnectionsScreen} />
+          <Stack.Screen name="Health" component={WearablesShell} />
         </Stack.Navigator>
       </NavigationContainer>
       <StatusBarBand />
@@ -299,6 +302,20 @@ describe('Recovery tab cards', () => {
     let gutter: unknown;
     for (let at: Host | null | undefined = screen.getByTestId('hrv-trend-card'); at && !gutter; at = at.parent) gutter = flat({ props: { style: at.props.contentContainerStyle } }).paddingHorizontal;
     expect(gutter).toBe(layout.gutter);
+  });
+
+  it('the built green top of Health and sleep reaches the very top of the phone, and the band goes back on leaving', async () => {
+    const flags = featureFlags as { healthPages: boolean };
+    const was = flags.healthPages;
+    flags.healthPages = true;
+    try {
+      mockSamples.mockReturnValue(read({ data: { series: [one('SLEEP_TOTAL_MIN', 380)] } }));
+      await open('Health', { bucket: 'recovery' });
+      expect(ground(screen.getByRole('header', { name: 'Health and sleep' }))).toBe(GREEN);
+      expect(band()).toBe(GREEN);
+      await act(async () => { nav.goBack(); });
+      await waitFor(() => expect(band()).not.toBe(GREEN));
+    } finally { flags.healthPages = was; }
   });
 
   it('with no data the one button is forest', async () => {

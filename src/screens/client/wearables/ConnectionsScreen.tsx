@@ -252,9 +252,10 @@ interface ConnectionRowProps {
 }
 
 /**
- * One row of the card: the source name, what it brings in, its status as a word
- * and when it last synced; the one action is an outlined button, never a
- * filled box. On a narrow phone or with large text it goes under the words.
+ * One row of the card: the source name with its one action, an outlined button
+ * and never a filled box; under them, over the full width, what it brings in,
+ * its status as a word and when it last synced. On a narrow phone or with
+ * large text the button goes under the words.
  */
 function ConnectionRow({
   row,
@@ -307,7 +308,7 @@ function ConnectionRow({
 
   return (
     <View
-      style={[styles.row, stacked && styles.rowStacked, !first && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+      style={[styles.row, !first && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }]}
       accessibilityLabel={`${config.displayName}, ${status.label}${
         synced ? `, last synced ${synced}` : ''
       }${benefit ? `. ${benefit}` : ''}`}
@@ -315,7 +316,10 @@ function ConnectionRow({
     >
       <LetterTile name={config.displayName} />
       <View style={styles.rowMain}>
-        <Text style={[styles.rowName, { color: sc.textPrimary }]}>{config.displayName}</Text>
+        <View style={styles.rowHead}>
+          <Text style={[styles.rowName, { color: sc.textPrimary }]}>{config.displayName}</Text>
+          {stacked ? null : button}
+        </View>
         {benefit != null && <Text style={healthText.small}>{benefit}</Text>}
         <View style={styles.rowMeta}>
           {row.status !== 'disconnected' && (
@@ -345,8 +349,6 @@ function ConnectionRow({
         )}
         {stacked ? button : null}
       </View>
-
-      {stacked ? null : button}
     </View>
   );
 }
@@ -596,14 +598,16 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
     minHeight: layout.rowMinHeight,
-    paddingVertical: spacing.md,
-  },
-  rowStacked: {
-    alignItems: 'flex-start',
     paddingVertical: spacing.lg,
+  },
+  rowHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 40,
   },
   rowMain: {
     flex: 1,
@@ -611,6 +615,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowName: {
+    flex: 1,
     ...typography.bodyMd,
   },
   rowMeta: {
