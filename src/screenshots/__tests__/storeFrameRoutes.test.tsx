@@ -132,8 +132,8 @@ async function openFrame(target: (typeof SCREENSHOT_TARGETS)[number]): Promise<E
   // The capture waits for the frame's ready text, then lets it settle before it checks the console.
   const ready = new RegExp([target.readyText, target.readyTextSwitchOn].filter(Boolean).join('|'));
   expect((await screen.findAllByText(ready, {}, { timeout: 15000 })).length).toBeGreaterThan(0);
-  if (target.alsoReadyText) {
-    expect((await screen.findAllByText(new RegExp(target.alsoReadyText), {}, { timeout: 15000 })).length).toBeGreaterThan(0);
+  for (const text of target.alsoReadyText ?? []) {
+    expect((await screen.findAllByText(new RegExp(text), {}, { timeout: 15000 })).length).toBeGreaterThan(0);
   }
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)); });
   return thrown;

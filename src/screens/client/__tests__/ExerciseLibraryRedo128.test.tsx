@@ -106,6 +106,7 @@ it.each([{ instructions: [] }, { instructions: ['Stand tall.'] }])('does not pro
   expect(view.getByText(copy)).toBeTruthy();
 });
 it('describes missing media without promising future availability', async () => {
+  getDetail.mockResolvedValue(response({ ...exercise, instructions: [] }));
   const view = await screen(true);
   expect(await view.findByText('No demonstration available for this exercise.')).toBeTruthy();
 });

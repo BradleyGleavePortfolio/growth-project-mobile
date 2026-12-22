@@ -186,7 +186,7 @@ describe('DES-W-127 live screen route/action parity', () => {
     // FR-917R3 (C1 v2): an added block not started is one line; one tap opens it.
     await fireEvent.press(view.getByTestId('exercise-waiting-1'));
     expect(view.getByLabelText('Notes for Dumbbell Curl')).toBeTruthy();
-    await fireEvent.press(view.getByLabelText('Watch video for Bench Press'));
+    await fireEvent.press(view.getByLabelText('How to do Bench Press'));
     expect(mockNavigate).toHaveBeenCalledWith('ExerciseDetail', { idOrSlug: 'ex-1' });
     await fireEvent.changeText(view.getByLabelText('Workout notes'), 'Controlled session');
     await fireEvent.changeText(view.getByLabelText('Notes for Bench Press'), 'Smooth');

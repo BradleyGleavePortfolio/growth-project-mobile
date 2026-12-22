@@ -313,7 +313,7 @@ describe('ExerciseDetailScreen', () => {
     expect(screen.getByText('Lie on the bench.')).toBeTruthy();
   });
   test('shows a neutral no-demonstration caption when playbackUrl is null', async () => {
-    const detail: ExerciseDetail = { ...SAMPLE_EX, playbackUrl: null };
+    const detail: ExerciseDetail = { ...SAMPLE_EX, instructions: [], playbackUrl: null };
     mockedGet.mockResolvedValueOnce(ok(detail));
     const { findByText, queryByTestId } = await renderInNav(
       ExerciseDetailScreen,

@@ -53,7 +53,7 @@ export const isPhoneMadeId = (id: string): boolean => PHONE_MADE_ID.test(id.trim
 
 /**
  * The key the exercise catalog resolves (id, slug or source reference) for an
- * exercise's Watch video and instructions: its catalog id (a saved routine's
+ * exercise's own page ("How to do ..."): its catalog id (a saved routine's
  * library id included), or, for an id the phone made (no catalog identity),
  * the name's slug. A made-up id is never sent to the catalog. Words for an id
  * ("childs-pose") open by the list's own id for them: the catalog's slug can differ.
@@ -64,7 +64,7 @@ export function catalogKey(exerciseId: string | undefined, name: string): string
 }
 
 // A name slug (lowercase words joined by dashes, at least one letter): the key
-// Watch video sends for an exercise with no catalog id. A library uuid has the
+// "How to do ..." sends for an exercise with no catalog id. A library uuid has the
 // same shape. /exercises holds neither (only `seed:`, ExerciseDB number and
 // v2 `exr_` ids), so only the catalog can resolve one.
 const NAME_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

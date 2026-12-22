@@ -121,7 +121,7 @@ export const exerciseCatalogApi = {
   },
 
   // The library item's id for an exercise name (looked up by its slug, as
-  // Watch video does), or null when the library has none or can't be reached.
+  // "How to do ..." does), or null when the library has none or can't be reached.
   libraryId: async (name: string): Promise<string | null> => {
     const slug = slugifyExerciseName(name);
     if (!slug) return null;
