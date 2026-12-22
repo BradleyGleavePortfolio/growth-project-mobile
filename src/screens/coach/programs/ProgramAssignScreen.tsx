@@ -48,6 +48,7 @@ import { MastheadBand, mast } from "../../client/workouts/workoutStyleC";
 import { DayMark, type DayState } from "../../../ui/charts/StyleCMarks";
 import { DAY_LABELS } from "../../client/habits/constants";
 import { AndroidKeyboardSpace } from "../../../ui/layout/KeyboardAvoidingView";
+import { useSearchOnTop } from "../../../ui/layout/keepInView";
 import { TRAIN_COPY } from "../../client/train/TrainToday";
 import {
   BulkAssignResult,
@@ -107,6 +108,7 @@ export default function ProgramAssignScreen({
     [assigneesDone, assigneePages],
   );
   const [query, setQuery] = useState("");
+  const search = useSearchOnTop();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [startDate, setStartDate] = useState(() =>
     toIsoDate(nextMonday(new Date())),
@@ -288,6 +290,7 @@ export default function ProgramAssignScreen({
     <View style={styles.screen}>
       <MastheadBand color={mast.ground} />
       <AndroidKeyboardSpace><FlatList
+        {...search.list}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         data={visible}
@@ -417,7 +420,7 @@ export default function ProgramAssignScreen({
                   </Text>
                 </Pressable>
               </View>
-              <View style={styles.searchField}>
+              <View ref={search.row} style={styles.searchField}>
                 <Ionicons
                   name="search"
                   size={18}
@@ -426,6 +429,7 @@ export default function ProgramAssignScreen({
                   importantForAccessibility="no"
                 />
                 <TextInput
+                  {...search.box}
                   value={query}
                   onChangeText={setQuery}
                   placeholder="Search clients"

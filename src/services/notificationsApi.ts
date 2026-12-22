@@ -40,6 +40,11 @@ export type NotificationChannel = 'email' | 'push' | 'in_app';
 export interface AppNotification {
   id: string;
   kind: NotificationKind;
+  /**
+   * The server's own kind where `kind` loses it (not a booking: only those become 'coach' or 'reminder'). Only for the
+   * row's icon (the banner's KIND_MARKS).
+   */
+  serverKind?: string;
   title: string;
   body: string;
   read: boolean;
@@ -418,6 +423,7 @@ export function normalizeNotification(raw: unknown): AppNotification | null {
   return {
     id: r.id,
     kind: appKindFor(rawKind),
+    ...(appKindFor(rawKind) !== rawKind && !rawKind.startsWith('booking_') ? { serverKind: rawKind } : {}),
     title,
     body,
     read,

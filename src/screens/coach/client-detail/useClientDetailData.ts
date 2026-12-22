@@ -439,17 +439,16 @@ export function checkInDraftFields(c: Record<string, unknown>): CheckInDraftFiel
   return { day: calendarDay(c.date as string | null | undefined), note: note || null, mood: num(c.mood), energy: num(c.energy), sleepHours: num(c.sleep_hours) };
 }
 
-/** Coach timeline line for one check-in: the client's note, else the scores. */
+/** What the client sent in one check-in, as the coach reads it: the note, then the scores under it (CHECKIN-BOTH-M). */
 export function checkInSubtitle(c: {
   notes?: string | null;
   mood?: number | null;
   energy?: number | null;
   sleep_hours?: number | null;
 }): string {
-  if (c.notes) return c.notes;
   const parts: string[] = [];
   if (typeof c.mood === 'number') parts.push(`Mood ${c.mood}/5`);
   if (typeof c.energy === 'number') parts.push(`Energy ${c.energy}/5`);
   if (typeof c.sleep_hours === 'number') parts.push(`Sleep ${c.sleep_hours} h`);
-  return parts.length > 0 ? parts.join(' · ') : 'Check-in submitted';
+  return [c.notes?.trim(), parts.join(' · ')].filter(Boolean).join('\n') || 'Check-in submitted';
 }
