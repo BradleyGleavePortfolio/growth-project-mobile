@@ -66,13 +66,14 @@ import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 const REQUIRED_CONFIRMATION = 'DELETE';
 
 // Mirrors the backend erasure manifest: deleted or irreversibly scrubbed when
-// the deletion completes.
+// the deletion completes. The log, health and community lines are word for word those of the web page
+// /help/delete-account (backend src/public-pages/help-pages.html.ts): change both together.
 export const PERMANENTLY_DELETED: readonly string[] = [
   'Your profile, body measurements and consultation answers',
-  'Food, water, fasting, weight and workout logs, check-ins and habits',
-  'Health and activity data synced from Apple Health or connected devices, and bloodwork you entered',
+  'Food, water, fasting, weight and workout logs, meal photos, check-ins and habits',
+  'Health and activity data synced from Apple Health or connected devices',
   'Your conversations with Roman, the AI assistant',
-  'Your messages, community posts, comments, direct messages, voice notes and reactions',
+  'Your messages, community posts and photos, comments, direct messages, voice notes and reactions',
   // SMALL-T1: clients keep the coach's lessons they completed or are enrolled in, with their
   // videos (b#1108), and assigned plans; b#1110 adds paid media. "Your clients keep" stays true for both.
   'Coach media, notes and briefs, if you coach, except lessons and paid content your clients keep',
