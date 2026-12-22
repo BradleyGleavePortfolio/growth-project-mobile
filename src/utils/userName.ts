@@ -18,6 +18,9 @@ export interface NamedPerson {
   email?: Text;
 }
 
+/** A damaged record on the phone can hold a name or an address that is not text: that is none (NAME-ASK-2-M). */
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+
 /** An email address anywhere in the text (no spaces, an @, a dot in the part after it). */
 const ADDRESS = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
@@ -26,17 +29,17 @@ const ADDRESS = /[^\s@]+@[^\s@]+\.[^\s@]+/;
  * part of `email` before the @ (what the server saves from the address).
  */
 export function isAddressName(name: string, email?: Text): boolean {
-  const n = name.trim();
+  const n = textOf(name).trim();
   if (!n) return false;
   if (ADDRESS.test(n)) return true;
-  const e = (email ?? '').trim();
+  const e = textOf(email).trim();
   const at = e.indexOf('@');
   return at > 0 && (n.toLowerCase() === e.toLowerCase() || n === e.slice(0, at));
 }
 
 /** The saved name, trimmed with runs of spaces drawn as one; null when it is empty or an address. */
 export function nameOrNull(name: Text, email?: Text): string | null {
-  const n = (name ?? '').trim().replace(/\s+/g, ' ');
+  const n = textOf(name).trim().replace(/\s+/g, ' ');
   return n && !isAddressName(n, email) ? n : null;
 }
 
