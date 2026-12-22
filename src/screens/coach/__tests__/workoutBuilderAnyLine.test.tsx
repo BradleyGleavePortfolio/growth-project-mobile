@@ -743,6 +743,18 @@ describe('a workout left, opened again and left again while its save is on its w
     await pass(10 * MIN);
     expect([mockEnv.world.asked, mockEnv.world.gets, mockEnv.net.size]).toEqual([asked, gets, 0]);
   });
+  it('the second read fails, and so does every one after it: it is tried at the usual pace, five times more, and then it is quiet', async () => {
+    await slowPhone();
+    const { gets } = mockEnv.world;
+    mockEnv.world.failGet = Array<Fail>(500).fill('drop');
+    await pass(3 * MIN);
+    expect(mockEnv.world.gets - gets).toBe(6 * 3); // The query asks three times for each.
+    await pass(10 * MIN);
+    expect(mockEnv.world.gets - gets).toBe(6 * 3); // The query asks three times for each.
+    mockEnv.world.failGet = [];
+    await net(false); await net(true); await pass(20_000);
+    expect([mockEnv.world.notes('w1'), mockEnv.net.size]).toEqual([[NOTE, null], 0]);
+  });
   it('the workout is opened a third time in that moment: only the page that is open reads and sends', async () => {
     await slowPhone();
     const { asked, gets } = mockEnv.world;
