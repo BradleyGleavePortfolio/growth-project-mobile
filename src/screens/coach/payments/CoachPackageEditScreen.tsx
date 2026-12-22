@@ -55,7 +55,11 @@ import {
   clearIntent,
   type PackageCreateIntent,
 } from "../../../lib/coachSetup/packageCreateIntent";
-import { describeError } from "../../../lib/coachSetup/errors";
+import {
+  describeError,
+  isSubCoachBillingBlocked,
+} from "../../../lib/coachSetup/errors";
+import { coachSetupApi } from "../../../api/coachSetupApi";
 import { mediumTap, successTap, warningTap } from "../../../utils/haptics";
 import { track } from "../../../lib/analytics";
 import { useTheme } from "../../../theme/ThemeProvider";
@@ -80,7 +84,10 @@ import {
   trialErrorMessage,
 } from "../../../utils/packageTrial";
 import { signOut } from "../../../services/authActions";
-import { buildPackageShareUrl } from "../../../utils/packageShare";
+import {
+  buildPackageShareUrl,
+  isValidPackageShareToken,
+} from "../../../utils/packageShare";
 import { toAuthErrorDetail } from "../../../utils/authErrorDetail";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { EVERY_PACKAGE_INCLUDES_COACHING } from "../../../constants/packageCoachingCopy";
@@ -110,6 +117,17 @@ interface Props {
  * so it waits for a save while the form has edits.
  */
 export const SAVE_BEFORE_PUBLISH = "Save your changes before making this live.";
+
+/** ALM-D119 Option 1, approved by the owner (#ALM-E131): shown in place of Share until Get paid is finished. */
+export const FINISH_GET_PAID_TO_SHARE =
+  "Finish Get paid setup to share this package.";
+
+/**
+ * Can this coach take payments? From GET /coach/connect/status, read the way
+ * the Get paid tick and Money read it (state "active"). "head_coach": a
+ * sub-coach, whose money is the head coach's (403 sub_coach_billing_blocked).
+ */
+type PayGate = "loading" | "ready" | "not_ready" | "error" | "head_coach";
 
 const INTERVAL_OPTIONS: Array<{
   label: string;
@@ -563,26 +581,88 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     );
   }, [original]);
 
+  // SWITCH-ON-M (B), OR-DYN-16: Share link sells the saved package, so unsaved
+  // edits do not hold it back. A package with no token mints one
+  // (POST /v1/coach/packages/:id/share-link); the link is built only by
+  // buildPackageShareUrl from a token that passes isValidPackageShareToken, never
+  // from the reply's share_url. Every failure shows the one Alert line. A tap
+  // while a mint is in flight does nothing, so one tap makes one call.
+  const shareInFlight = useRef(false);
   const handleShare = useCallback(async () => {
-    if (!original?.shareToken) {
-      Alert.alert(
-        "Share link not ready yet",
-        "The share link will appear here once the package is saved and the backend has minted it.",
-      );
-      return;
-    }
+    if (!original || shareInFlight.current) return;
+    shareInFlight.current = true;
     mediumTap();
     try {
-      const url = buildPackageShareUrl(original.shareToken);
-      await Share.share({
-        message: `Join my coaching package: ${original.title}\n${url}`,
-        url,
-      });
-      track("coach_package_shared", { package_id: original.id });
-    } catch {
-      // User dismissed; non-actionable.
+      let token: unknown = original.shareToken;
+      if (!isValidPackageShareToken(token)) {
+        try {
+          token = (await coachPackagesApi.mintShareLink(original.id)).data
+            .shareToken;
+        } catch {
+          token = null;
+        }
+        if (!isValidPackageShareToken(token)) {
+          Alert.alert(
+            "Could not share",
+            "The share link could not be made. Tap Share link to try again.",
+          );
+          return;
+        }
+        const minted = token;
+        setOriginal((o) =>
+          o && o.id === original.id ? { ...o, shareToken: minted } : o,
+        );
+      }
+      const url = buildPackageShareUrl(token);
+      try {
+        await Share.share({
+          message: `Join my coaching package: ${original.title}\n${url}`,
+          url,
+        });
+        track("coach_package_shared", { package_id: original.id });
+      } catch {
+        // User dismissed; non-actionable.
+      }
+    } finally {
+      shareInFlight.current = false;
     }
   }, [original]);
+
+  // FIX-1085-2, ALM-D119 Option 1 (#ALM-E131): Share shows only once the coach
+  // can take payments. Until then the coach sees FINISH_GET_PAID_TO_SHARE and a
+  // Get paid button (FIX-1085-3, the picked drawing). While the read loads neither shows; a failed first read
+  // offers Try again; a failed re-read keeps the last answer. The screen reads
+  // again on focus, so coming back from Get paid shows Share once it is ready.
+  const shareable =
+    isEdit &&
+    !!original &&
+    isLivePackage(original) &&
+    original.currency === "usd";
+  const [payGate, setPayGate] = useState<PayGate>("loading");
+  const payReading = useRef(false);
+  const readPayGate = useCallback(async () => {
+    if (payReading.current) return;
+    payReading.current = true;
+    try {
+      const view = await coachSetupApi.connectStatus();
+      setPayGate(view.state === "active" ? "ready" : "not_ready");
+    } catch (err) {
+      setPayGate((prev) =>
+        isSubCoachBillingBlocked(err)
+          ? "head_coach"
+          : prev === "ready" || prev === "not_ready"
+            ? prev
+            : "error",
+      );
+    } finally {
+      payReading.current = false;
+    }
+  }, []);
+  useEffect(() => {
+    if (!shareable) return;
+    void readPayGate();
+    return navigation.addListener?.("focus", () => void readPayGate());
+  }, [shareable, navigation, readPayGate]);
 
   // The coach's own display name for the preview header. Falls back to a
   // neutral label rather than inventing data — the buyer-facing public route
@@ -942,7 +1022,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               <Text style={styles.secondaryBtnText}>Preview as buyer</Text>
             </TouchableOpacity>
 
-            {original.shareToken ? (
+            {/* The buyer pages answer 404 for a draft, an archived or a non-USD package. */}
+            {shareable && payGate === "ready" ? (
               <TouchableOpacity
                 style={styles.secondaryBtn}
                 onPress={handleShare}
@@ -956,6 +1037,46 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                 />
                 <Text style={styles.secondaryBtnText}>Share link</Text>
               </TouchableOpacity>
+            ) : shareable && payGate === "not_ready" ? (
+              // The picked Option 1 drawing: a plain helper line, then a Get paid button.
+              <View testID="package-share-needs-get-paid">
+                <Text style={styles.resumedText}>
+                  {FINISH_GET_PAID_TO_SHARE}
+                </Text>
+                <TouchableOpacity
+                  style={styles.secondaryBtn}
+                  onPress={() =>
+                    navigation.navigate("CoachSetup", { section: "get_paid" })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="Get paid"
+                  testID="package-share-get-paid"
+                >
+                  <Ionicons
+                    name="card-outline"
+                    size={18}
+                    color={semanticColors.accent}
+                  />
+                  <Text style={styles.secondaryBtnText}>Get paid</Text>
+                </TouchableOpacity>
+              </View>
+            ) : shareable && payGate === "error" ? (
+              <View testID="package-share-check-failed">
+                <Text style={styles.priceHelperText}>
+                  This could not be checked just now.
+                </Text>
+                <TouchableOpacity
+                  style={styles.linkBtn}
+                  onPress={() => {
+                    setPayGate("loading");
+                    void readPayGate();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Try again"
+                >
+                  <Text style={styles.linkBtnText}>Try again</Text>
+                </TouchableOpacity>
+              </View>
             ) : null}
 
             <TouchableOpacity
