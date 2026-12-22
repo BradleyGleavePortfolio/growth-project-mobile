@@ -95,6 +95,7 @@ import {
   buildCheckoutInput,
   type CreateCheckoutResponse,
 } from '../../api/coachAiBudgetApi';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAIBudget, COACH_AI_BUDGET_QUERY_KEY } from '../../hooks/useAIBudget';
 import { formatCents } from '../../api/types/coachAIBudget';
 import {
@@ -185,6 +186,7 @@ export default function CreditPackCheckoutScreen({
   const [packChoice, setPackChoice] = useState<PackChoice>({ cents: null, custom: route?.params?.preselect === 'custom' });
   const external = creditPackCheckoutMode() === 'external';
   const concierge = featureFlags.coachAiCredits;
+  const reducedMotion = useReducedMotion();
   // Buy sits under the custom amount: once the number pad is up, scroll it
   // into view (iOS insets come from automaticallyAdjustKeyboardInsets), and again once Android has shortened the page
   // for it, which comes after that event.
@@ -193,9 +195,9 @@ export default function CreditPackCheckoutScreen({
   /** Towards Buy, at the end of the page, but never past the amount box in use (on a short phone, or with large text). */
   const showBuy = useCallback(() => {
     const box = placeOnPage(selectScroll.current, customRef.current);
-    if (!box) selectScroll.current?.scrollToEnd({ animated: true });
-    else selectScroll.current?.scrollTo({ y: Math.max(0, box.top - ABOVE_BOX), animated: true }); // the phone stops at the end of the page
-  }, []);
+    if (!box) selectScroll.current?.scrollToEnd({ animated: !reducedMotion });
+    else selectScroll.current?.scrollTo({ y: Math.max(0, box.top - ABOVE_BOX), animated: !reducedMotion }); // the phone stops at the end of the page
+  }, [reducedMotion]);
   const buyIntoView = () => {
     if (concierge && Keyboard.isVisible()) showBuy();
   };

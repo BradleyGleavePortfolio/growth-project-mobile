@@ -449,6 +449,17 @@ describe('PACKSCREEN S3 selection (coachAiCredits on)', () => {
     await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { screenX: 0, screenY: 568, width: 360, height: 0 } }); });
   });
 
+  it('KEYBOARD-COACH-2-M: Buy comes into view without a slide when motion is reduced', async () => {
+    mockFlags.coachAiCredits = true;
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    jest.spyOn(TextInput.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number) => void) => void }, 'measureLayout').mockImplementation((_within, done) => done(32, 120));
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear();
+    await render(<CreditPackCheckoutScreen route={routeWith('custom')} />);
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: 344, width: 360, height: 248 } }); });
+    expect(scrollTo.mock.calls).toEqual([[{ y: 108, animated: false }]]);
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { screenX: 0, screenY: 568, width: 360, height: 0 } }); });
+  });
+
   it('Other amounts is the same full dark green button as Buy, with its own light haptic', async () => {
     const soft = jest.spyOn(HapticService, 'softImpact').mockResolvedValue(undefined);
     await render(<CreditPackCheckoutScreen />);
