@@ -42,6 +42,11 @@ import PushPermissionCard from '../../../components/home/PushPermissionCard';
 import CoachIntroductionBanner from '../../../components/home/CoachIntroductionBanner';
 import FullMacrosIntroCard from '../../../components/home/FullMacrosIntroCard';
 import TutorialHomeSlot from '../../../components/tutorial/TutorialHomeSlot';
+import TutorialTarget from '../../../components/tutorial/TutorialTarget';
+import { featureFlags } from '../../../config/featureFlags';
+import { currentGate } from '../../../tutorial/tutorialMachine';
+import { emitTutorialSignal } from '../../../tutorial/tutorialEvents';
+import { useTutorialStore } from '../../../tutorial/tutorialStore';
 import { homeDateLine } from '../homeDate';
 
 /** The raw workout reads behind the Train dial (null = that read failed). */
@@ -68,6 +73,9 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
+  // TOUR-STEP5-M: the tour's targets step points at the Food dial here (the older Home has its targets card).
+  const tourTargets = useTutorialStore((s) =>
+    featureFlags.clientTutorial && s.tutorial.status === 'active' && currentGate(s.tutorial)?.target === 'macro-card');
   // One window per local day (last 7 days through tomorrow's midnight), so the query key is
   // stable: Home reopens on cached data and pull to refresh refetches the same key.
   const now = new Date();
@@ -129,8 +137,12 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
             14 pt under the date and about 14 pt over the rings (11 here plus the ring's own inset). */}
         <RenewalHome style={styles.renew} />
         <View style={styles.dials} testID="home-dials">
+          {/* Behind the dial and only during that step, so the dial keeps its tap and Home its layout. */}
+          {tourTargets ? (
+            <TutorialTarget id="macro-card" style={styles.foodSpot}><View testID="home-dial-food-spot" /></TutorialTarget>
+          ) : null}
           <HomeDial label="Food" view={food} testID="home-dial-food" accessibilityLabel={dialLabel('Food', food)}
-            onPress={() => navigation.navigate('Log')} />
+            onPress={() => { emitTutorialSignal('macro_card_opened'); navigation.navigate('Log'); }} />
           <HomeDial label="Train" view={train} testID="home-dial-train" accessibilityLabel={dialLabel('Train', train)}
             onPress={() => navigation.navigate('WorkoutTab')} />
           <HomeDial label="Sleep" view={sleep} testID="home-dial-sleep" prompt={sleep.source === 'none'}
@@ -173,6 +185,7 @@ const styles = StyleSheet.create({
   date: { marginBottom: 7 }, // with the dials' 11: 18 from the date to the dials when there is no banner
   renew: { marginTop: 7, marginBottom: 0 },
   dials: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 },
+  foodSpot: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '33%' }, // the Food dial's own box (HomeDial)
   cta: { marginTop: 20 },
   pay: { marginTop: 20, marginBottom: 0, paddingBottom: 0 }, // the Roman line or the button below brings its own gap
   notices: { marginTop: layout.sectionGap },

@@ -36,7 +36,7 @@ startClientTutorial(completeResponse.data); // body of POST /me/onboarding/compl
 | 2 | plan (48-49) | tap Train, then open the plan's next day from the pinned plan card ("Next: Day 1, ...", or the coach workouts list) | route `WorkoutMain`; route `WorkoutAssignmentDetail` or `ClientWorkoutViewer` |
 | 3 | first_exercise (50-51) | the first exercise row is spotlit; Continue (nothing is started) | button |
 | 4 | first_meal (52-54, teach-back) | tap Food, then save a food entry (Add food is spotlit) | `meal_logged`: `POST /log/food` 2xx, or an entry the offline queue accepts |
-| 5 | macros (55-56) | tap Home, then open "How to use these numbers" on the targets card | route `HomeMain`; `macro_card_opened` |
+| 5 | macros (55-56) | tap Home, then: on the older Home open "How to use these numbers" on the targets card; on the new Home (`clientHomeRings`), which has no targets card, the Food dial is spotlit and the client taps Continue or the dial (where the card with the whole line would cover the dial, at large text on a small phone, it uses the gate's `shortLine`) | route `HomeMain`; `macro_card_opened`, or the button (`cta`) |
 | 6 | first_message (57-59, coach linked) | open the coach thread from Home, then send; **Later** on either gate (Tutorial 4: freely skippable) | route `Messages`; `message_sent`: `POST /messages` 2xx. Never RomanChat; nothing is sent for the client. |
 | 6 | roman (no coach, `romanChat` on) | the You tab is spotlit; Continue | button |
 | 7 | complete (60) | Got it | button |
@@ -48,6 +48,7 @@ startClientTutorial(completeResponse.data); // body of POST /me/onboarding/compl
 - Landing (63): plain Home (`Home` / `HomeMain`), nothing else opens.
 - Skip (64): a bottom sheet, "Skip the tour?", "You can pick it up again from Settings, under Tutorial.", Skip tour (the one filled button) and Keep going, warning haptic. Progress is kept.
 - Re-offer (65): one quiet line on Home, "Pick up the quick tour in Settings, under Tutorial.", which resumes it; never a re-triggered prompt (owner T-5).
+- Opened again mid-tour: the app reports its route before the saved tour is read, so `hydrateTutorial` leaves a route gate the client already stands on (`OPENED`: "Tap Home." while on Home). Opening never skips a step for missing data, which may still be loading, and never starts, resumes or ends a tour.
 - Stored state is version 3. Older versions (v1: nine or eleven steps, v2: six) keep what the client chose: finished stays finished, skipped stays skipped (never restarts by itself) and resumes at the welcome.
 
 ## Truthful tour (FW-ONB-128 B2)
@@ -63,7 +64,7 @@ startClientTutorial(completeResponse.data); // body of POST /me/onboarding/compl
 - `tutorialMachine.ts`: the pure reducer (gating, pending/unavailable, defer, pause/resume, persistence parsing).
 - `tutorialStore.ts`: a zustand store. Holds `startClientTutorial()`, hydration, haptics, done lines and spotlight targets.
 - `tutorialStorage.ts`: AsyncStorage key `tgp.clientTutorial.v1:<userId>`, one per user (owner decision T-2: no server persistence in v1).
-- `tutorialEvents.ts`: a dependency-free signal bus. Emit points: `services/api.ts` (`logApi.logFood`, `messagesApi.send`), `api/messagesApi.ts` (`sendReply`), `services/foodLogQueue.ts` (`enqueue`), the two explanation cards. `ConnectProviderSheet` and `CalendarBookScreen` still emit `wearable_connected` / `welcome_call_booked`; no beat listens to them now.
+- `tutorialEvents.ts`: a dependency-free signal bus. Emit points: `services/api.ts` (`logApi.logFood`, `messagesApi.send`), `api/messagesApi.ts` (`sendReply`), `services/foodLogQueue.ts` (`enqueue`), the two explanation cards, the Food dial on the new Home (`RingsHomeScreen`, `macro_card_opened`). `ConnectProviderSheet` and `CalendarBookScreen` still emit `wearable_connected` / `welcome_call_booked`; no beat listens to them now.
 - `pushPriming.ts`: the single push ask after the completion (61-62).
 - `navigationFocus.ts`: the focused route path from the tab navigator's `state` event.
 - `onboardingPayload.ts`: defensive parsing of the complete payload and `/me/macros/current`.
@@ -88,4 +89,4 @@ The overlay renders `RomanAvatar crop="neutral"`, which resolves `romanFaceAsset
 
 ## Tests
 
-`src/tutorial/__tests__/` (machine, store/persistence, completion detection, copy voice, push priming, the consultation hand-off, and `tutorialTruth.test.tsx` for clients without a coach or a plan) and `src/components/tutorial/__tests__/` (overlay at 360x800 and 390x844, cards, Home slot, Settings row).
+`src/tutorial/__tests__/` (machine, store/persistence, opening again, completion detection, copy voice, push priming, the consultation hand-off, and `tutorialTruth.test.tsx` for clients without a coach or a plan), `src/screens/client/__tests__/RingsHomeTour.test.tsx` (all seven beats walked on the new Home with the real step list; it fails when Begin, Continue, "Take me there" or Got it is gone from the card, and leaves the other gates by a route or a signal), `src/navigation/__tests__/tourReopen.test.tsx` (the app opened again mid-tour, and the tabs, on the real navigator) and `src/components/tutorial/__tests__/` (overlay at 360x800 and 390x844, cards, Home slot, Settings row).
