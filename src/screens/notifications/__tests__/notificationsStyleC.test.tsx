@@ -1,0 +1,147 @@
+/**
+ * BELL-C-M: the notifications list and its settings wear Style C (C4 C_inbox, C_settings). The look only: what a row
+ * says, opens and sends is covered by notificationCenter*.test.tsx and the settings suites beside this file.
+ */
+import React from 'react';
+import { StyleSheet } from 'react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
+import { colors, gold, lightTokens, radius } from '../../../theme/tokens';
+
+const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
+const mockNavigation = { navigate: mockNavigate, goBack: mockGoBack };
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => mockNavigation }));
+jest.mock('@expo/vector-icons', () => ({
+  Ionicons: ({ name }: { name: string }) =>
+    require('react').createElement(require('react-native').View, { testID: `icon-${name}` }),
+}));
+jest.mock('../../../services/pushTapRouter', () => ({ routeInAppNotification: jest.fn(() => true), routePushTap: jest.fn() }));
+jest.mock('../../../lib/consultation/report', () => ({ reportUnexpected: jest.fn() }));
+jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => ({ id: 'coach-a', role: 'coach' }) }));
+jest.mock('../../../services/notificationsApi', () => ({
+  KIND_PREFS_PREFIX: { message: 'message', milestone: 'milestone' },
+  fetchNotifications: jest.fn(),
+  fetchUnreadCount: jest.fn(),
+  markNotificationRead: jest.fn(),
+  markAllNotificationsRead: jest.fn(),
+  fetchNotificationPreferences: jest.fn(),
+  saveNotificationPreferences: jest.fn(),
+}));
+
+const api = require('../../../services/notificationsApi') as Record<string, jest.Mock>;
+const List = require('../NotificationCenterScreen').default as React.ComponentType;
+const Settings = require('../NotificationPreferencesScreen').default as React.ComponentType;
+
+const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
+const GREENS = [lightTokens.surface.masthead, lightTokens.surface.forestBand];
+
+/** Noon today less whole calendar days, so no case depends on the hour or the zone it runs in. */
+const daysAgo = (days: number): string => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, days === 0 ? 0 : 12).toISOString();
+};
+const row = (id: string, days: number, extra: object = {}) =>
+  ({ id, kind: 'system', title: `Title ${id}`, body: `Body ${id}`, read: true, createdAt: daysAgo(days), ...extra });
+const load = (items: unknown[], unread = 0) => {
+  api.fetchNotifications.mockResolvedValue({ items, nextCursor: null });
+  api.fetchUnreadCount.mockResolvedValue(unread);
+};
+const PREFS = {
+  muteAll: false,
+  quietHours: { enabled: true, startTime: '21:00', endTime: '08:00' },
+  channels: { message: { push: true, email: false, in_app: true }, milestone: { push: true, email: true, in_app: true } },
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  load([]);
+  api.fetchNotificationPreferences.mockResolvedValue(PREFS);
+});
+
+describe('the notifications list', () => {
+  it('stands on the forest ground with a light serif title', async () => {
+    load([row('a', 0)]);
+    const screen = await render(<List />);
+    await screen.findByText('Title a');
+    expect(GREENS).toContain(flat(screen.getByTestId('notification-center')).backgroundColor);
+    const title = flat(screen.getByRole('header', { name: 'Notifications' }));
+    expect(title.color).toBe(lightTokens.textOnAccent);
+    expect(title.fontFamily).toMatch(/^CormorantGaramond/);
+  });
+
+  it('heads each day once, in order, and leaves the rows and their order as they came', async () => {
+    const old = new Date(daysAgo(40)).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    load([row('a', 0), row('b', 0), row('c', 1), row('d', 3), row('e', 6), row('f', 40)]);
+    const screen = await render(<List />);
+    await screen.findByText('Title a');
+    const heads = screen.getAllByRole('header').map((h) => h.props.children).filter((t) => t !== 'Notifications');
+    expect(heads).toEqual(['Today', 'Yesterday', 'Earlier this week', old]);
+    expect(screen.getAllByText(/^Title /).map((t) => t.props.children))
+      .toEqual(['Title a', 'Title b', 'Title c', 'Title d', 'Title e', 'Title f']);
+  });
+
+  it('gives a row the server sent without a time no heading', async () => {
+    load([row('a', 0), row('b', 0, { createdAt: new Date(0).toISOString() })]);
+    const screen = await render(<List />);
+    await screen.findByText('Title b');
+    expect(screen.getByRole('header', { name: 'Today' })).toBeTruthy();
+    expect(screen.queryByText(/1970/)).toBeNull();
+  });
+
+  it('draws what the row opens in its tile, else its kind', async () => {
+    load([row('a', 0, { actionScreen: 'CalendarSession' }), row('b', 0, { kind: 'message' }), row('c', 0, { actionScreen: 'constructor' })]);
+    const screen = await render(<List />);
+    await screen.findByText('Title a');
+    const icon = (label: string, name: string) =>
+      within(screen.getByLabelText(label)).queryByTestId(`icon-${name}`, { includeHiddenElements: true });
+    expect(icon('Title a. Body a', 'calendar-outline')).toBeTruthy();
+    expect(icon('Title b. Body b', 'chatbubble-outline')).toBeTruthy();
+    expect(icon('Title c. Body c', 'notifications-outline')).toBeTruthy();
+  });
+
+  it('marks an unread row with a gold-brown dot and writes small text in graphite', async () => {
+    load([row('a', 0, { read: false }), row('b', 1)], 1);
+    const screen = await render(<List />);
+    await screen.findByText('Title a');
+    expect(flat(screen.getByLabelText('Unread')).backgroundColor).toBe(gold[700]);
+    expect(flat(screen.getByText('Body a')).color).toBe(colors.graphite);
+    // "Yesterday" twice: the day heading, then the row's own time.
+    expect(screen.getAllByText('Yesterday').map((t) => flat(t).color)).toEqual([colors.graphite, colors.graphite]);
+  });
+});
+
+describe('the notification settings', () => {
+  it('groups each kind in a white card with one row per channel', async () => {
+    const screen = await render(<Settings />);
+    const toggle = await screen.findByLabelText('Direct messages via Push');
+    const line = toggle.parent as unknown as { props: { style?: unknown }; parent: { props: { style?: unknown } } };
+    expect(flat(line).flexDirection).toBe('row');
+    expect(within(line as never).getByText('Push')).toBeTruthy();
+    const card = flat(line.parent);
+    expect(card.backgroundColor).toBe(lightTokens.bgSurface);
+    expect(card.borderRadius).toBe(radius.card);
+    expect(toggle.props.trackColor?.true ?? toggle.props.onTintColor).toBe(lightTokens.accent);
+  });
+
+  it.each([
+    ['loading', () => api.fetchNotificationPreferences.mockReturnValue(new Promise(() => undefined)), 'Loading preferences'],
+    ['failed', () => api.fetchNotificationPreferences.mockRejectedValue(new Error('Network Error')), 'Try again'],
+    ['loaded', () => undefined, 'Mute all notifications'],
+  ])('keeps the forest masthead, its title and Back while %s', async (_state, arrange, shows) => {
+    arrange();
+    const screen = await render(<Settings />);
+    await screen.findByLabelText(shows);
+    expect(GREENS).toContain(flat(screen.getByTestId('notification-preferences')).backgroundColor);
+    expect(flat(screen.getByRole('header', { name: 'Notification settings' })).color).toBe(lightTokens.textOnAccent);
+    fireEvent.press(screen.getByLabelText('Go back'));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('names one green for both screens', async () => {
+  const list = await render(<List />);
+  const listGround = flat(list.getByTestId('notification-center')).backgroundColor;
+  const settings = await render(<Settings />);
+  expect(GREENS).toContain(listGround);
+  expect(flat(settings.getByTestId('notification-preferences')).backgroundColor).toBe(listGround);
+});
