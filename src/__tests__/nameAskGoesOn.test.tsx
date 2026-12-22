@@ -1,7 +1,7 @@
 /**
  * NAME-ASK-3-M (DECISION on growth-project-mobile#1120): on the name question no button moves under a finger, a page that
  * has gone on is busy, an account page over it always has a way back, sign-out says what is lost, and the support mail
- * has its own title. The real start, navigation container, age step, setup stack and account screens; the transport is
+ * has its own title. AGE-RECORD-M: one sign-out box at a time, and none once the page is gone. The real start, navigation container, age step, setup stack and account screens; the transport is
  * doubled (rootNavigatorNameAsk.test.tsx has the question's own cases).
  */
 const mockSecure: Record<string, string | null> = {};
@@ -364,6 +364,43 @@ describe('NAME-ASK-3-M: the page has gone on and waits for the start', () => {
     expect({ page: route(), back: nav().canGoBack() }).toEqual({ page: 'AgeCheck', back: false });
   });
 
+  it('a deletion scheduled while the name saves behind the page: Go back starts nothing twice', async () => {
+    await signedIn(NO_DATE);
+    const view = await open();
+    await view.findByText(TITLE);
+    let me: (r: Answer) => void = () => undefined;
+    server['GET /auth/me'] = () => new Promise((resolve) => { me = resolve; });
+    server['GET /me/delete-account/status'] = () => ({ status: 200, data: { state: 'confirmed' } });
+    await fireEvent.changeText(view.getByLabelText('Full name'), 'Jo Smith');
+    sent = [];
+    await fireEvent.press(view.getByRole('button', { name: 'Account and support' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(routes()).toContain('GET /auth/me'));
+    const [{ options }, pick] = sheet.mock.calls.at(-1) as [{ options: string[] }, (i: number) => void];
+    await act(async () => pick(options.indexOf('Delete my account')));
+    await waitFor(() => expect(routes()).toContain('GET /me/delete-account/status'));
+    await settle();
+    await fireEvent.press(view.getByLabelText('Go back'));
+    await settle();
+    expect(routes().filter((r) => r === 'GET /auth/me')).toHaveLength(1);
+    await act(async () => me({ status: 200, data: { ...person, profile: {} } }));
+    await view.findByText(DOB);
+  });
+
+  it('the age step opened the plain way: one page under Download my data, however often it is opened', async () => {
+    await signedIn({ ...NO_DATE, name: 'Jo Smith' });
+    const view = await open();
+    await view.findByText(DOB);
+    const pages = () => nav().getRootState().routes.map((r) => r.name);
+    expect(pages()).toEqual(['AgeCheck']);
+    for (let i = 0; i < 3; i += 1) {
+      await choose(view, 'Download my data');
+      await waitFor(() => expect(pages()).toEqual(['AgeCheck', 'DataExport']));
+      await fireEvent.press(view.getByLabelText('Go back'));
+      await waitFor(() => expect(pages()).toEqual(['AgeCheck']));
+    }
+  });
+
   it.each<[string, CurrentUser, string]>([
     ['the client app', CLIENT, 'nav-client'],
     ['the coach app', COACH, 'nav-coach'],
@@ -429,6 +466,54 @@ describe.each(PLACES)('NAME-ASK-3-M: %s', (_who, user, question) => {
   ])('%s: the box opens with the words of today', async (_case, arrange) => {
     arrange();
     expect((await box()).body).toBe(TODAY);
+  });
+
+  /** The phone is being read for the box until the case answers with the workouts that wait. */
+  function readSlowly() {
+    let answer: (n: number) => void = () => undefined;
+    jest.mocked(countQueuedWorkouts).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    return async (n: number) => { await act(async () => answer(n)); await settle(); };
+  }
+
+  it('AGE-RECORD-M: Sign out chosen twice while the phone is being read opens one box; after Cancel it opens again', async () => {
+    await signedIn(user);
+    const view = await open();
+    await view.findByText(question);
+    const answer = readSlowly();
+    await choose(view, 'Sign out');
+    await choose(view, 'Sign out');
+    await answer(2);
+    expect(alert.mock.calls.map((c) => c[1])).toEqual(['2 workouts have not synced yet and will be removed from this phone.']);
+    await choose(view, 'Sign out');
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
+  });
+
+  it('AGE-RECORD-M: after a read that failed Sign out opens the box again', async () => {
+    jest.mocked(countQueuedWorkouts).mockImplementation(async () => { throw new Error('disk'); });
+    const { view } = await box();
+    await choose(view, 'Sign out');
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
+  });
+
+  it('AGE-RECORD-M: the page has gone before the phone is read: no box opens over the next page', async () => {
+    await signedIn(user);
+    phone.__setState(OFF);
+    server['PUT /profile'] = () => ({ status: 200 });
+    const view = await open();
+    await view.findByText(question);
+    const answer = readSlowly();
+    await choose(view, 'Sign out');
+    if (question === TITLE) {
+      await fireEvent.press(await view.findByRole('button', { name: 'Not now' }));
+    } else {
+      for (const [wheel, row] of [['month', 0], ['day', 0], ['year', 60]] as const) {
+        await fireEvent(view.getByTestId(`wheel-dob-${wheel}-scroll`, { includeHiddenElements: true }), 'momentumScrollEnd', { nativeEvent: { contentOffset: { y: row * 44 } } });
+      }
+      await fireEvent.press(view.getByTestId('consult-continue'));
+    }
+    await view.findByTestId(user === COACH ? 'nav-coach' : 'nav-client');
+    await answer(2);
+    expect(alert).not.toHaveBeenCalled();
   });
 
   it('the support mail has the title of its page', async () => {
