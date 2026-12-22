@@ -4,7 +4,7 @@
  * older suites of these pages. Real navigator, so the status-bar band is the app's own.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
@@ -330,5 +330,73 @@ describe('Recovery tab cards', () => {
     await render(<View><SleepConsistencyCard consistency={{ nights: 3, bedtimeSpreadMin: 40, wakeSpreadMin: 30 }} colors={testColors} /></View>);
     expect(flat(screen.getByTestId('sleep-consistency-card')).backgroundColor).toBe(testColors.surface);
     expect(flat(screen.getByText('Bedtime window'))).toMatchObject({ color: testColors.textSecondary, fontSize: 12 });
+  });
+});
+
+/**
+ * The phone's largest text (200 percent) on a 320 wide phone: inside a card 240 pt are left. A word that gets less room than
+ * it needs breaks between two letters, so the pieces of a row stand one under the other. At 100 and 130 percent the
+ * rows are as drawn.
+ */
+describe('the largest text size', () => {
+  const CARD = 320 - 2 * layout.gutter - 2 * 16;
+  const at = (fontScale: number) => Dimensions.set({ window: { width: 320, height: 693, scale: 2, fontScale } });
+  const was = Dimensions.get('window');
+  afterEach(() => { Dimensions.set({ window: was }); });
+  /** The pieces that share a row, and whether they fit beside each other at their least width. */
+  const beside = (piece: unknown) => {
+    const line = (piece as Host).parent;
+    const gap = Number(flat(line).columnGap ?? flat(line).gap ?? 0);
+    const least = Number(flat(piece).minWidth ?? 0);
+    return { wraps: flat(line).flexWrap === 'wrap', least, gap };
+  };
+  const night = { start_at: '2026-05-01T22:00:00Z', end_at: '2026-05-02T06:00:00Z', provider: 'OURA' };
+  const one = (metric: string, value: number) => ({ metric, unit: '', provider_used: 'OURA', sample_count: 1, samples: [{ ...night, value }] });
+
+  it.each([[1, true], [1.3, true], [2, false]])('Recovery at %f: two numbers of a card stand side by side: %s', async (scale, side) => {
+    at(scale);
+    mockSamples.mockReturnValue(read({ data: { series: [one('SLEEP_TOTAL_MIN', 380), one('RESPIRATORY_RATE_BRPM', 14.6), one('SPO2_PCT', 97)] } }));
+    await render(
+      <NavigationContainer><Stack.Navigator><Stack.Screen name="Health" component={SleepRecoveryScreen as React.ComponentType} /></Stack.Navigator></NavigationContainer>,
+    );
+    await fireEvent.press(screen.getByTestId('sleep-recovery-more-toggle'));
+    for (const id of ['consistency-bedtime', 'consistency-wake', 'respiration-rate', 'respiration-spo2']) {
+      const { wraps, least, gap } = beside(screen.getByTestId(id).parent);
+      expect(wraps).toBe(true);
+      expect(2 * least + gap <= CARD).toBe(side);
+    }
+  });
+
+  it('the coach page keeps its two columns', async () => {
+    at(2);
+    await render(<View><SleepConsistencyCard consistency={{ nights: 3, bedtimeSpreadMin: 40, wakeSpreadMin: 30 }} colors={testColors} /></View>);
+    expect(beside(screen.getByTestId('consistency-bedtime').parent)).toEqual({ wraps: false, least: 0, gap: 24 });
+  });
+
+  it.each([[1, true], [1.3, true], [2, false]])('the Starter goal row at %f: words and number side by side: %s', async (scale, side) => {
+    at(scale);
+    mockSamples.mockReturnValue(read({ data: series('STEPS', 'count', [6000, 4000]) }));
+    await open('Metric', { metric: 'STEPS', bucket: 'HEALTH_FITNESS', clientId: 'client-1' });
+    const { wraps, least, gap } = beside(screen.getByText('Starter goal').parent);
+    // "5,000 steps" at 16 pt is 91 wide in Inter Medium.
+    expect(wraps).toBe(true);
+    expect(least + gap + 91 * scale <= CARD).toBe(side);
+    expect(flat(screen.getByText('Fri 2 Oct').parent).flexWrap).toBe('wrap');
+  });
+
+  it('a source chip never grows past its card: its words go to a second line', async () => {
+    mockSamples.mockReturnValue(read({ data: series('BODY_WEIGHT_KG', 'kg', [81, 80], ['APPLE_HEALTHKIT', 'OURA']) }));
+    await open('Metric', WEIGHT);
+    expect(flat(screen.getByRole('radio', { name: 'Apple Health' })).maxWidth).toBe('100%');
+    expect(flat(screen.getByText(/^Apple Health/)).flexShrink).toBe(1);
+  });
+
+  it('a button label on two lines is centred', async () => {
+    mockSamples.mockReturnValue(read({ data: { series: [] } }));
+    const empty = await render(
+      <NavigationContainer><Stack.Navigator><Stack.Screen name="Health" component={SleepRecoveryScreen as React.ComponentType} /></Stack.Navigator></NavigationContainer>,
+    );
+    expect(flat(within(screen.getByTestId('sleep-recovery-empty-cta')).getByText(/./)).textAlign).toBe('center');
+    await empty.unmount();
   });
 });
