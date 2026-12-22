@@ -222,10 +222,11 @@ describe('COACH-DRAFTS-NAMES-M: the draft cards name the client', () => {
     mockListPending.mockResolvedValue({ drafts: [draft('w', A)] });
     const view = await draw();
     await names(view, 'w', 'Workout suggestion', 'Jordan Reyes');
+    // Named by their testID, never the elements themselves: a failure would print the whole tree.
     const parents = (el: unknown) => {
-      const out: Record<string, unknown>[] = [];
-      for (let p = (el as { parent?: Node }).parent; p && typeof p !== 'string'; p = p.parent) out.push(p.props ?? {});
-      return out.filter((p) => p.accessible === true);
+      const out: string[] = [];
+      for (let p = (el as { parent?: Node }).parent; p && typeof p !== 'string'; p = p.parent) if (p.props?.accessible === true) out.push(String(p.props.testID ?? p.type));
+      return out;
     };
     expect(parents(view.getByTestId('ai-draft-approve-w'))).toEqual([]);
     expect(parents(view.getByTestId('ai-draft-reject-w'))).toEqual([]);
