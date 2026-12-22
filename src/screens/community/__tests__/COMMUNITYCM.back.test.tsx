@@ -2,6 +2,8 @@
  * COMMUNITY-C-M: a client in a space chat has a Back (DECISION 7961868379 on m#1132: no Back, no tab bar and no row for
  * Community home). First in the bar, 44 pt, one page back in the Community stack; with nothing beneath it, Community home.
  * The space list button and the coach's bar stay as they were, and the space's name still takes whole words.
+ * The same Back on the three pages of this stack that had none (the routes table of m#1132): one lesson, one challenge and
+ * one event, in every state, under the shared deep bar.
  * Real: React Navigation (tabs and a native stack), the pages, the hooks, StatusBarBand. Stood in: HTTP, the theme, icons,
  * storage, realtime, the signed-in person. Fictional people.
  */
@@ -52,6 +54,9 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
 const mockUser = { id: '00000010-0000-4000-8000-000000000000', role: 'student', name: 'Jordan Lee', firstName: 'Jordan', coach_id: '00000020-0000-4000-8000-000000000000' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ ...jest.requireActual('../../../hooks/useCurrentUser'), useCurrentUser: () => mockUser }));
 
+import CommunityChallengeDetailScreen from '../CommunityChallengeDetailScreen';
+import CommunityEventDetailScreen from '../CommunityEventDetailScreen';
+import CommunityLessonDetailScreen from '../CommunityLessonDetailScreen';
 import CommunitySpaceChatScreen from '../CommunitySpaceChatScreen';
 import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
 import { forestPop as fp } from '../../../theme/tokens';
@@ -87,6 +92,10 @@ function CommunityStack() {
       <Stack.Screen name="CommunityTab">{page('community-home')}</Stack.Screen>
       <Stack.Screen name="CommunityFind">{page('search')}</Stack.Screen>
       <Stack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} />
+      <Stack.Screen name="CommunityClassroom">{page('classroom')}</Stack.Screen>
+      <Stack.Screen name="CommunityLessonDetail" component={CommunityLessonDetailScreen} />
+      <Stack.Screen name="CommunityChallengeDetail" component={CommunityChallengeDetailScreen} />
+      <Stack.Screen name="CommunityEventDetail" component={CommunityEventDetailScreen} />
     </Stack.Navigator>
   );
 }
@@ -253,5 +262,88 @@ describe('COMMUNITY-C-M A: the space\'s name beside Back takes whole words', () 
   });
   it('A8 where there is room the name keeps its 19 pt', async () => {
     for (const [name] of names) expect((await drawn(name, 390, 1)).size).toBe(19);
+  });
+});
+
+describe('COMMUNITY-C-M B: one lesson, one challenge and one event have a title and a Back in every state', () => {
+  const AT = '2026-12-20T10:00:00.000Z';
+  const LONG = 'The twelve-week hundred thousand steps challenge for everyone who sits all day';
+  const PAGES = {
+    lesson: { route: 'CommunityLessonDetail', params: { postId: uuid(60) }, read: `/community/classroom/${uuid(60)}`, title: 'Lesson', header: 'community-lesson-header' },
+    challenge: { route: 'CommunityChallengeDetail', params: { challengeId: uuid(61) }, read: `/community/challenges/${uuid(61)}`, title: 'Challenge', header: 'community-challenge-header' },
+    event: { route: 'CommunityEventDetail', params: { eventId: uuid(62) }, read: `/community/events/${uuid(62)}`, title: 'Event', header: 'community-event-header' },
+  };
+  const lesson = (extra: object = {}) => ({ post: {
+    id: uuid(60), workspace_id: WS, cohort_id: null, coach_id: COACH, title: LONG, body_markdown: 'Breathe out as you stand up.', status: 'published',
+    pinned: false, pinned_order: null, release_at: null, release_locked: false, published_at: AT, created_at: AT, updated_at: AT, media: [], ...extra,
+  } });
+  const answers: Record<string, Read> = {
+    [PAGES.lesson.read]: () => lesson(),
+    [PAGES.challenge.read]: () => ({
+      challenge: {
+        id: uuid(61), workspace_id: WS, cohort_id: null, created_by_user_id: COACH, title: LONG, description: null, status: 'active', starts_at: null, ends_at: null,
+        metric_key: 'steps', target_value: 100000, unit: 'steps', leaderboard_enabled: false, created_at: AT, updated_at: AT, archived: false,
+      },
+      participation: null,
+    }),
+    [`${PAGES.challenge.read}/comments`]: () => ({ comments: [], next_cursor: null }),
+    [PAGES.event.read]: () => ({ event: {
+      id: uuid(62), workspace_id: WS, cohort_id: null, created_by_user_id: COACH, title: LONG, description: null, state: 'scheduled', starts_at: AT, ends_at: null,
+      external_url: null, reflected_at: null, canceled: false, rsvp_counts: { going: 3, maybe: 0, declined: 0, attended: 0, missed: 0 },
+      viewer_rsvp_status: null, created_at: AT, updated_at: AT,
+    } }),
+  };
+  type Page = keyof typeof PAGES;
+  const open = async (which: Page, params: object = PAGES[which].params) => {
+    const view = await mount();
+    if (which === 'lesson') await go('CommunityClassroom');
+    await go(PAGES[which].route, params);
+    return view;
+  };
+  beforeEach(() => { Object.assign(reads, answers); });
+
+  it.each<[Page, string, () => void, (view: View) => Promise<unknown>]>([
+    ['lesson', 'open', () => undefined, (v) => v.findByText('Breathe out as you stand up.')],
+    ['lesson', 'locked until later', () => { reads[PAGES.lesson.read] = () => lesson({ release_locked: true, release_at: AT }); }, (v) => v.findByTestId('community-lesson-locked-note')],
+    ['lesson', 'still loading', () => { reads[PAGES.lesson.read] = never; }, (v) => v.findByTestId('community-lesson-loading')],
+    ['lesson', 'did not load', () => { reads[PAGES.lesson.read] = () => { throw failed(); }; }, (v) => v.findByTestId('community-lesson-error')],
+    ['challenge', 'open', () => undefined, (v) => v.findByTestId('community-challenge-primary-action')],
+    ['challenge', 'still loading', () => { reads[PAGES.challenge.read] = never; }, (v) => v.findByTestId('community-challenge-loading')],
+    ['challenge', 'did not load', () => { reads[PAGES.challenge.read] = () => { throw failed(); }; }, (v) => v.findByTestId('community-challenge-error')],
+    ['event', 'open', () => undefined, (v) => v.findByTestId('community-event-rsvp-going')],
+    ['event', 'still loading', () => { reads[PAGES.event.read] = never; }, (v) => v.findByTestId('community-event-detail-loading')],
+    ['event', 'did not load', () => { reads[PAGES.event.read] = () => { throw failed(); }; }, (v) => v.findByTestId('community-event-detail-retry')],
+  ])('B1 one %s, %s: the bar has its title and Back, and Back returns to the page before', async (which, _state, arrange, reached) => {
+    arrange();
+    const view = await open(which);
+    expect(await reached(view)).toBeTruthy();
+    expect(view.getByRole('header', { name: PAGES[which].title })).toBeTruthy();
+    expect(css(view.getByTestId(PAGES[which].header)).backgroundColor).toBe(fp.deep);
+    await expectBack(view, which === 'lesson' ? ['CommunityTab', 'CommunityClassroom'] : ['CommunityTab'], which === 'lesson' ? 'classroom' : 'community-home');
+  });
+
+  it('B2 an event that is gone keeps its own button and has the same Back', async () => {
+    const view = await open('event', {});
+    expect(await view.findByTestId('community-event-detail-empty-action')).toBeTruthy();
+    await expectBack(view, ['CommunityTab'], 'community-home');
+  });
+
+  it.each<[Page]>([['lesson'], ['challenge'], ['event']])('B3 one %s with a long title shows all of it on the page, as a header, not cut in the bar', async (which) => {
+    const view = await open(which);
+    const title = await view.findByText(LONG);
+    expect(title.props.numberOfLines).toBeUndefined();
+    expect(title.props.accessibilityRole).toBe('header');
+  });
+
+  it.each<[Page]>([['lesson'], ['challenge'], ['event']])('B4 one %s opened with nothing beneath it: Back goes to Community home', async (which) => {
+    const view = await mount();
+    const { route, params } = PAGES[which];
+    await act(async () => {
+      nav.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'CommunityStack', state: { index: 0, routes: [{ name: route, params }] } }] }));
+    });
+    await settle();
+    await fireEvent.press(view.getByLabelText('Back'));
+    await settle();
+    expect(routes()).toEqual(['CommunityStack', 'CommunityTab']);
   });
 });
