@@ -34,10 +34,11 @@ export function KeyboardAvoidingView(props: KeyboardViewProps): React.ReactEleme
 
 /**
  * For a list or scroll view that lifts itself on iPhone (automaticallyAdjustKeyboardInsets, which Android ignores):
- * the Android half only. On iPhone it adds nothing, not even a view.
+ * the Android half only. On iPhone it adds nothing, not even a view; nor on Android with `enabled` false (fixed for the
+ * life of the page: it decides whether the view is there).
  */
-export function AndroidKeyboardSpace({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }): React.ReactElement {
-  if (Platform.OS !== 'android') return <>{children}</>;
+export function AndroidKeyboardSpace({ children, style, enabled = true }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; enabled?: boolean }): React.ReactElement {
+  if (Platform.OS !== 'android' || !enabled) return <>{children}</>;
   return <AndroidKeyboardView style={[styles.fill, style]}>{children}</AndroidKeyboardView>;
 }
 
