@@ -3,7 +3,7 @@
  * chart can be read on a phone. On 390, 375 and 320 pt wide phones, with text at 100% and 130%, for a steady client
  * (24,000 to 27,000 lb every week), weeks at 50 to 80% of the best one, six-digit weeks, a first week and an empty week:
  * r1: no two numbers are closer than 3 pt (week to week, and the side labels to the first week on show);
- * r2: no bar is drawn over its own number;
+ * r2: each number sits on its own bar (within 3 pt), and no bar is drawn over its number;
  * r3: no number is drawn under 9 pt;
  * r4: no number is cut by the chart's edges, and this week (W8) is on show when the tab opens;
  * r5: the chart opens at its right end and comes to rest on whole weeks.
@@ -227,10 +227,13 @@ describe.each(PHONES)('FIX-1096-1: the Training volume chart on a phone %i pt wi
     })).toEqual([]);
   });
 
-  it('r2: no bar is drawn over its own number', async () => {
+  it('r2: each number sits on its own bar, and no bar is drawn over its number', async () => {
     const { shots } = await phone(width);
-    expect(faults(shots, (c) => c.numbers.filter((n) => !(n.barTop >= n.bottom - 0.01))
-      .map((n) => `the bar covers ${pt(n.bottom - n.barTop)} of ${n.text}`))).toEqual([]);
+    expect(faults(shots, (c) => c.numbers.flatMap((n) => {
+      const above = n.barTop - n.bottom;
+      if (above < -0.01) return [`the bar covers ${pt(-above)} of ${n.text}`];
+      return above <= 3 ? [] : [`${n.text} is ${pt(above)} above its bar`];
+    }))).toEqual([]);
   });
 
   it('r3: no number is drawn under 9 pt', async () => {
