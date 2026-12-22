@@ -4,8 +4,9 @@
  * Backed by `GET /exercise-catalog/:idOrSlug` (PR
  * `feat/video-library-v1-backend`). The backend mints a signed Mux HLS
  * URL on demand and returns it as `playbackUrl`; if no asset is
- * attached, `playbackUrl` is `null` and we render a small "video not
- * yet available" caption rather than a broken player.
+ * attached, `playbackUrl` is `null` and there is no player. The page
+ * then says that no demonstration is available only when it has no
+ * steps to read either.
  *
  * Player: `expo-video` (Expo SDK 53+; this app is SDK 55). HLS playback
  * is supported on iOS and Android out of the box. We rely on the
@@ -236,7 +237,7 @@ export default function ExerciseDetailScreen({ route, navigation }: Props) {
           onLayout={onDemoLayout}
           testID="exercise-detail-animation"
         />
-      ) : (
+      ) : mediaFailed || detail.instructions.length === 0 ? (
         <View style={styles.noVideo} testID="exercise-detail-no-video">
           <Text style={styles.noVideoText}>
             {mediaFailed
@@ -246,7 +247,7 @@ export default function ExerciseDetailScreen({ route, navigation }: Props) {
               : 'No demonstration available for this exercise.'}
           </Text>
         </View>
-      )}
+      ) : null}
 
       {detail.primaryMuscle || detail.secondaryMuscles.length > 0 ? (
         <View>

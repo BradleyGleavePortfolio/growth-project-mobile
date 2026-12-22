@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Existing capture driver: real Expo app, not a reconstructed screen.
 const fs = require('node:fs');
+const net = require('node:net');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const ts = require('typescript');
@@ -22,11 +23,21 @@ function profileEnv(name) {
   return { ...(profile.extends ? profileEnv(profile.extends) : {}), ...profile.env };
 }
 
+/** True when a program on this machine already listens on the port, whatever it would answer. */
+const answers = (port) => new Promise((resolve) => {
+  const socket = net.connect(port, 'localhost', () => { socket.destroy(); resolve(true); });
+  socket.on('error', () => resolve(false));
+});
+
 (async () => {
   const { chromium, devices } = require('playwright');
   const out = path.resolve(process.env.SCREENSHOT_OUT_DIR || 'screenshots/web');
   fs.mkdirSync(out, { recursive: true });
   const url = process.env.SCREENSHOT_WEB_URL || 'http://localhost:8081';
+  // The Expo of another checkout would answer in place of ours, and the pictures would be of that checkout.
+  if (!process.env.SCREENSHOT_WEB_URL && await answers(8081)) {
+    throw new Error('Something already answers on port 8081. Stop it first, or name the server to use in SCREENSHOT_WEB_URL.');
+  }
   const env = { ...profileEnv(process.env.SCREENSHOT_PROFILE || 'production'), ...process.env,
     NODE_ENV: 'development', EXPO_PUBLIC_SCREENSHOT_MODE: '1',
     EXPO_PUBLIC_API_URL: 'http://127.0.0.1:9', EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:9',
@@ -46,10 +57,14 @@ function profileEnv(name) {
     browser = await chromium.launch({ headless: true });
     const evidence = [];
     const failures = [];
+    // Only this run's pictures: an old one of a frame that fails today would pass for its picture.
+    for (const { width, height } of SCREENSHOT_SIZES) for (const { slug } of SCREENSHOT_TARGETS) for (const end of ['', '-FAILED']) {
+      fs.rmSync(path.join(out, `${width}x${height}`, `${slug}${end}.png`), { force: true });
+    }
     for (const size of SCREENSHOT_SIZES) {
       for (const target of SCREENSHOT_TARGETS) {
-        // UTC, where the page's clock below reads 5:00 pm, so every machine takes the same pictures.
-        const context = await browser.newContext({ ...devices['iPhone 13 Pro Max'], timezoneId: 'UTC',
+        // UTC, where the page's clock below reads 5:00 pm, and US English, so every machine takes the same pictures.
+        const context = await browser.newContext({ ...devices['iPhone 13 Pro Max'], timezoneId: 'UTC', locale: 'en-US',
           viewport: { width: size.width / 3, height: size.height / 3 }, deviceScaleFactor: 3 });
         const page = await context.newPage();
         const errors = [];
@@ -74,9 +89,12 @@ function profileEnv(name) {
           let ready = page.getByText(target.readyText, { exact: false });
           if (target.readyTextSwitchOn) ready = ready.or(page.getByText(target.readyTextSwitchOn, { exact: false }));
           await ready.first().waitFor({ timeout: 30000 });
-          if (target.alsoReadyText) await page.getByText(target.alsoReadyText, { exact: false }).first().waitFor({ timeout: 30000 });
+          for (const text of target.alsoReadyText ?? []) await page.getByText(text, { exact: false }).first().waitFor({ timeout: 30000 });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(Number(process.env.SCREENSHOT_SETTLE_MS || 1500));
+          // The images on the settled page too (Roman's face): one that is still on its way would be missing.
+          await page.waitForFunction(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0),
+            null, { timeout: 30000 });
           // A fade is timed by the page's clock, which stands still, so it never ends (06: the unread "1" on Messages
           // stays invisible). Move the clock on, by less than the second 03's timer would show, and let the page draw.
           await page.evaluate((ms) => window.moveCaptureClock(ms), 900);

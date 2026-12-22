@@ -100,7 +100,7 @@ export function routineToBuilderExercises(routine: Pick<ApiRoutine, 'exercises'>
  */
 export function routineToSessionExercises(routine: ApiRoutine) {
   return (routine.exercises || []).map((e) => ({
-    // The library id opens Watch video and instructions by id, whatever the
+    // The library id opens the exercise's own page by id, whatever the
     // name; with none, the routine-scoped fallback (catalogKey uses the slug).
     exerciseId: libraryExerciseId(e.catalog_exercise_id) ?? routineExerciseId(routine.id, e.exercise_name),
     exerciseName: e.exercise_name,

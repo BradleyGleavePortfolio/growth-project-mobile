@@ -30,10 +30,19 @@ The Store capture CI job uses `eas.json` production profile env (including
 inherited env), starts Expo locally, and runs the existing web driver. It checks
 distinct screen content, missing fixtures, runtime errors and PNG header sizes,
 then uploads **12 raw PNGs**, `evidence.json` (captions separate) and Metro logs.
-The driver takes every frame in UTC at 5:00 pm on May 2, 2026, on any machine:
-the page's clock stands still, then moves on 900 ms before the picture so a fade
-(the unread "1" on the coach's Messages tab) ends. The coach frame also waits for
-its win. Web frames are react-native-web renders, **not native/device proof**.
+The driver takes every frame in US English and in UTC, at 5:00 pm on May 2, 2026,
+on any machine: the page's clock stands still, then moves on 900 ms before the
+picture so a fade (the unread "1" on the coach's Messages tab) ends.
+Web frames are react-native-web renders, **not native/device proof**.
+
+A run that would give a wrong picture fails instead:
+
+- 01, 04 and 06 are taken only when their main texts are on the page
+  (`alsoReadyText` in `screens.ts`; a demo number that changes is changed there too).
+- Every image on the page has loaded, Roman's face included.
+- The run stops when something else already answers on port 8081: that could be
+  the Expo of another checkout.
+- The pictures of an earlier run are removed before the first new one.
 
 For an equivalent local run after `npm ci` (Playwright is not in
 package.json; this is the workflow's own line):
@@ -46,8 +55,8 @@ SCREENSHOT_PROFILE=production npm exec --yes --package=playwright@1.58.2 -- sh -
 ```
 
 Outputs: `screenshots/web/{1320x2868,1206x2622}/<slug>.png`.
-1320×2868 fills Apple's large-display iPhone slot; 1206×2622 is the
-medium-display size.
+1320×2868 fills Apple's large-display iPhone slot; 1206×2622 fills the
+medium-display slot.
 An existing Expo server may be selected with `SCREENSHOT_WEB_URL`; start it
 with the selected profile's flags and screenshot mode yourself in that case.
 Remote EAS environment values are not read: supply any store-build flag
@@ -57,10 +66,15 @@ The driver does not silently enable that flag.
 ## The upload set
 
 - **App Store: the 1320×2868 set from the web capture in CI**, the
-  `raw-store-frames` artifact of the "Real app store frames" check. App Store
-  Connect scales it down for the smaller iPhones; look at the medium-display slot
-  when you upload. The 1206×2622 set is for review only: at that width the web
-  preview cuts the "Community" tab label.
+  `raw-store-frames` artifact of the "Real app store frames" check.
+- **The medium-display slot.** Apple's page (Screenshot specifications, read on
+  12-22-2026) lists "at least one screenshot for iPhone with Dynamic Island (medium
+  display)" as required, and also says that App Store Connect scales the pictures of
+  the largest size down for the smaller ones. So upload the 1320×2868 set first. If
+  App Store Connect then asks for a medium picture, the 1206×2622 set fills that
+  slot, and one picture is enough. Take `06-coach-overview.png`: every tab label is
+  whole on it (its earnings amount sits behind the tab bar). On the client pictures
+  of that width the "Community" label is cut.
 - **Take it again from the exact commit of the store build.** The check runs only
   on a pull request that touches this folder, the capture scripts or `App.tsx`, so
   a change to a screen does not renew the pictures by itself. Open every picture
