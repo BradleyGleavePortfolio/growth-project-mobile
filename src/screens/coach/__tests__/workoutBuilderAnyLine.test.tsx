@@ -533,22 +533,37 @@ describe('what the coach took back, and the app is ended with no warning', () =>
   it('the last of three tries is what waits, not one before it: an exercise added, taken out, a failed Save changes, the line back', async () => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     const p = await open();
+    await p.write('x', 0); await pass(5_000);
     await net(false);
     await p.add('squat'); await pass(1_300);
     await p.press('Remove exercise', 2); await pass(300);
     await p.save(); await pass(10_000);
     await net(true); await pass(20_000);
     expect([kinds(), p.count()]).toEqual([['bench', 'plank'], 2]);
-    expect(mockEnv.world.log).toEqual([]); // the exercise was never sent
+    expect(mockEnv.world.log).toHaveLength(1); // the note: the exercise was never sent
   });
-  it('a value that is taken back after two others, one of them stored with its answer cut, and three more lost tries', async () => {
+  it('an exercise taken out while its own save is on its way, and that save does not arrive', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    await p.write('x', 0); await pass(5_000);
+    mockEnv.world.delay = { patch: 4_000, get: 150 };
+    mockEnv.world.failPatch = ['drop'];
+    await p.add('squat'); await pass(900);
+    await p.press('Remove exercise', 2); await pass(MIN);
+    expect([kinds(), p.count()]).toEqual([['bench', 'plank'], 2]);
+    expect(mockEnv.world.log).toHaveLength(1);
+  });
+  it('a value that is taken back after two others, one of them stored with its answer cut, and more tries that are lost', async () => {
     mockEnv.world.plan('w1', [{ note: 'slow' }]);
     const p = await open();
     await p.press('Increase sets', 0); await pass(5_000);
-    mockEnv.world.failPatch = ['drop', 'dropAnswer', 'drop', 'drop', 'drop'];
+    mockEnv.world.failPatch = ['drop', 'dropAnswer'];
     await p.write('one', 0); await pass(900);
-    await p.write('two', 0); await pass(1_100);
-    await p.write('slow', 0); await pass(2 * MIN);
+    await p.write('two', 0); await pass(1_000);
+    mockEnv.world.up = false;
+    await p.write('slow', 0); await pass(8_000);
+    expect(brief()).toEqual(['bench|4x10|60|two']);
+    mockEnv.world.up = true; await pass(2 * MIN);
     expect(brief()).toEqual(['bench|4x10|60|slow']);
   });
 });
@@ -639,6 +654,17 @@ describe('with the line up, an exercise taken out while it is being saved', () =
     expect(kinds()).toEqual(['bench', 'plank']);
     expect(p.count()).toBe(2);
   });
+  it('a page that closes while its save is read back, with nothing new, sends nothing more', async () => {
+    mockEnv.world.plan('w1', [{}]);
+    const p = await open();
+    await p.write('x', 0); await pass(5_000);
+    mockEnv.world.delay = { patch: 200, get: 2_000 };
+    await p.write(NOTE, 0); await pass(1_500);
+    expect(brief()).toEqual([`bench|3x10|60|${NOTE}`]);
+    const { asked } = mockEnv.world;
+    await p.back(); await pass(MIN);
+    expect([mockEnv.world.asked, brief()]).toEqual([asked, [`bench|3x10|60|${NOTE}`]]);
+  });
   it.each([0, 500, 900, 1_300, 2_100])('a page that closes %d ms after its last change stops saving', async (ms) => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     const p = await open();
@@ -680,6 +706,16 @@ describe('reps and seconds are never under 1', () => {
     const p = await open();
     await p.put('Reps', ''); await p.put('Reps', '1'); await p.put('Reps', '12'); await p.leaveBox('Reps'); await pass(5_000);
     expect([p.field('Reps').props.value, brief()]).toEqual(['12', ['bench|3x12|60|']]);
+  });
+  it('an emptied box shows the number a newer plan brings', async () => {
+    mockEnv.world.plan('w1', [{}]);
+    const p = await open();
+    await p.put('Reps', '');
+    mockEnv.world.other('w1', (rows) => rows.map((r) => ({ ...r, reps: 7 })));
+    void mockEnv.client.invalidateQueries({ queryKey: ['workout-plans', 'w1'] }); await pass(1_000);
+    expect(p.field('Reps').props.value).toBe('7');
+    await p.leaveBox('Reps'); await pass(5_000);
+    expect(brief()).toEqual(['bench|3x7|60|']);
   });
   it('an undo brings the old number back', async () => {
     mockEnv.world.plan('w1', [{}]);
