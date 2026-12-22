@@ -156,6 +156,21 @@ describe('the white card and its rows', () => {
     expect(flip).toHaveBeenCalledWith(false);
   });
 
+  it('a field is white, and takes the drawn forest edge at the left while it is in use', async () => {
+    const { StyleCInput } = kit();
+    const ui = await render(<StyleCInput accessibilityLabel="Coach code" placeholder="Coach code" style={{ letterSpacing: 1 }} />);
+    const field = () => flat(ui.getByLabelText('Coach code'));
+    const rest = field();
+    expect(rest).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: radius.input, borderWidth: 1, letterSpacing: 1 });
+    expect(ui.getByLabelText('Coach code').props.placeholderTextColor).toBe(colors.graphite);
+    await fireEvent(ui.getByLabelText('Coach code'), 'focus');
+    expect(field()).toMatchObject({ borderLeftWidth: 3, borderLeftColor: lightTokens.accent });
+    // The words do not move when the edge comes.
+    expect(Number(field().borderLeftWidth) + Number(field().paddingLeft)).toBe(Number(rest.borderWidth) + Number(rest.paddingHorizontal));
+    await fireEvent(ui.getByLabelText('Coach code'), 'blur');
+    expect(field()).toEqual(rest);
+  });
+
   it('what went wrong stands on a warm line with the gold edge and is read out', async () => {
     const { StyleCProblem } = kit();
     const ui = await render(<><StyleCProblem live="assertive" testID="why">It was not saved.</StyleCProblem><Text>next</Text></>);

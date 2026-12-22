@@ -98,6 +98,9 @@ describe('Settings', () => {
     expect(flat(ui.getByText('How your data is protected.')).color).toBe(colors.graphite);
     const round = up(ui.getByText('A', { includeHiddenElements: true })).map(flat)[0];
     expect(round).toMatchObject({ width: 64, backgroundColor: lightTokens.surface.forestBand });
+    // C_profile: the round stands on the card, over Name.
+    expect(card(ui.getByText('A', { includeHiddenElements: true }))).toBeTruthy();
+    expect(flat(ui.getByText('100')).fontVariant).toContain('lining-nums');
   });
 
   it('draws Light and System as two full rows with the ring, and the line under them in the same card', async () => {
@@ -165,6 +168,8 @@ describe('Add a coach code', () => {
     await act(async () => { fireEvent.press(ui.getByTestId('add-coach-code-join')); });
     const heading = await waitFor(() => ui.getByRole('header', { name: 'Coach connected' }));
     expect(flat(heading).color).toBe(lightTokens.textOnAccent);
+    // C_join: the forest round, here with the check.
+    expect(flat(up(ui.getByTestId('icon-checkmark', { includeHiddenElements: true }))[0])).toMatchObject({ width: 96, backgroundColor: lightTokens.surface.forestBand });
   });
 });
 

@@ -39,6 +39,11 @@ jest.mock('../../../hooks/useIdentity', () => ({ useFoundingNumber: () => ({ dat
 jest.mock('../../../hooks/useApi', () => ({ useMilestones: () => mockMilestones }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 
+let mockScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockScale }),
+}));
+
 const show = async () => {
   const ui = await render(
     <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}><ProfileScreen /><StatusBarBand /></SafeAreaInsetsContext.Provider>,
@@ -55,6 +60,7 @@ const onGreen = (node: unknown) => up(node).map(flat).some((st) => st.background
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockScale = 1;
   mockUser = { id: 'client', name: 'Avery Stone', email: 'avery@example.com', coach_id: 'coach', profile: {} };
   mockMilestones = { data: [], isLoading: false };
   mockTargets.mockResolvedValue({ data: { calories_kcal: 2200, protein_g: 145, carbs_g: 260, fats_g: 65 } });
@@ -92,6 +98,21 @@ it('stands the saved answers and the daily targets in white cards, small words i
   for (const title of ['Personal info', 'Daily targets']) expect(ui.getByRole('header', { name: title })).toBeTruthy();
   const edit = flat(ui.getByLabelText('Edit personal info'));
   expect([edit.minHeight, edit.minWidth]).toEqual([44, 44]);
+});
+
+const rowOf = (words: unknown) => up(words).map(flat).find((st) => Number(st.minHeight) >= 56);
+
+it('an answer that would break by letters goes under its label; the others stay beside', async () => {
+  mockUser.email = 'riley.hartwell@example.com';
+  const ui = await show();
+  expect(rowOf(ui.getByText('Email'))).toMatchObject({ flexDirection: 'column' });
+  for (const label of ['Name', 'Current weight', 'Allergies and restrictions']) expect(rowOf(ui.getByText(label))).toMatchObject({ flexDirection: 'row' });
+});
+
+it('with text at 150 percent every answer stands under its label', async () => {
+  mockScale = 1.5;
+  const ui = await show();
+  for (const label of ['Name', 'Email', 'Current weight']) expect(rowOf(ui.getByText(label))).toMatchObject({ flexDirection: 'column' });
 });
 
 it('says how the targets stand on a white card, in graphite', async () => {
