@@ -41,6 +41,8 @@ export default function NameAskScreen({ onDone, offline = false, ...exits }: Pro
   const scroll = useRef<ScrollView>(null);
   const name = tidyName(text);
   const line = problem && LINES[problem];
+  // The offline band takes its room from the page: on a short phone only the field and Continue fit over the keyboard.
+  const typingOffline = offline && keyboard > 0;
 
   useEffect(() => {
     mounted.current = true;
@@ -95,10 +97,11 @@ export default function NameAskScreen({ onDone, offline = false, ...exits }: Pro
     <Screen
       testID="name-ask"
       scrollRef={scroll}
+      contentStyle={typingOffline ? styles.close : undefined}
       footer={
         <>
           <PrimaryButton label={problem === 'failed' ? 'Try again' : 'Continue'} onPress={() => void send()} disabled={!name && !busy} loading={busy} />
-          {offerLater || offline ? <TextLink label="Not now" onPress={leave} disabled={leaving} /> : null}
+          {(offerLater || offline) && !typingOffline ? <TextLink label="Not now" onPress={leave} disabled={leaving} /> : null}
         </>
       }
     >
@@ -145,4 +148,5 @@ const styles = StyleSheet.create({
   header: { marginTop: Spacing.lg, marginBottom: Spacing.xl },
   title: { marginBottom: Spacing.sm },
   away: { display: 'none' },
+  close: { paddingBottom: 0 },
 });
