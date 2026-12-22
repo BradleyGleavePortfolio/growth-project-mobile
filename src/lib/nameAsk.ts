@@ -70,14 +70,16 @@ export async function readServerName(userId: string): Promise<'named' | 'nameles
 }
 
 /**
- * PATCH /users/me/name. `done`: go on (saved; or 409, a name is there already, so it is read; or 403, the payment lock
- * or an account being deleted, which the app shows as it does today). `address`: the server's own check. `failed`:
- * anything else, a server without the route and no answer in NAME_SAVE_MS among them. The same name again is safe, and
- * an answer that comes late is still kept.
+ * PATCH /users/me/name. `done`: go on (saved, which only this account's own record says; or 409, a name is there
+ * already, so it is read; or 403, the payment lock or an account being deleted, which the app shows as it does today).
+ * `address`: the server's own check. `failed`: anything else, a server without the route and no answer in NAME_SAVE_MS
+ * among them. The same name again is safe, and an answer that comes late is still kept.
  */
 export async function saveMissingName(userId: string, name: string): Promise<'done' | 'address' | 'failed'> {
   try {
     const saving = usersApi.saveName(name).then(async (res) => {
+      // A network's own web page, or anybody else's record, is no answer for this person.
+      if (res.data?.id !== userId) throw new Error('not an answer for this account');
       // Lists kept on this phone still hold the person without a name: read again when next shown.
       if (await keepOwnName(userId, res.data?.name ?? name)) void queryClient.invalidateQueries();
     });
