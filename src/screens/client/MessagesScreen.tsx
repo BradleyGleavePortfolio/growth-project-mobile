@@ -53,6 +53,8 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNewestInView } from '../../ui/layout/keepInView';
+import { useReadOnScreen } from '../../hooks/useReadOnScreen';
+import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withNewestPage } from '../../components/messaging/threadPage';
 import { useMessageOutbox } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
@@ -84,8 +86,14 @@ export const CACHE_KEY_PREFIX = 'messages_thread_client_';
 export function cacheKeyFor(userId: string): string {
   return `${CACHE_KEY_PREFIX}${userId}`;
 }
+const keepForNextStart = (uid: string, rows: Message[]) => void cacheStorage.set(cacheKeyFor(uid), JSON.stringify(forNextStart(rows)));
 
+/** One page per person: another account starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function MessagesScreen() {
+  return <ClientThread key={useCurrentUser()?.id} />;
+}
+
+function ClientThread() {
   const keyboardOffset = useScreenAreaKeyboardOffset();
   const colors = useThreadColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -104,6 +112,8 @@ export default function MessagesScreen() {
   const online = isEffectivelyOnline(useNetworkStatus());
   const reduceMotion = useReducedMotion();
   const [messages, setMessages] = useState<Message[]>([]);
+  const onPage = useRef(messages);
+  onPage.current = messages;
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMoreOlder, setHasMoreOlder] = useState<boolean>(true);
@@ -141,7 +151,6 @@ export default function MessagesScreen() {
   // the default-OFF state.
   const [coachReviewedAt, setCoachReviewedAt] = useState<string | null>(null);
   const flatListRef = useRef<FlatList<Message>>(null);
-  const { toNewest, keepPlace } = useNewestInView(flatListRef);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // iMessage-grade action state.
@@ -152,8 +161,6 @@ export default function MessagesScreen() {
 
   const blockStore = useBlockedUsersStore();
   const blockedIds = useMemo(() => blockStore.blocked.map((b) => b.id), [blockStore.blocked]);
-
-  const PAGE_LIMIT = 100;
 
   // Hydrate the block store: local MMKV first (instant paint) then layer
   // GET /users/blocks on top so blocks made on another device or after a
@@ -204,23 +211,26 @@ export default function MessagesScreen() {
     }
   }, []);
 
-  const load = useCallback(async (): Promise<Message[]> => {
+  /** Reads the newest page; null when the read failed. */
+  const load = useCallback(async (): Promise<Message[] | null> => {
+    const asked = onPage.current;
     try {
-      const res = await messagesApi.list({ limit: PAGE_LIMIT });
+      const res = await messagesApi.list({ limit: THREAD_PAGE });
       setThreadClosed(closedByHeader(res)); // same batch as `answered`: never a render with a box first
       setThreadSide(closedSideOfHeader(res));
       setAnswered(true); // FR-872 (Sol B2): only a read that came back answers; a failed first read leaves no box
       const list = normalizeList(res.data, currentUser?.id);
       if (outboxOn() && currentUser?.id) settleOutbox(currentUser.id, list.map((m) => m.v2?.client_message_id));
-      setMessages((prev) => mergeById(list, reconcilePending(prev, list)));
-      setHasMoreOlder(list.length >= PAGE_LIMIT);
+      const there = onPage.current;
+      setMessages((prev) => mergeById(withNewestPage(prev, list, asked), reconcilePending(prev, list)));
+      setHasMoreOlder((before) => olderAfter(before, there, list));
       setError('');
       setNoCoach(false);
       void loadCoachReview();
       const uid = currentUser?.id;
       if (uid) {
         setMessages((current) => {
-          cacheStorage.set(cacheKeyFor(uid), JSON.stringify(current));
+          keepForNextStart(uid, current);
           return current;
         });
       }
@@ -234,7 +244,7 @@ export default function MessagesScreen() {
         console.error('client MessagesScreen: load failed', err);
         setError('Messages could not be loaded. Tap to try again.');
       }
-      return [];
+      return null;
     } finally {
       setLoading(false);
     }
@@ -250,13 +260,14 @@ export default function MessagesScreen() {
     setLoadingOlder(true);
     try {
       const oldest = messages[0];
-      const res = await messagesApi.list({ before: oldest.created_at, limit: PAGE_LIMIT });
+      const res = await messagesApi.list({ before: oldest.created_at, limit: THREAD_PAGE });
       const page = normalizeList(res.data, currentUser?.id);
+      if (!onPage.current.some((m) => m.id === oldest.id)) return; // the page began anew meanwhile: these no longer join it
       if (page.length === 0) {
         setHasMoreOlder(false);
       } else {
         setMessages((prev) => mergeById(page, prev));
-        setHasMoreOlder(page.length >= PAGE_LIMIT);
+        setHasMoreOlder(page.length >= THREAD_PAGE);
       }
     } catch (err) {
       console.error('client MessagesScreen: loadOlder failed', err);
@@ -267,34 +278,31 @@ export default function MessagesScreen() {
 
   // v2: read up to the newest coach message actually loaded, so a message
   // that lands after this fetch is never marked read unseen.
-  const markRead = useCallback(async (list?: Message[]) => {
-    try {
-      if (thread.enabled) {
-        const lastIncoming = [...(list ?? [])].reverse().find((m) => m.sender_role === 'coach' && !m.pending);
-        if (list && !lastIncoming) return;
-        await messagingV2Api.markReadUpTo(CLIENT_SCOPE, lastIncoming?.id ?? null);
-      } else {
-        await messagesApi.markRead();
-      }
-    } catch {
-      /* no-op */
-    }
-  }, [thread.enabled]);
+  const { onNewest, arrived, inFront } = useReadOnScreen(async (upTo) => {
+    if (!thread.enabled) await messagesApi.markRead();
+    else if (upTo) await messagingV2Api.markReadUpTo(CLIENT_SCOPE, upTo);
+  });
+  const { toNewest, keepPlace } = useNewestInView(flatListRef, messages.length >= THREAD_PAGE, onNewest);
+  const readAgain = useCallback(async () => {
+    const list = await load();
+    if (list) arrived(newestFrom(list, 'coach'));
+  }, [load, arrived]);
 
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      load().then((list) => markRead(list));
+      const away = inFront();
+      void readAgain();
 
       const unsubscribe = currentUser?.id
         ? subscribeToMessages(
             currentUser.id,
             () => {
-              load().then((list) => markRead(list));
+              void readAgain();
             },
             thread.enabled
               ? () => {
-                  void load();
+                  void readAgain();
                   void thread.refresh();
                 }
               : undefined,
@@ -302,16 +310,17 @@ export default function MessagesScreen() {
         : () => {};
 
       pollRef.current = setInterval(() => {
-        load();
+        void readAgain();
       }, FALLBACK_POLL_MS);
 
       return () => {
+        away();
         unsubscribe();
         if (pollRef.current) clearInterval(pollRef.current);
         pollRef.current = null;
       };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [load, markRead, currentUser?.id, thread.enabled]),
+    }, [readAgain, inFront, currentUser?.id, thread.enabled]),
   );
 
   const handleSend = async () => {
@@ -363,7 +372,7 @@ export default function MessagesScreen() {
       const uid = currentUser?.id;
       setMessages((prev) => {
         const next = mergeById(prev, [created]);
-        if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
+        if (uid) keepForNextStart(uid, next);
         return next;
       });
       toNewest();
@@ -384,7 +393,7 @@ export default function MessagesScreen() {
         const uid = currentUser?.id;
         setMessages((prev) => {
           const next = [...prev, pendingMsg];
-          if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
+          if (uid) keepForNextStart(uid, next);
           return next;
         });
         setInputText('');
@@ -401,7 +410,7 @@ export default function MessagesScreen() {
   const sendV2 = async (text: string, key: string, replyToId: string | null, pendingId?: string) => {
     const uid = currentUser?.id;
     const persist = (next: Message[]) => {
-      if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
+      if (uid) keepForNextStart(uid, next);
       return next;
     };
     try {
@@ -453,7 +462,7 @@ export default function MessagesScreen() {
       const created = normalizeMessage(ev.row, uid);
       setMessages((prev) => {
         const next = mergeById(prev, [created]);
-        if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
+        if (uid) keepForNextStart(uid, next);
         return next;
       }); // its row was on the page already: the reader stays
     } else if (ev.error.code === 'NO_COACH_ASSIGNED') setNoCoach(true);
@@ -1059,15 +1068,6 @@ export function reconcilePending(prev: Message[], serverList: Message[]): Messag
     }
     return true;
   });
-}
-
-function mergeById(existing: Message[], incoming: Message[]): Message[] {
-  const map = new Map<string, Message>();
-  existing.forEach((m) => map.set(m.id, m));
-  incoming.forEach((m) => map.set(m.id, m));
-  return Array.from(map.values()).sort(
-    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-  );
 }
 
 const makeStyles = (colors: ThreadColors) => {

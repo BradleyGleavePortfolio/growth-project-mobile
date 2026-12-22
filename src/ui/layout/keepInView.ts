@@ -18,14 +18,32 @@ const ABOVE = 12; // the room left over a search that goes to the top
  * longer under a reader who is there, nor its own scroll, which stops short while the last rows are not measured yet.
  * Who left keeps the place, also when older messages load above it (`keepPlace`). Android shortens the list at once; an
  * iPhone holds a scroll to the list's old end until the keyboard's animation is over, so there it follows once more then.
+ *
+ * `holds`: rows can be added over the reader, so the first message in view is held in place. Pass it only for a chat of a
+ * full page or more: a shorter one never loads older messages, and an iPhone would move a page that fits on the screen
+ * under its own top, where a new message at the bottom moves every row up. `onNewest` hears when the reader leaves the
+ * newest message and is back.
  */
-export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
+export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, holds: boolean, onNewest?: (now: boolean) => void) {
   const reduced = useReducedMotion();
   const atNewest = useRef(true);
   const last = useRef({ y: 0, height: 0, content: 0 });
-  const follow = useCallback(() => {
-    if (atNewest.current) list.current?.scrollToEnd({ animated: false });
+  const size = useRef({ height: 0, content: 0 }); // as laid out: the page may not have scrolled since
+  const isAtNewest = useCallback((now: boolean) => {
+    if (atNewest.current === now) return;
+    atNewest.current = now;
+    onNewest?.(now);
+  }, [onNewest]);
+  // The phone's own way to the end: the list's scrollToEnd guesses a row it has not measured yet at the usual height, so
+  // the end of a long message would stay under the box. The ref is the scroll view; React Native's types say less.
+  const toEnd = useCallback((animated: boolean) => {
+    (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated });
   }, [list]);
+  const follow = useCallback(() => {
+    const { height, content } = size.current;
+    if (content > 0 && content <= height) isAtNewest(true); // all of it is on the screen
+    if (atNewest.current) toEnd(false);
+  }, [isAtNewest, toEnd]);
   useEffect(() => {
     if (Platform.OS !== 'ios') return undefined;
     const shown = Keyboard.addListener('keyboardDidShow', follow);
@@ -33,16 +51,19 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>) {
   }, [follow]);
   const onScroll = useCallback(({ nativeEvent: e }: Scrolled) => {
     const [y, height, content] = [e.contentOffset.y, e.layoutMeasurement.height, e.contentSize.height];
-    if (content - height - y < NEAR) atNewest.current = true;
-    else if (y < last.current.y && height === last.current.height && content === last.current.content) atNewest.current = false;
+    if (content - height - y < NEAR || content <= height) isAtNewest(true);
+    else if (y < last.current.y && height === last.current.height && content === last.current.content) isAtNewest(false);
     last.current = { y, height, content };
-  }, []);
+    size.current = { height, content };
+  }, [isAtNewest]);
   /** The reader's own message: to the newest from wherever the reader is, and it stays there as the message is drawn. */
   const toNewest = useCallback(() => {
-    atNewest.current = true;
-    setTimeout(() => list.current?.scrollToEnd({ animated: !reduced }), 50);
-  }, [list, reduced]);
-  return { toNewest, keepPlace: { onLayout: follow, onContentSizeChange: follow, onScroll, scrollEventThrottle: 16, maintainVisibleContentPosition: KEEP_FIRST } };
+    isAtNewest(true);
+    setTimeout(() => toEnd(!reduced), 50);
+  }, [isAtNewest, toEnd, reduced]);
+  const onLayout = useCallback((e: LayoutChangeEvent) => { size.current.height = e.nativeEvent.layout.height; follow(); }, [follow]);
+  const onContentSizeChange = useCallback((_width: number, content: number) => { size.current.content = content; follow(); }, [follow]);
+  return { toNewest, keepPlace: { onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 16, maintainVisibleContentPosition: holds ? KEEP_FIRST : undefined } };
 }
 const KEEP_FIRST = { minIndexForVisible: 0 }; // the first message in view stays where it is when rows are added over it
 
