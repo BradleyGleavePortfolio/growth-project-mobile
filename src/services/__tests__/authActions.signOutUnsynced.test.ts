@@ -2,7 +2,7 @@
 // workouts that are only on this phone. Before it does, one bounded try to
 // send them; the sign-out confirm names whatever is still unsent.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { prepareSignOutConfirm, signOut, unsyncedLogsMessage } from '../authActions';
+import { prepareSignOutConfirm, prepareSignOutConfirmOnPhone, signOut, unsyncedLogsMessage } from '../authActions';
 import { enqueue } from '../foodLogQueue';
 import type { SessionFencePass } from '../sessionFence';
 
@@ -171,6 +171,24 @@ it('a second tap on Sign out while the first send runs opens no second confirm',
   const third = prepareSignOutConfirm('user-A');
   await jest.advanceTimersByTimeAsync(5000);
   await expect(third).resolves.toBe('1 food has not synced yet and will be removed from this phone.');
+});
+
+it('AGE-RECORD-M: the box before the app has the same guard: one confirm at a time, whichever page asks', async () => {
+  let read: (n: number) => void = () => undefined;
+  const slowly = () => engine.countQueuedWorkouts.mockReturnValueOnce(new Promise((resolve) => { read = resolve; }));
+
+  slowly();
+  const inTheApp = prepareSignOutConfirm('user-A');
+  await expect(prepareSignOutConfirmOnPhone('Nothing waits.')).resolves.toBeNull();
+  read(0);
+  await expect(inTheApp).resolves.toBe('Are you sure you want to sign out?');
+
+  slowly();
+  const beforeTheApp = prepareSignOutConfirmOnPhone('Nothing waits.');
+  await expect(prepareSignOutConfirm('user-A')).resolves.toBeNull();
+  await new Promise((resolve) => setImmediate(resolve)); // the account is read before the count
+  read(0);
+  await expect(beforeTheApp).resolves.toBe('Nothing waits.');
 });
 
 it('the sign-out after a refused renewal does not try to send: that session can no longer send', async () => {
