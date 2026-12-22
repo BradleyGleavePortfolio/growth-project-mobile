@@ -13,10 +13,10 @@ import { AppState } from 'react-native';
 import { act, renderHook } from '@testing-library/react-native';
 import { FOREGROUND_GAP_MS, useFreshRead, type FreshAnswer } from '../useFreshRead';
 import { authEvents } from '../../utils/authEvents';
+import type { PurchasablePackage } from '../../lib/planTerms';
 
-const PKG = { id: 'pkg-once' } as never;
+const PKG = { id: 'pkg-once' } as PurchasablePackage;
 type Sent = { end: (good: boolean) => void };
-type Api = ReturnType<typeof useFreshRead>;
 
 let clock = 0;
 let toFront: () => void = () => undefined;
@@ -50,14 +50,14 @@ async function openPage(paid: boolean) {
   });
   const { result, unmount } = await renderHook(() => useFreshRead(ask, {
     canRead: () => !w.paying,
-    goOn: (pkg: never) => {
+    goOn: (pkg) => {
       if (w.shown) w.waits = false;
       else buy(pkg);
     },
     onAccountChange: () => { w.shown = false; },
-  } as Parameters<typeof useFreshRead>[1]));
-  const hook = () => result.current as Api & { mayBuy: (pkg: never) => boolean };
-  const buy = (pkg: never) => {
+  }));
+  const hook = () => result.current;
+  const buy = (pkg: PurchasablePackage) => {
     w.waits = !hook().mayBuy(pkg);
     if (w.waits) return;
     if (w.own || (paid && w.started > 0)) w.faults.push('sold a package that is already paid');
@@ -100,7 +100,7 @@ async function openPage(paid: boolean) {
     let did: boolean | void = true;
     await act(async () => { did = step(); });
     check();
-    return did !== false;
+    return (did as boolean | void) !== false;
   };
   return { w, hook, events, run, unmount };
 }
@@ -158,5 +158,20 @@ it('a front read that answers after a payment has started does not move the page
   await run(events['own payment']);
   await run(() => w.reads[0].end(true));
   expect(w.shown).toBe(false);
+  await unmount();
+});
+
+it('a tap in the moment between a good answer and its drawing still waits for the read after it', async () => {
+  const { w, hook, events, run, unmount } = await openPage(false);
+  await run(events['page read']);
+  await act(async () => {
+    w.reads[0].end(true);
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    void hook().read('page');
+    events.tap();
+  });
+  expect(w.sold).toBe(0);
+  await run(() => w.reads[0].end(true));
+  expect(w.sold).toBe(1);
   await unmount();
 });

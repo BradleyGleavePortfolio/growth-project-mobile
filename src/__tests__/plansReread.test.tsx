@@ -644,7 +644,7 @@ describe.each([['the list', false], ['the plan page', true]] as const)('Plans, t
   }
   /** The order of what is drawn: the line to try again against the packages' own marks. */
   const drawn = (ui: UI) => {
-    const flat = JSON.stringify(ui.toJSON());
+    const flat = JSON.stringify(ui.toJSON(), (key, value) => (key === 'refreshControl' ? undefined : value));
     return { line: flat.indexOf('"plans-reread-retry"'), once: flat.indexOf(v2 ? '"plan-offer-pkg-once"' : '"buy-plan-pkg-once"'),
       other: flat.indexOf(v2 ? '"plan-offer-pkg-other"' : '"buy-plan-pkg-other"') };
   };

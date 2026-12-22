@@ -261,6 +261,10 @@ export function isCurrentPlan(
   return rows.some((p) => p.package_id === packageId && (purchaseGivesAccess(p) || p.status === "past_due"));
 }
 
+/** Both would show the client the same price and terms. */
+export const sameTerms = (a: PurchasablePackage, b: PurchasablePackage): boolean =>
+  JSON.stringify(planTerms(a)) === JSON.stringify(planTerms(b));
+
 /** Short price label for a list row: "$49.00 a month", "$99.00 once", "Free". */
 export function priceLabel(pkg: PurchasablePackage): string {
   if (!pkg.renewing) {
