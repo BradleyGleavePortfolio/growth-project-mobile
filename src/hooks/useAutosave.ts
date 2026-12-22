@@ -1615,12 +1615,8 @@ export function useAutosave<TWorkingCopy>(
       if (mountedRef.current || computeHasPending()) scheduleBackoffRef.current();
     } finally {
       openingRef.current = false;
-      const again = opensAgainRef.current && !isTakenOver();
+      if (opensAgainRef.current && !isTakenOver()) void openRef.current();
       opensAgainRef.current = false;
-      if (again) {
-        readsAgainRef.current = true;
-        void openRef.current();
-      }
       letGoWhenDone();
     }
   }, [planId, safeSet, computeHasPending, isTakenOver, letGoWhenDone]);
