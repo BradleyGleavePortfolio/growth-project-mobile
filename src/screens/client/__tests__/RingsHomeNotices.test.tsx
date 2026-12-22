@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { AppState, StyleSheet, Text, type AppStateStatus } from 'react-native';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen, waitFor, within } from '@testing-library/react-native';
 
 let mockFocused = true;
 const mockVisits = new Set<() => void>();
@@ -84,6 +84,7 @@ jest.mock('../../../components/home/CoachIntroductionBanner', () => (p: object) 
 jest.mock('../../../components/home/FullMacrosIntroCard', () => (p: object) => mockNotice('fullMacros', p));
 jest.mock('../../../components/tutorial/TutorialHomeSlot', () => (p: object) => mockNotice('tourReoffer', p));
 
+import { lightTokens } from '../../../theme/tokens';
 import RingsHomeScreen, { type RingsHomeScreenProps } from '../home/RingsHomeScreen';
 import { NOTICE_RANK, useNoticeSlot, type NoticeId } from '../../../components/home/HomeNoticeSlot';
 import { logger } from '../../../utils/logger';
@@ -157,6 +158,13 @@ it.each<[string, Array<'renewal' | 'dunning'>]>([
   expect(pay >= 0).toBe(due.includes('dunning'));
   if (renewal >= 0) expect(date < renewal && renewal < dials).toBe(true);
   if (pay >= 0) expect(dials < pay && pay < tiles).toBe(true);
+  // HOME-C-M: the renewal banner stands on the masthead in the lighter green, the payment on the page with no second rule under its edge.
+  const head = within(screen.getByTestId('home-masthead'));
+  if (renewal >= 0) expect(StyleSheet.flatten(head.getByTestId('renewal-home').props.style)).toMatchObject({ backgroundColor: lightTokens.surface.forestBand });
+  if (pay >= 0) {
+    expect(head.queryByText(/^dunning /)).toBeNull();
+    expect(within(screen.getByTestId('home-page')).getByText(/^dunning /).props.children).toContain('"borderTopWidth":0');
+  }
   expect(screen.queryAllByTestId('renewal-home')).toHaveLength(due.includes('renewal') ? 1 : 0); // one banner, one place
   const sp = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
   expect(sp('home-date').marginBottom + sp('home-dials').marginTop).toBe(18); // no banner: the date to the dials as before
