@@ -12,6 +12,7 @@ import LogPlannedMealButton from '../../mealplan/LogPlannedMealButton';
 import { FoodDayGate } from '../FoodDayView';
 import ManualFoodEntryForm from '../ManualFoodEntryForm';
 import { colors, lightTokens as sc, radius } from '../../../theme/tokens';
+import { foodApi } from '../../../services/api';
 import { getTodayString } from '../../../utils/date';
 
 const mockGet = jest.fn();
@@ -87,6 +88,23 @@ describe('The planned meal sheet', () => {
     await fireEvent.changeText(sheet.getByLabelText('Fat (g)'), '21');
     expect(flat(sheet.getByRole('button', { name: 'Log to lunch' }))).toMatchObject({ backgroundColor: sc.accent, borderRadius: radius.button, minHeight: 54 });
   });
+
+  it('says why a meal was not logged right over its button, which can be pressed again', async () => {
+    jest.mocked(foodApi.create).mockRejectedValue(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
+    await render(<LogPlannedMealButton meal={{ name: 'Turkey wrap', calories: 540, protein: 38 }} slot="lunch" />);
+    await fireEvent.press(screen.getByText('Log this meal'));
+    const sheet = within(screen.getByTestId('planned-meal-sheet'));
+    await fireEvent.changeText(sheet.getByLabelText('Carbs (g)'), '46');
+    await fireEvent.changeText(sheet.getByLabelText('Fat (g)'), '21');
+    expect(sheet.queryByRole('alert')).toBeNull();
+    await fireEvent.press(sheet.getByRole('button', { name: 'Log to lunch' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('The service could not be reached. Check your connection and try again.');
+    const drawn = JSON.stringify(screen.toJSON());
+    expect(drawn.indexOf('Fat (g)')).toBeLessThan(drawn.indexOf('The service could not be reached.'));
+    expect(drawn.indexOf('The service could not be reached.')).toBeLessThan(drawn.indexOf('Log to lunch'));
+    expect(sheet.getByRole('button', { name: 'Log to lunch' }).props.accessibilityState).toMatchObject({ disabled: false });
+    expect(sheet.getByLabelText('Carbs (g)').props.value).toBe('46');
+  });
 });
 
 describe('The allergy question', () => {
@@ -105,6 +123,21 @@ describe('The allergy question', () => {
     expect(flat(screen.getByText('SAVE'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: sc.textOnAccent });
     expect(flat(screen.getByText('Set this up later'))).toMatchObject({ color: colors.graphite, textDecorationLine: 'underline' });
     expect(faceless(screen.toJSON() as Drawn)).toEqual([]);
+  });
+
+  it('scrolls its title, its words and its choices together, and gives way to the two buttons under them', async () => {
+    await render(<AllergySafetyPrompt visible rule="on" onDismiss={jest.fn()} onSubmit={jest.fn()} onLater={jest.fn()} />);
+    const scroll = screen.getByTestId('allergy-scroll');
+    for (const words of ['BEFORE YOU BROWSE', 'Anything to avoid?', /^This is saved to your profile\./, 'None', 'Pescatarian']) {
+      expect(within(scroll).getByText(words)).toBeTruthy();
+    }
+    // Large text or a small phone: the sheet stops at 88 percent of the height and the scroll takes what the buttons leave.
+    expect(flat(screen.getByTestId('allergy-sheet')).maxHeight).toBe('88%');
+    expect(flat(scroll)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
+    for (const button of ['Save restrictions', 'Set this up later']) {
+      expect(within(scroll).queryByLabelText(button)).toBeNull();
+      expect(flat(screen.getByLabelText(button)).flexShrink ?? 0).toBe(0);
+    }
   });
 });
 

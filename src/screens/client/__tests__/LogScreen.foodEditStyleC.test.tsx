@@ -123,7 +123,8 @@ describe('Edit a logged food (C_portion)', () => {
     await fireEvent.press(screen.getByLabelText('Edit unit g'));
     expect(flat(screen.getByLabelText('Edit unit g')).borderBottomColor).toBe(gold[300]);
     expect(screen.getByLabelText('Edit unit g').props.accessibilityState.selected).toBe(true);
-    expect(flat(screen.getByLabelText('Edit quantity'))).toMatchObject({ fontFamily: 'CormorantGaramond_500Medium', fontSize: 48, textAlign: 'center' });
+    expect(flat(screen.getByLabelText('Edit quantity'))).toMatchObject({ fontFamily: 'CormorantGaramond_500Medium', fontSize: 48, textAlign: 'center',
+      fontVariant: ['lining-nums'] });
   });
 
   it('has one forest button, and Cancel and Delete entry as underlined forest links under it', async () => {
@@ -141,6 +142,61 @@ describe('Edit a logged food (C_portion)', () => {
     const long = flat(screen.getByLabelText('Edit quantity'));
     expect(long.fontSize).toBeLessThan(48);
     expect(Number(long.width)).toBeGreaterThanOrEqual(12 * 0.5 * Number(long.fontSize));
+  });
+});
+
+describe('The ruler in the edit sheet (its rules are held in PortionSheet.rulerTouch)', () => {
+  const ruler = () => screen.getByTestId('portion-ruler');
+  const amount = () => screen.getByLabelText('Edit quantity').props.value;
+  const touch = (pageX: number, pageY: number) => ({ nativeEvent: { pageX, pageY, locationX: pageX - 24, locationY: 30 } });
+  let clock: jest.SpyInstance<number>;
+  beforeEach(() => { clock = jest.spyOn(Date, 'now').mockReturnValue(1_760_000_000_000); });
+  afterEach(() => clock.mockRestore());
+
+  /** Almonds in the sheet for `stood` ms, 175 g typed, the ruler 342 pt wide. */
+  async function type175(stood = 1000) {
+    await openEdit('Almonds');
+    await fireEvent.press(screen.getByLabelText('Edit unit g'));
+    await fireEvent.changeText(screen.getByLabelText('Edit quantity'), '175');
+    await fireEvent(ruler(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 342, height: 72 } } });
+    clock.mockReturnValue(1_760_000_000_000 + stood);
+  }
+  /** A thumb right of the middle, 120 pt straight up: a scroll toward Save changes. */
+  async function swipeUp() {
+    await fireEvent(ruler(), 'responderGrant', touch(290, 420));
+    for (const y of [400, 370, 330, 300]) await fireEvent(ruler(), 'responderMove', touch(291, y));
+    await fireEvent(ruler(), 'responderRelease', touch(291, 300));
+  }
+
+  it('a scroll up the sheet that starts on the ruler leaves the typed amount as it was', async () => {
+    await type175();
+    await swipeUp();
+    expect(amount()).toBe('175');
+  });
+
+  it('and Save changes sends the amount the client typed', async () => {
+    await type175();
+    await swipeUp();
+    await fireEvent.press(screen.getByLabelText('Save changes'));
+    await waitFor(() => expect(logApi.updateEntry).toHaveBeenCalledWith('almonds', expect.objectContaining({ original_quantity: 175, original_unit: 'g' })));
+  });
+
+  it.each([[300, '175'], [1000, '270']])('a tap on a mark %i ms after the sheet came up gives %s', async (stood, shown) => {
+    await type175(stood);
+    await fireEvent(ruler(), 'responderGrant', touch(308, 420));
+    await fireEvent(ruler(), 'responderRelease', touch(308, 420));
+    expect(amount()).toBe(shown);
+  });
+
+  it('is at rest while the change is being saved', async () => {
+    jest.mocked(logApi.updateEntry).mockReturnValue(new Promise(() => undefined));
+    await type175();
+    await fireEvent.press(screen.getByLabelText('Save changes'));
+    const { onStartShouldSetResponder, onResponderGrant, onResponderRelease } = ruler().props;
+    expect(onStartShouldSetResponder()).toBe(false);
+    await act(async () => { onResponderGrant(touch(308, 420)); onResponderRelease(touch(308, 420)); });
+    await fireEvent(ruler(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(amount()).toBe('175');
   });
 });
 
@@ -246,6 +302,8 @@ describe('The older food log (C_day, C_error, C_offline)', () => {
     expect(all.some((s) => s.position === 'absolute' && s.top === -1000 && Number(s.height) >= 1012 && s.left === -24)).toBe(true);
     // With the switch off the page keeps its top inset while it scrolls: that strip is pinned, and forest.
     expect(all.some((s) => s.position === 'absolute' && s.top === 0 && Number(s.height) >= 12)).toBe(!on);
+    // The refresh sign turns on that forest, so it is light.
+    expect(screen.getByTestId('log-screen-scroll').props.refreshControl.props.tintColor).toBe(sc.textOnAccent);
   });
 
   it.each([['off', false], ['on', true]])('has light status bar icons on forest while this log is shown, and gives the bar back after: Food day %s', async (_, on) => {
