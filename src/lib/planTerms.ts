@@ -239,6 +239,28 @@ export function attemptPurchase<
   );
 }
 
+/** The purchase gives access now: the server's own active-purchase rule (backend checkout.service.ts). */
+export function purchaseGivesAccess(
+  p: { entitlement_active?: boolean | null; access_expires_at?: string | null },
+  now = Date.now(),
+): boolean {
+  if (!p.entitlement_active) return false;
+  if (p.access_expires_at == null) return true;
+  const ts = Date.parse(p.access_expires_at);
+  return Number.isNaN(ts) || ts > now;
+}
+
+/**
+ * PLANS-REREAD-M: this package is one of the client's current plans, by the rule Plans uses for
+ * "Current plan" (access now, or a renewal that is past due), so it is not sold again.
+ */
+export function isCurrentPlan(
+  rows: { package_id: string; status: string; entitlement_active?: boolean | null; access_expires_at?: string | null }[],
+  packageId: string,
+): boolean {
+  return rows.some((p) => p.package_id === packageId && (purchaseGivesAccess(p) || p.status === "past_due"));
+}
+
 /** Short price label for a list row: "$49.00 a month", "$99.00 once", "Free". */
 export function priceLabel(pkg: PurchasablePackage): string {
   if (!pkg.renewing) {
