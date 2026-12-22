@@ -199,13 +199,16 @@ function profileToForm(user: CurrentUser | null): FormState {
   // diet_restrictions: array means user has already answered (possibly with
   // an empty list = "none"). Anything else (undefined, string, etc.) means
   // unanswered — we keep the form blank so the safety nudge fires.
-  const dietRestrictions = Array.isArray(restrictionsRaw)
-    ? restrictionsRaw.filter((s): s is string => typeof s === 'string')
-    : [];
-  // An empty list from sign-up ("Nothing") counts as filled below, but a save never sends it back: the
-  // server has it, and this phone's copy could empty a list the client has filled on another phone since.
-  const dietRestrictionsAnswered =
-    Array.isArray(user?.profile?.diet_restrictions) || dietRestrictions.length > 0;
+  // "Nothing" at sign-up is an empty list on the server: None shows as picked, and a save that leaves it alone
+  // does not send it, so this phone's copy can never empty a list the client filled on another phone since.
+  const nothingAtSignUp =
+    Array.isArray(restrictionsRaw) && restrictionsRaw.length === 0 && !Array.isArray(user?.profile?.diet_restrictions);
+  const dietRestrictions = nothingAtSignUp
+    ? ['None']
+    : Array.isArray(restrictionsRaw)
+      ? restrictionsRaw.filter((s): s is string => typeof s === 'string')
+      : [];
+  const dietRestrictionsAnswered = Array.isArray(restrictionsRaw) && !nothingAtSignUp;
 
   return {
     sex,
@@ -430,7 +433,7 @@ export default function EditProfileScreen() {
 
   const isComplete = (() => {
     const next: ProfileField[] = [];
-    // Answered at sign-up, but nothing this page can show as chosen (a sport or an event as the goal).
+    // Answered at sign-up, though the form holds no choice to send (a sport or an event as the goal, "Nothing").
     const answered = (field: ProfileField) => completion.filled.includes(field);
     if (!form.sex) next.push('sex');
     if (!form.dob) next.push('dob');
