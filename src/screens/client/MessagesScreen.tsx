@@ -55,7 +55,7 @@ import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useMessageOutbox } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
-import { nameOrNull } from '../../utils/userName';
+import { nameOrNull, YOUR_COACH } from '../../utils/userName';
 
 interface Message {
   id: string;
@@ -883,7 +883,7 @@ export default function MessagesScreen() {
             ...bubbleV2Fields(item.v2, currentUser?.id, parent),
           };
           const draftContext = item.sender_role === 'coach' ? {
-            coach: coachName.trim().split(/\s+/)[0] || 'Your coach',
+            coach: coachName.trim().split(/\s+/)[0] || YOUR_COACH,
             client: currentUser?.firstName || currentUser?.name?.split(' ')[0] || '',
             isSender: false,
           } : undefined;

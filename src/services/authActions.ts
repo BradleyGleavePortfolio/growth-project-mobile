@@ -48,6 +48,8 @@ import { DAY1_ANSWERS_KEY_PREFIX } from '../screens/day-one/answers';
 import { firstPaymentSeenKey } from '../screens/coach/ed/firstPaymentGate';
 import { ROMAN_JOIN_OFFER_KEY_PREFIX } from '../lib/romanJoinOffer';
 import { onboardingDoneKey } from '../lib/profileOnboarding';
+import { tutorialStorageKey } from '../tutorial/tutorialStorage';
+import { useTutorialStore } from '../tutorial/tutorialStore';
 import { deletionScheduledThisSession } from './deletionSchedule';
 import { releaseAgeHolds } from '../lib/ageGate';
 import { NOTIF_CATEGORY_PREFS_KEY } from '../storage/notificationCategoryPrefs';
@@ -459,12 +461,13 @@ export interface SignOutOptions {
 /**
  * The signing-out account's keys that an ordinary sign-out keeps on purpose
  * (the first-payment shown mark, firstPaymentGate; the Roman join-offer mark,
- * lib/romanJoinOffer; PROFILE-CACHE-M: the setup done mark, lib/profileOnboarding)
+ * lib/romanJoinOffer; PROFILE-CACHE-M: the setup done mark, lib/profileOnboarding;
+ * NAME-LEFTOVERS-M: the saved app tour, tutorial/tutorialStorage)
  * and that only a confirmed or scheduled account deletion removes. Only that
  * account's keys: another account on this phone keeps its own.
  */
 function deletedAccountKeys(userId: string): string[] {
-  return [firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`, onboardingDoneKey(userId)];
+  return [firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`, onboardingDoneKey(userId), tutorialStorageKey(userId)];
 }
 
 export async function signOut(userId?: string | null, opts: SignOutOptions = {}): Promise<void> {
@@ -684,6 +687,8 @@ export function resetUserScopedStores(): void {
     ['dunningLockoutStore', () => dunningLockoutStore.retire()],
     // LS-914 B1: the blocked list belongs to the signed-in account; a block answered later writes nothing.
     ['blockedUsersStore', () => useBlockedUsersStore.getState().retire()],
+    // NAME-LEFTOVERS-M: the tour holds one client's numbers, plan and coach name; the place in it stays saved on the phone.
+    ['tutorialStore', () => useTutorialStore.setState(useTutorialStore.getInitialState(), true)],
   ];
   for (const [name, reset] of stores) {
     try {

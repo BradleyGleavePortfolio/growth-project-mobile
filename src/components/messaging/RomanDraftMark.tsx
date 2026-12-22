@@ -5,9 +5,11 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, radius, typography } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
+import { atStart } from '../../utils/userName';
 import { RomanDraftSheet, focusRomanControl } from './RomanDraftSheet';
 
 export interface RomanDraftContext {
+  /** The coach's first name, or YOUR_COACH (utils/userName) for one with no name. */
   coach: string;
   client: string;
   isSender: boolean;
@@ -35,7 +37,7 @@ export const RomanDraftMark = React.forwardRef<View, {
       testID="roman-draft-mark"
       style={[styles.target, isMe ? styles.own : styles.incoming]}
       accessibilityRole="button"
-      accessibilityLabel={`Roman helped draft this message. ${context.isSender ? 'You' : context.coach} sent it.`}
+      accessibilityLabel={`Roman helped draft this message. ${context.isSender ? 'You' : atStart(context.coach)} sent it.`}
       accessibilityHint={ROMAN_DRAFT_HINT}
       accessibilityState={{ expanded }}
       onPress={onPress}

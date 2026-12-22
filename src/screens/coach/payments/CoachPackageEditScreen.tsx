@@ -88,6 +88,7 @@ import {
   isValidPackageShareToken,
 } from "../../../utils/packageShare";
 import { toAuthErrorDetail } from "../../../utils/authErrorDetail";
+import { nameOrNull } from "../../../utils/userName";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
 import { EVERY_PACKAGE_INCLUDES_COACHING } from "../../../constants/packageCoachingCopy";
 import PackageDetailSurface, {
@@ -667,14 +668,14 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   // The coach's own display name for the preview header. Falls back to a
   // neutral label rather than inventing data — the buyer-facing public route
   // resolves the real coach profile server-side at purchase time.
+  // NAME-LEFTOVERS-M: a name saved as an email address is no name (userName.ts).
   const coachDisplayName = useMemo(() => {
-    const n =
-      currentUser?.name?.trim() ||
-      [currentUser?.firstName, currentUser?.lastName]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
-    return n || "You";
+    const parts = [currentUser?.firstName, currentUser?.lastName];
+    return (
+      nameOrNull(currentUser?.name, currentUser?.email) ??
+      nameOrNull(parts.filter(Boolean).join(" "), currentUser?.email) ??
+      "You"
+    );
   }, [currentUser]);
 
   // Build the preview view model from the LIVE draft fields so the coach sees
