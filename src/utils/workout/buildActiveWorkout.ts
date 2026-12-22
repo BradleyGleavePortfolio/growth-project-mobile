@@ -11,6 +11,7 @@ import type {
 } from '../../api/workoutBuilderApi';
 import { exerciseById } from './exerciseSearch';
 import { unitField, type ExerciseUnit } from './exerciseUnit';
+import { noteForClient } from '../coach/exerciseNote';
 
 /** A frozen assignment row or a live plan row (older replies). */
 type SeedRow = AssignmentExercise | WorkoutPlanExercise;
@@ -43,6 +44,7 @@ export function buildActiveWorkoutExercises(
 // A frozen snapshot row has no plan-row id: it is left out, never made up,
 // and an empty catalog id falls back to an assignment-local key by order.
 function exerciseToSessionSeed(ex: SeedRow): SessionExerciseSeed {
+  const coachNote = noteForClient(ex.notes);
   const id = ex.exercise_external_id
     || (ex.id ? `plan-exercise:${ex.id}` : `assignment-exercise:${ex.order}`);
   return {
@@ -54,7 +56,7 @@ function exerciseToSessionSeed(ex: SeedRow): SessionExerciseSeed {
     ...(ex.id ? { workoutPlanExerciseId: ex.id } : {}),
     // The coach's weight as written, 0 (bodyweight) included; null = left empty.
     ...(typeof ex.weight_lbs === 'number' && ex.weight_lbs >= 0 ? { weightLbs: ex.weight_lbs } : {}),
-    ...(ex.notes && ex.notes.trim() ? { coachNote: ex.notes.trim() } : {}),
+    ...(coachNote ? { coachNote } : {}),
     ...unitField(ex.unit),
     ...(typeof ex.order === 'number' ? { planOrder: ex.order } : {}),
   };

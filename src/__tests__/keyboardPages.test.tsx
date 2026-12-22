@@ -176,7 +176,8 @@ const SCROLLS: Page[] = [
   { name: 'the daily check-in', field: 'Check-in notes', button: 'Save check-in', el: () => <HabitsScreen initialTab="checkin" /> },
   { name: 'Add a coach code', field: 'Coach code', button: 'Join coach', el: () => <AddCoachCodeScreen navigation={nav} /> },
   { name: 'Lab results', field: 'Reference high (optional)', button: 'Submit to coach for review', el: () => <BloodworkEntryScreen /> },
-  { name: 'the grocery list, its Qty, Unit and Add line', field: 'Qty', button: 'Add item', el: () => <GroceryListScreen /> },
+  { name: 'the grocery list, its Qty, Unit and Add line', field: 'Qty', button: 'Add item', el: () => <GroceryListScreen />,
+    open: (view) => view.findByText('Your grocery list is empty') }, // the list has loaded, or it changes the page under the test
   { name: "the coach's code at sign-up", field: 'role-invite-code-input', button: 'role-continue', el: () => <RoleSelectionScreen navigation={nav} route={route({})} /> },
   { name: 'Delete account', field: 'password-input', button: 'confirm-button', el: () => <DeleteAccountScreen navigation={nav} /> },
   { name: 'a new email link', field: 'link-problem-resend-email', button: 'Contact support', el: () => <EmailVerifiedScreen navigation={nav} route={route({ status: 'link_problem' })} /> },

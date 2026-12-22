@@ -30,6 +30,11 @@ const STORE_ENV = profileEnv('production');
 const prevEnv = { ...process.env };
 Object.assign(process.env, STORE_ENV, { EXPO_PUBLIC_SCREENSHOT_MODE: '1' });
 
+// The capture's own day (STORE-CAPTURE-4-M): the demo workout is three days old, so Home reads "1 of 4 workouts" on that
+// Saturday and "0 of 4" on a Monday. The page's clock stands still there too; only the date is set, every timer is real.
+jest.useFakeTimers({ now: new Date('2026-05-02T17:00:00'), doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+  'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'hrtime', 'performance'] });
+
 // The SDK starts a cleanup interval when it loads, which keeps Jest from exiting; no DSN is set, so nothing reports.
 jest.mock('@sentry/react-native', () => ({
   init: jest.fn(), wrap: <T,>(c: T): T => c, setUser: jest.fn(), captureException: jest.fn(), captureMessage: jest.fn(),
@@ -85,6 +90,7 @@ beforeAll(() => {
   require('../mockAdapter').installAxiosMockAdapter();
 });
 afterAll(() => {
+  jest.useRealTimers();
   warnSpy.mockRestore();
   errorSpy.mockRestore();
   for (const key of Object.keys(process.env)) if (!(key in prevEnv)) delete process.env[key];
