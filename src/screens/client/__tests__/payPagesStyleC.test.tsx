@@ -1,0 +1,242 @@
+/**
+ * PAYPAGES-C-M: the payment trouble and plan pages wear the owner's Style C (MOCK-C5 C_fixcard, C_declined, C_locked,
+ * C_success, C_plans, C_ending, C_loading). Look only: what the pages do, and every word, is pinned by their own suites.
+ */
+import React from 'react';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { StyleSheet } from 'react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+
+let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
+const mockBand = jest.fn();
+const mockBandWhile = jest.fn();
+jest.mock('../../../components/StatusBarBand', () => ({
+  useStatusBarBand: (c: string) => mockBand(c),
+  useStatusBarBandWhile: (c: string, on: boolean) => mockBandWhile(c, on),
+}));
+const mockHaptic = jest.fn(async () => undefined);
+jest.mock('../../../ui/haptics/haptics.service', () => ({
+  HapticService: { softImpact: () => mockHaptic(), mediumImpact: jest.fn(async () => undefined), selection: jest.fn(async () => undefined), error: jest.fn(async () => undefined), success: jest.fn(async () => undefined) },
+}));
+jest.mock('expo-haptics', () => ({ notificationAsync: jest.fn(async () => undefined), NotificationFeedbackType: { Success: 'success' } }));
+let mockParams: Record<string, unknown> = {};
+const mockGoBack = jest.fn();
+jest.mock('@react-navigation/native', () => {
+  const { createContext } = jest.requireActual('react');
+  return {
+    NavigationContext: createContext({ isFocused: () => true }),
+    useNavigation: () => ({ navigate: jest.fn(), goBack: mockGoBack, getParent: () => undefined }),
+    useRoute: () => ({ params: mockParams }),
+    useFocusEffect: jest.fn(),
+  };
+});
+jest.mock('../../../theme/ThemeProvider', () => {
+  const t = jest.requireActual('../../../theme/tokens').default;
+  return { useTheme: () => ({ colors: jest.requireActual('../../../constants/colors').default, tokens: t, semanticColors: t.lightTokens, colorScheme: 'light' }) };
+});
+let mockDunning: unknown = null;
+jest.mock('../../../entitlements/dunning/DunningLockoutProvider', () => ({ useDunning: () => mockDunning }));
+jest.mock('../../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, refreshEntitlement: jest.fn() }) }));
+const mockEmail = 'maximiliana.featherstonehaugh.worthington@example.test';
+jest.mock('../../../hooks/useCurrentUser', () => ({
+  useCurrentUser: () => ({ id: 'u1', email: mockEmail, coach_id: 'c1', createdAt: '2026-01-05T12:00:00Z' }),
+}));
+jest.mock('../../../services/api', () => ({
+  __esModule: true,
+  default: { get: jest.fn(), post: jest.fn() },
+  aiApi: { getStructuredContext: jest.fn(async () => ({ data: { coach: { name: 'Dana' } } })) },
+  usersApi: { getFoundingNumber: jest.fn(async () => ({ data: null })) },
+}));
+let mockPlan: Promise<unknown> = Promise.resolve(null);
+let mockConfirm: Promise<unknown> = Promise.resolve(null);
+jest.mock('../../../api/clientPaymentsApi', () => ({
+  clientPaymentsApi: { getPaymentStatus: () => mockPlan, confirmCheckoutSession: () => mockConfirm },
+}));
+
+import { UpdateCardScreen } from '../../../entitlements/dunning/UpdateCardScreen';
+import { DunningLockoutScreen } from '../../../entitlements/dunning/DunningLockoutScreen';
+import type { ClientDunningStatus } from '../../../entitlements/dunning/dunningApi';
+import CheckoutReturnScreen from '../CheckoutReturnScreen';
+import MembershipScreen from '../MembershipScreen';
+import { colors, lightTokens, typography } from '../../../theme/tokens';
+
+type Node = { type?: string; props: Record<string, unknown>; parent: Node | null; children?: unknown[] };
+const css = (n: unknown) => (StyleSheet.flatten((n as Node).props.style as object) ?? {}) as Record<string, unknown>;
+const up = (n: unknown, ok: (p: Node) => boolean): Node | null => {
+  for (let p = n as Node | null; p; p = p.parent) if (ok(p)) return p;
+  return null;
+};
+const inside = (n: unknown, testID: string) => up(n, (p) => p.props.testID === testID) !== null;
+/** A host node and every node under it. */
+const all = (n: unknown): Node[] => {
+  if (!n || typeof n !== 'object') return [];
+  const node = n as Node;
+  return [node, ...(node.children ?? []).flatMap(all)];
+};
+const GREEN = lightTokens.surface.masthead;
+const goldTop = (n: unknown) => all(n).filter((x) => css(x).backgroundColor === colors.romanAccent && css(x).height === 2);
+
+const STATUS: ClientDunningStatus = {
+  enabled: true, state: 'past_due', kind: 'payment', reason: null, purchase_id: 'p1', amount_cents: 14900, currency: 'usd',
+  failed_at: '2026-10-02T15:00:00Z', lockout_at: '2026-10-12T15:00:00Z', locked_at: null, day: 3, coach_name: 'Sam', card_last4: '4242', card_brand: 'visa',
+};
+const NONE = { state: 'none', purchase_id: null, package_id: null, package_name: null, current_period_end: null, trial_ends_at: null, dunning: null };
+const planAnswer = (over: object) => Promise.resolve({ ok: true, data: { ...NONE, ...over } });
+const update = (status: ClientDunningStatus = STATUS) => {
+  mockDunning = { status, refreshing: false, refresh: jest.fn(), endPlan: jest.fn(), messageCoach: jest.fn() };
+  return render(<UpdateCardScreen navigation={{ canGoBack: () => true, goBack: mockGoBack }} />);
+};
+const lockout = (over: Partial<ClientDunningStatus> = {}) => render(
+  <DunningLockoutScreen status={{ ...STATUS, state: 'locked', ...over }} loadError={null} refreshing={false} onRefresh={jest.fn()} onUpdateCard={jest.fn()}
+    onEndPlan={jest.fn()} onMessageCoach={jest.fn()} onOpenDataExport={jest.fn()} onOpenDeleteAccount={jest.fn()} onSignOut={jest.fn()} supportReference={null}
+    onOpenFood={jest.fn()} onOpenTrain={jest.fn()} onOpenHabits={jest.fn()} />,
+);
+const membership = async (over: object) => {
+  mockPlan = planAnswer(over);
+  const s = await render(<MembershipScreen />);
+  await waitFor(() => expect(s.getByTestId('membership-plans')).toBeTruthy());
+  return s;
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
+  mockDunning = null;
+  mockPlan = planAnswer({});
+  mockConfirm = planAnswer({ state: 'active', package_name: 'Monthly coaching' });
+});
+
+/** The title is a header in the brand serif, on the green, and stays put above the page's scroll. */
+function expectMasthead(title: unknown, scrollID?: string) {
+  expect((title as Node).props.accessibilityRole).toBe('header');
+  expect(css(title)).toMatchObject({ fontFamily: typography.h2.fontFamily, fontWeight: '400', color: lightTokens.textOnAccent });
+  expect(up(title, (p) => css(p).backgroundColor === GREEN)).not.toBeNull();
+  if (scrollID) expect(inside(title, scrollID)).toBe(false);
+}
+
+describe('the green masthead of every pay page', () => {
+  it('Update your card', async () => {
+    const s = await update();
+    expectMasthead(s.getByText('Update your card'), 'update-card-screen-scroll');
+    expect(mockBand).toHaveBeenLastCalledWith(GREEN);
+    await fireEvent.press(s.getByTestId('update-card-back'));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['paused', {}],
+    ['ended', { kind: 'dispute', reason: 'dispute_paused' }],
+  ])('the %s page, over the tab bar, holds the status bar by itself', async (_name, over) => {
+    const s = await lockout(over as Partial<ClientDunningStatus>);
+    const header = all(s.getByTestId('dunning-lockout-screen')).find((n) => n.props.accessibilityRole === 'header');
+    expectMasthead(header, 'dunning-lockout-screen-scroll');
+    expect(mockBandWhile).toHaveBeenLastCalledWith(GREEN, true);
+  });
+
+  it('Membership, and its Back keeps the light touch it had', async () => {
+    const s = await membership({ state: 'active', package_name: 'Strength' });
+    expectMasthead(s.getByText('Membership'), 'membership-scroll');
+    expect(mockBand).toHaveBeenLastCalledWith(GREEN);
+    await fireEvent.press(s.getByLabelText('Back'));
+    expect(mockHaptic).toHaveBeenCalledTimes(1);
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['canceled', 'Checkout canceled'],
+    ['checking', 'Confirming payment…'],
+    ['paid', 'Welcome to Monthly coaching'],
+    ['not finished', 'Access not confirmed'],
+    ['failed', 'Payment confirmation unavailable'],
+  ])('the return from a checkout, %s', async (name, title) => {
+    mockParams = name === 'canceled' ? { outcome: 'cancel' } : { outcome: 'success', session_id: 's' };
+    if (name === 'checking') mockConfirm = new Promise(() => undefined);
+    if (name === 'not finished') mockConfirm = planAnswer({});
+    if (name === 'failed') mockConfirm = Promise.resolve({ ok: false, reason: 'error', message: 'Network Error' });
+    const s = await render(<CheckoutReturnScreen />);
+    await waitFor(() => expect(s.getByText(title)).toBeTruthy());
+    expectMasthead(s.getByText(title));
+    expect(mockBand).toHaveBeenLastCalledWith(GREEN);
+    expect(goldTop(s.root)).toHaveLength(1);
+  });
+
+  it('takes its green from one place', () => {
+    const src = join(__dirname, '..', '..', '..');
+    const files = ['entitlements/dunning/UpdateCardScreen.tsx', 'entitlements/dunning/DunningLockoutScreen.tsx', 'screens/client/CheckoutReturnScreen.tsx',
+      'screens/client/MembershipScreen.tsx', 'screens/client/packageDetail/PayPage.tsx'];
+    const named = files.flatMap((f) => readFileSync(join(src, f), 'utf8').match(/surface\.(masthead|forestBand)|['"]#[0-9A-Fa-f]{6}/g) ?? []);
+    expect(named).toEqual(['surface.masthead']);
+  });
+});
+
+describe('the paper page', () => {
+  it('Update your card: a card with the gold top rule, the button pinned below the page, quiet links', async () => {
+    const s = await update();
+    const card = up(s.getByText('The card on file ends in 4242 and was declined.'), (p) => css(p).borderRadius === 16);
+    expect(goldTop(card)).toHaveLength(1);
+    const figure = s.getByTestId('update-card-figure', { includeHiddenElements: true });
+    expect(figure.props.children).toBe('$149.00');
+    expect(figure.props.importantForAccessibility).toBe('no-hide-descendants'); // the intro has said it
+    const add = s.getByTestId('update-card-add');
+    expect(css(add)).toMatchObject({ backgroundColor: lightTokens.accent, borderRadius: 12 });
+    expect(inside(add, 'update-card-screen-scroll')).toBe(false);
+    expect(css(s.getByTestId('update-card-end-plan')).borderWidth).toBeUndefined();
+    expect(css(s.getByTestId('update-card-intro')).color).toBe(colors.graphite);
+  });
+
+  it('with large text on a short phone the actions follow the page, so nothing is out of reach', async () => {
+    mockWindow = { width: 320, height: 568, scale: 2, fontScale: 1.3 };
+    const s = await update();
+    expect(inside(s.getByTestId('update-card-add'), 'update-card-screen-scroll')).toBe(true);
+  });
+
+  it('no figure where a card cannot fix the plan', async () => {
+    const s = await update({ ...STATUS, kind: 'dispute', reason: 'dispute_paused' });
+    expect(goldTop(s.getByTestId('update-card-screen'))).toHaveLength(1);
+    expect(s.queryByTestId('update-card-figure', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('paused: what stays open is thin-line rows with exactly the doors of before, in their order', async () => {
+    const s = await lockout();
+    const ids = ['food', 'train', 'habits', 'data-export', 'delete-account', 'support', 'sign-out'].map((n) => `dunning-lockout-${n}`);
+    const seen = all(s.getByTestId('dunning-lockout-screen')).map((n) => n.props.testID).filter((id) => ids.includes(id as string));
+    expect([...new Set(seen)]).toEqual(ids);
+    for (const id of ids) {
+      expect(css(s.getByTestId(id)).minHeight).toBeGreaterThanOrEqual(56);
+      expect(css(s.getByTestId(id)).borderBottomWidth).toBe(StyleSheet.hairlineWidth);
+    }
+    expect(css(s.getByTestId('dunning-lockout-message-coach')).backgroundColor).toBeUndefined();
+  });
+
+  it('ended: the coach is the one forest button', async () => {
+    const s = await lockout({ kind: 'dispute', reason: 'dispute_paused' });
+    expect(css(s.getByTestId('dunning-lockout-message-coach'))).toMatchObject({ backgroundColor: lightTokens.accent, borderRadius: 12 });
+  });
+
+  it('Membership: the plan is a card with a gold left edge, holds the one button, and cuts no value', async () => {
+    const s = await membership({ state: 'active', package_name: 'Strength', current_period_end: '2026-11-14T12:00:00Z' });
+    const card = up(s.getByTestId('membership-status'), (p) => css(p).borderLeftColor === colors.camel);
+    expect(card && css(card)).toMatchObject({ borderLeftWidth: 3, borderRadius: 16 });
+    expect(all(card).some((n) => n.props.testID === 'membership-plans')).toBe(true);
+    expect(css(s.getByText('Strength')).fontFamily).toBe(typography.h2.fontFamily);
+    expect(s.getByText(mockEmail).props.numberOfLines).toBeUndefined();
+  });
+
+  it('Membership while loading: a still card, no spinner', async () => {
+    mockPlan = new Promise(() => undefined);
+    const s = await render(<MembershipScreen />);
+    expect(all(s.root).some((n) => n.type === 'ActivityIndicator')).toBe(false);
+    expect(css(s.getByTestId('membership-loading')).borderLeftColor).toBe(colors.camel);
+  });
+
+  it('gold is a rule, an edge or a dot, never a word', async () => {
+    const golds: unknown[] = [colors.camel, colors.romanAccent];
+    for (const page of [() => update(), () => lockout(), () => membership({ state: 'active', package_name: 'Strength' })]) {
+      const s = await page();
+      expect(goldTop(s.root).length + all(s.root).filter((n) => css(n).borderLeftColor === colors.camel || css(n).backgroundColor === colors.camel).length).toBeGreaterThan(0);
+      expect(all(s.root).filter((n) => golds.includes(css(n).color))).toEqual([]);
+    }
+  });
+});
