@@ -55,6 +55,7 @@ import PlanExplanationCard from '../../components/tutorial/PlanExplanationCard';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
 import { getTodayString } from '../../utils/date';
+import { formatVolume } from '../../utils/weekUtils';
 // C1-TRAIN-TAB (featureFlags.clientTrainV2, off): the Style C v2 top of the tab.
 import { TrainDay, TrainHead, featuredWorkout, type StartParams } from './train/TrainToday';
 import TrainMessageCoach from './train/TrainMessageCoach';
@@ -69,6 +70,7 @@ import CourseBanner from './learn/CourseBanner';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_WIDTH = SCREEN_WIDTH - 48;
+const CHART_AXIS_WIDTH = 44;
 
 interface WeeklyVolume {
   week: string;
@@ -85,31 +87,45 @@ interface MuscleVolume {
 function BarChart({ data }: { data: WeeklyVolume[] }) {
   const { semanticColors: sc } = useTheme();
   const chart = useMemo(() => makeChart(sc), [sc]);
+  const scroller = useRef<ScrollView>(null);
   if (!data.length) return null;
   const maxVol = Math.max(...data.map((d) => d.volume), 1);
   const BAR_HEIGHT = 160;
   const BAR_WIDTH = Math.min(28, (CHART_WIDTH - 32) / data.length - 6);
+  // FIX-1096-1: as many whole weeks as fit at 44 pt or more. 44 pt keeps five digits at 11 pt and six above 9 pt; whole
+  // weeks, because the scroller's left edge would cut a week's number ("25,350" read "5,350").
+  const barsWidth = CHART_WIDTH - CHART_AXIS_WIDTH;
+  const columnWidth = barsWidth / Math.min(data.length, Math.floor(barsWidth / 44));
 
   return (
     <View style={chart.container}>
-      {/* Y-axis labels */}
+      {/* Y-axis labels. VOLUME-EXACT-M (owner #ALM-E132 item 11): every chart number is the exact whole lb with
+          commas (12,345), never "k"; a label wider than its column stays on one line and shrinks to fit. */}
       <View style={chart.yAxis}>
         {[1, 0.5, 0].map((f, i) => (
-          <Text key={i} style={chart.yLabel}>
-            {f === 0 ? '0' : Math.round(maxVol * f) < 1000 ? String(Math.round(maxVol * f)) : `${Math.round((maxVol * f) / 1000)}k`}
+          <Text key={i} style={chart.yLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+            {formatVolume(Math.round(maxVol * f))}
           </Text>
         ))}
       </View>
-      {/* Bars */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
+      {/* Bars: opens at its right end, so this week shows, and rests on whole weeks. */}
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flex: 1 }}
+        snapToInterval={columnWidth}
+        onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}
+      >
         <View style={[chart.barsContainer, { height: BAR_HEIGHT }]}>
           {data.map((d, i) => {
             const heightPct = maxVol > 0 ? d.volume / maxVol : 0;
-            const barH = Math.max(4, heightPct * (BAR_HEIGHT - 24));
+            // 62: at 130% text the number and the week name (17 pt each), their gaps (8) and the row's bottom padding (20).
+            const barH = Math.max(4, heightPct * (BAR_HEIGHT - 62));
             return (
-              <View key={i} style={[chart.barWrapper, { width: BAR_WIDTH + 8 }]}>
-                <Text style={chart.barLabel}>
-                  {d.volume > 0 ? (d.volume >= 1000 ? `${(d.volume / 1000).toFixed(1)}k` : d.volume.toString()) : ''}
+              <View key={i} style={[chart.barWrapper, { width: columnWidth }]}>
+                <Text style={chart.barLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+                  {d.volume > 0 ? formatVolume(d.volume) : ''}
                 </Text>
                 <View style={chart.barTrack}>
                   <View
@@ -152,7 +168,7 @@ function MuscleBreakdown({ data }: { data: MuscleVolume[] }) {
         <QuietBar
           key={item.muscle}
           label={item.muscle}
-          value={item.volume > 0 ? `${item.volume.toLocaleString()} lb` : '–'}
+          value={item.volume > 0 ? `${formatVolume(item.volume)} lb` : '–'}
           current={item.volume}
           target={maxVol}
         />
@@ -972,7 +988,7 @@ export default function WorkoutScreen() {
                 </View>
                 {totalVolumeThisWeek > 0 && (
                   <View style={styles.chartBadge}>
-                    <Text style={styles.chartBadgeText}>{totalVolumeThisWeek.toLocaleString()} lb</Text>
+                    <Text style={styles.chartBadgeText}>{formatVolume(totalVolumeThisWeek)} lb</Text>
                     <Text style={styles.chartBadgeSub}>this week</Text>
                   </View>
                 )}
@@ -1011,11 +1027,12 @@ const makeChart = (sc: SemanticTokens) =>
     height: 180,
   },
   yAxis: {
-    width: 32,
+    width: CHART_AXIS_WIDTH,
     height: 160,
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     paddingBottom: 20,
+    paddingRight: 2,
   },
   yLabel: {
     ...chartLabel,
@@ -1035,10 +1052,11 @@ const makeChart = (sc: SemanticTokens) =>
     ...chartLabel,
     color: sc.textMuted,
     minHeight: 14,
+    paddingHorizontal: 2,
     textAlign: 'center',
   },
+  // No flex: a phone would stretch the column to the chart's height and draw the bar over its own number.
   barTrack: {
-    flex: 1,
     justifyContent: 'flex-end',
   },
   bar: {
