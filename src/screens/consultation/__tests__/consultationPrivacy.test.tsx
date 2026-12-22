@@ -39,7 +39,7 @@ import {
 } from '../../../lib/consultation/storage';
 import { signOut } from '../../../services/authActions';
 import { aiWithdrawalPendingKey, resetAiLedgerWritesForTests } from '../../../lib/consultation/aiConsent';
-import { AI_CONSENT_COPY_SHA256, AI_GRANT_NOTICE, AI_GRANT_UNCONFIRMED_NOTICE, AI_WITHDRAW_NOTICE, AI_WITHDRAW_UNCONFIRMED_LINE, CONSENT_COPY_SHA256, CONSENT_COPY_SHA256_V19, CONSULT_CONSENT_COPY_VERSION, SUPPORT_EMAIL, oneBoxConsentScreenCopy, AI_CHOICE_UNKNOWN_LINE } from '../../../lib/consultation/copy';
+import { AI_CONSENT_COPY_SHA256, AI_GRANT_NOTICE, AI_GRANT_UNCONFIRMED_NOTICE, AI_WITHDRAW_NOTICE, AI_WITHDRAW_UNCONFIRMED_LINE, CONSENT_COPY_SHA256, CONSULT_CONSENT_COPY_VERSION, SUPPORT_EMAIL, oneBoxConsentScreenCopy, AI_CHOICE_UNKNOWN_LINE } from '../../../lib/consultation/copy';
 
 jest.mock('../../../services/api', () => ({
   __esModule: true,
@@ -277,12 +277,14 @@ describe('A-02 consent-first PUT (backend #607)', () => {
     await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
     const first = api.save.mock.calls[0][0];
     expect(Object.keys(first.answers)).toEqual(['P0']);
-    // STORE-E4 (owner #184-E5 / #184-E6 op 1): the displayed one-box screen is consult-consent-v19 (b#1188 pins).
-    expect(first.answers.P0).toMatchObject({ agreed: true, copy_version: 'consult-consent-v19', text_sha256: CONSENT_COPY_SHA256_V19 });
-    expect(first.answers.P0.copy_version).toBe(oneBoxConsentScreenCopy(false).version);
-    expect(first.answers.P0.text_sha256).toBe(oneBoxConsentScreenCopy(false).sha256);
-    // Only backend #607 P0 keys: no AI choice is part of the intake answer.
-    expect(Object.keys(first.answers.P0).sort()).toEqual(['agreed', 'agreed_at', 'copy_version', 'text_sha256']);
+    // RENEWAL-BOX-M (owner #ALM-E168): the displayed screen is consult-consent-v20 (b#1336 pins).
+    expect(first.answers.P0).toMatchObject({
+      agreed: true,
+      copy_version: 'consult-consent-v20',
+      text_sha256: '1e6b18f6e480f59692eea6ff0e55e0d402ad6b62d734f8c66e99775f3d03a439',
+    });
+    // Only the server's P0 keys: the offers box is the one choice here, no AI choice is part of the intake answer.
+    expect(Object.keys(first.answers.P0).sort()).toEqual(['agreed', 'agreed_at', 'copy_version', 'plan_renewal_offers', 'text_sha256']);
   });
 
   it('if the P0 PUT never landed, the next save sends P0 alone before the rest', async () => {
