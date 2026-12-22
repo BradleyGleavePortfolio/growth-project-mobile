@@ -4,6 +4,8 @@
  * is announced (RCTScrollViewComponentView.mm, _keyboardWillChangeFrame). A bar that then steps aside lets the page grow
  * down by the bar, and the room to scroll is short by it: the last part of the page stays behind the keyboard. So the bar
  * stays where it is, behind the keyboard. Android: the bar steps aside, and the page measures itself again.
+ * The payment lines a locked client has between the page and the bar (DunningOwnScreen) follow the same rule
+ * (KEYBOARD-COACH-M, from the LS seat's LS1106r2.lockedClient).
  * The real pages, in a real tab navigator, with the option ClientNavigator.tsx gives (clientTabLabels.test.tsx has the real
  * ClientNavigator). The arithmetic is React Native's; no iPhone was used.
  */
@@ -48,11 +50,15 @@ jest.mock('../lib/bloodworkDisclaimerHelper', () => ({ hasAcknowledgedDisclaimer
 jest.mock('../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, status: 'active', checking: false, confirmedActive: true, refreshEntitlement: jest.fn(), openPlans: jest.fn() }),
 }));
+const mockLocked = { enabled: true, state: 'locked', purchase_id: 'p1', amount_cents: 15000, currency: 'usd', failed_at: '2026-12-01T15:00:00.000Z',
+  lockout_at: '2026-12-11T15:00:00.000Z', locked_at: '2026-12-11T15:07:00.000Z', day: 12, coach_name: 'Avery', card_last4: null, card_brand: null };
+jest.mock('../entitlements/dunning/DunningLockoutProvider', () => ({ useDunning: () => ({ status: mockLocked, locked: true, updateCard: jest.fn(), messageCoach: jest.fn() }) }));
 jest.mock('../components/tutorial/TutorialTarget', () => ({ __esModule: true, default: ({ children }: { children: unknown }) => children }));
 jest.mock('../storage/activeWorkoutSession', () => ({
   loadActiveWorkoutSession: jest.fn(async () => null), saveActiveWorkoutSession: jest.fn(async () => undefined), clearActiveWorkoutSession: jest.fn(async () => undefined),
 }));
 
+import { DunningOwnScreen } from '../entitlements/dunning/DunningOwnScreen';
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
 import BloodworkEntryScreen from '../screens/client/BloodworkEntryScreen';
 import HabitsScreen from '../screens/client/HabitsScreen';
@@ -79,7 +85,8 @@ const PAGES: Array<[string, string, string, () => React.ReactElement, Record<str
   ['lab results: Submit under the last box', 'Reference high (optional)', 'Submit to coach for review', () => <BloodworkEntryScreen />, {}],
 ];
 const PHONES = {
-  ios: [{ width: 390, height: 844, top: 47, home: 34, keyboardTop: 508 }, { width: 375, height: 667, top: 20, home: 0, keyboardTop: 407 }],
+  ios: [{ width: 390, height: 844, top: 47, home: 34, keyboardTop: 508 }, { width: 375, height: 667, top: 20, home: 0, keyboardTop: 407 },
+    { width: 320, height: 568, top: 20, home: 0, keyboardTop: 315 }],
   android: [{ width: 360, height: 800, top: 24, home: 48, keyboardTop: 504 }, { width: 360, height: 640, top: 24, home: 48, keyboardTop: 344 }],
 };
 const cases = (os: 'ios' | 'android') => PHONES[os].flatMap((phone) => PAGES.map(([name, ...page]) => [`${phone.width} x ${phone.height}`, name, phone, ...page] as const));
@@ -144,6 +151,41 @@ describe('Android: the bar steps aside as before, and the page ends at the keybo
     }
     expect(lifted()).toEqual([phone.height - phone.keyboardTop, phone.height - phone.keyboardTop]);
     await keyboard('keyboardDidHide', phone, phone.height - phone.home);
+    await view.unmount();
+    client.clear();
+  });
+});
+
+describe('a client whose plan is paused for a failed payment: the payment lines between the page and the bar', () => {
+  const lockedCases = (os: 'ios' | 'android') => cases(os).filter(([, name]) => !name.startsWith('lab')); // the lab page has no payment lines
+  const openLocked = async (phone: Phone, field: string, page: () => React.ReactElement, params: Record<string, unknown>) => {
+    jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, phone.width, phone.height, 0, 0));
+    const opened = await open(phone, field, () => <DunningOwnScreen surface="Here">{page()}</DunningOwnScreen>, params);
+    return { ...opened, underThePage: () => ({ bar: !opened.barAside(), lines: opened.view.queryByTestId('dunning-banner') !== null }) };
+  };
+
+  it.each(lockedCases('ios'))('iPhone, %s, %s: the lines stay, so the room to scroll is right', async (_size, _name, phone, field, button, page, params) => {
+    answerAs('ios');
+    const { view, client, above, underThePage } = await openLocked(phone, field, page, params);
+    const lifts = (n: Node) => /ScrollView$/.test(n.type) && n.props.automaticallyAdjustKeyboardInsets === true;
+    expect([above(field).some(lifts), above(button).some(lifts)]).toEqual([true, true]);
+    for (const moment of ['keyboardWillShow', 'keyboardDidShow']) { // React Native sets its room at the first, once
+      await keyboard(moment, phone, phone.keyboardTop);
+      expect({ moment, ...underThePage() }).toEqual({ moment, bar: true, lines: true });
+    }
+    await keyboard('keyboardDidHide', phone, phone.height);
+    await view.unmount();
+    client.clear();
+  });
+
+  it.each(lockedCases('android'))('Android, %s, %s: the lines step aside with the bar and come back', async (_size, _name, phone, field, _button, page, params) => {
+    answerAs('android');
+    const { view, client, underThePage } = await openLocked(phone, field, page, params);
+    expect(underThePage()).toEqual({ bar: true, lines: true });
+    await keyboard('keyboardDidShow', phone, phone.keyboardTop);
+    expect(underThePage()).toEqual({ bar: false, lines: false });
+    await keyboard('keyboardDidHide', phone, phone.height - phone.home);
+    expect(underThePage().lines).toBe(true); // the bar comes back by its own animation
     await view.unmount();
     client.clear();
   });

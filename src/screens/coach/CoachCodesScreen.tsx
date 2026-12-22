@@ -189,6 +189,7 @@ export default function CoachCodesScreen({
     <>
       <Screen
         edges={['top']}
+        scrollClearsKeyboard
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
         contentStyle={styles.content}
         testID="coach-codes-screen"

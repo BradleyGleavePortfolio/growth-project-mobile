@@ -5,7 +5,7 @@
  * and body.
  */
 import React from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, DeviceEventEmitter, FlatList, Platform } from 'react-native';
 import { act, render, fireEvent, waitFor, cleanup } from '@testing-library/react-native';
 import ClientMessagesScreen from '../ClientMessagesScreen';
 import api from '../../../services/api';
@@ -447,5 +447,40 @@ describe('ClientMessagesScreen closed by a block (BLOCK-ALL-M)', () => {
     expect(await u.findByText('Alice Smith has blocked you')).toBeTruthy();
     expect(u.queryByText(/Unblock/)).toBeNull();
     alertSpy.mockRestore();
+  });
+});
+
+describe('KEYBOARD-COACH-M: the newest message stays in view when the keyboard shortens the chat', () => {
+  const event = { endCoordinates: { screenX: 0, screenY: 504, width: 360, height: 296 }, duration: 0, easing: 'keyboard' };
+  afterEach(async () => {
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', event); });
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
+  });
+
+  it.each(['android', 'ios'] as const)('%s: a reader at the bottom keeps it, one who scrolled up is left alone, and coming back to the bottom follows again', async (os) => {
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+    const u = await render(<ClientMessagesScreen />);
+    let list = (await u.findAllByLabelText(/Message: from the client/))[0].parent!;
+    while (!/ScrollView$/.test(String(list.type))) list = list.parent!;
+    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    /** 1,400 of messages in a list 560 tall, 264 over the keyboard; `y` is how far it is scrolled. */
+    const scrollTo = (y: number, height = 560) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: 1400 }, layoutMeasurement: { width: 360, height } } });
+    const keyboardUp = async () => {
+      toEnd.mockClear();
+      await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 264 } } });
+      const shortened = toEnd.mock.calls.length;
+      await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', event); });
+      return [shortened, toEnd.mock.calls.length - shortened];
+    };
+    const follows = [1, os === 'ios' ? 1 : 0]; // as it gets shorter, and on an iPhone once its own animation is over
+    await scrollTo(840);
+    expect(await keyboardUp()).toEqual(follows);
+    expect(toEnd).toHaveBeenLastCalledWith({ animated: false }); // no slide over the messages
+    await scrollTo(832, 264); // the shorter list moves by a few points on its own: the reader did not go up
+    expect(await keyboardUp()).toEqual(follows);
+    await scrollTo(300, 264);
+    expect(await keyboardUp()).toEqual([0, 0]);
+    await scrollTo(830);
+    expect(await keyboardUp()).toEqual(follows);
   });
 });

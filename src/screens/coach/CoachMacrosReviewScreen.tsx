@@ -38,6 +38,7 @@ import {
 } from '../../utils/coach/macroTargetForm';
 import { spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import type { SemanticTokens } from '../../theme/tokens';
 
 // Registered in the coach Clients stack (CoachNavigator `CoachMacrosReview`).
@@ -67,10 +68,11 @@ export default function CoachMacrosReviewScreen({
   }, [historyQ.data, currentQ.data]);
 
   return (
-    <ScrollView
+    <AndroidKeyboardSpace style={styles.screen}><ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
     >
       <Text style={[typography.eyebrow, { color: sc.textMuted }]}>
         Macros
@@ -137,7 +139,7 @@ export default function CoachMacrosReviewScreen({
           <TargetCard key={t.id} target={t} styles={styles} sc={sc} />
         ))
       )}
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 

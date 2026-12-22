@@ -437,6 +437,18 @@ describe('PACKSCREEN S3 selection (coachAiCredits on)', () => {
     expect(toEnd).not.toHaveBeenCalled();
   });
 
+  it.each([['120 down the page', 120, 108], ['at the very top', 6, 0]])('KEYBOARD-COACH-M: the amount box %s: Buy scrolls into view, but the box never leaves by the top', async (_name, top, to) => {
+    mockFlags.coachAiCredits = true;
+    jest.spyOn(TextInput.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number) => void) => void }, 'measureLayout').mockImplementation((_within, done) => done(32, top));
+    const [toEnd, scrollTo] = [jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockClear(), jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear()];
+    await render(<CreditPackCheckoutScreen route={routeWith('custom')} />);
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: 344, width: 360, height: 248 } }); });
+    await fireEvent(screen.getByTestId('credit-pack-select'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 264 } } });
+    expect(scrollTo.mock.calls).toEqual([[{ y: to, animated: true }], [{ y: to, animated: true }]]); // the phone itself stops at the end of the page
+    expect(toEnd).not.toHaveBeenCalled();
+    await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { screenX: 0, screenY: 568, width: 360, height: 0 } }); });
+  });
+
   it('Other amounts is the same full dark green button as Buy, with its own light haptic', async () => {
     const soft = jest.spyOn(HapticService, 'softImpact').mockResolvedValue(undefined);
     await render(<CreditPackCheckoutScreen />);
