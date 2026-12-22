@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
-import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen } from '../../ui';
+import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen, ScreenTopBar } from '../../ui';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import {
   RouteProp,
@@ -143,14 +143,21 @@ export default function WorkoutAssignmentDetailScreen() {
     (navigation as any).navigate('ActiveWorkout', params);
   }, [data, navigation, exerciseNames, namesLoading, prescription]);
 
+  // WORKOUT-C-M: Back in every state; a workout that does not load is no dead end.
+  const top = <ScreenTopBar onBack={() => navigation.goBack()} testID="assignment-top" />;
+
   if (isLoading) {
-    return <SkeletonScreen count={5} />;
+    return (
+      <Screen edges={['top']} scroll={false} header={top} contentStyle={styles.loading}>
+        <SkeletonScreen count={5} />
+      </Screen>
+    );
   }
 
   if (isError || !data || !prescription) {
     // The old copy said "Pull to retry" on a screen that cannot be pulled.
     return (
-      <Screen edges={['top']} scroll={false} centerContent>
+      <Screen edges={['top']} scroll={false} centerContent header={top}>
         <Headline level="h2">This workout did not load.</Headline>
         <Lede>Check the connection, then try again.</Lede>
         <QuietTextButton
@@ -177,6 +184,7 @@ export default function WorkoutAssignmentDetailScreen() {
       edges={['top']}
       keyboardAware={false}
       testID="assignment-detail"
+      header={top}
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
@@ -278,6 +286,8 @@ export default function WorkoutAssignmentDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  // The placeholder rows bring their own margin.
+  loading: { paddingHorizontal: 0 },
   retry: { marginTop: spacing.md },
   tabular: { fontVariant: ['tabular-nums'] },
   completed: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },

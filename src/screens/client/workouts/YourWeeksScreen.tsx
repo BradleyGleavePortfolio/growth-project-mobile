@@ -11,7 +11,7 @@
  * (workouts/workoutWeeks.tsx over the Train tab's trainWeek / workoutWeek).
  */
 import React, { useCallback, useMemo } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
@@ -21,7 +21,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { getTodayString } from '../../../utils/date';
 import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
 import { assignmentDay } from '../../../utils/workout/workoutDay';
-import { useScreenInsets } from '../../../ui';
+import { Screen, ScreenTopBar } from '../../../ui';
 import { SegmentedRing, type SegmentState } from '../../../ui/charts/StyleCMarks';
 import { doneLine, toGoLine, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { TRAIN_COPY } from '../train/TrainToday';
@@ -33,7 +33,6 @@ type Assignment = ClientWorkoutAssignmentWithPlan;
 export default function YourWeeksScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
-  const insets = useScreenInsets();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { data, isLoading, isError, refetch, isRefetching } = useMyWorkoutAssignments();
 
@@ -54,10 +53,11 @@ export default function YourWeeksScreen() {
   const openWeek = (monday: string) => navigation.navigate('ClientWorkoutViewer', { week: monday });
 
   return (
-    <ScrollView
-      testID="your-weeks-scroll"
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + layout.statusBarGap }]}
+    <Screen
+      edges={['top']}
+      testID="your-weeks"
+      header={<ScreenTopBar onBack={() => navigation.goBack()} testID="your-weeks-top" />}
+      contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={sc.accent} />}
     >
       {/* C2_history "TRAIN" (cap rows 118-133) over the serif title. */}
@@ -121,7 +121,7 @@ export default function YourWeeksScreen() {
           ) : null}
         </>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -200,8 +200,7 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(sc: SemanticTokens) {
   const mark = { width: MARK, height: MARK, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' } as const;
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: sc.bgPrimary },
-    // C2_history: the 24 pt gutter (col 48); the top clears the status bar by 12 pt (inline, from the insets).
+    // C2_history: the 24 pt gutter (col 48); Screen clears the status bar by 12 pt.
     content: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
     eyebrow: { ...typography.eyebrow, color: sc.textMuted },
     // C2_history "EARLIER" (rows 876-899): the eyebrow over its own hairline; the first row follows the rule.

@@ -24,7 +24,6 @@ import React, { useCallback, useMemo } from 'react';
 import {
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -47,7 +46,7 @@ import { isTimedRow } from '../../utils/workout/exerciseUnit';
 import { readsBW } from '../../utils/workout/bodyWeight';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { getTodayString } from '../../utils/date';
-import { useScreenInsets } from '../../ui';
+import { Screen, ScreenTopBar } from '../../ui';
 import { QuietRow } from '../../ui/rows/QuietRow';
 import { sectionHead } from './workouts/workoutStyleC';
 import { ListState, listRows, weekParam, weekSpan } from './workouts/workoutWeeks';
@@ -58,7 +57,6 @@ type Assignment = ClientWorkoutAssignmentWithPlan;
 export default function ClientWorkoutViewerScreen({ route }: { route?: { params?: { week?: string } } }) {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
-  const insets = useScreenInsets();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { data, isLoading, isError, refetch, isRefetching } =
     useMyWorkoutAssignments();
@@ -89,10 +87,11 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
   );
 
   return (
-    <ScrollView
-      testID="assigned-workouts-scroll"
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + layout.statusBarGap }]}
+    <Screen
+      edges={['top']}
+      testID="assigned-workouts"
+      header={<ScreenTopBar onBack={() => navigation.goBack()} testID="assigned-workouts-top" />}
+      contentStyle={styles.content}
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
@@ -160,7 +159,7 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
           ) : null}
         </>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -256,8 +255,7 @@ type Styles = ReturnType<typeof makeStyles>;
 
 function makeStyles(sc: SemanticTokens) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: sc.bgPrimary },
-    // C2_history: the 24 pt gutter (col 48); the top clears the status bar by 12 pt (inline, from the insets).
+    // C2_history: the 24 pt gutter (col 48); Screen clears the status bar by 12 pt.
     content: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
     eyebrow: { ...typography.eyebrow, color: sc.textMuted },
     // C2_history "EARLIER" (rows 876-899): the eyebrow over its own hairline; the first card follows the rule.
