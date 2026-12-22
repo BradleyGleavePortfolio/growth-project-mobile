@@ -150,8 +150,10 @@ function placed(root: Node, chartWidth: number, scale: number, atEnd: boolean) {
   const row = all(root).find((n) => kids(n).length === 8 && kids(n).every(isWeek)) as Node;
   const scroller = all(root).find((n) => n.props?.horizontal === true && all(n).includes(row)) as Node;
   const chart = all(root).find((n) => kids(n).includes(scroller)) as Node;
-  // The scroller has the room its neighbours in the chart leave (none do, since the side numbers went).
-  const view = chartWidth - kids(chart).filter((n) => n !== scroller).reduce((w, n) => w + (flat(n).width ?? NaN), 0);
+  // The scroller has the room its neighbours in the chart, the chart's padding and its own margin leave (since the side
+  // numbers went, that is the card's whole width).
+  const view = chartWidth - across(flat(chart), 'padding') - across(flat(scroller), 'margin')
+    - kids(chart).filter((n) => n !== scroller).reduce((w, n) => w + (flat(n).width ?? NaN), 0);
   const r = flat(row);
   const room = (r.height as number) - side(r, 'padding', 'Top') - side(r, 'padding', 'Bottom');
   const between = r.columnGap ?? r.gap ?? 0;
