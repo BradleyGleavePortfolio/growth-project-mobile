@@ -16,6 +16,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -25,6 +26,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { subCoachApi, type SubCoachInviteResult } from '../../api/subCoachApi';
 import { errorMessage } from '../../types/common';
 
@@ -159,8 +161,8 @@ export default function SubCoachInviteModal({
       animationType="fade"
       onRequestClose={handleClose}
     >
-      <View style={styles.overlay}>
-        <View style={styles.content}>
+      <KeyboardAvoidingView style={styles.dim}><View style={styles.overlay}>
+        <ScrollView style={styles.card} keyboardShouldPersistTaps="handled"><View style={styles.content}>
           <Text style={styles.title}>
             {result ? 'Invite sent' : 'Invite sub-coach'}
           </Text>
@@ -261,15 +263,17 @@ export default function SubCoachInviteModal({
               </View>
             </>
           )}
-        </View>
-      </View>
+        </View></ScrollView>
+      </View></KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
+    dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+    overlay: { flex: 1, justifyContent: 'center', padding: 20 },
+    card: { flexGrow: 0 }, // as tall as the card, and it scrolls where the keyboard leaves less
     content: { backgroundColor: colors.surface, borderRadius: 16, padding: 20 },
     title: { fontSize: 18, fontWeight: '600', color: colors.textPrimary, marginBottom: 12 },
     body: { fontSize: 14, color: colors.textSecondary, lineHeight: 20, marginBottom: 12 },

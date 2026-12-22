@@ -26,8 +26,8 @@
  *    itself on iPhone only sits in an AndroidKeyboardSpace.
  *    androidKeyboard.test.tsx shows what the shared view does.
  * 4. Pages (KEYBOARD-FOLLOWUP-M): a field on a page, not only in a sheet, must sit inside a keyboard-safe element, in
- *    its own code or around every place a parent draws it. The few that need none, and the coach pages the next job
- *    takes, are listed with their reason. keyboardPages.test.tsx shows the pages themselves.
+ *    its own code or around every place a parent draws it. The few that need none are listed with their reason.
+ *    keyboardPages.test.tsx and keyboardCoachPages.test.tsx show the pages themselves.
  */
 import fs from 'fs';
 import path from 'path';
@@ -197,8 +197,10 @@ type Phone = 'ios' | 'android';
 /** What each element keeps clear of the keyboard, by its opening tag. A field is safe when both phones are covered around it. */
 const KEYBOARD_SAFE: Array<[RegExp, Phone[]]> = [
   [/^<KeyboardAvoidingView\b/, ['ios', 'android']], // the shared one: `ANDROID-KEYBOARD-M` below fails any other
-  [/^<Screen\b/, ['ios', 'android']], // src/ui/layout/Screen: its footer sits in a KeyboardAvoidingView
-  [/^<ScrollView\b[\s\S]*\bautomaticallyAdjustKeyboardInsets\b/, ['ios']], // Android ignores the prop
+  // src/ui/layout/Screen lifts nothing by itself, on a page or in a Modal: only a footer that rides, or a scroll area that lifts itself.
+  [/^<Screen\b(?=[\s\S]*\bfooter=)(?![\s\S]*\bkeyboardAware=\{false\})/, ['ios', 'android']],
+  [/^<Screen\b[\s\S]*\bscrollClearsKeyboard\b/, ['ios', 'android']],
+  [/^<(?:ScrollView|FlatList)\b[\s\S]*\bautomaticallyAdjustKeyboardInsets\b/, ['ios']], // Android ignores the prop
   [/^<AndroidKeyboardSpace\b/, ['android']],
 ];
 /** Modals with a text field that need no keyboard handling, and why (file:first line of the Modal). */
@@ -206,7 +208,6 @@ const NOT_NEEDED: Record<string, string> = {
   'components/community/SpaceDrawer.tsx': 'search field sits at the top of the drawer',
   'screens/client/ActiveWorkoutScreen.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
   'screens/client/RoutineBuilderScreen.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
-  'screens/coach/SubCoachInviteModal.tsx': 'Team Mode is v1.1 (owner #COACH-TABS)',
 };
 /** Files with a Modal and a text field where no Modal draws the field itself, and why. */
 const FIELD_OUTSIDE_MODAL: Record<string, string> = {
@@ -297,7 +298,7 @@ function openTagEnd(code: string, from: number): number {
   for (let i = from + 1; i < code.length; i += 1) {
     const c = code[i];
     if (quote) {
-      if (c === quote) quote = '';
+      if (c === quote || (c === '\n' && quote !== '`')) quote = ''; // an apostrophe in a line of text is not an open string
     } else if (c === '"' || c === "'" || c === '`') quote = c;
     else if (c === '{') depth += 1;
     else if (c === '}') depth -= 1;
@@ -309,14 +310,14 @@ function openTagEnd(code: string, from: number): number {
 /** True when position `at` sits INSIDE open elements of `chunk` that keep it safe on `phones` (containment, not presence). */
 function insideSafe(chunk: string, at: number, phones: Phone[] = ['ios', 'android']): boolean {
   const stack: Phone[][] = [];
-  const tag = /<(\/?)(KeyboardAvoidingView|ScrollView|Screen|AndroidKeyboardSpace)\b/g;
+  const tag = /<(\/?)(KeyboardAvoidingView|ScrollView|FlatList|Screen|AndroidKeyboardSpace)\b/g;
   for (let m = tag.exec(chunk); m && m.index < at; m = tag.exec(chunk)) {
     if (m[1]) {
       stack.pop();
       continue;
     }
     const end = openTagEnd(chunk, m.index);
-    if (chunk[end - 1] === '/') continue; // self-closing: wraps nothing
+    if (chunk[end - 1] === '/' && end < at) continue; // self-closing: wraps nothing but what its own props draw (a list's header)
     const open = chunk.slice(m.index, end + 1);
     stack.push(KEYBOARD_SAFE.flatMap(([re, covers]) => (re.test(open) ? covers : [])));
   }
@@ -365,6 +366,14 @@ function stripComments(code: string): string {
   return code.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/^\s*\/\/.*$/gm, '');
 }
 
+/** `import * as RN from 'react-native'` read as the named import it stands for, so <RN.TextInput /> is a field like any other (N2). */
+function named(code: string): string {
+  const all = /import\s+\*\s+as\s+(\w+)\s+from\s+['"]react-native['"]/.exec(code);
+  if (!all) return code;
+  const used = Array.from(code.matchAll(new RegExp(`\\b${all[1]}\\.(\\w+)|\\{([^}]*)\\}\\s*=\\s*${all[1]}\\b`, 'g')), (m) => m[1] ?? m[2]);
+  return code.replace(all[0], `import { ${[...new Set(used)].join(', ')} } from 'react-native'`).replace(new RegExp(`\\b${all[1]}\\.(?=\\w)`, 'g'), '');
+}
+
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -377,7 +386,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const all: Code[] = walk(SRC).map((f) => ({ rel: path.relative(SRC, f).split(path.sep).join('/'), code: stripComments(fs.readFileSync(f, 'utf8')) }));
+const all: Code[] = walk(SRC).map((f) => ({ rel: path.relative(SRC, f).split(path.sep).join('/'), code: named(stripComments(fs.readFileSync(f, 'utf8'))) }));
 
 describe('every Modal with a text field is keyboard-safe', () => {
   const byRel = new Map(all.map((f) => [f.rel, f.code]));
@@ -457,7 +466,6 @@ describe('ANDROID-KEYBOARD-M: every keyboard place has an Android behaviour', ()
 });
 
 // KEYBOARD-FOLLOWUP-M: pages, not only sheets.
-const COACH_NEXT = 'KEYBOARD-COACH-M, the next job';
 /** Pages with a field no keyboard view or lifting scroll view is around, and why: the page, the form it draws, or 'page > form' for that form on that page alone. */
 const PAGE_NOT_NEEDED: Record<string, string> = {
   // The field is near the top of the page and nothing under it has to be reached while typing.
@@ -467,44 +475,21 @@ const PAGE_NOT_NEEDED: Record<string, string> = {
   'screens/community/CoachCommunitySearchScreen.tsx': 'search, at the top (MemberCommunitySearchScreen draws it too)',
   'screens/coach/MessagesScreen.tsx': 'search, at the top (CoachInboxV2 too)',
   // Covered in a way this scan cannot follow.
-  'screens/client/GroceryListScreen.tsx': "the add row is in the list's own header: the list lifts itself on iPhone, inside Android's space (keyboardPages.test.tsx)",
-  'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, whose scroll area lifts itself (androidKeyboard.test.tsx): right for the box, not for Continue, which sits under that area and which KEYBOARD-COACH-M lifts',
+  'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, which lifts its scroll area (androidKeyboard.test.tsx) and Continue under it (keyboardCoachPages.test.tsx)',
   'screens/auth/CreateAccountScreen.tsx > screens/auth/ResendVerificationLink.tsx': 'given the email of the sign-up, so it draws no field',
-  // Coach pages.
-  'components/coach/UniversalClientSearch.tsx': COACH_NEXT,
-  'components/coach/setup/FirstPackageForm.tsx': COACH_NEXT,
-  'navigation/CoachWizardNavigator.tsx': COACH_NEXT,
-  'screens/coach/AIWorkoutDraftScreen.tsx': COACH_NEXT,
-  'screens/coach/ClientReassignModal.tsx': COACH_NEXT,
-  'screens/coach/ClientsListScreen.tsx': COACH_NEXT,
-  'screens/coach/CoachBookingInboxScreen.tsx': COACH_NEXT,
-  'screens/coach/CoachBookingOptionsScreen.tsx': COACH_NEXT,
-  'screens/coach/CoachCodesScreen.tsx': COACH_NEXT,
-  'screens/coach/CoachMacrosReviewScreen.tsx': COACH_NEXT,
-  'screens/coach/CoachTimeOffScreen.tsx': COACH_NEXT,
-  'screens/coach/broadcasts/BroadcastComposerScreen.tsx': COACH_NEXT,
-  'screens/coach/copilot/PathChangeDraftCard.tsx': COACH_NEXT,
-  'screens/coach/featured/FeaturedCoachEditorScreen.tsx': COACH_NEXT,
-  'screens/coach/lookup/ClientLookupScreen.tsx': COACH_NEXT,
-  'screens/coach/lookup/NeedsYouList.tsx': COACH_NEXT,
-  'screens/coach/programs/ProgramAssignScreen.tsx': COACH_NEXT,
-  'screens/coach/programs/ProgramDayPickerScreen.tsx': COACH_NEXT,
-  'screens/coach/programs/ProgramsLibraryScreen.tsx': COACH_NEXT,
-  'screens/community/coach-dm/CoachDmNewScreen.tsx': COACH_NEXT,
+  // Coach pages: search near the top, and the way to the last result.
+  'components/coach/UniversalClientSearch.tsx': 'search, near the top of its page (CrossPillarClientsListScreen)',
+  'screens/coach/ClientsListScreen.tsx': 'search, over the list; a drag on the list closes the keyboard',
+  'screens/coach/lookup/ClientLookupScreen.tsx': 'search, near the top; a drag on the list closes the keyboard',
+  'screens/community/coach-dm/CoachDmNewScreen.tsx': 'search, at the top; the list of clients under it lifts itself (keyboardCoachPages.test.tsx)',
 };
-/** What an open tag keeps clear on a page. A Screen does so only where it says how: a footer that rides, or a scroll area that lifts itself. */
-const PAGE_SAFE: Array<[RegExp, Phone[]]> = [
-  ...KEYBOARD_SAFE.filter(([re]) => !re.test('<Screen>')),
-  [/^<Screen\b(?=[\s\S]*\bfooter=)(?![\s\S]*\bkeyboardAware=\{false\})/, ['ios', 'android']],
-  [/^<Screen\b[\s\S]*\bscrollClearsKeyboard\b/, ['ios', 'android']],
-];
 const FIELD = /(?<!\w)<TextInput\b/g;
 
 /** The phones covered around `at`: by the elements open there, or by one of the app's own that puts its children in a keyboard-safe element. */
 function phonesCovered(files: Map<string, string>, rel: string, at: number, depth = 0): Set<Phone> {
   const code = files.get(rel) ?? '';
   const covered = new Set<Phone>();
-  for (const name of new Set(Array.from(code.matchAll(/<\/([A-Z]\w*)>/g), (m) => m[1]))) {
+  for (const name of new Set(['FlatList', ...Array.from(code.matchAll(/<\/([A-Z]\w*)>/g), (m) => m[1])])) { // a list closes itself
     const open: string[] = [];
     for (const m of code.matchAll(new RegExp(`<(/?)${name}\\b`, 'g'))) {
       if (m.index >= at) break;
@@ -512,8 +497,8 @@ function phonesCovered(files: Map<string, string>, rel: string, at: number, dept
       if (m[1]) open.pop();
       else if (code[end - 1] !== '/' || end > at) open.push(code.slice(m.index, end + 1));
     }
-    for (const tag of open) for (const [re, phones] of PAGE_SAFE) if (re.test(tag)) phones.forEach((p) => covered.add(p));
-    if (!open.length || depth > 2 || PAGE_SAFE.some(([re]) => re.source.startsWith(`^<${name}\\b`))) continue;
+    for (const tag of open) for (const [re, phones] of KEYBOARD_SAFE) if (re.test(tag)) phones.forEach((p) => covered.add(p));
+    if (!open.length || depth > 2 || ['ScrollView', 'FlatList'].includes(name) || KEYBOARD_SAFE.some(([re]) => re.source.startsWith(`^<${name}\\b`))) continue;
     const own = childUses({ rel, file: code }, `<${name} />`, (r) => files.get(r))[0];
     const start = own ? own.ctx.file.indexOf(own.code) : -1;
     const children = own ? own.code.indexOf('{children}') : -1;
@@ -675,6 +660,29 @@ describe('the guard itself catches the holes the lenses found', () => {
     expect(page('<Screen keyboardAware={false} footer={<Save />}><TextInput /></Screen>')).toHaveLength(1);
     expect(page('<Screen footer={<Save />}><TextInput /></Screen>')).toEqual([]);
     expect(page('<Screen keyboardAware={false} scrollClearsKeyboard footer={<Save />}><TextInput /></Screen>')).toEqual([]);
+  });
+  it('KEYBOARD-COACH-M: a Screen in a Modal is judged as on a page: with no footer and no switch it lifts nothing', () => {
+    const sheet = (open: string) => `<Modal>${open}<TextInput /></Screen></Modal>`;
+    const judged = (open: string) => modalProblems('x.tsx', sheet(open), modalBlocks(sheet(open))[0].text, none);
+    expect(judged('<Screen edges={EDGES}>')).toHaveLength(1);
+    expect(judged('<Screen keyboardAware={false} footer={<Save />}>')).toHaveLength(1);
+    expect(judged('<Screen footer={<Save />}>')).toEqual([]);
+    expect(judged('<Screen scrollClearsKeyboard>')).toEqual([]);
+  });
+  it('KEYBOARD-COACH-M: react-native taken whole (import * as RN) is read like its named import: the field, the Modal and the view that does nothing on Android', () => {
+    const rn = (jsx: string) => named(`import * as RN from 'react-native';\nexport default function Page() {\n  return (\n    ${jsx}\n  );\n}`);
+    expect(pageProblems(new Map([['a/Page.tsx', rn('<RN.View><RN.TextInput /></RN.View>')]]))).toEqual(['a/Page.tsx:4']);
+    const sheet = rn('<RN.Modal><RN.View><RN.TextInput /></RN.View></RN.Modal>');
+    expect(modalProblems('x.tsx', sheet, modalBlocks(sheet)[0].text, none)).toHaveLength(1);
+    const taken = expect.stringContaining('takes KeyboardAvoidingView from react-native');
+    expect(androidProblems('a/New.tsx', rn('<RN.KeyboardAvoidingView><RN.TextInput /></RN.KeyboardAvoidingView>'))).toEqual([taken]);
+    expect(androidProblems('a/New.tsx', named("import * as RN from 'react-native';\nconst { KeyboardAvoidingView } = RN;"))).toEqual([taken]);
+    expect(pageProblems(new Map([['a/Page.tsx', rn('<AndroidKeyboardSpace><RN.ScrollView automaticallyAdjustKeyboardInsets><RN.TextInput /></RN.ScrollView></AndroidKeyboardSpace>')]]))).toEqual([]);
+  });
+  it("KEYBOARD-COACH-M: a field in a list's own header or rows is covered by the list, and only by a list that lifts itself", () => {
+    const list = (props: string) => pageProblems(new Map([['a/Page.tsx', `export default function Page() {\n  return (\n    <AndroidKeyboardSpace><FlatList ${props} ListHeaderComponent={<TextInput />} renderItem={() => <TextInput />} /></AndroidKeyboardSpace>\n  );\n}`]]));
+    expect(list('automaticallyAdjustKeyboardInsets')).toEqual([]);
+    expect(list('keyboardShouldPersistTaps="handled"')).toHaveLength(1);
   });
   it("KEYBOARD-FOLLOWUP-M: a form is judged on every page that draws it, through an index, a renderer or a wrapper's children", () => {
     const files = new Map(Object.entries({

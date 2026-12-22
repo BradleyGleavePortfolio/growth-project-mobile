@@ -9,6 +9,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { typography, radius, spacing } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { AndroidKeyboardSpace } from '../../../ui/layout/KeyboardAvoidingView';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { priceLabel, purchasableFromCoachPackage } from '../../../lib/planTerms';
 import { Banner, RomanCard } from '../../../components/coachless/CoachlessHomeSlot';
@@ -281,7 +282,7 @@ export default function FeaturedCoachEditorScreen(): React.ReactElement {
   );
 
   return (
-    <ScrollView style={{ backgroundColor: sc.bgPrimary }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID="featured-coach-editor">
+    <AndroidKeyboardSpace style={{ backgroundColor: sc.bgPrimary }}><ScrollView style={{ backgroundColor: sc.bgPrimary }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="featured-coach-editor">
       <Text style={[styles.eyebrow, { color: sc.textMuted }]}>PREVIEW FOR A CLIENT WITH NO COACH</Text>
       <Banner home={preview} presentation="section" onUseCode={() => undefined} onEnterCode={() => undefined} />
       {romanHiddenReason ? (
@@ -380,7 +381,7 @@ export default function FeaturedCoachEditorScreen(): React.ReactElement {
       >
         <Text style={[styles.label, { color: saving ? sc.textOnDisabled : sc.textOnAccent }]}>{saving ? 'Saving' : 'Save'}</Text>
       </Pressable>
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 
