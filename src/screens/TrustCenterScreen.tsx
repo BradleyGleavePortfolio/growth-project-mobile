@@ -64,20 +64,21 @@ import { useTheme } from '../theme/ThemeProvider';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { deletionErrorCopy } from './settings/deletionErrors';
 
-// ─── A row that acts ─────────────────────────────────────────────────────────
+// ─── Rows ────────────────────────────────────────────────────────────────────
 
-/** A row of the card that keeps its own press feedback and is read by its title alone. */
-function ActionRow({ icon, label, detail, busy = false, ...press }: {
-  icon: keyof typeof Ionicons.glyphMap; label: string; detail: string; busy?: boolean; intent: 'medium' | 'warning'; onPress: () => void;
+function MetaRow({ value, ...row }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
+  return <StyleCRow {...row} detail={value} />;
+}
+
+/** A row of the card that keeps its own press feedback and is read by its title alone. `children`: the title and the line under it. */
+function ActionRow({ icon, busy = false, children, ...press }: {
+  icon: keyof typeof Ionicons.glyphMap; accessibilityLabel: string; busy?: boolean; intent: 'medium' | 'warning'; onPress: () => void; children: React.ReactNode;
 }) {
   const sc = useTheme().semanticColors;
   return (
-    <HapticPressable {...press} style={styleCRow.row} disabled={busy} accessibilityRole="button" accessibilityLabel={label}>
+    <HapticPressable {...press} style={styleCRow.row} disabled={busy} accessibilityRole="button">
       <View style={styleCRow.icon}><Ionicons name={icon} size={22} color={sc.accentText} /></View>
-      <View style={styles.fill}>
-        <Text style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text>
-        <Text style={words.small}>{detail}</Text>
-      </View>
+      <View style={styles.fill}>{children}</View>
       {busy ? <ActivityIndicator size="small" color={sc.accent} /> : <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />}
     </HapticPressable>
   );
@@ -188,6 +189,7 @@ function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: 
 
 export default function TrustCenterScreen({ navigation }: { navigation: NavigationProp<ParamListBase> }) {
   const sc = useTheme().semanticColors;
+  const rowTitle = [styleCRow.label, { color: sc.textPrimary }];
   const [exportBusy, setExportBusy] = useState(false);
   const user = useCurrentUser();
   const crisisText = useRomanCrisisSentence();
@@ -305,7 +307,7 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
       {/* ── Section 1: Security metadata ─────────────────────────────────── */}
       <StyleCSection title="Security status" heading={false}>
         <StyleCGroup>
-          <StyleCRow icon="lock-closed-outline" label="Encryption" detail="Encrypted in transit; secure token storage" />
+          <MetaRow icon="lock-closed-outline" label="Encryption" value="Encrypted in transit; secure token storage" />
         </StyleCGroup>
       </StyleCSection>
 
@@ -315,18 +317,22 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
           <ActionRow
             intent="medium"
             icon="download-outline"
-            label="Request data export"
-            detail="Usually ready to download in about a minute"
+            accessibilityLabel="Request data export"
             onPress={handleDataExport}
             busy={exportBusy}
-          />
+          >
+            <Text style={rowTitle}>Request data export</Text>
+            <Text style={words.small}>Usually ready to download in about a minute</Text>
+          </ActionRow>
           <ActionRow
             intent="warning"
             icon="trash-outline"
-            label="Delete account"
-            detail="A grace period to change your mind before permanent deletion"
+            accessibilityLabel="Delete account"
             onPress={handleDeleteAccount}
-          />
+          >
+            <Text style={rowTitle}>Delete account</Text>
+            <Text style={words.small}>A grace period to change your mind before permanent deletion</Text>
+          </ActionRow>
         </StyleCGroup>
       </StyleCSection>
 
@@ -353,16 +359,18 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
         <StyleCGroup>
           {trustCenterLinks().map((link) => (
             <React.Fragment key={link.testID}>
-              <Pressable
-                testID={link.testID}
-                style={({ pressed }) => [styleCRow.row, pressed && styles.pressed]}
-                accessibilityRole="link"
-                accessibilityLabel={link.accessibilityLabel}
-                onPress={() => void handleOpenLink(link)}
-              >
-                <Text style={[styleCRow.label, styles.fill, { color: sc.textPrimary }]}>{link.label}</Text>
-                <Ionicons name="open-outline" size={20} color={sc.textMuted} />
-              </Pressable>
+              <View>
+                <Text
+                  testID={link.testID}
+                  style={[rowTitle, styles.linkRow]}
+                  accessibilityRole="link"
+                  accessibilityLabel={link.accessibilityLabel}
+                  onPress={() => void handleOpenLink(link)}
+                >
+                  {link.label}
+                </Text>
+                <View style={styles.linkIcon} pointerEvents="none"><Ionicons name="open-outline" size={20} color={sc.textMuted} /></View>
+              </View>
               {linkFailure?.link.id === link.id ? (
                 <LinkFailureNotice
                   key={linkFailure.attempt}
@@ -381,7 +389,9 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   card: { padding: 16, gap: 10 },
-  pressed: { opacity: 0.6 },
+  // The words are the whole row, so a tap anywhere on it opens the page.
+  linkRow: { minHeight: layout.rowMinHeight, paddingVertical: 17, paddingLeft: 16, paddingRight: 48 },
+  linkIcon: { position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' },
   notice: { paddingHorizontal: 16, paddingBottom: 16, gap: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
   action: { minHeight: layout.touchMin, justifyContent: 'center' },
