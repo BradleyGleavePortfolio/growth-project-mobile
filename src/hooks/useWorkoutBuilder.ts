@@ -47,6 +47,8 @@ export function useWorkoutPlan(planId: string | undefined) {
       workoutBuilderApi.getPlan(planId as string).then((r) => r.data),
     enabled: !!planId,
     staleTime: FIVE_MIN_MS,
+    // ROW-NOTE-M: the builder may open on a kept plan, but always reads the newest: it can have changed on another device.
+    refetchOnMount: 'always',
   });
 }
 

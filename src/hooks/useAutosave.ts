@@ -16,7 +16,7 @@
  * fresh idempotency key) and NEVER overwrites `currentInFlight`. When the
  * in-flight request settles on a 200 we clear the mirror BY KEY (so we never
  * delete a newer batch's mirror entry) and, if `pendingNext` exists, send it
- * immediately. This closes the "in-flight coalescing drops the latest edit +
+ * immediately, or once the caller has read back what was saved (`onSaved`). This closes the "in-flight coalescing drops the latest edit +
  * clears the wrong mirror" P0.
  *
  * Conflict (409) model. The first autosave of an edit session 409s by design
@@ -33,7 +33,9 @@
  * `beforeRemove` listener awaits a mirror-first flush before teardown. On
  * unmount we abort the obsolete network request (the mirror is already on disk,
  * so the batch replays on the next mount) rather than letting a write race after
- * the editor is gone.
+ * the editor is gone. With `newest` the work goes on after the page has closed:
+ * the mirror holds what the coach changed next to where it started from, so a
+ * page opened meanwhile takes it over (see `owners`) and nothing races.
  *
  * Retry/backoff. Transient `network`/`server` failures schedule a bounded
  * exponential backoff (1s,2s,4s,8s,16s; ±25% jitter; max 5 attempts) that
@@ -66,6 +68,7 @@ import type {
 } from '../api/workoutAutosaveApi';
 import { workoutAutosaveApi, WorkoutAutosaveApiError } from '../api/workoutAutosaveApi';
 import {
+  clearAutosaveMirror,
   clearAutosaveMirrorIfKey,
   readAutosaveMirror,
   writeAutosaveMirror,
@@ -73,6 +76,7 @@ import {
 } from '../storage/autosaveMirror';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { logger } from '../utils/logger';
+import { authEvents } from '../utils/authEvents';
 
 /**
  * The save-state the pill renders (spec §6.5).
@@ -138,6 +142,12 @@ export const AUTOSAVE_MAX_CONFLICT_ATTEMPTS = 5;
  */
 export const AUTOSAVE_CONFLICT_BACKOFF_BASE_MS = 250;
 
+/**
+ * ROW-NOTE-M: how long a save's read-back (the promise `onSaved` returned) may hold the next save before it counts as
+ * failed. A phone that lost its connection right after a save must say "Offline", not wait in silence.
+ */
+export const AUTOSAVE_READ_BACK_MS = 10_000;
+
 /** Compute the nth (0-indexed) conflict-retry delay with ±25% jitter, capped. */
 export function computeConflictBackoffDelayMs(
   attempt: number,
@@ -160,6 +170,68 @@ export function computeBackoffDelayMs(
   const jitterFactor = 1 + (random() * 2 - 1) * AUTOSAVE_BACKOFF_JITTER;
   return Math.round(capped * jitterFactor);
 }
+
+/** ROW-NOTE-M: one change that waits: the copy it was typed on, the copy as typed, and the copies sent without an answer. */
+export interface WaitingChange<TWorkingCopy> {
+  base: TWorkingCopy;
+  mine: TWorkingCopy;
+  sent?: TWorkingCopy[];
+}
+
+/**
+ * ROW-NOTE-M: a caller whose copy may be older than the server's. Nothing is sent, and nothing that was kept on the phone is
+ * drawn, before the server's newest copy has been read; then what waits is laid over that copy, shown, and sent.
+ */
+export interface AutosaveNewest<TWorkingCopy> {
+  /** False while `value` is a kept copy, or none, and the server has not answered since the page opened. */
+  isRead: boolean;
+  /** The server's newest copy. Rejects when it cannot be read. */
+  read: () => Promise<TWorkingCopy>;
+  /** Lay changes, oldest first, over it. `steps` is what an older version of the app kept: the ops alone. */
+  lay: (
+    theirs: TWorkingCopy,
+    changes: (WaitingChange<TWorkingCopy> | { steps: AutosaveOp[] })[],
+  ) => Required<WaitingChange<TWorkingCopy>>;
+  /** What the server holds once `saved` is saved over `before`. */
+  stored: (before: TWorkingCopy, saved: TWorkingCopy) => TWorkingCopy;
+  /** Draw the result. `seen` is the copy that was on the page when it was made. */
+  show: (laid: TWorkingCopy, seen: TWorkingCopy) => void;
+}
+
+/** ROW-NOTE-M: the page that sends what waits for a plan: the one opened last. It has read what the one before it kept. */
+const owners = new Map<string, object>();
+/** ROW-NOTE-M: the save of a plan that is on its way. A page that opens meanwhile reads the plan once more after it. */
+const onTheWay = new Map<string, Promise<unknown>>();
+
+/**
+ * ROW-NOTE-M: the pages that have closed and still have something to save, by plan, and the one listener for the line that
+ * they share. A page is in here from the moment it closes until nothing of it waits, a newer page of its plan has taken over,
+ * or the coach signs out. (The voice notes that wait are sent the same way, see useVoiceOutbox.)
+ */
+const closedPages = new Map<string, { page: object; onLine: (state: NetInfoState) => void }>();
+let stopLine: (() => void) | null = null;
+/** Goes up at each sign-out. A page of an earlier sign-in sends nothing and writes nothing down. */
+let signIn = 0;
+
+function stopLineIfNoneWaits(): void {
+  if (closedPages.size > 0) return;
+  stopLine?.();
+  stopLine = null;
+}
+function letGo(planId: string, page?: object): void {
+  if (!page || closedPages.get(planId)?.page === page) closedPages.delete(planId);
+  stopLineIfNoneWaits();
+}
+function waitForLine(planId: string, page: object, onLine: (state: NetInfoState) => void): void {
+  closedPages.set(planId, { page, onLine });
+  stopLine ??= NetInfo.addEventListener((state) => [...closedPages.values()].forEach((closed) => closed.onLine(state)));
+}
+authEvents.on('logout', () => {
+  signIn += 1;
+  onTheWay.clear();
+  closedPages.clear();
+  stopLineIfNoneWaits();
+});
 
 export interface UseAutosaveArgs<TWorkingCopy> {
   /** The plan being edited. */
@@ -191,7 +263,16 @@ export interface UseAutosaveArgs<TWorkingCopy> {
    * Called after a successful flush with the new (index, token, savedAt) so the
    * caller can advance its optimistic-concurrency base for the next batch.
    */
-  onSaved?: (next: { headRevisionIndex: number; lockToken: string; savedAt: string }) => void;
+  onSaved?: (
+    next: { headRevisionIndex: number; lockToken: string; savedAt: string },
+    /** The working copy this save stored. */
+    saved: TWorkingCopy,
+    /**
+     * ROW-NOTE-M: a caller whose rows get new server ids with every save returns a promise of `saved` as the server now
+     * names it. Until it settles no save is sent; what is typed meanwhile is queued (and mirrored), then sent against
+     * that copy. If it rejects, the next save starts where a fresh visit does: a 409, a refetch and a rebase.
+     */
+  ) => void | Promise<TWorkingCopy | undefined>;
   /**
    * Called on a 409 so the caller can rebase its local state to the server head
    * before the hook re-submits the pending batch on the fresh baseline. The
@@ -223,6 +304,8 @@ export interface UseAutosaveArgs<TWorkingCopy> {
    * until the replay settles so Save cannot race the refetch.
    */
   onReplay?: () => void;
+  /** ROW-NOTE-M: lay every change over the server's newest copy. Fixed for the life of the page, but for what it reads. */
+  newest?: AutosaveNewest<TWorkingCopy>;
 }
 
 export interface UseAutosaveResult<TWorkingCopy = unknown> {
@@ -333,6 +416,10 @@ export interface UseAutosaveResult<TWorkingCopy = unknown> {
    * by the next confirmed save.
    */
   refusal: AutosaveRefusal | null;
+  /** ROW-NOTE-M: the server's copy was read outside a save: lay what waits over it. False, and nothing done, during a save: that reads its own. */
+  adopt: (serverCopy: TWorkingCopy) => boolean;
+  /** ROW-NOTE-M: the page's copy, and all that waits, over `serverCopy`: for a caller about to save the whole of it itself. */
+  layOver: (serverCopy: TWorkingCopy) => TWorkingCopy;
 }
 
 /** See {@link UseAutosaveResult.refusal}. */
@@ -351,6 +438,13 @@ export function refusalCodeOf(err: unknown): string | null {
   const data: unknown = response.data;
   if (!data || typeof data !== 'object' || !('code' in data)) return null;
   return typeof data.code === 'string' && data.code.length > 0 ? data.code : null;
+}
+
+/** How long a 429 asks to wait, from its header or its body; undefined when it names no time. */
+function namedWaitMs(err: WorkoutAutosaveApiError): number | undefined {
+  const response = (err.cause as { response?: { headers?: Record<string, unknown>; data?: { retryAfter?: unknown } } } | undefined)?.response;
+  const seconds = Number(response?.headers?.['retry-after'] ?? response?.data?.retryAfter);
+  return seconds > 0 ? Math.min(seconds, 3600) * 1000 : undefined;
 }
 
 /**
@@ -385,6 +479,8 @@ interface PendingBatch<TWorkingCopy> {
    * debounced/queued batch is never a replay.
    */
   isReplay?: boolean;
+  /** ROW-NOTE-M: made by the comparison after a save, not by the coach. It is not compared again: that could go round. */
+  isRest?: boolean;
 }
 
 export function useAutosave<TWorkingCopy>(
@@ -402,6 +498,7 @@ export function useAutosave<TWorkingCopy>(
     onSaved,
     onConflict,
     onReplay,
+    newest,
   } = args;
 
   const [status, setStatus] = useState<AutosaveStatus>('idle');
@@ -445,6 +542,8 @@ export function useAutosave<TWorkingCopy>(
   // forcing the caller to re-thread props synchronously) but is also surfaced.
   const indexRef = useRef(baseRevisionIndex);
   const tokenRef = useRef(lockToken);
+  /** The token a visit starts with. */
+  const bootTokenRef = useRef(lockToken);
   const [version, setVersion] = useState(baseRevisionIndex);
   const [tokenState, setTokenState] = useState(lockToken);
 
@@ -474,6 +573,23 @@ export function useAutosave<TWorkingCopy>(
   // edit writes to pendingNext and NEVER clobbers currentInFlight.
   const currentInFlightRef = useRef<PendingBatch<TWorkingCopy> | null>(null);
   const pendingNextRef = useRef<PendingBatch<TWorkingCopy> | null>(null);
+  // ROW-NOTE-M: set while a save's read-back (see `onSaved`), or the read after a 409, is on its way. Nothing is sent until it settles.
+  const readBackRef = useRef<{ batch: PendingBatch<TWorkingCopy> } | null>(null);
+
+  // ── ROW-NOTE-M: the server's newest copy comes first (see `newest`) ─────────
+  const newestRef = useRef(newest);
+  // Whether that copy has been read since the page opened. Until then nothing is sent.
+  const openedRef = useRef(newest?.isRead !== false);
+  const openingRef = useRef(false);
+  // What earlier visits left on the phone, oldest first, until it has been laid over that copy.
+  const waitingRef = useRef<Parameters<AutosaveNewest<TWorkingCopy>['lay']>[1]>([]);
+  const keptReadRef = useRef<Promise<void> | null>(null);
+  // Copies sent without an answer: the server may hold any of them.
+  const sentRef = useRef<TWorkingCopy[]>([]);
+  // One refused save (400: it named a row that is gone) is compared again and sent once more.
+  const retriedRefusalRef = useRef(false);
+  const meRef = useRef({});
+  const signInRef = useRef(signIn);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedSettleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -519,7 +635,8 @@ export function useAutosave<TWorkingCopy>(
     causeRef.current = cause;
     enabledRef.current = enabled;
     planIdRef.current = planId;
-  }, [diff, onSaved, onConflict, onReplay, cause, enabled, planId]);
+    newestRef.current = newest;
+  }, [diff, onSaved, onConflict, onReplay, cause, enabled, planId, newest]);
 
   const safeSet = useCallback(
     <T,>(setter: (v: T) => void, v: T) => {
@@ -644,6 +761,7 @@ export function useAutosave<TWorkingCopy>(
         // terminal outcome (200 / hard reject), never on the intermediate 409
         // that merely requeues it (MWB-4 #237 R8 P1).
         isReplay: batch.isReplay,
+        isRest: batch.isRest,
       };
     },
     [],
@@ -656,7 +774,80 @@ export function useAutosave<TWorkingCopy>(
   const writeMirrorRef = useRef<(batch: PendingBatch<TWorkingCopy>) => Promise<boolean>>(
     async () => false,
   );
-  const scheduleBackoffRef = useRef<() => void>(() => undefined);
+  const scheduleBackoffRef = useRef<(waitMs?: number) => void>(() => undefined);
+  const rebaselineToConflictRef = useRef<(serverCopy: TWorkingCopy) => void>(() => undefined);
+  const openRef = useRef<(copy?: TWorkingCopy) => Promise<void>>(async () => undefined);
+  const flushRef = useRef<() => Promise<void>>(async () => undefined);
+  /** ROW-NOTE-M: the plan is read once more, because a save of the page before this one was still on its way at the first read. */
+  const readsAgainRef = useRef(false);
+
+  /** ROW-NOTE-M: a page opened since has taken over what this one kept, and sends it; or the coach has signed out. */
+  const isTakenOver = useCallback(
+    () => !!newestRef.current && (owners.get(planId) !== meRef.current || signInRef.current !== signIn),
+    [planId],
+  );
+
+  /** ROW-NOTE-M: a closed page with nothing left to save, or that is taken over, no longer waits for the line. */
+  const letGoWhenDone = useCallback(() => {
+    if (mountedRef.current) return;
+    const waits = pendingNextRef.current ?? currentInFlightRef.current ?? readBackRef.current ?? keptReadRef.current;
+    if (isTakenOver() || (!waits && !openingRef.current)) letGo(planId, meRef.current);
+  }, [planId, isTakenOver]);
+
+  /**
+   * ROW-NOTE-M: `copy` is not what is on its way to the server. With no difference to the last saved copy, that means the coach took
+   * something back: the server may have it already, or will, so what waits must be the page as it is now.
+   */
+  const isTakenBack = useCallback((copy: TWorkingCopy): boolean => {
+    const onItsWay = pendingNextRef.current ?? currentInFlightRef.current ?? readBackRef.current?.batch;
+    if (!newestRef.current || !onItsWay) return false;
+    return diffRef.current(onItsWay.snapshot, copy).length > 0 || diffRef.current(copy, onItsWay.snapshot).length > 0;
+  }, []);
+
+  /** A batch that did not land waits again; with `newest`, one made since holds all of it, and is the one that waits. */
+  const keepWaiting = useCallback((batch: PendingBatch<TWorkingCopy>) => {
+    const newer = newestRef.current ? pendingNextRef.current : null;
+    pendingNextRef.current = newer ? { ...newer, isReplay: newer.isReplay || batch.isReplay } : batch;
+  }, []);
+
+  /** ROW-NOTE-M: `batch` waits, and the next save starts where a visit does: a 409, a read of the plan, and a comparison. */
+  const startAfresh = useCallback((batch: PendingBatch<TWorkingCopy> | null) => {
+    tokenRef.current = bootTokenRef.current;
+    hasSavedRef.current = false;
+    if (batch) pendingNextRef.current = { ...batch, lockToken: bootTokenRef.current };
+  }, []);
+
+  /** ROW-NOTE-M: hold the queue until the caller has read back what a save stored (see `onSaved`). */
+  const settleReadBack = useCallback(
+    async (readBack: Promise<TWorkingCopy | undefined>, batch: PendingBatch<TWorkingCopy>): Promise<void> => {
+      const mine = { batch };
+      readBackRef.current = mine;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('read-back took too long')), AUTOSAVE_READ_BACK_MS);
+      });
+      try {
+        const copy = await Promise.race([readBack, late]);
+        // An undo that landed meanwhile (adoptServerHead) has set a newer baseline.
+        if (readBackRef.current !== mine) return;
+        if (copy) rebaselineToConflictRef.current(copy);
+        // Nothing newer to stand on: the next save must not name what the last one replaced.
+        else if (newestRef.current) startAfresh(pendingNextRef.current);
+        // The queued batch now names the live rows: that is what a relaunch must replay.
+        if (copy && pendingNextRef.current) mirrorHeldRef.current = await writeMirrorRef.current(pendingNextRef.current);
+      } catch (err) {
+        if (readBackRef.current !== mine) return;
+        logger.warn('[useAutosave] the save was not read back - the next one starts afresh', { planId, err });
+        startAfresh(pendingNextRef.current);
+      } finally {
+        clearTimeout(timer);
+        if (readBackRef.current === mine) readBackRef.current = null;
+        // Letters typed and taken back while it was held leave nothing to send.
+        if (pendingNextRef.current === null && statusRef.current === 'saving') safeSet(setStatus, 'saved');
+      }
+    },
+    [planId, safeSet, startAfresh],
+  );
 
   /**
    * Perform one network flush of `batch`. Exactly one runs at a time
@@ -667,6 +858,9 @@ export function useAutosave<TWorkingCopy>(
    *   - 409      -> adopt the conflict head + token, let the caller rebase,
    *                 RE-DIFF the local ops onto the fresh head, re-mirror, and
    *                 keep the batch pending to re-send (never drop the edit).
+   *   - 400      -> it named a row that is gone: with `newest`, one new read, one
+   *                 new comparison and one more send.
+   *   - 429      -> sent again after the wait the server names, or the backoff's.
    *   - aborted  -> the caller cancelled (unmount/supersede): leave the mirror,
    *                 keep the batch pending, no status churn.
    *   - network/server -> leave the mirror, keep pending, schedule backoff,
@@ -676,21 +870,39 @@ export function useAutosave<TWorkingCopy>(
    */
   const sendBatch = useCallback(
     async (batch: PendingBatch<TWorkingCopy>): Promise<void> => {
-      if (currentInFlightRef.current !== null) {
+      if (isTakenOver()) return;
+      if (!openedRef.current) {
+        // ROW-NOTE-M: not before the server's newest copy is on the page. It stays queued (and mirrored) until then.
+        pendingNextRef.current = batch;
+        safeSet(setHasPending, true);
+        safeSet(setStatus, isOnlineRef.current ? 'saving' : 'offline');
+        void openRef.current();
+        return;
+      }
+      if (currentInFlightRef.current !== null || readBackRef.current !== null) {
         // A request is already running — this batch becomes the queued next one
         // (its own key) so the in-flight completion picks it up. We never drop
         // it and never overwrite the in-flight batch.
         pendingNextRef.current = batch;
         safeSet(setHasPending, true);
+        if (readBackRef.current !== null) safeSet(setStatus, 'saving');
         return;
       }
       currentInFlightRef.current = batch;
+      if (newestRef.current) pendingNextRef.current = null; // `batch` holds all of the one that waited.
       safeSet(setHasPending, true);
       const controller = new AbortController();
       abortRef.current = controller;
       safeSet(setStatus, 'saving');
+      const sentBefore = sentRef.current;
+      if (newestRef.current) {
+        // A copy that is tried again takes no other's place in the list.
+        if (!sentBefore.includes(batch.snapshot)) sentRef.current = [...sentBefore.slice(0, 1), ...sentBefore.slice(1).slice(-2), batch.snapshot];
+        // The answer to this token is a 409 by design, as at the start of a visit.
+        if (batch.lockToken === bootTokenRef.current) hasSavedRef.current = false;
+      }
       try {
-        const res: AutosaveResponse = await workoutAutosaveApi.autosave({
+        const request = workoutAutosaveApi.autosave({
           planId,
           idempotencyKey: batch.idempotencyKey,
           body: {
@@ -701,6 +913,10 @@ export function useAutosave<TWorkingCopy>(
           },
           signal: controller.signal,
         });
+        const settled = request.then(() => undefined, () => undefined);
+        onTheWay.set(planId, settled);
+        void settled.then(() => onTheWay.get(planId) === settled && onTheWay.delete(planId));
+        const res: AutosaveResponse = await request;
         // Confirmed for THIS batch. Clear the mirror only if it still holds this
         // batch's key — a newer batch may have overwritten it while in flight.
         await clearAutosaveMirrorIfKey(planId, batch.idempotencyKey);
@@ -735,7 +951,13 @@ export function useAutosave<TWorkingCopy>(
         // current latest value. An edit made while this request was in flight
         // produced a pendingNext batch; its own diff will now re-derive only the
         // delta from this snapshot onward, so no edit is lost or double-sent.
-        lastSavedValueRef.current = batch.snapshot;
+        // (ROW-NOTE-M: or to that copy as the server keeps it, with a new row last.)
+        lastSavedValueRef.current = newestRef.current
+          ? newestRef.current.stored(lastSavedValueRef.current, batch.snapshot)
+          : batch.snapshot;
+        sentRef.current = [];
+        retriedRefusalRef.current = false;
+        if (isTakenOver()) return;
         // Recompute the dirty signal against the freshly-advanced baseline. If
         // an edit landed WHILE this request was in flight (so latestValueRef
         // already diverges from batch.snapshot) we stay dirty and the queued
@@ -749,20 +971,33 @@ export function useAutosave<TWorkingCopy>(
         safeSet(setLastSavedAt, Number.isFinite(savedMs) ? savedMs : Date.now());
         safeSet(setStatus, 'saved');
         safeSet(setRefusal, null);
-        onSavedRef.current?.({
+        const readBack = onSavedRef.current?.({
           headRevisionIndex: res.head_revision_index,
           lockToken: res.lock_token,
           savedAt: res.saved_at,
-        });
+        }, batch.snapshot);
+        if (newestRef.current && !batch.isRest && pendingNextRef.current === null && debounceRef.current === null) {
+          // ROW-NOTE-M: what this save could not carry (the place of a new row) goes with the next, after the read-back.
+          const rest = rebaseBatch({ ...batch, idempotencyKey: generateIdempotencyKey(), isReplay: false, isRest: true });
+          if (rest) {
+            pendingNextRef.current = rest;
+            void writeMirrorRef.current(rest);
+          }
+        }
         safeSet(setHasPending, computeHasPending());
+        if (readBack) await settleReadBack(readBack, batch);
         // Drain a batch that arrived while we were in flight.
         pumpRef.current();
       } catch (err) {
         currentInFlightRef.current = null;
+        // An answer that refuses it: this copy is not on the server, unless an earlier try of it got no answer.
+        if (err instanceof WorkoutAutosaveApiError && err.status >= 400 && err.status < 500 && !sentBefore.includes(batch.snapshot)) {
+          sentRef.current = sentRef.current.filter((copy) => copy !== batch.snapshot);
+        }
         if (err instanceof WorkoutAutosaveApiError && err.kind === 'aborted') {
           // Deliberate cancel (unmount / supersede). The mirror is intact and
           // the batch stays pending to replay on the next mount. Not an error.
-          pendingNextRef.current = batch;
+          keepWaiting(batch);
           safeSet(setHasPending, true);
           logger.warn('[useAutosave] flush aborted (kept for replay)', {
             planId,
@@ -785,7 +1020,7 @@ export function useAutosave<TWorkingCopy>(
           // keep the batch in the mirror/queue for a manual re-drive, and STOP
           // (no pump). A replayed batch hitting this is terminal for the replay.
           if (err.conflict === undefined) {
-            pendingNextRef.current = batch;
+            keepWaiting(batch);
             safeSet(setStatus, 'conflict');
             safeSet(setHasPending, true);
             if (batch.isReplay) clearReplayInFlight();
@@ -829,7 +1064,7 @@ export function useAutosave<TWorkingCopy>(
             !isBootstrapStaleLock &&
             conflictAttemptRef.current >= AUTOSAVE_MAX_CONFLICT_ATTEMPTS
           ) {
-            pendingNextRef.current = batch;
+            keepWaiting(batch);
             safeSet(setStatus, 'conflict');
             safeSet(setHasPending, true);
             if (batch.isReplay) clearReplayInFlight();
@@ -888,13 +1123,27 @@ export function useAutosave<TWorkingCopy>(
           // `syncing` UX and in being exempt from the conflict budget +
           // backoff (it re-sends immediately below). The adoption itself is the
           // same authoritative-server-truth path.
+          //
+          // ROW-NOTE-M: and nothing else is sent while that read is on its way: a save made of letters typed meanwhile would
+          // go out with the fresh token on the old baseline. It is queued, and is part of the rebase below.
+          const reading = { batch };
+          readBackRef.current = reading;
           try {
             await onConflictRef.current?.(err.conflict);
           } catch (adoptErr) {
+            readBackRef.current = null;
+            if (newestRef.current) {
+              // ROW-NOTE-M: the newest plan could not be read, so nothing is sent on top of it: again from the start, later.
+              keepWaiting(batch);
+              startAfresh(pendingNextRef.current);
+              safeSet(setStatus, 'offline');
+              scheduleBackoffRef.current();
+              return;
+            }
             // The caller's refetch/adoption failed. Do NOT blindly resend over
             // a possibly-stale baseline (that is the lost-update bug). Surface
             // manual recovery and keep the batch queued for a manual re-drive.
-            pendingNextRef.current = batch;
+            keepWaiting(batch);
             safeSet(setStatus, 'conflict');
             safeSet(setHasPending, true);
             if (batch.isReplay) clearReplayInFlight();
@@ -904,10 +1153,12 @@ export function useAutosave<TWorkingCopy>(
             );
             return;
           }
+          if (readBackRef.current === reading) readBackRef.current = null;
           // The hook may have unmounted while awaiting adoption; if so the
           // teardown already captured the mirror, so stop here.
-          if (!mountedRef.current) {
-            pendingNextRef.current = batch;
+          // (ROW-NOTE-M: with `newest` the work goes on, unless the plan has been opened again.)
+          if (newestRef.current ? isTakenOver() : !mountedRef.current) {
+            keepWaiting(batch);
             return;
           }
           // Rebase the still-unsaved ops onto the NOW-ADOPTED server baseline.
@@ -930,6 +1181,7 @@ export function useAutosave<TWorkingCopy>(
             // gate (MWB-4 #237 R8 P1).
             if (batch.isReplay) clearReplayInFlight();
             safeSet(setHasPending, computeHasPending());
+            if (newestRef.current) safeSet(setStatus, 'saved');
             return;
           }
           pendingNextRef.current = rebased;
@@ -970,7 +1222,7 @@ export function useAutosave<TWorkingCopy>(
         ) {
           // Transient: keep the batch in the mirror + queue, mark offline, and
           // schedule a bounded backoff retry. No silent swallow.
-          pendingNextRef.current = batch;
+          keepWaiting(batch);
           safeSet(setStatus, 'offline');
           safeSet(setHasPending, true);
           logger.warn('[useAutosave] flush deferred (offline/server)', {
@@ -981,12 +1233,28 @@ export function useAutosave<TWorkingCopy>(
           scheduleBackoffRef.current();
           return;
         }
+        if (err instanceof WorkoutAutosaveApiError && err.status === 429) {
+          // ROW-NOTE-M: too many requests. It goes again by itself, when the server says, or at the backoff's pace.
+          keepWaiting(batch);
+          safeSet(setStatus, 'offline');
+          safeSet(setHasPending, true);
+          if (batch.isReplay) clearReplayInFlight();
+          scheduleBackoffRef.current(namedWaitMs(err));
+          return;
+        }
+        if (newestRef.current && err instanceof WorkoutAutosaveApiError && err.status === 400 && !retriedRefusalRef.current) {
+          retriedRefusalRef.current = true;
+          keepWaiting(batch);
+          startAfresh(pendingNextRef.current);
+          pumpRef.current();
+          return;
+        }
         // A hard 4xx (403/404/contract/etc): the batch will never apply as-is.
         // Surface it (status='offline') and KEEP it in the mirror/queue so a
         // manual pill tap can re-drive a refetch+retry; never a silent loss.
         const kind =
           err instanceof WorkoutAutosaveApiError ? err.kind : 'unknown';
-        pendingNextRef.current = batch;
+        keepWaiting(batch);
         // A replayed batch (or its requeued descendant) hit a hard reject: the
         // rescued edit will not apply as-is, but this IS terminal for the replay
         // attempt. Release the gate so the coach is not locked out of explicit
@@ -1001,10 +1269,11 @@ export function useAutosave<TWorkingCopy>(
         logger.error('[useAutosave] flush rejected', { planId, kind });
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
+        letGoWhenDone();
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [planId, safeSet, clearBackoffTimer, clearReplayInFlight, computeHasPending, rebaseBatch, setDirty, setMirrorDegradedFlag],
+    [planId, safeSet, clearBackoffTimer, clearReplayInFlight, computeHasPending, isTakenOver, keepWaiting, letGoWhenDone, rebaseBatch, setDirty, setMirrorDegradedFlag, settleReadBack, startAfresh],
   );
 
   /**
@@ -1033,7 +1302,11 @@ export function useAutosave<TWorkingCopy>(
         },
         idempotencyKey: batch.idempotencyKey,
         queuedAtMs: Date.now(),
+        ...(newestRef.current
+          ? { changes: [...waitingRef.current, { base: lastSavedValueRef.current, mine: batch.snapshot, sent: sentRef.current }] }
+          : {}),
       };
+      if (isTakenOver()) return true;
       try {
         await writeAutosaveMirror(mirror);
         // The on-device durability line held — clear any prior degradation.
@@ -1051,7 +1324,7 @@ export function useAutosave<TWorkingCopy>(
         return false;
       }
     },
-    [setMirrorDegradedFlag],
+    [setMirrorDegradedFlag, isTakenOver],
   );
   writeMirrorRef.current = writeMirror;
 
@@ -1061,17 +1334,18 @@ export function useAutosave<TWorkingCopy>(
    * the reconnect/backoff paths. Stable (no value dep).
    */
   const pump = useCallback((): void => {
-    if (!enabledRef.current) return;
+    if (!enabledRef.current || isTakenOver()) return letGoWhenDone();
+    if (!openedRef.current) return void openRef.current();
     if (currentInFlightRef.current !== null) return;
     const next = pendingNextRef.current;
     if (!next) return;
     pendingNextRef.current = null;
     void sendBatch(next);
-  }, [sendBatch]);
+  }, [sendBatch, isTakenOver, letGoWhenDone]);
   pumpRef.current = pump;
 
-  /** Schedule a bounded exponential-backoff retry of the pending batch. */
-  const scheduleBackoff = useCallback((): void => {
+  /** Schedule a bounded exponential-backoff retry of the pending batch, or one after the wait the server named. */
+  const scheduleBackoff = useCallback((waitMs?: number): void => {
     if (!enabledRef.current) return;
     clearBackoffTimer();
     // Pause while offline — the NetInfo reconnect listener resumes us. (A null
@@ -1084,7 +1358,7 @@ export function useAutosave<TWorkingCopy>(
       });
       return;
     }
-    const delay = computeBackoffDelayMs(retryAttemptRef.current);
+    const delay = waitMs ?? computeBackoffDelayMs(retryAttemptRef.current);
     retryAttemptRef.current += 1;
     backoffTimerRef.current = setTimeout(() => {
       backoffTimerRef.current = null;
@@ -1107,8 +1381,16 @@ export function useAutosave<TWorkingCopy>(
       clearTimeout(debounceRef.current);
       debounceRef.current = null;
     }
+    // ROW-NOTE-M: what is written now stands next to what an earlier visit kept, so that is read first.
+    if (keptReadRef.current) await keptReadRef.current;
+    if (mountedRef.current && newestRef.current) owners.set(planIdRef.current, meRef.current);
 
-    const ops = diffRef.current(lastSavedValueRef.current, latestValueRef.current);
+    let ops = diffRef.current(lastSavedValueRef.current, latestValueRef.current);
+    // ROW-NOTE-M: taken back. The page as it is now waits in the place of what it was, here and on the phone, and goes the way
+    // of a visit's first save: a 409, a read of the plan, and a comparison that says what is still to be sent, if anything.
+    // (Its steps are never applied: they are the ones it takes the place of.)
+    const takenBack = ops.length === 0 && isTakenBack(latestValueRef.current);
+    if (takenBack) ops = (pendingNextRef.current ?? currentInFlightRef.current ?? readBackRef.current?.batch)?.ops ?? ops;
     if (ops.length === 0) {
       // Nothing new to save. If a prior batch is still buffered (offline /
       // queued), drive it now instead of no-oping.
@@ -1134,10 +1416,11 @@ export function useAutosave<TWorkingCopy>(
     const batch: PendingBatch<TWorkingCopy> = {
       ops,
       baseRevisionIndex: indexRef.current,
-      lockToken: tokenRef.current,
+      lockToken: takenBack ? bootTokenRef.current : tokenRef.current,
       cause: causeRef.current,
       idempotencyKey: reuseKey ?? generateIdempotencyKey(),
       snapshot: latestValueRef.current,
+      ...(reuseKey && pendingNextRef.current?.isReplay ? { isReplay: true } : {}),
     };
 
     // MIRROR FIRST — the kill-the-app guarantee. If the write fails it is NOT
@@ -1151,7 +1434,8 @@ export function useAutosave<TWorkingCopy>(
     safeSet(setHasPending, true);
     await sendBatch(batch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeSet, sendBatch, writeMirror]);
+  }, [safeSet, sendBatch, writeMirror, isTakenBack]);
+  flushRef.current = flush;
 
   /**
    * Re-anchor the diff baseline to the current working copy. Used by the screen
@@ -1244,7 +1528,22 @@ export function useAutosave<TWorkingCopy>(
       // Adopt authoritative server truth as the diff baseline. This is the
       // step rebaselineTo refused when a queued edit existed — and the whole
       // point of the D-002 fix.
-      lastSavedValueRef.current = serverCopy;
+      const onTop = newestRef.current;
+      if (onTop) {
+        // ROW-NOTE-M: what the coach changed, in earlier visits and in this one, on top of it. That is shown, and sent.
+        const seen = latestValueRef.current;
+        const laid = onTop.lay(serverCopy, [
+          ...waitingRef.current,
+          { base: lastSavedValueRef.current, mine: seen, sent: sentRef.current },
+        ]);
+        waitingRef.current = [];
+        sentRef.current = laid.sent;
+        lastSavedValueRef.current = laid.base;
+        latestValueRef.current = laid.mine;
+        if (mountedRef.current) onTop.show(laid.mine, seen);
+      } else {
+        lastSavedValueRef.current = serverCopy;
+      }
       // Re-derive the queued local delta against the NEW baseline so the coach's
       // edit-while-in-flight survives, expressed on top of server truth.
       const ops = diffRef.current(lastSavedValueRef.current, latestValueRef.current);
@@ -1253,6 +1552,11 @@ export function useAutosave<TWorkingCopy>(
           // The adopted server truth already subsumes the queued edit (nothing
           // left to express) — drop the now-empty queued batch cleanly.
           pendingNextRef.current = null;
+          if (onTop) {
+            if (!isTakenOver()) void clearAutosaveMirror(planIdRef.current);
+            if (queued.isReplay) clearReplayInFlight();
+            safeSet(setStatus, 'saved');
+          }
         } else {
           pendingNextRef.current = {
             ops,
@@ -1262,6 +1566,7 @@ export function useAutosave<TWorkingCopy>(
             idempotencyKey: queued.idempotencyKey,
             snapshot: latestValueRef.current,
             isReplay: queued.isReplay,
+            isRest: queued.isRest,
           };
         }
       }
@@ -1270,8 +1575,69 @@ export function useAutosave<TWorkingCopy>(
       safeSet(setHasPending, computeHasPending());
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [setDirty, safeSet, computeHasPending],
+    [setDirty, safeSet, computeHasPending, clearReplayInFlight, isTakenOver],
   );
+  rebaselineToConflictRef.current = rebaselineToConflict;
+
+  /** ROW-NOTE-M: read the server's newest copy (or take the one just read), lay what waits over it, and only then let the queue go. */
+  const open = useCallback(async (justRead?: TWorkingCopy): Promise<void> => {
+    const onTop = newestRef.current;
+    if (!onTop || openedRef.current || openingRef.current || !enabledRef.current) return;
+    openingRef.current = true;
+    if (computeHasPending() && isOnlineRef.current) safeSet(setStatus, 'saving');
+    try {
+      const before = onTheWay.get(planId);
+      const [copy] = await Promise.all([justRead ?? onTop.read(), keptReadRef.current]);
+      if (isTakenOver()) return;
+      openedRef.current = true;
+      retryAttemptRef.current = 0;
+      const leftOver = waitingRef.current.length > 0;
+      rebaselineToConflictRef.current(copy);
+      // The page before this one left something, and a save of it was still on its way: it may land after this read, so read again then.
+      if (before && leftOver) {
+        void before.then(() => {
+          if (isTakenOver() || currentInFlightRef.current || readBackRef.current) return; // A save of this page meets it by itself.
+          openedRef.current = false;
+          readsAgainRef.current = true;
+          void openRef.current();
+        });
+      }
+      if (pendingNextRef.current) mirrorHeldRef.current = await writeMirrorRef.current(pendingNextRef.current);
+      if (readsAgainRef.current) await flushRef.current(); // What the late save brought back is on no page, so no change starts this.
+      readsAgainRef.current = false;
+      pumpRef.current();
+    } catch (err) {
+      logger.warn('[useAutosave] the newest copy was not read - nothing is sent until it is', { planId, err });
+      if (computeHasPending()) safeSet(setStatus, 'offline');
+      if (mountedRef.current || computeHasPending()) scheduleBackoffRef.current();
+    } finally {
+      openingRef.current = false;
+      letGoWhenDone();
+    }
+  }, [planId, safeSet, computeHasPending, isTakenOver, letGoWhenDone]);
+  openRef.current = open;
+
+  const adopt = useCallback((serverCopy: TWorkingCopy): boolean => {
+    if (!enabledRef.current) return false;
+    if (!openedRef.current) {
+      // The coach tapped Try again, and this read worked where the page's own did not: the page opens with it.
+      if (openingRef.current) return false;
+      void openRef.current(serverCopy);
+      return true;
+    }
+    if (currentInFlightRef.current !== null || readBackRef.current !== null) return false;
+    rebaselineToConflictRef.current(serverCopy);
+    return true;
+  }, []);
+
+  const layOver = useCallback((serverCopy: TWorkingCopy): TWorkingCopy => {
+    if (!newestRef.current || !enabledRef.current) return latestValueRef.current;
+    const change = { base: lastSavedValueRef.current, mine: latestValueRef.current, sent: sentRef.current };
+    const { mine } = newestRef.current.lay(serverCopy, [...waitingRef.current, change]);
+    // On the list goes what the coach has, not what others changed: that was never the coach's to take back.
+    sentRef.current = [...sentRef.current, change.mine];
+    return mine;
+  }, []);
 
   const adoptServerHead = useCallback(
     (next: {
@@ -1290,11 +1656,13 @@ export function useAutosave<TWorkingCopy>(
         clearTimeout(debounceRef.current);
         debounceRef.current = null;
       }
+      readBackRef.current = null; // This head is newer than the save still being read back.
       indexRef.current = next.headRevisionIndex;
       tokenRef.current = next.lockToken;
       setVersion(next.headRevisionIndex);
       setTokenState(next.lockToken);
       lastSavedValueRef.current = next.serverCopy;
+      sentRef.current = [];
       // The screen folds the same server copy into its working copy in the
       // same tick; the value effect then sees no diff and stays quiet.
       setDirty(false);
@@ -1313,7 +1681,7 @@ export function useAutosave<TWorkingCopy>(
   useEffect(() => {
     if (!enabled) return;
     const ops = diffRef.current(lastSavedValueRef.current, value);
-    if (ops.length === 0) {
+    if (ops.length === 0 && !isTakenBack(value)) {
       // The working copy matches the saved baseline again (e.g. an edit was
       // reverted before the debounce fired). Clear the dirty signal so a stale
       // `hasPending` does not block the screen's adoption effect forever.
@@ -1342,7 +1710,7 @@ export function useAutosave<TWorkingCopy>(
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, enabled, debounceMs, flush, setDirty, safeSet, computeHasPending]);
+  }, [value, enabled, debounceMs, flush, setDirty, safeSet, computeHasPending, isTakenBack]);
 
   // ─── AppState background force-flush (the kill-the-app case) ────────────────
   useEffect(() => {
@@ -1356,31 +1724,35 @@ export function useAutosave<TWorkingCopy>(
   }, [enabled, flush]);
 
   // ─── NetInfo reconnect: resume replay + reset backoff on coming online ──────
+  // ROW-NOTE-M: for the page that is open, and through `closedPages` for one that has closed with something waiting.
+  const onLine = useCallback((state: NetInfoState) => {
+    const online = state.isConnected !== false; // null => treat as online
+    const wasOffline = !isOnlineRef.current;
+    isOnlineRef.current = online;
+    if (online && wasOffline) {
+      // Reconnected: drop any pending backoff, reset attempts, replay now.
+      clearBackoffTimer();
+      retryAttemptRef.current = 0;
+      pumpRef.current();
+    }
+  }, [clearBackoffTimer]);
   useEffect(() => {
     if (!enabled) return;
-    const unsubscribe = NetInfo.addEventListener((state: NetInfoState) => {
-      const online = state.isConnected !== false; // null => treat as online
-      const wasOffline = !isOnlineRef.current;
-      isOnlineRef.current = online;
-      if (online && wasOffline) {
-        // Reconnected: drop any pending backoff, reset attempts, replay now.
-        clearBackoffTimer();
-        retryAttemptRef.current = 0;
-        pumpRef.current();
-      }
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, [enabled, clearBackoffTimer]);
+    return NetInfo.addEventListener(onLine);
+  }, [enabled, onLine]);
 
   // ─── Replay any mirrored batch on mount / reconnect ─────────────────────────
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    void (async () => {
+    if (newestRef.current) {
+      owners.set(planId, meRef.current);
+      letGo(planId); // A page that closed with something waiting: this one reads what it kept, and sends it.
+    }
+    const kept = (async () => {
       const mirrored = await readAutosaveMirror(planId);
-      if (cancelled || !mirrored) return;
+      // ROW-NOTE-M: a page that is closed by now still writes what waits next to its own last letters.
+      if ((cancelled && !newestRef.current) || !mirrored) return;
       // A mirrored batch exists: a previous session was force-quit before the
       // edit was confirmed server-side. Raise the replay-in-flight gate BEFORE
       // the network attempt and notify the screen so it force-invalidates and
@@ -1390,7 +1762,7 @@ export function useAutosave<TWorkingCopy>(
       // (MWB-4 #237 R6 P1).
       replayInFlightRef.current = true;
       safeSet(setReplayInFlight, true);
-      onReplayRef.current?.();
+      if (!newestRef.current || !mirrored.changes) onReplayRef.current?.();
       // Rehydrate the pending batch and replay it with the SAME key + lock pair.
       const replay: PendingBatch<TWorkingCopy> = {
         ops: mirrored.batch.ops,
@@ -1410,8 +1782,27 @@ export function useAutosave<TWorkingCopy>(
       };
       safeSet(setHasPending, true);
       safeSet(setStatus, 'offline');
+      if (newestRef.current) {
+        // ROW-NOTE-M: not the steps as they were kept: what they changed, once it lies over the server's newest copy.
+        type Kept = WaitingChange<TWorkingCopy>;
+        waitingRef.current = mirrored.changes
+          ? (mirrored.changes as Kept[]).map((c) => ({ ...c, sent: [...(c.sent ?? []), c.mine] }))
+          : [{ steps: mirrored.batch.ops }];
+        if (mirrored.changes) replay.idempotencyKey = generateIdempotencyKey();
+        pendingNextRef.current = replay;
+        if (openedRef.current) rebaselineToConflictRef.current(lastSavedValueRef.current);
+        return;
+      }
       await sendBatch(replay);
     })();
+    if (newestRef.current) {
+      keptReadRef.current = kept;
+      void kept.finally(() => {
+        keptReadRef.current = null;
+        pumpRef.current();
+      });
+      void openRef.current();
+    }
     return () => {
       cancelled = true;
     };
@@ -1431,6 +1822,7 @@ export function useAutosave<TWorkingCopy>(
   // ─── Lifecycle: durable capture + abort obsolete request on teardown ────────
   useEffect(() => {
     mountedRef.current = true;
+    const me = meRef.current;
     return () => {
       mountedRef.current = false;
       if (debounceRef.current) {
@@ -1452,7 +1844,11 @@ export function useAutosave<TWorkingCopy>(
         // gone. When it did NOT hold (mirrorDegraded), the in-flight send is the
         // ONLY surviving copy, so we must let it complete rather than abort it
         // (aborting would silently lose the edit — fifty-failures #36/#50).
+        // ROW-NOTE-M: with `newest` nothing is aborted: the save, and the
+        // comparison after a 409, go on after the page has closed.
+        if (newestRef.current && !isTakenOver()) waitForLine(planId, me, onLine);
         void flush().finally(() => {
+          if (newestRef.current) return letGoWhenDone();
           if (mirrorHeldRef.current && abortRef.current) {
             abortRef.current.abort();
             abortRef.current = null;
@@ -1460,7 +1856,7 @@ export function useAutosave<TWorkingCopy>(
         });
       }
     };
-  }, [planId, enabled, flush, clearBackoffTimer, clearConflictTimer]);
+  }, [planId, enabled, flush, clearBackoffTimer, clearConflictTimer, isTakenOver, letGoWhenDone, onLine]);
 
   return useMemo(
     () => ({
@@ -1478,7 +1874,9 @@ export function useAutosave<TWorkingCopy>(
       adoptServerHead,
       readHead,
       refusal,
+      adopt,
+      layOver,
     }),
-    [status, lastSavedAt, version, tokenState, flush, hasPending, mirrorDegraded, rebaseline, replayInFlight, rebaselineTo, rebaselineToConflict, adoptServerHead, readHead, refusal],
+    [status, lastSavedAt, version, tokenState, flush, hasPending, mirrorDegraded, rebaseline, replayInFlight, rebaselineTo, rebaselineToConflict, adoptServerHead, readHead, refusal, adopt, layOver],
   );
 }
