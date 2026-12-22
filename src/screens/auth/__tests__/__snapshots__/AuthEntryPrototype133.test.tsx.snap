@@ -128,6 +128,10 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
       }
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
+      onContentSizeChange={[Function]}
+      onLayout={[Function]}
+      onScroll={[Function]}
+      scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
       style={
         {
@@ -1104,6 +1108,10 @@ exports[`Create account (prototype 02) Android 360x800: role and create steps si
       }
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
+      onContentSizeChange={[Function]}
+      onLayout={[Function]}
+      onScroll={[Function]}
+      scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
       style={
         {
@@ -1703,6 +1711,10 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
       }
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
+      onContentSizeChange={[Function]}
+      onLayout={[Function]}
+      onScroll={[Function]}
+      scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
       style={
         {
@@ -2679,6 +2691,10 @@ exports[`Create account (prototype 02) iPhone 390x844: role and create steps sit
       }
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
+      onContentSizeChange={[Function]}
+      onLayout={[Function]}
+      onScroll={[Function]}
+      scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}
       style={
         {
