@@ -11,7 +11,8 @@
  * cached user gains its coach and the session is re-read.
  */
 import React, { useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { coachlessFailureOf, redeemCoachCode } from '../../../api/coachlessApi';
 import { keepsIdempotencyKey, refusalLine } from '../../../components/coachless/coachlessCopy';
 import { extractInviteCode } from '../../../lib/inviteCodeInput';
@@ -24,11 +25,10 @@ import { useEntitlement } from '../../../entitlements/EntitlementProvider';
 import { authEvents } from '../../../utils/authEvents';
 import { logger } from '../../../utils/logger';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors as palette, layout, typography } from '../../../theme/tokens';
+import { colors as palette, layout, radius, typography } from '../../../theme/tokens';
 import { PrimaryButton, Screen } from '../../../ui';
-import { StyleCThumb } from '../../../ui/layout/StyleCPage';
 import {
-  StyleCProblem, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCField, styleCYouContent,
+  StyleCInput, StyleCProblem, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCYouContent,
 } from '../../../ui/layout/StyleCYouPage';
 
 /** The code to send: the one inside a pasted join link, else the text as typed. */
@@ -105,7 +105,9 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
         <>
           <StyleCYouMasthead title="Coach connected" line="Coach features now appear across the app." />
           <StyleCYouBody style={styles.body}>
-            <View style={styles.picture}><StyleCThumb icon="people-outline" size={96} /></View>
+            <View style={[styles.done, { backgroundColor: sc.surface.forestBand }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Ionicons name="checkmark" size={44} color={sc.textOnAccent} />
+            </View>
             <PrimaryButton label="Done" onPress={() => navigation.goBack()} testID="add-coach-code-done" />
           </StyleCYouBody>
         </>
@@ -114,7 +116,7 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
           <StyleCYouMasthead title="Add a coach code" line="Enter the code a coach shared to connect this account." />
           <StyleCYouBody style={styles.body}>
             {error ? <StyleCProblem role="alert" testID="add-coach-code-error">{error}</StyleCProblem> : null}
-            <TextInput
+            <StyleCInput
               value={code}
               onChangeText={(t) => {
                 // A pasted join link shows (and sends) the code inside it.
@@ -122,7 +124,6 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
                 if (error) setError('');
               }}
               placeholder="Coach code"
-              placeholderTextColor={palette.graphite}
               autoCapitalize="characters"
               autoCorrect={false}
               autoComplete="off"
@@ -131,7 +132,7 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
               editable={!busy}
               accessibilityLabel="Coach code"
               testID="add-coach-code-input"
-              style={[styleCField(sc), styles.code]}
+              style={styles.code}
             />
             <CoachSharingNotice version={trimmed ? sharingVersion : null} style={styles.notice} />
             <PrimaryButton label="Join coach" onPress={() => { void join(); }} loading={busy}
@@ -145,7 +146,8 @@ export default function AddCoachCodeScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   body: { paddingTop: layout.gutter },
-  picture: { alignItems: 'center', paddingVertical: 16 },
+  // C_join: the forest round, with the check.
+  done: { width: 96, height: 96, borderRadius: radius.chip, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginVertical: 16 },
   code: { letterSpacing: 1 },
   notice: { ...typography.bodySmall, lineHeight: 20, marginBottom: 0, color: palette.graphite },
 });

@@ -11,8 +11,10 @@
  *
  * Back stays put while the page scrolls, as ScreenTopBar did. These parts hold no words, data or navigation.
  */
-import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
@@ -29,6 +31,29 @@ const ground = (sc: SemanticTokens) => sc.surface.masthead;
 const GROWS = 2;
 /** From here a row's value goes under its label. */
 const STACKS = 1.5;
+/** Page width over text size, in pt. Below it (320 wide at 130 percent, 390 at 200) the words get the room: a row's icon,
+ *  which only decorates, leaves, and a wide control goes under its label. */
+const ROOM = 260;
+
+/** The width a word takes in Inter Medium at 16 pt, on the wide side. */
+const wordWidth = (text: string, scale: number) => (Math.max(0, ...text.split(/[\s-]/).map((word) => word.length)) * 8 + 10) * scale;
+
+/** What a row of this page has room for at the phone's width and text size. */
+export function useRowRoom() {
+  const { width, fontScale } = useWindowDimensions();
+  const scale = Math.min(fontScale, GROWS);
+  const roomy = width / fontScale >= ROOM;
+  return {
+    roomy,
+    /** Whether a value has to go under its label, so that no word of either breaks by letters. `share`: the part of the row it may take. */
+    under: (label: string, value: string, share: number, icon = false) => {
+      const row = width - 2 * layout.gutter - 2 * 16;
+      const most = share * row;
+      const beside = Math.min(most, (value.length * 8 + 10) * scale);
+      return fontScale >= STACKS || wordWidth(value, scale) > most || beside + 12 + wordWidth(label, scale) + (icon && roomy ? 40 : 0) > row;
+    },
+  };
+}
 
 /** contentStyle of the screen's Screen: the masthead reaches both edges, the body brings the gutter. */
 export const styleCYouContent: ViewStyle = { flexGrow: 1, paddingHorizontal: 0, paddingBottom: 0 };
@@ -119,22 +144,33 @@ export interface StyleCRowProps {
   busy?: boolean;
   /** A control at the right; it brings its own label. */
   trailing?: React.ReactNode;
+  /** That control is wide (a stepper): it goes under the label when the words need the room. */
+  wide?: boolean;
   accessibilityHint?: string;
   testID?: string;
 }
 
+/** A row's icon. It only decorates, so it leaves when the words need its room. */
+export function StyleCRowIcon({ name, color }: { name: string; color?: string }) {
+  const sc = useTheme().semanticColors;
+  if (!useRowRoom().roomy) return null;
+  return <View style={styleCRow.icon}><Ionicons name={name as React.ComponentProps<typeof Ionicons>['name']} size={22} color={color ?? sc.accentText} /></View>;
+}
+
 /** One row of a card. It reads as QuietRow does: "label, detail, value". */
-export function StyleCRow({ label, detail, value, icon, onPress, checked, chevron, tone = 'ink', haptic = 'selection', busy = false, trailing, accessibilityHint, testID }: StyleCRowProps) {
+export function StyleCRow({ label, detail, value, icon, onPress, checked, chevron, tone = 'ink', haptic = 'selection', busy = false, trailing, wide = false, accessibilityHint, testID }: StyleCRowProps) {
   const { semanticColors: sc, colors: theme } = useTheme();
-  const under = useWindowDimensions().fontScale >= STACKS;
+  const room = useRowRoom();
+  const under = !!value && room.under(label, value, 0.6, !!icon);
+  const stacks = wide && !room.roomy;
   const radio = checked !== undefined;
   const ink = tone === 'danger' ? theme.error : sc.textPrimary;
   const valueText = value ? <Text maxFontSizeMultiplier={GROWS} style={[s.value, under ? s.valueUnder : s.valueRight]}>{value}</Text> : null;
   const body = (
     <>
       {radio ? <View style={[s.ring, { borderColor: checked ? sc.accent : sc.textMuted }]}>{checked ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View> : null}
-      {icon ? <View style={styleCRow.icon}><Ionicons name={icon as React.ComponentProps<typeof Ionicons>['name']} size={22} color={tone === 'danger' ? ink : sc.accentText} /></View> : null}
-      <View style={s.words}>
+      {icon ? <StyleCRowIcon name={icon} color={tone === 'danger' ? ink : undefined} /> : null}
+      <View style={stacks ? null : s.words}>
         <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: ink }]}>{label}</Text>
         {detail ? <Text maxFontSizeMultiplier={GROWS} style={s.detail}>{detail}</Text> : null}
         {under ? valueText : null}
@@ -146,7 +182,7 @@ export function StyleCRow({ label, detail, value, icon, onPress, checked, chevro
     </>
   );
   const says = [label, detail, value].filter(Boolean).join(', ');
-  if (!onPress) return <View testID={testID} style={styleCRow.row} {...(trailing ? null : { accessible: true, accessibilityLabel: says })}>{body}</View>;
+  if (!onPress) return <View testID={testID} style={[styleCRow.row, stacks && s.stacks]} {...(trailing ? null : { accessible: true, accessibilityLabel: says })}>{body}</View>;
   return (
     <Pressable testID={testID} disabled={busy} onPress={() => { void HapticService[haptic](); onPress(); }}
       accessibilityRole={radio ? 'radio' : 'button'} accessibilityLabel={says} accessibilityHint={accessibilityHint}
@@ -167,8 +203,8 @@ export function StyleCSwitchRow({ label, detail, on, onChange }: { label: string
   );
 }
 
-/** A warm line with the gold edge (C_error) for what went wrong; `live` or `role` has it read out when it appears. */
-export function StyleCProblem({ children, live, role, testID }: { children: React.ReactNode; live?: 'polite' | 'assertive'; role?: 'alert'; testID?: string }) {
+/** A warm line with the gold edge (C_error) for what went wrong, read out when it appears (politely, or as `role` alert). */
+export function StyleCProblem({ children, role, live = role ? undefined : 'polite', testID }: { children: React.ReactNode; live?: 'polite' | 'assertive'; role?: 'alert'; testID?: string }) {
   const sc = useTheme().semanticColors;
   return (
     <View style={s.problem}>
@@ -190,6 +226,17 @@ export function styleCField(sc: SemanticTokens): TextStyle {
   };
 }
 
+/** That field as a control: the drawn forest edge at the left while it is in use (C_join, C_profile). */
+export function StyleCInput({ style, onFocus, onBlur, ...rest }: TextInputProps) {
+  const sc = useTheme().semanticColors;
+  const [inUse, setInUse] = useState(false);
+  return (
+    <TextInput placeholderTextColor={colors.graphite} {...rest}
+      onFocus={(e) => { setInUse(true); onFocus?.(e); }} onBlur={(e) => { setInUse(false); onBlur?.(e); }}
+      style={[styleCField(sc), style, inUse ? [s.inUse, { borderLeftColor: sc.accent }] : null]} />
+  );
+}
+
 /** A card row's own styles, for a row that is a button of its own kind. */
 export const styleCRow = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
@@ -199,7 +246,8 @@ export const styleCRow = StyleSheet.create({
 
 const s = StyleSheet.create({
   // C_app: the Back row starts at the status bar's lower edge, so it rises over Screen's own gap.
-  top: { marginTop: -layout.statusBarGap, paddingHorizontal: layout.gutter },
+  // The chevron's own 7 pt of air stands outside the margin, so it lines up with the title (C_app).
+  top: { marginTop: -layout.statusBarGap, paddingLeft: layout.gutter - 7, paddingRight: layout.gutter },
   overTop: { position: 'absolute', left: 0, right: 0, bottom: '100%' },
   pull: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 1000 },
   eyebrow: { marginTop: 0, marginBottom: 6 },
@@ -216,10 +264,12 @@ const s = StyleSheet.create({
   ring: { width: 22, height: 22, borderRadius: radius.chip, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 11, height: 11, borderRadius: radius.chip },
   words: { flex: 1, minWidth: 0 },
+  stacks: { flexDirection: 'column', alignItems: 'flex-start' },
   detail: { ...typography.bodySmall, lineHeight: 20, marginTop: 2, color: colors.graphite },
   note: { marginTop: 0, paddingHorizontal: 16, paddingBottom: 16 },
   value: { ...typography.body, lineHeight: 22, color: colors.graphite, fontVariant: ['tabular-nums'] },
   valueRight: { flexShrink: 0, maxWidth: '60%', textAlign: 'right' },
   valueUnder: { marginTop: 2 },
+  inUse: { borderLeftWidth: 3, paddingLeft: 14 },
   problem: { backgroundColor: colors.cream, borderLeftWidth: 3, borderLeftColor: gold[500], borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 12 },
 });

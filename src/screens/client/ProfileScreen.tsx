@@ -37,7 +37,7 @@ import { colors as palette, layout, radius, typography, type SemanticTokens } fr
 import { Screen, TextLink } from '../../ui';
 import { StyleCMastText } from '../../ui/layout/StyleCPage';
 import {
-  StyleCGroup, StyleCSection, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCCard, styleCRow, styleCYouContent,
+  StyleCGroup, StyleCSection, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCCard, styleCRow, styleCYouContent, useRowRoom,
 } from '../../ui/layout/StyleCYouPage';
 import { useTheme } from '../../theme/ThemeProvider';
 import { getProfileCompletion } from '../../lib/profileCompletion';
@@ -144,14 +144,22 @@ export default function ProfileScreen() {
   const name = nameOrNull(currentUser?.name, currentUser?.email);
   const initial = name?.charAt(0).toUpperCase() || '';
 
-  // With large text a row's answer goes under its label, where it has the whole card's width.
-  const under = useWindowDimensions().fontScale >= 1.5;
-  const rowWords = (label: string, value: string, missing: boolean) => (
-    <>
-      <View style={under ? styles.labelOver : styles.labelBeside}><Text style={styles.rowLabel}>{label}</Text></View>
-      <Text style={[styles.rowValue, missing ? styles.rowValueMissing : null, under ? null : styles.valueBeside]}>{value}</Text>
-    </>
-  );
+  // Beside its label an answer has 55% of the card. One word too wide for that (an email, a long word in large text) would
+  // break by letters, so that row has the answer under the label; from 150 percent text every row does.
+  const room = useRowRoom();
+  const under = (label: string, value: string) => room.under(label, value, 0.55);
+  const rowWords = (label: string, value: string, missing: boolean) => {
+    const below = under(label, value);
+    return (
+      <>
+        <View style={below ? styles.labelOver : styles.labelBeside}><Text style={styles.rowLabel}>{label}</Text></View>
+        <Text style={[styles.rowValue, missing ? styles.rowValueMissing : null, below ? styles.valueUnder : styles.valueBeside]}>{value}</Text>
+      </>
+    );
+  };
+  // Half a row holds the widest tile word (Shortcuts, 73 pt) until about 175 percent text; then a tile takes the row.
+  const { width, fontScale } = useWindowDimensions();
+  const cell = 0.48 * (width - 2 * layout.gutter) - 34 >= 74 * fontScale ? styles.actionCell : styles.actionCellWide;
 
   return (
     <Screen edges={['top']} testID="profile-screen" contentStyle={styleCYouContent}
@@ -165,8 +173,8 @@ export default function ProfileScreen() {
             <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
           </View>
         ) : null}
-        line={currentUser?.email || undefined}
       >
+        {currentUser?.email ? <StyleCMastText kind="muted">{currentUser.email}</StyleCMastText> : null}
         {/* Current client-coach sharing state */}
         {privacyCopy ? <StyleCMastText style={styles.privacyLine}>{privacyCopy}</StyleCMastText> : null}
       </StyleCYouMasthead>
@@ -175,7 +183,7 @@ export default function ProfileScreen() {
       <View style={styles.actionsGrid}>
         <HapticPressable
           intent="light"
-          containerStyle={styles.actionCell}
+          containerStyle={cell}
           style={styles.actionBtn}
           onPress={() => navigation.navigate('Settings')}
           accessibilityRole="button"
@@ -187,7 +195,7 @@ export default function ProfileScreen() {
         </HapticPressable>
         <HapticPressable
           intent="light"
-          containerStyle={styles.actionCell}
+          containerStyle={cell}
           style={styles.actionBtn}
           onPress={() => navigation.navigate('Report')}
           accessibilityRole="button"
@@ -199,7 +207,7 @@ export default function ProfileScreen() {
         </HapticPressable>
         <HapticPressable
           intent="light"
-          containerStyle={styles.actionCell}
+          containerStyle={cell}
           style={styles.actionBtn}
           onPress={() => navigation.navigate('Widgets')}
           accessibilityRole="button"
@@ -236,7 +244,7 @@ export default function ProfileScreen() {
             <HapticPressable
               key={item.label}
               intent="light"
-              style={[styleCRow.row, under ? styles.rowUnder : null]}
+              style={[styleCRow.row, under(item.label, item.value) ? styles.rowUnder : null]}
               onPress={() => {
                 track('profile_edit_opened', { source: 'profile_row', field: item.label });
                 navigation.navigate('EditProfile');
@@ -254,7 +262,7 @@ export default function ProfileScreen() {
         <StyleCGroup>
           {targetStatusCopy ? <Text style={[styles.small, styles.status]}>{targetStatusCopy}</Text> : null}
           {targetItems.map((item) => (
-            <View key={item.label} style={[styleCRow.row, under ? styles.rowUnder : null]}>
+            <View key={item.label} style={[styleCRow.row, under(item.label, item.value) ? styles.rowUnder : null]}>
               {rowWords(item.label, item.value, false)}
             </View>
           ))}
@@ -293,12 +301,15 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     rowGap: 12,
-    marginBottom: 36,
+    marginBottom: 12,
   },
   // NAME-LEFTOVERS-M: the grid lays out HapticPressable's outer view, so the width sits there; on the button inside it
   // 48% was taken of the tile's own words, and a phone cut them.
   actionCell: {
     width: '48%',
+  },
+  actionCellWide: {
+    width: '100%',
   },
   actionBtn: {
     ...styleCCard(sc),
@@ -365,6 +376,9 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   labelOver: {
     alignSelf: 'stretch',
     flexDirection: 'row',
+  },
+  valueUnder: {
+    alignSelf: 'stretch',
   },
   valueBeside: {
     maxWidth: '55%',

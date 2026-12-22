@@ -588,7 +588,7 @@ function makeStyles(colors: ThemeColors, sc: SemanticTokens) {
     container: { flex: 1, backgroundColor: colors.background },
     page: { paddingTop: layout.gutter },
     // On the green, under the title: Roman's portrait beside the on or off line.
-    stateRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 },
+    stateRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 16 },
     stateLine: { ...typography.body, lineHeight: 23, flex: 1, color: sc.textOnAccent },
     card: { ...styleCCard(sc), padding: 16, gap: 12 },
     head: { ...typography.h3, color: sc.textPrimary },
