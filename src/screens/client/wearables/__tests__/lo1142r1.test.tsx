@@ -5,7 +5,7 @@
  * Steps page, one tap away and opened by the same MetricDetailScreen, does not: the top strip turns from green to sand
  * (dark signs) on the way in and back to green on the way out.
  *
- * B2. The Recovery tab's Breathing card asks for Style C. On a night below 90 percent its number and its warning line stay
+ * C1. The Recovery tab's Breathing card asks for Style C. On a night below 90 percent its number and its warning line stay
  * amber (#C99A52) on the new white card: 2.5 to 1. The job's rule is "gold never as text on light", safety alerts are the
  * deep gold #6B4F1A (#197-E3), and words need 4.5 to 1.
  */
@@ -85,7 +85,7 @@ describe('B1: the green reaches the very top on every page of Health', () => {
   });
 });
 
-describe('B2: a night below 90 percent on the white Breathing card', () => {
+describe('C1: a night below 90 percent on the white Breathing card', () => {
   it.each(['respiration-spo2', 'respiration-attention'])('%s reads at 4.5 to 1', async (id) => {
     mockSamples.mockReturnValue(read([one('RESPIRATORY_RATE_BRPM', 14.6), one('SPO2_PCT', 88)]));
     await render(
