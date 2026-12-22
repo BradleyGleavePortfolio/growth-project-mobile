@@ -9,7 +9,7 @@ import { EXERCISE_LIST, type ExerciseListRow } from '../../data/exerciseList';
 
 /** A row as the pickers hold it. `muscle` is its chip word. */
 export type PickerExercise = Pick<ExerciseListRow, 'id' | 'name' | 'equipment'> & { muscle: string }
-  & Partial<Pick<ExerciseListRow, 'aliases' | 'bodyPart' | 'target'>>;
+  & Partial<Pick<ExerciseListRow, 'aliases' | 'bodyPart' | 'target' | 'level'>>;
 
 /** The chip a row is under. The forearm rows have none: they are found under All and by typing. */
 function chipWord({ bodyPart, target }: ExerciseListRow): string {
@@ -95,17 +95,25 @@ function scoreOf(words: string[], x: Indexed): number | null {
   return best.length > 0 ? 6 + Math.min(...best) : null;
 }
 
-/** The rows a picker shows for its chip ('All' is every row) and its typed text, best first; ties keep the list's order. */
+/** The scores of a row found by its muscle, body part, tool or chip word, not by a name (scoreOf). */
+const byMuscleOrTool = (score: number): boolean => score === 2 || score >= 9;
+
+/**
+ * The rows a picker shows for its chip ('All' is every row) and its typed text, best first; ties keep the list's order.
+ * Where a muscle, a body part or a tool is what matched, typed or as a chip, the advanced rows come after the others of
+ * the same score.
+ */
 export function pickExercises<T extends PickerExercise>(rows: readonly T[], typed: string, chip: string): T[] {
   const words = wordsOf(typed.slice(0, TYPED_MAX));
-  const under = rows.filter((row) => chip === 'All' || row.muscle.toLowerCase() === chip.toLowerCase());
-  if (words.length === 0) return under;
-  return under
+  const advancedLast = (row: T, score: number): number =>
+    (row.level === 'advanced' && (chip !== 'All' || byMuscleOrTool(score)) ? 1 : 0);
+  return rows
+    .filter((row) => chip === 'All' || row.muscle.toLowerCase() === chip.toLowerCase())
     .flatMap((row) => {
-      const score = scoreOf(words, indexOf(row));
-      return score === null ? [] : [{ row, score }];
+      const score = words.length === 0 ? 0 : scoreOf(words, indexOf(row));
+      return score === null ? [] : [{ row, score, last: advancedLast(row, score) }];
     })
-    .sort((a, b) => a.score - b.score)
+    .sort((a, b) => a.score - b.score || a.last - b.last)
     .map(({ row }) => row);
 }
 
