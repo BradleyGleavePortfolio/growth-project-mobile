@@ -73,7 +73,7 @@ import type { SemanticTokens, Tokens } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
-import { purchaseAtRest, useFreshRead, type FreshReadReason } from '../../hooks/useFreshRead';
+import { asksToBuy, purchaseAtRest, useFreshRead, type FreshReadReason } from '../../hooks/useFreshRead';
 import { usePaymentSheetAppearance } from '../../components/purchase/usePaymentSheetAppearance';
 import PlanTermsBlock from '../../components/purchase/PlanTermsBlock';
 import PurchaseFeedback, { styleCSuccess } from '../../components/purchase/PurchaseFeedback';
@@ -81,7 +81,7 @@ import { PlanActiveActions, PlanActiveBar, usePlanMoment } from '../../component
 import YourPlansPanel from '../../components/purchase/YourPlansPanel';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
-import { money, planTerms, priceLabel, sameTerms } from '../../lib/planTerms';
+import { money, planTerms, priceLabel, sameTerms, type PurchasablePackage } from '../../lib/planTerms';
 import { CLIENT_PLAN_COPY, ClientPlanPage, PlanMasthead, PlanOfferCard } from './packageDetail/ClientPlanPresentation';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
 import { nameOrNull } from '../../utils/userName';
@@ -244,8 +244,9 @@ export default function ClientPackagesScreen() {
   // FW-MONEY-128 B-1: the refund line's own support action.
   const refundSupport = useSupportEmail('Refund request');
 
-  // The plan whose Buy was tapped last.
+  // The plan whose Buy was tapped last, and the plan page that was open then (null: the list).
   const [tappedId, setTappedId] = useState<string | null>(null);
+  const tappedOn = React.useRef<string | null>(null);
   // PLANS-REREAD-M: every read of this page goes through one rule (useFreshRead).
   const drawnPlan = React.useRef('');
   const askPlans = useCallback(async (why: FreshReadReason) => {
@@ -268,13 +269,15 @@ export default function ClientPackagesScreen() {
   }, []);
   const focused = React.useRef(false);
   const canRead = React.useRef<() => boolean>(() => false);
-  const { read, mayBuy, held, failed, reading } = useFreshRead(askPlans, {
+  const { read, mayBuy, sayYes, held, failed, reading } = useFreshRead(askPlans, {
     canRead: () => canRead.current(),
     goOn: (was) => {
       const pkg = packages?.ok ? packages.data.find((p) => p.id === was.id) : undefined;
       // The plan page it was tapped on was closed meanwhile.
-      if (!pkg?.purchasable || (featureFlags.clientBillingV2 && openPlanId !== pkg.id)) return;
-      if (status?.ok && status.data.package_id !== pkg.id && sameTerms(pkg.purchasable, was)) handleBuy(pkg);
+      if (!pkg?.purchasable || openPlanId !== tappedOn.current) return;
+      if (!status?.ok || status.data.package_id === pkg.id) return;
+      if (sameTerms(pkg.purchasable, was)) handleBuy(pkg);
+      else purchase.askNewTerms(was, pkg.purchasable);
     },
     onAccountChange: (signedIn) => {
       // Nothing of the last person stays: the page starts over.
@@ -340,22 +343,32 @@ export default function ClientPackagesScreen() {
   canRead.current = () => focused.current && purchaseAtRest(purchase);
 
   // PLANS-REREAD-M: the closed checkout's package is the current plan now, so "choose the plan again" is done.
-  const { packageId: noticeFor, notice } = purchase.state;
+  const { packageId: noticeFor } = purchase.state;
   const { clearNotice } = purchase;
   const boughtMeanwhile =
-    notice?.cause === 'checkout_closed' && !!noticeFor && !!status?.ok && status.data.package_id === noticeFor;
+    asksToBuy(purchase) && !!noticeFor && !!status?.ok && status.data.package_id === noticeFor;
   useEffect(() => {
     if (boughtMeanwhile) clearNotice();
   }, [boughtMeanwhile, clearNotice]);
 
+  /** A tap that buys, on Buy or on "Continue at" a new price. */
+  const tapFor = useCallback((id: string) => {
+    setTappedId(id);
+    tappedOn.current = openPlanId;
+  }, [openPlanId]);
   const handleBuy = useCallback(
     (pkg: ClientCoachPackage) => {
       if (!pkg.purchasable) return;
-      setTappedId(pkg.id);
+      tapFor(pkg.id);
+      if (noticeFor && noticeFor !== pkg.id) clearNotice(); // what was said or asked about another plan is over
       if (mayBuy(pkg.purchasable)) void purchase.start(pkg.purchasable);
     },
-    [purchase, mayBuy],
+    [purchase, mayBuy, tapFor, noticeFor, clearNotice],
   );
+  const handleYes = useCallback((pkg: PurchasablePackage) => {
+    tapFor(pkg.id);
+    sayYes(pkg);
+  }, [tapFor, sayYes]);
 
   // After success, the slow state, or "Open your plan": back to the list,
   // reloaded so the Current plan card shows the new plan.
@@ -621,6 +634,7 @@ export default function ClientPackagesScreen() {
                   purchase={purchase}
                   onContinue={finishPurchase}
                   onOpenPlan={finishPurchase}
+                  onSayYes={handleYes}
                   onSeeUnlocks={seeUnlocks}
                   moment={successShown ? moment : undefined}
                 />

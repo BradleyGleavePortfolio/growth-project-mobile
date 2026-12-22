@@ -67,6 +67,9 @@ jest.mock('@stripe/stripe-react-native', () => ({
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const PackageSelectionSheet: typeof import('../PackageSelectionSheet').default =
   require('../PackageSelectionSheet').default;
+// PLANS-REREAD-3-M: the app remembers a package paid here until sign-out; one case's payment is not the next one's.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { maybePaid }: typeof import('../../hooks/useFreshRead') = require('../../hooks/useFreshRead');
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { usePackagePurchase }: typeof import('../../hooks/usePackagePurchase') = require('../../hooks/usePackagePurchase');
@@ -136,6 +139,7 @@ let planResponses: unknown[] = [];
 
 beforeEach(() => {
   jest.clearAllMocks();
+  maybePaid.clear();
   delete process.env.EXPO_PUBLIC_STRIPE_MERCHANT_IDENTIFIER;
   delete process.env.EXPO_PUBLIC_GOOGLE_PAY_ENABLED;
   process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_build';

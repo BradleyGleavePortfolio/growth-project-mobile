@@ -16,6 +16,9 @@
  * tapped purchase by itself (`goOn`); a failure ends the wait with `failed`. So while Buy is held, either a read
  * that can turn it on is on its way or `failed` is set.
  *
+ * PLANS-REREAD-3-M: a tap on a package in `maybePaid` always reads first: its payment can come into force at any
+ * moment, and the page does not hear of it.
+ *
  * An older answer never replaces a newer one, and an answer asked for before a sign-out or a sign-in is dropped.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,6 +28,14 @@ import type { PurchasablePackage } from '../lib/planTerms';
 import type { PackagePurchase } from './usePackagePurchase';
 
 export const FOREGROUND_GAP_MS = 10_000;
+
+/**
+ * Packages a payment of which may be on its way: the card step here ended as paid or without a clear answer, or the
+ * server said it is still being set up. One list for all pages, because a payment made on one of them is looked for
+ * on another. usePackagePurchase fills it, and empties it with its keys when the account changes; an id that is left
+ * over only costs a read.
+ */
+export const maybePaid = new Set<string>();
 
 export type FreshReadReason = 'page' | 'plan' | 'notice' | 'foreground';
 
@@ -39,11 +50,16 @@ export interface FreshAnswer {
 export const purchaseAtRest = ({ state }: PackagePurchase): boolean =>
   state.phase === 'idle' && !state.notice?.checkAgain;
 
+/** Its words ask to start again or to confirm a new price: over once the package is a current plan. */
+export const asksToBuy = ({ state }: PackagePurchase): boolean =>
+  !!state.priceChange || state.notice?.cause === 'checkout_closed' || state.notice?.cause === 'in_progress';
+
 export function useFreshRead(
   ask: (why: FreshReadReason) => Promise<FreshAnswer>,
   opts: {
     canRead: () => boolean;
-    /** The read a tap waited for answered well: buy, if the page still shows this package for sale on these terms. */
+    /** The read a tap waited for answered well: buy, if the page still shows this package for sale on these terms;
+     *  on other terms, ask first. */
     goOn: (tapped: PurchasablePackage) => void;
     /** Another person may be signed in now: forget what was read for the last one. */
     onAccountChange?: (signedIn: boolean) => void;
@@ -66,6 +82,8 @@ export function useFreshRead(
   /** The purchase whose tap waits for a read, and the good answer that let it go on. */
   const tapped = useRef<PurchasablePackage | null>(null);
   const [freed, setFreed] = useState(0);
+  /** That purchase is going on now: it has just been read for. */
+  const goingOn = useRef(false);
   const front = useRef(true);
   const lastForeground = useRef<number | null>(null);
 
@@ -108,19 +126,29 @@ export function useFreshRead(
   /** A tap on Buy. False: not now, the tap waits for the newest read (sent here when the last one failed). */
   const mayBuy = useCallback((pkg: PurchasablePackage): boolean => {
     if (heldFrom.current) return false;
-    if (drawn.current === sent.current) return true;
+    // Not while a card result waits for "Check again" (canRead): its key is kept, so a tap leads to that same payment.
+    const readFirst = maybePaid.has(pkg.id) && !goingOn.current && latest.current.canRead();
+    if (drawn.current === sent.current && !readFirst) return true;
     tapped.current = pkg;
-    if (ended.current === sent.current) void read('notice');
+    if (readFirst || ended.current === sent.current) void read('notice');
     else hold(sent.current);
     return false;
   }, [hold, read]);
+
+  /** A yes to new terms the page asked about: a tap on Buy that said yes to these terms. */
+  const sayYes = useCallback((pkg: PurchasablePackage): void => {
+    if (mayBuy(pkg)) latest.current.goOn(pkg);
+  }, [mayBuy]);
 
   // After the answer is on the page, so `goOn` sees what the client sees.
   useEffect(() => {
     const pkg = tapped.current;
     if (heldFrom.current) return; // a newer tap waits already
     tapped.current = null;
-    if (pkg && front.current) latest.current.goOn(pkg);
+    if (!pkg || !front.current) return;
+    goingOn.current = true;
+    latest.current.goOn(pkg);
+    goingOn.current = false;
   }, [freed]);
 
   useEffect(() => {
@@ -155,5 +183,5 @@ export function useFreshRead(
     };
   }, [read]);
 
-  return { read, mayBuy, held, failed, reading: held && !failed };
+  return { read, mayBuy, sayYes, held, failed, reading: held && !failed };
 }
