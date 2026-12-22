@@ -2026,13 +2026,13 @@ export default function CoachWorkoutBuilderScreen() {
         {searchEnabled && searchFetching ? (
           <View>
             {holdNotice ? (
-              <View style={styles.searchHold} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {searchNotice}
-              </View>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{searchNotice}</View>
             ) : null}
-            <View style={[styles.searchLine, holdNotice && styles.searchLineOver]} accessibilityLiveRegion="polite">
-              <ActivityIndicator size="small" color={sc.textMuted} />
-              <Text style={[typography.body, { color: sc.textMuted }]}>Searching exercises…</Text>
+            <View style={holdNotice && styles.searchCover} pointerEvents="none">
+              <View style={styles.searchLine} accessibilityLiveRegion="polite">
+                <ActivityIndicator size="small" color={sc.textMuted} />
+                <Text style={[typography.body, { color: sc.textMuted }]}>Searching exercises…</Text>
+              </View>
             </View>
           </View>
         ) : searchEnabled && searchDone && !searchResult?.items?.length ? (
@@ -2239,10 +2239,9 @@ function makeStyles(sc: SemanticTokens) {
     countSegmentLast: { borderTopRightRadius: radius.input - 1.5, borderBottomRightRadius: radius.input - 1.5 },
     countSegmentText: { fontFamily: 'Inter_600SemiBold' },
     searchLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-    // Try again is running: the notice is unseen but keeps its own height, and its button still takes a tap (one on empty
-    // space would close the keyboard and move the page). The searching line is drawn over it.
-    searchHold: { opacity: 0 },
-    searchLineOver: { position: 'absolute', top: 0, left: 0, right: 0 },
+    // Try again is running: the searching line covers the notice, which keeps its own height. Its button still takes a tap
+    // (one on empty space would close the keyboard and move the page). Not opacity 0: an iPhone gives such a view no taps.
+    searchCover: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: sc.bgPrimary },
     searchNote: { marginTop: spacing.sm },
     searchResults: { marginTop: spacing.sm },
     searchHit: {

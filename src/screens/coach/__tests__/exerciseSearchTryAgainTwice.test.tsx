@@ -181,8 +181,12 @@ async function openWithFailedSearch(plan: 'a new plan' | 'a saved plan' = 'a new
   if (plan === 'a new plan') await fireEvent.changeText(view.getByPlaceholderText('e.g. Push day A'), 'Upper body, day 1');
   const box = view.getByLabelText('Search exercise catalog');
   const type = (text: string) => fireEvent.changeText(box, text);
-  // A finger also reaches a button that is unseen.
-  const button = (id: string) => view.queryByTestId(id, { includeHiddenElements: true });
+  // A finger also reaches a covered button, but on an iPhone not one inside a view with opacity 0.
+  const button = (id: string) => {
+    const found = view.queryByTestId(id, { includeHiddenElements: true });
+    for (let n = found as unknown as Node | null; n; n = n.parent) if (styleOf(n).opacity === 0) return null;
+    return found;
+  };
   const band = (id: string) => bandBelowBox(button(id) as unknown as Node, box as unknown as Node);
   const saveTop = () => band('builder-save')[0];
   /** A tap at this height below the search box presses whatever button is there now. */
