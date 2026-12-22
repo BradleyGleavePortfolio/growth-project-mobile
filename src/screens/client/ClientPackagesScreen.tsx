@@ -83,6 +83,7 @@ import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
 import { money, planTerms, priceLabel } from '../../lib/planTerms';
 import { CLIENT_PLAN_COPY, ClientPlanPage, PlanMasthead, PlanOfferCard } from './packageDetail/ClientPlanPresentation';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
+import { nameOrNull } from '../../utils/userName';
 import { PLANS_LOAD_ERROR } from '../../constants/packageCoachingCopy';
 import { COACHLESS_TITLE, COACHLESS_BODY, COACHLESS_CTA } from '../../entitlements/PaywallSheet';
 
@@ -186,20 +187,28 @@ export default function ClientPackagesScreen() {
 
   // Launch: plans are 1:1 person-to-person coaching (Guideline
   // 3.1.3(d)), so the screen names the individual coach.
-  // FR-1TO1 (LS B1): the approved inclusion names the coach, so nothing is sold until the name is
+  // FR-1TO1 (LS B1): the approved inclusion names the coach, so nothing is sold until the coach is
   // read; a failed read shows the plans error with a retry instead of a nameless Buy.
+  // BUY-NONAME-M: an answered read whose name is empty, spaces or an address is a coach we know but
+  // cannot name: coachName stays null (every line then says "your coach") and the plans are sold.
   const [coachName, setCoachName] = useState<string | null>(null);
+  const [coachRead, setCoachRead] = useState(false);
   const [coachNameFailed, setCoachNameFailed] = useState(false);
   const mountedRef = React.useRef(true);
   const readCoachName = useCallback(() => {
     setCoachNameFailed(false);
     api
-      .get<{ name?: string }>('/v1/clients/me/coach')
+      .get<{ name?: unknown }>('/v1/clients/me/coach')
       .then((res) => {
-        const name = typeof res?.data?.name === 'string' ? res.data.name.trim() : '';
+        const name = res?.data?.name;
         if (!mountedRef.current) return;
-        if (name) setCoachName(name);
-        else setCoachNameFailed(true);
+        // The server always answers `name` as text; anything else is not its answer, so the read failed.
+        if (typeof name !== 'string') {
+          setCoachNameFailed(true);
+          return;
+        }
+        setCoachName(nameOrNull(name));
+        setCoachRead(true);
       })
       .catch(() => {
         if (mountedRef.current) setCoachNameFailed(true);
@@ -534,8 +543,10 @@ export default function ClientPackagesScreen() {
                 moment={successShown ? moment : undefined}
               />
             ) : null;
-            // FR-1TO1 (LS B1): no sale while the coach's name is unknown.
-            const blocked = current || anyBusy || !sellable || !coachName;
+            // LO-1310-1 C1 (OR-1221-C1): no plan is sold while a payment's result is unclear (its notice
+            // offers Check again): an earlier key could otherwise pay a second plan, as on the join rows.
+            // FR-1TO1 (LS B1): no sale until the coach is read (BUY-NONAME-M: with or without a saved name).
+            const blocked = current || anyBusy || !sellable || !!purchase.state.notice?.checkAgain || !coachRead;
             const action = !sellable && !current ? null : active && (purchase.state.phase === 'success' ||
               purchase.state.phase === 'confirm_slow' ||
               purchase.state.phase === 'confirmed_pending' ||

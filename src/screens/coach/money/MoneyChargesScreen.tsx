@@ -65,6 +65,15 @@ export default function MoneyChargesScreen({ navigation, route }: Props) {
   const [filter, setFilter] = useState<ChargeFilter>(
     route.params?.filter ?? "all",
   );
+  // A refund or dispute link that reaches this list while it is open swaps
+  // its params in place: follow them and read the list again, also when it
+  // already shows that filter (m#1088 LS C2, LO B2). A chip the coach picks
+  // holds until new params arrive; a tab press or Back keeps the params.
+  const [link, setLink] = useState({ params: route.params, n: 0 });
+  if (link.params !== route.params) {
+    setLink({ params: route.params, n: link.n + 1 });
+    setFilter(route.params?.filter ?? "all");
+  }
   const [items, setItems] = useState<MoneyCharge[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -101,9 +110,9 @@ export default function MoneyChargesScreen({ navigation, route }: Props) {
     setCursor(null);
     setDone(false);
     void load(true);
-    // Reload only when the filter changes.
+    // Reload only when the filter changes or a new link arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter]);
+  }, [filter, link.n]);
 
   return (
     <SafeAreaView ph-no-capture

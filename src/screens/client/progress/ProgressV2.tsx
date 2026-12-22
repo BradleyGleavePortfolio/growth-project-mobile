@@ -35,6 +35,7 @@ import { parseWeightLogRow, weightHistoryRows } from './weightHistory';
 import { settleWeighInsHeld, useSentWeighInKeys, useWeighInsOnPhone } from './offlineWeighIn';
 import LogWeightSheetV2 from './LogWeightSheetV2';
 import * as P from './progressV2';
+import { firstNameOrNull } from '../../../utils/userName';
 
 const short = (day: string) => new Date(P.dayX(day)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const clock = (at: Date) => at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s+/g, ' ').toLowerCase();
@@ -49,7 +50,8 @@ export default function ProgressV2({ onSaved, logWeightAt }: { onSaved?: () => v
   const coaches = useMyCoaches(!!user?.id && !coachless).data;
   const coach = coaches?.find((c) => c.coach_id === user?.coach_id) ?? coaches?.[0];
   // null: no coach, so no sharing words. undefined: not read yet ("Your coach").
-  const coachName = coachless ? null : coach?.name.trim().split(/\s+/)[0] || undefined;
+  // CLIENT-NAME-M: a coach saved under an email address has no name (userName.ts), as not read yet: "your coach".
+  const coachName = coachless ? null : firstNameOrNull(coach?.name) ?? undefined;
   // REFINE-972 (C8 C2_offline): with no signal the page says so on the masthead (the sheet's own network read).
   const network = useNetworkStatus();
   const offline = featureFlags.offlineFoodInDay && !isEffectivelyOnline(network);

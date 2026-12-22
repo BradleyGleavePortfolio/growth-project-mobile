@@ -13,6 +13,7 @@
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import type { MacroTarget } from '../../api/macrosApi';
 import { resolveProfileFields } from '../../lib/profileCompletion';
+import { nameOrNull } from '../../utils/userName';
 
 export type ProfileValues = NonNullable<CurrentUser['profile']> & {
   macro_target_calories?: number | null;
@@ -147,8 +148,10 @@ export function buildProfileRows(
       : undefined;
   const days = positive(r.workout_days_per_week);
   const height = positive(r.height_cm);
+  // CLIENT-NAME-M: the account's address, or its part before the at sign, is no name (userName.ts).
+  const name = nameOrNull(user?.name, user?.email);
   return [
-    { label: 'Name', value: user?.name || 'No name set', missing: !user?.name },
+    { label: 'Name', value: name || 'No name set', missing: !name },
     { label: 'Email', value: user?.email || '', missing: false },
     row('Sex', label(SEX_LABEL, r.sex)),
     row('Date of birth', formatBirthDate(r.dob)),

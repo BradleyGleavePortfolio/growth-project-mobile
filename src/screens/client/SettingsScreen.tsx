@@ -12,16 +12,14 @@ import {
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 // Security: sign-out now flows through authActions which clears tokens,
 // AsyncStorage, and notifies the auth event emitter — replacing the old
 // useAuthStore.signOut() which only cleared tokens as a side effect.
-import { signOut, refreshProfile, prepareSignOutConfirm } from '../../services/authActions';
+import { signOut, prepareSignOutConfirm } from '../../services/authActions';
 import { useSettings } from '../../hooks/useSettings';
 import { readDayOneAnswers, type DayOneCheckInTime } from '../day-one/answers';
 import { profileApi, notificationsApi } from '../../services/api';
-import { authEvents } from '../../utils/authEvents';
 
 import { mediumTap, warningTap, successTap } from '../../utils/haptics';
 import { updateSupabasePassword } from '../../utils/supabaseAuth';
@@ -39,6 +37,7 @@ import { Headline, Overline, PrimaryButton, QuietRow, Screen, ScreenTopBar, Text
 import SettingsSection from './settings/SettingsSection';
 import { preferenceSaveFailureOf } from '../settings/notificationPreferenceErrors';
 import { clientPrivacyText } from '../../lib/ai/aiCoachless';
+import { nameOrNull } from '../../utils/userName';
 
 // Same rules and wording as ResetPasswordScreen checkPassword and sign-up
 // (backend RegisterDto); first failure only. checkPassword is local to that
@@ -84,7 +83,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
   const { colors, appearanceOverride, setAppearanceOverride } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currentUser = useCurrentUser();
-  // signOut + refreshProfile imported directly — no store wiring needed.
+  // signOut imported directly — no store wiring needed.
   const { settings, updateSetting } = useSettings();
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -175,27 +174,6 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
     setNewPassword('');
     setConfirmPassword('');
     Alert.alert('Password updated', 'Your password has been changed.');
-  };
-
-  const handleResetOnboarding = () => {
-    // B1 (LN-OPUS-B-130): no promise about targets. Targets a coach set stay as they are (GET /me/macros/current).
-    Alert.alert('Redo profile setup', 'Answer the setup questions again. Your logs and coach plans are kept.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Redo setup',
-        style: 'destructive',
-        onPress: async () => {
-          warningTap();
-          if (currentUser?.id) {
-            await profileApi.update({ onboardingCompleted: false }).catch(() => {});
-            // Clear the local flag and fire an auth event so RootNavigator
-            // re-evaluates and drops the user into the onboarding flow.
-            await AsyncStorage.removeItem('onboarding_complete');
-            authEvents.emit();
-          }
-        },
-      },
-    ]);
   };
 
   const handleSignOut = async () => {
@@ -309,7 +287,9 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
     handleProfileSettingUpdate('waterGoalOz', next);
   };
 
-  const initial = currentUser?.name?.trim().charAt(0).toUpperCase() || '';
+  // CLIENT-NAME-M (FIX-1095-1 b): the account's address, or its part before the at sign, is no name (userName.ts).
+  const name = nameOrNull(currentUser?.name, currentUser?.email);
+  const initial = name?.charAt(0).toUpperCase() || '';
 
   return (
     <Screen edges={['top']} testID="settings-screen" header={<ScreenTopBar onBack={() => navigation.goBack()} />}>
@@ -322,7 +302,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
               <Text style={styles.avatarText}>{initial}</Text>
             </View>
           ) : null}
-          <QuietRow label="Name" value={currentUser?.name || 'No name set'} />
+          <QuietRow label="Name" value={name || 'No name set'} />
           <QuietRow label="Email" detail={currentUser?.email} />
           {currentUser && !currentUser.coach_id ? (
             <QuietRow label="Add a coach code" detail="Connect this account to a coach." testID="settings-add-coach-code"
@@ -366,7 +346,6 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
             />
           </View>
           <BiometricUnlockSetting />
-          <QuietRow label="Redo profile setup" detail="Answer the setup questions again." onPress={handleResetOnboarding} />
           {/* Settings > Account > Delete account (D2 contract wording). */}
           <HapticPressable
             intent="warning"

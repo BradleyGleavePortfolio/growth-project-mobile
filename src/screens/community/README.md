@@ -89,7 +89,10 @@ visit; a 403 or 404 lists no one. Loading is the shared QuietLoading; a failed r
 calm line with Try again (the connection line when offline). When the chat's own read
 failed (not a refusal), the people line says so with Try again, which reloads the chat
 (FR-897). The keyboard goes away before the sheet opens.
-Tests: `CommunitySpaceChatScreen.test.tsx`.
+Block, on a row's menu and on the hold sheet, follows one rule, `canBlockInSpace`
+(`components/community/space-chat/spaceBlock.ts`, BLOCK-SPACE-M), the server's own: any
+member; the space's coach only for a client whose own coach is known and is someone else.
+Tests: `CommunitySpaceChatScreen.test.tsx`, `src/__tests__/blockSpaceM.test.tsx`.
 
 The shell retains Today, Hall, Cohorts, Challenges and Messages behind their
 existing flags, with underlined text segments and real unread counts. Safety and

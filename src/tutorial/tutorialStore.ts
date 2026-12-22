@@ -23,6 +23,7 @@ import { saveTutorial, loadTutorial } from './tutorialStorage';
 import { TUTORIAL_STEPS, type CopyContext, type TutorialTargetId } from './tutorialSteps';
 import { subscribeTutorialSignals } from './tutorialEvents';
 import { parseOnboardingPayload } from './onboardingPayload';
+import { nameOrNull } from '../utils/userName';
 import type { MacroDisplayMode } from '../macros/macroDisplay';
 import { reportMacroDisplay, selectMacroDisplayMode, useMacroDisplayStore } from '../macros/macroDisplayStore';
 import type {
@@ -114,7 +115,8 @@ export function buildCopyContext(
   const os = Platform.OS;
   return {
     firstName: s.firstName,
-    coachName: s.payload?.coach?.display_name?.trim() || 'your coach',
+    // NAME-FALLBACK-M (FIX-1092-1 b): a coach saved as an address is no name; the tour's own words stay.
+    coachName: nameOrNull(s.payload?.coach?.display_name) ?? 'your coach',
     program: s.payload?.program ?? null,
     macros: resolveMacros(s),
     spaces: Array.isArray(s.payload?.spaces) ? (s.payload?.spaces ?? []) : [],

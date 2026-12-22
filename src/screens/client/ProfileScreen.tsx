@@ -35,6 +35,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { getProfileCompletion } from '../../lib/profileCompletion';
 import { featureFlags } from '../../config/featureFlags';
 import { buildProfileRows, buildTargetRows, type ProfileValues } from './profileDisplay';
+import { nameOrNull } from '../../utils/userName';
 type Nav = NativeStackNavigationProp<MoreStackParamList>;
 interface SavedValues {
   userId: string;
@@ -85,7 +86,8 @@ export default function ProfileScreen() {
       const workouts = ownerAccess === true || consent.data.consents.some((c) => c.scope === 'fitness.workouts' && c.granted === true);
       const meals = ownerAccess === true || consent.data.consents.some((c) => c.scope === 'fitness.food_macros' && c.granted === true);
       setSharing(ownerAccess === null && (!workouts || !meals) ? null : {
-        coachId, name: coach.data.name || 'your coach', workouts, meals, ownerAccess: ownerAccess === true,
+        // CLIENT-NAME-M: a coach saved under an email address has no name (userName.ts): "your coach".
+        coachId, name: nameOrNull(coach.data.name) || 'your coach', workouts, meals, ownerAccess: ownerAccess === true,
       });
     }).catch(() => { if (alive) setSharing(null); logger.warn('ProfileScreen', 'Sharing status did not load'); });
     return () => { alive = false; };
@@ -131,7 +133,9 @@ export default function ProfileScreen() {
     : mine?.targetStatus === 'error' ? 'Daily targets did not load. Reopen Profile to try again.'
     : 'Loading daily targets.';
 
-  const initial = currentUser?.name?.trim().charAt(0).toUpperCase() || '';
+  // CLIENT-NAME-M: a saved name that is the account's address, or its part before the at sign, is no name (userName.ts).
+  const name = nameOrNull(currentUser?.name, currentUser?.email);
+  const initial = name?.charAt(0).toUpperCase() || '';
 
   return (
     <Screen edges={['top']} testID="profile-screen"
@@ -144,7 +148,7 @@ export default function ProfileScreen() {
           </View>
         ) : null}
         <Overline>Profile</Overline>
-        <Headline level="h1">{currentUser?.name || 'No name set'}</Headline>
+        <Headline level="h1">{name || 'No name set'}</Headline>
         {currentUser?.email ? <Text style={styles.email}>{currentUser.email}</Text> : null}
         {/* Current client-coach sharing state */}
         {privacyCopy ? <Lede size="small" style={styles.privacyLine}>{privacyCopy}</Lede> : null}

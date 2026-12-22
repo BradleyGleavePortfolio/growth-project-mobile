@@ -84,6 +84,8 @@ export interface SafetyMenuProps {
    * block their coach, so Block is not offered on the coach's content.
    */
   viewerCoachId?: string | null;
+  /** BLOCK-SPACE-M: false offers no Block here, whoever the author is (space chat: canBlockInSpace). Unset, as before. */
+  blockable?: boolean;
   /** Called after a successful block (screens refetch / navigate away). */
   onBlocked?: (userId: string) => void;
   /**
@@ -142,6 +144,7 @@ export default function SafetyMenu({
   authorName,
   viewerUserId,
   viewerCoachId,
+  blockable = true,
   onBlocked,
   onDelete,
   onReported,
@@ -197,7 +200,7 @@ export default function SafetyMenu({
   const isOwn = !!viewerUserId && !!authorUserId && viewerUserId === authorUserId;
   if (!targetId || (isOwn && !onDelete)) return null;
   const isCoach = !!viewerCoachId && !!authorUserId && viewerCoachId === authorUserId;
-  const canBlock = !!authorUserId && !isCoach;
+  const canBlock = !!authorUserId && !isCoach && blockable;
   const who = authorName?.trim() || 'this member';
 
   const close = () => {

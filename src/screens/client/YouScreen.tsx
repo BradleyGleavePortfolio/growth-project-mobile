@@ -45,6 +45,7 @@ import {
 } from './MoreScreen';
 import { LearnDoor } from './learn/LearnParts';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
+import { nameOrNull } from '../../utils/userName';
 
 export const YOU_COPY = {
   title: 'You',
@@ -161,7 +162,8 @@ export default function YouScreen() {
   const segments = weekSegments(assignments.data ?? []);
   const doneCount = segments.filter((s) => s === 'done').length;
   const weekDone = segments.length > 0 ? YOU_COPY.done(doneCount, segments.length) : null;
-  const name = user?.name?.trim() ?? '';
+  // CLIENT-NAME-M: a saved name that is the account's address, or its part before the at sign, is no name (userName.ts).
+  const name = nameOrNull(user?.name, user?.email) ?? '';
   const initial = name.charAt(0).toUpperCase();
   // Only from a read that worked and nothing has outdated since (a purchase, End, Keep or a code join).
   const charge = plans.isSuccess && !plans.isStale ? nextCharge(plans.data) : null;
@@ -247,21 +249,27 @@ export default function YouScreen() {
         <PrimaryButton label={YOU_COPY.enterCode} onPress={() => setSheetOpen(true)} style={styles.cardButton} testID="you-enter-code" />
       </View>
     );
-  } else if (coachId && coach.data?.name) {
-    const coachInitial = coach.data.name.trim().charAt(0).toUpperCase();
+  } else if (coachId && coach.data?.id) {
+    // CLIENT-NAME-M (FIX-1095-1 a): a coach who loaded but is saved under an email address, or with no name, keeps the
+    // card with the masthead's person icon and no name line (userName.ts). "Did not load" is only for a failed read.
+    const coachName = nameOrNull(coach.data.name);
     coachCard = (
       <View style={styles.card} testID="you-coach">
         <Overline accessibilityRole="header" style={styles.cardOverline}>{YOU_COPY.yourCoach}</Overline>
         <View style={styles.coachRow}>
           {coach.data.avatar_url ? (
             <Image source={{ uri: coach.data.avatar_url }} style={styles.coachAvatar} accessibilityIgnoresInvertColors />
+          ) : coachName ? (
+            <View style={styles.coachAvatar}><Text style={styles.coachInitial}>{coachName.charAt(0).toUpperCase()}</Text></View>
           ) : (
-            <View style={styles.coachAvatar}><Text style={styles.coachInitial}>{coachInitial}</Text></View>
+            <View style={styles.coachAvatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Ionicons name="person-outline" size={24} color={sc.textOnAccent} />
+            </View>
           )}
-          <Text style={styles.coachName}>{coach.data.name}</Text>
+          {coachName ? <Text style={styles.coachName}>{coachName}</Text> : null}
         </View>
         {coachChat.known && !coachChat.closed ? ( /* FR-880R3 (operator ruling): the same rule as Home's button */
-          <PrimaryButton label={messageCoachLabel(coach.data.name)} onPress={openCoachThread} style={styles.cardButton} testID="you-message-coach" />
+          <PrimaryButton label={messageCoachLabel(coach.data.name)} onPress={openCoachThread} wrap style={styles.cardButton} testID="you-message-coach" />
         ) : null}
       </View>
     );

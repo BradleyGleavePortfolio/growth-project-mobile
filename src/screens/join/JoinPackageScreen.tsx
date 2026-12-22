@@ -11,7 +11,7 @@
  * screen re-reads it first; a `granted` answer is a finished join.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { oneToOneCoachingLabel } from '../../config/purchaseSurfaces';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
@@ -22,13 +22,21 @@ import { PlanActiveActions, usePlanMoment } from '../../components/purchase/Plan
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
 import { acceptFirstSignInSharing } from '../../api/coachSharingApi';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
-import { priceLabel, purchasableFromCoachPackage } from '../../lib/planTerms';
-import { clearPendingJoin, coachNameOf, rereadJoin, type JoinOutcome } from '../../lib/joinPackage';
+import { priceLabel, purchasableFromCoachPackage, type PurchasablePackage } from '../../lib/planTerms';
+import {
+  clearPendingJoin,
+  coachNameOf,
+  joinChoicesOf,
+  keepJoinPick,
+  rereadJoin,
+  type JoinOutcome,
+} from '../../lib/joinPackage';
 import { patchUserCache } from '../../lib/userCache';
 import { authApi } from '../../services/api';
 import { queryClient } from '../../services/queryClient';
 import { logger } from '../../utils/logger';
-import { spacing } from '../../theme/tokens';
+import { useTheme } from '../../theme/ThemeProvider';
+import { spacing, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { Headline, Lede, PrimaryButton, QuietOverline, Screen, TextLink, type ScreenEdge } from '../../ui';
 
 // Presented as a page sheet: on iOS it already starts below the status bar.
@@ -80,12 +88,19 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   }, [given, resumed]);
   const rereading = resumed && reread?.of !== given;
   const join = (reread?.of === given ? reread.join : null) ?? given;
+  // CODE-PACKAGES-PICK (#ALM-E109): the coach's paid packages to pick from (none: the one package).
+  const choices = useMemo(() => joinChoicesOf(join), [join]);
+  const [pick, setPick] = useState<{ of: JoinOutcome; id: string } | null>(null);
+  const pickedId = pick?.of === join ? pick.id : join.package.id;
+  const pkg = (pickedId !== join.package.id && choices.find((c) => c.id === pickedId)) || join.package;
+  const { semanticColors, tokens } = useTheme();
+  const rowStyles = useMemo(() => makeRowStyles(semanticColors, tokens), [semanticColors, tokens]);
   const { refreshEntitlement } = useEntitlement();
   const { appearance, colorScheme } = usePaymentSheetAppearance();
   const coach = coachNameOf(join);
-  const packageName = join.package.name.trim() || 'This package';
+  const packageName = pkg.name.trim() || 'This package';
   const paid = join.status === 'checkout_required';
-  const sellable = useMemo(() => purchasableFromCoachPackage(join.package), [join.package]);
+  const sellable = useMemo(() => purchasableFromCoachPackage(pkg), [pkg]);
   const sharingVersion = useCoachSharingNotice();
   // The sharing sentence the client saw when they tapped "Continue to payment"; sent once.
   const sharedAtTap = useRef<string | null>(null);
@@ -94,12 +109,26 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
       logger.warn('JoinPackage', 'entitlement refresh failed', err),
     );
   }, [refreshEntitlement]);
+  // CODE-PACKAGES-FOLLOWUP (LS C2): with rows, a package the coach removed (PACKAGE_NOT_FOUND) or
+  // whose terms moved re-reads the join as the resume path does; the pick stays while it is listed.
+  // FIX-1087-1 (LS B1, LO C1): the rows and the pay button wait for that re-read, as for the resume one.
+  const [reloading, setReloading] = useState(false);
+  const reloadJoin = () => {
+    const of = given;
+    setReloading(true);
+    void rereadJoin({ ...join, package: pkg })
+      .then((fresh) => {
+        if (fresh) setReread((r) => (r && r.of !== of ? r : { of, join: fresh }));
+      })
+      .finally(() => setReloading(false));
+  };
   const purchase = usePackagePurchase({
     surface: 'sheet',
     joinCode: join.code,
     appearance,
     colorScheme,
     onEntitled: refresh,
+    onReloadNeeded: choices.length >= 2 ? reloadJoin : undefined,
   });
 
   const leave = useCallback(() => {
@@ -122,6 +151,26 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
     phase === 'confirm_slow' ||
     phase === 'confirmed_pending' ||
     purchase.state.priceChange !== null;
+  // No switch mid-payment, after it, while the resume re-read is in flight, or while an unclear card
+  // result waits for "Check again" (CODE-PACKAGES-FOLLOWUP, LO C1): never a second package by mistake.
+  const locked =
+    purchase.busy ||
+    rereading ||
+    reloading ||
+    !!purchase.state.notice?.checkAgain ||
+    phase === 'success' ||
+    phase === 'confirm_slow' ||
+    phase === 'confirmed_pending';
+  const choose = (id: string) => {
+    if (locked || id === pickedId) return;
+    setPick({ of: join, id });
+    purchase.clearNotice();
+    keepJoinPick(join, id);
+  };
+
+  // With rows the terms sit in the picked row's card, right after its radio and outside it, so screen readers
+  // reach them (FIX-1087-1, LO C2 = LS C2); with no list or a list of one, where they were.
+  const terms = sellable && !hidePay ? <PlanTermsBlock pkg={sellable} /> : null;
 
   // LS-914R2 B2: the success actions take the pinned footer (C5).
   const successShown = styleCSuccess(purchase);
@@ -137,10 +186,11 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
           <PrimaryButton
             label="Continue to payment"
             onPress={() => {
+              if (reloading) return;
               sharedAtTap.current = sharingVersion;
               if (sellable) void purchase.start(sellable);
             }}
-            loading={purchase.busy || rereading}
+            loading={purchase.busy || rereading || reloading}
             testID="join-package-pay"
           />
         </>
@@ -167,7 +217,40 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
           <Lede size="small" style={styles.gap}>
             {`Joining ${coach} finishes when the payment goes through.`}
           </Lede>
-          {sellable && !hidePay ? <PlanTermsBlock pkg={sellable} /> : null}
+          {choices.length >= 2 ? (
+            <View style={styles.gap}>
+              {choices.map((c) => {
+                const label = priceLabel(purchasableFromCoachPackage(c) as PurchasablePackage);
+                const selected = c.id === pkg.id;
+                const withTerms = selected && terms !== null;
+                return (
+                  <React.Fragment key={c.id}>
+                    <Pressable
+                      style={[
+                        rowStyles.packageCard,
+                        selected && rowStyles.packageCardSelected,
+                        withTerms && rowStyles.packageCardOverTerms,
+                      ]}
+                      onPress={() => choose(c.id)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${c.name}, ${label}`}
+                      accessibilityState={{ selected, disabled: locked }}
+                      testID={`join-package-option-${c.id}`}
+                    >
+                      <Text style={rowStyles.packageName}>{c.name}</Text>
+                      <Text style={rowStyles.packagePrice}>{label}</Text>
+                    </Pressable>
+                    {withTerms ? (
+                      <View style={rowStyles.packageTerms} testID={`join-package-terms-${c.id}`}>
+                        {terms}
+                      </View>
+                    ) : null}
+                  </React.Fragment>
+                );
+              })}
+            </View>
+          ) : null}
+          {choices.length >= 2 ? null : terms}
           <PurchaseFeedback purchase={purchase} onContinue={leave} onOpenPlan={leave} moment={successShown ? moment : undefined} />
         </>
       ) : (
@@ -187,3 +270,44 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
 }
 
 const styles = StyleSheet.create({ gap: { marginTop: spacing.md } });
+
+// The package row of PackageSelectionSheet.tsx (packageCard, packageCardSelected, packageName, packagePrice).
+const makeRowStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
+  StyleSheet.create({
+    packageCard: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: semanticColors.border,
+      paddingVertical: 20,
+      paddingHorizontal: 8,
+      minHeight: 44,
+      marginBottom: 12,
+      backgroundColor: semanticColors.bgPrimary,
+    },
+    packageCardSelected: {
+      borderColor: semanticColors.accent,
+      borderTopWidth: 2,
+      paddingTop: 20 + StyleSheet.hairlineWidth - 2,
+      backgroundColor: semanticColors.bgPrimary,
+    },
+    // The picked card's bottom moves below its terms (packageTerms), so the card looks as one.
+    packageCardOverTerms: { paddingBottom: 0, marginBottom: 0 },
+    packageTerms: {
+      paddingHorizontal: 8,
+      paddingBottom: 20,
+      marginBottom: 12,
+      backgroundColor: semanticColors.bgPrimary,
+    },
+    packageName: {
+      fontFamily: tokens.typography.h2.fontFamily,
+      fontSize: 24,
+      color: semanticColors.textPrimary,
+      marginBottom: 4,
+    },
+    packagePrice: {
+      fontFamily: tokens.typography.h2.fontFamily,
+      fontSize: 24,
+      fontVariant: ['tabular-nums'],
+      color: semanticColors.textMuted,
+      marginBottom: 6,
+    },
+  });
