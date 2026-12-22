@@ -97,6 +97,14 @@ it.each(BLOCKS)('blocked from %s and then offline: the row reads Blocked user, a
   expect(mockDisk.get(persistKeyFor('user-1')!)).not.toContain('@');
 });
 
+it('blocked again from a page that holds an address: a real name the phone already had is kept', async () => {
+  mockDisk.set(persistKeyFor('user-1')!, JSON.stringify([{ id: 'k1', displayName: 'Kim Lee', role: 'coach', blockedAt: AT }]));
+  await act(async () => { await store().hydrate('user-1'); });
+  await act(async () => { await store().block({ id: 'k1', displayName: ADDRESS, role: 'coach' }); });
+  offline();
+  await theRowReads('Kim Lee', 'KL');
+});
+
 it('t3: a real name from the server is drawn, spoken and asked about as before', async () => {
   server('Sam Carter');
   await theRowReads('Sam Carter', 'SC');
