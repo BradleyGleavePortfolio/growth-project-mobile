@@ -20,6 +20,7 @@ import { typography, radius } from '../../theme/tokens';
 import { Screen } from '../../ui';
 import { featureFlags } from '../../config/featureFlags';
 import WeekInReviewScreen from './progress/WeekInReviewScreen';
+import { nameOrNull } from '../../utils/userName';
 
 type ReportNavigation = Pick<NavigationProp<ParamListBase>, 'goBack'>;
 export default function ReportScreen({ navigation }: { navigation: ReportNavigation }) {
@@ -146,7 +147,8 @@ function LegacyReportScreen({ navigation }: { navigation: ReportNavigation }) {
           <Text style={styles.coverTitle}>TGP Fitness</Text>
           <Text style={styles.coverSubtitle}>Weekly progress report</Text>
           <Text style={styles.coverName}>
-            {currentUser?.firstName || currentUser?.name}
+            {/* CLIENT-NAME-M: an address, or its part before the at sign, is no name (userName.ts): the line stays empty. */}
+            {nameOrNull(currentUser?.firstName, currentUser?.email) ?? nameOrNull(currentUser?.name, currentUser?.email)}
           </Text>
           <Text style={styles.coverDate}>{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</Text>
         </View>

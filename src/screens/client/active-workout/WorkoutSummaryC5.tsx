@@ -23,6 +23,7 @@ import { Overline, PrimaryButton, Screen, useScreenInsets } from '../../../ui';
 import { useWindowInsets } from '../../../ui/layout/ScreenArea';
 import { DayMark, PeakStar, SegmentedRing } from '../../../ui/charts/StyleCMarks';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { firstNameOrNull } from '../../../utils/userName';
 import { doneLine } from '../../coach/client-detail/thisWeek';
 import { DAY_LABELS } from '../habits/constants';
 import { TRAIN_COPY } from '../train/TrainToday';
@@ -61,8 +62,6 @@ export interface WorkoutSummaryC5Props {
   recordAction?: (line: MovedLine) => React.ReactNode;
 }
 
-const firstName = (name?: string | null) => name?.trim().split(/\s+/)[0] || null;
-
 export default function WorkoutSummaryC5(p: WorkoutSummaryC5Props) {
   const sc = useTheme().semanticColors;
   const insets = useScreenInsets();
@@ -74,7 +73,8 @@ export default function WorkoutSummaryC5(p: WorkoutSummaryC5Props) {
   const coaches = useMyCoaches(true).data;
   const rows = rowsQuery.data;
   const mine = rows?.find((r) => r.id === p.assignmentId);
-  const coach = firstName((coaches?.find((x) => x.coach_id === mine?.assigned_by_coach_id) ?? coaches?.[0])?.name) ?? c.yourCoach;
+  // CLIENT-NAME-M: a coach saved under an email address has no name here (userName.ts), so the summary says "your coach".
+  const coach = firstNameOrNull((coaches?.find((x) => x.coach_id === mine?.assigned_by_coach_id) ?? coaches?.[0])?.name) ?? c.yourCoach;
   const { week, drawIndex, drawDay } = summaryWeek(rows ?? [], p.today, p.assignmentId, p.sentKey != null);
   const showWeek = !!rows && week.total > 0;
   const locked = p.status !== 'open';
