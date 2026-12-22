@@ -4,7 +4,7 @@
  * (useBodyWeightExercises). One query key, so the phone reads each id once.
  */
 import { exerciseLibraryApi, type Exercise } from '../api/exerciseLibraryApi';
-import { isBodyWeightEquipment } from '../utils/workout/bodyWeight';
+import { isBodyWeightExercise } from '../utils/workout/bodyWeight';
 import { isPhoneMadeId } from '../utils/workout/exerciseId';
 import { exerciseById } from '../utils/workout/exerciseSearch';
 
@@ -38,12 +38,12 @@ export const byIdQuery = (id: string) => ({
   meta: { persist: id.startsWith('seed:') },
 });
 
-/** ids whose catalog equipment is body weight (true): the server's answer, else the list in the app; other ids not read yet are absent. */
+/** ids that are body-weight exercises (true): from the server's answer, else the list in the app; other ids not read yet are absent. */
 export function bodyWeightMap(unique: string[], results: ReadonlyArray<{ data?: Exercise }>): Record<string, boolean> {
   const out: Record<string, boolean> = {};
   unique.forEach((id, i) => {
     const data = results[i]?.data ?? exerciseById(id);
-    if (data) out[id] = isBodyWeightEquipment(data.equipment);
+    if (data) out[id] = isBodyWeightExercise(data);
   });
   return out;
 }

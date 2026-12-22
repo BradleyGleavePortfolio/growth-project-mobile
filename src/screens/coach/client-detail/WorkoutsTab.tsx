@@ -6,6 +6,7 @@ import type { ClientDetailStyles } from './styles';
 import type { SessionExercise, WorkoutSession } from './types';
 import { formatCoachSessionSets } from '../../../utils/workout/workoutLogging';
 import { dayStart, instantDay } from '../../../utils/workout/workoutDay';
+import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { setVolume } from '../../../utils/workout/exerciseUnit';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
 import { spacing, typography } from '../../../theme/tokens';
@@ -59,13 +60,15 @@ export function WorkoutsTab({
   const [monday, today] = [instantDay(weekStart), instantDay(now)];
   // This input is workout history, not an assignment ledger. No target or missed days are inferred.
   const weeklyCount = workoutSessions.filter((s) => s.completed && dayOfSession(s) >= monday && dayOfSession(s) <= today).length;
-  const trajectories = new Map<string, { date: string; weight: number }[]>();
+  // One line per exercise, whatever names it was saved with (EXERCISE-LIST-M); it shows the newest of them.
+  const trajectories = new Map<string, { date: string; weight: number; name: string }[]>();
   workoutSessions.filter((s) => s.completed).forEach((s) => parseExercises(s.exercises).forEach((e) => {
     const weight = Math.max(0, ...e.sets.filter((set) => set.completed).map((set) => set.weight));
-    if (weight > 0) trajectories.set(e.exerciseName, [...(trajectories.get(e.exerciseName) ?? []), { date: dayOfSession(s), weight }]);
+    const key = exerciseNameKey(e.exerciseName);
+    if (weight > 0) trajectories.set(key, [...(trajectories.get(key) ?? []), { date: dayOfSession(s), weight, name: e.exerciseName }]);
   }));
-  const strength = [...trajectories.entries()].find(([, points]) => points.length >= 2);
-  const points = strength?.[1].sort((a, b) => a.date.localeCompare(b.date)) ?? [];
+  const strength = [...trajectories.values()].find((points) => points.length >= 2);
+  const points = strength?.sort((a, b) => a.date.localeCompare(b.date)) ?? [];
   const low = Math.min(...points.map((p) => p.weight));
   const high = Math.max(...points.map((p) => p.weight));
   return (
@@ -160,7 +163,7 @@ export function WorkoutsTab({
       {strength ? (
         <View testID="coach-strength-trajectory" style={{ paddingTop: spacing.xl }}>
           <Text style={heading}>Strength trajectory</Text>
-          <Text style={meta}>{`${strength[0]} · top recorded load (lb)`}</Text>
+          <Text style={meta}>{`${points[points.length - 1].name} · top recorded load (lb)`}</Text>
           <View accessible accessibilityRole="image" accessibilityLabel={points.map((p) => `${dayText(p.date)}: ${p.weight} lb`).join(', ')}>
             <Svg height={80} width="100%" viewBox="0 0 300 80">
               <Polyline fill="none" stroke={sc.accent} strokeWidth={2} points={points.map((p, i) => `${8 + i * 284 / (points.length - 1)},${68 - (p.weight - low) * 56 / (high - low || 1)}`).join(' ')} />

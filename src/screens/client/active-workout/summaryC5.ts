@@ -10,6 +10,7 @@
  */
 import { previousSets, type LoggedWorkout } from './sessionQuality';
 import type { SessionExercise } from './types';
+import { exerciseNameKey, savedName } from '../../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
 import { trainWeek } from '../train/TrainToday';
 import type { WorkoutWeek } from '../../coach/client-detail/thisWeek';
@@ -59,18 +60,23 @@ export interface MovedLine {
   weight?: number;
 }
 
-export const nameKey = (name: string) => name.trim().toLowerCase();
-
 /** LS-928 B4: a set counted in seconds, or a body-weight set, carries no lb to compare. */
 export const carriesLb = (exercise: SessionExercise, bodyWeight: Record<string, boolean | undefined>) =>
   !isTimedRow(exercise) && !bodyWeight[exercise.exerciseId];
 
-/** FIX-974R2 (LS-974R2 C1): the heaviest of a name's records (main's rule gives one per block), or null. */
+/** FIX-974R2 (LS-974R2 C1): the heaviest of an exercise's records (main's rule gives one per block), or null. */
 export function nameRecord(records: ReadonlyArray<{ name: string; weight: number }>, key: string) {
   return records
-    .filter((r) => nameKey(r.name) === key)
+    .filter((r) => exerciseNameKey(r.name) === key)
     .reduce<{ name: string; weight: number } | null>((best, r) => (best == null || r.weight > best.weight ? r : best), null);
 }
+
+/**
+ * True for a block under a name that has this record. Another old name of the same row can have a heavier best of its
+ * own (sessionQuality weightsBefore): its sets at this weight are no record.
+ */
+export const hasRecord = (exercise: SessionExercise, records: ReadonlyArray<{ name: string; weight: number }>, weight: number) =>
+  records.some((r) => r.weight === weight && savedName(r.name) === savedName(exercise.exerciseName));
 
 export function whatMoved(
   exercises: ReadonlyArray<SessionExercise>,
@@ -79,7 +85,8 @@ export function whatMoved(
   bodyWeight: Record<string, boolean | undefined>,
 ): MovedLine[] {
   const lines: MovedLine[] = [];
-  // FIX-974R1 (LO-974R1 C4, LS-974R1 C1): the same exercise twice draws its record once, from a block that lifted it.
+  // FIX-974R1 (LO-974R1 C4, LS-974R1 C1): the same exercise twice, under any of its names, draws its record once, from
+  // a block that lifted it.
   const recordDrawn = new Set<string>();
   // LS-928 B4: a set counted in seconds, or a body-weight set, carries no lb to compare.
   const weighed = exercises.filter((exercise) => carriesLb(exercise, bodyWeight));
@@ -87,19 +94,20 @@ export function whatMoved(
   for (const exercise of weighed) {
     const ticked = exercise.sets.map((set, number) => ({ set, number })).filter(({ set }) => set.completed);
     if (ticked.length === 0) continue;
-    const key = nameKey(exercise.exerciseName);
+    const key = exerciseNameKey(exercise.exerciseName);
     // FIX-974R2 (LS-974R2 C1): two blocks of one exercise can each beat the old best (185, then 225): the line is the
-    // heaviest of that name's records, with the most reps any ticked set of that name lifted at it, in any block.
+    // heaviest of that exercise's records, with the most reps any ticked set of it lifted at it, in any block.
     const record = nameRecord(records, key);
     if (record) {
       const atRecord = weighed
-        .filter((other) => nameKey(other.exerciseName) === key)
+        .filter((other) => exerciseNameKey(other.exerciseName) === key && hasRecord(other, records, record.weight))
         .flatMap(tickedSets)
         .filter((set) => set.weight === record.weight);
       if (atRecord.length > 0 && !recordDrawn.has(key)) {
         recordDrawn.add(key);
         const reps = Math.max(...atRecord.map((set) => set.reps));
-        lines.push({ kind: 'best', exercise: exercise.exerciseName, weight: record.weight, text: SUMMARY_COPY.best(exercise.exerciseName, record.weight, reps) });
+        const name = hasRecord(exercise, records, record.weight) ? exercise.exerciseName : record.name;
+        lines.push({ kind: 'best', exercise: name, weight: record.weight, text: SUMMARY_COPY.best(name, record.weight, reps) });
       }
       continue;
     }

@@ -7,14 +7,14 @@
  * BW-LOCAL-M (agent 203): given the rows' names, an id the catalog can never
  * answer (one the phone made, or a library uuid) is looked up in the phone's
  * own exercise list by name (EXERCISE-LIST-M: an old name finds its row
- * through the row's other names; a `seed:` id has its answer in bodyWeightMap).
- * A catalog answer always wins.
+ * through the row's other names; a `seed:` id, or words for one, has its
+ * answer in bodyWeightMap). A catalog answer always wins.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, useQueries, useQueryClient } from '@tanstack/react-query';
 import { bodyWeightMap, byIdQuery, uniqueIds } from './exerciseByIdQuery';
 import { getAllExercises, type Exercise as ListExercise } from '../db/workoutDb';
-import { isBodyWeightEquipment } from '../utils/workout/bodyWeight';
+import { isBodyWeightExercise } from '../utils/workout/bodyWeight';
 import { isPhoneMadeId, libraryExerciseId } from '../utils/workout/exerciseId';
 import { exerciseByName } from '../utils/workout/exerciseSearch';
 
@@ -41,7 +41,7 @@ export function withPhoneList(
   unique.forEach((id) => {
     if (id in catalog || !listCanAnswer(id)) return;
     const row = exerciseByName(list, names[id] ?? '');
-    if (row) out[id] = isBodyWeightEquipment(row.equipment);
+    if (row) out[id] = isBodyWeightExercise(row);
   });
   return out;
 }

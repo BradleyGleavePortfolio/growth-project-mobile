@@ -17,6 +17,10 @@ export function isBodyWeightEquipment(equipment: unknown): boolean {
   return typeof equipment === 'string' && NO_WEIGHT_TO_ENTER.has(equipment.toLowerCase().replace(/\s+/g, ''));
 }
 
+/** A body-weight exercise, by its equipment; one whose name starts with "Weighted" (Weighted Pull Up) has a weight to enter. */
+export const isBodyWeightExercise = ({ name, equipment }: { name?: unknown; equipment?: unknown }): boolean =>
+  isBodyWeightEquipment(equipment) && !/^\s*weighted\b/i.test(String(name ?? ''));
+
 /** True when this weight reads BW: a body-weight exercise with no added load. */
 export const readsBW = (bodyWeight: boolean | undefined, weight: number | null | undefined): boolean =>
   !!bodyWeight && !((weight ?? 0) > 0);

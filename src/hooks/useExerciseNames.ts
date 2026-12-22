@@ -4,9 +4,9 @@
  * Coach-assigned plans store only `exercise_external_id`. One cached
  * GET /exercises/:id per distinct id (same key as useExerciseById, so the
  * Exercise Detail screen reuses the result). Until the server answers, or
- * when it cannot, a `seed:` id has its name and equipment from the list in the
- * app (EXERCISE-LIST-M). Any other failed lookup is simply absent from the
- * map; callers fall back to a prettified id.
+ * when it cannot, a `seed:` id, or words for one, has its name and equipment
+ * from the list in the app (EXERCISE-LIST-M). Any other failed lookup is simply
+ * absent from the map; callers fall back to a prettified id.
  *
  * `loading` is true while any lookup is still in flight (not when it has
  * failed, and not when it is paused offline), so a caller can wait for the

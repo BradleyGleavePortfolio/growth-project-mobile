@@ -134,14 +134,25 @@ export function exerciseByName<T extends PickerExercise>(rows: readonly T[], nam
 }
 
 const BY_ID: ReadonlyMap<string, PickerExercise> = new Map(PICKER_ROWS.map((row) => [row.id, row]));
-/** The list's row for a `seed:` id, or undefined for one it does not hold and for every other id. */
-export const exerciseById = (id: string): PickerExercise | undefined => BY_ID.get(id);
+/**
+ * The list's row for a `seed:` id, or for the words the coach's builder saves as an id ("barbell-back-squat" is Back
+ * Squat), as the server reads one (GET /exercises/:id). An id of digits is an outside one; that, an id the phone made
+ * and words the list does not know have no row.
+ */
+export const exerciseById = (id: string): PickerExercise | undefined =>
+  BY_ID.get(id) ?? (/^\d+$/.test(id) ? undefined : exerciseByName(PICKER_ROWS, id));
+
+/** A name as it was saved; capitals and spaces at its ends do not count. */
+export const savedName = (name: string): string => name.trim().toLowerCase();
 
 // Every past exercise is compared with today's at each draw of the live workout, so a name is looked up once.
 const KEYS = new Map<string, string>();
-/** One key for one exercise: its row's id for any name of a row, else the name itself. */
+/**
+ * One key for one exercise, for every page that groups or compares lifts: the list's own name for any name of a row,
+ * else the name itself.
+ */
 export function exerciseNameKey(name: string): string {
-  const key = KEYS.get(name) ?? exerciseByName(PICKER_ROWS, name)?.id ?? name.trim().toLowerCase();
+  const key = KEYS.get(name) ?? savedName(exerciseByName(PICKER_ROWS, name)?.name ?? name);
   KEYS.set(name, key);
   return key;
 }
