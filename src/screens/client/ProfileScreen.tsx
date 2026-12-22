@@ -51,6 +51,9 @@ interface SavedValues {
   targetStatus?: 'loading' | 'loaded' | 'error';
 }
 
+/** A letter of Inter Medium at 16 pt, on the wide side of the average. */
+const LETTER = 8.5;
+
 export default function ProfileScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
@@ -144,12 +147,16 @@ export default function ProfileScreen() {
   const name = nameOrNull(currentUser?.name, currentUser?.email);
   const initial = name?.charAt(0).toUpperCase() || '';
 
-  // With large text a row's answer goes under its label, where it has the whole card's width.
-  const under = useWindowDimensions().fontScale >= 1.5;
+  // Beside its label an answer has 55% of the card. One word too wide for that (an email, a long word in large text) would
+  // break by letters, so that row has the answer under the label; from 150 percent text every row does.
+  const { width, fontScale } = useWindowDimensions();
+  const beside = 0.55 * (width - 2 * layout.gutter - 2 * 16);
+  const under = (value: string) => fontScale >= 1.5
+    || Math.max(...value.split(/[\s-]/).map((word) => word.length)) * LETTER * fontScale > beside;
   const rowWords = (label: string, value: string, missing: boolean) => (
     <>
-      <View style={under ? styles.labelOver : styles.labelBeside}><Text style={styles.rowLabel}>{label}</Text></View>
-      <Text style={[styles.rowValue, missing ? styles.rowValueMissing : null, under ? null : styles.valueBeside]}>{value}</Text>
+      <View style={under(value) ? styles.labelOver : styles.labelBeside}><Text style={styles.rowLabel}>{label}</Text></View>
+      <Text style={[styles.rowValue, missing ? styles.rowValueMissing : null, under(value) ? null : styles.valueBeside]}>{value}</Text>
     </>
   );
 
@@ -236,7 +243,7 @@ export default function ProfileScreen() {
             <HapticPressable
               key={item.label}
               intent="light"
-              style={[styleCRow.row, under ? styles.rowUnder : null]}
+              style={[styleCRow.row, under(item.value) ? styles.rowUnder : null]}
               onPress={() => {
                 track('profile_edit_opened', { source: 'profile_row', field: item.label });
                 navigation.navigate('EditProfile');
@@ -254,7 +261,7 @@ export default function ProfileScreen() {
         <StyleCGroup>
           {targetStatusCopy ? <Text style={[styles.small, styles.status]}>{targetStatusCopy}</Text> : null}
           {targetItems.map((item) => (
-            <View key={item.label} style={[styleCRow.row, under ? styles.rowUnder : null]}>
+            <View key={item.label} style={[styleCRow.row, under(item.value) ? styles.rowUnder : null]}>
               {rowWords(item.label, item.value, false)}
             </View>
           ))}
@@ -293,7 +300,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     rowGap: 12,
-    marginBottom: 36,
+    marginBottom: 12,
   },
   // NAME-LEFTOVERS-M: the grid lays out HapticPressable's outer view, so the width sits there; on the button inside it
   // 48% was taken of the tile's own words, and a phone cut them.

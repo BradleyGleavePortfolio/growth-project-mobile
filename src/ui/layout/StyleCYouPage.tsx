@@ -11,8 +11,10 @@
  *
  * Back stays put while the page scrolls, as ScreenTopBar did. These parts hold no words, data or navigation.
  */
-import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
@@ -167,8 +169,8 @@ export function StyleCSwitchRow({ label, detail, on, onChange }: { label: string
   );
 }
 
-/** A warm line with the gold edge (C_error) for what went wrong; `live` or `role` has it read out when it appears. */
-export function StyleCProblem({ children, live, role, testID }: { children: React.ReactNode; live?: 'polite' | 'assertive'; role?: 'alert'; testID?: string }) {
+/** A warm line with the gold edge (C_error) for what went wrong, read out when it appears (politely, or as `role` alert). */
+export function StyleCProblem({ children, role, live = role ? undefined : 'polite', testID }: { children: React.ReactNode; live?: 'polite' | 'assertive'; role?: 'alert'; testID?: string }) {
   const sc = useTheme().semanticColors;
   return (
     <View style={s.problem}>
@@ -190,6 +192,17 @@ export function styleCField(sc: SemanticTokens): TextStyle {
   };
 }
 
+/** That field as a control: the drawn forest edge at the left while it is in use (C_join, C_profile). */
+export function StyleCInput({ style, onFocus, onBlur, ...rest }: TextInputProps) {
+  const sc = useTheme().semanticColors;
+  const [inUse, setInUse] = useState(false);
+  return (
+    <TextInput placeholderTextColor={colors.graphite} {...rest}
+      onFocus={(e) => { setInUse(true); onFocus?.(e); }} onBlur={(e) => { setInUse(false); onBlur?.(e); }}
+      style={[styleCField(sc), style, inUse ? [s.inUse, { borderLeftColor: sc.accent }] : null]} />
+  );
+}
+
 /** A card row's own styles, for a row that is a button of its own kind. */
 export const styleCRow = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 14, paddingHorizontal: 16, gap: 12 },
@@ -199,7 +212,8 @@ export const styleCRow = StyleSheet.create({
 
 const s = StyleSheet.create({
   // C_app: the Back row starts at the status bar's lower edge, so it rises over Screen's own gap.
-  top: { marginTop: -layout.statusBarGap, paddingHorizontal: layout.gutter },
+  // The chevron's own 7 pt of air stands outside the margin, so it lines up with the title (C_app).
+  top: { marginTop: -layout.statusBarGap, paddingLeft: layout.gutter - 7, paddingRight: layout.gutter },
   overTop: { position: 'absolute', left: 0, right: 0, bottom: '100%' },
   pull: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 1000 },
   eyebrow: { marginTop: 0, marginBottom: 6 },
@@ -221,5 +235,6 @@ const s = StyleSheet.create({
   value: { ...typography.body, lineHeight: 22, color: colors.graphite, fontVariant: ['tabular-nums'] },
   valueRight: { flexShrink: 0, maxWidth: '60%', textAlign: 'right' },
   valueUnder: { marginTop: 2 },
+  inUse: { borderLeftWidth: 3, paddingLeft: 14 },
   problem: { backgroundColor: colors.cream, borderLeftWidth: 3, borderLeftColor: gold[500], borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 12 },
 });

@@ -6,7 +6,6 @@ import {
   Alert,
   Modal,
   ScrollView,
-  TextInput,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,8 +32,8 @@ import { useFocusEffect, type NavigationProp, type ParamListBase } from '@react-
 import { colors as palette, layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
 import { PrimaryButton, Screen, TextLink } from '../../ui';
 import {
-  StyleCGroup, StyleCProblem, StyleCRow, StyleCSection, StyleCSwitchRow, StyleCYouBar, StyleCYouBody, StyleCYouMasthead,
-  styleCField, styleCRow, styleCYouContent,
+  StyleCGroup, StyleCInput, StyleCProblem, StyleCRow, StyleCSection, StyleCSwitchRow, StyleCYouBar, StyleCYouBody, StyleCYouMasthead,
+  styleCRow, styleCYouContent,
 } from '../../ui/layout/StyleCYouPage';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import SettingsSection from './settings/SettingsSection';
@@ -295,12 +294,14 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
       <StyleCYouMasthead title="Settings" line="Account, privacy and this phone" />
       <StyleCYouBody>
         <SettingsSection title="Account" id="account">
-          {initial ? (
-            <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
-            </View>
-          ) : null}
           <StyleCGroup>
+            {initial ? (
+              <View style={styles.initial}>
+                <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
+                </View>
+              </View>
+            ) : null}
             <StyleCRow icon="person-outline" label="Name" value={name || 'No name set'} />
             <StyleCRow icon="mail-outline" label="Email" detail={currentUser?.email} />
             {currentUser && !currentUser.coach_id ? (
@@ -441,20 +442,16 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
             </View>
             {/* On a short phone with large text these scroll above the keyboard, under a title and a Close that stay. */}
             <ScrollView style={styles.modalBody} contentContainerStyle={styles.modalBodyEnd} keyboardShouldPersistTaps="handled" alwaysBounceVertical={false}>
-              <TextInput
-                style={styles.input}
+              <StyleCInput
                 placeholder="New password"
-                placeholderTextColor={palette.graphite}
                 secureTextEntry
                 value={newPassword}
                 onChangeText={setNewPassword}
                 accessibilityLabel="New password"
                 textContentType="newPassword"
               />
-              <TextInput
-                style={styles.input}
+              <StyleCInput
                 placeholder="Confirm new password"
-                placeholderTextColor={palette.graphite}
                 secureTextEntry
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
@@ -480,7 +477,8 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
 const makeStyles = (colors: ThemeColors, sc: SemanticTokens) =>
   StyleSheet.create({
   fill: { flex: 1 },
-  // C_profile: the 64 pt forest round with a light serif initial.
+  // C_profile: the 64 pt forest round with a light serif initial, first in the card.
+  initial: { padding: 16 },
   avatar: {
     width: 64,
     height: 64,
@@ -509,7 +507,7 @@ const makeStyles = (colors: ThemeColors, sc: SemanticTokens) =>
   },
   stepValue: {
     ...typography.h3,
-    fontVariant: ['tabular-nums'],
+    fontVariant: ['lining-nums', 'tabular-nums'],
     color: colors.textPrimary,
     minWidth: 40,
     textAlign: 'center',
@@ -558,7 +556,6 @@ const makeStyles = (colors: ThemeColors, sc: SemanticTokens) =>
     color: colors.textPrimary,
   },
   modalClose: { width: layout.touchMin, height: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center' },
-  input: styleCField(sc),
   hint: {
     ...typography.bodySmall,
     color: palette.graphite,
