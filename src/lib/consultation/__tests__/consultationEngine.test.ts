@@ -314,9 +314,14 @@ describe('validation', () => {
     // STORE-E4 (owner #184-E5 / #184-E6 op 1): the one-box screens this build shows count too.
     expect(cur({ ...ok, copy_version: 'consult-consent-v19' })).toBe(true);
     expect(cur({ ...ok, copy_version: 'consult-consent-v18-coach-free' })).toBe(true);
+    // RENEWAL-BOX-M (owner #ALM-E168): the screens with the offers in their own box count, ticked or not.
+    for (const plan_renewal_offers of [true, false]) {
+      expect(cur({ ...ok, copy_version: 'consult-consent-v20', plan_renewal_offers })).toBe(true);
+      expect(cur({ ...ok, copy_version: 'consult-consent-v19-coach-free', plan_renewal_offers })).toBe(true);
+    }
     // The next numbers do not.
-    expect(cur({ ...ok, copy_version: 'consult-consent-v20' })).toBe(false);
-    expect(cur({ ...ok, copy_version: 'consult-consent-v19-coach-free' })).toBe(false);
+    expect(cur({ ...ok, copy_version: 'consult-consent-v21' })).toBe(false);
+    expect(cur({ ...ok, copy_version: 'consult-consent-v20-coach-free' })).toBe(false);
     for (const v of [
       'consult-consent-v3',
       'consult-consent-v4',
