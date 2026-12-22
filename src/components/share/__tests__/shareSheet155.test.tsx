@@ -160,18 +160,6 @@ it('board 4: the Session summary has a Share link under each record line only wi
   expect(off.queryByRole('button', { name: 'Share Back squat at 225 lb' })).toBeNull();
 });
 
-// Last: a refusal hides Send for the rest of the app session.
-it('a 400 from a server without share cards is "not available": Send goes, Share outside the app stays', async () => {
-  mockPost.mockRejectedValueOnce(axiosError(400));
-  const s = await show();
-  await fireEvent.press(await s.findByRole('button', { name: 'Send to Sam' }));
-  await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(s.queryByRole('button', { name: 'Send to Sam' })).toBeNull());
-  expect(s.getByRole('button', { name: 'Share outside the app' })).toBeTruthy();
-  expect(s.getByText(FOOT_OUTSIDE)).toBeTruthy();
-  expect(haptic().error).not.toHaveBeenCalled();
-});
-
 // CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
 it.each(['coach.sam@example.org', '', null])('a coach with no real name (%s): the card can still be sent, to "your coach"', async (name) => {
   mockGet.mockResolvedValueOnce({ data: { name } });
@@ -189,4 +177,16 @@ it('a coach with no real name: the line under the buttons starts with "Your coac
   const failed = await show();
   await act(async () => undefined);
   expect(failed.queryByRole('button', { name: /^Send to/ })).toBeNull();
+});
+
+// Last: a refusal hides Send for the rest of the app session.
+it('a 400 from a server without share cards is "not available": Send goes, Share outside the app stays', async () => {
+  mockPost.mockRejectedValueOnce(axiosError(400));
+  const s = await show();
+  await fireEvent.press(await s.findByRole('button', { name: 'Send to Sam' }));
+  await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(s.queryByRole('button', { name: 'Send to Sam' })).toBeNull());
+  expect(s.getByRole('button', { name: 'Share outside the app' })).toBeTruthy();
+  expect(s.getByText(FOOT_OUTSIDE)).toBeTruthy();
+  expect(haptic().error).not.toHaveBeenCalled();
 });

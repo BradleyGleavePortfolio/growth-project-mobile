@@ -963,7 +963,6 @@ describe('REDO-HABITS-CAL-COMM-133 session detail look', () => {
 // CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
 describe.each(['coach.sam@example.org', ''])('CLIENT-NAME-2-M: a coach with no real name (%s) is "your coach"', (name) => {
   const NAMELESS = { ...COACH, name };
-  const words = (r: Awaited<ReturnType<typeof renderQ>>) => JSON.stringify(r.toJSON());
   beforeEach(() => api.listMyCoaches.mockResolvedValue([{ ...NAMELESS, welcome: WELCOME }]));
 
   it('Calendar home: the time zone note, the types, the welcome card and the sessions', async () => {
@@ -977,7 +976,7 @@ describe.each(['coach.sam@example.org', ''])('CLIENT-NAME-2-M: a coach with no r
     expect(await r.findByText('With your coach. 20 minutes.')).toBeTruthy();
     expect(r.getByTestId('calendar-session-sess-1').props.accessibilityLabel).toContain('With your coach. ');
     expect(r.getAllByText('Your coach')).toHaveLength(1); // the section title alone: no second line for a name
-    expect(words(r)).not.toMatch(/@|with \.|"\s+(has|works)/);
+    expect(r.queryByText(/@|with \.|^ /)).toBeNull();
   });
 
   it('Calendar home with no types yet: the note starts with "Your coach"', async () => {

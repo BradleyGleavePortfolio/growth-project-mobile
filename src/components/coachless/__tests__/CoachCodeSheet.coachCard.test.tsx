@@ -12,7 +12,7 @@ jest.mock('../../../services/api', () => ({
   authApi: { getSignupPolicy: async () => ({ data: { invite_code_required: true, providers: ['email'] } }) },
 }));
 jest.mock('../../../entitlements/EntitlementProvider', () => ({
-  useEntitlement: () => ({ refreshEntitlement: jest.fn() }),
+  useEntitlement: () => ({ refreshEntitlement: jest.fn(async () => undefined) }),
 }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../lib/userCache', () => ({ patchUserCache: async () => undefined }));
@@ -131,11 +131,12 @@ it.each(['GP-TOP', 'GP-BRADLEY'])('typing vanity %s sends one check after the pa
 describe.each(['coach.sam@example.org', ''])('CLIENT-NAME-2-M: a coach with no real name (%s)', (name) => {
   const joined = (coach: Record<string, unknown>, over: Record<string, unknown> = {}) => {
     mockPost.mockImplementation(async (url: string) => ({ data: url === '/coachless/coach-code/check' ? { valid: true, coach }
-      : { coach, already_attached: false, grant: null, next: { step: 'choose_plan', packages_available: 0 }, ...over } }));
+      : { status: 'attached', coach, already_attached: false, grant: null, next: { featured_package: null, packages_available: 0 }, ...over } }));
   };
   const join = async () => {
     await renderSheet();
-    await fireEvent.press(await screen.findByTestId('coach-code-join'));
+    await screen.findByTestId('coach-code-valid');
+    await fireEvent.press(screen.getByTestId('coach-code-join'));
     await screen.findByTestId('coach-code-welcome');
   };
 
@@ -159,7 +160,7 @@ describe.each(['coach.sam@example.org', ''])('CLIENT-NAME-2-M: a coach with no r
   });
 
   it('after joining a coach with a business name: that name, once', async () => {
-    joined({ ...BASE, name, business_name: 'Forge Strength' }, { next: { step: 'choose_plan', packages_available: 2 } });
+    joined({ ...BASE, name, business_name: 'Forge Strength' }, { next: { featured_package: null, packages_available: 2 } });
     await join();
     expect(screen.getByText('Forge Strength is now your coach.')).toBeTruthy();
     expect(screen.queryByText('Forge Strength')).toBeNull();
