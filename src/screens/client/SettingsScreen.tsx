@@ -320,7 +320,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
           </StyleCSection>
           <StyleCGroup>
             <StyleCSwitchRow label="Haptics enabled" on={settings.hapticsEnabled} onChange={(v) => updateSetting('hapticsEnabled', v)} />
-            <BiometricUnlockSetting />
+            <BiometricUnlockSetting card />
           </StyleCGroup>
           <StyleCGroup>
             {/* Settings > Account > Delete account (D2 contract wording). */}
