@@ -1151,6 +1151,17 @@ describe('FR-871R7 (m#871 Sol B871-1 / Opus B1): a member\'s Space info: what th
     expect(memberCalls()).toHaveLength(2);
   });
 
+  // CLIENT-NAME-2-M: an address saved as a name is no name: "Member", the server's own word for none.
+  it('a person saved as an address is "Member" in the list; a real name is unchanged', async () => {
+    membersAnswer = { members: [person('me-1', 'Dana'), person('u-2', 'jo@example.org')], next_cursor: null };
+    const r = await sheetOpen();
+    const row = await r.findByTestId('space-info-person-u-2');
+    expect(row.props.accessibilityLabel).toBe('Member');
+    expect(within(row).getByText('M')).toBeTruthy();
+    expect(r.getByLabelText('Dana, you')).toBeTruthy();
+    expect(r.queryByText(/@/)).toBeNull();
+  });
+
   it('offline: the connection line, and Try again lists them once the line is back', async () => {
     mockNet.isOnline = false;
     membersAnswer = failure();

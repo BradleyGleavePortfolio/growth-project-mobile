@@ -167,6 +167,15 @@ describe('client MessagesScreen with c3StyleB ON', () => {
     expect(flat(u.getByLabelText('Send message'))).toMatchObject({ width: 44, height: 44 });
   });
 
+  // CLIENT-NAME-2-M: an address saved as the coach's name is no name: the words this screen has for none.
+  it('a coach saved as an address: the header and its label read as with no name', async () => {
+    mockProfileGet.mockResolvedValue({ data: { coach_id: 'coach-9', coach_name: 'coach.sam@example.org' } });
+    const u = await render(<App />);
+    expect(await u.findByLabelText('View coach contact details')).toBeTruthy();
+    expect(u.getByText('Your Coach')).toBeTruthy();
+    expect(u.queryByText(/coach\.sam/)).toBeNull();
+  });
+
   it('ROMANMARK: each drafted coach message carries the mark on its bottom inner corner; typed, voice, deleted and own rows none', async () => {
     Object.defineProperty(featureFlags, 'romanDraftMark', { value: true });
     mockList.mockResolvedValue({ data: [
