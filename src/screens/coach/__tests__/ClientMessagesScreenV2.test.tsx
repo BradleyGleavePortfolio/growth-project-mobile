@@ -5,7 +5,7 @@
  * and body.
  */
 import React from 'react';
-import { Alert, DeviceEventEmitter, FlatList, Platform } from 'react-native';
+import { AccessibilityInfo, Alert, DeviceEventEmitter, FlatList, Platform } from 'react-native';
 import { act, render, fireEvent, waitFor, cleanup } from '@testing-library/react-native';
 import ClientMessagesScreen from '../ClientMessagesScreen';
 import api from '../../../services/api';
@@ -61,6 +61,7 @@ jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => undefined) }));
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
+const mockFocus: { again: () => void } = { again: () => undefined };
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   return {
@@ -70,6 +71,7 @@ jest.mock('@react-navigation/native', () => {
     usePreventRemove: jest.fn(), // rendered outside a navigator
     useFocusEffect: (cb: () => () => void) => {
       const R = require('react');
+      mockFocus.again = cb;
       // eslint-disable-next-line react-hooks/exhaustive-deps
       R.useEffect(() => cb(), [cb]);
     },
@@ -482,5 +484,79 @@ describe('KEYBOARD-COACH-M: the newest message stays in view when the keyboard s
     expect(await keyboardUp()).toEqual([0, 0]);
     await scrollTo(830);
     expect(await keyboardUp()).toEqual(follows);
+  });
+});
+
+describe('KEYBOARD-COACH-2-M: a chat keeps the reader\'s place', () => {
+  afterEach(() => { jest.restoreAllMocks(); });
+  /** `n` messages from the other side, the newest `days` days old. */
+  const many = (name: string, n: number, days: number) => Array.from({ length: n }, (_, i) =>
+    row({ id: `${name}-${i}`, sender_id: 'client-1', body: `${name} ${i}`, created_at: new Date(Date.now() - days * 86_400_000 - (n - i) * 60_000).toISOString() }));
+  const chat = async (first: RegExp = /Message: from the client/) => {
+    const u = await render(<ClientMessagesScreen />);
+    let list = (await u.findAllByLabelText(first))[0].parent!;
+    while (!/ScrollView$/.test(String(list.type))) list = list.parent!;
+    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    /** The page is `y` down a list 560 tall with 1,400 of messages. */
+    const at = (y: number, content = 1400) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: content }, layoutMeasurement: { width: 360, height: 560 } } });
+    /** The messages get this tall: how many times the page goes to the newest. */
+    const longer = async (content: number) => { toEnd.mockClear(); await fireEvent(list, 'contentSizeChange', 360, content); return toEnd.mock.calls.length; };
+    return { u, list, toEnd, at, longer };
+  };
+
+  it('a message arrives: a reader at the bottom follows it, one who scrolled up stays, and one who came back follows again', async () => {
+    const { toEnd, at, longer } = await chat();
+    await at(840);
+    expect(await longer(1460)).toBe(1);
+    expect(toEnd).toHaveBeenLastCalledWith({ animated: false });
+    await at(900, 1460);
+    await at(300, 1460);
+    expect(await longer(1520)).toBe(0);
+    await at(950, 1520);
+    expect(await longer(1580)).toBe(1);
+  });
+
+  it('Load older messages: the page does not go to the newest, and the list keeps the message the reader was on in place', async () => {
+    const [rows, older] = [many('m', 100, 2), many('old', 3, 200)];
+    mockRows.length = 0;
+    mockRows.push(...rows);
+    const { u, list, at, longer } = await chat(/Message: m 0\b/);
+    await at(840);
+    await at(0);
+    mockGetClientMessages.mockResolvedValueOnce({ data: { messages: older } });
+    await fireEvent.press(u.getByLabelText('Load older messages'));
+    await u.findByLabelText(/Message: old 0/);
+    expect(await longer(1700)).toBe(0);
+    // 0 is the oldest message drawn; React Native counts the Load older row over it.
+    expect(list.props.maintainVisibleContentPosition).toEqual({ minIndexForVisible: 1 });
+  });
+
+  it.each([['', false], [', without a slide when motion is reduced', true]])("the reader's own message goes to the bottom, also from further up%s", async (_name, reduced) => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
+    const { u, toEnd, at, longer } = await chat();
+    await at(840);
+    await at(300);
+    postMock.mockImplementation(async (url: string, body: Record<string, unknown>) => (url === BASE ? sentRow(body) : { data: {} }));
+    await fireEvent.changeText(u.getByLabelText('Message text'), 'on my way');
+    toEnd.mockClear();
+    await fireEvent.press(u.getByLabelText('Send message'));
+    await u.findByLabelText(/Message: on my way/);
+    await waitFor(() => expect(toEnd).toHaveBeenCalledWith({ animated: !reduced }));
+    expect(await longer(1460)).toBe(1);
+  });
+
+  it('back from another page: the older messages already loaded are still there', async () => {
+    const [rows, older] = [many('m', 100, 2), many('old', 3, 200)];
+    mockRows.length = 0;
+    mockRows.push(...rows);
+    const { u } = await chat(/Message: m 0\b/);
+    mockGetClientMessages.mockResolvedValueOnce({ data: { messages: older } });
+    await fireEvent.press(u.getByLabelText('Load older messages'));
+    await u.findByLabelText(/Message: old 0/);
+    const reads = mockGetClientMessages.mock.calls.length;
+    await act(async () => { mockFocus.again(); });
+    await waitFor(() => expect(mockGetClientMessages.mock.calls.length).toBeGreaterThan(reads));
+    await act(async () => undefined);
+    expect(u.getByLabelText(/Message: old 0/)).toBeTruthy();
   });
 });

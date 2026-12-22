@@ -7,7 +7,7 @@
  * keeps the box in use in view there. A page that rises lifts both.
  */
 import React from 'react';
-import { Alert, DeviceEventEmitter, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, DeviceEventEmitter, FlatList, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -304,4 +304,135 @@ describe('the consultation with a long note', () => {
       await emit('keyboardDidShow', event(PHONE.keyboardTop, LIFT));
       expect(scrollTo.mock.calls).toEqual(to === null ? [] : [[{ y: to, animated: true }]]);
     });
+});
+
+describe('KEYBOARD-COACH-2-M: a client search low on its page goes to the top of the room over the keyboard, so what it finds is seen', () => {
+  const TOP = 450; // where the search row starts on the page
+  const SEARCHES = [['Assign a program', 'Search clients by name or email'], ['the programs', 'Search programs by name'], ['the saved workouts', 'Search saved workouts by name']] as const;
+  const start = async (name: string, field: string) => {
+    const view = await open(SCROLLS.find((p) => p.name.startsWith(name))!);
+    const list = scrollOf(view, field) as unknown as Press;
+    // The mock's own host views answer where they are at once, as the phone does.
+    for (const proto of [View.prototype, TextInput.prototype] as unknown as { measureLayout: unknown }[]) {
+      jest.spyOn(proto as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, 'measureLayout').mockImplementation((_within, done) => done(16, TOP, 328, 44));
+    }
+    const to = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
+    const scrolled = (y: number) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: 1400 }, layoutMeasurement: { width: 360, height: 264 } } });
+    const grows = (height: number) => fireEvent(list, 'contentSizeChange', 360, height);
+    return { view, list, to, scrolled, grows, input: find(view, field) as unknown as Press };
+  };
+  const last = (to: jest.SpyInstance) => (to.mock.calls.at(-1)?.[0] as { offset: number } | undefined)?.offset;
+
+  it.each(SEARCHES)('%s: with the keyboard up the search goes to the top, and again as Android shortens the list and as the results change', async (name, field) => {
+    answerAs('android');
+    const { list, to, scrolled, grows, input } = await start(name, field);
+    await fireEvent(input, 'focus');
+    expect(to).not.toHaveBeenCalled(); // no keyboard, no move
+    await emit('keyboardDidShow', SHOWN);
+    expect(last(to)).toBeLessThanOrEqual(TOP);
+    expect(last(to)).toBeGreaterThanOrEqual(TOP - 16);
+    to.mockClear();
+    await scrolled(200); // the list was still long: it stopped short
+    await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 264 } } });
+    expect(to).toHaveBeenCalledTimes(1);
+    to.mockClear();
+    await grows(700);
+    expect(to).toHaveBeenCalledTimes(1);
+  });
+
+  it('a coach who scrolled on through the results is left there when more of them load', async () => {
+    answerAs('android');
+    const { to, scrolled, grows, input } = await start('the programs', 'Search programs by name');
+    await fireEvent(input, 'focus');
+    await emit('keyboardDidShow', SHOWN);
+    await scrolled(900);
+    to.mockClear();
+    await grows(2400);
+    expect(to).not.toHaveBeenCalled();
+  });
+
+  it('only the search does it: the start date on Assign, and a page with the keyboard closed again, stay where they are', async () => {
+    answerAs('android');
+    const { view, to, grows, input } = await start('Assign a program', 'Search clients by name or email');
+    await fireEvent(find(view, 'Start date, year month day') as unknown as Press, 'focus');
+    await emit('keyboardDidShow', SHOWN);
+    expect(to).not.toHaveBeenCalled();
+    await fireEvent(input, 'focus'); // from the date to the search: Android sends no second event for a keyboard that is up
+    expect(to).toHaveBeenCalledTimes(1);
+    to.mockClear();
+    await emit('keyboardDidHide', HIDDEN);
+    await grows(700);
+    expect(to).not.toHaveBeenCalled();
+  });
+
+  it('iPhone: the same, and no slide when motion is reduced', async () => {
+    answerAs('ios');
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const { to, input } = await start('Assign a program', 'Search clients by name or email');
+    await fireEvent(input, 'focus');
+    await emit('keyboardDidShow', event(PHONE.keyboardTop, LIFT));
+    expect(to).toHaveBeenLastCalledWith(expect.objectContaining({ animated: false }));
+  });
+});
+
+describe('KEYBOARD-COACH-2-M: a consultation note on an iPhone while it grows', () => {
+  const ROOM = 240;
+  /** The note ends right over Continue; `type` makes it this tall, with the events the phone sends. */
+  const start = async (box: { top: number; height: number }, from = 380) => {
+    answerAs('ios');
+    const view = await open(RISES[0]);
+    const scroll = view.getByTestId('consult-scroll');
+    const place = { y: from };
+    jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(24, box.top, 327, box.height) } as never);
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(((to: { y: number }) => { place.y = to.y; }) as never);
+    const at = async (y: number) => { place.y = y; await fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y } } }); };
+    await at(from);
+    await fireEvent(scroll, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: PHONE.width, height: ROOM } } });
+    const type = async (height: number) => { box.height = height; await fireEvent(scroll, 'contentSizeChange', PHONE.width, 700 + height); };
+    return { place, scrollTo, at, type, keyboard: () => emit('keyboardDidShow', event(PHONE.keyboardTop, LIFT)) };
+  };
+
+  it('the line being typed stays over Continue, also once the note is taller than the room', async () => {
+    const { place, type, keyboard } = await start({ top: 640, height: 72 });
+    await keyboard();
+    expect(place.y + ROOM).toBe(712);
+    for (const height of [96, 160, 232, 280]) {
+      await type(height); // the next line before the page has told where it is: a quick typist
+      expect(place.y + ROOM).toBe(640 + height);
+    }
+  });
+
+  it('a client who scrolled away from the end of the note is left there, and nothing moves with the keyboard closed', async () => {
+    const { scrollTo, at, type, keyboard } = await start({ top: 640, height: 72 });
+    await type(96);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await keyboard();
+    await at(300);
+    scrollTo.mockClear();
+    await type(160);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('no slide when motion is reduced', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const { scrollTo, keyboard } = await start({ top: 640, height: 72 });
+    await keyboard();
+    expect(scrollTo.mock.calls).toEqual([[{ y: 472, animated: false }]]);
+  });
+});
+
+describe('KEYBOARD-COACH-2-M: New message while the clients load, or did not', () => {
+  it('iPhone: the area that makes room for the keyboard is there from the start, and is the same one once the clients are in it', async () => {
+    answerAs('ios');
+    const view = await render(
+      <SafeAreaProvider initialMetrics={{ insets: { top: 24, bottom: 48, left: 0, right: 0 }, frame: { x: 0, y: 0, width: 360, height: 800 } }}>
+        <QueryClientProvider client={client}><CoachDmNewScreen /></QueryClientProvider>
+      </SafeAreaProvider>,
+    );
+    const area = scrollOf(view, 'coach-dm-new-loading');
+    expect(area?.props.automaticallyAdjustKeyboardInsets).toBe(true);
+    expect(StyleSheet.flatten(area?.props.contentContainerStyle as never)).toEqual({ flexGrow: 1 }); // the line stays in the middle
+    await view.findByTestId('coach-dm-new-row-c8');
+    expect(scrollOf(view, 'coach-dm-new-row-c8')).toBe(area);
+  });
 });
