@@ -269,7 +269,7 @@ export default function YouScreen() {
           {coachName ? <Text style={styles.coachName}>{coachName}</Text> : null}
         </View>
         {coachChat.known && !coachChat.closed ? ( /* FR-880R3 (operator ruling): the same rule as Home's button */
-          <PrimaryButton label={messageCoachLabel(coach.data.name)} onPress={openCoachThread} style={styles.cardButton} testID="you-message-coach" />
+          <PrimaryButton label={messageCoachLabel(coach.data.name)} onPress={openCoachThread} wrap style={styles.cardButton} testID="you-message-coach" />
         ) : null}
       </View>
     );
