@@ -1,6 +1,6 @@
 /**
  * ROW-NOTE-M, fix round 2: what the coach last saw and did is what the client gets, on any line. The cases of the two
- * round 2 audits are here, each once, and the cases of the round's own parts.
+ * round 2 audits are here, each once, and the cases of the round's own parts; those of round 3 too.
  *
  * The real builder page, its real autosave and query cache, and one stand-in server that holds several workouts: the lock is
  * checked first, every save gives every row a new id, an id that is gone is a 400, reps under 1 are a 400, and every answer
@@ -554,6 +554,7 @@ describe('what the coach took back, and the app is ended with no warning', () =>
     expect(mockEnv.world.log).toHaveLength(1);
   });
   it('a value that is taken back after two others, one of them stored with its answer cut, and more tries that are lost', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.5); // The wait before a new try has a random part: "one" must not go again before "two".
     mockEnv.world.plan('w1', [{ note: 'slow' }]);
     const p = await open();
     await p.press('Increase sets', 0); await pass(5_000);
@@ -621,6 +622,123 @@ describe('Save changes', () => {
     await p.back(); await pass(20_000);
     expect(mockEnv.goBack).toBe(0);
     expect(mockEnv.world.notes('w1')).toEqual([NOTE, null, null]);
+  });
+});
+
+// The first save of a visit is on its way, and will be answered 409, while Save changes is made ready.
+describe('Save changes right after an exercise was added, as the first change of a visit: it is there once', () => {
+  const start = async (get: number, patch: number) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    mockEnv.world.delay = { get, patch };
+    const p = await open('w1', 4_000);
+    await p.add('squat');
+    return p;
+  };
+  const saveAndGo = async (p: Page) => {
+    await p.save(); await pass(8_000);
+    expect(mockEnv.told).toEqual(['Plan saved']);
+    await p.back(); await pass(20_000);
+  };
+  const lines = [[80, 100], [150, 180], [300, 400], [700, 900], [1_200, 1_800]];
+  const taps = [0, 100, 200, 300, 400, 500, 600, 700, 800, 1_000, 1_500, 2_000, 3_000];
+  it.each(lines.flatMap(([get, patch]) => taps.map((tap) => [get, patch, tap])))('with a note, a read of %d ms and a save of %d ms, tapped %d ms later', async (get, patch, tap) => {
+    const p = await start(get, patch);
+    await p.write(NOTE, 2); await pass(tap);
+    await saveAndGo(p);
+    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', `squat|3x10|60|${NOTE}`]);
+  });
+  const quick = [150, 300, 600].flatMap((line) => [0, 100, 200, 300, 400, 500, 600, 700].map((tap) => [line, line, tap]));
+  it.each([...quick, [300, 400, 500], [300, 400, 600], [300, 400, 700]])('with no note, a read of %d ms and a save of %d ms, tapped %d ms later', async (get, patch, tap) => {
+    const p = await start(get, patch);
+    await pass(tap);
+    await saveAndGo(p);
+    expect(kinds()).toEqual(['bench', 'plank', 'squat']);
+  });
+  it('its note typed without a stop, tapped half a second after the last letter', async () => {
+    const p = await start(300, 400);
+    for (const words of ['1', '1 mile', '1 mile, easy', NOTE]) { await pass(500); await p.write(words, 2); }
+    await pass(500);
+    await saveAndGo(p);
+    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', `squat|3x10|60|${NOTE}`]);
+  });
+  it('two quick taps on its sets, tapped half a second after them', async () => {
+    const p = await start(300, 400);
+    await pass(500); await p.press('Increase sets', 2);
+    await pass(400); await p.press('Increase sets', 2);
+    await pass(500);
+    await saveAndGo(p);
+    expect(brief()).toEqual(['bench|3x10|60|', 'plank|3x10|60|', 'squat|5x10|60|']);
+  });
+});
+
+describe('a save that is refused is not on the server, so what is there is not taken for this phone\'s own', () => {
+  // The first save of a visit is refused (409). The coach takes the change back, and a tablet makes the same one, before the plan is read.
+  const start = async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    mockEnv.world.delay = { patch: 600, get: 600 };
+    return open('w1', 4_000);
+  };
+  it('a set more, taken back here and given on a tablet: the tablet\'s stays', async () => {
+    const p = await start();
+    await p.press('Increase sets', 0); await pass(900);
+    await p.press('Decrease sets', 0);
+    mockEnv.world.other('w1', (rows) => rows.map((r, i) => (i === 0 ? { ...r, sets: 4 } : r)));
+    await pass(20_000);
+    expect([brief(), p.sets()]).toEqual([['bench|4x10|60|', 'plank|3x10|60|'], ['4', '3']]);
+  });
+  it('an exercise added, taken out here and added on a tablet: the tablet\'s stays', async () => {
+    const p = await start();
+    await p.add('squat'); await pass(900);
+    await p.press('Remove exercise', 2);
+    mockEnv.world.other('w1', (rows) => [...rows, { ...rows[0], ex: 'squat' }]);
+    await pass(20_000);
+    expect([kinds(), p.count()]).toEqual([['bench', 'plank', 'squat'], 3]);
+  });
+});
+
+describe('a workout left, opened again and left again while its save is on its way', () => {
+  const lines = [[80, 100], [150, 180], [300, 400], [700, 900]];
+  const visits = [[0, 100], [0, 200], [0, 400], [0, 800], [500, 100], [500, 200], [500, 400], [500, 800], [900, 100], [900, 200], [900, 400], [900, 800]];
+  const go = async (get: number, patch: number, typed: number, stay: number) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    mockEnv.world.delay = { get, patch };
+    let p = await open('w1', 4_000);
+    await p.write(NOTE, 0); await pass(typed);
+    await p.back(); await pass(100);
+    p = await open('w1', stay);
+    return p;
+  };
+  it.each(lines.flatMap(([get, patch]) => visits.map(([typed, stay]) => [get, patch, typed, stay])))('a read of %d ms, a save of %d ms, left %d ms after the last letter, open again for %d ms: the note is sent, and then it is quiet', async (get, patch, typed, stay) => {
+    const p = await go(get, patch, typed, stay);
+    await p.back(); await pass(30_000);
+    expect(mockEnv.world.notes('w1')).toEqual([NOTE, null]);
+    const { asked, gets } = mockEnv.world;
+    expect(asked).toBeLessThanOrEqual(5);
+    expect(gets).toBeLessThanOrEqual(8);
+    await pass(10 * MIN);
+    expect([mockEnv.world.asked, mockEnv.world.gets, mockEnv.net.size]).toEqual([asked, gets, 0]);
+  });
+  // The phone is slow to write down what waits, so the first read of the second visit is still being finished when the save has landed.
+  const slowPhone = async () => {
+    const p = await go(700, 900, 0, 100);
+    const write = AsyncStorage.setItem.bind(AsyncStorage);
+    jest.spyOn(AsyncStorage, 'setItem').mockImplementation(async (key: string, value: string) => { await sleep(600); await write(key, value); });
+    await p.back(); await pass(1_000);
+  };
+  it('the coach signs out in that moment: nothing more is read, and nothing is sent', async () => {
+    await slowPhone();
+    const { asked, gets } = mockEnv.world;
+    await act(async () => { await AsyncStorage.clear(); authEvents.emit('logout'); });
+    await pass(10 * MIN);
+    expect([mockEnv.world.asked, mockEnv.world.gets, mockEnv.net.size]).toEqual([asked, gets, 0]);
+  });
+  it('the workout is opened a third time in that moment: only the page that is open reads and sends', async () => {
+    await slowPhone();
+    const { asked, gets } = mockEnv.world;
+    const p = await open('w1', 30_000);
+    expect([p.notes(), mockEnv.world.notes('w1')]).toEqual([[NOTE, ''], [NOTE, null]]);
+    // The read at opening, the one after the 409 and the one after the save: none more for the page that has closed.
+    expect([mockEnv.world.asked - asked, mockEnv.world.gets - gets]).toEqual([2, 3]);
   });
 });
 
