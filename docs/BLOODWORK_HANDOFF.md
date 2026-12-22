@@ -109,7 +109,9 @@ Once the backend is live and the legal review on `BLOODWORK_DISCLAIMER_LONG`
 1. Add a row entry on `MoreScreen` (client) that navigates to `Bloodwork`.
 2. Add an entry on the coach `Dashboard` (or `Settings`) that navigates to
    `BloodworkReviewQueue`.
-3. Set `EXPO_PUBLIC_FEATURE_BLOODWORK=true` in the relevant EAS environment.
+3. Set `EXPO_PUBLIC_FEATURE_BLOODWORK` to `"true"` in the store build's block of
+   `eas.json`. A value stored in an EAS environment does not turn it on: the
+   build takes the one in `eas.json`, or the release check stops it.
 4. Add an analytics event on first open + first submit (PII-stripped).
 5. Re-run the forbidden-claims test against any new copy strings the coach
    side adds.

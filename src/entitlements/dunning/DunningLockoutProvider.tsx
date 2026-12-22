@@ -42,17 +42,19 @@ export const OPEN_FOR_OWN_LOGGING: ReadonlySet<string> = new Set([
  * lapses. Their routes (/v1/client/courses and lessons, /lessons,
  * /coach/my-guidelines) pass the lockout on the server, so the course and
  * Learn screens stay open behind the switch that shows them. With a switch
- * off its screens keep the lockout, exactly as before.
+ * off its screens keep the lockout, exactly as before. The coach's guidelines
+ * open from Train whatever the switches say, so no switch closes them.
  */
-export const OPEN_FOR_LEARN: ReadonlyArray<{ flag: 'learnCourses' | 'learnHub'; routes: ReadonlySet<string> }> = [
+export const OPEN_FOR_LEARN: ReadonlyArray<{ flag: 'learnCourses' | 'learnHub' | null; routes: ReadonlySet<string> }> = [
   { flag: 'learnCourses', routes: new Set(['Course', 'CourseWeek', 'CourseLesson', 'CourseComplete']) },
-  { flag: 'learnHub', routes: new Set(['Learn', 'LearnLesson', 'CoachGuidelines']) },
+  { flag: 'learnHub', routes: new Set(['Learn', 'LearnLesson']) },
+  { flag: null, routes: new Set(['CoachGuidelines']) },
 ];
 
 function openWhileLocked(name: string | undefined): boolean {
   if (!name) return false;
   if (REACHABLE_WHILE_LOCKED.has(name) || OPEN_FOR_OWN_LOGGING.has(name)) return true;
-  return OPEN_FOR_LEARN.some(({ flag, routes }) => featureFlags?.[flag] === true && routes.has(name));
+  return OPEN_FOR_LEARN.some(({ flag, routes }) => (flag === null || featureFlags?.[flag] === true) && routes.has(name));
 }
 
 interface NavStateLike {

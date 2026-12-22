@@ -5,13 +5,17 @@
  *   (b) the triggers: push to main, every pull_request (no paths, paths-ignore or branches filter, which would
  *       leave the check pending on a PR it does not match), and workflow_dispatch (so a train branch can run it);
  *   (c) nothing that can skip the job on a pull request (GitHub reports a skipped job as passed);
- *   (d) the four required check names already on main, byte for byte.
+ *   (d) the four required check names already on main, byte for byte;
+ *   (e) the job still turns blood tests and Learn on: the store build holds them "false" until v1.1
+ *       (STORE-SWITCHES-M, #ALM-E179), so this job is the only place that runs the suite with them on.
  *
  * js-yaml is jest's own dependency, as prRunSupersede.test.js explains; if it leaves the tree this file fails when it
  * loads, never green by accident. safeLoad keeps `on` a string key and throws on a duplicated key.
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const yaml = require('js-yaml');
 
 const DIR = path.resolve(__dirname, '..', '..', '.github', 'workflows');
@@ -120,4 +124,23 @@ describe('(d) the four required check names on main stay byte for byte', () => {
       expect([name, FILES.filter((f) => checkNames(f).includes(name))]).toEqual([name, [file]]);
     }
   });
+});
+
+describe('(e) switches held off in the store build are still turned on here', () => {
+  it.each(['EXPO_PUBLIC_FEATURE_BLOODWORK', 'EXPO_PUBLIC_FF_COACH_LESSONS', 'EXPO_PUBLIC_FF_LEARN_COURSES', 'EXPO_PUBLIC_FF_LEARN_HUB'])(
+    'the switch finder turns %s on for the rest of the job',
+    (name) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'all-on-'));
+      const file = path.join(dir, 'env');
+      try {
+        const { GITHUB_STEP_SUMMARY: _summary, ...env } = process.env;
+        const root = path.resolve(__dirname, '..', '..');
+        const r = spawnSync(process.execPath, ['.github/all-switches-on/switches.js', 'find'], { cwd: root, env: { ...env, GITHUB_ENV: file }, encoding: 'utf8' });
+        expect(r.status).toBe(0);
+        expect(fs.readFileSync(file, 'utf8').split('\n')).toContain(`${name}=1`);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

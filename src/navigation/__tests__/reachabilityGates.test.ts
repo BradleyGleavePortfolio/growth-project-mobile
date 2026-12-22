@@ -94,12 +94,12 @@ describe('hidden surfaces stay behind OFF flags (S-REACH)', () => {
     expect(guardedBy(COACH_NAV, 'bloodwork', 'BloodworkReviewQueue')).toBe(true);
   });
 
-  it('every store profile built from production turns the lab flag on (ALL-ON-M); development and preview do not', () => {
+  it('every store profile built from production writes the lab flag "false" (v1.1, #ALM-E179); development and preview leave it out', () => {
     const build = EAS.build as Record<string, { extends?: string; env?: Record<string, string> }>;
     const store = (name?: string): boolean => name === 'production' || (!!name && store(build[name].extends));
     const envOf = (name?: string): Record<string, string> => (name ? { ...envOf(build[name].extends), ...(build[name].env ?? {}) } : {});
     const seen = Object.keys(build).map((name) => `${store(name) ? 'store' : 'other'}:${envOf(name).EXPO_PUBLIC_FEATURE_BLOODWORK}`);
-    expect(seen.sort()).toEqual(['other:undefined', 'other:undefined', 'store:true', 'store:true', 'store:true', 'store:true']);
+    expect(seen.sort()).toEqual(['other:undefined', 'other:undefined', 'store:false', 'store:false', 'store:false', 'store:false']);
   });
 
   it('the guard helper rejects an unguarded route', () => {

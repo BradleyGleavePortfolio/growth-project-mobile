@@ -17,9 +17,9 @@ import { typography, radius } from '../../theme/tokens';
 import { Screen } from '../../ui';
 import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
 
-// B-SMALLFIX-135 (m#650 review U1): coach guidelines are part of what the
-// coach sells, so the server answers a coached client without an active plan
-// with 402 CLIENT_ENTITLEMENT_REQUIRED. That is not a connection problem.
+// #LEARN-LOCK (owner): guidelines never lock when a plan lapses, and the server
+// answers every client. B-SMALLFIX-135 (m#650 review U1): should it answer
+// 402 CLIENT_ENTITLEMENT_REQUIRED, that is not a connection problem.
 export const GUIDELINES_ACCESS_TITLE = 'Guidelines open with an active plan';
 export const GUIDELINES_ACCESS_BODY = "Your coach's guidelines open when your plan with them is active.";
 
@@ -44,11 +44,11 @@ export default function CoachGuidelinesScreen() {
   // guidelines. Tracking error separately lets us surface a retry
   // button only when the request actually failed.
   const [error, setError] = useState<string | null>(null);
-  // The real reason is access, not the connection (402 from the guard, or the
-  // app already knows the plan is inactive). The plans action stays the one
-  // the rest of the app uses: View plans, or the coach on a hidden iOS build.
+  // The real reason is access, not the connection (402 from the guard). The
+  // plans action stays the one the rest of the app uses: View plans, or the
+  // coach on a hidden iOS build.
   const { status, openPlans, messageCoach } = useEntitlement();
-  const [accessRequired, setAccessRequired] = useState(() => status === 'inactive');
+  const [accessRequired, setAccessRequired] = useState(false);
   const coachManaged = nonP2PPurchasesHidden();
 
   const load = () => {
@@ -68,22 +68,14 @@ export default function CoachGuidelinesScreen() {
       .finally(() => setLoading(false));
   };
 
-  // A plan the app already knows is inactive skips the read: it could only
-  // answer 402 and pop the plans sheet again.
   useEffect(() => {
-    if (status === 'inactive') {
-      setLoading(false);
-      return;
-    }
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
 
-  // Inactive locks the screen; once the plan is active again the read runs.
-  // A foreground re-check ('checking') changes nothing on screen.
+  // After a 402, once the plan is active again the read runs.
   useEffect(() => {
-    if (status === 'inactive') setAccessRequired(true);
-    else if (status === 'active' && accessRequired) load();
+    if (status === 'active' && accessRequired) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
