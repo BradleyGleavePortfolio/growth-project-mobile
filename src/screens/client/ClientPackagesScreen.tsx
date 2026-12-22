@@ -73,6 +73,7 @@ import type { SemanticTokens, Tokens } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
+import { purchaseAtRest, useFreshRead, type FreshReadReason } from '../../hooks/useFreshRead';
 import { usePaymentSheetAppearance } from '../../components/purchase/usePaymentSheetAppearance';
 import PlanTermsBlock from '../../components/purchase/PlanTermsBlock';
 import PurchaseFeedback, { styleCSuccess } from '../../components/purchase/PurchaseFeedback';
@@ -177,6 +178,15 @@ function DunningBanner({
   );
 }
 
+/** PLANS-REREAD-M: a read that failed keeps the answer already on the page. */
+function keepDrawn<T>(was: PaymentsResult<T> | null, next: PaymentsResult<T>): PaymentsResult<T> {
+  return was?.ok && !next.ok && next.reason === 'error' ? was : next;
+}
+
+/** The parts of the current plan that Your plans draws too. */
+const planKey = (r: PaymentsResult<ClientPaymentStatus> | null): string =>
+  r?.ok ? JSON.stringify([r.data.purchase_id, r.data.state, r.data.current_period_end, r.data.cancel_at_period_end]) : '';
+
 // U-5 plain words (approved; PLANS_LOAD_ERROR): also the coach-name retry (FR-1TO1) and the plan sheet's (FR-1TO1R2).
 
 export default function ClientPackagesScreen() {
@@ -195,13 +205,15 @@ export default function ClientPackagesScreen() {
   const [coachRead, setCoachRead] = useState(false);
   const [coachNameFailed, setCoachNameFailed] = useState(false);
   const mountedRef = React.useRef(true);
+  const coachAsk = React.useRef(0); // the newest ask; an older one (another account's) is never shown
   const readCoachName = useCallback(() => {
+    const mine = ++coachAsk.current;
     setCoachNameFailed(false);
     api
       .get<{ name?: unknown }>('/v1/clients/me/coach')
       .then((res) => {
         const name = res?.data?.name;
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || mine !== coachAsk.current) return;
         // The server always answers `name` as text; anything else is not its answer, so the read failed.
         if (typeof name !== 'string') {
           setCoachNameFailed(true);
@@ -211,7 +223,7 @@ export default function ClientPackagesScreen() {
         setCoachRead(true);
       })
       .catch(() => {
-        if (mountedRef.current) setCoachNameFailed(true);
+        if (mountedRef.current && mine === coachAsk.current) setCoachNameFailed(true);
       });
   }, []);
   useEffect(() => {
@@ -232,15 +244,49 @@ export default function ClientPackagesScreen() {
   // FW-MONEY-128 B-1: the refund line's own support action.
   const refundSupport = useSupportEmail('Refund request');
 
-  const load = useCallback(async () => {
+  // The plan whose Buy was tapped while a read was on its way.
+  const [waitingId, setWaitingId] = useState<string | null>(null);
+  // PLANS-REREAD-M: every read of this page goes through one rule (useFreshRead).
+  const drawnPlan = React.useRef('');
+  const askPlans = useCallback(async (why: FreshReadReason) => {
     const [pkgs, st] = await Promise.all([
       clientPaymentsApi.getPackages(),
       clientPaymentsApi.getPaymentStatus(),
     ]);
-    setPackages(pkgs);
-    setStatus(st);
-    setPlansTick((t) => t + 1);
+    return {
+      good: pkgs.ok && st.ok,
+      show: () => {
+        setPackages((was) => keepDrawn(was, pkgs));
+        setStatus((was) => keepDrawn(was, st));
+        // Your plans reads again with the page; after a return to the front only when the plan changed.
+        const plan = planKey(st);
+        if (why === 'page' || why === 'notice' || (why === 'foreground' && st.ok && plan !== drawnPlan.current))
+          setPlansTick((t) => t + 1);
+        if (st.ok) drawnPlan.current = plan;
+      },
+    };
   }, []);
+  const focused = React.useRef(false);
+  const canRead = React.useRef<() => boolean>(() => false);
+  const { read, mayBuy, held, failed, reading } = useFreshRead(askPlans, {
+    canRead: () => canRead.current(),
+    onAccountChange: (signedIn) => {
+      // Nothing of the last person stays: the page starts over.
+      setPackages(null);
+      setStatus(null);
+      setShownPlanIds(null);
+      setOpenPlanId(null);
+      setWaitingId(null);
+      setCoachName(null);
+      setCoachRead(false);
+      drawnPlan.current = '';
+      coachAsk.current += 1;
+      if (!signedIn) return;
+      readCoachName();
+      void load();
+    },
+  });
+  const load = useCallback(() => read('page'), [read]);
 
   useEffect(() => {
     void load();
@@ -250,7 +296,11 @@ export default function ClientPackagesScreen() {
   // Stripe Checkout sheet via the success / cancel deep link.
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       void load();
+      return () => {
+        focused.current = false;
+      };
     }, [load]),
   );
 
@@ -266,9 +316,9 @@ export default function ClientPackagesScreen() {
   // buy buttons and the second-plan notice re-read payment status. Only the
   // status is re-read: bumping plansTick would clear the panel's receipt.
   const onPlanChanged = useCallback(() => {
-    void clientPaymentsApi.getPaymentStatus().then(setStatus);
+    void read('plan');
     void refreshEntitlement().catch(() => false);
-  }, [refreshEntitlement]);
+  }, [read, refreshEntitlement]);
   const { appearance, colorScheme } = usePaymentSheetAppearance();
   const purchase = usePackagePurchase({
     surface: 'plans',
@@ -278,16 +328,31 @@ export default function ClientPackagesScreen() {
       void refreshEntitlement().catch(() => false);
     },
     onReloadNeeded: () => {
-      void load();
+      void read('notice');
     },
   });
+  canRead.current = () => focused.current && purchaseAtRest(purchase);
+
+  // PLANS-REREAD-M: the closed checkout's package is the current plan now, so "choose the plan again" is done.
+  const { packageId: noticeFor, notice } = purchase.state;
+  const { clearNotice } = purchase;
+  const boughtMeanwhile =
+    notice?.cause === 'checkout_closed' && !!noticeFor && !!status?.ok && status.data.package_id === noticeFor;
+  useEffect(() => {
+    if (boughtMeanwhile) clearNotice();
+  }, [boughtMeanwhile, clearNotice]);
 
   const handleBuy = useCallback(
     (pkg: ClientCoachPackage) => {
       if (!pkg.purchasable) return;
+      if (!mayBuy()) {
+        setWaitingId(pkg.id);
+        return;
+      }
+      setWaitingId(null);
       void purchase.start(pkg.purchasable);
     },
-    [purchase],
+    [purchase, mayBuy],
   );
 
   // After success, the slow state, or "Open your plan": back to the list,
@@ -397,6 +462,15 @@ export default function ClientPackagesScreen() {
         <Ionicons name="chevron-forward" size={16} color={semanticColors.accent} />
       </TouchableOpacity>
     ) : null;
+
+  // A read that failed says so next to the plan it is about, else above the list.
+  const rereadFor = purchase.state.packageId ?? openPlanId ?? (held ? waitingId : null);
+  const rereadRetry = failed ? (
+    <TouchableOpacity onPress={load} style={styles.errorBanner} accessibilityRole="button" testID="plans-reread-retry">
+      <Ionicons name="alert-circle-outline" size={18} color={semanticColors.textPrimary} />
+      <Text style={styles.errorBannerText}>{PLANS_LOAD_ERROR}</Text>
+    </TouchableOpacity>
+  ) : null;
 
   return (
     <>{featureFlags.clientBillingV2 ? <ForestStatusBar /> : null}<Screen
@@ -511,9 +585,10 @@ export default function ClientPackagesScreen() {
             </TouchableOpacity>
           </View>
         ) : (
-          packages.data.map((pkg) => {
+          <>{rereadFor ? null : rereadRetry}{packages.data.map((pkg) => {
             const active = purchase.state.packageId === pkg.id;
-            const busy = active && purchase.busy;
+            // PLANS-REREAD-M: the busy look also while the read a notice (or this tap) waits for is running.
+            const busy = (active && purchase.busy) || (reading && rereadFor === pkg.id);
             const anyBusy = purchase.busy;
             const sellable = pkg.purchasable ?? null;
             // PR-1 round 3: "current package" comes from the real backend
@@ -534,19 +609,24 @@ export default function ClientPackagesScreen() {
               isRenewing(packages.data.find((p) => p.id === st.package_id))
                 ? st.package_name
                 : null;
-            const feedback = active ? (
-              <PurchaseFeedback
-                purchase={purchase}
-                onContinue={finishPurchase}
-                onOpenPlan={finishPurchase}
-                onSeeUnlocks={seeUnlocks}
-                moment={successShown ? moment : undefined}
-              />
-            ) : null;
+            const retryHere = rereadFor === pkg.id ? rereadRetry : null;
+            const feedback = active || retryHere ? <>
+              {active ? (
+                <PurchaseFeedback
+                  purchase={purchase}
+                  onContinue={finishPurchase}
+                  onOpenPlan={finishPurchase}
+                  onSeeUnlocks={seeUnlocks}
+                  moment={successShown ? moment : undefined}
+                />
+              ) : null}
+              {retryHere}
+            </> : null;
             // LO-1310-1 C1 (OR-1221-C1): no plan is sold while a payment's result is unclear (its notice
             // offers Check again): an earlier key could otherwise pay a second plan, as on the join rows.
             // FR-1TO1 (LS B1): no sale until the coach is read (BUY-NONAME-M: with or without a saved name).
-            const blocked = current || anyBusy || !sellable || !!purchase.state.notice?.checkAgain || !coachRead;
+            // PLANS-REREAD-M: nor until the read a notice asked for has answered well (`held`).
+            const blocked = current || anyBusy || held || !sellable || !!purchase.state.notice?.checkAgain || !coachRead;
             const action = !sellable && !current ? null : active && (purchase.state.phase === 'success' ||
               purchase.state.phase === 'confirm_slow' ||
               purchase.state.phase === 'confirmed_pending' ||
@@ -590,7 +670,7 @@ export default function ClientPackagesScreen() {
             if (featureFlags.clientBillingV2) {
               // Leaving the success moment is Done, so it never mounts (haptic, ring) a second time on the list.
               const closePlan = () => (active && purchase.state.phase === 'success' ? finishPurchase() : setOpenPlanId(null));
-              const shown = active && (purchase.state.phase !== 'idle' || purchase.state.notice || purchase.state.priceChange);
+              const shown = retryHere || (active && (purchase.state.phase !== 'idle' || purchase.state.notice || purchase.state.priceChange));
               const displayPrice = sellable ? priceLabel(sellable) : formatMoney(pkg.price ?? 0, pkg.currency);
               return <React.Fragment key={pkg.id}>
                 <PlanOfferCard name={pkg.name} price={displayPrice} description={pkg.description}
@@ -646,7 +726,7 @@ export default function ClientPackagesScreen() {
                 {action}
               </View>
             );
-          })
+          })}</>
         )
       ) : packages.reason === 'error' ? (
         <TouchableOpacity

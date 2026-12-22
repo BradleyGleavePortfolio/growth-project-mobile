@@ -66,6 +66,7 @@ import { noteHeadCoachHandlesMoney } from "../../../lib/money/headCoachRole";
 import {
   attentionCopy,
   breakdownRows,
+  spokenRow,
   changeLine,
   chargeIsProblem,
   chargeRowLabel,
@@ -984,6 +985,7 @@ function NetBlock({
     refundedCents: s.totals.refundedCents,
     headCoachIncomeCents: s.totals.headCoachIncomeCents,
     owedBackCents: s.totals.owedBackCents,
+    heldFromNextSaleCents: s.heldFromNextSaleCents,
     netCents: s.totals.netCents,
     processingPaidBy: s.totals.processingPaidBy,
   });
@@ -1015,7 +1017,7 @@ function NetBlock({
       {open ? (
         <View testID="money-net-breakdown">
           {rows.map((r) => (
-            <View key={r.key} style={styles.bRow} accessible>
+            <View key={r.key} style={styles.bRow} accessible accessibilityLabel={spokenRow(r, s.currency)}>
               <Text style={r.sign === 0 ? styles.bTotal : styles.bLabel}>
                 {r.label}
               </Text>
