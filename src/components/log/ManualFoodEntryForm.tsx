@@ -8,9 +8,8 @@ import {
 } from 'react-native';
 import HapticPressable from '../HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
+import { colors, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
-import { QuietOverline } from '../../ui/sections/QuietSection';
 import { PrimaryButton } from '../../ui';
 
 export interface ManualFields {
@@ -40,10 +39,10 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   const field = (key: keyof ManualFields, label: string, placeholder: string, keyboardType?: 'numeric' | 'decimal-pad') => (
-    <View style={styles.halfInput}>
-      <QuietOverline style={styles.inputLabel}>{label}</QuietOverline>
+    <View style={styles.tile}>
+      <Text style={styles.label}>{label}</Text>
       <TextInput
-        style={styles.inputSmall}
+        style={[styles.input, styles.amount]}
         placeholder={placeholder}
         placeholderTextColor={sc.textMuted}
         keyboardType={keyboardType}
@@ -59,15 +58,15 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
       keyboardShouldPersistTaps="handled"
     >
       <HapticPressable intent="light" style={styles.backToSearch} onPress={onBack} accessibilityRole="button">
-        <Ionicons name="chevron-back" size={18} color={sc.accentText} />
+        <Ionicons name="chevron-back" size={20} color={sc.accentText} />
         <Text style={styles.backToSearchText}>Back to search</Text>
       </HapticPressable>
       <Text style={styles.title} accessibilityRole="header">Food details</Text>
       <Text style={styles.portionHelp}>Enter nutrition for the whole portion below, not per serving.</Text>
 
-      <QuietOverline style={styles.inputLabel}>Food name</QuietOverline>
+      <Text style={styles.label}>Food name</Text>
       <TextInput
-        style={styles.input}
+        style={[styles.input, styles.name]}
         placeholder="Food name"
         placeholderTextColor={sc.textMuted}
         value={fields.foodName}
@@ -87,7 +86,7 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
         {field('unit', 'Unit', 'serving')}
       </View>
 
-      {nutritionMessage && <Text style={styles.portionHelp} accessibilityRole="alert">{nutritionMessage}</Text>}
+      {nutritionMessage && <Text style={[styles.portionHelp, styles.message]} accessibilityRole="alert">{nutritionMessage}</Text>}
       <PrimaryButton
         label="Log food"
         onPress={onSubmit}
@@ -100,14 +99,14 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
   );
 }
 
+// FOODEDIT-C-M: the add sheet's own type, boxes and button (C2 C_add, FoodSearchView): titles Cormorant 500 24/30, words
+// Inter 14/20 and 15/19, the name on the search field's 1.5 pt ink line, the numbers in the tools' 1 pt forest tiles.
 const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
-  portionHelp: { color: sc.textMuted, fontSize: 13, lineHeight: 19, marginBottom: 16, fontFamily: 'Inter_400Regular' },
   modalBody: {
     flex: 1,
   },
   manualForm: {
     paddingHorizontal: layout.gutter,
-    paddingTop: 8,
     paddingBottom: 40,
   },
   backToSearch: {
@@ -116,54 +115,51 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     alignSelf: 'flex-start',
     minHeight: layout.touchMin,
     gap: 4,
-    marginLeft: -4,
+    marginLeft: -6,
   },
   backToSearchText: {
-    fontSize: 14,
     fontFamily: typography.bodyMd.fontFamily,
+    fontSize: 15,
+    lineHeight: 19,
     color: sc.accentText,
   },
   title: {
-    ...typography.h1,
+    ...typography.h2,
+    fontFamily: typography.h3.fontFamily,
+    fontWeight: typography.h3.fontWeight,
+    letterSpacing: 0,
     color: sc.textPrimary,
-    marginTop: 8,
-    marginBottom: 4,
+    marginTop: 4,
   },
+  portionHelp: { ...typography.bodySmall, lineHeight: 20, color: colors.graphite, marginTop: 2, marginBottom: 16 },
+  label: { fontFamily: typography.bodyMd.fontFamily, fontSize: 13, lineHeight: 17, color: colors.graphite },
+  // The whole field is a 44 pt target; its words are the search field's size.
   input: {
-    minHeight: layout.buttonHeight,
-    backgroundColor: sc.bgSurface,
-    borderRadius: radius.input,
-    paddingHorizontal: 16,
-    fontSize: 16,
-    fontFamily: 'Inter_400Regular',
+    minHeight: layout.touchMin,
+    paddingVertical: 0,
+    fontFamily: typography.body.fontFamily,
+    fontSize: 17,
     color: sc.textPrimary,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: sc.border,
-    marginBottom: 16,
   },
-  inputSmall: {
-    minHeight: 48,
-    backgroundColor: sc.bgSurface,
-    borderRadius: radius.input,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    fontFamily: 'Inter_400Regular',
-    color: sc.textPrimary,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: sc.border,
-    fontVariant: ['tabular-nums'],
-  },
-  inputLabel: {
-    marginBottom: 8,
-  },
+  name: { borderBottomWidth: 1.5, borderBottomColor: sc.textPrimary, marginBottom: 16 },
+  amount: { fontVariant: ['lining-nums', 'tabular-nums'] },
   row: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
+    gap: 8,
+    marginBottom: 8,
   },
-  halfInput: {
+  tile: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 72,
+    paddingTop: 10,
+    paddingHorizontal: 12,
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: sc.accent,
+    borderRadius: radius.card,
   },
+  message: { marginTop: 8, marginBottom: 0 },
   logButton: {
     marginTop: 16,
   },

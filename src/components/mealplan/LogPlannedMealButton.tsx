@@ -10,11 +10,14 @@
  * Undo; offline it queues them exactly like the Food log.
  */
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/ThemeProvider';
-import { layout, radius, spacing, typography, type SemanticTokens } from '../../theme/tokens';
+import { colors, layout, radius, spacing, typography, type SemanticTokens } from '../../theme/tokens';
+import { footerBottomPadding, useScreenInsets } from '../../ui/layout/Screen';
+import MealChoiceRow from '../log/MealChoiceRow';
+import SheetGrip from '../log/SheetGrip';
 import type { MealType } from '../../types';
 import type { DailyMealPlanSlot } from '../../api/mealTemplatesApi';
 import { MEAL_SECTIONS } from '../../utils/log/types';
@@ -106,6 +109,7 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
 }) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
+  const insets = useScreenInsets();
   const name = meal.name.trim();
   const initial: Values = {
     calories: shown(meal.calories), protein: shown(meal.protein), carbs: shown(meal.carbs), fat: shown(meal.fat),
@@ -211,40 +215,39 @@ export default function LogPlannedMealButton({ meal, slot, planSlotId, planned }
         <Modal visible transparent animationType="fade" onRequestClose={close}>
           <KeyboardAvoidingView style={styles.overlay}>
             <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
-            <View style={styles.sheet} accessibilityViewIsModal>
-              <Text style={styles.overline}>Log this meal</Text>
-              <Text style={styles.title}>{name}</Text>
-              <Text style={styles.muted}>
-                {FIELDS.some(([f]) => initial[f])
-                  ? "Adds one entry to today's food log. Values come from your meal plan; change any that differ."
-                  : "Adds one entry to today's food log."}
-              </Text>
-              <View style={styles.choices} accessibilityRole="radiogroup">
-                {MEAL_SECTIONS.map((s) => (
-                  <HapticPressable key={s.type} onPress={() => setType(s.type)} accessibilityRole="radio"
-                    accessibilityState={{ checked: type === s.type }} style={[styles.choice, type === s.type && styles.choiceOn]}>
-                    <Text style={type === s.type ? styles.choiceOnText : styles.muted}>{s.label}</Text>
-                  </HapticPressable>
-                ))}
-              </View>
-              {FIELDS.map(([f, label]) => (
-                <View key={f} style={styles.field}>
-                  <Text style={styles.fieldLabel}>{label}</Text>
-                  <TextInput value={values[f]} onChangeText={(v) => setValues((p) => ({ ...p, [f]: v }))}
-                    keyboardType="decimal-pad" accessibilityLabel={label} style={styles.input} />
-                </View>
-              ))}
-              {note || problem ? <Text style={styles.muted} accessibilityRole="alert">{note || problem}</Text> : null}
-              <HapticPressable onPress={() => { if (type && !problem) void log(values, type); }}
-                disabled={!!problem || busy} accessibilityRole="button" accessibilityState={{ disabled: !!problem || busy }}
-                style={[styles.primary, (problem || busy) ? styles.primaryOff : null]}>
-                <Text style={problem || busy ? styles.primaryOffText : styles.primaryText}>
-                  {busy ? 'Saving…' : type ? `Log to ${mealLabel(type)}` : 'Log meal'}
+            {/* FOODEDIT-C-M: this area's sheet (C2 C_portion): grip, small line, serif name, the one meal choice, the numbers
+                on lines, one forest button, one quiet link. It scrolls where the keyboard or large text leaves less room. */}
+            <View style={styles.sheet} accessibilityViewIsModal testID="planned-meal-sheet">
+              <SheetGrip />
+              <ScrollView style={styles.body} contentContainerStyle={[styles.bodyIn, { paddingBottom: footerBottomPadding(insets.bottom) }]}
+                keyboardShouldPersistTaps="handled">
+                <Text style={styles.overline}>Log this meal</Text>
+                <Text style={styles.title} accessibilityRole="header">{name}</Text>
+                <Text style={styles.body14}>
+                  {FIELDS.some(([f]) => initial[f])
+                    ? "Adds one entry to today's food log. Values come from your meal plan; change any that differ."
+                    : "Adds one entry to today's food log."}
                 </Text>
-              </HapticPressable>
-              <HapticPressable onPress={close} accessibilityRole="button" style={styles.action}>
-                <Text style={styles.muted}>Cancel</Text>
-              </HapticPressable>
+                <MealChoiceRow value={type} onChange={setType} style={styles.choices} />
+                {FIELDS.map(([f, label]) => (
+                  <View key={f} style={styles.field}>
+                    <Text style={styles.fieldLabel}>{label}</Text>
+                    <TextInput value={values[f]} onChangeText={(v) => setValues((p) => ({ ...p, [f]: v }))}
+                      keyboardType="decimal-pad" accessibilityLabel={label} style={styles.input} />
+                  </View>
+                ))}
+                {note || problem ? <Text style={[styles.body14, styles.problem]} accessibilityRole="alert">{note || problem}</Text> : null}
+                <HapticPressable onPress={() => { if (type && !problem) void log(values, type); }}
+                  disabled={!!problem || busy} accessibilityRole="button" accessibilityState={{ disabled: !!problem || busy }}
+                  style={[styles.planned, styles.save, (problem || busy) ? styles.saveOff : null]}>
+                  <Text style={[styles.plannedText, problem || busy ? styles.saveOffText : null]}>
+                    {busy ? 'Saving…' : type ? `Log to ${mealLabel(type)}` : 'Log meal'}
+                  </Text>
+                </HapticPressable>
+                <HapticPressable onPress={close} accessibilityRole="button" style={styles.cancel}>
+                  <Text style={styles.cancelText}>Cancel</Text>
+                </HapticPressable>
+              </ScrollView>
             </View>
           </KeyboardAvoidingView>
         </Modal>
@@ -271,28 +274,29 @@ function makeStyles(sc: SemanticTokens) {
     muted: { ...typography.bodySmall, color: sc.textMuted },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: sc.overlay },
     sheet: {
-      backgroundColor: sc.bgPrimary, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
-      padding: spacing.xl, paddingBottom: spacing['2xl'], gap: spacing.md,
+      backgroundColor: sc.bgPrimary, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, maxHeight: '92%',
     },
-    overline: { ...typography.eyebrow, color: sc.textMuted },
-    title: { ...typography.h3, color: sc.textPrimary },
-    choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
-    choice: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: 'transparent' },
-    choiceOn: { borderBottomColor: sc.textPrimary },
-    choiceOnText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', color: sc.textPrimary },
+    body: { flexGrow: 0, flexShrink: 1 },
+    bodyIn: { paddingHorizontal: layout.gutter },
+    // The portion sheet's small line, name and words (QuantityPickerModal), the grey ones in graphite (owner #168-13).
+    overline: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: colors.graphite, marginBottom: 2 },
+    title: { ...typography.h2, color: sc.textPrimary },
+    body14: { ...typography.bodySmall, lineHeight: 20, color: colors.graphite, marginTop: 6 },
+    choices: { marginTop: 16, marginBottom: 6 },
     field: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 52,
+      borderBottomWidth: 1, borderBottomColor: sc.border,
     },
-    fieldLabel: { ...typography.bodySmall, color: sc.textPrimary },
+    fieldLabel: { ...typography.bodyMd, fontSize: 15, lineHeight: 20, letterSpacing: 0, color: sc.textPrimary, flexShrink: 1 },
     input: {
-      ...typography.body, minWidth: 96, minHeight: 44, textAlign: 'right', color: sc.textPrimary, fontVariant: ['tabular-nums'],
+      minWidth: 96, minHeight: layout.touchMin, paddingVertical: 0, textAlign: 'right', fontFamily: typography.body.fontFamily,
+      fontSize: 17, color: sc.textPrimary, fontVariant: ['lining-nums', 'tabular-nums'],
     },
-    primary: {
-      minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: sc.accent,
-    },
-    primaryOff: { backgroundColor: sc.disabledBg },
-    primaryText: { ...typography.bodyMd, color: sc.textOnAccent },
-    primaryOffText: { ...typography.bodyMd, color: sc.textOnDisabled },
+    problem: { marginTop: 12 },
+    save: { marginTop: 18 },
+    saveOff: { backgroundColor: sc.disabledBg },
+    saveOffText: { color: sc.textOnDisabled },
+    cancel: { minHeight: layout.touchMin, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 4, marginTop: 4 },
+    cancelText: { ...typography.body, lineHeight: 22, color: sc.accentText, textDecorationLine: 'underline' },
   });
 }

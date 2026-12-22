@@ -220,6 +220,9 @@ export function QuantityPickerContent({
   );
 }
 
+/** FOODEDIT-C-M: the food log's edit sheet draws its name, tabs, amount and numbers with these same styles and order. */
+export { makeStyles as portionStyles, UNIT_ORDER as PORTION_UNIT_ORDER };
+
 const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleSheet.create({
   quantityModalContainer: {
     flex: 1,

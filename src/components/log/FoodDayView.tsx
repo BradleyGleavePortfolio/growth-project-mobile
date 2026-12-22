@@ -61,6 +61,9 @@ const FIRST_MEALS: Array<{ type: MealType; label: string; word: string }> = [
   { type: 'dinner', label: 'Dinner', word: 'Evening' },
 ];
 
+/** The classic log. As a function it is handed the plan's notice (none, most days) to draw on its own page (FOODEDIT-C-M). */
+type Fallback = React.ReactNode | ((planNotice: React.ReactNode) => React.ReactNode);
+
 export interface FoodDayViewProps {
   coached: boolean;
   selectedDate: string;
@@ -71,7 +74,7 @@ export interface FoodDayViewProps {
   /** The day's log is still loading (LogScreen's first read): the Style C skeleton shows. */
   dayLoading?: boolean;
   saving: boolean;
-  fallback: React.ReactNode;
+  fallback: Fallback;
   notes: React.ReactNode;
   water: React.ReactNode;
   /** Minutes after midnight for the now line; the phone's clock by default (tests and renders pass one). */
@@ -90,8 +93,8 @@ export interface FoodDayViewProps {
   onOpenPlanMeal?: (slotId: string) => void;
 }
 
-export function FoodDayGate({ on, children, ...p }: Omit<FoodDayViewProps, 'fallback'> & { on: boolean; children: React.ReactNode }) {
-  return on ? <FoodDayView {...p} fallback={children} /> : <>{children}</>;
+export function FoodDayGate({ on, children, ...p }: Omit<FoodDayViewProps, 'fallback'> & { on: boolean; children: Fallback }) {
+  return on ? <FoodDayView {...p} fallback={children} /> : <>{typeof children === 'function' ? children(null) : children}</>;
 }
 
 /** The phone's clock in minutes, moved on each minute while the day shown is today. */
@@ -240,24 +243,23 @@ export default function FoodDayView(p: FoodDayViewProps) {
     lastDone.current = doneCount;
   }
 
-  const withTop = (node: React.ReactNode) => <View style={{ paddingTop: top }}>{node}</View>;
+  const older = (notice: React.ReactNode = null) => (
+    <View style={{ paddingTop: top }}>{typeof p.fallback === 'function' ? p.fallback(notice) : <>{notice}{p.fallback}</>}</View>
+  );
   const loading = !!p.dayLoading || (p.ready && ((p.coached && plan.isLoading) || (usualDay && past.isPending)));
   if (loading) return <DaySkeleton s={s} top={top} />;
   // The day itself could not load: LogScreen's classic log says so and offers its retry.
-  if (!p.ready) return withTop(p.fallback);
+  if (!p.ready) return older();
   if (p.coached && plan.isLoadingError) {
     // The plan has no answer yet (react-query's isLoadingError: an error and no data): say so, offer the retry, and keep
     // the classic log open under it.
-    return withTop(
-      <>
-        <QuietError message={loadFailureMessage(plan.error, 'Your meal plan')} onRetry={() => void plan.refetch()}
-          retrying={plan.isFetching} layout="inline" testID="food-day-plan-error" />
-        {p.fallback}
-      </>,
+    return older(
+      <QuietError message={loadFailureMessage(plan.error, 'Your meal plan')} onRetry={() => void plan.refetch()}
+        retrying={plan.isFetching} layout="inline" testID="food-day-plan-error" />,
     );
   }
   // C_first: nothing to build a day from yet. Another day with nothing keeps the classic log.
-  if (!day && !isToday) return withTop(p.fallback);
+  if (!day && !isToday) return older();
 
   const left = dayLeft(p.targets, p.eaten);
   // FIX-930R1 (LS-930 B1): one target line for every masthead, left or above it; null only with no target.

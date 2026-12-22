@@ -77,7 +77,8 @@ function ForestBand({ color }: { color: string }) {
 
 interface MastheadProps {
   eyebrow?: string | null;
-  title: string;
+  /** FOODEDIT-C-M: left out by the older food log, whose day control is the serif line; the eyebrow is then the header. */
+  title?: string;
   titleTestID?: string;
   testID?: string;
   /**
@@ -111,8 +112,8 @@ export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mas
         </View>
       ) : (
         <>
-          {eyebrow ? <Text style={s.eyebrow}>{eyebrow}</Text> : null}
-          <Text style={s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>
+          {eyebrow ? <Text style={s.eyebrow} accessibilityRole={title === undefined ? 'header' : undefined}>{eyebrow}</Text> : null}
+          {title === undefined ? null : <Text style={s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>}
           {children}
         </>
       )}

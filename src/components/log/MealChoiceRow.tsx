@@ -17,7 +17,8 @@ const SIDE = 6;
 const LONGEST = MEAL_SECTIONS.reduce((a, m) => (m.label.length > a.length ? m.label : a), '');
 
 interface Props {
-  value: MealType;
+  /** null: no meal chosen yet (FOODEDIT-C-M: a planned meal whose slot names none). */
+  value: MealType | null;
   onChange: (meal: MealType) => void;
   disabled?: boolean;
   testID?: string;
