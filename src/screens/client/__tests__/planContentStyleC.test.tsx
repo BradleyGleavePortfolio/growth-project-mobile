@@ -1,7 +1,6 @@
 /**
- * EDGES-C-M: What you unlocked, What your plan includes and Messages without a coach wear the owner's picked look
- * (MOCK-C5 style C C_unlocks, C_empty; MOCK-C3 style B B_coachless). Look only: the reads, the doors and every word are
- * pinned by purchaseUnpackScreen, deliverablesScreen and MessagesScreenNoCoach.
+ * EDGES-C-M: What you unlocked and What your plan includes wear the owner's picked look (MOCK-C5 style C C_unlocks,
+ * C_empty). Look only: the reads, the doors and every word are pinned by purchaseUnpackScreen and deliverablesScreen.
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';

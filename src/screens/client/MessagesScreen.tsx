@@ -23,8 +23,7 @@ import { cacheStorage } from '../../storage/mmkv';
 import { useChatDraft } from '../../lib/chatDrafts';
 import { useThreadColors, type ThreadColors } from '../../components/messaging/thread/useThreadColors';
 import { typography, radius, layout, colors as palette } from '../../theme/tokens';
-import { Headline, Screen, ScreenTopBar, useScreenInsets } from '../../ui';
-import NoCoachCard from '../../components/coachless/NoCoachCard';
+import { useScreenInsets } from '../../ui';
 import { errorStatus, errorCode } from '../../types/common';
 import { useBlockedUsersStore, filterOutBlocked } from '../../store/blockedUsersStore';
 import { useBlockedUsersHydration } from '../../hooks/useBlockedUsersHydration';
@@ -650,24 +649,53 @@ export default function MessagesScreen() {
   if (noCoach) {
     return (
       <>
-      {/* EDGES-C-M: MOCK-C3 B_coachless, the Messages list's own page and green coach card (NoCoachCard). */}
-      <Screen edges={['top']} header={<ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />} testID="messages-no-coach">
-        <Headline level="h1" style={styles.noCoachTitle}>Messages</Headline>
-        {/* Owner 2026-10-01 13:28: a client without a coach is a complete
-            state. This screen says what is missing and offers a working
-            next step instead of a sign-up-time instruction. Owner
-            2026-10-09 00:0x: the next step reads "Join a coach". */}
-        <NoCoachCard
-          testID="messages-no-coach-card"
-          body={flags.coachless_home ? undefined : 'You are not connected to a coach yet, so there is no one to message here. Contact support for help finding a coach.'}
-          join={flags.coachless_home ? { label: 'Join a coach', onPress: () => setShowCoachCode(true), testID: 'messages-no-coach-code' } : null}
-          support={{
-            label: 'Contact support',
-            onPress: () => navigation.getParent()?.navigate('MoreTab', { screen: 'SupportInbox', initial: false }),
-            testID: 'messages-no-coach-support',
-          }}
-        />
-      </Screen>
+      <View style={styles.noCoachContainer}>
+        <View style={[styles.noCoachHeader, headerTop]}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={styles.noCoachTitle}>Messages</Text>
+          <View style={styles.backBtn} />
+        </View>
+        <View style={styles.noCoachBody}>
+          <Ionicons name="person-add-outline" size={48} color={colors.textMuted} />
+          <Text style={styles.noCoachHeadline}>No coach connected</Text>
+          {/* Owner 2026-10-01 13:28: a client without a coach is a complete
+              state. This screen says what is missing and offers a working
+              next step instead of a sign-up-time instruction. Owner
+              2026-10-09 00:0x: the next step reads "Join a coach". */}
+          <Text style={styles.noCoachText}>
+            {flags.coachless_home
+              ? 'Messages open once you join a coach. Need help finding one? Contact support.'
+              : 'You are not connected to a coach yet, so there is no one to message here. Contact support for help finding a coach.'}
+          </Text>
+          {flags.coachless_home && (
+            <TouchableOpacity
+              onPress={() => setShowCoachCode(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Join a coach"
+              testID="messages-no-coach-code"
+              style={[styles.noCoachAction, styles.noCoachPrimary]}
+            >
+              <Text style={[styles.noCoachActionText, styles.noCoachPrimaryText]}>Join a coach</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={() => navigation.getParent()?.navigate('MoreTab', { screen: 'SupportInbox', initial: false })}
+            accessibilityRole="button"
+            accessibilityLabel="Contact support"
+            testID="messages-no-coach-support"
+            style={[styles.noCoachAction, flags.coachless_home ? undefined : styles.noCoachPrimary]}
+          >
+            <Text style={[styles.noCoachActionText, !flags.coachless_home && styles.noCoachPrimaryText]}>Contact support</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
       {coachCodeSheet}
       </>
     );
@@ -1046,8 +1074,31 @@ const makeStyles = (colors: ThreadColors) => {
   const textOnPrimaryFaint = colors.textMuted;
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  noCoachContainer: { flex: 1, backgroundColor: colors.background },
+  noCoachHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
   backBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  noCoachTitle: { marginTop: 8, marginBottom: 16 },
+  noCoachTitle: { fontFamily: 'CormorantGaramond_500Medium', fontSize: 20, lineHeight: 25, letterSpacing: 0.4, fontWeight: '500', color: colors.textPrimary },
+  noCoachBody: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40, gap: 12 },
+  noCoachHeadline: { fontFamily: 'CormorantGaramond_500Medium', fontSize: 22, lineHeight: 28, letterSpacing: 0.4, fontWeight: '500', color: colors.textPrimary },
+  noCoachText: { ...typography.bodySmall, color: colors.textSecondary, textAlign: 'center' },
+  noCoachAction: {
+    marginTop: 16,
+    minHeight: 44,
+    paddingHorizontal: 20,
+    justifyContent: 'center',
+    borderRadius: radius.button,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.primary,
+  },
+  noCoachActionText: { ...typography.bodyMd, color: colors.primaryText },
+  noCoachPrimary: { backgroundColor: colors.primary },
+  noCoachPrimaryText: { color: colors.textOnPrimary },
   errorBanner: { minHeight: 44, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, paddingVertical: 8, paddingHorizontal: 16 },
   errorBannerText: { ...typography.bodySmall, color: colors.textMuted, fontSize: 13, textAlign: 'center' },
   chatHeader: {

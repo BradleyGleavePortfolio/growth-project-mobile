@@ -555,9 +555,7 @@ describe('D10-BUILD-CLOSE: the Roman card on the list (C3 Style B, B_inbox and B
       const { u } = await show();
       expect(flat(u.getByTestId('inbox-join'))).toMatchObject({ paddingHorizontal: 0, minHeight: 48 });
       expect(flat(u.getByTestId('inbox-support'))).toMatchObject({ paddingHorizontal: 0, minHeight: 48 });
-      // EDGES-C-M: the card is its own file now (the thread's no-coach page draws the same one).
-      const CARD = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'components', 'coachless', 'NoCoachCard.tsx'), 'utf8');
-      expect(CARD).toMatch(/actions: \{ flexDirection: 'row', flexWrap: 'wrap', gap: 10,/);
+      expect(SRC).toMatch(/actions: \{ flexDirection: 'row', flexWrap: 'wrap', gap: 10,/);
     });
   });
 });

@@ -29,7 +29,6 @@ import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { JOIN_A_COACH, ROMAN_LOCK_BODY, ROMAN_LOCK_TITLE, useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
-import NoCoachCard from '../../components/coachless/NoCoachCard';
 import { useOpenSupport } from '../../components/ai/useOpenSupport';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 // The same canonical portrait in grey (assets/roman/neutral-grey*.png, made from neutral*.png, pinned beside it).
@@ -206,11 +205,21 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
     body = (
       <>
         <Rise index={0}>
-          <NoCoachCard
-            testID="inbox-coach"
-            join={{ label: JOIN_A_COACH, onPress: tap(messageCoach), testID: 'inbox-join' }}
-            support={openSupport ? { label: ROMAN_CHATS_COPY.contactSupport, onPress: tap(openSupport), testID: 'inbox-support' } : null}
-          />
+          <View style={[s.card, s.hero, { backgroundColor: sc.accent }]} testID="inbox-coach">
+            <Text style={[s.over, { color: gold[200] }]}>Your coach</Text>
+            <Text accessibilityRole="header" style={[s.heroTitle, { color: sc.textOnAccent }]}>No coach connected</Text>
+            <Text style={[s.coachlessBody, { color: sc.textOnAccent }]}>Messages open once you join a coach. Need help finding one? Contact support.</Text>
+            <View style={s.actions}>
+              <Pressable onPress={tap(messageCoach)} accessibilityRole="button" accessibilityLabel={JOIN_A_COACH} testID="inbox-join" style={({ pressed }) => [s.action, { backgroundColor: sc.textOnAccent }, pressed && s.pressed]}>
+                <Text style={[s.actionText, { color: sc.accent }]}>{JOIN_A_COACH}</Text>
+              </Pressable>
+              {openSupport ? (
+                <Pressable onPress={tap(openSupport)} accessibilityRole="button" accessibilityLabel={ROMAN_CHATS_COPY.contactSupport} testID="inbox-support" style={({ pressed }) => [s.action, s.outline, { borderColor: sc.textOnMastheadMuted }, pressed && s.pressed]}>
+                  <Text style={[s.actionText, { color: sc.textOnAccent }]}>{ROMAN_CHATS_COPY.contactSupport}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
         </Rise>
         {roman ? (
           <Rise index={1}>
@@ -331,8 +340,10 @@ const s = StyleSheet.create({
   coachWho: { flexShrink: 1, flexBasis: 'auto' },
   shrink: { flexShrink: 1 },
   over: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 14.3, letterSpacing: 1.6 },
+  heroTitle: { ...typography.h1, fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', letterSpacing: 0, marginTop: 4 },
   title: { ...typography.h2, fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', letterSpacing: 0 },
   coachName: { ...typography.h1, fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', letterSpacing: 0 },
+  coachlessBody: { ...typography.body, fontSize: 15, lineHeight: 22.5, letterSpacing: 0, marginTop: 10 },
   // B_coachless: "Roman works with a coach" in the drawn face (Cormorant Medium 22, tracking 0), one line at 390 pt.
   lockTitle: { ...typography.h3, fontSize: 22, lineHeight: 28, letterSpacing: 0 },
   mono: { width: 48, height: 48, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
@@ -353,6 +364,12 @@ const s = StyleSheet.create({
   lockBody: { ...typography.bodySmall, lineHeight: 20 },
   small: { ...typography.bodySmall },
   crisis: { borderLeftWidth: 2, paddingLeft: 12 },
+  // B_coachless: 10 pt apart and no side padding, as drawn, so "Contact support" keeps one line at 360 pt.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
+  action: { flexGrow: 1, flexBasis: 128, minHeight: 48, borderRadius: radius.button, paddingHorizontal: 0, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
+  outline: { borderWidth: 1 },
+  // Semibold as drawn (B_coachless): "Join a coach" and "Contact support" on one line each at 390 pt.
+  actionText: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontWeight: '600', textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 12 },
   rowCount: { ...typography.h1, fontVariant: ['lining-nums', 'tabular-nums'], marginRight: 12 },
   rowText: { ...typography.body, flex: 1 },
