@@ -206,16 +206,16 @@ async function openBuilder() {
 }
 
 describe('ROW-NOTE-M: the box', () => {
-  it('b1 every exercise has one, under its numbers: label, example, two lines at rest, the exercise in its spoken name', async () => {
+  it('b1 every exercise has one, under its numbers: label, example, one line at rest, the exercise in its spoken name', async () => {
     mockServer = new PlanServer([{}, { exercise_external_id: 'squat' }]);
     const view = await openBuilder();
     expect(view.getAllByText('Note for your client')).toHaveLength(2);
     expect(view.getByLabelText('Note for Bench Press')).toBe(view.box(0));
     expect(view.getByLabelText('Note for Back Squat')).toBe(view.box(1));
     expect(view.box().props).toMatchObject({ placeholder: '1 mile, easy pace', multiline: true, scrollEnabled: false, maxLength: 500, value: '' });
-    const twoLines = 2 * typography.body.lineHeight * Dimensions.get('window').fontScale;
-    expect(view.box()).toHaveStyle({ minHeight: twoLines + 18, textAlignVertical: 'top' });
-    expect(view.box()).not.toHaveStyle({ height: twoLines + 18 });
+    const atRest = Math.max(52, typography.body.lineHeight * Dimensions.get('window').fontScale + 18);
+    expect(view.box()).toHaveStyle({ minHeight: atRest, textAlignVertical: 'top' });
+    expect(view.box()).not.toHaveStyle({ height: atRest });
     const drawn = JSON.stringify(view.toJSON());
     expect(drawn.indexOf('row-0-note')).toBeGreaterThan(drawn.indexOf('row-0-steppers'));
     // The name is read from the service once per exercise, not again for the box.

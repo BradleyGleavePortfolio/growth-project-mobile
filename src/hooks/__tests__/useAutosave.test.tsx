@@ -1661,4 +1661,17 @@ describe('useAutosave - a save that is read back before the next one (ROW-NOTE-M
     await edit(5);
     expect(sent()[1]).toEqual([TOKEN_B, 'v5']);
   });
+
+  it('nor by the copy itself when that comes late: nothing counts as unsaved, and nothing is sent', async () => {
+    const { result, asked, edit, sent, rerender } = await mountWithReadBack();
+    await edit(2);
+    await act(async () => {
+      expect(result.current.adoptServerHead({ headRevisionIndex: 9, lockToken: TOKEN_B, serverCopy: { n: 1 } })).toBe(true);
+      await rerender({ v: { n: 1 } });
+    });
+    await act(async () => { asked[0].give({ n: 2 }); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS); });
+    expect(result.current.hasPending).toBe(false);
+    expect(sent()).toHaveLength(1);
+  });
 });

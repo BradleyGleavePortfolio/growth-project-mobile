@@ -13,8 +13,12 @@ jest.mock('../api/exerciseLibraryApi', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), getParent: () => undefined, addListener: () => jest.fn() }),
+  useFocusEffect: () => undefined,
   useRoute: () => ({ params: { assignmentId: 'asg-1' } }),
 }));
+jest.mock('../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'coach-1', name: 'Sam Rivera' }] }) }));
+jest.mock('../hooks/useExerciseNames', () => ({ useExerciseNames: () => ({ names: { run: 'Treadmill Run', squat: 'Back Squat' }, loading: false }) }));
+jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true] }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-a', role: 'client' }) }));
 jest.mock('../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: () => Promise.resolve(null) }));
 let mockAssignment: unknown;
@@ -27,6 +31,7 @@ import { ExerciseCard } from '../screens/client/active-workout/ExerciseCard';
 import { makeStyles } from '../screens/client/active-workout/styles';
 import { testColors } from '../screens/client/wearables/recoveryTestColors';
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
+import { TrainDay } from '../screens/client/train/TrainToday';
 
 const plan = (note: string | null) => ({
   id: 'plan-1', coach_id: 'coach-1', name: 'Run day', type: 'cardio', duration_estimate_minutes: 30, created_at: '', updated_at: '', archived_at: null,
@@ -82,5 +87,28 @@ describe('ROW-NOTE-M: the client reads the note', () => {
       expect(line.props.numberOfLines).toBeUndefined();
       expect(line).not.toHaveStyle({ flexShrink: 0 });
     }
+  });
+
+  /** The page the client's day opens with; the first note of the plan is under the coach's name. */
+  const day = (note: string | null) => render(
+    <TrainDay
+      workout={{ id: 'asg-1', workout_plan_id: 'plan-1', client_id: 'client-a', assigned_by_coach_id: 'coach-1', scheduled_for: '2026-12-22', completed_at: null, workout_plan: plan(note) } as never} hasAny state="ready" coachless={false} coachId="coach-1"
+      userId="client-a" onStart={jest.fn()} onRetry={jest.fn()} today="2026-12-22"
+    />,
+  );
+
+  it.each([['REPS. 1 mile, easy pace'], ['SECONDS. 1 mile, easy pace']])('c5 the old first word of "%s" is not shown, on any of the three pages', async (note) => {
+    const { view } = await lines(note, 1);
+    expect(view.getByText('1 mile, easy pace')).toBeTruthy();
+    expect((await liveCard(note)).getByText('Coach note: 1 mile, easy pace')).toBeTruthy();
+    const train = await day(note);
+    expect(train.getByText(/1 mile, easy pace/)).toBeTruthy();
+    for (const page of [view, train]) expect(page.queryByText(/REPS\.|SECONDS\./)).toBeNull();
+  });
+
+  it.each([['REPS.'], ['SECONDS. '], ['  ']])('c6 "%s" alone is no note: no line, on any of the three pages', async (note) => {
+    expect((await lines(note, 1)).count).toBe(2);
+    expect((await liveCard(note)).queryByTestId('coach-note-0')).toBeNull();
+    expect(JSON.stringify((await day(note)).toJSON())).toBe(JSON.stringify((await day(null)).toJSON()));
   });
 });
