@@ -52,6 +52,7 @@ import {
   BLOODWORK_FORM_LABELS,
   BLOODWORK_LOADING_DISCLAIMER_CHECK,
 } from '../../constants/bloodworkCopy';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import {
   BloodworkPanelDraftInput,
   BloodworkReferenceRange,
@@ -220,7 +221,7 @@ export default function BloodworkEntryScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <AndroidKeyboardSpace><ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={styles.disclaimerCard}>
           <Ionicons name="information-circle-outline" size={20} color={colors.textSecondary} />
           <Text style={styles.disclaimerLong}>{BLOODWORK_DISCLAIMER_LONG}</Text>
@@ -356,7 +357,7 @@ export default function BloodworkEntryScreen() {
         >
           <Text style={styles.submitBtnText}>{BLOODWORK_FORM_LABELS.submitForReview}</Text>
         </HapticPressable>
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
     </SafeAreaView>
   );
 }

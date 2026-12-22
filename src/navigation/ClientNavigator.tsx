@@ -20,7 +20,7 @@
  *   NotificationCenter and NotificationPreferences added to HomeStackParamList.
  */
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -827,7 +827,9 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
           >{children}</Text>
         ),
         tabBarItemStyle: { paddingHorizontal: 0 },
-        tabBarHideOnKeyboard: true,
+        // LS-1106 B1: on an iPhone the bar stays, behind the keyboard. A bar that steps aside makes the page grow after React
+        // Native has set its room for the keyboard, and the last part of the page can no longer be scrolled into view.
+        tabBarHideOnKeyboard: Platform.OS === 'android',
         tabBarActiveTintColor:   colors.forest,
         tabBarInactiveTintColor: sc.textMuted,
         tabBarStyle: [

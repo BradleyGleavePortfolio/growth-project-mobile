@@ -36,7 +36,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { layout, radius } from '../../theme/tokens';
 import { Screen } from '../../ui';
-import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { AndroidKeyboardSpace, KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import coachAiApi from '../../api/coachAi';
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import type {
@@ -332,7 +332,7 @@ export default function AIWorkoutDraftScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <AndroidKeyboardSpace><ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag">
         {payload.summary ? (
           <View style={styles.summaryCard}>
             <Text style={styles.summaryText}>{payload.summary}</Text>
@@ -436,7 +436,7 @@ export default function AIWorkoutDraftScreen() {
             </View>
           ))
         )}
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
 
       {/* Review actions */}
       <View style={styles.footer}>

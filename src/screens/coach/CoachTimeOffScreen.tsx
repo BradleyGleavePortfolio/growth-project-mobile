@@ -16,6 +16,7 @@ import {
 } from '../../hooks/useCalendar';
 import { radius, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { calendarDateInZone } from '../../calendar/calendarTime';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -113,7 +114,7 @@ export default function CoachTimeOffScreen() {
   const rows = q.data ?? [];
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} testID="coach-time-off">
+    <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="coach-time-off">
       <Text style={[typography.h2, { color: colors.textPrimary }]} accessibilityRole="header">
         Time off
       </Text>
@@ -187,7 +188,7 @@ export default function CoachTimeOffScreen() {
           </Pressable>
         </View>
       ))}
-    </ScrollView>
+    </ScrollView></AndroidKeyboardSpace>
   );
 }
 
