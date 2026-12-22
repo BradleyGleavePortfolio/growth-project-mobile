@@ -53,6 +53,7 @@ jest.mock('../../../hooks/useCurrentUser', () => ({ ...jest.requireActual('../..
 
 import CommunityChallengeDetailScreen from '../CommunityChallengeDetailScreen';
 import CommunityComposerScreen from '../CommunityComposerScreen';
+import CommunityDmListScreen from '../CommunityDmListScreen';
 import CommunityDmThreadScreen from '../CommunityDmThreadScreen';
 import CommunityThreadScreen from '../CommunityThreadScreen';
 import { authEvents } from '../../../utils/authEvents';
@@ -72,6 +73,7 @@ const nav = createNavigationContainerRef<ParamListBase>();
 const Stack = createNativeStackNavigator();
 let client: QueryClient;
 let reads: Record<string, () => unknown>;
+let sentOne = false; // the server holds the first message
 /** The sends still out, oldest first: each is answered by hand. */
 let out: { url: string; body: Record<string, unknown>; key: string; fail: (e: unknown) => void; ok: (data?: unknown) => void }[];
 const mount = () => render(
@@ -79,6 +81,7 @@ const mount = () => render(
     <NavigationContainer ref={nav}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="CommunityTab">{() => <Text testID="community-home">home</Text>}</Stack.Screen>
+        <Stack.Screen name="CommunityDmList" component={CommunityDmListScreen} />
         <Stack.Screen name="CommunityComposer" component={CommunityComposerScreen} />
         <Stack.Screen name="CommunityDmThread" component={CommunityDmThreadScreen} />
         <Stack.Screen name="CommunityChallengeDetail" component={CommunityChallengeDetailScreen} />
@@ -121,6 +124,7 @@ beforeEach(async () => {
   authEvents.emit('logout');
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   out = [];
+  sentOne = false;
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   reads = {
     '/community/me': () => ({
@@ -130,6 +134,7 @@ beforeEach(async () => {
     }),
     '/v1/clients/me/coach': () => ({ id: COACH, name: 'Sam Carter' }),
     [`/community/workspaces/${WS}/dms/${COACH}/messages`]: () => ({ messages: [], next_cursor: null }),
+    [`/community/workspaces/${WS}/dms`]: () => ({ threads: sentOne ? [{ thread_id: `${WS}:t`, workspace_id: WS, other_user_id: COACH, created_at: AT, last_message_at: AT }] : [] }),
     [`/community/workspaces/${WS}/posts`]: () => ({ posts: [], next_before: null }),
     [`/community/posts/${THREAD}`]: () => ({ post: {
       id: THREAD, workspace_id: WS, cohort_id: null, author_user_id: COACH, title: 'Week 3', body: 'How did it go?', scope: 'hall', type: 'text', pinned: false,
@@ -274,6 +279,23 @@ describe('COMMUNITY-C-M D: a first message that fails after Back', () => {
     await answer((s) => s.fail(NO_ANSWER));
     expect(alerts()).toHaveLength(1);
     expect(await field(view, BODY)).toBe(WORDS);
+  });
+});
+
+describe('COMMUNITY-C-M D: a first message that is sent', () => {
+  it.each([['on the page', false], ['after Back', true]])('D13 sent %s: the message list no longer says "No conversations yet"', async (_name, leave) => {
+    const view = await mount();
+    await go('CommunityDmList');
+    expect(await view.findByText('No conversations yet', {}, { timeout: 20_000 })).toBeTruthy();
+    await go(DM.route, DM.params);
+    await write(view, BODY, WORDS);
+    await press(view, SEND);
+    if (leave) await back();
+    sentOne = true;
+    await answer((s) => s.ok({ message: { id: uuid(90), thread_id: `${WS}:t`, sender_user_id: mockUser.id, recipient_user_id: COACH, body: WORDS, created_at: AT, deleted: false } }));
+    expect(nav.getCurrentRoute()?.name).toBe('CommunityDmList');
+    expect(view.queryByText('No conversations yet')).toBeNull();
+    expect(view.queryByTestId('community-dmlist-empty-action')).toBeNull();
   });
 });
 
