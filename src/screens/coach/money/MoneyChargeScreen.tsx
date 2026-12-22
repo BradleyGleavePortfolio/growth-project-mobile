@@ -132,6 +132,7 @@ function ChargePage({ navigation, route }: Props) {
     platformFeeCents: d.platformFeeCents,
     headCoachSplitCents: d.headCoachSplitCents,
     refundedCents: d.refundedCents,
+    owedBackCents: d.owedBackCents,
     netCents: d.netCents,
     processingPaidBy: d.processingPaidBy,
   }).map((r) =>
