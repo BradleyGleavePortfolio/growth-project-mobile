@@ -77,8 +77,7 @@ function ForestBand({ color }: { color: string }) {
 
 interface MastheadProps {
   eyebrow?: string | null;
-  /** FOODEDIT-C-M: left out by the older food log, whose day control is the serif line; the eyebrow is then the header. */
-  title?: string;
+  title: string;
   titleTestID?: string;
   testID?: string;
   /**
@@ -92,15 +91,13 @@ interface MastheadProps {
    * the page below it; no rule).
    */
   foot?: 'paper' | 'short' | 'round';
-  /** FOODEDIT-C-M: a look for the gold foot rule beside a neighbour that draws it otherwise (the Food day). */
-  ruleStyle?: StyleProp<ViewStyle>;
   /** C_loading: still bones where the eyebrow and title will be (the block around them says main's Loading). */
   bones?: boolean;
   children?: React.ReactNode;
 }
 
 /** Deep-forest masthead: letterspaced eyebrow, serif title, then the screen's summary. */
-export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', ruleStyle, bones, children }: MastheadProps) {
+export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, children }: MastheadProps) {
   const inNavigator = React.useContext(NavigatorContext) != null;
   return (
     <View style={[s.mast, { backgroundColor: ground }, foot === 'short' && s.mastShort, foot === 'round' && s.mastRound]} testID={testID}>
@@ -114,12 +111,12 @@ export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mas
         </View>
       ) : (
         <>
-          {eyebrow ? <Text style={s.eyebrow} accessibilityRole={title === undefined ? 'header' : undefined}>{eyebrow}</Text> : null}
-          {title === undefined ? null : <Text style={s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>}
+          {eyebrow ? <Text style={s.eyebrow}>{eyebrow}</Text> : null}
+          <Text style={s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>
           {children}
         </>
       )}
-      {foot === 'paper' ? <View style={[s.rule, ruleStyle]} importantForAccessibility="no" accessibilityElementsHidden /> : null}
+      {foot === 'paper' ? <View style={s.rule} importantForAccessibility="no" accessibilityElementsHidden /> : null}
     </View>
   );
 }

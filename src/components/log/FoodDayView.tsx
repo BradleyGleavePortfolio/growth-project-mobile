@@ -632,6 +632,26 @@ function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: FoodLog) 
   );
 }
 
+/**
+ * FOODEDIT-C-M: the older food log stands in for this page, so it stands on this page's own masthead and paper
+ * (LogScreen): the small line, which is the page's header, the screen's own day and number, the gold line, the paper.
+ */
+export function FoodDayFrame({ eyebrow, masthead, children, testID }: { eyebrow: string; masthead: React.ReactNode; children: React.ReactNode; testID: string }) {
+  const { semanticColors: sc } = useTheme();
+  const s = useMemo(() => makeStyles(sc, 0), [sc]);
+  return (
+    <>
+      <View style={s.mast} testID={`${testID}-masthead`}>
+        <ForestBand />
+        <Text style={[s.dateText, s.frameLine]} accessibilityRole="header">{eyebrow}</Text>
+        {masthead}
+        <View style={s.rule} />
+      </View>
+      <View style={s.paper} testID={`${testID}-page`}>{children}</View>
+    </>
+  );
+}
+
 /** C_loading: the masthead and four timeline rows as still blocks (no shimmer), read once. */
 function DaySkeleton({ s, top }: { s: Styles; top: number }) {
   return (
@@ -671,6 +691,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   chevron: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   dateLabel: { flex: 1, minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   dateText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 13, letterSpacing: 1.98, color: sc.textOnMastheadMuted, textAlign: 'center' },
+  frameLine: { textAlign: 'left', marginTop: 8, marginBottom: 4 },
   title: { ...typography.h1, fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', letterSpacing: -0.2, color: sc.textOnAccent, marginTop: 6 },
   note: { ...typography.h3, fontFamily: typography.h2.fontFamily, fontWeight: '400', fontSize: 19, lineHeight: 25, letterSpacing: 0, fontStyle: 'italic', color: sc.textOnMastheadMuted, marginTop: 6 },
   italic: { fontFamily: 'CormorantGaramond_400Regular_Italic', fontStyle: 'normal' },

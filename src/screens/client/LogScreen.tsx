@@ -35,14 +35,13 @@ import type { SavedMealFailure, SavedPart } from '../../components/log/SavedMeal
 import { SAVED_MEALS_KEY, type SavedMeal } from '../../api/savedFoodsApi';
 import { addSavedMeal, keptAddMeal } from './kitchen/kitchenAdd';
 import MealChoiceRow from '../../components/log/MealChoiceRow';
-import { FoodDayGate } from '../../components/log/FoodDayView';
+import { FoodDayFrame, FoodDayGate } from '../../components/log/FoodDayView';
 import { featureFlags } from '../../config/featureFlags';
 import type { DaySlot } from '../../utils/log/foodDay';
 import { QuantityPickerContent, portionStyles, PORTION_UNIT_ORDER } from '../../components/log/QuantityPickerModal';
 import PortionRuler from '../../components/log/PortionRuler';
 import SheetGrip from '../../components/log/SheetGrip';
 import { fitTitle, fitUnitTabs, sheetRoom } from '../../components/log/portionFit';
-import { PaperPage, PlanMasthead } from './mealplan/planStyleC';
 import { ManualFields } from '../../components/log/ManualFoodEntryForm';
 import { useMacroTargets } from '../../hooks/useMacroTargets';
 import { useMacroDisplayMode } from '../../macros/macroDisplayStore';
@@ -917,18 +916,22 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           {(planNotice) => (
             // FOODEDIT-C-M: the older food log on the Food day's forest masthead and paper page (C2 C_day, C_error,
             // C_offline): the same parts in the same order. While the day has an error, its numbers stay under it.
-            <View style={styles.older} testID="food-log-older">
-              <PlanMasthead eyebrow="Food log" testID="food-log-masthead" ruleStyle={styles.mastRule}>
-                <ThemeContext.Provider value={onForestDay}>
-                  <View style={styles.mastDay}>
-                    <DaySelector selectedDate={selectedDate} onDateChange={handleDateChange} />
-                  </View>
-                </ThemeContext.Provider>
-                <ThemeContext.Provider value={onForest}>
-                  {hasLoadedDay && !loadError ? summary('hero') : null}
-                </ThemeContext.Provider>
-              </PlanMasthead>
-              <PaperPage bg={colors.bgPrimary} testID="food-log-page">
+            <FoodDayFrame
+              eyebrow="Food log"
+              testID="food-log"
+              masthead={
+                <>
+                  <ThemeContext.Provider value={onForestDay}>
+                    <View style={styles.mastDay}>
+                      <DaySelector selectedDate={selectedDate} onDateChange={handleDateChange} />
+                    </View>
+                  </ThemeContext.Provider>
+                  <ThemeContext.Provider value={onForest}>
+                    {hasLoadedDay && !loadError ? summary('hero') : null}
+                  </ThemeContext.Provider>
+                </>
+              }
+            >
                 <ThemeContext.Provider value={onPaper}>
                   {planNotice ? <View style={[portion.failure, styles.errorBlock]}>{planNotice}</View> : null}
         {loadError ? (
@@ -987,8 +990,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           </>
         )}
                 </ThemeContext.Provider>
-              </PaperPage>
-            </View>
+            </FoodDayFrame>
           )}
         </FoodDayGate>
       </Screen>
@@ -1194,11 +1196,8 @@ const makeStyles = (colors: SemanticTokens) =>
     marginBottom: layout.sectionPadY,
     gap: 12,
   },
-  // The older log's masthead and paper run edge to edge, past the page's gutters.
-  older: { flexGrow: 1, marginHorizontal: -layout.gutter },
   // The day sits as close to what follows it as the Food day's title does (DaySelector's own space is a section's).
   mastDay: { marginBottom: 12 - layout.sectionGap },
-  mastRule: { backgroundColor: gold[300], opacity: 0.8 },
   topForest: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.surface.forestBand },
   // Above the page (a pull or a bounce), and in the top inset FoodDayView leaves over the older log, the ground stays
   // the masthead's forest, never a cream line.
