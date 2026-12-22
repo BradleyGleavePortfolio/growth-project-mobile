@@ -11,15 +11,10 @@ const READS = /clients\/me\/coach['"`]/;
 const HELPER = /utils\/userName['"]/;
 const LISTED: Record<string, string> = {
   'api/schedulingApi.ts': 'the bookable coach list; the calendar screens read the name (calendarUi)',
-  'components/PackageSelectionSheet.tsx': 'm#1087',
   'components/roman/RomanCrisisActions.tsx': 'its label is messageCoachLabel (HomeHeaderActions), which reads the helper',
   'components/purchase/PlanActiveMoment.tsx': 'm#1097',
-  'screens/client/ClientMacrosScreen.tsx': 'm#1095',
   'screens/client/ClientPackagesScreen.tsx': 'm#1097',
-  'screens/client/MessagesInboxScreen.tsx': 'm#1095',
-  'screens/client/ProfileScreen.tsx': 'm#1095',
   'screens/client/PurchaseUnpackScreen.tsx': 'm#1097',
-  'screens/client/YouScreen.tsx': 'm#1095',
   'screens/client/kitchen/KitchenScreen.tsx': 'kitchen.ts coachFirst',
   'screens/client/mealplan/PlanMealScreen.tsx': 'planMeal.ts firstName',
 };

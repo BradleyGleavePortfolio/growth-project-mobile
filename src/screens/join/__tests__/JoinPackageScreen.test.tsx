@@ -100,6 +100,14 @@ it.each([
   for (const t of texts(ui)) expect(t).not.toMatch(/!|\bI\b|\bwe\b|\bmy\b/);
 });
 
+// CLIENT-NAME-2-M: an address saved as the coach's name is no name; the page has its own words for none.
+it.each(['coach.sam@example.org', ''])('a coach saved as "%s": "1:1 coaching with your coach" and "Joining the coach ..."', async (first_name) => {
+  const ui = await render(<JoinPackageScreen join={{ ...PAID, coach: { ...PAID.coach, first_name } }} onClose={onClose} />);
+  expect(ui.getByText('1:1 coaching with your coach')).toBeTruthy();
+  expect(ui.getByText('Joining the coach finishes when the payment goes through.')).toBeTruthy();
+  for (const t of texts(ui)) expect(t).not.toMatch(/@| {2}|with \./);
+});
+
 it('paid: package, coach and price; Continue to payment buys THAT package with join_code', async () => {
   const ui = await render(<JoinPackageScreen join={PAID} onClose={onClose} />);
   expect(ui.getByTestId('join-package-title').props.children).toBe('Strength coaching');
