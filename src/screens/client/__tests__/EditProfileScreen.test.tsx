@@ -212,6 +212,11 @@ describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
     expect(await save()).toMatchObject({ diet_restrictions: [] });
   });
 
+  it('"none" answered here earlier, on any account, stays an answer and is sent as before', async () => {
+    await open({ ...NEVER_ASKED, diet_restrictions: [] });
+    expect(await save()).toMatchObject({ diet_restrictions: [] });
+  });
+
   it('a goal picked here is sent', async () => {
     await open({ ...SIGNED_UP, ...ALL_THREE });
     await fireEvent.press(screen.getByLabelText('Build muscle'));
