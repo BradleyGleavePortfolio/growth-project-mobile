@@ -61,8 +61,8 @@ beforeEach(() => {
   mockHookState = { status: 'waiting', code: '482913', supportReference: null };
 });
 
-afterEach(() => {
-  cleanup();
+afterEach(async () => {
+  await cleanup();
 });
 
 describe('pairing code accessibility (M5-F)', () => {

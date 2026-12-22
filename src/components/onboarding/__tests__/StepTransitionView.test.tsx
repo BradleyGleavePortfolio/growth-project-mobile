@@ -112,7 +112,7 @@ describe('StepTransitionView', () => {
           <Text>animated</Text>
         </StepTransitionView>,
       );
-      act(() => {
+      await act(() => {
         jest.advanceTimersByTime(STEP_TRANSITION_DURATION_MS);
       });
       // useSharedValue order: [opacity, translateY]. With the synchronous

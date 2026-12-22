@@ -238,13 +238,13 @@ describe('CreditPackCheckoutScreen — SuccessReceipt (R3 doctrine fix)', () => 
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     // Explicitly unmount any rendered tree so the SuccessReceipt's
     // mounted-ref flips false and any in-flight animations stop before
     // the next test renders. RTL auto-cleanup runs too, but doing it
     // before timer cleanup avoids the case where clearAllTimers fires
     // the 1800ms onDone against a half-detached tree.
-    cleanup();
+    await cleanup();
     try {
       jest.clearAllTimers();
     } catch {

@@ -139,6 +139,6 @@ it.each([
   const view = await render(name.startsWith('fasting') ? <FastingScreen /> : <ClientDailyMealPlanScreen />);
   if (name.startsWith('fasting')) await waitFor(() => expect(screen.getByText('Recent fasts')).toBeTruthy());
   const g = gaps(view.toJSON());
-  view.unmount();
+  await view.unmount();
   expect(g).toEqual(g.map(() => 0));
 });

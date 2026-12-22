@@ -91,7 +91,7 @@ describe('GREY-ARCHIVED: archived package card', () => {
 
   it('still opens the editor for that package', async () => {
     const card = await renderList();
-    fireEvent.press(card);
+    await fireEvent.press(card);
     expect(nav.navigate).toHaveBeenCalledWith('CoachPackageEdit', expect.objectContaining({ packageId: 'p2' }));
   });
 });

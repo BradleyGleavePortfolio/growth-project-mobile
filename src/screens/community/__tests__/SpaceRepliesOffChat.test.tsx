@@ -343,8 +343,8 @@ describe('SPACE-REPLIES-OFF-CHAT-M rule 3: a reply refused with 403 community.sp
     await waitFor(() => expect(mockCohorts.refetch).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(actionsOf(r, /^Sam Okafor, Coach, .*\. body m1$/)).toEqual(['copy']));
     // Never sent again: not by the queue, not back online, not at the next start.
-    await act(async () => { mockNet.isOnline = false; r.rerender(tree()); });
-    await act(async () => { mockNet.isOnline = true; r.rerender(tree()); });
+    await act(async () => { mockNet.isOnline = false; await r.rerender(tree()); });
+    await act(async () => { mockNet.isOnline = true; await r.rerender(tree()); });
     await act(async () => { await new Promise((res) => setTimeout(res, 50)); });
     expect(sends()).toHaveLength(1);
     await waitFor(() => expect(mockDisk.get('space_outbox_me-1')).toContain('"reason":"replies_off"'));

@@ -188,7 +188,7 @@ it.each(onboardingTouchTargetCases)(
         }
       }
     } finally {
-      view.unmount();
+      await view.unmount();
     }
   },
 );
@@ -202,7 +202,7 @@ it('keeps the Goals save-recovery actions at the 44pt touch minimum', async () =
   for (const id of ['day-one-goals-retry', 'day-one-goals-offline']) {
     expect(StyleSheet.flatten(goalsError.getByTestId(id).props.style).minHeight).toBe(layout.touchMin);
   }
-  goalsError.unmount();
+  await goalsError.unmount();
 });
 
 it('keeps the Check-in save-recovery actions at the 44pt touch minimum', async () => {
@@ -213,7 +213,7 @@ it('keeps the Check-in save-recovery actions at the 44pt touch minimum', async (
   for (const id of ['day-one-checkin-retry', 'day-one-checkin-offline']) {
     expect(StyleSheet.flatten(checkInError.getByTestId(id).props.style).minHeight).toBe(layout.touchMin);
   }
-  checkInError.unmount();
+  await checkInError.unmount();
 });
 
 it('keeps the permission-denied Notifications action at the 44pt touch minimum', async () => {
@@ -224,7 +224,7 @@ it('keeps the permission-denied Notifications action at the 44pt touch minimum',
   expect(
     StyleSheet.flatten(denied.getByTestId('day-one-notifications-continue').props.style).minHeight,
   ).toBe(layout.touchMin);
-  denied.unmount();
+  await denied.unmount();
 });
 
 it('keeps the Ready save-recovery action at the 44pt touch minimum', async () => {
@@ -235,7 +235,7 @@ it('keeps the Ready save-recovery action at the 44pt touch minimum', async () =>
   expect(
     StyleSheet.flatten(readyError.getByTestId('day-one-ready-offline').props.style).minHeight,
   ).toBe(layout.touchMin);
-  readyError.unmount();
+  await readyError.unmount();
 });
 
 // ─── Welcome ─────────────────────────────────────────────────────────────────

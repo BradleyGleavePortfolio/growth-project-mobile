@@ -225,7 +225,7 @@ describe('CommunitySafetyScreen — safety email when no mail app opens (B-314-3
     await findByText('Be kind.');
     expect(queryByTestId('community-safety-email-fallback')).toBeNull();
 
-    fireEvent.press(getByTestId('community-safety-email'));
+    await fireEvent.press(getByTestId('community-safety-email'));
     const status = await findByTestId('community-safety-email-fallback-status');
     expect(status.props.children).toBe(SUPPORT_EMAIL_COPY.failed);
     expect(status.props.accessibilityRole).toBe('alert');
@@ -233,7 +233,7 @@ describe('CommunitySafetyScreen — safety email when no mail app opens (B-314-3
     expect(address.props.selectable).toBe(true);
     expect(address.props.children).toBe(SUPPORT_EMAIL);
 
-    fireEvent.press(getByTestId('community-safety-email-fallback-copy'));
+    await fireEvent.press(getByTestId('community-safety-email-fallback-copy'));
     await waitFor(() => expect(mockSetString).toHaveBeenCalledWith(SUPPORT_EMAIL));
     await waitFor(() =>
       expect(getByTestId('community-safety-email-fallback-status').props.children).toBe(
@@ -242,7 +242,7 @@ describe('CommunitySafetyScreen — safety email when no mail app opens (B-314-3
     );
 
     // Try again: this time a mail app opens, so the fallback goes away.
-    fireEvent.press(getByTestId('community-safety-email-fallback-retry'));
+    await fireEvent.press(getByTestId('community-safety-email-fallback-retry'));
     await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
     expect(open).toHaveBeenNthCalledWith(1, SAFETY_MAILTO);
     expect(open).toHaveBeenLastCalledWith(SAFETY_MAILTO);
@@ -255,9 +255,9 @@ describe('CommunitySafetyScreen — safety email when no mail app opens (B-314-3
     mockSetString.mockRejectedValueOnce(new Error('clipboard unavailable'));
     const { getByTestId, findByTestId, findByText } = await renderScreen();
     await findByText('Be kind.');
-    fireEvent.press(getByTestId('community-safety-email'));
+    await fireEvent.press(getByTestId('community-safety-email'));
     await findByTestId('community-safety-email-fallback-copy');
-    fireEvent.press(getByTestId('community-safety-email-fallback-copy'));
+    await fireEvent.press(getByTestId('community-safety-email-fallback-copy'));
     await waitFor(() =>
       expect(getByTestId('community-safety-email-fallback-status').props.children).toBe(
         SUPPORT_EMAIL_COPY.copyFailed,
@@ -318,7 +318,7 @@ describe('CommunitySafetyScreen — moderation notices (B-314-6)', () => {
       .mockResolvedValueOnce({ notices: [], unread_count: 0 });
     const { findByTestId, getByTestId, queryByTestId } = await renderScreen();
     await findByTestId('community-safety-notices-error');
-    fireEvent.press(getByTestId('community-safety-notices-retry'));
+    await fireEvent.press(getByTestId('community-safety-notices-retry'));
     await waitFor(() => expect(queryByTestId('community-safety-notices-error')).toBeNull());
     expect(mockListNotices).toHaveBeenCalledTimes(2);
   });

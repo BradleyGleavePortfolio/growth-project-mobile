@@ -81,7 +81,7 @@ const cases: [string, React.ComponentType][] = [
 
 it.each(cases)('LO-927R2 B1: %s pull-to-refresh spinner stands out from the forest pull-down (3:1)', async (_name, Screen) => {
   mockRefresh.length = 0;
-  render(<Screen />);
+  await render(<Screen />);
   await waitFor(() => expect(mockRefresh.length).toBeGreaterThan(0));
   const tint = String(mockRefresh[mockRefresh.length - 1].tintColor);
   expect(tint).toMatch(/^#[0-9A-Fa-f]{6}$/);

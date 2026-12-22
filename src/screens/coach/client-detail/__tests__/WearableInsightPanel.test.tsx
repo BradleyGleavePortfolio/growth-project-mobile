@@ -279,7 +279,7 @@ describe('review sheet', () => {
     await waitFor(() => expect(getByTestId('coach-insight-sent')).toBeTruthy());
     expect(getByText('Sent to your client')).toBeTruthy();
     // Unmount clears the forward-hook timer (no dangling handle, #32).
-    unmount();
+    await unmount();
   });
 
   it('on a 404 (HK-6a live: a real failure, not a fallback), surfaces recoverable error + retry, sheet stays open', async () => {

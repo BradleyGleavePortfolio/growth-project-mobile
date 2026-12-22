@@ -189,7 +189,7 @@ const open = async (os: Phone['os'], mentions = true): Promise<Run> => {
   const r = await render(wrap());
   await settle();
   const p: Phone = { os, words: '', sel: { start: 0, end: 0 }, reported: { start: 0, end: 0 }, lastText: '', last: { start: -1, end: -1 } };
-  return { r, p, onSend, again: async () => { await act(async () => { r.rerender(wrap()); }); await settle(); } };
+  return { r, p, onSend, again: async () => { await act(async () => { await r.rerender(wrap()); }); await settle(); } };
 };
 
 const JORDAN = (start: number) => ({ user_id: 'u-jordan', start, length: 7 });

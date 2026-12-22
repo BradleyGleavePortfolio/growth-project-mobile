@@ -233,7 +233,7 @@ describe('SpaceVoiceNote — New / Played', () => {
     await waitFor(() => expect(communityVoiceApi.getOne).toHaveBeenCalled());
     expect(own.queryByText('New')).toBeNull();
     expect(own.queryByText('Played')).toBeNull();
-    own.unmount();
+    await own.unmount();
     (communityVoiceApi.getOne as jest.Mock).mockClear();
     const local = await render(
       <Wrapper><SpaceVoiceNote voice={VOICE} coach={false} mine={false} offline localUri="file:///v-1.m4a" playback={p} /></Wrapper>,

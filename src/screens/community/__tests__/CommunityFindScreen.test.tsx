@@ -152,7 +152,7 @@ describe('CommunityFindScreen — F1 voice-note routing', () => {
     };
     await render(<CommunityFindScreen />);
     await typeAndSettle();
-    fireEvent.press(screen.getByTestId('community-search-result-vn-res'));
+    await fireEvent.press(screen.getByTestId('community-search-result-vn-res'));
     expect(mockNavigate).toHaveBeenCalledWith('CommunityVoiceNoteDetail', {
       voiceNoteId: 'voice-note-9',
       excerpt: 'the matched transcript text',
@@ -200,7 +200,7 @@ describe('CommunityFindScreen — F8 dependent-flag containment', () => {
     };
     await render(<CommunityFindScreen />);
     await typeAndSettle();
-    fireEvent.press(screen.getByTestId('community-search-result-l-res'));
+    await fireEvent.press(screen.getByTestId('community-search-result-l-res'));
     expect(mockNavigate).toHaveBeenCalledWith('CommunityLessonDetail', {
       postId: 'lesson-2',
     });
@@ -289,7 +289,7 @@ describe('CommunityFindScreen — F4 telemetry', () => {
     };
     await render(<CommunityFindScreen />);
     await typeAndSettle();
-    fireEvent.press(screen.getByTestId('community-search-result-res-1'));
+    await fireEvent.press(screen.getByTestId('community-search-result-res-1'));
     expect(mockTrack).toHaveBeenCalledWith(
       AnalyticsEvents.COMMUNITY_SEARCH_RESULT_TAPPED,
       { result_type: 'thread', position: 0 },

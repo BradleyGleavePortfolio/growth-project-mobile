@@ -328,7 +328,7 @@ describe('TutorialHomeSlot while the coaching chat is closed (FR-880R4)', () => 
   const outcome = () => useTutorialStore.getState().tutorial.outcomes.first_message;
   beforeEach(() => { queryClient.clear(); reset(); });
   afterEach(async () => {
-    cleanup(); // unmount first, so a cleared cache does not start a new read
+    await cleanup(); // unmount first, so a cleared cache does not start a new read
     queryClient.clear();
     await prefsStorage.delete(persistKeyFor('u1'));
     reset();

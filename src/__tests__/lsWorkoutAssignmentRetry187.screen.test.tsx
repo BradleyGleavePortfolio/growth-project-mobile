@@ -149,7 +149,7 @@ it('B-LS-WORKOUT-1 retries assignment completion after its first ordinary networ
   const view = await render(<ActiveWorkoutScreen />);
   await waitFor(() => expect(view.getByTestId('set-done-0-0')).toBeTruthy());
   await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
-  fireEvent.press(view.getByLabelText('Finish workout'));
+  await fireEvent.press(view.getByLabelText('Finish workout'));
   const finishAlert = (Alert.alert as jest.Mock).mock.calls.find((args) => args[0] === 'Finish workout?');
   expect(finishAlert).toBeTruthy();
   await act(async () => {

@@ -286,7 +286,7 @@ describe('Messages list, the coach chat closed', () => {
     expect(u.queryByText('Message your coach')).toBeNull();
     await act(async () => useBlockedUsersStore.setState({ blocked: [] }));
     expect(await u.findByLabelText('Your coach')).toBeTruthy(); // unblocked: the offline card is back
-    u.unmount();
+    await u.unmount();
     queryClient.clear();
     useBlockedUsersStore.setState({ hydrated: false, userId: null });
   });

@@ -432,7 +432,7 @@ it('H6: a page closed before the history answers never draws it, and the next pa
   });
   const first = await screen();
   await first.findByTestId('exercise-detail-screen');
-  first.unmount();
+  await first.unmount();
   await act(async () => { resolveFirst(ok(CASE1)); });
   serve({ data: answer([c1.oct13], c1.oct13) });
   const next = await screen();

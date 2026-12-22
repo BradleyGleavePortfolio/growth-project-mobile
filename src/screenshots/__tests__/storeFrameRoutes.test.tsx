@@ -104,7 +104,7 @@ const { queryClient, settleAndClearQueryCache } = require('../../services/queryC
 let view: { unmount: () => void } | undefined;
 let urlSpy: jest.SpyInstance | undefined;
 async function closeFrame(): Promise<void> {
-  view?.unmount();
+  await view?.unmount();
   view = undefined;
   await settleAndClearQueryCache(queryClient);
   urlSpy?.mockRestore();

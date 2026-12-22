@@ -57,7 +57,7 @@ it('keeps the expanding draft summary and kind tiles inside the draft scroller',
     expect(scroller.getByText('3 drafts to review')).toBeTruthy();
     expect(scroller.getByTestId('pending-ai-drafts-kinds')).toBeTruthy();
   } finally {
-    view.unmount();
+    await view.unmount();
     client.clear();
   }
 });

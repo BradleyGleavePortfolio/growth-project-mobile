@@ -307,7 +307,7 @@ test('a past answer that carries a change is drawn compact, the change under it;
   expect(s.queryByTestId('copilot-lead')).toBeNull();
   expect(s.queryByTestId('copilot-facts')).toBeNull();
   expect(s.getByTestId('copilot-answer-body').props.children).toBe('Fewer calories. It fits your week.');
-  s.unmount();
+  await s.unmount();
   get.mockResolvedValueOnce({ data: { messages: [{ id: 'm2', content: 'Fewer calories [1]. It fits your week.', copilot: { sources: facts, suggestion: null } }] } } as never);
   const t = await render(wrap(<ClientPathCopilotScreen />));
   expect(await t.findByTestId('copilot-lead')).toBeTruthy();

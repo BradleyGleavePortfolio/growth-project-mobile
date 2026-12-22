@@ -274,7 +274,7 @@ describe('CommunityChallengesScreen — workspace prerequisite resolves before e
     // After a successful refetch the parent rethreads a resolved id + cleared
     // prerequisite flags, and the challenges list renders.
     api.listChallenges.mockResolvedValue(page([challenge({ id: 'ch-1' })]));
-    rerender(
+    await rerender(
       <ChallengesWithClient
         workspaceId="ws-resolved"
         prerequisiteLoading={false}

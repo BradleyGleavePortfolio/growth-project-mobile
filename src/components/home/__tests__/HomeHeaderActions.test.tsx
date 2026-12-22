@@ -230,7 +230,7 @@ describe('HomeHeaderActions', () => {
     const { useBlockedUsersStore, persistKeyFor } = jest.requireActual('../../../store/blockedUsersStore');
     const { prefsStorage } = jest.requireActual('../../../storage/mmkv');
     afterEach(async () => {
-      cleanup(); // unmount first: a mounted header would start a new thread read (this test's mock) once the cache is cleared
+      await cleanup(); // unmount first: a mounted header would start a new thread read (this test's mock) once the cache is cleared
       queryClient.clear();
       await prefsStorage.delete(persistKeyFor('u1'));
       useBlockedUsersStore.setState({ blocked: [], hydrated: false, userId: null });

@@ -44,7 +44,7 @@ it('drops a newly blocked client from the cached Messages draft count immediatel
     expect(view.getByText('Roman has 1 draft ready')).toBeTruthy();
     expect(mockListPending).not.toHaveBeenCalled();
   } finally {
-    view.unmount();
+    await view.unmount();
     client.clear();
     useBlockedUsersStore.setState({ userId: null, blocked: [] });
   }

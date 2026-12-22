@@ -195,7 +195,7 @@ it.each([
   const view = await render(<Screen />);
   const spoken = hosts(view.toJSON()).filter((n) => n.props.accessibilityElementsHidden !== true).some((n) =>
     n.props.accessibilityLabel === words || (n.type === 'Text' && (n.children ?? []).join('') === words));
-  view.unmount();
+  await view.unmount();
   mockMacrosLoading = false;
   expect(spoken).toBe(true);
 });
@@ -207,7 +207,7 @@ it('loading: the plan and fasting bones are shapes only, never an unnamed progre
   mockDaily.mockReturnValue({ data: undefined, isLoading: true, isError: false, isRefetching: false, refetch: jest.fn() });
   await render(<ClientDailyMealPlanScreen />);
   expect(unnamed()).toEqual([]);
-  screen.unmount();
+  await screen.unmount();
   (fastingApi.getHistory as jest.Mock).mockReturnValue(new Promise(() => undefined));
   await render(<FastingScreen />);
   const bones = screen.getByTestId('fasting-loading', { includeHiddenElements: true });

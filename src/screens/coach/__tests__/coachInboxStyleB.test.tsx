@@ -80,7 +80,7 @@ it('shows Roman\'s drafts while drafts wait; the button opens the Pending AI dra
   expect(await view.findByText('Roman has 3 drafts ready')).toBeTruthy();
   expect(view.getByText('2 Workouts')).toBeTruthy();
   expect(view.getByText('1 Nudge')).toBeTruthy();
-  fireEvent.press(view.getByRole('button', { name: "Approve Roman's drafts, 3" }));
+  await fireEvent.press(view.getByRole('button', { name: "Approve Roman's drafts, 3" }));
   expect(mockNavigate).toHaveBeenCalledWith('ClientsStack', { screen: 'PendingAiDrafts', initial: false });
   expect(mockDrafts).toHaveBeenCalledWith({ enabled: true });
 });
@@ -118,7 +118,7 @@ it('the drafts screen says how many wait, counts them by kind, and Back goes bac
   expect(view.getByLabelText('2 Workouts')).toBeTruthy();
   expect(view.getByLabelText('1 Nudge')).toBeTruthy();
   expect(StyleSheet.flatten(view.getByTestId('pending-ai-drafts-screen').props.style).backgroundColor).toBe(coachInboxB.page);
-  fireEvent.press(view.getByRole('button', { name: 'Back' }));
+  await fireEvent.press(view.getByRole('button', { name: 'Back' }));
   expect(mockGoBack).toHaveBeenCalled();
   qc.clear();
 });

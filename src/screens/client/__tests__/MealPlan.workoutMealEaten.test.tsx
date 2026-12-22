@@ -106,7 +106,7 @@ it('a post-workout meal up next: one tap, no chooser; opened again it is eaten a
   expect(sent.plan_slot_id).toBe('s-post');
 
   // The page opened again: the day's log holds the entry as the server stored it.
-  first.unmount();
+  await first.unmount();
   mockEntries = [{
     id: 'entry-1', food_item_id: 'food-1', user_id: 'client-1', meal_type: sent.meal_type,
     quantity_multiplier: sent.quantity_multiplier, original_quantity: 1, original_unit: 'serving', plan_slot_id: sent.plan_slot_id ?? null,

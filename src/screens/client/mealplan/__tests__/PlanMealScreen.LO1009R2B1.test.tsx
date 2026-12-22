@@ -106,7 +106,7 @@ describe('LO-PLAN-SWAPS-M-2 B1: a plan meal saved offline on its page stays save
     // The connection drops in the kitchen; she taps "Ate it as planned" and the button queues Dinner.
     (NetInfo as unknown as { __setState: (s: object) => void }).__setState({ isConnected: false, isInternetReachable: false });
     mockDaily.mockRejectedValue(noConnection());
-    fireEvent.press(button);
+    await fireEvent.press(button);
     expect(await screen.findByText(/^Saved offline\./)).toBeTruthy();
     expect(await queued()).toHaveLength(1);
 

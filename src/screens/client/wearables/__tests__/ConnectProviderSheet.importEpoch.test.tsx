@@ -260,7 +260,8 @@ describe('B-317-11: a stale on-device import does nothing to the next sheet', ()
     expect(ctaDisabled('Continue connecting Oura')).toBe(false);
     expect(screen.queryByText(/Bringing in your last 30 days/)).toBeNull();
     // And it works: Continue starts the Oura authorization right away.
-    fireEvent.press(screen.getByLabelText('Continue connecting Oura'));
+    // Not waited for on purpose: the provider's page stays open to the end of this test, so the tap never finishes.
+    void fireEvent.press(screen.getByLabelText('Continue connecting Oura'));
     await waitFor(() => expect(mockStartOauth).toHaveBeenCalledWith('OURA'));
     await settleHeldImport(held, pressed, 'succeeds');
     await waitFor(() => expect(mockInvalidate).toHaveBeenCalledTimes(1));
@@ -316,7 +317,7 @@ describe('B-317-11: a stale on-device import does nothing to the next sheet', ()
     const view = await render(
       <ConnectProviderSheet provider="HEALTH_CONNECT" visible onClose={onClose} onConnected={onConnected} />,
     );
-    fireEvent.press(screen.getByLabelText('Continue connecting Health Connect'));
+    await fireEvent.press(screen.getByLabelText('Continue connecting Health Connect'));
     await waitFor(() => expect(screen.getByLabelText('Continue import for Health Connect')).toBeTruthy());
     tutorialSignals.length = 0;
     onConnected.mockClear();
@@ -369,7 +370,7 @@ describe('C-317-c: the Open Health Connect result is shown only on the sheet tha
       .mockImplementationOnce(() => new Promise<boolean>((r) => (resolveOpen = r)));
     const onClose = jest.fn();
     const view = await render(<ConnectProviderSheet provider="HEALTH_CONNECT" visible onClose={onClose} />);
-    fireEvent.press(screen.getByLabelText('Continue connecting Health Connect'));
+    await fireEvent.press(screen.getByLabelText('Continue connecting Health Connect'));
     await waitFor(() => expect(screen.getByText(/access wasn't allowed/)).toBeTruthy());
     const opened = Promise.resolve(fireEvent.press(screen.getByLabelText('Open Health Connect')));
     await waitFor(() => expect(openSpy).toHaveBeenCalledTimes(1));
@@ -389,9 +390,9 @@ describe('C-317-c: the Open Health Connect result is shown only on the sheet tha
     mockRequestPermission.mockResolvedValueOnce([]);
     const openSpy = jest.spyOn(onDeviceConnectModule, 'openHealthConnectPermissions').mockResolvedValueOnce(false);
     await render(<ConnectProviderSheet provider="HEALTH_CONNECT" visible onClose={jest.fn()} />);
-    fireEvent.press(screen.getByLabelText('Continue connecting Health Connect'));
+    await fireEvent.press(screen.getByLabelText('Continue connecting Health Connect'));
     await waitFor(() => expect(screen.getByText(/access wasn't allowed/)).toBeTruthy());
-    fireEvent.press(screen.getByLabelText('Open Health Connect'));
+    await fireEvent.press(screen.getByLabelText('Open Health Connect'));
     await waitFor(() => expect(screen.getByText(/Health Connect didn't open/)).toBeTruthy());
     openSpy.mockRestore();
   });

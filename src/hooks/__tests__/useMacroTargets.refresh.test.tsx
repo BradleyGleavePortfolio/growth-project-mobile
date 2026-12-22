@@ -163,7 +163,7 @@ describe('TARGETS-REFRESH-M: her targets are read again when she comes back', ()
     await waitFor(() => expect(result.current).toEqual(shown(2000)));
 
     await act(async () => {
-      unmount();
+      await unmount();
     });
     expect(appStateHandlers).toHaveLength(0);
     expect(screen.listeners).toHaveLength(0);

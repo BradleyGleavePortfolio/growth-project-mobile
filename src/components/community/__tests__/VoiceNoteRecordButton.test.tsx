@@ -31,7 +31,7 @@ describe('VoiceNoteRecordButton', () => {
     );
     const btn = getByTestId('voice-record-button');
     expect(btn.props.accessibilityLabel).toBe('Record a voice note');
-    fireEvent.press(btn);
+    await fireEvent.press(btn);
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
@@ -48,7 +48,7 @@ describe('VoiceNoteRecordButton', () => {
     );
     const btn = getByTestId('voice-record-button');
     expect(btn.props.accessibilityLabel).toBe('Stop recording at 1:05');
-    fireEvent.press(btn);
+    await fireEvent.press(btn);
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 
@@ -69,7 +69,7 @@ describe('VoiceNoteRecordButton', () => {
       busy: true,
       disabled: true,
     });
-    fireEvent.press(btn);
+    await fireEvent.press(btn);
     expect(onStart).not.toHaveBeenCalled();
     expect(onStop).not.toHaveBeenCalled();
   });

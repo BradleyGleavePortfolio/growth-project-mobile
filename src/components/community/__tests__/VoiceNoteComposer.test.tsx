@@ -72,7 +72,7 @@ describe('VoiceNoteComposer — honest states', () => {
     expect(getByTestId('voice-composer-unavailable')).toBeTruthy();
     expect(queryByTestId('voice-record-button')).toBeNull();
     expect(queryByTestId('voice-composer-cancel')).toBeNull();
-    fireEvent.press(getByTestId('voice-composer-close'));
+    await fireEvent.press(getByTestId('voice-composer-close'));
     expect(mockClose).toHaveBeenCalledTimes(1);
   });
 
@@ -118,7 +118,7 @@ describe('VoiceNoteComposer — mic denial recovery', () => {
     // The sheet asks as it opens; no tap on a record disc first.
     await waitFor(() => expect(getByTestId('voice-composer-denied')).toBeTruthy());
 
-    fireEvent.press(getByTestId('voice-composer-permission-action'));
+    await fireEvent.press(getByTestId('voice-composer-permission-action'));
     await waitFor(() => expect(openSettings).toHaveBeenCalled());
     openSettings.mockRestore();
   });
@@ -140,7 +140,7 @@ describe('VoiceNoteComposer — review + send', () => {
     await waitFor(() => expect(getByTestId('voice-composer-review')).toBeTruthy());
     expect(getByTestId('voice-composer-preview-duration', { includeHiddenElements: true }).props.children).toBe('0:04');
     expect(getByTestId('voice-composer-listen')).toBeTruthy();
-    fireEvent.press(getByTestId('voice-composer-send'));
+    await fireEvent.press(getByTestId('voice-composer-send'));
     expect(mockSend).toHaveBeenCalledWith(RESULT);
   });
 });
@@ -156,7 +156,7 @@ describe('VoiceNoteComposer — recorder failure (B-314-7)', () => {
     expect(getByText(/The microphone could not start recording\. Try again\./)).toBeTruthy();
     expect(getByText(/mention reference [A-Za-z0-9-]{8}/)).toBeTruthy();
     expect(getByText(/@/)).toBeTruthy();
-    fireEvent.press(getByTestId('voice-composer-error-retry'));
+    await fireEvent.press(getByTestId('voice-composer-error-retry'));
     await waitFor(() => expect(getByTestId('voice-record-button')).toBeTruthy());
     // Try again lands on the record disc; it does not start a second take by itself.
     expect(port.start).toHaveBeenCalledTimes(1);

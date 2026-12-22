@@ -655,12 +655,13 @@ describe('B-353-2 / B-353-3 / B-353-8 (Sol): a dispute or inquiry is described a
       disputes: [{ purchase_id: 'p2', coach_name: 'Blake', amount_cents: 9000, currency: 'usd' }],
     })(LOCKED);
     const screen = await render(<Provider><UpdateCardScreen /></Provider>);
-    void fireEvent.press(screen.getByTestId('update-card-add'));
+    const pressed = fireEvent.press(screen.getByTestId('update-card-add'));
     const note = await screen.findByTestId('update-card-quote-dispute');
     expect(note.props.children).toBe(
       'Your bank opened a dispute or inquiry about a payment of $90.00 to Blake. For that plan, access has ended and billing is paused. Your coach, Blake, decides whether to restart it. It does not restart on its own or with a new card.',
     );
     await act(async () => present.resolve({ error: { code: 'Canceled' } }));
+    await pressed;
   });
 });
 

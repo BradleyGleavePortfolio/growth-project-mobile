@@ -10,7 +10,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import api from '../../../../services/api';
 import { FoodLogReviewSection } from '../FoodLogReviewSection';
 import { makeStyles } from '../styles';
@@ -119,12 +119,12 @@ describe('COACH-MEAL-PHOTO-M: the meal photo on the coach\'s food review', () =>
     await render(<FoodLogReviewSection {...props} />);
     await waitFor(() => expect(screen.getByText('Food m1')).toBeTruthy());
     expect(get).toHaveBeenCalledTimes(1);
-    fireEvent(screen.getByTestId('coach-meal-photo-image-m1', H), 'error');
+    await fireEvent(screen.getByTestId('coach-meal-photo-image-m1', H), 'error');
     await waitFor(() => expect(screen.getByTestId('coach-meal-photo-image-m1', H).props.source).toEqual({ uri: FRESH }));
     expect(get).toHaveBeenCalledTimes(2);
     expect(get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=7');
     // The fresh link fails too: the frame stays empty and nothing more is read.
-    fireEvent(screen.getByTestId('coach-meal-photo-image-m1', H), 'error');
+    await fireEvent(screen.getByTestId('coach-meal-photo-image-m1', H), 'error');
     await waitFor(() => expect(screen.queryByTestId('coach-meal-photo-image-m1', H)).toBeNull());
     expect(screen.getByTestId('icon-image-outline', H)).toBeTruthy();
     expect(get).toHaveBeenCalledTimes(2);
@@ -134,8 +134,10 @@ describe('COACH-MEAL-PHOTO-M: the meal photo on the coach\'s food review', () =>
     answer([meal('m1', photo(OLD)), meal('m2', photo(OLD))], new Error('offline'));
     await render(<FoodLogReviewSection {...props} />);
     await waitFor(() => expect(screen.getByText('Food m2')).toBeTruthy());
-    fireEvent(screen.getByTestId('coach-meal-photo-image-m1', H), 'error');
-    fireEvent(screen.getByTestId('coach-meal-photo-image-m2', H), 'error');
+    await act(async () => {
+      fireEvent(screen.getByTestId('coach-meal-photo-image-m1', H), 'error');
+      fireEvent(screen.getByTestId('coach-meal-photo-image-m2', H), 'error');
+    });
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     expect(screen.getByText('Food m1')).toBeTruthy();
     expect(screen.getAllByTestId('icon-image-outline', H)).toHaveLength(2);

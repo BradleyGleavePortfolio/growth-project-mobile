@@ -226,7 +226,7 @@ describe('useRosterReviewDelta — user-scoped isolation', () => {
     mockStore.loadClients.mockClear();
     loadYields(10);
     mockUser = { id: 'coach-2' };
-    rerender(undefined);
+    await rerender(undefined);
     await waitFor(() => expect(mockStore.loadClients).toHaveBeenCalledWith('coach-2'));
     // coach-2's baseline is its own roster (10) → delta 0, NOT inherited from coach-1.
     await waitFor(() => expect(result.current.delta).toBe(0));
@@ -245,7 +245,7 @@ describe('useRosterReviewDelta — user-scoped isolation', () => {
     // issue no further roster loads.
     mockStore.loadClients.mockClear();
     mockUser = null;
-    rerender(undefined);
+    await rerender(undefined);
     await waitFor(() => expect(result.current.delta).toBe(0));
     await foreground();
     expect(mockStore.loadClients).not.toHaveBeenCalled();
@@ -268,7 +268,7 @@ describe('useRosterReviewDelta — user-scoped isolation', () => {
     // coach-2 signs in while coach-1's load is still in flight; the baseline
     // effect re-fires and issues coach-2's own load.
     mockUser = { id: 'coach-2' };
-    rerender(undefined);
+    await rerender(undefined);
     await waitFor(() => expect(mockStore.loadClients).toHaveBeenCalledWith('coach-2'));
 
     // On release, coach-1's stale load must be rejected; only coach-2's own
@@ -289,7 +289,7 @@ describe('useRosterReviewDelta — user-scoped isolation', () => {
     expect(AppState.addEventListener).toHaveBeenCalled(); // a listener was registered
     const removedBefore = appStateRemove.mock.calls.length;
     await act(async () => {
-      unmount();
+      await unmount();
     });
     // Unmount runs the hook's own teardown → exactly one further remove().
     expect(appStateRemove.mock.calls.length).toBe(removedBefore + 1);

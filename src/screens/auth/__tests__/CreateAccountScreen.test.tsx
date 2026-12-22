@@ -803,7 +803,7 @@ describe('CreateAccountScreen', () => {
       const utils = await render(<CreateAccountScreen navigation={nav as never} route={undefined} />);
       await chooseRole(utils, 'coach');
       expect(utils.getByText('Create your coach account.')).toBeTruthy();
-      utils.rerender(
+      await utils.rerender(
         <CreateAccountScreen navigation={nav as never} route={{ params: { invite_code: 'GP-QR1' } }} />,
       );
       expect(await utils.findByText('Create your account.')).toBeTruthy();

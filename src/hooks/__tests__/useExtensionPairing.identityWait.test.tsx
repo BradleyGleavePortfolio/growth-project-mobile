@@ -136,7 +136,7 @@ describe('bounded identity wait — transitions', () => {
     });
     mockCurrentUserId = 'coach-1';
     await act(async () => {
-      rerender({});
+      await rerender({});
       await jest.advanceTimersByTimeAsync(0);
     });
     expect(result.current.status).toBe('waiting');
@@ -160,7 +160,7 @@ describe('bounded identity wait — transitions', () => {
     expect(result.current.status).toBe('identityUnavailable');
     mockCurrentUserId = 'coach-1';
     await act(async () => {
-      rerender({});
+      await rerender({});
       await jest.advanceTimersByTimeAsync(0);
     });
     expect(mockInit).toHaveBeenCalledTimes(1);
@@ -180,7 +180,7 @@ describe('bounded identity wait — transitions', () => {
     expect(result.current.status).toBe('waiting');
     mockCurrentUserId = null;
     await act(async () => {
-      rerender({});
+      await rerender({});
       await jest.advanceTimersByTimeAsync(IDENTITY_WAIT_MS * 3);
     });
     expect(result.current.status).toBe('idle');

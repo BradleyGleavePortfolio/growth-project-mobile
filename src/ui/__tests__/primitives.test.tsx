@@ -99,7 +99,7 @@ describe('PrimaryButton', () => {
     expect(style).toMatchObject({ backgroundColor: lightTokens.accent, minHeight: 54, borderRadius: radius.button });
     expect(radius.button).toBeGreaterThanOrEqual(12);
     expect(flat(r.getByText('Continue')).color).toBe(lightTokens.textOnAccent);
-    fireEvent.press(r.getByTestId('b'));
+    await fireEvent.press(r.getByTestId('b'));
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(mockImpact).toHaveBeenCalledWith('light');
   });
@@ -109,7 +109,7 @@ describe('PrimaryButton', () => {
     const r = await render(<PrimaryButton label="Continue" onPress={onPress} disabled testID="b" />);
     expect(flat(r.getByTestId('b')).backgroundColor).toBe(lightTokens.disabledBg);
     expect(flat(r.getByText('Continue')).color).toBe(lightTokens.textOnDisabled);
-    fireEvent.press(r.getByTestId('b'));
+    await fireEvent.press(r.getByTestId('b'));
     expect(onPress).not.toHaveBeenCalled();
     expect(r.getByTestId('b').props.accessibilityState).toMatchObject({ disabled: true });
   });
@@ -132,7 +132,7 @@ describe('PrimaryButton', () => {
     expect(r.getByTestId('b-spinner')).toBeTruthy();
     expect(r.getByTestId('b').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
     expect(r.getByTestId('b').props.accessibilityLabel).toBe('Saving');
-    fireEvent.press(r.getByTestId('b'));
+    await fireEvent.press(r.getByTestId('b'));
     expect(onPress).not.toHaveBeenCalled();
   });
 
@@ -148,7 +148,7 @@ describe('PrimaryButton', () => {
     expect(r.getAllByText(label).map((t) => t.props.numberOfLines)).toEqual([1, 2]);
     expect(flat(r.getByTestId('one')).paddingVertical).toBeUndefined();
     expect(flat(r.getByTestId('two'))).toMatchObject({ minHeight: 54, paddingVertical: 12, borderRadius: radius.button });
-    fireEvent.press(r.getByTestId('two'));
+    await fireEvent.press(r.getByTestId('two'));
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(mockImpact).toHaveBeenCalledWith('light');
   });
@@ -169,7 +169,7 @@ describe('TextLink', () => {
     expect(box.minHeight).toBe(44);
     expect(box.backgroundColor).toBeUndefined();
     expect(flat(r.getByText('Log in'))).toMatchObject({ color: lightTokens.textMuted, textDecorationLine: 'underline' });
-    fireEvent.press(r.getByTestId('l'));
+    await fireEvent.press(r.getByTestId('l'));
     expect(onPress).toHaveBeenCalled();
   });
 });
