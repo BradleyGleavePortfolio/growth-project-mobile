@@ -56,6 +56,14 @@ describe('one changed exercise', () => {
     expect(client({ sets: 4, rest_seconds: 90 })?.shown).toBe('Changed by Sam · 3 sets, was 4');
     expect(coach({ weight_lbs: null, rest_seconds: 90 }, { weight_lbs: 0 })?.shown).toBe('Changed for Jordan · was rest 1:30');
   });
+  it('the same exercise under an older id is not another exercise', () => {
+    // Swapped away in one save and back in another: "Changed for Jordan", never "was Back squat" on a Back squat.
+    const [now, older] = [{ ...row, exercise_external_id: 'seed:legs-001' }, { exercise_external_id: 'squat' }];
+    const names = (id: string) => (id === 'seed:legs-001' ? 'Back squat' : NAMES[id]);
+    expect([changeWords(now, older, names).shown, changeWords(now, { ...older, sets: 4 }, names).shown]).toEqual(['', 'was 4 × 8']);
+    expect([changeWords(now, { exercise_external_id: 'lunge' }, names).shown, changeWords(now, older, () => null).shown]).toEqual(['was Walking lunge', '']);
+    expect(changeWords(now, { ...older, sets: 4 }, () => null).shown).toBe('');
+  });
   it('never says pounds or lb when the weight stayed', () => {
     for (const was of [{ sets: 4 }, { exercise_external_id: 'squat' }, { rest_seconds: 0 }, { notes: 'x' }, { unit: 'seconds' as const }]) {
       for (const line of [coach(was, { weight_lbs: 185 }), client(was, { weight_lbs: 185 })]) {

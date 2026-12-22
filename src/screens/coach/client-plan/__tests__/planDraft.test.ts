@@ -119,6 +119,12 @@ describe('swapping, adding and removing', () => {
     expect(sent(change(noted, 0, { notes: BENCH.notes }))?.[0].notes).toBe(BENCH.notes);
     expect([swap(noted, 0, 'bench').rows, isChanged(swap(noted, 0, 'bench'))]).toEqual([opened.rows, false]);
   });
+  it('an exercise read under an older id, and picked by its id in the list, is the one that was read', () => {
+    // Every plan from sign-up holds ids like "back-squat"; the search gives "seed:legs-001", the `key` of that exercise.
+    const opened = open([row(1, 'back-squat', { key: 'seed:legs-001', weight_lbs: 0, notes: 'Chest up', alternatives: 2 })]);
+    const back = swap(swap(opened, 0, 'press'), 0, 'seed:legs-001');
+    expect([swap(opened, 0, 'seed:legs-001') === opened, back.rows, saveBody(back), wasAt(back, 0)]).toEqual([true, opened.rows, null, null]);
+  });
   it('knows the same exercise twice apart', () => {
     const d = open([row(1, 'squat'), row(2, 'squat')]);
     const swapped = swap(d, 1, 'press');
@@ -204,6 +210,7 @@ describe('long random rows of steps, with a fixed seed', () => {
   };
   const pick = <T,>(...from: T[]): T => from[dice(from.length)];
   const exercise = () => pick('a', 'b', 'c', 'd', 'e');
+  const listed = (id: string) => id.replace('old-', '');
   const numbers = () => ({
     sets: 1 + dice(5), reps_or_duration_seconds: 5 + dice(9), unit: pick<'reps' | 'seconds'>('reps', 'seconds'),
     rest_seconds: pick(null, 0, 60, 90), weight_lbs: pick(null, 0, 45, 22.0462), notes: pick(null, 'REPS. Slow', ' as typed '),
@@ -213,7 +220,8 @@ describe('long random rows of steps, with a fixed seed', () => {
     const sizes = Array.from({ length: 1 + dice(5) }, () => pick(1, 1, 2, 3));
     const inGroups = sizes.flatMap((size, b) => Array.from({ length: size }, () => (size === 1 ? null : `g${whole ? b : dice(2)}`)));
     return dayOf(inGroups.map((superset_group_id, i) => {
-      const r = row(i + 1, exercise(), { ...numbers(), superset_group_id, alternatives: dice(3) });
+      const id = pick('', 'old-') + exercise();
+      const r = row(i + 1, id, { ...numbers(), key: listed(id), superset_group_id, alternatives: dice(3) });
       return Object.fromEntries(Object.entries(r).filter(([f, v]) => v !== null || f === 'was' || dice(2))) as unknown as PlanRow; // null or missing
     }), { note: pick(null, 'Take it easy') });
   };
@@ -230,7 +238,8 @@ describe('long random rows of steps, with a fixed seed', () => {
   const readAgain = (day: PlanDay, first: PlanDay, origins: Map<unknown, PlanRow>, body: SaveBody | null) => {
     const { rows, note } = saved(day, body);
     const next = new Map<unknown, PlanRow>();
-    const exercises = rows.map(({ from, ...r }, i) => {
+    const exercises = rows.map(({ from, ...kept }, i) => {
+      const r = { ...kept, key: listed(kept.exercise_external_id) };
       const order = 100 + day.exercises[0].order + i;
       const origin = origins.get(from);
       if (!origin) return row(order, '', { ...r, order, added: true });
@@ -258,6 +267,11 @@ describe('long random rows of steps, with a fixed seed', () => {
           if (d !== before) steps += 1;
           expect(d === before || d === before.before || stepBack(d) === before).toBe(true);
           expect(new Set(d.rows.map((r) => r.key)).size).toBe(d.rows.length || 'never an empty day');
+          // Never swapped for itself: the list's own id of the exercise that was read stands only where it was read so.
+          for (const r of d.rows) {
+            const read = day.exercises.find((x) => x.order === r.from);
+            if (r.exercise_external_id === read?.key) expect(read.exercise_external_id).toBe(read.key);
+          }
           // The request, put on the day that was read, is exactly what the draft shows.
           const there = saved(day, saveBody(d));
           const fields = [...WAS_FIELDS, 'superset_group_id', 'alternatives'] as const;
