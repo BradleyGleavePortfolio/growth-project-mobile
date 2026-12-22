@@ -82,7 +82,10 @@ jest.mock('../../../services/secureStorage', () => ({
     removeItem: jest.fn(async (k: string) => void mockStore.delete(k)),
   },
 }));
-jest.mock('../../../lib/userCache', () => ({ setUserCache: jest.fn(() => Promise.resolve()) }));
+jest.mock('../../../lib/userCache', () => ({
+  setUserCache: jest.fn(() => Promise.resolve()),
+  clearUserCache: jest.fn(() => Promise.resolve()),
+}));
 jest.mock('../../../services/queryClient', () => ({
   purgePersistedQueryCacheForAllUsers: jest.fn(() => Promise.resolve()),
 }));

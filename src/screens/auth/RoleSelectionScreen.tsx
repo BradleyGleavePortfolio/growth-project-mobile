@@ -30,6 +30,7 @@ import {
 } from '../../lib/signupRoleNotice';
 import PasteInviteCodeButton from '../../components/invite/PasteInviteCodeButton';
 import InviteCoachCardDetails from '../../components/invite/InviteCoachCardDetails';
+import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import { clearRoleSelectionPending } from '../../lib/roleSelectionGate';
 import { isNetworkFailure, unknownAuthFailure } from '../../utils/authFailure';
 import { radius, typography } from '../../theme/tokens';
@@ -68,6 +69,18 @@ type Props = {
 //
 // Authorization: the role always comes from the server. `selectRole('coach')`
 // stays rejected by the backend (audit C3), and this screen never calls it.
+
+/**
+ * SIGNIN-MARK-FOLLOWUP-M: every way out of this step enters the app as a Login sign-in does. An existing client who
+ * already finished setup goes straight in (Create account's Google, Apple and email check land here too), and a done
+ * flag another account left on the phone is removed.
+ */
+async function finishStep(): Promise<void> {
+  await restoreOnboardingDoneAtSignIn(await readUserCache());
+  await clearRoleSelectionPending();
+  await clearSignupRoleNotice();
+  authEvents.emit();
+}
 
 // Security (audit): never log an Axios error object; it can carry request
 // config / Authorization. Status and error class only.
@@ -149,9 +162,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
               setAcknowledgeOnly(true);
               return;
             }
-            await clearRoleSelectionPending();
-            await clearSignupRoleNotice();
-            authEvents.emit();
+            await finishStep();
             return;
           }
         }
@@ -215,16 +226,10 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
     } catch (finErr) {
       logRedacted('selectRole finalize after attach failed', finErr);
     }
-    await clearRoleSelectionPending();
-    await clearSignupRoleNotice();
-    authEvents.emit();
+    await finishStep();
   };
 
-  const handleKeepCurrentCoach = async () => {
-    await clearRoleSelectionPending();
-    await clearSignupRoleNotice();
-    authEvents.emit();
-  };
+  const handleKeepCurrentCoach = finishStep;
 
   const handleContinue = async (opts: { skipCode?: boolean } = {}) => {
     if (inFlightRef.current) return;
@@ -282,9 +287,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
       } else {
         const res = await authApi.selectRole('student', undefined);
         await persistRole(res.data.role, res.data.coach_id);
-        await clearRoleSelectionPending();
-        await clearSignupRoleNotice();
-        authEvents.emit();
+        await finishStep();
       }
     } catch (err) {
       if (stage === 'finish') {
