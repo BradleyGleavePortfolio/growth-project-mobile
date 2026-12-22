@@ -190,6 +190,17 @@ export interface BreakdownRow {
   note?: string;
 }
 
+/** One row as a screen reader says it: the amount taken away with "minus", then the line under it. */
+export const spokenRow = (r: BreakdownRow, currency: string): string =>
+  `${r.label}: ${r.sign < 0 ? "minus " : ""}${money(r.cents, currency)}${r.note ? `. ${r.note}` : ""}`;
+
+const OWED_BACK_COPY = {
+  fees: "The fees on sales that were refunded or charged back.",
+  // The server collects the oldest debt first and every period ends now, so while anything is held
+  // the newest debt of the period is still open.
+  open: "The part still open is held from your next sales.",
+};
+
 export function breakdownRows(t: {
   priceCents: number;
   processingCents: number;
@@ -198,6 +209,8 @@ export function breakdownRows(t: {
   refundedCents: number;
   headCoachIncomeCents?: number;
   owedBackCents?: number | null;
+  /** What TGP still holds from the next sales; left out where the page does not know it. */
+  heldFromNextSaleCents?: number | null;
   netCents: number;
   processingPaidBy: MoneyTotals["processingPaidBy"];
 }): BreakdownRow[] {
@@ -280,6 +293,15 @@ export function breakdownRows(t: {
       label: "Refund and chargeback costs",
       cents: owedBack,
       sign: -1,
+      // PLANS-REREAD-M: only what is true. With nothing taken back, the amount is a share Stripe
+      // refused to reverse (or fees above the sale itself), not fees on refunded sales.
+      note:
+        [
+          t.refundedCents > 0 ? OWED_BACK_COPY.fees : null,
+          (t.heldFromNextSaleCents ?? 0) > 0 ? OWED_BACK_COPY.open : null,
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined,
     });
   }
   rows.push({ key: "net", label: "Net to you", cents: t.netCents, sign: 0 });

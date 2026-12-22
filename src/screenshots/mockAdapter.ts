@@ -39,6 +39,7 @@ import {
   DEMO_WORKOUT_HISTORY,
   DEMO_ROMAN_SESSION,
   DEMO_ROMAN_MESSAGES,
+  demoCoachDay,
   demoWearableSamples,
 } from './fixtures';
 
@@ -140,7 +141,7 @@ const ROUTES: Route[] = [
   { method: 'GET', pattern: /^\/v1\/clients\/me\/coach$/, handler: () => ({ id: DEMO_USER.coach_id, name: 'Sam Carter' }) },
   { method: 'GET', pattern: /^\/coach\/team\/members$/, handler: () => [{ id: DEMO_USER.coach_id, role: 'head_coach' }] },
   { method: 'GET', pattern: /^\/notifications\/unread-count$/, handler: () => ({ count: 0 }) },
-  { method: 'GET', pattern: /^\/coach\/messages\/unread-count$/, handler: () => ({ count: 0 }) },
+  { method: 'GET', pattern: /^\/coach\/messages\/unread-count$/, handler: () => demoCoachDay().unread },
   { method: 'GET', pattern: /^\/me\/ai-consent\/coach$/, handler: () => ({ granted: true, state: 'granted', asked: true }) },
   { method: 'GET', pattern: /^\/me\/feature-flags$/, handler: () => ({ flags: {}, evaluated_at: new Date().toISOString() }) },
   { method: 'GET', pattern: /^\/community\/me$/, handler: () => ({
@@ -162,11 +163,17 @@ const ROUTES: Route[] = [
     granted: true, state: 'granted', version: 'client-ai-v4', granted_at: '2026-05-02T08:00:00Z',
     withdrawn_at: null, current_version: 'client-ai-v4', needs_reconsent: false, copy: null,
   }) },
-  { method: 'GET', pattern: /^\/coach\/command-center\/overview$/, handler: () => ({
-    roster_size: 14, active_today: 9, check_in_rate_7day: 0.71, open_alerts: 0,
-    at_risk_count: 0, win_streak_count: 6, unread_messages: 2, pending_actions: 0,
-  }) },
-  { method: 'GET', pattern: /^\/coach\/command-center\/at-risk$/, handler: () => ({ items: [], total_at_risk: 0 }) },
+  // `home` (this week's wins, today's rings) comes only with ?include=home, as on the server. active_today is clients who
+  // checked in over the last 24 hours, not who logged today: the server counts the two apart, so they are not tied here.
+  { method: 'GET', pattern: /^\/coach\/command-center\/overview$/, handler: (config) => {
+    const { clients, atRisk, unread, home } = demoCoachDay();
+    return {
+      roster_size: clients.length, active_today: 9, check_in_rate_7day: 0.71, open_alerts: 0,
+      at_risk_count: atRisk.total_at_risk, win_streak_count: 6, unread_messages: unread.total, pending_actions: 0,
+      ...(config.params?.include === 'home' ? { home } : {}),
+    };
+  } },
+  { method: 'GET', pattern: /^\/coach\/command-center\/at-risk$/, handler: () => demoCoachDay().atRisk },
   // Coach Home v11 (coachHomeV11 with coachTabsV2): as calm as the overview above (no alerts, nothing
   // waiting for approval, no plan ended this week, no new notification), and a fifth of the AI budget used.
   { method: 'GET', pattern: /^\/coach\/command-center\/action-queue$/, handler: () => ({ items: [], total_pending: 0 }) },
@@ -198,7 +205,7 @@ const ROUTES: Route[] = [
     state: 'active', account_id: 'demo-connect', charges_enabled: true, payouts_enabled: true, details_submitted: true,
   }) },
   { method: 'GET', pattern: /^\/v1\/coach\/packages$/, handler: () => [{ id: 'demo-package', title: 'Upper body', is_active: true, published_at: '2026-05-01T09:00:00Z' }] },
-  { method: 'GET', pattern: /^\/coach\/clients$/, handler: () => [DEMO_USER] },
+  { method: 'GET', pattern: /^\/coach\/clients$/, handler: () => demoCoachDay().clients },
   // The Clients tab mounts with the app and asks whether its Broadcasts button shows (BroadcastsEntry).
   { method: 'GET', pattern: /^\/coach\/broadcasts$/, handler: () => ({ items: [], next_cursor: null }) },
   { method: 'GET', pattern: /^\/coach\/invite-codes$/, handler: () => [] },

@@ -14,7 +14,7 @@
  * own copy (see the B-RECUR-MOB report, CONTRACT GAP).
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -31,16 +31,18 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase, RouteProp } from '@react-navigation/native';
 
 import { publicPackagesApi, PublicPackageView } from '../../api/packagesApi';
+import { clientPaymentsApi, type ClientPurchase } from '../../api/clientPaymentsApi';
 import { errorCode, errorStatus } from '../../types/common';
 import { isValidPackageShareToken } from '../../utils/packageShare';
 import { mediumTap } from '../../utils/haptics';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
+import { purchaseAtRest, useFreshRead, type FreshReadReason } from '../../hooks/useFreshRead';
 import { usePaymentSheetAppearance } from '../../components/purchase/usePaymentSheetAppearance';
 import PlanTermsBlock from '../../components/purchase/PlanTermsBlock';
 import PurchaseFeedback, { styleCSuccess } from '../../components/purchase/PurchaseFeedback';
 import { PlanActiveBar, usePlanMoment } from '../../components/purchase/PlanActiveMoment';
-import { planTerms, purchasableFromPublicPackage } from '../../lib/planTerms';
+import { isCurrentPlan, planTerms, purchasableFromPublicPackage } from '../../lib/planTerms';
 import { track } from '../../lib/analytics';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, type SemanticTokens, type Tokens } from '../../theme/tokens';
@@ -83,13 +85,52 @@ function toDetailViewModel(p: PublicPackageView): PackageDetailViewModel {
   };
 }
 
+interface LoadError {
+  title: string;
+  body: string;
+  /** The server answered that this link sells nothing now, so there is no plan to keep on the page. */
+  gone?: boolean;
+}
+
+function loadErrorOf(err: unknown): LoadError {
+  const httpCode = errorStatus(err);
+  if (httpCode === 404) {
+    return {
+      title: 'Link not found',
+      body: 'This package link has expired or been removed. Ask your coach for an updated link.',
+      gone: true,
+    };
+  }
+  if (errorCode(err) === 'PACKAGES_NOT_CONFIGURED') {
+    return {
+      title: 'Not available yet',
+      body: 'Coach plans are not switched on for this app yet. Message the coach who shared the link.',
+      gone: true,
+    };
+  }
+  if (httpCode === undefined) {
+    return {
+      title: 'You are offline',
+      body: 'This plan could not load because the phone is offline. Check your connection, then choose Try again.',
+    };
+  }
+  return NOT_LOADED;
+}
+const NOT_LOADED: LoadError = {
+  title: 'Could not load this plan',
+  body: 'This plan did not load. Choose Try again in a minute, or message the coach who shared the link.',
+};
+
 export default function PackageCheckoutScreen({ navigation, route }: Props) {
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
   const { shareToken } = route.params;
   const [pkg, setPkg] = useState<PublicPackageView | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<{ title: string; body: string } | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
+  // PLANS-REREAD-M: the client's purchases, once a notice or a return to the front has read them.
+  const [purchases, setPurchases] = useState<ClientPurchase[]>([]);
+  const [rereadError, setRereadError] = useState<LoadError>(NOT_LOADED);
   const { refreshEntitlement } = useEntitlement();
   const { appearance, colorScheme } = usePaymentSheetAppearance();
 
@@ -120,29 +161,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
       const res = await publicPackagesApi.getByShareToken(shareToken);
       setPkg(withRealName(res.data));
     } catch (err) {
-      const httpCode = errorStatus(err);
-      const code = errorCode(err);
-      if (httpCode === 404) {
-        setError({
-          title: 'Link not found',
-          body: 'This package link has expired or been removed. Ask your coach for an updated link.',
-        });
-      } else if (code === 'PACKAGES_NOT_CONFIGURED') {
-        setError({
-          title: 'Not available yet',
-          body: 'Coach plans are not switched on for this app yet. Message the coach who shared the link.',
-        });
-      } else if (httpCode === undefined) {
-        setError({
-          title: 'You are offline',
-          body: 'This plan could not load because the phone is offline. Check your connection, then choose Try again.',
-        });
-      } else {
-        setError({
-          title: 'Could not load this plan',
-          body: 'This plan did not load. Choose Try again in a minute, or message the coach who shared the link.',
-        });
-      }
+      setError(loadErrorOf(err));
     } finally {
       setLoading(false);
     }
@@ -153,6 +172,37 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
     load();
   }, [load, shareToken]);
 
+  // PLANS-REREAD-M: a notice reads the plan and the client's purchases again; a return to the front only the
+  // purchases. A failed read keeps the plan and the notice that are drawn.
+  const askAgain = useCallback(
+    async (why: FreshReadReason) => {
+      const [bought, plan] = await Promise.all([
+        clientPaymentsApi.getPurchases(),
+        why === 'foreground'
+          ? null
+          : publicPackagesApi.getByShareToken(shareToken).then(
+              (res) => ({ pkg: withRealName(res.data), error: null }),
+              (err: unknown) => ({ pkg: null, error: loadErrorOf(err) }),
+            ),
+      ]);
+      return {
+        good: bought.ok,
+        show: () => {
+          if (bought.ok) setPurchases(bought.data);
+          if (plan?.pkg) setPkg(plan.pkg);
+          if (plan?.error?.gone) setError(plan.error);
+          setRereadError(plan?.error ?? NOT_LOADED);
+        },
+      };
+    },
+    [shareToken],
+  );
+  const canRead = useRef<() => boolean>(() => false);
+  const { read, mayBuy, held, failed, reading } = useFreshRead(askAgain, {
+    canRead: () => canRead.current(),
+    onAccountChange: () => setPurchases([]),
+  });
+
   const purchase = usePackagePurchase({
     surface: 'share_link',
     shareToken,
@@ -162,20 +212,28 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
       void refreshEntitlement().catch(() => false);
     },
     onReloadNeeded: () => {
-      void load();
+      void read('notice');
     },
   });
+  canRead.current = () => !!pkg && !loading && !error && purchaseAtRest(purchase);
+  const bought = !!pkg && isCurrentPlan(purchases, pkg.id);
+  // The closed checkout's package is a current plan now, so "choose the plan again" is done.
+  const { clearNotice } = purchase;
+  const boughtMeanwhile = bought && purchase.state.notice?.cause === 'checkout_closed';
+  useEffect(() => {
+    if (boughtMeanwhile) clearNotice();
+  }, [boughtMeanwhile, clearNotice]);
   const sellable = useMemo(() => (pkg ? purchasableFromPublicPackage(pkg) : null), [pkg]);
 
   const handlePay = useCallback(() => {
-    if (!sellable) return;
+    if (!sellable || !mayBuy()) return;
     mediumTap();
     track('package_checkout_started', {
       share_token: shareToken,
       sale: sellable.renewing ? 'subscription' : 'one_time',
     });
     void purchase.start(sellable);
-  }, [purchase, sellable, shareToken]);
+  }, [purchase, sellable, shareToken, mayBuy]);
 
   const leave = useCallback(() => {
     purchase.reset();
@@ -241,12 +299,14 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
           package={toDetailViewModel(pkg)}
           mode="buyer"
           onPay={handlePay}
-          paying={purchase.busy}
+          paying={purchase.busy || reading}
+          payOff={held}
+          currentPlan={bought}
           payLabel={sellable ? planTerms(sellable).cta : undefined}
           hidePay={hidePay || !sellable}
           purchaseSlot={
             <>
-              {sellable && !hidePay ? <PlanTermsBlock pkg={sellable} /> : null}
+              {sellable && !hidePay && !bought ? <PlanTermsBlock pkg={sellable} /> : null}
               <PurchaseFeedback
                 purchase={purchase}
                 onContinue={leave}
@@ -254,6 +314,15 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
                 onSeeUnlocks={seeUnlocks}
                 moment={successShown ? moment : undefined}
               />
+              {failed ? (
+                <View style={styles.reread}>
+                  <Text style={styles.errorBody}>{rereadError.body}</Text>
+                  <TouchableOpacity style={styles.retryBtn} onPress={() => void read('page')}
+                    accessibilityRole="button" testID="share-reread-retry">
+                    <Text style={styles.retryText}>Try again</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
             </>
           }
         />
@@ -305,6 +374,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       textAlign: 'center',
       lineHeight: 18,
     },
+    reread: { alignItems: 'center', marginBottom: 16 },
     retryBtn: {
       marginTop: 8,
       paddingHorizontal: 18,

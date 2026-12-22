@@ -50,7 +50,8 @@ const NEVER = [
   ['expired', 'Checkout not finished'],
   ['incomplete_expired', 'Checkout not finished'],
   ['payment_failed', 'Payment failed'],
-  ['trialing', 'Trial'],
+  // PLANS-REREAD-M: a trial whose card was never saved is no running trial.
+  ['trialing', 'Not paid yet'],
 ] as const;
 
 describe('s1 no access, and none was ever given', () => {
@@ -95,6 +96,58 @@ describe('s3 with access, the line is the same for every status', () => {
   it.each(['pending', 'expired', 'payment_failed', 'trialing', 'paid', 'active'])('%s: Access active', async (status) => {
     const ui = await list({ status, entitlement_active: true });
     expect(ui.getByText('Access active \u00b7 Started Oct 1, 2026')).toBeTruthy();
+  });
+});
+
+describe('s5 PLANS-REREAD-M: a trial that never started, and a grant that waits for a yes', () => {
+  const RENEWS = '2026-12-29T12:00:00Z';
+
+  it('trialing without access: "Not paid yet", no "Trial" and no "Renews" date', async () => {
+    const ui = await list({ status: 'trialing', billing_type: 'recurring', current_period_end: RENEWS, access_expires_at: RENEWS });
+    expect(ui.getByText('Not paid yet')).toBeTruthy();
+    expect(ui.getByText('Started Oct 1, 2026')).toBeTruthy();
+    expect(ui.queryByText('Trial')).toBeNull();
+    expect(ui.queryByText(/Renews|Access/)).toBeNull();
+  });
+
+  it('trialing with access: the trial and its date, as today', async () => {
+    const ui = await list({ status: 'trialing', billing_type: 'recurring', current_period_end: RENEWS, entitlement_active: true });
+    expect(ui.getByText('Trial')).toBeTruthy();
+    expect(ui.getByText('Access active \u00b7 Started Oct 1, 2026 \u00b7 Renews Dec 29, 2026')).toBeTruthy();
+  });
+
+  it('pending_consent: the status as sent, and nothing about access', async () => {
+    const ui = await list({ status: 'pending_consent', source: 'invite' });
+    expect(ui.getByText('Status: pending consent')).toBeTruthy();
+    expect(ui.getByText('Started Oct 1, 2026')).toBeTruthy();
+    expect(ui.queryByText(/Access/)).toBeNull();
+  });
+
+  // The server writes access_expires_at on a one-time purchase only when it gives access.
+  it('payment_failed after access was given, with its end date: "Access ended"', async () => {
+    const ui = await list({ status: 'payment_failed', access_expires_at: '2026-12-24T12:00:00Z' });
+    expect(ui.getByText('Payment failed')).toBeTruthy();
+    expect(ui.getByText('Access ended \u00b7 Started Oct 1, 2026')).toBeTruthy();
+  });
+
+  it.each([['null', null], ['not sent', undefined]])('payment_failed with an end date of %s: nothing says access was given, so nothing about it', async (_n, access_expires_at) => {
+    const ui = await list({ status: 'payment_failed', access_expires_at });
+    expect(ui.getByText('Started Oct 1, 2026')).toBeTruthy();
+    expect(ui.queryByText(/Access/)).toBeNull();
+  });
+
+  // A renewing plan carries the date from Stripe whether or not access was given.
+  it('payment_failed on a renewing plan: the date proves nothing, so nothing about access', async () => {
+    const ui = await list({ status: 'payment_failed', billing_type: 'recurring', access_expires_at: RENEWS });
+    expect(ui.queryByText(/Access/)).toBeNull();
+  });
+
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])('a status word "%s" is shown as sent and never breaks the list', async (status) => {
+    mockGet.mockResolvedValue({ data: page({ status }) });
+    const [row] = (await coachPackagesApi.subscribers('pkg-1')).data.subscribers;
+    expect(row).toMatchObject({ status: 'unknown', rawStatus: status });
+    const ui = await list({ status });
+    expect(ui.getByText(/^Status: /)).toBeTruthy();
   });
 });
 
