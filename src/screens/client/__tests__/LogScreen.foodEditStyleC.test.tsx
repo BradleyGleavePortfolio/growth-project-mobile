@@ -74,6 +74,15 @@ const order = (node: Json | Json[] | string | null, out: string[] = []): string[
   }
   return out;
 };
+/** Words drawn with no family of their own or around them: a phone draws those in its own face, never the app's Inter. */
+type Drawn = { type?: string; props?: { style?: unknown }; children?: (Drawn | string)[] | null };
+const faceless = (node: Drawn | Drawn[] | string | null, face?: string): string[] => {
+  if (!node) return [];
+  if (typeof node === 'string') return face || !node.trim() ? [] : [node];
+  if (Array.isArray(node)) return node.flatMap((n) => faceless(n, face));
+  const own = node.type === 'Text' ? (flat(node as { props: { style?: unknown } }).fontFamily ?? face) : undefined;
+  return (node.children ?? []).flatMap((n) => faceless(n, own));
+};
 const inOrder = (names: string[]) => {
   const seen = order(screen.toJSON() as Json);
   const at = names.map((n) => seen.indexOf(n));
@@ -132,6 +141,24 @@ describe('Edit a logged food (C_portion)', () => {
     const long = flat(screen.getByLabelText('Edit quantity'));
     expect(long.fontSize).toBeLessThan(48);
     expect(Number(long.width)).toBeGreaterThanOrEqual(12 * 0.5 * Number(long.fontSize));
+  });
+});
+
+describe('Every word on these pages is in the app\'s own faces', () => {
+  it('the edit sheet over the log, with the numbers line in Inter as the portion sheet has it', async () => {
+    await openEdit('Almonds');
+    expect(faceless(screen.toJSON() as Drawn)).toEqual([]);
+    expect(flat(screen.getByTestId('log-edit-numbers'))).toMatchObject({ fontFamily: 'Inter_400Regular', fontSize: 14, color: colors.graphite });
+  });
+
+  it.each([
+    ['an empty day', { foodLogs: [] }, 0],
+    ['a day that could not load, a food waiting', { loadError: 'This day could not be loaded.' }, 1],
+  ])('the older log: %s', async (_, over, pending) => {
+    Object.assign(mockStore, over);
+    mockPending.mockReturnValue(pending);
+    await render(<LogScreen />);
+    expect(faceless(screen.toJSON() as Drawn)).toEqual([]);
   });
 });
 

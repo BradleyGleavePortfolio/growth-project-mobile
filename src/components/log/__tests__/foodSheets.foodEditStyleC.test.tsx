@@ -26,6 +26,15 @@ jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate:
 
 type Flat = TextStyle & ViewStyle;
 const flat = (node: { props: { style?: unknown } } | null): Flat => StyleSheet.flatten(node?.props.style as StyleProp<Flat>) ?? {};
+/** Words drawn with no family of their own or around them: a phone draws those in its own face, never the app's Inter. */
+type Drawn = { type?: string; props?: { style?: unknown }; children?: (Drawn | string)[] | null };
+const faceless = (node: Drawn | Drawn[] | string | null, face?: string): string[] => {
+  if (!node) return [];
+  if (typeof node === 'string') return face || !node.trim() ? [] : [node];
+  if (Array.isArray(node)) return node.flatMap((n) => faceless(n, face));
+  const own = node.type === 'Text' ? (flat(node as { props: { style?: unknown } }).fontFamily ?? face) : undefined;
+  return (node.children ?? []).flatMap((n) => faceless(n, own));
+};
 const sheetTop = { backgroundColor: sc.bgPrimary, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet };
 
 describe('Quick add', () => {
@@ -49,6 +58,7 @@ describe('Quick add', () => {
     await show({ protein: '' });
     expect(flat(screen.getByText('Enter protein, carbs and fat. Use 0 if there is none.'))).toMatchObject({ color: colors.graphite, fontSize: 14 });
     expect(flat(screen.getByTestId('manual-log-food')).backgroundColor).toBe(sc.disabledBg);
+    expect(faceless(screen.toJSON() as Drawn)).toEqual([]);
   });
 });
 
@@ -59,6 +69,7 @@ describe('The planned meal sheet', () => {
     const sheet = within(screen.getByTestId('planned-meal-sheet'));
     expect(flat(screen.getByTestId('planned-meal-sheet'))).toMatchObject(sheetTop);
     expect(sheet.getByTestId('sheet-grip', { includeHiddenElements: true })).toBeTruthy();
+    expect(faceless(screen.toJSON() as Drawn)).toEqual([]);
     expect(flat(sheet.getByText('Log this meal'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontSize: 11, color: colors.graphite });
     expect(flat(sheet.getByRole('header', { name: 'Turkey wrap' }))).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 24 });
     // No meal named by the slot: none is chosen for the client.
@@ -93,6 +104,7 @@ describe('The allergy question', () => {
     expect(save().backgroundColor).toBe(sc.accent);
     expect(flat(screen.getByText('SAVE'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: sc.textOnAccent });
     expect(flat(screen.getByText('Set this up later'))).toMatchObject({ color: colors.graphite, textDecorationLine: 'underline' });
+    expect(faceless(screen.toJSON() as Drawn)).toEqual([]);
   });
 });
 
@@ -117,6 +129,7 @@ describe('A plan that could not load, over the older log', () => {
     const drawn = JSON.stringify(screen.toJSON());
     expect(drawn.indexOf('"masthead"')).toBeLessThan(drawn.indexOf('food-day-plan-error'));
     expect(screen.getByTestId('food-day-plan-error-retry')).toBeTruthy();
+    expect(faceless(screen.getByTestId('food-day-plan-error') as unknown as Drawn)).toEqual([]);
   });
 
   it('still stands above a log that takes no notice', async () => {
