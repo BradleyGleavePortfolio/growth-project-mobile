@@ -26,8 +26,8 @@
  *    itself on iPhone only sits in an AndroidKeyboardSpace.
  *    androidKeyboard.test.tsx shows what the shared view does.
  * 4. Pages (KEYBOARD-FOLLOWUP-M): a field on a page, not only in a sheet, must sit inside a keyboard-safe element, in
- *    its own code or around every place a parent draws it. The few that need none, and the coach pages the next job
- *    takes, are listed with their reason. keyboardPages.test.tsx shows the pages themselves.
+ *    its own code or around every place a parent draws it. The few that need none are listed with their reason.
+ *    keyboardPages.test.tsx and keyboardCoachPages.test.tsx show the pages themselves.
  */
 import fs from 'fs';
 import path from 'path';
