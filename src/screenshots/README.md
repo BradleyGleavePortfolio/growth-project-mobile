@@ -37,12 +37,19 @@ Web frames are react-native-web renders, **not native/device proof**.
 
 A run that would give a wrong picture fails instead:
 
-- 01, 04 and 06 are taken only when their main texts are on the page
-  (`alsoReadyText` in `screens.ts`; a demo number that changes is changed there too).
-- Every image on the page has loaded, Roman's face included.
+- Every page is taken only when its main texts are on it (`readyText` and
+  `alsoReadyText` in `screens.ts`; a demo number that changes is changed there too).
+- A page that says something "did not load", "could not" be read or is "unavailable",
+  or that asks to "try again" or to "finish setting up", is no picture. The run names
+  the sentence.
+- Every image on the page has loaded whole, Roman's face is on the four pages that
+  have it (`face` in `screens.ts`), and no font of the page is damaged.
 - The run stops when something else already answers on port 8081: that could be
   the Expo of another checkout.
 - The pictures of an earlier run are removed before the first new one.
+
+On a busy machine the first start can take longer than the three minutes a page gets.
+That page then fails and says so; run it again.
 
 For an equivalent local run after `npm ci` (Playwright is not in
 package.json; this is the workflow's own line):
@@ -67,14 +74,16 @@ The driver does not silently enable that flag.
 
 - **App Store: the 1320×2868 set from the web capture in CI**, the
   `raw-store-frames` artifact of the "Real app store frames" check.
-- **The medium-display slot.** Apple's page (Screenshot specifications, read on
-  12-22-2026) lists "at least one screenshot for iPhone with Dynamic Island (medium
-  display)" as required, and also says that App Store Connect scales the pictures of
-  the largest size down for the smaller ones. So upload the 1320×2868 set first. If
-  App Store Connect then asks for a medium picture, the 1206×2622 set fills that
-  slot, and one picture is enough. Take `06-coach-overview.png`: every tab label is
-  whole on it (its earnings amount sits behind the tab bar). On the client pictures
-  of that width the "Community" label is cut.
+- **The medium-display slot: all six pictures, or none.** Apple's page (Screenshot
+  specifications, read on 12-22-2026) lists "at least one screenshot for iPhone with
+  Dynamic Island (medium display)" as required, and also says that a size with no
+  pictures of its own gets the larger ones, scaled. So upload the 1320×2868 set first
+  and leave the medium slot empty. If App Store Connect then asks for medium pictures,
+  upload all six of the 1206×2622 set, in the same order. Never one alone: what is in
+  that slot is all that people see on those iPhones (14 Pro, 15, 16, 17 and the Pro
+  models up to 18 Pro) and on the smaller ones, which take theirs from it. At that
+  width the "Community" label is cut on the client pictures and the earnings amount of
+  06 sits behind the tab bar.
 - **Take it again from the exact commit of the store build.** The check runs only
   on a pull request that touches this folder, the capture scripts or `App.tsx`, so
   a change to a screen does not renew the pictures by itself. Open every picture
