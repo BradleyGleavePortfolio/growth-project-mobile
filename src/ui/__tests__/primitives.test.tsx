@@ -172,6 +172,17 @@ describe('TextLink', () => {
     fireEvent.press(r.getByTestId('l'));
     expect(onPress).toHaveBeenCalled();
   });
+
+  it('a link that waits shows a wheel, keeps its name and its place, and cannot be pressed', async () => {
+    const onPress = jest.fn();
+    const r = await render(<TextLink label="Try again" loading onPress={onPress} testID="l" />);
+    expect(r.getByTestId('l-spinner')).toBeTruthy();
+    expect(r.queryByText('Try again')).toBeNull();
+    expect(flat(r.getByTestId('l')).minHeight).toBe(44);
+    expect(r.getByTestId('l').props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Try again', accessibilityState: { disabled: true, busy: true } });
+    await fireEvent.press(r.getByTestId('l'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
 });
 
 describe('Headline', () => {
