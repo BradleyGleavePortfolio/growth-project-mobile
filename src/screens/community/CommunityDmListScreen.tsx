@@ -24,7 +24,7 @@
  * error renders the SAME calm retryable error the route renders instead of
  * collapsing a null workspace id into an inert empty inbox.
  */
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -42,7 +42,9 @@ import { useCommunityMe, useDmThreads, useMyCoachName } from '../../hooks/useCom
 import {
   CommunityEmptyState,
   DmRow,
+  ThreadHeader,
 } from '../../components/community';
+import { ForestStatusBar } from '../../components/StatusBarBand';
 import DmCoachCard from '../../components/community/DmCoachCard';
 import { FormerCoachEntry, useFormerCoach } from '../../components/community/FormerCoach';
 import { romanCopy } from '../../components/community/romanVoice';
@@ -138,16 +140,24 @@ export default function CommunityDmListScreen({
     (coachThread ? openThread(coachThread) : navigation.navigate('CommunityDmThread', { recipientId: coachId as string }));
   const former = coachFirst ? listedFormer : null;
 
-  const Container: React.ComponentType<{ children: React.ReactNode }> = embedded
+  // DM-LIST-BACK-M: opened from Community home, every state sits under the direct message chat's own bar, with a title and
+  // Back. Memoised (as CommunitySpaceScreen) so the bar stays mounted from one state to the next. Community home is the
+  // list's one door, so Back names it: with nothing beneath the list, goBack would open the last tab instead.
+  const Container = useMemo<React.ComponentType<{ children: React.ReactNode }>>(() => embedded
     ? ({ children }) => <View style={styles.flex}>{children}</View>
     : ({ children }) => (
-        <SafeAreaView
-          style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
-          edges={['top']}
-        >
-          {children}
+        <SafeAreaView style={[styles.flex, { backgroundColor: fp.deep }]} edges={['top']}>
+          <ForestStatusBar />
+          <ThreadHeader
+            tone="deep"
+            voiceB
+            title="Messages"
+            onBack={() => navigation.popTo('CommunityTab')}
+            testID="community-dmlist-header"
+          />
+          <View style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}>{children}</View>
         </SafeAreaView>
-      );
+      ), [embedded, semanticColors.bgPrimary, navigation]);
 
   // Resolve the prerequisite BEFORE any inbox state so a still-loading or
   // failed prerequisite is never mistaken for an empty inbox.
