@@ -4,10 +4,11 @@
  * B_plan, B_food1). The look only: words, labels, testIDs, handlers and their arguments are the ones on main.
  */
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { featureFlags } from '../../../config/featureFlags';
 import { StatusBarBand, STATUS_BAR_BONE } from '../../../components/StatusBarBand';
 import { colors, lightTokens, radius, typography } from '../../../theme/tokens';
@@ -73,10 +74,12 @@ it('every question wears the look; the agreement keeps its own boxes and takes t
 
 describe('the frame of every question (B_goal, B_screening)', () => {
   it('one row: the round Back of the sign-in pages, the eight chapter bars, Finish later', async () => {
-    const { r, onBack, onFinishLater } = await renderQ('G1');
     const auth = await render(<RoundBack onBack={noop} testID="auth" />);
+    const { width, height, borderRadius, backgroundColor } = flat(auth.getByTestId('auth-back'));
+    await auth.unmount();
+    const { r, onBack, onFinishLater } = await renderQ('G1');
     const back = r.getByTestId('consult-back');
-    for (const k of ['width', 'height', 'borderRadius', 'backgroundColor'] as const) expect(flat(back)[k]).toBe(flat(auth.getByTestId('auth-back'))[k]);
+    expect(flat(back)).toMatchObject({ width, height, borderRadius, backgroundColor });
     const row = within(r.getByTestId('consult'));
     expect(row.getByTestId('consult-back')).toBeTruthy();
     expect(row.getByText('Finish later')).toBeTruthy();
@@ -251,9 +254,10 @@ describe('the result pages', () => {
 
 describe('the status bar', () => {
   const insets = { top: 47, bottom: 34, left: 0, right: 0 };
-  const page = (child: React.ReactNode) => (
+  const Stack = createNativeStackNavigator();
+  const page = (child: React.ReactElement) => (
     <SafeAreaInsetsContext.Provider value={insets}>
-      <NavigationContainer><View>{child}</View></NavigationContainer>
+      <NavigationContainer><Stack.Navigator><Stack.Screen name="Consultation">{() => child}</Stack.Screen></Stack.Navigator></NavigationContainer>
       <StatusBarBand />
     </SafeAreaInsetsContext.Provider>
   );
@@ -271,13 +275,16 @@ describe('the status bar', () => {
   });
 
   it('the first loading page is forest with the spinner alone', async () => {
-    const api = makeApi({ getState: jest.fn(() => new Promise(() => undefined)) });
+    let answer: (v: null) => void = noop;
+    const api = makeApi({ getState: jest.fn(() => new Promise((ok) => { answer = ok; })) });
     const r = await render(page(<ConsultationFlow userId="u1" firstName="Maya" api={api as never} onFinished={jest.fn()} now={() => NOW} />));
     await waitFor(() => r.getByTestId('consult-loading'));
     expect(flat(r.getByTestId('consult-loading')).backgroundColor).toBe(FOREST);
     expect(r.getByLabelText('Loading your consultation').props.color).toBe(lightTokens.textOnAccent);
     expect(r.queryByText(/./)).toBeNull();
     expect(band(r)).toBe(FOREST);
-    await r.unmount();
+    await act(async () => answer(null));
+    await waitFor(() => r.getByTestId('consult-screen-W1'));
+    expect(band(r)).toBe(STATUS_BAR_BONE);
   });
 });
