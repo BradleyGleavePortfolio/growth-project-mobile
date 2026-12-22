@@ -67,7 +67,7 @@ The form must be filled in to match what the app actually does. Current behavior
 | Personal info — phone           | Yes        | Yes (backend)      | Yes (TLS)            | Optional  | Coach communication                                                 |
 | Health & fitness — workouts, weight, body metrics | Yes | Yes (backend, coach) | Yes | Required (for the feature) | Core product use                                  |
 | Health & fitness — food / nutrition logs | Yes | Yes (backend, coach) | Yes | Required (for the feature) | Core product use                                  |
-| Photos & videos — barcode scans | Yes (device only) | No        | n/a                  | Optional  | Barcode scanning is local; we do not upload the camera frame        |
+| Photos & videos                 | Yes        | Yes (backend)      | Yes                  | Optional  | On Android, only a video a coach picks and uploads. Meal photos and space chat photos are added on iPhone only. The app scans no barcodes |
 | App activity — analytics events | Yes        | Yes (PostHog)      | Yes                  | Optional  | Product analytics. PII is stripped via `stripPII` in `lib/analytics.ts` before send |
 | Crashes / diagnostics           | Yes        | Yes (Sentry)       | Yes                  | Optional  | Stability — initialised in `services/sentry.ts`; no-ops without DSN |
 | Audio                           | No         | n/a                | n/a                  | n/a       | We do not record audio                                              |
