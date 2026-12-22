@@ -64,7 +64,7 @@ export function ForestEdgePage({ mark, title, titleTestID, body, action, testID 
     </>
   );
   return (
-    <View testID={testID} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[s.root, card ? s.card : { paddingTop: insets.top }]}>
+    <View testID={testID} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[s.root, card ? s.card : [s.fill, { paddingTop: insets.top }]]}>
       {card ? <View style={s.words}>{words}</View> : (
         <>
           <EdgeBand />
@@ -83,11 +83,13 @@ export function ForestEdgePage({ mark, title, titleTestID, body, action, testID 
   );
 }
 
+/** The width of a centred sentence on these pages and under the green top. */
+export const EDGE_LINE = 300;
 const CARD_BELOW = 0.6;
 const SEAL = 76;
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: GROUND },
-  card: { flex: 0, borderRadius: radius.sheet, padding: layout.gutter, gap: layout.gutter },
+  root: { backgroundColor: GROUND },
+  card: { borderRadius: radius.sheet, padding: layout.gutter, gap: layout.gutter },
   fill: { flex: 1 },
   words: { alignItems: 'center', gap: spacing.md },
   centred: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: layout.gutter, paddingVertical: layout.gutter },
@@ -96,7 +98,8 @@ const s = StyleSheet.create({
     alignSelf: 'center', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
   },
   title: { ...typography.h1, letterSpacing: 0, color: sc.textOnAccent, textAlign: 'center', marginTop: spacing.sm },
-  body: { ...typography.body, color: sc.textOnAccent, textAlign: 'center' },
+  // Short of the full width, so a two-line sentence breaks near its middle and not before its last word.
+  body: { ...typography.body, color: sc.textOnAccent, textAlign: 'center', maxWidth: EDGE_LINE },
   foot: { paddingHorizontal: layout.gutter, paddingTop: layout.footerTopGap },
   button: {
     alignSelf: 'stretch', minHeight: layout.buttonHeight, borderRadius: radius.button, paddingHorizontal: layout.gutter, paddingVertical: 12,

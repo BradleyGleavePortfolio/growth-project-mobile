@@ -19,7 +19,7 @@ import { NavigationContext, NavigationRouteContext, type Route } from '@react-na
 import { Lede, PrimaryButton, Screen, TextLink, type ScreenEdge } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { EdgeMasthead, edgeInk, useFooterPins } from '../EdgeMasthead';
-import { EdgeSeal } from '../ForestEdgePage';
+import { EDGE_LINE, EdgeSeal } from '../ForestEdgePage';
 import RomanAvatar from '../roman/RomanAvatar';
 import { AI_REFUSAL_ACTIONS } from '../ai/AiRefusalNotice';
 import { useOpenSupport } from '../ai/useOpenSupport';
@@ -97,6 +97,7 @@ export default function JoinCoachState({
       edges={edges.filter((edge) => edge !== 'top')} // the masthead takes the top
       header={<EdgeMasthead title={title} onBack={onBack} backTestID={`${testID}-top-back`} />}
       footer={pinned && join ? join : undefined}
+      centerContent
       contentStyle={styles.page}
       testID={testID}
     >
@@ -243,7 +244,7 @@ function CoachlessLockWithFormer({ title, body, testID = 'join-coach-state', tap
 
 const styles = StyleSheet.create({
   page: { paddingTop: spacing.xl, gap: spacing.xl },
-  line: { marginTop: 0 },
+  line: { marginTop: 0, alignSelf: 'center', maxWidth: EDGE_LINE },
   help: { gap: spacing.sm },
   // C3 B_coachless: the crisis line behind its ink edge.
   crisis: { marginTop: 0, borderLeftWidth: 2, paddingLeft: spacing.md },

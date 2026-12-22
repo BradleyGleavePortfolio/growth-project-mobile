@@ -46,7 +46,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { EdgeMasthead, edgeInk } from '../../components/EdgeMasthead';
-import { EdgeSeal } from '../../components/ForestEdgePage';
+import { EDGE_LINE, EdgeSeal } from '../../components/ForestEdgePage';
 import type { SemanticTokens, Tokens } from '../../theme/tokens';
 import {
   clientPaymentsApi,
@@ -121,7 +121,7 @@ function DeliverablesContent({
         <ScrollView
           testID="deliverables-empty"
           style={styles.container}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, styles.centred]}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
           }
@@ -140,7 +140,7 @@ function DeliverablesContent({
       <ScrollView
         testID="deliverables-error"
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, styles.centred]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
         }
@@ -163,7 +163,7 @@ function DeliverablesContent({
       <ScrollView
         testID="deliverables-empty"
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, styles.centred]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
         }
@@ -230,7 +230,8 @@ export default function DeliverablesScreen() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const route = useRoute<RouteProp<Record<string, DeliverablesRouteParams>, string>>();
   const { purchaseId, packageName } = route.params ?? { purchaseId: '' };
-  const headerTitle = packageName ? `${packageName} • Deliverables` : 'Deliverables';
+  // The space after the mark does not break, so on two lines the mark leads the second one.
+  const headerTitle = packageName ? `${packageName} •\u00a0Deliverables` : 'Deliverables';
 
   const [result, setResult] = useState<PaymentsResult<ScheduledDropView[]> | null>(
     null,
@@ -312,9 +313,11 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
     content: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 48 },
     subheader: { ...tokens.typography.bodySmall, color: ink },
     sectionTitle: { ...tokens.typography.eyebrow, color: ink, marginTop: 24, marginBottom: 4 },
-    empty: { alignItems: 'center', paddingTop: 20 },
+    // The page while it has a note and no list: the note stands in the middle of the paper.
+    centred: { flexGrow: 1, justifyContent: 'center' },
+    empty: { alignItems: 'center' },
     emptyTitle: { ...tokens.typography.h2, color: semanticColors.textPrimary, marginTop: 20, textAlign: 'center' },
-    emptyBody: { ...tokens.typography.body, color: ink, textAlign: 'center', marginTop: 8 },
+    emptyBody: { ...tokens.typography.body, color: ink, textAlign: 'center', marginTop: 8, maxWidth: EDGE_LINE },
     retry: { marginTop: 24 },
   });
 };

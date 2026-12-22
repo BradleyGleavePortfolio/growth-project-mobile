@@ -83,7 +83,7 @@ import {
 import { paidAmount } from '../../lib/planTerms';
 import { featureFlags } from '../../config/featureFlags';
 import { EdgeMasthead, edgeInk, useFooterPins } from '../../components/EdgeMasthead';
-import { EdgeSeal } from '../../components/ForestEdgePage';
+import { EDGE_LINE, EdgeSeal } from '../../components/ForestEdgePage';
 import { PrimaryButton, TextLink } from '../../ui';
 import api from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -239,6 +239,7 @@ function PurchaseUnpackContent({
       edges={v2 ? [] : ['top']}
       testID={testID}
       contentStyle={styles.content}
+      centerContent={v2 && testID !== 'purchase-unpack-list'} // a note stands in the middle of the paper
       header={v2 ? <UnpackMasthead receipt={receipt} coachName={coachName} onBack={onBack} /> : undefined}
       keyboardAware={!v2}
       footer={v2 && pinned ? <><View style={styles.footerLine} />{actions}</> : undefined}
@@ -638,6 +639,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       color: edgeInk(semanticColors),
       textAlign: 'center',
       marginTop: 8,
+      maxWidth: EDGE_LINE,
     },
     retryBtn: {
       marginTop: 18,

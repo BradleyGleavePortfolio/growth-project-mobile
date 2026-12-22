@@ -41,7 +41,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { layout, spacing, typography } from '../theme/tokens';
 import { PrimaryButton, Screen } from '../ui';
 import { EdgeMasthead, edgeInk } from '../components/EdgeMasthead';
-import { EdgeSeal } from '../components/ForestEdgePage';
+import { EDGE_LINE, EdgeSeal } from '../components/ForestEdgePage';
 import { nonP2PPurchasesHidden } from '../config/purchaseSurfaces';
 import {
   COACH_MANAGED_BODY, COACH_MANAGED_TITLE, COACHLESS_BODY, COACHLESS_TITLE, COACHLESS_CTA,
@@ -147,7 +147,7 @@ function Gate({ testID, icon, title, body, label, onPress, buttonID }: GateProps
   const { semanticColors: sc } = useTheme();
   return (
     // No edge of its own: the masthead takes the top, and every gated screen stands over the tab bar.
-    <Screen testID={testID} edges={[]} header={<EdgeMasthead title={title} />} contentStyle={styles.page}>
+    <Screen testID={testID} edges={[]} centerContent header={<EdgeMasthead title={title} />} contentStyle={styles.page}>
       <EdgeSeal icon={icon} />
       <Text style={[styles.body, { color: edgeInk(sc) }]}>{body}</Text>
       <PrimaryButton label={label} onPress={onPress} testID={buttonID} wrap />
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   page: { paddingTop: spacing.xl, gap: layout.gutter },
-  body: { ...typography.body, textAlign: 'center' },
+  body: { ...typography.body, textAlign: 'center', alignSelf: 'center', maxWidth: EDGE_LINE },
 });
 
 export default ProtectedScreen;

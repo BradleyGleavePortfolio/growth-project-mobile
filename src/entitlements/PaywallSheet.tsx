@@ -145,7 +145,7 @@ function SheetFrame({ visible, onClose, testID, title, message, close, action, c
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={[styles.backdrop, { backgroundColor: sc.overlay }]} testID="paywall-sheet">
         <View style={[styles.sheet, { backgroundColor: sc.bgPrimary }]} testID={testID}>
-          <View style={styles.rule} />
+          <View style={[styles.grip, { backgroundColor: sc.border }]} />
           <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottom + layout.footerTopGap }]}>
             <Text style={[styles.title, { color: sc.textPrimary }]} accessibilityRole="header">{title}</Text>
             <Text style={[styles.message, { color: edgeInk(sc) }]}>{message}</Text>
@@ -265,9 +265,12 @@ function formatPrice(pkg: ClientCoachPackage): string {
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, maxHeight: '90%', overflow: 'hidden' },
-  rule: { height: 3, backgroundColor: palette.romanAccent },
-  scroll: { paddingHorizontal: layout.gutter, paddingTop: layout.gutter },
+  sheet: {
+    borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderTopWidth: 3, borderTopColor: palette.romanAccent,
+    maxHeight: '90%', overflow: 'hidden',
+  },
+  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.chip, marginTop: 10 },
+  scroll: { paddingHorizontal: layout.gutter, paddingTop: 16 },
   title: { ...typography.h2 },
   message: { ...typography.body, marginTop: 8, marginBottom: 20 },
   unavailable: { ...typography.body, marginBottom: 20 },

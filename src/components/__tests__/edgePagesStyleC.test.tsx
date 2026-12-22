@@ -152,6 +152,8 @@ describe('something went wrong', () => {
     const v = await render(page(<ErrorBoundary><Boom /></ErrorBoundary>));
     await fireEvent(v.getByTestId('error-boundary'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 342, height: 280 } } });
     expect(css(v.getByTestId('error-boundary'))).toMatchObject({ backgroundColor: FOREST, borderRadius: radius.sheet });
+    // Its height is its own: a flex here folds it to nothing inside a scrolling page.
+    expect(css(v.getByTestId('error-boundary')).flex).toBeUndefined();
     expect(band(v)).toBe(STATUS_BAR_BONE);
   });
 });
@@ -230,13 +232,13 @@ describe('plan needed, the full page', () => {
 
 describe('plan needed, the sheet', () => {
   const sheet = (v: View, id: string) => v.getByTestId(id);
-  const goldRule = (n: unknown) => all(n).filter((x) => css(x).backgroundColor === colors.romanAccent);
 
   it('iPhone: a sand sheet with the gold top rule, a serif title, one forest button and a quiet link', async () => {
     jest.replaceProperty(featureFlags, 'iosHideNonP2PPurchases', true);
     const v = await render(page(<PaywallSheet visible onClose={jest.fn()} onSubscribe={jest.fn()} onMessageCoach={jest.fn()} />));
-    expect(css(sheet(v, 'paywall-coach-managed'))).toMatchObject({ backgroundColor: lightTokens.bgPrimary, borderTopLeftRadius: radius.sheet });
-    expect(goldRule(sheet(v, 'paywall-coach-managed'))).toHaveLength(1);
+    expect(css(sheet(v, 'paywall-coach-managed'))).toMatchObject({
+      backgroundColor: lightTokens.bgPrimary, borderTopLeftRadius: radius.sheet, borderTopWidth: 3, borderTopColor: colors.romanAccent,
+    });
     const title = v.getByText('Your coach manages your access');
     expect(title.props.accessibilityRole).toBe('header');
     expect(css(title).fontFamily).toBe('CormorantGaramond_400Regular');
