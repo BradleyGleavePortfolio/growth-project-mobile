@@ -790,10 +790,13 @@ describe.each(SURFACES)('on $name', ({ open, buy, retry }) => {
       expect(intents()).toHaveLength(2);
     });
 
-  it('l5 the card step ended without a clear answer, and the page is opened again: once it is in force, a tap sells nothing', async () => {
+  it.each([
+    ['threw', () => mockPresent.mockRejectedValue(new Error('native'))],
+    ['timed out', () => mockPresent.mockResolvedValue({ error: { code: 'Timeout' } })],
+  ])('l5 the card step %s, and the page is opened again: once that payment is in force, a tap sells nothing', async (_name, ends) => {
     let ui = await ready();
     mockPost.mockImplementation(async () => ({ data: INTENT }));
-    mockPresent.mockRejectedValue(new Error('native'));
+    ends();
     await fireEvent.press(buy(ui));
     await settle();
     await ui.unmount();
@@ -815,6 +818,25 @@ describe.each(SURFACES)('on $name', ({ open, buy, retry }) => {
     expect(ui.getByTestId('payment-open-plan')).toBeTruthy();
     expect(intents()).toHaveLength(1);
     expect(mockPresent).not.toHaveBeenCalled();
+  });
+
+  it('l8 "still being set up", then a sign-out: the next person buys at once, without a read for the last one', async () => {
+    const ui = await ready();
+    notInForce();
+    await fireEvent.press(buy(ui));
+    await settle();
+    await act(async () => { authEvents.emit('logout'); });
+    await act(async () => { authEvents.emit('login'); });
+    await settle();
+    if (!ui.queryByTestId('buy-plan-pkg-once') && ui.queryByTestId('plan-offer-pkg-once-open'))
+      await fireEvent.press(ui.getByTestId('plan-offer-pkg-once-open'));
+    cardStep();
+    // The share link page and the sheet have not read for this person yet.
+    await toFront();
+    const before = purchaseReads();
+    await fireEvent.press(buy(ui));
+    expect(purchaseReads()).toBe(before);
+    expect(mockPresent).toHaveBeenCalledTimes(1);
   });
 
   it('l7 while a card result waits for Check again, Buy is not dead: it goes to the same payment with the same key', async () => {
@@ -1215,14 +1237,17 @@ describe('only on the share link page', () => {
   });
 
   it('k3 paid on this page, a slow confirmation, Continue: Plans, already open, reads before it sells the same package', async () => {
-    const plans = await render(<ClientPackagesScreen />);
-    await waitFor(() => expect(SURFACES[0].buy(plans).props.accessibilityState).toMatchObject({ disabled: false }));
-    const ui = await page({});
-    await waitFor(() => expect(SURFACES[2].buy(ui)).toBeTruthy());
-    await paySlowly(ui, async () => fireEvent.press(SURFACES[2].buy(ui)));
+    const both = await render(<>
+      <ClientPackagesScreen />
+      <PackageCheckoutScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() } as never}
+        route={{ params: { shareToken: 'abc-123_DEF' } } as never} />
+    </>);
+    await waitFor(() => expect(SURFACES[0].buy(both).props.accessibilityState).toMatchObject({ disabled: false }));
+    await waitFor(() => expect(SURFACES[2].buy(both)).toBeTruthy());
+    await paySlowly(both, async () => fireEvent.press(SURFACES[2].buy(both)));
     inForce();
-    await fireEvent.press(SURFACES[0].buy(plans));
-    await waitFor(() => expect(SURFACES[0].buy(plans).props.accessibilityLabel).toBe('Current plan'));
+    await fireEvent.press(SURFACES[0].buy(both));
+    await waitFor(() => expect(SURFACES[0].buy(both).props.accessibilityLabel).toBe('Current plan'));
     await settle();
     expect(mockPresent).toHaveBeenCalledTimes(1);
   });

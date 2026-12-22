@@ -251,13 +251,12 @@ it('paid here and not confirmed yet: no order of five events sells it again once
   const walk = async (order: string[]): Promise<void> => {
     maybePaid.clear();
     maybePaid.add(PKG.id);
-    let [inForce, shown, inForceAtTap, asks, sold] = [false, false, false, false, 0];
+    let [inForce, shown, inForceAtTap, asks] = [false, false, false, false];
     let reads: ((good: boolean) => void)[] = [];
     const start = () => {
       if (!result.current.mayBuy(PKG)) return;
-      if (inForce) sold += 1;
-      else asks = true;
-      if (inForceAtTap && sold) faults.set('sold twice', order.join(', '));
+      if (!inForce) asks = true;
+      else if (inForceAtTap) faults.set('sold twice', order.join(', '));
     };
     const { result, unmount } = await renderHook(() => useFreshRead(() => new Promise<FreshAnswer>((resolve) => {
       const bought = inForce;
@@ -286,12 +285,16 @@ it('paid here and not confirmed yet: no order of five events sells it again once
     };
     let alive = true;
     for (const name of order) alive = await run(name);
+    const open = reads.length;
     if (alive) {
       orders += 1;
       while (reads.length) await run('newest good');
+      if (result.current.failed) { // the line to try again
+        await act(async () => { void result.current.read('page'); });
+        while (reads.length) await run('newest good');
+      }
       if (result.current.held || result.current.failed) faults.set('a good read does not lead out', order.join(', '));
     }
-    const open = reads.length;
     await unmount();
     if (!alive || order.length === 5) return;
     const answers = open > 1 ? ['newest good', 'newest bad', 'older good', 'older bad'] : open ? ['newest good', 'newest bad'] : [];
@@ -300,5 +303,5 @@ it('paid here and not confirmed yet: no order of five events sells it again once
   await walk([]);
   maybePaid.clear();
   expect(Object.fromEntries(faults)).toEqual({});
-  expect(orders).toBeGreaterThan(300);
+  expect(orders).toBeGreaterThan(900);
 }, 60_000);
