@@ -32,13 +32,14 @@ jest.mock("../../../../theme/ThemeProvider", () => ({
   }),
 }));
 
+const mockInvalidateQueries = jest.fn();
 jest.mock("@tanstack/react-query", () => ({
   // EXPO_PUBLIC_FF_COACH_LESSONS (lessons on the library) reads a query and a save mutation; they stay idle here.
   useQuery: () => ({ data: undefined, isLoading: true, isError: false, refetch: jest.fn() }),
   useMutation: () => ({ mutate: jest.fn(), mutateAsync: jest.fn(), isPending: false }),
   useQueryClient: () => ({
     setQueryData: jest.fn(),
-    invalidateQueries: jest.fn(),
+    invalidateQueries: (...a: unknown[]) => mockInvalidateQueries(...a),
   }),
 }));
 
@@ -74,6 +75,15 @@ jest.mock("../../../../config/featureFlags", () => {
 });
 jest.mock("../../../../components/coach/ai-entry/useAiEntryStatus", () => ({
   useAiEntryStatus: () => mockAiEntry(),
+}));
+
+jest.mock("../../../../components/coach/ai-entry/WeekAiSheet", () => ({
+  __esModule: true,
+  WEEK_AI_TITLES: { progress: "Progress this week with AI", deload: "Make this a deload week" },
+  default: ({ onApplied }: { onApplied: (changes: number, days: number) => void }) => {
+    const { Pressable } = jest.requireActual("react-native");
+    return <Pressable accessibilityLabel="Apply to the week" onPress={() => onApplied(2, 2)} />;
+  },
 }));
 
 import ProgramsLibraryScreen from "../ProgramsLibraryScreen";
@@ -305,6 +315,24 @@ describe("ProgramEditorScreen", () => {
     );
     expect(screen.getByLabelText("New workout")).toBeTruthy();
     expect(screen.getByLabelText("Use a saved workout")).toBeTruthy();
+  });
+
+  it("ROW-NOTE-M: after Ask AI on a week, the kept plans of that week's workouts are read again, and no other", async () => {
+    const day = (week_index: number, day_index: number, plan_id: string) => ({
+      week_index, day_index, plan_id, name: plan_id, type: "strength", duration_estimate_minutes: 45, exercise_count: 6, updated_at: "x",
+    });
+    mockProgram.mockReturnValue({
+      data: { ...SUMMARY, days: [day(0, 0, "plan-a"), day(0, 2, "plan-b"), day(1, 0, "plan-c")], packages: [] },
+      error: null, isLoading: false, refetch: mockRefetch,
+    });
+    const alert = jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.[0]?.onPress?.());
+    const screen = await renderEditor();
+    await fireEvent.press(screen.getAllByLabelText("Ask AI")[0]);
+    await fireEvent.press(screen.getByLabelText("Apply to the week"));
+    const asked = mockInvalidateQueries.mock.calls.map(([q]) => q);
+    // A plan nobody has open is read again too, or the builder would open with the old one.
+    expect(asked).toEqual(["plan-a", "plan-b"].map((id) => expect.objectContaining({ queryKey: ["workout-plans", id], refetchType: "all" })));
+    alert.mockRestore();
   });
 
   it("K3-WORDING: Promote to regime asks first, in the approved words", async () => {
