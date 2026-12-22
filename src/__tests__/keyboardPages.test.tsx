@@ -353,3 +353,28 @@ describe('Android: what sits around the message box in a space', () => {
     expect(gap()).toBeLessThan(PHONE.bar);
   });
 });
+
+describe('a small phone with large text: what is over the box gives way, never the box or the way out', () => {
+  beforeEach(() => answerAs('android'));
+  const styleOf = (node: Node) => (StyleSheet.flatten(node.props.style as never) ?? {}) as { flexShrink?: number; flexGrow?: number; maxHeight?: number };
+
+  it('the mention list gets shorter and scrolls; the message box under it keeps its height', async () => {
+    const view = await open(SPACE);
+    await fireEvent.changeText(view.getByTestId('space-chat-composer-field'), 'hi @');
+    await view.findByTestId('space-mention-row-u-2');
+    expect(styleOf(find(view, 'space-mention-sheet')).flexShrink).toBe(1);
+    expect(styleOf(find(view, 'space-chat-composer')).flexShrink ?? 0).toBe(0);
+    expect(!!scrollOf(view, 'space-mention-row-u-2')).toBe(true);
+  });
+
+  it('the Change password sheet never passes the top: both boxes and the button scroll under a title and a Close that stay', async () => {
+    const view = await open(RISES[2]);
+    const scroll = scrollOf(view, 'New password') as Node;
+    const inIt = (id: string) => !!scroll && scrollOf(view, id) === scroll;
+    expect(['New password', 'Confirm new password', 'Update password', 'Close'].map(inIt)).toEqual([true, true, true, false]);
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+    const sheet = parents(scroll).find((n) => n.type === 'View') as Node;
+    // At rest the sheet is as tall as what it holds: the scroll area does not grow, and only the sheet may shrink.
+    expect([styleOf(scroll).flexGrow, styleOf(sheet).flexShrink]).toEqual([0, 1]);
+  });
+});
