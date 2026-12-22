@@ -645,7 +645,7 @@ describe('CreateAccountScreen', () => {
       expect(at('apple-button')).toBeLessThan(form.indexOf('"accessibilityLabel":"Email"'));
       expect(
         utils.getByText(
-          'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices.',
+          'I agree to the Terms of Service and Privacy Policy, and TGP Fitness may send me service and plan notices. Photos I post in Community are checked for safety by OpenAI.',
         ),
       ).toBeTruthy();
       expect(utils.queryByText('Turn on Roman')).toBeNull();
