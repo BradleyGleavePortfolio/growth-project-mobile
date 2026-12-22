@@ -622,7 +622,9 @@ describe("KEYBOARD-COACH-2-M: the reader's own message goes to the bottom, whate
     const u = await render(<App />);
     let list = (await u.findByLabelText(/Message: from the coach/)).parent!;
     while (!/ScrollView$/.test(String(list.type))) list = list.parent!;
-    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const toEnd = jest.fn(); // the list's own way to its end, or the phone's
+    jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(toEnd);
+    jest.spyOn(FlatList.prototype, 'getNativeScrollRef').mockReturnValue({ scrollToEnd: toEnd } as never);
     const at = (y: number, content = 1400) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: content }, layoutMeasurement: { width: 360, height: 560 } } });
     await at(840);
     await at(300);
@@ -640,6 +642,6 @@ describe("KEYBOARD-COACH-2-M: the reader's own message goes to the bottom, whate
     await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
     await fireEvent(list, 'contentSizeChange', 360, 1470);
     expect(toEnd).not.toHaveBeenCalled();
-    toEnd.mockRestore();
+    (['scrollToEnd', 'getNativeScrollRef'] as const).forEach((name) => jest.spyOn(FlatList.prototype, name).mockRestore());
   });
 });

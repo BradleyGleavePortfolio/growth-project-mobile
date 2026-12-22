@@ -458,7 +458,9 @@ describe('KEYBOARD-COACH-M: the newest message stays in view when the keyboard s
     const u = await render(<MessagesScreen />);
     let list = (await u.findAllByLabelText(/Message: from the coach/))[0].parent!;
     while (!/ScrollView$/.test(String(list.type))) list = list.parent!;
-    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const toEnd = jest.fn(); // the list's own way to its end, or the phone's
+    jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(toEnd);
+    jest.spyOn(FlatList.prototype, 'getNativeScrollRef').mockReturnValue({ scrollToEnd: toEnd } as never);
     /** 1,400 of messages in a list 560 tall, 264 over the keyboard; `y` is how far it is scrolled. */
     const scrollTo = (y: number, height = 560) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: 1400 }, layoutMeasurement: { width: 360, height } } });
     const keyboardUp = async () => {
@@ -490,7 +492,9 @@ describe('KEYBOARD-COACH-2-M: a chat keeps the reader\'s place', () => {
     const u = await render(<MessagesScreen />);
     let list = (await u.findAllByLabelText(first))[0].parent!;
     while (!/ScrollView$/.test(String(list.type))) list = list.parent!;
-    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const toEnd = jest.fn(); // the list's own way to its end, or the phone's
+    jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(toEnd);
+    jest.spyOn(FlatList.prototype, 'getNativeScrollRef').mockReturnValue({ scrollToEnd: toEnd } as never);
     /** The page is `y` down a list 560 tall with 1,400 of messages. */
     const at = (y: number, content = 1400) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: content }, layoutMeasurement: { width: 360, height: 560 } } });
     /** The messages get this tall: how many times the page goes to the newest. */
