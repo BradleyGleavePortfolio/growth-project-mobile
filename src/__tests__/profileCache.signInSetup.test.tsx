@@ -627,6 +627,18 @@ describe('t9: the done mark comes only from this account\'s own evidence, never 
     expect(await AsyncStorage.getItem(MARK_A)).toBe('true');
   });
 
+  it.each(['Google', 'Apple', 'email'] as const)('B signing in on Login with %s gets the setup questions, with the flag gone', async (way) => {
+    await flagLeftByA();
+    mockGetSignupPolicy.mockResolvedValue({ data: policyFor(way) });
+    __resetSignupPolicyCacheForTests();
+    await cleanup();
+    const next = await mount();
+    await signInWays[way](next, CLIENT_B, way === 'email' ? SERVER_PROFILE_NEW : undefined);
+    expect(await landing(next)).toBe('setup');
+    expect(await AsyncStorage.getItem('onboarding_complete')).toBeNull();
+    expect(await AsyncStorage.getItem(MARK_B)).toBeNull();
+  });
+
   it('a new account that comes in through the role step gets the setup questions, with the flag gone', async () => {
     const view = await flagLeftByA();
     mockSignInWithGoogle.mockImplementationOnce(providerAnswers(CLIENT_B, true));
