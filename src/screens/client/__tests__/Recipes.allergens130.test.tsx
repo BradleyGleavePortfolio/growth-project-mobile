@@ -2,6 +2,7 @@ import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setUserCache } from '../../../lib/userCache';
 import RecipesScreen from '../RecipesScreen';
 import RecipeDetailScreen from '../RecipeDetailScreen';
 import PrepGuideScreen from '../PrepGuideScreen';
@@ -127,6 +128,7 @@ describe('the one-time allergy prompt follows the server', () => {
   });
 
   it('reads the library again after the answer is saved, so newly hidden recipes leave it', async () => {
+    await setUserCache({ id: 'client', email: 'client@example.test' }); // the account the hook above names is signed in
     leanFirstOpen();
     const client = newClient();
     const invalidate = jest.spyOn(client, 'invalidateQueries');

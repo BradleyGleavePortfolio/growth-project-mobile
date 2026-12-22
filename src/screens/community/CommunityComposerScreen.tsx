@@ -22,7 +22,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, radius, typography } from '../../theme/tokens';
+import { forestPop as fp, spacing, radius, typography } from '../../theme/tokens';
+import { ThreadHeader } from '../../components/community';
+import { ForestStatusBar } from '../../components/StatusBarBand';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import {
   useCreatePost,
@@ -130,18 +132,18 @@ export default function CommunityComposerScreen(): React.ReactElement {
 
   return (
     <SafeAreaView
-      style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
+      style={[styles.safe, { backgroundColor: fp.deep }]}
       edges={['top']}
       testID="community-composer-screen"
     >
+      <ForestStatusBar />
       <KeyboardAvoidingView
         keyboardVerticalOffset={keyboardOffset}
-        style={styles.flex}
+        style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
       >
-        <Text accessibilityRole="header" testID="community-composer-header"
-          style={[styles.heading, { color: semanticColors.textPrimary }]}>
-          {mode === 'dm' ? 'New message' : 'New post'}
-        </Text>
+        {/* DM-LIST-BACK-M: the shared deep bar, so this page has a Back too. */}
+        <ThreadHeader tone="deep" title={mode === 'dm' ? 'New message' : 'New post'} onBack={() => navigation.goBack()}
+          testID="community-composer-header" />
 
         {closed ? <><View style={styles.flex} />{coach.settled ? ( // the bar waits for the name, so its line never changes
           <ConversationClosedLine by={mode === 'dm' ? by : null} name={coach.name} testID="community-composer-closed" />
@@ -271,7 +273,6 @@ export default function CommunityComposerScreen(): React.ReactElement {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
-  heading: { ...typography.h1, padding: spacing.lg, paddingBottom: spacing.sm },
   count: { ...typography.bodySmall, fontVariant: ['tabular-nums'], textAlign: 'right' },
   retry: { minHeight: 44, justifyContent: 'center' },
   content: {

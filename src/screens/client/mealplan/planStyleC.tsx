@@ -99,11 +99,13 @@ interface MastheadProps {
   titleStyle?: StyleProp<TextStyle>;
   /** How far the eyebrow and title grow with the phone's text size; absent, without a limit. */
   maxScale?: number;
+  /** The title itself, for a page that a screen reader must start at. */
+  titleRef?: React.Ref<Text>;
   children?: React.ReactNode;
 }
 
 /** Deep-forest masthead: letterspaced eyebrow, serif title, then the screen's summary. */
-export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, above, titleStyle, maxScale, children }: MastheadProps) {
+export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, above, titleStyle, maxScale, titleRef, children }: MastheadProps) {
   const inNavigator = React.useContext(NavigatorContext) != null;
   return (
     <View style={[s.mast, { backgroundColor: ground }, foot === 'short' && s.mastShort, foot === 'round' && s.mastRound]} testID={testID}>
@@ -119,7 +121,7 @@ export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mas
         <>
           {above}
           {eyebrow ? <Text style={s.eyebrow} maxFontSizeMultiplier={maxScale}>{eyebrow}</Text> : null}
-          <Text style={titleStyle ? [s.title, titleStyle] : s.title} maxFontSizeMultiplier={maxScale} accessibilityRole="header" testID={titleTestID}>{title}</Text>
+          <Text ref={titleRef} style={titleStyle ? [s.title, titleStyle] : s.title} maxFontSizeMultiplier={maxScale} accessibilityRole="header" testID={titleTestID}>{title}</Text>
           {children}
         </>
       )}

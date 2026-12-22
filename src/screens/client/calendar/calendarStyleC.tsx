@@ -4,8 +4,8 @@
  * the time buttons, the icon rows and the sheet those frames draw. Gold is a rule, an edge or a ring, never text.
  * These parts hold no words: every string comes from the screen.
  */
-import React, { useContext, useLayoutEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
@@ -43,7 +43,10 @@ interface PageProps {
   eyebrow?: string;
   /** Under the title: a MastNote or the status. */
   under?: React.ReactNode;
-  /** C_booked: this mark in a gold ring over a centred title. */
+  /**
+   * C_booked: this mark in a gold ring over a centred title. Such a page takes the place of the one before it: give it a
+   * `key` of its own, so it opens at its top; a screen reader starts at its title.
+   */
   ring?: IconName;
   /** Nothing to name yet: still bones in place of the title. */
   bones?: boolean;
@@ -57,6 +60,11 @@ interface PageProps {
 export function CalendarPage({ title, eyebrow, under, ring, bones, footer, testID, children }: PageProps) {
   const { semanticColors: sc } = useTheme();
   useForestBar();
+  const titleRef = useRef<Text>(null);
+  const done = !!ring;
+  useEffect(() => {
+    if (done && Platform.OS !== 'web' && titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
+  }, [done]);
   return (
     // keyboardAware off: no field here, and a footer that comes and goes must not remount (and rewind) the page.
     <Screen edges={[]} footer={footer} keyboardAware={false} contentStyle={s.bare} testID={testID}>
@@ -71,6 +79,7 @@ export function CalendarPage({ title, eyebrow, under, ring, bones, footer, testI
         ) : undefined}
         titleStyle={ring ? [s.title, s.titleCentred] : s.title}
         maxScale={1.6}
+        titleRef={titleRef}
       >
         {under}
       </PlanMasthead>
@@ -189,6 +198,22 @@ export function ConfirmSheet({ children, testID }: { children: React.ReactNode; 
   );
 }
 
+/** A phone takes two taps up to 300 ms apart for one double tap; the rest is a few frames for the sheet to be drawn. */
+const SECOND_TAP_MS = 350;
+
+/**
+ * Over a button that has just come up where the finger is: takes the second tap of a double tap, by where the finger
+ * comes down, and is gone before a person can have read the sheet and aimed. Nothing is drawn, readers do not meet it.
+ */
+export function SecondTapCover() {
+  const [there, setThere] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setThere(false), SECOND_TAP_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return there ? <View style={s.cover} onStartShouldSetResponder={() => true} {...HIDDEN} /> : null;
+}
+
 /** A letterspaced head over a part of the page. */
 export function PartHead({ text, first }: { text: string; first?: boolean }) {
   return <Text style={[planStyleC.stopEyebrow, s.partHead, first && s.partFirst]} accessibilityRole="header">{text}</Text>;
@@ -213,7 +238,7 @@ export function SmallLine({ text, icon, testID, cap }: { text: string; icon?: Ic
   if (!icon) return line;
   return (
     <View style={s.iconLine}>
-      <View style={[s.markBox, s.lineIcon, { height: LINE_HEIGHT * fontScale }]} {...HIDDEN}><Ionicons name={icon} size={18} color={sc.accentText} /></View>
+      <View style={[s.markBox, s.lineIcon, { height: LINE_HEIGHT * fontScale }]} {...HIDDEN}><Ionicons name={icon} size={18} color={sc.accentText} testID="line-icon" /></View>
       {line}
     </View>
   );
@@ -222,6 +247,16 @@ export function SmallLine({ text, icon, testID, cap }: { text: string; icon?: Ic
 /** C_locked, C_missed: a quiet warm box for something to know. */
 export function NoteBox({ children }: { children: React.ReactNode }) {
   return <View style={s.noteBox}>{children}</View>;
+}
+
+/** The answer to a pinned button, over it in the foot. A long one at large text scrolls in itself: the buttons stay in view. */
+export function FootNote({ text, testID }: { text: string; testID?: string }) {
+  const { height } = useWindowDimensions();
+  return (
+    <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.3 }} alwaysBounceVertical={false} testID="calendar-foot-note">
+      <NoteBox><SmallLine icon="information-circle-outline" text={text} testID={testID} /></NoteBox>
+    </ScrollView>
+  );
 }
 
 export function PageText({ children, centred, testID }: { children: React.ReactNode; centred?: boolean; testID?: string }) {
@@ -304,6 +339,7 @@ const s = StyleSheet.create({
   // Screen's footer sits on the 24 gutter with 12 above and 24 below: the sheet runs to the edges.
   sheet: { marginHorizontal: -layout.gutter, marginTop: -layout.footerTopGap, marginBottom: -layout.gutter, borderTopWidth: 3, borderTopColor: gold[500], borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: 'hidden' },
   sheetBody: { paddingHorizontal: layout.gutter, paddingTop: spacing.lg, paddingBottom: spacing.xl },
+  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   partHead: { color: colors.graphite, marginTop: spacing.xl, marginBottom: spacing.sm },
   partFirst: { marginTop: spacing.xs },
   day: { ...typography.h1, fontSize: 30, lineHeight: 38, letterSpacing: 0 },

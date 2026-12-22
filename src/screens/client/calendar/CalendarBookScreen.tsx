@@ -69,8 +69,8 @@ import { CalendarBookChoice, TYPE_GONE } from './CalendarBookChoice';
 import { useOpenMessages } from './CalendarHomeScreen';
 import { coachWords } from './calendarUi';
 import {
-  BookedCard, CalendarPage, ConfirmSheet, DayAndTime, DayLine, FailedNote, GoldCard, MastNote, NoteBox, PageText, QuietEmpty, SideAction, SmallLine, TypeCard,
-  useTimeLook,
+  BookedCard, CalendarPage, ConfirmSheet, DayAndTime, DayLine, FailedNote, FootNote, GoldCard, MastNote, NoteBox, PageText, QuietEmpty,
+  SecondTapCover, SideAction, SmallLine, TypeCard, useTimeLook,
 } from './calendarStyleC';
 import { WEEK_COPY } from './calendarWeekCopy';
 import { atStart } from '../../../utils/userName';
@@ -334,11 +334,13 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     const coachClock = coachClockAt(done.start_at);
     return (
       <CalendarPage
+        key="done"
         testID="calendar-book"
         title={done.status === 'requested' ? 'Requested' : params.rescheduleSessionId ? 'Moved' : 'Booked'}
         ring={done.status === 'requested' ? 'time-outline' : 'checkmark'}
         footer={(
           <>
+            {phoneMsg ? <FootNote text={phoneMsg} testID="calendar-phone-msg" /> : null}
             {done.status === 'scheduled' ? <SideAction label="Add to phone calendar" icon="calendar-outline" onPress={() => void addToPhone(done)} testID="calendar-add-phone" /> : null}
             <PrimaryButton wrap
               label="Done"
@@ -357,7 +359,6 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
             words={type?.description}
           />
           <PageText>{bookedMessage(done, coachName, !!params.rescheduleSessionId)}</PageText>
-          {phoneMsg ? <NoteBox><SmallLine text={phoneMsg} testID="calendar-phone-msg" /></NoteBox> : null}
         </View>
       </CalendarPage>
     );
@@ -506,6 +507,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
                 disabled={verifyBooking}
                 testID="calendar-submit"
               />
+              <SecondTapCover />
             </View>
           ) : null}
           {error ? <SmallLine icon="information-circle-outline" text={error} testID="calendar-book-error" /> : null}
