@@ -706,10 +706,8 @@ export default function CoachWorkoutBuilderScreen() {
     if (!read?.data?.exercises) return undefined;
     const copy = savedCopyWithIds(saved, read.data.exercises.map(serverDraftRow));
     if (!copy) throw new Error('the workout plan changed right after the save');
-    // The rows on screen take the ids only: what the coach typed meanwhile stays.
-    const ids = new Map(copy.rows.map((r) => [r.key, r.rowId]));
+    // Nothing on screen changes, so what the coach typed meanwhile stays: the next diff finds each row by its own key.
     for (const { key, rowId } of copy.rows) if (key && rowId) rowIdToClientIdRef.current.set(rowId, key);
-    setRows((cur) => cur.map((r) => (ids.has(r.clientId) ? { ...r, row_id: ids.get(r.clientId) } : r)));
     return copy;
   }, [autosaveEnabled, refetchPlan, setUndoStack, setRedoStack]);
 
@@ -943,7 +941,7 @@ export default function CoachWorkoutBuilderScreen() {
 
   // Adopt server rows when a refetch (post-409, replay, or initial load) brings
   // in fresh server rows WITH their ids. A save's own read-back does not come
-  // through here: onAutosaveSaved hands the ids to the rows itself.
+  // through here: onAutosaveSaved hands the new ids to the hook's baseline.
   //
   // Two modes, chosen by `autosave.hasPending`:
   //   - NOT pending (no unsaved coach edit): a full replace from server truth.

@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appQueryClient } from '../../../services/queryClient';
+import { autosaveMirrorKey } from '../../../storage/autosaveMirror';
 import { typography } from '../../../theme/tokens';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
@@ -485,20 +486,23 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     await settle();
     await settle();
     expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['squat', 'Heels flat'], ['bench', 'Slow down']]);
+    expect(mockServer.saves.flat().filter((op) => op.op === 'remove_exercise')).toEqual([]);
   });
 
-  it('s15 an exercise added in this visit is not doubled when a later read fails', async () => {
+  it('s15 an exercise added and moved up in this visit is neither doubled nor written anew when a later read fails', async () => {
     const view = await openBuilder();
     await view.addSquat();
+    await view.press('Move exercise up', 1);
     await settle();
     const get = jest.spyOn(mockServer, 'get');
     get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 402, data: {} } });
-    await view.type('Heels', 1);
+    await view.type('Heels', 0);
     await settle();
-    await view.type('Heels flat', 1);
+    await view.type('Heels flat', 0);
     await settle();
     await settle();
-    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['bench', null], ['squat', 'Heels flat']]);
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['squat', 'Heels flat'], ['bench', null]]);
+    expect(mockServer.saves.flat().filter((op) => op.op === 'remove_exercise')).toEqual([]);
     expect(view.queryByTestId('row-2-note')).toBeNull();
   });
 
@@ -515,13 +519,34 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     mockServer.wait = { save: new Promise(() => undefined) };
     await act(async () => { read.open(); });
     await tick(1);
+    // The phone ends the app: what it had written down by now is all that is left, not what a page saves on its way out.
+    const kept = await AsyncStorage.getItem(autosaveMirrorKey('plan-1'));
     await view.unmount();
+    await AsyncStorage.setItem(autosaveMirrorKey('plan-1'), kept ?? '');
     mockServer.wait = {};
     client.clear();
     const again = await openBuilder();
     await settle();
     expect(mockServer.notes).toEqual(['1 mile, easy pace']);
     expect(again.box().props.value).toBe('1 mile, easy pace');
+  });
+
+  it('s17 an exercise deleted and added again stays when a later read fails', async () => {
+    mockServer = new PlanServer([{}, { exercise_external_id: 'squat' }]);
+    const view = await openBuilder();
+    await view.press('Remove exercise', 1);
+    await settle();
+    await view.addSquat();
+    await settle();
+    const get = jest.spyOn(mockServer, 'get');
+    get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 402, data: {} } });
+    await view.type('Slow', 0);
+    await settle();
+    await view.type('Slow down', 0);
+    await settle();
+    await settle();
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['bench', 'Slow down'], ['squat', null]]);
+    expect(view.box(1).props.value).toBe('');
   });
 });
 
