@@ -48,7 +48,8 @@ function profileEnv(name) {
     const failures = [];
     for (const size of SCREENSHOT_SIZES) {
       for (const target of SCREENSHOT_TARGETS) {
-        const context = await browser.newContext({ ...devices['iPhone 13 Pro Max'],
+        // UTC, where the page's clock below reads 5:00 pm, so every machine takes the same pictures.
+        const context = await browser.newContext({ ...devices['iPhone 13 Pro Max'], timezoneId: 'UTC',
           viewport: { width: size.width / 3, height: size.height / 3 }, deviceScaleFactor: 3 });
         const page = await context.newPage();
         const errors = [];
@@ -58,10 +59,12 @@ function profileEnv(name) {
         });
         await page.addInitScript(() => {
           const RealDate = Date;
+          let now = RealDate.parse('2026-05-02T17:00:00Z');
           window.Date = class extends RealDate {
-            constructor(...args) { super(...(args.length ? args : ['2026-05-02T17:00:00Z'])); }
-            static now() { return new RealDate('2026-05-02T17:00:00Z').getTime(); }
+            constructor(...args) { super(...(args.length ? args : [now])); }
+            static now() { return now; }
           };
+          window.moveCaptureClock = (ms) => { now += ms; };
         });
         const dir = path.join(out, `${size.width}x${size.height}`);
         fs.mkdirSync(dir, { recursive: true });
@@ -71,8 +74,13 @@ function profileEnv(name) {
           let ready = page.getByText(target.readyText, { exact: false });
           if (target.readyTextSwitchOn) ready = ready.or(page.getByText(target.readyTextSwitchOn, { exact: false }));
           await ready.first().waitFor({ timeout: 30000 });
+          if (target.alsoReadyText) await page.getByText(target.alsoReadyText, { exact: false }).first().waitFor({ timeout: 30000 });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(Number(process.env.SCREENSHOT_SETTLE_MS || 1500));
+          // A fade is timed by the page's clock, which stands still, so it never ends (06: the unread "1" on Messages
+          // stays invisible). Move the clock on, by less than the second 03's timer would show, and let the page draw.
+          await page.evaluate((ms) => window.moveCaptureClock(ms), 900);
+          await page.waitForTimeout(300);
           if (errors.length) throw new Error(errors.join('\n'));
           await page.getByTestId(`screenshot-${target.slug}`).waitFor({ timeout: 1000 });
           const png = await page.screenshot({ path: path.join(dir, `${target.slug}.png`), animations: 'disabled' });

@@ -2,8 +2,14 @@
  * STORE-CAPTURE-M: what the App Store frames say is true of one day. The demo data is read the way the screens read it
  * (the real api helpers over the screenshot mock, then the app's own rules), at the clock the capture sets and at others,
  * so no number in frames 01, 04 and 06 contradicts another one.
+ *
+ * STORE-CAPTURE-2-M: it is the same day in every time zone. The clocks below carry no zone, so they are the phone's own
+ * clock wherever this runs, and the Food and Fasting cases run in four zones. The capture itself runs in UTC, where
+ * FRAME_CLOCK is the moment it sets (captureDriver.test.ts holds the two together).
  */
-const FRAME_CLOCK = '2026-05-02T17:00:00Z'; // scripts/capture-screenshots-web.js
+import * as vm from 'vm';
+
+const FRAME_CLOCK = '2026-05-02T17:00:00'; // scripts/capture-screenshots-web.js
 const REAL_TIMERS = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate',
   'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'hrtime', 'performance'] as const;
 
@@ -14,6 +20,7 @@ jest.mock('@sentry/react-native', () => ({
 
 const load = () => ({
   fixtures: require('../fixtures') as typeof import('../fixtures'),
+  screens: require('../screens') as typeof import('../screens'),
   services: require('../../services/api') as typeof import('../../services/api'),
   meals: require('../../api/mealTemplatesApi') as typeof import('../../api/mealTemplatesApi'),
   entry: require('../../utils/log/dailyEntry') as typeof import('../../utils/log/dailyEntry'),
@@ -45,17 +52,17 @@ afterAll(() => {
   else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = prevMode;
 });
 
-describe('04-food: the day the client logged', () => {
-  async function foodDay() {
-    const m = openAt(FRAME_CLOCK);
-    const { data } = await m.services.logApi.getDaily('2026-05-02');
-    const logs = (data.entries as Parameters<typeof m.entry.foodLogFromDailyEntry>[0][])
-      .map((e) => m.entry.foodLogFromDailyEntry(e, '2026-05-02'));
-    const plan = await m.meals.mealTemplatesApi.todayForClient('2026-05-02');
-    const day = m.day.buildPlanDay(plan.data.assignments.map((a) => a.daily_meal_plan), logs);
-    return { m, data, logs, day };
-  }
+async function foodDay() {
+  const m = openAt(FRAME_CLOCK);
+  const { data } = await m.services.logApi.getDaily('2026-05-02');
+  const logs = (data.entries as Parameters<typeof m.entry.foodLogFromDailyEntry>[0][])
+    .map((e) => m.entry.foodLogFromDailyEntry(e, '2026-05-02'));
+  const plan = await m.meals.mealTemplatesApi.todayForClient('2026-05-02');
+  const day = m.day.buildPlanDay(plan.data.assignments.map((a) => a.daily_meal_plan), logs);
+  return { m, data, logs, day };
+}
 
+describe('04-food: the day the client logged', () => {
   it('has no extras: every food logged ticks off its own plan meal, as planned', async () => {
     const { logs, day } = await foodDay();
     expect(day.extras.map((l) => l.foodName)).toEqual([]);
@@ -103,9 +110,104 @@ it('01-home: the last fast ended before breakfast, and no meal was logged inside
   }
 });
 
-// The capture's own clock, a morning before the fast ends and before Monday's day has filled in, and this moment.
+// Jest gives a test file its own copy of process.env; only the real one moves the zone that Date and Intl read.
+const realEnv = (vm.runInThisContext('process') as NodeJS.Process).env;
+
+describe.each(['UTC', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo'])('with the machine in %s', (zone) => {
+  const prevZone = realEnv.TZ;
+  beforeAll(() => { realEnv.TZ = zone; });
+  afterAll(() => { if (prevZone === undefined) delete realEnv.TZ; else realEnv.TZ = prevZone; });
+
+  it('04-food: the meals, the clock and dinner read the same', async () => {
+    const { m, data, day } = await foodDay();
+    expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone); // the zone did move
+    const now = new Date();
+    const items = m.timeline.buildTimeline({ day, nowMin: now.getHours() * 60 + now.getMinutes() });
+    expect(items.map((i) => `${i.min == null ? '' : m.timeline.clockOf(i.min)} ${i.kind === 'slot' ? i.slot.label : i.kind}`.trim()))
+      .toEqual(['8:12 am Breakfast', '1:04 pm Lunch', '4:30 pm Snack', '5:00 pm now', 'Dinner']);
+    // Logged today, the day the picture names.
+    for (const e of data.entries as { logged_at: string }[]) {
+      expect(m.date.bucketDateLocal(new Date(e.logged_at))).toBe('2026-05-02');
+    }
+  });
+
+  it('01-home: the last fast reads the same, and no meal was logged inside a fast', async () => {
+    const m = openAt(FRAME_CLOCK);
+    const { data } = await m.services.fastingApi.getHistory(10);
+    const rows = data as { start_time: string; end_time: string }[];
+    expect(m.tiles.fastingTile(rows, Date.now())).toEqual(expect.objectContaining({ value: '12 h', sub: 'Last fast. Window closes 8:00 pm.' }));
+    const meals = m.fixtures.DEMO_FOOD_LOGS.map((l) => Date.parse(l.logged_at));
+    expect(rows.filter((r) => meals.some((at) => at > Date.parse(r.start_time) && at < Date.parse(r.end_time)))).toEqual([]);
+  });
+});
+
+it('01-home: the day\'s target is the client\'s own, 2,200 kcal and 165 g of protein', async () => {
+  const m = openAt(FRAME_CLOCK);
+  const { data: target } = await m.services.default.get('/me/macros/current');
+  const p = m.fixtures.DEMO_USER.profile!;
+  expect(target).toEqual({ calories_kcal: p.calorie_target, protein_g: p.protein_target, carbs_g: p.carbs_target, fats_g: p.fat_target });
+  expect(target).toEqual({ calories_kcal: 2200, protein_g: 165, carbs_g: 230, fats_g: 70 });
+});
+
+it('01-home: two of the three habits are done today, and the water for one of them is in', async () => {
+  const m = openAt(FRAME_CLOCK);
+  const today = m.date.getTodayString();
+  const { data: rows } = await m.services.habitsApi.getAll();
+  const { data: logs } = await m.services.habitsApi.getLogs(today);
+  expect(m.tiles.habitsTile(rows, logs, today)).toEqual(expect.objectContaining({ value: '2', small: 'of 3' }));
+  // Each tick is one of today's own habits, the client's own.
+  const ids = (rows as { id: string }[]).map((h) => h.id);
+  for (const l of logs as { habit_id: string; user_id: string; date: string }[]) {
+    expect(ids).toContain(l.habit_id);
+    expect([l.user_id, l.date]).toEqual([m.fixtures.DEMO_USER.id, today]);
+  }
+  // Hydrate is one of them, so the day's water reaches its eight glasses (WaterTracker: whole glasses of 8 oz).
+  const hydrate = m.fixtures.DEMO_HABITS.find((h) => h.name === 'Hydrate')!;
+  expect((logs as { habit_id: string }[]).map((l) => l.habit_id)).toContain(hydrate.id);
+  expect(Math.floor(m.fixtures.DEMO_DAILY_TOTAL_ML / 29.5735 / 8)).toBeGreaterThanOrEqual(hydrate.target_value!);
+});
+
+it('02-roman: the answer comes after the last meal it counts, and before the clock in the picture', () => {
+  const { fixtures: f } = openAt(FRAME_CLOCK);
+  const lastMeal = Math.max(...f.DEMO_FOOD_LOGS.map((l) => Date.parse(l.logged_at)));
+  const [answer, question] = f.DEMO_ROMAN_MESSAGES;
+  expect([question.role, answer.role]).toEqual(['user', 'roman']);
+  expect(Date.parse(question.createdAt)).toBeGreaterThan(lastMeal);
+  expect(Date.parse(answer.createdAt)).toBeGreaterThan(Date.parse(question.createdAt));
+  expect(Date.parse(answer.createdAt)).toBeLessThanOrEqual(new Date(FRAME_CLOCK).getTime());
+});
+
+it('the demo words use one spelling, the American one, and write no date day first', () => {
+  const { fixtures: f, screens } = openAt(FRAME_CLOCK);
+  const words = JSON.stringify([Object.values(f).filter((v) => typeof v !== 'function'), f.demoCoachDay(), screens.SCREENSHOT_TARGETS]);
+  expect(words.match(/\w*(?:dialled|travell|colour|favour|flavour|programme|centre|litre|organis|recognis|yoghurt)\w*/gi)).toBeNull();
+  expect(words.match(/\b\d{1,2}(?:st|nd|rd|th)? (?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sep|Oct|Nov|Dec)[a-z]*\b/g)).toBeNull();
+});
+
+it('06-coach-overview: the day comes only when the app asks for it, as on the server', async () => {
+  const { services } = openAt(FRAME_CLOCK);
+  const url = '/coach/command-center/overview';
+  const { data: plain } = await services.default.get(url);
+  expect(plain).not.toHaveProperty('home');
+  const { data: asked } = await services.default.get(url, { params: { include: 'home' } });
+  expect(asked).toEqual({ ...plain, home: expect.objectContaining({ wins: expect.any(Object), rings: expect.any(Object) }) });
+});
+
+it('06-coach-overview: the earnings add up, from the clients on the roster', async () => {
+  const { services, fixtures: f } = openAt(FRAME_CLOCK);
+  const { data: money } = await services.default.get('/v1/coach/money/summary', { params: { from: '2026-05-01', to: '2026-05-02' } });
+  const t = money.totals;
+  expect(t.net_cents).toBe(t.gross_cents - t.processing_cents - t.platform_fee_cents - t.head_coach_split_cents - t.refunded_cents);
+  expect(t.net_cents).toBe(285000);
+  const { clients } = f.demoCoachDay();
+  expect([t.charge_count, money.recurring.paying_clients]).toEqual([clients.length, clients.length]);
+  const { data: ltv } = await services.default.get('/coach/command-center/ltv-metrics');
+  expect([ltv.active_client_count, ltv.mrr_cents]).toEqual([clients.length, money.recurring.mrr_cents]);
+});
+
+// The picture's own clock, a morning before the fast ends and before Monday's day has filled in, and this moment.
 const CLOCKS: [string, string | null][] = [
-  ['the clock in the picture', FRAME_CLOCK], ['early on a Monday', '2026-05-04T06:30:00Z'], ['this moment', null],
+  ['the clock in the picture', FRAME_CLOCK], ['early on a Monday', '2026-05-04T06:30:00'], ['this moment', null],
 ];
 
 describe.each(CLOCKS)('at %s', (_name, clock) => {
@@ -182,6 +284,8 @@ describe.each(CLOCKS)('at %s', (_name, clock) => {
     expect(clients.filter((c) => !c.activity?.lastActiveOn)).toEqual([]);
     const today = m.date.getTodayString();
     expect(clients.filter((c) => (c.activity?.lastActiveOn ?? '') > today)).toEqual([]);
+    // Riley logged the three meals of 04-food today, so Riley's row says today.
+    expect(clients.find((c) => c.id === m.fixtures.DEMO_USER.id)?.activity?.lastActiveOn).toBe(today);
 
     const { data: unread } = await m.services.coachApi.getUnreadCounts();
     const byClient = unread.by_client as Record<string, number>;
