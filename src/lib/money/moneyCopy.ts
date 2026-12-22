@@ -11,6 +11,7 @@ import type {
   PayoutStatus,
 } from "../../api/coachMoneyApi";
 import { chargeHeld } from "../../api/coachMoneyApi";
+import { SUPPORT_EMAIL } from "../../constants/support";
 import { formatCurrencyCents } from "../../utils/currency";
 import { requirementLabels } from "../coachSetup/connectCopy";
 
@@ -281,9 +282,12 @@ export interface AttentionCopy {
   actionLabel: string;
 }
 
+/** The two states (a dispute, an inquiry) that still wait for an answer to the bank. */
+const disputeWaits = (raw: string): boolean =>
+  raw === "needs_response" || raw === "warning_needs_response";
+
 function disputeStatus(raw: string): string {
-  if (raw === "needs_response" || raw === "warning_needs_response")
-    return "Needs a response";
+  if (disputeWaits(raw)) return "Needs a response";
   if (raw === "under_review" || raw === "warning_under_review")
     return "Under review with the bank";
   return humanize(raw);
@@ -322,8 +326,16 @@ export function attentionCopy(a: AttentionItem): AttentionCopy {
       [amount, disputeStatus(d.status)].filter(Boolean).join(". ") + ".",
     ];
     if (d.reason) lines.push(`Reason given: ${humanize(d.reason)}.`);
-    const due = shortDate(d.evidenceDueBy);
-    if (due) lines.push(`Evidence is due by ${due}.`);
+    // #ALM-E166: the charge is on TGP's Stripe account, so TGP answers the
+    // bank; the coach sends proof while there is still an answer to give.
+    if (disputeWaits(d.status)) {
+      lines.push(
+        `TGP answers the bank for you. Email proof of your coaching, such as the program you built or session dates, to ${SUPPORT_EMAIL} as soon as you can.`,
+      );
+      const due = d.evidenceDueBy;
+      if (due && Date.parse(due) > Date.now())
+        lines.push(`The bank's deadline is ${shortDate(due)}.`);
+    }
     return {
       title: `${who} disputed a charge`,
       lines,
