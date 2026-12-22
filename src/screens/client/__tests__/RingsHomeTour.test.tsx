@@ -3,8 +3,9 @@
  *
  * Step 5 ("Your daily targets") waited for the older Home's targets card, which the new Home never draws, so the
  * tour stopped there and only Skip got out. These cases walk the REAL step list (tutorialSteps) over the REAL Home
- * and the REAL overlay, and leave each beat only by something a client can see and do. A later Home change that takes
- * away the way out of a beat, or a new beat with no way out, turns the walk red.
+ * and the REAL overlay. Where the card holds the way out (Begin, Continue, Take me there, Got it) the walk taps it, so
+ * taking it away turns the walk red. A gate met on another screen is left by that screen's route (BY_ROUTE) or by the signal
+ * of its save (SAVED_ELSEWHERE); the tabs themselves are tapped in navigation/__tests__/tourReopen.test.tsx.
  */
 import React from 'react';
 import { Dimensions } from 'react-native';
@@ -110,6 +111,8 @@ const PATHS: Record<string, string[]> = {
 };
 /** Signals sent by a save on another screen (completionDetection.test); any other one needs a control on Home. */
 const SAVED_ELSEWHERE: readonly TutorialSignal[] = ['meal_logged', 'message_sent'];
+/** Routes opened by a tab or from the plan card on Train, neither drawn here; any other one needs a control on the card. */
+const BY_ROUTE: readonly string[] = ['WorkoutMain', 'WorkoutAssignmentDetail', 'Log', 'HomeMain'];
 
 const tour = () => useTutorialStore.getState().tutorial;
 const stepId = () => currentStep(tour())?.id;
@@ -129,9 +132,9 @@ const open = async () => {
   await waitFor(() => expect(useTutorialStore.getState().hydrated).toBe(true));
   await go('HomeMain');
 };
-/** The done line and the "not ready yet" line sit over the next beat; a tap puts them away. */
+/** The "not ready yet" line and then the done line sit over the next beat; a tap puts each away. */
 const putAwayLines = async () => {
-  for (const id of ['tutorial-done-line', 'tutorial-notice-continue']) {
+  for (const id of ['tutorial-notice-continue', 'tutorial-done-line']) {
     const shown = screen.queryByTestId(id);
     if (shown) await fireEvent.press(shown);
   }
@@ -141,9 +144,10 @@ const wayOutOnHome = () => screen.queryByTestId('tutorial-ack') ?? screen.queryB
 const leaveGate = async () => {
   const gate = currentGate(tour());
   if (!gate) throw new Error('No gate to leave');
-  if (gate.kind === 'route') return go(gate.routes[0]);
+  if (gate.kind === 'route' && BY_ROUTE.includes(gate.routes[0])) return go(gate.routes[0]);
   if (gate.kind === 'signal' && SAVED_ELSEWHERE.includes(gate.signal)) return act(async () => emitTutorialSignal(gate.signal));
-  const out = gate.kind === 'ack' ? screen.queryByLabelText(gate.cta) : wayOutOnHome();
+  const out = gate.kind === 'ack' ? screen.queryByLabelText(gate.cta)
+    : gate.kind === 'route' ? screen.queryByLabelText('Take me there') : wayOutOnHome();
   expect({ step: stepId(), wayOut: out ? 'on screen' : 'none, only Skip' }).toEqual({ step: stepId(), wayOut: 'on screen' });
   return act(async () => { fireEvent.press(out!); });
 };
@@ -246,6 +250,20 @@ describe('the tour on the new Home', () => {
     await cardIs(200); // the shorter card fits, and the line does not flip back
     expect(line()).toBe('Your daily numbers live on Home.');
     expect(screen.getByLabelText('Continue')).toBeTruthy();
+  });
+
+  it('large text on a small phone: a screen reader that goes back to the short line hears the whole one', async () => {
+    await open();
+    await start();
+    await walk('macros');
+    const label = () => screen.getByTestId('tutorial-line').props.accessibilityLabel;
+    const whole = line();
+    expect(label()).toBeUndefined(); // the whole line is on the card, and is read as it stands
+    await act(async () => registerTutorialTarget('macro-card', { x: 24, y: 158, width: 90, height: 170 }));
+    await fireEvent(screen.getByTestId('tutorial-card'), 'layout', { nativeEvent: { layout: { height: 5000 } } });
+    expect(line()).toBe('Your daily numbers live on Home.');
+    expect(label()).toBe(whole);
+    expect(whole).toMatch(/^Here are your daily numbers: 1,789 calories.* Sam set these for you\.$/);
   });
 
   it('a tap on the Food dial ends step 5 as well, and still opens Food', async () => {
