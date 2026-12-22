@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { I18nManager, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { I18nManager, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CUSTOM_PLATFORM_ID, IMPORT_PLATFORMS, findImportPlatform } from '../../../constants/importPlatforms';
 import { useTheme } from '../../../theme/useTheme';
@@ -8,6 +8,7 @@ import { safeImportLoginUrl } from '../../../utils/safeImportLoginUrl';
 import { importJourneyCopy as t } from './importJourneyCopy';
 import { ImportJourneyAction, ImportJourneyPortrait, ui, useImportHeadingFocus } from './importJourneyUI';
 import { useScreenAreaKeyboardOffset } from '../../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 
 type SetupPresentation = {
   romanEnabled: boolean;
@@ -49,7 +50,6 @@ export function ImportSetupView(props: ImportSetupViewProps) {
       keyboardVerticalOffset={keyboardOffset}
       style={[styles.shell, { backgroundColor: c.bgPrimary }]}
       enabled={props.step === 'customSource'}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}

@@ -1,6 +1,6 @@
 /** Ask AI sheet (AIB-5): prompt, chips, staged reveal, change cards with keep toggles, Apply N / Discard. Cards spring in on a stagger; Reduce Motion: no springs, no stagger. */
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import HapticPressable from '../../HapticPressable';
 import CoachExerciseName from '../workout-builder/CoachExerciseName';
 import AiRefusalNotice from '../../ai/AiRefusalNotice';
@@ -8,6 +8,7 @@ import { useReduceMotion } from '../../../screens/client/wearables/components/us
 import { AI_BUILDER_INJURY_AREAS, AI_BUILDER_INSTRUCTION_MAX, AI_BUILDER_QUICK_ACTIONS, type AiBuilderChange, type AiBuilderInjuryArea, type AiBuilderQuickAction } from '../../../api/aiBuilderApi';
 import { layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { footerBottomPadding, useScreenInsets } from '../../../ui';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { AI_LABEL, applyLabel, contextLine, droppedLine, formatRow, INJURY_AREA_LABELS, KIND_LABELS, noCreditsCopy, PAUSED_COPY, QUICK_ACTIONS, SCREENING_COPY, UNNAMED_CHANGE } from './aiBuilderCopy';
 import type { AiBuilderController } from './useAiBuilder';
 import { AI_SPRING, AI_STAGGER_MS } from './AiFunLayer';
@@ -108,7 +109,7 @@ export default function AiBuilderSheet({ open, onClose, ai, isBlank, sc, clientF
 
   return (
     <Modal visible={open} transparent animationType={reduceMotion ? 'fade' : 'slide'} onRequestClose={close}>
-      <KeyboardAvoidingView style={[styles.backdrop, { backgroundColor: sc.overlay }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={[styles.backdrop, { backgroundColor: sc.overlay }]}>
         <View testID="ai-builder-sheet" style={[styles.sheet, { backgroundColor: sc.bgPrimary, borderColor: sc.border, paddingBottom: footerBottomPadding(insets.bottom) }]}>
           <View style={[styles.handle, { backgroundColor: sc.border }]} accessible={false} />
           <View style={styles.row}>

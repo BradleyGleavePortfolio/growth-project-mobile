@@ -16,8 +16,6 @@ import {
   Text,
   TextInput,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -39,6 +37,7 @@ import { useDraftSendKey } from '../../lib/sendOnce';
 import { useConversationClosed, useServerAnswered, useClosedBy, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
 import type { CommunityNav, CommunityRoute } from './communityNavTypes';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 const TITLE_MAX = 200; // mirror backend CreatePostDto.title (1..200)
 const POST_BODY_MAX = 20000; // mirror backend CreatePostDto.body (1..20000)
@@ -138,7 +137,6 @@ export default function CommunityComposerScreen(): React.ReactElement {
       <KeyboardAvoidingView
         keyboardVerticalOffset={keyboardOffset}
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Text accessibilityRole="header" testID="community-composer-header"
           style={[styles.heading, { color: semanticColors.textPrimary }]}>

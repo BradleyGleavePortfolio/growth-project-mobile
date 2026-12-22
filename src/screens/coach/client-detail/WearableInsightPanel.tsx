@@ -30,9 +30,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -42,6 +40,7 @@ import {
 } from 'react-native';
 import axios from 'axios';
 import { useWindowInsets } from '../../../ui/layout/ScreenArea';
+import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 import AiRefusalNotice from '../../../components/ai/AiRefusalNotice';
 import { aiRefusalOf } from '../../../lib/ai/aiRefusal';
@@ -512,7 +511,7 @@ function MessageDraftReviewSheet({
       accessibilityViewIsModal
     >
       {/* The sheet rises above the keyboard (as LogPlannedMealButton); the backdrop behind it still closes. */}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.scrim} testID="coach-insight-keyboard-avoider">
+      <KeyboardAvoidingView style={styles.scrim} testID="coach-insight-keyboard-avoider">
         <Pressable
           style={StyleSheet.absoluteFill}
           accessibilityRole="button"

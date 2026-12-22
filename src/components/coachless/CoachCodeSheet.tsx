@@ -28,6 +28,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { typography, radius } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { track } from '../../lib/analytics';
@@ -219,7 +220,7 @@ export default function CoachCodeSheet({
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-      <ScrollView
+      <AndroidKeyboardSpace style={{ backgroundColor: sc.bgPrimary }}><ScrollView
         ref={scrollRef}
         onContentSizeChange={toEnd}
         style={{ flex: 1, backgroundColor: sc.bgPrimary }}
@@ -313,7 +314,7 @@ export default function CoachCodeSheet({
             </Pressable>
           </>
         )}
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
     </Modal>
   );
 }
