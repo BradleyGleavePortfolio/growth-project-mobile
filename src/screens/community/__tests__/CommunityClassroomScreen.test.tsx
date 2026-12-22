@@ -49,6 +49,7 @@ jest.mock('@expo/vector-icons', () => {
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
+  useFocusEffect: () => undefined, // the page's bar paints the status band while in front
 }));
 
 // ── Feature flags — overridden per test via the mutable holder ───────────────
