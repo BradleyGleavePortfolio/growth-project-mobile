@@ -4,7 +4,7 @@
  * radius tokens (owner 17:07, decision 133-4); no literal radius here.
  */
 import { StyleSheet } from 'react-native';
-import { layout, radius, typography, type SemanticTokens } from '../../../theme/tokens';
+import { gold, layout, radius, typography, type SemanticTokens } from '../../../theme/tokens';
 
 export const makeStyles = (sc: SemanticTokens) =>
   StyleSheet.create({
@@ -57,30 +57,57 @@ export const makeStyles = (sc: SemanticTokens) =>
   addLink: { marginTop: 12 },
   // ── Check-in ──
   note: { ...typography.bodySmall, color: sc.textMuted },
-  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: layout.touchMin },
-  savedText: { ...typography.bodySmall, color: sc.accentText },
-  prompt: { ...typography.h3, color: sc.textPrimary, marginBottom: 14 },
-  ratingRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  ratingBtn: { flex: 1, minHeight: layout.touchMin, minWidth: layout.touchMin, alignItems: 'center', gap: 8, paddingVertical: 6 },
-  ratingDot: { width: 14, height: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: sc.textMuted },
-  ratingDotActive: { backgroundColor: sc.accent, borderColor: sc.accent },
-  ratingLabel: { ...typography.caption, fontSize: 13, letterSpacing: 0, textTransform: 'none', color: sc.textMuted, textAlign: 'center' },
-  ratingLabelActive: { color: sc.textPrimary },
-  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 20 },
+  // C8 C_sent: the forest tick beside its line, over a gold hairline (gold only ever as the rule).
+  saved: { borderBottomWidth: 1, borderBottomColor: gold[300], paddingBottom: 16, marginBottom: 20 },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 },
+  savedMark: { width: 44, height: 44, borderRadius: radius.chip, backgroundColor: sc.accent, alignItems: 'center', justifyContent: 'center' },
+  savedText: { ...typography.body, flex: 1, color: sc.textPrimary },
+  // C8 C_checkin: each question over its answers, 24 pt apart, no lines between them.
+  section: { marginBottom: 24, gap: 10 },
+  prompt: { ...typography.h4, color: sc.textPrimary },
+  ratingRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // A white answer that fills forest when chosen (radius 12, 44 pt).
+  ratingBtn: {
+    minHeight: layout.touchMin,
+    minWidth: layout.touchMin,
+    maxWidth: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 11, // the five moods share one line on a 390 pt phone
+    paddingVertical: 10,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: sc.border,
+    backgroundColor: sc.bgSurface,
+  },
+  ratingBtnActive: { backgroundColor: sc.accent, borderColor: sc.accent },
+  ratingLabel: { ...typography.body, fontSize: 15, lineHeight: 22, letterSpacing: 0, textTransform: 'none', color: sc.textPrimary, textAlign: 'center' },
+  ratingLabelActive: { color: sc.textOnAccent },
+  // The hours box: the two step buttons and the hours between them, in one white field.
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 56,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: sc.border,
+    backgroundColor: sc.bgSurface,
+  },
   stepperBtn: {
     width: layout.touchMin,
     height: layout.touchMin,
     borderRadius: radius.chip,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: sc.textMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepperValue: {
-    ...typography.h1,
+    ...typography.h4,
     color: sc.textPrimary,
     fontVariant: ['tabular-nums'],
-    minWidth: 72,
+    flexShrink: 1,
     textAlign: 'center',
   },
   notesInput: {
@@ -88,7 +115,7 @@ export const makeStyles = (sc: SemanticTokens) =>
     color: sc.textPrimary,
     backgroundColor: sc.bgSurface,
     borderRadius: radius.input,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: sc.border,
     paddingHorizontal: 16,
     paddingTop: 14,
@@ -96,7 +123,6 @@ export const makeStyles = (sc: SemanticTokens) =>
     minHeight: 104,
     textAlignVertical: 'top',
   },
-  saveBtn: { marginTop: 8 },
   // ── Add habit sheet ──
   modalOverlay: { flex: 1, backgroundColor: sc.overlay, justifyContent: 'flex-end' },
   sheet: {
@@ -107,23 +133,24 @@ export const makeStyles = (sc: SemanticTokens) =>
     paddingTop: 10,
     maxHeight: '85%',
   },
-  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: radius.chip, backgroundColor: sc.border, marginBottom: 14 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.chip, backgroundColor: sc.border, marginBottom: 14 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   closeBtn: { width: layout.touchMin, height: layout.touchMin, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
-  fieldLabel: { ...typography.eyebrow, color: sc.textMuted, marginTop: 20, marginBottom: 8 },
+  sheetFields: { flexGrow: 0, flexShrink: 1 },
+  fieldLabel: { ...typography.h4, color: sc.textPrimary, marginTop: 20, marginBottom: 10 },
   fieldInput: {
     ...typography.body,
     color: sc.textPrimary,
     backgroundColor: sc.bgSurface,
     borderRadius: radius.input,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: sc.border,
     paddingHorizontal: 16,
-    minHeight: 52,
+    minHeight: 56,
   },
   targetRow: { flexDirection: 'row', gap: 12 },
   targetField: { flex: 1 },
-  sheetSave: { marginTop: 28 },
+  sheetSave: { marginTop: 24 },
   });
 
 export type HabitsStyles = ReturnType<typeof makeStyles>;

@@ -8,7 +8,7 @@
  * These parts hold no words: every string comes from the screen, as on main.
  */
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Ellipse, Line, Path, Rect } from 'react-native-svg';
 import { colors, gold, layout, lightTokens, radius, spacing, typography } from '../../../theme/tokens';
 import type { SlotLabel } from '../../../api/mealTemplatesApi';
@@ -93,12 +93,26 @@ interface MastheadProps {
   foot?: 'paper' | 'short' | 'round';
   /** C_loading: still bones where the eyebrow and title will be (the block around them says main's Loading). */
   bones?: boolean;
+  /** C8 C_checkin: what stands to the left of the eyebrow and title (the coach's initial). Absent, nothing changes. */
+  leading?: React.ReactNode;
+  /** A title in another weight than C_day's 500 (the Habits side of the app draws its h1 at 400). */
+  titleStyle?: StyleProp<TextStyle>;
+  /** How far the eyebrow and title grow with the phone's text size; absent, without a limit. */
+  maxScale?: number;
+  /** The eyebrow's own size once drawn, so a page can choose shorter words when it took a second line. */
+  onEyebrowLayout?: (e: LayoutChangeEvent) => void;
   children?: React.ReactNode;
 }
 
 /** Deep-forest masthead: letterspaced eyebrow, serif title, then the screen's summary. */
-export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, children }: MastheadProps) {
+export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, leading, titleStyle, maxScale, onEyebrowLayout, children }: MastheadProps) {
   const inNavigator = React.useContext(NavigatorContext) != null;
+  const words = (
+    <>
+      {eyebrow ? <Text style={s.eyebrow} maxFontSizeMultiplier={maxScale} onLayout={onEyebrowLayout}>{eyebrow}</Text> : null}
+      <Text style={titleStyle ? [s.title, titleStyle] : s.title} maxFontSizeMultiplier={maxScale} accessibilityRole="header" testID={titleTestID}>{title}</Text>
+    </>
+  );
   return (
     <View style={[s.mast, { backgroundColor: ground }, foot === 'short' && s.mastShort, foot === 'round' && s.mastRound]} testID={testID}>
       {inNavigator && bandHook ? <ForestBand color={ground} /> : null}
@@ -111,8 +125,7 @@ export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mas
         </View>
       ) : (
         <>
-          {eyebrow ? <Text style={s.eyebrow}>{eyebrow}</Text> : null}
-          <Text style={s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>
+          {leading ? <View style={s.leadRow}>{leading}<View style={s.leadWords}>{words}</View></View> : words}
           {children}
         </>
       )}
@@ -318,6 +331,9 @@ const s = StyleSheet.create({
   eyebrow: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: mast.muted, marginBottom: spacing.xs },
   // C_day .h1 (2rem/1.25, Cormorant 500, -0.2) and C8's title (cap 183-212 px at 1.5x = 32 pt).
   title: { ...typography.h1, fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', fontSize: 32, lineHeight: 40, letterSpacing: -0.2, color: mast.ink },
+  // C8 C_checkin: the 40 pt initial 12 pt from the words, level with their middle.
+  leadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  leadWords: { flex: 1, minWidth: 0 },
   line: { ...typography.bodySmall, color: mast.ink, marginTop: spacing.sm },
   lineMuted: { color: mast.muted },
   // C_day: 1 pt gold, 12 pt under the summary.
