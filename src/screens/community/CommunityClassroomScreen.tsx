@@ -28,12 +28,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, radius } from '../../theme/tokens';
+import { forestPop as fp, spacing, radius } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useCommunityMe } from '../../hooks/useCommunity';
 import { useClassroomFeed } from '../../hooks/useClassroomFeed';
 import { dedupeById } from '../../utils/dedupeById';
 import { ThreadHeader } from '../../components/community';
+import { ForestStatusBar } from '../../components/StatusBarBand';
 import LessonCard from '../../components/community/LessonCard';
 import ClassroomEmptyState from '../../components/community/ClassroomEmptyState';
 import HapticPressable from '../../components/HapticPressable';
@@ -131,23 +132,28 @@ export default function CommunityClassroomScreen({
     );
   }, [feed.isSuccess, lessonCount]);
 
-  const Container: React.ComponentType<{ children: React.ReactNode }> = embedded
-    ? ({ children }) => <View style={styles.flex}>{children}</View>
-    : ({ children }) => (
-        <SafeAreaView
-          style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
-          edges={['top']}
-        >
+  // DM-LIST-BACK-M: the page's one bar, with Back, in every state (memoised, so it stays mounted between them). Embedded,
+  // the light title as before.
+  const Container = useMemo<React.ComponentType<{ children: React.ReactNode }>>(() => embedded
+    ? ({ children }) => (
+        <View style={styles.flex}>
+          <ThreadHeader title="Classroom" testID="community-classroom-header" />
           {children}
+        </View>
+      )
+    : ({ children }) => (
+        <SafeAreaView style={[styles.flex, { backgroundColor: fp.deep }]} edges={['top']}>
+          <ForestStatusBar />
+          <ThreadHeader tone="deep" title="Classroom" onBack={() => navigation.goBack()} testID="community-classroom-header" />
+          <View style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}>{children}</View>
         </SafeAreaView>
-      );
+      ), [embedded, semanticColors.bgPrimary, navigation]);
 
   // Defense-in-depth: never reachable with the flag off (the route is not
   // registered), but render a neutral state rather than a blank screen.
   if (!featureFlags.communityClassroom) {
     return (
       <Container>
-        <ThreadHeader title="Classroom" testID="community-classroom-header" />
         <View style={styles.center}>
           <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
             The classroom is not available right now.
@@ -163,7 +169,6 @@ export default function CommunityClassroomScreen({
   if (prerequisiteLoading) {
     return (
       <Container>
-        <ThreadHeader title="Classroom" testID="community-classroom-header" />
         <View
           style={styles.center}
           accessibilityState={{ busy: true }}
@@ -185,7 +190,6 @@ export default function CommunityClassroomScreen({
   if (prerequisiteError) {
     return (
       <Container>
-        <ThreadHeader title="Classroom" testID="community-classroom-header" />
         <View style={styles.center} testID="community-classroom-prereq-error">
           <Ionicons
             name="alert-circle-outline"
@@ -215,7 +219,6 @@ export default function CommunityClassroomScreen({
   if (feed.isLoading) {
     return (
       <Container>
-        <ThreadHeader title="Classroom" testID="community-classroom-header" />
         <View
           style={styles.center}
           accessibilityState={{ busy: true }}
@@ -237,7 +240,6 @@ export default function CommunityClassroomScreen({
   if (feed.isError) {
     return (
       <Container>
-        <ThreadHeader title="Classroom" testID="community-classroom-header" />
         <View style={styles.center} testID="community-classroom-error">
           <Ionicons
             name="alert-circle-outline"
@@ -267,7 +269,6 @@ export default function CommunityClassroomScreen({
   if (data.length === 0) {
     return (
       <Container>
-        <ThreadHeader title="Classroom" testID="community-classroom-header" />
         <ClassroomEmptyState testID="community-classroom-empty" />
       </Container>
     );
@@ -275,7 +276,6 @@ export default function CommunityClassroomScreen({
 
   return (
     <Container>
-      <ThreadHeader title="Classroom" testID="community-classroom-header" />
       <FlatList
         data={data}
         accessibilityRole="list"
