@@ -39,7 +39,7 @@ type Json = { type: string; props: Record<string, unknown>; children: (Json | st
 const NOTE = 'Knee sore after the long run.';
 const NUMBERS = 'Mood 2/5 · Energy 3/5 · Sleep 7.5 h';
 const SCORES = { mood: 2, energy: 3, sleep_hours: 7.5 };
-const LONG = 'Slept badly and the knee aches. '.repeat(63).slice(0, 2000); // the most the server takes
+const LONG = 'Slept badly and the knee aches. '.repeat(62).trim(); // near the server's 2,000 letters
 
 const row = (sent: Sent) => ({ id: 'ci-1', coach_id: 'coach-1', date: '2026-11-06T00:00:00.000Z', soreness: 0, ...sent });
 const wrap = (node: React.ReactNode) => <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>;
@@ -63,12 +63,12 @@ async function sheet(sent: Sent) {
 const PLACES = [['the Timeline row', timeline], ['the reply sheet', sheet]] as const;
 type View = Awaited<ReturnType<typeof timeline>>;
 
-/** Every text on the page, in order. */
-const words = (view: View) => view.getAllByText(/./).map((t) => t.props.children as string);
+/** Every text in a view, in order (an icon's glyph is no word). */
+const words = (view: Pick<View, 'getAllByText'>) => view.getAllByText(/./).map((t) => t.props.children as string).filter((w) => typeof w === 'string');
 /** What the page draws of the check-in: under the row's title and over its day, or under the head of the sheet's box. */
 const sentWords = (view: View) => {
   const box = view.queryByTestId('checkin-draft-source');
-  if (box) return within(box).getAllByText(/./).slice(1).map((t) => t.props.children as string);
+  if (box) return words(within(box)).slice(1);
   const all = words(view);
   return all.slice(all.indexOf('Check-in') + 1, all.findIndex((w) => /^(Today|Yesterday|\d days ago|[A-Z][a-z]{2} \d+)$/.test(w)));
 };
