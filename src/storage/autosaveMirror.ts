@@ -59,6 +59,11 @@ export interface MirroredAutosave {
   idempotencyKey: string;
   /** Wallclock ms the batch was buffered — for staleness / telemetry. */
   queuedAtMs: number;
+  /**
+   * ROW-NOTE-M: what waits, oldest first: for each change the rows the coach started from and the rows as typed, so it
+   * can be laid over a newer plan row by row. A batch an older version of the app kept has none: its steps are all it has.
+   */
+  changes?: unknown[];
 }
 
 function isMirroredAutosave(value: unknown): value is MirroredAutosave {
@@ -70,8 +75,17 @@ function isMirroredAutosave(value: unknown): value is MirroredAutosave {
     typeof v.idempotencyKey === 'string' &&
     typeof v.queuedAtMs === 'number' &&
     !!v.batch &&
-    typeof v.batch === 'object'
+    typeof v.batch === 'object' &&
+    (v.changes === undefined || Array.isArray(v.changes))
   );
+}
+
+/** ROW-NOTE-M: one at a time, in the order they were asked for: a clear that has read the entry never removes a newer one. */
+let last: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = last.then(work, work);
+  last = mine.catch(() => undefined);
+  return mine;
 }
 
 /**
@@ -81,10 +95,8 @@ function isMirroredAutosave(value: unknown): value is MirroredAutosave {
  * mark state + retry — never silently swallowed.
  */
 export async function writeAutosaveMirror(entry: MirroredAutosave): Promise<void> {
-  await AsyncStorage.setItem(
-    autosaveMirrorKey(entry.planId),
-    JSON.stringify(entry),
-  );
+  const text = JSON.stringify(entry);
+  await inTurn(() => AsyncStorage.setItem(autosaveMirrorKey(entry.planId), text));
 }
 
 /**
@@ -97,7 +109,7 @@ export async function readAutosaveMirror(
 ): Promise<MirroredAutosave | null> {
   let raw: string | null;
   try {
-    raw = await AsyncStorage.getItem(autosaveMirrorKey(planId));
+    raw = await inTurn(() => AsyncStorage.getItem(autosaveMirrorKey(planId)));
   } catch (err) {
     // A storage read fault is non-fatal for correctness (we just have no
     // mirror to replay) but must be visible, not silent.
@@ -129,7 +141,11 @@ export async function readAutosaveMirror(
  * because its replay would 409-fast-forward to a no-op, and we prefer not to
  * mask the original success with a teardown error.
  */
-export async function clearAutosaveMirror(planId: string): Promise<void> {
+export function clearAutosaveMirror(planId: string): Promise<void> {
+  return inTurn(() => clearNow(planId));
+}
+
+async function clearNow(planId: string): Promise<void> {
   try {
     await AsyncStorage.removeItem(autosaveMirrorKey(planId));
   } catch (err) {
@@ -151,10 +167,11 @@ export async function clearAutosaveMirror(planId: string): Promise<void> {
  * is logged, never swallowed silently, and treated as "left in place" so the
  * caller does not assume a clear that did not happen.
  */
-export async function clearAutosaveMirrorIfKey(
-  planId: string,
-  idempotencyKey: string,
-): Promise<boolean> {
+export function clearAutosaveMirrorIfKey(planId: string, idempotencyKey: string): Promise<boolean> {
+  return inTurn(() => clearIfKey(planId, idempotencyKey));
+}
+
+async function clearIfKey(planId: string, idempotencyKey: string): Promise<boolean> {
   let raw: string | null;
   try {
     raw = await AsyncStorage.getItem(autosaveMirrorKey(planId));
@@ -170,13 +187,13 @@ export async function clearAutosaveMirrorIfKey(
   } catch (err) {
     // Corrupt entry: discard it outright (it cannot be a valid newer batch).
     logger.warn('[autosaveMirror] keyed-clear corrupt JSON discarded', err);
-    await clearAutosaveMirror(planId);
+    await clearNow(planId);
     return true;
   }
   if (!isMirroredAutosave(parsed) || parsed.idempotencyKey !== idempotencyKey) {
     // A different (newer) batch owns the mirror now — leave it for its own send.
     return false;
   }
-  await clearAutosaveMirror(planId);
+  await clearNow(planId);
   return true;
 }
