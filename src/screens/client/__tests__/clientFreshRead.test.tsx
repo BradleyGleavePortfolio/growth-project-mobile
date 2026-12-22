@@ -192,7 +192,8 @@ describe('a: the newest workout is read', () => {
     expect(view.getByText('3 × 5 · 185 lb')).toBeTruthy();
   });
 
-  it('Train with nothing on the phone reads once, not twice, and joins a read under way when it is opened again', async () => {
+  it.each([['nothing', []], ['an old list', [was()]]])('Train with %s on the phone reads once, and joins that read when it is opened again', async (_what, rows) => {
+    if (rows.length) queryClient.setQueryData(['assignments', 'me'], rows, { updatedAt: Date.now() - 3_600_000 });
     server.delay = 3000;
     await wrap(<WorkoutScreen />);
     await pass(500);

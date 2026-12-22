@@ -48,9 +48,9 @@ export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading =
       ...(logDay ? { logDay } : null),
     });
   };
-  /** One tap: true when it is taken, so the button can answer the finger at once. */
+  /** One tap: true when it is taken, so the button can answer the finger at once. While it waits the button is off. */
   const start = (logDay?: string): boolean => {
-    if (!workout || loading || held) return false;
+    if (!workout || loading) return false;
     if (reading && !resume) setHeld({ workout, logDay, late: false });
     else openNow(logDay);
     return true;
@@ -62,7 +62,7 @@ export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading =
     const timer = setTimeout(() => setHeld((h) => h && { ...h, late: true }), READ_WAIT_MS);
     return () => clearTimeout(timer);
   }, [waiting]);
-  const ready = held !== null && !loading && (held.late || !reading || resume);
+  const ready = held !== null && !loading && (held.late || !reading);
   useEffect(() => {
     if (!ready) return;
     setHeld(null);
