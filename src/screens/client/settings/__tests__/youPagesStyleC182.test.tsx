@@ -119,6 +119,8 @@ describe('Settings', () => {
     expect(flat(field)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: radius.input, borderWidth: 1 });
     expect(flat(ui.getByLabelText('Close'))).toMatchObject({ width: layout.touchMin, height: layout.touchMin });
     expect(flat(ui.getByTestId('password-grabber')).height).toBe(5);
+    // However tall it grows, the sheet stays under the status bar.
+    expect(up(ui.getByTestId('password-grabber')).map(flat).some((st) => st.paddingTop === 47)).toBe(true);
     const button = ui.getByRole('button', { name: 'Update password' });
     expect(flat(button)).toMatchObject({ backgroundColor: lightTokens.accent, borderRadius: radius.button });
     await fireEvent.press(button);

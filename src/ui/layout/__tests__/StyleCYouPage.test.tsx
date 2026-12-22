@@ -22,8 +22,9 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
 let mockFontScale = 1;
+let mockWidth = 390;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale }),
+  __esModule: true, default: () => ({ width: mockWidth, height: 844, scale: 3, fontScale: mockFontScale }),
 }));
 
 const kit = () => require('../StyleCYouPage') as typeof import('../StyleCYouPage');
@@ -45,7 +46,7 @@ function Page({ onBack = jest.fn(), open = true, children }: { onBack?: () => vo
   );
 }
 
-beforeEach(() => { mockFontScale = 1; });
+beforeEach(() => { mockFontScale = 1; mockWidth = 390; });
 
 describe('the green top', () => {
   it('is the You page green from the very top edge, and the status bar goes back when the page closes', async () => {
@@ -135,6 +136,23 @@ describe('the white card and its rows', () => {
     await ui.rerender(React.cloneElement(row, { testID: 'again' }));
     expect(value().maxWidth).toBeUndefined();
     expect(value().textAlign).toBeUndefined();
+  });
+
+  it.each([[390, 1, true, false], [360, 1.3, true, false], [320, 1.3, false, true], [390, 2, false, true]])(
+    'at %i wide and text times %s no word breaks: the icon and the place of the value follow the room there is', async (width, scale, icon, under) => {
+      const { StyleCGroup, StyleCRow } = kit();
+      mockWidth = width; mockFontScale = scale;
+      const ui = await render(<StyleCGroup><StyleCRow icon="person-outline" label="Name" value="Riley Hartwell" /></StyleCGroup>);
+      expect(!!ui.queryByTestId('icon-person-outline')).toBe(icon);
+      expect((ui.getByText('Name').parent as never as { children: unknown[] }).children.length > 1).toBe(under);
+    });
+
+  it('a wide control (a stepper) goes under its label when the words need the room', async () => {
+    const { StyleCRow } = kit();
+    const row = () => <StyleCRow testID="row" label="Water goal" wide trailing={<Text>- 100 +</Text>} />;
+    expect(flat((await render(row())).getByTestId('row')).flexDirection).toBe('row');
+    mockWidth = 320; mockFontScale = 1.3;
+    expect(flat((await render(row())).getByTestId('row')).flexDirection).toBe('column');
   });
 
   it('a choice is a radio with the ring filled forest, and a switch keeps its own label', async () => {

@@ -113,6 +113,20 @@ it('with text at 150 percent every answer stands under its label', async () => {
   mockScale = 1.5;
   const ui = await show();
   for (const label of ['Name', 'Email', 'Current weight']) expect(rowOf(ui.getByText(label))).toMatchObject({ flexDirection: 'column' });
+  // As wide as the card, so a long answer turns to the next line and is not cut.
+  expect(flat(ui.getByText('175 lbs')).alignSelf).toBe('stretch');
+});
+
+it('a tile takes the whole row when half of it is too narrow for its word', async () => {
+  const width = async () => flat(up((await show()).getByLabelText('Shortcuts'))[0]).width;
+  expect(await width()).toBe('48%');
+  mockScale = 2;
+  expect(await width()).toBe('100%');
+});
+
+it('the email under the name keeps its small size, so it fits a 320 pt phone at 130 percent', async () => {
+  const ui = await show();
+  expect(flat(ui.getAllByText('avery@example.com')[0])).toMatchObject({ fontSize: 14, color: lightTokens.textOnMastheadMuted });
 });
 
 it('says how the targets stand on a white card, in graphite', async () => {
