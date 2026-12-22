@@ -173,7 +173,7 @@ describe('the white card and its rows', () => {
   });
 
   it.each([
-    ['beside its icon, 390 wide', 390, 'mail-outline', 'william.hammond@company.example', 'william.\u200Bhammond@\u200Bcompany.example'],
+    ['beside its icon, 390 wide', 390, 'mail-outline', 'emma.thompson@example.com', 'emma.\u200Bthompson@\u200Bexample.com'],
     ['with wide letters, 320 wide', 320, undefined, 'w.wimmermann@example.com', 'w.\u200Bwimmermann@\u200Bexample.com'],
   ])('an address too wide for its line, %s, turns after the at sign at 130 percent', async (_where, width, icon, address, turns) => {
     const { StyleCRow } = kit();
