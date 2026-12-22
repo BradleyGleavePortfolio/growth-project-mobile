@@ -390,9 +390,10 @@ describe.each(DOORS)('c: Start waits, but not long: %s', (door, page, button, id
 it.each(DOORS.slice(0, 2))('c: "Resume workout" never waits: %s', async (_door, page, button) => {
   phoneHas([was()]);
   const exercisesJson = JSON.stringify([{ exerciseId: SQUAT, exerciseName: 'Back Squat', sets: 4, reps: 5, restSec: 90 }]);
+  const sessionExercises = routineSessionExercises(exercisesJson);
+  sessionExercises[0].sets[0].completed = true;
   await saveActiveWorkoutSession('client-a', {
-    startedAtMs: Date.now() - 600_000, routineName: 'Full body A', exercisesJson, assignmentId: 'wed', idempotencyKey: 'key-1',
-    sessionExercises: routineSessionExercises(exercisesJson),
+    startedAtMs: Date.now() - 600_000, routineName: 'Full body A', exercisesJson, assignmentId: 'wed', idempotencyKey: 'key-1', sessionExercises,
   });
   server.silent = true;
   const view = await wrap(page());
