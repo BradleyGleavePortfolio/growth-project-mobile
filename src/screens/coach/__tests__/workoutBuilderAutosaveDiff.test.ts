@@ -12,6 +12,7 @@
 
 import {
   diffWorkingCopy,
+  savedCopyWithIds,
   type WorkoutBuilderWorkingCopy,
 } from '../workoutBuilderAutosaveDiff';
 import { AutosaveOpSchema, type AutosaveOp } from '../../../api/workoutAutosaveApi';
@@ -183,5 +184,19 @@ describe('diffWorkingCopy', () => {
     const ops = diffWorkingCopy(prev, next);
     expect(ops.length).toBeLessThanOrEqual(200);
     expect(ops).toHaveLength(1);
+  });
+});
+
+describe('savedCopyWithIds (ROW-NOTE-M)', () => {
+  const saved = copy([row({ key: 'k1', notes: 'Slow' }), row({ key: 'k2', exerciseExternalId: 'ex-2' })]);
+  const onServer = [row({ rowId: UID_A, notes: 'Slow' }), row({ rowId: UID_B, exerciseExternalId: 'ex-2' })];
+
+  it('gives the saved rows the new ids', () => {
+    expect(savedCopyWithIds(saved, onServer)?.rows.map((r) => [r.key, r.rowId])).toEqual([['k1', UID_A], ['k2', UID_B]]);
+  });
+
+  it('is nothing when the server holds one exercise more, or one less', () => {
+    expect(savedCopyWithIds(saved, [...onServer, row({ rowId: UID_C, exerciseExternalId: 'ex-3' })])).toBeNull();
+    expect(savedCopyWithIds(saved, onServer.slice(0, 1))).toBeNull();
   });
 });

@@ -211,7 +211,7 @@ describe('ROW-NOTE-M: the box', () => {
     expect(view.getAllByText('Note for your client')).toHaveLength(2);
     expect(view.getByLabelText('Note for Bench Press')).toBe(view.box(0));
     expect(view.getByLabelText('Note for Back Squat')).toBe(view.box(1));
-    expect(view.box().props).toMatchObject({ placeholder: '1 mile, easy pace', multiline: true, maxLength: 500, value: '' });
+    expect(view.box().props).toMatchObject({ placeholder: '1 mile, easy pace', multiline: true, scrollEnabled: false, maxLength: 500, value: '' });
     const twoLines = 2 * typography.body.lineHeight * Dimensions.get('window').fontScale;
     expect(view.box()).toHaveStyle({ minHeight: twoLines + 18, textAlignVertical: 'top' });
     expect(view.box()).not.toHaveStyle({ height: twoLines + 18 });
@@ -468,6 +468,61 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     expect(mockServer.notes).toEqual(['1 mile, easy pace']);
     expect((await openBuilder()).box().props.value).toBe('1 mile, easy pace');
   });
+
+  it('s14 an exercise added and moved up, whose note is typed before its new id is known, stays one exercise in its place', async () => {
+    const view = await openBuilder();
+    await view.type('Slow down');
+    await settle();
+    const read = gate();
+    await view.addSquat();
+    await view.press('Move exercise up', 1);
+    mockServer.wait.read = read.held;
+    await tick(WAIT_MS);
+    await view.type('Heels flat', 0);
+    await tick(WAIT_MS);
+    mockServer.wait = {};
+    await act(async () => { read.open(); });
+    await settle();
+    await settle();
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['squat', 'Heels flat'], ['bench', 'Slow down']]);
+  });
+
+  it('s15 an exercise added in this visit is not doubled when a later read fails', async () => {
+    const view = await openBuilder();
+    await view.addSquat();
+    await settle();
+    const get = jest.spyOn(mockServer, 'get');
+    get.mockRejectedValueOnce({ isAxiosError: true, response: { status: 402, data: {} } });
+    await view.type('Heels', 1);
+    await settle();
+    await view.type('Heels flat', 1);
+    await settle();
+    await settle();
+    expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['bench', null], ['squat', 'Heels flat']]);
+    expect(view.queryByTestId('row-2-note')).toBeNull();
+  });
+
+  it('s16 letters typed before the new ids are known are there when their save is cut off and the workout is opened again', async () => {
+    const view = await openBuilder();
+    await view.type('1 mile');
+    await settle();
+    const read = gate();
+    mockServer.wait.read = read.held;
+    await view.type('1 mile, easy');
+    await tick(WAIT_MS);
+    await view.type('1 mile, easy pace');
+    await tick(WAIT_MS);
+    mockServer.wait = { save: new Promise(() => undefined) };
+    await act(async () => { read.open(); });
+    await tick(1);
+    await view.unmount();
+    mockServer.wait = {};
+    client.clear();
+    const again = await openBuilder();
+    await settle();
+    expect(mockServer.notes).toEqual(['1 mile, easy pace']);
+    expect(again.box().props.value).toBe('1 mile, easy pace');
+  });
 });
 
 describe('ROW-NOTE-M: the old unit marker', () => {
@@ -500,6 +555,14 @@ describe('ROW-NOTE-M: the old unit marker', () => {
     await settle();
     expect([mockServer.notes[0], mockServer.notes[2]]).toEqual([null, null]);
     expect([mockServer.rows[0].unit, mockServer.rows[2].unit]).toEqual(['seconds', 'seconds']);
+  });
+
+  it('m3 a coach who writes that word does not change how the exercise is counted', async () => {
+    const view = await openBuilder();
+    await view.addSquat();
+    await view.type('SECONDS. count, not reps', 1);
+    await settle();
+    expect(mockServer.saves[0].at(-1)?.payload).toMatchObject({ unit: 'reps', notes: 'SECONDS. count, not reps' });
   });
 });
 

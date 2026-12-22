@@ -1116,7 +1116,7 @@ export function useAutosave<TWorkingCopy>(
    */
   const pump = useCallback((): void => {
     if (!enabledRef.current) return;
-    if (currentInFlightRef.current !== null || readBackRef.current !== null) return;
+    if (currentInFlightRef.current !== null) return;
     const next = pendingNextRef.current;
     if (!next) return;
     pendingNextRef.current = null;
