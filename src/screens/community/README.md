@@ -1,6 +1,12 @@
 # Client Community
 
-CommunityComposerScreen uses a serif heading, Inter hairline inputs, DTO character
+Every page of the client's stack has a Back on the left of its bar in every state
+(`communityBack`: one page back, or Community home when nothing is beneath it). In a
+member's space chat the space list button stands beside the bell, and a long space
+name takes the size at which its words stay whole (`space-chat/fitSpaceName`).
+Tests: `COMMUNITYCM.back.test.tsx`.
+
+CommunityComposerScreen uses the shared deep bar, Inter hairline inputs, DTO character
 limits and one forest Post/Send action. Workspace failures retry; rejected drafts stay.
 CommunitySpaceScreen uses a serif space name and unfilled hairline post rows.
 Post, coach-message, safety and flag-gated voice-note pathways remain reachable.

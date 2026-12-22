@@ -229,8 +229,9 @@ describe('COMMUNITY-C-M A: a client in a space chat has a Back', () => {
 describe('COMMUNITY-C-M A: the space\'s name beside Back takes whole words', () => {
   // The widths of the longest word (or the longest pair that shares a line) in Inter SemiBold, in em, from the app's own font file.
   const names: [string, number][] = [['Announcements', 7.955], ['Everyone', 4.56], ['Weekly accountability', 6.877], ['Spring 8-week program', 7.11]];
-  /** The name as drawn, and the room the bar leaves it: the page less the bar's 6 pt sides, four 44 pt buttons and the hash. */
+  /** The name as drawn, and the room the bar leaves it: the page less the bar's 6 pt sides, four 44 pt buttons, 8 pt of gaps and the hash. */
   const drawn = async (name: string, width: number, fontScale: number) => {
+    client.clear();
     Object.assign(mockWindow, { width, fontScale });
     reads['/community/cohorts'] = () => ({ feature_flag_state: 'enabled', cohorts: [space({ name })] });
     const view = await mount();
@@ -239,7 +240,7 @@ describe('COMMUNITY-C-M A: the space\'s name beside Back takes whole words', () 
     const size = css(await view.findByText(name)).fontSize as number;
     const hash = view.queryByTestId('space-chat-hash', { includeHiddenElements: true });
     await view.unmount();
-    return { size, room: width - 12 - 4 * 44 - (hash ? 20 : 0) };
+    return { size, room: width - 12 - 4 * 44 - 8 - (hash ? 20 : 0) };
   };
   afterEach(() => { Object.assign(mockWindow, { width: 390, fontScale: 1 }); });
 
