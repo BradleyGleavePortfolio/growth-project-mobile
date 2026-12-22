@@ -37,7 +37,7 @@ import { isValidPackageShareToken } from '../../utils/packageShare';
 import { mediumTap } from '../../utils/haptics';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { usePackagePurchase } from '../../hooks/usePackagePurchase';
-import { purchaseAtRest, useFreshRead } from '../../hooks/useFreshRead';
+import { asksToBuy, purchaseAtRest, useFreshRead } from '../../hooks/useFreshRead';
 import { usePaymentSheetAppearance } from '../../components/purchase/usePaymentSheetAppearance';
 import PlanTermsBlock from '../../components/purchase/PlanTermsBlock';
 import PurchaseFeedback, { styleCSuccess } from '../../components/purchase/PurchaseFeedback';
@@ -196,10 +196,12 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
     [shareToken],
   );
   const canRead = useRef<() => boolean>(() => false);
-  const { read, mayBuy, held, failed, reading } = useFreshRead(askAgain, {
+  const { read, mayBuy, sayYes, held, failed, reading } = useFreshRead(askAgain, {
     canRead: () => canRead.current(),
     goOn: (was) => {
-      if (sellable && !bought && sameTerms(sellable, was) && navigation.isFocused?.() !== false) handlePay();
+      if (!sellable || bought || navigation.isFocused?.() === false) return;
+      if (sameTerms(sellable, was)) handlePay();
+      else purchase.askNewTerms(was, sellable);
     },
     onAccountChange: () => setPurchases([]),
   });
@@ -220,7 +222,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
   const bought = !!pkg && isCurrentPlan(purchases, pkg.id);
   // The closed checkout's package is a current plan now, so "choose the plan again" is done.
   const { clearNotice } = purchase;
-  const boughtMeanwhile = bought && purchase.state.notice?.cause === 'checkout_closed';
+  const boughtMeanwhile = bought && asksToBuy(purchase);
   useEffect(() => {
     if (boughtMeanwhile) clearNotice();
   }, [boughtMeanwhile, clearNotice]);
@@ -313,6 +315,7 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
                 purchase={purchase}
                 onContinue={leave}
                 onOpenPlan={leave}
+                onSayYes={sayYes}
                 onSeeUnlocks={seeUnlocks}
                 moment={successShown ? moment : undefined}
               />

@@ -114,9 +114,10 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   // FIX-1087-1 (LS B1, LO C1): the rows and the pay button wait for that re-read, as for the resume one.
   const [reloading, setReloading] = useState(false);
   const reloadJoin = (cause?: string) => {
-    // COACH-NET-M: not for a closed checkout. A client who has just paid on another device would be
-    // answered "granted", which this page draws as a free package with nothing to pay.
-    if (cause === 'checkout_closed') return;
+    // COACH-NET-M: not for a closed checkout, nor (PLANS-REREAD-3-M) for a payment still being set up or already
+    // complete. A client who has just paid would be answered "granted", which this page draws as a free package
+    // with nothing to pay.
+    if (cause === 'checkout_closed' || cause === 'in_progress' || cause === 'already_complete') return;
     const of = given;
     setReloading(true);
     void rereadJoin({ ...join, package: pkg })

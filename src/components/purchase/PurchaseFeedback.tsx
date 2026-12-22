@@ -15,7 +15,7 @@ import {
   useSupportEmail,
 } from "../support/SupportEmailFallback";
 import { PACKAGE_PAYMENT_COPY } from "../../lib/packagePayment";
-import { money } from "../../lib/planTerms";
+import { money, type PurchasablePackage } from "../../lib/planTerms";
 import type { PackagePurchase } from "../../hooks/usePackagePurchase";
 import PlanTermsBlock from "./PlanTermsBlock";
 import PlanActiveMoment, { type PlanMoment } from "./PlanActiveMoment";
@@ -27,6 +27,8 @@ export interface PurchaseFeedbackProps {
   onContinue: () => void;
   /** Open the client's plan (already active, or to check where it stands). */
   onOpenPlan: (purchaseId: string | null) => void;
+  /** The yes to new terms the page asked about itself (PriceChange.atPage). */
+  onSayYes?: (pkg: PurchasablePackage) => void;
   /** B-343-3: the action's label when it does not open the plan itself. */
   openPlanLabel?: string;
   /** C5 Style C: open what the purchase unlocks (surfaces in the More stack). */
@@ -50,6 +52,7 @@ export default function PurchaseFeedback({
   purchase,
   onContinue,
   onOpenPlan,
+  onSayYes,
   openPlanLabel = PACKAGE_PAYMENT_COPY.openPlan,
   onSeeUnlocks,
   moment,
@@ -61,6 +64,12 @@ export default function PurchaseFeedback({
   );
   const { state } = purchase;
   const notice = state.notice;
+  const confirmTerms = () => {
+    const change = state.priceChange;
+    if (!change?.atPage || !onSayYes) return void purchase.confirmNewPrice();
+    purchase.clearNotice(); // the page's own pay button stands here again
+    onSayYes(change.pkg);
+  };
   const supportEmail = useSupportEmail(
     PACKAGE_PAYMENT_COPY.supportSubject(notice?.reference ?? null),
   );
@@ -189,7 +198,7 @@ export default function PurchaseFeedback({
                 ),
               )
             }
-            onPress={() => void purchase.confirmNewPrice()}
+            onPress={confirmTerms}
             styles={styles}
             testID="price-confirm-btn"
           />
