@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  PixelRatio,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -55,6 +56,7 @@ import PlanExplanationCard from '../../components/tutorial/PlanExplanationCard';
 import WorkoutSyncCards from '../../components/workout/WorkoutSyncCards';
 import { featureFlags } from '../../config/featureFlags';
 import { getTodayString } from '../../utils/date';
+import { formatVolume } from '../../utils/weekUtils';
 // C1-TRAIN-TAB (featureFlags.clientTrainV2, off): the Style C v2 top of the tab.
 import { TrainDay, TrainHead, featuredWorkout, type StartParams } from './train/TrainToday';
 import TrainMessageCoach from './train/TrainMessageCoach';
@@ -85,31 +87,54 @@ interface MuscleVolume {
 function BarChart({ data }: { data: WeeklyVolume[] }) {
   const { semanticColors: sc } = useTheme();
   const chart = useMemo(() => makeChart(sc), [sc]);
+  const scroller = useRef<ScrollView>(null);
   if (!data.length) return null;
   const maxVol = Math.max(...data.map((d) => d.volume), 1);
   const BAR_HEIGHT = 160;
-  const BAR_WIDTH = Math.min(28, (CHART_WIDTH - 32) / data.length - 6);
+  const BAR_WIDTH = Math.min(28, CHART_WIDTH / data.length - 10);
+  // VOLUME-8-WEEKS-M (owner #ALM-E167): all eight weeks are in view wherever they fit. A week needs 6 pt for each character
+  // of the longest number ("27,000" 36 pt, "126,415" 42 pt) to draw it at 9 pt or more, 3 pt clear of the next. Where eight
+  // do not fit: whole weeks, because the scroller's left edge would cut a week's number ("25,350" read "5,350").
+  // The space between numbers belongs on the column (barWrapper), never on a text that shrinks: Android fits the text again
+  // when it draws, to a width that counts the text's own side padding, and its last digit was gone ("27,000" read "27,00").
+  const longest = formatVolume(maxVol);
+  const columnWidth = CHART_WIDTH / Math.min(data.length, Math.floor(CHART_WIDTH / (6 * longest.length)));
+  // FIX-977-2: all the numbers at the size the longest needs, so a lighter week never reads bigger than a heavier one. In
+  // Inter Medium's tabular figures a digit is 0.648 em wide and a comma 0.269. Larger text on the phone stops at that size
+  // (maxFontSizeMultiplier); smaller text makes a number smaller only once it is under that size.
+  const fits = (columnWidth - 2 * NUMBER_SIDE) / [...longest].reduce((w, ch) => w + (ch === ',' ? 0.269 : 0.648), 0);
+  const numberSize = Math.min(chartLabel.fontSize, fits / Math.min(1, PixelRatio.getFontScale()));
 
   return (
     <View style={chart.container}>
-      {/* Y-axis labels */}
-      <View style={chart.yAxis}>
-        {[1, 0.5, 0].map((f, i) => (
-          <Text key={i} style={chart.yLabel}>
-            {f === 0 ? '0' : `${Math.round((maxVol * f) / 1000)}k`}
-          </Text>
-        ))}
-      </View>
-      {/* Bars */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
+      {/* VOLUME-EXACT-M (owner #ALM-E132 item 11): each week's number is the exact whole lb with commas (12,345), never
+          "k", on one line; adjustsFontSizeToFit is only the safety net under numberSize. With all eight weeks in view
+          nothing slides, and alwaysBounceHorizontal keeps an iPhone from springing; with fewer, it opens on this week and
+          rests on whole weeks. */}
+      <ScrollView
+        ref={scroller}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        alwaysBounceHorizontal={false}
+        style={{ flex: 1 }}
+        snapToInterval={columnWidth}
+        onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}
+      >
         <View style={[chart.barsContainer, { height: BAR_HEIGHT }]}>
           {data.map((d, i) => {
             const heightPct = maxVol > 0 ? d.volume / maxVol : 0;
-            const barH = Math.max(4, heightPct * (BAR_HEIGHT - 24));
+            // 62: at 130% text the number and the week name (17 pt each), their gaps (8) and the row's bottom padding (20).
+            const barH = Math.max(4, heightPct * (BAR_HEIGHT - 62));
             return (
-              <View key={i} style={[chart.barWrapper, { width: BAR_WIDTH + 8 }]}>
-                <Text style={chart.barLabel}>
-                  {d.volume > 0 ? (d.volume >= 1000 ? `${(d.volume / 1000).toFixed(1)}k` : d.volume.toString()) : ''}
+              <View key={i} style={[chart.barWrapper, { width: columnWidth }]}>
+                <Text
+                  style={[chart.barLabel, { fontSize: numberSize }]}
+                  maxFontSizeMultiplier={Math.max(1, fits / numberSize)}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.5}
+                >
+                  {d.volume > 0 ? formatVolume(d.volume) : ''}
                 </Text>
                 <View style={chart.barTrack}>
                   <View
@@ -152,7 +177,7 @@ function MuscleBreakdown({ data }: { data: MuscleVolume[] }) {
         <QuietBar
           key={item.muscle}
           label={item.muscle}
-          value={item.volume > 0 ? `${item.volume.toLocaleString()} lb` : '–'}
+          value={item.volume > 0 ? `${formatVolume(item.volume)} lb` : '–'}
           current={item.volume}
           target={maxVol}
         />
@@ -972,7 +997,7 @@ export default function WorkoutScreen() {
                 </View>
                 {totalVolumeThisWeek > 0 && (
                   <View style={styles.chartBadge}>
-                    <Text style={styles.chartBadgeText}>{totalVolumeThisWeek.toLocaleString()} lb</Text>
+                    <Text style={styles.chartBadgeText}>{formatVolume(totalVolumeThisWeek)} lb</Text>
                     <Text style={styles.chartBadgeSub}>this week</Text>
                   </View>
                 )}
@@ -1001,6 +1026,8 @@ export default function WorkoutScreen() {
 // TRAIN-TAB-FIN-130: chart labels at 11 pt (the overline size) with tabular
 // figures; they were 8-9 pt.
 const chartLabel = { ...typography.eyebrow, letterSpacing: 0, textTransform: 'none' as const, fontVariant: ['tabular-nums' as const] };
+/** The space on each side of a week's number, in pt. */
+const NUMBER_SIDE = 2;
 
 const makeChart = (sc: SemanticTokens) =>
   StyleSheet.create({
@@ -1009,17 +1036,6 @@ const makeChart = (sc: SemanticTokens) =>
     alignItems: 'flex-end',
     marginTop: 12,
     height: 180,
-  },
-  yAxis: {
-    width: 32,
-    height: 160,
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    paddingBottom: 20,
-  },
-  yLabel: {
-    ...chartLabel,
-    color: sc.textMuted,
   },
   barsContainer: {
     flexDirection: 'row',
@@ -1030,6 +1046,7 @@ const makeChart = (sc: SemanticTokens) =>
   barWrapper: {
     alignItems: 'center',
     gap: 2,
+    paddingHorizontal: NUMBER_SIDE,
   },
   barLabel: {
     ...chartLabel,
@@ -1037,8 +1054,8 @@ const makeChart = (sc: SemanticTokens) =>
     minHeight: 14,
     textAlign: 'center',
   },
+  // No flex: a phone would stretch the column to the chart's height and draw the bar over its own number.
   barTrack: {
-    flex: 1,
     justifyContent: 'flex-end',
   },
   bar: {
@@ -1049,6 +1066,8 @@ const makeChart = (sc: SemanticTokens) =>
     ...chartLabel,
     color: sc.textMuted,
     marginTop: 4,
+    // The week name keeps the column's whole width, so larger text does not break "W8" onto two lines any sooner.
+    marginHorizontal: -NUMBER_SIDE,
     textAlign: 'center',
   },
 
