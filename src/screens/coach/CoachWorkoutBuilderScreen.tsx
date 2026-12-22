@@ -509,13 +509,16 @@ export default function CoachWorkoutBuilderScreen() {
   // plan_meta op set covers name/type/duration_weeks/week/day, not the legacy
   // duration_estimate_minutes), so duration edits stay on the explicit-Save
   // path; name + type + the row set are what autosave streams.
+  // A row an earlier visit took out may never have been on this page: then only this number says that there is one more.
+  const removedCount = removedRef.current.size;
   const workingCopy = useMemo<WorkoutBuilderWorkingCopy>(
     () => ({
       meta: { name, type },
       rows: rows.map(copyRow),
       removed: [...removedRef.current],
     }),
-    [name, type, rows],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [name, type, rows, removedCount],
   );
 
   // MWB-4 #237 R9/R10 (P1): the refetch that a replay of an older version's kept
@@ -613,7 +616,8 @@ export default function CoachWorkoutBuilderScreen() {
   // ROW-NOTE-M: the newest plan comes first. The hook reads it when the page opens, before anything is sent, lays what the
   // coach changed over it row by row, field by field, and the page shows the result.
   const showLaid = useCallback((laid: WorkoutBuilderWorkingCopy, seen: WorkoutBuilderWorkingCopy) => {
-    setName((cur) => (cur === seen.meta.name ? laid.meta.name : cur));
+    // A space at the end is not saved, and stays in the box: the coach may be thinking of the next word.
+    setName((cur) => (cur === seen.meta.name && cur.trim() !== laid.meta.name.trim() ? laid.meta.name : cur));
     setType((cur) => (cur === seen.meta.type ? laid.meta.type : cur));
     laid.removed?.forEach((key) => removedRef.current.add(key));
     setRows((cur) => {
@@ -691,12 +695,22 @@ export default function CoachWorkoutBuilderScreen() {
     setRows(plan.exercises.map(draftRow));
   }, []);
 
+  // One tap saves once: busy from the tap on, through the read before the save.
+  const savingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const pageGoneRef = useRef(false);
+  useEffect(() => {
+    pageGoneRef.current = false;
+    return () => { pageGoneRef.current = true; };
+  }, []);
+
   // Block explicit Save while a kept batch is being replayed on mount (MWB-4 #237
   // R6 P1), and through the refetch that drives (R9/R10 P1): Save is a full
   // replace, so it must not race the rescued edit.
   // AUDIT-07-125: never send a full-replace Save for a plan that has not
   // loaded yet; its exercise list would be empty and erase the saved one.
   const saveReady =
+    !saving &&
     !planLoading &&
     !editorLocked &&
     !autosave.replayInFlight &&
@@ -712,7 +726,9 @@ export default function CoachWorkoutBuilderScreen() {
   const autosaveLayOver = autosave.layOver;
   const onSave = useCallback(async (forAi = false) => {
     const trimmedName = name.trim() || (forAi ? NEW_WORKOUT_NAME : '');
-    if (!trimmedName) return;
+    if (!trimmedName || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     let input = { name: trimmedName, type };
     let saveRows = rows;
     const durationParsed = duration.trim() ? parseInt(duration.trim(), 10) : undefined;
@@ -768,13 +784,17 @@ export default function CoachWorkoutBuilderScreen() {
       }
       if (forAi && resolvedPlanId) return navigation.replace(route.name, { planId: resolvedPlanId, openAi: true });
       Alert.alert('Plan saved', 'Workout plan saved successfully.');
-      navigation.goBack();
+      // Left meanwhile with the back arrow: the page on top now is another one.
+      if (!pageGoneRef.current) navigation.goBack();
     } catch {
       if (forAi) return setAiSaveError(NEW_WORKOUT_SAVE_FAILED);
       Alert.alert(
         'Could not save workout',
         'The workout could not be saved. Try again in a moment.',
       );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }, [
     autosaveEnabled,
@@ -1400,6 +1420,7 @@ export default function CoachWorkoutBuilderScreen() {
                   editable={!editorLocked}
                   value={row.reps_or_duration_seconds}
                   step={unitOf(row) === 'seconds' ? 5 : 1}
+                  min={1}
                   onChange={(v) => updateRow(row.clientId, { reps_or_duration_seconds: v })}
                   sc={sc}
                   divider
@@ -1501,7 +1522,7 @@ export default function CoachWorkoutBuilderScreen() {
         <PrimaryButton
           label={isEditing ? 'Save changes' : 'Create plan'}
           disabled={!canSave}
-          loading={createMut.isPending || updateMut.isPending || setExercisesMut.isPending}
+          loading={saving || createMut.isPending || updateMut.isPending || setExercisesMut.isPending}
           onPress={() => {
             if (inRetryTaps()) return;
             void onSave();
@@ -1533,7 +1554,9 @@ export default function CoachWorkoutBuilderScreen() {
 /**
  * LS-928 B5: one line of the K3 Style C row's stepper card. The number
  * stays typeable (the same field as before); minus and plus move it by `step`
- * and never below `min` or past 9999 (the field's four digits).
+ * and never below `min` or past 9999 (the field's four digits). A box that is
+ * emptied, or has a number under `min`, keeps what is typed until it is left,
+ * and is `min` then: the server refuses a whole save for one number under 1.
  */
 function StepperField(props: {
   label: string;
@@ -1548,6 +1571,9 @@ function StepperField(props: {
   inputRef?: (input: TextInput | null) => void;
 }) {
   const { label, spoken, value, onChange, sc, step, min = 0, editable = true, divider, inputRef } = props;
+  // Only for the number it was typed over: an undo or a newer plan shows its own.
+  const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
+  const draft = typed?.over === value ? typed.text : undefined;
   const clamp = (n: number) => Math.min(9999, Math.max(min, n));
   const canDown = editable && value > min;
   const canUp = editable && value < 9999;
@@ -1558,7 +1584,10 @@ function StepperField(props: {
       accessibilityLabel={`${dir < 0 ? 'Decrease' : 'Increase'} ${spoken}`}
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
-      onPress={() => onChange(clamp(value + dir * step))}
+      onPress={() => {
+        setTyped(null);
+        onChange(clamp(value + dir * step));
+      }}
       style={[stepperStyles.button, { borderColor: sc.textPrimary, backgroundColor: sc.bgSurface }, !enabled && { opacity: 0.4 }]}
     >
       <Ionicons name={dir < 0 ? 'remove-outline' : 'add-outline'} size={22} color={sc.textPrimary} />
@@ -1572,11 +1601,18 @@ function StepperField(props: {
         <TextInput
           ref={inputRef}
           accessibilityLabel={label}
-          value={String(value)}
+          value={draft ?? String(value)}
           editable={editable}
           onChangeText={(t) => {
             const parsed = parseInt(t.replace(/[^0-9]/g, ''), 10);
-            onChange(Number.isFinite(parsed) ? parsed : 0);
+            const next = Number.isFinite(parsed) ? parsed : 0;
+            setTyped(next < min ? { text: t, over: value } : null);
+            if (next >= min) onChange(next);
+          }}
+          onBlur={() => {
+            if (draft === undefined) return;
+            setTyped(null);
+            onChange(min);
           }}
           keyboardType="number-pad"
           style={[typography.h4, stepperStyles.value, { color: sc.textPrimary }]}

@@ -170,9 +170,10 @@ function fitOf(theirs: AutosaveDraftRow[], ours: AutosaveDraftRow[]): number {
 }
 
 /** Pair each of the server's rows with the row of this phone it is: the server's key, and the phone's. */
-function namesOf(theirs: AutosaveDraftRow[], { base, sent = [] }: CopyChange): Map<string, string> {
+function namesOf({ rows: theirs, removed }: WorkoutBuilderWorkingCopy, { base, sent = [] }: CopyChange): Map<string, string> {
   const names = new Map<string, string>();
-  const used = new Set<string>();
+  // A row that an earlier change took out is none of these: the same exercise added since is another row.
+  const used = new Set(removed);
   const pair = (rows: AutosaveDraftRow[], same: (their: AutosaveDraftRow, ours: AutosaveDraftRow) => boolean) => {
     for (const their of theirs) {
       if (!their.key || names.has(their.key)) continue;
@@ -217,8 +218,8 @@ function changeOfSteps(theirs: WorkoutBuilderWorkingCopy, steps: AutosaveOp[]): 
     const { payload: p } = op;
     const at = op.row_id ? rows.findIndex((r) => r.rowId === op.row_id) : rows.length;
     const row: AutosaveDraftRow = {
-      key: rows[at]?.key ?? `kept-${i}`, rowId: op.row_id, exerciseExternalId: p.exercise_external_id, sets: p.sets,
-      repsOrDurationSeconds: p.reps_or_duration_seconds, ...unitField(p.unit), restSeconds: p.rest_seconds ?? null,
+      key: rows[at]?.key ?? `kept-${i}`, rowId: op.row_id, exerciseExternalId: p.exercise_external_id, sets: Math.max(1, p.sets),
+      repsOrDurationSeconds: Math.max(1, p.reps_or_duration_seconds), ...unitField(p.unit), restSeconds: p.rest_seconds ?? null,
       weightLbs: p.weight_lbs ?? null, supersetGroupId: p.superset_group_id ?? null, notes: p.notes ?? null,
     };
     // A row with an id that is gone is left out, and so is a new row the server has already.
@@ -243,7 +244,7 @@ export function layChanges(
   return changes.reduce<Required<CopyChange>>((below, kept) => {
     const change = 'steps' in kept ? changeOfSteps(below.mine, kept.steps) : kept;
     const { base, mine, sent = [] } = change;
-    const names = namesOf(below.mine.rows, change);
+    const names = namesOf(below.mine, change);
     const named = (copy: WorkoutBuilderWorkingCopy): WorkoutBuilderWorkingCopy => ({
       ...copy,
       rows: copy.rows.map((r) => ({ ...r, key: names.get(r.key ?? '') ?? r.key })),
