@@ -159,7 +159,7 @@ function ToggleRow({ label, description, value, disabled, onValueChange, accessi
   const stacked = useWindowDimensions().fontScale >= STACK_FROM && !!description;
   return (
     <View style={[rowStyles.row, stacked && rowStyles.stacked, ruled && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-      <View style={[rowStyles.text, stacked && rowStyles.stackedText]}>
+      <View style={[rowStyles.text, !stacked && rowStyles.beside]}>
         <Text maxFontSizeMultiplier={LABEL_MAX} style={[description ? rowStyles.label : rowStyles.channel, { color: colors.textPrimary }]}>{label}</Text>
         {description ? <Text style={[rowStyles.description, { color: colors.textSecondary }]}>{description}</Text> : null}
       </View>
@@ -181,9 +181,9 @@ const rowStyles = StyleSheet.create({
   section: { ...typography.eyebrow, marginTop: 24, marginBottom: 10 },
   card: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, marginBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 6, gap: 12 },
-  text: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 6 },
+  text: { minWidth: 0, gap: 2, paddingVertical: 6 },
+  beside: { flex: 1 },
   stacked: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
-  stackedText: { flex: 0 },
   stackedSwitch: { alignSelf: 'flex-end' },
   label: { ...typography.bodyMd, fontSize: 16, lineHeight: 22, letterSpacing: 0 },
   channel: { ...typography.body, fontSize: 15, lineHeight: 20, letterSpacing: 0 },
