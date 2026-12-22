@@ -669,7 +669,8 @@ export default function MoneyScreen({
                   key={`${a.kind}-${a.id}`}
                   clientName={copy.title}
                   message={copy.lines.join(" ")}
-                  messageLines={6}
+                  messageLines={0}
+                  titleLines={0}
                   actionLabel={
                     copy.action === "message_client" && !a.client
                       ? undefined
