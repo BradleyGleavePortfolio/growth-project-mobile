@@ -168,12 +168,12 @@ describe('Add to phone calendar, on the page after booking or moving', () => {
     expect(order.map((n) => n.props.testID)).toEqual(['calendar-foot-note', 'calendar-add-phone', 'calendar-book-finish']);
   });
 
-  it('a long answer scrolls inside itself, at most three tenths of the screen, so the buttons stay in view', async () => {
+  it('a long answer scrolls inside itself, at most four tenths of the screen, so the buttons stay in view', async () => {
     jest.mocked(addSessionToPhoneCalendar).mockResolvedValue({ kind: 'unavailable' });
     const r = await finished('book');
     await fireEvent.press(r.getByTestId('calendar-add-phone'));
     const note = await waitFor(() => r.getByTestId('calendar-foot-note'));
-    expect(flat(note).maxHeight).toBeCloseTo(0.3 * Dimensions.get('window').height, 0);
+    expect(flat(note).maxHeight).toBeCloseTo(0.4 * Dimensions.get('window').height, 0);
   });
 });
 

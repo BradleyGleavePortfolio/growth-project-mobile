@@ -98,7 +98,7 @@ export function PrimaryButton({
             <ActivityIndicator color={labelColor} testID={testID ? `${testID}-spinner` : undefined} />
           ) : (
             labelled(
-              <Text style={[styles.primaryLabel, icon && styles.besideIcon, { color: labelColor }]} numberOfLines={wrap ? 2 : 1} maxFontSizeMultiplier={1.6}>
+              <Text style={[styles.primaryLabel, { color: labelColor, ...(icon ? { flexShrink: 1 } : null) }]} numberOfLines={wrap ? 2 : 1} maxFontSizeMultiplier={1.6}>
                 {label}
               </Text>,
             )
@@ -186,7 +186,6 @@ const styles = StyleSheet.create({
   primaryWrap: { paddingVertical: 12 },
   iconRow: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '100%', flexShrink: 1 },
   pressedVeil: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: withAlpha(colors.ink, 0.16) },
-  besideIcon: { flexShrink: 1 },
   primaryLabel: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0.1, textAlign: 'center' },
   link: { minHeight: layout.touchMin, justifyContent: 'center', paddingHorizontal: 4 },
   linkPressed: { opacity: 0.6 },
