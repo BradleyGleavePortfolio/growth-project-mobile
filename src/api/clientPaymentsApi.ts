@@ -65,7 +65,7 @@
 import api from '../services/api';
 import type { AxiosResponse } from 'axios';
 import { generateIdempotencyKey } from '../utils/idempotency';
-import { purchasableFromCoachPackage, type PurchasablePackage } from '../lib/planTerms';
+import { purchaseGivesAccess, purchasableFromCoachPackage, type PurchasablePackage } from '../lib/planTerms';
 
 /**
  * A package as the client sees it. Subset of the coach-side CoachPackage
@@ -579,12 +579,7 @@ export const clientPaymentsApi = {
     // Mirrors the server-side active-purchase rule in
     // `checkout.service.ts:744-757`.
     const activePurchase =
-      purchasesResult.data.find((p) => {
-        if (!p.entitlement_active) return false;
-        if (p.access_expires_at == null) return true;
-        const ts = Date.parse(p.access_expires_at);
-        return Number.isNaN(ts) || ts > now;
-      }) ?? null;
+      purchasesResult.data.find((p) => purchaseGivesAccess(p, now)) ?? null;
 
     // Surface a past_due signal even when entitlement has already been
     // turned off, so the screen can still show the user what happened

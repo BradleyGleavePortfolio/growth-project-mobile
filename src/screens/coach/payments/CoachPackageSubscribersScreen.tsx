@@ -51,10 +51,17 @@ const STATUS_COPY: Record<PackageSubscriber['status'], { label: string; tone: 'o
   unknown: { label: 'Status from TGP', tone: 'muted' },
 };
 
-/** COACH-NET-M: without access, these never had any, so the line does not mention it. */
+/**
+ * COACH-NET-M: without access, these never had any, so the line does not mention it, unless the
+ * server says access was given before (PLANS-REREAD-M: a payment that failed after it).
+ */
 const NEVER_HAD_ACCESS: ReadonlySet<PackageSubscriber['status']> = new Set([
-  'pending', 'expired', 'payment_failed', 'trialing',
+  'pending', 'expired', 'payment_failed',
 ]);
+const neverHadAccess = (s: PackageSubscriber): boolean =>
+  // A free or prepaid place that waits for the client's yes: access was never given.
+  s.rawStatus === 'pending_consent' ||
+  (NEVER_HAD_ACCESS.has(s.status) && !(s.status === 'payment_failed' && s.hadAccess));
 
 function formatDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
@@ -216,7 +223,7 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
             const renews = formatDate(item.nextRenewalAt);
             const access = item.entitlementActive
               ? 'Access active'
-              : NEVER_HAD_ACCESS.has(item.status) ? null : 'Access ended';
+              : neverHadAccess(item) ? null : 'Access ended';
             const meta = [
               access,
               started && `Started ${started}`,

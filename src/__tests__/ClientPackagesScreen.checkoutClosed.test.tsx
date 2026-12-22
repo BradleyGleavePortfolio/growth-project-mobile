@@ -111,8 +111,9 @@ describe.each([['the plan page', true], ['the list with buy buttons', false]])('
       return refuse('PAYMENT_CHECKOUT_CLOSED');
     });
     await fireEvent.press(buy(ui));
-    await waitFor(() => expect(ui.getByText(PACKAGE_PAYMENT_COPY.checkoutClosed)).toBeTruthy());
     await waitFor(() => expect(buy(ui).props.accessibilityLabel).toBe('Current plan'));
+    // PLANS-REREAD-M: "Choose the plan again" is not said about a plan that is bought.
+    await waitFor(() => expect(ui.queryByText(PACKAGE_PAYMENT_COPY.checkoutClosed)).toBeNull());
     expect(buy(ui).props.accessibilityState).toMatchObject({ disabled: true });
     expect(statusReads()).toBeGreaterThan(before);
     // A second tap sells nothing.
