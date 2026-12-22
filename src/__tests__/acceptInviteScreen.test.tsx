@@ -40,6 +40,7 @@ jest.mock('../theme/ThemeProvider', () => ({
       success: '#0a0', warning: '#aa0', error: '#a00', info: '#00a',
       streak: '#aa0', primaryTint: '#000',
     },
+    semanticColors: jest.requireActual('../theme/tokens').lightTokens,
   }),
 }));
 
