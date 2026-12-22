@@ -140,8 +140,8 @@ export default function CommunityDmListScreen({
     (coachThread ? openThread(coachThread) : navigation.navigate('CommunityDmThread', { recipientId: coachId as string }));
   const former = coachFirst ? listedFormer : null;
 
-  // DM-LIST-BACK-M: opened from Community home, every state sits under the direct message chat's own bar, with a title and
-  // Back. Memoised (as CommunitySpaceScreen) so the bar stays mounted from one state to the next. Community home is the
+  // DM-LIST-BACK-M: opened from Community home, every state sits under the shared deep bar the voice note page has, with a title
+  // and Back. Memoised (as CommunitySpaceScreen) so the bar stays mounted from one state to the next. Community home is the
   // list's one door, so Back names it: with nothing beneath the list, goBack would open the last tab instead.
   const Container = useMemo<React.ComponentType<{ children: React.ReactNode }>>(() => embedded
     ? ({ children }) => <View style={styles.flex}>{children}</View>
@@ -150,7 +150,6 @@ export default function CommunityDmListScreen({
           <ForestStatusBar />
           <ThreadHeader
             tone="deep"
-            voiceB
             title="Messages"
             onBack={() => navigation.popTo('CommunityTab')}
             testID="community-dmlist-header"

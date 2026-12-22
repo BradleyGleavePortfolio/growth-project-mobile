@@ -141,8 +141,8 @@ export default function CommunityComposerScreen(): React.ReactElement {
         keyboardVerticalOffset={keyboardOffset}
         style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
       >
-        {/* DM-LIST-BACK-M: the direct message chat's bar, so this page has a Back too. */}
-        <ThreadHeader tone="deep" voiceB title={mode === 'dm' ? 'New message' : 'New post'} onBack={() => navigation.goBack()}
+        {/* DM-LIST-BACK-M: the shared deep bar, so this page has a Back too. */}
+        <ThreadHeader tone="deep" title={mode === 'dm' ? 'New message' : 'New post'} onBack={() => navigation.goBack()}
           testID="community-composer-header" />
 
         {closed ? <><View style={styles.flex} />{coach.settled ? ( // the bar waits for the name, so its line never changes

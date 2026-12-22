@@ -1,7 +1,7 @@
 /**
  * DM-LIST-BACK-M: the client's message list, opened from Community home, has a title and a Back button in every state
- * (loading, both failed reads, empty, the coach alone, the coach and others, a former coach, no coach), in the direct
- * message chat's own bar; Back returns to Community home. Embedded in a tab it draws no bar. The same for the two more
+ * (loading, both failed reads, empty, the coach alone, the coach and others, a former coach, no coach), in the shared
+ * deep bar of the voice note page; Back returns to Community home. Embedded in a tab it draws no bar. The same for the two more
  * pages of this stack that had no Back at all: New message and Classroom.
  * Real: React Navigation (tabs and a native stack), the pages, ThreadHeader, StatusBarBand, communityApi and the
  * react-query hooks. Stood in: HTTP, the theme, icons, storage, realtime, the signed-in person. Fictional people.
@@ -185,8 +185,8 @@ describe('DM-LIST-BACK-M: the message list opened from Community home', () => {
     await expectBarAndBack(view, 'community-dmlist-header', 'Messages');
   });
 
-  it('B2 the bar is the direct message chat\'s own: same green, same Back, same size', async () => {
-    const chat = await render(<ThreadHeader tone="deep" voiceB title="Messages" onBack={() => undefined} testID="chat" />);
+  it('B2 the bar is the shared deep bar, as the voice note page draws it: same green, same Back, same size', async () => {
+    const chat = await render(<ThreadHeader tone="deep" title="Messages" onBack={() => undefined} testID="chat" />);
     const wanted = [css(chat.getByTestId('chat')), css(chat.getByText('Messages')), css(chat.getByTestId('chat-back'))];
     await chat.unmount();
     const view = await open('CommunityDmList');

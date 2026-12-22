@@ -144,7 +144,7 @@ export default function CommunityClassroomScreen({
     : ({ children }) => (
         <SafeAreaView style={[styles.flex, { backgroundColor: fp.deep }]} edges={['top']}>
           <ForestStatusBar />
-          <ThreadHeader tone="deep" voiceB title="Classroom" onBack={() => navigation.goBack()} testID="community-classroom-header" />
+          <ThreadHeader tone="deep" title="Classroom" onBack={() => navigation.goBack()} testID="community-classroom-header" />
           <View style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}>{children}</View>
         </SafeAreaView>
       ), [embedded, semanticColors.bgPrimary, navigation]);
