@@ -744,7 +744,8 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   boxOn: { backgroundColor: palette.accent, borderColor: palette.accent },
   checkLabel: { ...typography.bodyMd, color: palette.ink, flex: 1 },
   checkRowSmall: { minHeight: 44, paddingVertical: spacing.md, marginTop: 0 },
-  boxSmall: { width: 18, height: 18 },
+  // 2 each side: its label starts where the first box's label does (the full box is 22 wide).
+  boxSmall: { width: 18, height: 18, marginHorizontal: 2 },
   checkLabelSmall: { ...typography.bodySmall },
   checkTitle: { fontFamily: 'Inter_600SemiBold', flex: 0 },
   checkText: { flex: 1, gap: spacing.xs },
