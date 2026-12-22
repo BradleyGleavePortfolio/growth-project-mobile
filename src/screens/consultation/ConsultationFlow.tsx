@@ -124,6 +124,7 @@ import {
   SummaryScreen,
 } from './RevealScreens';
 import { nameOrNull } from '../../utils/userName';
+import { MastheadBand } from '../client/workouts/workoutStyleC';
 
 export type ConsultationApi = Pick<typeof consultationApi, 'save' | 'getState' | 'complete'> & {
   /** Box 2 on P0 shows the ledger's state: GET /me/ai-consent (R2a). */
@@ -1216,8 +1217,9 @@ export default function ConsultationFlow({
   function renderPhase() {
     if (phase === 'loading') {
       return (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.bg }} testID="consult-loading">
-          <ActivityIndicator color={palette.accent} accessibilityLabel="Loading your consultation" />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.forest }} testID="consult-loading">
+          <MastheadBand color={palette.forest} />
+          <ActivityIndicator color={palette.onAccent} accessibilityLabel="Loading your consultation" />
         </View>
       );
     }

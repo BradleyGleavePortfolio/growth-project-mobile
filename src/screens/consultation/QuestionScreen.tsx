@@ -9,6 +9,8 @@ import * as Localization from 'expo-localization';
 import { PRIVACY_POLICY_URL } from '../../config/env';
 import { featureFlags } from '../../config/featureFlags';
 import type { AiConsentUpgradeCopy } from '../../api/aiConsentApi';
+import { SCREENS } from '../../lib/consultation/definitions';
+import { schemeCard } from '../../theme/tokens';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
 import type {
   AnswerValue,
@@ -41,11 +43,14 @@ import {
   Checkbox,
   Chip,
   FadeIn,
+  ForestCard,
   Frame,
   LabeledInput,
   OptionRow,
+  Pill,
   PrimaryButton,
   QuestionHeader,
+  RomanCard,
   RomanLine,
   TextLink,
   UnitTabs,
@@ -119,13 +124,13 @@ function range(a: number, b: number): number[] {
 const ftIn = (v: number) => `${Math.floor(v / 12)} ft ${v % 12} in`;
 
 /**
- * Owner pick MOCK-ONBQ option A, path op 1: the Quiet Tiles look on the
- * consultation questions that match onboarding questions 2 to 6. Behind
- * featureFlags.consultTilesV2 (off); answers, order, skips and saves are
- * unchanged either way.
+ * The owner's picked first-day look (MOCK-ONBQ option A, then C7 Style B, #ALM-E182) on every question but the
+ * agreement (P0), which keeps its own cards and takes the frame only. Behind featureFlags.consultTilesV2 (on in the
+ * store build); answers, order, skips and saves are unchanged either way.
  */
-export const TILE_SCREENS: ReadonlySet<string> = new Set(['T1', 'B1', 'B2', 'B3', 'B4', 'N1', 'N2']);
+export const TILE_SCREENS: ReadonlySet<string> = new Set(SCREENS.map((x) => x.id).filter((id) => id !== 'P0'));
 export const tilesOn = (id: string): boolean => featureFlags.consultTilesV2 && TILE_SCREENS.has(id);
+const frameLook = (): 'tiles' | 'plain' => (featureFlags.consultTilesV2 ? 'tiles' : 'plain');
 
 function phoneRegion(): string | null {
   try {
@@ -154,6 +159,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
       long={screen.longQuestion}
       why={f(screen.why)}
       centered={screen.template === 'consent'}
+      tiles={tiles}
     />
   );
 
@@ -164,6 +170,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
       onFinishLater={onFinishLater}
       pauseLabel={screen.pause}
       footer={footer}
+      look={frameLook()}
       testID={`consult-screen-${screen.id}`}
     >
       {header}
@@ -172,7 +179,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
   );
 
   const skipLink = screen.skippable ? (
-    <TextLink label={screen.skipLabel ?? 'Skip'} onPress={() => onNext()} testID="consult-skip" />
+    <TextLink label={screen.skipLabel ?? 'Skip'} tone={tiles ? 'accent' : undefined} onPress={() => onNext()} testID="consult-skip" />
   ) : null;
 
   const continueBtn = (enabled: boolean, onPress: () => void = () => onNext()) => (
@@ -183,7 +190,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
     <FadeIn style={{ marginTop: 16 }}>
       {screen.detail.chipsKey && screen.detail.chipsOptions ? (
         <View>
-          <Text style={[s.h3, { marginBottom: 12 }]}>{screen.detail.chipsLabel}</Text>
+          <Text style={[tiles ? s.eyebrow : s.h3, tiles && s.eyebrowB, { marginBottom: 12 }]}>{screen.detail.chipsLabel}</Text>
           <View style={s.chips}>
             {screen.detail.chipsOptions.map((o) => {
               const cur = Array.isArray(answers[screen.detail!.chipsKey!]) ? (answers[screen.detail!.chipsKey!] as string[]) : [];
@@ -192,6 +199,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
                   key={o.value}
                   option={o}
                   selected={cur.includes(o.value)}
+                  tiles={tiles}
                   onPress={() => onAnswer(screen.detail!.chipsKey!, toggleSelection(cur, o.value))}
                   testID={`consult-detail-chip-${o.value}`}
                 />
@@ -207,6 +215,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
           onChange={(t) => onAnswer(screen.detail!.textKey!, t)}
           maxLength={screen.detail.textMaxLength}
           multiline={screen.detail.textMultiline}
+          tiles={tiles}
           testID={`consult-detail-text-${screen.id}`}
         />
       ) : null}
@@ -222,20 +231,23 @@ export default function QuestionScreen(props: QuestionScreenProps) {
   switch (screen.template) {
     case 'rows':
     case 'yesno': {
-      const showCta = screen.template === 'yesno' ? detailShown(screen, answers) : false;
+      const yesno = screen.template === 'yesno';
+      const showCta = yesno ? detailShown(screen, answers) : false;
+      const rows = options.map((o) => (
+        <OptionRow
+          key={o.value}
+          option={o}
+          selected={value === o.value}
+          tall={yesno}
+          tiles={tiles}
+          half={tiles && yesno}
+          onPress={() => onAnswer(key, o.value, { advance: !!screen.autoAdvance && !o.noAutoAdvance })}
+          testID={`consult-option-${o.value}`}
+        />
+      ));
       return frame(
         <View accessibilityRole="radiogroup" style={{ gap: tiles ? 12 : 8 }}>
-          {options.map((o) => (
-            <OptionRow
-              key={o.value}
-              option={o}
-              selected={value === o.value}
-              tall={screen.template === 'yesno'}
-              tiles={tiles}
-              onPress={() => onAnswer(key, o.value, { advance: !!screen.autoAdvance && !o.noAutoAdvance })}
-              testID={`consult-option-${o.value}`}
-            />
-          ))}
+          {tiles && yesno ? <View style={{ flexDirection: 'row', gap: 10 }}>{rows}</View> : rows}
           {detail}
           {message}
         </View>,
@@ -254,10 +266,21 @@ export default function QuestionScreen(props: QuestionScreenProps) {
       const max = screen.validation?.maxSelections;
       const capped = multi && !!max && cur.length >= max;
       const showCta = !!screen.cta && (multi || !screen.autoAdvance);
+      // C7 Style B: one answer of a few is a full-width tile (B_food); more than one stays pills (N2, as built).
+      const asRows = tiles && !multi && !screen.big;
       return frame(
         <View>
-          <View style={screen.big ? s.chipsBig : s.chips} accessibilityRole={multi ? undefined : 'radiogroup'} testID={screen.big ? 'consult-chips-big' : undefined}>
-            {options.map((o) => (
+          <View style={asRows ? { gap: 12 } : screen.big ? s.chipsBig : s.chips} accessibilityRole={multi ? undefined : 'radiogroup'} testID={screen.big ? 'consult-chips-big' : undefined}>
+            {options.map((o) => asRows ? (
+              <OptionRow
+                key={o.value}
+                option={o}
+                selected={value === o.value}
+                tiles
+                onPress={() => onAnswer(key, o.value, { advance: !!screen.autoAdvance })}
+                testID={`consult-chip-${o.value}`}
+              />
+            ) : (
               <Chip
                 key={o.value}
                 option={o}
@@ -275,7 +298,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
               />
             ))}
           </View>
-          {capped ? <Text style={s.capNote} accessibilityLiveRegion="polite">Up to three.</Text> : null}
+          {capped ? <Text style={[s.capNote, tiles && s.grey]} accessibilityLiveRegion="polite">Up to three.</Text> : null}
           {detail}
           {message}
         </View>,
@@ -298,43 +321,47 @@ export default function QuestionScreen(props: QuestionScreenProps) {
     case 'consent':
       return <ConsentBody {...props} header={header} />;
 
-    case 'message':
+    case 'message': {
+      const list = (title: string, lines: readonly string[]) => (
+        <View style={tiles ? [s.discloseCard, { marginBottom: 0, marginTop: 12 }] : undefined}>
+          <Text style={[s.eyebrow, tiles ? s.eyebrowB : { marginTop: 20 }, { marginBottom: 4 }]}>{title}</Text>
+          {lines.map((t) => fillCopy(t, ctx)).filter(Boolean).map((t, i, all) => (
+            <Text key={t} style={[s.listItem, tiles && i === all.length - 1 && { borderBottomWidth: 0, paddingBottom: 0 }]}>{t}</Text>
+          ))}
+        </View>
+      );
+      const physician = <Text style={[s.small, !tiles && { marginTop: 20 }]} testID="p8-physician-line">{P8_COPY.physician}</Text>;
       return frame(
         <View>
           <Text style={s.small}>{P8_COPY.intro}</Text>
-          <Text style={[s.eyebrow, { marginTop: 20, marginBottom: 4 }]}>{P8_COPY.guidanceTitle}</Text>
-          {P8_COPY.guidance.map((t) => fillCopy(t, ctx)).filter(Boolean).map((t) => (
-            <Text key={t} style={s.listItem}>{t}</Text>
-          ))}
-          <Text style={[s.eyebrow, { marginTop: 20, marginBottom: 4 }]}>{P8_COPY.nextTitle}</Text>
-          {P8_COPY.next.map((t) => fillCopy(t, ctx)).filter(Boolean).map((t) => (
-            <Text key={t} style={s.listItem}>{t}</Text>
-          ))}
-          <Text style={[s.small, { marginTop: 20 }]} testID="p8-physician-line">{P8_COPY.physician}</Text>
-          <Text style={[s.mutedSmall, { marginTop: 12 }]}>{P8_COPY.emergency}</Text>
-          <Text style={[s.mutedSmall, { marginTop: 12 }]}>{P8_COPY.disclaimer}</Text>
+          {list(P8_COPY.guidanceTitle, P8_COPY.guidance)}
+          {list(P8_COPY.nextTitle, P8_COPY.next)}
+          {tiles ? <View style={[s.discloseCard, schemeCard, { marginBottom: 0, marginTop: 12 }]}>{physician}</View> : physician}
+          <Text style={[s.mutedSmall, tiles && s.grey, { marginTop: tiles ? 16 : 12 }]}>{P8_COPY.emergency}</Text>
+          <Text style={[s.mutedSmall, tiles && s.grey, { marginTop: 12 }]}>{P8_COPY.disclaimer}</Text>
         </View>,
         continueBtn(true),
       );
+    }
 
     case 'intro':
     default:
       return (
-        <Frame onBack={null} onFinishLater={null} footer={continueBtn(true)} testID={`consult-screen-${screen.id}`}>
-          <View style={{ paddingTop: 48 }}>
-            <FadeIn><Text style={s.eyebrow}>{screen.eyebrow}</Text></FadeIn>
+        <Frame onBack={null} onFinishLater={null} footer={continueBtn(true)} look={frameLook()} testID={`consult-screen-${screen.id}`}>
+          <View style={{ paddingTop: tiles ? 0 : 48 }}>
+            <FadeIn><Text style={[s.eyebrow, tiles && s.eyebrowB]}>{screen.eyebrow}</Text></FadeIn>
             <FadeIn delayIndex={1}>
               <Headline level="display" style={{ marginTop: 16 }}>{f(screen.question)}</Headline>
             </FadeIn>
             {screen.roman ? (
-              <FadeIn delayIndex={2} style={{ marginTop: 12 }}>
-                <RomanLine text={f(screen.roman) ?? ''} size={40} />
+              <FadeIn delayIndex={2} style={{ marginTop: tiles ? 20 : 12 }}>
+                {tiles ? <RomanCard text={f(screen.roman) ?? ''} /> : <RomanLine text={f(screen.roman) ?? ''} size={40} />}
               </FadeIn>
             ) : null}
             <FadeIn delayIndex={3}>
-              <View style={s.hair} />
-              <Text style={s.body}>{f(screen.sub)}</Text>
-              <Text style={[s.mutedSmall, { marginTop: 20 }]}>{screen.timeLeft}</Text>
+              {tiles ? <View style={{ height: 20 }} /> : <View style={s.hair} />}
+              <Text style={[s.body, tiles && s.grey]}>{f(screen.sub)}</Text>
+              {tiles ? <Pill icon="time-outline" text={screen.timeLeft ?? ''} /> : <Text style={[s.mutedSmall, { marginTop: 20 }]}>{screen.timeLeft}</Text>}
             </FadeIn>
           </View>
         </Frame>
@@ -353,6 +380,7 @@ function BodyFrame({ props, header, children, footer }: { props: QuestionScreenP
       pauseLabel={props.screen.pause}
       footer={footer}
       title={props.screen.template === 'consent' ? fillCopy(props.screen.question, props.ctx) : undefined}
+      look={frameLook()}
       testID={`consult-screen-${props.screen.id}`}
     >
       {header}
@@ -389,6 +417,7 @@ function DobBody(props: BodyProps) {
   const under = !Number.isNaN(age) && age < minAge;
   const [stopped, setStopped] = useState(false);
   if (stopped) {
+    const Card = tiles ? ForestCard : View;
     return (
       <Frame
         // FIXAGE2 R9: no top-bar Back; "Change my date of birth" is the same
@@ -396,12 +425,16 @@ function DobBody(props: BodyProps) {
         onBack={null}
         onFinishLater={null}
         footer={<PrimaryButton label="Change my date of birth" onPress={() => setStopped(false)} testID="consult-under-age-change" />}
+        look={frameLook()}
         testID="consult-screen-UNDER_AGE"
       >
-        <View style={{ paddingTop: 96 }}>
-          <Text style={s.eyebrow}>{screen.eyebrow}</Text>
-          <Headline style={{ marginTop: 16 }}>{`TGP Fitness is for ages ${minAge} and up.`}</Headline>
-          <Text style={[s.mutedSmall, { marginTop: 12 }]}>If the date was entered by mistake, go back and change it.</Text>
+        <View style={{ paddingTop: tiles ? 0 : 96 }}>
+          <Text style={[s.eyebrow, tiles && s.eyebrowB]}>{screen.eyebrow}</Text>
+          {/* B_under16: the same words on a forest card. */}
+          <Card style={{ marginTop: 16 }}>
+            <Headline style={tiles && s.onTile}>{`TGP Fitness is for ages ${minAge} and up.`}</Headline>
+            <Text style={[s.mutedSmall, tiles && s.onForestMuted, { marginTop: 12 }]}>If the date was entered by mistake, go back and change it.</Text>
+          </Card>
           {props.escape?.(true)}
         </View>
       </Frame>
@@ -514,7 +547,7 @@ function GoalWeightBody(props: BodyProps) {
       header={header}
       footer={
         <>
-          <TextLink label={screen.skipLabel ?? 'Skip'} onPress={() => { onAnswer('B4', null); onNext({ B4: null }); }} testID="consult-skip" />
+          <TextLink label={screen.skipLabel ?? 'Skip'} tone={tiles ? 'accent' : undefined} onPress={() => { onAnswer('B4', null); onNext({ B4: null }); }} testID="consult-skip" />
           <PrimaryButton label="Continue" onPress={() => onNext({ B4: lbs })} testID="consult-continue" />
         </>
       }
