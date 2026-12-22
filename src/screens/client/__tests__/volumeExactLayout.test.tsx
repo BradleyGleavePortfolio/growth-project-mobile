@@ -17,7 +17,8 @@
  * r9 (FIX-977-2, LO C1): all the week numbers are drawn at one size, the one the longest needs, at any text size, so a
  *     lighter week never reads bigger than a heavier one ("98,760" at 11 pt beside "104,220" at 9.3 pt);
  * r10 (FIX-977-2): with smaller text on the phone (85%) no number goes under 9 pt either;
- * r11 (FIX-977-2, LO N): this week's bar is the green one and the seven others are not.
+ * r11 (FIX-977-2): the space beside the numbers takes nothing from the week names, so larger text breaks "W8" no sooner;
+ * r12 (FIX-977-2, LO N): this week's bar is the green one and the seven others are not.
  *
  * The phone's layout, not the web preview's (the web places this chart differently): React Native 0.85.3 lays a screen
  * out with Yoga and YGErrataAll (YogaLayoutableShadowNode.cpp:604), so a week's column that holds a `flex: 1` child is as
@@ -199,12 +200,17 @@ function placed(root: Node, chartWidth: number, scale: number, atEnd: boolean) {
   const read = all(chart).map(text).filter((t) => t !== '');
   const hidden = all(chart).filter(({ props: p = {} }) => p.accessible === false || p.accessibilityElementsHidden === true || p['aria-hidden'] === true
     || /^no/.test(String(p.importantForAccessibility ?? ''))).length;
+  // What a week name has across before it breaks onto a second line.
+  const nameRooms = kids(row).map((column) => {
+    const name = flat(kids(column).find((k) => /^W\d$/.test(text(k))) as Node);
+    return (flat(column).width as number) - across(flat(column), 'padding') - across(name, 'margin') - across(name, 'padding');
+  });
   const colours = kids(row).map((column) => {
     const parts = kids(column);
     const bar = kids(parts[parts.findIndex((k) => /^W\d$/.test(text(k))) - 1])[0];
     return (StyleSheet.flatten(bar.props?.style as never) as { backgroundColor?: string }).backgroundColor;
   });
-  return { numbers: numbers.filter((n) => n.text !== ''), view, pitch, content, inView, read, hidden, colours };
+  return { numbers: numbers.filter((n) => n.text !== ''), view, pitch, content, inView, read, hidden, nameRooms, colours };
 }
 
 const PHONES = [390, 375, 360, 320];
@@ -214,7 +220,7 @@ const seen = new Map<number, Promise<{ shots: Shot[]; opened: Opened[] }>>();
 // The first test of each width loads the screen again and renders ten clients; the default 5 s is short on a busy machine.
 jest.setTimeout(60000);
 
-/** Every client on a phone `width` pt wide, at 100% and 130% text (rendered once per width, shared by r1 to r9 and r11). */
+/** Every client on a phone `width` pt wide, at 100% and 130% text (rendered once per width, shared by all but r10). */
 function phone(width: number) {
   const shared = seen.get(width) ?? renderAll(width);
   seen.set(width, shared);
@@ -342,9 +348,15 @@ describe.each(PHONES)('FIX-1096-1, VOLUME-8-WEEKS-M: the Training volume chart o
     }
     small.mockRestore();
   });
+
+  it('r11: each week name has its week\'s whole width', async () => {
+    const { shots } = await phone(width);
+    expect(shots.map(({ client, chart }) => ({ client, rooms: chart.nameRooms })))
+      .toEqual(shots.map(({ client, chart }) => ({ client, rooms: Array(8).fill(chart.pitch) })));
+  });
 });
 
-it('r11: this week\'s bar is the green one and the seven others are not', async () => {
+it('r12: this week\'s bar is the green one and the seven others are not', async () => {
   const { shots } = await phone(390);
   const { accent, textMuted } = lightTokens;
   expect(accent).not.toBe(textMuted);

@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  PixelRatio,
 } from 'react-native';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
@@ -94,13 +95,22 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
   // VOLUME-8-WEEKS-M (owner #ALM-E167): all eight weeks are in view wherever they fit. A week needs 6 pt for each character
   // of the longest number ("27,000" 36 pt, "126,415" 42 pt) to draw it at 9 pt or more, 3 pt clear of the next. Where eight
   // do not fit: whole weeks, because the scroller's left edge would cut a week's number ("25,350" read "5,350").
-  const columnWidth = CHART_WIDTH / Math.min(data.length, Math.floor(CHART_WIDTH / (6 * formatVolume(maxVol).length)));
+  // The space between numbers belongs on the column (barWrapper), never on a text that shrinks: Android fits the text again
+  // when it draws, to a width that counts the text's own side padding, and its last digit was gone ("27,000" read "27,00").
+  const longest = formatVolume(maxVol);
+  const columnWidth = CHART_WIDTH / Math.min(data.length, Math.floor(CHART_WIDTH / (6 * longest.length)));
+  // FIX-977-2: all the numbers at the size the longest needs, so a lighter week never reads bigger than a heavier one. In
+  // Inter Medium's tabular figures a digit is 0.648 em wide and a comma 0.269. Larger text on the phone stops at that size
+  // (maxFontSizeMultiplier); smaller text makes a number smaller only once it is under that size.
+  const fits = (columnWidth - 2 * NUMBER_SIDE) / [...longest].reduce((w, ch) => w + (ch === ',' ? 0.269 : 0.648), 0);
+  const numberSize = Math.min(chartLabel.fontSize, fits / Math.min(1, PixelRatio.getFontScale()));
 
   return (
     <View style={chart.container}>
       {/* VOLUME-EXACT-M (owner #ALM-E132 item 11): each week's number is the exact whole lb with commas (12,345), never
-          "k"; one wider than its column stays on one line and shrinks to fit. With all eight weeks in view nothing slides,
-          and alwaysBounceHorizontal keeps an iPhone from springing; with fewer, it opens on this week and rests on whole weeks. */}
+          "k", on one line; adjustsFontSizeToFit is only the safety net under numberSize. With all eight weeks in view
+          nothing slides, and alwaysBounceHorizontal keeps an iPhone from springing; with fewer, it opens on this week and
+          rests on whole weeks. */}
       <ScrollView
         ref={scroller}
         horizontal
@@ -117,7 +127,13 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
             const barH = Math.max(4, heightPct * (BAR_HEIGHT - 62));
             return (
               <View key={i} style={[chart.barWrapper, { width: columnWidth }]}>
-                <Text style={chart.barLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+                <Text
+                  style={[chart.barLabel, { fontSize: numberSize }]}
+                  maxFontSizeMultiplier={Math.max(1, fits / numberSize)}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.5}
+                >
                   {d.volume > 0 ? formatVolume(d.volume) : ''}
                 </Text>
                 <View style={chart.barTrack}>
@@ -1010,6 +1026,8 @@ export default function WorkoutScreen() {
 // TRAIN-TAB-FIN-130: chart labels at 11 pt (the overline size) with tabular
 // figures; they were 8-9 pt.
 const chartLabel = { ...typography.eyebrow, letterSpacing: 0, textTransform: 'none' as const, fontVariant: ['tabular-nums' as const] };
+/** The space on each side of a week's number, in pt. */
+const NUMBER_SIDE = 2;
 
 const makeChart = (sc: SemanticTokens) =>
   StyleSheet.create({
@@ -1028,12 +1046,12 @@ const makeChart = (sc: SemanticTokens) =>
   barWrapper: {
     alignItems: 'center',
     gap: 2,
+    paddingHorizontal: NUMBER_SIDE,
   },
   barLabel: {
     ...chartLabel,
     color: sc.textMuted,
     minHeight: 14,
-    paddingHorizontal: 2,
     textAlign: 'center',
   },
   // No flex: a phone would stretch the column to the chart's height and draw the bar over its own number.
@@ -1048,6 +1066,8 @@ const makeChart = (sc: SemanticTokens) =>
     ...chartLabel,
     color: sc.textMuted,
     marginTop: 4,
+    // The week name keeps the column's whole width, so larger text does not break "W8" onto two lines any sooner.
+    marginHorizontal: -NUMBER_SIDE,
     textAlign: 'center',
   },
 
