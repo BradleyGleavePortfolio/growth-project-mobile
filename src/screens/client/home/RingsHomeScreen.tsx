@@ -74,8 +74,14 @@ const readState = (q: { isSuccess: boolean; isError: boolean }): ReadState => (q
 const dialLabel = (name: string, v: DialView): string =>
   [name, `${v.value}${v.unit ? ` ${v.unit}` : ''}`, v.sub].filter(Boolean).join(', ');
 
-/** Home's one green, as drawn (the owner's pick, 12-22): everything on this page that is or matches it reads this line. */
+/** Home's one green, as drawn (the owner's pick, 12-22), and StyleCMasthead's own (it gives the top strip the same):
+ *  everything on this page that is or matches it reads this line. */
 const homeGreen = (sc: SemanticTokens): string => sc.surface.forestBand;
+
+/** The one built masthead on its green: Home's scroll has the page colour behind its foot, so the green is painted here. */
+function HomeMasthead({ children, testID }: { children: React.ReactNode; testID: string }) {
+  return <View style={{ backgroundColor: homeGreen(useTheme().semanticColors) }} testID={testID}><StyleCMasthead>{children}</StyleCMasthead></View>;
+}
 
 /** Before the signed-in person is read: Home's own green top with quiet marks where the actions, the date and the dials
  *  come, and the grey bars on the page, so no sand page flashes ahead of Home. No words; hidden from a screen reader, as the bars were. */
@@ -85,7 +91,7 @@ export function RingsHomeWaiting() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: homeGreen(sc) }]} testID="home-waiting"
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <StyleCMasthead ground={homeGreen(sc)} testID="home-waiting-masthead">
+      <HomeMasthead testID="home-waiting-masthead">
         <View style={styles.waitingActions}><View style={[styles.waitingBar, { backgroundColor: quiet }]} /></View>
         <View style={[styles.waitingBar, { backgroundColor: quiet }]} />
         <View style={styles.waitingDials}>
@@ -93,7 +99,7 @@ export function RingsHomeWaiting() {
             <View key={dial} style={styles.waitingDial}><View style={[styles.waitingRing, { borderColor: withAlpha(sc.textOnAccent, TRACK_ALPHA) }]} /></View>
           ))}
         </View>
-      </StyleCMasthead>
+      </HomeMasthead>
       <StyleCPaper><SkeletonList count={5} /></StyleCPaper>
     </SafeAreaView>
   );
@@ -162,7 +168,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
           <RefreshControl testID="home-refresh-control" refreshing={refreshing} onRefresh={refresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />
         }
       >
-        <StyleCMasthead ground={green} testID="home-masthead">
+        <HomeMasthead testID="home-masthead">
           <View style={styles.top}><HomeHeaderActions layout="rings" ground={green} /></View>
           {day.error ? (
             <View testID="home-day-data-error-card" style={[styles.error, { backgroundColor: sc.bgSurface }]}>
@@ -186,8 +192,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
               accessibilityLabel={dialLabel('Sleep', sleep)}
               onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />
           </View>
-        </StyleCMasthead>
-        <StyleCPaper scrolls style={styles.paper} testID="home-page">
+        </HomeMasthead>
+        <View style={styles.page} testID="home-page"><StyleCPaper scrolls style={styles.paper}>
           {/* #RINGS-PAY-SLOT: the failed payment alone, up under the dials (renewal is above them); every other notice waits in the slot. */}
           <DunningBanner surface="HomeScreen" presentation="section" style={styles.pay} />
           <CoachlessHomeSlot part="join" />
@@ -214,7 +220,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh }:
             <TutorialHomeSlot part="reoffer" />
             <ProfileNudge hasCoachPlan={workout.hasCoachPlan} hasTargets={(day.calorieTarget ?? 0) > 0} />
           </HomeNoticeSlot>
-        </StyleCPaper>
+        </StyleCPaper></View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -226,6 +232,7 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1 },
   top: { paddingTop: 6 },
   error: { borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 4, marginBottom: 20 }, // a card, as ink on the green would not read
+  page: { flexGrow: 1 },
   paper: { paddingHorizontal: layout.gutter, paddingBottom: 48 },
   date: { marginBottom: 7 }, // with the dials' 11: 18 from the date to the dials when there is no banner
   renew: { marginTop: 7, marginBottom: 0 },

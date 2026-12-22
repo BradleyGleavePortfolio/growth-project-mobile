@@ -411,7 +411,7 @@ describe('the forest top of Style C', () => {
       expect(head.queryByTestId(id)).toBeNull();
     }
     expect(page.getByLabelText('Start Full Body A')).toBeTruthy();
-    expect(flat(screen.getByTestId('home-page'))).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24 });
+    expect(flat(screen.getByTestId('home-page').children[0] as never)).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24 });
   });
 
   it('before the signed-in person is read the same green top stands there, so no sand flashes ahead of Home', async () => {
