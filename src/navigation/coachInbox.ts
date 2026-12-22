@@ -5,6 +5,22 @@ import { useChatDraft } from '../lib/chatDrafts';
 import type { ChatSendKey, SetChatText } from '../lib/chatDrafts';
 
 /**
+ * CHAT-COMMUNITY-M (owner #ALM-E132: "coach community button can stay name chat but needs to open the slack system"):
+ * with the six tabs, Community and its spaces home on, the Messages tab opens Community (the spaces home) and keeps its
+ * name, icon and badge, and Broadcasts, whose button is in the Messages list's header, also has it on the Clients tab.
+ * Any of these off: the tab opens the Messages list as before. Chats still open there from pushes, Overview and a
+ * client's file (openInboxChat, pushTapRouter).
+ */
+export const chatOpensSpaces = (): boolean =>
+  featureFlags.coachTabsV2 && featureFlags.coachCommunity && (featureFlags.communityHomeV2 || featureFlags.communitySpaceChat);
+
+/**
+ * Called by that tap, and by nothing else: the mounted spaces home shows its Home half (the spaces), not an Activity half
+ * left open. The half is the page's own state, so popping the pages over it does not reach it.
+ */
+export const onMessagesTap = new Set<() => void>();
+
+/**
  * COACH-CHAT-BACK (owner op 1): where a client's chat opens from the inbox,
  * Overview, Money or the daily brief. With the six tabs it opens in Messages
  * over the inbox (`initial: false`), so the bar shows Messages and Back returns
@@ -125,7 +141,7 @@ export function useUnsentReply(clientId: string, initialDraft?: string): [string
   return useChatDraft(`coach:${clientId}`, initialDraft);
 }
 
-/** The Messages header's Broadcasts and Community reports follow the same rule as a chat. */
+/** Broadcasts and Community reports: with the six tabs, in the stack the button is in (Messages; Broadcasts also Clients). */
 export function openInboxScreen(navigation: NavigationProp<ParamListBase>, screen: 'CoachBroadcasts' | 'CoachCommunityModeration'): void {
   if (featureFlags.coachTabsV2) navigation.navigate(screen);
   else navigation.navigate('ClientsStack', { screen, initial: false }); // off: client list beneath (B-332-7)

@@ -11,7 +11,8 @@ import { HapticService } from '../../ui/haptics/haptics.service';
  * COACHTABS — "Community" button in the coach Messages header. With the six
  * tabs (featureFlags.coachTabsV2) Community is not a tab: while
  * featureFlags.coachCommunity is on it opens from here, and the bar keeps
- * Messages selected until the coach goes back.
+ * Messages selected until the coach goes back. While chatOpensSpaces()
+ * (coachInbox.ts) the Messages tab itself opens it too.
  */
 export function CommunityEntry() {
   const { colors } = useTheme();
