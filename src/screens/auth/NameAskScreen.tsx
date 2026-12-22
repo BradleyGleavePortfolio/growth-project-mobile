@@ -91,6 +91,7 @@ export default function NameAskScreen({ onDone }: { onDone: () => void }) {
         <Text style={[typography.bodySmall, { color: sc.textMuted }]}>
           {who?.role === 'coach' ? 'Your clients see this name.' : 'Your coach and other members see this name.'}
         </Text>
+        <Text style={[typography.bodySmall, { color: sc.textMuted }]}>Check the spelling. You cannot change it in the app yet.</Text>
       </View>
       <FieldCard label="FULL NAME" invalid={problem === 'address' || problem === 'long'}>
         <TextInput
