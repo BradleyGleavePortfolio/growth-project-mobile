@@ -23,6 +23,7 @@ import { readUserCacheSync, setUserCache } from '../../../lib/userCache';
 const EMAIL = 'jo.smith@example.com';
 const ADDRESS_LINE = 'Type your name, not your email address.';
 const LONG_LINE = 'Use 80 letters or fewer.';
+const ONCE = 'Check the spelling. You cannot change it in the app yet.';
 const onDone = jest.fn();
 const os = Platform.OS;
 const setOS = (value: string) => Object.defineProperty(Platform, 'OS', { configurable: true, value });
@@ -45,12 +46,16 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('reads the title first, then the line and the sign-up field; Continue waits for a name', async () => {
-  const view = await page();
+it.each([
+  ['student', 'Your coach and other members see this name.'],
+  ['coach', 'Your clients see this name.'],
+])('a %s: reads the title first, then the two lines and the sign-up field; Continue waits for a name', async (role, line) => {
+  const view = await page(role);
   expect(view.getByRole('header')).toHaveTextContent('What is your name?');
   const texts = JSON.stringify(view.toJSON());
-  const order = ['What is your name?', 'Your coach and other members see this name.', 'FULL NAME', 'Your full name', 'Continue'];
+  const order = ['What is your name?', line, ONCE, 'FULL NAME', 'Your full name', 'Continue'];
   expect(order.map((t) => texts.indexOf(t)).every((at, i, all) => at > (i ? all[i - 1] : -1))).toBe(true);
+  expect(view.getByText(ONCE).props.style).toEqual(view.getByText(line).props.style); // the same quiet words
   const field = view.getByLabelText('Full name');
   expect(field.props).toEqual(expect.objectContaining({ placeholder: 'Your full name', autoCapitalize: 'words', textContentType: 'name' }));
   expect(field.props.autoFocus).toBeFalsy(); // the keyboard never opens over the title before it is read

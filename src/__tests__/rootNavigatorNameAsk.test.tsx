@@ -108,7 +108,7 @@ jest.mock('../services/pushTapRouter', () => {
 
 import React from 'react';
 import { Linking } from 'react-native';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, configure, fireEvent, render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios';
@@ -126,10 +126,13 @@ import type { CurrentUser } from '../hooks/useCurrentUser';
 
 const TITLE = 'What is your name?';
 const NOT_SAVED = 'Your name did not save.';
+const ONCE = 'Check the spelling. You cannot change it in the app yet.';
 const EMAIL = 'jo.smith@example.com';
 const DONE = { onboardingCompleted: true, date_of_birth: '1990-01-01' };
 const CLIENT = { id: 'client-A', email: EMAIL, role: 'student', name: '', profile: DONE } as CurrentUser;
 const COACH = { id: 'coach-A', email: EMAIL, role: 'coach', name: '' } as CurrentUser;
+
+configure({ asyncUtilTimeout: 5000 }); // a full CI machine draws the first page late
 
 type Answer = { status: number; data?: unknown };
 type Reply = Answer | 'no answer' | Promise<Answer>;
@@ -170,6 +173,14 @@ async function send(view: View, name: string, button = 'Continue') {
   await fireEvent.changeText(view.getByLabelText('Full name'), name);
   await fireEvent.press(view.getByRole('button', { name: button }));
 }
+/** `nav` opens, and the first name it draws is this one ("loading" until its own read of the phone is back). */
+async function opensWith(view: View, nav: string, name: string) {
+  await view.findByTestId(nav);
+  await waitFor(() => expect(view.getByTestId(nav)).not.toHaveTextContent('loading'));
+  expect(view.getByTestId(nav)).toHaveTextContent(`own name: ${name}`);
+}
+/** Time for a request that is on its way to be sent: it reads the session first, after the page is drawn. */
+const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
 const onPhone = async () => JSON.parse((await AsyncStorage.getItem('prefs:auth.user_data')) ?? 'null') as CurrentUser;
 
 const oldAdapter = api.defaults.adapter;
@@ -218,6 +229,7 @@ describe('NAME-ASK-M: who is asked', () => {
     const view = await open();
     expect(await view.findByText(TITLE)).toBeTruthy();
     expect(view.getByText('Your coach and other members see this name.')).toBeTruthy();
+    expect(view.getByText(ONCE)).toBeTruthy();
     expect(view.queryByText('Not now')).toBeNull();
     expect(sent).toEqual([]);
     expect(mockStates).toEqual(['loading', 'name_ask']);
@@ -228,6 +240,7 @@ describe('NAME-ASK-M: who is asked', () => {
     const view = await open();
     expect(await view.findByText(TITLE)).toBeTruthy();
     expect(view.getByText('Your clients see this name.')).toBeTruthy();
+    expect(view.getByText(ONCE)).toBeTruthy();
     expect(view.queryByText('Your coach and other members see this name.')).toBeNull();
     expect(mockStates).toEqual(['loading', 'name_ask']);
   });
@@ -240,8 +253,10 @@ describe('NAME-ASK-M: who is asked', () => {
     await signedIn(user);
     const view = await open();
     await view.findByTestId(nav);
-    expect(mockStates).toEqual(states);
+    await waitFor(() => expect(routes()).toEqual(asks));
+    await settle();
     expect(routes()).toEqual(asks);
+    expect(mockStates).toEqual(states);
   });
 
   it.each<[string, () => void]>([
@@ -262,7 +277,7 @@ describe('NAME-ASK-M: the name is saved', () => {
     const view = await open();
     await view.findByText(TITLE);
     await send(view, '  Jo   Smith ');
-    expect(await view.findByTestId('nav-setup')).toHaveTextContent('own name: Jo Smith');
+    await opensWith(view, 'nav-setup', 'Jo Smith');
     expect(saved().map((s) => s.body)).toEqual([{ name: 'Jo Smith' }]);
     expect((await onPhone()).name).toBe('Jo Smith');
     await view.unmount();
@@ -278,7 +293,7 @@ describe('NAME-ASK-M: the name is saved', () => {
     await view.findByText(TITLE);
     queryClient.setQueryData(['community', 'posts'], [{ author: 'Member' }]);
     await send(view, 'Jo Smith');
-    expect(await view.findByTestId('nav-client')).toHaveTextContent('own name: Jo Smith');
+    await opensWith(view, 'nav-client', 'Jo Smith');
     expect(syncCrispIdentity).toHaveBeenLastCalledWith(expect.objectContaining({ userId: 'client-A', displayName: 'Jo Smith' }));
     expect(queryClient.getQueryState(['community', 'posts'])?.isInvalidated).toBe(true);
     expect((await onPhone()).profile).toEqual(expect.objectContaining(DONE));
@@ -289,7 +304,7 @@ describe('NAME-ASK-M: the name is saved', () => {
     const view = await open();
     await view.findByText(TITLE);
     await send(view, 'Jo Smith');
-    expect(await view.findByTestId('nav-coach')).toHaveTextContent('own name: Jo Smith');
+    await opensWith(view, 'nav-coach', 'Jo Smith');
     expect(syncCrispIdentity).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'coach', displayName: 'Jo Smith' }));
     expect((await onPhone()).name).toBe('Jo Smith');
   });
@@ -350,7 +365,7 @@ describe('NAME-ASK-M: every other answer', () => {
     await send(view, 'Jo Smith');
     await view.findByText(NOT_SAVED);
     await fireEvent.press(view.getByRole('button', { name: 'Try again' }));
-    expect(await view.findByTestId('nav-client')).toHaveTextContent('own name: Jo Smith');
+    await opensWith(view, 'nav-client', 'Jo Smith');
     expect(saved().map((s) => s.body)).toEqual([{ name: 'Jo Smith' }, { name: 'Jo Smith' }]);
   });
 
@@ -385,7 +400,7 @@ describe('NAME-ASK-M: every other answer', () => {
     const view = await open();
     await view.findByText(TITLE);
     await send(view, 'Jo Smith');
-    expect(await view.findByTestId('nav-client')).toHaveTextContent('own name: Joanna Smith');
+    await opensWith(view, 'nav-client', 'Joanna Smith');
     expect(routes().slice(0, 2)).toEqual(['PATCH /users/me/name', 'GET /auth/me']);
     expect(view.queryByText(NOT_SAVED)).toBeNull();
   });
@@ -440,7 +455,7 @@ describe('NAME-ASK-M: a coach is asked by one page only', () => {
     // From here GET /auth/me never answers: only what the setup questions gave can hold the page back.
     server['GET /auth/me'] = () => 'no answer';
     await fireEvent.press(await view.findByTestId('k8-show-me-around'));
-    expect(await view.findByTestId('nav-coach')).toHaveTextContent('own name: Jo Smith');
+    await opensWith(view, 'nav-coach', 'Jo Smith');
     expect((await onPhone()).name).toBe('Jo Smith');
     expect(mockStates).toEqual(['loading', 'coach_wizard', 'coach']);
   });
@@ -448,7 +463,7 @@ describe('NAME-ASK-M: a coach is asked by one page only', () => {
   it('a coach who gave it in setup on an earlier build (the phone kept the address): never asked, and the name shows', async () => {
     await signedIn({ ...COACH, name: EMAIL }, { name: 'Jo Smith' });
     const view = await open();
-    expect(await view.findByTestId('nav-coach')).toHaveTextContent('own name: Jo Smith');
+    await opensWith(view, 'nav-coach', 'Jo Smith');
     expect(mockStates).toEqual(['loading', 'coach']);
     expect((await onPhone()).name).toBe('Jo Smith');
   });
@@ -487,7 +502,7 @@ describe('NAME-ASK-M: two people on one phone', () => {
     await view.findByText(TITLE);
     expect(view.getByLabelText('Full name').props.value).toBe('');
     await send(view, 'Ben Hall');
-    expect(await view.findByTestId('nav-client')).toHaveTextContent('own name: Ben Hall');
+    await opensWith(view, 'nav-client', 'Ben Hall');
     expect(saved()[1]).toEqual({ route: 'PATCH /users/me/name', body: { name: 'Ben Hall' }, token: 'Bearer jwt-client-B' });
   });
 
