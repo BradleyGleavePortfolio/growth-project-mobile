@@ -32,10 +32,11 @@ jest.mock('../../../ui/layout/Screen', () => ({
   useScreenInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
 const mockNavigate = jest.fn();
+const mockFocus = { on: true };
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: mockNavigate, canGoBack: () => false, goBack: jest.fn() }),
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocus.on,
 }));
 const mockListPending = jest.fn();
 jest.mock('../../../api/coachAiExecutionApi', () => {
@@ -45,6 +46,7 @@ jest.mock('../../../api/coachAiExecutionApi', () => {
 
 import PendingAiDraftsScreen from '../PendingAiDraftsScreen';
 import { featureFlags } from '../../../config/featureFlags';
+import { COACH_AI_PENDING_DRAFTS_QUERY_KEY } from '../../../hooks/usePendingAiDrafts';
 import { useCoachStore } from '../../../store/coachStore';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { useClosedClientsStore } from '../../../store/closedClientsStore';
@@ -94,7 +96,8 @@ const noIdIn = (root: unknown) => {
 };
 
 let qc: QueryClient;
-const draw = async () => render(<QueryClientProvider client={qc}><PendingAiDraftsScreen /></QueryClientProvider>);
+const page = () => <QueryClientProvider client={qc}><PendingAiDraftsScreen /></QueryClientProvider>;
+const draw = async () => render(page());
 /** The card, its two buttons and its spoken header say `who`. */
 async function names(view: Awaited<ReturnType<typeof draw>>, id: string, title: string, who: string) {
   await waitFor(() => expect(view.getByTestId(`ai-draft-approve-${id}`).props.accessibilityLabel).toBe(`Approve ${title} for ${who}`));
@@ -107,6 +110,7 @@ beforeEach(() => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   jest.replaceProperty(featureFlags, 'clientPathCopilot', false);
   mockUser.role = 'coach';
+  mockFocus.on = true;
   useCoachStore.getState().reset();
   useBlockedUsersStore.setState({ userId: 'coach-1', hydrated: true, blocked: [] });
   useClosedClientsStore.setState({ bySource: {} });
@@ -234,9 +238,25 @@ describe('COACH-DRAFTS-NAMES-M: the draft cards name the client', () => {
 
   it('N10: a session that is not a coach reads no roster', async () => {
     mockUser.role = 'client';
-    mockListPending.mockResolvedValue({ drafts: [draft('w', A)] });
+    qc.setQueryData(COACH_AI_PENDING_DRAFTS_QUERY_KEY, { drafts: [draft('w', A)] });
     const view = await draw();
     expect(view.getByTestId('pending-ai-drafts-screen-restricted')).toBeTruthy();
     expect(mockGetClients).not.toHaveBeenCalled();
+  });
+
+  it('N11: another page fills the shared roster (Clients on Archived): read again only once the coach is back on this page', async () => {
+    useCoachStore.setState({ clients: [held(A, 'Jordan', 'Reyes')] });
+    mockGetClients.mockResolvedValue({ data: [row(A, 'Jordan Reyes'), row(B, 'Sam Okafor', null, true)] });
+    mockListPending.mockResolvedValue({ drafts: [draft('w', A)] });
+    const view = await draw();
+    await names(view, 'w', 'Workout suggestion', 'Jordan Reyes');
+    mockFocus.on = false;
+    await view.rerender(page());
+    await act(async () => { useCoachStore.setState({ clients: [held(B, 'Sam', 'Okafor')] }); });
+    expect(mockGetClients).not.toHaveBeenCalled(); // or this page would undo the list the coach is looking at
+    mockFocus.on = true;
+    await view.rerender(page());
+    await names(view, 'w', 'Workout suggestion', 'Jordan Reyes');
+    expect(mockGetClients.mock.calls.map((c) => c[0])).toEqual(['all']);
   });
 });
