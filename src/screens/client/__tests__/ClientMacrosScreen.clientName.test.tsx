@@ -11,7 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { render, screen } from '@testing-library/react-native';
 
 let mockCoach: { id: string; name: string } | undefined = { id: 'c1', name: 'Sam Lee' };
-let mockSetBy: string | null = 'c1'; // the coach who set the target
+let mockSetBy: string | undefined = 'c1'; // the coach who set the target
 jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mockCoach }) }));
 jest.mock('../../../hooks/useApi', () => ({
   useTodayLog: () => ({ data: { total_calories: 600 }, isError: false, isLoading: false, refetch: jest.fn() }),
@@ -52,11 +52,11 @@ describe('t1: the daily targets never name a coach address', () => {
 });
 
 describe('t3: a target the own coach did not set, or a coach not known yet', () => {
-  it.each<[string, string | null, { id: string; name: string } | undefined]>([
+  it.each<[string, string | undefined, { id: string; name: string } | undefined]>([
     ['another coach\'s target, the own coach saved as an address', 'c2', { id: 'c1', name: ADDRESS }],
     ['another coach\'s target, the own coach with a real name', 'c2', { id: 'c1', name: 'Sam Lee' }],
     ['the own coach not read yet', 'c1', undefined],
-    ['a target with no coach, the own coach not read', null, undefined],
+    ['a target with no coach, the own coach not read', undefined, undefined],
   ])('%s: "Your target" and "Target note"', async (_what, setBy, coach) => {
     mockSetBy = setBy;
     mockCoach = coach;
