@@ -36,7 +36,7 @@ startClientTutorial(completeResponse.data); // body of POST /me/onboarding/compl
 | 2 | plan (48-49) | tap Train, then open the plan's next day from the pinned plan card ("Next: Day 1, ...", or the coach workouts list) | route `WorkoutMain`; route `WorkoutAssignmentDetail` or `ClientWorkoutViewer` |
 | 3 | first_exercise (50-51) | the first exercise row is spotlit; Continue (nothing is started) | button |
 | 4 | first_meal (52-54, teach-back) | tap Food, then save a food entry (Add food is spotlit) | `meal_logged`: `POST /log/food` 2xx, or an entry the offline queue accepts |
-| 5 | macros (55-56) | tap Home, then open "How to use these numbers" on the targets card | route `HomeMain`; `macro_card_opened` |
+| 5 | macros (55-56) | tap Home, then: on the older Home open "How to use these numbers" on the targets card; on the new Home (`clientHomeRings`), which has no targets card, the Food dial is spotlit and the client taps Continue or the dial | route `HomeMain`; `macro_card_opened`, or the button (`cta`) |
 | 6 | first_message (57-59, coach linked) | open the coach thread from Home, then send; **Later** on either gate (Tutorial 4: freely skippable) | route `Messages`; `message_sent`: `POST /messages` 2xx. Never RomanChat; nothing is sent for the client. |
 | 6 | roman (no coach, `romanChat` on) | the You tab is spotlit; Continue | button |
 | 7 | complete (60) | Got it | button |
@@ -88,4 +88,4 @@ The overlay renders `RomanAvatar crop="neutral"`, which resolves `romanFaceAsset
 
 ## Tests
 
-`src/tutorial/__tests__/` (machine, store/persistence, completion detection, copy voice, push priming, the consultation hand-off, and `tutorialTruth.test.tsx` for clients without a coach or a plan) and `src/components/tutorial/__tests__/` (overlay at 360x800 and 390x844, cards, Home slot, Settings row).
+`src/tutorial/__tests__/` (machine, store/persistence, completion detection, copy voice, push priming, the consultation hand-off, and `tutorialTruth.test.tsx` for clients without a coach or a plan), `src/screens/client/__tests__/RingsHomeTour.test.tsx` (all seven beats walked on the new Home with the real step list; it fails when a beat has no way out on the screen) and `src/components/tutorial/__tests__/` (overlay at 360x800 and 390x844, cards, Home slot, Settings row).

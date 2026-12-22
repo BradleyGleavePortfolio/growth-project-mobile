@@ -8,7 +8,7 @@
  * Rules:
  *   - A gate advances ONLY on its own kind of action: an `ack` gate on ACK, a
  *     `route` gate on ROUTE with a matching focused route, a `signal` gate on
- *     the matching SIGNAL (or DEFER where `allowDefer`). Anything else is a
+ *     the matching SIGNAL (or DEFER where `allowDefer`, ACK where `cta`). Anything else is a
  *     no-op, so stray taps and unrelated signals never move the tour.
  *   - Entering a step whose data is missing marks it `pending` (no plan or no
  *     macros yet) or `unavailable` (the coach beat without a coach, the Roman
@@ -155,7 +155,8 @@ function advanceGate(state: TutorialState, env: MachineEnv): TutorialState {
     return { ...state, gateIndex: state.gateIndex + 1, updatedAt: env.now };
   }
   const outcomes = { ...state.outcomes };
-  if (!outcomes[step.id]) outcomes[step.id] = 'done';
+  // The targets step left with no numbers on this phone (offline after a restart) claims nothing about them.
+  if (!outcomes[step.id]) outcomes[step.id] = step.id === 'macros' && !env.hasMacros ? 'deferred' : 'done';
   return moveToStep({ ...state, outcomes }, state.stepIndex + 1, env);
 }
 
@@ -194,7 +195,8 @@ export function tutorialReducer(
       return settle(state, env);
     }
     case 'ACK': {
-      if (state.status !== 'active' || currentGate(state)?.kind !== 'ack') return state;
+      const gate = currentGate(state);
+      if (state.status !== 'active' || !(gate?.kind === 'ack' || (gate?.kind === 'signal' && gate.cta))) return state;
       return settle(advanceGate(state, env), env);
     }
     case 'ROUTE': {

@@ -322,8 +322,10 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
     );
   } else {
     const actions: React.ReactNode[] = [];
+    // TOUR-STEP5-M: the new Home draws no targets card, so that step brings its own button.
+    const cta = gate?.kind === 'ack' || (gate?.kind === 'signal' && copy.homeRings) ? gate.cta : undefined;
     if (mode === 'notice') actions.push(textAction('Continue', clearTutorialNotice, 'tutorial-notice-continue'));
-    else if (gate?.kind === 'ack') actions.push(textAction(gate.cta, () => dispatchTutorial({ type: 'ACK' }), 'tutorial-ack'));
+    else if (cta) actions.push(textAction(cta, () => dispatchTutorial({ type: 'ACK' }), 'tutorial-ack'));
     else if (gate?.kind === 'route' && gate.takeMeThere) {
       const to = gate.takeMeThere;
       actions.push(textAction('Take me there', () => onNavigate(to), 'tutorial-take-me-there'));

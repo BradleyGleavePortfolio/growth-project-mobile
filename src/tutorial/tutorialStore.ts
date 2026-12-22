@@ -125,6 +125,7 @@ export function buildCopyContext(
     coachLinked: s.coachLinked,
     calendarAvailable: featureFlags.clientCalendar,
     communityAvailable: featureFlags.communityTab,
+    homeRings: featureFlags.clientHomeRings,
     outcomes: s.tutorial.outcomes,
   };
 }
