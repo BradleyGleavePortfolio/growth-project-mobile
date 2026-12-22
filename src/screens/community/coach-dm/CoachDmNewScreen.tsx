@@ -9,7 +9,7 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { StackActions, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { ThreadHeader } from '../../../components/community';
@@ -20,6 +20,7 @@ import { isClosedRefusal } from '../../../components/messaging/ConversationClose
 import { useCommunityMe } from '../../../hooks/useCommunity';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { useTheme } from '../../../theme/useTheme';
+import { AndroidKeyboardSpace } from '../../../ui/layout/KeyboardAvoidingView';
 import { brand, forestPop as fp, radius, spacing, withAlpha } from '../../../theme/tokens';
 import type { CoachCommunityNav } from '../coachCommunityNavTypes';
 import { DmState, OFF_SEND_LINE, dmCode, initialsOf, isDmOff, rosterOf, useDmRoster, useStudioInk } from './coachDm';
@@ -28,6 +29,7 @@ const notJoinedLine = (name: string) => `${name} has not joined your community y
 
 export default function CoachDmNewScreen(): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
+  const { key: page } = useRoute();
   const { semanticColors: c, colorScheme } = useTheme();
   const ink = useStudioInk();
   const workspaceId = useCommunityMe().data?.workspace_id ?? '';
@@ -49,7 +51,12 @@ export default function CoachDmNewScreen(): React.ReactElement {
     if (busy || !workspaceId) return;
     setBusy(k.id);
     setNotice(null);
-    const toThread = () => navigation.dispatch(StackActions.replace('CommunityDmThread', { recipientId: k.id, name: k.name }));
+    // This page, in its own stack: an answer that comes after the coach has left it opens nothing.
+    const toThread = () => {
+      const stack = navigation.getState();
+      if (!stack.routes.some((r) => r.key === page)) return;
+      navigation.dispatch({ ...StackActions.replace('CommunityDmThread', { recipientId: k.id, name: k.name }), source: page, target: stack.key });
+    };
     try {
       await communityApi.openDmThread(workspaceId, k.id);
       toThread();
@@ -72,7 +79,7 @@ export default function CoachDmNewScreen(): React.ReactElement {
     body = <DmState busy line="Loading…" testID="coach-dm-new-loading" />;
   } else {
     body = (
-      <ScrollView keyboardShouldPersistTaps="handled">
+      <AndroidKeyboardSpace><ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text style={[styles.section, { color: colorScheme === 'dark' ? c.textMuted : brand[500] }]}>Your clients</Text>
         {shown.length === 0 ? (
           <Text style={[styles.empty, { color: c.textMuted }]}>{clients.length === 0 ? 'No clients yet' : `No clients match "${query.trim()}".`}</Text>
@@ -85,7 +92,7 @@ export default function CoachDmNewScreen(): React.ReactElement {
             {busy === item.id ? <ActivityIndicator color={c.accent} /> : null}
           </HapticPressable>
         ))}
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
     );
   }
 

@@ -26,6 +26,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Colors } from '../../constants/colors';
 import { layout, radius } from '../../theme/tokens';
 import { Screen, type ScreenEdge } from '../../ui';
+import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { subCoachApi, SubCoachSummary } from '../../api/subCoachApi';
 import type { TeamStackParamList } from '../../navigation/CoachNavigator';
 
@@ -75,7 +76,7 @@ export default function ClientReassignModal() {
   }, [selected, clientId, reason, navigation]);
 
   return (
-    <Screen edges={MODAL_EDGES} scroll={false} contentStyle={styles.sheet} testID="client-reassign">
+    <KeyboardAvoidingView style={styles.fill}><Screen edges={MODAL_EDGES} scroll={false} contentStyle={styles.sheet} testID="client-reassign">
       <Text style={styles.title}>Reassign {clientName}</Text>
       <Text style={styles.subtitle}>Choose a destination coach</Text>
 
@@ -151,7 +152,7 @@ export default function ClientReassignModal() {
           )}
         </Pressable>
       </View>
-    </Screen>
+    </Screen></KeyboardAvoidingView>
   );
 }
 
@@ -160,6 +161,7 @@ export default function ClientReassignModal() {
 const MODAL_EDGES: readonly ScreenEdge[] = Platform.OS === 'ios' ? ['bottom'] : ['top'];
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   // Screen (src/ui) owns the insets and the 24 pt gutter; never a fixed 56.
   sheet: {
     paddingTop: layout.gutter,

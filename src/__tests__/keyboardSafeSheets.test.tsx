@@ -25,6 +25,9 @@
  *    holds both phones' rules), and every scroll view or list that lifts
  *    itself on iPhone only sits in an AndroidKeyboardSpace.
  *    androidKeyboard.test.tsx shows what the shared view does.
+ * 4. Pages (KEYBOARD-FOLLOWUP-M): a field on a page, not only in a sheet, must sit inside a keyboard-safe element, in
+ *    its own code or around every place a parent draws it. The few that need none are listed with their reason.
+ *    keyboardPages.test.tsx and keyboardCoachPages.test.tsx show the pages themselves.
  */
 import fs from 'fs';
 import path from 'path';
@@ -194,8 +197,10 @@ type Phone = 'ios' | 'android';
 /** What each element keeps clear of the keyboard, by its opening tag. A field is safe when both phones are covered around it. */
 const KEYBOARD_SAFE: Array<[RegExp, Phone[]]> = [
   [/^<KeyboardAvoidingView\b/, ['ios', 'android']], // the shared one: `ANDROID-KEYBOARD-M` below fails any other
-  [/^<Screen\b/, ['ios', 'android']], // src/ui/layout/Screen: its footer sits in a KeyboardAvoidingView
-  [/^<ScrollView\b[\s\S]*\bautomaticallyAdjustKeyboardInsets\b/, ['ios']], // Android ignores the prop
+  // src/ui/layout/Screen lifts nothing by itself, on a page or in a Modal: only a footer that rides, or a scroll area that lifts itself.
+  [/^<Screen\b(?=[\s\S]*\bfooter=)(?![\s\S]*\bkeyboardAware=\{false\})/, ['ios', 'android']],
+  [/^<Screen\b[\s\S]*\bscrollClearsKeyboard\b/, ['ios', 'android']],
+  [/^<(?:ScrollView|FlatList)\b[\s\S]*\bautomaticallyAdjustKeyboardInsets\b/, ['ios']], // Android ignores the prop
   [/^<AndroidKeyboardSpace\b/, ['android']],
 ];
 /** Modals with a text field that need no keyboard handling, and why (file:first line of the Modal). */
@@ -203,7 +208,6 @@ const NOT_NEEDED: Record<string, string> = {
   'components/community/SpaceDrawer.tsx': 'search field sits at the top of the drawer',
   'screens/client/ActiveWorkoutScreen.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
   'screens/client/RoutineBuilderScreen.tsx': 'Add exercise: search field sits at the top of a full-height page sheet',
-  'screens/coach/SubCoachInviteModal.tsx': 'Team Mode is v1.1 (owner #COACH-TABS)',
 };
 /** Files with a Modal and a text field where no Modal draws the field itself, and why. */
 const FIELD_OUTSIDE_MODAL: Record<string, string> = {
@@ -294,7 +298,7 @@ function openTagEnd(code: string, from: number): number {
   for (let i = from + 1; i < code.length; i += 1) {
     const c = code[i];
     if (quote) {
-      if (c === quote) quote = '';
+      if (c === quote || (c === '\n' && quote !== '`')) quote = ''; // an apostrophe in a line of text is not an open string
     } else if (c === '"' || c === "'" || c === '`') quote = c;
     else if (c === '{') depth += 1;
     else if (c === '}') depth -= 1;
@@ -306,14 +310,14 @@ function openTagEnd(code: string, from: number): number {
 /** True when position `at` sits INSIDE open elements of `chunk` that keep it safe on `phones` (containment, not presence). */
 function insideSafe(chunk: string, at: number, phones: Phone[] = ['ios', 'android']): boolean {
   const stack: Phone[][] = [];
-  const tag = /<(\/?)(KeyboardAvoidingView|ScrollView|Screen|AndroidKeyboardSpace)\b/g;
+  const tag = /<(\/?)(KeyboardAvoidingView|ScrollView|FlatList|Screen|AndroidKeyboardSpace)\b/g;
   for (let m = tag.exec(chunk); m && m.index < at; m = tag.exec(chunk)) {
     if (m[1]) {
       stack.pop();
       continue;
     }
     const end = openTagEnd(chunk, m.index);
-    if (chunk[end - 1] === '/') continue; // self-closing: wraps nothing
+    if (chunk[end - 1] === '/' && end < at) continue; // self-closing: wraps nothing but what its own props draw (a list's header)
     const open = chunk.slice(m.index, end + 1);
     stack.push(KEYBOARD_SAFE.flatMap(([re, covers]) => (re.test(open) ? covers : [])));
   }
@@ -362,6 +366,14 @@ function stripComments(code: string): string {
   return code.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/^\s*\/\/.*$/gm, '');
 }
 
+/** `import * as RN from 'react-native'` read as the named import it stands for, so <RN.TextInput /> is a field like any other (N2). */
+function named(code: string): string {
+  const all = /import\s+\*\s+as\s+(\w+)\s+from\s+['"]react-native['"]/.exec(code);
+  if (!all) return code;
+  const used = Array.from(code.matchAll(new RegExp(`\\b${all[1]}\\.(\\w+)|\\{([^}]*)\\}\\s*=\\s*${all[1]}\\b`, 'g')), (m) => m[1] ?? m[2]);
+  return code.replace(all[0], `import { ${[...new Set(used)].join(', ')} } from 'react-native'`).replace(new RegExp(`\\b${all[1]}\\.(?=\\w)`, 'g'), '');
+}
+
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -374,7 +386,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const all: Code[] = walk(SRC).map((f) => ({ rel: path.relative(SRC, f).split(path.sep).join('/'), code: stripComments(fs.readFileSync(f, 'utf8')) }));
+const all: Code[] = walk(SRC).map((f) => ({ rel: path.relative(SRC, f).split(path.sep).join('/'), code: named(stripComments(fs.readFileSync(f, 'utf8'))) }));
 
 describe('every Modal with a text field is keyboard-safe', () => {
   const byRel = new Map(all.map((f) => [f.rel, f.code]));
@@ -421,16 +433,11 @@ describe('every Modal with a text field is keyboard-safe', () => {
 
 // ANDROID-KEYBOARD-M
 const SHARED_VIEW = 'ui/layout/KeyboardAvoidingView.tsx';
-/** Files another open pull request was changing (ANDROID-KEYBOARD-M): each takes the shared view when that one is in, and its row goes. */
-const HELD: Record<string, string> = {
-  'screens/community/CommunitySpaceChatScreen.tsx': 'm#1098',
-  'screens/client/SettingsScreen.tsx': 'm#1095',
-};
 /** Why a file leaves its page under the Android keyboard, or []. */
 function androidProblems(rel: string, code: string): string[] {
   const problems: string[] = [];
   const fromReactNative = Array.from(code.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]react-native['"]/g), (m) => m[1]).join(',');
-  if (rel !== SHARED_VIEW && !HELD[rel] && /\bKeyboardAvoidingView\b/.test(fromReactNative)) {
+  if (rel !== SHARED_VIEW && /\bKeyboardAvoidingView\b/.test(fromReactNative)) {
     problems.push(`${rel}: takes KeyboardAvoidingView from react-native, which does nothing on Android. Import it from src/${SHARED_VIEW}`);
   }
   for (const m of code.matchAll(/\bautomaticallyAdjustKeyboardInsets\b/g)) {
@@ -446,10 +453,6 @@ describe('ANDROID-KEYBOARD-M: every keyboard place has an Android behaviour', ()
     expect(all.flatMap(({ rel, code }) => androidProblems(rel, code))).toEqual([]);
   });
 
-  it('every held file still exists', () => {
-    for (const rel of Object.keys(HELD)) expect(all.some((f) => f.rel === rel)).toBe(true);
-  });
-
   it('fails a file that sets no Android behaviour, and passes the shared view', () => {
     const bare = "import {\n  KeyboardAvoidingView, Platform,\n} from 'react-native';\n<KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}><TextInput /></KeyboardAvoidingView>";
     expect(androidProblems('a/New.tsx', bare)).toEqual([expect.stringContaining('takes KeyboardAvoidingView from react-native')]);
@@ -459,6 +462,135 @@ describe('ANDROID-KEYBOARD-M: every keyboard place has an Android behaviour', ()
     expect(androidProblems('a/New.tsx', scroll)).toEqual([expect.stringContaining('lifts itself on iPhone only')]);
     expect(androidProblems('a/New.tsx', `<AndroidKeyboardSpace>${scroll}</AndroidKeyboardSpace>`)).toEqual([]);
     expect(androidProblems('a/New.tsx', `<AndroidKeyboardSpace><View /></AndroidKeyboardSpace>${scroll}`)).toHaveLength(1);
+  });
+});
+
+// KEYBOARD-FOLLOWUP-M: pages, not only sheets.
+/** Pages with a field no keyboard view or lifting scroll view is around, and why: the page, the form it draws, or 'page > form' for that form on that page alone. */
+const PAGE_NOT_NEEDED: Record<string, string> = {
+  // The field is near the top of the page and nothing under it has to be reached while typing.
+  'screens/client/ExerciseLibraryScreen.tsx': 'search, at the top',
+  'screens/client/RecipesScreen.tsx': 'search, at the top',
+  'screens/community/CommunityFindScreen.tsx': 'search, at the top',
+  'screens/community/CoachCommunitySearchScreen.tsx': 'search, at the top (MemberCommunitySearchScreen draws it too)',
+  'screens/coach/MessagesScreen.tsx': 'search, at the top (CoachInboxV2 too)',
+  // Covered in a way this scan cannot follow.
+  'screens/consultation/QuestionScreen.tsx': 'its frame() puts every answer in the consultation Frame, which lifts its scroll area (androidKeyboard.test.tsx) and Continue under it (keyboardCoachPages.test.tsx)',
+  'screens/auth/CreateAccountScreen.tsx > screens/auth/ResendVerificationLink.tsx': 'given the email of the sign-up, so it draws no field',
+  // Coach pages: search near the top, and the way to the last result.
+  'components/coach/UniversalClientSearch.tsx': 'search, near the top of its page (CrossPillarClientsListScreen)',
+  'screens/coach/ClientsListScreen.tsx': 'search, over the list; a drag on the list closes the keyboard',
+  'screens/coach/lookup/ClientLookupScreen.tsx': 'search, near the top; a drag on the list closes the keyboard',
+  'screens/community/coach-dm/CoachDmNewScreen.tsx': 'search, at the top; the list of clients under it lifts itself (keyboardCoachPages.test.tsx)',
+};
+const FIELD = /(?<!\w)<TextInput\b/g;
+
+/** The phones covered around `at`: by the elements open there, or by one of the app's own that puts its children in a keyboard-safe element. */
+function phonesCovered(files: Map<string, string>, rel: string, at: number, depth = 0): Set<Phone> {
+  const code = files.get(rel) ?? '';
+  const covered = new Set<Phone>();
+  for (const name of new Set(['FlatList', ...Array.from(code.matchAll(/<\/([A-Z]\w*)>/g), (m) => m[1])])) { // a list closes itself
+    const open: string[] = [];
+    for (const m of code.matchAll(new RegExp(`<(/?)${name}\\b`, 'g'))) {
+      if (m.index >= at) break;
+      const end = openTagEnd(code, m.index);
+      if (m[1]) open.pop();
+      else if (code[end - 1] !== '/' || end > at) open.push(code.slice(m.index, end + 1));
+    }
+    for (const tag of open) for (const [re, phones] of KEYBOARD_SAFE) if (re.test(tag)) phones.forEach((p) => covered.add(p));
+    if (!open.length || depth > 2 || ['ScrollView', 'FlatList'].includes(name) || KEYBOARD_SAFE.some(([re]) => re.source.startsWith(`^<${name}\\b`))) continue;
+    const own = childUses({ rel, file: code }, `<${name} />`, (r) => files.get(r))[0];
+    const start = own ? own.ctx.file.indexOf(own.code) : -1;
+    const children = own ? own.code.indexOf('{children}') : -1;
+    if (start >= 0 && children >= 0) phonesCovered(files, own.ctx.rel, start + children, depth + 1).forEach((p) => covered.add(p));
+  }
+  return covered;
+}
+
+/** Every relative import and re-export, by the module it names (its path with no `/index` and no ending). */
+type Import = { by: string; kind: string; names: string };
+const importTables = new WeakMap<Map<string, string>, Map<string, Import[]>>();
+function importsOf(files: Map<string, string>): Map<string, Import[]> {
+  const known = importTables.get(files);
+  if (known) return known;
+  const table = new Map<string, Import[]>();
+  for (const [by, text] of files) {
+    for (const m of text.matchAll(/(import|export)\s+([^;'"]*?)\s*from\s+['"](\.{1,2}(?:\/[^'"]*)?)['"]/g)) {
+      const module = path.posix.normalize(path.posix.join(path.posix.dirname(by), m[3])).replace(/\/(?:index)?$/, '');
+      table.set(module, [...(table.get(module) ?? []), { by, kind: m[1], names: m[2] }]);
+    }
+  }
+  importTables.set(files, table);
+  return table;
+}
+
+/** Where the piece of code around `at` is drawn: an inner `const row = (` or `renderRow`, else the component, here and in every file that imports it. */
+function drawnAt(files: Map<string, string>, rel: string, at: number): { rel: string; at: number }[] {
+  const code = files.get(rel) ?? '';
+  const lines = code.slice(0, at).split('\n');
+  for (let i = lines.length - 1, least = Infinity; i >= 0; i -= 1) {
+    if (!lines[i].trim()) continue;
+    const indent = lines[i].search(/\S/);
+    if (indent >= least && i < lines.length - 1) continue;
+    least = i === lines.length - 1 ? indent + 1 : indent;
+    const inner = /^\s+(?:(?:const|let|function)\s+(\w+)|(\w+) = )/.exec(lines[i])?.slice(1).find(Boolean);
+    if (!inner) continue;
+    return Array.from(code.matchAll(new RegExp(`(?:\\{|[&?:(]\\s*|return )${inner}\\b(?!\\s*:)`, 'g')), (m) => ({ rel, at: m.index + 1 }));
+  }
+  const name = Array.from(code.slice(0, at).matchAll(/^(?:export )?(?:default )?(?:function|const) (\w+)/gm)).pop()?.[1] ?? '';
+  const isDefault = new RegExp(`export default (?:function |(?:React\\.)?memo\\()?${name}\\b`).test(code);
+  const out: { rel: string; at: number }[] = [];
+  const add = (where: string, local: string) => {
+    for (const m of (files.get(where) ?? '').matchAll(new RegExp(`(?<!\\w)<${local}\\b|omponent=\\{${local}\\}`, 'g'))) {
+      out.push({ rel: where, at: m[0][0] === '<' ? m.index : -1 }); // -1: a page of its own in a navigator
+    }
+  };
+  const importedAs = (target: string, exported: string, byDefault: boolean, depth: number) => {
+    for (const { by, kind, names } of importsOf(files).get(target.replace(/(?:\/index)?\.tsx?$/, '')) ?? []) {
+      const named = new RegExp(`[{,\\s]${byDefault ? 'default' : exported}(?:\\s+as\\s+(\\w+))?\\s*[,}]`).exec(names);
+      const local = named ? named[1] ?? exported : byDefault ? /^(\w+)/.exec(names.trim())?.[1] : undefined;
+      if (!local) continue;
+      if (kind === 'export') { if (depth < 2) importedAs(by, local, false, depth + 1); } else add(by, local);
+    }
+  };
+  add(rel, name);
+  importedAs(rel, name, false, 0);
+  if (isDefault) importedAs(rel, name, true, 0);
+  return out;
+}
+
+/** Fields on pages (not in a Modal: the rule above has those) that a phone's keyboard can cover, with the way from the page down to the field. */
+function pageProblems(files: Map<string, string>): string[] {
+  const climb = (rel: string, at: number, missing: Phone[], way: string[]): string[] => {
+    const code = files.get(rel) ?? '';
+    const before = code.slice(0, at);
+    if ((before.match(/<Modal\b/g) ?? []).length > (before.match(/<\/Modal>/g) ?? []).length) return [];
+    const covered = phonesCovered(files, rel, at);
+    const left = missing.filter((p) => !covered.has(p));
+    const here = `${rel}:${before.split('\n').length}`;
+    if (!left.length || way.includes(here)) return [];
+    const uses = drawnAt(files, rel, at);
+    const down = [here, ...way];
+    if (!uses.length) return [down.join(' > ')];
+    return uses.flatMap((u) => (u.at < 0 ? [down.join(' > ')] : climb(u.rel, u.at, left, down)));
+  };
+  const problems = Array.from(files).filter(([rel]) => rel.endsWith('.tsx'))
+    .flatMap(([rel, code]) => Array.from(code.matchAll(FIELD), (m) => climb(rel, m.index, ['ios', 'android'], [])).flat());
+  return Array.from(new Set(problems));
+}
+
+describe('KEYBOARD-FOLLOWUP-M: every page with a field keeps it above the keyboard', () => {
+  const files = new Map(all.map((f) => [f.rel, f.code]));
+  const problems = pageProblems(files);
+  const listed = (problem: string) => Object.keys(PAGE_NOT_NEEDED).filter((key) => key.split(' > ').every((rel) => problem.includes(`${rel}:`)));
+
+  it('no page leaves its field under the keyboard, by itself or by a parent', () => {
+    expect(problems.filter((p) => !listed(p).length)).toEqual([]);
+  });
+
+  it('every listed page still needs its row', () => {
+    const used = new Set(problems.flatMap(listed));
+    expect(Object.keys(PAGE_NOT_NEEDED).filter((rel) => !used.has(rel))).toEqual([]);
   });
 });
 
@@ -514,5 +646,52 @@ describe('the guard itself catches the holes the lenses found', () => {
     };
     const file = `import { Form } from './b/Form';\n<Modal><View><Form /></View></Modal>`;
     expect(modalProblems('a/Sheet.tsx', file, modalBlocks(file)[0].text, (r) => files[r])).toHaveLength(1);
+  });
+  it('KEYBOARD-FOLLOWUP-M: a page with a bare field fails, and says which page; its own view, a covering parent or a lifting Screen passes it', () => {
+    const page = (jsx: string, more: Record<string, string> = {}) => pageProblems(new Map(Object.entries({ 'a/Page.tsx': `export default function Page() {\n  return (\n    ${jsx}\n  );\n}`, ...more })));
+    const field = '<ScrollView><TextInput /></ScrollView>';
+    expect(page(`<View>${field}</View>`)).toEqual(['a/Page.tsx:3']);
+    expect(page(`<View><KeyboardAvoidingView /><TextInput /></View>`)).toHaveLength(1); // beside it, not around it
+    expect(page(`<ScrollView automaticallyAdjustKeyboardInsets><TextInput /></ScrollView>`)).toHaveLength(1); // iPhone only
+    expect(page(`<AndroidKeyboardSpace>${field}</AndroidKeyboardSpace>`)).toHaveLength(1); // Android only
+    expect(page(`<KeyboardAvoidingView>${field}</KeyboardAvoidingView>`)).toEqual([]);
+    expect(page(`<Modal>${field}</Modal>`)).toEqual([]); // the rule for sheets has it
+    expect(page('<Screen><TextInput /></Screen>')).toHaveLength(1); // no footer: nothing rises
+    expect(page('<Screen keyboardAware={false} footer={<Save />}><TextInput /></Screen>')).toHaveLength(1);
+    expect(page('<Screen footer={<Save />}><TextInput /></Screen>')).toEqual([]);
+    expect(page('<Screen keyboardAware={false} scrollClearsKeyboard footer={<Save />}><TextInput /></Screen>')).toEqual([]);
+  });
+  it('KEYBOARD-COACH-M: a Screen in a Modal is judged as on a page: with no footer and no switch it lifts nothing', () => {
+    const sheet = (open: string) => `<Modal>${open}<TextInput /></Screen></Modal>`;
+    const judged = (open: string) => modalProblems('x.tsx', sheet(open), modalBlocks(sheet(open))[0].text, none);
+    expect(judged('<Screen edges={EDGES}>')).toHaveLength(1);
+    expect(judged('<Screen keyboardAware={false} footer={<Save />}>')).toHaveLength(1);
+    expect(judged('<Screen footer={<Save />}>')).toEqual([]);
+    expect(judged('<Screen scrollClearsKeyboard>')).toEqual([]);
+  });
+  it('KEYBOARD-COACH-M: react-native taken whole (import * as RN) is read like its named import: the field, the Modal and the view that does nothing on Android', () => {
+    const rn = (jsx: string) => named(`import * as RN from 'react-native';\nexport default function Page() {\n  return (\n    ${jsx}\n  );\n}`);
+    expect(pageProblems(new Map([['a/Page.tsx', rn('<RN.View><RN.TextInput /></RN.View>')]]))).toEqual(['a/Page.tsx:4']);
+    const sheet = rn('<RN.Modal><RN.View><RN.TextInput /></RN.View></RN.Modal>');
+    expect(modalProblems('x.tsx', sheet, modalBlocks(sheet)[0].text, none)).toHaveLength(1);
+    const taken = expect.stringContaining('takes KeyboardAvoidingView from react-native');
+    expect(androidProblems('a/New.tsx', rn('<RN.KeyboardAvoidingView><RN.TextInput /></RN.KeyboardAvoidingView>'))).toEqual([taken]);
+    expect(androidProblems('a/New.tsx', named("import * as RN from 'react-native';\nconst { KeyboardAvoidingView } = RN;"))).toEqual([taken]);
+    expect(pageProblems(new Map([['a/Page.tsx', rn('<AndroidKeyboardSpace><RN.ScrollView automaticallyAdjustKeyboardInsets><RN.TextInput /></RN.ScrollView></AndroidKeyboardSpace>')]]))).toEqual([]);
+  });
+  it("KEYBOARD-COACH-M: a field in a list's own header or rows is covered by the list, and only by a list that lifts itself", () => {
+    const list = (props: string) => pageProblems(new Map([['a/Page.tsx', `export default function Page() {\n  return (\n    <AndroidKeyboardSpace><FlatList ${props} ListHeaderComponent={<TextInput />} renderItem={() => <TextInput />} /></AndroidKeyboardSpace>\n  );\n}`]]));
+    expect(list('automaticallyAdjustKeyboardInsets')).toEqual([]);
+    expect(list('keyboardShouldPersistTaps="handled"')).toHaveLength(1);
+  });
+  it("KEYBOARD-FOLLOWUP-M: a form is judged on every page that draws it, through an index, a renderer or a wrapper's children", () => {
+    const files = new Map(Object.entries({
+      'form/Form.tsx': 'export function Form() {\n  return <TextInput />;\n}',
+      'form/index.ts': "export { Form } from './Form';",
+      'a/Frame.tsx': 'export function Frame({ children }) {\n  return <KeyboardAvoidingView>{children}</KeyboardAvoidingView>;\n}',
+      'a/Bare.tsx': "import { Form } from '../form';\nexport default function Bare() {\n  const row = (\n    <Form />\n  );\n  return <View>{row}</View>;\n}",
+      'a/Safe.tsx': "import { Form } from '../form';\nimport { Frame } from './Frame';\nexport default function Safe() {\n  const renderForm = () => (\n    <Form />\n  );\n  return <Frame>{renderForm()}</Frame>;\n}",
+    }));
+    expect(pageProblems(files)).toEqual(['a/Bare.tsx:6 > a/Bare.tsx:4 > form/Form.tsx:2']);
   });
 });

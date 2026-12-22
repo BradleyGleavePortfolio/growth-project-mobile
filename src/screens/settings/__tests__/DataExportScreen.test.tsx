@@ -7,6 +7,7 @@ import {
   DataExportResponseError,
 } from "../../../services/dataExportApi";
 import { authEvents } from "../../../utils/authEvents";
+import { SUPPORT_EMAIL } from "../../../constants/support";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -162,7 +163,6 @@ describe("DataExportScreen", () => {
     expect(getByText(/Weight, food, and water logs/)).toBeTruthy();
     expect(getByText(/Coaching messages you sent/)).toBeTruthy();
     expect(getByText(/Audit log entries about your account/)).toBeTruthy();
-    expect(getByText("Bloodwork panels and results")).toBeTruthy();
     expect(getByText("Onboarding answers")).toBeTruthy();
     expect(getByText("Calorie and macro targets")).toBeTruthy();
     // C-636-2 / backend archive inventory: recipes, Roman chats, AI consent.
@@ -171,6 +171,31 @@ describe("DataExportScreen", () => {
     expect(
       getByText("Your AI consent choices and when you made them"),
     ).toBeTruthy();
+  });
+
+  it("DELETE-WORDS-M: the list names no bloodwork, which nobody can enter yet", async () => {
+    mockGetStatus.mockResolvedValue(null);
+    const { findByText, queryByText } = await render(<DataExportScreen />);
+    await findByText("Diagnostic submission results");
+    expect(queryByText(/bloodwork/i)).toBeNull();
+  });
+
+  // Operator DECISION 7947020957: the facts of the web page's DOWNLOAD_LEAVES_OUT_TEXT
+  // (backend src/public-pages/trust-pages.html.ts), in the app's own voice, so not its words.
+  it("DELETE-WORDS-M: says what the file leaves out, right under the list", async () => {
+    mockGetStatus.mockResolvedValue(null);
+    const { findByText, toJSON } = await render(<DataExportScreen />);
+    const line = `The file leaves out pictures, recordings and some records, such as payments, bookings and space memberships. To get those, email ${SUPPORT_EMAIL}. Messages you received in the chat with your coach are marked as left out, and direct messages other members sent you are not in it.`;
+    await findByText(line);
+    const drawn = JSON.stringify(toJSON());
+    const at = [
+      "Audit log entries about your account",
+      "The file leaves out pictures",
+      "The file is in JSON format",
+    ].map((words) => drawn.indexOf(words));
+    expect(at[0]).toBeGreaterThan(-1);
+    expect(at[1]).toBeGreaterThan(at[0]);
+    expect(at[2]).toBeGreaterThan(at[1]);
   });
 
   it("shows the Request button when no export exists (idle state)", async () => {
@@ -575,7 +600,9 @@ describe("DataExportScreen", () => {
 
     await findByText("Your last export is not available");
     await findByText(/It did not finish, or its file could not be kept/);
-    await findByText(/email support@thegrowthproject\.site/);
+    await findByText(
+      /If that does not work either, email support@thegrowthproject\.site\./,
+    );
   });
 
   // ── Expired state ──────────────────────────────────────────────────────────
@@ -663,7 +690,9 @@ describe("DataExportScreen fix round 1", () => {
   it("the FAILED state gives the single support address", async () => {
     mockGetStatus.mockResolvedValue({ ...pendingRecord(), status: "FAILED" });
     const failed = await render(<DataExportScreen />);
-    await failed.findByText(/email support@thegrowthproject\.site/);
+    await failed.findByText(
+      /If that does not work either, email support@thegrowthproject\.site\./,
+    );
     const text = JSON.stringify(failed.toJSON());
     for (const retired of RETIRED_ADDRESSES)
       expect(text).not.toContain(retired);

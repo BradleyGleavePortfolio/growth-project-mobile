@@ -538,6 +538,7 @@ function GoalWeightBody(props: BodyProps) {
 // landed when the server moves to a newer agreement.
 /** Shown next to a disabled P0 Continue (box 1 may be below the fold). */
 export const CONSENT_TICK_HINT = 'Tick the box to continue.'; // HINT-1 (owner 185-W4)
+const CONSENT_TICK_FIRST_HINT = 'Tick the first box above to continue.'; // with the optional second box: m#639's own words
 
 const CONSENT_ERROR_COPY = {
   version_mismatch:
@@ -600,13 +601,13 @@ function ConsentBody(props: BodyProps) {
               disabled Continue says why. Not part of the agreement text or its hash. */}
           {!checked && !blocked ? (
             <Text style={[s.mutedSmall, { marginBottom: 12 }]} accessibilityLiveRegion="polite" testID="consent-tick-hint">
-              {CONSENT_TICK_HINT}
+              {offersBox ? CONSENT_TICK_FIRST_HINT : CONSENT_TICK_HINT}
             </Text>
           ) : null}
           <PrimaryButton
             label={props.screen.cta ?? 'Continue'}
             disabled={!checked || blocked}
-            accessibilityHint={checked ? undefined : 'Tick the box to continue'}
+            accessibilityHint={checked ? undefined : offersBox ? 'Tick the first box to continue' : 'Tick the box to continue'}
             onPress={() =>
               onNext({ P0: { ...(already ?? consent), ...(offersBox ? { plan_renewal_offers: offers } : {}) } }, null)
             }

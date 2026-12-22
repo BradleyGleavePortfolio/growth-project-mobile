@@ -1493,6 +1493,7 @@ export default function ActiveWorkoutScreen() {
     <Screen
       edges={['top']}
       keyboardAware={false}
+      scrollClearsKeyboard
       contentStyle={styles.screenContent}
       testID="active-workout"
       header={
