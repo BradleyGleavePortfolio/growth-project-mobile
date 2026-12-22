@@ -47,10 +47,11 @@ jest.mock('../../ui/haptics/haptics.service', () => ({
 }));
 const TARGET = { id: 't1', calories_kcal: 1789, protein_g: 150, carbs_g: 185, fats_g: 50 };
 let mockOnline = true;
+let mockHeld: Promise<void> | null = null; // a test that lets the answers through itself
 jest.mock('../../services/api', () => ({
   __esModule: true,
   default: { get: async (url: string) => {
-    await new Promise((r) => setTimeout(r, 100)); // the network is slower than the phone's own storage
+    await (mockHeld ?? new Promise((r) => setTimeout(r, 100))); // the network is slower than the phone's own storage
     if (!mockOnline) throw Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
     return { data: url === '/me/macros/current' ? { ...TARGET } : null, headers: {} };
   } },
@@ -100,6 +101,7 @@ beforeEach(async () => {
   __resetTutorialStoreForTests();
   queryClient.clear();
   mockOnline = true;
+  mockHeld = null;
   mockUser = MAYA;
   await savedAfterFirstMeal();
 });
@@ -148,12 +150,14 @@ describe('closed after the first meal, opened again on Home', () => {
   });
 
   it('targets still on their way (nothing on the phone yet): step 5 waits for them and is not passed as not ready', async () => {
+    let answer = () => {};
+    mockHeld = new Promise<void>((r) => { answer = r; });
     await savedAfterFirstMeal(null);
-    await render(app());
-    await waitFor(() => expect(useTutorialStore.getState().hydrated).toBe(true));
+    await reopen();
     const early = useTutorialStore.getState().tutorial;
     expect({ step: early.stepIndex, macros: early.outcomes.macros, line: line(), continueShown: !!screen.queryByTestId('tutorial-ack') })
       .toEqual({ step: 4, macros: undefined, line: ON_HOME, continueShown: true });
+    await act(async () => answer());
     await waitFor(() => expect(line()).toMatch(WHOLE)); // the answer comes, and the client is still on step 5
     expect(useTutorialStore.getState().tutorial.stepIndex).toBe(4);
   });
@@ -184,6 +188,7 @@ it.each([
   await savedAfterFirstMeal(null, 'u2');
   await render(app());
   await waitFor(() => expect(useTutorialStore.getState().userId).toBe('u2'));
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); // the card is drawn again
   expect({ numbers: useTutorialStore.getState().liveMacros, line: line() }).toEqual({ numbers: null, line: expect.stringMatching(/^Your daily numbers live on Home\./) });
 });
 
