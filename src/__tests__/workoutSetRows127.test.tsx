@@ -115,7 +115,7 @@ describe('live workout row ghost values and action parity', () => {
       onToggleSetComplete={complete} onAddSet={add} onRemoveExercise={remove} onOpenExerciseDetail={video}
       onMove={move} onSwap={swap} onChangeNotes={notes} onChangeRest={rest}
       previous={[previous]} colors={colors} styles={styles} />);
-    for (const label of ['Watch video for Bench press', 'Remove Bench press', 'Move Bench press up',
+    for (const label of ['How to do Bench press', 'Remove Bench press', 'Move Bench press up',
       'Move Bench press down', 'Swap Bench press', ...[60, 90, 120].map((n) => `Set rest for Bench press to ${n} seconds`)]) {
       await fireEvent.press(view.getByLabelText(label));
     }

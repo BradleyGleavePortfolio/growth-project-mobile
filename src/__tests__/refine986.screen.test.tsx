@@ -230,7 +230,7 @@ it('no play control on the failed page; Retry still bumps the read and the play 
 });
 
 it('no play control with no media (the no-demonstration line stays as main draws it)', async () => {
-  serve({ data: DETAIL });
+  serve({ data: { ...DETAIL, instructions: [] } });
   const view = await screen();
   await view.findByTestId('exercise-detail-no-video');
   await flush();

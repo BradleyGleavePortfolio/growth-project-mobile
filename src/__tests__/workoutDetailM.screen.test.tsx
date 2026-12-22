@@ -197,7 +197,7 @@ it('case 1: Best ever 155 x 6 on Oct 13, Since week 1 +20 lb ending gold, five r
 });
 
 it('case 1 and question 6: the tiles and Your history sit under the title and meta, above the demonstration and MUSCLES', async () => {
-  serve({ data: CASE1 });
+  serve({ data: CASE1 }, { data: { ...DETAIL, instructions: [] } });
   const view = await screen();
   await view.findByTestId('exercise-history');
   const order = texts(view.getByTestId('exercise-detail-screen')).filter((t) => typeof t === 'string');
