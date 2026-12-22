@@ -780,6 +780,8 @@ export function useAutosave<TWorkingCopy>(
   const flushRef = useRef<() => Promise<void>>(async () => undefined);
   /** ROW-NOTE-M: the plan is read once more, because a save of the page before this one was still on its way at the first read. */
   const readsAgainRef = useRef(false);
+  /** ROW-NOTE-M: and that was asked for while the first read was still being finished: it is done at the end of it, once. */
+  const opensAgainRef = useRef(false);
 
   /** ROW-NOTE-M: a page opened since has taken over what this one kept, and sends it; or the coach has signed out. */
   const isTakenOver = useCallback(
@@ -1599,6 +1601,7 @@ export function useAutosave<TWorkingCopy>(
           if (isTakenOver() || currentInFlightRef.current || readBackRef.current) return; // A save of this page meets it by itself.
           openedRef.current = false;
           readsAgainRef.current = true;
+          opensAgainRef.current = openingRef.current;
           void openRef.current();
         });
       }
@@ -1612,6 +1615,12 @@ export function useAutosave<TWorkingCopy>(
       if (mountedRef.current || computeHasPending()) scheduleBackoffRef.current();
     } finally {
       openingRef.current = false;
+      const again = opensAgainRef.current && !isTakenOver();
+      opensAgainRef.current = false;
+      if (again) {
+        readsAgainRef.current = true;
+        void openRef.current();
+      }
       letGoWhenDone();
     }
   }, [planId, safeSet, computeHasPending, isTakenOver, letGoWhenDone]);
@@ -1634,8 +1643,9 @@ export function useAutosave<TWorkingCopy>(
     if (!newestRef.current || !enabledRef.current) return latestValueRef.current;
     const change = { base: lastSavedValueRef.current, mine: latestValueRef.current, sent: sentRef.current };
     const { mine } = newestRef.current.lay(serverCopy, [...waitingRef.current, change]);
-    // On the list goes what the coach has, not what others changed: that was never the coach's to take back.
-    sentRef.current = [...sentRef.current, change.mine];
+    // On the list goes what the coach has, not what others changed: that was never the coach's to take back. A copy of its own:
+    // an autosave on its way may hold the same one, and takes that off the list when it is refused.
+    sentRef.current = [...sentRef.current, { ...change.mine }];
     return mine;
   }, []);
 
