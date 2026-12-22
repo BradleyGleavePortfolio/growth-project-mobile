@@ -4,7 +4,7 @@
  * Words, labels, roles and what each tap does stay with the suites that already hold them.
  */
 import React from 'react';
-import { StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AllergySafetyPrompt from '../../AllergySafetyPrompt';
@@ -138,6 +138,15 @@ describe('The allergy question', () => {
       expect(within(scroll).queryByLabelText(button)).toBeNull();
       expect(flat(screen.getByLabelText(button)).flexShrink ?? 0).toBe(0);
     }
+  });
+
+  it('shows its scroll bar as it comes up, so choices under large words are not missed', async () => {
+    await render(<AllergySafetyPrompt visible rule="on" onDismiss={jest.fn()} onSubmit={jest.fn()} onLater={jest.fn()} />);
+    expect(screen.getByTestId('allergy-scroll').props.showsVerticalScrollIndicator).not.toBe(false);
+    const flash = jest.spyOn(ScrollView.prototype as unknown as { flashScrollIndicators: () => void }, 'flashScrollIndicators');
+    flash.mockClear();
+    await fireEvent(screen.getByTestId('allergy-sheet'), 'show');
+    expect(flash).toHaveBeenCalledTimes(1);
   });
 });
 
