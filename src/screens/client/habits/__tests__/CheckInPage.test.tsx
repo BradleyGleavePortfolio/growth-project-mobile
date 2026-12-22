@@ -57,7 +57,7 @@ beforeEach(() => {
   mockList.mockReset().mockResolvedValue({ data: [] });
   mockSave.mockReset().mockResolvedValue({ data: {} });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   bar = [];
   Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 1 } });
 });
