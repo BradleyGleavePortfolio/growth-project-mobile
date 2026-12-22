@@ -5,7 +5,6 @@
  */
 import React, { createContext, useContext, useLayoutEffect } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { HeaderShownContext } from '@react-navigation/elements';
 import { NavigationContext } from '@react-navigation/native';
 import { colors, layout, lightTokens, radius, type SemanticTokens } from '../theme/tokens';
 import { useScreenInsets } from '../ui/layout/Screen';
@@ -32,15 +31,13 @@ type BarOptions = { setOptions?: (options: object) => void };
 const NoNavigator = createContext<unknown>(undefined);
 
 /** Under a stack's own Back bar: that bar wears the green while the page is there, then the stack's colours again. */
-function useGreenBar(): boolean {
+function useGreenBar(under: boolean) {
   const navigation = useContext((NavigationContext ?? NoNavigator) as React.Context<unknown>) as BarOptions | undefined;
-  const under = useContext(HeaderShownContext);
   useLayoutEffect(() => {
     if (!under || !navigation?.setOptions) return undefined;
     navigation.setOptions({ headerStyle: { backgroundColor: GROUND }, headerTintColor: lightTokens.textOnAccent });
     return () => navigation.setOptions?.({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink });
   }, [navigation, under]);
-  return under;
 }
 
 export interface EdgeMastheadProps {
@@ -51,11 +48,14 @@ export interface EdgeMastheadProps {
   coach?: string | null;
   onBack?: () => void;
   backTestID?: string;
+  /** The page stands under its stack's own Back bar, which already clears the clock. */
+  underBackBar?: boolean;
 }
 
-export function EdgeMasthead({ title, sub, coach = null, onBack, backTestID }: EdgeMastheadProps): React.ReactElement {
+export function EdgeMasthead({ title, sub, coach = null, onBack, backTestID, underBackBar = false }: EdgeMastheadProps): React.ReactElement {
   const insets = useScreenInsets();
-  const top = useGreenBar() ? 0 : insets.top;
+  const top = underBackBar ? 0 : insets.top;
+  useGreenBar(underBackBar);
   if (title === null) {
     return <View testID="edge-masthead" style={[s.green, { paddingTop: top }]}><BonesMasthead title="" bones ground={GROUND} /><View style={s.paperTop} /></View>;
   }

@@ -8,7 +8,8 @@ import { StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, NavigationContext, createNavigationContainerRef } from '@react-navigation/native';
-import { HeaderShownContext } from '@react-navigation/elements';
+import * as fs from 'fs';
+import * as path from 'path';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 jest.mock('../../services/sentry', () => ({ captureError: jest.fn() }));
@@ -214,19 +215,36 @@ describe('plan needed, the full page', () => {
     const navigation = { setOptions, isFocused: () => true, addListener: () => () => undefined } as never;
     const top = (v: View) => css(v.getByTestId('edge-masthead', hidden)).paddingTop;
     const v = await render(page(
-      <NavigationContext.Provider value={navigation}><HeaderShownContext.Provider value><ProtectedScreen><Text>paid</Text></ProtectedScreen></HeaderShownContext.Provider></NavigationContext.Provider>,
+      <NavigationContext.Provider value={navigation}><ProtectedScreen underBackBar><Text>paid</Text></ProtectedScreen></NavigationContext.Provider>,
     ));
     expect(setOptions).toHaveBeenLastCalledWith({ headerStyle: { backgroundColor: GREEN }, headerTintColor: CREAM });
     expect(top(v)).toBe(0);
     entitled({ entitlementActive: true, status: 'active' });
     await v.rerender(page(
-      <NavigationContext.Provider value={navigation}><HeaderShownContext.Provider value><ProtectedScreen><Text>paid</Text></ProtectedScreen></HeaderShownContext.Provider></NavigationContext.Provider>,
+      <NavigationContext.Provider value={navigation}><ProtectedScreen underBackBar><Text>paid</Text></ProtectedScreen></NavigationContext.Provider>,
     ));
     expect(v.getByText('paid')).toBeTruthy();
     expect(setOptions).toHaveBeenLastCalledWith({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink });
     entitled();
     const open = await render(inTab(<ProtectedScreen><Text>paid</Text></ProtectedScreen>));
     expect(top(open)).toBe(47);
+  });
+
+  it('each closed page of the app says rightly if it stands under a Back bar', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'navigation', 'ClientNavigator.tsx'), 'utf8');
+    const seen: string[] = [];
+    for (const stack of src.matchAll(/<(\w+)\.Navigator\s+screenOptions=\{\{([\s\S]*?)\}\}\s*>([\s\S]*?)<\/\1\.Navigator>/g)) {
+      const shown = (text: string, otherwise: boolean) => (/headerShown: true|backOnlyHeader\(/.test(text) ? true : /headerShown: false/.test(text) ? false : otherwise);
+      for (const [screen] of stack[3].matchAll(/<\w+\.Screen\s[\s\S]*?\/>/g)) {
+        const name = screen.match(/\b(Protected\w+)\b/)?.[1];
+        const made = name ? src.match(new RegExp(`const ${name} = withProtectedScreen\\((.*)\\);`))?.[1] : undefined;
+        // OWN pages are the client's own: never closed, so never this page.
+        if (!name || !made || /, OWN$/.test(made)) continue;
+        seen.push(name);
+        expect([name, /underBackBar: true/.test(made)]).toEqual([name, shown(screen, shown(stack[2], true))]);
+      }
+    }
+    expect(seen.sort()).toEqual(['ProtectedCalendarBookScreen', 'ProtectedCalendarHomeScreen', 'ProtectedCalendarSessionScreen', 'ProtectedClientUpcomingSessionsScreen', 'ProtectedCommunityScreen']);
   });
 });
 

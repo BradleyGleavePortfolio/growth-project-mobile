@@ -222,8 +222,8 @@ const ProtectedClientUpcomingSessionsScreen = withProtectedScreen(ClientUpcoming
 // Scheduling endpoints sit behind ClientEntitlementGuard server-side, so the
 // Calendar screens take the same client-side gate as the booking screens.
 const ProtectedCalendarHomeScreen = withProtectedScreen(CalendarHomeScreen);
-const ProtectedCalendarBookScreen = withProtectedScreen(CalendarBookScreen);
-const ProtectedCalendarSessionScreen = withProtectedScreen(CalendarSessionScreen);
+const ProtectedCalendarBookScreen = withProtectedScreen(CalendarBookScreen, { underBackBar: true });
+const ProtectedCalendarSessionScreen = withProtectedScreen(CalendarSessionScreen, { underBackBar: true });
 // PLAN-SWAPS-M: the plan meal page, OWN as the meal plan page
 const ProtectedPlanMealScreen = withProtectedScreen(PlanMealScreen, OWN);
 /** Side padding @react-navigation/bottom-tabs puts on each tab button (BottomTabItem tabVerticalUiKit). */
