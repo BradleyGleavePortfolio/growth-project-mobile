@@ -56,6 +56,7 @@ import { TimelineTab } from '../TimelineTab';
 import * as clientData from '../useClientDetailData';
 import ReportMessageSheet from '../../../../components/messaging/ReportMessageSheet';
 import type { TimelineEvent } from '../types';
+import { romanFaceAsset } from '../../../../components/roman/romanAvatarAssets';
 
 const setOnline = async (v: boolean) => {
   await act(async () => { mockOnline = v; mockNetListeners.forEach((l) => l()); });
@@ -136,6 +137,19 @@ describe('CHECKIN-DRAFT-M: the action on the check-in row', () => {
     expect(mockPost).toHaveBeenCalledTimes(1);
     expect(patches()).toHaveLength(0);
     expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it("ROMAN-FACE-M: the row's Draft a reply, the sheet's head and Drafted by Roman each draw Roman's face, no letter (#ALM-E119)", async () => {
+    const view = await renderFile();
+    const hidden = { includeHiddenElements: true };
+    const onRow = within(view.getByTestId('timeline-checkin-draft-ci-1')).getAllByTestId('roman-mark', hidden);
+    await openReady(view);
+    const onSheet = within(view.getByTestId('checkin-draft-sheet')).getAllByTestId('roman-mark', hidden);
+    expect([onRow.length, onSheet.length]).toEqual([1, 2]);
+    for (const mark of [...onRow, ...onSheet]) {
+      expect(mark.queryAll((n) => n.type === 'Image').map((n) => n.props.source)).toEqual([romanFaceAsset('neutral')]);
+      expect(within(mark).queryByText(/./, hidden)).toBeNull();
+    }
   });
 
   it('case 1: Mark reviewed and Draft a reply both show on an unreviewed row of mine; a reviewed row keeps the action', async () => {

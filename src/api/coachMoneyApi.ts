@@ -39,6 +39,12 @@ export interface MoneyTotals {
   headCoachSplitCents: number;
   refundedCents: number;
   headCoachIncomeCents: number;
+  /**
+   * What refunds and chargebacks cost the coach on top of the share sent back
+   * (owed_back_cents). netCents already has it taken off. null when the server
+   * cannot tell; an older server that does not send it reads as null.
+   */
+  owedBackCents?: number | null;
   netCents: number;
   chargeCount: number;
   processingPaidBy: ProcessingPaidBy;
@@ -128,6 +134,8 @@ export interface MoneyChargeBreakdown {
   platformFeeCents: number;
   headCoachSplitCents: number;
   refundedCents: number;
+  /** As in MoneyTotals, for this one charge. */
+  owedBackCents?: number | null;
   netCents: number;
   processingPaidBy: ProcessingPaidBy;
   settled: boolean;
@@ -319,6 +327,7 @@ function toTotals(r: Reader, raw: unknown, at: string): MoneyTotals {
       t.head_coach_income_cents,
       `${at}.head_coach_income_cents`,
     ),
+    owedBackCents: r.centsOrNull(t.owed_back_cents, `${at}.owed_back_cents`),
     netCents: r.cents(t.net_cents, `${at}.net_cents`),
     chargeCount: r.count(t.charge_count, `${at}.charge_count`),
     processingPaidBy: (PAID_BY as readonly unknown[]).includes(by)
@@ -806,6 +815,10 @@ export const coachMoneyApi = {
         "breakdown.head_coach_split_cents",
       ),
       refundedCents: r.cents(b.refunded_cents, "breakdown.refunded_cents"),
+      owedBackCents: r.centsOrNull(
+        b.owed_back_cents,
+        "breakdown.owed_back_cents",
+      ),
       netCents: r.cents(b.net_cents, "breakdown.net_cents"),
       processingPaidBy: (PAID_BY as readonly unknown[]).includes(by)
         ? (by as ProcessingPaidBy)
