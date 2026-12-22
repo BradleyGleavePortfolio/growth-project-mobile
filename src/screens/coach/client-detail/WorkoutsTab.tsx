@@ -65,7 +65,8 @@ export function WorkoutsTab({
   workoutSessions.filter((s) => s.completed).forEach((s) => parseExercises(s.exercises).forEach((e) => {
     const weight = Math.max(0, ...e.sets.filter((set) => set.completed).map((set) => set.weight));
     const key = exerciseNameKey(e.exerciseName);
-    if (weight > 0) trajectories.set(key, [...(trajectories.get(key) ?? []), { date: dayOfSession(s), weight, name: e.exerciseName }]);
+    const point = { date: dayOfSession(s), weight };
+    if (weight > 0) trajectories.set(key, [...(trajectories.get(key) ?? []), { ...point, name: e.exerciseName }]);
   }));
   const strength = [...trajectories.values()].find((points) => points.length >= 2);
   const points = strength?.sort((a, b) => a.date.localeCompare(b.date)) ?? [];
