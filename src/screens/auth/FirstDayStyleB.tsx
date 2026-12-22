@@ -100,7 +100,8 @@ const makeText = (sc: SemanticTokens) =>
     // Its 44 pt touch height reaches into the tile's own bottom padding.
     noticeLink: { ...typography.body, color: sc.accentText, textDecorationLine: 'underline', minHeight: layout.touchMin, paddingVertical: 11, marginBottom: -11 },
     peakTitle: { ...typography.h1, fontSize: 36, lineHeight: 45, color: sc.textOnAccent, textAlign: 'center' },
-    onForest: { ...typography.body, color: sc.textOnAccent, textAlign: 'center' },
+    // Never wider than its card or page: an address or a name at the largest text wraps instead of running over the edge.
+    onForest: { ...typography.body, color: sc.textOnAccent, textAlign: 'center', maxWidth: '100%' },
     onForestStrong: { ...typography.bodyMd, color: sc.textOnAccent },
     onForestMuted: { ...typography.bodySmall, color: sc.textOnMastheadMuted, textAlign: 'center' },
     onForestEyebrow: { ...typography.eyebrow, color: sc.textOnMastheadMuted, textAlign: 'center' },

@@ -102,6 +102,7 @@ describe('Check your inbox', () => {
     expect(flat(view.getByTestId('verify-hero'))).toMatchObject({ backgroundColor: GREEN, borderRadius: radius.sheet });
     expect(flat(view.getByText('Check your inbox')).color).toBe(lightTokens.textOnAccent);
     expect(flat(view.getByText('jordan@example.com')).color).toBe(lightTokens.textOnAccent);
+    expect(flat(view.getByText(/A verification link was sent to/)).maxWidth).toBe('100%');
     expect(flat(view.getByText('Confirm the link, then return here to continue.')).color).toBe(colors.graphite);
     expect(view.getByTestId('signup-step-pill')).toHaveTextContent('Step 3 of 3');
     expect(view.getByTestId('signup-step-bars', { includeHiddenElements: true }).children).toHaveLength(3);
