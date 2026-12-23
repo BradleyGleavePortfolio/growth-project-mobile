@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/coachPackageLongDescription.test.tsx
+src/screens/coach/__tests__/coachPackagesStyleC.test.tsx
+src/screens/coach/__tests__/coachPackagePartsStyleC.test.tsx
