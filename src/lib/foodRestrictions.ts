@@ -64,8 +64,9 @@ export function toggleRestriction(list: readonly string[], name: string, saved: 
 }
 
 /**
- * The list to save: the saved one, less what the client took out, plus what the client picked. `opened` is the list the
- * page showed, `now` the one it shows; a word the page never showed (saved on another phone since) stays. None clears all.
+ * The list to save: the saved one, less what the client took out, plus all the page shows as picked. `opened` is the
+ * list the page showed first, `now` the one it shows. A word it never showed (saved on another phone since) stays, and
+ * an allergy it shows as picked is always saved. None clears all.
  */
 export function applyRestrictionPicks(saved: readonly string[], opened: readonly string[], now: readonly string[]): string[] {
   const before = restrictionNames(opened), after = restrictionNames(now);
@@ -75,5 +76,5 @@ export function applyRestrictionPicks(saved: readonly string[], opened: readonly
     return name !== NONE && (after.includes(name) || !before.includes(name));
   });
   const there = kept.map(restrictionName);
-  return [...kept, ...now.filter((word) => ![...before, ...there].includes(restrictionName(word)))];
+  return [...kept, ...now.filter((word) => !there.includes(restrictionName(word)))];
 }
