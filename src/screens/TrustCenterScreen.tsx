@@ -214,8 +214,13 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
     };
   }, []);
 
-  // The page stays under its tab: who can see your data is read again when it comes back to the front.
-  useEffect(() => navigation?.addListener?.('focus', () => setReturns((n) => n + 1)), [navigation]);
+  // The page stays under its tab: who can see your data is read again when it comes back to the front. A stack says
+  // 'focus' at the opening too, while the first read runs: that one is not sent twice.
+  const checking = useRef(true);
+  checking.current = coachView.kind === 'checking';
+  useEffect(() => navigation?.addListener?.('focus', () => {
+    if (!checking.current) setReturns((n) => n + 1);
+  }), [navigation]);
 
   // Fire trust_center_opened once on mount
   useEffect(() => {
