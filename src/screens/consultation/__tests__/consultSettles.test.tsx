@@ -7,7 +7,7 @@ import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import ConsultationFlow from '../ConsultationFlow';
 import QuestionScreen from '../QuestionScreen';
-import { screenById } from '../../../lib/consultation/definitions';
+import { SCREENS, screenById } from '../../../lib/consultation/definitions';
 import { chapterProgress } from '../../../lib/consultation/engine';
 import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
 import { makeApi, resetStores, RESULT, seedLocal } from '../../../lib/consultation/__fixtures__/flowHarness';
@@ -168,6 +168,33 @@ describe('an answer that moves on, and the last buttons', () => {
     expect(chosen(r)).toBe(1);
     await later(280);
     expect(r.getByTestId('consult-screen-N2')).toBeTruthy();
+  });
+
+  /**
+   * On a phone some milliseconds pass between the end of the step (280 ms) and the next page on the glass. A second tap
+   * in that moment still lands on the old answer. It must not count for a page its reader has not seen.
+   */
+  it.each([
+    ['G1', 'consult-option-muscle_gain', 'G2'],
+    ['L1', 'consult-option-moderate', 'L2'],
+    ['T3', 'consult-option-no', 'T4'],
+    ['S1', 'consult-chip-4', 'S2'],
+    ['N3', 'consult-chip-5', 'N4'],
+    ['N4', 'consult-option-some', 'N5'],
+  ])('%s: a second tap while the page changes does not leave the next question unseen', async (id, answer, next) => {
+    const from = SCREENS.map((x) => x.id);
+    const a = fullAnswers() as Record<string, unknown>;
+    for (const k of Object.keys(a)) if (from.indexOf(k.split('_')[0]) >= from.indexOf(id)) delete a[k];
+    await seedLocal(a as Answers, id);
+    const { r } = await flow();
+    await stood(r, `consult-screen-${id}`);
+    const old = r.getByTestId(answer);
+    const press = (old.props as { onClick: (e: object) => void }).onClick; // the old page's own button
+    await tap(r, answer);
+    await act(async () => { jest.advanceTimersByTime(280); press({}); }); // the step is over, the next page is not drawn yet
+    expect(r.getByTestId(`consult-screen-${next}`)).toBeTruthy();
+    await later(2000);
+    expect(r.getByTestId(`consult-screen-${next}`)).toBeTruthy();
   });
 
   it('"Next: your plan": a second tap never presses "Show me around" before 350 ms; the plan stays', async () => {
