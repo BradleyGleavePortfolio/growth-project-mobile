@@ -1,4 +1,4 @@
-# backend-main 865c846337c37e2557526bfd15aca1b591c84759
+# backend-main fb9745b6fb02a85fb065b2e1ef591d86212696d9
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -146,6 +146,7 @@ GET /api/coach/clients/:id/macros/current
 GET /api/coach/clients/:id/meal-plans
 GET /api/coach/clients/:id/messages
 GET /api/coach/clients/:id/messages/pins
+GET /api/coach/clients/:id/plan-days
 GET /api/coach/clients/:id/summary
 GET /api/coach/clients/:id/tags
 GET /api/coach/clients/:id/timeline
