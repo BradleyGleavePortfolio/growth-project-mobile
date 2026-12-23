@@ -12,7 +12,7 @@
  * downstream write is not corrupted with empty ids.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
@@ -32,7 +32,6 @@ import {
 import { useMyWorkoutAssignment } from '../../hooks/useWorkoutBuilder';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
-import { loadActiveWorkoutSession } from '../../storage/activeWorkoutSession';
 import { formatPlanType } from '../../utils/workout/formatPlanType';
 import { layout, radius, schemeCard, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -58,32 +57,6 @@ export default function WorkoutAssignmentDetailScreen() {
   const read = useMyWorkoutAssignment(assignmentId);
   const { data, isLoading, isError, refetch, dataUpdatedAt } = read;
   const userId = useCurrentUser()?.id;
-  const [canResume, setCanResume] = useState(false);
-
-  // Read the existing session on entry and when returning from the live workout.
-  // This changes the label only; ActiveWorkout still owns resume and persistence.
-  useEffect(() => {
-    let cancelled = false;
-    const checkResume = async () => {
-      setCanResume(false);
-      if (!userId) return;
-      try {
-        const saved = await loadActiveWorkoutSession(userId);
-        if (!cancelled) {
-          setCanResume(saved?.session.assignmentId === assignmentId);
-        }
-      } catch {
-        if (!cancelled) setCanResume(false);
-      }
-    };
-    void checkResume();
-    const unsubscribe = navigation.addListener?.('focus', () => { void checkResume(); });
-    return () => {
-      cancelled = true;
-      unsubscribe?.();
-    };
-  }, [navigation, userId, assignmentId]);
-
   useRefreshOnOpen(() => { void refetch({ cancelRefetch: false }); });
   const [pulled, setPulled] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -124,8 +97,8 @@ export default function WorkoutAssignmentDetailScreen() {
   // K3FIX-SNAPSHOT: one prescription for the rows, names, header and Start (useWorkoutStart), as on Train. The names come
   // from the catalog (the plan stores only ids); Start waits for them, and a failed lookup keeps the prettified id.
   const shown = gone || !data ? null : data;
-  const { workout, plan, names: exerciseNames, loading: namesLoading, waiting, start } = useWorkoutStart(shown, {
-    rows: shown ? [shown] : [], reading: firstTry(read), resume: canResume, open: openWorkout,
+  const { workout, plan, names: exerciseNames, loading: namesLoading, waiting, resume, start } = useWorkoutStart(shown, {
+    rows: shown ? [shown] : [], reading: firstTry(read), userId, open: openWorkout,
   });
   // C2_today and TrainDay draw one lettered block per contiguous superset.
   // The inner exercise views retain their ids, prescriptions and coach notes.
@@ -178,7 +151,7 @@ export default function WorkoutAssignmentDetailScreen() {
   }
 
   const isCompleted = !!workout.completed_at;
-  const actionLabel = canResume ? 'Resume workout' : 'Start workout';
+  const actionLabel = resume ? 'Resume workout' : 'Start workout';
 
   // REDO-LIVE-133, restyled to C1 Style C v2 (STYLE-WORKOUTS-M, C2_today and C2_adjusted): overline, serif title,
   // lettered hairline rows, a coach-changed row on the scheme's cream card, and the one forest action pinned at the bottom.
