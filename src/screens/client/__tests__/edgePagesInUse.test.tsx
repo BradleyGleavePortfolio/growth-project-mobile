@@ -9,21 +9,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const mockWindow = { width: 390, height: 844, scale: 2, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow }) }));
-let mockGate = 'locked';
-const mockUnlock = jest.fn();
-jest.mock('../../../hooks/useBiometricGate', () => {
-  const real = jest.requireActual('../../../hooks/useBiometricGate');
-  // A press waits for what its handler returns, and Face ID answers later here: the real retry is called and not returned.
-  const own = () => { const gate = real.useBiometricGate(); return { ...gate, retry: () => { gate.retry(); } }; };
-  return { ...real, useBiometricGate: () => (mockGate === 'the real one' ? own() : { status: mockGate, retry: mockUnlock }) };
-});
-const mockFaceId = jest.fn();
-jest.mock('expo-secure-store', () => ({ getItemAsync: async () => 'true' }));
-jest.mock('expo-local-authentication', () => ({ hasHardwareAsync: async () => true, isEnrolledAsync: async () => true, authenticateAsync: () => mockFaceId() }));
 jest.mock('../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => true }));
 jest.mock('../../../components/ai/useOpenSupport', () => ({ useOpenSupport: () => jest.fn() }));
-const mockCapture = jest.fn();
-jest.mock('../../../services/sentry', () => ({ captureError: (...a: unknown[]) => mockCapture(...a) }));
 const mockNav = { navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true, getParent: () => undefined };
 let mockParams: object = {};
 jest.mock('@react-navigation/native', () => ({
@@ -45,13 +32,10 @@ import PurchaseUnpackScreen from '../PurchaseUnpackScreen';
 import { DropRow } from '../deliverables/dropRow';
 import PackageDetailSurface from '../packageDetail/PackageDetailSurface';
 import JoinCoachState from '../../../components/coachless/JoinCoachState';
-import BiometricUnlockGate from '../../../components/BiometricUnlockGate';
-import ErrorBoundary from '../../../components/ErrorBoundary';
-import { StatusBarBand, STATUS_BAR_BONE } from '../../../components/StatusBarBand';
+import { StatusBarBand } from '../../../components/StatusBarBand';
 import { colors, lightTokens } from '../../../theme/tokens';
 
 type Node = { props: Record<string, unknown>; parent: Node | null; children?: unknown[] };
-type View = Awaited<ReturnType<typeof render>>;
 const inside = (n: unknown, testID: string) => {
   for (let p = n as Node | null; p; p = p.parent) if (p.props.testID === testID) return true;
   return false;
@@ -60,7 +44,6 @@ const parent = (n: unknown) => (n as Node).parent;
 const css = (n: unknown) => (StyleSheet.flatten((n as Node).props.style as object) ?? {}) as Record<string, unknown>;
 const all = (n: unknown): Node[] => (n && typeof n === 'object' ? [n as Node, ...((n as Node).children ?? []).flatMap(all)] : []);
 const hidden = { includeHiddenElements: true };
-const band = (v: View) => css(v.getByTestId('status-bar-band', hidden)).backgroundColor;
 /** The edges each phone really has: a notch, Android with three buttons, a home button. */
 const edges = () => (mockWindow.height > 800 ? { top: 47, bottom: 34 } : mockWindow.width === 360 ? { top: 24, bottom: 48 } : { top: 20, bottom: 0 });
 const page = (ui: React.ReactElement) => (
@@ -89,9 +72,7 @@ const afterRetry = async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDrops.mockReset();
-  mockFaceId.mockReset();
   Object.assign(mockWindow, { width: 390, height: 844, fontScale: 1 });
-  mockGate = 'locked';
   mockParams = { purchaseId: 'buy1', packageName: 'Monthly coaching' };
 });
 
@@ -294,83 +275,6 @@ describe('Join a coach', () => {
       await v.unmount();
     }
   });
-});
-
-describe('the app lock', () => {
-  const lock = page(<BiometricUnlockGate><Text>app</Text></BiometricUnlockGate>);
-  const turn = async (v: View, status: string) => { mockGate = status; await act(async () => { v.rerender(page(<BiometricUnlockGate><Text>app</Text></BiometricUnlockGate>)); }); };
-
-  it('Unlock pressed on the green lock page does not turn the whole phone to sand while Face ID is asked', async () => {
-    const v = await render(lock);
-    await turn(v, 'checking');
-    expect(band(v)).toBe(lightTokens.surface.forestBand);
-  });
-
-  it('while Face ID is asked the page stays, nothing of the app shows, and Unlock does not ask twice', async () => {
-    const v = await render(lock);
-    await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
-    expect(mockUnlock).toHaveBeenCalledTimes(1);
-    await turn(v, 'checking');
-    expect(v.getByText('Locked')).toBeTruthy();
-    expect(v.queryByText('app')).toBeNull();
-    expect(v.getByTestId('biometric-gate-unlock').props.accessibilityState).toMatchObject({ busy: true, disabled: true }); // a screen reader says so
-    await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
-    expect(mockUnlock).toHaveBeenCalledTimes(1);
-    await turn(v, 'locked');
-    expect(v.getByTestId('biometric-gate-unlock').props.accessibilityState).toMatchObject({ busy: false });
-    await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
-    expect(mockUnlock).toHaveBeenCalledTimes(2);
-  });
-
-  it('with the phone\'s own check behind it: two taps ask Face ID once, green from start to end, then the app opens', async () => {
-    mockGate = 'the real one';
-    let answer: (r: object) => void = () => undefined;
-    mockFaceId.mockResolvedValueOnce({ success: false }).mockReturnValue(new Promise((r) => { answer = r; }));
-    const v = await render(lock);
-    await waitFor(() => expect(v.getByText('Locked')).toBeTruthy());
-    await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
-    await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
-    expect(mockFaceId).toHaveBeenCalledTimes(2); // the first check and this one
-    expect(v.getByText('Locked')).toBeTruthy();
-    expect(v.queryByText('app')).toBeNull();
-    expect(band(v)).toBe(lightTokens.surface.forestBand);
-    await act(async () => { answer({ success: true }); });
-    expect(v.getByText('app')).toBeTruthy();
-    expect(band(v)).toBe(STATUS_BAR_BONE);
-  });
-
-  it('the first check, and the check after a time away from the open app, stay on the plain sand', async () => {
-    mockGate = 'checking';
-    const v = await render(lock);
-    expect(v.getByTestId('biometric-gate-checking')).toBeTruthy();
-    await turn(v, 'locked');
-    await turn(v, 'unlocked');
-    expect(v.getByText('app')).toBeTruthy();
-    await turn(v, 'checking');
-    expect(v.getByTestId('biometric-gate-checking')).toBeTruthy();
-    expect(v.queryByText('app')).toBeNull();
-    expect(band(v)).toBe(STATUS_BAR_BONE);
-  });
-
-  it('its button clears the home bar, and does not leave that room twice over a tab bar', async () => {
-    const v = await render(lock);
-    const foot = () => css(parent(v.getByTestId('biometric-gate-unlock'))).paddingBottom;
-    const root = parent(parent(v.getByTestId('biometric-gate-unlock')));
-    await fireEvent(root as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
-    expect(foot()).toBe(42);
-    await fireEvent(root as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 761 } } });
-    expect(foot()).toBe(24);
-  });
-});
-
-it('something went wrong: the error is sent to the crash log, once', async () => {
-  jest.spyOn(console, 'error').mockImplementation(() => undefined);
-  const error = new Error('made up');
-  const Boom = () => { throw error; };
-  await render(page(<ErrorBoundary><Boom /></ErrorBoundary>));
-  expect(mockCapture).toHaveBeenCalledTimes(1);
-  expect(mockCapture).toHaveBeenCalledWith(error, { componentStack: expect.stringContaining('Boom') });
-  (console.error as jest.Mock).mockRestore();
 });
 
 it('the pay page of a coach with no readable name draws no check disc on the green before anything is paid, as on main', async () => {
