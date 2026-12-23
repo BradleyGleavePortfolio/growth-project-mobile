@@ -67,11 +67,11 @@ it('Done, Back and the Back of an Android phone do the same: they close, the wor
   }
 });
 
-/** The helper does not know the file of the italic: the upright letters are wider, on the same line height. */
+/** For phoneScreen.ts: plain parts, and the upright letters, because it does not find the file of the italic; they are wider, on the same line height. */
 const known = (p: Part): Part => {
   const style = { ...(StyleSheet.flatten(p.props.style as object) as Record<string, unknown>) };
   if (typeof style.fontFamily === 'string') style.fontFamily = style.fontFamily.replace('_Italic', '');
-  return { ...p, props: { ...p.props, style }, children: p.children?.map((c) => (typeof c === 'string' ? c : known(c))) ?? null };
+  return { type: p.type, props: { ...p.props, style }, children: p.children?.map((c) => (typeof c === 'string' ? c : known(c))) ?? null };
 };
 const end = (p: Placed) => p.y + p.height;
 const PHONES = [[320, 568, 20, 0, 216], [360, 640, 24, 0, 250], [375, 667, 20, 0, 260], [390, 844, 47, 34, 336]] as const;
