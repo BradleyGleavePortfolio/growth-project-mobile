@@ -19,11 +19,12 @@ describe('Money opens the Money tab, not a copy inside Settings (flag on)', () =
   });
 });
 
-it('the Calendar tab root names itself instead of an empty header band', () => {
+it('the Calendar tab root is named by its own page, right under a bar that holds the gear alone', () => {
   const nav = read('navigation/CoachNavigator.tsx');
   const inbox = nav.slice(nav.indexOf('function CalendarStackNavigator'));
-  expect(inbox).toMatch(/name="CoachBookingInbox"\s*component=\{CoachBookingInboxScreen\}\s*options=\{\(\{ navigation \}\) => \(\{[\s\S]{0,120}headerTitle: 'Calendar',\s*headerTitleAlign: 'left',/);
-  expect(nav).toMatch(/calendarTitle: \{ fontFamily: 'CormorantGaramond_400Regular', fontSize: 28 \}/);
+  expect(inbox).toMatch(/name="CoachBookingInbox"\s*component=\{CoachBookingInboxScreen\}\s*options=\{\(\{ navigation \}\) => \(\{[\s\S]{0,160}headerTitle: '',\s*headerRight: /);
+  expect(nav).not.toMatch(/headerTitle: 'Calendar'|calendarTitle/);
+  expect(read('screens/coach/CoachBookingInboxScreen.tsx')).toMatch(/<Masthead underBar title="Calendar" \/>/);
 });
 
 describe('owner radius scale (12 / 16 / 24) on the Calendar and Messages tab screens', () => {
