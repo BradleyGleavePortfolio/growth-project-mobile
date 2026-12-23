@@ -315,6 +315,25 @@ describe('the editor', () => {
     expect(filled.map((b) => b.props.accessibilityLabel)).toEqual(['Save changes']);
   });
 
+  // Where nothing will ever take its place the block would stand for good, in the place of Make live or of nothing.
+  it.each([
+    ['on sale while Stripe is asked', {}, never, 1],
+    ['a coach whose money is the head coach\'s', {}, async () => { throw Object.assign(new Error('403'), { response: { status: 403, data: { kind: 'sub_coach_billing_blocked' } } }); }, 0],
+    ['a draft', { status: 'draft', publishedAt: null }, never, 0],
+    ['archived', { status: 'archived', archivedAt: '2026-11-01T00:00:00Z' }, never, 0],
+    ['in euro', { currency: 'eur' }, never, 0],
+  ] as const)('%s: the still block in the place of Share link, and that it never looks like an empty text box', async (_n, over, asked, there) => {
+    mockConnect.mockImplementation(asked);
+    const view = await EDIT(over as Partial<CoachPackage>);
+    const blocks = view.queryAllByTestId('package-share-checking', { includeHiddenElements: true });
+    expect(blocks).toHaveLength(there);
+    for (const block of blocks) {
+      const still = style(block);
+      expect(still).toMatchObject({ backgroundColor: lightTokens.data.trackLight, borderColor: lightTokens.data.trackLight });
+      expect(style(view.getByPlaceholderText('e.g. 12-week transformation')).backgroundColor).not.toBe(still.backgroundColor);
+    }
+  });
+
   it('a row says its words, its second line and nothing about its arrow; while busy the sign stands there and a second tap does nothing', async () => {
     mockApi.unpublish.mockImplementation(never);
     const view = await EDIT();

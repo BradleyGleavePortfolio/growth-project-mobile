@@ -250,6 +250,7 @@ describe('the page', () => {
         if (fontScale === 1 && turned !== (id === 'b')) say(`the time ${turned ? 'takes the next line' : 'stays on the line'}`);
         if (turned && seen) say('a dot is left hanging');
         if (turned && Math.abs(time.x - kind.x) > 0.5) say('the time does not start under the kind');
+        if (right(time) > right(own[0]) + 0.5) say('the time runs out of the row and is cut off');
         if (!turned && (!seen || right(dot) > time.x + 0.5 || (dot !== kind && dot.x < right(kind) - 0.5))) say('the dot is not between the two');
       }
       await view.unmount();
