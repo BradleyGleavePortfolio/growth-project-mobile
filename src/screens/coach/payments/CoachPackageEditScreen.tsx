@@ -67,6 +67,7 @@ import { featureFlags } from "../../../config/featureFlags";
 import type { SemanticTokens, Tokens } from "../../../theme/tokens";
 import { colors, gold, layout, radius, typography } from "../../../theme/tokens";
 import { useFieldInView } from "../../../ui/layout/keepInView";
+import { useScreenInsets } from "../../../ui/layout/Screen";
 import GreenBack from "../../../components/coach/GreenBack";
 import { Masthead, mealStyles } from "../meals/mealUi";
 import { parseDollarsToCents } from "../../../utils/currency";
@@ -157,7 +158,10 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
   const { width, fontScale } = useWindowDimensions();
   // What stands under a field comes over the keyboard with it: the price's line and two lines of its rule.
-  const { ref: scrollRef, ...fieldInView } = useFieldInView(PRICE_LINE + UNDER_FIELD + 2 * typography.bodySmall.lineHeight * fontScale);
+  const { ref: scrollRef, ...fieldInView } = useFieldInView(
+    PRICE_LINE + UNDER_FIELD + 2 * typography.bodySmall.lineHeight * fontScale,
+    useScreenInsets().top,
+  );
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(
     () => makeStyles(semanticColors, tokens),
@@ -1336,7 +1340,8 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
     primaryBtnText: { ...typography.bodyMd, lineHeight: 22, textAlign: "center", color: semanticColors.textOnAccent },
     secondaryBtn: { ...button, marginTop: 12, borderWidth: 1, borderColor: semanticColors.accent },
     secondaryBtnText: { ...typography.bodyMd, lineHeight: 22, flexShrink: 1, textAlign: "center", color: semanticColors.accent },
-    checking: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
+    // The grey of the still rows: white with an edge it would look like an empty text box.
+    checking: { backgroundColor: semanticColors.data.trackLight, borderColor: semanticColors.data.trackLight },
     rows: { ...line, marginTop: 28, borderBottomWidth: 0, borderTopWidth: StyleSheet.hairlineWidth },
     row: { ...line, minHeight: 60, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 14 },
     rowWords: { flex: 1, gap: 2 },

@@ -87,10 +87,11 @@ export function placeOnPage(page: ScrollView | null, box: Pick<HostInstance, 'me
  * view, if that is where the page was.
  *
  * `under` (COACH-PACKAGES-C-M): room kept under the box too, for what stands there and belongs to it, such as the rule of a
- * price. A box nearly as tall as the page gets what is left. With it Android is helped as well, which brings up the box
- * alone, and so is a box that is tapped with the keyboard already up. Left out, a page is as it was on both phones.
+ * price. A box nearly as tall as the page gets what is left under `above`, what covers the page's top (the clock), so its
+ * first line stays in sight. With it Android is helped as well, which brings up the box alone, and so is a box that is
+ * tapped with the keyboard already up. Left out, a page is as it was on both phones.
  */
-export function useFieldInView(under = 0) {
+export function useFieldInView(under = 0, above = 0) {
   const scroll = useRef<ScrollView>(null);
   const [room, y, end] = [useRef(0), useRef(0), useRef<number | null>(null)]; // end: of the box in use, null with no keyboard
   const goTo = useCallback((to: number, animated: boolean) => {
@@ -100,10 +101,10 @@ export function useFieldInView(under = 0) {
   }, [y]);
   const inUse = useCallback(() => {
     const box = placeOnPage(scroll.current, TextInput.State.currentlyFocusedInput());
-    if (box) box.height = Math.max(box.height, Math.min(box.height + under, room.current));
+    if (box) box.height = Math.max(box.height, Math.min(box.height + under, room.current - above));
     end.current = box && box.top + box.height;
     return box;
-  }, [end, room, under]);
+  }, [end, room, under, above]);
   const bring = useCallback(() => {
     const box = inUse();
     if (!box) return;
