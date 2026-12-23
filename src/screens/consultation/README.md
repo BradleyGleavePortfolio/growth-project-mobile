@@ -26,7 +26,7 @@ A tile, pill or unit tap plays `HapticService.selection()`. Answers, order, auto
 
 The result pages wear the look without a flag (`consultStyleB.test.tsx`). Your answers, paused and could not save are sand pages with a forest card. The first loading page, preparing, daily targets and your plan are forest to every edge (`look="forest"`): cream button, light status bar while they show (`MastheadBand`), and a long explanation opens on paper, not on the green. The green is one line, `palette.forest` in `components.tsx`. A program's or a person's name uses `useFittedTitle`, so a long word never breaks.
 
-The buttons stand in a foot that stays, so an answer never stays under it (`inSight.tsx`, `consultInSight.test.tsx`): what a press can open or add to sits in an `InSight`, and the page brings it into sight when it arrives or grows. A page that opens with its answer on it stays at its top. An agreement the server refused says why first on the page. The date over your answers is month first on every phone (`consultDate.test.tsx`).
+The buttons stand in a foot that stays, so an answer never stays under it (`inSight.tsx`, `consultInSight.test.tsx`): what a press opens or says sits in an `InSight`, and the page brings it into sight. A page that opens with its answer on it, or that is laid out again, stays where it is. An agreement the server refused says why first on the page. The date over your answers is month first on every phone (`consultDate.test.tsx`).
 
 ## Architecture
 

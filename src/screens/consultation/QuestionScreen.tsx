@@ -226,9 +226,11 @@ export default function QuestionScreen(props: QuestionScreenProps) {
   ) : null;
 
   const message = validation.message && !validation.valid && screen.template !== 'consent' ? (
-    <Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">
-      {validation.message}
-    </Text>
+    <InSight>
+      <Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">
+        {validation.message}
+      </Text>
+    </InSight>
   ) : null;
 
   switch (screen.template) {
@@ -249,7 +251,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
         />
       ));
       return frame(
-        <InSight accessibilityRole="radiogroup" style={{ gap: tiles ? 12 : 8 }}>
+        <InSight on={!!detail} accessibilityRole="radiogroup" style={{ gap: tiles ? 12 : 8 }}>
           {tiles && yesno ? <View style={{ flexDirection: 'row', gap: 10 }}>{rows}</View> : rows}
           {detail}
           {message}
@@ -301,13 +303,9 @@ export default function QuestionScreen(props: QuestionScreenProps) {
               />
             ))}
           </View>
-          {capped || detail || message ? (
-            <InSight>
-              {capped ? <Text style={[s.capNote, tiles && s.grey]} accessibilityLiveRegion="polite">Up to three.</Text> : null}
-              {detail}
-              {message}
-            </InSight>
-          ) : null}
+          {capped ? <InSight><Text style={[s.capNote, tiles && s.grey]} accessibilityLiveRegion="polite">Up to three.</Text></InSight> : null}
+          {detail ? <InSight>{detail}</InSight> : null}
+          {message}
         </View>,
         showCta || skipLink ? (
           <>
@@ -451,8 +449,6 @@ function DobBody(props: BodyProps) {
     const next = isoOf(ny, nm, nd);
     if (next) onAnswer('B2', next);
   };
-  const badDate = iso && v.message && !under ? <Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">{v.message}</Text> : null;
-  const ways = props.escape?.(false);
   return (
     <BodyFrame
       props={props}
@@ -482,12 +478,8 @@ function DobBody(props: BodyProps) {
           <Wheel label="Birth year" values={range(now.getFullYear() - 100, now.getFullYear() - 10)} value={y} anchor={now.getFullYear() - 30} onChange={(x) => { setY(x); commit(x, m, d); }} testID="wheel-dob-year" />
         </View>
       </View>
-      {badDate || ways ? (
-        <InSight>
-          {badDate}
-          {ways}
-        </InSight>
-      ) : null}
+      {iso && v.message && !under ? <InSight><Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">{v.message}</Text></InSight> : null}
+      {props.escape?.(false)}
     </BodyFrame>
   );
 }
@@ -575,7 +567,7 @@ function GoalWeightBody(props: BodyProps) {
           )}
         </View>
       </View>
-      <InSight says={note}>
+      <InSight on={note}>
         <Text style={s.softNote} accessibilityLiveRegion="polite" testID="goal-weight-note">{note}</Text>
       </InSight>
     </BodyFrame>

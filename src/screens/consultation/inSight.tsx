@@ -2,7 +2,7 @@
  * CONSULT-C-M: the buttons of a consultation page stand in a foot that stays (Frame), so what a press opens or says in
  * the part that scrolls comes into sight over that foot. What stands on a page as it opens moves nothing.
  */
-import React, { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { TextInput, View, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps } from 'react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { useFieldInView } from '../../ui/layout/keepInView';
@@ -16,28 +16,30 @@ const PageContext = createContext<Page | null>(null);
 /** The scrolling part of a page: spread `scroll` on its ScrollView and put `inPage` round what is in it. */
 export function useInSight(field: ReturnType<typeof useFieldInView>) {
   const reduced = useReducedMotion();
+  const still = useRef(reduced);
+  useEffect(() => { still.current = reduced; }, [reduced]);
   const open = useRef(false);
   const [room, y] = [useRef(0), useRef(0)];
   const last = useRef<Box | null>(null); // what came last, until the reader scrolls on
-  const bring = useCallback((box: Box, animated: boolean) => {
+  const bring = useCallback(() => {
     // React Native 0.85 has getInnerViewRef on every ScrollView, but not in its types.
     const inner = (field.ref.current as unknown as { getInnerViewRef?: () => HostInstance } | null)?.getInnerViewRef?.();
-    if (inner) box.current?.measureLayout(inner, (_x, top, _width, height) => {
+    if (inner) last.current?.current?.measureLayout(inner, (_x, top, _width, height) => {
       const start = Math.max(0, top - EDGE);
       const to = Math.min(start, Math.max(y.current, top + height + EDGE - room.current));
-      if (to !== y.current) field.ref.current?.scrollTo({ y: to, animated });
+      if (to !== y.current) field.ref.current?.scrollTo({ y: to, animated: !still.current });
     });
   }, [field.ref, room, y]);
-  // After the layout effects of the parts below, so each of those knows that it came with the page.
-  useLayoutEffect(() => { open.current = true; }, []);
-  const page = useMemo<Page>(() => ({ open, show: (box) => { last.current = box; bring(box, !reduced); } }), [bring, reduced]);
+  // After the effects of the parts below, so each of those knows that it came with the page.
+  useEffect(() => { open.current = true; }, []);
+  const page = useMemo<Page>(() => ({ open, show: (box) => { last.current = box; bring(); } }), [bring]);
   const scroll = {
     ...field,
     onLayout: (e: LayoutChangeEvent) => {
       room.current = e.nativeEvent.layout.height;
       field.onLayout(e);
       // A Continue that arrives with the answer shortens the page under it. The keyboard does too: that is the field's.
-      if (last.current && !TextInput.State.currentlyFocusedInput()) bring(last.current, false);
+      if (last.current && !TextInput.State.currentlyFocusedInput()) bring();
     },
     onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { y.current = e.nativeEvent.contentOffset.y; field.onScroll(e); },
     onScrollBeginDrag: () => { last.current = null; },
@@ -47,20 +49,12 @@ export function useInSight(field: ReturnType<typeof useFieldInView>) {
 }
 
 /**
- * A part of the page a press can open or add to: it comes into sight when it arrives and each time it grows, whole or
- * from its top. `says`: words that change in place, at any height.
+ * What a press opens or says. It comes into sight, whole or from its top, when it arrives on a page that is open and
+ * each time `on` changes to something. Only a press does it: a page that is laid out again (a font, a name) stays.
  */
-export function InSight({ says, ...view }: ViewProps & { says?: string }) {
+export function InSight({ on = true, ...view }: ViewProps & { on?: string | boolean }) {
   const page = useContext(PageContext);
   const box = useRef<View>(null);
-  const tall = useRef<number | null>(0); // null: it came with the page, whose first layout is no answer
-  useLayoutEffect(() => { if (!page?.open.current) tall.current = null; }, [page]);
-  useLayoutEffect(() => { if (says && page?.open.current) page.show(box); }, [says, page]);
-  const onLayout = (e: LayoutChangeEvent) => {
-    const { height } = e.nativeEvent.layout;
-    const grew = tall.current !== null && height > tall.current;
-    tall.current = height;
-    if (grew && !TextInput.State.currentlyFocusedInput()) page?.show(box);
-  };
-  return <View {...view} ref={box} collapsable={false} onLayout={onLayout} />;
+  useEffect(() => { if (on && page?.open.current) page.show(box); }, [on, page]);
+  return <View {...view} ref={box} collapsable={false} />;
 }

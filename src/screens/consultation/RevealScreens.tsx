@@ -39,7 +39,7 @@ function Disclosure({ label, children, testID }: { label: string; children: Reac
   const { s } = useConsultationStyles();
   const [open, setOpen] = useState(false);
   return (
-    <InSight style={{ marginTop: 16 }}>
+    <InSight on={open} style={{ marginTop: 16 }}>
       <Pressable
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
@@ -294,7 +294,7 @@ export function EscapeRow({ onSignOut, onOpenDataExport, onOpenDeleteAccount }: 
     <View style={[s.answerTile, s.waysOut]} testID="consult-escape">
       {onOpenDataExport ? <TextLink {...row(true)} label="Download my data" onPress={onOpenDataExport} testID="consult-data-export" /> : null}
       {onOpenDeleteAccount ? <TextLink {...row(true)} label="Delete my account" onPress={onOpenDeleteAccount} testID="consult-delete-account" /> : null}
-      <InSight>
+      <InSight on={supportEmail.state !== 'idle' && supportEmail.state}>
         <TextLink
           {...row(!!onSignOut)}
           label={ESCAPE_COPY.support}
