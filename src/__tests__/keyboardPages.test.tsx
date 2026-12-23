@@ -173,7 +173,6 @@ const SCROLLS: Page[] = [
   { name: 'the live workout, its notes', field: 'Workout notes', button: 'Workout notes', el: () => <ActiveWorkoutScreen />,
     params: { routineName: 'Pull day', exercises: JSON.stringify(exercises(2, 3)) } },
   { name: 'Edit profile', field: 'Target weight in pounds', button: 'Save profile', el: () => <EditProfileScreen /> },
-  { name: 'the daily check-in', field: 'Check-in notes', button: 'Save check-in', el: () => <HabitsScreen initialTab="checkin" /> },
   { name: 'Add a coach code', field: 'Coach code', button: 'Join coach', el: () => <AddCoachCodeScreen navigation={nav} /> },
   { name: 'Lab results', field: 'Reference high (optional)', button: 'Submit to coach for review', el: () => <BloodworkEntryScreen /> },
   { name: 'the grocery list, its Qty, Unit and Add line', field: 'Qty', button: 'Add item', el: () => <GroceryListScreen />,
@@ -188,6 +187,8 @@ const RISES: Page[] = [
   { name: "a challenge's comment box", field: 'community-challenge-composer-field', button: 'community-challenge-composer-send', el: () => <CommunityChallengeDetailScreen />, params: { challengeId: 'ch-1' } },
   { name: 'the Change password sheet', field: 'Confirm new password', button: 'Update password', el: () => <SettingsScreen navigation={nav} />,
     open: async (view) => fireEvent.press(await view.findByLabelText('Change password')) },
+  // CHECKIN-C-M: Save is pinned under the scroll area, so the page rises as a whole.
+  { name: 'the daily check-in', field: 'Check-in notes', button: 'Save check-in', el: () => <HabitsScreen initialTab="checkin" /> },
 ];
 const open = async (page: Page, wrap: (el: React.ReactElement) => React.ReactElement = (el) => el): Promise<Rendered> => {
   mockParams = page.params ?? {};
