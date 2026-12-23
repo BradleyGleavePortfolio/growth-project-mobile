@@ -4,14 +4,18 @@
  * bar, the comment list, and an inline comment composer. Comments are
  * optimistic with rollback (UX gate §7).
  *
- * Quiet reading: a Back row, serif title, Inter post/replies and hairline
- * separators. Post and replies carry an author/time line: "You" and "Your
- * coach" come from ids, any other name only when the server sends one,
- * otherwise only the time. Reactions show the server's summary (the post's
- * own, else the one the last tap returned) and flip while a tap is in flight.
- * The author can delete their own post. Replies distinguish loading, failure
- * and true empty, pull to refresh, and the empty action focuses the composer.
- * Safety handlers and moderation behaviour stay intact.
+ * COMMUNITY-C-3-M (Style C, C6CHAT-S-V2 S2_c03): the shared green bar says
+ * Post; under it one list. The post is its first part, a white card that
+ * scrolls away with the replies, so a post of any length leaves the replies
+ * and the reply box in reach; the replies are the rows of a second card. Post
+ * and replies carry a letter tile (from a sent name alone) and an author/time
+ * line: "You" and "Your coach" come from ids, any other name only when the
+ * server sends one, otherwise only the time. Reactions show the server's
+ * summary (the post's own, else the one the last tap returned) and flip while
+ * a tap is in flight. The author can delete their own post. Post and replies
+ * each distinguish waiting and failure, and replies a true empty, which is
+ * read again when the page comes back to the front. A reply just sent is
+ * brought into view. Safety handlers and moderation behaviour stay intact.
  *
  * REMOVED-BY-M3: a post or reply a coach removed reads as one quiet line
  * (removed/removedRowLine) under its author/time line: no title, words,
@@ -27,14 +31,15 @@ import {
   FlatList,
   RefreshControl,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, typography } from '../../theme/tokens';
+import { colors, layout, radius, spacing, typography } from '../../theme/tokens';
 import HapticPressable from '../../components/HapticPressable';
+import CommunityPage from '../../components/community/CommunityPage';
+import { CommunityDidNotLoad, CommunityWait, useReadAgainWhenEmpty } from '../../components/community/CommunityStates';
 import type { ComposerInputHandle } from '../../components/community/ComposerInput';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
   usePostComments,
   useAddComment,
@@ -62,8 +67,6 @@ import {
   ComposerInput,
 } from '../../components/community';
 import type { CommunityNav, CommunityRoute } from './communityNavTypes';
-import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
-import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 const COMMENT_MAX = 2000; // mirror backend CreateCommentDto
 
@@ -109,8 +112,33 @@ export function withPendingTap(
   );
 }
 
+/** The first letter of a sent name on a small tile: forest for the person's own coach, else pale. Not read out: the line beside it is. */
+function LetterTile({ name, coach, small = false }: { name: string | null | undefined; coach: boolean; small?: boolean }): React.ReactElement {
+  const { semanticColors: sc } = useTheme();
+  const letter = Array.from(name?.trim() ?? '')[0]?.toUpperCase();
+  return (
+    <View style={[styles.tile, small && styles.tileSmall, { backgroundColor: coach ? sc.accent : sc.surface.sage }]}
+      importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      {letter ? <Text maxFontSizeMultiplier={1.3} style={[styles.strong, small && styles.strongSmall, { color: coach ? sc.textOnAccent : sc.accent }]}>{letter}</Text> : null}
+    </View>
+  );
+}
+
+/** metaLine as one text in two runs: the name strong, the time small and grey beside it. */
+function NameLine({ label, when, small = false, testID }: { label: string | null; when: string; small?: boolean; testID: string }): React.ReactElement | null {
+  const { semanticColors } = useTheme();
+  const line = metaLine(label, when);
+  if (!line) return null;
+  const name = line.slice(0, label?.length ?? 0);
+  return (
+    <Text testID={testID} style={styles.when}>
+      {name ? <Text style={[styles.strong, small && styles.strongSmall, { color: semanticColors.textPrimary }]}>{name}</Text> : null}
+      {line.slice(name.length)}
+    </Text>
+  );
+}
+
 export default function CommunityThreadScreen(): React.ReactElement {
-  const keyboardOffset = useScreenAreaKeyboardOffset();
   const { semanticColors } = useTheme();
   const navigation = useNavigation<CommunityNav>();
   const route = useRoute<CommunityRoute<'CommunityThread'>>();
@@ -133,6 +161,8 @@ export default function CommunityThreadScreen(): React.ReactElement {
   const react = useReactToPost(workspaceId);
   const deletePost = useDeletePost(workspaceId);
   const composerRef = useRef<ComposerInputHandle>(null);
+  const list = useRef<FlatList>(null);
+  const still = useReducedMotion();
   // BLOCK-ALL-M: banned from the space (or the post is gone behind a block) -> no reply box, no "Be the first to reply".
   // FX-872: the reply box, react and "Be the first to reply" draw only once both reads came back (closed until open);
   // closed shows none of the post's words either.
@@ -145,7 +175,6 @@ export default function CommunityThreadScreen(): React.ReactElement {
 
   const data = comments.data ?? [];
   const holds = useSafetyHolds(); // REPORT-ANY-M: a hold on the post or a reply opens its ••• menu
-  const isEmpty = !comments.isLoading && !comments.isError && data.length === 0;
   const p = closed ? undefined : post.data;
   const isOwnPost = !!p && !!client?.id && p.author_user_id === client.id;
   const removedLine = p ? removedRowLine(p, 'post', client?.id) : null;
@@ -156,61 +185,41 @@ export default function CommunityThreadScreen(): React.ReactElement {
   const pendingTap =
     react.isPending && react.variables?.postId === postId ? react.variables : null;
   const reactions = withPendingTap(p?.reactions ?? react.data?.reactions ?? [], pendingTap);
-  const postMeta = p
-    ? metaLine(
-        authorLabel(p.author_user_id, p.author_name, client?.id, client?.coach_id),
-        p.created_at ? formatRelative(p.created_at) : '',
-      )
-    : '';
+  // The post's own read failed and there is nothing of it to show (a refused read is closed, not failed).
+  const postFailed = !p && !closed && post.isError;
+  // "No replies yet" is read again when the page is back in front; while that read runs the replies wait.
+  const rereading = useReadAgainWhenEmpty(comments, live && comments.data?.length === 0);
+  // A reply of this person that is on its way stands last in the list: the list goes to it, until the person scrolls away.
+  const last = data[data.length - 1]?.id;
+  const sending = last && isOptimisticId(last) ? last : null;
+  const letGo = useRef<string | null>(null);
   // A deep link can open the thread with nothing beneath it on the stack.
   const leave = () => {
     if (navigation.canGoBack()) navigation.goBack();
     else navigation.navigate('CommunityTab');
   };
+  const readBoth = () => Promise.all([post.refetch(), comments.refetch()]);
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([post.refetch(), comments.refetch()]);
+      await readBoth();
     } finally {
       setRefreshing(false);
     }
   };
 
-  return (
-    <SafeAreaView
-      style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-      edges={['top']}
-      testID="community-thread-screen"
-    >
-      <KeyboardAvoidingView
-        keyboardVerticalOffset={keyboardOffset}
-        style={styles.flex}
-      >
-        <HapticPressable
-          intent="light"
-          onPress={leave}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={styles.back}
-          testID="community-thread-back"
-        >
-          <Ionicons name="chevron-back" size={22} color={semanticColors.accent} />
-          <Text style={[styles.backLabel, { color: semanticColors.accent }]}>Back</Text>
-        </HapticPressable>
-        <View style={styles.headerRow}>
-          <SafetyHold hold={p && !removedLine ? holds.hold('post') : undefined} style={styles.flex}>
-            <Text accessibilityRole="header" testID="community-thread-header"
-              style={[styles.title, { color: semanticColors.textPrimary }]}>
-              {p?.title ?? 'Post'}
-            </Text>
-            {postMeta ? (
-              <Text testID="community-thread-post-meta"
-                style={[styles.meta, styles.postMeta, { color: semanticColors.textMuted }]}>
-                {postMeta}
-              </Text>
-            ) : null}
-          </SafetyHold>
-          {p && !removedLine ? (
+  const card = { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine };
+  // An element, not a component made here: so an open menu of the three dots outlives a new answer.
+  const head = p ? (
+    <View style={[styles.card, styles.gap, card]}>
+      <View style={styles.row}>
+        <LetterTile name={p.author_name} coach={!!client?.coach_id && p.author_user_id === client.coach_id} />
+        <SafetyHold hold={removedLine ? undefined : holds.hold('post')} style={styles.flex}>
+          <NameLine label={authorLabel(p.author_user_id, p.author_name, client?.id, client?.coach_id)}
+            when={p.created_at ? formatRelative(p.created_at) : ''} testID="community-thread-post-meta" />
+        </SafetyHold>
+        {removedLine ? null : (
+          <View style={styles.postMenu}>
             <SafetyMenu
               ref={holds.menu('post')}
               targetType="post"
@@ -227,83 +236,83 @@ export default function CommunityThreadScreen(): React.ReactElement {
               contentNoun="post"
               testID="community-thread-post-safety"
             />
-          ) : null}
-        </View>
-
-        {removedLine ? (
-          <View style={styles.removed}>
-            <VoiceRemovedPlaceholder line={removedLine} testID="community-thread-post-removed" />
           </View>
-        ) : p?.body ? (
-          <SafetyHold hold={holds.hold('post')}>
-            <Text style={[styles.body, { color: semanticColors.textPrimary }]}>
-              {p.body}
-            </Text>
+        )}
+      </View>
+      {removedLine ? <VoiceRemovedPlaceholder line={removedLine} testID="community-thread-post-removed" />
+        : p.title || p.body ? (
+          <SafetyHold hold={holds.hold('post')} style={styles.words}>
+            {p.title ? <Text accessibilityRole="header" testID="community-thread-header" style={[styles.title, { color: semanticColors.textPrimary }]}>{p.title}</Text> : null}
+            {p.body ? <Text style={[styles.body, { color: semanticColors.textPrimary }]}>{p.body}</Text> : null}
           </SafetyHold>
         ) : null}
+      {live ? (
+        <View style={styles.reactions}>
+          <ReactionBar reactions={reactions} onToggle={(emoji, active) => react.mutate({ postId, emoji, active })} testID="community-thread-reactions" />
+        </View>
+      ) : null}
+    </View>
+  ) : postFailed ? (
+    <View style={styles.gap}>
+      <CommunityDidNotLoad words="This post did not load. Check your connection, then try again." onRetry={() => void readBoth()}
+        busy={post.isFetching} retryTestID={comments.isError ? 'community-thread-retry' : 'community-thread-post-retry'} />
+    </View>
+  ) : post.isLoading ? <View style={[styles.side, styles.gap]}><CommunityWait /></View> : null;
 
-        {live ? <ReactionBar
-          reactions={reactions}
-          onToggle={(emoji, active) =>
-            react.mutate({ postId, emoji, active })
-          }
-          testID="community-thread-reactions"
-        /> : null}
+  const noRows = fenced ? null : comments.isLoading || rereading ? (
+    <View style={styles.side}><CommunityWait words="Loading replies…" /></View>
+  ) : comments.isError ? postFailed ? null : (
+    <View style={[styles.card, card]}>
+      <Text style={styles.quiet}>Replies did not load. Check your connection, then try again.</Text>
+      <HapticPressable onPress={() => void comments.refetch()}
+        accessibilityRole="button" accessibilityLabel="Try again" testID="community-thread-retry" style={styles.replyAction}>
+        <Text style={[typography.bodyMd, { color: semanticColors.accentText }]}>Try again</Text>
+      </HapticPressable>
+    </View>
+  ) : live ? (
+    <View style={[styles.card, card]}>
+      <Text testID="community-thread-empty" style={styles.quiet}>No replies yet</Text>
+      <HapticPressable onPress={() => composerRef.current?.focus()} style={styles.replyAction}
+        accessibilityRole="button" accessibilityLabel="Be the first to reply" testID="community-thread-empty-action">
+        <Text style={[typography.bodyMd, { color: semanticColors.accentText }]}>Be the first to reply</Text>
+      </HapticPressable>
+    </View>
+  ) : null;
 
+  return (
+    <CommunityPage title="Post" headerTestID="community-thread" testID="community-thread-screen">
         <FlatList
+          ref={list}
           testID="community-thread-replies"
           data={fenced ? [] : data}
           keyExtractor={(c) => c.id}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={() => { letGo.current = sending; }}
+          onContentSizeChange={() => { if (sending && letGo.current !== sending) list.current?.scrollToEnd({ animated: !still }); }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh}
               tintColor={semanticColors.textMuted} colors={[semanticColors.accent]} />
           }
-          ListEmptyComponent={fenced ? null : comments.isLoading || comments.isError ? (
-            <View style={styles.center} accessibilityState={{ busy: comments.isLoading }}>
-              <Text style={[typography.bodySmall, { color: semanticColors.textMuted }]}>
-                {comments.isLoading ? 'Loading replies…' : 'Replies did not load. Check your connection, then try again.'}
-              </Text>
-              {comments.isError ? <HapticPressable onPress={() => void comments.refetch()}
-                accessibilityRole="button" accessibilityLabel="Try again" testID="community-thread-retry" style={styles.replyAction}>
-                <Text style={[typography.bodySmall, { color: semanticColors.accentText }]}>Try again</Text>
-              </HapticPressable> : null}
-            </View>
-          ) : isEmpty && live ? (
-            <View style={styles.center}>
-              <Text testID="community-thread-empty" style={[typography.bodySmall, { color: semanticColors.textMuted }]}>No replies yet</Text>
-              <HapticPressable onPress={() => composerRef.current?.focus()} style={styles.replyAction}
-                accessibilityRole="button" accessibilityLabel="Be the first to reply" testID="community-thread-empty-action">
-                <Text style={[typography.bodySmall, { color: semanticColors.accentText }]}>Be the first to reply</Text>
-              </HapticPressable>
-            </View>
-          ) : null}
-          renderItem={({ item }) => {
+          ListHeaderComponent={head}
+          ListEmptyComponent={noRows}
+          renderItem={({ item, index }) => {
             const replyRemoved = removedRowLine(item, 'comment', client?.id);
-            const meta = metaLine(
-              authorLabel(item.author_user_id, item.author_name, client?.id, client?.coach_id),
-              isOptimisticId(item.id) ? 'Sending…' : formatRelative(item.created_at),
-            );
             return (
               <View
-                style={[styles.comment, { borderBottomColor: semanticColors.border }]}
+                style={[styles.reply, card, index === 0 && styles.first, index === data.length - 1 && styles.last]}
                 testID={`comment-${item.id}`}
               >
+                <LetterTile small name={item.author_name} coach={!!client?.coach_id && item.author_user_id === client.coach_id} />
                 <SafetyHold hold={replyRemoved || (client?.id && item.author_user_id === client.id) ? undefined : holds.hold(item.id)} style={styles.flex}>
-                  {meta ? (
-                    <Text testID={`comment-meta-${item.id}`}
-                      style={[styles.meta, { color: semanticColors.textMuted }]}>
-                      {meta}
-                    </Text>
-                  ) : null}
+                  <NameLine small label={authorLabel(item.author_user_id, item.author_name, client?.id, client?.coach_id)}
+                    when={isOptimisticId(item.id) ? 'Sending…' : formatRelative(item.created_at)} testID={`comment-meta-${item.id}`} />
                   {replyRemoved ? (
                     <VoiceRemovedPlaceholder line={replyRemoved} testID={`comment-removed-${item.id}`} />
                   ) : (
-                    <Text style={[styles.commentBody, { color: semanticColors.textPrimary }]}>
-                      {item.body}
-                    </Text>
+                    <Text style={[typography.body, { color: semanticColors.textPrimary }]}>{item.body}</Text>
                   )}
                 </SafetyHold>
-                {replyRemoved ? null : <SafetyMenu
+                {replyRemoved ? null : <View style={styles.replyMenu}><SafetyMenu
                   ref={holds.menu(item.id)}
                   targetType="comment"
                   targetId={item.id}
@@ -312,7 +321,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
                   viewerUserId={client?.id}
                   viewerCoachId={client?.coach_id}
                   testID={`comment-safety-${item.id}`}
-                />}
+                /></View>}
               </View>
             );
           }}
@@ -341,47 +350,47 @@ export default function CommunityThreadScreen(): React.ReactElement {
             )
           }
           unsentPlace={postId ? `reply:${postId}` : undefined}
+          voiceB
           testID="community-thread-composer"
         />}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </CommunityPage>
   );
 }
 
+const line = StyleSheet.hairlineWidth;
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
   flex: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
-  back: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.md,
-  },
-  backLabel: { ...typography.bodyMd },
-  title: { ...typography.h1, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  meta: { ...typography.bodySmall, fontVariant: ['tabular-nums'] },
-  postMeta: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs },
+  list: { paddingTop: spacing.lg, paddingBottom: spacing.xl },
+  side: { marginHorizontal: layout.gutter },
+  gap: { marginBottom: spacing.md },
+  card: { marginHorizontal: layout.gutter, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // The dots stand 16 from the card's edge; their 44 pt field reaches over it.
+  postMenu: { marginRight: -13 },
+  tile: { width: 44, height: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
+  tileSmall: { width: 36, height: 36, borderRadius: 10 },
+  strong: { fontFamily: typography.micro.fontFamily, fontWeight: typography.micro.fontWeight, fontSize: 16, lineHeight: 22, letterSpacing: 0 },
+  strongSmall: { fontSize: 15 },
+  when: { ...typography.bodySmall, fontSize: 13, color: colors.graphite, fontVariant: ['tabular-nums'] },
+  words: { gap: spacing.sm },
+  title: { ...typography.h2, fontSize: 26, lineHeight: 32 },
+  body: { ...typography.body, fontSize: 17, lineHeight: 27 },
+  reactions: { marginHorizontal: -spacing.lg, marginBottom: -spacing.sm }, // the bar brings its own room
+  quiet: { ...typography.bodySmall, color: colors.graphite },
   replyAction: { minHeight: 44, justifyContent: 'center' },
-  body: {
-    ...typography.body,
-    fontSize: 17,
-    lineHeight: 27,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  list: { paddingVertical: spacing.sm, flexGrow: 1 },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', paddingRight: spacing.sm },
-  removed: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  comment: {
+  // One white card under the post: each row paints its part, the first and the last carry the corners.
+  reply: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    gap: spacing.md,
+    marginHorizontal: layout.gutter,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderTopWidth: line,
   },
-  commentBody: {
-    ...typography.body,
-  },
+  first: { borderTopWidth: 1, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  last: { borderBottomWidth: 1, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  replyMenu: { marginRight: -13, marginTop: -11, marginLeft: -spacing.md },
 });
