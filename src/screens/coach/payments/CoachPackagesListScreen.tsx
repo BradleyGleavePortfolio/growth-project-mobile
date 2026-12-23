@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -168,7 +169,8 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
         ListHeaderComponent={
           <>
             <Masthead
-              title="Packages"
+              // 1.9: the word stands whole on a 320 pt phone at the largest text.
+              title={<Text accessibilityRole="header" maxFontSizeMultiplier={1.9} style={styles.title}>Packages</Text>}
               trailing={
                 <>
                   <GreenBack onPress={() => navigation.goBack()} />
@@ -231,6 +233,7 @@ function PackageRow({
   onPress: () => void;
 }) {
   const archived = pkg.status === 'archived';
+  const large = useWindowDimensions().fontScale > 1.5; // the name needs the whole line: the state stands under it
   return (
     <TouchableOpacity
       style={[mealStyles.card, styles.ground, styles.card]}
@@ -238,8 +241,8 @@ function PackageRow({
       accessibilityRole="button"
       accessibilityLabel={`Edit ${pkg.title}`}
     >
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle} numberOfLines={2}>
+      <View style={[styles.cardHeader, large && styles.under]}>
+        <Text style={[styles.cardTitle, large && styles.whole]} numberOfLines={2}>
           {pkg.title}
         </Text>
         <View
@@ -298,7 +301,9 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     content: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: 40, gap: 16 },
     head: { gap: 16 },
     above: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000, backgroundColor: semanticColors.surface.masthead },
-    plus: { width: layout.touchMin, height: layout.touchMin, justifyContent: 'center', alignItems: 'flex-end' },
+    title: { ...mealStyles.title, color: semanticColors.textOnAccent },
+    // The sign has 4 pt of its own: this puts its arm on the page's side line.
+    plus: { width: layout.touchMin, height: layout.touchMin, marginRight: -4, justifyContent: 'center', alignItems: 'flex-end' },
     ground: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
     still: { gap: 16 },
     emptyCard: { alignItems: 'flex-start' },
@@ -314,6 +319,8 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       alignItems: 'flex-start',
       gap: 12,
     },
+    under: { flexDirection: 'column', gap: 4 },
+    whole: { flex: 0 },
     cardTitle: {
       flex: 1,
       fontFamily: typography.micro.fontFamily,
@@ -324,7 +331,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     },
     pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip },
     pillActive: { backgroundColor: tokens.brand[50] },
-    pillArchived: { backgroundColor: semanticColors.bgSurface },
+    pillArchived: { backgroundColor: semanticColors.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
     pillText: { ...typography.caption, letterSpacing: 0.5, textTransform: 'uppercase' },
     cardPrice: { ...typography.h1, fontVariant: ['lining-nums'], color: semanticColors.textPrimary },
     // The line height of the price: Android gives a line the height its last part asks for.

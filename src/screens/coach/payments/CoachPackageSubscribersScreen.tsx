@@ -14,6 +14,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -139,6 +140,13 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
   };
 
   const card = [mealStyles.card, styles.ground];
+  const active = data?.totalActive == null ? null : String(data.totalActive);
+  const mrr = data && data.monthlyRecurringRevenueCents !== null && data.currency
+    ? formatCurrencyCents(data.monthlyRecurringRevenueCents, data.currency) : null;
+  // Two numbers of one size: 32, or what the longer of them can have in half the page. Half an em is the widest digit.
+  const { width, fontScale } = useWindowDimensions();
+  const size = Math.min(32, Math.floor((width / 2 - layout.gutter - NUMBER_GAP)
+    / (Math.max(active?.length ?? 1, mrr?.length ?? 1) * 0.5 * fontScale)));
   // The green top (shared Masthead) owns the room under the status bar and is the head of the list: it is there from the
   // first moment and scrolls away with the page. A pull shows green above it, never a gap of sand.
   return (
@@ -153,12 +161,9 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
             <View style={styles.above} />
             {data ? (
               <View style={styles.numbers}>
-                <Figure styles={styles} label="Clients with access" value={data.totalActive == null ? null : String(data.totalActive)} />
+                <Figure styles={styles} label="Clients with access" value={active} size={size} />
                 <View style={styles.between} />
-                <Figure styles={styles} label="MRR"
-                  value={data.monthlyRecurringRevenueCents !== null && data.currency
-                    ? formatCurrencyCents(data.monthlyRecurringRevenueCents, data.currency)
-                    : null} />
+                <Figure styles={styles} label="MRR" value={mrr} size={size} />
               </View>
             ) : null}
           </Masthead>
@@ -266,16 +271,18 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
   );
 }
 
-/** One of the two numbers in the green; the phone makes a long one smaller, never cuts it. */
-function Figure({ styles, value, label }: { styles: ReturnType<typeof makeStyles>; value: string | null; label: string }) {
+/** One of the two numbers in the green, with what it counts. */
+function Figure({ styles, value, size, label }: { styles: ReturnType<typeof makeStyles>; value: string | null; size: number; label: string }) {
   return (
     <View style={styles.figure}>
       {value === null ? <Text style={styles.noValue}>Not available</Text>
-        : <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>{value}</Text>}
+        : <Text style={[styles.value, { fontSize: size }]}>{value}</Text>}
       <Text style={styles.label}>{label}</Text>
     </View>
   );
 }
+
+const NUMBER_GAP = 16;
 
 const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
   StyleSheet.create({
@@ -284,13 +291,13 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     content: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: 40 },
     head: { marginBottom: 20 },
     above: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000, backgroundColor: semanticColors.surface.masthead },
-    title: { ...typography.h1, color: semanticColors.textOnAccent },
-    numbers: { flexDirection: 'row', alignItems: 'flex-end', gap: 16, marginTop: 10 },
+    title: { ...typography.h1, fontVariant: ['lining-nums'], color: semanticColors.textOnAccent },
+    numbers: { flexDirection: 'row', gap: NUMBER_GAP, marginTop: 10 },
     between: { alignSelf: 'stretch', width: StyleSheet.hairlineWidth, backgroundColor: semanticColors.surface.forestBandLine },
     figure: { flex: 1, gap: 4 },
-    value: { ...typography.h1, fontVariant: ['lining-nums'], color: semanticColors.textOnAccent },
-    noValue: { ...typography.bodyMd, color: semanticColors.textOnAccent },
-    label: { ...typography.eyebrow, color: semanticColors.textOnMastheadMuted },
+    value: { ...typography.h1, letterSpacing: 0, fontVariant: ['lining-nums'], color: semanticColors.textOnAccent },
+    noValue: { ...typography.bodyMd, marginVertical: 7, color: semanticColors.textOnAccent },
+    label: { ...typography.eyebrow, letterSpacing: 1.2, color: semanticColors.textOnMastheadMuted },
     ground: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
     still: { gap: 12 },
     row: { paddingVertical: 14, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
@@ -301,8 +308,9 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     rowMeta: { ...typography.bodySmall, color: colors.graphite },
     pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip },
     pillOk: { backgroundColor: tokens.brand[50] },
-    pillAttention: { backgroundColor: tokens.semantic.warning.bg },
-    pillMuted: { backgroundColor: semanticColors.bgSurface },
+    // On the sand these two need an edge to stand out.
+    pillAttention: { backgroundColor: tokens.semantic.warning.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: tokens.semantic.warning.border },
+    pillMuted: { backgroundColor: semanticColors.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
     pillText: { ...typography.caption, letterSpacing: 0.5, textTransform: 'uppercase', color: colors.graphite },
     more: {
       marginTop: 20,

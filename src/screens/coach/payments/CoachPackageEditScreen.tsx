@@ -714,7 +714,12 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   // use has the room an open keyboard leaves. A pull shows green above it.
   const top = (
     <Masthead
-      title={isEdit ? "Edit package" : "New package"}
+      // 1.9: "package" stands whole on a 320 pt phone at the largest text.
+      title={
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.9} style={styles.title}>
+          {isEdit ? "Edit package" : "New package"}
+        </Text>
+      }
       trailing={<GreenBack onPress={() => navigation.goBack()} />}
     >
       <View style={styles.above} />
@@ -1244,6 +1249,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
       position: "absolute", left: 0, right: 0, top: -1000, height: 1000,
       backgroundColor: semanticColors.surface.masthead,
     },
+    title: { ...mealStyles.title, color: semanticColors.textOnAccent },
     ground: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
     still: { gap: 16, marginTop: 24 },
     topBar: {
@@ -1302,7 +1308,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
     segmentTextActive: { color: semanticColors.textOnAccent },
     primaryBtn: { ...button, marginTop: 24, backgroundColor: semanticColors.accent },
     primaryBtnDisabled: { opacity: 0.6 },
-    primaryBtnText: { ...typography.bodyMd, lineHeight: 22, color: semanticColors.textOnAccent },
+    primaryBtnText: { ...typography.bodyMd, lineHeight: 22, textAlign: "center", color: semanticColors.textOnAccent },
     secondaryBtn: { ...button, marginTop: 12, borderWidth: 1, borderColor: semanticColors.accent },
     secondaryBtnText: { ...typography.bodyMd, lineHeight: 22, flexShrink: 1, textAlign: "center", color: semanticColors.accent },
     rows: { ...line, marginTop: 28, borderBottomWidth: 0, borderTopWidth: StyleSheet.hairlineWidth },

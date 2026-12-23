@@ -173,7 +173,7 @@ describe('the green top', () => {
     expect(style(view.getByTestId('status-bar-band')).backgroundColor).toBe(MAST);
     expect(view.getByText('icons-light')).toBeTruthy();
     // No spinner stands on the sand.
-    expect(view.root.queryAll((n) => n.type === 'ActivityIndicator')).toHaveLength(0);
+    expect(view.root?.queryAll((n) => n.type === 'ActivityIndicator')).toHaveLength(0);
     await fireEvent.press(within(top as never).getByLabelText('Go back'));
     await view.findByText('the page under it');
     expect(style(view.getByTestId('status-bar-band')).backgroundColor).toBe(STATUS_BAR_BONE);
@@ -377,9 +377,18 @@ describe('the clients of a package', () => {
     for (const [number, label] of [['1', 'Clients with access'], ['$180.00', 'MRR']]) {
       const [n, l] = [view.getByText(number), view.getByText(label)];
       expect(green(n)).toBe(green(l));
-      expect(style(n)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', color: lightTokens.textOnAccent });
+      expect(style(n)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 32, color: lightTokens.textOnAccent });
       expect(style(l).color).toBe(lightTokens.textOnMastheadMuted);
     }
+  });
+
+  it.each([[320, 1.3], [320, 2], [390, 1]])('%i wide, text at %f: both numbers have one size and the longer one fits its half', async (width, scale) => {
+    phone(width, 640, scale);
+    mockApi.subscribers.mockResolvedValue(page([person()], { totalActive: 1200, monthlyRecurringRevenueCents: 1234567890 }));
+    const view = await CLIENTS();
+    const [a, b] = [await view.findByText('1200'), view.getByText('$12,345,678.90')].map((n) => Number(style(n).fontSize));
+    expect(a).toBe(b);
+    expect(b * scale * 0.4931 * '$12,345,678.90'.length).toBeLessThanOrEqual(width / 2 - layout.gutter - 16);
   });
 
   it('numbers the server does not have say so in the green, as before', async () => {
