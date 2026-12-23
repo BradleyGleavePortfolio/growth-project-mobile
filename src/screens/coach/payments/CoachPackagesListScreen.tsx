@@ -73,17 +73,19 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
   // This page stays open under another tab or the editor and reads again on every return: while it reads and knows no
   // package it says nothing yet, never "No packages yet" from before.
   const [reading, setReading] = useState(true);
-  const reads = useRef(0);
+  // PACKAGE-CONTENT-M: the page says "No packages yet" only when the newest read has answered so.
+  const newestRead = useRef(0);
 
   const load = useCallback(async () => {
-    reads.current += 1;
+    const read = (newestRead.current += 1);
     setReading(true);
     setError('');
     setConfigState(null);
     try {
       const res = await coachPackagesApi.list();
-      setItems(res.data ?? []);
+      if (read === newestRead.current) setItems(res.data ?? []);
     } catch (err) {
+      if (read !== newestRead.current) return;
       const code = errorCode(err);
       const httpCode = errorStatus(err);
       if (httpCode === 404) {
@@ -95,9 +97,10 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
         setError(errorMessage(err, 'Could not load packages.'));
       }
     } finally {
-      reads.current -= 1;
-      setReading(reads.current > 0);
-      setLoading(false);
+      if (read === newestRead.current) {
+        setReading(false);
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -166,7 +169,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
         data={items}
         keyExtractor={(p) => p.id}
         contentContainerStyle={styles.content}
-        ListEmptyComponent={renderEmpty()}
+        ListEmptyComponent={error ? null : renderEmpty()}
         ListHeaderComponentStyle={styles.head}
         ListHeaderComponent={
           <>
@@ -194,6 +197,16 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
             {error ? (
               <View style={[card, styles.errorCard]}>
                 <Text style={styles.errorText}>{error}</Text>
+                {items.length === 0 ? (
+                  <TouchableOpacity
+                    style={styles.retryBtn}
+                    onPress={load}
+                    accessibilityRole="button"
+                    accessibilityLabel="Try again"
+                  >
+                    <Text style={styles.retryBtnText}>Try again</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             ) : null}
           </>
@@ -320,6 +333,8 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     firstBtn: { marginTop: 8 },
     errorCard: { borderLeftWidth: 3, borderLeftColor: colors.error },
     errorText: { ...typography.body, color: semanticColors.textPrimary },
+    retryBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: semanticColors.accent, borderRadius: radius.button },
+    retryBtnText: { ...typography.bodyMd, color: semanticColors.accent },
     card: { gap: 4 },
     cardHeader: {
       flexDirection: 'row',
