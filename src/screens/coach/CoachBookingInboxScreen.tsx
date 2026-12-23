@@ -10,13 +10,17 @@
  * refreshes instead of confirming a time the coach never saw.
  *
  * U-04-3: ended sessions still marked confirmed are listed under Past
- * sessions with Mark complete / Mark missed, so the client's Calendar stops
+ * sessions with Mark done / Mark missed, so the client's Calendar stops
  * reading "Confirmed" for a session that already happened.
  *
  * COACH-CALENDAR-C-M (owner #DYN-E31): drawn as K5 Style C's C_requests. The
  * forest top names the page in every state (the phone's bar above it holds the
  * gear alone), and each request and session is one white card. The page has the
  * 24 pt gutter; the top steps out of it. Nothing here asks for a navigator.
+ *
+ * COACH-WEEK-M: this file is the door of the Calendar tab. A server with the coach's calendar gives the week
+ * (calendar/WeekPage.tsx, with this file's own actions); one without it (404), and an account that is not a coach
+ * (403), gets the lists below, BookingInbox, as they were.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -24,6 +28,8 @@ import {
   ScrollView,
   Alert,
   Keyboard,
+  Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -31,6 +37,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
+import { HapticService } from '../../ui/haptics/haptics.service';
 import { QuietError, QuietLoading } from '../../ui/states/QuietStates';
 import {
   useAttachManualVideoLink,
@@ -40,7 +47,7 @@ import {
 } from '../../hooks/useScheduling';
 import { useEndedSessionsByStatus, useUpcomingSessionsByStatus } from '../../hooks/useCalendar';
 import type { CoachingSession, SchedulingSessionStatus } from '../../api/schedulingApi';
-import { layout, radius, spacing, typography } from '../../theme/tokens';
+import { layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Loading, Masthead } from './meals/mealUi';
@@ -48,14 +55,13 @@ import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { formatSessionSpan } from '../../calendar/calendarTime';
 import { normalizeCallLinkInput, resolveCallLink } from '../../api/schedulingApi';
+import { WeekPage, useShownWeek, type CalendarNavigation, type OutcomeNotice, type ShownWeek } from './calendar/WeekPage';
 import { ButtonPair, ClientRound, LETTER_CAP, NothingThere, OutlineButton, SectionHead, ShowMore, WhiteCard, cardStyles } from './calendar/RequestCard';
 import { RequestsSection } from './calendar/RequestsSection';
 
 const REQUESTED: readonly SchedulingSessionStatus[] = ['requested'];
 const CONFIRMED: readonly SchedulingSessionStatus[] = ['scheduled', 'pending_provider'];
 const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
-
-type Notice = { text: string; tone: 'ok' | 'error' };
 
 /**
  * With the keyboard up the phone brings the box in use over it, but not the button under that box. This brings the
@@ -66,6 +72,7 @@ function useRowOverKeyboard() {
   const scroll = useRef<ScrollView>(null);
   const y = useRef(0);
   const inUse = useRef<View | null>(null);
+  const drafts = useRef<Record<string, string>>({}); // a half typed link, by session: it outlives its row while the page stands
   const bring = useCallback(() => {
     const keyboardTop = inUse.current ? Keyboard.metrics()?.screenY : undefined;
     if (keyboardTop === undefined) return;
@@ -78,13 +85,24 @@ function useRowOverKeyboard() {
     const shown = Keyboard.addListener('keyboardDidShow', bring);
     return () => shown.remove();
   }, [bring]);
-  return { scroll, y, inUse, bring };
+  /** COACH-WEEK-M: a block that opened, or grew by an answer, ends above the page's lower edge or the keyboard. */
+  const show = useCallback((block: View | null) => {
+    scroll.current?.getNativeScrollRef()?.measure((_x, _y, _width, height, _pageX, pageY) => {
+      const edge = Keyboard.metrics()?.screenY ?? pageY + height;
+      block?.measure((_bx, _by, _bWidth, tall, _bPageX, top) => {
+        if (top + tall > edge) scroll.current?.scrollTo({ y: y.current + top + tall - edge, animated: !reduced });
+      });
+    });
+  }, [reduced]);
+  const toTop = useCallback(() => scroll.current?.scrollTo({ y: 0, animated: false }), []);
+  return { scroll, y, inUse, drafts, bring, show, toTop };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
 /** The page around every state: one scroll, the forest top first in it, forest above it on a pull down. */
-function CalendarPage({ keyboard, children }: { keyboard: RowOverKeyboard; children: React.ReactNode }) {
+function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKeyboard; top?: React.ReactNode; onPull?: () => Promise<unknown>; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
+  const [pulled, setPulled] = useState(false);
   const ground = { backgroundColor: sc.bgPrimary };
   return (
     <AndroidKeyboardSpace style={ground}><ScrollView
@@ -96,10 +114,13 @@ function CalendarPage({ keyboard, children }: { keyboard: RowOverKeyboard; child
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
       scrollEventThrottle={16}
       onLayout={keyboard.bring} // Android has made room for the keyboard: there is a way to scroll now
+      refreshControl={onPull ? (
+        <RefreshControl refreshing={pulled} tintColor={sc.textOnAccent} onRefresh={() => { setPulled(true); void onPull().finally(() => setPulled(false)); }} />
+      ) : undefined}
       testID="coach-calendar"
     >
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} testID="coach-calendar-pull" />
-      <Masthead underBar title="Calendar" />
+      {top ?? <Masthead underBar title="Calendar" />}
       <View style={styles.body}>{children}</View>
     </ScrollView></AndroidKeyboardSpace>
   );
@@ -126,10 +147,12 @@ function SessionCard({ session, line, testID, children }: { session: CoachingSes
 }
 
 /**
- * Mark complete / Mark missed for one ended session. The result line lives
+ * Mark done / Mark missed for one ended session. The result line lives
  * on the screen, because the card leaves the list once the outcome saves.
+ * `word`: only Mark done, as a word beside the line of its row (COACH-WEEK-M).
  */
-function SessionOutcomeActions({ session, onNotice }: { session: CoachingSession; onNotice: (n: Notice) => void }) {
+function SessionOutcomeActions({ session, onNotice, word = false }: { session: CoachingSession; onNotice: (n: OutcomeNotice) => void; word?: boolean }) {
+  const { semanticColors: sc } = useTheme();
   const complete = useCompleteSession();
   const noShow = useMarkNoShow();
   const inFlight = useRef(false);
@@ -139,9 +162,10 @@ function SessionOutcomeActions({ session, onNotice }: { session: CoachingSession
   const onComplete = () => {
     if (inFlight.current) return;
     inFlight.current = true;
+    if (word) void HapticService.mediumImpact();
     complete.mutate({ id: session.id }, {
-      onSuccess: () => onNotice({ tone: 'ok', text: `Marked complete. ${session.title} shows as completed in Calendar for ${who}.` }),
-      onError: (err) => onNotice({ tone: 'error', text: calendarErrorMessage(err, 'mark the session complete', 'coach', 'complete') }),
+      onSuccess: () => onNotice({ tone: 'ok', status: 'completed', text: `Marked done. ${session.title} shows as completed in Calendar for ${who}.` }),
+      onError: (err) => onNotice({ tone: 'error', text: calendarErrorMessage(err, 'mark the session done', 'coach', 'complete') }),
       onSettled: () => { inFlight.current = false; },
     });
   };
@@ -152,17 +176,26 @@ function SessionOutcomeActions({ session, onNotice }: { session: CoachingSession
         if (inFlight.current) return;
         inFlight.current = true;
         noShow.mutate({ id: session.id, input: { expected_start_at: session.start_at } }, {
-          onSuccess: () => onNotice({ tone: 'ok', text: `Marked missed. ${session.title} shows as missed in Calendar for ${who}.` }),
+          onSuccess: () => onNotice({ tone: 'ok', status: 'no_show', text: `Marked missed. ${session.title} shows as missed in Calendar for ${who}.` }),
           onError: (err) => onNotice({ tone: 'error', text: calendarErrorMessage(err, 'mark the session missed', 'coach', 'no_show') }),
           onSettled: () => { inFlight.current = false; },
         });
       } },
     ]);
   };
+  const done = { accessibilityLabel: `Mark ${session.title} done`, disabled: busy, testID: `coach-complete-${session.id}` };
+  if (word) {
+    return (
+      <Pressable {...done} accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} onPress={onComplete}
+        style={({ pressed }) => [styles.word, (busy || pressed) && styles.wordPressed]}>
+        <Text style={[typography.bodySmall, styles.wordText, { color: sc.accentText }]}><Text style={cardStyles.grey}>{'\u00B7\u00A0'}</Text>Mark done</Text>
+      </Pressable>
+    );
+  }
   return (
     <ButtonPair
       left={{ label: 'Mark missed', accessibilityLabel: `Mark ${session.title} missed`, disabled: busy, onPress: onMissed, testID: `coach-no-show-${session.id}` }}
-      right={{ label: 'Mark complete', accessibilityLabel: `Mark ${session.title} complete`, disabled: busy, onPress: onComplete, testID: `coach-complete-${session.id}` }}
+      right={{ ...done, label: 'Mark done', onPress: onComplete }}
     />
   );
 }
@@ -173,13 +206,13 @@ function initialLinkText(raw: string | null | undefined): string {
   return link.kind === 'phone' ? link.display : link.url;
 }
 
-function CoachSessionActions({ session, keyboard }: { session: CoachingSession; keyboard: RowOverKeyboard }) {
+function CoachSessionActions({ session, keyboard, onCancelled }: { session: CoachingSession; keyboard: RowOverKeyboard; onCancelled?: () => void }) {
   const { semanticColors: sc } = useTheme();
   const all = useRef<View>(null);
   const row = useRef<View>(null);
   const attach = useAttachManualVideoLink();
   const cancel = useCancelSession();
-  const [link, setLink] = useState(initialLinkText(session.video_url));
+  const [link, setLink] = useState(keyboard.drafts.current[session.id] ?? initialLinkText(session.video_url));
   const [message, setMessage] = useState<string | null>(null);
   const inFlight = useRef(false);
   const busy = attach.isPending || cancel.isPending;
@@ -194,12 +227,14 @@ function CoachSessionActions({ session, keyboard }: { session: CoachingSession; 
     const url = parsed.url;
     inFlight.current = true;
     attach.mutate({ id: session.id, input: { video_url: url } }, {
-      onSuccess: () =>
+      onSuccess: () => {
+        delete keyboard.drafts.current[session.id];
         setMessage(
           url.startsWith('tel:')
             ? 'Phone number saved. Your client can call it from their session.'
             : 'Call link saved. Your client can open it from their session.',
-        ),
+        );
+      },
       onError: (err) => setMessage(calendarErrorMessage(err, 'save the call link', 'coach', 'save_link')),
       onSettled: () => { inFlight.current = false; },
     });
@@ -211,7 +246,7 @@ function CoachSessionActions({ session, keyboard }: { session: CoachingSession; 
         if (inFlight.current) return;
         inFlight.current = true;
         cancel.mutate({ id: session.id, input: { expected_start_at: session.start_at } }, {
-          onSuccess: () => setMessage('Session cancelled in TGP.'),
+          onSuccess: () => { setMessage('Session cancelled in TGP.'); onCancelled?.(); },
           onError: (err) => setMessage(calendarErrorMessage(err, 'cancel the session', 'coach', 'cancel')),
           onSettled: () => { inFlight.current = false; },
         });
@@ -222,7 +257,7 @@ function CoachSessionActions({ session, keyboard }: { session: CoachingSession; 
     <View ref={all} style={styles.stack}>
       <View ref={row} style={styles.stack}>
         <TextInput
-          value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} keyboardType="url"
+          value={link} onChangeText={(text) => { keyboard.drafts.current[session.id] = text; setLink(text); }} autoCapitalize="none" autoCorrect={false} keyboardType="url"
           accessibilityLabel={`Call link or phone number for ${session.title}`} placeholder="https://your-call-link or +1 425 555 0100"
           placeholderTextColor={sc.textMuted} maxLength={2000}
           onFocus={() => { keyboard.inUse.current = row.current; keyboard.bring(); }}
@@ -244,19 +279,51 @@ function CoachSessionActions({ session, keyboard }: { session: CoachingSession; 
   );
 }
 
-export default function CoachBookingInboxScreen() {
+/** The door of the Calendar tab. `navigation` comes from the tab's stack; the tests draw the page without one. */
+export default function CoachBookingInboxScreen({ navigation }: { navigation?: CalendarNavigation }) {
+  const week = useShownWeek(navigation);
+  return week.gone ? <BookingInbox /> : <CoachWeek week={week} navigation={navigation} />;
+}
+
+/** The coach's week with this page's own parts in it. */
+function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: CalendarNavigation }) {
+  const keyboard = useRowOverKeyboard();
+  return (
+    <WeekPage
+      week={week} navigation={navigation} toTop={keyboard.toTop} show={keyboard.show}
+      page={(top, onPull, body) => <CalendarPage keyboard={keyboard} top={top} onPull={onPull}>{body}</CalendarPage>}
+      linkActions={(s, onCancelled) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} onCancelled={onCancelled} />}
+      outcomeActions={(s, onNotice, word) => <SessionOutcomeActions session={s} onNotice={onNotice} word={word} />}
+      endedCard={(s, children) => <SessionCard session={s} line={endedLine(s)} testID={`coach-ended-${s.id}`}>{children}</SessionCard>}
+      requests={(requests, onRefresh) => requests.isLoading ? <Loading label="Loading" />
+        : requests.isError ? <RequestsFailed requests={requests} onRetry={onRefresh} />
+          : <RequestsSection requests={requests} onRefresh={onRefresh} heading={false} />}
+    />
+  );
+}
+
+const endedLine = (s: CoachingSession) => (s.client_name ? `Client: ${s.client_name}` : 'Client not named on this session');
+
+// QA-COACH-STATES-131: one calm error (words, forest Try again text action).
+function RequestsFailed({ requests, onRetry }: { requests: ReturnType<typeof useUpcomingSessionsByStatus>; onRetry: () => void }) {
+  return (
+    <WhiteCard>
+      <QuietError layout="inline" message={calendarErrorMessage(requests.error, 'load booking requests', 'coach')} onRetry={onRetry} retrying={requests.isFetching} testID="coach-requests-error" />
+    </WhiteCard>
+  );
+}
+
+function BookingInbox() {
   const { colors, semanticColors: sc } = useTheme();
   const keyboard = useRowOverKeyboard();
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const agendaQ = useUpcomingSessionsByStatus(CONFIRMED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
   const isLoading = requestsQ.isLoading || agendaQ.isLoading;
-  const isError = requestsQ.isError;
-  const error = requestsQ.error;
   const refetch = async () => {
     await Promise.all([requestsQ.refetch(), agendaQ.refetch(), endedQ.refetch()]);
   };
-  const [outcome, setOutcome] = useState<Notice | null>(null);
+  const [outcome, setOutcome] = useState<OutcomeNotice | null>(null);
   // Server-filtered pages; the status check stays as a guard for an older
   // backend that ignores the filter.
   const confirmed = useMemo<CoachingSession[]>(
@@ -280,24 +347,9 @@ export default function CoachBookingInboxScreen() {
     return <CalendarPage keyboard={keyboard}><Loading label="Loading" /></CalendarPage>;
   }
 
-  // QA-COACH-STATES-131: one calm error (words, forest Try again text action).
-  if (isError) {
-    return (
-      <CalendarPage keyboard={keyboard}>
-        <WhiteCard>
-          <QuietError
-            layout="inline"
-            message={calendarErrorMessage(error, 'load booking requests', 'coach')}
-            onRetry={() => void refetch()}
-            retrying={requestsQ.isFetching}
-            testID="coach-requests-error"
-          />
-        </WhiteCard>
-      </CalendarPage>
-    );
-  }
+  if (requestsQ.isError) return <CalendarPage keyboard={keyboard}><RequestsFailed requests={requestsQ} onRetry={() => void refetch()} /></CalendarPage>;
 
-  const toneOf = (n: Notice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
+  const toneOf = (n: OutcomeNotice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
     <CalendarPage keyboard={keyboard}>
       <RequestsSection requests={requestsQ} onRefresh={() => void refetch()} heading />
@@ -351,7 +403,7 @@ export default function CoachBookingInboxScreen() {
         <NothingThere testID="coach-ended-empty">No past sessions waiting for an outcome.</NothingThere>
       ) : (
         ended.map((s) => (
-          <SessionCard key={s.id} session={s} line={s.client_name ? `Client: ${s.client_name}` : 'Client not named on this session'} testID={`coach-ended-${s.id}`}>
+          <SessionCard key={s.id} session={s} line={endedLine(s)} testID={`coach-ended-${s.id}`}>
             <SessionOutcomeActions session={s} onNotice={setOutcome} />
           </SessionCard>
         ))
@@ -380,5 +432,8 @@ const styles = StyleSheet.create({
   pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
   body: { paddingTop: spacing.lg, gap: spacing.md },
   stack: { gap: 10 },
+  word: { minHeight: layout.touchMin, marginVertical: -11, justifyContent: 'center' }, // 44 to the finger, one line of 22 to the row
+  wordPressed: { opacity: 0.5 },
+  wordText: { fontFamily: voiceFaces.semibold, fontWeight: '600' },
   linkInput: { minHeight: layout.touchMin, borderWidth: 1, borderRadius: radius.input, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, ...typography.bodySmall }, // the whole hint fits at 390 and 375
 });
