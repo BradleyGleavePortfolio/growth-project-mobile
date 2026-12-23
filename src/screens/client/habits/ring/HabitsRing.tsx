@@ -25,6 +25,7 @@ import { colors, layout, radius, typography, type SemanticTokens } from '../../.
 import { getTodayString } from '../../../../utils/date';
 import { firstNameOrNull } from '../../../../utils/userName';
 import { plannedToday } from '../../../../components/home/rings/homeTiles';
+import { BackArrow } from '../CheckInPage';
 import {
   IDEAS, RING_COPY as C, dayName, dayOfMonth, doneOn, firstDay, longDate, mondayOf, plusDays, runLine,
   weekCount, weekStrip, weekTotal, weekdayLetter, weekdayName, type HabitSummary, type RingHabit,
@@ -86,6 +87,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
     navigation.setOptions({
       headerStyle: { backgroundColor: sc.surface.masthead },
       headerTintColor: sc.textOnAccent,
+      headerLeft: navigation.canGoBack?.() ? () => <BackArrow onBack={() => navigation.goBack()} testID="habits-ring-back" /> : undefined,
       headerRight: () => (
         <View style={s.tabs} accessibilityRole="tablist">
           <View style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: true }} testID="habits-ring-tab-habits">
@@ -102,7 +104,7 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
         </View>
       ),
     });
-    return () => navigation.setOptions({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink, headerRight: undefined });
+    return () => navigation.setOptions({ headerStyle: { backgroundColor: colors.bone }, headerTintColor: colors.ink, headerLeft: undefined, headerRight: undefined });
   }, [navigation, sc, s]);
 
   // A tick shows at once; the server's answer settles it (a failure puts it back).
