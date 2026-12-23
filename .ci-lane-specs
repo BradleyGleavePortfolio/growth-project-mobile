@@ -1,0 +1,7 @@
+src/screens/client/__tests__/LogScreen.fpAttack.test.tsx
+src/components/log/__tests__/PortionSheet.fpLayout.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.test.tsx
+src/components/log/__tests__/PortionSheet.keyboard.test.tsx
+src/__tests__/keyboardSafeSheets.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+--runInBand
