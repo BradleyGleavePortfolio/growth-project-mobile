@@ -333,10 +333,13 @@ describe('COMMUNITY-C-M D: the same for a post, a note on a challenge and a repl
   });
 
   it.each([
-    ['two notes on a challenge', 'CommunityChallengeDetail', { challengeId: CHALLENGE }, 'community-challenge-composer-field', 'community-challenge-composer-send'],
-    ['two replies to a post', 'CommunityThread', { postId: THREAD }, 'community-thread-composer-field', 'community-thread-composer-send'],
-    ['two posts', POST.route, POST.params, BODY, SEND],
-  ])('D14 %s that both fail after Back: each comes back in its turn, with its own key', async (_name, route, params, box, send) => {
+    ['two notes on a challenge', 'CommunityChallengeDetail', { challengeId: CHALLENGE }, 'community-challenge-composer-field', 'community-challenge-composer-send',
+      { comment: { id: uuid(92), challenge_id: CHALLENGE, author_user_id: mockUser.id, body: 'x', created_at: AT } }],
+    ['two replies to a post', 'CommunityThread', { postId: THREAD }, 'community-thread-composer-field', 'community-thread-composer-send',
+      { comment: { id: uuid(93), post_id: THREAD, author_user_id: mockUser.id, body: 'x', created_at: AT } }],
+    ['two posts', POST.route, POST.params, BODY, SEND, { post: { id: uuid(94), workspace_id: WS, cohort_id: null, author_user_id: mockUser.id, title: 'x', body: 'x',
+      scope: 'hall', type: 'text', pinned: false, created_at: AT, updated_at: AT, deleted: false } }],
+  ])('D14 %s that both fail after Back: each comes back in its turn, with its own key', async (_name, route, params, box, send, saved) => {
     const view = await mount();
     for (const words of ['Proud of you.', 'Rest day tomorrow.']) {
       await go(route, params);
@@ -354,7 +357,7 @@ describe('COMMUNITY-C-M D: the same for a post, a note on a challenge and a repl
       await press(view, send);
       expect([out[2 + n].body, out[2 + n].key]).toEqual([out[n].body, out[n].key]);
       await back();
-      await answer((s) => s.ok());
+      await answer((s) => s.ok(saved));
     }
     await go(route, params);
     expect(await field(view, box)).toBe('');
