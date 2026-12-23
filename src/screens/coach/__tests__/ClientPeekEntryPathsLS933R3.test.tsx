@@ -54,6 +54,7 @@ jest.mock('../../../theme/ThemeProvider', () => {
 });
 jest.mock('../../../components/HapticPressable', () => jest.requireActual('react-native').Pressable);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: {
   selection: jest.fn(), success: jest.fn(), error: jest.fn(), warning: jest.fn(),
 } }));
