@@ -9,12 +9,18 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { act, cleanup, render, within } from '@testing-library/react-native';
+import { TUTORIAL_STEPS } from '../../../tutorial/tutorialSteps';
+import { useTutorialStore } from '../../../tutorial/tutorialStore';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: (p: Record<string, unknown>) => require('react').createElement('Ionicons', p) }));
 jest.mock('expo-status-bar', () => ({
   StatusBar: ({ style }: { style: string }) => require('react').createElement(require('react-native').Text, null, `icons-${style}`),
 }));
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true, null] }));
+jest.mock('../../../config/featureFlags', () => {
+  const real = jest.requireActual('../../../config/featureFlags');
+  return { ...real, featureFlags: { ...real.featureFlags, clientTutorial: true } };
+});
 jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/date'), getTodayString: () => '2026-11-18' }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
@@ -181,4 +187,47 @@ it('a planned workout: Start workout stays pinned under the page, outside what s
   expect(within(view.getByTestId('assignment-detail-footer')).getByText('Start workout')).toBeTruthy();
   expect(within(view.getByTestId('assignment-detail-scroll')).queryByText('Start workout')).toBeNull();
   expect(within(view.getByTestId('assignment-detail-scroll')).getByText('Pause at the bottom')).toBeTruthy();
+});
+
+describe('the tour points at the first exercise of a planned workout', () => {
+  const screen = Dimensions.get('screen');
+  const size = (width: number, height: number, fontScale: number) => ({ window: { width, height, scale: 2, fontScale }, screen });
+  const before = { window: Dimensions.get('window'), screen };
+  const step = (id: string, gateIndex: number, status = 'active') => {
+    const tutorial = { ...useTutorialStore.getState().tutorial, status, stepIndex: TUTORIAL_STEPS.findIndex((x) => x.id === id), gateIndex };
+    useTutorialStore.setState({ tutorial: tutorial as never });
+  };
+  afterEach(() => { Dimensions.set(before); useTutorialStore.setState(useTutorialStore.getInitialState(), true); });
+
+  it.each([
+    ['a short phone', size(320, 568, 1), 'first_exercise', 0, 'active', true],
+    ['a short phone, the step before (it opens the page)', size(320, 568, 1), 'plan', 1, 'active', true],
+    ['a phone with a home button and large text', size(375, 667, 1.3), 'first_exercise', 0, 'active', true],
+    ['a tall phone', size(390, 844, 1), 'first_exercise', 0, 'active', false],
+    ['a tall phone with large text', size(390, 844, 1.3), 'first_exercise', 0, 'active', true],
+    ['a short phone, the tour points elsewhere', size(320, 568, 1), 'plan', 0, 'active', false],
+    ['a short phone, the tour is over', size(320, 568, 1), 'first_exercise', 0, 'completed', false],
+  ])('%s: room for it (%#)', async (_n, dims, id, gate, status, alone) => {
+    Dimensions.set(dims);
+    step(id, gate, status);
+    for (const read of ['loading', 'ready'] as Read[]) {
+      mockRead = read;
+      const { view, band } = await open('WorkoutAssignmentDetail', { assignmentId: 'Upper body' });
+      expect(band()).toEqual([GREEN, true]);
+      expect(within(view.getByTestId('workout-bar')).getByRole('button', { name: 'Back' })).toBeTruthy();
+      expect(view.queryByTestId('workout-masthead') === null).toBe(alone);
+      expect(flat(view.getByTestId('workout-bar')).borderBottomLeftRadius).toBe(alone ? radius.sheet : undefined);
+      if (read === 'ready') expect(view.getByTestId('assignment-block-A')).toBeTruthy();
+      await view.unmount();
+    }
+  });
+
+  it('the title comes back when the step is done', async () => {
+    Dimensions.set(size(320, 568, 1));
+    step('first_exercise', 0);
+    const { view, go } = await open('WorkoutAssignmentDetail', { assignmentId: 'Upper body' });
+    expect(view.queryByText('Upper body')).toBeNull();
+    await go(() => step('first_meal', 0));
+    expect(view.getByText('Upper body')).toBeTruthy();
+  });
 });
