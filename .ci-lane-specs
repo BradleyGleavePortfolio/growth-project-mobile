@@ -1,0 +1,17 @@
+src/screens/coach/__tests__/ls2Attack.test.tsx
+src/screens/coach/__tests__/ls2B_m01_404_keeps_items.test.tsx
+src/screens/coach/__tests__/ls2B_m02_config_not_reset.test.tsx
+src/screens/coach/__tests__/ls2B_m03_no_reading_at_start.test.tsx
+src/screens/coach/__tests__/ls2B_m04_old_error_quiet_only_after_newer_answer.test.tsx
+src/screens/coach/__tests__/ls2B_m05_lost_read_counts_as_answer.test.tsx
+src/screens/coach/__tests__/ls2B_m06_pull_dead_after_failed_read.test.tsx
+src/screens/coach/__tests__/ls2B_m07_empty_answer_keeps_old_packages.test.tsx
+src/screens/coach/__tests__/ls2B_m08_counters_shared_by_pages.test.tsx
+src/screens/coach/__tests__/ls2B_m09_older_good_answer_clears_error.test.tsx
+src/screens/coach/__tests__/ls2B_m10_newest_reads_flag_by_any_good.test.tsx
+src/screens/coach/__tests__/ls2B_m11_error_card_without_line.test.tsx
+src/screens/coach/__tests__/ls2B_m12_try_again_only_when_reading.test.tsx
+src/screens/coach/__tests__/ls2BuilderNewHelper.test.tsx
+src/screens/coach/__tests__/ls2OnPhoneNewHelper.test.tsx
+src/screens/coach/__tests__/ls2Red_1170.test.tsx
+src/screens/coach/__tests__/ls2Red_merge.test.tsx
