@@ -4,7 +4,7 @@
  * the server is a stand-in that keeps the list as PUT /profile does.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, Keyboard } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
@@ -246,7 +246,8 @@ describe('while Save works the page takes no taps', () => {
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(onServer).toEqual(['dairy', 'Soy']);
   });
-  it('every choice and every box is off and says so, Back is not, and nothing leaves the page', async () => {
+  it('every choice and every box is off and says so, the keyboard goes, and Back stays on', async () => {
+    const keyboardGoes = jest.spyOn(Keyboard, 'dismiss');
     await open(['nuts']);
     const all = choices().length;
     expect([all > 40, off()]).toEqual([true, 0]);
@@ -255,6 +256,7 @@ describe('while Save works the page takes no taps', () => {
     await press('Home setup');
     await save();
     expect([choices().length, off()]).toEqual([all, all]);
+    expect(keyboardGoes).toHaveBeenCalledTimes(1);
     for (const box of FIELDS) expect(screen.getByLabelText(box).props.editable).toBe(false);
     expect(screen.getByLabelText('Back').props.accessibilityState?.disabled).not.toBe(true);
     await fireEvent.press(screen.getByLabelText('Back'));
