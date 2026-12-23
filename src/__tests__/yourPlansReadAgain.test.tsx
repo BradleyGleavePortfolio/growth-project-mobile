@@ -142,20 +142,23 @@ describe('back from joining a coach', () => {
     expect(asked(COACH)).toBe(1);
   });
 
-  it('left one coach and joined another: the name of the first is not shown, a late answer for the first included', async () => {
-    join(); onSale = [PLAN];
-    let late: () => void = () => undefined;
-    const real = mockGet.getMockImplementation() as (u: string) => Promise<unknown>;
-    mockGet.mockImplementation((url: string) => (url === COACH ? new Promise((r) => { late = () => r({ data: { name: 'Sam Old' } }); }) : real(url)));
-    const s = await opened();
-    const first = late;
-    mockUser = { id: 'client-1', role: 'student', coach_id: null }; await back();
-    join(); await back();
-    await act(async () => { first(); });
-    await answer([PLAN]);
-    expect(s.queryByText(/Sam Old/)).toBeNull();
-    expect(asked(COACH)).toBe(2);
-  });
+  it.each(['before the coach was left', 'while there is no coach', 'after another one was joined'])(
+    'left one coach and joined another: the name of the first, answered %s, is not shown', async (when) => {
+      join(); onSale = [PLAN];
+      const names: (() => void)[] = [];
+      const real = mockGet.getMockImplementation() as (u: string) => Promise<unknown>;
+      mockGet.mockImplementation((url: string) => (url === COACH ? new Promise((r) => { names.push(() => r({ data: { name: 'Sam Old' } })); }) : real(url)));
+      const s = await opened();
+      const first = (now: string) => act(async () => { if (now === when) names[0](); });
+      await first('before the coach was left');
+      mockUser = { id: 'client-1', role: 'student', coach_id: null }; await back();
+      await first('while there is no coach');
+      join(); await back();
+      await first('after another one was joined');
+      await answer([PLAN]);
+      expect(s.queryByText(/Sam Old/)).toBeNull();
+      expect(asked(COACH)).toBe(2);
+    });
 
   it('signed out without a coach: the coach is not asked for', async () => {
     const s = await opened();
