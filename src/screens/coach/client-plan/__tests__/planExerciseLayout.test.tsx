@@ -104,9 +104,13 @@ it('plus and minus of the four lines stand under each other: a wide number takes
   expect(screen.getByLabelText('Load in pounds').props.maxFontSizeMultiplier * 47).toBeLessThan(across[1].width);
 });
 
-/** What the helper does not know, as what it is on a phone: a left edge is room at the left, and an auto margin moves a part sideways only. */
+/**
+ * What the helper does not know, as what it is on a phone: a left edge is room at the left, and an auto margin moves a
+ * part sideways only. It does not find the file of the italic: the upright letters are wider, on the same line height.
+ */
 function known(part: Part): Part {
   const { marginStart, borderLeftWidth = 0, ...style } = (StyleSheet.flatten(part.props.style as object) ?? {}) as Record<string, any>;
+  if (style.fontFamily) style.fontFamily = style.fontFamily.replace('_Italic', '');
   if (marginStart && marginStart !== 'auto') throw new Error('a margin with a width moves the parts beside it');
   if (borderLeftWidth) style.paddingLeft = borderLeftWidth + (style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0);
   return { ...part, props: { ...part.props, style }, children: part.children?.map((c) => (typeof c === 'string' ? c : known(c))) ?? null };
