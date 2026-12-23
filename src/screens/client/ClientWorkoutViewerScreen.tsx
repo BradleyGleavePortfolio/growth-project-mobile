@@ -34,7 +34,6 @@ import {
   type ParamListBase,
 } from '@react-navigation/native';
 import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../api/workoutBuilderApi';
-import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { useExerciseNames } from '../../hooks/useExerciseNames';
 import { Ionicons } from '@expo/vector-icons';
 import { layout, spacing, typography } from '../../theme/tokens';
@@ -42,14 +41,14 @@ import { useTheme } from '../../theme/ThemeProvider';
 import type { SemanticTokens } from '../../theme/tokens';
 import { formatPlanType } from '../../utils/workout/formatPlanType';
 import { assignmentPrescription } from '../../utils/workout/assignmentPrescription';
-import { isTimedRow } from '../../utils/workout/exerciseUnit';
+import { countWord } from '../../utils/workout/exerciseUnit';
 import { readsBW } from '../../utils/workout/bodyWeight';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { getTodayString } from '../../utils/date';
 import { Screen } from '../../ui';
 import { QuietRow } from '../../ui/rows/QuietRow';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, workoutContent } from './workouts/workoutStyleC';
-import { ListState, listRows, weekParam, weekSpan } from './workouts/workoutWeeks';
+import { ListState, listRows, useWorkoutList, weekParam, weekSpan } from './workouts/workoutWeeks';
 
 type Assignment = ClientWorkoutAssignmentWithPlan;
 
@@ -58,18 +57,7 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { data, isLoading, isError, refetch, isRefetching } =
-    useMyWorkoutAssignments();
-
-  const onRefresh = useCallback(() => {
-    void refetch();
-  }, [refetch]);
-
-  const sorted = useMemo<ClientWorkoutAssignmentWithPlan[]>(() => {
-    return (data ?? [])
-      .slice()
-      .sort((a, b) => assignmentDay(a).localeCompare(assignmentDay(b)));
-  }, [data]);
+  const { sorted, state, reading, refreshing, onRefresh } = useWorkoutList();
 
   // The phone's own today (WorkoutScreen.tsx passes the same to the Train tab's week).
   const today = getTodayString();
@@ -94,7 +82,7 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
       contentStyle={styles.content}
       refreshControl={
         <RefreshControl
-          refreshing={isRefetching}
+          refreshing={refreshing}
           onRefresh={onRefresh}
           tintColor={mast.ink}
         />
@@ -103,23 +91,21 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
       {/* C2_history "TRAIN" (cap rows 118-133) over the title; one week's page names its span there. */}
       <WorkoutMasthead eyebrow={week ? weekSpan(week) : 'Train'} title="Your workouts" />
 
-      {isLoading ? (
-        <ListState state="loading" sc={sc} />
-      ) : isError ? (
-        <ListState state="failed" sc={sc} />
-      ) : sorted.length === 0 ? (
-        <ListState state="empty" sc={sc} />
+      {state !== 'ready' ? (
+        <ListState state={state} sc={sc} />
       ) : (
         <>
           {/* FULL-1: the kit's row, the first thing under the title, whenever the read holds a workout. */}
           {week ? null : (
             <QuietRow label="Full program" onPress={() => navigation.navigate('YourWeeks')} testID="workout-full-program" style={styles.fullProgram} />
           )}
-          {!week && shown.length === 0 ? (
+          {week || shown.length > 0 ? null : reading ? (
+            <ListState state="loading" sc={sc} />
+          ) : (
             <Text style={[typography.body, styles.state, { color: sc.textMuted }]}>
               Nothing planned in the next three weeks.
             </Text>
-          ) : null}
+          )}
 
           {pending.length > 0 ? (
             <>
@@ -162,11 +148,10 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
 
 /** Main's line for one prescribed exercise (FIX-928-BW, #197-E10: a body-weight exercise reads "BW prescribed", never "0 lb"). */
 function prescriptionText(exercise: AssignmentExercise, bodyWeight: Record<string, boolean> | undefined): string {
-  const unit = isTimedRow(exercise) ? 'sec' : 'reps / sec';
   const load = exercise.weight_lbs !== null
     ? ` · ${readsBW(bodyWeight?.[exercise.exercise_external_id], exercise.weight_lbs) ? 'BW' : `${exercise.weight_lbs} lb`} prescribed`
     : '';
-  return `${exercise.sets} sets × ${exercise.reps_or_duration_seconds} ${unit}${load}`;
+  return `${exercise.sets} sets × ${exercise.reps_or_duration_seconds} ${countWord(exercise)}${load}`;
 }
 
 /** The prescription and its exercise names, as the detail screen shows and starts them (K3FIX-SNAPSHOT). */

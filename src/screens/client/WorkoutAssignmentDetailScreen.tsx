@@ -162,8 +162,9 @@ export default function WorkoutAssignmentDetailScreen() {
 
   if (isError || !data || !prescription) {
     // The old copy said "Pull to retry" on a screen that cannot be pulled.
+    // It scrolls: at the largest text the words are taller than the page, and centred they ran over Back.
     return (
-      <Screen edges={['top']} scroll={false} centerContent header={<WorkoutBar onBack={back} foot />}>
+      <Screen edges={['top']} centerContent header={<WorkoutBar onBack={back} foot />}>
         <Headline level="h2">This workout did not load.</Headline>
         <Lede>Check the connection, then try again.</Lede>
         <QuietTextButton
@@ -233,8 +234,9 @@ export default function WorkoutAssignmentDetailScreen() {
         {blocks.map((block, i) => {
           const superset = block.rows.length > 1;
           return (
-          // TOUR-133: the tour's first-exercise beat spotlights block A.
-          <TutorialTarget key={block.letter} id={i === 0 ? 'first-exercise' : undefined}>
+          // TOUR-133: the tour's first-exercise beat spotlights block A. It is measured once, when it is new, so it is new
+          // when the title over it goes or comes back.
+          <TutorialTarget key={`${block.letter}${backAlone}`} id={i === 0 ? 'first-exercise' : undefined}>
           <View testID={`assignment-block-${block.letter}`} style={[styles.exerciseRow, { borderBottomColor: sc.border }]}>
             {/* The block letter in the moss chip; decorative for screen readers, as the numeral was. */}
             <View style={[styles.letter, { borderColor: sc.data.moss }]}>

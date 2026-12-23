@@ -10,23 +10,21 @@
  * here from ClientWorkoutViewerScreen.tsx. Reads only GET /assignments/me, as the list does; one week rule
  * (workouts/workoutWeeks.tsx over the Train tab's trainWeek / workoutWeek).
  */
-import React, { useCallback, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
-import { useMyWorkoutAssignments } from '../../../hooks/useWorkoutBuilder';
 import { colors, layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { getTodayString } from '../../../utils/date';
 import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
-import { assignmentDay } from '../../../utils/workout/workoutDay';
 import { Screen } from '../../../ui';
 import { SegmentedRing, type SegmentState } from '../../../ui/charts/StyleCMarks';
 import { doneLine, toGoLine, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { TRAIN_COPY } from '../train/TrainToday';
 import { WorkoutBar, WorkoutMasthead, mast, sectionHead, workoutContent } from './workoutStyleC';
-import { ListState, sessionDay, weekSpan, weeksOf, type WeekRow } from './workoutWeeks';
+import { ListState, sessionDay, useWorkoutList, weekSpan, weeksOf, type WeekRow } from './workoutWeeks';
 
 type Assignment = ClientWorkoutAssignmentWithPlan;
 
@@ -34,16 +32,7 @@ export default function YourWeeksScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { data, isLoading, isError, refetch, isRefetching } = useMyWorkoutAssignments();
-
-  const onRefresh = useCallback(() => {
-    void refetch();
-  }, [refetch]);
-
-  const sorted = useMemo<Assignment[]>(
-    () => (data ?? []).slice().sort((a, b) => assignmentDay(a).localeCompare(assignmentDay(b))),
-    [data],
-  );
+  const { sorted, state, refreshing, onRefresh } = useWorkoutList();
   // The phone's own today, as Your workouts and the Train tab.
   const today = getTodayString();
   const weeks = useMemo(() => weeksOf(sorted, today), [sorted, today]);
@@ -58,17 +47,13 @@ export default function YourWeeksScreen() {
       testID="your-weeks"
       header={<WorkoutBar onBack={() => navigation.goBack()} />}
       contentStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={mast.ink} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={mast.ink} />}
     >
       {/* C2_history "TRAIN" (cap rows 118-133) over the serif title. */}
       <WorkoutMasthead eyebrow="Train" title="Your weeks" />
 
-      {isLoading ? (
-        <ListState state="loading" sc={sc} />
-      ) : isError ? (
-        <ListState state="failed" sc={sc} />
-      ) : sorted.length === 0 ? (
-        <ListState state="empty" sc={sc} />
+      {state !== 'ready' ? (
+        <ListState state={state} sc={sc} />
       ) : (
         <>
           {weeks.rows.length > 0 ? (
