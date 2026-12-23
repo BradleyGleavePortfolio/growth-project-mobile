@@ -9,7 +9,7 @@
  *    paged on (start_at, id).
  *  - B-325-1: the coach can save a phone number as the call link.
  *  - U-04-3: ended sessions still confirmed are listed under Past sessions
- *    with Mark complete / Mark missed.
+ *    with Mark done / Mark missed.
  *  - U-04-4: inbox times read "Wed, Oct 7 · 9:00–9:30 AM"; Confirm shows a
  *    success line that is not error-coloured.
  */
@@ -34,6 +34,7 @@ jest.mock('../../../api/schedulingApi', () => {
       deleteAvailabilityOverride: jest.fn(),
       getOpenSlots: jest.fn(),
       listMySessions: jest.fn(),
+      getCoachCalendar: () => Promise.reject(Object.assign(new Error('404'), { response: { status: 404 } })), // no week on this server: the lists
       approveSession: jest.fn(),
       declineSession: jest.fn(),
       attachManualVideoLink: jest.fn(),
@@ -195,7 +196,7 @@ describe('CoachBookingInboxScreen past sessions and times (U-04-3, U-04-4)', () 
     await fireEvent.press(r.getByTestId('coach-complete-past-1'));
     await waitFor(() => expect(api.completeSession).toHaveBeenCalledWith('past-1', undefined));
     await waitFor(() =>
-      expect(r.getByText('Marked complete. Quick Q/A Call shows as completed in Calendar for Jamie.')).toBeTruthy(),
+      expect(r.getByText('Marked done. Quick Q/A Call shows as completed in Calendar for Jamie.')).toBeTruthy(),
     );
   });
 

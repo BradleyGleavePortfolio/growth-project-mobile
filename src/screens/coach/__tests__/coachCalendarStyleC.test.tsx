@@ -14,6 +14,8 @@ jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: ({ name }: { name: string }) => require('react').createElement(require('react-native').Text, { testID: `icon-${name}` }, name),
 }));
+// COACH-WEEK-M: this server has no week (404), so the page is the lists.
+jest.mock('../../../hooks/useCoachCalendar', () => ({ calendarUnavailable: () => true, useCoachCalendar: () => ({ error: new Error('404') }) }));
 jest.mock('../../../api/schedulingApi', () => ({
   ...jest.requireActual('../../../api/schedulingApi'),
   schedulingApi: { listMySessions: jest.fn(), approveSession: jest.fn(), declineSession: jest.fn(), attachManualVideoLink: jest.fn() },
@@ -163,16 +165,16 @@ it('a new coach finds three white cards with the three sentences', async () => {
   expect(new Set(cards).size).toBe(3);
 });
 
-it('an ended session: Mark missed at the left, Mark complete at the right', async () => {
+it('an ended session: Mark missed at the left, Mark done at the right', async () => {
   serve({ ended: [session({ id: 'past-1', status: 'scheduled', start_at: iso(-DAY), end_at: iso(-DAY + 30 * 60_000) })] });
   const r = await mount();
   const card = within(await r.findByTestId('coach-ended-past-1'));
   expect(card.getAllByRole('button').map((b) => b.props.testID)).toEqual(['coach-no-show-past-1', 'coach-complete-past-1']);
 });
 
-/** 115.7 pt: "Mark complete" in Inter 500 at 16 (the font file's own widths), the widest word on such a pair. */
+/** 99 pt: "Mark missed" in Inter 500 at 16 (the font file's own widths), the widest word on such a pair. */
 it.each([
-  ['a 360 phone', 360, 1, 'beside'], ['a 390 phone at 130 percent', 390, 1.3, 'under'], ['a 320 phone', 320, 1, 'under'], ['a 320 phone at the largest text', 320, 3.1, 'under'],
+  ['a 360 phone', 360, 1, 'beside'], ['a 390 phone at 130 percent', 390, 1.3, 'beside'], ['a 320 phone', 320, 1, 'under'], ['a 320 phone at the largest text', 320, 3.1, 'under'],
 ])('on %s the two buttons of an ended session have room for their words, and go under each other when they need it', async (_name, width, fontScale, place) => {
   const before = Dimensions.get('window');
   Dimensions.set({ window: { ...before, width, fontScale } });
@@ -184,9 +186,9 @@ it.each([
     const [button, word] = [styleOf(r.getByLabelText(`Mark Check-in call ${label}`)), styleOf(r.getByText(`Mark ${label}`))] as Record<string, number>[];
     return word.lineHeight * Math.min(fontScale, 1.6) + 2 * (button.paddingVertical ?? 0) + 2 * (button.borderWidth ?? 0);
   };
-  const heights = [high('missed'), high('complete')];
+  const heights = [high('missed'), high('done')];
   await act(async () => Dimensions.set({ window: before }));
-  const [card, word] = [width - 2 * 24 - 2 * 16 - 2, 115.7 * Math.min(fontScale, 1.6)];
+  const [card, word] = [width - 2 * 24 - 2 * 16 - 2, 99 * Math.min(fontScale, 1.6)];
   expect(flexBasis - 2 * paddingHorizontal).toBeGreaterThanOrEqual(word);
   expect(flexBasis).toBeLessThanOrEqual(card);
   expect(2 * flexBasis + 10 <= card ? 'beside' : 'under').toBe(place);
