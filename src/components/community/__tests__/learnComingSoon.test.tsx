@@ -258,6 +258,6 @@ it('d: in the space list a tap on Learn leaves the list open, another space open
   expect(mockReplace.mock.calls).toEqual([['CommunitySpaceChat', { cohortId: 'c-ann' }]]);
   await waitFor(() => expect(screen.queryByTestId('space-list')).toBeNull());
   await fireEvent.press(screen.getByTestId('space-list-open'));
-  await fireEvent.press(screen.getByTestId('space-list-scrim'));
+  await fireEvent.press(screen.getByTestId('space-list-scrim', { includeHiddenElements: true })); // a screen reader stays in the list
   await waitFor(() => expect(screen.queryByTestId('space-list')).toBeNull());
 });
