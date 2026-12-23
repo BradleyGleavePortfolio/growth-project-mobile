@@ -67,6 +67,7 @@ import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
 import { useAutosave, type AutosaveNewest } from '../../hooks/useAutosave';
+import { authEvents } from '../../utils/authEvents';
 import { generateClientId } from '../../utils/clientId';
 import AutosaveStatusPill from '../../components/workout/AutosaveStatusPill';
 import RevisionHistorySheet from '../../components/coach/ai-entry/RevisionHistorySheet';
@@ -109,6 +110,12 @@ import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 
 /** BUILDER-SAVE-M: how long a save waits for a box that never says that it has closed. */
 const BOX_CLOSES_MS = 400;
+/**
+ * BUILDER-SAVE-M: the saves on their way, by workout. One that is left while it is saved, and opened again, is shut until that
+ * save has its answer: its list is on the way already, and would write over whatever is changed meanwhile.
+ */
+const savesOnTheirWay = new Map<string, Promise<void>>();
+authEvents.on('logout', () => savesOnTheirWay.clear());
 
 /** Taps on Try again closer together than this are one tap. */
 const RETRY_TAPS_MS = 500;
@@ -450,9 +457,9 @@ export default function CoachWorkoutBuilderScreen() {
   // BUILDER-SAVE-M: from the tap on the save button to the answer nothing on the page changes, so "Plan saved" is true of all of
   // it. The buttons are off from the tap on (`savingRef`: one tap saves once). The boxes are off once the one in use has closed
   // (`shutRef`): the phone may still put its last word right. Nothing turns grey, as it does for undo: the save button turns.
-  const savingRef = useRef(false);
-  const shutRef = useRef(false);
-  const [saving, setSaving] = useState<'no' | 'closing' | 'shut'>('no');
+  const [saving, setSaving] = useState<'no' | 'closing' | 'shut'>(() => (savesOnTheirWay.has(planId ?? '') ? 'shut' : 'no'));
+  const savingRef = useRef(saving !== 'no');
+  const shutRef = useRef(saving !== 'no');
   const buttonsOff = editorLocked || saving !== 'no';
   const boxesOff = editorLocked || saving === 'shut';
   const boxClosedRef = useRef<(() => void) | null>(null);
@@ -462,12 +469,17 @@ export default function CoachWorkoutBuilderScreen() {
     pageGoneRef.current = false;
     return () => {
       pageGoneRef.current = true;
-      // A page that is left while it shuts is saved as it stood.
-      boxClosedRef.current?.();
-      drawnShutRef.current?.();
+      drawnShutRef.current?.(); // A page that is left while it shuts is saved as it stood.
     };
   }, []);
   useEffect(() => { if (saving === 'shut') drawnShutRef.current?.(); }, [saving]);
+  const openPage = useCallback(() => {
+    savingRef.current = false;
+    shutRef.current = false;
+    setSaving('no');
+  }, []);
+  // Shut from the start, for a save of the page before this one: open when that has its answer.
+  useEffect(() => { if (shutRef.current) void Promise.resolve(savesOnTheirWay.get(planId ?? '')).then(openPage); }, [planId, openPage]);
   /** Done when the page is drawn shut, with the last word of the box in use on it. */
   const shutPage = useCallback(async () => {
     savingRef.current = true;
@@ -786,6 +798,9 @@ export default function CoachWorkoutBuilderScreen() {
   const askedRef = useRef(false);
   const onSave = useCallback(async (forAi = false) => {
     if (savingRef.current || historyGateRef.current || !(name.trim() || forAi)) return;
+    let answered: () => void = () => undefined;
+    const save = new Promise<void>((done) => { answered = done; });
+    if (planId) savesOnTheirWay.set(planId, save);
     try {
       await shutPage();
       const page = pageRef.current;
@@ -812,6 +827,7 @@ export default function CoachWorkoutBuilderScreen() {
         madeRef.current = (await createMut.mutateAsync({ ...input, duration_estimate_minutes: cleanDuration })).id;
       }
       const resolvedPlanId = planId ?? madeRef.current;
+      if (resolvedPlanId) savesOnTheirWay.set(resolvedPlanId, save);
       // One that was asked for before, its answer lost, is given back as it was asked for then.
       const plan = resolvedPlanId && (!makes || askedBefore)
         ? await updateMut.mutateAsync({ planId: resolvedPlanId, input: { ...input, duration_estimate_minutes: cleanDuration ?? null } })
@@ -847,9 +863,9 @@ export default function CoachWorkoutBuilderScreen() {
         'The workout could not be saved. Try again in a moment.',
       );
     } finally {
-      savingRef.current = false;
-      shutRef.current = false;
-      setSaving('no');
+      savesOnTheirWay.delete(planId ?? madeRef.current ?? '');
+      answered();
+      openPage();
     }
   }, [
     autosaveEnabled,
@@ -859,6 +875,7 @@ export default function CoachWorkoutBuilderScreen() {
     name,
     navigation,
     planId,
+    openPage,
     route.name,
     setExercisesMut,
     shutPage,
