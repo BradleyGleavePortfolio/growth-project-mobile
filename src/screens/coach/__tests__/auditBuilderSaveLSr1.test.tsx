@@ -360,7 +360,25 @@ describe('C1: "Save changes", the back arrow, and the same workout opened again 
   });
 });
 
-describe('C2: an autosave with the older name reaches the server between the two saves of "Save changes"', () => {
+describe('C2: the opening read of a page is stopped by a newer one, and the kept plan is taken for the newest', () => {
+  it('a note, a move and an exercise, "Save changes", back, opened again while the name is saved: the note stays as it was saved', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }, { ex: 'row', note: 'old' }]);
+    let p = await open();
+    mockEnv.world.delay = { get: 250, patch: 250, name: 500 };
+    await p.write('slow', 2); await pass(400);
+    await p.press('Move exercise up', 1); await pass(450);
+    await p.add('squat');
+    await p.save(); await pass(350); await p.back(); await pass(350);
+    p = await open('w1', 0);
+    await untilTold();
+    const atSaved = brief();
+    await pass(60_000);
+    const all = ['plank|3x10|60|', 'bench|3x10|60|', 'row|3x10|60|slow', 'squat|3x10|60|'];
+    expect({ told: mockEnv.told, atSaved, inTheEnd: brief(), shown: p.notes() }).toEqual({ told: ['Plan saved'], atSaved: all, inTheEnd: all, shown: ['', '', 'slow', ''] });
+  });
+});
+
+describe('C3: an autosave with the older name reaches the server between the two saves of "Save changes"', () => {
   it('"Plan saved" is true of the name, and the name on the page is the one that stays', async () => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     const p = await open();
@@ -375,7 +393,7 @@ describe('C2: an autosave with the older name reaches the server between the two
   });
 });
 
-describe('C3: "Assign to (first name) for today", its answer lost, and the tap again', () => {
+describe('C4: "Assign to (first name) for today", its answer lost, and the tap again', () => {
   it('asks under the same key, so the client gets the workout once', async () => {
     mockEnv.params = { clientId: 'c1', clientName: 'Sam Lee' };
     mockEnv.world.plan('w1', [{}]);
@@ -406,7 +424,7 @@ describe('N1, green: the place that shuts the workout at the tap (CoachWorkoutBu
   });
 });
 
-describe('C4: the label of a number on a phone 320 wide, laid out by the phone\'s own engine', () => {
+describe('C5: the label of a number on a phone 320 wide, laid out by the phone\'s own engine', () => {
   /** The tool knows no marginStart, no auto margin and no borderLeftWidth: the first two only push the buttons right, the third is counted as room. */
   const ready = (part: Part | string): Part | string => {
     if (typeof part === 'string') return part;
