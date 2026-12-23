@@ -96,11 +96,15 @@ export default function ProgramEditorScreen({
   now.current = at;
   /** The order that runs, and the day whose own button it was. */
   const [busy, setBusy] = useState<{ label: string; slot?: Slot } | null>(null);
-  /** `slot`: the day whose own button failed; its answer stands in that day, every other one over the page's buttons. */
+  /**
+   * `slot`: the day whose own button failed; its answer stands in that day, every other one over the page's buttons.
+   * `late`: another week was on show when it came, so the coach has not seen it yet.
+   */
   const [failure, setFailure] = useState<{
     f: ProgramFailure;
     retry?: () => void;
     slot?: Slot;
+    late?: boolean;
   } | null>(null);
   const keyRef = useRef<string | null>(null);
   const page = useRef<ScrollView>(null);
@@ -130,6 +134,9 @@ export default function ProgramEditorScreen({
     shownAnswer.current = failure.f;
     bring(pageAnswerRef.current, spacing.xl);
   };
+
+  /** What Archive and Promote answer stands at the top of the page, far over their buttons. */
+  const toTop = () => page.current?.scrollTo({ y: 0, animated: !reduced });
 
   // Coming back from the builder (or any sub-screen) shows fresh counts.
   useFocusEffect(
@@ -167,7 +174,7 @@ export default function ProgramEditorScreen({
     ) => {
       if (busy) return;
       setBusy({ label, slot });
-      setFailure(null);
+      setFailure((is) => (is?.late ? is : null));
       keyRef.current = keyRef.current ?? generateIdempotencyKey();
       try {
         const next = await fn(keyRef.current);
@@ -180,13 +187,15 @@ export default function ProgramEditorScreen({
         // Known (non-retryable-as-is) failures get a fresh key next time; an
         // unknown failure keeps it so Retry cannot apply the action twice.
         if (!f.reference) keyRef.current = null;
+        const late = !!slot && now.current.week !== slot.week;
         setFailure({
           f,
           retry: f.reference ? () => void run(label, action, fn, slot) : undefined,
           slot,
+          late,
         });
         // Closed meanwhile: the answer is in the day, so the day opens again. In another week: once the coach is back in it.
-        if (slot) setAt((is) => (is.week === slot.week ? slot : is));
+        if (slot && !late) setAt(slot);
         if (f.reload) await invalidate();
         return undefined;
       } finally {
@@ -226,12 +235,14 @@ export default function ProgramEditorScreen({
   // Made shorter on another device: its last week.
   if (at.week >= data.weeks) setAt({ week: data.weeks - 1, day: null });
 
-  /** To another week: the open day closes, unless an order on a day of that week still runs or has failed. */
+  /** To another week: the open day closes. A day there opens if its order still runs, or failed while the coach was away. */
   const goTo = (week: number) => {
     if (week === at.week) return;
     void HapticService.selection();
-    const waits = busy?.slot ?? failure?.slot;
-    setAt({ week, day: waits?.week === week ? waits.day : null });
+    const missed = failure?.late && failure.slot?.week === week ? failure : null;
+    const waits = missed?.slot ?? (busy?.slot?.week === week ? busy.slot : undefined);
+    setAt({ week, day: waits?.day ?? null });
+    if (missed) setFailure({ ...missed, late: false });
     AccessibilityInfo.announceForAccessibility(`Week ${week + 1} of ${data.weeks}`);
   };
 
@@ -318,9 +329,11 @@ export default function ProgramEditorScreen({
           text: "Archive",
           style: "destructive",
           onPress: () =>
-            void run("archive", "archive the program", (key) =>
-              programsApi.archive(programId, key),
-            ),
+            void run("archive", "archive the program", async (key) => {
+              const next = await programsApi.archive(programId, key);
+              toTop();
+              return next;
+            }),
         },
       ],
     );
@@ -338,6 +351,7 @@ export default function ProgramEditorScreen({
             void run("promote", "promote the program", async () => {
               try {
                 await programsApi.promoteToRegime(programId, data.name);
+                toTop();
               } catch (err) {
                 const status = (err as { response?: { status?: number } })
                   .response?.status;
@@ -694,7 +708,7 @@ function WeekNumbers({ weeks, week, onWeek }: { weeks: number; week: number; onW
   useEffect(() => {
     show(!reduced);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [week, weeks]);
+  }, [week, weeks, width]);
   return (
     <ScrollView
       ref={line}
