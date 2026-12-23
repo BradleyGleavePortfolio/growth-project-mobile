@@ -311,6 +311,11 @@ export default function DataExportScreen() {
   // Where the state on the page came from. The answer to a press is brought into sight; what a poll brings later, only
   // for a reader who is still at that card; what the page opens with moves nothing.
   const cameBy = useRef<"opening" | "press" | "poll">("opening");
+  const presses = useRef(0); // so that the same answer given twice is a new one
+  const pressed = useCallback(() => {
+    cameBy.current = "press";
+    presses.current += 1;
+  }, []);
 
   // ── Session fence ─────────────────────────────────────────────────────────
 
@@ -488,7 +493,7 @@ export default function DataExportScreen() {
 
   const handleRequest = useCallback(async () => {
     const op = begin();
-    cameBy.current = "press";
+    pressed();
     setState({ phase: "requesting" });
     try {
       const record = await dataExportApi.requestExport();
@@ -521,7 +526,7 @@ export default function DataExportScreen() {
         notice: describeError(err, "request"),
       });
     }
-  }, [begin, loadStatus]);
+  }, [begin, loadStatus, pressed]);
 
   const openInBrowser = useCallback(
     async (
@@ -578,7 +583,7 @@ export default function DataExportScreen() {
   const handleDownload = useCallback(
     async (record: DataExportRecord) => {
       const op = begin();
-      cameBy.current = "press";
+      pressed();
       setState({ phase: "ready", record, downloading: true, notice: null });
       let path: string;
       try {
@@ -626,14 +631,14 @@ export default function DataExportScreen() {
       }
       await openInBrowser(record, path, op);
     },
-    [begin, loadStatus, openInBrowser],
+    [begin, loadStatus, openInBrowser, pressed],
   );
 
   const handleReload = useCallback(async () => {
-    cameBy.current = "press";
+    pressed();
     setState({ phase: "loading" });
     await loadStatus();
-  }, [loadStatus]);
+  }, [loadStatus, pressed]);
 
   const handleReset = useCallback(() => {
     setState({ phase: "idle" });
@@ -654,7 +659,7 @@ export default function DataExportScreen() {
       </>
     );
     return inCard
-      ? <StyleCAnswer to={notice.title} style={[styleCCard(sc), styles.notice]} accessibilityRole="alert">{said}</StyleCAnswer>
+      ? <StyleCAnswer to={`${notice.title} ${presses.current}`} style={[styleCCard(sc), styles.notice]} accessibilityRole="alert">{said}</StyleCAnswer>
       : <StyleCEdgeCard edge="gold" accessibilityRole="alert">{said}</StyleCEdgeCard>;
   };
 
@@ -681,7 +686,11 @@ export default function DataExportScreen() {
 
       {/* ── State-specific UI ── */}
 
-      <StyleCAnswer to={cameBy.current === "opening" ? null : state.phase} later={cameBy.current === "poll"} style={styles.state}>
+      <StyleCAnswer
+        to={cameBy.current === "opening" ? null : `${state.phase} ${state.phase === "ready" ? "" : presses.current}`}
+        later={cameBy.current === "poll"}
+        style={styles.state}
+      >
       {state.phase === "loading" && <SkeletonList count={4} />}
 
       {state.phase === "idle" && (
