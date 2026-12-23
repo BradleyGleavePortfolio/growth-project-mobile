@@ -3,12 +3,12 @@
  * parent (a B on #1151), and the phone's layout engine lets a foot that may shrink fall under the edge (a B on #1142).
  */
 import React from 'react';
-import { DeviceEventEmitter, Dimensions, StyleSheet } from 'react-native';
+import { DeviceEventEmitter, Dimensions, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import StepperField from '../../../../components/coach/workout-builder/StepperField';
-import { lightTokens } from '../../../../theme/tokens';
+import { layout, lightTokens, schemeCard, spacing } from '../../../../theme/tokens';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import PlanExercisePage from '../PlanExercisePage';
 import { changeRow, openDraft, type PlanDraft } from '../planDraft';
@@ -104,15 +104,10 @@ it('plus and minus of the four lines stand under each other: a wide number takes
   expect(screen.getByLabelText('Load in pounds').props.maxFontSizeMultiplier * 47).toBeLessThan(across[1].width);
 });
 
-/**
- * What the helper does not know, as what it is on a phone: a left edge is room at the left, and an auto margin moves a
- * part sideways only. It does not find the file of the italic: the upright letters are wider, on the same line height.
- */
+/** What the helper does not know, as what it is on a phone: every language of the app is read from the left, so the start is the left. */
 function known(part: Part): Part {
-  const { marginStart, borderLeftWidth = 0, ...style } = (StyleSheet.flatten(part.props.style as object) ?? {}) as Record<string, any>;
-  if (style.fontFamily) style.fontFamily = style.fontFamily.replace('_Italic', '');
-  if (marginStart && marginStart !== 'auto') throw new Error('a margin with a width moves the parts beside it');
-  if (borderLeftWidth) style.paddingLeft = borderLeftWidth + (style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0);
+  const { marginStart, ...style } = (StyleSheet.flatten(part.props.style as object) ?? {}) as Record<string, any>;
+  if (marginStart != null) style.marginLeft = marginStart;
   return { ...part, props: { ...part.props, style }, children: part.children?.map((c) => (typeof c === 'string' ? c : known(c))) ?? null };
 }
 const within = (part: Part, id: string): Part | undefined => (part.props.testID === id ? part
@@ -120,6 +115,7 @@ const within = (part: Part, id: string): Part | undefined => (part.props.testID 
 const said = (part: Part | string): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
 const nameOfPart = ({ part }: Placed) => String(part.props.accessibilityLabel ?? said(part).replace(/[\ue000-\uf8ff]/g, '')); // an icon is a letter of its own font
 const end = (p: Placed) => p.y + p.height;
+const right = (p: Placed) => p.x + p.width;
 /** The page as the phone's own layout engine places it, the part that scrolls not scrolled yet. */
 async function laid(draft: PlanDraft, [width, height, top, bottom]: readonly number[], fontScale = 1) {
   const window = { width, height, scale: 3, fontScale };
@@ -186,5 +182,57 @@ describe('on the phone', () => {
       return line.height;
     };
     expect([await high({}), await high({ closer: true })]).toEqual([60, 52]);
+  });
+
+  /** The plus and minus lines of what is laid out: each label with its minus and its plus. */
+  const linesOf = (all: Placed[]) => all.flatMap((minus, i) => (/^Decrease /.test(nameOfPart(minus))
+    ? [{ label: all.slice(0, i).reverse().find((p) => p.part.type === 'Text')!, minus, plus: all.slice(i).find((p) => /^Increase /.test(nameOfPart(p)))! }] : []));
+  /** The three lines of a row of the workout builder, as wide as its card is on this phone. */
+  const builderLines = async (width: number, fontScale: number) => {
+    const line = { sc: lightTokens, step: 1, onChange: jest.fn() };
+    const view = await render(
+      <View style={{ paddingHorizontal: layout.gutter + spacing.lg }}>
+        <View style={[{ borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.lg }, schemeCard]}>
+          <StepperField {...line} label="Sets" spoken="sets" value={3} /><StepperField {...line} label="Seconds" spoken="seconds" value={45} divider />
+          <StepperField {...line} label="Rest (s)" spoken="rest" value={120} divider />
+        </View>
+      </View>);
+    return onPhone([known(view.toJSON() as unknown as Part)], { width, height: 2000, fontScale });
+  };
+  const PHONES = [[320, 568, 20, 0], [360, 640, 24, 0], [375, 667, 20, 0], [390, 844, 47, 34]] as const;
+  const TEXT = [1, 1.3, 2];
+  describe.each(PHONES.flatMap((phone) => TEXT.map((fontScale) => [phone[0], phone[1], fontScale, phone] as const)))('%d by %d, text times %d', (width, _height, fontScale, phone) => {
+    it.each([
+      ['the page', ['Rounds', 'Seconds', 'Load in lb', 'Rest'], async () => (await laid(dayOf({ ...ROW, ...G, unit: 'seconds' }, { ...BENCH, ...G }), phone, fontScale)).all],
+      ['the workout builder', ['Sets', 'Seconds', 'Rest (s)'], () => builderLines(width, fontScale)],
+    ] as const)('%s: the label of each plus and minus line is whole on one line, and the buttons stand under each other', async (_where, words, all) => {
+      const lines = linesOf(await all());
+      expect(lines.map((l) => said(l.label.part))).toEqual(words);
+      expect(lines.map((l) => l.label.height / (26 * fontScale)).map((n) => Math.round(n * 10) / 10)).toEqual(words.map(() => 1));
+      expect(lines.flatMap((l) => [l.minus, l.plus]).filter((b) => b.width < 44 || b.height < 44)).toEqual([]);
+      expect([new Set(lines.map((l) => Math.round(l.minus.x))).size, new Set(lines.map((l) => Math.round(right(l.plus)))).size]).toEqual([1, 1]);
+      // Beside its buttons or over them, never under them.
+      expect(lines.filter((l) => right(l.label) > l.minus.x && end(l.label) > l.minus.y)).toEqual([]);
+    });
+  });
+
+  it.each(PHONES.flatMap((phone) => TEXT.map((fontScale) => [phone[0], fontScale, fontScale === 1 && phone[0] > 320 ? 'beside' : 'under', phone] as const)))(
+    '%d wide, text times %d: "Exercise 1 of 2" stands at the right end, %s "Remove from this day"', async (width, fontScale, where, phone) => {
+      const { buttons, content, named } = await laid(SCENES[0][1](), phone, fontScale);
+      const [remove, down] = ['Remove from this day', 'Move down'].map((name) => buttons.find((p) => nameOfPart(p) === name)!);
+      const place = named('Exercise 1 of 2');
+      expect(StyleSheet.flatten(place.part.props.style as object)).toMatchObject({ fontFamily: 'Inter_400Regular', fontSize: 14, color: lightTokens.textMuted });
+      expect([Math.round(right(place)), Math.round(right(down))]).toEqual([width - layout.gutter, width - layout.gutter]); // under the arrows
+      expect(place.height / (22 * fontScale)).toBeCloseTo(1, 1); // one line
+      expect(place.x - right(remove) >= 8 && place.y > remove.y && end(place) < end(remove) ? 'beside' : place.y >= end(remove) ? 'under' : 'in the way').toBe(where);
+      expect([remove.width >= 44 && remove.height >= 44, right(remove) <= width - layout.gutter + 1, end(place) <= end(content)]).toEqual([true, true, true]);
+    });
+
+  it('"100" is whole in the box of a count with text at 200 percent', async () => {
+    await render(<StepperField label="Seconds" spoken="seconds" value={100} step={5} sc={lightTokens} onChange={jest.fn()} />);
+    const box = screen.getByLabelText('Seconds') as unknown as Node;
+    const { width, ...letters } = flat(box);
+    const text: Part = { type: 'Text', props: { style: { ...letters, alignSelf: 'flex-start' }, maxFontSizeMultiplier: box.props.maxFontSizeMultiplier }, children: [box.props.value] };
+    expect(onPhone([text], { width: 390, height: 200, fontScale: 2 })[1].width).toBeLessThan(width);
   });
 });

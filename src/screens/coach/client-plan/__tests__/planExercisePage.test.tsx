@@ -58,6 +58,13 @@ const fast = (on: ReturnType<typeof screen.getByText>, times: number) => act(asy
 });
 const press = (words: string) => fireEvent.press(screen.getByText(words));
 const type = async (label: string, ...texts: string[]) => { for (const t of texts) await fireEvent.changeText(screen.getByLabelText(label), t); };
+/** Types as a phone does: the first key goes over what the tap has selected, every other one stands behind what is there. */
+const key = async (label: string, keys: string) => {
+  const box = () => screen.getByLabelText(label).props;
+  await fireEvent(screen.getByLabelText(label), 'focus');
+  let over = box().selectTextOnFocus === true;
+  for (const k of keys) { await type(label, over ? k : `${box().value}${k}`.slice(0, box().maxLength)); over = false; }
+};
 const leave = (label: string) => fireEvent(screen.getByLabelText(label), 'blur');
 const count = (words: string) => screen.queryAllByText(words).length;
 const off = (label: string) => screen.getByLabelText(label).props.accessibilityState.disabled === true;
@@ -123,6 +130,19 @@ describe('one visit is one step', () => {
     expect([stepBack(day) === moved, count('A')]).toEqual([true, 2]);
     await tap('Move down');
     expect(jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([said]) => said)).toEqual([4, 2, 1, 2].map((n) => `Exercise ${n} of 5`));
+  });
+  it('its place is in sight and follows each arrow, also inside a superset, where the letter stays; it is said once', async () => {
+    const page = await open(five(), { at: 1 });
+    const place = () => screen.getAllByText(/^Exercise \d+ of \d+$/).map((t) => t.props.children);
+    const seen = [[...place(), count('B')]];
+    for (const way of ['down', 'down', 'up', 'up']) { await tap(`Move ${way}`); seen.push([...place(), count('B'), count('C')]); }
+    expect(seen).toEqual([['Exercise 2 of 5', 2], ['Exercise 3 of 5', 2, 0], ['Exercise 4 of 5', 0, 2], ['Exercise 3 of 5', 0, 2], ['Exercise 2 of 5', 2, 0]]);
+    expect(jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([said]) => said)).toEqual([3, 4, 3, 2].map((n) => `Exercise ${n} of 5`));
+    // The arrow has said it: the words in sight are in no live region, which would say them again.
+    for (let n: ReturnType<typeof screen.getByText> | null = screen.getByText('Exercise 2 of 5'); n; n = n.parent) expect(n.props.accessibilityLiveRegion ?? 'none').toBe('none');
+    await page.unmount();
+    await open(dayOf(row(1, 'squat')));
+    expect(screen.queryAllByText(/^Exercise \d/)).toEqual([]);
   });
   it.each([['Done', () => press('Done')], ['Back', () => tap('Back')], ['the Back of an Android phone', () => fireEvent(screen.getByTestId('plan-exercise'), 'requestClose')]])(
     '%s closes, keeps what was changed and sends nothing', async (_w, go) => {
@@ -196,6 +216,13 @@ describe('the weight', () => {
     expect(load()).toBe('none');
     await type('Load in pounds', '187.'); await leave('Load in pounds');
     expect(load()).toBe('187');
+  });
+  it('typed over the weight that stands there it is the weight typed; a count is typed on, as in the workout builder', async () => {
+    await open(five({ weight_lbs: 185 }));
+    await key('Load in pounds', '200');
+    expect([load(), day.rows[0].weight_lbs, sees()]).toEqual(['200', 200, 'Jordan sees, A, Back squat, 3 sets of 10, 200 pounds, Changed, was 185 pounds']);
+    await key('Reps', '5');
+    expect(day.rows[0].reps_or_duration_seconds).toBe(105);
   });
   it.each([
     ['a 0 that was read', { weight_lbs: 0 }, 0, false],
