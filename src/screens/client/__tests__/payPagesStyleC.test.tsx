@@ -164,6 +164,9 @@ describe('the green masthead of every pay page', () => {
     // Checking: the words stand free over a still card (PATHS-BUY-START a05); every answer is a card with the gold rule.
     expect(goldTop(s.root)).toHaveLength(name === 'checking' ? 0 : 1);
     expect(s.queryAllByTestId('checkout-return-loading')).toHaveLength(name === 'checking' ? 1 : 0);
+    // Money that arrived has its own sign, here as on Update your card: the filled seal. Every other answer has the ring.
+    const seals = all(s.root).filter((n) => css(n).width === 76).map((n) => (css(n).backgroundColor === lightTokens.accent ? 'filled' : 'ring'));
+    expect(seals).toEqual(name === 'checking' ? [] : [name === 'paid' ? 'filled' : 'ring']);
   });
 
   it('takes its green from one place', () => {
@@ -220,6 +223,18 @@ describe('the paper page', () => {
     mockWindow = window;
     const s = await update();
     expect(inside(s.getByTestId('update-card-add'), 'update-card-screen-scroll')).toBe(true);
+  });
+
+  it.each([
+    [600, 'pinned'],
+    [599, 'after the page'],
+  ])('a phone %s points high has its actions %s: the buttons keep the place they have today', async (height, place) => {
+    mockWindow = { width: 360, height, scale: 3, fontScale: 1 };
+    const s = await update();
+    expect(inside(s.getByTestId('update-card-add'), 'update-card-screen-scroll')).toBe(place !== 'pinned');
+    mockWindow = { width: 360, height: height * 1.3, scale: 3, fontScale: 1.3 };
+    await s.rerender(<UpdateCardScreen navigation={{ canGoBack: () => true, goBack: mockGoBack }} />);
+    expect(inside(s.getByTestId('update-card-add'), 'update-card-screen-scroll')).toBe(place !== 'pinned');
   });
 
   it('a long coach name takes a second line in its link', async () => {

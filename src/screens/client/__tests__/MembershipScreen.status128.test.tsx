@@ -207,6 +207,23 @@ describe('Refresh is real (U-4)', () => {
     });
     await waitFor(() => expect(s.getByText('Ends Oct 30, 2026. Nothing more is charged.')).toBeTruthy());
   });
+
+  // PAYPAGES-C-M: opened empty, a plan is bought on another page, and the person comes back to this tab.
+  it('does not say "No active plan" on the way back, while the plan is read again', async () => {
+    const s = await renderScreen();
+    expect(s.getByText('No active plan')).toBeTruthy();
+    let arrive: (v: unknown) => void = () => undefined;
+    jest.mocked(clientPaymentsApi.getPaymentStatus).mockImplementationOnce(() => new Promise((r) => { arrive = r as typeof arrive; }));
+    await act(async () => { mockFocus?.(); });
+    expect(s.queryByText('No active plan')).toBeNull();
+    expect(s.getByTestId('membership-loading')).toBeTruthy();
+    await act(async () => { arrive(plan()); });
+    expect(s.getByText('Strength')).toBeTruthy();
+    // A plan that already stands stays on the page while it is read again.
+    jest.mocked(clientPaymentsApi.getPaymentStatus).mockImplementationOnce(() => new Promise(() => undefined));
+    await act(async () => { mockFocus?.(); });
+    expect(s.getByText('Strength')).toBeTruthy();
+  });
 });
 
 describe('Routes and actions parity', () => {
