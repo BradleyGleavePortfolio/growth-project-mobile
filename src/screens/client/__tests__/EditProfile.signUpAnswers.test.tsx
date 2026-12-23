@@ -155,6 +155,19 @@ describe('safe', () => {
     await save();
     expect(sent()).toEqual([['nuts', 'Soy']]);
   });
+  it('the read before the save takes too long: after 4 seconds the copy on this phone stands in', async () => {
+    await open(['nuts']);
+    mockMe.mockReturnValue(new Promise(() => undefined));
+    await press('Soy');
+    jest.useFakeTimers();
+    try {
+      await fireEvent.press(screen.getByLabelText('Save profile'));
+      await act(async () => { await jest.advanceTimersByTimeAsync(3900); });
+      expect(sent()).toEqual([]);
+      await act(async () => { await jest.advanceTimersByTimeAsync(200); });
+      expect(sent()).toEqual([['nuts', 'Soy']]);
+    } finally { jest.useRealTimers(); }
+  });
   it('sign-up answers not on this phone yet and no answer to the read: nothing is sent, and the page says so', async () => {
     await open(['nuts'], { ...row(null) });
     expect(picked()).toEqual([]);

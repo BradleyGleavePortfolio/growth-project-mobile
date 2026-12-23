@@ -97,11 +97,15 @@ it('while the copy on the phone is still being read, the notice is not said, in 
 });
 
 it('another person signs in on this phone: the notice goes by that person\'s own answers', async () => {
-  await homeAndPage({ ...SIGNED_UP, ...ALL_THREE });
-  expect(notice()).toBeNull();
-  await act(async () => { await clearUserCache(); authEvents.emit('logout'); });
-  expect(notice()).toBeNull();
-  await act(async () => { await setUserCache(person('client-2', NEVER_ASKED)); authEvents.emit('login'); });
-  await settle();
+  await homeAndPage({ ...SIGNED_UP, ...ALL_THREE, target_weight_lbs: null });
+  await fireEvent.press(screen.getByLabelText('Male'));
+  await save();
   expect(notice()).toBeTruthy();
+  await act(async () => authEvents.emit('logout'));
+  expect(notice()).toBeNull(); // gone with the sign-out itself, before the copy is removed
+  await act(async () => { await clearUserCache(); await setUserCache(person('client-2', NEVER_ASKED)); });
+  expect(notice()).toBeNull(); // not before that sign-in is done
+  await act(async () => authEvents.emit('login'));
+  await settle();
+  expect(screen.getByText('Add allergies and restrictions so food suggestions take them into account.')).toBeTruthy();
 });
