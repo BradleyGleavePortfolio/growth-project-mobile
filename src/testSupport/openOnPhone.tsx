@@ -36,9 +36,10 @@ const drawing = (tree: Copy[]) => JSON.stringify(tree, (name, value) =>
 
 /**
  * The phone stands with the app in it; `open` puts a page there, anew each time. A phone hands over all the places of one
- * layout before anything is drawn again; with `oneByOne` the page may draw itself after each of them, and must cope.
+ * layout before anything is drawn again; with `oneByOne` the page may draw itself after each of them, and must cope,
+ * whichever of them comes first.
  */
-export async function takePhone<V extends Rendered>({ render, act }: Tools<V>, phone: Phone, oneByOne = false) {
+export async function takePhone<V extends Rendered>({ render, act }: Tools<V>, phone: Phone, oneByOne: boolean | 'last first' = false) {
   const edges = () => ({ top: phone.top, bottom: phone.bottom, left: 0, right: 0 });
   const window = () => ({ frame: { x: 0, y: 0, width: phone.width, height: phone.height }, insets: edges() });
   let page: React.ReactElement | null = null;
@@ -93,6 +94,7 @@ export async function takePhone<V extends Rendered>({ render, act }: Tools<V>, p
           ((part as Part).props[name] as ((e: object) => void) | undefined)?.({ nativeEvent, persist: () => undefined });
         }
       });
+      if (oneByOne === 'last first') news.reverse();
       if (oneByOne) for (const one of news) await tell([one]);
       else await tell(news);
     }

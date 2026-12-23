@@ -79,8 +79,8 @@ const stands = () => {
 };
 
 /** The places of one layout come together, as on a phone, or one after the other. */
-const ORDERS: Array<[string, boolean]> = [['told all at once', false], ['told one by one', true]];
-const another = async (oneByOne: boolean) => { await hand.v.unmount(); hand = await takePhone({ render, act }, glass(390, 844, 1, NOTCH), oneByOne); };
+const ORDERS: Array<[string, boolean | 'last first']> = [['told all at once', false], ['told one by one', true], ['told one by one, the last first', 'last first']];
+const another = async (oneByOne: boolean | 'last first') => { await hand.v.unmount(); hand = await takePhone({ render, act }, glass(390, 844, 1, NOTCH), oneByOne); };
 
 jest.setTimeout(600000);
 beforeEach(async () => { hand = await takePhone({ render, act }, glass(390, 844, 1, NOTCH)); });
@@ -208,6 +208,20 @@ describe('Roman without a coach, while the page is open', () => {
       still();
     }
     expect(painted).toEqual(['rolls']);
+  });
+
+  it.each([
+    ['Roman', NOW, 'lock-crisis', 375, 667, 3.571, HOME_BUTTON], ['Community with a former coach', cardNow('Alexandrina Featherstonehaugh'), 'lock-card', 320, 568, 3.143, HOME_BUTTON],
+  ] as const)('%s, with text so large that nothing fits: the page comes to rest at its last arrangement, also on a phone that answers at once', async (_n, page, part, width, height, textSize, edges) => {
+    const still = hand.answersAtOnce();
+    try {
+      await opened(page, width, height, textSize, edges, false);
+    } finally {
+      still();
+    }
+    expect(hand.inSight(part, 'lock-scroll').whole).toBe(false);
+    expect(hand.v.queryByTestId('lock-footer')).toBeNull();
+    expect(hand.layouts()).toBeLessThanOrEqual(4);
   });
 });
 
