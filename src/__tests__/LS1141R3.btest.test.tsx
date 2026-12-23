@@ -8,6 +8,8 @@
  * C3. Two rows that shall turn when their words are too long never turn on a phone: the one child that both grows and
  *     shrinks gets a basis of 0 from the phone's layout engine (Yoga, CalculateLayout.cpp, singleFlexChild). An email, a
  *     date or the line about the card breaks by letters beside its label. A browser turns the row.
+ * C4. Email support pressed low while its row stands in the strip of the home bar: Sign out comes to stand right under the
+ *     lower edge of the row, so a second tap 8 points lower signs the person out.
  */
 import React from 'react';
 import { AppState, Linking, ScrollView, StyleSheet } from 'react-native';
@@ -107,6 +109,37 @@ describe('C1: what Email support opens on the paused page of an Android phone', 
     await layout(placed(s.getByTestId('dunning-lockout-support-fallback')), SUPPORT + ROW - ROWS, ANSWER);
     const end = from + SUPPORT + ROW + ANSWER - offset;
     expect({ end, underTheStrip: Math.max(0, end - (HEIGHT - BAR)) }).toEqual({ end: HEIGHT - BAR, underTheStrip: 0 });
+  });
+});
+
+describe('C4: a second tap 8 points lower than the first', () => {
+  // 390 by 844 with a strip of 34. `over`: how far over the edge of the glass the pressed row ends.
+  const [HEIGHT, BAR, FROM, ROWS, ROW, SUPPORT, ANSWER, LONG] = [844, 34, 159, 336, 56, 655, 152, 993];
+  it.each([2, 10, 18, 26])('the row of Email support ends %s points over the edge of the glass: Sign out is not under the second tap', async (over) => {
+    mockWindow = { width: 390, height: HEIGHT, scale: 3, fontScale: 1 };
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no mail app'));
+    let offset = SUPPORT - (HEIGHT - over - ROW - FROM);
+    jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((o) => { offset = Math.max(0, Math.min((o as { y: number }).y, LONG - (HEIGHT - FROM))); });
+    const native = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureInWindow: jest.Mock };
+    native.measureInWindow.mockImplementation(function measure(this: { props?: object } | undefined, cb: (...a: number[]) => void) {
+      if (this?.props && 'contentContainerStyle' in this.props) cb(0, FROM, 390, HEIGHT - FROM);
+      else cb(24, FROM + SUPPORT + ROW - offset, 342, ANSWER);
+    });
+    const s = await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: BAR, left: 0, right: 0 }}>
+        <DunningLockoutScreen status={STATUS} loadError={null} refreshing={false} onRefresh={noop} onUpdateCard={noop} onEndPlan={noop} onMessageCoach={noop}
+          onOpenDataExport={noop} onOpenDeleteAccount={noop} onSignOut={noop} supportReference={null} />
+      </SafeAreaInsetsContext.Provider>,
+    );
+    const layout = (n: unknown, y: number, height: number) => fireEvent(n as never, 'layout', { nativeEvent: { layout: { x: 0, y, width: 342, height } } });
+    await layout(placed(s.getByTestId('dunning-lockout-support')), ROWS, 431);
+    await fireEvent.press(s.getByTestId('dunning-lockout-support'));
+    const box = placed(s.getByTestId('dunning-lockout-support-fallback'));
+    await layout(box, SUPPORT + ROW - ROWS, ANSWER);
+    const below = Number((StyleSheet.flatten(box.props.style as object) as { marginBottom?: number } | undefined)?.marginBottom ?? 0);
+    const signOutFrom = FROM + SUPPORT + ROW + ANSWER - offset + below;
+    const second = Math.min(HEIGHT - over - 6 + 8, HEIGHT - 1);
+    expect({ over, second, underIt: signOutFrom <= second ? 'Sign out' : null }).toEqual({ over, second, underIt: null });
   });
 });
 
