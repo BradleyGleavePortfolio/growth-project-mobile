@@ -1,0 +1,3 @@
+src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
+src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx
+src/screens/coach/programs/__tests__/programsScreens.test.tsx
