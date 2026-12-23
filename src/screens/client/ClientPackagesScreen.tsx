@@ -235,7 +235,7 @@ export default function ClientPackagesScreen() {
   useEffect(() => {
     mountedRef.current = true;
     // Once for each coach: as the page opens, or when one is joined from it. Nothing of an earlier coach stays.
-    if (noCoach) { coachAsk.current += 1; setCoachName(null); setCoachRead(false); }
+    if (noCoach) { coachAsk.current += 1; setCoachName(null); setCoachRead(false); alone.current = true; }
     else if (!signedOut.current) readCoachName();
     return () => {
       mountedRef.current = false;
@@ -259,9 +259,10 @@ export default function ClientPackagesScreen() {
   const drawnPlan = React.useRef('');
   // "No plans" is said of the newest read alone, once it has answered: a coach may have been joined since the last one.
   const plansAsk = React.useRef(0);
+  const alone = React.useRef(false); // the page stood without a coach: a list that failed then is no news of the one joined since
   const askPlans = useCallback(async (why: FreshReadReason) => {
     const mine = ++plansAsk.current;
-    setPackages((was) => (saysNone(was) ? null : was));
+    setPackages((was) => (saysNone(was) || (alone.current && !was?.ok) ? null : was));
     const [pkgs, st] = await Promise.all([
       clientPaymentsApi.getPackages(),
       clientPaymentsApi.getPaymentStatus(),
@@ -269,7 +270,7 @@ export default function ClientPackagesScreen() {
     return {
       good: pkgs.ok && st.ok,
       show: () => {
-        if (mine === plansAsk.current || !saysNone(pkgs)) setPackages((was) => keepDrawn(was, pkgs));
+        if (mine === plansAsk.current || (pkgs.ok && pkgs.data.length > 0)) setPackages((was) => keepDrawn(was, pkgs));
         setStatus((was) => keepDrawn(was, st));
         // Your plans reads again with the page; after a return to the front only when the plan changed.
         const plan = planKey(st);
@@ -445,8 +446,8 @@ export default function ClientPackagesScreen() {
     );
   }
 
-  // An empty list that is read again leaves the page of a plan in hand as it is; a still card stands in the list's place.
-  if (!status || (!packages && !(status.ok && status.data.state !== 'none'))) {
+  // An empty list that is read again leaves the page of a plan in hand, or of one just ended, as it is; a still card stands in the list's place.
+  if (!status || (!packages && !shownPlanIds && !(status.ok && status.data.state !== 'none'))) {
     if (!featureFlags.clientBillingV2) return <SkeletonScreen count={5} />;
     // C_loading: the loaded page's own title and Back, over still cards.
     return (

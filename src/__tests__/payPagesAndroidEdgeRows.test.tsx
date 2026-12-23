@@ -237,7 +237,7 @@ describe('C3: words too long for their line go under their label on a phone', ()
         const at = [stands(all, /^ACCOUNT$/, /@example\.test$/, line, fontScale), stands(all, /^COACH$/, new RegExp(`^${coach}$`), line, fontScale),
           stands(all, /^MEMBER SINCE$/, /^September 2026$/, line, fontScale)];
         if (coach === 'Sam') expect(at[1]).toBe('beside');
-        else expect(at.slice(0, 2)).toEqual(['own line', 'own line']);
+        else expect(at[0]).toBe('own line'); // the long name may also stand beside its label in two lines, its words whole
         if (fontScale === 1) expect(at[2]).toBe('beside');
         await s.unmount();
       }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PayCard, PayLink, PayLinks, PayPage, PayRow, PaySection, payText, usePayInk } from '../../screens/client/packageDetail/PayPage';
 import { PrimaryButton, useScreenInsets } from '../../ui';
@@ -152,11 +152,10 @@ export function dunningSupportReferenceNote(reference: string | null): string | 
 const PRESSED_ROOM = 120;
 
 /** What a press answers, under the thing that was pressed. When it opens below the phone's edge, the page moves up to it; with
- *  a row right `below`, only by what is missing: that row stays below the edge, so a second tap never lands on it. */
+ *  a row right `below`, only by what is missing and with room under it: a second tap, a little lower too, never lands on that row. */
 function AnswerInSight({ page, under = 0, below = false, children }: {
   page: React.RefObject<ScrollView | null>; under?: number; below?: boolean; children: React.ReactNode;
 }) {
-  const { height } = useWindowDimensions();
   const { bottom } = useScreenInsets();
   const reduced = useReducedMotion();
   const box = useRef<View>(null);
@@ -164,14 +163,15 @@ function AnswerInSight({ page, under = 0, below = false, children }: {
   return (
     <View
       ref={box}
-      style={{ minHeight: room }}
+      style={{ minHeight: room, marginBottom: below ? 12 : 0 }}
       onLayout={({ nativeEvent: { layout } }) => {
         if (layout.height <= room) return;
         setRoom(layout.height);
         // The ref of a scroll view is the native view itself; React Native's types say less.
-        (page.current as unknown as View | null)?.measureInWindow((_left, from) => box.current?.measureInWindow((_x, top, _w, tall) => {
-          // The answer ends over the home bar's strip, or as far into it as the pressed row stood: the finger can be there.
-          const edge = Math.max(height - bottom, Math.min(top, height));
+        (page.current as unknown as View | null)?.measureInWindow((_left, from, _wide, view) => box.current?.measureInWindow((_x, top, _w, tall) => {
+          // The answer ends over the home bar's strip, or as far into it as the pressed row stood: the finger can be there. The
+          // lower edge is the page's own: Android counts these places from under the status bar, the window's height does not.
+          const edge = Math.max(from + view - bottom, Math.min(top, from + view));
           const by = Math.min(below ? top + tall - edge : Infinity, top - from - PRESSED_ROOM);
           // Never back, unless what was pressed has left the view.
           if (top + tall > edge && (by > 0 || top <= from)) page.current?.scrollTo({ y: under + layout.y - (top - from) + by, animated: !reduced });

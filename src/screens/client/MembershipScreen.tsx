@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
   primaryAction: { borderRadius: radius.button, minHeight: layout.buttonHeight, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   primaryActionLabel: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center' },
   detailRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, rowGap: 2, paddingVertical: 11 },
-  detailValue: { flexGrow: 1, flexShrink: 1, minWidth: 0, textAlign: 'right' },
+  detailValue: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', minWidth: 0, textAlign: 'right' }, // shrink 0: with 1 a phone never turns the row
   explain: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
 });

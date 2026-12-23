@@ -525,5 +525,5 @@ export default UpdateCardScreen;
 const styles = StyleSheet.create({
   support: { gap: 8 },
   amount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, rowGap: 4, paddingTop: 6 },
-  amountText: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
+  amountText: { flexGrow: 1, flexShrink: 0, flexBasis: 150 }, // shrink 0: with 1 a phone never turns the row
 });
