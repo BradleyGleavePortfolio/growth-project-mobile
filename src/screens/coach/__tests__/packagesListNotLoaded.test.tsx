@@ -43,6 +43,11 @@ it('known packages stay on the page with the error line above them', async () =>
   mockList.mockResolvedValueOnce({ data: [pack('Twelve weeks')] });
   const page = await open();
   await page.findByText('Twelve weeks');
+  const again = later();
+  mockList.mockReturnValueOnce(again.read);
+  await back();
+  expect(page.getByText('Twelve weeks')).toBeTruthy(); // also while the list is read again
+  await act(async () => again.answer(['Twelve weeks']));
   mockList.mockImplementation(noSignal);
   await back();
   expect(page.getByText(NO_SIGNAL)).toBeTruthy();
@@ -71,4 +76,15 @@ it('an old answer that comes late does not replace the newest one', async () => 
   await act(async () => first.answer([]));
   await waitFor(() => expect(page.getByText('Twelve weeks')).toBeTruthy());
   expect(page.queryByText('No packages yet')).toBeNull();
+});
+
+it('an old empty answer says nothing while the newest read still runs', async () => {
+  const [first, second] = [later(), later()];
+  mockList.mockReturnValueOnce(first.read).mockReturnValueOnce(second.read);
+  const page = await open();
+  await back();
+  await act(async () => first.answer([]));
+  expect(page.queryByText('No packages yet')).toBeNull();
+  await act(async () => second.answer(['Twelve weeks']));
+  expect(page.getByText('Twelve weeks')).toBeTruthy();
 });
