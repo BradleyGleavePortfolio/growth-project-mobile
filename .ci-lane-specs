@@ -1,0 +1,15 @@
+src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
+src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx
+src/screens/coach/programs/__tests__/programsScreens.test.tsx
+src/screens/coach/programs/__tests__/ls1163r2.btest.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/screens/coach/__tests__/coachRedesign133.test.ts
+src/ui/charts/__tests__/StyleCMarks.test.tsx
+src/screens/coach/meals/__tests__/mealPlansV2.test.tsx
+src/__tests__/keyboardCoachPages.test.tsx
+src/__tests__/qaCoachStates131.test.tsx
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/workoutDayRule.test.ts
+src/api/__tests__/programsApi.test.ts
+src/screens/client/__tests__/StyleLogging.guard.test.tsx
