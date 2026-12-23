@@ -54,7 +54,7 @@ import {
   PushAudience,
 } from '../../../api/packageContentsApi';
 import { generateIdempotencyKey } from '../../../utils/idempotency';
-import { errorMessage } from '../../../types/common';
+import { errorCode, errorMessage } from '../../../types/common';
 import {
   lightTap,
   mediumTap,
@@ -153,22 +153,44 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const previewInFlightRef = useRef(false);
   const intentTokenRef = useRef(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
+  // Rows on the page, null until the first read has answered; only the newest read may speak.
+  const known = useRef<number | null>(null);
+  const newestRead = useRef(0);
+  const load = useCallback(async (behind = false) => {
+    const read = (newestRead.current += 1);
+    if (!behind) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const res = await coachPackageContentsApi.list(packageId);
-      setContents(res.data.contents ?? []);
+      if (read !== newestRead.current) return;
+      const rows = res.data.contents ?? [];
+      known.current = rows.length;
+      setContents(rows);
+      setError('');
     } catch (err) {
-      setError(errorMessage(err, 'Could not load content. Pull to try again.'));
+      if (read !== newestRead.current) return;
+      known.current ??= 0;
+      if (!behind) setError(errorMessage(err, 'Could not load content. Pull to try again.'));
     } finally {
-      setLoading(false);
+      if (read === newestRead.current) setLoading(false);
     }
   }, [packageId]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // The page stays mounted under its tab: it is read again when it comes back to the front, behind the rows it shows.
+  // With none it shows the spinner, so "No content yet" is never said while a read runs.
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        if (known.current !== null) load(known.current > 0);
+      }),
+    [navigation, load],
+  );
 
   const openAdd = useCallback(() => {
     mediumTap();
@@ -187,8 +209,12 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     setEditing(null);
   }, []);
 
+  // Set in the same tap, before the button is drawn disabled: two fast taps add one piece.
+  const attaching = useRef(false);
   const handleAttach = useCallback(
     async (body: AttachContentBody) => {
+      if (attaching.current) return;
+      attaching.current = true;
       setSaving(true);
       try {
         // Idempotency key per the shared util (decision #8) — guards against a
@@ -205,9 +231,12 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         warningTap();
         Alert.alert(
           'Could not add content',
-          errorMessage(err, 'Please check the asset and try again.'),
+          errorCode(err) === 'ASSET_NOT_FOUND'
+            ? 'This is no longer in your library. Pick another one.'
+            : errorMessage(err, 'Please try again.'),
         );
       } finally {
+        attaching.current = false;
         setSaving(false);
       }
     },
@@ -538,7 +567,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity
             style={styles.retryBtn}
-            onPress={load}
+            onPress={() => load()}
             accessibilityRole="button"
             accessibilityLabel="Try again"
           >
@@ -574,6 +603,10 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       />
     );
   };
+
+  // The piece right before the one in the form (the last one when adding); null while the order is not known.
+  const at = editing ? contents.findIndex((c) => c.id === editing.id) : contents.length;
+  const rowBefore = loading || error ? null : contents[at - 1] ?? null;
 
   // COACH-INSETS-B-134 (B13 B28 B39): the shared Screen owns the status-bar
   // inset (Android edge-to-edge included); the tab bar owns the bottom.
@@ -613,6 +646,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       <ContentAttachForm
         visible={formVisible}
         content={editing}
+        rowBefore={rowBefore}
         saving={saving}
         onCancel={closeForm}
         onSubmitAttach={handleAttach}

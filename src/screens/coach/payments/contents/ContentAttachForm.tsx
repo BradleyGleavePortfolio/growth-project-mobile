@@ -2,14 +2,18 @@
  * ContentAttachForm — the attach/edit form rendered as a page-sheet modal from
  * CoachPackageContentsScreen (PR-17 M2).
  *
- * One concept per moment (UI Bible): the coach picks WHAT (asset type + the
- * asset reference + optional title/caption) and WHEN (cadence). The cadence
- * defaults to the safe `immediate` and the advanced cadence options live
- * behind a progressive-disclosure toggle so the default path is a single
- * obvious choice (Hick's Law + progressive disclosure). The visible surface is
- * kept to ≤5 primary elements (Miller's Law): asset-type picker, asset
- * reference, optional title, optional caption, and the primary save action —
- * cadence is `immediate` until the coach opens the advanced disclosure.
+ * One concept per moment (UI Bible): the coach picks WHAT (a kind, then one of
+ * the coach's own things from its list + optional title/caption; a message is
+ * written here instead) and WHEN (cadence). The cadence defaults to the safe
+ * `immediate` and the advanced cadence options live behind a
+ * progressive-disclosure toggle so the default path is a single obvious choice
+ * (Hick's Law + progressive disclosure). The visible surface is kept to ≤5
+ * primary elements (Miller's Law): kind, list, optional title, optional
+ * caption, and the primary save action — cadence is `immediate` until the
+ * coach opens the advanced disclosure.
+ *
+ * PACKAGE-CONTENT-M: only what arrives is offered. Every kind has a list or a
+ * field of its own, and a time is offered only when something sends it.
  *
  * Reuse (consistency): the segmented-TouchableOpacity picker pattern mirrors
  * CoachPackageEditScreen.tsx:62-67/345-368; the primary-button TouchableOpacity
@@ -24,17 +28,21 @@
  * calls + idempotency keys; this component only collects + validates input.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { KeyboardAvoidingView } from '../../../../ui/layout/KeyboardAvoidingView';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -62,6 +70,17 @@ const ASSET_TYPE_OPTIONS: Array<{ label: string; value: ContentAssetType }> = [
   { label: 'Video', value: 'video' },
   { label: 'Message', value: 'auto_message' },
 ];
+
+/** A kind without a list is not offered: programs and saved workouts come with their switch. */
+const isKindOffered = (kind: ContentAssetType) =>
+  featureFlags.mwbPrograms || (kind !== 'workout_program' && kind !== 'workout_plan');
+const firstKind = () => (ASSET_TYPE_OPTIONS.find((o) => isKindOffered(o.value)) as { value: ContentAssetType }).value;
+
+/** The server asks every row for an asset_id. A message has none: its text goes out as display_caption. */
+const MESSAGE_ASSET_ID = 'message';
+const MESSAGE_MAX = 2000;
+
+const LIST_LABEL = { workout_program: 'Program', workout_plan: 'Saved workout', meal_plan: 'Meal plan' };
 
 // `immediate` is the safe default + the only option shown until the coach
 // opens the advanced disclosure (progressive disclosure / Hick's Law).
@@ -96,10 +115,20 @@ export function assetTypeLabel(type: ContentAssetType): string {
   return found ? found.label : type;
 }
 
+const NOT_SENT = 'Nothing sends this yet. Pick another time.';
+
+/** Today or later goes out at 9 in the morning of that day, on this phone. */
+const startOfToday = () => new Date(new Date().setHours(0, 0, 0, 0));
+const nineOn = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9).toISOString();
+const dayName = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
 export interface ContentAttachFormProps {
   visible: boolean;
   /** When set, the form opens in edit mode seeded from this row. */
   content?: PackageContent | null;
+  /** The piece right before this one in the package (the last one when adding): "On completion" waits for it. */
+  rowBefore?: PackageContent | null;
   saving?: boolean;
   onCancel: () => void;
   /**
@@ -117,6 +146,7 @@ export interface ContentAttachFormProps {
 export default function ContentAttachForm({
   visible,
   content,
+  rowBefore,
   saving = false,
   onCancel,
   onSubmitAttach,
@@ -127,7 +157,7 @@ export default function ContentAttachForm({
   const isEdit = Boolean(content);
 
   const [assetType, setAssetType] = useState<ContentAssetType>(
-    content?.asset_type ?? 'workout_program',
+    content?.asset_type ?? firstKind(),
   );
   const [assetId, setAssetId] = useState(content?.asset_id ?? '');
   const [cadenceKind, setCadenceKind] = useState<CadenceKind>(
@@ -135,6 +165,10 @@ export default function ContentAttachForm({
   );
   const [title, setTitle] = useState(content?.display_title ?? '');
   const [caption, setCaption] = useState(content?.display_caption ?? '');
+  const [message, setMessage] = useState(content?.display_caption ?? '');
+  // One box: the caption of a piece, or the message itself. Each keeps its own text when the kind changes.
+  const isMessage = assetType === 'auto_message';
+  const text = isMessage ? message : caption;
   // Advanced cadence is disclosed only when the seeded row already uses a
   // non-immediate cadence, otherwise it stays collapsed on the safe default.
   const [advancedOpen, setAdvancedOpen] = useState<boolean>(
@@ -144,18 +178,39 @@ export default function ContentAttachForm({
     const d = content?.cadence_payload?.offset_days;
     return typeof d === 'number' ? String(d) : '';
   });
-  // fixed_calendar → release_at (ISO 8601). M2 collects this as a simple text
-  // entry; the rich date picker lands with M4 (do NOT add that dep here).
+  // fixed_calendar → release_at (ISO 8601); '' until a day is picked.
   const [releaseAt, setReleaseAt] = useState<string>(() => {
     const r = content?.cadence_payload?.release_at;
     return typeof r === 'string' ? r : '';
   });
-  // on_milestone → milestone_key (non-empty string per backend DTO).
-  const [milestoneKey, setMilestoneKey] = useState<string>(() => {
-    const m = content?.cadence_payload?.milestone_key;
-    return typeof m === 'string' ? m : '';
-  });
   const [error, setError] = useState('');
+
+  // The title follows the thing chosen until the coach writes one.
+  const filledTitle = useRef('');
+  const fillTitle = (name: string) => {
+    const filled = filledTitle.current;
+    filledTitle.current = name;
+    setTitle((now) => (now.trim() === '' || now === filled ? name : now));
+  };
+  // A long upload can answer after the coach has moved on: only a list that is still on the page may choose.
+  const list = `${visible}|${content?.id ?? ''}|${assetType}`;
+  const listNow = useRef(list);
+  useEffect(() => {
+    listNow.current = list;
+  }, [list]);
+  const choose = (id: string, name: string) => {
+    if (listNow.current !== list) return;
+    setAssetId(id);
+    fillTitle(name);
+    setError('');
+  };
+  const changeKind = (kind: ContentAssetType) => {
+    if (kind === assetType) return;
+    setAssetType(kind);
+    setAssetId('');
+    fillTitle('');
+    setError('');
+  };
 
   // P1 #1 fix — re-sync ALL form state when the editing target or visibility
   // changes. The parent keeps a SINGLE ContentAttachForm instance mounted
@@ -172,28 +227,36 @@ export default function ContentAttachForm({
       setCadenceKind(content.cadence_kind);
       setTitle(content.display_title ?? '');
       setCaption(content.display_caption ?? '');
+      setMessage(content.display_caption ?? '');
       setAdvancedOpen(content.cadence_kind !== 'immediate');
       const d = content.cadence_payload?.offset_days;
       setRelativeDays(typeof d === 'number' ? String(d) : '');
       const r = content.cadence_payload?.release_at;
       setReleaseAt(typeof r === 'string' ? r : '');
-      const m = content.cadence_payload?.milestone_key;
-      setMilestoneKey(typeof m === 'string' ? m : '');
     } else {
       // Add mode — reset to the safe defaults.
-      setAssetType('workout_program');
+      setAssetType(firstKind());
       setAssetId('');
       setCadenceKind('immediate');
       setTitle('');
       setCaption('');
+      setMessage('');
       setAdvancedOpen(false);
       setRelativeDays('');
       setReleaseAt('');
-      setMilestoneKey('');
     }
+    filledTitle.current = '';
     setError('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content?.id, content?.updated_at, visible]);
+
+  // Only a finished saved workout tells the server that a piece is done, and nothing in the app sends a milestone. A row
+  // made earlier with such a time keeps it, marked, until the coach picks another.
+  const isSent = (kind: CadenceKind) =>
+    kind !== 'on_milestone' && (kind !== 'on_completion' || rowBefore?.asset_type === 'workout_plan');
+  const ownKind = content?.cadence_kind;
+  const times = CADENCE_OPTIONS.filter((o) => isSent(o.value) || o.value === cadenceKind || o.value === ownKind);
+  const unsent = !isSent(cadenceKind);
 
   const buildCadencePayload = useCallback((): {
     payload: Record<string, unknown> | null;
@@ -206,7 +269,7 @@ export default function ContentAttachForm({
     //   relative_to_purchase → { offset_days } (int 0..365)
     //   fixed_calendar       → { release_at } (ISO 8601 string)
     //   on_completion        → {} (depends_on_content_id is optional)
-    //   on_milestone         → { milestone_key } (non-empty string)
+    //   on_milestone         → only on a row that has it already
     if (cadenceKind === 'relative_to_purchase') {
       const n = Number(relativeDays.trim());
       if (!relativeDays.trim() || !Number.isInteger(n) || n < 0 || n > 365) {
@@ -218,34 +281,24 @@ export default function ContentAttachForm({
       return { payload: { offset_days: n }, message: null };
     }
     if (cadenceKind === 'fixed_calendar') {
-      const v = releaseAt.trim();
-      if (!v || Number.isNaN(Date.parse(v))) {
-        return {
-          payload: null,
-          message:
-            'Enter a release date as an ISO date — for example 2026-09-01T09:00:00Z.',
-        };
-      }
-      return { payload: { release_at: v }, message: null };
+      return releaseAt
+        ? { payload: { release_at: releaseAt }, message: null }
+        : { payload: null, message: 'Pick the day it goes out.' };
     }
-    if (cadenceKind === 'on_milestone') {
-      const v = milestoneKey.trim();
-      if (!v) {
-        return {
-          payload: null,
-          message: 'Add the milestone key that releases this content.',
-        };
-      }
-      return { payload: { milestone_key: v }, message: null };
+    if (content && content.cadence_kind === cadenceKind) {
+      return { payload: content.cadence_payload ?? {}, message: null };
     }
+    if (unsent) return { payload: null, message: NOT_SENT };
     // `immediate` and `on_completion` carry no required payload field.
     return { payload: {}, message: null };
-  }, [cadenceKind, relativeDays, releaseAt, milestoneKey]);
+  }, [cadenceKind, relativeDays, releaseAt, content, unsent]);
 
   const handleSubmit = useCallback(() => {
-    const trimmedAssetId = assetId.trim();
-    if (!trimmedAssetId) {
-      setError('Pick the asset to attach.');
+    const missing = isMessage
+      ? !text.trim() && 'Write the message first.'
+      : !assetId && !isEdit && 'Pick what to add first.';
+    if (missing) {
+      setError(missing);
       warningTap();
       return;
     }
@@ -258,7 +311,7 @@ export default function ContentAttachForm({
     setError('');
     mediumTap();
     const displayTitle = title.trim() || null;
-    const displayCaption = caption.trim() || null;
+    const displayCaption = text.trim() || null;
 
     if (isEdit) {
       const patch: PatchContentBody = {
@@ -272,7 +325,7 @@ export default function ContentAttachForm({
     }
     const body: AttachContentBody = {
       asset_type: assetType,
-      asset_id: trimmedAssetId,
+      asset_id: isMessage ? MESSAGE_ASSET_ID : assetId,
       cadence_kind: cadenceKind,
       cadence_payload: cad.payload,
       display_title: displayTitle,
@@ -284,12 +337,29 @@ export default function ContentAttachForm({
     assetType,
     cadenceKind,
     title,
-    caption,
+    text,
     isEdit,
+    isMessage,
     buildCadencePayload,
     onSubmitAttach,
     onSubmitPatch,
   ]);
+
+  // An iPhone page sheet starts below the top of the phone and ends at its foot. The keyboard view counts its place from
+  // the sheet, so it is told how far down the sheet starts; without it the last part of the form stays behind the keys.
+  const { height: windowHeight } = useWindowDimensions();
+  const [sheetTop, setSheetTop] = useState(0);
+  // The phone does not bring a box of several lines above the keyboard by itself: the box in use goes to the top.
+  const scroll = useRef<ScrollView>(null);
+  const textTop = useRef(0);
+  const typing = useRef(false);
+  const showText = () => scroll.current?.scrollTo({ y: textTop.current, animated: true });
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      if (typing.current) showText();
+    });
+    return () => shown.remove();
+  }, []);
 
   return (
     <Modal
@@ -300,7 +370,15 @@ export default function ContentAttachForm({
     >
       <KeyboardAvoidingView
         style={styles.sheet}
+        keyboardVerticalOffset={sheetTop}
+        testID="content-attach-keyboard"
       >
+        <View
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+          onLayout={(e) => setSheetTop(Math.max(0, windowHeight - e.nativeEvent.layout.height))}
+          testID="content-attach-sheet"
+        />
         <View style={styles.topBar}>
           <TouchableOpacity
             onPress={onCancel}
@@ -317,6 +395,7 @@ export default function ContentAttachForm({
         </View>
 
         <ScrollView
+          ref={scroll}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           testID="content-attach-form"
@@ -325,7 +404,7 @@ export default function ContentAttachForm({
               immutable once attached). */}
           <Label colors={colors}>What are you adding?</Label>
           <View style={styles.segment}>
-            {ASSET_TYPE_OPTIONS.map((opt) => {
+            {ASSET_TYPE_OPTIONS.filter((o) => isKindOffered(o.value) || o.value === assetType).map((opt) => {
               const active = assetType === opt.value;
               return (
                 <TouchableOpacity
@@ -335,10 +414,7 @@ export default function ContentAttachForm({
                     active && styles.segmentItemActive,
                     isEdit && styles.segmentItemLocked,
                   ]}
-                  onPress={() => {
-                    if (isEdit) return;
-                    setAssetType(opt.value);
-                  }}
+                  onPress={() => changeKind(opt.value)}
                   disabled={isEdit}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active, disabled: isEdit }}
@@ -359,20 +435,11 @@ export default function ContentAttachForm({
 
           {!isEdit ? (
             <>
-              {featureFlags.mwbPrograms &&
-              (assetType === 'workout_program' || assetType === 'workout_plan') ? (
+              {assetType === 'workout_program' || assetType === 'workout_plan' || assetType === 'meal_plan' ? (
                 <>
-                  <Label colors={colors}>
-                    {assetType === 'workout_program' ? 'Program' : 'Saved workout'}
-                  </Label>
-                  <ProgramAssetPicker
-                    assetType={assetType}
-                    selectedId={assetId.trim()}
-                    onSelect={(id, name) => {
-                      setAssetId(id);
-                      if (title.trim() === '') setTitle(name);
-                    }}
-                  />
+                  <Label colors={colors}>{LIST_LABEL[assetType]}</Label>
+                  {/* A key each: a list is read when it comes on the page. */}
+                  <ProgramAssetPicker key={assetType} assetType={assetType} selectedId={assetId} onSelect={choose} />
                 </>
               ) : null}
               {/* B-DROPS-125: PDFs and videos are picked from (or uploaded
@@ -382,35 +449,9 @@ export default function ContentAttachForm({
                   <Label colors={colors}>
                     {assetType === 'pdf' ? 'PDF' : 'Video'}
                   </Label>
-                  <MediaAssetPicker
-                    kind={assetType}
-                    selectedId={assetId.trim()}
-                    title={title}
-                    onSelect={(id, name) => {
-                      setAssetId(id);
-                      if (title.trim() === '') setTitle(name);
-                    }}
-                  />
+                  <MediaAssetPicker key={assetType} kind={assetType} selectedId={assetId} title={title} onSelect={choose} />
                 </>
               ) : null}
-              <Label colors={colors}>
-                {assetType === 'pdf' ||
-                assetType === 'video' ||
-                (featureFlags.mwbPrograms &&
-                  (assetType === 'workout_program' || assetType === 'workout_plan'))
-                  ? 'Or paste an asset reference'
-                  : 'Asset reference'}
-              </Label>
-              <TextInput
-                value={assetId}
-                onChangeText={setAssetId}
-                placeholder="Paste the asset ID"
-                style={styles.input}
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="none"
-                autoCorrect={false}
-                testID="content-attach-asset-id"
-              />
             </>
           ) : null}
 
@@ -425,17 +466,38 @@ export default function ContentAttachForm({
             testID="content-attach-title"
           />
 
-          <Label colors={colors}>Caption (optional)</Label>
-          <TextInput
-            value={caption}
-            onChangeText={setCaption}
-            placeholder="A short note for the buyer"
-            style={[styles.input, styles.inputMultiline]}
-            placeholderTextColor={colors.textMuted}
-            multiline
-            maxLength={500}
-            testID="content-attach-caption"
-          />
+          <View
+            onLayout={(e) => {
+              textTop.current = e.nativeEvent.layout.y;
+            }}
+            testID="content-attach-text"
+          >
+            <Label colors={colors}>{isMessage ? 'Message' : 'Caption (optional)'}</Label>
+            <TextInput
+              key={isMessage ? 'message' : 'caption'}
+              value={text}
+              onChangeText={isMessage ? setMessage : setCaption}
+              onFocus={() => {
+                typing.current = true;
+                if (Keyboard.isVisible()) showText();
+              }}
+              onBlur={() => {
+                typing.current = false;
+              }}
+              placeholder={isMessage ? 'What should your client read?' : 'A short note for the buyer'}
+              style={[
+                styles.input,
+                styles.inputMultiline,
+                // A long message scrolls inside its box, so the line being written and the button stay in reach.
+                isMessage && { minHeight: 120, maxHeight: Math.max(120, windowHeight / 4) },
+              ]}
+              placeholderTextColor={colors.textMuted}
+              multiline
+              maxLength={isMessage ? MESSAGE_MAX : 500}
+              accessibilityLabel={isMessage ? 'Message' : undefined}
+              testID={isMessage ? 'content-attach-message' : 'content-attach-caption'}
+            />
+          </View>
 
           {/* Progressive disclosure: the default cadence is `immediate`. The
               advanced cadence picker only appears once the coach opts in. */}
@@ -472,7 +534,7 @@ export default function ContentAttachForm({
           {advancedOpen ? (
             <View testID="content-attach-cadence-advanced">
               <View style={styles.segment}>
-                {CADENCE_OPTIONS.map((opt) => {
+                {times.map((opt) => {
                   const active = cadenceKind === opt.value;
                   return (
                     <TouchableOpacity
@@ -515,40 +577,18 @@ export default function ContentAttachForm({
                 </>
               ) : null}
 
-              {/* fixed_calendar needs release_at. This collects a simple ISO
-                  date string; a richer date picker can replace this input in a
-                  later milestone without changing the surrounding contract. */}
               {cadenceKind === 'fixed_calendar' ? (
                 <>
-                  <Label colors={colors}>Release date (ISO)</Label>
-                  <TextInput
-                    value={releaseAt}
-                    onChangeText={setReleaseAt}
-                    placeholder="2026-09-01T09:00:00Z"
-                    style={styles.input}
-                    placeholderTextColor={colors.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    testID="content-attach-release-at"
-                  />
+                  <Label colors={colors}>When should this go out?</Label>
+                  <DayField value={releaseAt} onPick={setReleaseAt} styles={styles} />
                 </>
               ) : null}
 
-              {/* on_milestone needs a milestone_key (non-empty string). */}
-              {cadenceKind === 'on_milestone' ? (
-                <>
-                  <Label colors={colors}>Milestone key</Label>
-                  <TextInput
-                    value={milestoneKey}
-                    onChangeText={setMilestoneKey}
-                    placeholder="first_workout_complete"
-                    style={styles.input}
-                    placeholderTextColor={colors.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    testID="content-attach-milestone-key"
-                  />
-                </>
+              {unsent ? <Text style={styles.timeNote}>{NOT_SENT}</Text> : null}
+              {!unsent && cadenceKind === 'on_completion' && rowBefore ? (
+                <Text style={styles.timeNote}>
+                  {`Goes out when the client finishes ${rowBefore.display_title?.trim() || assetTypeLabel(rowBefore.asset_type)}.`}
+                </Text>
               ) : null}
             </View>
           ) : null}
@@ -574,6 +614,58 @@ export default function ContentAttachForm({
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+/**
+ * The day a piece goes out, with the phone's own date picker: in line on iPhone, opened from the row on Android, today
+ * or later (the few lines of PushConfirmModal, which picks a moment and not a day). The row always says what is sent. The
+ * iPhone calendar marks today before anything is picked and says nothing when the marked day is tapped, so there the row
+ * takes that day.
+ */
+function DayField({
+  value,
+  onPick,
+  styles,
+}: {
+  value: string;
+  onPick: (iso: string) => void;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  const [open, setOpen] = useState(false);
+  const inline = Platform.OS === 'ios';
+  const today = startOfToday();
+  const picked = value ? new Date(value) : null;
+  const words = <Text style={styles.dayText}>{value ? dayName(value) : 'Pick a day'}</Text>;
+  return (
+    <>
+      {inline && value ? (
+        <View style={styles.dayRow}>{words}</View>
+      ) : (
+        <TouchableOpacity
+          style={styles.dayRow}
+          onPress={() => (inline ? onPick(nineOn(today)) : setOpen(true))}
+          accessibilityRole="button"
+          accessibilityLabel={value ? dayName(value) : 'Pick a day'}
+          testID="content-attach-day"
+        >
+          {words}
+        </TouchableOpacity>
+      )}
+      {inline || open ? (
+        <DateTimePicker
+          value={picked && picked >= today ? picked : today}
+          mode="date"
+          display={inline ? 'inline' : 'default'}
+          minimumDate={today}
+          onChange={(event: DateTimePickerEvent, day?: Date) => {
+            setOpen(false);
+            if (event.type !== 'dismissed' && day && day >= today) onPick(nineOn(day));
+          }}
+          accessibilityLabel="Pick a day"
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -632,6 +724,16 @@ const makeStyles = (colors: ThemeColors) =>
       minHeight: 80,
       textAlignVertical: 'top',
     },
+    dayRow: {
+      minHeight: 44,
+      justifyContent: 'center',
+      backgroundColor: colors.surface,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: radius.input,
+    },
+    dayText: { fontSize: 15, color: colors.textPrimary },
+    timeNote: { marginTop: 12, fontSize: 13, lineHeight: 19, color: colors.textSecondary },
     segment: {
       flexDirection: 'row',
       flexWrap: 'wrap',
