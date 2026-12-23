@@ -393,13 +393,15 @@ describe('what stays as it was', () => {
   });
 });
 
-/** A call whose answers wait until they are given, oldest first. */
+/** What a page was just told is drawn a moment later; a check that something stays must wait for that. */
+const drawn = () => act(async () => { await new Promise((r) => { setTimeout(r, 20); }); });
+/** A call whose answers wait until they are given. */
 function held(call: jest.Mock) {
   const waiting: { resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];
   call.mockImplementation(() => new Promise((resolve, reject) => { waiting.push({ resolve, reject }); }));
   return {
-    answer: (value: unknown) => act(async () => waiting.splice(0).forEach((w) => w.resolve(value))),
-    fail: (error: unknown) => act(async () => waiting.splice(0).forEach((w) => w.reject(error))),
+    answer: async (value: unknown) => { await act(async () => waiting.splice(0).forEach((w) => w.resolve(value))); await drawn(); },
+    fail: async (error: unknown) => { await act(async () => waiting.splice(0).forEach((w) => w.reject(error))); await drawn(); },
   };
 }
 const now = Date.now;
@@ -409,7 +411,7 @@ const later = (minutes: number) => { const at = Date.now() + minutes * 60_000; D
 const listTypes = api.listSessionTypes as unknown as jest.Mock;
 const readsOfTypes = () => api.listSessionTypes.mock.calls.length;
 const toHome = (road: Road) => act(async () => road.ref.navigate('Home'));
-const toCalendar = (road: Road) => act(async () => road.ref.navigate('CalendarTab'));
+const toCalendar = async (road: Road) => { await act(async () => road.ref.navigate('CalendarTab')); await drawn(); };
 
 describe('the list of types is read again at each opening and each return', () => {
   it('nothing to book, Message your coach, and an hour later back on the Calendar tab: what the coach opened can be picked', async () => {
@@ -514,6 +516,7 @@ describe('the list of types is read again at each opening and each return', () =
     await list.fail(noSignal);
     api.listMyCoaches.mockRejectedValue(noSignal);
     await act(async () => { await qc.invalidateQueries({ queryKey: ['scheduling', 'myCoaches'] }); });
+    await drawn();
     expect(road.page().getByRole('button', { name: 'Nutrition chat, 20 minutes' })).toBeTruthy();
     expect(road.page().queryByTestId('calendar-book-offline')).toBeNull();
   });
@@ -593,6 +596,26 @@ describe('the welcome call, picked in the choice', () => {
     expect(road.page().queryByTestId(`calendar-slot-${SLOT.start_at}`)).toBeNull();
   });
 
+  it('already had, and the only type the coach offers: its times open, and it can be booked again', async () => {
+    api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: marker({ completed_at: '2030-09-30T16:15:00.000Z' }) }] as never);
+    offers['coach-1'] = [WELCOME];
+    const road = await openCalendar();
+    await road.tapBook();
+    await fireEvent.press(await slotIn(road));
+    expect(title(road)).toBe('Book a session');
+    await fireEvent.press(road.page().getByTestId('calendar-submit'));
+    await waitFor(() => road.page().getByTestId('calendar-book-done'));
+    expect(api.requestSession.mock.calls[0][0]).toMatchObject({ coach_id: 'coach-1', session_type_id: 'st-w' });
+  });
+
+  it('already had once and booked again: the page says that it is booked', async () => {
+    api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: { ...BOOKED, completed_at: '2030-09-30T16:15:00.000Z' } }] as never);
+    offers['coach-1'] = [WELCOME];
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(BOOKED_WORDS));
+  });
+
   it('not booked yet: its own title over the times, and it is booked like any other', async () => {
     api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: marker() }] as never);
     offers['coach-1'] = [WELCOME, FORM];
@@ -609,7 +632,8 @@ describe('the welcome call, picked in the choice', () => {
 
   it('two coaches: each welcome call is its own coach\'s, and any other type keeps the plain title', async () => {
     api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: BOOKED }, { ...ALEX, welcome: marker({ session_type_id: 'st-a' }) }] as never);
-    offers = { 'coach-1': [WELCOME, FORM], 'coach-2': [type('st-a', 'Hello call', 20, { coach_id: 'coach-2', is_welcome: true })] };
+    // Alex's type has no mark of its own: the list of coaches names it.
+    offers = { 'coach-1': [WELCOME, FORM], 'coach-2': [type('st-a', 'Hello call', 20, { coach_id: 'coach-2' })] };
     const road = await openCalendar();
     await road.tapBook();
     await fireEvent.press(await choiceIn(road, 'Hello call, 20 minutes'));
@@ -726,6 +750,24 @@ describe('going back never leads to a second booking', () => {
 });
 
 describe('what is said when a list is short or missing', () => {
+  it('two coaches, both lists saved yesterday: the page waits for both before it shows what is offered', async () => {
+    api.listMyCoaches.mockResolvedValue([SAM, ALEX] as never);
+    const qc = newClient();
+    const yesterday = { updatedAt: Date.now() - 24 * 60 * 60_000 };
+    qc.setQueryData(['scheduling', 'sessionTypes', 'coach-1'], [CHECK_IN], yesterday);
+    qc.setQueryData(['scheduling', 'sessionTypes', 'coach-2'], [type('st-7', 'Mobility session', 25, { coach_id: 'coach-2' })], yesterday);
+    const slow = held(listTypes);
+    const road = await openCalendar(qc);
+    await road.tapBook();
+    api.listSessionTypes.mockResolvedValue([CHECK_IN, FORM] as never);
+    await act(async () => { await qc.refetchQueries({ queryKey: ['scheduling', 'sessionTypes', 'coach-1'] }); });
+    await drawn();
+    expect(road.page().getByText(LOADING)).toBeTruthy();
+    await slow.answer([]);
+    expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
+    expect(road.page().queryByText(/Mobility session/)).toBeNull();
+  });
+
   it('one type only, closed by the coach: no longer offered, never that nothing was opened, and the new type can be booked', async () => {
     offers['coach-1'] = [CHECK_IN];
     const road = await openCalendar();
