@@ -79,7 +79,6 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
 
   // "No clients joined yet" is read again when the coach comes back, and is not said meanwhile.
   const people = state.kind === 'ok' ? state.redeemers : [];
-  useComeBack(navigation, () => { if (state.kind === 'ok' && people.length === 0) void load(); });
 
   const card = { backgroundColor: sc.bgSurface, borderColor: sc.border };
   const row = ({ item, index }: { item: Redeemer; index: number }) => {
@@ -120,7 +119,7 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
   ) : state.kind === 'error' ? (
     // In a View: the list gives the element it draws a style of its own.
     <View>
-      <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel="Retry" style={({ pressed }) => [mealStyles.card, card, pressed && mealStyles.pressed]}>
+      <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel="Retry" style={({ pressed }) => [mealStyles.card, pressed && mealStyles.pressed]}>
         <Text style={[typography.body, { color: sc.textPrimary }]}>Could not load who joined. Check your connection, then tap to retry.</Text>
       </Pressable>
     </View>

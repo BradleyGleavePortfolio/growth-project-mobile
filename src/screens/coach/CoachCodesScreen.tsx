@@ -88,7 +88,7 @@ export function PullGround() {
   const { semanticColors: sc } = useTheme();
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="pull-ground">
-      <View style={[styles.fill, { backgroundColor: sc.surface.masthead }]} />
+      <View style={[styles.fill, { backgroundColor: sc.bgPrimary }]} />
       <View style={[styles.fill, { backgroundColor: sc.bgPrimary }]} />
     </View>
   );
@@ -128,7 +128,6 @@ export function useComeBack(navigation: object, run: () => void) {
     const stop = [
       addListener('blur', () => { away = true; }),
       addListener('focus', () => {
-        if (!away) return;
         away = false;
         latest.current();
       }),
@@ -459,9 +458,9 @@ function SmallWindow({ testID, children }: { testID: string; children: React.Rea
   const insets = useWindowInsets(); // a Modal starts at the window's top, over the offline band
   return (
     <View style={[styles.scrim, { backgroundColor: withAlpha(sc.textPrimary, 0.42), paddingVertical: Math.max(layout.gutter, insets.top, insets.bottom) }]}>
-      <ScrollView style={[styles.window, { backgroundColor: sc.bgSurface }]} contentContainerStyle={styles.windowBody} alwaysBounceVertical={false} testID={testID}>
+      <View style={[styles.window, { backgroundColor: sc.bgSurface }, styles.windowBody]} testID={testID}>
         {children}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -490,7 +489,7 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
       formRef.current?.measureInWindow((_x, top) => {
         const { y, height } = place.current;
         const to = Math.max(clock, endCoordinates.screenY - spacing.md - height);
-        if (top > to) page.current?.scrollTo({ y: y - to, animated: true });
+        if (top < to) page.current?.scrollTo({ y: y - to, animated: true });
       });
     });
     return () => shown.remove();

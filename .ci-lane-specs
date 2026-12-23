@@ -1,0 +1,4 @@
+src/screens/coach/__tests__/coachInvitesStyleC.test.tsx
+src/__tests__/bulkInviteScreen.test.tsx
+src/__tests__/invitesApi.test.ts
+src/__tests__/screenAreaCensus.test.ts

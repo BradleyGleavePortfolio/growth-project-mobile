@@ -106,7 +106,7 @@ export function parseInviteLines(input: string): PastedInvite[] {
     const line = raw.trim();
     if (!line) continue;
     const words = line.split(/[\s,;]+/u).filter(Boolean);
-    if (words.length > 1 && words[1].indexOf('@') > 0) {
+    if (words.length > 1 && isValidEmail(words[1])) {
       for (const email of words) out.push({ email });
       continue;
     }
@@ -233,7 +233,6 @@ export const invitesApi = {
     const res = await api.post<BackendBulkInviteResponse>(
       '/coach/invite-codes/bulk',
       { rows },
-      { timeout: BULK_WAIT_MS },
     );
     return adaptBulkInviteResponse(res.data);
   },
