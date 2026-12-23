@@ -195,8 +195,7 @@ function PurchaseUnpackContent({
   // 'asks' while Retry runs, 'rests' when its answer has only just come: the button that was pressed stays busy in both.
   const [retry, setRetry] = useState<'asks' | 'rests' | null>(null);
   useEffect(() => {
-    if (retry !== 'rests') return undefined;
-    const timer = setTimeout(() => setRetry(null), RETRY_REST_MS);
+    const timer = retry === 'rests' ? setTimeout(() => setRetry(null), RETRY_REST_MS) : undefined;
     return () => clearTimeout(timer);
   }, [retry]);
   const held = retry !== null;

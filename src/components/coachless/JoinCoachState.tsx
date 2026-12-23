@@ -14,7 +14,7 @@
  * that thread here too, through the card's own step, once /me lists him; a decided tap is spent from the tab's route.
  */
 import React, { createContext, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { NavigationContext, NavigationRouteContext, type Route } from '@react-navigation/native';
 import { Lede, PrimaryButton, Screen, TextLink, type ScreenEdge } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -90,6 +90,9 @@ export default function JoinCoachState({
 }: JoinCoachStateProps): React.ReactElement {
   const { messageCoach } = useEntitlement();
   const ink = { color: edgeInk(useTheme().semanticColors) };
+  const { height, fontScale } = useWindowDimensions();
+  // With less room the mark makes way: the crisis line, or the former coach's card, stands over the pinned button.
+  const tight = !action && (roman || !!extra) && height / (fontScale || 1) <= 640;
   const join = action ? null : <PrimaryButton label={JOIN_A_COACH} onPress={messageCoach} testID={`${testID}-join`} />;
   return (
     <Screen
@@ -97,10 +100,10 @@ export default function JoinCoachState({
       header={<EdgeMasthead title={title} onBack={onBack} backTestID={`${testID}-top-back`} />}
       footer={join ?? undefined}
       centerContent
-      contentStyle={styles.page}
+      contentStyle={[styles.page, tight && { paddingTop: spacing.sm, gap: spacing.md }]}
       testID={testID}
     >
-      {roman ? <EdgeSeal><RomanAvatar size={72} /></EdgeSeal> : <EdgeSeal icon="people-outline" />}
+      {tight ? null : roman ? <EdgeSeal><RomanAvatar size={72} /></EdgeSeal> : <EdgeSeal icon="people-outline" />}
       <Lede align="center" style={[styles.line, ink]}>{body}</Lede>
       {extra ? <View style={styles.extra}>{extra}</View> : null}
       {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} wrap /> : null}
