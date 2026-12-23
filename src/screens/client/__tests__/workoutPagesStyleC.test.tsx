@@ -17,6 +17,11 @@ jest.mock('expo-status-bar', () => ({
   StatusBar: ({ style }: { style: string }) => require('react').createElement(require('react-native').Text, null, `icons-${style}`),
 }));
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true, null] }));
+jest.mock('../../../ui/skeletons/Skeleton', () => {
+  const { createElement } = require('react');
+  const { View } = require('react-native');
+  return { Skeleton: () => createElement(View), SkeletonScreen: ({ count }: { count: number }) => createElement(View, { testID: `placeholder-rows-${count}` }) };
+});
 jest.mock('../../../config/featureFlags', () => {
   const real = jest.requireActual('../../../config/featureFlags');
   return { ...real, featureFlags: { ...real.featureFlags, clientTutorial: true } };
@@ -119,6 +124,8 @@ describe.each(DEVICES)('at $device', (device) => {
     expect(flat(bar).backgroundColor).toBe(GREEN);
     // Screen's own gap under the status bar is green too: the bar rises over it.
     expect(flat(bar).marginTop).toBe(-layout.statusBarGap);
+    // And the page itself starts under the status bar, so Back never slides under the clock (LO C3).
+    expect(flat(bar.parent as never).paddingTop).toBe(device.insets.top + layout.statusBarGap);
     expect(within(bar).getByRole('button', { name: 'Back' })).toBeTruthy();
     // The status bar's strip is green from the page itself too: no cream there while the page slides in.
     const strip = flat(view.getByTestId('workout-inset', { includeHiddenElements: true }));
@@ -144,6 +151,12 @@ describe.each(DEVICES)('at $device', (device) => {
     await go(() => nav.goBack());
     expect(band()).toEqual([STATUS_BAR_BONE, false]);
   });
+});
+
+it('a planned workout, loading: the five placeholder rows stand under the green top (LO C3)', async () => {
+  mockRead = 'loading';
+  const { view } = await open('WorkoutAssignmentDetail', { assignmentId: 'Upper body' });
+  expect(view.getAllByTestId(/^(workout-masthead|placeholder-rows-.*)$/).map((n) => n.props.testID)).toEqual(['workout-masthead', 'placeholder-rows-5']);
 });
 
 it('Your weeks over Your workouts: the status bar stays green from one page to the next and back', async () => {

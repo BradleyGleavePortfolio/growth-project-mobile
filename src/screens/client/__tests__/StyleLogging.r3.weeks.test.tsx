@@ -92,7 +92,7 @@ function a(id: string, when: string, state: 'open' | 'done' | 'skipped' = 'open'
   };
 }
 const LINE = 'Strength • about 40 min • 1 exercise';
-const LIFT = '4 sets × 5 reps / sec · 185 lb prescribed';
+const LIFT = '4 sets × 5 reps · 185 lb prescribed';
 const OUT_LINE = 'Nothing planned in the next three weeks.';
 /** The workouts a page lists, by their cards' spoken names, in screen order. */
 const listed = (view: { queryAllByRole: (r: 'button', o: { name: RegExp }) => Array<{ props: { accessibilityLabel?: string } }> }) =>

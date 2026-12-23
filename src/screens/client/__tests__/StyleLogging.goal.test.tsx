@@ -22,6 +22,7 @@ let mockLoading = false;
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }),
   useRoute: () => ({ params: { routineId: mockRoutineId } }),
+  useFocusEffect: () => undefined,
 }));
 // REFINE-987R3: the list shows this week and the two after (WINDOW-1), on main's cards; the phone's today is the week
 // of these R1 cases' 13 November rows (round 2 had fixed it a week later to keep the rows off its week card).
