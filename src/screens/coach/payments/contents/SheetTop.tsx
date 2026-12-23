@@ -1,6 +1,6 @@
 /**
- * COACH-PACKAGE-PARTS-C-M: the green top of the two package sheets that fill the height (Add content, Confirm push), and
- * the looks they share: labels on the sand, white fields and cards with a hairline edge, one forest button.
+ * COACH-PACKAGE-PARTS-C-M: the green top of the two package sheets that fill the height (Add content, Send to clients),
+ * and the looks they share: labels on the sand, white fields and cards with a hairline edge, one forest button.
  */
 import React, { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';

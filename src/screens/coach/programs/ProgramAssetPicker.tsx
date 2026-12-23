@@ -64,7 +64,9 @@ async function readOptions(assetType: PickedType): Promise<Option[] | DailyMealP
       .map((p) => ({ id: p.id, name: p.name, detail: plural(p.filled_days, "workout", "workouts") }));
   }
   const workouts = await allPages((cursor) => programsApi.savedWorkouts({ cursor }));
-  return workouts.map((w) => ({ id: w.id, name: w.name, detail: plural(w.exercise_count, "exercise", "exercises") }));
+  return workouts
+    .filter((w) => w.exercise_count > 0)
+    .map((w) => ({ id: w.id, name: w.name, detail: plural(w.exercise_count, "exercise", "exercises") }));
 }
 
 /** Every day plan starts without a meal, and a client would open an empty page. Left out here, because the read is shared. */
