@@ -141,6 +141,13 @@ describe('a second finger on the glass', () => {
     await fireEvent(ruler(), 'responderRelease', by(0, 234, 300));
     expect(onQuantity).not.toHaveBeenCalled();
   });
+
+  it.each([['was down already, in a scroll that let it go', 1, 900, '150'], ['has just come down', 900, 900, '200']])('a finger that %s: %i to %i gives %s', async (_, startTimeStamp, currentTimeStamp, shown) => {
+    await open();
+    await fireEvent(ruler(), 'responderGrant', { ...by(0, 234), touchHistory: { touchBank: [{ startTimeStamp, currentTimeStamp }] } });
+    await fireEvent(ruler(), 'responderRelease', by(0, 234));
+    expect(amount()).toBe(shown);
+  });
 });
 
 it('is at rest while the food is being saved: no touch and no spoken step moves the amount', async () => {

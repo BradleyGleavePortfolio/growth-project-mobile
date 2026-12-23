@@ -13,7 +13,8 @@ import { earlierMeals, keepBrowseCopy, readBrowseCopy } from '../utils/log/brows
 // covers the everyday case (same breakfast as yesterday, the usual lunch)
 // with the same number of requests the Frequent tab already made.
 export const BROWSE_LOOKBACK_DAYS = 7;
-const BROWSE_LIMIT = 12;
+// FOOD-PAGES-WEEK-ONE-M: 30 foods, so a varied week keeps its first days' foods and their portions (also the kept copy).
+const BROWSE_LIMIT = 30;
 
 // One logged entry of a past meal, carrying exactly what is needed to log
 // the same portion again: the stored food item and its saved multiplier.
@@ -107,6 +108,8 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
   // True when no day of the week could be read (offline or server down).
   // The lists from the last successful read stay usable, including offline.
   const [browseUnavailable, setBrowseUnavailable] = useState(false);
+  // While the week is being read an empty list is not "nothing logged" yet.
+  const [browseLoading, setBrowseLoading] = useState(false);
 
   // OFFLINE-FOOD-M: no day could be read. Lists already in memory stay; an empty sheet (a cold
   // start with no signal) takes this member's kept copy from the last good read.
@@ -119,8 +122,10 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
     setLastMeals((now) => (Object.keys(now).length > 0 ? now : earlierMeals(copy.lastMeals, selectedDate)));
   }, [currentUserId, selectedDate]);
 
-  const loadBrowseFoods = useCallback(async () => {
-    if (!currentUserId) return;
+  /** Reads the week; true only when all seven days have answered and hold no food, so there is nothing to choose. */
+  const loadBrowseFoods = useCallback(async (): Promise<boolean> => {
+    if (!currentUserId) return false;
+    setBrowseLoading(true);
     try {
       // `selectedDate` is a bare YYYY-MM-DD; string-level `addDays` keeps the
       // calendar walk in local space (see useFoodBrowse.test.ts).
@@ -132,7 +137,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       if (settled.every((result) => result.status === 'rejected')) {
         setBrowseUnavailable(true);
         await fillFromKeptCopy();
-        return;
+        return false;
       }
       setBrowseUnavailable(false);
 
@@ -184,10 +189,14 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       setFrequentFoods(frequent);
       setLastMeals(meals);
       void keepBrowseCopy(currentUserId, { readFor: selectedDate, recentFoods: recent, frequentFoods: frequent, lastMeals: meals });
+      return recent.length === 0 && settled.every((result) => result.status === 'fulfilled');
     } catch (err) {
       console.error('useFoodBrowse: loadBrowseFoods failed', err);
       setBrowseUnavailable(true);
       await fillFromKeptCopy().catch(() => undefined);
+      return false;
+    } finally {
+      setBrowseLoading(false);
     }
   }, [currentUserId, selectedDate, fillFromKeptCopy]);
 
@@ -198,6 +207,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
     frequentFoods,
     lastMeals,
     browseUnavailable,
+    browseLoading,
     loadBrowseFoods,
     loadRecentFoods: loadBrowseFoods,
     loadFrequentFoods: loadBrowseFoods,

@@ -9,6 +9,7 @@ import {
   Animated,
   useWindowDimensions,
   type GestureResponderEvent,
+  type TextInput,
 } from 'react-native';
 import HapticPressable from '../HapticPressable';
 import { layout, radius, typography, withAlpha, type SemanticTokens } from '../../theme/tokens';
@@ -59,6 +60,11 @@ interface Props {
   recentFoods: SearchResult[];
   frequentFoods: SearchResult[];
   browseUnavailable?: boolean;
+  browseLoading?: boolean;
+  /** FOOD-PAGES-WEEK-ONE-M: LogScreen decides when the search box takes the keyboard by itself. */
+  searchBox?: React.Ref<TextInput>;
+  onShow?: () => void;
+  onTouched?: () => void;
 
   onSelectFood: (food: SearchResult) => void;
   /** FOOD-SEARCH-M (WS3): the server's corrected words, passed on to the search view's typo note. */
@@ -166,14 +172,13 @@ export default function FoodSearchModal(props: Props) {
   const head = props.planMeal ? 'Something else' : title;
   const mealLine = props.planMeal ? null : at;
   return (
-    <Modal testID="food-search-sheet" visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose}>
+    <Modal testID="food-search-sheet" visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose} onShow={props.onShow}>
       <KeyboardAvoidingView
         style={[styles.over, { paddingTop: insets.top }]}
-        enabled={!portionOpen}
       >
         <Pressable testID="food-search-dim" style={[StyleSheet.absoluteFill, styles.dim]} onPress={shut}
           accessible={false} importantForAccessibility="no" />
-        <Animated.View testID="food-search-frame" accessibilityViewIsModal
+        <Animated.View testID="food-search-frame" accessibilityViewIsModal onTouchStart={props.onTouched}
           style={[styles.sheet, { height: sheetHeight, transform: [{ translateY: pull }] }]}>
           <View style={[styles.clip, { paddingBottom: insets.bottom }]}>
             {portionOpen ? (
@@ -232,6 +237,8 @@ export default function FoodSearchModal(props: Props) {
                       recentFoods={props.recentFoods}
                       frequentFoods={props.frequentFoods}
                       browseUnavailable={props.browseUnavailable}
+                      browseLoading={props.browseLoading}
+                      searchBox={props.searchBox}
                       onSelectFood={props.onSelectFood}
                       planMeal={props.planMeal}
                       repeatMeal={props.repeatMeal}
