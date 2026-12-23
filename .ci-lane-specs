@@ -1,0 +1,17 @@
+src/__tests__/lo1161Walk.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/navigation/__tests__/inAppTapStack.test.tsx
+src/navigation/__tests__/learnOffDoors.test.tsx
+src/screens/client/__tests__/YouScreen.c9s1.test.tsx
+src/screens/client/__tests__/YouScreen.clientName.test.tsx
+src/screens/client/__tests__/YouScreen.coachCard.clientName.test.tsx
+src/screens/client/calendar/__tests__/calendarStyleC.test.tsx
+src/screens/client/calendar/__tests__/calendarWeek.test.tsx
+src/screens/client/copilot/__tests__/copilotYouEntry.test.tsx
+src/screens/client/copilot/__tests__/copilotYouPlanPlace.test.tsx
+src/screens/client/learn/__tests__/learnDoor.test.tsx
+src/screens/client/timeline/__tests__/TimelinePage.test.tsx
+src/screens/coach/brief/__tests__/CoachBriefLightScreen.nameFallback.test.tsx
+src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx
+src/screens/community/__tests__/CommunityHomeMessagesDoor.test.tsx
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx
