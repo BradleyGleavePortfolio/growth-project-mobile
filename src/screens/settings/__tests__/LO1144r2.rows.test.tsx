@@ -32,6 +32,7 @@ const need = (word: string, style: object, max: number | undefined, t: number): 
 const NAMES: string[] = JSON.parse(process.env.LO_NAMES as string);
 const DATE = process.env.LO_DATE ?? '2026-12-23T18:00:00Z';
 it('rows', async () => {
+  if (process.env.LO_WHEN) jest.spyOn(Date.prototype, 'toLocaleDateString').mockReturnValue(process.env.LO_WHEN); // the date as another region writes it
   const out: string[] = ['name|width|text|button|roomForName|widestWordNeeds|card room|dateNeeds|nameLines|broken|why'];
   let broke = 0; let n = 0;
   for (const w of [320, 360, 375, 390, 412]) for (const t of [1, 1.15, 1.3, 1.5, 2, 3.1]) {

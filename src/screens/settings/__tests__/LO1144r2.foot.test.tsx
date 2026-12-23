@@ -64,7 +64,7 @@ it('measures', async () => {
       const id = (x: string) => all.find((p) => p.part.props.testID === x) as Placed;
       const e = (p: Placed) => p.y + p.height;
       const foot = id('delete-account-footer'); const page = id('delete-account-scroll'); const keep = id('keep-account-button'); const sign = id('sign-out-button'); const date = id('deletion-date');
-      const area = all.find((p) => /ScrollView/.test(p.part.type) && p.y >= foot.y);
+      const area = all.find((p) => /ScrollView/.test(p.part.type) && p.part.props.testID !== 'delete-account-scroll');
       const answer = all.find((p) => p.part.type === 'Text' && p.part.props.accessibilityLiveRegion === 'assertive');
       const line = 20 * t; const first = answer ? answer.y + line : 0;
       const bar = tabs ? 0 : bottom;
