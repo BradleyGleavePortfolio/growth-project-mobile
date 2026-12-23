@@ -22,7 +22,6 @@ function screenBlock(name: string): string {
 describe('coach community headers (FR-868)', () => {
   // FX4-868: Cohorts and a cohort draw their own serif title too (K2, #172-10).
   it.each([
-    ['CoachCommunityInbox', 'Inbox'],
     ['CoachCommunityCohorts', 'Cohorts'],
     ['CoachCommunityCohortDetail', 'Cohort'],
   ])('the %s bar keeps only the back control and blends into the bone page', (name, title) => {
@@ -32,6 +31,16 @@ describe('coach community headers (FR-868)', () => {
     expect(block).toMatch(/headerTitle: ''/);
     expect(block).toMatch(/headerShadowVisible: false/);
     expect(block).toMatch(/headerStyle: \{ backgroundColor: tokenColors\.bone \}/);
+  });
+
+  // COACH-BARS-C-M (owner #DYN-E31): the Inbox's bar is the shared forest bar, no longer the bone one.
+  it('the Inbox bar keeps only the back control too, in the masthead forest with no shadow', () => {
+    const block = screenBlock('CoachCommunityInbox');
+    expect(block).toMatch(/title: 'Inbox'/);
+    expect(block).toMatch(/headerTitle: ''/);
+    expect(block).toMatch(/\.\.\.forestBar/);
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    expect(require('../forestBar').forestBar).toMatchObject({ headerShadowVisible: false, headerStyle: { backgroundColor: '#1C3023' } });
   });
 
   // FR-865R4 (Sol R3 #865 B7, Opus R3 #865 C3): the voice note page draws its own deep Studio bar with Back
