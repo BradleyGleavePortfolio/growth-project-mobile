@@ -98,7 +98,7 @@ async function open(qc = newClient()) {
 }
 type Road = Awaited<ReturnType<typeof open>>;
 const RULES = ['Minimum notice: 12 hours. Edit', 'Book up to: 60 days ahead. Edit', 'Break after each session: 15 min. Edit', 'Break before: None. Edit', 'Most sessions in a day: 8. Edit'];
-const CARD = "Clients can't book you yet.";
+const CARD = 'Clients can\u2019t book you yet.';
 const NAMES = RULES.map((rule) => rule.replace(/:.*(\. Edit)$/, '$1'));
 
 describe('what the page says', () => {
@@ -327,15 +327,17 @@ describe('to an editor and back', () => {
     await road.press(RULES[index]);
     expect(road.at()).toMatchObject({ name: 'CoachBookingOptions', params: { rule } });
     const options = road.view.getByTestId('coach-booking-options');
-    const laidOut = async () => {
+    const laidOut = async (height: number) => {
       await fireEvent(options, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
-      await fireEvent(options, 'contentSizeChange', 390, 1600);
+      await fireEvent(options, 'contentSizeChange', 390, height);
       await settle();
     };
-    await laidOut();
+    await laidOut(300); // the page before its card, told late
+    expect(scrollTo).not.toHaveBeenCalled();
+    await laidOut(1600);
     // Under the bar, and never past the end of the page: a phone would leave the rest empty.
     expect(scrollTo.mock.calls).toEqual([[{ y: Math.min(200 + 200 * index, 900), animated: true }]]);
-    await laidOut();
+    await laidOut(1600);
     expect(scrollTo).toHaveBeenCalledTimes(1);
     expect(within(options as never).getByText(name)).toBeTruthy();
   });
@@ -355,6 +357,7 @@ describe('to an editor and back', () => {
 
   it.each([[false, [150]], [true, []]])('the blocks change with a fade of 150 ms after a save, none when the page opens (Reduce Motion: %s)', async (reduced, times) => {
     mockReduced = reduced;
+    read('off').mockResolvedValue([{ id: 'o', date: '2026-12-24T00:00:00.000Z', start_minute: null, end_minute: null, kind: 'block', note: null }]); // comes after the hours
     const fade = jest.spyOn(Animated, 'timing');
     const mine = () => fade.mock.calls.map(([, how]) => how.duration).filter((ms) => ms === 150);
     const road = await open();
