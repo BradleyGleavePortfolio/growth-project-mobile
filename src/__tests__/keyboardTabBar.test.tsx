@@ -117,11 +117,34 @@ async function open(phone: Phone, field: string, page: () => React.ReactElement,
   };
 }
 
+/** CHECKIN-C-M: Save check-in is pinned under the scroll area, so that page rises as a whole instead of its list. */
+const pinned = (button: string) => button === 'Save check-in';
+async function expectPinnedRises(above: (label: string) => Node[], labels: string[], phone: Phone, pageEnd: () => number) {
+  const end = pageEnd();
+  const measure = jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, phone.width, end, 0, 0));
+  const lifted = () => labels.map((label) => Math.max(...above(label).filter((n) => n.type === 'View').map((n) => styleOf(n).paddingBottom ?? 0)));
+  for (const node of above(labels[0]).filter((n) => n.type === 'View' && typeof n.props.onLayout === 'function')) {
+    await fireEvent(node as unknown as Parameters<typeof fireEvent>[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: phone.width, height: end } }, persist: () => undefined });
+  }
+  await keyboard('keyboardWillShow', phone, phone.keyboardTop);
+  // The page ends at the bar, which stays: it rises by what the keyboard covers of the page, never by the bar as well.
+  expect(lifted()).toEqual(labels.map(() => pageEnd() - phone.keyboardTop));
+  measure.mockImplementation(() => undefined); // the jest setup's own answer: none; the next page asks as well
+}
+
 describe('iPhone: the bar stays behind the keyboard, so the room to scroll React Native sets is the room the page needs', () => {
   beforeEach(() => answerAs('ios'));
 
   it.each(cases('ios'))('%s, %s', async (_size, _name, phone, field, button, page, params) => {
-    const { client, above, barAside, pageEnd } = await open(phone, field, page, params);
+    const { view, client, above, barAside, pageEnd } = await open(phone, field, page, params);
+    if (pinned(button)) {
+      await expectPinnedRises(above, [field, button], phone, pageEnd);
+      expect(barAside()).toBe(false);
+      await keyboard('keyboardWillHide', phone, phone.height);
+      await view.unmount();
+      client.clear();
+      return;
+    }
     const lifts = (n: Node) => /ScrollView$/.test(n.type) && n.props.automaticallyAdjustKeyboardInsets === true;
     expect([above(field).some(lifts), above(button).some(lifts)]).toEqual([true, true]);
     const roomToScroll = pageEnd() - phone.keyboardTop; // what React Native sets, once, as the keyboard is announced
@@ -168,7 +191,7 @@ describe('a client whose plan is paused for a failed payment: the payment lines 
     answerAs('ios');
     const { view, client, above, underThePage } = await openLocked(phone, field, page, params);
     const lifts = (n: Node) => /ScrollView$/.test(n.type) && n.props.automaticallyAdjustKeyboardInsets === true;
-    expect([above(field).some(lifts), above(button).some(lifts)]).toEqual([true, true]);
+    expect([above(field).some(lifts), above(button).some(lifts)]).toEqual(pinned(button) ? [false, false] : [true, true]);
     for (const moment of ['keyboardWillShow', 'keyboardDidShow']) { // React Native sets its room at the first, once
       await keyboard(moment, phone, phone.keyboardTop);
       expect({ moment, ...underThePage() }).toEqual({ moment, bar: true, lines: true });

@@ -153,6 +153,7 @@ import { useBlockedUsersStore } from '../store/blockedUsersStore';
 import { rememberUnreadCounts } from '../store/closedClientsStore';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { CoachTeamEntryContext } from './coachTeamEntry';
+import { forestBar, forestBarLayout } from './forestBar';
 
 // Match ClientNavigator: reclaim the tab button's 5 pt inset for one-line labels.
 const TAB_BUTTON_PADDING = 5;
@@ -390,7 +391,8 @@ function ClientsStackNavigator() {
       screenOptions={({ navigation }) => ({
         headerShown: false,
         contentStyle: { backgroundColor: Colors.background },
-        // Phase 9: bell icon in every screen in the Clients stack.
+        // Phase 9: bell icon in every screen in the Clients stack. The pages that show the bar have it in forest (forestBar),
+        // so the bell is light and its count is ink on a cream round.
         headerRight: () => (
           <TouchableOpacity
             onPress={() => navigation.navigate('NotificationCenter')}
@@ -403,8 +405,8 @@ function ClientsStackNavigator() {
             }
           >
             <View style={styles.bellWrap}>
-              <Ionicons name="notifications-outline" size={24} color={Colors.textPrimary} />
-              <NotificationBadge count={notifUnread} />
+              <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} />
+              <NotificationBadge count={notifUnread} onForest />
             </View>
           </TouchableOpacity>
         ),
@@ -443,7 +445,8 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen
         name="ClientConsultation"
         component={ClientConsultationScreen}
-        options={{ headerShown: true, title: 'Consultation', headerBackTitle: 'Back' }}
+        options={{ ...forestBar, headerShown: true, title: 'Consultation', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       <ClientsStack.Screen name="CoachSafetyAlert" component={CoachSafetyAlertScreen} />
       {/* COACH-PAY-M-130: draws its own Back; entry shown only while the server flag is on. */}
@@ -485,29 +488,34 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen
         name="FeaturedCoachEditor"
         component={FeaturedCoachEditorScreen}
-        options={{ headerShown: true, title: 'Featured coach', headerBackTitle: 'Back' }}
+        options={{ ...forestBar, headerShown: true, title: 'Featured coach', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       {/* M-BCAST-123 - broadcasts; the button (Messages list, Clients) shows only when the server offers them. */}
       <ClientsStack.Screen
         name="CoachBroadcasts"
         component={CoachBroadcastsScreen}
-        options={{ headerShown: true, title: 'Broadcasts', headerBackTitle: 'Back' }}
+        options={{ ...forestBar, headerShown: true, title: 'Broadcasts', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       <ClientsStack.Screen
         name="CoachBroadcastComposer"
         component={BroadcastComposerScreen}
-        options={{ headerShown: true, title: 'New broadcast', headerBackTitle: 'Back' }}
+        options={{ ...forestBar, headerShown: true, title: 'New broadcast', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       {/* AUDIT-10-125 B-1 — opened from CommunityReportsEntry (coach Messages header). */}
       <ClientsStack.Screen
         name="CoachCommunityModeration"
         component={CoachCommunityModerationScreen}
-        options={{ headerShown: true, title: 'Community reports', headerBackTitle: 'Back' }}
+        options={{ ...forestBar, headerShown: true, title: 'Community reports', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       <ClientsStack.Screen
         name="CoachCommunityPostDetail"
         component={CoachCommunityPostDetailScreen}
-        options={{ headerShown: true, title: 'Reported post', headerBackTitle: 'Back' }}
+        options={{ ...forestBar, headerShown: true, title: 'Reported post', headerBackTitle: 'Back' }}
+        layout={forestBarLayout}
       />
       {/* Coach AI v1 — companion routes for the per-client generate/edit/approve flow. */}
       <ClientsStack.Screen
@@ -670,6 +678,7 @@ function MoneyStackNavigator() {
  * COACHTABS — the Calendar tab: today's booking screens until the K5 calendar
  * lands. They draw their own titles, so the native header carries only Back
  * (and, on the inbox, the gear to Hours and rules) and keeps the safe area.
+ * The header and the strip behind the clock are forest (forestBar.tsx).
  */
 function CalendarStackNavigator() {
   return (
@@ -678,11 +687,10 @@ function CalendarStackNavigator() {
         headerShown: true,
         headerTitle: '',
         headerBackTitle: 'Back',
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: Colors.background },
-        headerTintColor: Colors.textPrimary,
+        ...forestBar,
         contentStyle: { backgroundColor: Colors.background },
       }}
+      screenLayout={forestBarLayout}
     >
       <CalendarStack.Screen
         name="CoachBookingInbox"
@@ -703,7 +711,7 @@ function CalendarStackNavigator() {
               accessibilityLabel="Hours and rules"
               testID="calendar-hours-button"
             >
-              <Ionicons name="settings-outline" size={22} color={Colors.textPrimary} />
+              <Ionicons name="settings-outline" size={22} color={forestBar.headerTintColor} />
             </Pressable>
           ),
         })}
@@ -724,16 +732,16 @@ function CalendarStackNavigator() {
  * from a client's file stays in Clients. Headers match the Clients stack's.
  */
 function MessagesStackNavigator() {
-  const header = (title: string) => ({ headerShown: true, title, headerBackTitle: 'Back' });
+  const header = (title: string) => ({ ...forestBar, headerShown: true, title, headerBackTitle: 'Back' });
   return (
     <MessagesStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}>
       <MessagesStack.Screen name="MessagesInbox" component={MessagesScreen} />
       <MessagesStack.Screen name="ClientMessages" component={ClientMessagesScreen} />
       <MessagesStack.Screen name="ContactView" component={ContactView} />
-      <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} />
-      <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} options={header('New broadcast')} />
-      <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} />
-      <MessagesStack.Screen name="CoachCommunityPostDetail" component={CoachCommunityPostDetailScreen} options={header('Reported post')} />
+      <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
+      <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} options={header('New broadcast')} layout={forestBarLayout} />
+      <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
+      <MessagesStack.Screen name="CoachCommunityPostDetail" component={CoachCommunityPostDetailScreen} options={header('Reported post')} layout={forestBarLayout} />
     </MessagesStack.Navigator>
   );
 }
@@ -1110,6 +1118,8 @@ const styles = StyleSheet.create({
   },
   bellWrap: {
     position: 'relative',
+    // A row: in a column the phone gives the count no more room than these 28 pt, and "99+" loses its end.
+    flexDirection: 'row',
     width: 28,
     height: 28,
     justifyContent: 'center',

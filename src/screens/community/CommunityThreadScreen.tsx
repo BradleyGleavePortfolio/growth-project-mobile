@@ -15,20 +15,22 @@
  * a tap is in flight. The author can delete their own post. Post and replies
  * each distinguish waiting and failure, and replies a true empty, which is
  * read again when the page comes back to the front. A reply just sent is
- * brought into view. Safety handlers and moderation behaviour stay intact.
+ * brought into view, however many stand above it. Safety handlers and
+ * moderation behaviour stay intact.
  *
  * REMOVED-BY-M3: a post or reply a coach removed reads as one quiet line
  * (removed/removedRowLine) under its author/time line: no title, words,
  * reactions, menu or reply box. Older servers send no removed keys, so
  * nothing changes there.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   Alert,
   View,
   Text,
   StyleSheet,
   FlatList,
+  Keyboard,
   RefreshControl,
   type ScrollView,
 } from 'react-native';
@@ -139,6 +141,42 @@ function NameLine({ label, when, small = false, testID }: { label: string | null
   );
 }
 
+const MOMENT = 1000;
+/**
+ * A reply just sent comes into view, however many stand above it. The list knows the height of drawn rows alone, so its end
+ * moves on as the page reaches it: from the send on the page goes to the end each time the list has grown, until the answer
+ * is here, the last reply is drawn and nothing has grown for a moment. A drag ends it at once, and so does a reply that the
+ * server did not take.
+ */
+function useSentInView(list: RefObject<FlatList | null>, sending: string | null) {
+  const still = useReducedMotion();
+  const now = useRef<{ on: boolean; answered: boolean; drawn: boolean; rest?: ReturnType<typeof setTimeout> }>({ on: false, answered: false, drawn: false }).current;
+  const stop = () => { now.on = false; clearTimeout(now.rest); };
+  // Not by the clock alone: a slow phone can need longer than a moment for one stretch of the way.
+  const rest = () => {
+    if (!now.on || !now.answered || !now.drawn) return;
+    clearTimeout(now.rest);
+    now.rest = setTimeout(stop, MOMENT);
+  };
+  // The scroll view's own end, as ui/layout/keepInView: the list's scrollToEnd guesses at a row it has not drawn, and stops short.
+  const toEnd = () => {
+    if (!now.on) return;
+    (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated: !still });
+    rest();
+  };
+  const go = useRef(toEnd);
+  go.current = toEnd;
+  useEffect(() => { if (sending) go.current(); }, [sending]); // it is in the list now; a row past the drawn ones adds no height yet
+  useEffect(() => () => clearTimeout(now.rest), [now]);
+  return {
+    toEnd,
+    stop,
+    start: () => { stop(); now.on = true; now.answered = false; now.drawn = false; },
+    answered: () => { now.answered = true; rest(); },
+    lastDrawn: () => { now.drawn = true; rest(); },
+  };
+}
+
 export default function CommunityThreadScreen(): React.ReactElement {
   const { semanticColors } = useTheme();
   const navigation = useNavigation<CommunityNav>();
@@ -163,7 +201,6 @@ export default function CommunityThreadScreen(): React.ReactElement {
   const deletePost = useDeletePost(workspaceId);
   const composerRef = useRef<ComposerInputHandle>(null);
   const list = useRef<FlatList>(null);
-  const still = useReducedMotion();
   // BLOCK-ALL-M: banned from the space (or the post is gone behind a block) -> no reply box, no "Be the first to reply".
   // FX-872: the reply box, react and "Be the first to reply" draw only once both reads came back (closed until open);
   // closed shows none of the post's words either.
@@ -176,6 +213,8 @@ export default function CommunityThreadScreen(): React.ReactElement {
 
   const data = comments.data ?? [];
   const holds = useSafetyHolds(); // REPORT-ANY-M: a hold on the post or a reply opens its ••• menu
+  // A tap on the words puts the keyboard away, as a tap beside them does (the list leaves it to what takes the touch).
+  const held = (key: string) => ({ ...holds.hold(key), onPress: Keyboard.dismiss, android_disableSound: true });
   const p = closed ? undefined : post.data;
   const isOwnPost = !!p && !!client?.id && p.author_user_id === client.id;
   const removedLine = p ? removedRowLine(p, 'post', client?.id) : null;
@@ -190,15 +229,9 @@ export default function CommunityThreadScreen(): React.ReactElement {
   const postFailed = !p && !closed && post.isError;
   // "No replies yet" is read again when the page is back in front; while that read runs the replies wait.
   const rereading = useReadAgainWhenEmpty(comments, live && comments.data?.length === 0);
-  // A reply of this person that is on its way stands last in the list: the list goes to it, until the person scrolls away.
+  // A reply of this person that is on its way stands last in the list.
   const last = data[data.length - 1]?.id;
-  const sending = last && isOptimisticId(last) ? last : null;
-  const letGo = useRef<string | null>(null);
-  // The scroll view's own end, as ui/layout/keepInView: the list's scrollToEnd guesses at a row it has not drawn, and stops short.
-  const toEnd = () => {
-    if (!sending || letGo.current === sending) return;
-    (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated: !still });
-  };
+  const sent = useSentInView(list, last && isOptimisticId(last) ? last : null);
   // A deep link can open the thread with nothing beneath it on the stack.
   const leave = () => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -220,7 +253,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
     <View style={[styles.card, styles.gap, card]}>
       <View style={styles.row}>
         <LetterTile name={p.author_name} coach={!!client?.coach_id && p.author_user_id === client.coach_id} />
-        <SafetyHold hold={removedLine ? undefined : holds.hold('post')} style={styles.flex}>
+        <SafetyHold hold={removedLine ? undefined : held('post')} style={styles.flex}>
           <NameLine label={authorLabel(p.author_user_id, p.author_name, client?.id, client?.coach_id)}
             when={p.created_at ? formatRelative(p.created_at) : ''} testID="community-thread-post-meta" />
         </SafetyHold>
@@ -247,7 +280,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
       </View>
       {removedLine ? <VoiceRemovedPlaceholder line={removedLine} testID="community-thread-post-removed" />
         : p.title || p.body ? (
-          <SafetyHold hold={holds.hold('post')} style={styles.words}>
+          <SafetyHold hold={held('post')} style={styles.words}>
             {p.title ? <Text accessibilityRole="header" testID="community-thread-header" style={[styles.title, { color: semanticColors.textPrimary }]}>{p.title}</Text> : null}
             {p.body ? <Text style={[styles.body, { color: semanticColors.textPrimary }]}>{p.body}</Text> : null}
           </SafetyHold>
@@ -263,7 +296,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
       <CommunityDidNotLoad words="This post did not load. Check your connection, then try again." onRetry={() => void readBoth()}
         busy={post.isFetching} retryTestID={comments.isError ? 'community-thread-retry' : 'community-thread-post-retry'} />
     </View>
-  ) : post.isLoading ? <View style={[styles.side, styles.gap]}><CommunityWait /></View> : null;
+  ) : post.isLoading && !closed ? <View style={[styles.side, styles.gap]}><CommunityWait /></View> : null;
 
   const noRows = fenced ? null : comments.isLoading || rereading ? (
     <View style={styles.side}><CommunityWait words="Loading replies…" /></View>
@@ -293,8 +326,9 @@ export default function CommunityThreadScreen(): React.ReactElement {
           data={fenced ? [] : data}
           keyExtractor={(c) => c.id}
           keyboardShouldPersistTaps="handled"
-          onScrollBeginDrag={() => { letGo.current = sending; }}
-          onContentSizeChange={toEnd}
+          keyboardDismissMode="on-drag"
+          onScrollBeginDrag={sent.stop}
+          onContentSizeChange={sent.toEnd}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh}
               tintColor={semanticColors.textMuted} colors={[semanticColors.accent]} />
@@ -304,31 +338,39 @@ export default function CommunityThreadScreen(): React.ReactElement {
           renderItem={({ item, index }) => {
             const replyRemoved = removedRowLine(item, 'comment', client?.id);
             const quiet = !!replyRemoved || (!!client?.id && item.author_user_id === client.id); // no menu, and no hold that opens one
+            const hold = quiet ? undefined : held(item.id);
             return (
               <View
                 style={[styles.reply, card, index === 0 && styles.first, index === data.length - 1 && styles.last]}
                 testID={`comment-${item.id}`}
+                onLayout={index === data.length - 1 ? sent.lastDrawn : undefined}
               >
                 <LetterTile small name={item.author_name} coach={!!client?.coach_id && item.author_user_id === client.coach_id} />
-                <SafetyHold hold={quiet ? undefined : holds.hold(item.id)} style={styles.flex}>
-                  <NameLine small label={authorLabel(item.author_user_id, item.author_name, client?.id, client?.coach_id)}
-                    when={isOptimisticId(item.id) ? 'Sending…' : formatRelative(item.created_at)} testID={`comment-meta-${item.id}`} />
-                  {replyRemoved ? (
-                    <VoiceRemovedPlaceholder line={replyRemoved} testID={`comment-removed-${item.id}`} />
-                  ) : (
-                    <Text style={[typography.body, { color: semanticColors.textPrimary }]}>{item.body}</Text>
-                  )}
-                </SafetyHold>
-                {quiet ? null : <View style={styles.replyMenu}><SafetyMenu
-                  ref={holds.menu(item.id)}
-                  targetType="comment"
-                  targetId={item.id}
-                  authorUserId={item.author_user_id}
-                  authorName={item.author_name}
-                  viewerUserId={client?.id}
-                  viewerCoachId={client?.coach_id}
-                  testID={`comment-safety-${item.id}`}
-                /></View>}
+                <View style={styles.flex}>
+                  <View style={styles.replyLine}>
+                    <SafetyHold hold={hold} style={styles.flex}>
+                      <NameLine small label={authorLabel(item.author_user_id, item.author_name, client?.id, client?.coach_id)}
+                        when={isOptimisticId(item.id) ? 'Sending…' : formatRelative(item.created_at)} testID={`comment-meta-${item.id}`} />
+                    </SafetyHold>
+                    {quiet ? null : <View style={styles.replyMenu}><SafetyMenu
+                      ref={holds.menu(item.id)}
+                      targetType="comment"
+                      targetId={item.id}
+                      authorUserId={item.author_user_id}
+                      authorName={item.author_name}
+                      viewerUserId={client?.id}
+                      viewerCoachId={client?.coach_id}
+                      testID={`comment-safety-${item.id}`}
+                    /></View>}
+                  </View>
+                  <SafetyHold hold={hold}>
+                    {replyRemoved ? (
+                      <VoiceRemovedPlaceholder line={replyRemoved} testID={`comment-removed-${item.id}`} />
+                    ) : (
+                      <Text style={[styles.replyWords, { color: semanticColors.textPrimary }]}>{item.body}</Text>
+                    )}
+                  </SafetyHold>
+                </View>
               </View>
             );
           }}
@@ -341,10 +383,12 @@ export default function CommunityThreadScreen(): React.ReactElement {
           placeholder="Add a reply"
           maxLength={COMMENT_MAX}
           sending={addComment.isPending}
-          onSubmit={(body, idempotencyKey) =>
-            addComment.mutateAsync({ body, idempotencyKey }).then(
-              () => undefined,
+          onSubmit={(body, idempotencyKey) => {
+            sent.start();
+            return addComment.mutateAsync({ body, idempotencyKey }).then(
+              sent.answered,
               (err: unknown) => {
+                sent.stop();
                 // Apple 1.2 content filter: keep the draft (the composer
                 // restores it on rejection) and say why. Every other failure
                 // gets specific copy or a support reference.
@@ -354,8 +398,8 @@ export default function CommunityThreadScreen(): React.ReactElement {
                 }
                 throw err;
               },
-            )
-          }
+            );
+          }}
           unsentPlace={postId ? `reply:${postId}` : undefined}
           voiceB
           testID="community-thread-composer"
@@ -391,12 +435,15 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginHorizontal: layout.gutter,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
     borderLeftWidth: 1,
     borderRightWidth: 1,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   first: { borderTopWidth: 1, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   last: { borderBottomWidth: 1, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
-  replyMenu: { marginRight: -13, marginLeft: -spacing.md, marginTop: -11 },
+  // The dots stand on the line of name and time; their 44 pt field reaches over it, and lies over the words under it.
+  replyLine: { flexDirection: 'row', alignItems: 'center', zIndex: 1 },
+  replyMenu: { marginRight: -13, marginVertical: -11 },
+  replyWords: { ...typography.body, lineHeight: 23 }, // lines as close as the drawing's, 1.45 of the letter
 });

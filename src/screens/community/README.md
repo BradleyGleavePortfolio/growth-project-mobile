@@ -29,8 +29,11 @@ Post, coach-message, safety and flag-gated voice-note pathways remain reachable.
 CommunityThreadScreen is one list under the green bar: the post is its first part, a white card
 that scrolls away with the replies, so the reply box stays in sight under a post of any length
 (`postReplyBoxInSight.test.tsx` lays the page out with the phone's own engine). The replies are the
-rows of a second card; a reply just sent is brought into view. The post and the replies each
-distinguish loading and failure, the replies a true empty too, whose action focuses the reply input.
+rows of a second card, each reply's three dots on the line of its name (`postFirstSight.test.tsx`:
+how many stand whole without a scroll). A reply just sent is brought into view, however many stand
+above it, and a drag ends that (`sentReplyInView.test.tsx`). A drag, or a tap on the words, puts the
+keyboard away. The post and the replies each distinguish loading and failure, the replies a true
+empty too, whose action focuses the reply input.
 The post and each reply carry a letter tile, whose letter comes from a sent name alone, and
 an author/time line: "You" and "Your coach" come from ids, any
 other name only from the server's `author_name` (first name), otherwise only the time.
