@@ -209,6 +209,22 @@ describe('what a coach can add', () => {
     expect(await page.findByLabelText('Program 1, 4 workouts')).toBeTruthy();
   });
 
+  it('a saved workout without an exercise is left out; one exercise is enough', async () => {
+    const workouts = (...counts: number[]) => async () => ({ data: { items: counts.map((exercise_count) => ({ id: `w-${exercise_count}`, name: `With ${exercise_count}`, exercise_count })), next_cursor: null } });
+    answers[WORKOUTS] = workouts(0, 1);
+    const page = await openAdd('Workout plan');
+    await tap(page, 'With 1, 1 exercise');
+    expect(page.queryByLabelText(/^With 0/)).toBeNull();
+    await save(page);
+    expect(sent()).toEqual([piece('workout_plan', 'w-1', 'With 1')]);
+    // Only empty ones: the sentence for none.
+    answers[WORKOUTS] = workouts(0);
+    await fireEvent.press(page.getByTestId('content-add-button'));
+    await tap(page, 'Workout plan');
+    expect(await page.findByText('No saved workouts yet. Build one in Programs, Saved workouts.')).toBeTruthy();
+    expect(page.queryByLabelText(/^With /)).toBeNull();
+  });
+
   it('two fast taps on Add content add it once', async () => {
     const page = await openAdd('Message');
     await fireEvent.changeText(page.getByTestId('content-attach-message'), 'Hello');
@@ -251,6 +267,17 @@ describe('changing the kind', () => {
     expect(page.getByText('Pick what to add first.')).toBeTruthy();
     expect(page.getByTestId('content-attach-title').props.value).toBe('');
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it('PDF, then Video, then PDF again in one opening: the file picked now is sent, not the upload that ends late', async () => {
+    const page = await openAdd('PDF');
+    await touch(await page.findByTestId('media-upload-pdf')); // the upload stays under way
+    await tap(page, 'Video');
+    await tap(page, 'PDF');
+    await tap(page, 'The pdf, PDF');
+    await act(async () => { mockUploaded('late-pdf'); });
+    await save(page);
+    expect(sent()).toEqual([piece('pdf', 'pdf-1', 'The pdf')]);
   });
 
   it('closed half filled and opened again, the form is empty', async () => {
