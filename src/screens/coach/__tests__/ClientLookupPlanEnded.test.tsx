@@ -26,6 +26,7 @@ jest.mock('../../../theme/ThemeProvider', () => {
   return { useTheme: () => ({ colors: anyColor, semanticColors: anyColor, colorScheme: mockScheme }) };
 });
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 const mockText = (t: string) => React.createElement(jest.requireActual('react-native').Text, null, t);
 jest.mock('../../../ui', () => ({ Overline: jest.requireActual('react-native').Text, useScreenInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../../ui/states/QuietStates', () => ({ QuietLoading: () => mockText('Loading'), QuietError: (p: { message: string }) => mockText(p.message) }));
@@ -180,12 +181,12 @@ describe('L2: picked', () => {
       expect([id, width, height]).toEqual([id, 44, 44]);
     }
   });
-  it("draws the Plan ended line in graphite on the light ground, as K1/K2 do; the lookup's own rows keep theirs (owner #168-13, Sol m#866 C)", async () => {
+  it("draws the Plan ended line in graphite on the light ground, as K1/K2 do, and the lookup's own rows too (owner #168-13, Sol m#866 C)", async () => {
     const color = (t: { props: { style?: unknown } }) => StyleSheet.flatten(t.props.style as StyleProp<TextStyle>).color;
     await mount();
-    // Control: a typed search (no chip) draws the lookup's own row, whose grey is the theme's (the stub's #000000) until the sweep.
+    // A typed search (no chip) draws the lookup's own row: the same graphite since COACH-CLIENTS-C-M (it was the theme's grey "until the sweep").
     await fireEvent.changeText(screen.getByTestId('lookup-search'), 'sam');
-    expect(within(screen.getByTestId('lookup-row-sam')).getAllByText(/./).map(color)).not.toContain('#2C2C2C');
+    expect(within(screen.getByTestId('lookup-row-sam')).getAllByText(/./).map(color)).toContain('#2C2C2C');
     await fireEvent.changeText(screen.getByTestId('lookup-search'), '');
     await fireEvent.press(screen.getByTestId('lookup-chip-ended'));
     for (const id of ['maya', 'sam', 'lena']) expect([id, ...new Set(texts(`lookup-line-${id}`).map(color))]).toEqual([id, '#2C2C2C']);
