@@ -78,7 +78,7 @@ export default function PushConfirmModal({
   visible,
   contentTitle,
   audienceCount,
-  audienceLabel = audienceCount === 1 ? 'client' : 'clients',
+  audienceLabel = 'clients',
   buyerNotify,
   onChangeBuyerNotify,
   fireAt,

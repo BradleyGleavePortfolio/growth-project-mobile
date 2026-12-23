@@ -534,7 +534,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const renderRow = useCallback(
     ({ item, index }: { item: PackageContent; index: number }) => {
       const rowTitle = contentTitleOf(item);
-      const dot = 12 * fontScale; // the dot with the room at its sides
+      const dot = 11.97 * fontScale; // a space, the dot and 4 pt
       return (
         <View style={[styles.row, index === 0 && styles.firstRow]} testID={`content-row-${item.id}`}>
           {/* With large text the name has the whole line, and the signs stand under it at the right. */}
@@ -549,7 +549,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
               <View style={[styles.rowMetaLine, { marginLeft: -dot }]}>
                 <Text style={[styles.rowMeta, { marginLeft: dot }]}>{assetTypeLabel(item.asset_type)}</Text>
                 <View style={styles.rowTime}>
-                  <Text style={[styles.rowMeta, styles.rowDot, { width: dot }]} accessibilityElementsHidden importantForAccessibility="no">·</Text>
+                  <Text style={[styles.rowMeta, { width: dot }]} accessibilityElementsHidden importantForAccessibility="no">{' ·'}</Text>
                   <Text style={[styles.rowMeta, styles.rowWhen]}>{timeOf(item)}</Text>
                 </View>
               </View>
@@ -772,7 +772,6 @@ const makeStyles = (semanticColors: SemanticTokens) => {
     rowMetaEdge: { overflow: 'hidden' },
     rowMetaLine: { flexDirection: 'row', flexWrap: 'wrap' },
     rowTime: { flexDirection: 'row' },
-    rowDot: { textAlign: 'center' },
     rowWhen: { flexShrink: 1 },
     rowMeta: { ...typography.bodySmall, color: colors.graphite },
     // The last sign has 12 pt of its own at its side: this puts it on the page's side line.
