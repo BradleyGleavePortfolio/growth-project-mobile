@@ -62,10 +62,16 @@ it.each(CASES)('%s, %s: every button is whole on the screen, and so is the answe
 it('at 100 percent nothing scrolls, but for the longest answer on the smallest phone, where the card filled the whole screen', async () => {
   const scrolls: string[] = [];
   for (const [provider, name, err] of CASES) for (const [width, height] of PHONES) {
-    const { all } = await ask(provider, err, width, height, 1);
+    const { all, answer, buttons, copy } = await ask(provider, err, width, height, 1);
     const boxes = all.filter((a) => /ScrollView/.test(a.part.type));
     expect(boxes).toHaveLength(err ? 2 : 1);
     if (boxes.some((b) => all[all.indexOf(b) + 1].height > b.height)) scrolls.push(`${provider}, ${name}, ${width}x${height}`);
+    // The room between the title, the words, the answer and the buttons is as it was: 12, 12 and 20 pt.
+    const [title, body] = [copy.title, copy.body].map((t) => all.find((a) => a.part.type === 'Text' && said(a.part) === t)!);
+    expect(Math.round(body.y - ends(title))).toBe(12);
+    if (answer) expect(Math.round(buttons[0].y - ends(answer))).toBe(20);
+    if (answer && scrolls.length === 0) expect(Math.round(answer.y - ends(body))).toBe(12);
+    if (!answer) expect(Math.round(buttons[0].y - ends(body))).toBe(20);
   }
   expect(scrolls).toEqual(['SAMSUNG_HEALTH, an unexpected problem, 360x640']);
 });

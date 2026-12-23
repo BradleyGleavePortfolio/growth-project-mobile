@@ -119,6 +119,8 @@ const memo: Record<string, (letter: number) => number> = {};
 /** The width of a letter in one of the app's fonts, for a size of 1, read from the font file (cmap format 4, hmtx). */
 function advances(name = 'Inter_400Regular'): (letter: number) => number {
   if (memo[name]) return memo[name];
+  // An icon is one letter of its own font, as wide as it is high.
+  if (!/^(Inter|CormorantGaramond)_/.test(name)) return () => 1;
   const [family, face] = name.split('_');
   const folder = family === 'Inter' ? 'inter' : 'cormorant-garamond';
   const f = readFileSync(require.resolve(`@expo-google-fonts/${folder}/${face}/${name}.ttf`));
