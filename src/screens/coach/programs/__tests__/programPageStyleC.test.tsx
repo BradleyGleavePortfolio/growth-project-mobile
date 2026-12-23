@@ -315,6 +315,21 @@ describe("one program", () => {
     expect(read(host(panel()))[0]).toBe("Week 3, Day 1");
   });
 
+  it.each([
+    ["low on the page: its end comes up over the foot", 900, 200, 612], ["taller than the room: its row stays in sight", 900, 700, 840],
+    ["moved up as the day over it closed: its row is back", 120, 200, 60], ["whole in sight: the page stays", 300, 200, null],
+  ])("an open day %s", async (_where, at, high, to) => {
+    await openProgram();
+    const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
+    // The mock's host views answer where they are at once, as the phone does.
+    jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation((_within, done) => done(12, at, 318, high));
+    await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 500 } } });
+    await fireEvent.scroll(screen.getByTestId("program-page"), { nativeEvent: { contentOffset: { x: 0, y: 100 } } });
+    await fireEvent.press(row(1, 7));
+    await fireEvent(host(panel()) as never, "layout", { nativeEvent: { layout: { x: 12, y: 0, width: 318, height: high } } });
+    expect(scroll.mock.calls).toEqual(to === null ? [] : [[{ y: to, animated: true }]]);
+  });
+
   it("New workout that fails says so in the open day, and Try again there adds it", async () => {
     await openProgram();
     await fireEvent.press(row(4, 7));
@@ -441,7 +456,7 @@ describe("New program and Edit program", () => {
   });
 
   it("the choices after a change on another device stand right under the green, and the page goes there when they come", async () => {
-    const to = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    const to = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
     await open("ProgramForm", { programId: "p1" });
     await type("Program name", "My name");
     expect(to).not.toHaveBeenCalled();

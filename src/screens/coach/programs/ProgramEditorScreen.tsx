@@ -56,6 +56,8 @@ import type { ProgramsScreenProps } from "./types";
 import { PrimaryButton } from "../../../ui/buttons/PrimaryButton";
 import { colors as palette, gold, layout, radius, spacing, typography } from "../../../theme/tokens";
 import { sectionHead, useCoachItalic } from "../../client/workouts/workoutStyleC";
+import { placeOnPage } from "../../../ui/layout/keepInView";
+import { useReducedMotion } from "../../../hooks/useReducedMotion";
 import { useAiEntryStatus } from "../../../components/coach/ai-entry/useAiEntryStatus";
 import WeekAiSheet, {
   WEEK_AI_TITLES,
@@ -89,6 +91,22 @@ export default function ProgramEditorScreen({
     slot?: Slot;
   } | null>(null);
   const keyRef = useRef<string | null>(null);
+  const page = useRef<ScrollView>(null);
+  const openDayRef = useRef<View>(null);
+  const seen = useRef({ y: 0, height: 0 }); // what the page shows of itself now
+  const reduced = useReducedMotion();
+  /**
+   * The open day stays in sight with its row: opened low on the page, made longer by an answer, or moved up because the
+   * day over it closed.
+   */
+  const showOpenDay = () => {
+    const at = placeOnPage(page.current, openDayRef.current);
+    if (!at) return;
+    const { y, height } = seen.current;
+    const end = at.top + at.height + spacing.md - height;
+    const to = Math.min(Math.max(y, end), at.top - ROW_IN_SIGHT * fontScale);
+    if (to !== y) page.current?.scrollTo({ y: to, animated: !reduced });
+  };
 
   // Coming back from the builder (or any sub-screen) shows fresh counts.
   useFocusEffect(
@@ -307,6 +325,8 @@ export default function ProgramEditorScreen({
   // The open day (C_week): its buttons right under the row that was pressed, on the sand.
   const panel = selected ? (
     <View
+      ref={openDayRef}
+      onLayout={showOpenDay}
       style={[styles.panel, { backgroundColor: sc.bgPrimary }]}
       accessibilityLabel={`Week ${selected.week + 1}, ${DAY_LABELS[selected.day]}`}
     >
@@ -376,7 +396,15 @@ export default function ProgramEditorScreen({
 
   return (
     <View style={[styles.screen, { backgroundColor: sc.bgPrimary }]}>
-      <ScrollView style={styles.screen} contentContainerStyle={styles.body} testID="program-page">
+      <ScrollView
+        ref={page}
+        style={styles.screen}
+        contentContainerStyle={styles.body}
+        onLayout={(e) => { seen.current.height = e.nativeEvent.layout.height; }}
+        onScroll={(e) => { seen.current.y = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={16}
+        testID="program-page"
+      >
         <ProgramTop weeks={data.weeks}>
           <TopName accessibilityRole="header">{data.name}</TopName>
           <TopLine>
@@ -477,7 +505,7 @@ export default function ProgramEditorScreen({
           clear it.
         </Text>
         {Array.from({ length: data.weeks }, (_, week) => (
-          <View key={week} style={styles.week}>
+          <View key={week} style={[styles.week, week > 0 && styles.nextWeek]}>
             <View style={styles.weekHead}>
               <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>
                 Week {week + 1}
@@ -666,6 +694,7 @@ function Notice({ text }: { text: string }) {
 /** Between two facts of a line; it ends the line it is on and never starts the next one. */
 const DOT = "\u00a0· ";
 const DAY_WIDTH = 56;
+const ROW_IN_SIGHT = 60;
 /** The longest usual word of a workout's name at normal text ("Conditioning"). */
 const NAME_ROOM = 123;
 /** What stands beside the name in a row: the page's and the card's margins, the day, the sign and the gaps. */
@@ -688,14 +717,14 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   pageActions: { marginTop: spacing.md },
   scheduleHead: { marginBottom: spacing.sm },
-  week: { marginTop: spacing.sm, gap: spacing.sm },
+  week: { marginTop: spacing.xs, gap: spacing.sm },
+  nextWeek: { marginTop: spacing.lg },
   weekHead: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     columnGap: spacing.md,
-    minHeight: layout.touchMin,
   },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: "hidden" },
   // C_week rows 706-1318: hairlines between the days; the line under the name has the room under the sign too.
