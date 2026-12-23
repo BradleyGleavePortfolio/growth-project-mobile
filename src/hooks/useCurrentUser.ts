@@ -38,6 +38,8 @@ export interface CurrentUser {
     weight_unit?: 'lbs' | 'kg' | null;
     dietary_pattern?: string | null;
     has_gym_membership?: boolean | null;
+    /** Where and with what the client trains ("home_gym", "dumbbells"), from the sign-up consultation; else empty. */
+    equipment_access?: string[] | null;
     goal_type?: string | null;
     dietary_restrictions?: string[] | null;
     /** Backend field name (UserProfile.onboardingCompleted). Read it with profileOnboardingCompleted(). */

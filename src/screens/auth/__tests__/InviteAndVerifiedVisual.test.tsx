@@ -7,7 +7,7 @@ const mockAccept = jest.fn(), mockSession = jest.fn();
 jest.mock('../../../api/invites', () => ({ invitesApi: { acceptInvite: (...a: unknown[]) => mockAccept(...a) } }));
 jest.mock('../../../services/secureStorage', () => ({ secureStorage: { getItem: () => mockSession() } }));
 jest.mock('../../../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: require('../../../constants/colors').default }),
+  useTheme: () => ({ colors: require('../../../constants/colors').default, semanticColors: require('../../../theme/tokens').lightTokens }),
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 import AcceptInviteScreen from '../AcceptInviteScreen';
@@ -94,8 +94,8 @@ describe('Invite copy and frozen action parity', () => {
     const view = await render(invite());
     const primary = await view.findByTestId('accept-success-login');
     const secondary = view.getByTestId('accept-success-signup');
-    // B-SMALLFIX-135: the rounded button token (12), never the old 4 pt literal.
-    expect(StyleSheet.flatten(primary.props.style)).toMatchObject({ minHeight: 52, borderRadius: radius.button });
+    // B-SMALLFIX-135: the rounded button token (12), never the old 4 pt literal. SIGNIN-C-M: 54, the picked look's button.
+    expect(StyleSheet.flatten(primary.props.style)).toMatchObject({ minHeight: 54, borderRadius: radius.button });
     expect(StyleSheet.flatten(secondary.props.style).backgroundColor).toBeUndefined();
     expect(StyleSheet.flatten(view.getByText('Coach Avery').props.style).fontFamily).toBe('CormorantGaramond_400Regular');
   });
