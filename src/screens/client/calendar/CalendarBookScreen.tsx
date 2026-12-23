@@ -20,7 +20,10 @@
  * BOOK-PICK-M: opened without a type (the week calendar's "Book a session")
  * the page is a choice first (CalendarBookChoice). A tap opens the times of
  * that type as the next page, so Back leads to the choice. One type only
- * opens at once. A type that is gone says so, with the choice under it.
+ * opens at once. A type that is gone says so, with the choice under it. The
+ * list is read again at each opening and each return to the page, so it never
+ * says that nothing is open from an old list. A coach's welcome type, picked or
+ * the only one, takes the welcome road below.
  *
  * U-04-2: open times load 14 days at a time (the server's range cap). Show
  * later times / Show earlier times step through the coach's booking window
@@ -35,7 +38,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
-import { CommonActions } from '@react-navigation/native';
+import { CommonActions, usePreventRemove } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -46,6 +49,7 @@ import {
   type SessionType,
 } from '../../../api/schedulingApi';
 import { OPEN_SLOTS_RANGE_DAYS, useBookableTypesOf, useMyCoaches, useOpenSlots } from '../../../hooks/useCalendar';
+import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useRequestSession, useRescheduleSession, useSession } from '../../../hooks/useScheduling';
 import {
   coachTimeLabel,
@@ -113,6 +117,8 @@ export function moveNeedsApprovalWarning(
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A return to the page this soon after the last one does not read the types again (a tab tapped to and fro). */
+const RETURN_GAP_MS = 2000;
 
 /**
  * U-04-2: which 14-day page of open times is showing, whether the coach's
@@ -169,6 +175,14 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const choosing = !params.welcome && !params.rescheduleSessionId;
   const namedCoachId = params.coachId ?? moving.data?.coach_id ?? (choosing ? undefined : coaches.data?.[0]?.coach_id);
   const types = useBookableTypesOf(namedCoachId ? [namedCoachId] : (coaches.data ?? []).map((c) => c.coach_id));
+  // Read at the opening by the hook, and again at each return: another tab, the next page, the background.
+  const [openedAt] = useState(() => Date.now());
+  const returnedAt = useRef(0);
+  useRefreshOnOpen(() => {
+    if (Math.abs(Date.now() - returnedAt.current) < RETURN_GAP_MS) return;
+    returnedAt.current = Date.now();
+    void types.refetch();
+  });
 
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
   const [refusedTypeId, setRefusedTypeId] = useState<string | null>(null);
@@ -180,24 +194,29 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     setOnlyTypeId(offered.length === 1 ? offered[0].id : null);
   }
   const askedTypeId = params.sessionTypeId ?? onlyTypeId;
-  const welcomeInfo = coaches.data?.find((c) => c.coach_id === namedCoachId)?.welcome ?? null;
+  const markedTypeId = coaches.data?.find((c) => c.coach_id === namedCoachId)?.welcome?.session_type_id;
   const type = useMemo(() => {
     // The server marks the welcome type; renamed offerings stay bookable by
     // explicit selection instead of inferring a welcome call by length.
-    if (params.welcome && !selectedTypeId) return pickWelcomeType(offered, welcomeInfo?.session_type_id);
+    if (params.welcome && !selectedTypeId) return pickWelcomeType(offered, markedTypeId);
     const id = selectedTypeId ?? askedTypeId ?? moving.data?.session_type_id ?? undefined;
     return offered.find((t) => t.id === id) ?? null;
-  }, [offered, params.welcome, askedTypeId, moving.data?.session_type_id, selectedTypeId, welcomeInfo?.session_type_id]);
+  }, [offered, params.welcome, askedTypeId, moving.data?.session_type_id, selectedTypeId, markedTypeId]);
+  // A list read since this page opened, with something in it, stays on the page while it is read again and when that fails.
+  const standing = offered.length > 0 && types.readAt >= openedAt;
   const coachId = namedCoachId ?? type?.coach_id;
   const coach = coaches.data?.find((c) => c.coach_id === coachId);
   const coachName = coachWords(coach?.name);
+  const welcomeInfo = coach?.welcome ?? null;
+  // Picked or the only one, a type with the server's mark is the welcome call; the type's own mark is the newer of the two.
+  const welcome = !!params.welcome || (choosing && !!type && (type.is_welcome ?? type.id === welcomeInfo?.session_type_id));
   // Welcome heading and tutorial signal follow the type actually booked: a
   // regular type picked from the welcome fallback is not a welcome call.
-  const bookingWelcome = !!params.welcome && !!type && pickWelcomeType([type], welcomeInfo?.session_type_id) !== null;
+  const bookingWelcome = welcome && !!type && pickWelcomeType([type], welcomeInfo?.session_type_id) !== null;
 
   // Persistent marker: the welcome call is already booked (upcoming) or done.
   const welcomeDone =
-    !!params.welcome && !params.rescheduleSessionId && !selectedTypeId && !!welcomeInfo &&
+    welcome && !params.rescheduleSessionId && !selectedTypeId && !!welcomeInfo &&
     (!!welcomeInfo.active_session_id || !!welcomeInfo.completed_at);
   useEffect(() => {
     if (welcomeDone) emitTutorialSignal('welcome_call_booked');
@@ -242,6 +261,19 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const openTimes = (t: SessionType) => {
     if (navigation.isFocused()) navigation.push('CalendarBook', { coachId: t.coach_id, sessionTypeId: t.id, fromChoice: true });
   };
+  // The choice leaves the stack, and nothing else does (a push may lie over this page): Back leads to the page before it.
+  const dropChoice = () => {
+    if (!params.fromChoice) return;
+    navigation.dispatch((state) => {
+      const routes = state.routes.filter((r) => r.name !== 'CalendarBook' || r.key === route.key);
+      return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
+    });
+  };
+  // Back while the request is on its way: it may be booked, so Back leads to the Calendar, never to a new choice.
+  usePreventRemove(busy && !!params.fromChoice, ({ data }) => {
+    dropChoice();
+    navigation.dispatch(data.action);
+  });
 
   const submit = () => {
     if (!picked || !type || !coachId || inFlight.current || verifyBooking || busy) return;
@@ -262,17 +294,14 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     const onSuccess = (s: CoachingSession) => {
       setDone(s);
       if (bookingWelcome) emitTutorialSignal('welcome_call_booked');
-      // Booked: Back leads to the page before the choice, as it did when there was none.
-      if (params.fromChoice) {
-        navigation.dispatch((state) => {
-          const routes = state.routes.filter((r) => r.name !== 'CalendarBook' || r.key === route.key);
-          return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
-        });
-      }
+      dropChoice();
     };
     const onError = (err: unknown) => {
       setError(bookingErrorMessage(err));
-      if (bookingOutcomeUncertain(err)) setVerifyBooking(true);
+      if (bookingOutcomeUncertain(err)) {
+        setVerifyBooking(true);
+        dropChoice();
+      }
       if (shouldRefreshSlots(err) || schedulingErrorStatus(err) === 409) {
         setPicked(null);
         void slotsQ.refetch();
@@ -327,7 +356,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   // C_book's title; a move and the welcome call keep saying what they are.
   const heading = bookingWelcome ? `Book your welcome call with ${coachName}` : params.rescheduleSessionId ? 'Reschedule' : WEEK_COPY['C4-S-09'];
   // With two coaches the page of times says whose they are.
-  const eyebrow = choosing && coach && (coaches.data?.length ?? 0) > 1 ? `With ${coachName}` : undefined;
+  const eyebrow = choosing && !bookingWelcome && coach && (coaches.data?.length ?? 0) > 1 ? `With ${coachName}` : undefined;
   const coachClockAt = (iso: string) => coachTimeLabel(iso, slotsQ.data?.timezone ?? coach?.timezone, clientTz);
 
   if (done) {
@@ -399,7 +428,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     );
   }
 
-  const deciding = choosing && !type && onlyTypeId === undefined && types.isFetching;
+  const deciding = !type && !standing && types.isFetching;
   const loading = coaches.isLoading || types.isLoading || deciding || (!!params.rescheduleSessionId && moving.isLoading) || (!!type && slotsQ.isLoading);
   if (loading) {
     return (
@@ -410,7 +439,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     );
   }
 
-  const offline = coaches.isError || types.isError || slotsQ.isError || moving.isError;
+  const offline = (coaches.isError && !coaches.data) || (types.isError && !type && !standing) || slotsQ.isError || moving.isError;
   if (offline) {
     return (
       <CalendarPage

@@ -9,7 +9,7 @@ export type CalendarStackParamList = {
    *   - no sessionTypeId: the client picks what to book first; no coachId either: from every coach they have.
    *   - welcome: resolve the coach's welcome appointment type (tutorial end).
    *   - rescheduleSessionId: move that session instead of booking a new one.
-   *   - fromChoice: the choice opened this page; once booked, the choice leaves the stack.
+   *   - fromChoice: the choice opened this page; once it is booked or may be, the choice leaves the stack.
    */
   CalendarBook: {
     coachId?: string;

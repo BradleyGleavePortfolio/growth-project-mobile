@@ -89,12 +89,18 @@ const everyList = (lists: UseQueryResult<SessionType[]>[]) => ({
   isError: lists.some((q) => q.isError),
   isLoading: lists.some((q) => q.isLoading),
   isFetching: lists.some((q) => q.isFetching),
-  refetch: () => Promise.all(lists.map((q) => q.refetch())),
+  /** When the oldest of the lists was read. */
+  readAt: Math.min(...lists.map((q) => q.dataUpdatedAt)),
+  /** Joins a read that still runs. */
+  refetch: () => Promise.all(lists.map((q) => q.refetch({ cancelRefetch: false }))),
 });
 
-/** useBookableTypes for each coach named, from the same saved lists (a client may have a head coach and a sub-coach). */
+/**
+ * useBookableTypes for each coach named, from the same saved lists (a client may have a head coach and a sub-coach).
+ * Read again at each opening: a coach opens the first types while the client waits for them.
+ */
 export function useBookableTypesOf(coachIds: readonly string[]) {
-  return useQueries({ queries: coachIds.map(bookableTypes), combine: everyList });
+  return useQueries({ queries: coachIds.map((id) => ({ ...bookableTypes(id), refetchOnMount: 'always' as const })), combine: everyList });
 }
 
 /** Every appointment type of the signed-in coach, archived ones included. */
