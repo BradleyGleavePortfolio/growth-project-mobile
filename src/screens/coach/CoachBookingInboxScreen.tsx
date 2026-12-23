@@ -340,6 +340,8 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
     ];
     return () => stop.forEach((off) => off?.());
   }, [navigation, refetch]);
+  // Which list stood there when the coach pressed "Refresh sessions": a failure of that read answers the press.
+  const [asked, setAsked] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<OutcomeNotice | null>(null);
   // Server-filtered pages; the status check stays as a guard for an older
   // backend that ignores the filter.
@@ -376,14 +378,23 @@ function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
       />
     </WhiteCard>
   ) : null;
-  // What was read stays on the page, with the last answer in its place: a later read that fails says so under it.
+  // What was read stays on the page, with the last answer in its place. A later read that fails says so: over the
+  // requests, beside the press, when the coach asked for it; else under them, so no card moves.
   if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
 
+  const over = asked !== null && asked === requestsQ.dataUpdatedAt; // read only after a press: a page that reads it draws anew at every read
   const toneOf = (n: OutcomeNotice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
     <CalendarPage keyboard={keyboard}>
-      <RequestsSection requests={requestsQ} onRefresh={() => void refetch()} heading inView={inView} onAnswer={keyboard.hold} />
-      {failed}
+      {over ? failed : null}
+      <RequestsSection
+        requests={requestsQ}
+        onRefresh={(pressed) => { setAsked(pressed ? requestsQ.dataUpdatedAt : null); void refetch(); }}
+        heading
+        inView={inView}
+        onAnswer={keyboard.hold}
+      />
+      {over ? null : failed}
 
       <SectionHead title="Upcoming sessions" />
       {agendaQ.isError ? (

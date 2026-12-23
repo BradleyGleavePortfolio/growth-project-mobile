@@ -101,7 +101,7 @@ type RequestCardProps = {
 export function RequestCard({ session, name, now, first, busy, onAnswer, refusal, foot }: RequestCardProps) {
   const { semanticColors: sc } = useTheme();
   const large = useWindowDimensions().fontScale > LETTER_CAP; // the words need the whole card then
-  const beside = 2 * (spacing.lg + 1) + (large ? 0 : ROUND + spacing.md);
+  const beside = 2 * (spacing.lg + StyleSheet.hairlineWidth) + (large ? 0 : ROUND + spacing.md);
   const small = [typography.bodySmall, cardStyles.grey];
   const [when, from, detail, until, closed] = [whenLine(session.start_at, now), fromLine(session, now), detailLine(session, now), answerBy(session, now), closedLine(session, now)];
   const whose = name ? `${name}'s` : 'this';
@@ -111,7 +111,7 @@ export function RequestCard({ session, name, now, first, busy, onAnswer, refusal
         <ClientRound session={session} />
         <View style={[cardStyles.words, !large && cardStyles.beside]}>
           <Text style={[typography.body, { color: sc.textPrimary }]}><Text style={cardStyles.semibold}>{name ?? 'A client'}</Text>{` ${askedLine(session)}`}</Text>
-          {when ? <Facts line={when} letter={11.4} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} /> : null}
+          {when ? <Facts line={when} letter={11.3} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} /> : null}
           {from ? <Facts line={from} letter={7.6} beside={beside} style={small} /> : null}
           {from ? <Text style={small}>The earlier time is no longer held. Decline ends this session.</Text> : null}
           {detail ? <Facts line={detail} letter={7.3} beside={beside} style={small} /> : null}

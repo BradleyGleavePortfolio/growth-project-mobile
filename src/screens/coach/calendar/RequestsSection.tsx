@@ -22,8 +22,8 @@ const TICK_MS = 30_000;
 export type RequestsSectionProps = {
   /** The page's own read: useUpcomingSessionsByStatus(['requested']). */
   requests: ReturnType<typeof useUpcomingSessionsByStatus>;
-  /** "Refresh sessions", and after a refusal: the page reads its lists again. */
-  onRefresh: () => void;
+  /** The page reads its lists again: `pressed` when the coach asked with "Refresh sessions", without it after a refusal. */
+  onRefresh: (pressed?: boolean) => void;
   /** true: "Pending requests", "Refresh sessions" at its right and the line under them. false: only "Refresh sessions", the page above says the rest. */
   heading: boolean;
   /** false while the page, or the tab this stands behind, is out of view: the clock stands still and the last answer goes. */
@@ -117,7 +117,7 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, o
       <View>
         <View style={[styles.head, !heading && styles.headAlone]}>
           {heading ? <SectionHead first title="Pending requests" /> : null}
-          <TextLink label="Refresh sessions" tone="accent" underline={false} onPress={onRefresh} style={styles.refresh} />
+          <TextLink label="Refresh sessions" tone="accent" underline={false} onPress={() => onRefresh(true)} style={styles.refresh} />
         </View>
         {heading && line ? <Facts line={line} letter={6.8} style={[typography.bodySmall, cardStyles.grey]} testID="coach-requests-line" /> : null}
       </View>

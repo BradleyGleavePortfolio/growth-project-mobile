@@ -443,6 +443,25 @@ describe('the tab Requests', () => {
     expect(labels(r, 'calendar-today')).toContain('3:30 PM, Nina, Check-in call, 30 min, call link ready');
   });
 
+  it('"Refresh sessions" that fails says why over the requests, beside the press; the page\'s own read says it under them', async () => {
+    const s = stack();
+    const r = await opened(s);
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    const place = () => { const all = texts(r); return ['Try again', 'Refresh sessions', 'Nina'].sort((a, b) => all.indexOf(a) - all.indexOf(b)); };
+    server.requests = refusal(500);
+    await fireEvent.press(r.getByText('Refresh sessions'));
+    await waitFor(() => expect(r.getByTestId('coach-requests-error')).toBeTruthy());
+    expect(place()).toEqual(['Try again', 'Refresh sessions', 'Nina']);
+    server.requests = [nina, elena, ben];
+    await fireEvent.press(r.getByText('Try again'));
+    await waitFor(() => expect(r.queryByTestId('coach-requests-error')).toBeNull());
+    server.requests = refusal(500);
+    await s.say('blur');
+    await s.say('focus');
+    await waitFor(() => expect(r.getByTestId('coach-requests-error')).toBeTruthy());
+    expect(place()).toEqual(['Refresh sessions', 'Nina', 'Try again']);
+  });
+
   it('an answer still under way when the coach is back on Week says there, aloud, how it ended', async () => {
     const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
     let refuse: () => void = () => undefined;
