@@ -84,7 +84,7 @@ export default function ProgramsStackNavigator() {
       <Stack.Screen
         name="SupportInbox"
         component={SupportInboxScreen}
-        options={{ title: "Support" }}
+        options={{ headerShown: false }}
       />
       {featureFlags.mealPlansV2 && (
         <Stack.Group screenOptions={{ headerShown: false }}>

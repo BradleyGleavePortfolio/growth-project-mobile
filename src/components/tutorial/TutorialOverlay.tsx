@@ -37,7 +37,7 @@ import {
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { radius, typography } from '../../theme/tokens';
+import { layout, radius, typography } from '../../theme/tokens';
 import { Headline, PrimaryButton, TextLink } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -211,6 +211,8 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
   const centered = mode === 'priming' || mode === 'notice' || mode === 'complete' || !!gate?.center;
   const tabSpot = mode === 'gate' && !!gate?.target?.startsWith('tab:'); // B-606-1: tab beats sit above the tab bar
   const cardAtTop = !centered && !tabSpot && (spot ? spot.y + spot.height / 2 > height / 2 : mode !== 'done');
+  // WORKOUT-C-M: the pages of the third step have Back at their top; there the card stands one Back row lower.
+  const cardTop = insets.top + 12 + (gate?.target === 'first-exercise' ? layout.touchMin : 0);
   // TOUR-STEP5-M: the card sits under the spot. Where the whole line would push it over the spot, the short line is used.
   const shortLine = mode === 'gate' && gate?.kind === 'signal' ? gate.shortLine?.(copy) : undefined;
   const lineKey = `${width}x${height}@${fontScale}:${line}`;
@@ -391,7 +393,7 @@ export default function TutorialOverlay({ tabs, onNavigate }: Props): React.Reac
           centered
             ? styles.cardCenter
             : cardAtTop
-              ? { top: insets.top + 12 }
+              ? { top: cardTop }
               : { bottom: insets.bottom + TAB_BAR_HEIGHT + 12 },
           {
             opacity: fade,
