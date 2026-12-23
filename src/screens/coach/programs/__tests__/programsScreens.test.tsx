@@ -149,7 +149,7 @@ describe("ProgramsLibraryScreen", () => {
     const screen = await render(<ProgramsLibraryScreen />);
     expect(screen.getByText("Men's intro")).toBeTruthy();
     // DECISION on COACH-PROGRAMS-C-M: the card as drawn; its whole sentence stays as the spoken label.
-    for (const line of ["2 weeks x 3 days", "2 of 14 days filled", "14", "clients"])
+    for (const line of ["2 weeks x 3 days", "2 of 6 days filled", "14", "clients"])
       expect(screen.getByText(line)).toBeTruthy();
     expect(
       screen.getByLabelText(
