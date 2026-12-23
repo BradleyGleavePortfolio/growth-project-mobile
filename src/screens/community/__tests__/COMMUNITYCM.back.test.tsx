@@ -120,6 +120,12 @@ const mount = (Community: () => React.ReactElement = CommunityStack) => render(
     <StatusBarBand />
   </QueryClientProvider>,
 );
+/** An answer held back until it is let go. */
+const held = () => {
+  let open: () => void = () => undefined;
+  const until = new Promise<void>((resolve) => { open = resolve; });
+  return { until, letGo: async () => { open(); await settle(); } };
+};
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
 const go = async (name: string, params?: object) => {
   await act(async () => { nav.dispatch(CommonActions.navigate(name, params)); });
@@ -225,6 +231,32 @@ describe('COMMUNITY-C-M A: a client in a space chat has a Back', () => {
     expect(view.getByTestId('space-list')).toBeTruthy();
   });
 
+  it('A9 the space list button keeps its place in every state: the bell has its 44 pt beside it before it comes, and when it never does', async () => {
+    /** The 44 pt places between the button and the end of the bar, each held by a view of its own. */
+    const after = (view: View) => {
+      let node = view.getByTestId('space-list-open');
+      while (node.parent && node.parent.children.length === 1) node = node.parent;
+      const row = node.parent!.children as (typeof node)[];
+      return row.slice(row.indexOf(node) + 1).map((place) => css(place).width);
+    };
+    const messages = held();
+    reads[MESSAGES] = async () => { await messages.until; return { messages: [message], next_before: null }; };
+    const view = await mount();
+    await go('CommunitySpaceChat', { cohortId: SPACE });
+    expect(view.queryByTestId('space-chat-bell')).toBeNull();
+    expect(after(view)).toEqual([44, 44]);
+    await messages.letGo();
+    expect(view.getByTestId('space-chat-bell')).toBeTruthy();
+    expect(after(view)).toEqual([44, 44]);
+    await view.unmount();
+    client.clear();
+    reads['/community/cohorts'] = () => ({ feature_flag_state: 'enabled', cohorts: [space({ left_at: '2026-12-01T10:00:00.000Z' })] });
+    const left = await mount();
+    await go('CommunitySpaceChat', { cohortId: SPACE });
+    expect(left.queryByTestId('space-chat-bell')).toBeNull();
+    expect(after(left)).toEqual([44, 44]);
+  });
+
   it('A6 the coach\'s bar is as it was: Open space list first, no second Back', async () => {
     const view = await mount(CoachStack);
     await go('CommunitySpaceChat', { cohortId: SPACE });
@@ -248,8 +280,9 @@ describe('COMMUNITY-C-M A: the space\'s name beside Back takes whole words', () 
     expect(view.getByLabelText('Back')).toBeTruthy();
     const size = css(await view.findByText(name)).fontSize as number;
     const hash = view.queryByTestId('space-chat-hash', { includeHiddenElements: true });
+    const { fontSize: members, lineHeight } = css(view.getByText('24 members')) as { fontSize: number; lineHeight: number };
     await view.unmount();
-    return { size, room: width - 12 - 4 * 44 - 8 - (hash ? 20 : 0) };
+    return { size, members, lineHeight, room: width - 12 - 4 * 44 - 8 - (hash ? 20 : 0) };
   };
   afterEach(() => { Object.assign(mockWindow, { width: 390, fontScale: 1 }); });
 
@@ -262,6 +295,14 @@ describe('COMMUNITY-C-M A: the space\'s name beside Back takes whole words', () 
   });
   it('A8 where there is room the name keeps its 19 pt', async () => {
     for (const [name] of names) expect((await drawn(name, 390, 1)).size).toBe(19);
+  });
+  it.each([[320, 1], [320, 1.3], [320, 3.1], [375, 2.35], [390, 1], [390, 2], [390, 3.1]])('A10 %d wide, text at %d: the member line is never larger than the name, and is 13 pt where it always was', async (width, scale) => {
+    for (const [name] of names) {
+      const { size, members, lineHeight } = await drawn(name, width, scale);
+      expect(members).toBeLessThanOrEqual(size);
+      expect(members).toBe(Math.min(13, size));
+      expect(lineHeight).toBeCloseTo((members * 18) / 13);
+    }
   });
 });
 
@@ -320,6 +361,13 @@ describe('COMMUNITY-C-M B: one lesson, one challenge and one event have a title 
     expect(view.getByRole('header', { name: PAGES[which].title })).toBeTruthy();
     expect(css(view.getByTestId(PAGES[which].header)).backgroundColor).toBe(fp.deep);
     await expectBack(view, which === 'lesson' ? ['CommunityTab', 'CommunityClassroom'] : ['CommunityTab'], which === 'lesson' ? 'classroom' : 'community-home');
+  });
+
+  it.each<[Page]>([['lesson'], ['challenge'], ['event']])('B5 one %s: the page behind the clock is the green of the bar, for the moment before the band is painted', async (which) => {
+    const view = await open(which);
+    let node: ReturnType<View['getByTestId']> | null = view.getByTestId(PAGES[which].header);
+    while (node && !node.props.edges) node = node.parent; // the page's safe area, which pads the clock's strip
+    expect(css(node!).backgroundColor).toBe(fp.deep);
   });
 
   it('B2 an event that is gone keeps its own button and has the same Back', async () => {

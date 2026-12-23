@@ -3,6 +3,9 @@
  * a word. The person is told, wherever the app is now, and the words are back where they were written (a first message
  * also in the chat with that person) with their send-once key, until they are sent. Nothing is kept or told after a
  * sign-out, and a failure seen on the page itself behaves as before.
+ * Fix round 1 (E): the words that wait stay on the phone until they are sent, cleared or changed; a first message or a post
+ * that failed on the open page is kept too when the page is left; an answer closes only its own page; and "nothing yet" is
+ * said only after a finished read, which is made again when its page comes back to the front.
  * Real: React Navigation, the pages, the hooks, lib/chatDrafts, lib/sendOnce. Stood in: HTTP, the theme, icons, storage,
  * realtime, the signed-in person. Fictional people.
  */
@@ -41,8 +44,13 @@ jest.mock('@expo/vector-icons', () => {
   const Icon = () => null;
   return { Ionicons: Icon, MaterialIcons: Icon, Feather: Icon };
 });
+/** What is on the phone; `slow` holds its answers back. */
+const mockPhone = { rows: new Map<string, string>(), slow: undefined as Promise<void> | undefined };
 jest.mock('../../../storage/mmkv', () => ({
-  cacheStorage: { getString: () => undefined, getStringAsync: async () => undefined, set: async () => undefined, delete: async () => undefined, getAllKeys: async () => [] },
+  cacheStorage: {
+    getString: () => undefined, getStringAsync: async (k: string) => { await mockPhone.slow; return mockPhone.rows.get(k); },
+    set: async (k: string, v: string) => { mockPhone.rows.set(k, v); }, delete: async (k: string) => { mockPhone.rows.delete(k); }, getAllKeys: async () => [...mockPhone.rows.keys()],
+  },
   prefsStorage: { getString: () => undefined, getStringAsync: async () => undefined, set: () => undefined },
 }));
 jest.mock('../../../api/communityRealtime', () => new Proxy({ __esModule: true }, {
@@ -120,8 +128,28 @@ const sendAndLeave = async (view: View) => {
   expect(view.getByTestId('community-home')).toBeTruthy();
 };
 
+/** The phone closes the app: pages and memory go without a goodbye; what was on the phone is there at the next start. */
+const restart = async (view: View) => {
+  const rows = new Map(mockPhone.rows);
+  await view.unmount();
+  authEvents.emit('login');
+  await settle();
+  mockPhone.rows = rows;
+  return mount();
+};
+/** An answer held back until it is let go. */
+const held = () => {
+  let open: () => void = () => undefined;
+  const until = new Promise<void>((resolve) => { open = resolve; });
+  return { until, letGo: async () => { open(); await settle(); } };
+};
+const stack = () => nav.getRootState().routes.map((r) => r.name);
+const SENT = { message: { id: uuid(90), thread_id: `${WS}:t`, sender_user_id: mockUser.id, recipient_user_id: COACH, body: WORDS, created_at: AT, deleted: false } };
+
 beforeEach(async () => {
   authEvents.emit('logout');
+  await settle();
+  mockPhone.slow = undefined;
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   out = [];
   sentOne = false;
@@ -361,5 +389,306 @@ describe('COMMUNITY-C-M D: the same for a post, a note on a challenge and a repl
     }
     await go(route, params);
     expect(await field(view, box)).toBe('');
+  });
+});
+
+describe('COMMUNITY-C-M E: words that wait stay on the phone', () => {
+  it.each([['is open', false], ['has sent them again, before the answer', true]])('E1 the phone closes the app while New message %s: the words are there at the next start, with their key', async (_name, again) => {
+    let view = await mount();
+    await sendAndLeave(view);
+    await answer((s) => s.fail(NO_ANSWER));
+    await go(DM.route, DM.params);
+    expect(await field(view, BODY)).toBe(WORDS);
+    if (again) await press(view, SEND);
+    view = await restart(view);
+    await go(DM.route, DM.params);
+    expect(await field(view, BODY)).toBe(WORDS);
+    await press(view, SEND);
+    expect([out[out.length - 1].body, out[out.length - 1].key]).toEqual([out[0].body, out[0].key]);
+    await answer((s) => s.ok(SENT));
+    expect([...mockPhone.rows]).toEqual([]);
+  });
+
+  it('E2 cleared in New message, they are gone from the phone and from the chat at once', async () => {
+    const view = await mount();
+    await sendAndLeave(view);
+    await answer((s) => s.fail(NO_ANSWER));
+    await go(DM.route, DM.params);
+    expect(await field(view, BODY)).toBe(WORDS);
+    await write(view, BODY, '');
+    await settle();
+    expect([...mockPhone.rows]).toEqual([]);
+    await go(CHAT.route, CHAT.params);
+    expect(await field(view, CHAT_BOX)).toBe('');
+  });
+
+  it('E3 changed, sent, and failed after Back: only the changed words wait', async () => {
+    const view = await mount();
+    await sendAndLeave(view);
+    await answer((s) => s.fail(NO_ANSWER));
+    await go(DM.route, DM.params);
+    await write(view, BODY, 'Can we move Friday?');
+    await press(view, SEND);
+    await back();
+    await answer((s) => s.fail(NO_ANSWER));
+    await go(CHAT.route, CHAT.params);
+    expect(await field(view, CHAT_BOX)).toBe('Can we move Friday?');
+  });
+
+  it('E4 a message that failed in the open chat stays in that chat: New message does not take it', async () => {
+    const view = await mount();
+    await go(CHAT.route, CHAT.params);
+    await write(view, CHAT_BOX, WORDS);
+    await press(view, 'community-dmthread-composer-send');
+    await answer((s) => s.fail(NO_ANSWER));
+    expect(await field(view, CHAT_BOX)).toBe(WORDS);
+    await back();
+    await go(DM.route, DM.params);
+    expect(await field(view, BODY)).toBe('');
+    expect([...mockPhone.rows.values()].join()).toContain(WORDS);
+    await back();
+    await go(CHAT.route, CHAT.params);
+    expect(await field(view, CHAT_BOX)).toBe(WORDS);
+  });
+
+  it('E5 words typed before the phone has answered are never written over; the ones that wait keep waiting', async () => {
+    let view = await mount();
+    await sendAndLeave(view);
+    await answer((s) => s.fail(NO_ANSWER));
+    view = await restart(view);
+    const phone = held();
+    mockPhone.slow = phone.until;
+    await go(DM.route, DM.params);
+    await write(view, BODY, 'Good morning');
+    await phone.letGo();
+    expect(await field(view, BODY)).toBe('Good morning');
+    await back();
+    await go(DM.route, DM.params);
+    expect(await field(view, BODY)).toBe(WORDS);
+  });
+
+  it('E6 New message left before the phone has answered: the words are there the next time', async () => {
+    let view = await mount();
+    await sendAndLeave(view);
+    await answer((s) => s.fail(NO_ANSWER));
+    view = await restart(view);
+    const phone = held();
+    mockPhone.slow = phone.until;
+    await go(DM.route, DM.params);
+    await back();
+    await phone.letGo();
+    await go(DM.route, DM.params);
+    expect(await field(view, BODY)).toBe(WORDS);
+  });
+
+  it('E7 signed out while the phone is still reading what waits there: nothing is kept', async () => {
+    const view = await mount();
+    await sendAndLeave(view);
+    const phone = held();
+    mockPhone.slow = phone.until;
+    await answer((s) => s.fail(NO_ANSWER));
+    authEvents.emit('logout');
+    await phone.letGo();
+    expect([...mockPhone.rows]).toEqual([]);
+    await go(DM.route, DM.params);
+    expect(await field(view, BODY)).toBe('');
+  });
+});
+
+describe('COMMUNITY-C-M E: a note sent once more', () => {
+  it('E18 fails again while a new one is being typed: the new one stays in the box, the failed one waits for the next visit', async () => {
+    const view = await mount();
+    const [route, params, box] = ['CommunityChallengeDetail', { challengeId: CHALLENGE }, 'community-challenge-composer'];
+    await go(route, params);
+    await write(view, `${box}-field`, 'Proud of you.');
+    await press(view, `${box}-send`);
+    await back();
+    await answer((s) => s.fail(NO_ANSWER));
+    await go(route, params);
+    await press(view, `${box}-send`);
+    await write(view, `${box}-field`, 'Rest day');
+    await answer((s) => s.fail(NO_ANSWER));
+    expect(await field(view, `${box}-field`)).toBe('Rest day');
+    await back();
+    await go(route, params);
+    expect(await field(view, `${box}-field`)).toBe('Proud of you.');
+  });
+});
+
+describe('COMMUNITY-C-M E: a first message or a post that fails on the open page', () => {
+  it.each<[string, { route: string; params: object }, unknown, boolean]>([
+    ['a first message, no signal', DM, NO_ANSWER, true], ['a first message, refused for its key', DM, httpError(409), false],
+    ['a post, no signal', POST, NO_ANSWER, true], ['a post, refused for its key', POST, httpError(409), false],
+  ])('E8 %s, then Back: told once, and the words are back next time', async (_name, { route, params }, why, sameKey) => {
+    const view = await mount();
+    await go(route, params);
+    if (route === POST.route && params === POST.params) await write(view, TITLE, 'Week 3');
+    await write(view, BODY, WORDS);
+    await press(view, SEND);
+    await answer((s) => s.fail(why));
+    await back();
+    expect(alerts()).toHaveLength(1);
+    await go(route, params);
+    expect(await field(view, BODY)).toBe(WORDS);
+    if (params === POST.params) expect(await field(view, TITLE)).toBe('Week 3');
+    await press(view, SEND);
+    expect(out[1].body).toEqual(out[0].body);
+    expect(out[1].key === out[0].key).toBe(sameKey);
+  });
+
+  it.each([['failed words on the page', false], ['words that are sent once more, and fail after it', true]])('E9 signed out with %s: nothing is kept', async (_name, again) => {
+    const view = await mount();
+    await go(DM.route, DM.params);
+    await write(view, BODY, WORDS);
+    await press(view, SEND);
+    await answer((s) => s.fail(NO_ANSWER));
+    if (again) {
+      await back();
+      await go(DM.route, DM.params);
+      await press(view, SEND);
+    }
+    authEvents.emit('logout');
+    if (again) await answer((s) => s.fail(NO_ANSWER));
+    await view.unmount();
+    await settle();
+    expect([...mockPhone.rows]).toEqual([]);
+  });
+});
+
+describe('COMMUNITY-C-M E: an answer closes only its own page, and nothing is sent twice', () => {
+  it.each<[string, { route: string; params: object }, unknown]>([
+    ['a first message', DM, SENT],
+    ['a post', POST, { post: { id: uuid(94), workspace_id: WS, cohort_id: null, author_user_id: mockUser.id, title: 'x', body: 'x', scope: 'hall', type: 'text', pinned: false, created_at: AT, updated_at: AT, deleted: false } }],
+  ])('E10 %s is sent after a notice opened a chat over its page: the chat stays, the page beneath it goes', async (_name, { route, params }, saved) => {
+    const view = await mount();
+    await go('CommunityDmList');
+    await go(route, params);
+    if (params === POST.params) await write(view, TITLE, 'Week 3');
+    await write(view, BODY, WORDS);
+    await press(view, SEND);
+    await go(CHAT.route, CHAT.params);
+    await answer((s) => s.ok(saved));
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); }); // a published post says so for 300 ms
+    expect(stack()).toEqual(['CommunityTab', 'CommunityDmList', 'CommunityDmThread']);
+    await back();
+    expect(nav.getCurrentRoute()?.name).toBe('CommunityDmList');
+  });
+
+  it('E11 the words are sent from the chat over New message: New message beneath it lets them go', async () => {
+    const view = await mount();
+    await sendAndLeave(view);
+    await answer((s) => s.fail(NO_ANSWER));
+    await go(DM.route, DM.params);
+    expect(await field(view, BODY)).toBe(WORDS);
+    await go(CHAT.route, CHAT.params);
+    expect(await field(view, CHAT_BOX)).toBe(WORDS);
+    await press(view, 'community-dmthread-composer-send');
+    await answer((s) => s.ok(SENT));
+    await back();
+    expect(nav.getCurrentRoute()?.name).toBe('CommunityComposer');
+    expect(await field(view, BODY)).toBe('');
+    expect(view.getByTestId(SEND).props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('E12 New message opened again while its words are on their way: once they are sent it holds nothing to send', async () => {
+    const view = await mount();
+    await sendAndLeave(view);
+    await answer((s) => s.fail(NO_ANSWER));
+    await go(DM.route, DM.params);
+    await press(view, SEND);
+    await back();
+    await go(DM.route, DM.params);
+    await answer((s) => s.ok(SENT));
+    expect(await field(view, BODY)).toBe('');
+    expect(view.getByTestId(SEND).props.accessibilityState.disabled).toBe(true);
+  });
+
+  it.each([['a second tap on Post sends nothing', true], ['Back, before the page closes itself, is one page back', false]])('E13 a published post: %s', async (_name, again) => {
+    const view = await mount();
+    await go('CommunityDmList');
+    await go(POST.route, POST.params);
+    await write(view, TITLE, 'Week 3');
+    await write(view, BODY, WORDS);
+    await press(view, SEND);
+    await answer((s) => s.ok({ post: { id: uuid(94), workspace_id: WS, cohort_id: null, author_user_id: mockUser.id, title: 'x', body: 'x', scope: 'hall', type: 'text', pinned: false, created_at: AT, updated_at: AT, deleted: false } }));
+    expect(view.getByText('Post published.')).toBeTruthy();
+    if (again) await press(view, SEND);
+    expect(out).toHaveLength(1);
+    if (!again) await back();
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    expect(stack()).toEqual(['CommunityTab', 'CommunityDmList']);
+  });
+});
+
+describe('COMMUNITY-C-M E: "nothing yet" is said only after a finished read', () => {
+  const LIST = `/community/workspaces/${WS}/dms`;
+  const NOTES = `/community/challenges/${CHALLENGE}/comments`;
+  /** How often the page says that there is nothing. */
+  const nothing = (view: View) => view.queryAllByText(/No conversations yet|No messages yet|No encouragement notes yet/).length;
+
+  it.each([['answers', true], ['fails', false]])('E14 after a first message the list says nothing until its new read ends; the read %s', async (_name, good) => {
+    const view = await mount();
+    await go('CommunityDmList');
+    expect(await view.findByText('No conversations yet', {}, { timeout: 20_000 })).toBeTruthy();
+    await go(DM.route, DM.params);
+    await write(view, BODY, WORDS);
+    await press(view, SEND);
+    const read = held();
+    const threads = reads[LIST];
+    sentOne = true;
+    reads[LIST] = async () => { await read.until; if (good) return threads(); throw httpError(503); };
+    await answer((s) => s.ok(SENT));
+    expect(nav.getCurrentRoute()?.name).toBe('CommunityDmList');
+    expect(nothing(view)).toBe(0);
+    await read.letGo();
+    expect(nothing(view)).toBe(0);
+    expect(view.queryByTestId(good ? `dm-row-${WS}:t` : 'community-dmlist-threads-retry')).toBeTruthy();
+  });
+
+  it.each<[string, string, object, string, () => void, RegExp]>([
+    ['the message list', 'CommunityDmList', {}, LIST, () => { sentOne = true; }, /^Active /],
+    ['the notes of a challenge', 'CommunityChallengeDetail', { challengeId: CHALLENGE }, NOTES, () => {
+      reads[NOTES] = () => ({ comments: [{ id: uuid(95), challenge_id: CHALLENGE, author_user_id: COACH, body: 'Keep going.', created_at: AT }], next_cursor: null });
+    }, /^Keep going\.$/],
+  ])('E15 %s, opened empty: back in front it is read again, and nothing is said while it is', async (_name, route, params, url, arrive, shows) => {
+    const view = await mount();
+    await go(route, params);
+    expect(nothing(view)).toBeGreaterThan(0);
+    await go('CommunityThread', { postId: THREAD });
+    arrive();
+    const [read, now] = [held(), reads[url]];
+    reads[url] = async () => { await read.until; return now(); };
+    await back();
+    expect(nothing(view)).toBe(0);
+    await read.letGo();
+    expect(nothing(view)).toBe(0);
+    expect(view.getByText(shows)).toBeTruthy();
+  });
+
+  it('E16 back in front with no signal: the conversations and a half-typed note stay', async () => {
+    sentOne = true;
+    const view = await mount();
+    const down = () => { throw NO_ANSWER; };
+    await go('CommunityDmList');
+    await go('CommunityChallengeDetail', { challengeId: CHALLENGE });
+    await write(view, 'community-challenge-composer-field', 'Proud of');
+    await go('CommunityThread', { postId: THREAD });
+    Object.assign(reads, { [LIST]: down, [NOTES]: down });
+    await back();
+    expect(await field(view, 'community-challenge-composer-field')).toBe('Proud of');
+    await back();
+    expect(view.getByTestId(`dm-row-${WS}:t`)).toBeTruthy();
+  });
+
+  it('E17 back in front for a person who is no longer let in: the conversations go', async () => {
+    sentOne = true;
+    const view = await mount();
+    await go('CommunityDmList');
+    expect(view.getByTestId(`dm-row-${WS}:t`)).toBeTruthy();
+    await go('CommunityThread', { postId: THREAD });
+    reads[LIST] = () => { throw httpError(403, { code: 'community.workspace.no_access' }); };
+    await back();
+    expect(view.queryByTestId(`dm-row-${WS}:t`)).toBeNull();
+    expect(view.getByTestId('community-dmlist-threads-retry')).toBeTruthy();
   });
 });
