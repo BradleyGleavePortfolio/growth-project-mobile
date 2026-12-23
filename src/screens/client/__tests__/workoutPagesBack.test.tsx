@@ -33,12 +33,13 @@ jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_40
 jest.mock('../../../services/api', () => ({
   workoutApi: { getRoutines: async () => ({ data: [] }), getAll: async () => ({ data: [] }), getVolume: async () => ({ data: [] }), deleteWorkout: async () => ({}) },
 }));
-type Read = 'ready' | 'loading' | 'failed';
+type Read = 'ready' | 'loading' | 'failed' | 'gone';
 let mockRead: Read = 'ready';
 let mockAssignments: Array<{ id: string }> = [];
 jest.mock('../../../hooks/useWorkoutBuilder', () => {
   const read = (data: unknown) => ({ data: mockRead === 'ready' ? data : undefined, isLoading: mockRead === 'loading',
-    isError: mockRead === 'failed', isRefetching: false, refetch: async () => ({}) });
+    isError: mockRead === 'failed' || mockRead === 'gone', failureReason: mockRead === 'gone' ? { response: { status: 404 } } : null,
+    isRefetching: false, refetch: async () => ({}) });
   return {
     useMyWorkoutAssignments: () => read(mockAssignments),
     useMyWorkoutAssignment: (id: string) => read(mockAssignments.find((x) => x.id === id)),
@@ -111,6 +112,7 @@ const PAGES: Array<[string, string, object | undefined, Read, boolean]> = [
   ['a planned workout, loading', 'WorkoutAssignmentDetail', { assignmentId: 'Open this week' }, 'loading', false],
   ['a planned workout that did not load', 'WorkoutAssignmentDetail', { assignmentId: 'Open this week' }, 'failed', false],
   ['a planned workout that is not there', 'WorkoutAssignmentDetail', { assignmentId: 'gone' }, 'ready', false],
+  ['a planned workout the coach took off the plan', 'WorkoutAssignmentDetail', { assignmentId: 'Open this week' }, 'gone', false],
   ['Your workouts', 'ClientWorkoutViewer', undefined, 'ready', false],
   ['Your workouts for one week', 'ClientWorkoutViewer', { week: '2026-11-02' }, 'ready', false],
   ['Your workouts, loading', 'ClientWorkoutViewer', undefined, 'loading', false],
@@ -133,6 +135,7 @@ describe('A. Back is there in every state', () => {
     expect(buttons).toHaveLength(1);
     const { width, height } = StyleSheet.flatten(buttons[0].props.style);
     expect([width, height]).toEqual([44, 44]);
+    expect(view.queryAllByText('This workout is no longer on your plan.')).toHaveLength(read === 'gone' ? 1 : 0);
     await back();
     await waitFor(() => expect(stack()).toEqual(['MoreIndex']));
   });
@@ -154,7 +157,7 @@ describe('B. Back leads where the client came from', () => {
     }
   });
 
-  it.each([['', 'ready'], [', while it loads', 'loading'], [', when it does not load', 'failed']] as const)(
+  it.each([['', 'ready'], [', while it loads', 'loading'], [', when it does not load', 'failed'], [', when it is gone', 'gone']] as const)(
     'a link from a message opens the workout over the You menu, and Back leads to that menu%s', async (_state, read) => {
       mockRead = read;
       const target = resolveAppLink(`workouts/${LINKED}`, 'student');
