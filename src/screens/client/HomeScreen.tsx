@@ -62,8 +62,8 @@ import { dayAssignment, drawnPlanName, homeBuilt } from '../../utils/workout/pla
 import CoachErrorState from '../../components/community/coach/CoachErrorState';
 import { featureFlags } from '../../config/featureFlags';
 import { countsInDay } from '../../utils/log/queuedDay';
-// UI-1 rings and tiles layout, behind featureFlags.clientHomeRings (off in every profile).
-import RingsHomeScreen, { type RingsWorkoutReads } from './home/RingsHomeScreen';
+// UI-1 rings and tiles layout, behind featureFlags.clientHomeRings (on in the store build).
+import RingsHomeScreen, { RingsHomeWaiting, type RingsWorkoutReads } from './home/RingsHomeScreen';
 
 // ─── Progress line ────────────────────────────────────────────────────────────
 
@@ -368,7 +368,7 @@ export default function HomeScreen() {
   };
 
   if (!currentUser) {
-    return <SkeletonScreen />;
+    return featureFlags.clientHomeRings ? <RingsHomeWaiting /> : <SkeletonScreen />;
   }
   if (featureFlags.clientHomeRings) {
     return (
