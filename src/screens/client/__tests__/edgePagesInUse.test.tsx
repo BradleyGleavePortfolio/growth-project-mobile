@@ -11,7 +11,15 @@ const mockWindow = { width: 390, height: 844, scale: 2, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ ...mockWindow }) }));
 let mockGate = 'locked';
 const mockUnlock = jest.fn();
-jest.mock('../../../hooks/useBiometricGate', () => ({ useBiometricGate: () => ({ status: mockGate, retry: mockUnlock }) }));
+jest.mock('../../../hooks/useBiometricGate', () => {
+  const real = jest.requireActual('../../../hooks/useBiometricGate');
+  // A press waits for what its handler returns, and Face ID answers later here: the real retry is called and not returned.
+  const own = () => { const gate = real.useBiometricGate(); return { ...gate, retry: () => { gate.retry(); } }; };
+  return { ...real, useBiometricGate: () => (mockGate === 'the real one' ? own() : { status: mockGate, retry: mockUnlock }) };
+});
+const mockFaceId = jest.fn();
+jest.mock('expo-secure-store', () => ({ getItemAsync: async () => 'true' }));
+jest.mock('expo-local-authentication', () => ({ hasHardwareAsync: async () => true, isEnrolledAsync: async () => true, authenticateAsync: () => mockFaceId() }));
 jest.mock('../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => true }));
 jest.mock('../../../components/ai/useOpenSupport', () => ({ useOpenSupport: () => jest.fn() }));
 const mockCapture = jest.fn();
@@ -79,6 +87,7 @@ const afterRetry = async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDrops.mockReset();
+  mockFaceId.mockReset();
   Object.assign(mockWindow, { width: 390, height: 844, fontScale: 1 });
   mockGate = 'locked';
   mockParams = { purchaseId: 'buy1', packageName: 'Monthly coaching' };
@@ -205,6 +214,10 @@ describe('a waiting row', () => {
     expect((await row('Transformation check-in', { width, fontScale })).under).toBe(under);
   });
 
+  it.each([[320, 1], [360, 1.15], [390, 1.3]])('%s wide at %s a short name has its day under it too, so the rows of a list stay alike', async (width, fontScale) => {
+    expect((await row('Food targets', { width, fontScale })).under).toBe(true);
+  });
+
   // Each word's width in Inter 500 with the row's letter spacing, in ems, measured in the font file itself.
   it.each([
     ['Transformation', 7.16], ['Accountability', 6.75], ['Hypertrophy', 5.92], ['conditioning', 5.8], ['Understanding', 6.95], ['fundamentals', 6.43],
@@ -268,6 +281,23 @@ describe('the app lock', () => {
     await turn(v, 'locked');
     await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
     expect(mockUnlock).toHaveBeenCalledTimes(2);
+  });
+
+  it('with the phone\'s own check behind it: two taps ask Face ID once, green from start to end, then the app opens', async () => {
+    mockGate = 'the real one';
+    let answer: (r: object) => void = () => undefined;
+    mockFaceId.mockResolvedValueOnce({ success: false }).mockReturnValue(new Promise((r) => { answer = r; }));
+    const v = await render(lock);
+    await waitFor(() => expect(v.getByText('Locked')).toBeTruthy());
+    await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
+    await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
+    expect(mockFaceId).toHaveBeenCalledTimes(2); // the first check and this one
+    expect(v.getByText('Locked')).toBeTruthy();
+    expect(v.queryByText('app')).toBeNull();
+    expect(band(v)).toBe(lightTokens.surface.forestBand);
+    await act(async () => { answer({ success: true }); });
+    expect(v.getByText('app')).toBeTruthy();
+    expect(band(v)).toBe(STATUS_BAR_BONE);
   });
 
   it('the first check, and the check after a time away from the open app, stay on the plain sand', async () => {
