@@ -151,9 +151,11 @@ export function dunningSupportReferenceNote(reference: string | null): string | 
 /** The room over an answer that is brought up: what was pressed stays in sight above it. */
 const PRESSED_ROOM = 120;
 
-/** What a press answers, under the thing that was pressed. When it opens below the phone's edge, the page moves up to it, only
- *  by what is missing: what stands below the answer stays below the edge, so a second tap never lands on it. */
-function AnswerInSight({ page, under = 0, children }: { page: React.RefObject<ScrollView | null>; under?: number; children: React.ReactNode }) {
+/** What a press answers, under the thing that was pressed. When it opens below the phone's edge, the page moves up to it; with
+ *  a row right `below`, only by what is missing: that row stays below the edge, so a second tap never lands on it. */
+function AnswerInSight({ page, under = 0, below = false, children }: {
+  page: React.RefObject<ScrollView | null>; under?: number; below?: boolean; children: React.ReactNode;
+}) {
   const { height } = useWindowDimensions();
   const { bottom } = useScreenInsets();
   const reduced = useReducedMotion();
@@ -170,7 +172,7 @@ function AnswerInSight({ page, under = 0, children }: { page: React.RefObject<Sc
         (page.current as unknown as View | null)?.measureInWindow((_left, from) => box.current?.measureInWindow((_x, top, _w, tall) => {
           // The answer ends over the home bar's strip, or as far into it as the pressed row stood: the finger can be there.
           const edge = Math.max(height - bottom, Math.min(top, height));
-          const by = Math.min(top + tall - edge, top - from - PRESSED_ROOM);
+          const by = Math.min(below ? top + tall - edge : Infinity, top - from - PRESSED_ROOM);
           // Never back, unless what was pressed has left the view.
           if (top + tall > edge && (by > 0 || top <= from)) page.current?.scrollTo({ y: under + layout.y - (top - from) + by, animated: !reduced });
         }));
@@ -329,7 +331,7 @@ export function DunningLockoutScreen({
         <PayRow icon="trash-outline" label="Delete my account" onPress={onOpenDeleteAccount} testID="dunning-lockout-delete-account" />
         <PayRow icon="mail-outline" label="Email support" onPress={handleContactSupport} testID="dunning-lockout-support" />
         {supportEmail.state !== 'idle' ? (
-          <AnswerInSight key={asked} page={page} under={rowsTop}>
+          <AnswerInSight key={asked} page={page} under={rowsTop} below>
             <SupportEmailFallback handle={supportEmail} textStyle={small} linkColor={semanticColors.accentText} testID="dunning-lockout-support-fallback" />
             {referenceNote ? (
               <Text style={small} selectable testID="dunning-lockout-support-reference">
