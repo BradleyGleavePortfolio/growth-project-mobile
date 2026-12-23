@@ -212,9 +212,9 @@ describe('COMMUNITY-C-3-M: one post with its replies', () => {
     const view = await open();
     expect(view.queryByTestId('community-thread-header')).toBeNull();
     expect(view.getAllByText('Post')).toHaveLength(1);
-    // Two waits, the post's and the replies'; nothing is said about them but by the replies' own line.
+    // It waits in the place of its card, over the replies that are here, and says nothing.
     const busy = (el: Element): number => (el.props.accessibilityState?.busy ? 1 : 0) + el.children.reduce((sum, c) => sum + (typeof c === 'string' ? 0 : busy(c as Element)), 0);
-    expect(busy(list(view))).toBe(2);
+    expect(busy(list(view))).toBe(1);
     expect(view.queryAllByRole('progressbar')).toHaveLength(0);
   });
 
