@@ -300,7 +300,7 @@ async function open(id = 'w1', wait = 1_500) {
       mockEnv.found = id;
       await act(async () => { await fireEvent.changeText(v.getByLabelText('Search exercise catalog'), `find ${id}`); });
       await pass(450);
-      await act(async () => { await fireEvent.press(v.getByText('Found exercise')); });
+      await act(async () => { await fireEvent.press(v.getAllByText('Found exercise').slice(-1)[0]); });
     },
     back: async () => { await act(async () => { mockEnv.leave.forEach((f) => f()); }); await v.unmount(); },
   };
@@ -1090,7 +1090,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await p.put('Search exercise catalog', 'find squat'); await pass(450);
     mockEnv.world.delay = { get: 1_200, patch: 1_800 };
     await p.save(); await pass(1_300);
-    await act(async () => { await fireEvent.press(p.v.getByText('Found exercise')); });
+    await act(async () => { await fireEvent.press(p.v.getAllByText('Found exercise').slice(-1)[0]); });
     await untilTold();
     expect([mockEnv.told, p.count(), kinds()]).toEqual([['Plan saved'], 2, ['bench', 'plank']]);
     await p.back(); await pass(30_000);

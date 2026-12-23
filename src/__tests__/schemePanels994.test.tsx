@@ -307,7 +307,6 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/CoachBillingScreen.tsx', 1, 'chip'],
   ['screens/coach/CoachHomeScreen.tsx', 5, 'icon circle, button'],
   ['screens/coach/CoachInvitesScreen.tsx', 1, 'button'],
-  ['screens/coach/CoachWorkoutBuilderScreen.tsx', 1, 'hairline on a white card'],
   ['screens/coach/InviteCodesScreen.tsx', 1, 'button'],
   ['screens/coach/brief/CoachBriefListScreen.tsx', 1, 'hairline'],
   ['screens/coach/client-detail/WeeklySummaryTab.tsx', 1, 'chip'],

@@ -106,8 +106,10 @@ import type { AiBuilderRef } from '../../api/aiBuilderApi';
 import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
 import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
 import { noteRoom, noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
+import { MastheadBand, mast, sectionHead, useCoachItalic, wsc } from '../client/workouts/workoutStyleC';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
+import { useFieldInView } from '../../ui/layout/keepInView';
 
 /** BUILDER-SAVE-M: how long a save waits for a box that never says that it has closed. */
 const BOX_CLOSES_MS = 400;
@@ -341,7 +343,11 @@ export default function CoachWorkoutBuilderScreen() {
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const { fontScale } = useWindowDimensions();
   // ROW-NOTE-M: the note box is one line high at rest, as every box here, and grows with its text.
-  const noteAtRest = Math.max(styles.input.minHeight, typography.body.lineHeight * fontScale + 2 * spacing.sm + 2);
+  const noteAtRest = { minHeight: Math.max(styles.input.minHeight, typography.body.lineHeight * fontScale + 2 * spacing.sm + 2) };
+  // COACH-BUILDER-C-M: the coach's words are in italic; the example in an empty box is not the coach's.
+  const voice = [styles.voice, useCoachItalic()];
+  // On an iPhone the box in use stays over the keyboard, a note that grows too (as in every shared page with a foot).
+  const fieldInView = useFieldInView();
 
   const qc = useQueryClient();
   const {
@@ -1184,14 +1190,41 @@ export default function CoachWorkoutBuilderScreen() {
       onBlur={() => boxClosedRef.current?.()}
       style={[styles.screen, { paddingTop: insets.top + layout.statusBarGap }]}
     >
-      {/* REDO-COACH-133: a deep flow with no stack header gets the reference's
-          back chevron and breathing room under the status bar. */}
-      <ScreenTopBar onBack={() => navigation.goBack()} testID="builder-top-bar" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.headerRow}>
-          <Text style={[typography.h1, styles.title, { color: sc.textPrimary }]}>
-            {isEditing ? 'Edit workout plan' : 'New workout plan'}
-          </Text>
+      {/* COACH-BUILDER-C-M (K3 Style C, C_day): one forest top. Behind the clock and in the row of Back it never scrolls; the block
+          with the workout's name scrolls away under them. */}
+      <MastheadBand color={mast.ground} />
+      <View style={[styles.behindClock, { height: insets.top + layout.statusBarGap + 1 }]} />
+      <View style={styles.bar}>
+        <ScreenTopBar onBack={() => navigation.goBack()} onDark testID="builder-top-bar"
+          title={<Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={styles.barTitle}>{isEditing ? 'Edit workout plan' : 'New workout plan'}</Text>} />
+      </View>
+      <ScrollView {...fieldInView} testID="builder-page" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View testID="builder-masthead" style={styles.mast}>
+          {/* An iPhone page can be pulled down past its top: it is green there too. */}
+          <View style={styles.pulled} pointerEvents="none" />
+          <Overline style={styles.nameLabel}>Plan name</Overline>
+          <TextInput
+            accessibilityLabel="Plan name"
+            value={name}
+            onChangeText={(next) => {
+              if (shutRef.current) return;
+              metaTouchedRef.current = true;
+              setName(next);
+            }}
+            editable={!boxesOff}
+            placeholder="e.g. Push day A"
+            placeholderTextColor={mast.muted}
+            cursorColor={mast.chosen}
+            selectionColor={mast.chosen}
+            // A long name takes a second line. The return key closes the keyboard, as in a box of one line.
+            multiline
+            scrollEnabled={false}
+            submitBehavior="blurAndSubmit"
+            style={styles.name}
+            maxLength={120}
+          />
+        {autosaveEnabled || (ai.visible && aiOnNew) ? (
+        <View style={[styles.saveRow, autosaveEnabled && styles.saveRowHeld]}>
           {/* Save-state pill: only when autosave is active. Flag-off (or a
               brand-new plan) renders NOTHING here — zero UI residue. Tapping a
               recoverable (offline/conflict) pill retries the flush now. */}
@@ -1206,18 +1239,12 @@ export default function CoachWorkoutBuilderScreen() {
             />
           ) : null}
           {ai.visible && (autosaveEnabled || aiOnNew) ? (
-            <Pressable testID="ai-header-button" accessibilityRole="button" accessibilityLabel="Ask AI to change this workout" disabled={saving !== 'no'} accessibilityState={{ disabled: saving !== 'no' }} onPress={openAi} style={({ pressed }) => [styles.historyButton, pressed && styles.pressed]}>
-              <Text style={[typography.caption, { color: sc.textPrimary }]}>Ask AI</Text>
+            <Pressable testID="ai-header-button" accessibilityRole="button" accessibilityLabel="Ask AI to change this workout" disabled={saving !== 'no'} accessibilityState={{ disabled: saving !== 'no' }} onPress={openAi} style={({ pressed }) => [styles.mastPill, styles.askAi, pressed && styles.pressed]}>
+              <Text style={styles.mastText}>Ask AI</Text>
             </Pressable>
           ) : null}
         </View>
-        {ai.visible && autosaveEnabled ? (
-          // It says "No exercises yet." too. Its room is kept, so nothing moves.
-          <View style={emptyUnread && styles.unsaid} accessibilityElementsHidden={emptyUnread} importantForAccessibility={emptyUnread ? 'no-hide-descendants' : 'auto'}>
-            <AiMomentumLine rows={rows} applied={aiApplied} sc={sc} />
-          </View>
         ) : null}
-        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} /> : null}
         {autosaveEnabled ? (
           <View style={styles.historyRow}>
             <HapticPressable
@@ -1232,9 +1259,8 @@ export default function CoachWorkoutBuilderScreen() {
                 (historyBlocked || undoStack.length === 0) && styles.historyButtonDisabled,
               ]}
             >
-              <Text style={[typography.caption, { color: sc.textPrimary }]}>
-                {historyBusy ? 'Working' : 'Undo'}
-              </Text>
+              <Ionicons name="arrow-undo-outline" size={18} color={mast.ink} accessible={false} />
+              <Text style={styles.mastText}>{historyBusy ? 'Working' : 'Undo'}</Text>
             </HapticPressable>
             <HapticPressable
               accessibilityRole="button"
@@ -1247,7 +1273,8 @@ export default function CoachWorkoutBuilderScreen() {
                 (historyBlocked || redoStack.length === 0) && styles.historyButtonDisabled,
               ]}
             >
-              <Text style={[typography.caption, { color: sc.textPrimary }]}>Redo</Text>
+              <Ionicons name="arrow-redo-outline" size={18} color={mast.ink} accessible={false} />
+              <Text style={styles.mastText}>Redo</Text>
             </HapticPressable>
             {ai.visible && planId ? (
               <HapticPressable
@@ -1257,7 +1284,8 @@ export default function CoachWorkoutBuilderScreen() {
                 onPress={() => setRevisionsOpen(true)}
                 style={styles.historyButton}
               >
-                <Text style={[typography.caption, { color: sc.textPrimary }]}>History</Text>
+                <Ionicons name="time-outline" size={18} color={mast.ink} accessible={false} />
+                <Text style={styles.mastText}>History</Text>
               </HapticPressable>
             ) : null}
             {revisionsOpen && planId ? (
@@ -1269,7 +1297,7 @@ export default function CoachWorkoutBuilderScreen() {
           <Text
             testID="mwb-autosave-refusal"
             accessibilityLiveRegion="polite"
-            style={[typography.caption, { color: sc.textMuted, marginBottom: spacing.xs }]}
+            style={[styles.mastText, styles.answer]}
           >
             {describeAutosaveRefusal(autosave.refusal)}
           </Text>
@@ -1277,7 +1305,7 @@ export default function CoachWorkoutBuilderScreen() {
         {autosaveEnabled && historyNotice ? (
           <Text
             accessibilityLiveRegion="polite"
-            style={[typography.caption, { color: sc.textMuted, marginBottom: spacing.xs }]}
+            style={[styles.mastText, styles.answer]}
           >
             {historyNotice}
           </Text>
@@ -1288,15 +1316,23 @@ export default function CoachWorkoutBuilderScreen() {
             accessibilityRole="button"
             accessibilityLabel="Check again"
             onPress={() => void checkHistoryAgain()}
-            style={[styles.historyButton, { alignSelf: 'flex-start', marginBottom: spacing.xs }]}
+            style={[styles.mastPill, styles.checkAgain]}
           >
-            <Text style={[typography.caption, { color: sc.textPrimary }]}>Check again</Text>
+            <Text style={styles.mastText}>Check again</Text>
           </HapticPressable>
         ) : null}
+        </View>
 
+        {ai.visible && autosaveEnabled ? (
+          // It says "No exercises yet." too. Its room is kept, so nothing moves.
+          <View style={[styles.momentum, emptyUnread && styles.unsaid]} accessibilityElementsHidden={emptyUnread} importantForAccessibility={emptyUnread ? 'no-hide-descendants' : 'auto'}>
+            <AiMomentumLine rows={rows} applied={aiApplied} sc={sc} />
+          </View>
+        ) : null}
+        {clientId && planId && autosaveEnabled ? <ClientCopyBar planId={planId} clientId={clientId} firstName={clientFirst} prepare={aiPrepare} /> : null}
         {planLoading ? (
-          <View testID="mwb-plan-loading" accessibilityLiveRegion="polite">
-            <Text style={[typography.body, { color: sc.textMuted }]}>
+          <View testID="mwb-plan-loading" accessibilityLiveRegion="polite" style={[styles.card, styles.unread]}>
+            <Text style={[typography.body, { color: sc.textPrimary }]}>
               {planLoadFailed
                 ? 'This workout plan could not be loaded. Check your connection and try again.'
                 : 'Loading workout plan'}
@@ -1306,33 +1342,16 @@ export default function CoachWorkoutBuilderScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Try loading the workout plan again"
                 onPress={() => void refetchPlan()}
-                style={styles.historyButton}
+                style={styles.tryAgain}
               >
-                <Text style={[typography.caption, { color: sc.textPrimary }]}>
-                  Try again
-                </Text>
+                <Text style={[typography.bodyMd, { color: sc.accentText }]}>Try again</Text>
               </HapticPressable>
             ) : null}
           </View>
         ) : null}
 
-        <Overline style={styles.label}>Plan name</Overline>
-        <TextInput
-          accessibilityLabel="Plan name"
-          value={name}
-          onChangeText={(next) => {
-            if (shutRef.current) return;
-            metaTouchedRef.current = true;
-            setName(next);
-          }}
-          editable={!boxesOff}
-          placeholder="e.g. Push day A"
-          placeholderTextColor={sc.textMuted}
-          style={styles.input}
-          maxLength={120}
-        />
-
-        <Overline style={styles.label}>Type</Overline>
+        <View style={styles.card}>
+        <Overline style={styles.typeLabel}>Type</Overline>
         <View style={styles.typeRow}>
           {WORKOUT_TYPES.map((t) => (
             <HapticPressable
@@ -1346,25 +1365,16 @@ export default function CoachWorkoutBuilderScreen() {
                 metaTouchedRef.current = true;
                 setType(t);
               }}
-              style={[
-                styles.typeChip,
-                { borderColor: type === t ? sc.accentText : sc.border },
-                type === t && styles.typeSelected,
-              ]}
+              style={[styles.typeChip, type === t && styles.typeSelected]}
             >
-              <Text
-                style={[
-                  typography.body,
-                  { color: type === t ? sc.accentText : sc.textPrimary },
-                ]}
-              >
-                {typeWord(t)}
-              </Text>
+              <Text style={[typography.body, { color: type === t ? sc.textOnAccent : sc.textPrimary }]}>{typeWord(t)}</Text>
             </HapticPressable>
           ))}
         </View>
 
-        <Overline style={styles.label}>Estimated duration (minutes, optional)</Overline>
+        <View style={styles.durationRow}>
+        {/* On a phone a label that shrinks is squeezed until its words break; this one sends the box to the next line instead. */}
+        <Text style={[typography.body, styles.durationLabel, { flexBasis: 120 * fontScale }]}>Estimated duration (minutes, optional)</Text>
         <TextInput
           accessibilityLabel="Estimated duration in minutes"
           value={duration}
@@ -1378,34 +1388,40 @@ export default function CoachWorkoutBuilderScreen() {
           keyboardType="number-pad"
           placeholder="45"
           placeholderTextColor={sc.textMuted}
-          style={styles.input}
+          style={[styles.input, styles.duration, { width: 88 * Math.max(1, fontScale / 1.5) }]}
           maxLength={4}
         />
+        </View>
+        </View>
 
-        <Overline style={[styles.label, styles.sectionHeading]} accessibilityRole="header">Exercises</Overline>
+        <Overline style={styles.sectionHeading} accessibilityRole="header">Exercises</Overline>
 
         {rows.length === 0 ? (
           planLoading ? null : (
-            <Text style={[typography.body, { color: sc.textMuted }]}>
-              {emptyUnread ? 'Loading workout plan' : 'No exercises yet. Search below to add some.'}
-            </Text>
+            <View style={[styles.card, schemeCardOutline, schemeCard]}>
+              <Text style={[typography.body, { color: sc.textPrimary }]}>
+                {emptyUnread ? 'Loading workout plan' : 'No exercises yet. Search below to add some.'}
+              </Text>
+            </View>
           )
         ) : (
           rows.map((row, idx) => (
             <View
               key={row.clientId}
-              style={[styles.rowCard, { borderColor: sc.surface.sageLine, backgroundColor: sc.bgSurface }]}
+              style={styles.rowCard}
             >
-              {/* LS-928 B5: the K3 Style C row (C_row) treatment: the exercise on a
-                  deep-forest band in the serif, its controls in near-white on it. */}
-              <View testID={`row-${idx}-header`} style={[styles.rowHeader, { backgroundColor: sc.surface.masthead }]}>
-                <View style={styles.rowIdentity}>
+              {/* The head of a row as C_day draws it: a square mark with a thin moss line, the name beside it. A number stands in it and
+                  not a letter: exercises that belong together share one letter on the client's page, and this page cannot show that yet.
+                  Both are read as one, as "1. Plank" was. */}
+              <View testID={`row-${idx}-header`} style={styles.rowHeader}>
+                <View accessible style={styles.rowIdentity}>
+                  <View style={styles.mark}><Text maxFontSizeMultiplier={1.3} style={styles.markNumber}>{idx + 1}</Text></View>
                   <CoachExerciseName
                     id={row.exercise_external_id}
                     fallback={row.display_name}
                     onName={names.set}
-                    prefix={`${idx + 1}. `}
-                    style={[typography.h2, styles.rowName, { color: sc.textOnAccent }]}
+                    prefix=""
+                    style={styles.rowName}
                   />
                 </View>
                 <View style={styles.rowControls}>
@@ -1417,7 +1433,7 @@ export default function CoachWorkoutBuilderScreen() {
                     disabled={buttonsOff || idx === 0}
                     style={[styles.controlBtn, (editorLocked || idx === 0) && styles.historyButtonDisabled]}
                   >
-                    <Ionicons name="chevron-up-outline" size={20} color={sc.textOnAccent} />
+                    <Ionicons name="chevron-up-outline" size={20} color={sc.textPrimary} />
                   </HapticPressable>
                   <HapticPressable
                     accessibilityRole="button"
@@ -1427,7 +1443,7 @@ export default function CoachWorkoutBuilderScreen() {
                     disabled={buttonsOff || idx === rows.length - 1}
                     style={[styles.controlBtn, (editorLocked || idx === rows.length - 1) && styles.historyButtonDisabled]}
                   >
-                    <Ionicons name="chevron-down-outline" size={20} color={sc.textOnAccent} />
+                    <Ionicons name="chevron-down-outline" size={20} color={sc.textPrimary} />
                   </HapticPressable>
                   <HapticPressable
                     accessibilityRole="button"
@@ -1438,7 +1454,7 @@ export default function CoachWorkoutBuilderScreen() {
                     onPress={() => setsInputRefs.current.get(row.clientId)?.focus()}
                     style={[styles.controlBtn, editorLocked && styles.historyButtonDisabled]}
                   >
-                    <Ionicons name="create-outline" size={20} color={sc.textOnAccent} />
+                    <Ionicons name="create-outline" size={20} color={sc.textPrimary} />
                   </HapticPressable>
                   <HapticPressable
                     accessibilityRole="button"
@@ -1448,7 +1464,7 @@ export default function CoachWorkoutBuilderScreen() {
                     onPress={() => removeRow(row.clientId)}
                     style={[styles.controlBtn, editorLocked && styles.historyButtonDisabled]}
                   >
-                    <Ionicons name="trash-outline" size={20} color={sc.textOnAccent} />
+                    <Ionicons name="trash-outline" size={20} color={sc.textPrimary} />
                   </HapticPressable>
                 </View>
               </View>
@@ -1538,7 +1554,7 @@ export default function CoachWorkoutBuilderScreen() {
                 maxLength={noteRoom(row)}
                 placeholder="1 mile, easy pace"
                 placeholderTextColor={sc.textMuted}
-                style={[styles.input, styles.noteInput, { minHeight: noteAtRest }]}
+                style={[styles.input, styles.noteInput, row.notes ? voice : null, noteAtRest]}
               />
               </View>
             </View>
@@ -1546,6 +1562,7 @@ export default function CoachWorkoutBuilderScreen() {
         )}
 
         <Overline style={styles.label}>Add exercise (search)</Overline>
+        <View>
         <TextInput
           accessibilityLabel="Search exercise catalog"
           value={search}
@@ -1557,29 +1574,29 @@ export default function CoachWorkoutBuilderScreen() {
           editable={!boxesOff}
           placeholder="bench press, squat, ..."
           placeholderTextColor={sc.textMuted}
-          style={styles.input}
+          style={[styles.input, styles.searchInput]}
         />
+        <View style={styles.searchSign} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="search-outline" size={18} color={sc.textMuted} />
+        </View>
+        </View>
         {searchEnabled && searchResult?.items?.length ? (
           <View style={styles.searchResults}>
-            {searchResult.items.map((ex) => (
+            {searchResult.items.map((ex, i) => (
               <HapticPressable
                 key={ex.id}
                 accessibilityRole="button"
                 disabled={buttonsOff}
                 onPress={() => { if (!inRetryTaps()) addExercise(ex); }}
-                style={[styles.searchHit, { borderColor: sc.border }]}
+                style={[styles.searchHit, i > 0 && styles.hitLine]}
               >
-                <View style={{ flex: 1 }}>
-                  <Text style={[typography.body, { color: sc.textPrimary }]}>
-                    {ex.name}
-                  </Text>
-                  {ex.bodyPart ? (
-                    <Text style={[typography.caption, { color: sc.textMuted, fontSize: 13 }]}>
-                      {ex.bodyPart}
-                    </Text>
-                  ) : null}
+                <View style={styles.hitWords}>
+                  <Text style={styles.hitName}>{ex.name}</Text>
+                  {ex.bodyPart ? <Text style={styles.hitPart}>{ex.bodyPart}</Text> : null}
                 </View>
-                <Ionicons name="add-outline" size={22} color={sc.textPrimary} accessible={false} />
+                <View style={styles.hitAdd} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Ionicons name="add" size={20} color={sc.textOnAccent} />
+                </View>
               </HapticPressable>
             ))}
           </View>
@@ -1619,12 +1636,14 @@ export default function CoachWorkoutBuilderScreen() {
         />
       </ScrollView>
       {aiToast ? (
-        <AiWinToast key={aiApplied} text={aiToast.text} undo={aiToast.undo} undoDisabled={historyOff} sc={sc}
-          onUndo={() => { setAiToast(null); void runHistoryStep('undo'); }} />
+        <View style={styles.toast}>
+          <AiWinToast key={aiApplied} text={aiToast.text} undo={aiToast.undo} undoDisabled={historyOff} sc={sc}
+            onUndo={() => { setAiToast(null); void runHistoryStep('undo'); }} />
+        </View>
       ) : ai.visible && (autosaveEnabled || aiOnNew) ? (
         <View>
           {aiSaveError ? (
-            <Text testID="ai-save-error" accessibilityRole="alert" style={[typography.caption, { color: sc.textPrimary, paddingHorizontal: spacing.md }]}>{aiSaveError}</Text>
+            <Text testID="ai-save-error" accessibilityRole="alert" style={styles.aiSaveError}>{aiSaveError}</Text>
           ) : null}
           <Pressable testID="ai-prompt-bar" accessibilityRole="button" accessibilityLabel={aiBarLabel} accessibilityHint={aiOnNew ? 'Saves this workout, then opens Ask AI' : undefined}
             accessibilityState={{ disabled: savingNew || saving !== 'no', busy: savingNew }} disabled={savingNew || saving !== 'no'} onPress={openAi} style={({ pressed }) => [styles.aiBar, pressed && styles.pressed]}>
@@ -1641,32 +1660,51 @@ export default function CoachWorkoutBuilderScreen() {
 function makeStyles(sc: SemanticTokens) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: sc.bgPrimary },
-    content: { paddingHorizontal: layout.gutter, paddingTop: spacing.sm, paddingBottom: spacing["2xl"] },
-    headerRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      gap: spacing.sm,
-      marginBottom: spacing.lg,
+    content: { paddingHorizontal: layout.gutter, paddingBottom: spacing["2xl"] },
+    // The forest top: the strip behind the clock, the row of Back, and the block that scrolls (24 lower corners).
+    behindClock: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: mast.ground },
+    bar: { backgroundColor: mast.ground },
+    barTitle: { ...typography.h4, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: mast.ink, alignSelf: 'stretch' },
+    mast: {
+      backgroundColor: mast.ground, marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter, paddingTop: spacing.sm, paddingBottom: spacing.md,
+      marginBottom: spacing.lg, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet,
     },
-    title: { width: '100%', marginBottom: spacing.sm },
-    label: { marginTop: spacing.xl, marginBottom: spacing.sm },
+    pulled: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1001, backgroundColor: mast.ground },
+    nameLabel: { color: mast.muted },
+    // The name is typed on its own line in the serif (lining figures: the old-style 1 reads as a capital I).
+    name: {
+      ...typography.h1, fontSize: 28, lineHeight: 35, minHeight: 52, paddingHorizontal: 0, paddingVertical: spacing.sm, color: mast.ink,
+      fontVariant: ['lining-nums'], textAlignVertical: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: mast.line,
+    },
+    mastText: { ...typography.bodySmall, fontSize: 14, color: mast.ink },
+    saveRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, marginTop: spacing.sm },
+    // As high as the pill that takes a tap, so nothing under it moves when the pill comes or changes.
+    saveRowHeld: { minHeight: 48 },
+    mastPill: {
+      minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: mast.line, borderRadius: radius.chip,
+    },
+    askAi: { marginStart: 'auto' }, // it stays where it is while the words of the pill change
+    checkAgain: { alignSelf: 'flex-start', marginBottom: spacing.sm },
+    answer: { marginBottom: spacing.sm },
     pressed: { opacity: 0.6 },
-    historyRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xs },
+    historyRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md },
+    label: { marginTop: spacing.xl, marginBottom: spacing.sm },
     // Item 11 (WE_A): an outlined button, not a text box.
     aiBar: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 52, marginHorizontal: spacing.lg, marginBottom: spacing.md,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 52, marginHorizontal: layout.gutter, marginBottom: spacing.md,
       paddingHorizontal: spacing.md, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button,
     },
-    historyButton: {
-      minHeight: 44,
-      minWidth: 64,
-      paddingHorizontal: spacing.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
+    // The toast has 16 at its sides of its own.
+    toast: { paddingHorizontal: layout.gutter - spacing.lg },
+    aiSaveError: { ...typography.bodySmall, fontSize: 14, color: sc.textPrimary, paddingHorizontal: layout.gutter, paddingBottom: spacing.sm },
+    // As wide as "Working", which takes the place of "Undo" while it runs: the other two stay where they are.
+    historyButton: { flexDirection: 'row', gap: spacing.sm, minHeight: 44, minWidth: 82, alignItems: 'center' },
     historyButtonDisabled: { opacity: 0.5 },
+    momentum: { marginBottom: spacing.xs },
     unsaid: { opacity: 0 },
+    card: { backgroundColor: sc.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, borderRadius: radius.card, padding: spacing.lg },
+    unread: { gap: spacing.md, marginBottom: spacing.md },
+    tryAgain: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
     // Rounded hairline field (owner 17:07: rounded, not rectangles); no fill.
     input: {
       ...typography.body,
@@ -1682,45 +1720,48 @@ function makeStyles(sc: SemanticTokens) {
     // Item 2 (WE_A): the flex sits on HapticPressable's outer view, so each pill
     // grows to its share and never narrower than its word plus 12 pt a side.
     typeCell: { flexGrow: 1, flexShrink: 0 },
-    // Pill choices as in the builder reference; the selection is a forest
-    // outline and label, never a second filled button.
+    // Pill choices as C_new draws them and the Programs pages have them: the picked one is filled forest.
     typeChip: {
       paddingHorizontal: spacing.md,
       minHeight: 44,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
+      borderColor: sc.border,
       borderRadius: radius.chip,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    typeSelected: { borderWidth: 1.5 },
-    sectionHeading: { marginTop: spacing['2xl'] },
+    typeSelected: { backgroundColor: sc.accent, borderColor: sc.accent },
+    typeLabel: { marginBottom: spacing.sm },
+    durationRow: {
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: spacing.sm, marginTop: spacing.lg, paddingTop: spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border,
+    },
+    durationLabel: { flexGrow: 1, flexShrink: 0, color: sc.textPrimary },
+    duration: { minHeight: 44, paddingHorizontal: spacing.sm, textAlign: 'center', backgroundColor: sc.bgPrimary },
+    sectionHeading: sectionHead(sc),
+    // Each exercise is one calm white card (C_day, C_row): a hairline, no band.
     rowCard: {
-      borderWidth: StyleSheet.hairlineWidth,
-      borderRadius: radius.card,
-      marginBottom: spacing.md,
-      overflow: 'hidden',
-    },
-    // LS-928 B5 (K3 C_row): the deep-forest band carrying the exercise.
-    rowHeader: {
-      gap: spacing.sm,
+      borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, backgroundColor: sc.bgSurface, borderRadius: radius.card, marginBottom: spacing.md,
       paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.md,
     },
-    rowIdentity: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
-    // Lining figures: the serif's old-style 1 reads as a capital I ("I. Plank").
-    rowName: { flex: 1, fontVariant: ['lining-nums'] },
-    rowControls: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' },
-    controlBtn: {
-      minHeight: 44, minWidth: 44, borderWidth: StyleSheet.hairlineWidth, borderColor: sc.surface.forestBandLine,
-      borderRadius: radius.button, alignItems: 'center', justifyContent: 'center',
+    rowHeader: { paddingTop: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border },
+    rowIdentity: { flexDirection: 'row', gap: wsc.letterGap },
+    mark: {
+      minWidth: wsc.letterChip, minHeight: wsc.letterChip, alignSelf: 'flex-start', marginTop: 1, alignItems: 'center', justifyContent: 'center',
+      borderWidth: wsc.letterLine, borderColor: sc.data.moss, borderRadius: radius.control,
     },
-    rowBody: { padding: spacing.lg },
+    markNumber: { ...typography.h3, fontSize: 18, lineHeight: 23, letterSpacing: 0, color: sc.textPrimary, fontVariant: ['lining-nums'] },
+    rowName: { ...typography.h2, flex: 1, color: sc.textPrimary, fontVariant: ['lining-nums'] },
+    // The last sign stands over the right edge of the numbers under it.
+    rowControls: { flexDirection: 'row', justifyContent: 'flex-end', marginRight: -spacing.md },
+    controlBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+    rowBody: { paddingVertical: spacing.lg },
     stepperCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
     rowInputs: { flexDirection: 'row', gap: spacing.sm },
     // K3 Style C row: the note's label in the row's label type, as "Count by" above it.
     noteLabel: { marginTop: spacing.md, marginBottom: spacing.sm },
-    noteInput: { textAlignVertical: 'top' },
+    noteInput: { textAlignVertical: 'top', borderWidth: 1, backgroundColor: sc.bgSurface },
+    voice: { fontFamily: typography.h1.fontFamily, fontSize: 19 }, // on the line of the body text, so the box stays as high
     // K3 C row (BEAUTY-928, as drawn): "Count by" at the start in the row's
     // label type, and one joined Reps | Seconds control at the end: a forest
     // outline with radius 12 (radius.input, segmented controls), the chosen
@@ -1740,15 +1781,18 @@ function makeStyles(sc: SemanticTokens) {
     // (one on empty space would close the keyboard and move the page). Not opacity 0: an iPhone gives such a view no taps.
     searchCover: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: sc.bgPrimary },
     searchNote: { marginTop: spacing.sm },
-    searchResults: { marginTop: spacing.sm },
-    searchHit: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      minHeight: 52,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      paddingVertical: spacing.sm,
+    searchInput: { backgroundColor: sc.bgSurface, paddingLeft: spacing.md + 18 + spacing.sm },
+    searchSign: { position: 'absolute', left: spacing.md, top: 0, bottom: 0, justifyContent: 'center' },
+    // What the search found, as C_picker draws its rows: the name over a muted line, a round sign at the right, hairlines between.
+    searchResults: {
+      marginTop: spacing.sm, backgroundColor: sc.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, borderRadius: radius.card, paddingHorizontal: spacing.lg,
     },
+    searchHit: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
+    hitLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border },
+    hitWords: { flex: 1 },
+    hitName: { ...typography.h4, color: sc.textPrimary },
+    hitPart: { ...typography.bodySmall, fontSize: 14, color: sc.textMuted },
+    hitAdd: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: sc.accent },
     saveBtn: { marginTop: spacing['2xl'] },
   });
 }

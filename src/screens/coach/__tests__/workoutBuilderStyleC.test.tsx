@@ -3,7 +3,7 @@
  * answers in place of the server. What a web picture cannot show is laid out by the phone's own engine (phoneScreen.ts).
  */
 import React from 'react';
-import { DeviceEventEmitter, Dimensions, StyleSheet } from 'react-native';
+import { AccessibilityInfo, DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, TextInput } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
@@ -341,5 +341,18 @@ describe('on the phone', () => {
       const area = all.find((p) => /ScrollView/.test(p.part.type))!;
       expect(end(at('ai-prompt-bar'))).toBeLessThanOrEqual(phone.height - keyboard);
       expect(area.height).toBeGreaterThanOrEqual(3 * 52); // six lines of a note, or a box and what is under it
+      // A note low on the page comes over the keyboard, and stays there line by line as it grows.
+      const [scroll, box] = [v.getByTestId('builder-page'), { top: 1_400, height: 52 }];
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+      jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(40, box.top, 310, box.height) } as never);
+      const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(() => undefined);
+      await fireEvent(scroll, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: phone.width, height: area.height } } });
+      await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: phone.height - keyboard, width: phone.width, height: keyboard } }); });
+      expect(to.mock.calls).toEqual([[{ y: 1_452 - area.height, animated: false }]]);
+      for (const lines of [2, 6]) {
+        box.height = 18 + 26 * lines;
+        await fireEvent(scroll, 'contentSizeChange', phone.width, 3_000);
+        expect(to).toHaveBeenLastCalledWith({ y: 1_400 + box.height - area.height, animated: false });
+      }
     });
 });
