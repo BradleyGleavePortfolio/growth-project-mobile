@@ -42,8 +42,8 @@ jest.mock('../../../api/communityRemovedRows', () => ({
         body: Array.from({ length: mockWords.count }, (_, i) => mockSaid.split(' ')[i % mockSaid.split(' ').length]).join(' '), pinned: false, deleted: false,
         created_at: '2026-12-22T08:00:00Z', updated_at: '2026-12-22T08:00:00Z',
       })),
-      listComments: jest.fn(async () => ['Thank you, this helps.', 'I plan mine on Sunday evening.', 'See you on Monday.'].map((body, i) => (
-        { id: `c-${i}`, post_id: 'p-1', author_user_id: `member-${i}`, author_name: ['Avery', 'Maya', 'Noah'][i], body, created_at: '2026-12-22T09:00:00Z' }))),
+      listComments: jest.fn(async () => ['Thank you, this helps.', 'I plan mine on Sunday evening, with the shopping list next to me and the calendar open.', 'See you on Monday.'].map((body, i) => (
+        { id: `c-${i}`, post_id: 'p-1', author_user_id: i === 1 ? 'client-1' : `member-${i}`, author_name: ['Avery', 'Maya', 'Noah'][i], body, created_at: '2026-12-22T09:00:00Z' }))),
     },
 }));
 
@@ -88,3 +88,17 @@ it.each(SIZES)('%s: the reply box and Send are in sight, and the whole post can 
   for (const words of POSTS) for (const keyboard of [false, true]) wrong.push(...(await wrongOn(phone, text, words, keyboard)));
   expect(wrong).toEqual([]);
 }, 60_000);
+
+it('a reply of your own, which has no three dots, keeps the same room at the right as the post', async () => {
+  mockWords.count = 40;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const view: RenderResult = await render(<QueryClientProvider client={client}><CommunityThreadScreen /></QueryClientProvider>);
+  await waitFor(() => expect(view.getByText('See you on Monday.')).toBeTruthy());
+  const page = findParts(view.toJSON() as unknown as Part, idOf('community-thread-screen'))[0].part;
+  const frames = pageLayout(page, { width: 360, height: 640, strip: 24, text: 1 });
+  const row = findParts(page, idOf('comment-c-1'))[0].part;
+  const words = findParts(row, (p) => p.type === 'Text' && (p.children ?? []).some((c) => typeof c === 'string' && c.startsWith('I plan mine')))[0];
+  const [card, text] = [frames.get(row) as Frame, frames.get(words.part) as Frame];
+  expect(card.x + card.width - (text.x + text.width)).toBeGreaterThanOrEqual(16);
+  client.clear();
+});

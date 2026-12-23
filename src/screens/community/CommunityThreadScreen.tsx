@@ -303,13 +303,14 @@ export default function CommunityThreadScreen(): React.ReactElement {
           ListEmptyComponent={noRows}
           renderItem={({ item, index }) => {
             const replyRemoved = removedRowLine(item, 'comment', client?.id);
+            const quiet = !!replyRemoved || (!!client?.id && item.author_user_id === client.id); // no menu, and no hold that opens one
             return (
               <View
                 style={[styles.reply, card, index === 0 && styles.first, index === data.length - 1 && styles.last]}
                 testID={`comment-${item.id}`}
               >
                 <LetterTile small name={item.author_name} coach={!!client?.coach_id && item.author_user_id === client.coach_id} />
-                <SafetyHold hold={replyRemoved || (client?.id && item.author_user_id === client.id) ? undefined : holds.hold(item.id)} style={styles.flex}>
+                <SafetyHold hold={quiet ? undefined : holds.hold(item.id)} style={styles.flex}>
                   <NameLine small label={authorLabel(item.author_user_id, item.author_name, client?.id, client?.coach_id)}
                     when={isOptimisticId(item.id) ? 'Sending…' : formatRelative(item.created_at)} testID={`comment-meta-${item.id}`} />
                   {replyRemoved ? (
@@ -318,7 +319,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
                     <Text style={[typography.body, { color: semanticColors.textPrimary }]}>{item.body}</Text>
                   )}
                 </SafetyHold>
-                {replyRemoved ? null : <View style={styles.replyMenu}><SafetyMenu
+                {quiet ? null : <View style={styles.replyMenu}><SafetyMenu
                   ref={holds.menu(item.id)}
                   targetType="comment"
                   targetId={item.id}
