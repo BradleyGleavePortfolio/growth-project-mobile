@@ -30,6 +30,7 @@ import {
   StyleSheet,
   FlatList,
   RefreshControl,
+  type ScrollView,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../../theme/useTheme';
@@ -133,7 +134,7 @@ function NameLine({ label, when, small = false, testID }: { label: string | null
   return (
     <Text testID={testID} style={styles.when}>
       {name ? <Text style={[styles.strong, small && styles.strongSmall, { color: semanticColors.textPrimary }]}>{name}</Text> : null}
-      {line.slice(name.length)}
+      {line.slice(name.length).replace('· ', '·\u00A0') /* the dot stays with the time when the line breaks */}
     </Text>
   );
 }
@@ -193,6 +194,11 @@ export default function CommunityThreadScreen(): React.ReactElement {
   const last = data[data.length - 1]?.id;
   const sending = last && isOptimisticId(last) ? last : null;
   const letGo = useRef<string | null>(null);
+  // The scroll view's own end: the list's scrollToEnd guesses the height of a row it has not drawn yet, and stops short.
+  const toEnd = () => {
+    if (!sending || letGo.current === sending) return;
+    (list.current?.getScrollResponder() as unknown as Pick<ScrollView, 'scrollToEnd'> | null)?.scrollToEnd({ animated: !still });
+  };
   // A deep link can open the thread with nothing beneath it on the stack.
   const leave = () => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -288,7 +294,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
           keyExtractor={(c) => c.id}
           keyboardShouldPersistTaps="handled"
           onScrollBeginDrag={() => { letGo.current = sending; }}
-          onContentSizeChange={() => { if (sending && letGo.current !== sending) list.current?.scrollToEnd({ animated: !still }); }}
+          onContentSizeChange={toEnd}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh}
               tintColor={semanticColors.textMuted} colors={[semanticColors.accent]} />
@@ -357,7 +363,6 @@ export default function CommunityThreadScreen(): React.ReactElement {
   );
 }
 
-const line = StyleSheet.hairlineWidth;
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { paddingTop: spacing.lg, paddingBottom: spacing.xl },
@@ -366,7 +371,7 @@ const styles = StyleSheet.create({
   card: { marginHorizontal: layout.gutter, borderWidth: 1, borderRadius: radius.card, padding: spacing.lg, gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   // The dots stand 16 from the card's edge; their 44 pt field reaches over it.
-  postMenu: { marginRight: -13 },
+  postMenu: { marginRight: -13, marginLeft: -spacing.md },
   tile: { width: 44, height: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
   tileSmall: { width: 36, height: 36, borderRadius: 10 },
   strong: { fontFamily: typography.micro.fontFamily, fontWeight: typography.micro.fontWeight, fontSize: 16, lineHeight: 22, letterSpacing: 0 },
@@ -388,9 +393,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderTopWidth: line,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   first: { borderTopWidth: 1, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   last: { borderBottomWidth: 1, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
-  replyMenu: { marginRight: -13, marginTop: -11, marginLeft: -spacing.md },
+  replyMenu: { marginRight: -13, marginLeft: -spacing.md, marginTop: -11 },
 });

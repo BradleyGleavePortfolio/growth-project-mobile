@@ -299,7 +299,9 @@ describe('COMMUNITY-C-3-M: one post with its replies', () => {
 
   it.each([[false, true], [true, false]])('P11 the reply just sent is brought into view (reduced motion %s: animated %s); a reply of someone else moves nothing', async (still, animated) => {
     mockStill = still;
-    const toEnd = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    // The scroll view's own end, not the list's guess at it (it does not know the height of a row it has not drawn).
+    const toEnd = jest.fn();
+    jest.spyOn(FlatList.prototype, 'getScrollResponder').mockReturnValue({ scrollToEnd: toEnd } as never);
     const view = await open();
     await view.findByText('Reply 2');
     await fireEvent(list(view), 'contentSizeChange', 390, 1400);
