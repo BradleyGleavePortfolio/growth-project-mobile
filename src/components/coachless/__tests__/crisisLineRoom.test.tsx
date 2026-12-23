@@ -78,6 +78,10 @@ const stands = () => {
   return hand.at('lock-crisis').y < hand.at(hand.v.getByText(ROMAN_LOCK_BODY)).y ? 'line first' : 'button rolls';
 };
 
+/** The places of one layout come together, as on a phone, or one after the other. */
+const ORDERS: Array<[string, boolean]> = [['told all at once', false], ['told one by one', true]];
+const another = async (oneByOne: boolean) => { await hand.v.unmount(); hand = await takePhone(glass(390, 844, 1, NOTCH), oneByOne); };
+
 jest.setTimeout(600000);
 beforeEach(async () => { hand = await takePhone(glass(390, 844, 1, NOTCH)); });
 afterEach(async () => { await hand.v.unmount(); });
@@ -124,7 +128,8 @@ describe('Roman without a coach, as the page opens: the crisis line is whole whe
     expect(cases).toBe(564);
   });
 
-  it('a phone with room keeps the page as the owner picked it; the others go only as far as they must', async () => {
+  it.each(ORDERS)('a phone with room keeps the page as the owner picked it; the others go only as far as they must (%s)', async (_n, oneByOne) => {
+    await another(oneByOne);
     const seen: Record<string, string> = {};
     for (const [width, height, textSize, edges, online] of [
       [390, 844, 1, NOTCH, true], [390, 844, 1, NOTCH, false], [390, 844, 1.3, NOTCH, true], [390, 844, 1.6, NOTCH, true], [375, 667, 1, HOME_BUTTON, true], [360, 640, 1.15, BUTTONS, true],
@@ -141,7 +146,8 @@ describe('Roman without a coach, as the page opens: the crisis line is whole whe
 });
 
 describe('Roman without a coach, while the page is open', () => {
-  it('the band comes: the button leaves the foot, the scroll area grows by it, and that is no reason to go back; the band goes: the page is as it was', async () => {
+  it.each(ORDERS)('the band comes: the button leaves the foot, the scroll area grows by it, and that is no reason to go back; the band goes: the page is as it was (%s)', async (_n, oneByOne) => {
+    await another(oneByOne);
     await opened(NOW, 360, 640, 1.15, BUTTONS);
     expect(stands()).toBe('no face');
     const [area, room, page] = [hand.v.getByTestId('lock-scroll'), hand.at('lock-scroll').height, hand.at('lock').height];

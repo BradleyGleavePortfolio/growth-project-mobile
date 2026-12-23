@@ -31,8 +31,11 @@ function copy(part: Part, inside: Copy | null): Copy {
 const drawing = (tree: Copy[]) => JSON.stringify(tree, (name, value) =>
   name === 'of' || name === 'inside' ? undefined : name === 'props' ? [value.testID, value.style, StyleSheet.flatten(value.contentContainerStyle)] : value);
 
-/** The phone stands with the app in it; `open` puts a page there, anew each time. */
-export async function takePhone(phone: Phone) {
+/**
+ * The phone stands with the app in it; `open` puts a page there, anew each time. A phone hands over all the places of one
+ * layout before anything is drawn again; with `oneByOne` the page may draw itself after each of them, and must cope.
+ */
+export async function takePhone(phone: Phone, oneByOne = false) {
   const edges = () => ({ top: phone.top, bottom: phone.bottom, left: 0, right: 0 });
   const window = () => ({ frame: { x: 0, y: 0, width: phone.width, height: phone.height }, insets: edges() });
   let page: React.ReactElement | null = null;
@@ -79,15 +82,16 @@ export async function takePhone(phone: Phone) {
         const outer = part.inside ? at(part.inside.of) : { x: 0, y: 0 };
         if (part.props.onLayout) news.push([part.of, 'onLayout', { layout: { x: x - outer.x, y: y - outer.y, width, height } }]);
       }
-      // A phone hands over all the places of one layout before anything is drawn again.
-      await act(async () => {
-        for (const [part, name, nativeEvent] of news) {
+      const tell = (some: typeof news) => act(async () => {
+        for (const [part, name, nativeEvent] of some) {
           const place = JSON.stringify(nativeEvent);
           if (told.get(part) === place) continue;
           told.set(part, place);
-          ((part as Part).props[name] as (e: object) => void)({ nativeEvent, persist: () => undefined });
+          ((part as Part).props[name] as ((e: object) => void) | undefined)?.({ nativeEvent, persist: () => undefined });
         }
       });
+      if (oneByOne) for (const one of news) await tell([one]);
+      else await tell(news);
     }
   };
   await untilStill();

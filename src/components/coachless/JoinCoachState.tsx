@@ -95,7 +95,7 @@ export default function JoinCoachState({
   // button rolls, right under it, 3 the line first. The page opens in the one this sum picks and then looks (useInSight).
   const must = action ? null : roman ? 'line' : extra ? 'card' : null;
   const first = !must ? 0 : roman && room <= 430 ? 3 : roman && room <= 512 ? 2 : (roman ? Math.min(height, room) : room) <= 640 ? 1 : 0;
-  const { step, page, screen, mark } = useInSight(must, first, roman ? 3 : 2);
+  const { step, page, screen, mark } = useInSight(must, first, roman ? 3 : 2, 2);
   const gap = step ? spacing.md : spacing.xl;
   const join = action ? null : <PrimaryButton label={JOIN_A_COACH} onPress={messageCoach} testID={`${testID}-join`} />;
   const words = <Lede key="words" align="center" style={{ marginTop: 0, color: edgeInk(useTheme().semanticColors) }}>{body}</Lede>;

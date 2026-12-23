@@ -228,7 +228,7 @@ function PurchaseUnpackContent({
   const { height, fontScale } = useWindowDimensions();
   const roomy = height / Math.max(1, fontScale || 1) >= 600;
   const note = !dropsResult.ok ? dropsResult.reason : visible.unlocked.length + visible.coming.length === 0 ? 'empty' : null;
-  const { step, page: box, screen, mark } = useInSight(v2 ? note : null, 0, roomy ? 2 : 1);
+  const { step, page: box, screen, mark } = useInSight(v2 ? note : null, 0, roomy ? 2 : 1, 2);
   const pinned = roomy && step < 2;
   const seal = (icon: React.ComponentProps<typeof EdgeSeal>['icon']) => (step ? null : <EdgeSeal icon={icon} />);
 
