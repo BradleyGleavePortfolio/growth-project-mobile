@@ -143,8 +143,8 @@ describe('frozen prescription after the coach edits the plan', () => {
     expect(await list.findByText('Back Squat')).toBeTruthy();
     expect(list.getByRole('button', { name: 'Open workout Upper A' })).toBeTruthy();
     expect(list.getByText(/^Strength • about 60 min • 2 exercises$/)).toBeTruthy();
-    expect(list.getByText('3 sets × 8 reps / sec · 95 lb prescribed')).toBeTruthy();
-    expect(list.getByText('4 sets × 5 reps / sec · 135 lb prescribed')).toBeTruthy();
+    expect(list.getByText('3 sets × 8 reps · 95 lb prescribed')).toBeTruthy();
+    expect(list.getByText('4 sets × 5 reps · 135 lb prescribed')).toBeTruthy();
     expect(list.queryByText(/Upper A v2|Seated Row|Walking Lunge/)).toBeNull();
   });
 });

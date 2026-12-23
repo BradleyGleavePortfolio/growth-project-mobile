@@ -22,6 +22,7 @@ let mockLoading = false;
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }),
   useRoute: () => ({ params: { routineId: mockRoutineId } }),
+  useFocusEffect: () => undefined,
 }));
 // REFINE-987R3: the list shows this week and the two after (WINDOW-1), on main's cards; the phone's today is the week
 // of these R1 cases' 13 November rows (round 2 had fixed it a week later to keep the rows off its week card).
@@ -110,7 +111,8 @@ describe.each(DEVICES)('at $name', (device) => {
   it('viewer: the page clears the status bar by 12 pt and keeps the 24 pt gutter (C2_history "TRAIN" cap row 118 = 47 + 12 pt, col 48)', async () => {
     const view = await mount(device, <ClientWorkoutViewerScreen />);
     const content = flat({ props: { style: view.getByTestId('assigned-workouts-scroll').props.contentContainerStyle } });
-    expect(content.paddingTop).toBe(device.insets.top + layout.statusBarGap);
+    // WORKOUT-C-M: the Back row stays over the list, so the page itself clears the status bar.
+    expect(flat(view.getByTestId('assigned-workouts')).paddingTop).toBe(device.insets.top + layout.statusBarGap);
     expect(content.paddingHorizontal).toBe(layout.gutter);
   });
 
@@ -119,7 +121,7 @@ describe.each(DEVICES)('at $name', (device) => {
     const title = flat(view.getByText('Your workouts'));
     expect(title.fontFamily).toBe(typography.h1.fontFamily);
     expect(title.fontSize).toBe(typography.h1.fontSize);
-    expect(title.color).toBe(sc.textPrimary);
+    expect(title.color).toBe(sc.textOnAccent); // WORKOUT-C-M: light, on the forest top
   });
 
   it('viewer: each section head is the eyebrow over its own hairline (C2_history "EARLIER" rows 876-891, rule 898-899)', async () => {

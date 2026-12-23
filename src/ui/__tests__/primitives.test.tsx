@@ -104,6 +104,12 @@ describe('PrimaryButton', () => {
     expect(mockImpact).toHaveBeenCalledWith('light');
   });
 
+  it('a label beside an icon gives way to the row, so long words wrap and are not cut; without an icon it is as before', async () => {
+    const r = await render(<><PrimaryButton wrap icon="refresh" label="Refresh open times" onPress={jest.fn()} /><PrimaryButton label="Done" onPress={jest.fn()} /></>);
+    expect(flat(r.getByText('Refresh open times')).flexShrink).toBe(1);
+    expect(flat(r.getByText('Done')).flexShrink).toBeUndefined();
+  });
+
   it('disabled uses the disabled tokens and ignores presses', async () => {
     const onPress = jest.fn();
     const r = await render(<PrimaryButton label="Continue" onPress={onPress} disabled testID="b" />);
@@ -171,6 +177,17 @@ describe('TextLink', () => {
     expect(flat(r.getByText('Log in'))).toMatchObject({ color: lightTokens.textMuted, textDecorationLine: 'underline' });
     fireEvent.press(r.getByTestId('l'));
     expect(onPress).toHaveBeenCalled();
+  });
+
+  it('a link that waits shows a wheel, keeps its name and its place, and cannot be pressed', async () => {
+    const onPress = jest.fn();
+    const r = await render(<TextLink label="Try again" loading onPress={onPress} testID="l" />);
+    expect(r.getByTestId('l-spinner')).toBeTruthy();
+    expect(r.queryByText('Try again')).toBeNull();
+    expect(flat(r.getByTestId('l')).minHeight).toBe(44);
+    expect(r.getByTestId('l').props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: 'Try again', accessibilityState: { disabled: true, busy: true } });
+    await fireEvent.press(r.getByTestId('l'));
+    expect(onPress).not.toHaveBeenCalled();
   });
 });
 

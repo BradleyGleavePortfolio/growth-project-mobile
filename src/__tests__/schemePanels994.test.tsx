@@ -336,6 +336,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['theme/index.ts', 3, 'token alias'],
   ['theme/tokens.ts', 9, 'token'],
   ['ui/charts/StyleCMarks.tsx', 1, 'comment'],
+  ['ui/layout/StyleCYouPage.tsx', 2, 'hairline on a white card'],
 ];
 
 function census(): Map<string, number> {

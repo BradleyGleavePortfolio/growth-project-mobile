@@ -952,11 +952,12 @@ describe('REDO-HABITS-CAL-COMM-133 session detail look', () => {
     expect(flat(r.getByTestId('calendar-session')).paddingTop).toBe(0);
   });
 
-  it('an unreadable session shows the calm text retry, not a filled button', async () => {
+  // BOOK-C-M: the picked drawing (C4 C_error) draws Try again as the page's one filled forest button.
+  it('an unreadable session shows the calm words and one filled retry', async () => {
     api.getSession.mockRejectedValue(new Error('Network Error'));
     const r = await renderQ(<CalendarSessionScreen {...sessionProps()} />);
     await waitFor(() => expect(r.getByTestId('calendar-session-missing-retry')).toBeTruthy());
-    expect(forestButtons(r)).toHaveLength(0);
+    expect(forestButtons(r)).toHaveLength(1);
   });
 });
 
