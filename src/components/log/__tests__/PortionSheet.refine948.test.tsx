@@ -25,17 +25,19 @@ const props = {
 const flat = (node: { props: { style?: unknown } }): Record<string, any> => StyleSheet.flatten(node.props.style as any) ?? {};
 
 describe.each([320, 390])('FIX-948 drawing values at %i pt', (width) => {
+  // Lining since m#1138 fix round 1 (DECISION 7967753889; the reason stands in PortionSheet.lo948r2). The box keeps its 28 pt a
+  // digit: the widest lining figure is 24.1 at 48 pt.
   it.each([1, 1.3])('keeps 1–4 digit widths and the drawn amount face at %f text', async (fontScale) => {
     Object.assign(mockWindow, { width, fontScale });
     const view = await render(<QuantityPickerContent {...props} />);
-    const amounts = ['1', '12', '150', '1500',
+    const amounts = ['1', '12', '150', '1500', '0.5', '2.25',
       ...Array.from({ length: 10 }, (_, digit) => [1, 2, 3, 4].map((length) => String(digit).repeat(length))).flat()];
     for (const digits of amounts) {
       await view.rerender(<QuantityPickerContent {...props} quantityInput={digits} />);
       const input = screen.getByLabelText('Food quantity');
       expect(flat(input)).toMatchObject({
         fontFamily: 'CormorantGaramond_500Medium', fontSize: 48, lineHeight: 60,
-        fontVariant: ['oldstyle-nums'],
+        fontVariant: ['lining-nums'],
         width: Math.ceil(digits.length * 28 * fontScale) + 12,
       });
       expect(input.props.value).toBe(digits);

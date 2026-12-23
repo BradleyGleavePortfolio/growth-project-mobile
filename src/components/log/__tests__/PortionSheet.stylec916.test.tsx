@@ -56,7 +56,10 @@ describe('STYLEC-916 portion ruler', () => {
     const onConfirm = jest.fn();
     await render(<Harness onConfirm={onConfirm} />);
     await layoutRuler(300);
+    // The sheet has stood for a second: a tap in its first 400 ms is the second of a double tap (PortionSheet.rulerTouch).
+    const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
     await fireEvent(ruler(), 'responderGrant', touch(210, 210)); // five marks right of centre
+    later.mockRestore();
     await fireEvent(ruler(), 'responderRelease', touch(210, 210));
     expect(screen.getByLabelText('Food quantity').props.value).toBe('200');
     await fireEvent.press(screen.getByRole('button', { name: 'Log food' }));
