@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import type { RefreshControlProps, StyleProp, ViewStyle } from 'react-native';
+import type { RefreshControlProps, ScrollView, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -37,7 +37,7 @@ function OverlayBand({ color }: { color: string }) {
   return null;
 }
 
-export function PayPage({ title, eyebrow, coach = null, onBack, backTestID, testID, overlay = false, topGap = 0, refreshControl, footer, children }: {
+export function PayPage({ title, eyebrow, coach = null, onBack, backTestID, testID, overlay = false, topGap = 0, refreshControl, scrollRef, footer, children }: {
   title: string;
   eyebrow?: string;
   coach?: string | null;
@@ -49,7 +49,9 @@ export function PayPage({ title, eyebrow, coach = null, onBack, backTestID, test
   /** Extra room over the masthead, for a page that becomes one that starts lower (Your plans while it loads). */
   topGap?: number;
   refreshControl?: React.ReactElement<RefreshControlProps>;
-  /** The page's actions: pinned under a hairline, or after the page when the text is too large for the phone. */
+  /** The part that scrolls: a page whose pinned action answers on the page brings that answer into view. */
+  scrollRef?: React.Ref<ScrollView>;
+  /** The page's actions and nothing else: pinned under a hairline, or after the page when the text is too large for the phone. What an action answers stands in the page. */
   footer?: React.ReactNode;
   children: React.ReactNode;
 }): React.ReactElement {
@@ -64,6 +66,7 @@ export function PayPage({ title, eyebrow, coach = null, onBack, backTestID, test
       edges={overlay ? ['bottom'] : []}
       keyboardAware={false}
       refreshControl={refreshControl}
+      scrollRef={scrollRef}
       contentStyle={s.content}
       header={
         <>

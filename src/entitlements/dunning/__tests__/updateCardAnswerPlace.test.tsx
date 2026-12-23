@@ -140,11 +140,17 @@ describe('the first place of the page', () => {
     await s.findByTestId('update-card-confirming');
     leads(s, ['update-card-confirming']);
     expect(toTop).toHaveBeenCalledTimes(1);
+    // The answer takes the line's place at once, also while the plan's status is still read again.
+    let reread: () => void = () => undefined;
+    mockDunning.refresh.mockImplementationOnce(() => new Promise((r) => { reread = () => r(undefined); }));
     finish(LOST);
-    await pressed;
     await s.findByTestId('update-card-error');
-    expect(s.queryByTestId('update-card-confirming')).toBeNull();
     leads(s, ['update-card-error']);
+    expect(s.getByTestId('update-card-resume').props.accessibilityState).toMatchObject({ disabled: true });
+    reread();
+    await pressed;
+    expect(s.queryByTestId('update-card-confirming')).toBeNull();
+    await waitFor(() => expect(s.getByTestId('update-card-resume').props.accessibilityState).toMatchObject({ disabled: false }));
     expect(toTop).toHaveBeenCalledTimes(2);
 
     mockConfirm.mockImplementation(() => new Promise((r) => { finish = r; }));

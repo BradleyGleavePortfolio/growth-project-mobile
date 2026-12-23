@@ -341,7 +341,7 @@ export default function CheckoutReturnScreen() {
       >
         <PayCard edge="top" style={styles.card}>
           <Animated.View style={{ opacity: badgeOpacity, transform: [{ scale: badgeScale }] }}>
-            <PaySeal icon="checkmark" />
+            <PaySeal icon="checkmark" filled />
           </Animated.View>
           <Animated.View style={reveal}>
             <Text style={body}>

@@ -126,6 +126,7 @@ export default function MembershipScreen() {
   const [reachable, setReachable] = useState(true);
   const mounted = useRef(true);
   const loadedOnce = useRef(false);
+  const saysNoPlan = useRef(false);
 
   // The reads are independent and run in parallel; any one may fail without
   // blanking the screen.
@@ -161,10 +162,13 @@ export default function MembershipScreen() {
     };
   }, [load]);
 
-  // Back from Your plans (a plan ended, a card updated): read it again.
+  // Back from Your plans (a plan bought or ended, a card updated): read it again. "No active plan" is not said while
+  // that read runs, because the plan may have been bought meanwhile.
   useFocusEffect(
     useCallback(() => {
-      if (loadedOnce.current) void load();
+      if (!loadedOnce.current) return;
+      if (saysNoPlan.current) setLoading(true);
+      void load();
     }, [load]),
   );
 
@@ -177,6 +181,7 @@ export default function MembershipScreen() {
   const coachName = nameOrNull(coach?.name) ?? coach?.business_name;
   const hasCoach = Boolean(currentUser?.coach_id);
   const status = membershipStatus({ hasCoach, coachName, plan, entitlementActive });
+  saysNoPlan.current = status.value === 'No active plan';
   const notice =
     hasCoach && plan !== null && !plan.ok
       ? 'Plan details could not be loaded. Pull down to try again.'

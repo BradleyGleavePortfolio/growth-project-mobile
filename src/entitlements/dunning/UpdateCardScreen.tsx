@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import type { LayoutChangeEvent, ScrollView } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PayCard, PayDash, PayLink, PayLinks, PayPage, PaySeal, PaySecondary, payText, usePayInk } from '../../screens/client/packageDetail/PayPage';
 import { PrimaryButton } from '../../ui';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
   approvalFor,
   dunningApi,
@@ -57,7 +59,8 @@ export interface UpdateCardScreenProps {
   };
 }
 
-type Busy = null | 'card' | 'bank' | 'cancel' | 'confirming';
+/** 'answered': the answer stands on the page, the plan's status is still read again; the buttons wait for it as before. */
+type Busy = null | 'card' | 'bank' | 'cancel' | 'confirming' | 'answered';
 
 /** What the screen can still do after a run that did not settle. */
 type Pending =
@@ -128,6 +131,11 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
   } | null>(null);
   const [quote, setQuote] = useState<PaymentQuote | null>(null);
   const [pending, setPending] = useState<Pending>(null);
+  // The total read before the card form is what a card would pay, until a part of it went through or a new amount waits for a yes.
+  const quoteTotal = formatDunningTotals(quote?.totals ?? []);
+  const quoteStale =
+    Boolean(result?.response.paid_totals.length) ||
+    (pending?.kind === 'approval' && formatDunningTotals(pending.quote.totals) !== quoteTotal);
   const approvedRef = useRef<ApprovedInvoice[]>([]);
   const autostarted = useRef(false);
   // B-353-2: every action is owned by this mounted screen and the auth
@@ -156,6 +164,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
   const settle = useCallback(
     async (next: Awaited<ReturnType<typeof runNativeCardUpdate>>, isCurrent: () => boolean) => {
       if (next.kind === 'retired' || !isCurrent()) return;
+      setBusy((was) => (was === 'confirming' ? 'answered' : was)); // nothing is confirmed any more: the line gives its place to the answer
       setPending(null);
       if (next.kind === 'error') {
         setError(next.error);
@@ -225,6 +234,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
       run('card', async (isCurrent) => {
         setResult(null);
         setPending(null);
+        if (quoteStale) setQuote(null); // the old total does not come back while the new one is read
         // B-322-6: read what is owed right now, before the sheet opens.
         let fresh: PaymentQuote;
         try {
@@ -250,7 +260,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
           isCurrent,
         );
       }),
-    [colorScheme, run, settle],
+    [colorScheme, quoteStale, run, settle],
   );
 
   const resume = useCallback(
@@ -336,9 +346,35 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
     dunningSupportBody(supportReference),
   );
   const supportReferenceNote = dunningSupportReferenceNote(supportReference);
+
+  // The buttons are pinned, so what they answer leads the page (C_declined, C_success), and the page comes to its top
+  // each time something new stands there, the same words a second time included.
+  const reduced = useReducedMotion();
+  const page = useRef<ScrollView>(null);
+  const showFrom = useCallback((y: number) => page.current?.scrollTo({ y, animated: !reduced }), [reduced]);
+  const said = useRef<unknown[]>([]);
+  useEffect(() => {
+    const now = [error, busy === 'confirming', result];
+    const isNew = now.some((n, i) => n && n !== said.current[i]);
+    said.current = now;
+    if (isNew) showFrom(0);
+  });
+  // What Email support opens stands under that answer: its first layout, and each press after it, brings it into view.
+  const supportTop = useRef<number | null>(null);
+  const supportOpen = supportEmail.state !== 'idle';
+  useEffect(() => {
+    if (!supportOpen) supportTop.current = null;
+  }, [supportOpen]);
+  const placeSupport = (e: LayoutChangeEvent) => {
+    const first = supportTop.current === null;
+    supportTop.current = e.nativeEvent.layout.y;
+    if (first) showFrom(supportTop.current);
+  };
   const contactSupport = useCallback(() => {
-    void supportEmail.open();
-  }, [supportEmail]);
+    void supportEmail.open().then(() => {
+      if (supportTop.current !== null) showFrom(supportTop.current);
+    });
+  }, [supportEmail, showFrom]);
 
   // B-353-2: disputes the confirm reports (or the quote read before the card
   // form named) stay in the outcome with the R-DISPUTE-PAUSE facts.
@@ -347,7 +383,6 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
   const quoteDisputeNote = !outcome && !dispute && quote ? disputeNotSettledLine(quote.disputes) : null;
   const settled = !pending && result && ['paid', 'saved', 'processing'].includes(result.response.outcome);
   const needsBank = pending?.kind === 'bank';
-  const quoteTotal = formatDunningTotals(quote?.totals ?? []);
   const resumeLabel =
     pending?.kind === 'approval'
       ? `Pay ${formatDunningTotals(pending.quote.totals) ?? 'the new amount'}`
@@ -362,18 +397,17 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
     ? `The card on file ends in ${status.card_last4}${inDunning(status) && !dispute && !result ? ' and was declined' : ''}.`
     : null;
 
-  const approving = pending?.kind === 'approval';
   // C_fixcard's amount card. The figure is the one the intro (or the line above the button) already names; it is
   // hidden from screen readers, and it goes once money has moved, a new amount waits for approval, or no card can fix the plan.
   const figure =
-    inDunning(status) && !dispute && !settled && !approving && !result?.response.paid_totals.length
+    inDunning(status) && !dispute && !settled && !quoteStale && pending?.kind !== 'approval'
       ? (quoteTotal ?? formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null))
       : null;
   /** A payment still processing is no good news yet: a clock, never the filled check. */
   const arrived = result?.response.outcome === 'paid' || result?.response.outcome === 'saved';
   const small = [payText.small, { color: ink.quiet }];
-  // Over the button it speaks for; while a new amount waits for approval it stays up in the page, away from that button.
-  const quoteLine = quoteTotal && !settled ? (
+  // Right over a button that saves a card. While another step waits, the first button saves none, so the line stays up in the page.
+  const quoteLine = quoteTotal && !settled && !quoteStale ? (
     <Text style={small} testID="update-card-quote">
       {`Saving this card pays ${quoteTotal} now.`}
     </Text>
@@ -390,9 +424,10 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
       refreshControl={
         <RefreshControl refreshing={Boolean(dunning?.refreshing)} onRefresh={() => void dunning?.refresh()} tintColor={semanticColors.accent} />
       }
+      scrollRef={page}
       footer={
         <>
-          {approving ? null : quoteLine}
+          {pending ? null : quoteLine}
           {settled ? (
             <PrimaryButton label="Done" onPress={leave} haptic={false} testID="update-card-done" />
           ) : resumeLabel ? (
@@ -422,15 +457,40 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
             ) : null}
             <PayLink label="Email support" onPress={contactSupport} testID="update-card-support" />
           </PayLinks>
+        </>
+      }
+    >
+      {error ? (
+        <PayCard edge="none">
+          <Text style={[payText.body, { color: ink.body }]} testID="update-card-error" accessibilityRole="alert">
+            {error.message}
+          </Text>
+        </PayCard>
+      ) : null}
+      {busy === 'confirming' ? (
+        <PayCard edge="none">
+          <Text style={[payText.body, { color: ink.body }]} testID="update-card-confirming" accessibilityRole="alert">
+            Confirming your payment with the server. This can take a few seconds.
+          </Text>
+        </PayCard>
+      ) : null}
+      {outcome ? (
+        <PayCard edge={outcome.tone === 'done' ? 'top' : 'none'} testID={`update-card-result-${result?.response.outcome}`} role="alert">
+          {outcome.tone === 'done' ? <PaySeal icon={arrived ? 'checkmark' : 'time-outline'} filled={arrived} /> : null}
+          <Text style={[payText.cardTitle, { color: semanticColors.textPrimary }, outcome.tone === 'done' && payText.center]}>{outcome.title}</Text>
+          <Text style={[payText.body, { color: ink.body }, outcome.tone === 'done' && payText.center]}>{outcome.body}</Text>
+        </PayCard>
+      ) : null}
+      {supportOpen ? (
+        <View style={styles.support} onLayout={placeSupport}>
           <SupportEmailFallback handle={supportEmail} textStyle={small} linkColor={semanticColors.accentText} testID="update-card-support-fallback" />
-          {supportEmail.state !== 'idle' && supportReferenceNote ? (
+          {supportReferenceNote ? (
             <Text style={small} selectable testID="update-card-support-reference">
               {supportReferenceNote}
             </Text>
           ) : null}
-        </>
-      }
-    >
+        </View>
+      ) : null}
       <Text style={[payText.body, { color: ink.body }]} testID="update-card-intro">
         {updateCardIntro(status)}
       </Text>
@@ -447,30 +507,11 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
           <PayDash />
         </PayCard>
       ) : null}
-      {approving ? quoteLine : null}
+      {pending ? quoteLine : null}
       {quoteDisputeNote ? (
         <Text style={small} testID="update-card-quote-dispute">
           {quoteDisputeNote}
         </Text>
-      ) : null}
-      {busy === 'confirming' ? (
-        <Text style={small} testID="update-card-confirming" accessibilityRole="alert">
-          Confirming your payment with the server. This can take a few seconds.
-        </Text>
-      ) : null}
-      {outcome ? (
-        <PayCard edge={outcome.tone === 'done' ? 'top' : 'none'} testID={`update-card-result-${result?.response.outcome}`} role="alert">
-          {outcome.tone === 'done' ? <PaySeal icon={arrived ? 'checkmark' : 'time-outline'} filled={arrived} /> : null}
-          <Text style={[payText.cardTitle, { color: semanticColors.textPrimary }, outcome.tone === 'done' && payText.center]}>{outcome.title}</Text>
-          <Text style={[payText.body, { color: ink.body }, outcome.tone === 'done' && payText.center]}>{outcome.body}</Text>
-        </PayCard>
-      ) : null}
-      {error ? (
-        <PayCard edge="none">
-          <Text style={[payText.body, { color: ink.body }]} testID="update-card-error" accessibilityRole="alert">
-            {error.message}
-          </Text>
-        </PayCard>
       ) : null}
       <Text style={small}>
         Card details go straight to Stripe, the payment provider. TGP Fitness never sees your full card number.
@@ -482,6 +523,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
 export default UpdateCardScreen;
 
 const styles = StyleSheet.create({
+  support: { gap: 8 },
   amount: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, rowGap: 4, paddingTop: 6 },
   amountText: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
 });
