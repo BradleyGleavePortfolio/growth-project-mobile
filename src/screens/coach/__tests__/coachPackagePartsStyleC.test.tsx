@@ -472,7 +472,7 @@ describe('sending a piece', () => {
       phone('ios', width, height, fontScale);
       const view = await ask();
       // The close sign is a letter that is not in the app's font: a box of its size stands in for it.
-      const tree = JSON.parse(JSON.stringify(drawn(view)).split('✕').join('x')) as Part[];
+      const tree = JSON.parse(JSON.stringify(sheet(view)).split('✕').join('x')) as Part[];
       const all = onPhone(tree, size);
       const [panel, later] = [at(all, 'push-prompt-panel'), at(all, 'push-prompt-future')];
       expect(panel.y).toBeGreaterThanOrEqual(72 - 0.5);
