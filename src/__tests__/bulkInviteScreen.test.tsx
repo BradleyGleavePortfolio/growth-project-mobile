@@ -14,8 +14,8 @@
  */
 
 import React from 'react';
-import { Alert } from 'react-native';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { Alert, ScrollView } from 'react-native';
+import { render, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn().mockResolvedValue(undefined),
@@ -37,8 +37,9 @@ jest.mock('../api/invites', () => {
 });
 
 const mockGoBack = jest.fn();
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ canGoBack: () => true, goBack: mockGoBack }),
+  useNavigation: () => ({ canGoBack: () => true, goBack: mockGoBack, navigate: mockNavigate }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
 
@@ -130,6 +131,75 @@ describe('BulkInviteScreen — RTL', () => {
     )).toBeTruthy();
     expect(queryByText(/ECONNREFUSED/)).toBeNull();
     expect(getByTestId('bulk-paste-input').props.value).toBe('a@ex.com, Alice');
+  });
+
+  // COACH-INVITES-C-M (MP-2, MP-3): what the answer to Send says, and that it says no more than is known.
+  const answered = (status: number, message: unknown = 'x') => Object.assign(new Error('refused'), { isAxiosError: true, response: { status, data: { message } } });
+  const send = async (view: Awaited<ReturnType<typeof render>>, answer: unknown, lines = 'a@ex.com, Alice, Knee\nb@ex.com\nc@ex.com') => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockBulkInvite.mockRejectedValueOnce(answer);
+    await fireEvent.changeText(view.getByTestId('bulk-paste-input'), lines);
+    await fireEvent.press(view.getByTestId('bulk-submit'));
+    await waitFor(() => expect(view.getByTestId('bulk-send-failed')).toBeTruthy());
+    return within(view.getByTestId('bulk-send-failed'));
+  };
+
+  it('a mistyped address is marked before Send and never sent', async () => {
+    mockBulkInvite.mockResolvedValueOnce({ results: [] });
+    const view = await render(<BulkInviteScreen />);
+    await fireEvent.changeText(view.getByTestId('bulk-paste-input'), 'joe@example.c\njoe@example.com1\na@ex.com');
+    expect(view.getAllByTestId('bulk-row-invalid')).toHaveLength(2);
+    await fireEvent.press(view.getByTestId('bulk-submit'));
+    await waitFor(() => expect(mockBulkInvite).toHaveBeenCalledWith([{ email: 'a@ex.com' }], undefined));
+  });
+
+  it('rows the server refuses are marked, the rest stay typed, and Send takes the rest', async () => {
+    const view = await render(<BulkInviteScreen />);
+    const notice = await send(view, answered(400, ['rows.1.email must be an email', 'rows.1.email must be shorter than or equal to 254 characters']));
+    expect(notice.getByText('Could not send invites. Your email list is still here. Fix the rows marked invalid, or send the rest.')).toBeTruthy();
+    expect(within(view.getByTestId('bulk-row-invalid')).getByText('b@ex.com')).toBeTruthy();
+    expect(view.getAllByTestId('bulk-row-valid')).toHaveLength(2);
+    expect(view.getByTestId('bulk-paste-input').props.value).toBe('a@ex.com, Alice, Knee\nb@ex.com\nc@ex.com');
+    mockBulkInvite.mockResolvedValueOnce({ results: [] });
+    await fireEvent.press(view.getByLabelText('Send 2 invites'));
+    await waitFor(() => expect(mockBulkInvite).toHaveBeenLastCalledWith([{ email: 'a@ex.com', name: 'Alice', note: 'Knee' }, { email: 'c@ex.com' }], undefined));
+  });
+
+  it('a refused row that is mended counts again', async () => {
+    const view = await render(<BulkInviteScreen />);
+    await send(view, answered(400, ['rows.1.email must be an email']));
+    await fireEvent.changeText(view.getByTestId('bulk-paste-input'), 'a@ex.com\nbo@ex.com\nc@ex.com');
+    expect(view.queryByTestId('bulk-row-invalid')).toBeNull();
+    expect(view.queryByTestId('bulk-send-failed')).toBeNull();
+  });
+
+  it.each([
+    ['no answer in time', Object.assign(new Error('timeout of 120000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' })],
+    ['the connection lost', Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' })],
+    ['a server that broke off in the middle', answered(502)],
+  ])('%s: never says that nothing was sent, and opens the way to the list', async (_name, answer) => {
+    const view = await render(<BulkInviteScreen />);
+    const notice = await send(view, answer);
+    expect(notice.getByText('Some invites may have gone out. Check the list before you send again.')).toBeTruthy();
+    expect(view.queryByText(/Could not send|still here/)).toBeNull();
+    expect(view.getByTestId('bulk-paste-input').props.value).toContain('a@ex.com, Alice, Knee');
+    await fireEvent.press(notice.getByText('Emailed invites'));
+    expect(mockNavigate).toHaveBeenCalledWith('CoachInvites');
+  });
+
+  it('a refusal that is not the connection and names no row does not blame the connection', async () => {
+    const view = await render(<BulkInviteScreen />);
+    const notice = await send(view, answered(429));
+    expect(notice.getByText('Could not send invites. Your email list is still here. Try again in a moment.')).toBeTruthy();
+    expect(notice.queryByText('Emailed invites')).toBeNull();
+  });
+
+  it('the answer stands at the foot of a long list, so the page goes to it', async () => {
+    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const view = await render(<BulkInviteScreen />);
+    await send(view, answered(429), Array.from({ length: 100 }, (_, i) => `u${i}@ex.com`).join('\n'));
+    await fireEvent(view.getByTestId('bulk-send-failed'), 'layout', { nativeEvent: { layout: { x: 0, y: 9000, width: 342, height: 80 } } });
+    expect(toEnd).toHaveBeenCalledTimes(1);
   });
 
   it('previews every row with its name and note, and sends them (INVITE-ONE-M)', async () => {

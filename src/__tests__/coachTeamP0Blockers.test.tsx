@@ -59,6 +59,8 @@ jest.mock('../theme/ThemeProvider', () => ({
   ThemeColors: {},
 }));
 
+// The green top paints the clock's strip on focus; no navigator here (COACH-INVITES-C-M).
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null, useStatusBarBand: () => undefined }));
 jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn().mockResolvedValue(undefined),
 }));
