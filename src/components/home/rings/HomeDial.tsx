@@ -1,10 +1,11 @@
-/** HomeDial — one Home dial (UI-1): a 92 pt ring (radius 40, stroke 7, hairline track, forest fill with round caps from
- *  12 o'clock), the serif number and unit inside, the label and one muted line under it; one button to its screen. */
+/** HomeDial — one Home dial (UI-1) on Home's forest masthead (HOME-C-M; C7 Style B B_home1): a 92 pt ring (radius 40,
+ *  stroke 7, quiet cream track, cream fill with round caps from 12 o'clock), the serif number and unit inside, the label
+ *  and one line under it; one button to its screen. */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { typography } from '../../../theme/tokens';
+import { typography, withAlpha } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { clamp01, type DialView } from './homeRings';
 
@@ -12,6 +13,10 @@ export const DIAL_SIZE = 92;
 const R = 40;
 const STROKE = 7;
 const C = 2 * Math.PI * R;
+/** The empty track: cream at 0.42 is 3:1 or more on either forest (surface.masthead, surface.forestBand), and the full ring 3:1 on it. */
+export const TRACK_ALPHA = 0.42;
+/** The words under the number, as StyleCMastText's summary line. */
+export const WORDS_ALPHA = 0.86;
 /** The ring is a fixed 92 pt, so the number and unit inside it grow to 115% at most: at 130% text they
  *  would run into the ring. The label and the line under the dial grow with the phone's text size. */
 export const RING_TEXT_MAX = 1.15;
@@ -28,6 +33,7 @@ export interface HomeDialProps {
 
 export default function HomeDial({ label, view, onPress, accessibilityLabel, testID, prompt }: HomeDialProps) {
   const { semanticColors: sc } = useTheme();
+  const words = { color: withAlpha(sc.textOnAccent, WORDS_ALPHA) };
   const fill = clamp01(view.progress) * C;
   return (
     <Pressable
@@ -39,26 +45,26 @@ export default function HomeDial({ label, view, onPress, accessibilityLabel, tes
     >
       <View style={styles.ring}>
         <Svg width={DIAL_SIZE} height={DIAL_SIZE} viewBox={`0 0 ${DIAL_SIZE} ${DIAL_SIZE}`}>
-          <Circle cx={46} cy={46} r={R} fill="none" stroke={sc.border} strokeWidth={STROKE} />
+          <Circle testID={`${testID}-track`} cx={46} cy={46} r={R} fill="none" stroke={withAlpha(sc.textOnAccent, TRACK_ALPHA)} strokeWidth={STROKE} />
           {fill > 0 ? (
             <Circle
               testID={`${testID}-fill`}
-              cx={46} cy={46} r={R} fill="none" stroke={sc.accent} strokeWidth={STROKE}
+              cx={46} cy={46} r={R} fill="none" stroke={sc.textOnAccent} strokeWidth={STROKE}
               strokeLinecap="round" strokeDasharray={`${fill} ${C}`} transform="rotate(-90 46 46)"
             />
           ) : null}
         </Svg>
         <View style={styles.centre} pointerEvents="none">
-          <Text style={[prompt ? styles.prompt : styles.number, { color: prompt ? sc.accentText : sc.textPrimary }]}
+          <Text style={[prompt ? styles.prompt : styles.number, { color: sc.textOnAccent }]}
             numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.value}</Text>
           {view.unit ? (
-            <Text style={[styles.unit, { color: sc.textMuted }]}
+            <Text style={[styles.unit, words]}
               numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.unit}</Text>
           ) : null}
         </View>
       </View>
-      <Text style={[styles.label, { color: sc.textMuted }]} numberOfLines={1}>{label}</Text>
-      <Text style={[styles.sub, { color: sc.textMuted }]} numberOfLines={2}>{view.sub || ' '}</Text>
+      <Text style={[styles.label, words]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{label}</Text>
+      <Text style={[styles.sub, words]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.6}>{view.sub || ' '}</Text>
     </Pressable>
   );
 }
