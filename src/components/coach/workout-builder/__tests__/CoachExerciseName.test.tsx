@@ -81,6 +81,23 @@ describe('EXERCISE-NAME-M: the name', () => {
     expect(s.getByText('1. Squat, high bar')).toBeTruthy();
     expect(mockName).not.toHaveBeenCalled();
   });
+
+  it('a row drawn again with another exercise has that one\'s own name, before and after its answer, and never the first one\'s', async () => {
+    let answer!: (v: object) => void;
+    mockName.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    const s = await render(row('seed:push-001'));
+    answer({ data: { name: 'Flat Bench Press' } });
+    await land();
+    expect(s.getByText('1. Flat Bench Press')).toBeTruthy();
+    await s.rerender(row('seed:legs-001'));
+    expect(s.getByText('1. Back Squat')).toBeTruthy();
+    expect(s.queryByText(/Bench Press/)).toBeNull();
+    answer({ data: { name: 'High Bar Squat' } });
+    await land();
+    expect(s.getByText('1. High Bar Squat')).toBeTruthy();
+    expect(s.queryByText(/Bench Press/)).toBeNull();
+    expect(mockName.mock.calls).toEqual([['seed:push-001'], ['seed:legs-001']]);
+  });
 });
 
 describe('EXERCISE-NAME-M: the pages', () => {
