@@ -1,6 +1,6 @@
 /**
- * PLAN-DAY-PAGE-M: the green top of the coach's page of one client's days: whose they are, the ring and the week, and the
- * strip whose days open. The place beside the name stays free for the step back (PLAN-DAY-SEND-M).
+ * PLAN-DAY-PAGE-M: the green top of the coach's page of one client's days: whose they are, the ring and the week, the
+ * strip whose days open, and beside the name the step back of an unsent change (PLAN-DAY-SEND-M).
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -23,9 +23,12 @@ interface PlanTopProps {
   week: string | null;
   data?: PlanWeek; place: Place | null; failed: boolean;
   onBack: () => void; onDay: (day: string) => void;
+  /** Null: there is no step to take back. */
+  onUndo: (() => void) | null;
+  sending: boolean;
 }
 
-export function PlanTop({ name, first, week, data, place, failed, onBack, onDay }: PlanTopProps) {
+export function PlanTop({ name, first, week, data, place, failed, onBack, onDay, onUndo, sending }: PlanTopProps) {
   const sc = useTheme().semanticColors;
   const top = useScreenInsets().top;
   const light = { color: sc.textOnAccent };
@@ -43,6 +46,14 @@ export function PlanTop({ name, first, week, data, place, failed, onBack, onDay 
           <Text accessibilityRole="header" numberOfLines={4} maxFontSizeMultiplier={CAP} style={[typography.h4, s.name, light]}>{name}</Text>
           {words?.program ? <Text numberOfLines={4} maxFontSizeMultiplier={CAP} style={[typography.bodySmall, s.program, muted]}>{words.program}</Text> : null}
         </View>
+        {onUndo ? (
+          <Pressable
+            onPress={() => { void HapticService.selection(); onUndo(); }} disabled={sending}
+            accessibilityRole="button" accessibilityLabel="Undo last change" accessibilityState={{ disabled: sending }} style={[s.icon, s.undo, sending && s.off]}
+          >
+            <Ionicons name="arrow-undo-outline" size={24} color={sc.textOnAccent} />
+          </Pressable>
+        ) : null}
       </View>
       <View style={s.week}>
         {strip?.total ? (
@@ -94,6 +105,8 @@ const s = StyleSheet.create({
   },
   bar: { flexDirection: 'row', alignItems: 'center', marginLeft: -14, gap: 4, minHeight: 44 },
   icon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  undo: { marginRight: -10 }, // the arrow itself ends at the page's edge
+  off: { opacity: 0.38 },
   grow: { flex: 1 },
   name: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20 },
   program: { fontSize: 13, lineHeight: 16 },
