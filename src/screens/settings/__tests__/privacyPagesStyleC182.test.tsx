@@ -402,13 +402,13 @@ describe('a second tap presses nothing that came up under the finger', () => {
   it('an answer with a button of its own takes no press for a moment, then it does', async () => {
     jest.mocked(dataExportApi.requestExport).mockRejectedValue(refused);
     const ui = await show('Request my data');
-    expect(ui.queryAllByTestId('second-tap', HIDDEN)).toEqual([]);
+    expect(ui.queryAllByTestId('second-tap', HIDDEN).length).toBe(0);
     await press(find(ui, 'Request my data'));
     const cover = ui.getByTestId('second-tap', HIDDEN);
     expect((cover.props.onStartShouldSetResponder as () => boolean)()).toBe(true);
     expect(flat(cover)).toMatchObject({ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 });
     await act(async () => { await new Promise((done) => setTimeout(done, 450)); });
-    expect(ui.queryAllByTestId('second-tap', HIDDEN)).toEqual([]);
+    expect(ui.queryAllByTestId('second-tap', HIDDEN).length).toBe(0);
   });
 
   it('Delete my account, then the pinned Keep my account and Sign out: covered once it is sent, not on a page that opens on it', async () => {
@@ -419,7 +419,7 @@ describe('a second tap presses nothing that came up under the finger', () => {
     expect(inside(ui.getByTestId('second-tap', HIDDEN), 'delete-account-footer')).toBe(true);
     await ui.unmount();
     mockDeletion = mockScheduled;
-    expect((await show('Delete account')).queryAllByTestId('second-tap', HIDDEN)).toEqual([]);
+    expect((await show('Delete account')).queryAllByTestId('second-tap', HIDDEN).length).toBe(0);
   });
 });
 
