@@ -591,6 +591,33 @@ describe.each([
   });
 });
 
+it('d: under way, the page reads the names and the rest it began with: a rest the coach left empty is not "60s rest"', async () => {
+  server.rows = [day('wed', WED, 'Full body A', [row(1, SQUAT, { rest_seconds: null })])];
+  const page = () => <WorkoutAssignmentDetailScreen />;
+  const json = await startFrom(page, 'assignment-start', true);
+  expect(JSON.parse(json)[0].restSec).toBe(60); // the timer runs as before
+  await phoneKeeps(JSON.stringify([{ ...JSON.parse(json)[0], exerciseName: 'High-bar squat' }]), true);
+  server.rows = [now()];
+  const view = await wrap(page());
+  await pass(1);
+  expect(view.getByText('Resume workout')).toBeTruthy();
+  expect(view.getByText('High-bar squat')).toBeTruthy();
+  expect(view.getByText('4 sets × 5 reps · 185 lb')).toBeTruthy();
+  expect(view.queryByText(/s rest/)).toBeNull();
+});
+
+it('d: a saved list that cannot be read: the page draws the newest and still resumes', async () => {
+  server.rows = [was()];
+  const json = await startFrom(() => <WorkoutAssignmentDetailScreen />, 'assignment-start', true);
+  const saved = (await loadActiveWorkoutSession('client-a'))?.session;
+  await saveActiveWorkoutSession('client-a', { ...saved!, exercisesJson: json.slice(0, 20) });
+  server.rows = [now()];
+  const view = await wrap(<WorkoutAssignmentDetailScreen />);
+  await pass(1);
+  expect(view.getByText('Resume workout')).toBeTruthy();
+  expect(view.getByText('Pull Up')).toBeTruthy();
+});
+
 it('d: "Log it for Monday" on a workout under way hands over the exercises it began with, and the missed day', async () => {
   server.rows = [was('mon', '2026-11-23')];
   const json = await startFrom(() => <WorkoutScreen />, 'missed-log', true);

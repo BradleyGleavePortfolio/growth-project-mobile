@@ -3,7 +3,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import {
   createNavigationContainerRef,
   NavigationContainer,
@@ -50,7 +50,8 @@ jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser 
 jest.mock('../../hooks/useMacroTargets', () => ({ useMacroTargets: () => null }));
 jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () => {} }));
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: 0 }) }));
-jest.mock('../../hooks/useApi', () => ({ useCreateWorkout: () => ({ mutate: jest.fn() }) }));
+const mockSend = jest.fn();
+jest.mock('../../hooks/useApi', () => ({ useCreateWorkout: () => ({ mutate: mockSend }) }));
 jest.mock('../../hooks/useWorkoutBuilder', () => ({
   useMyWorkoutAssignment: () => ({
     data: mockDetail, isLoading: false, isError: false, isRefetching: false, refetch: jest.fn(),
@@ -233,15 +234,49 @@ describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach
     await fireEvent.press(view.getByTestId('assignment-start'));
   };
 
-  it('nothing entered: Home offers the day again, and Start brings the new exercises on a new clock', async () => {
+  it('nothing entered: Home offers the day again, and Start brings the new exercises on a new clock and a new send key', async () => {
     const view = await openAndLeave(2);
-    const before = (await saved())?.startedAtMs ?? 0;
+    const { startedAtMs: before = 0, idempotencyKey: key } = (await saved()) ?? {};
+    expect(key).toBeTruthy();
     expect(await view.findByLabelText('Start Foundations')).toBeTruthy();
     expect(view.queryByLabelText('Resume workout')).toBeNull();
     await pressOnPage(view, 'Start workout');
     expect(await view.findByLabelText('0 of 2 sets done')).toBeTruthy();
     await waitFor(async () => expect(await setsSaved()).toEqual({ began: [2], rows: [2] }), { timeout: 3000 });
     expect((await saved())?.startedAtMs).toBeGreaterThan(before);
+    expect((await saved())?.idempotencyKey).toBeTruthy();
+    expect((await saved())?.idempotencyKey).not.toBe(key);
+  });
+
+  it('nothing entered, opened for Monday: a Start of the day itself drops the missed day', async () => {
+    const view = await openAndLeave(2);
+    const exercises = (await saved())?.exercisesJson;
+    const params = { routineName: 'Foundations', exercises, assignmentId: 'pending-assignment', logDay: '2026-11-23' };
+    await act(async () => { navigation.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, params }); });
+    await waitFor(async () => expect((await saved())?.logDay).toBe('2026-11-23'), { timeout: 3000 });
+    await pressOnPage(view, 'Start workout');
+    expect(await view.findByLabelText('0 of 2 sets done')).toBeTruthy();
+    await waitFor(async () => expect(await setsSaved()).toEqual({ began: [2], rows: [2] }), { timeout: 3000 });
+    expect((await saved())?.logDay).toBeUndefined();
+  });
+
+  it('while Finish is being sent a Start changes nothing: the same workout is sent, and kept if it was not', async () => {
+    const view = await openAndLeave(2, 'Knee felt fine');
+    const before = await saved();
+    await pressOnPage(view, 'Resume workout');
+    await fireEvent.press((await view.findAllByLabelText(/mark set 1 done$/i))[0]);
+    const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await fireEvent.press(view.getByLabelText('Finish workout'));
+    await act(async () => { ask.mock.calls[0][2]?.find((b) => b.text === 'Finish')?.onPress?.(); });
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+    await act(async () => { navigation.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, params: { routineName: 'Leg day', exercises: '[]', assignmentId: 'other' } }); });
+    expect(view.getByText('Push-up')).toBeTruthy();
+    const [sent, answer] = mockSend.mock.calls[0];
+    expect(sent).toMatchObject({ workout_name: 'Foundations', notes: 'Knee felt fine' });
+    await act(async () => { answer.onError(new Error('no connection')); });
+    await waitFor(async () => expect((await saved())?.sessionExercises[0].sets.map((s) => s.completed)).toEqual([true, false, false]), { timeout: 3000 });
+    expect(await saved()).toMatchObject({ routineName: 'Foundations', assignmentId: 'pending-assignment', exercisesJson: before?.exercisesJson, startedAtMs: before?.startedAtMs });
+    ask.mockRestore();
   });
 
   it('nothing entered and nothing changed: Home resumes it in one tap, with the clock running on', async () => {
