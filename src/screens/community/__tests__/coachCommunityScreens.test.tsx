@@ -467,6 +467,33 @@ describe('Coach Community screens — render with flag ON, mocked API', () => {
     expect(getByTestId('coach-community-post-detail-flagged-badge')).toBeTruthy();
     expect(getByText('No replies yet')).toBeTruthy();
   });
+
+  // COACH-DRAFTS-NAMES-M (sweep): the server's answer names the author of the post and of each reply.
+  it('Post detail names the author of the post and of each reply, never by an id', async () => {
+    mockRouteParams.current = { postId: 'dddddddd-dddd-dddd-dddd-dddddddddddd', flagged: true };
+    mockState.postDetail = {
+      data: { post: post({ author_name: 'Dana Cruz' }), comments: [comment({ author_name: 'Sam Lee' })] },
+      isLoading: false,
+      isError: false,
+    };
+    const { getByText, queryByText } = await render(<CoachCommunityPostDetailScreen />);
+    expect(getByText(/^Dana Cruz · /)).toBeTruthy();
+    expect(getByText('Sam Lee')).toBeTruthy();
+    expect(queryByText(/bbbbbbbb|cccc2222/)).toBeNull();
+  });
+
+  it('Post detail says "Member" for an author the server sends no name for', async () => {
+    mockRouteParams.current = { postId: 'dddddddd-dddd-dddd-dddd-dddddddddddd' };
+    mockState.postDetail = {
+      data: { post: post(), comments: [comment({ author_name: '' })] },
+      isLoading: false,
+      isError: false,
+    };
+    const { getByText, queryByText } = await render(<CoachCommunityPostDetailScreen />);
+    expect(getByText(/^Member · /)).toBeTruthy();
+    expect(getByText('Member')).toBeTruthy();
+    expect(queryByText(/bbbbbbbb|cccc2222/)).toBeNull();
+  });
 });
 
 describe('FACE + VOICE contract — RomanAvatar + BACKEND-PAYLOAD copy on every empty state', () => {

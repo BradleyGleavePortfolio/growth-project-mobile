@@ -114,7 +114,10 @@ describe('the notifications list', () => {
   });
 
   it('marks an unread row with a gold-brown dot and writes small text in graphite', async () => {
-    load([row('a', 0, { read: false }), row('b', 1)], 1);
+    // Yesterday's first minute: a day old or more at any hour. Yesterday noon says "12h ago" until noon today.
+    const now = new Date();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toISOString();
+    load([row('a', 0, { read: false }), row('b', 1, { createdAt: yesterday })], 1);
     const screen = await render(<List />);
     await screen.findByText('Title a');
     expect(flat(screen.getByLabelText('Unread')).backgroundColor).toBe(gold[700]);
