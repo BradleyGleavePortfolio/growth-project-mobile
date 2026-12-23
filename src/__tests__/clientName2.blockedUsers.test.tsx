@@ -8,7 +8,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: jest.fn() }) }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: jest.fn() }), useFocusEffect: () => undefined }));
 const mockDisk = new Map<string, string>();
 jest.mock('../storage/mmkv', () => ({
   prefsStorage: { getString: (k: string) => mockDisk.get(k), getStringAsync: async (k: string) => mockDisk.get(k),
