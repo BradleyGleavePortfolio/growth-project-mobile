@@ -44,6 +44,7 @@ import { track } from '../lib/analytics';
 import { dataExportApi } from '../services/dataExportApi';
 import { readCoachSharing } from '../api/coachSharingApi';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { readUserCacheSync } from '../lib/userCache';
 import { useRomanCrisisSentence } from '../lib/romanCrisisSentence';
 import { isCoachLikeRole } from '../lib/roleSelectionGate';
 import { trustCoachLine, trustRomanLine } from './trustCenterSharing';
@@ -231,7 +232,8 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
   // (400 = no coach). A coach account has no coach and /consent is for
   // clients only, so nothing is read for it. If the read fails, a coach read
   // before stays; else the account's own coach link decides whether a coach
-  // line shows at all, so a coach just joined is named.
+  // line shows at all, so a coach just joined is named. A code on Home or in
+  // Messages changes the cached account alone, so that one is looked at too.
   useEffect(() => {
     if (!userId) return;
     if (coachAccount) {
@@ -243,7 +245,11 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
       if (!alive) return;
       if (read.kind === 'ok') setCoachView({ kind: 'read', state: read.state });
       else if (read.kind === 'no_coach') setCoachView({ kind: 'no_coach' });
-      else setCoachView((known) => (known.kind === 'read' ? known : { kind: cachedCoach ? 'unread' : 'no_coach' }));
+      else {
+        const now = readUserCacheSync();
+        const coached = cachedCoach || (now?.id === userId && Boolean(now.coach_id));
+        setCoachView((known) => (known.kind === 'read' ? known : { kind: coached ? 'unread' : 'no_coach' }));
+      }
     });
     return () => {
       alive = false;

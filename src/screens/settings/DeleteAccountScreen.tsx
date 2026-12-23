@@ -691,8 +691,8 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
   </StyleCYouScreen>;
 }
 
-/** The part of the phone's height that an answer in the foot may take. */
-const ANSWER_MOST = 0.35;
+/** The part of the phone's height that an answer in the foot may take: with the offline band over the page too, both buttons stay whole. */
+const ANSWER_MOST = 0.28;
 
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12 },

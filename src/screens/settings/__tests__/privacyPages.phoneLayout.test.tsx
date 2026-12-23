@@ -4,10 +4,11 @@
  * Unblock goes under a name that has no room beside it; no name, date or email address breaks where it fits.
  */
 import React from 'react';
-import { Alert, Dimensions } from 'react-native';
+import { Alert, Dimensions, View } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { messagesModerationApi } from '../../../api/messagesApi';
+import OfflineBanner from '../../../components/OfflineBanner';
 import { deletionApi } from '../../../services/api';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import BlockedUsersScreen from '../BlockedUsersScreen';
@@ -37,6 +38,7 @@ jest.mock('../../../services/api', () => ({
   __esModule: true, default: { get: jest.fn(), post: jest.fn() }, isAccountDeletedError: () => false,
   deletionApi: { getDeletionStatus: jest.fn(async () => ({ data: mockDeletion })), cancelDeletion: jest.fn() },
 }));
+jest.mock('../../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({}), isEffectivelyOnline: () => false })); // only the band reads it
 let mockBlocked: unknown[] = [];
 jest.mock('../../../api/messagesApi', () => ({ messagesModerationApi: { listBlocked: jest.fn(async () => ({ blocked: mockBlocked })), unblock: jest.fn() } }));
 
@@ -96,8 +98,47 @@ describe.each([['under the tab bar', true], ['with no tab bar', false]])('Keep m
         const answer = page.find((l) => l.node.type === 'Text' && words.test(said(l.node))) as Laid;
         const area = page.find((l) => /ScrollView$/.test(l.node.type) && l.y >= foot.y);
         if (answer.y < foot.y || answer.y + 22 * text > byId(page, 'keep-account-button').y) wrong.push(`${at}: the answer does not begin in sight`);
-        if (area && Math.round(area.height) > Math.round(0.35 * phone[1])) wrong.push(`${at}: the answer takes ${Math.round(area.height)} pt`);
+        if (area && Math.round(area.height) > Math.round(0.28 * phone[1])) wrong.push(`${at}: the answer takes ${Math.round(area.height)} pt`);
         if (byId(page, 'delete-account-scroll').height < 44) wrong.push(`${at}: the page over it has ${Math.round(byId(page, 'delete-account-scroll').height)} pt left`);
+      }
+      await ui.unmount();
+    }
+    expect(wrong).toEqual([]);
+  }, 60000);
+});
+
+/** No signal: the app's band stands over the screen area (RootNavigator), and the page begins where the band ends (ScreenArea). */
+describe('Keep my account is refused with no signal, under the offline band of the app', () => {
+  const underTheBand = (
+    <View style={{ flex: 1 }}>
+      <OfflineBanner />
+      <SafeAreaInsetsContext.Consumer>
+        {(phone) => <SafeAreaInsetsContext.Provider value={{ left: 0, right: 0, bottom: 0, ...phone, top: 0 }}><View style={{ flex: 1 }}>{deleteAccount}</View></SafeAreaInsetsContext.Provider>}
+      </SafeAreaInsetsContext.Consumer>
+    </View>
+  );
+  const SMALL_TOO = [[320, 568, 20, 0], ...PHONES, [360, 640, 24, 0], [360, 640, 24, 48]] as const;
+
+  it.each([1, 1.3, 1.5, 2, 3.1])('text times %d: on six phones no button ends under the tab bar, each answer begins in sight, and something of the page stays over it', async (text) => {
+    const wrong: string[] = [];
+    for (const phone of SMALL_TOO) {
+      const ask = jest.spyOn(Alert, 'alert').mockClear().mockImplementation(() => undefined);
+      const { ui, edge, laid } = await open(underTheBand, phone, text);
+      for (const [why, refusal, words] of REFUSED) {
+        jest.mocked(deletionApi.cancelDeletion).mockRejectedValue(refusal);
+        ask.mockClear();
+        await act(async () => { fireEvent.press(ui.getByTestId('keep-account-button')); });
+        await act(async () => { await ask.mock.calls[0][2]?.[1].onPress?.(); });
+        const page = laid();
+        const at = `${phone[0]}x${phone[1]}, ${phone[3]} pt for the phone's own bar, ${why}`;
+        for (const id of ['keep-account-button', 'sign-out-button']) {
+          const over = Math.round(end(byId(page, id)) - edge);
+          if (over > 0) wrong.push(`${at}: ${id} ends ${over} pt under the tab bar`);
+        }
+        const answer = page.find((l) => l.node.type === 'Text' && words.test(said(l.node))) as Laid;
+        if (answer.y < byId(page, 'delete-account-footer').y || answer.y + 22 * text > byId(page, 'keep-account-button').y) wrong.push(`${at}: the answer does not begin in sight`);
+        const left = Math.round(byId(page, 'delete-account-scroll').height);
+        if (left < (phone[0] < 360 ? 1 : 30)) wrong.push(`${at}: the page has ${left} pt left over the foot`);
       }
       await ui.unmount();
     }
