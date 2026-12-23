@@ -80,6 +80,7 @@ beforeEach(() => {
 afterEach(() => {
   client.clear();
   jest.restoreAllMocks();
+  jest.useRealTimers();
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS });
 });
 
@@ -323,6 +324,20 @@ describe('Save', () => {
     expect(blur).toHaveBeenCalledTimes(1);
   });
 
+  it('an update on a day that is already saved ends the same way: the keyboard goes, and the page is at its top and says so', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    mockList.mockResolvedValue({ data: [ROW] });
+    const [, to] = scrolls();
+    const blur = jest.spyOn(TextInput.prototype, 'blur').mockClear();
+    const view = await open();
+    const update = await view.findByText('Update check-in');
+    expect(to).not.toHaveBeenCalled(); // a day saved before is not a save just now
+    await fireEvent.press(update);
+    expect(await view.findByText('Check-in saved')).toBeTruthy();
+    expect(to.mock.calls).toEqual([[{ y: 0, animated: true }]]);
+    expect(blur).toHaveBeenCalledTimes(1);
+  });
+
   it('rests while it saves: one tap, one check-in', async () => {
     mockSave.mockReturnValue(new Promise(() => undefined));
     const view = await open();
@@ -391,7 +406,10 @@ describe('each state, in the same look', () => {
     expect(styleOf(parents(view.getByTestId('icon-checkmark') as unknown as Node)[0]).backgroundColor).toBe(lightTokens.accent);
   });
 
-  it.each([['reviewed', new Date(Date.now() - 2 * 3600000).toISOString()], ['not reviewed', null]])('done and %s by the coach', async (name, coach_reviewed_at) => {
+  it.each([['reviewed', new Date(2026, 9, 14, 10).toISOString()], ['not reviewed', null]])('done and %s by the coach', async (name, coach_reviewed_at) => {
+    // Noon on the page's own day, by the clock of the machine: two hours back is that same day at every hour and in every time zone.
+    jest.useFakeTimers({ now: new Date(2026, 9, 14, 12), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval',
+      'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'] });
     flags.romanCompetencePill = true;
     mockList.mockResolvedValue({ data: [{ ...ROW, coach_reviewed_at }] });
     const view = await open();
