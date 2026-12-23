@@ -957,7 +957,9 @@ export function useAutosave<TWorkingCopy>(
         lastSavedValueRef.current = newestRef.current
           ? newestRef.current.stored(lastSavedValueRef.current, batch.snapshot)
           : batch.snapshot;
-        sentRef.current = [];
+        // What came up to this copy is part of it. What "Save changes" put on the list since may still land, so it stays; so does
+        // the whole list when this copy is not on it: one copy too few adds an exercise twice.
+        sentRef.current = sentRef.current.slice(sentRef.current.indexOf(batch.snapshot) + 1);
         retriedRefusalRef.current = false;
         if (isTakenOver()) return;
         // Recompute the dirty signal against the freshly-advanced baseline. If

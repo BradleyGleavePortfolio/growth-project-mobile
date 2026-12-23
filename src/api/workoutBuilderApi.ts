@@ -30,7 +30,8 @@ export interface CreateWorkoutPlanInput {
 export interface UpdateWorkoutPlanInput {
   name?: string;
   type?: WorkoutType;
-  duration_estimate_minutes?: number;
+  /** null empties it. */
+  duration_estimate_minutes?: number | null;
 }
 
 export interface UpsertExerciseRowInput {

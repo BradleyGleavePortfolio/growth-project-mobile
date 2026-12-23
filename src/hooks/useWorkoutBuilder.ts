@@ -16,7 +16,9 @@
  * cache headroom.
  */
 
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { generateIdempotencyKey } from '../utils/idempotency';
 import {
   workoutBuilderApi,
   type ClientWorkoutAssignment,
@@ -54,9 +56,11 @@ export function useWorkoutPlan(planId: string | undefined) {
 
 export function useCreateWorkoutPlan() {
   const qc = useQueryClient();
+  // BUILDER-SAVE-M: a page makes one workout. Asked again after a lost answer, the server gives back the one it made.
+  const [key] = useState(generateIdempotencyKey);
   return useMutation({
     mutationFn: (input: CreateWorkoutPlanInput) =>
-      workoutBuilderApi.createPlan(input).then((r) => r.data),
+      workoutBuilderApi.createPlan(input, key).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workout-plans'] });
     },
@@ -91,14 +95,25 @@ export function useSetWorkoutExercises() {
   return useMutation<
     WorkoutPlanExercise[],
     Error,
-    { planId: string; rows: UpsertExerciseRowInput[] }
+    /** `plan`: the answer of the save of its name and type, just before this one. */
+    { planId: string; rows: UpsertExerciseRowInput[]; plan?: WorkoutPlan }
   >({
     mutationFn: (args) =>
       workoutBuilderApi
         .setExercises(args.planId, args.rows)
         .then((r) => r.data),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: ['workout-plans', vars.planId] });
+    onSuccess: (saved, { planId, rows, plan }) => {
+      const queryKey = ['workout-plans', planId];
+      // BUILDER-SAVE-M: the answers of the two saves are the plan now, so it opens again with them at once. A read that began
+      // before the list landed is stopped first: it would bring the older rows back. An answer that is not the whole list is not
+      // used, and neither is the older plan. Only a plan that is kept is replaced: after a sign-out nothing is.
+      void qc.cancelQueries({ queryKey, exact: true });
+      if (plan?.id === planId && Array.isArray(saved) && saved.length === rows.length) {
+        qc.setQueryData<WorkoutPlan>(queryKey, (kept) => kept && { ...plan, exercises: saved });
+      } else {
+        qc.removeQueries({ queryKey, exact: true });
+      }
+      qc.invalidateQueries({ queryKey });
     },
   });
 }
