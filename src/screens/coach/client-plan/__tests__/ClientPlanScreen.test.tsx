@@ -376,7 +376,9 @@ describe('other weeks', () => {
     await taps(10, 'Next week');
     await waitFor(() => expect(calls().pop()?.[1]).toBe('2026-11-02'));
     // The end is known while that week still loads.
-    expect([screen.getByLabelText('Monday 2'), screen.getByLabelText('Loading'), next().props.accessibilityState.disabled]).toEqual([expect.anything(), expect.anything(), true]);
+    expect(screen.getByLabelText('Monday 2')).toBeTruthy();
+    expect(screen.getByLabelText('Loading')).toBeTruthy();
+    expect(next().props.accessibilityState.disabled).toBe(true);
     await taps(10, 'Previous week');
     await waitFor(() => expect(calls().pop()?.[1]).toBe('2026-08-24'));
   });
@@ -398,7 +400,8 @@ describe('other weeks', () => {
     await settled('The second');
     await act(async () => { slow(NEXT); });
     await seconds(2);
-    expect([screen.getByTestId('plan-day-title'), chosen()]).toEqual([expect.anything(), ['Wednesday 28, planned, The second']]);
+    expect(screen.getByTestId('plan-day-title')).toHaveTextContent('The second');
+    expect(chosen()).toEqual(['Wednesday 28, planned, The second']);
     expect(screen.queryByText('Full body A')).toBeNull();
   });
   it('over the end of a year', async () => {
@@ -436,7 +439,9 @@ describe('other weeks', () => {
     await settled('Full body A');
     await press('Next week');
     await seconds(10);
-    expect([screen.getByText('The plan did not load.'), screen.getByText('Oct 19 to 25'), next()]).toHaveLength(3);
+    expect(screen.getByText('The plan did not load.')).toBeTruthy();
+    expect(screen.getByText('Oct 19 to 25')).toBeTruthy();
+    expect(next()).toBeTruthy();
     await press('Previous week');
     await settled('Full body A');
   });
