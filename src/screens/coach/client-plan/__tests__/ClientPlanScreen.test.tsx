@@ -17,6 +17,7 @@ jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get:
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNav,
   useRoute: () => ({ params: mockParams }),
+  usePreventRemove: jest.fn(),
   useFocusEffect: (cb: () => void) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => { mockFocus.add(cb); const off = cb() as unknown as (() => void) | undefined; return () => { mockFocus.delete(cb); off?.(); }; }, [cb]);

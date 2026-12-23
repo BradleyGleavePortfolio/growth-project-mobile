@@ -1,0 +1,416 @@
+/**
+ * PLAN-DAY-SEND-M: a coach changes one day of one client and sends it. The real page, exercise page, search sheet, draft
+ * and navigator run here; only the server, the names of the exercises and the signed-in coach are made up.
+ */
+import { readFileSync, readdirSync } from 'fs';
+import * as path from 'path';
+import React from 'react';
+import { AccessibilityInfo, Alert, AppState, ScrollView, StyleSheet, Text } from 'react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NavigationContainer, StackActions, createNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import api from '../../../../services/api';
+import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
+import { HapticService } from '../../../../ui/haptics/haptics.service';
+import { authEvents } from '../../../../utils/authEvents';
+import ClientPlanScreen from '../ClientPlanScreen';
+import { changeRow, openDraft, saveBody } from '../planDraft';
+import type { PlanDay, PlanRow, PlanWeek } from '../planTypes';
+
+let mockCoach: { id: string; name: string } | null;
+const mockChat = jest.fn();
+const mockSearch = jest.fn();
+const NAMES: Record<string, string> = { squat: 'Back squat', bench: 'Bench press', pull: 'Pull-up', push: 'Push-up', bridge: 'Glute bridge' };
+const mockNames = NAMES;
+jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get: jest.fn(), put: jest.fn() } }));
+jest.mock('../../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { search: (p: unknown) => mockSearch(p), getById: jest.fn() } }));
+jest.mock('../../../../hooks/useExerciseNames', () => ({ ...jest.requireActual('../../../../hooks/useExerciseNames'), useExerciseNames: () => ({ names: mockNames, loading: false, bodyWeight: {} }) }));
+jest.mock('../../../../lib/userCache', () => ({ readUserCache: async () => mockCoach }));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
+jest.mock('../../../../navigation/coachInbox', () => ({ openInboxChat: (_: unknown, ...to: unknown[]) => mockChat(...to) }));
+
+const row = (order: number, id: string, more: Partial<PlanRow> = {}): PlanRow => ({
+  order, exercise_external_id: id, key: id, sets: 3, reps_or_duration_seconds: 10, unit: 'reps', weight_lbs: null, rest_seconds: 120,
+  superset_group_id: null, notes: null, alternatives: 0, was: null, added: false, ...more,
+});
+const day = (id: string, date: string, name: string, more: Partial<PlanDay> = {}): PlanDay => ({
+  id, day: date, name, type: 'strength', program: null, program_day: null, state: 'open', can_change: true, version: 'v1', note: null,
+  kept_earlier: false, exercises: [row(1, 'squat', { weight_lbs: 185 }), row(2, 'pull', { superset_group_id: 'g' }), row(3, 'push', { superset_group_id: 'g' })], removed: [], ...more,
+});
+const TUE = day('tue', '2026-10-13', 'Full body A');
+const PUSH = day('extra', '2026-10-13', 'Push day');
+const THU = day('thu', '2026-10-15', 'Lower body', { version: 't1' });
+const week = (days: PlanDay[], more: Partial<PlanWeek> = {}): PlanWeek => ({ week_start: '2026-10-12', today: '2026-10-13', can: ['save'], days, ...more });
+/** Tuesday as the server has it after "3 sets of 11" was saved. */
+const SAVED = { ...TUE, version: 'v2', exercises: [row(1, 'squat', { weight_lbs: 185, reps_or_duration_seconds: 11, was: { reps_or_duration_seconds: 10 } }), ...TUE.exercises.slice(1)] };
+const answer = (d: PlanDay = SAVED, changed = [d.id]) => ({ data: { change_id: 'c', day: d, changed, stayed: [] } });
+const refusal = (status: number, code?: string) => Object.assign(new Error('refused'), { response: { status, data: { code } } });
+const LOST = Object.assign(new Error('timeout of 30000ms exceeded'), { code: 'ECONNABORTED' });
+
+const get = api.get as jest.Mock;
+const put = api.put as jest.Mock;
+let read: (client: string, asked: string) => unknown;
+let client: QueryClient;
+let nav: ReturnType<typeof createNavigationContainerRef>;
+let scrolls: jest.SpyInstance[];
+let foreground: Array<(s: string) => void>;
+const Stack = createNativeStackNavigator();
+const Elsewhere = () => <Text>Elsewhere</Text>;
+const app = (params: object) => (
+  <QueryClientProvider client={client}>
+    <NavigationContainer ref={nav} initialState={{ routes: [{ name: 'Clients' }, { name: 'ClientPlan', params }] }}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Clients" component={Elsewhere} /><Stack.Screen name="ClientPlan" component={ClientPlanScreen as React.ComponentType} /><Stack.Screen name="Chat" component={Elsewhere} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  </QueryClientProvider>
+);
+const show = async (params: object = {}) => {
+  const view = await render(app({ clientId: 'c1', clientName: 'Jordan Reyes', ...params }));
+  await titled('Full body A');
+  return view;
+};
+const titled = (words: string) => waitFor(() => expect(screen.getByTestId('plan-day-title')).toHaveTextContent(words));
+const tap = (label: string | RegExp) => fireEvent.press(screen.getByLabelText(label));
+const there = (words: string | RegExp) => screen.queryAllByText(words).length;
+const button = () => screen.queryByTestId('plan-send');
+const card = () => screen.queryByTestId('plan-send-card');
+const arrow = () => screen.queryByLabelText('Undo last change');
+const SQUAT = /^Back squat, 3 sets of/;
+/** Opens the squat, taps plus on the reps, and is back on the day. */
+const more = async (times = 1) => {
+  await tap(SQUAT);
+  for (let i = 0; i < times; i += 1) await tap('Increase reps');
+  await fireEvent.press(screen.getByTestId('plan-exercise-done'));
+};
+const send = () => fireEvent.press(screen.getByTestId('plan-send'));
+/** Taps that come before the first one is drawn. */
+const fast = (times: number) => act(async () => { const { onClick } = screen.getByTestId('plan-send').props; for (let i = 0; i < times; i += 1) onClick({ stopPropagation: () => undefined }); });
+/** An answer that has not come yet. */
+const later = () => { const it: { come: (a: unknown) => Promise<void>; fail: (e: unknown) => Promise<void> } = {} as never; const p = new Promise((yes, no) => { it.come = (a) => act(async () => yes(a)); it.fail = (e) => act(async () => no(e)); }); return Object.assign(it, { p }); };
+const sent = () => put.mock.calls.map(([url, body, config]) => ({ url, body, key: config.headers['Idempotency-Key'] }));
+const kept = (id = 'c1') => client.getQueryData<PlanWeek>(['coach-client-plan', id, '2026-10-12']);
+const asked = () => Alert.alert as jest.Mock;
+const choose = async (what: string) => { const [title, , buttons] = asked().mock.calls.pop(); expect(title).toBe('Discard changes?'); await act(async () => buttons.find((b: { text: string }) => b.text === what).onPress?.()); };
+const spoken = () => (AccessibilityInfo.announceForAccessibility as jest.Mock).mock.calls.flat();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.useFakeTimers({ now: new Date('2031-02-03T04:05:06Z') });
+  client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 2 } } }); // as the app's own
+  nav = createNavigationContainerRef();
+  mockCoach = { id: 'sam', name: 'Sam Carter' };
+  mockChat.mockReset();
+  mockSearch.mockReset().mockResolvedValue({ data: { items: [{ id: 'bridge', name: 'glute bridge', bodyPart: 'glutes' }], nextCursor: null, total: 1 } });
+  read = () => week([TUE, THU]);
+  get.mockReset().mockImplementation(async (url: string, config?: { params?: { week?: string } }) => ({ data: await read(url.split('/')[3], config?.params?.week ?? 'now') }));
+  put.mockReset().mockResolvedValue(answer());
+  jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  jest.spyOn(HapticService, 'success').mockResolvedValue(undefined);
+  foreground = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_, cb) => { foreground.push(cb as never); return { remove: () => { foreground = foreground.filter((f) => f !== cb); } } as never; });
+  scrolls = (['scrollTo', 'scrollToEnd'] as const).map((how) => jest.spyOn((ScrollView as unknown as { prototype: Record<string, jest.Mock> }).prototype, how));
+});
+afterEach(async () => { await cleanup(); client.clear(); jest.useRealTimers(); jest.restoreAllMocks(); });
+
+describe('changing', () => {
+  it.each([
+    ['the server cannot save', () => week([{ ...TUE, version: 'v1' }], { can: [] })], ['the day cannot be changed', () => week([{ ...TUE, can_change: false }])],
+    ['it is done', () => week([{ ...TUE, state: 'done', can_change: false }])],
+  ])('nothing to tap when %s', async (_, server) => {
+    read = server;
+    await show({ day: '2026-10-13' });
+    expect(screen.getByLabelText(SQUAT).props.accessibilityRole).toBeUndefined();
+    expect([there('Add exercise'), button(), card(), arrow()]).toEqual([0, null, null, null]);
+  });
+  it('each exercise is a button of its own, 44 high at least; its page has the letter it stands under, also when it moves', async () => {
+    await show();
+    const lines = ['Back squat, 3 sets of 10, 185 pounds, rest 2 minutes', 'Pull-up, 3 sets of 10, rest 2 minutes', 'Push-up, 3 sets of 10, rest 2 minutes'].map((l) => screen.getByLabelText(l));
+    for (const l of lines) expect([l.props.accessibilityRole, StyleSheet.flatten(l.props.style).minHeight]).toEqual(['button', 44]);
+    await tap(/^Push-up, 3/);
+    expect(screen.getByTestId('plan-exercise-sees').props.accessibilityLabel).toMatch(/^Jordan sees, B, Push-up/);
+    await fireEvent.press(screen.getByTestId('plan-exercise-done'));
+    await tap(SQUAT);
+    expect(screen.getByTestId('plan-exercise-sees').props.accessibilityLabel).toMatch(/^Jordan sees, A, Back squat/);
+    await tap('Move down');
+    expect(screen.getByTestId('plan-exercise-sees').props.accessibilityLabel).toMatch(/^Jordan sees, B, Back squat/);
+    await tap('Increase reps');
+    expect(there('Changed by Sam \u00b7 was 3 \u00d7 10')).toBe(1); // the client will read the coach's own name
+  });
+  it('a change shows the card and the button, the list stays the very same one, and the arrow takes back one visit a tap', async () => {
+    await show();
+    const list = screen.getByTestId('plan-day-scroll');
+    expect([card(), button(), arrow()]).toEqual([null, null, null]);
+    await more(3);
+    expect(card()).toHaveTextContent('Jordan gets this when you tap Send.');
+    expect(button()).toHaveTextContent('Send to Jordan');
+    expect(screen.getByLabelText('Back squat, 3 sets of 13, 185 pounds, rest 2 minutes. Changed, was 3 sets of 10')).toBeTruthy();
+    await more();
+    expect([there('3 \u00d7 14'), screen.getByTestId('plan-day-scroll') === list]).toEqual([1, true]);
+    await tap('Undo last change');
+    expect([there('3 \u00d7 13'), !!button()]).toEqual([1, true]);
+    await tap('Undo last change');
+    expect([there('3 \u00d7 10'), card(), button(), arrow()]).toEqual([3, null, null, null]);
+  });
+  it('set back by hand there is nothing to send, and the steps can still be taken back', async () => {
+    await show();
+    await more();
+    await tap(SQUAT);
+    await tap('Decrease reps');
+    await fireEvent.press(screen.getByTestId('plan-exercise-done'));
+    await tap('Tuesday 13, today, Full body A'); // the day that is open: nothing is left
+    expect([card(), button(), !!arrow()]).toEqual([null, null, true]);
+    await tap('Undo last change');
+    expect([there('3 \u00d7 11'), !!button()]).toEqual([1, true]);
+  });
+  it('an exercise is added at the end and brought into view; a full day has no row for it', async () => {
+    await show();
+    await tap('Add exercise');
+    await fireEvent.changeText(screen.getByLabelText('Search exercise catalog'), 'glute');
+    for (let i = 0; i < 2; i += 1) await act(async () => { await jest.advanceTimersByTimeAsync(500); });
+    const toEnd = scrolls[1].mock.calls.length;
+    await fireEvent.press(screen.getByText('Glute Bridge'));
+    expect(screen.getByTestId('plan-block-C')).toHaveTextContent('CGlute bridge3 \u00d7 10 \u00b7 rest 1:00Added for Jordan');
+    expect([scrolls[1].mock.calls.length - toEnd, screen.queryByLabelText('Search exercise catalog')]).toEqual([1, null]);
+    await cleanup();
+    client.clear();
+    read = () => week([{ ...TUE, exercises: Array.from({ length: 200 }, (_, i) => row(i + 1, 'squat')) }]);
+    await show();
+    expect(there('Add exercise')).toBe(0);
+  });
+  it('without a name every sentence says your client', async () => {
+    await show({ clientName: 'jordan@example.com' });
+    await more();
+    expect(card()).toHaveTextContent('Your client gets this when you tap Send.');
+    expect(button()).toHaveTextContent('Send to your client');
+    await send();
+    expect(card()).toHaveTextContent('Changed for your clientYour client sees the change the next time this workout opens. Done days and a workout in progress stay as they were.Message your client');
+  });
+});
+
+describe('sending', () => {
+  it('two taps in one moment are one request with just the change; while it runs nothing moves', async () => {
+    const it = later();
+    put.mockReturnValue(it.p);
+    await show();
+    await more();
+    await fast(2);
+    const { body, url, key } = sent()[0];
+    expect([put.mock.calls.length, url, body]).toEqual([1, '/coach/clients/c1/plan-days/tue', saveBody(changeRow(openDraft(TUE), 'read-1-0', { reps_or_duration_seconds: 11 }))]);
+    expect(key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(button()?.props.accessibilityState).toEqual({ disabled: true, busy: true });
+    for (const label of [SQUAT, 'Add exercise', 'Undo last change']) expect(screen.getByLabelText(label).props.accessibilityState.disabled).toBe(true);
+    await tap(SQUAT);
+    await tap('Back');
+    await tap('Thursday 15, planned, Lower body');
+    await act(async () => nav.dispatch(StackActions.popToTop()));
+    expect([screen.queryByTestId('plan-exercise-page'), there('Full body A'), there('Elsewhere'), asked().mock.calls.length]).toEqual([null, 1, 0, 0]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(29_000); });
+    await it.come(answer());
+    expect([button(), card()?.props.testID, put.mock.calls.length]).toEqual([null, 'plan-send-card', 1]);
+  });
+  it('the answer is the day from now on, here only: the card, a tap in the hand, the top of the page; then all of it starts anew', async () => {
+    const other = { ...week([TUE]), days: [TUE] };
+    client.setQueryData(['coach-client-plan', 'c2', '2026-10-12'], other);
+    await show();
+    await more();
+    scrolls[0].mockClear();
+    await send();
+    expect(card()).toHaveTextContent('Changed for JordanJordan sees the change the next time this workout opens. Done days and a workout in progress stay as they were.Message Jordan');
+    expect([HapticService.success, scrolls[0]].map((f) => (f as jest.Mock).mock.calls.length)).toEqual([1, 1]);
+    expect(scrolls[0]).toHaveBeenLastCalledWith({ y: 0, animated: false });
+    expect([button(), arrow(), spoken().join(' ')]).toEqual([null, null, expect.stringMatching(/^Changed for Jordan\. Jordan sees/)]);
+    expect(there('Changed for Jordan \u00b7 was 3 \u00d7 10')).toBe(1);
+    expect([kept()?.days, client.getQueryData(['coach-client-plan', 'c2', '2026-10-12'])]).toEqual([[SAVED, THU], other]);
+    await tap('Message Jordan');
+    expect(mockChat).toHaveBeenCalledWith('c1', 'Jordan Reyes');
+    await more();
+    expect(card()).toHaveTextContent('Jordan gets this when you tap Send.');
+    await send();
+    expect(sent()[1].body.version).toBe('v2');
+    await tap('Thursday 15, planned, Lower body');
+    expect(card()).toBeNull();
+  });
+  it('an answer that changed nothing gives the day as it came, without the card', async () => {
+    put.mockResolvedValue(answer(SAVED, []));
+    await show();
+    await more();
+    await send();
+    expect([card(), button(), there('3 \u00d7 11'), (HapticService.success as jest.Mock).mock.calls.length]).toEqual([null, null, 1, 0]);
+  });
+  it('a read from before the save cannot bring the old day back, and a day the client has moved is followed', async () => {
+    await show();
+    await more();
+    const old = later();
+    read = () => old.p;
+    await act(async () => { await jest.advanceTimersByTimeAsync(6_000); foreground.forEach((f) => f('active')); });
+    put.mockResolvedValue(answer({ ...SAVED, day: '2026-10-16' }));
+    await send();
+    await old.come(week([TUE, THU]));
+    expect([there('Fri, Oct 16'), there('3 \u00d7 11'), card()?.props.testID]).toEqual([1, 1, 'plan-send-card']);
+  });
+  it('no answer: the change and the button stay, nothing goes by itself, and the same request goes again under its key; one more change has its own', async () => {
+    put.mockRejectedValue(LOST);
+    await show();
+    await more();
+    await send();
+    const line = 'That did not save. Check your connection, then try again.';
+    expect([card()?.props.testID, there(line), there('3 \u00d7 11'), spoken()]).toEqual(['plan-send-card', 1, 1, [line]]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(120_000); foreground.forEach((f) => f('active')); });
+    expect(put).toHaveBeenCalledTimes(1);
+    await send();
+    await more();
+    expect(card()).toHaveTextContent('Jordan gets this when you tap Send.');
+    put.mockResolvedValue(answer());
+    await send();
+    const [first, again, next] = sent();
+    expect([again, next.key === first.key, next.body.version]).toEqual([first, false, 'v1']);
+    // The day is set back in a later save, so the words of a request can come again: it must not get its first answer.
+    put.mockResolvedValueOnce(answer({ ...TUE }));
+    await more();
+    await send();
+    await more();
+    await send();
+    expect([sent()[4].body, sent()[4].key === first.key]).toEqual([first.body, false]);
+  });
+  it.each([
+    [409, 'day_changed', 'This day was changed somewhere else a moment ago. Here it is now. Make your change again.'],
+    [409, 'day_done', 'Jordan has finished this workout, so it stays as it was.'], [409, 'day_left_out', 'Jordan left this day out.'],
+    [404, 'not_found', "This workout is no longer on Jordan's plan."],
+  ])('%i %s: the week is read again and says why, the change is gone', async (status, code, line) => {
+    put.mockRejectedValue(refusal(status, code));
+    await show();
+    await more();
+    const now = { ...TUE, version: 'v9', exercises: [row(7, 'bench', { sets: 5 })] };
+    let stored: unknown;
+    read = () => { stored = client.getQueryCache().find({ queryKey: ['coach-client-plan', 'c1', '2026-10-12'] })?.meta?.persist; return week(status === 404 ? [THU] : [now, THU]); };
+    get.mockClear();
+    await send();
+    expect([there(line), spoken(), get.mock.calls.length, there('3 \u00d7 11'), button(), arrow()]).toEqual([1, [line], 1, 0, null, null]);
+    expect(there('Bench press')).toBe(status === 404 ? 0 : 1);
+    expect(stored).toBe(false); // also this read is not for the phone's store
+    if (status === 404) return;
+    await tap(/^Bench press, 5/);
+    await tap('Increase reps');
+    await fireEvent.press(screen.getByTestId('plan-exercise-done'));
+    expect([there(line), card()?.props.testID]).toEqual([0, 'plan-send-card']);
+    await send(); // refused twice in a row
+    expect([there(line), button()]).toEqual([1, null]);
+    await tap('Thursday 15, planned, Lower body');
+    expect(card()).toBeNull();
+  });
+  it('a refusal whose second read fails keeps the change; one that finds the client gone says what a first read says', async () => {
+    put.mockRejectedValue(refusal(409, 'day_changed'));
+    await show();
+    await more();
+    read = () => { throw LOST; };
+    await send();
+    expect([there('That did not save. Check your connection, then try again.'), !!button(), there('3 \u00d7 11')]).toEqual([1, true, 1]);
+    read = () => { throw refusal(403); };
+    await send();
+    expect([there('The plan did not load.'), button(), there('3 \u00d7 11')]).toEqual([1, null, 0]);
+    await tap('Back');
+    expect([there('Elsewhere'), asked().mock.calls.length]).toEqual([1, 0]);
+  });
+  it('an answer that comes when another client is open, or the coach has signed out, says nothing there', async () => {
+    const it = later();
+    put.mockReturnValue(it.p);
+    await show();
+    await more();
+    await send();
+    read = () => week([{ ...TUE, name: 'Legs' }]);
+    await act(async () => nav.setParams({ clientId: 'c2', clientName: 'Riley Stone' } as never));
+    await titled('Legs');
+    await it.come(answer());
+    expect([card(), there('3 \u00d7 10'), kept()?.days[0].version, kept('c2')?.days[0].version, spoken()]).toEqual([null, 3, 'v2', 'v1', []]);
+  });
+});
+
+describe('leaving', () => {
+  const ways: Array<[string, () => unknown, string]> = [
+    ['another day', () => tap('Thursday 15, planned, Lower body'), 'Lower body'],
+    ['the other workout', () => tap('Also on this day: Push day'), 'Push day'], ['Back', () => tap('Back'), 'Elsewhere'],
+    ["the tab's second tap", () => act(async () => nav.dispatch(StackActions.popToTop())), 'Elsewhere'],
+  ];
+  it.each(ways)('by %s asks once while a change is unsent, and not without one', async (_, go, place) => {
+    read = () => week([TUE, PUSH, THU]);
+    await show({ workoutId: 'tue' });
+    await more();
+    await go();
+    await choose('Keep editing');
+    expect([there('3 \u00d7 11'), !!button(), there('Elsewhere')]).toEqual([1, true, 0]);
+    await go();
+    await choose('Discard changes');
+    await waitFor(() => expect(there(place)).toBeGreaterThan(0));
+    expect([button(), asked().mock.calls.length]).toEqual([null, 0]);
+    await cleanup();
+    client.clear();
+    nav = createNavigationContainerRef();
+    await show({ workoutId: 'tue' });
+    await go();
+    await waitFor(() => expect(there(place)).toBeGreaterThan(0));
+    expect(asked()).not.toHaveBeenCalled();
+  });
+  it('a page that comes to the front closes what stands over the day, and the change is there on return, whatever was read meanwhile', async () => {
+    await show();
+    await more();
+    for (const open of [SQUAT, 'Add exercise']) {
+      await tap(open);
+      await act(async () => nav.dispatch(StackActions.push('Chat')));
+      expect([screen.queryByTestId('plan-exercise-page'), screen.queryByLabelText('Search exercise catalog')]).toEqual([null, null]);
+      read = () => week([{ ...TUE, version: 'v5', name: 'Newer', exercises: [row(9, 'bench')] }]);
+      await act(async () => { await jest.advanceTimersByTimeAsync(6_000); nav.goBack(); });
+    }
+    await waitFor(() => expect(kept()?.days[0].version).toBe('v5'));
+    expect([there('Full body A'), there('3 \u00d7 11'), !!button()]).toEqual([1, 1, true]);
+    await send();
+    expect(sent()[0].body.version).toBe('v1');
+  });
+  it('a read that comes while an exercise is open changes nothing under it', async () => {
+    await show();
+    await tap(/^Push-up, 3/);
+    read = () => week([{ ...TUE, version: 'v5', exercises: [row(9, 'bench')] }]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(6_000); foreground.forEach((f) => f('active')); });
+    expect(kept()?.days[0].version).toBe('v5');
+    expect(screen.getByTestId('plan-exercise-sees').props.accessibilityLabel).toMatch(/^Jordan sees, B, Push-up/);
+    await fireEvent.press(screen.getByTestId('plan-exercise-done')); // left as it was: now the newest day shows
+    expect([there('Bench press'), arrow()]).toEqual([1, null]);
+  });
+  it('signed out, or in as somebody else: nothing of the change is left, and none of it was on the phone', async () => {
+    const wrote = jest.spyOn(AsyncStorage, 'setItem');
+    const it = later();
+    put.mockReturnValue(it.p);
+    await show();
+    await more();
+    await send();
+    mockCoach = { id: 'kim', name: 'Kim Park' };
+    await act(async () => { authEvents.emit('login'); });
+    expect([button(), arrow(), there('3 \u00d7 11')]).toEqual([null, null, 0]);
+    await it.fail(refusal(409, 'day_changed'));
+    expect([card(), spoken(), wrote.mock.calls.length]).toEqual([null, [], 0]);
+  });
+});
+
+it('on every phone, with every size of text and the longest name, the button stands whole over the tabs and the day keeps its room', async () => {
+  for (const clientName of ['Jordan Reyes', `${'Maximilian'.repeat(6)} Reyes`]) {
+    await show({ clientName });
+    await more();
+    for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]]) for (const fontScale of [1, 1.3, 2]) {
+      const room = height - 84; // the tabs stand under the page
+      const all = onPhone([screen.getByTestId('plan-day') as unknown as Part], { width, height: room, fontScale });
+      const [top, list, foot] = ['plan-top', 'plan-day-scroll', 'plan-send'].map((id) => all.find((p) => p.part.props.testID === id)!);
+      expect([foot.y + foot.height <= room - 8, foot.height >= 54, foot.y >= list.y + list.height, list.y >= top.y + top.height, list.height > 88]).toEqual([true, true, true, true, true]);
+    }
+    await cleanup();
+  }
+}, 120_000);
+
+it('nothing in the app opens the page yet: no route, no button and no link names it', () => {
+  const src = path.join(__dirname, '../../../..');
+  const names = (readdirSync(src, { recursive: true, encoding: 'utf8' })).filter((f) => /\.tsx?$/.test(f) && !/__tests__|client-plan/.test(f));
+  expect(names.length).toBeGreaterThan(1000);
+  expect(names.filter((f) => /client-plan\/ClientPlanScreen|['"]ClientPlan['"]/.test(readFileSync(path.join(src, f), 'utf8')))).toEqual([]);
+});
