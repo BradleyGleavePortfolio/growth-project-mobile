@@ -28,9 +28,10 @@ import {
   trainingDayPattern,
   weeksEyebrow,
 } from '../../lib/consultation/copy';
-import { FadeIn, ForestCard, Frame, PREP_BAR, PrimaryButton, RomanCard, RomanLine, TextLink, useConsultationStyles, useFittedTitle } from './components';
+import { FadeIn, FOREST_CARD_PAD, ForestCard, Frame, PREP_BAR, PrimaryButton, RomanCard, RomanLine, TextLink, useConsultationStyles, useFittedTitle } from './components';
 import { InSight } from './inSight';
 import { SUPPORT_EMAIL } from '../../constants/support';
+import { layout, typography } from '../../theme/tokens';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { nameOrNull } from '../../utils/userName';
 
@@ -73,7 +74,7 @@ function NumberTile({ label, value, unit, big, testID }: { label: string; value:
       ) : (
         <>
           <Text style={s.number} testID={testID} maxFontSizeMultiplier={1.4}>{`${value} ${unit}`}</Text>
-          <Text style={s.numberLabel}>{label}</Text>
+          <Text style={s.numberLabel} maxFontSizeMultiplier={2}>{label}</Text>
         </>
       )}
     </View>
@@ -139,8 +140,8 @@ export function SummaryScreen({
     }
   }, [offline, preparing, onPrepare]);
   const sections = buildSummary(answers, now);
-  // Month first on every phone: v1 is sold in the US (CONSULT-DATE-M).
-  const day = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  // Month first on every phone: v1 is sold in the US (CONSULT-DATE-M). The hard space keeps "October 14" on one line.
+  const day = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }).replace(' ', '\u00a0');
   const forName = ctx.firstName?.trim() ? `Prepared for ${ctx.firstName.trim()} · ` : '';
   const prepare = (
     <PrimaryButton
@@ -323,6 +324,19 @@ export function EscapeRow({ onSignOut, onOpenDataExport, onOpenDeleteAccount }: 
   );
 }
 
+const PROBLEM_WORDS_LIMIT = 1.8;
+
+/**
+ * The support address in a forest card, with its full stop, never breaks: it grows with the words round it until it
+ * fills its line. A letter of it is half its size wide in Inter, and a little room is left for a phone that rounds up.
+ */
+function useWholeAddress() {
+  const room = useWindowDimensions().width - 2 * (layout.gutter + FOREST_CARD_PAD);
+  const size = typography.body.fontSize;
+  const fits = room / ((SUPPORT_EMAIL.length + 1) * 0.515 * size);
+  return { style: { fontSize: size * Math.min(1, fits) }, limit: Math.min(PROBLEM_WORDS_LIMIT, Math.max(1, fits)) };
+}
+
 export function CompleteProblemScreen({
   problem,
   onAction,
@@ -339,6 +353,8 @@ export function CompleteProblemScreen({
 }) {
   const { s } = useConsultationStyles();
   const c = PROBLEM_COPY[problem];
+  const [before, after] = c.body.split(SUPPORT_EMAIL) as [string, string?];
+  const address = useWholeAddress();
   const ref = problem === 'unknown' || problem === 'invalid_answers' ? referenceLine(reference) : null;
   return (
     <Frame look="tiles" onBack={onBack} testID={`consult-problem-${problem}`} footer={<PrimaryButton wrap label={c.cta} onPress={onAction} testID="consult-problem-action" />}>
@@ -348,8 +364,10 @@ export function CompleteProblemScreen({
           <RomanAvatar crop="neutral" size={40} />
         </View>
         <Headline style={[s.forestTitle, { marginTop: 14 }]}>{c.head}</Headline>
-        {/* The cap keeps the support address on two lines at 320 pt: its last letter never stands alone. */}
-        <Text style={[s.onForestMuted, { marginTop: 12 }]} maxFontSizeMultiplier={1.8}>{c.body}</Text>
+        <Text style={[s.onForestMuted, { marginTop: 12 }]} maxFontSizeMultiplier={PROBLEM_WORDS_LIMIT}>
+          {before}
+          {after === undefined ? null : <Text style={address.style} maxFontSizeMultiplier={address.limit}>{SUPPORT_EMAIL}{after}</Text>}
+        </Text>
       </ForestCard>
       {ref ? (
         <Text style={[s.small, s.grey, { marginTop: 16 }]} selectable testID="consult-problem-reference">
@@ -411,7 +429,7 @@ export function MacroRevealScreen({
     <Frame look="forest" testID="consult-screen-MACRO" footer={<PrimaryButton wrap label="Next: your plan" tone="cream" onPress={onNext} testID="consult-macro-next" />}>
       <FadeIn><Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>Your daily targets</Text></FadeIn>
       <FadeIn delayIndex={1} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10, marginTop: 12 }}>
-        <Text style={[s.display, s.dayTotal]} accessibilityLabel={`${fmt(m.calories)} calories a day`} testID="macro-calories">
+        <Text style={[s.display, s.dayTotal]} maxFontSizeMultiplier={2} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${fmt(m.calories)} calories a day`} testID="macro-calories">
           {fmt(m.calories)}
         </Text>
         <Text style={s.onForestMuted}>kcal</Text>

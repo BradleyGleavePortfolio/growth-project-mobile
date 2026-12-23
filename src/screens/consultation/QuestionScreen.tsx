@@ -58,7 +58,7 @@ import {
   s,
   useFittedTitle,
 } from './components';
-import { InSight } from './inSight';
+import { InSight, Settling } from './inSight';
 import { Headline } from '../../ui';
 
 export interface QuestionScreenProps {
@@ -222,6 +222,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
           testID={`consult-detail-text-${screen.id}`}
         />
       ) : null}
+      <Settling />
     </FadeIn>
   ) : null;
 
@@ -259,7 +260,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
         showCta || skipLink ? (
           <>
             {skipLink}
-            {showCta ? continueBtn(validation.valid) : null}
+            {showCta ? <View>{continueBtn(validation.valid)}<Settling /></View> : null}
           </>
         ) : null,
       );

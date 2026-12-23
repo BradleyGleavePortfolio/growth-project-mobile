@@ -125,15 +125,6 @@ export function FadeIn({
 
 // ─── Text pieces ─────────────────────────────────────────────────────────────
 
-export function Eyebrow({ children, testID }: { children: React.ReactNode; testID?: string }) {
-  const { s } = useConsultationStyles();
-  return (
-    <Text style={s.eyebrow} testID={testID}>
-      {children}
-    </Text>
-  );
-}
-
 /**
  * Roman's voice (prototype decision C-D8): Cormorant Garamond italic, the
  * coach voice of the approved prototype. The italic face is loaded here, from
@@ -171,6 +162,8 @@ export function useFittedTitle(text: string, size: number): { fontSize: number; 
   const fontSize = Math.max(24, Math.min(size, room));
   return { fontSize, lineHeight: Math.ceil(fontSize * SERIF_MIN_LINE_RATIO) };
 }
+
+export const FOREST_CARD_PAD = 20;
 
 /** A forest card with 24 pt corners (B_under16, B_food1). */
 export function ForestCard({ style, ...view }: ViewProps) {
@@ -298,7 +291,7 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
   const { s, palette } = useConsultationStyles();
   const insets = useConsultInsets();
   const keyboardOffset = useScreenAreaKeyboardOffset();
-  const { scroll, inPage } = useInSight(useFieldInView());
+  const { scroll, inPage, settling } = useInSight(useFieldInView());
   const styleB = look !== 'plain';
   const later = onFinishLater ? (
     <TextLink
@@ -343,6 +336,7 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
       {footer ? (
         <View ph-no-capture style={[s.footer, { paddingBottom: footerBottomPadding(insets.bottom) }]} testID="consult-footer">
           {footer}
+          {settling}
         </View>
       ) : (
         <View style={{ height: footerBottomPadding(insets.bottom) }} testID="consult-footer" />
@@ -777,7 +771,7 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
     fontWeight: '400',
     color: palette.muted,
   },
-  forestCard: { backgroundColor: palette.forest, borderRadius: radius.sheet, padding: 20 },
+  forestCard: { backgroundColor: palette.forest, borderRadius: radius.sheet, padding: FOREST_CARD_PAD },
   romanCard: { gap: 10 },
   romanCardTop: { marginTop: spacing.lg },
   romanHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
