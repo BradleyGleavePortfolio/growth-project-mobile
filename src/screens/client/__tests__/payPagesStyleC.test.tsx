@@ -266,10 +266,12 @@ describe('the paper page', () => {
   describe('the paused page has no pinned foot: what a press answers opens under it', () => {
     const native = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureInWindow: jest.Mock };
     const moved = jest.fn();
-    /** The answer under a press has its place: `y` in the page, `bottom` on the phone. */
+    /** The answer under a press has its place: `y` in the page, `bottom` on the phone. The page has its own, down to the phone's lower edge. */
     const open = async (s: Awaited<ReturnType<typeof lockout>>, id: string, y: number, bottom: number) => {
       const box = up(await s.findByTestId(id), (p) => typeof p.props.onLayout === 'function');
-      native.measureInWindow.mockImplementation((cb: (...a: number[]) => void) => cb(24, bottom - 200, 312, 200));
+      native.measureInWindow.mockImplementation(function measure(this: { props?: object } | undefined, cb: (...a: number[]) => void) {
+        if (this?.props && 'contentContainerStyle' in this.props) cb(0, 320, 360, 320); else cb(24, bottom - 200, 312, 200);
+      });
       await fireEvent(box as never, 'layout', { nativeEvent: { layout: { x: 0, y, width: 312, height: 200 } } });
       return moved.mock.calls.map(([o]) => o.y);
     };
@@ -322,7 +324,7 @@ describe('the paper page', () => {
     expect(all(card).some((n) => n.props.testID === 'membership-plans')).toBe(true);
     expect(css(s.getByText('Strength')).fontFamily).toBe(typography.h2.fontFamily);
     expect(s.getByText(mockEmail).props.numberOfLines).toBeUndefined();
-    expect(css(s.getByText(mockEmail))).toMatchObject({ flexShrink: 1, minWidth: 0 });
+    expect(css(s.getByText(mockEmail))).toMatchObject({ flexGrow: 1, flexShrink: 0, minWidth: 0 }); // 0: on a phone a part that grows and shrinks alone never turns the row
   });
 
   it('Membership while loading: a still card, no spinner', async () => {

@@ -2,7 +2,8 @@
  * PAYPAGES-C-M fix round 2. Your plan is paused, Email support on a phone without a mail app: the page moves up to the
  * answer only by what is missing, so what stood below the answer (Sign out, which asks nothing) never comes to rest
  * where the finger is, at any place the pressed row can stand, the strip of the home bar included. The numbers are the
- * ones of the built page. With a mail app nothing opens and nothing moves.
+ * ones of the built page. With a mail app nothing opens and nothing moves. Twelve points stand between the answer and
+ * Sign out, so a second tap that lands a little lower does not meet it either, on an iPhone and on an Android phone.
  */
 import React from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, type ViewStyle } from 'react-native';
@@ -44,9 +45,10 @@ const PHONES: [string, Phone][] = [
 ];
 
 const REFERENCE = '7b1c2d3e-4f50-4a61-9b72-8c93d0e4f5a6';
-/** Presses Email support with the row at `rowAt` on the phone; `again`: what it opened stands there already; `grows`: its words get longer after it opened. */
-async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false, grows = 0 } = {}) {
-  mockWindow = { width: p.width, height: p.height, scale: 3, fontScale: p.text };
+/** Presses Email support with the row at `rowAt` on the phone; `again`: what it opened stands there already; `grows`: its words get longer after it opened;
+ *  `status`: an Android phone, where React Native counts a place in the window from under a status bar this high; `less`: its window is given shorter. */
+async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false, grows = 0, status = 0, less = 0 } = {}) {
+  mockWindow = { width: p.width, height: p.height - less, scale: 3, fontScale: p.text };
   jest.spyOn(Linking, 'openURL').mockImplementation(async () => { if (!mailApp) throw new Error('no mail app'); return true; });
   const start = p.support - (rowAt - p.from);
   let offset = start;
@@ -54,8 +56,8 @@ async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false
   jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((o) => { offset = Math.max(0, Math.min((o as { y: number }).y, p.long - (p.height - p.from))); });
   const native = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureInWindow: jest.Mock };
   native.measureInWindow.mockImplementation(function measure(this: { props?: object } | undefined, cb: (...a: number[]) => void) {
-    if (this?.props && 'contentContainerStyle' in this.props) cb(0, p.from, p.width, p.height - p.from);
-    else cb(24, p.from + p.support + p.row - offset, p.width - 48, tall);
+    if (this?.props && 'contentContainerStyle' in this.props) cb(0, p.from - status, p.width, p.height - p.from);
+    else cb(24, p.from + p.support + p.row - offset - status, p.width - 48, tall);
   });
   const s = await render(
     <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: p.bar, left: 0, right: 0 }}>
@@ -67,6 +69,7 @@ async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false
   await layout(placed(s.getByTestId('dunning-lockout-support')), p.rows, 431);
   let opened = false;
   let room: unknown = null;
+  let below = 0; // the empty room between the answer and Sign out
   for (const _press of again ? [1, 2] : [1]) {
     offset = start;
     await fireEvent.press(s.getByTestId('dunning-lockout-support'));
@@ -76,13 +79,16 @@ async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false
   }
   if (opened) {
     // The second tap can meet the answer's own "Copy address": its words get shorter then, its room does not.
+    const style = () => StyleSheet.flatten(placed(s.getByTestId('dunning-lockout-support-fallback')).props.style as ViewStyle | undefined);
+    below = Number(style()?.marginBottom ?? 0);
     await fireEvent.press(s.getByTestId('dunning-lockout-support-fallback-copy'));
     expect(s.getByText(/^Address copied/)).toBeTruthy();
-    room = StyleSheet.flatten(placed(s.getByTestId('dunning-lockout-support-fallback')).props.style as ViewStyle | undefined)?.minHeight;
+    room = style()?.minHeight;
+    expect(Number(style()?.marginBottom ?? 0)).toBe(below);
   }
   await s.unmount();
   const at = (y: number) => p.from + y - offset;
-  return { opened, room, moved: offset - start, answerTop: at(p.support + p.row), answerEnd: at(p.support + p.row + p.answer) };
+  return { opened, room, moved: offset - start, answerTop: at(p.support + p.row), answerEnd: at(p.support + p.row + p.answer), signOut: at(p.support + p.row + p.answer) + below };
 }
 
 describe.each(PHONES)('Email support on the paused page at %s', (_name, p) => {
@@ -106,6 +112,25 @@ describe.each(PHONES)('Email support on the paused page at %s', (_name, p) => {
         if (r.answerTop - p.from > 120) expect(r.answerEnd).toBeLessThanOrEqual(Math.max(p.height - p.bar, lowest));
       }
     });
+
+  it.each([
+    ['an iPhone', {}],
+    ['Android, a status bar of 24 points', { status: 24 }],
+    ['Android, a status bar of 36 points', { status: 36 }],
+    ['Android, a status bar of 48 points', { status: 48 }],
+    ['Android 14 and older, the window given without its bars', { status: 36, less: 36 + p.bar }],
+  ])('%s: a second tap up to 8 points lower does not meet Sign out, and the answer ends over the home bar', async (_what, phone) => {
+    const strip = [2, 10, 18, 26].map((over) => p.height - over - p.row); // the row ends that far over the edge of the glass
+    for (const rowAt of [...strip, ...places(p.long - p.answer)]) {
+      const r = await pressAt(p, rowAt, phone);
+      const lowest = Math.min(rowAt + p.row, p.height);
+      const second = Math.min(lowest + 8, p.height - 1);
+      expect({ rowAt, second, under: r.signOut <= second ? 'Sign out' : null }).toEqual({ rowAt, second, under: null });
+      expect(r.signOut - r.answerEnd).toBe(12);
+      if (r.answerTop - p.from > 120) expect(r.answerEnd).toBeLessThanOrEqual(Math.max(p.height - p.bar, lowest));
+      expect(r.moved).toBeLessThanOrEqual(Math.max(0, rowAt + p.row + p.answer - (p.height - p.bar)));
+    }
+  });
 
   it('"Address copied" is shorter: Sign out does not come up to the finger for it', async () => {
     expect(await pressAt(p, p.height - p.row)).toMatchObject({ opened: true, room: p.answer });
@@ -138,6 +163,8 @@ it('End my plan keeps the place it had: a question stands between that press and
   );
   await fireEvent.press(s.getByTestId('dunning-lockout-end-plan'));
   await act(async () => { (alert.mock.calls.at(-1)?.[2] as { onPress?: () => void }[])[1].onPress?.(); });
-  await fireEvent(placed(await s.findByTestId('dunning-lockout-end-error')) as never, 'layout', { nativeEvent: { layout: { x: 0, y: 520, width: 312, height: 281 } } });
+  const box = placed(await s.findByTestId('dunning-lockout-end-error'));
+  expect(StyleSheet.flatten(box.props.style as ViewStyle)?.marginBottom ?? 0).toBe(0); // no row that signs out stands under it
+  await fireEvent(box as never, 'layout', { nativeEvent: { layout: { x: 0, y: 520, width: 312, height: 281 } } });
   expect(moved).toEqual([400]);
 });

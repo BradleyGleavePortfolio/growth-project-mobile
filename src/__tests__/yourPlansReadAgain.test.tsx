@@ -128,6 +128,48 @@ describe('back from joining a coach', () => {
     expect(said(s)).toEqual([NONE[1]]); // this coach has none: said once it is read
   });
 
+  it.each([
+    ['', async () => undefined],
+    [', the page drawn again before the way back', async (s: UI) => { await s.rerender(<ClientPackagesScreen />); }],
+  ])('opened without signal%s: still cards, not that the plans could not load, until the first read of this coach has ended', async (_how, first) => {
+    slow = true;
+    const s = await render(<ClientPackagesScreen />);
+    await answer(null);
+    expect(said(s)).toEqual([NONE[0]]);
+    join(); await first(s); await back();
+    expect(s.queryByTestId('client-packages-error')).toBeNull();
+    expect(still(s)).toBe(true);
+    await answer([PLAN]);
+    expect(s.getByText('Monthly coaching')).toBeTruthy();
+    await back(); // read again: the plans stay
+    expect(s.getByText('Monthly coaching')).toBeTruthy();
+    expect(still(s)).toBe(false);
+  });
+
+  it('a read sent before the coach was joined fails late: it is not taken for the new coach', async () => {
+    slow = true;
+    const s = await render(<ClientPackagesScreen />);
+    const before = open.splice(0);
+    join(); await back();
+    await act(async () => { before.forEach((o) => o.fail()); });
+    await settle();
+    expect(s.queryByTestId('client-packages-error')).toBeNull();
+    expect(still(s)).toBe(true);
+    await answer(null); // the coach's own read failed: said now
+    expect(s.getByTestId('client-packages-error')).toBeTruthy();
+  });
+
+  it.each([
+    ['plans', [PLAN], 'Monthly coaching'], ['none', [], NONE[1]], ['a failed read', null, /could not load/],
+  ] as const)('a coach joined on the web, known here only as the answer of the way back to the front arrives (%s): it stands there, no still card is left', async (_what, rows, words) => {
+    const s = await opened();
+    await act(async () => { toFront('active'); });
+    join();
+    await answer(rows as unknown[] | null);
+    expect(s.getByText(words)).toBeTruthy();
+    expect(still(s)).toBe(false);
+  });
+
   it('the coach is read by name once: no line about a failed load, and Subscribe works', async () => {
     const s = await opened();
     expect(asked(COACH)).toBe(0);
@@ -212,6 +254,17 @@ describe.each([
     expect(s.getByText('Monthly coaching')).toBeTruthy();
     expect(said(s)).toEqual([]);
   });
+});
+
+it('a coach without plans: the page stays while the empty list is read again, one still card in its place', async () => {
+  join();
+  const s = await opened();
+  const mounted = mockPanel.mock.calls.length;
+  await act(async () => { toFront('active'); });
+  expect(s.getByText(/Each plan is personal coaching/)).toBeTruthy();
+  expect(s.getAllByTestId('client-packages-loading')).toHaveLength(1);
+  await answer([]);
+  expect(mockPanel).toHaveBeenCalledTimes(mounted);
 });
 
 it('a plan in hand keeps its page while an empty list is read again', async () => {
