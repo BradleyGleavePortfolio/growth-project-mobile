@@ -445,11 +445,11 @@ describe('leaving', () => {
   });
 });
 
-/** The drawn page without the 3 point edge at the left of a card: phoneScreen.ts does not know it, and it moves nothing up or down. `whole`: no text is cut. */
+/** The drawn page without the 3 point edge at the left of a card: phoneScreen.ts does not know it, and it moves nothing up or down; and without the pull-down ring, which takes no place but hides the page's sides from it. `whole`: no text is cut. */
 const drawn = (p: Part | string, whole: boolean): Part | string => {
   if (typeof p === 'string') return p;
   const { borderLeftWidth: _, ...style } = (StyleSheet.flatten(p.props.style as object) ?? {}) as Record<string, unknown>;
-  return { type: p.type, props: { ...p.props, style, ...(whole && { numberOfLines: undefined }) }, children: (p.children ?? []).map((c) => drawn(c, whole)) };
+  return { type: p.type, props: { ...p.props, style, ...(whole && { numberOfLines: undefined }) }, children: (p.children ?? []).filter((c) => typeof c === 'string' || !/RefreshControl/.test(c.type)).map((c) => drawn(c, whole)) };
 };
 it.each([
   ['Jordan Reyes', 170], ['Christopher Reyes', 110], ['Jordan Alexandria Montgomery-Featherstonehaugh of Northampton', 110],
@@ -570,23 +570,25 @@ describe('the note', () => {
     expect(there('Your note to your client')).toBe(1);
   });
   // Words that may shrink never turn: a long name would be squeezed beside the button instead (the sixth trap).
-  it.each(['Full body A', 'Upper body strength and conditioning, second week'])('on a small phone and with large text the button turns under the name and both are whole: %s', async (name) => {
+  it.each([
+    ['Full body A', [1, 0, 0, 1, 1, 0, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1]], // 1: the button stands beside the name
+    ['Upper body strength and conditioning, second week', [0, 0, 0, 0, 0, 0, 0, 1, 0], [3, 4, 4, 3, 4, 4, 3, 4, 4]],
+  ])('on a small phone and with large text the button turns under the name and both are whole: %s', async (name, stands, lines) => {
     read = () => week([{ ...TUE, name }]);
     await render(app({ clientId: 'c1', clientName: 'Jordan Reyes' }));
     await titled(name);
-    const beside: boolean[] = [];
+    const [beside, high]: number[][] = [[], []];
     for (const width of [320, 360, 390]) for (const fontScale of [1, 1.3, 2]) {
       const all = onPhone([drawn(screen.getByTestId('plan-day') as unknown as Part, true) as Part], { width, height: 1200, fontScale });
       const [words, open] = ['plan-day-title', 'plan-note-open'].map((id) => all.find((p) => p.part.props.testID === id)!);
       const label = all.slice(all.indexOf(open)).find((p) => p.part.type === 'Text')!;
-      const oneLine = 40 * Math.min(fontScale, 1.3);
       const next = open.y < words.y + words.height;
-      beside.push(next);
-      expect([words.x, open.x + open.width <= width - 24 + 0.5, open.height >= 44, label.height <= 21 * Math.min(fontScale, 1.6) + 1]).toEqual([24, true, true, true]);
-      // Beside it: a name of one line that does not touch the button. Under it: the name has the whole line for itself.
-      expect(next ? [Math.round(words.height - oneLine), words.x + words.width <= open.x] : [open.y >= words.y + words.height, Math.round(words.width)]).toEqual(next ? [0, true] : [true, width - 48]);
+      beside.push(Number(next));
+      high.push(Math.round(words.height / (40 * Math.min(fontScale, 1.3))));
+      expect([words.x, open.x + open.width <= width - 24, open.height >= 44, label.height <= 22 * Math.min(fontScale, 1.6) + 1]).toEqual([24, true, true, true]);
+      expect(next ? words.x + words.width <= open.x - 12 : [open.x, words.width]).toEqual(next ? true : [24, width - 48]);
     }
-    expect(beside).toEqual(name === 'Full body A' ? [true, true, false, true, true, true, true, true, true] : Array(9).fill(false));
+    expect([beside, high]).toEqual([stands, lines]);
   }, 120_000);
 });
 

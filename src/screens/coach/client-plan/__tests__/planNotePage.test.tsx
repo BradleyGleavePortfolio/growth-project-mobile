@@ -3,7 +3,7 @@
  * show: the keyboard of an iPhone, and the places the phone's own layout engine gives (testSupport/phoneScreen.ts).
  */
 import React from 'react';
-import { DeviceEventEmitter, Dimensions, Modal, StyleSheet } from 'react-native';
+import { DeviceEventEmitter, Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
@@ -57,7 +57,7 @@ it.each([
   expect(box().props.value).toBe(typed); // the box keeps the words as they were typed
 });
 it('Done, Back and the Back of an Android phone do the same: they close, the words are in the day', async () => {
-  const ways = [() => fireEvent.press(screen.getByTestId('plan-note-done')), () => fireEvent.press(screen.getByLabelText('Back')), () => act(async () => { screen.UNSAFE_getByType(Modal).props.onRequestClose(); })];
+  const ways = [() => fireEvent.press(screen.getByTestId('plan-note-done')), () => fireEvent.press(screen.getByLabelText('Back')), () => fireEvent(screen.getByTestId('plan-note'), 'requestClose')];
   for (const way of ways) {
     await show();
     await type('Go slow.');

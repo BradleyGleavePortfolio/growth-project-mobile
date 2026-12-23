@@ -21,7 +21,7 @@ import { getsOnDay } from './planWords';
 /** At the top of the day: there is something to send; it was sent; or the line of a request that did not save. */
 export type DayCard = 'unsent' | 'sent' | { line: string } | null;
 /** What a day that can be changed has to tap. `off`: a request is running. */
-export interface DayTaps { off: boolean; onExercise: (key: string) => void; onAdd: () => void }
+export interface DayTaps { off: boolean; onExercise: (key: string) => void; onNote: () => void; onAdd: () => void }
 
 interface PlanDayBodyProps {
   week: PlanWeek; day: string;
@@ -43,7 +43,14 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
   return (
     <View>
       <Text maxFontSizeMultiplier={1.3} style={[typography.eyebrow, s.eyebrow, quiet]}>{dayLine(day, week.today)}</Text>
-      <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={[typography.h1, s.title, { color: sc.textPrimary }]} testID="plan-day-title">{title}</Text>
+      <View style={s.head}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={[typography.h1, s.title, { color: sc.textPrimary }]} testID="plan-day-title">{title}</Text>
+        {draft && taps ? (
+          <Pressable onPress={taps.onNote} disabled={taps.off} accessibilityRole="button" style={[s.noteLink, taps.off && s.off]} testID="plan-note-open">
+            <Text maxFontSizeMultiplier={1.6} style={[typography.bodySmall, s.strong, { color: sc.accentText }]}>{draft.note ? 'Edit note' : 'Add a note'}</Text>
+          </Pressable>
+        ) : null}
+      </View>
       {draft ? (
         <>
           <View style={on.length > 1 && s.others}>
@@ -202,7 +209,10 @@ const s = StyleSheet.create({
   strong: { fontFamily: 'Inter_600SemiBold' },
   numbers: { fontVariant: ['tabular-nums'] },
   eyebrow: { marginTop: spacing.lg },
-  title: { marginBottom: spacing.xs },
+  // A long name takes the line for itself and the note's button turns under it: words that may shrink would never turn.
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, marginBottom: spacing.xs },
+  title: { flexGrow: 1, flexShrink: 0 },
+  noteLink: { minHeight: layout.touchMin, justifyContent: 'flex-end', paddingBottom: spacing.sm }, // on the line of a one-line name
   off: { opacity: 0.38 },
   others: { marginTop: -spacing.sm },
   also: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin },
