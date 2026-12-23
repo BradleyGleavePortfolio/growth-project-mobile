@@ -34,7 +34,7 @@ const WORDS: Record<PickedType, { choose: string; load: string; none: string }> 
   meal_plan: {
     choose: "Choose a day plan",
     load: "load your day plans",
-    none: "No day plans yet. Build one in Programs, Meal plans.",
+    none: "No day plans with meals yet. Build one in Programs, Meal plans.",
   },
 };
 
@@ -66,6 +66,8 @@ async function readOptions(assetType: PickedType): Promise<Option[] | DailyMealP
   return workouts.map((w) => ({ id: w.id, name: w.name, detail: plural(w.exercise_count, "exercise", "exercises") }));
 }
 
+/** Every day plan starts without a meal, and a client would open an empty page. Left out here, because the read is shared. */
+const canGoOut = (r: Option | DailyMealPlan) => !("slots" in r) || r.slots.length > 0;
 const toOption = (r: Option | DailyMealPlan): Option =>
   "slots" in r ? { id: r.id, name: r.name, detail: plural(r.slots.length, "meal", "meals") } : r;
 
@@ -91,7 +93,7 @@ export default function ProgramAssetPicker({
     [options.error, words.load],
   );
 
-  const rows = (options.data ?? []).map(toOption);
+  const rows = (options.data ?? []).filter(canGoOut).map(toOption);
   if (rows.length === 0) {
     if (options.isFetching) return <LoadingRow label="Loading your library" />;
     if (failure) return <FailureBox failure={failure} onRetry={() => options.refetch()} />;

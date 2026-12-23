@@ -130,7 +130,7 @@ export interface ContentAttachFormProps {
   visible: boolean;
   /** When set, the form opens in edit mode seeded from this row. */
   content?: PackageContent | null;
-  /** The piece right before this one in the package (the last one when adding): "On completion" waits for it. */
+  /** The piece right before this one (the last one when adding), if it goes out itself: "On completion" waits for it. */
   rowBefore?: PackageContent | null;
   saving?: boolean;
   onCancel: () => void;
@@ -195,8 +195,10 @@ export default function ContentAttachForm({
     filledTitle.current = name;
     setTitle((now) => (now.trim() === '' || now === filled ? name : now));
   };
-  // A long upload can answer after the coach has moved on: only a list that is still on the page may choose.
-  const list = `${visible}|${content?.id ?? ''}|${assetType}`;
+  // A long upload can answer after the coach has moved on: only a list that is still on the page may choose. The same
+  // kind opened again is another list, so each opening has its number.
+  const [opening, setOpening] = useState(0);
+  const list = `${opening}|${visible}|${content?.id ?? ''}|${assetType}`;
   const listNow = useRef(list);
   useEffect(() => {
     listNow.current = list;
@@ -250,6 +252,7 @@ export default function ContentAttachForm({
     }
     filledTitle.current = '';
     setError('');
+    setOpening((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content?.id, content?.updated_at, visible]);
 

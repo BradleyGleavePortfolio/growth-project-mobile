@@ -87,6 +87,17 @@ interface Props {
   route: RouteProp<ParamList, 'CoachPackageContents'>;
 }
 
+/**
+ * Whether the piece at this place is ever sent: not on a milestone, and on completion only when a saved workout that is
+ * sent itself stands right before it.
+ */
+function goesOut(rows: PackageContent[], at: number): boolean {
+  const row = rows[at];
+  if (!row || row.cadence_kind === 'on_milestone') return false;
+  if (row.cadence_kind !== 'on_completion') return true;
+  return rows[at - 1]?.asset_type === 'workout_plan' && goesOut(rows, at - 1);
+}
+
 export default function CoachPackageContentsScreen({ navigation, route }: Props) {
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
@@ -604,9 +615,10 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     );
   };
 
-  // The piece right before the one in the form (the last one when adding); null while the order is not known.
+  // The piece right before the one in the form (the last one when adding); null while the order is not known, and when
+  // that piece never goes out: nobody can finish it.
   const at = editing ? contents.findIndex((c) => c.id === editing.id) : contents.length;
-  const rowBefore = loading || error ? null : contents[at - 1] ?? null;
+  const rowBefore = !loading && !error && goesOut(contents, at - 1) ? contents[at - 1] : null;
 
   // COACH-INSETS-B-134 (B13 B28 B39): the shared Screen owns the status-bar
   // inset (Android edge-to-edge included); the tab bar owns the bottom.
