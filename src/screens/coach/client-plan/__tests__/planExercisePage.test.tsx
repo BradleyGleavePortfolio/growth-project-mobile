@@ -142,7 +142,7 @@ describe('one visit is one step', () => {
     for (let n: ReturnType<typeof screen.getByText> | null = screen.getByText('Exercise 2 of 5'); n; n = n.parent) expect(n.props.accessibilityLiveRegion ?? 'none').toBe('none');
     await page.unmount();
     await open(dayOf(row(1, 'squat')));
-    expect(screen.queryAllByText(/^Exercise \d/)).toEqual([]);
+    expect(screen.queryAllByText(/^Exercise \d/).length).toBe(0);
   });
   it.each([['Done', () => press('Done')], ['Back', () => tap('Back')], ['the Back of an Android phone', () => fireEvent(screen.getByTestId('plan-exercise'), 'requestClose')]])(
     '%s closes, keeps what was changed and sends nothing', async (_w, go) => {

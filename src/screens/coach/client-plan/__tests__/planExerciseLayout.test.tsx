@@ -218,14 +218,15 @@ describe('on the phone', () => {
 
   it.each(PHONES.flatMap((phone) => TEXT.map((fontScale) => [phone[0], fontScale, fontScale === 1 && phone[0] > 320 ? 'beside' : 'under', phone] as const)))(
     '%d wide, text times %d: "Exercise 1 of 2" stands at the right end, %s "Remove from this day"', async (width, fontScale, where, phone) => {
-      const { buttons, content, named } = await laid(SCENES[0][1](), phone, fontScale);
+      const { all, buttons, content, named } = await laid(SCENES[0][1](), phone, fontScale);
       const [remove, down] = ['Remove from this day', 'Move down'].map((name) => buttons.find((p) => nameOfPart(p) === name)!);
       const place = named('Exercise 1 of 2');
       expect(StyleSheet.flatten(place.part.props.style as object)).toMatchObject({ fontFamily: 'Inter_400Regular', fontSize: 14, color: lightTokens.textMuted });
       expect([Math.round(right(place)), Math.round(right(down))]).toEqual([width - layout.gutter, width - layout.gutter]); // under the arrows
       expect(place.height / (22 * fontScale)).toBeCloseTo(1, 1); // one line
       expect(place.x - right(remove) >= 8 && place.y > remove.y && end(place) < end(remove) ? 'beside' : place.y >= end(remove) ? 'under' : 'in the way').toBe(where);
-      expect([remove.width >= 44 && remove.height >= 44, right(remove) <= width - layout.gutter + 1, end(place) <= end(content)]).toEqual([true, true, true]);
+      const words = all.filter((p) => nameOfPart(p) === 'Remove from this day').pop()!;
+      expect([remove.width >= 44 && remove.height >= 44, right(remove) <= width - layout.gutter + 1, right(words) <= right(remove) + 1, end(place) <= end(content)]).toEqual([true, true, true, true]);
     });
 
   it('"100" is whole in the box of a count with text at 200 percent', async () => {
