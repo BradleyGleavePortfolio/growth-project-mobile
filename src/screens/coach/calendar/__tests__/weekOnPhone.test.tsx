@@ -102,7 +102,7 @@ it.each(SIZES)('%i wide, text at %d: every word stands whole inside the page, no
 });
 
 it.each(SIZES)('%i wide, text at %d: the ring stands beside the words or under them, and its number fits in it', async (width, scale) => {
-  for (const name of ['Sam Doe', `${LONG} Berg`]) {
+  for (const name of ['Sam Doe', 'Bartholomew Berg', `${LONG} Berg`]) {
     const { all, text, id, view } = await page(width, scale, name);
     const parts = all();
     const title = text(`${name.split(' ')[0]}\u2019s week`, parts);
@@ -110,6 +110,10 @@ it.each(SIZES)('%i wide, text at %d: the ring stands beside the words or under t
     expect([ring.width, ring.height]).toEqual([94, 94]);
     expect(right(ring)).toBeLessThanOrEqual(width - 24 + 0.5);
     if (ring.y < under(title)) expect(ring.x).toBeGreaterThanOrEqual(right(title)); // beside
+    // "Bartholomew's" and "week" are a line each at most: the ring never presses a name until it breaks by letters.
+    if (!name.startsWith(LONG)) expect([name, Math.round(title.height / lineOf(title, scale)) <= 2]).toEqual([name, true]);
+    const sub = text('Oct 12 to 18 \u00B7 5 sessions', parts);
+    expect([name, Math.round(sub.height / lineOf(sub, scale)) <= 2]).toEqual([name, true]);
     const small = text('to come', parts);
     const big = parts.find((p) => p.part.type === 'Text' && p.x >= ring.x && right(p) <= right(ring) && p.y >= ring.y && under(p) <= small.y + 0.5 && /^\d+$/.test(words(p.part)))!;
     // Inside the band: 94 less two times its 9.
