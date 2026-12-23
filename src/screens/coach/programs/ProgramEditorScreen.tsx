@@ -86,7 +86,7 @@ export default function ProgramEditorScreen({
   const low = height < LOW;
   const tight = low && height / fontScale < TIGHT;
   const strip = !low && fontScale <= STRIP_GROWS;
-  const over = strip && daysOut(width, fontScale) < -DAYS_OUT;
+  const over = strip && daysLeft(width, fontScale) < -DAYS_TUCK;
   const italic = useCoachItalic();
   const qc = useQueryClient();
   const invalidate = useInvalidatePrograms();
@@ -755,8 +755,11 @@ function WeekNumbers({ weeks, week, over, onWeek }: { weeks: number; week: numbe
   /** As near to the middle as the line goes, in whole numbers, so that none is cut at the page's edge. */
   const show = (animated: boolean) => {
     const end = before + weeks * NUMBER_STEP - NUMBER_GAP + layout.gutter - room;
+    const whole = Math.floor(end / NUMBER_STEP) * NUMBER_STEP;
+    // The end of the line, or a little before it: there the last number is whole too, and none is cut beside the word.
+    const last = !over && end - whole <= layout.gutter ? whole : end;
     const middle = before + week * NUMBER_STEP + layout.touchMin / 2 - room / 2;
-    line.current?.scrollTo({ x: Math.max(0, Math.min(end, Math.round(middle / NUMBER_STEP) * NUMBER_STEP)), animated });
+    line.current?.scrollTo({ x: Math.max(0, Math.min(last, Math.round(middle / NUMBER_STEP) * NUMBER_STEP)), animated });
   };
   useEffect(() => {
     show(!reduced);
@@ -797,11 +800,13 @@ function WeekNumbers({ weeks, week, over, onWeek }: { weeks: number; week: numbe
  */
 function DayStrip({ over, filled, open, onDay }: { over: boolean; filled: (day: number) => boolean; open: number | null; onDay: (day: number) => void }) {
   const { width, fontScale } = useWindowDimensions();
+  const left = daysLeft(width, fontScale);
+  const gap = Math.min(DAYS_GAP, left);
   // On a narrow phone the row takes from the margins: under its word from both, beside it from the right one.
-  const out = Math.min(0, over ? (width - 2 * layout.gutter - DAYS_PLACES) / 2 : daysOut(width, fontScale));
+  const out = Math.min(0, over ? (width - 2 * layout.gutter - DAYS_PLACES) / 2 : left - gap - DAYS_OUT);
   return (
     <View style={over ? null : styles.beside}>
-      <RowWord word="Days" over={over} style={over ? styles.daysOver : styles.daysBeside} />
+      <RowWord word="Days" over={over} style={over ? styles.daysOver : { marginRight: gap }} />
       <View
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
@@ -951,14 +956,16 @@ const NUMBER_STEP = layout.touchMin + NUMBER_GAP;
 /** "Weeks" and "Days" at normal text, from the letters of the font. */
 const WEEKS_WIDE = 45.2;
 const DAYS_WIDE = 33.3;
-/** The last point of "Days" may stand on the empty edge of the first place: 4 more are left before its ring. */
-const DAYS_TUCK = 1;
 /** The seven days keep their 44 points each; beside their word they may go this far into the right margin. */
 const DAYS_PLACES = DAY_LABELS.length * layout.touchMin;
 const DAYS_OUT = 14;
-/** What the days have left beside their word; less than 0 is what they take from the right margin. */
-const daysOut = (width: number, fontScale: number) =>
-  width - 2 * layout.gutter - Math.ceil(DAYS_WIDE * Math.min(fontScale, STRIP_GROWS)) + DAYS_TUCK - DAYS_PLACES;
+/** With the 5 empty points around a day's ring "Days" stands as far from it as "Weeks" from its numbers. */
+const DAYS_GAP = 3;
+/** With no room for that, the last point of "Days" may stand on those empty 5. */
+const DAYS_TUCK = 1;
+/** What is left between "Days" and its row when the row goes as far as it may; the rule for both words. */
+const daysLeft = (width: number, fontScale: number) =>
+  width - 2 * layout.gutter - Math.ceil(DAYS_WIDE * Math.min(fontScale, STRIP_GROWS)) - DAYS_PLACES + DAYS_OUT;
 const DAY_WIDTH = 56;
 const ROW_IN_SIGHT = 60;
 /** The longest usual word of a workout's name at normal text ("Conditioning"). */
@@ -1008,10 +1015,9 @@ const styles = StyleSheet.create({
   markRest: { fontFamily: typography.bodySmall.fontFamily, fontWeight: "400", color: mast.muted },
   beside: { flexDirection: "row", alignItems: "center" },
   weeksBeside: { marginRight: spacing.sm },
-  daysBeside: { marginRight: -DAYS_TUCK },
   lineBeside: { flex: 1, marginRight: -layout.gutter },
   // No more air than the letters need: a ring of a week fills its place, one of a day leaves 5 points over it.
-  wordOver: { lineHeight: 18 },
+  wordOver: { lineHeight: 17 },
   daysOver: { marginBottom: -spacing.xs },
   strip: { flexDirection: "row", justifyContent: "space-between" },
   stripDay: { width: layout.touchMin, height: layout.touchMin, alignItems: "center", justifyContent: "center" },
