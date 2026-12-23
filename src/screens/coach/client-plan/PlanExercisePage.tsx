@@ -26,6 +26,7 @@ const LOAD_MAX = 2000; // the server's highest weight
 /** The rest without its word, which stands beside it: "2:00". */
 const restShown = (s: number): Words => (s === 0 ? { shown: 'none', spoken: 'none' } : { shown: restWords(s).slice(5), spoken: restSpoken(s).slice(5) });
 const rowIn = (draft: PlanDraft, key: string) => draft.rows.find((r) => r.key === key);
+const placeIn = (draft: PlanDraft, key: string) => `Exercise ${draft.rows.findIndex((r) => r.key === key) + 1} of ${draft.rows.length}`;
 /** The row as it was read, or first given, when it holds the same exercise. */
 const ownIn = (draft: PlanDraft, key: string) => {
   const row = rowIn(draft, key);
@@ -98,7 +99,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
     const now = moveRow(latest.current.now, rowKey, way);
     if (now === latest.current.now) return;
     go({ from: now, changed: {}, now });
-    AccessibilityInfo.announceForAccessibility(`Exercise ${now.rows.findIndex((r) => r.key === rowKey) + 1} of ${now.rows.length}`);
+    AccessibilityInfo.announceForAccessibility(placeIn(now, rowKey));
   };
   const swap = (id: string) => {
     const now = swapRow(latest.current.now, rowKey, id);
@@ -207,13 +208,17 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
               <Ionicons name="swap-horizontal-outline" size={20} color={sc.accentText} />
               <Text style={[typography.bodyMd, s.strong, forest]}>Swap exercise</Text>
             </HapticPressable>
-            <View style={[s.line, s.reorder]}><Text style={[typography.bodyMd, ink]}>Reorder</Text>{arrow('up')}{arrow('down')}</View>
+            <View style={[s.line, s.atEnd]}><Text style={[typography.bodyMd, ink]}>Reorder</Text>{arrow('up')}{arrow('down')}</View>
           </View>
           {canRemove(visit.now) ? (
-            <HapticPressable accessibilityRole="button" onPress={remove} style={[s.line, s.last]}>
-              <Ionicons name="trash-outline" size={20} color={sc.textPrimary} />
-              <Text style={[typography.bodyMd, ink]}>Remove from this day</Text>
-            </HapticPressable>
+            <View style={[s.line, s.wraps]}>
+              <HapticPressable accessibilityRole="button" onPress={remove} style={[s.line, s.last]}>
+                <Ionicons name="trash-outline" size={20} color={sc.textPrimary} />
+                <Text style={[typography.bodyMd, s.shrinks, ink]}>Remove from this day</Text>
+              </HapticPressable>
+              {/* An arrow inside a superset changes nothing else in sight. No live region: the arrow says it aloud (move). */}
+              <Text style={[typography.bodySmall, s.atEnd, muted]}>{placeIn(visit.now, rowKey)}</Text>
+            </View>
           ) : <View style={[s.line, s.last]}><Text style={[typography.bodySmall, muted]}>A workout needs one exercise.</Text></View>}
         </View>
       </Screen>
@@ -266,8 +271,10 @@ const makeStyles = (sc: SemanticTokens) => {
     actions: { flexWrap: 'wrap', marginVertical: spacing.sm },
     outlined: { ...middle, minHeight: layout.touchMin, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
     swap: { paddingHorizontal: spacing.md },
-    reorder: { marginStart: 'auto' },
+    atEnd: { marginStart: 'auto' },
+    wraps: { flexWrap: 'wrap' },
     off: { opacity: 0.4 },
-    last: { minHeight: layout.touchMin },
+    last: { minHeight: layout.touchMin, maxWidth: '100%' },
+    shrinks: { flexShrink: 1 }, // very large words turn inside their button
   });
 };

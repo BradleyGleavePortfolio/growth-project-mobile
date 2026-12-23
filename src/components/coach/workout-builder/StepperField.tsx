@@ -74,7 +74,7 @@ export default function StepperField(props: {
       <View style={stepperStyles.group}>
         {button(-1, canDown)}
         {words ? (
-          <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={WIDE_TEXT}
+          <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={LARGEST_TEXT}
             style={[typography.h4, stepperStyles.value, stepperStyles.wide, { minHeight: 0, color: sc.textPrimary }]}>{words.shown}</Text>
         ) : (
         <TextInput
@@ -97,7 +97,8 @@ export default function StepperField(props: {
           keyboardType={weight ? 'decimal-pad' : 'number-pad'}
           style={[typography.h4, stepperStyles.value, weight && stepperStyles.wide, { color: sc.textPrimary }]}
           maxLength={weight ? 6 : 4}
-          {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary, maxFontSizeMultiplier: WIDE_TEXT } : null)}
+          maxFontSizeMultiplier={LARGEST_TEXT}
+          {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary, selectTextOnFocus: true } : null)}
         />
         )}
         {button(1, canUp)}
@@ -106,7 +107,7 @@ export default function StepperField(props: {
   );
 }
 
-const WIDE_TEXT = 1.5; // the largest text that fits stepperStyles.wide
+const LARGEST_TEXT = 1.5; // "100" fits its box of 60 up to here, "187.5" and "2:00" the wide one
 
 const stepperStyles = StyleSheet.create({
   // The minus-number-plus group moves under its label as one group when they
@@ -114,7 +115,8 @@ const stepperStyles = StyleSheet.create({
   // four 17 px digits at 130% text (about 55) still fit.
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.sm, rowGap: spacing.xs, paddingVertical: spacing.sm },
   closer: { paddingVertical: spacing.xs },
-  label: { flexGrow: 1, flexShrink: 1 },
+  // It never shrinks: a phone gives a part that both grows and shrinks only the room left over, never turns the line, and breaks the word.
+  label: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
   group: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginStart: 'auto' },
   button: { width: 44, height: 44, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   value: { width: 60, minHeight: 44, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'], paddingVertical: 0 },
