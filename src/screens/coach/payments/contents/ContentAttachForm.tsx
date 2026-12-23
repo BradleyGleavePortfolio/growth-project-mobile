@@ -115,6 +115,9 @@ export function assetTypeLabel(type: ContentAssetType): string {
   return found ? found.label : type;
 }
 
+/** "completion" at the size of the kinds and times, a little to spare. */
+const LONGEST_WORD = 66;
+
 const NOT_SENT = 'Nothing sends this yet. Pick another time.';
 
 /** Today or later goes out at 9 in the morning of that day, on this phone. */
@@ -347,8 +350,10 @@ export default function ContentAttachForm({
 
   // An iPhone page sheet starts below the top of the phone and ends at its foot. The keyboard view counts its place from
   // the sheet, so it is told how far down the sheet starts; without it the last part of the form stays behind the keys.
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, fontScale } = useWindowDimensions();
   const [sheetTop, setSheetTop] = useState(0);
+  // With large text the kinds and the times wrap to fewer a row, so that their longest word stays whole.
+  const wordRoom = { minWidth: LONGEST_WORD * fontScale };
   // The phone does not bring a box of several lines above the keyboard by itself: the box in use goes to the top.
   const scroll = useRef<ScrollView>(null);
   const textTop = useRef(0);
@@ -411,6 +416,7 @@ export default function ContentAttachForm({
                   key={opt.value}
                   style={[
                     styles.segmentItem,
+                    wordRoom,
                     active && styles.segmentItemActive,
                     isEdit && styles.segmentItemLocked,
                   ]}
@@ -516,7 +522,7 @@ export default function ContentAttachForm({
             accessibilityLabel="Advanced delivery timing"
             testID="content-attach-cadence-disclosure"
           >
-            <View>
+            <View style={styles.disclosureWords}>
               <Text style={styles.disclosureTitle}>Delivery timing</Text>
               <Text style={styles.disclosureHint}>
                 {advancedOpen
@@ -541,6 +547,7 @@ export default function ContentAttachForm({
                       key={opt.value}
                       style={[
                         styles.segmentItem,
+                        wordRoom,
                         active && styles.segmentItemActive,
                       ]}
                       onPress={() => setCadenceKind(opt.value)}
@@ -762,6 +769,7 @@ const makeStyles = (colors: ThemeColors) =>
       borderTopWidth: 1,
       borderTopColor: colors.divider,
     },
+    disclosureWords: { flexShrink: 1 },
     disclosureTitle: { fontSize: 15, fontWeight: '500', color: colors.textPrimary },
     disclosureHint: { marginTop: 2, fontSize: 12, color: colors.textSecondary },
     primaryBtn: {
