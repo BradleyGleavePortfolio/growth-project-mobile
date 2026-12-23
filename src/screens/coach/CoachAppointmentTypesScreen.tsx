@@ -199,7 +199,7 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
               {t.name}
               {t.archived_at ? ' (archived)' : ''}
             </Text>
-            <Text style={[typography.bodySmall, grey]}>
+            <Text style={[typography.bodySmall, grey, styles.close]}>
               {`${t.duration_minutes} minutes. ${t.auto_approve ? 'Confirmed right away.' : 'You confirm each request.'}`}
             </Text>
             {t.is_welcome && !t.archived_at ? (
@@ -240,6 +240,7 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
           {Platform.OS === 'android' ? <View style={{ height: clock, backgroundColor: sc.surface.masthead }} /> : null}
           <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" testID="coach-type-editor">
             {pull}
+            {Platform.OS === 'android' ? null : <View style={[styles.sheetTop, { backgroundColor: sc.surface.masthead }]} />}
             <Masthead underBar title={editing === 'new' ? 'New appointment type' : 'Edit appointment type'} />
             <View style={styles.body}>
               <View style={card}>
@@ -286,7 +287,7 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
                   style={input}
                   testID="coach-type-link"
                 />
-                <Text style={[typography.bodySmall, grey]}>
+                <Text style={[typography.bodySmall, grey, styles.hint]}>
                   Used for sessions of this type that have no other call link. Clients see it only on confirmed sessions.
                 </Text>
               </View>
@@ -307,8 +308,12 @@ const styles = StyleSheet.create({
   // Masthead steps out of the 24 at the sides.
   container: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
+  // iPhone: a page sheet has no bar and no clock over the title, only its own round corners.
+  sheetTop: { height: spacing.lg, marginHorizontal: -layout.gutter },
   body: { marginTop: layout.gutter, gap: spacing.md },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.lg },
+  close: { marginTop: spacing.xs },
+  hint: { marginTop: spacing.sm },
   archived: { opacity: 0.6 },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
   half: { flex: 1, paddingHorizontal: spacing.xs },

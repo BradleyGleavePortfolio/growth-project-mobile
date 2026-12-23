@@ -194,7 +194,7 @@ export default function CoachTimeOffScreen() {
         {rows.map((o) => (
           <View key={o.id} style={card} testID={`time-off-${o.id}`}>
             <Text style={[typography.body, { color: colors.textPrimary }]}>{describeOverride(o)}</Text>
-            {o.note ? <Text style={[typography.bodySmall, grey]}>{o.note}</Text> : null}
+            {o.note ? <Text style={[typography.bodySmall, grey, styles.close]}>{o.note}</Text> : null}
             <Pressable onPress={() => confirmRemove(o)} disabled={remove.isPending || create.isPending} accessibilityRole="button" accessibilityLabel={`Remove ${describeOverride(o)}`} style={outlined} testID={`time-off-remove-${o.id}`}>
               <Text style={buttonWord} maxFontSizeMultiplier={1.6}>Remove</Text>
             </Pressable>
@@ -217,6 +217,7 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, marginTop: spacing.md, gap: spacing.md },
   timeRow: { flexDirection: 'row', gap: spacing.md },
   timeCol: { flex: 1 },
+  close: { marginTop: spacing.xs },
   add: { marginTop: spacing.xl },
   head: { marginTop: spacing.md },
   outlined: { minHeight: 48, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center', marginTop: spacing.lg },

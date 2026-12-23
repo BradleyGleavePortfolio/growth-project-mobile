@@ -233,7 +233,7 @@ export default function CoachAvailabilityEditorScreen({ route }: Props) {
                 </TouchableOpacity>
               </View>
               <Text
-                style={[typography.body, { color: palette.graphite, marginHorizontal: spacing.xs }]}
+                style={[typography.body, { color: palette.graphite, marginHorizontal: spacing.sm }]}
                 maxFontSizeMultiplier={2}
               >
                 to
