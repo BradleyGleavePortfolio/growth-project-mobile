@@ -28,7 +28,7 @@ const mockUser: Record<string, unknown> = { id: CLIENT_ID, role: 'client', coach
 const SWITCHES = {
   clientCalendar: true, communityTab: true, communityEvents: true, coachCommunity: true, coachTabsV2: true,
   coachBrief: true, coachBriefGate: false, mwbPrograms: true, teamMode: true, clientTutorial: false,
-  clientTimelineV2: false, romanChat: false,
+  clientTimelineV2: false, romanChat: false, communitySpaceChat: true,
 };
 const mockFlags: Record<string, boolean> = { ...SWITCHES };
 
@@ -185,6 +185,18 @@ const MEMBERS: Case[] = [
     tab: 'CommunityStack', stack: ['CoachCommunityHome', 'CoachCommunityEvents'], back: ['CommunityStack', 'CoachCommunityHome'] },
 ];
 
+// COMMUNITY-C-M (LS-1132 follow-up 1): the Community tab and its first page share a name, so from inside that tab the
+// inner stack took the router's call: from Community home nothing opened, from a page over it a second home slid in.
+const PERSON = '40000000-0000-4000-8000-000000000000';
+const OTHER = '50000000-0000-4000-8000-000000000000';
+const SPACE = '60000000-0000-4000-8000-000000000000';
+const messagePush = (id: string, from = PERSON) => push.routePushTap('Community', undefined, id, `tgp://community/dm/${from}`);
+const spacePush = (id: string) => push.routePushTap('Community', undefined, id, `tgp://community/cohorts/${SPACE}`);
+const openCommunity = (screen?: string, params?: object) => async (ref: Ref) => {
+  await act(async () => ref.navigate('CommunityTab'));
+  if (screen) await act(async () => ref.navigate(screen, params));
+};
+
 // Controls: the same at main and with the fix.
 const CONTROLS: Case[] = [
   { name: 'd. Deliverables push, You already open on its home: one home under it', role: 'student', before: openYou(),
@@ -202,9 +214,28 @@ const CONTROLS: Case[] = [
     tab: 'MoreTab', stack: ['MoreIndex', 'UpdateCard'], back: ['MoreTab', 'MoreIndex'] },
   { name: 'f. AIGuide push with romanChat off: one You home', role: 'student', flags: { romanChat: false },
     tap: () => push.routePushTap('AIGuide', undefined, 'n-11'), tab: 'MoreTab', stack: ['MoreIndex'], back: ['Home', 'HomeMain'] },
+  { name: 'f. a message notice from the Home tab, Community never opened', role: 'student', tap: () => messagePush('n-29'),
+    tab: 'CommunityTab', stack: ['CommunityTab', 'CommunityDmThread'], params: { recipientId: PERSON }, back: ['CommunityTab', 'CommunityTab'] },
   { name: 'f. coach NotificationCenter push (Clients drawn at start)', role: 'coach',
     tap: () => push.routePushTap('NotificationCenter', undefined, 'n-12'),
     tab: 'ClientsStack', stack: ['ClientsList', 'NotificationCenter'], back: ['ClientsStack', 'ClientsList'] },
+];
+
+const IN_FRONT: Case[] = [
+  { name: 'g. a message notice, Community home in front', role: 'student', before: openCommunity(), tap: () => messagePush('n-20'),
+    tab: 'CommunityTab', stack: ['CommunityTab', 'CommunityDmThread'], params: { recipientId: PERSON }, back: ['CommunityTab', 'CommunityTab'] },
+  { name: 'g. a message notice, the message list in front', role: 'student', before: openCommunity('CommunityDmList'), tap: () => messagePush('n-21'),
+    tab: 'CommunityTab', stack: ['CommunityTab', 'CommunityDmList', 'CommunityDmThread'], params: { recipientId: PERSON }, back: ['CommunityTab', 'CommunityDmList'] },
+  { name: 'g. a message notice, New message in front', role: 'student', before: openCommunity('CommunityComposer', { mode: 'dm', recipientId: '' }), tap: () => messagePush('n-22'),
+    tab: 'CommunityTab', stack: ['CommunityTab', 'CommunityComposer', 'CommunityDmThread'], params: { recipientId: PERSON }, back: ['CommunityTab', 'CommunityComposer'] },
+  { name: 'g. a message notice, a space chat in front', role: 'student', before: openCommunity('CommunitySpaceChat', { cohortId: SPACE }), tap: () => messagePush('n-23'),
+    tab: 'CommunityTab', stack: ['CommunityTab', 'CommunitySpaceChat', 'CommunityDmThread'], params: { recipientId: PERSON }, back: ['CommunityTab', 'CommunitySpaceChat'] },
+  { name: 'g. a message notice, another person\'s chat in front: this person\'s chat, one page', role: 'student', before: openCommunity('CommunityDmThread', { recipientId: OTHER }), tap: () => messagePush('n-24'),
+    tab: 'CommunityTab', stack: ['CommunityTab', 'CommunityDmThread'], params: { recipientId: PERSON }, back: ['CommunityTab', 'CommunityTab'] },
+  { name: 'g. a space notice, Community home in front', role: 'student', before: openCommunity(), tap: () => spacePush('n-25'),
+    tab: 'CommunityTab', stack: ['CommunityTab', 'CommunitySpaceChat'], params: { cohortId: SPACE }, back: ['CommunityTab', 'CommunityTab'] },
+  { name: 'g. an event notice, Community home in front', role: 'student', before: openCommunity(), tap: () => push.routePushTap('CommunityEventDetail', { eventId: 'e-1' }, 'n-26'),
+    tab: 'CommunityTab', stack: ['CommunityTab', 'CommunityEventDetail'], params: { eventId: 'e-1' }, back: ['CommunityTab', 'CommunityTab'] },
 ];
 
 beforeEach(() => {
@@ -233,6 +264,23 @@ describe('same class as DELIVERABLES-BACK-M: the tab\'s own home under the opene
     expect(await landed(ref, 'MoreTab')).toEqual({
       tab: 'MoreTab', stack: ['MoreIndex', 'Deliverables'], params: PURCHASE, back: ['MoreTab', 'MoreIndex'],
     });
+  });
+});
+
+describe('COMMUNITY-C-M: a notice tapped with the Community tab in front opens its own page over the one in front', () => {
+  it.each(IN_FRONT.map((c) => [c.name, c] as const))('%s', async (_name, c) => {
+    expect(await run(c)).toEqual({ tab: c.tab, stack: c.stack, params: c.params, back: c.back });
+  });
+
+  it('g. two notices in a row, two people: each opens its own chat', async () => {
+    const ref = await launch('student');
+    await openCommunity()(ref);
+    appSession('student');
+    await act(async () => { messagePush('n-27'); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ recipientId: PERSON });
+    await act(async () => { messagePush('n-28', OTHER); });
+    expect(ref.getCurrentRoute()?.params).toEqual({ recipientId: OTHER });
+    expect(await landed(ref, 'CommunityTab')).toMatchObject({ stack: ['CommunityTab', 'CommunityDmThread'], back: ['CommunityTab', 'CommunityTab'] });
   });
 });
 
