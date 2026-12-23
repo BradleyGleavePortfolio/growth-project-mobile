@@ -1,0 +1,7 @@
+src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/__tests__/profileSaveTwoPeople.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/LO1162.oneClient.test.tsx
+src/screens/client/__tests__/LS1162.attack.test.tsx
+src/__tests__/LS1162.back.test.tsx
