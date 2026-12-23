@@ -271,7 +271,7 @@ describe('Join a coach', () => {
     expect(v.getByText('Contact support')).toBeTruthy();
   });
 
-  it.each([[390, 844, 1, true], [375, 667, 1, true], [375, 667, 1.3, false], [360, 640, 1, false], [360, 640, 1.3, false], [320, 568, 1, false]])('Community with a former coach, %s by %s at %s: the mark is there (%s), or makes room so that the card stands over the pinned button', async (width, height, fontScale, mark) => {
+  it.each([[390, 844, 1, true], [375, 667, 1, true], [375, 667, 1.3, false], [360, 640, 0.9, false], [360, 640, 1, false], [360, 640, 1.3, false], [320, 568, 1, false]])('Community with a former coach, %s by %s at %s: the mark is there (%s), or makes room so that the card stands over the pinned button', async (width, height, fontScale, mark) => {
     Object.assign(mockWindow, { width, height, fontScale });
     const v = await render(page(<JoinCoachState title="Community comes with a coach" body="The body" edges={['top']} extra={<Text>the card</Text>} testID="lock" />));
     expect(!!v.queryByTestId('edge-seal', hidden)).toBe(mark);

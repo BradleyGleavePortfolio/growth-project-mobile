@@ -106,10 +106,10 @@ describe('Roman without a coach, as the page opens', () => {
     expect(largest.words.top).toBeGreaterThan(largest.support.end);
   });
 
-  it('at every other size the line is whole, or more of it is in sight than before', async () => {
+  it('at every other size, small text too, the line is whole, or more of it is in sight than before', async () => {
     const less: string[] = [];
     for (const [width, height] of PHONES) {
-      for (const textSize of [1, 1.15, 1.235, 1.353, 1.5, 1.647, 1.8, 1.941, 2, 2.353, 2.765, 3.118]) {
+      for (const textSize of [0.8, 0.85, 0.9, 0.95, 1, 1.15, 1.235, 1.353, 1.5, 1.647, 1.8, 1.941, 2, 2.353, 2.765, 3.118]) {
         const before = (await opened(Before, width, height, textSize)).line;
         const now = (await opened(Now, width, height, textSize)).line;
         if (!now.whole && (before.whole || now.sees <= before.sees)) less.push(`${width} by ${height} at ${textSize}: ${Math.round(now.sees)} of ${Math.round(now.high)}, before ${Math.round(before.sees)} of ${Math.round(before.high)}`);
