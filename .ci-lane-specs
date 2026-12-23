@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/auditLSr2Set.test.tsx
+src/screens/coach/__tests__/auditLSr2RandomA.test.tsx
+src/screens/coach/__tests__/auditLSr2RandomB.test.tsx
+src/screens/coach/__tests__/auditLSr2RandomC.test.tsx
+src/screens/coach/__tests__/auditLSr2OnPhone.test.tsx
