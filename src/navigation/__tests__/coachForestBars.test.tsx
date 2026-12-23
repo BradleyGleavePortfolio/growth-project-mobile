@@ -5,15 +5,17 @@
  *
  * The real CoachNavigator with the real CoachCommunityNavigator, bar, bell, badge and strip, on a phone with a 47 pt
  * clock inset. Every page is a label (read from both navigators' own imports, as coachTabsV2.test.tsx does), so what is
- * green here is the navigators' own doing.
+ * green here is the navigators' own doing. The clock case alone draws the real Community Inbox, with nothing waiting.
  */
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
+import { NativeModules, StyleSheet, Text } from 'react-native';
+import { NavigationContainer, StackActions, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as fs from 'fs';
 import * as path from 'path';
+import { StatusBar } from 'expo-status-bar';
+import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Frame, type Part } from '../../testSupport/phoneLayout';
 import { lightTokens } from '../../theme/tokens';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -39,20 +41,32 @@ jest.mock('../../components/community/CommunityTermsGate', () => ({
 }));
 jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));
 jest.mock('@expo/vector-icons', () => ({
-  Ionicons: ({ name, color }: { name: string; color?: string }) =>
-    require('react').createElement(require('react-native').Text, { testID: name, style: { color } }, name),
+  Ionicons: ({ name, color, size }: { name: string; color?: string; size?: number }) =>
+    require('react').createElement(require('react-native').Text, { testID: name, style: { color, width: size, height: size } }, name),
+}));
+let mockRealInbox = false;
+afterEach(() => { mockRealInbox = false; });
+jest.mock('../../hooks/useCoachCommunity', () => ({
+  useCoachInbox: () => ({ data: { items: [] }, isLoading: false, isError: false, isRefetching: false, refetch: () => undefined }),
+  useCoachEmptyStatePayload: () => ({ status: 'ready', payload: { text: 'Nothing waits', avatar_crop: 'neutral' } }),
 }));
 for (const file of ['CoachNavigator.tsx', 'CoachCommunityNavigator.tsx']) {
   const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   for (const match of source.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
     const label = match[1].split('/').pop() as string;
-    jest.doMock(`../${match[1]}`, () => ({ __esModule: true, default: () => <Text>{label}</Text> }));
+    const Page = (props: object) => {
+      if (label !== 'CoachCommunityInboxScreen' || !mockRealInbox) return <Text>{label}</Text>;
+      const Inbox = jest.requireActual(`../${match[1]}`).default;
+      return <Inbox {...props} />;
+    };
+    jest.doMock(`../${match[1]}`, () => ({ __esModule: true, default: Page }));
   }
 }
 jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({
   __esModule: true, default: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.doMock('../ProgramsStackNavigator', () => ({ __esModule: true, default: () => <Text>ProgramsStackNavigator</Text> }));
+const Programs = () => <Text>ProgramsStackNavigator</Text>;
+jest.doMock('../ProgramsStackNavigator', () => ({ __esModule: true, default: Programs }));
 /* eslint-disable @typescript-eslint/no-var-requires */
 const CoachNavigator = require('../CoachNavigator').default;
 const { StatusBarBand, STATUS_BAR_BONE } = require('../../components/StatusBarBand');
@@ -72,6 +86,7 @@ const mount = async (unread = 0, flags: Record<string, boolean> = ON) => {
   Object.assign(mockFlags, flags);
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
+      <StatusBar style="dark" />
       <NavigationContainer ref={ref}><CoachNavigator /></NavigationContainer>
       <StatusBarBand />
     </SafeAreaProvider>,
@@ -79,9 +94,8 @@ const mount = async (unread = 0, flags: Record<string, boolean> = ON) => {
 };
 /** The colour behind the clock, as the app paints it over every navigator. */
 const strip = (view: View) => StyleSheet.flatten(view.getByTestId('status-bar-band').props.style).backgroundColor;
-/** What the native stack hands the phone for the bar of the page in front. */
-function bar(view: View): Record<string, unknown> {
-  const key = ref.getCurrentRoute()?.key;
+/** What the native stack hands the phone for the bar of a page, the one in front unless a key is given. */
+function bar(view: View, key = ref.getCurrentRoute()?.key): Record<string, unknown> {
   const root = view.root as unknown as Host;
   const page = [root, ...root.queryAll(() => true)].filter((n) => n.props?.screenId === key);
   expect(page).toHaveLength(1);
@@ -183,6 +197,7 @@ it.each([
   if (count) {
     const words = within(bell).getByText(count);
     expect(StyleSheet.flatten(words.props.style).color).toBe(lightTokens.textPrimary);
+    expect(words.props.maxFontSizeMultiplier).toBe(1.2);
     expect(StyleSheet.flatten(within(bell).getByLabelText(`${count} unread notifications`).props.style).backgroundColor).toBe(INK);
   } else {
     expect(within(bell).queryByLabelText(/unread notifications/)).toBeNull();
@@ -213,4 +228,95 @@ it('the shared coach top under a bar starts right below it and leaves the strip 
   };
   expect(await top({})).toEqual([47 + 12, GREEN, GREEN]);
   expect(await top({ underBar: true })).toEqual([4, GREEN, STATUS_BAR_BONE]);
+});
+
+/**
+ * The word an iPhone writes beside the Back arrow of the page in front (react-native-screens, RNSScreenStackHeaderConfig.mm,
+ * configureBackItem): the page's own backTitle, else the title handed over by the page below, shown there or not, else its own "Back".
+ */
+function backWord(view: View): unknown {
+  const stack = ref.getRootState().routes[ref.getRootState().index].state as { routes: { key: string }[] };
+  return bar(view).backTitle || bar(view, stack.routes[stack.routes.length - 2].key).title || 'Back';
+}
+
+it.each(['CoachCommunityInbox', 'CoachCommunityModeration', 'CoachCommunityEvents'])('%s, opened from Community, goes back to "Community"; Community itself has no bar', async (screen) => {
+  const view = await mount();
+  await go('CommunityStack');
+  expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityHome');
+  expect(bar(view).hidden).toBe(true);
+  await go('CommunityStack', screen);
+  expect(backWord(view)).toBe('Community');
+});
+
+it.each([
+  ['the spaces home', {}],
+  ['both spaces switches off', { communityHomeV2: false, communitySpaceChat: false }],
+])('no page of Community has the name of a route as its back word, whatever page it is opened over (%s)', async (_name, off) => {
+  const view = await mount(0, { ...ON, communityVoiceNotes: true, communityWearablePrompts: true, communitySearch: true, ...off });
+  await go('CommunityStack');
+  const { routeNames } = ref.getRootState().routes.find((r) => r.name === 'CommunityStack')?.state as { routeNames: string[] };
+  const words: Record<string, unknown> = {};
+  for (const below of routeNames) {
+    // A tap on a push opens Events over whatever page is in front.
+    await act(async () => ref.dispatch(StackActions.push(below)));
+    await act(async () => ref.dispatch(StackActions.push('CoachCommunityEvents')));
+    words[below] = backWord(view);
+    await act(async () => ref.dispatch(StackActions.pop(2)));
+  }
+  expect(Object.keys(words)).toEqual(expect.arrayContaining(['CoachCommunityHome', 'CoachCommunityInbox', 'CommunityVoiceNoteDetail', 'CoachCommunityDmList']));
+  expect(Object.entries(words).filter(([, word]) => routeNames.includes(String(word)))).toEqual([]);
+});
+
+it('the clock is light on an empty Inbox and dark again after a tap on a tab with a sand strip', async () => {
+  mockRealInbox = true;
+  const clock = () => NativeModules.StatusBarManager.setStyle.mock.lastCall[0];
+  const view = await mount();
+  await go('CommunityStack', 'CoachCommunityInbox');
+  expect(view.getByText('Nothing waits')).toBeTruthy();
+  expect([strip(view), clock()]).toEqual([GREEN, 'light-content']);
+  await fireEvent.press(view.getByRole('tab', { name: /^Clients, tab/ }));
+  expect([ref.getCurrentRoute()?.name, strip(view), clock()]).toEqual(['ClientsList', STATUS_BAR_BONE, 'dark-content']);
+  await go('CommunityStack');
+  expect([ref.getCurrentRoute()?.name, strip(view), clock()]).toEqual(['CoachCommunityInbox', GREEN, 'light-content']);
+});
+
+describe('the bell and its count where the phone puts them', () => {
+  beforeAll(buildPhoneLayout, 120_000);
+  afterAll(removePhoneLayout);
+  /** Inter SemiBold, the count's font: the widths of its letters (hmtx, 2048 to the em). */
+  const ADVANCE = { 3: 1303 / 2048, 4: 1364 / 2048, 8: 1311 / 2048, 9: 1310 / 2048, '+': 1378 / 2048 };
+  const layOut = async (unread: number, words: string, textSize: number) => {
+    const view = await mount(unread);
+    await go('ClientsStack', 'ClientConsultation');
+    const bell = view.getByLabelText(`Notifications, ${words} unread`);
+    const frames = phoneLayout(bell as unknown as Part, textSize, ADVANCE);
+    const at = (part: unknown) => frames.get(part) as Frame;
+    return { bell: at(bell), icon: at(within(bell).getByTestId('notifications-outline')), round: at(within(bell).getByLabelText(`${words} unread notifications`)), count: at(within(bell).getByText(words)) };
+  };
+
+  it.each([
+    ['3', 3, 1], ['3', 3, 1.3], ['3', 3, 3.1],
+    ['48', 48, 1], ['48', 48, 1.3], ['48', 48, 3.1],
+    ['99+', 150, 1], ['99+', 150, 1.3], ['99+', 150, 3.1],
+  ])('"%s" (%i unread) at %d times the normal text size is whole in its round, and the bell is 44 by 44', async (words, unread, textSize) => {
+    const { bell, icon, round, count } = await layOut(unread, words, textSize);
+    expect(count.width).toBeGreaterThanOrEqual(count.needs as number);
+    // The count grows to 120 percent and no further: a taller one would leave the 18 pt round.
+    expect(count.height).toBeLessThanOrEqual(round.height);
+    expect(round.height).toBe(18);
+    expect(round.x).toBeGreaterThanOrEqual(0);
+    expect(round.x + round.width).toBeLessThanOrEqual(44);
+    expect([bell.width, bell.height]).toEqual([44, 44]);
+    expect(icon).toEqual({ x: 10, y: 10, width: 24, height: 24 });
+  });
+
+  it.each([
+    ['3', 3, { x: 24, width: 18 }],
+    ['48', 48, { x: 67 / 3, width: 59 / 3 }],
+  ])('"%s" stands where it stood: over the top right corner of the icon, ending 6 pt past its 28 pt box', async (words, unread, { x, width }) => {
+    const { round } = await layOut(unread, words, 1);
+    expect(round.x).toBeCloseTo(x, 3);
+    expect(round.width).toBeCloseTo(width, 3);
+    expect([round.y, round.height]).toEqual([4, 18]);
+  });
 });

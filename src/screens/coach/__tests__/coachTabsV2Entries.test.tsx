@@ -107,6 +107,10 @@ it.each([false, true])('Hours and rules: the forest top right under the bar, the
   expect(styleOf(view.getByTestId('coach-hours-rows'))).toMatchObject({ backgroundColor: '#FFFDF8', borderRadius: 16, marginHorizontal: 0, marginTop: 24 });
   const labels = ['Availability', 'Booking options', 'Appointment types', 'Time off'];
   expect(labels.filter((label) => view.queryByText(label))).toEqual(olderServer ? labels.filter((label) => label !== 'Booking options') : labels);
+  // Between two rows, and nowhere else, a hairline that stops 16 pt short of both sides of the card.
+  const lines = view.getByTestId('coach-hours-rows').children.map(styleOf).filter((style) => style.height === StyleSheet.hairlineWidth);
+  expect(lines).toHaveLength(olderServer ? 2 : 3);
+  for (const line of lines) expect(line).toMatchObject({ marginLeft: 16, marginRight: 16 });
   mockOptionsMissing = false;
 });
 
