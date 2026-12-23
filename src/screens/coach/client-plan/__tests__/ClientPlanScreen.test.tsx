@@ -380,6 +380,14 @@ describe('other weeks', () => {
     await taps(10, 'Previous week');
     await waitFor(() => expect(calls().pop()?.[1]).toBe('2026-08-24'));
   });
+  it('opened past the last planned week: the way back stays open', async () => {
+    server = (_, asked) => week([], { week_start: asked, ...ENDS });
+    await show({ day: '2026-11-24' });
+    await waitFor(() => expect(screen.getByText('Nov 23 to 29')).toBeTruthy());
+    expect(next().props.accessibilityState.disabled).toBe(true);
+    await press('Previous week');
+    await waitFor(() => expect(screen.getByText('Nov 16 to 22')).toBeTruthy());
+  });
   it('a slow week that lands after a second tap is not drawn', async () => {
     let slow: (w: PlanWeek) => void = () => undefined;
     server = (_, asked) => (asked === '2026-10-19' ? new Promise((done) => { slow = done; }) : week(asked === 'now' ? [TUE] : [day('x', '2026-10-28', 'The second')], { ...(asked !== 'now' && { week_start: asked }), ...ENDS }));
