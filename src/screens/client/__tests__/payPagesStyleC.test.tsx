@@ -281,10 +281,14 @@ describe('the paper page', () => {
     it('a plan that could not be ended: an answer below the edge is brought up with its buttons, one in sight does not move the page, each time', async () => {
       const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       const error = () => ({ ok: false as const, error: { code: 'CANCEL_INCOMPLETE' as const, message: 'Your plan did not finish ending.', reference: null, report: false } });
-      const s = await render(<DunningLockoutScreen {...LOCKOUT} status={{ ...STATUS, state: 'locked' }} onEndPlan={jest.fn(async () => error())} />);
+      let answer: () => void = () => undefined;
+      const onEndPlan = () => new Promise<ReturnType<typeof error>>((r) => { answer = () => r(error()); });
+      const s = await render(<DunningLockoutScreen {...LOCKOUT} status={{ ...STATUS, state: 'locked' }} onEndPlan={onEndPlan} />);
       const end = async () => {
         await fireEvent.press(s.getByTestId('dunning-lockout-end-plan'));
         await act(async () => { (alert.mock.calls.at(-1)?.[2] as { onPress?: () => void }[])[1].onPress?.(); });
+        expect(s.queryByTestId('dunning-lockout-end-error')).toBeNull(); // gone while it is asked again
+        await act(async () => { answer(); });
       };
       await end();
       expect(await open(s, 'dunning-lockout-end-error', 520, 780)).toEqual([400]);

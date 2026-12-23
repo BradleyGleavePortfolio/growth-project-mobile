@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, RefreshControl, Text, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PayCard, PayLink, PayLinks, PayPage, PayRow, PaySection, payText, usePayInk } from '../../screens/client/packageDetail/PayPage';
-import { PrimaryButton } from '../../ui';
+import { PrimaryButton, useScreenInsets } from '../../ui';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { formatDunningAmount, formatDunningDate, type ClientDunningStatus } from './dunningApi';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { SUPPORT_EMAIL } from '../../constants/support';
@@ -147,6 +148,32 @@ export function dunningSupportReferenceNote(reference: string | null): string | 
   return reference ? `Include reference ${reference} in your email.` : null;
 }
 
+/** The room over an answer that is brought up: what was pressed stays in sight above it. */
+const PRESSED_ROOM = 120;
+
+/** What a press answers, under the thing that was pressed. When it opens below the phone's edge, the page moves up to it. */
+function AnswerInSight({ page, under = 0, children }: { page: React.RefObject<ScrollView | null>; under?: number; children: React.ReactNode }) {
+  const { height } = useWindowDimensions();
+  const { bottom } = useScreenInsets();
+  const reduced = useReducedMotion();
+  const box = useRef<View>(null);
+  const placed = useRef(false);
+  return (
+    <View
+      ref={box}
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (placed.current) return;
+        placed.current = true;
+        box.current?.measureInWindow((_x, top, _w, tall) => {
+          if (top + tall > height - bottom) page.current?.scrollTo({ y: Math.max(0, under + layout.y - PRESSED_ROOM), animated: !reduced });
+        });
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
 export function DunningLockoutScreen({
   status,
   loadError,
@@ -221,7 +248,11 @@ export function DunningLockoutScreen({
   const reference = endError?.reference ?? loadError?.reference ?? supportReference;
   const supportEmail = useSupportEmail(DUNNING_SUPPORT_SUBJECT, dunningSupportBody(reference));
   const referenceNote = dunningSupportReferenceNote(reference);
+  const page = useRef<ScrollView>(null);
+  const [rowsTop, setRowsTop] = useState(0);
+  const [asked, setAsked] = useState(0);
   const handleContactSupport = useCallback(() => {
+    setAsked((n) => n + 1); // pressed again, what it opened is brought into view again
     void supportEmail.open();
   }, [supportEmail]);
 
@@ -241,6 +272,7 @@ export function DunningLockoutScreen({
       onBack={onBack}
       backTestID="dunning-lockout-back"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      scrollRef={page}
     >
       <Text style={[payText.body, { color: ink.body }]} testID="dunning-lockout-summary">
         {lockoutSummary(status)}
@@ -272,14 +304,16 @@ export function DunningLockoutScreen({
         </View>
       )}
       {endError ? (
-        <PayCard edge="none">
-          <Text style={[payText.body, { color: ink.body }]} testID="dunning-lockout-end-error">
-            {endError.message}
-          </Text>
-        </PayCard>
+        <AnswerInSight page={page}>
+          <PayCard edge="none">
+            <Text style={[payText.body, { color: ink.body }]} testID="dunning-lockout-end-error">
+              {endError.message}
+            </Text>
+          </PayCard>
+        </AnswerInSight>
       ) : null}
 
-      <View>
+      <View onLayout={(e) => setRowsTop(e.nativeEvent.layout.y)}>
         <PaySection>{dispute ? 'Still available' : 'Still available while your plan is paused'}</PaySection>
         {onOpenFood ? <PayRow icon="restaurant-outline" label="Log food" onPress={onOpenFood} testID="dunning-lockout-food" /> : null}
         {onOpenTrain ? <PayRow icon="barbell-outline" label="Log a workout" onPress={onOpenTrain} testID="dunning-lockout-train" /> : null}
@@ -287,11 +321,15 @@ export function DunningLockoutScreen({
         <PayRow icon="download-outline" label="Download my data" onPress={onOpenDataExport} testID="dunning-lockout-data-export" />
         <PayRow icon="trash-outline" label="Delete my account" onPress={onOpenDeleteAccount} testID="dunning-lockout-delete-account" />
         <PayRow icon="mail-outline" label="Email support" onPress={handleContactSupport} testID="dunning-lockout-support" />
-        <SupportEmailFallback handle={supportEmail} textStyle={small} linkColor={semanticColors.accentText} testID="dunning-lockout-support-fallback" />
-        {supportEmail.state !== 'idle' && referenceNote ? (
-          <Text style={small} selectable testID="dunning-lockout-support-reference">
-            {referenceNote}
-          </Text>
+        {supportEmail.state !== 'idle' ? (
+          <AnswerInSight key={asked} page={page} under={rowsTop}>
+            <SupportEmailFallback handle={supportEmail} textStyle={small} linkColor={semanticColors.accentText} testID="dunning-lockout-support-fallback" />
+            {referenceNote ? (
+              <Text style={small} selectable testID="dunning-lockout-support-reference">
+                {referenceNote}
+              </Text>
+            ) : null}
+          </AnswerInSight>
         ) : null}
         <PayRow icon="log-out-outline" label="Sign out" onPress={onSignOut} testID="dunning-lockout-sign-out" />
       </View>
