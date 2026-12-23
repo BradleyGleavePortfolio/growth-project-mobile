@@ -1,5 +1,5 @@
 /**
- * PLAN-DAY-PAGE-M: the coach looks at one client's own days. PLAN-DAY-SEND-M: a day that can be changed is
+ * PLAN-DAY-PAGE-M: the coach looks at one client's own days, week by week. PLAN-DAY-SEND-M: a day that can be changed is
  * changed here and sent with one tap; until then only this page knows. The way in comes with PLAN-DAY-DOORS-M.
  * What was read is kept by client and by week, never on the phone's store; an unsent change is kept nowhere else.
  */
@@ -31,7 +31,7 @@ import PlanNotePage from './PlanNotePage';
 import { DID_NOT_SAVE, keyFor, refusalLine, sentWords, withDay, type OpenKeys } from './planSend';
 import { PlanTop } from './PlanTop';
 import type { PlanWeek } from './planTypes';
-import { isDay, letterAt, mondayOf, placeFor, workoutName, workoutsOn, type Place } from './planWeek';
+import { isDay, lastWeekOf, letterAt, mondayOf, placeAfterArrow, placeFor, plusDays, workoutName, workoutsOn, type Place } from './planWeek';
 import { sendLabel } from './planWords';
 
 export type ClientPlanParamList = { ClientPlan: { clientId: string; clientName: string; day?: string; workoutId?: string } };
@@ -59,6 +59,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   const area = useRef<ScrollView>(null);
   /** The open week and, once a read has settled or the coach has tapped, its open day. */
   const [at, setAt] = useState<{ week: string } & Partial<Place>>({ week: isDay(day) ? mondayOf(day) : NOW });
+  const [arrived, setArrived] = useState(false); // by an arrow: what the page was opened for no longer counts
   /** The coach's own change, on the day as it was read when the coach began: no later read moves or replaces it. */
   const [edit, setEdit] = useState<PlanDraft | null>(null);
   const [over, setOver] = useState<Over | null>(null);
@@ -89,8 +90,9 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
 
   const place = useMemo<Place | null>(() => {
     if (at.day) return { week: at.week, day: at.day, id: at.id ?? null };
-    return data ? placeFor(data, { day, workoutId }) : null;
-  }, [at, data, day, workoutId]);
+    if (!data) return null;
+    return arrived ? placeAfterArrow(data) : placeFor(data, { day, workoutId });
+  }, [at, arrived, data, day, workoutId]);
   // The first answer decides the open day; from then on it stays, through every later read and through a night.
   useEffect(() => {
     if (at.day || !place || !data || isFetching) return;
@@ -102,7 +104,20 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   }, [at, place, data, isFetching, cache, clientId]);
 
   const week = at.week === NOW ? data?.week_start ?? null : at.week;
+  /** Every answer names the last planned day, so the arrow keeps its end while the next week loads. */
+  const last = useRef<string | null>(null);
+  if (data) last.current = lastWeekOf(data);
   const toTop = () => area.current?.scrollTo({ y: 0, animated: false });
+  const turn = (days: 7 | -7) => {
+    setArrived(true);
+    // From the week of this very moment: quick taps count one by one, and stop at the end.
+    setAt((now) => {
+      const to = plusDays(now.week === NOW ? week ?? now.week : now.week, days);
+      return days > 0 && last.current && to > last.current ? now : { week: to };
+    });
+    drop();
+    toTop();
+  };
   const go = (to: { week: string } & Partial<Place>) => { setAt(to); drop(); toTop(); };
   const again = useCallback(() => refetch({ cancelRefetch: false }), [refetch]);
   useRefreshOnOpen(() => { void again(); });
@@ -207,8 +222,8 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={sc.accentText} colors={[sc.accentText]} />}
       header={(
         <PlanTop
-          name={nameOrNull(clientName) ?? 'Your client'} first={first} week={week} data={data} place={place} failed={failed}
-          onBack={() => navigation.goBack()} sending={sending}
+          name={nameOrNull(clientName) ?? 'Your client'} first={first} week={week} data={data} place={place} failed={failed} last={last.current}
+          onBack={() => navigation.goBack()} onWeek={(days) => leave(() => turn(days))} sending={sending}
           onDay={(d) => { if (place && d === place.day && on.length < 2) { setAt(place); toTop(); } else leave(() => go({ week: mondayOf(d), day: d })); }}
           onUndo={draft && canStepBack(draft) ? () => change(stepBack(draft)) : null}
         />

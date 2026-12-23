@@ -1,6 +1,6 @@
 /** PLAN-DAY-PAGE-M: the coach's page of one client's own days, against a pretend server. */
 import React from 'react';
-import { AppState, RefreshControl, StyleSheet } from 'react-native';
+import { AppState, RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
@@ -37,6 +37,7 @@ const day = (id: string, date: string, name: string, more: Partial<PlanDay> = {}
 });
 const DONE = { state: 'done', can_change: false } as const;
 const MON = day('mon', '2026-10-12', 'Upper body', DONE);
+const AHEAD = [{ id: 'last', day: '2026-11-03', program_id: 'p1', program_day: 1, keys: [] }];
 const TUE = day('tue', '2026-10-13', 'Full body A');
 const PUSH = day('push', '2026-10-13', 'Push day', { program: null, exercises: [row(1, 'press')] });
 const THU = day('thu', '2026-10-15', 'Lower body');
@@ -204,7 +205,7 @@ describe('reading', () => {
     await show();
     expect(screen.getByText('Jordan Reyes')).toBeTruthy();
     expect(screen.getByLabelText('Loading')).toBeTruthy();
-    expect(screen.queryAllByLabelText(/day \d/)).toEqual([]);
+    expect(screen.queryAllByLabelText(/day \d| week$/)).toEqual([]);
     await press('Back');
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
@@ -327,4 +328,109 @@ it('a very full week and a very long day are drawn whole', async () => {
   expect(screen.getByLabelText('0 of 22 done')).toBeTruthy();
   expect(screen.getAllByTestId(/^plan-block-/)).toHaveLength(200);
   expect(screen.getByTestId('plan-block-200')).toBeTruthy();
+});
+
+describe('other weeks', () => {
+  const next = () => screen.getByLabelText('Next week');
+  /** A planned end in the week of Nov 2: the server names it in every answer. */
+  const ENDS = { ahead: AHEAD, ahead_complete: true };
+  /** Taps faster than the page can draw: all of them reach the same button. */
+  const taps = (n: number, label: string) => act(async () => { const button = screen.getByLabelText(label); for (let i = 0; i < n; i += 1) await fireEvent.press(button); });
+
+  it('goes forward to the week of the last planned day and back without an end', async () => {
+    server = (_, asked) => (asked === 'now' ? week([MON, TUE], ENDS) : week([], { week_start: asked, ...ENDS }));
+    await show();
+    await settled('Full body A');
+    for (const words of ['Oct 19 to 25', 'Oct 26 to Nov 1', 'Nov 2 to 8']) {
+      expect(next().props.accessibilityState?.disabled).toBeFalsy();
+      await press('Next week');
+      await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
+      await settled('Rest day');
+    }
+    expect(next().props.accessibilityState.disabled).toBe(true);
+    await press('Next week');
+    expect(screen.getByText('Nov 2 to 8')).toBeTruthy();
+    for (let i = 0; i < 5; i += 1) await press('Previous week');
+    await waitFor(() => expect(screen.getByText('Sep 28 to Oct 4')).toBeTruthy());
+  });
+  it('ten quick taps: only the last week shows, whatever comes back first', async () => {
+    const waiting: Record<string, (w: PlanWeek) => void> = {};
+    server = (_, asked) => (asked === 'now' ? week([TUE], { ahead_complete: false }) : new Promise((done) => { waiting[asked] = done; }));
+    await show();
+    await settled('Full body A');
+    for (let i = 0; i < 10; i += 1) await fireEvent.press(next());
+    const last = '2026-12-21';
+    await waitFor(() => expect(Object.keys(waiting)).toContain(last));
+    await act(async () => {
+      waiting[last](week([day('x', '2026-12-22', 'The last one')], { week_start: last }));
+      for (const w of Object.keys(waiting)) if (w !== last) waiting[w](week([day(w, w, 'An earlier one')], { week_start: w }));
+    });
+    await settled('The last one');
+    expect(chosen()).toEqual(['Tuesday 22, planned, The last one']);
+  });
+  it('ten taps before the page can draw count one by one and stop at the last planned week', async () => {
+    server = (_, asked) => (asked === 'now' ? week([TUE], ENDS) : new Promise(() => undefined));
+    await show();
+    await settled('Full body A');
+    await taps(2, 'Next week');
+    await waitFor(() => expect(calls().map(([, w]) => w)).toEqual(['now', '2026-10-26']));
+    await taps(10, 'Next week');
+    await waitFor(() => expect(calls().pop()?.[1]).toBe('2026-11-02'));
+    // The end is known while that week still loads.
+    expect([screen.getByLabelText('Monday 2'), screen.getByLabelText('Loading'), next().props.accessibilityState.disabled]).toEqual([expect.anything(), expect.anything(), true]);
+    await taps(10, 'Previous week');
+    await waitFor(() => expect(calls().pop()?.[1]).toBe('2026-08-24'));
+  });
+  it('a slow week that lands after a second tap is not drawn', async () => {
+    let slow: (w: PlanWeek) => void = () => undefined;
+    server = (_, asked) => (asked === '2026-10-19' ? new Promise((done) => { slow = done; }) : week(asked === 'now' ? [TUE] : [day('x', '2026-10-28', 'The second')], { ...(asked !== 'now' && { week_start: asked }), ...ENDS }));
+    await show();
+    await settled('Full body A');
+    await press('Next week');
+    await press('Next week');
+    await settled('The second');
+    await act(async () => { slow(NEXT); });
+    await seconds(2);
+    expect([screen.getByTestId('plan-day-title'), chosen()]).toEqual([expect.anything(), ['Wednesday 28, planned, The second']]);
+    expect(screen.queryByText('Full body A')).toBeNull();
+  });
+  it('over the end of a year', async () => {
+    server = (_, asked) => week([], { week_start: asked === 'now' ? '2026-12-21' : asked, today: '2026-12-23', ahead: [{ ...AHEAD[0], day: '2027-01-05' }], ahead_complete: true });
+    await show();
+    for (const words of ['Dec 28 to Jan 3', 'Jan 4 to 10']) {
+      await waitFor(() => expect(next()).toBeTruthy());
+      await press('Next week');
+      await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
+    }
+    expect(next().props.accessibilityState.disabled).toBe(true);
+    expect(calls().map(([, w]) => w)).toEqual(['now', '2026-12-28', '2027-01-04']);
+  });
+  it('opens the first day that can be changed, at its top; what the page was opened for no longer counts', async () => {
+    const before = [day('a', '2026-10-05', 'First', DONE), day('b', '2026-10-06', 'Second', { state: 'missed' }), day('c', '2026-10-08', 'Third', { state: 'missed' })];
+    server = (_, asked) => (asked === '2026-10-05' ? week(before, { week_start: asked }) : week([MON, TUE, PUSH, THU]));
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    await show({ workoutId: 'push', day: '2026-10-13' });
+    await settled('Push day');
+    scrollTo.mockClear();
+    await press('Previous week');
+    await settled('Second');
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false });
+    await press('Next week');
+    await settled('Tuesday has 2 workouts.');
+  });
+  it('beside the arrows, on a small phone with large text, the number of weeks never stands alone on a line', async () => {
+    await show();
+    await settled('Full body A');
+    expect(screen.getByText(/of\u00a06$/, { normalizer: (words) => words })).toBeTruthy();
+  });
+  it('a week that does not load says so; the arrows go on from there', async () => {
+    server = (_, asked) => (asked === '2026-10-19' ? refusal(500) : week([MON, TUE], ENDS));
+    await show();
+    await settled('Full body A');
+    await press('Next week');
+    await seconds(10);
+    expect([screen.getByText('The plan did not load.'), screen.getByText('Oct 19 to 25'), next()]).toHaveLength(3);
+    await press('Previous week');
+    await settled('Full body A');
+  });
 });

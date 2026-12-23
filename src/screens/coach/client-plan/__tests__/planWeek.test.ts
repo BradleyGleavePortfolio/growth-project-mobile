@@ -5,7 +5,7 @@
  * here; planWeekTokyo.test.ts runs every case again with a phone in Tokyo.
  */
 import type { PlanDay, PlanWeek } from '../planTypes';
-import { dayLine, isDay, letterAt, placeFor, plusDays, spokenDay, stripOf, topOf, weekWords, workoutName } from '../planWeek';
+import { dayLine, isDay, lastWeekOf, letterAt, placeAfterArrow, placeFor, plusDays, spokenDay, stripOf, topOf, weekWords, workoutName } from '../planWeek';
 
 const FOUNDATIONS = { id: 'p1', name: 'Strength foundations', week: 3, weeks: 6 };
 const day = (date: string, name: string, state: PlanDay['state'], more: Partial<PlanDay> = {}): PlanDay => ({
@@ -54,6 +54,12 @@ describe('the day that opens', () => {
     expect(opens(week([MON, { ...TUE, state: 'missed' }], { today: '2026-10-15' }))).toEqual(['2026-10-13', null]);
     expect(opens(week([doneToday]))).toEqual(['2026-10-13', null]);
     expect(opens(week([]))).toEqual(['2026-10-13', null]);
+  });
+  it('after an arrow: the first that can be changed, else the first with a workout, else Monday', () => {
+    expect(placeAfterArrow(FOUR)).toEqual({ week: '2026-10-12', day: '2026-10-13', id: null });
+    expect(placeAfterArrow(week([MON, { ...TUE, state: 'done', can_change: false }])).day).toBe('2026-10-12');
+    expect(placeAfterArrow(week([{ ...THU, can_change: false }])).day).toBe('2026-10-15');
+    expect(placeAfterArrow(week([])).day).toBe('2026-10-12');
   });
 });
 
@@ -127,4 +133,19 @@ it('a day is ten letters of the calendar and nothing else', () => {
 });
 it('runs with a phone far from the client', () => {
   expect(new Date(2026, 9, 13).getTimezoneOffset()).not.toBe(0);
+});
+
+describe('the arrow to later weeks', () => {
+  it('stops at the week of the last planned day, wherever that day stands in the answer', () => {
+    expect(lastWeekOf(week([], { ahead: [ahead('2026-10-13'), ahead('2026-11-15'), ahead('2026-11-01')] }))).toBe('2026-11-09');
+    // The Sundays on which the clocks go back, in Europe and in America.
+    expect(['2026-10-25', '2026-11-01'].map((d) => lastWeekOf(week([], { ahead: [ahead(d)] })))).toEqual(['2026-10-19', '2026-10-26']);
+  });
+  it('stops at this week when nothing is planned any more, also in a week the coach looks back at', () => {
+    expect(lastWeekOf(week([]))).toBe('2026-10-12');
+    expect(lastWeekOf(week([], { today: '2027-01-01' }))).toBe('2026-12-28');
+  });
+  it('has no end while the server does not say that it named every day', () => {
+    expect([lastWeekOf(week([], { ahead_complete: false })), lastWeekOf(week([], { ahead_complete: undefined, ahead: undefined }))]).toEqual([null, null]);
+  });
 });

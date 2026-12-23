@@ -1,6 +1,6 @@
 /**
- * PLAN-DAY-PAGE-M: the green top of the coach's page of one client's days: whose they are, the ring and the week, the
- * strip whose days open, and beside the name the step back of an unsent change (PLAN-DAY-SEND-M).
+ * PLAN-DAY-PAGE-M: the green top of the coach's page of one client's days: whose they are, the ring and the week, the way
+ * to other weeks, the strip whose days open, and beside the name the step back of an unsent change (PLAN-DAY-SEND-M).
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -20,16 +20,18 @@ const CAP = 1.3;
 
 interface PlanTopProps {
   name: string; first: string | null;
-  /** The Monday of the open week; null while only the server knows it. Then no days are drawn. */
+  /** The Monday of the open week; null while only the server knows it. Then neither days nor arrows are drawn. */
   week: string | null;
   data?: PlanWeek; place: Place | null; failed: boolean;
-  onBack: () => void; onDay: (day: string) => void;
+  /** The Monday of the last week with a planned day; null: no end is known. */
+  last: string | null;
+  onBack: () => void; onDay: (day: string) => void; onWeek: (days: 7 | -7) => void;
   /** Null: there is no step to take back. */
   onUndo: (() => void) | null;
   sending: boolean;
 }
 
-export function PlanTop({ name, first, week, data, place, failed, onBack, onDay, onUndo, sending }: PlanTopProps) {
+export function PlanTop({ name, first, week, data, place, failed, last, onBack, onDay, onWeek, onUndo, sending }: PlanTopProps) {
   const sc = useTheme().semanticColors;
   const top = useScreenInsets().top;
   const light = { color: sc.textOnAccent };
@@ -37,6 +39,18 @@ export function PlanTop({ name, first, week, data, place, failed, onBack, onDay,
   const bar = { backgroundColor: sc.surface.forestBand };
   const strip = data ? stripOf(data) : null;
   const words = data && place ? topOf(data, place, first) : null;
+  const arrow = (way: 'back' | 'forward') => {
+    const off = way === 'forward' && !!week && !!last && week >= last;
+    return (
+      <Pressable
+        onPress={() => { void HapticService.selection(); onWeek(way === 'back' ? -7 : 7); }} disabled={off}
+        accessibilityRole="button" accessibilityLabel={way === 'back' ? 'Previous week' : 'Next week'} accessibilityState={{ disabled: off }}
+        style={[s.icon, off && s.off]}
+      >
+        <Ionicons name={`chevron-${way}`} size={24} color={sc.textOnAccent} />
+      </Pressable>
+    );
+  };
   return (
     <View style={[s.top, { backgroundColor: sc.surface.masthead, paddingTop: top + 4 }]} testID="plan-top">
       <View style={s.bar}>
@@ -67,12 +81,15 @@ export function PlanTop({ name, first, week, data, place, failed, onBack, onDay,
         ) : !data && !failed ? <View style={[s.ringBar, bar]} testID="plan-top-bars" /> : null}
         <View style={s.grow}>
           <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted]}>{(words?.small ?? ownCopy(first)).replace(' \u00b7 This week', '\u00a0\u00b7 This\u00a0week')}</Text>
-          {words || (failed && week) ? (
-            <Text maxFontSizeMultiplier={1.2} style={[typography.h2, s.large, light]}>
-              {words?.large ?? weekWords(week as string)}
-              {words?.quiet ? <Text style={[typography.bodySmall, muted]}>{`  ${words.quiet}`}</Text> : null}
-            </Text>
-          ) : failed ? null : <View style={[s.wordsBar, bar]} />}
+          <View style={s.line}>
+            {words || (failed && week) ? (
+              <Text maxFontSizeMultiplier={1.2} style={[typography.h2, s.large, s.grow, light]}>
+                {words?.large ?? weekWords(week as string)}
+                {words?.quiet ? <Text style={[typography.bodySmall, muted]}>{`  ${words.quiet.replace(' ', '\u00a0')}`}</Text> : null}
+              </Text>
+            ) : <View style={s.grow}>{failed ? null : <View style={[s.wordsBar, bar]} />}</View>}
+            {week ? <View style={s.arrows}>{arrow('back')}{arrow('forward')}</View> : null}
+          </View>
         </View>
       </View>
       <View style={s.strip}>
@@ -115,6 +132,8 @@ const s = StyleSheet.create({
   name: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20 },
   program: { fontSize: 13, lineHeight: 16 },
   week: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 7, minHeight: 58 },
+  line: { flexDirection: 'row', alignItems: 'center' },
+  arrows: { flexDirection: 'row', gap: 5, marginRight: -14, marginVertical: -4 },
   count: { fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'] },
   large: { fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', fontSize: 26, lineHeight: 34, letterSpacing: -0.1 },
   strip: { flexDirection: 'row', marginHorizontal: -5, marginTop: 14 },
