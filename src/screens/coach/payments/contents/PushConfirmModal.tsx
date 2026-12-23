@@ -26,7 +26,7 @@
  *    `submitting` disables confirm and shows progress.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -47,6 +47,7 @@ import { useTheme } from '../../../../theme/useTheme';
 import { colors as palette, layout, typography } from '../../../../theme/tokens';
 import { mediumTap, warningTap } from '../../../../utils/haptics';
 import SheetTop, { usePickerLook, useSheetStyles } from './SheetTop';
+import { startOfToday, useToday } from './useToday';
 
 export interface PushConfirmModalProps {
   visible: boolean;
@@ -60,14 +61,6 @@ export interface PushConfirmModalProps {
   onConfirm: () => void; // coach confirms → M5 calls the push API
   onCancel: () => void;
   submitting?: boolean; // disable confirm + show spinner while M5's API call is in flight
-}
-
-// Start-of-today, used as the picker's minimumDate so PAST dates are physically
-// un-selectable (decision #6 / UI Bible error-prevention).
-function startOfToday(): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
 }
 
 // Warm, human preview formatting of the selected fire-at moment. Kept local
@@ -85,7 +78,7 @@ export default function PushConfirmModal({
   visible,
   contentTitle,
   audienceCount,
-  audienceLabel = 'clients',
+  audienceLabel = audienceCount === 1 ? 'client' : 'clients',
   buyerNotify,
   onChangeBuyerNotify,
   fireAt,
@@ -103,7 +96,8 @@ export default function PushConfirmModal({
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // R4 STALE-MIDNIGHT FIX (R2 P1): `minimumDate` is re-derived on EVERY render
-  // via a fresh `startOfToday()` — NOT memoized once at mount with empty deps.
+  // via a fresh `startOfToday()` (in useToday, which also draws the open sheet
+  // again when the day turns) — NOT memoized once at mount with empty deps.
   // A value memoized at mount becomes stale after midnight: a same-day `fireAt`
   // that was valid when the modal opened silently becomes "past" once the wall
   // clock crosses into the next day, yet a mount-time `minimumDate` would keep
@@ -111,7 +105,7 @@ export default function PushConfirmModal({
   // means each render re-evaluates the gate against the current start-of-today,
   // and the picker receives the current minimum too. (`handleConfirm` ALSO
   // re-derives start-of-today at call time as a final guard — see below.)
-  const minimumDate = startOfToday();
+  const minimumDate = useToday(visible);
 
   const hasAudience = audienceCount > 0;
   // Defence-in-depth (R2 P1): `fireAt` is valid ONLY when it is a non-null Date
@@ -128,6 +122,12 @@ export default function PushConfirmModal({
   // Confirm is enabled ONLY when there is an audience, a chosen future date, and
   // no in-flight submit (error-prevention + CALM single-decision gating).
   const canConfirm = hasAudience && hasFireAt && !submitting;
+
+  // What the calendar marks is what is sent (DECISION 7992993046): it marks today
+  // when the sheet opens, and the new today once the picked day has passed.
+  useLayoutEffect(() => {
+    if (visible && !hasFireAt) onChangeFireAt(minimumDate);
+  }, [visible, hasFireAt, minimumDate, onChangeFireAt]);
 
   const handlePickerChange = useCallback(
     (event: DateTimePickerEvent, selected?: Date) => {
@@ -181,7 +181,7 @@ export default function PushConfirmModal({
     >
       {/* COACH-PACKAGE-PARTS-C-M: SheetTop has the room at the top; Cancel in the foot is the way out. */}
       <SafeAreaView style={sheet.page} edges={['bottom']}>
-        <SheetTop title="Confirm push" />
+        <SheetTop title="Send to clients" />
 
         <ScrollView
           contentContainerStyle={[sheet.content, styles.above]}
@@ -196,7 +196,7 @@ export default function PushConfirmModal({
             {!hasAudience ? (
               // Calm empty-state when no clients match (audienceCount === 0).
               <Text style={sheet.words} testID="push-confirm-empty">
-                No clients match yet — there is no one to deliver this to right now.
+                No clients match yet. There is no one to deliver this to right now.
               </Text>
             ) : null}
           </View>

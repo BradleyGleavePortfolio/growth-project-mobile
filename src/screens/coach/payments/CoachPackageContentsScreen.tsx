@@ -16,7 +16,7 @@
  *     actions are de-emphasized; the safe default cadence lives in the form.
  *   • Miller's Law — each row exposes ≤5 elements (title, type, cadence, and a
  *     compact action group).
- *   • Warm copy — the empty state reads "No content yet — add the first piece",
+ *   • Warm copy — the empty state reads "No content yet. Add the first piece.",
  *     never "No data".
  *   • Consistency — reuses useTheme() semantic tokens (forest accent / cream
  *     background, never literal hex),
@@ -83,7 +83,7 @@ import PushConfirmModal from './contents/PushConfirmModal';
 // 'active' (active clients); the confirm modal shows the resolved count/label.
 // Module-scope constants so handlers don't need them in their dependency lists.
 const PUSH_AUDIENCE: PushAudience = 'active';
-const PUSH_AUDIENCE_LABEL = 'active clients';
+const activeClients = (count: number) => (count === 1 ? 'active client' : 'active clients');
 
 type ParamList = {
   CoachPackageContents: { packageId: string; title?: string };
@@ -202,7 +202,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     } catch (err) {
       if (read !== newestRead.current) return;
       known.current ??= 0;
-      if (!behind) setError(errorMessage(err, 'Could not load content. Pull to try again.'));
+      if (!behind) setError(errorMessage(err, 'Could not load content. Try again.'));
     } finally {
       if (read === newestRead.current) setLoading(false);
     }
@@ -498,7 +498,8 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         target.id,
         {
           audience: PUSH_AUDIENCE,
-          fire_at: fireAt.toISOString(),
+          // Today goes out now. Its start has passed, and the server, whose day is UTC's, can take it for yesterday.
+          fire_at: new Date(Math.max(fireAt.getTime(), Date.now())).toISOString(),
           mode: 'push_existing',
           notify: buyerNotify,
         },
@@ -510,7 +511,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       // Warm success copy in the decision #10 preview language.
       Alert.alert(
         'Scheduled',
-        `This delivers to ${res.data.scheduled} ${PUSH_AUDIENCE_LABEL}.`,
+        `This delivers to ${res.data.scheduled} ${activeClients(res.data.scheduled)}.`,
       );
       await load();
     } catch (err) {
@@ -519,7 +520,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       // the synchronous lock so a deliberate retry tap can proceed.
       submitInFlightRef.current = false;
       setPushSubmitting(false);
-      Alert.alert('Could not push', errorMessage(err, 'Please try again.'));
+      Alert.alert('Could not send', errorMessage(err, 'Please try again.'));
     }
   }, [
     pushTarget,
@@ -533,6 +534,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const renderRow = useCallback(
     ({ item, index }: { item: PackageContent; index: number }) => {
       const rowTitle = contentTitleOf(item);
+      const dot = 12 * fontScale; // the dot with the room at its sides
       return (
         <View style={[styles.row, index === 0 && styles.firstRow]} testID={`content-row-${item.id}`}>
           {/* With large text the name has the whole line, and the signs stand under it at the right. */}
@@ -541,10 +543,16 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
             <Text style={styles.rowTitle} numberOfLines={2} maxFontSizeMultiplier={1.7}>
               {rowTitle}
             </Text>
-            {/* A picked day stays whole: it takes the next line when it does not fit beside the kind. */}
-            <View style={styles.rowMetaLine}>
-              <Text style={styles.rowMeta}>{`${assetTypeLabel(item.asset_type)} ·`}</Text>
-              <Text style={styles.rowMeta}>{timeOf(item)}</Text>
+            {/* A picked day stays whole: it takes the next line when it does not fit beside the kind. The dot goes with
+                it, and at the start of a line it stands outside the edge, where it is cut off. */}
+            <View style={styles.rowMetaEdge}>
+              <View style={[styles.rowMetaLine, { marginLeft: -dot }]}>
+                <Text style={[styles.rowMeta, { marginLeft: dot }]}>{assetTypeLabel(item.asset_type)}</Text>
+                <View style={styles.rowTime}>
+                  <Text style={[styles.rowMeta, styles.rowDot, { width: dot }]} accessibilityElementsHidden importantForAccessibility="no">·</Text>
+                  <Text style={[styles.rowMeta, styles.rowWhen]}>{timeOf(item)}</Text>
+                </View>
+              </View>
             </View>
           </View>
           <View style={styles.rowActions}>
@@ -623,7 +631,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           </View>
         ) : (
           <View style={styles.card} testID="content-empty">
-            <Text style={styles.cardTitle}>No content yet — add the first piece</Text>
+            <Text style={styles.cardTitle}>No content yet. Add the first piece.</Text>
             <Text style={styles.cardText}>
               Attach a workout, plan, PDF, video, or message and choose when clients
               receive it.
@@ -697,7 +705,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         visible={confirmVisible}
         contentTitle={pushTarget ? contentTitleOf(pushTarget) : ''}
         audienceCount={audienceCount}
-        audienceLabel={PUSH_AUDIENCE_LABEL}
+        audienceLabel={activeClients(audienceCount)}
         buyerNotify={buyerNotify}
         onChangeBuyerNotify={onChangeBuyerNotify}
         fireAt={fireAt}
@@ -761,7 +769,11 @@ const makeStyles = (semanticColors: SemanticTokens) => {
     rowMain: { flexGrow: 1, flexShrink: 0, flexBasis: 160, gap: 2 },
     rowMainWhole: { flexBasis: '100%' },
     rowTitle: { ...typography.h2, fontVariant: ['lining-nums'], color: semanticColors.textPrimary },
-    rowMetaLine: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4 },
+    rowMetaEdge: { overflow: 'hidden' },
+    rowMetaLine: { flexDirection: 'row', flexWrap: 'wrap' },
+    rowTime: { flexDirection: 'row' },
+    rowDot: { textAlign: 'center' },
+    rowWhen: { flexShrink: 1 },
     rowMeta: { ...typography.bodySmall, color: colors.graphite },
     // The last sign has 12 pt of its own at its side: this puts it on the page's side line.
     rowActions: { flexDirection: 'row', marginRight: -12 },

@@ -27,8 +27,9 @@
  * calls + idempotency keys; this component only collects + validates input.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Keyboard,
   Modal,
@@ -60,6 +61,7 @@ import ProgramAssetPicker from '../../programs/ProgramAssetPicker';
 import MediaAssetPicker from './MediaAssetPicker';
 import PickPill from './PickPill';
 import SheetTop, { usePickerLook, useSheetStyles } from './SheetTop';
+import { useToday } from './useToday';
 
 // ─── option tables (mirror the M1 ContentAssetType / CadenceKind unions) ──────
 
@@ -119,7 +121,6 @@ export function assetTypeLabel(type: ContentAssetType): string {
 const NOT_SENT = 'Nothing sends this yet. Pick another time.';
 
 /** Today or later goes out at 9 in the morning of that day, on this phone. */
-const startOfToday = () => new Date(new Date().setHours(0, 0, 0, 0));
 const nineOn = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9).toISOString();
 export const dayName = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -194,7 +195,7 @@ export default function ContentAttachForm({
     setTitle((now) => (now.trim() === '' || now === filled ? name : now));
   };
   // A long upload can answer after the coach has moved on: only a list that is still on the page may choose. The same
-  // kind opened again is another list, so each opening has its number.
+  // kind opened again is another list, in the same form too, so each opening of a list has its number.
   const [opening, setOpening] = useState(0);
   const list = `${opening}|${visible}|${content?.id ?? ''}|${assetType}`;
   const listNow = useRef(list);
@@ -209,6 +210,7 @@ export default function ContentAttachForm({
   };
   const changeKind = (kind: ContentAssetType) => {
     if (kind === assetType) return;
+    setOpening((n) => n + 1);
     setAssetType(kind);
     setAssetId('');
     fillTitle('');
@@ -567,9 +569,10 @@ export default function ContentAttachForm({
 /**
  * The day a piece goes out, with the phone's own date picker, today or later (the few lines of PushConfirmModal, which
  * picks a moment and not a day). The row always says what is sent; a tap on it opens the calendar, in line on iPhone. That
- * one marks today before anything is picked and says nothing when the marked day is tapped, so the row, tapped again,
- * takes that day. Once a day is picked the iPhone calendar stays; a day that has passed cannot be marked, so its calendar
- * comes with the tap too. It opens under the row, often below the edge of the phone: `onOpened` brings it into sight.
+ * one marks today when nothing else can be marked and says nothing when the marked day is tapped, so the day it marks is
+ * taken as it opens, and the new today when the day turns under it (DECISION 7992993046). Once a day is picked the iPhone
+ * calendar stays; a day that has passed cannot be marked, so its calendar comes with the tap too. It opens under the row,
+ * often below the edge of the phone: `onOpened` brings it into sight. Android's window asks and answers OK or Cancel.
  */
 function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: string) => void; onOpened: () => void }) {
   const sheet = useSheetStyles();
@@ -577,10 +580,17 @@ function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: st
   const [open, setOpen] = useState(false);
   const tapped = useRef(false);
   const inline = Platform.OS === 'ios';
-  const today = startOfToday();
+  const today = useToday();
   const picked = value ? new Date(value) : null;
   const marked = picked && picked >= today ? picked : null;
   const shown = open || (inline && Boolean(marked));
+  const unnamed = inline && open && !marked;
+  useLayoutEffect(() => {
+    if (!unnamed) return;
+    const day = nineOn(today);
+    onPick(day);
+    AccessibilityInfo.announceForAccessibility(dayName(day));
+  }, [unnamed, today, onPick]);
   const words = <Text style={sheet.words}>{value ? dayName(value) : 'Pick a day'}</Text>;
   return (
     <>
@@ -590,7 +600,6 @@ function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: st
         <TouchableOpacity
           style={sheet.field}
           onPress={() => {
-            if (inline && shown) return onPick(nineOn(today));
             tapped.current = true;
             setOpen(true);
           }}

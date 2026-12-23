@@ -1067,7 +1067,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
             <View style={styles.rows} onLayout={() => { rowsMovedAt.current = Date.now(); }}>
               <ActionRow
                 styles={styles}
-                label="Preview as buyer"
+                label="Preview as client"
                 onPress={() => {
                   mediumTap();
                   setPreviewOpen(true);
@@ -1140,7 +1140,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                 color={semanticColors.textOnAccent}
               />
             </TouchableOpacity>
-            <Text accessibilityRole="header" style={styles.topTitle}>Buyer preview</Text>
+            <Text accessibilityRole="header" style={styles.topTitle}>Client preview</Text>
             <View style={styles.backBtn} />
           </PreviewBar>
           {/* coachPreview mode: checkout CTA is disabled and never calls a

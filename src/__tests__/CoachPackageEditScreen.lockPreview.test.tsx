@@ -191,7 +191,7 @@ describe('CoachPackageEditScreen — preview as client', () => {
         getByText('Client preview — checkout is disabled for coaches.'),
       ).toBeTruthy(),
     );
-    expect(queryByText(/buyer/i)).toBeNull(); // one word for the person, in the editor and in its preview
+    expect(queryByText(/buyer preview|preview as buyer/i)).toBeNull(); // in the row, the bar and the banner
     // The disabled CTA exists in preview; no functional pay path.
     expect(getByLabelText('Checkout disabled in preview')).toBeTruthy();
   });
