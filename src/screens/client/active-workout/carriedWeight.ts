@@ -7,7 +7,7 @@
 import type { SessionExercise, SessionSet } from './types';
 
 const carried = (s: SessionSet) => s.carriedFrom !== undefined;
-const ownNumber = (s: SessionSet): SessionSet => ({ ...s, carriedFrom: undefined });
+const ownNumber = ({ carriedFrom: _from, ...s }: SessionSet): SessionSet => s;
 
 /** Set `from` is done: the sets that take its weight are later, not done, at 0, not the coach's 0, with no set last time at their place. */
 export function carryWeight(exercise: SessionExercise, from: number, last: SessionSet[]): SessionExercise {
@@ -25,24 +25,28 @@ export function carryWeight(exercise: SessionExercise, from: number, last: Sessi
 export function enterWeight(exercise: SessionExercise, at: number, weight: number): SessionExercise {
   return {
     ...exercise,
-    sets: exercise.sets.map((s, i) => (i === at ? ownNumber({ ...s, weight }) : s.carriedFrom === at ? { ...s, weight } : s)),
+    sets: exercise.sets.map((s, i) => (i === at ? { ...ownNumber(s), weight } : s.carriedFrom === at ? { ...s, weight } : s)),
   };
+}
+
+/** Set `at` is done with the number it carries: its own from now on, a correction elsewhere leaves it alone. */
+export function ownWeight(exercise: SessionExercise, at: number): SessionExercise {
+  return { ...exercise, sets: exercise.sets.map((s, i) => (i === at ? ownNumber(s) : s)) };
 }
 
 /** Last time's numbers are read after the tick: they stand where a carried weight stood. */
 export function lastTimeFirst(exercise: SessionExercise, last: SessionSet[]): SessionExercise {
   if (!exercise.sets.some((s, i) => carried(s) && last[i])) return exercise;
-  return { ...exercise, sets: exercise.sets.map((s, i) => (carried(s) && last[i] ? ownNumber({ ...s, weight: 0 }) : s)) };
+  return { ...exercise, sets: exercise.sets.map((s, i) => (carried(s) && last[i] ? { ...ownNumber(s), weight: 0 } : s)) };
 }
 
-/** Set `at` goes. No number changes: a set whose number came from it, or that now stands at a place last time had, keeps it as its own. */
-export function withoutSet(exercise: SessionExercise, at: number, last: SessionSet[]): SessionExercise {
+/** Set `at` goes, and no number changes: a set that carries its weight keeps it as its own, and the other marks move up with their set. */
+export function withoutSet(exercise: SessionExercise, at: number): SessionExercise {
   return {
     ...exercise,
-    sets: exercise.sets.filter((_, i) => i !== at).map((s, i) => {
-      if (s.carriedFrom === undefined) return s;
-      if (s.carriedFrom === at || last[i]) return ownNumber(s);
-      return s.carriedFrom > at ? { ...s, carriedFrom: s.carriedFrom - 1 } : s;
+    sets: exercise.sets.filter((_, i) => i !== at).map((s) => {
+      if (s.carriedFrom === undefined || s.carriedFrom < at) return s;
+      return s.carriedFrom === at ? ownNumber(s) : { ...s, carriedFrom: s.carriedFrom - 1 };
     }),
   };
 }

@@ -97,7 +97,7 @@ import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
-import { carryWeight, enterWeight, lastTimeFirst, withoutSet } from './active-workout/carriedWeight';
+import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
 import { useScreenStaysOn } from './active-workout/useScreenStaysOn';
@@ -341,12 +341,11 @@ export default function ActiveWorkoutScreen() {
 
   // LOGGER-WEEK-ONE-M: last time's numbers can come after the first tick (a slow signal, a reopened workout).
   useEffect(() => {
-    if (!hydrated || historyState !== 'loaded') return;
     setSessionExercises((prev) => {
       const next = prev.map((e) => lastTimeFirst(e, previousSets(history, e.exerciseName, e.unit)));
       return next.some((e, i) => e !== prev[i]) ? next : prev;
     });
-  }, [hydrated, historyState, history]);
+  }, [hydrated, history]);
 
   // Default (fresh) session exercises derived from the routine param.
   // Pulled out so the restore effect can fall back to it cleanly when
@@ -404,7 +403,6 @@ export default function ActiveWorkoutScreen() {
     openedRef.current += 1;
     setOwn(workout);
     setSessionExercises(routineSessionExercises(workout.exercisesJson));
-    setWorkoutNotes('');
     recomputeElapsed();
   };
 
@@ -483,7 +481,7 @@ export default function ActiveWorkoutScreen() {
   // LOGGER-WEEK-ONE-M: Start (Calendar, You, a missed day, Resume) while this page is still open behind another tab. As on a
   // new page (above): the workout in progress stays as it is; with nothing entered, the one started opens instead.
   useEffect(() => {
-    if (!hydrated || finishingRef.current) return;
+    if (!hydrated) return;
     const asked = openedWorkout(route.params);
     const same = isSameWorkout(own, asked);
     if (!(same && asked.exercisesJson === exercisesJson) && isUntouchedSession({ exercisesJson, sessionExercises, workoutNotes })) {
@@ -722,7 +720,7 @@ export default function ActiveWorkoutScreen() {
     if (!wasCompleted) {
       const lastOrder = Math.max(0, ...sessionExercises.flatMap((e) => e.sets.map((s) => s.doneOrder ?? 0)));
       updateSet(exIdx, setIdx, 'doneOrder', lastOrder + 1);
-      updateSet(exIdx, setIdx, 'carriedFrom', undefined); // done with it: this set's own number from now on
+      setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? ownWeight(e, setIdx) : e)));
       // LOGGER-WEEK-ONE-M: one weight is typed once. Read inside the updater: this tap may also have filled a blank from
       // last time (SetLogger). A body-weight or timed row stays as it is.
       const { exerciseId, exerciseName, unit } = sessionExercises[exIdx];
@@ -797,8 +795,7 @@ export default function ActiveWorkoutScreen() {
         restIntervalRef.current = null;
         setRestActive(false);
       }
-      setSessionExercises((prev) => prev.map((e, i) => (i === exIdx
-        ? withoutSet(e, setIdx, previousSets(history, e.exerciseName, e.unit)) : e)));
+      setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? withoutSet(e, setIdx) : e)));
       removed();
     };
     if (!target.completed) {

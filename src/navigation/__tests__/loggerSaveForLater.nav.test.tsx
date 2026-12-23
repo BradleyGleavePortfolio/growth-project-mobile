@@ -385,6 +385,26 @@ describe('one workout at a time: its exercises and the name, assignment and day 
     expect(mockQueue.mock.calls[0][0].assignment.input.idempotency_key).not.toBe(before.idempotencyKey);
   });
 
+  it('O6: untouched and reopened the next day, then another workout started: its clock and its start are now', async () => {
+    await started();
+    await writtenNow();
+    const { startedAtMs } = await saved();
+    await cleanup();
+    hoursLater(20);
+    const { ref, view } = await started(); // the hours in between are left out of the first one's clock
+    await press(view, 'Calendar');
+    await openLogger(ref, view, WEDNESDAY);
+    await waitFor(() => expect(view.getByText('0 / 2 sets')).toBeTruthy());
+    hoursLater(21);
+    await act(async () => { [...appListeners].forEach((l) => l('active')); });
+    expect(view.getByLabelText(/^Workout time 1:00:0/)).toBeTruthy();
+    await tap(view, 'set-done-0-0');
+    await finish(view);
+    const { payload, assignment } = mockQueue.mock.calls[0][0];
+    expect(payload.duration_minutes).toBe(60);
+    expect(Math.round((Date.parse(assignment.input.started_at) - startedAtMs) / 3_600_000)).toBe(20);
+  });
+
   it('O3: untouched but with the numbers of a set open: the next workout opens with every row closed, the same exercise too', async () => {
     const { ref, view } = await started();
     await tap(view, 'set-value-0-1');
