@@ -545,3 +545,22 @@ describe('5. a set the client forgot to tick', () => {
     expect(view.queryByText('Unfinished sets will not be saved.')).toBeNull();
   });
 });
+
+describe('6. Save for later, when the logger did not close', () => {
+  it('B1: the next set is saved and the next Back asks again', async () => {
+    const saved = saveActiveWorkoutSession as jest.Mock;
+    const back = () => act(async () => { mockListeners.beforeRemove({ preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } }); });
+    const asked = () => (Alert.alert as jest.Mock).mock.calls.filter((c) => c[0] === 'Log this workout?');
+    const view = await open({ ...PRESS, weight: 40 });
+    await tap(view, 'set-done-0-0');
+    await back();
+    await act(async () => { asked()[0][2].find((b: { text: string }) => b.text === 'Save for later').onPress(); });
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' }); // nobody closes the page here
+    saved.mockClear();
+    await tap(view, 'set-done-0-1');
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(saved.mock.calls.at(-1)[1].sessionExercises[0].sets.map((x: { completed: boolean }) => x.completed)).toEqual([true, true, false]);
+    await back();
+    expect(asked()).toHaveLength(2);
+  });
+});
