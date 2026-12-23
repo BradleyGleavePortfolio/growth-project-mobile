@@ -202,6 +202,7 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
   const [linkFailure, setLinkFailure] = useState<
     { link: TrustCenterLink; failure: LinkFailure; attempt: number } | null
   >(null);
+  const [returns, setReturns] = useState(0);
   const mounted = useRef(true);
   const opening = useRef(false);
   const attempts = useRef(0);
@@ -212,6 +213,9 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
       mounted.current = false;
     };
   }, []);
+
+  // The page stays under its tab: who can see your data is read again when it comes back to the front.
+  useEffect(() => navigation?.addListener?.('focus', () => setReturns((n) => n + 1)), [navigation]);
 
   // Fire trust_center_opened once on mount
   useEffect(() => {
@@ -232,12 +236,13 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
     void readCoachSharing().then((read) => {
       if (!alive) return;
       if (read.kind === 'ok') setCoachView({ kind: 'read', state: read.state });
-      else setCoachView(read.kind === 'no_coach' || !cachedCoach ? { kind: 'no_coach' } : { kind: 'unread' });
+      else if (read.kind === 'no_coach') setCoachView({ kind: 'no_coach' });
+      else setCoachView((known) => (known.kind !== 'checking' ? known : { kind: cachedCoach ? 'unread' : 'no_coach' }));
     });
     return () => {
       alive = false;
     };
-  }, [userId, coachAccount, cachedCoach]);
+  }, [userId, coachAccount, cachedCoach, returns]);
   const coachLine = trustCoachLine(coachView);
 
   const handleDataExport = useCallback(async () => {
