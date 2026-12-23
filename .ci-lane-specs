@@ -1,0 +1,17 @@
+src/testSupport/__tests__/phoneScreen.test.tsx
+src/testSupport/__tests__/phoneScreen.lo1175r2.btest.test.tsx
+src/testSupport/__tests__/phoneScreen.ls1175r2.btest.test.tsx
+src/__tests__/fontsLoaded.guard.test.ts
+src/testSupport/mut/m01-lining-figures-not-read/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m02-tabular-figures-not-read/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m03-one-weight-for-all/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m04-only-the-first-variant/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m05-the-plain-space/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m06-an-unknown-variant-passes/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m07-an-icon-of-1.21/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m08-an-icon-over-its-line-only/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m09-props-of-a-View-not-read/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m10-only-the-width-of-a-View/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m11-start-and-end-swapped/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m12-start-and-end-in-silence/__tests__/phoneScreen.test.tsx
+src/testSupport/mut/m13-start-on-all-sides/__tests__/phoneScreen.test.tsx
