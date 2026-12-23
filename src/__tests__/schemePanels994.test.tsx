@@ -313,6 +313,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/client-detail/styles.ts', 4, 'button, progress track'],
   ['screens/coach/cross-pillar/CrossPillarClientDetailScreen.tsx', 1, 'state tint (the selected tab)'],
   ['screens/coach/cross-pillar/CrossPillarClientsListScreen.tsx', 1, 'state tint (the selected filter chip)'],
+  ['screens/coach/lookup/ClientLookupScreen.tsx', 1, 'hairline (the edge of a white initials round)'],
   ['screens/coach/lookup/ClientPeekSheet.tsx', 4, 'hairline, comment'],
   ['screens/coach/payments/CoachPackageSubscribersScreen.tsx', 1, 'chip'],
   ['screens/coach/payments/CoachPackagesListScreen.tsx', 1, 'chip'],
