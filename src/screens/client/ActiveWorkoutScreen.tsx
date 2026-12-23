@@ -1363,13 +1363,12 @@ export default function ActiveWorkoutScreen() {
     const unfinished = sessionExercises.reduce((n, ex) => n + ex.sets.length, 0) > logged;
     const soFar = `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far.`;
     // LOGGER-WEEK-ONE-M: a client who must stop now and go on later. The workout is written now with this moment, where its
-    // clock stops (finishingRef stays off: it would stop the saving), the rest ends, and the logger closes; from a tab press
-    // the tab then opens. An open logger would ask again on every tab. Resume or Start brings the workout back.
+    // clock stops (finishingRef stays off: it would stop the saving), and the logger closes and its rest with it; from a tab
+    // press the tab then opens. An open logger would ask again on every tab. Resume or Start brings the workout back.
     const saveForLater = () => {
       const payload = pendingPersistPayloadRef.current;
       if (payload) pendingPersistPayloadRef.current = { ...payload, savedForLaterAtMs: Date.now() };
       flushPendingPersist();
-      endRest();
       // The question is answered: closing the logger fires beforeRemove, which would ask again. The mark holds for this one
       // call only, so a logger that did not close asks at the next Back.
       answeredRef.current = true;

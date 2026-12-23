@@ -101,8 +101,8 @@ const trainStack = (ref: Ref) =>
 const saved = async () => JSON.parse((await AsyncStorage.getItem(`active_workout_session:${mockUser.id}`)) ?? 'null');
 
 async function openLogger(ref: Ref, view: View, params: object = COACH_DAY) {
-  // As WorkoutAssignmentDetailScreen's Start does.
-  await act(async () => ref.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, pop: true, params }));
+  // As WorkoutAssignmentDetailScreen's Start does: every tap hands over new params.
+  await act(async () => ref.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, pop: true, params: { ...params } }));
   await waitFor(() => expect(view.getByTestId('live-set-count')).toBeTruthy());
 }
 /** The logger just opened, nothing entered. */
@@ -273,10 +273,10 @@ it.each<[string, (ref: Ref, view: View) => Promise<void>]>([
   expect(sent()).toMatchObject({ name: 'Monday upper', assignment: 'asg-monday', exercises: ['Dumbbell Bench Press'] });
 });
 
-it.each<[string, (view: View) => Promise<void>, () => Promise<void>]>([
-  ['sets done, Save for later', async (view) => { await tap(view, 'set-done-0-0'); }, async () => answer('Save for later')],
-  ['a note, which asks nothing', async () => undefined, async () => undefined],
-])('L7: an exercise page open over the logger, a tab, then Resume ends with one logger (%s)', async (_name, work, leave) => {
+it.each<[string, (view: View) => Promise<void>, () => Promise<void>, string[]]>([
+  ['sets done, Save for later: both close', async (view) => { await tap(view, 'set-done-0-0'); }, async () => answer('Save for later'), ['WorkoutMain']],
+  ['a note, which asks nothing: both stay', async () => undefined, async () => undefined, ['WorkoutMain', 'ActiveWorkout', 'ExerciseDetail']],
+])('L7: an exercise page open over the logger, a tab, then Resume ends with one logger (%s)', async (_name, work, leave, left) => {
   const { ref, view } = await started();
   await note(view, 'Left shoulder tight');
   await work(view);
@@ -285,6 +285,7 @@ it.each<[string, (view: View) => Promise<void>, () => Promise<void>]>([
   await press(view, 'Log food');
   await leave();
   expect(focusedTab(ref)).toBe('Log');
+  expect(trainStack(ref)).toEqual(left);
   await writtenNow();
   await resumeFromHome(ref);
   await waitFor(() => expect(view.getAllByTestId('live-set-count')).toHaveLength(1));
