@@ -92,7 +92,7 @@ function a(id: string, when: string, state: 'open' | 'done' | 'skipped' = 'open'
   };
 }
 const LINE = 'Strength • about 40 min • 1 exercise';
-const LIFT = '4 sets × 5 reps / sec · 185 lb prescribed';
+const LIFT = '4 sets × 5 reps · 185 lb prescribed';
 const OUT_LINE = 'Nothing planned in the next three weeks.';
 /** The workouts a page lists, by their cards' spoken names, in screen order. */
 const listed = (view: { queryAllByRole: (r: 'button', o: { name: RegExp }) => Array<{ props: { accessibilityLabel?: string } }> }) =>
@@ -517,7 +517,7 @@ describe.each(DEVICES)('the drawn numbers at $name', (device) => {
     const st = flat(view.getByText('Train'));
     expect(st.fontSize).toBe(typography.eyebrow.fontSize);
     expect(st.textTransform).toBe('uppercase');
-    expect(st.color).toBe(sc.textMuted);
+    expect(st.color).toBe(sc.textOnMastheadMuted); // WORKOUT-C-M: on the forest top
   });
 
   it('the THIS WEEK card: deep forest, 16 pt corners, 16 pt in, the 44 pt ring on dark (rows 236-843, ring cols 611-696)', async () => {
