@@ -59,11 +59,15 @@ export default function BlockedUsersScreen(): React.ReactElement {
       // LS-914 B1: the list belongs to this account, or this load is over.
       if (cancelled || useBlockedUsersStore.getState().userId !== uid) return;
       const owner = blockListOwner();
+      const before = new Set(useBlockedUsersStore.getState().blocked.map((b) => b.id));
       try {
         const res = await messagesModerationApi.listBlocked();
         if (cancelled || !ownsBlockList(owner)) return;
+        // Who was unblocked since this read left (here or in a chat) is not put back by its older answer.
+        const { isBlocked, addFromServer } = useBlockedUsersStore.getState();
+        const rows = res.blocked.filter((r) => !before.has(r.blockedId) || isBlocked(r.blockedId));
         // Preserve the server-provided blockedAt instead of stamping new Date().
-        await useBlockedUsersStore.getState().addFromServer(res.blocked, { owner });
+        await addFromServer(rows, { owner });
       } catch {
         if (!cancelled) {
           setFetchError(LOAD_FAILED);
@@ -111,7 +115,7 @@ export default function BlockedUsersScreen(): React.ReactElement {
     [store],
   );
 
-  const retry = <StyleCButton look="outline" label="Retry" onPress={handleRetry} accessibilityLabel="Retry loading block list" />;
+  const retry = <StyleCButton look="outline" label="Retry" tap={false} onPress={handleRetry} accessibilityLabel="Retry loading block list" />;
   const failed = !!fetchError && store.blocked.length === 0;
 
   return (
@@ -149,7 +153,8 @@ export default function BlockedUsersScreen(): React.ReactElement {
           </View>
         )}
         renderItem={({ item, index }) => {
-          const under = room.under(item.displayName, UNBLOCK, 0.6, true);
+          const when = new Date(item.blockedAt).toLocaleDateString();
+          const under = room.under(`${item.displayName} ${when}`, UNBLOCK, 0.6, true);
           return (
           <View style={[styles.row, { backgroundColor: card.backgroundColor, borderColor: card.borderColor },
             index === 0 && styles.first, index === store.blocked.length - 1 && styles.last, under && styles.wrap]}>
@@ -165,8 +170,8 @@ export default function BlockedUsersScreen(): React.ReactElement {
             </View>
             <View style={[styles.who, under && styles.whoOver]}>
               <Text style={words.strong}>{item.displayName}</Text>
-              <Text style={[words.small, styles.when]}>
-                Blocked {new Date(item.blockedAt).toLocaleDateString()}
+              <Text maxFontSizeMultiplier={2} style={[words.small, styles.when]}>
+                Blocked {when}
               </Text>
             </View>
             <Pressable
@@ -190,7 +195,8 @@ export default function BlockedUsersScreen(): React.ReactElement {
   );
 }
 
-/** The word on the button and, in letters, the air beside it: what the row's sum counts for it. A long name sends it under the name. */
+/** The word on the button and, in letters, the air beside it: what the row's sum counts for it. A long name, or a date with
+ *  no room beside it, sends it under the name. */
 const UNBLOCK = 'Unblock....';
 
 const styles = StyleSheet.create({
@@ -210,7 +216,8 @@ const styles = StyleSheet.create({
   avatarText: { ...typography.h3 },
   who: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   wrap: { flexWrap: 'wrap' },
-  whoOver: { flexBasis: '60%' },
+  // Not to shrink is what turns the row: a phone's engine starts the one part of a row that grows and shrinks from 0.
+  whoOver: { flexShrink: 0, flexBasis: '60%' },
   unblockUnder: { marginLeft: 52 }, // under the name: past the 40 pt circle and its gap
   when: { fontVariant: ['tabular-nums'] },
   unblock: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14, borderRadius: radius.button, borderWidth: 1 },

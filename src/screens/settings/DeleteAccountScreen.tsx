@@ -32,12 +32,14 @@ import {
   AppState,
   View,
   Text,
+  ScrollView,
   StyleSheet,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, typography } from '../../theme/tokens';
-import { StyleCInput, StyleCProblem, StyleCSection, styleCCard } from '../../ui/layout/StyleCYouPage';
+import { StyleCInput, StyleCProblem, StyleCSection, styleCCard, useRowRoom } from '../../ui/layout/StyleCYouPage';
 import { StyleCAnswer, StyleCButton, StyleCEdgeCard, StyleCList, StyleCSecondTap, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { warningTap, successTap } from '../../utils/haptics';
@@ -181,6 +183,8 @@ function reauthErrorMessage(err: unknown, method: ReauthMethod): string {
 export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenProps) {
   const sc = useTheme().semanticColors;
   const card = [styleCCard(sc), styles.card];
+  const room = useRowRoom();
+  const { height } = useWindowDimensions();
   const currentUser = useCurrentUser();
 
   const [phase, setPhase] = useState<LoadPhase>('loading');
@@ -450,9 +454,10 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       appleAccount: isAppleAccount,
       providersUnknown: providers === null && (providersChecked || confirmedWith !== null),
     });
-    // Always in sight (C_delete_done): what went wrong, the way back, and Sign out.
+    // Always in sight (C_delete_done): what went wrong, the way back, and Sign out. The foot does not scroll, so a long
+    // answer does: with large text it would push the two buttons off the page.
     const foot = <>
-      {errorView}
+      {errorView ? <ScrollView style={[styles.answer, { maxHeight: ANSWER_MOST * height }]}>{errorView}</ScrollView> : null}
       {cancellable ? (
         <StyleCButton
           look="outline"
@@ -473,7 +478,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
         </Text>
       </StyleCEdgeCard>
       {section('Permanent deletion date', <>
-        <Text maxFontSizeMultiplier={1.3} style={styles.date} testID="deletion-date">
+        <Text maxFontSizeMultiplier={1} style={styles.date} testID="deletion-date">
           {date ?? 'When the grace period ends'}
         </Text>
         <Text style={words.body} testID="deletion-timing">
@@ -548,9 +553,9 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
 
     {section('What happens when you delete your account', (
       <View style={card}>
-        <Text style={words.body}>
+        <Text style={words.body} accessibilityLabel={`When you confirm below, deletion of the account ${userEmail} is scheduled straight away. You will see the exact date on the next screen.`}>
           When you confirm below, deletion of the account{' '}
-          <Text style={words.strong}>{userEmail}</Text> is scheduled straight away. You will
+          <Text style={words.strong}>{room.address(userEmail, 8.5)}</Text> is scheduled straight away. You will
           see the exact date on the next screen.
         </Text>
         <Text style={words.body}>
@@ -686,8 +691,12 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
   </StyleCYouScreen>;
 }
 
+/** The part of the phone's height that an answer in the foot may take. */
+const ANSWER_MOST = 0.35;
+
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12 },
+  answer: { flexGrow: 0, flexShrink: 0 },
   date: { ...typography.display, color: colors.ink, marginTop: -8 },
   or: { ...words.small, textAlign: 'center' },
   wait: { marginTop: 48 },
