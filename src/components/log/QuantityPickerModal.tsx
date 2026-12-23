@@ -135,7 +135,7 @@ export function QuantityPickerContent({
   return (
     <KeyboardAvoidingView
       style={styles.quantityModalContainer}
-      enabled={!inSheet}
+      enabled={false}
     >
       <ScrollView
         contentContainerStyle={styles.quantityModalContent}
@@ -178,7 +178,6 @@ export function QuantityPickerContent({
             value={quantityInput}
             onChangeText={onQuantityChange}
             keyboardType="decimal-pad"
-            selectTextOnFocus
             placeholder="1"
             placeholderTextColor={sc.textMuted}
             maxFontSizeMultiplier={1.3}

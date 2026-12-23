@@ -270,8 +270,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   hasSwaps.current = !!planSheet?.swaps.length;
   const keyboardIfWanted = () => {
     const { stands, wants, touched } = sheet.current;
-    if (!stands || !wants || touched || hasSwaps.current) return;
-    sheet.current.touched = true;
+    if (!stands || !wants || touched) return;
     searchBox.current?.focus();
   };
   // FIX-930R2 (LS-930R2 B2): `manual` opens the same sheet on its manual entry form (the first day's Enter manually);
