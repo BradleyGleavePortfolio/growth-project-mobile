@@ -10,7 +10,8 @@ jest.mock('../../../services/api', () => ({
 
 import { logApi } from '../../../services/api';
 import { matchLoggedFoods, mergeWithLoggedMatches, repeatPastMeal, formatPortion } from '../quickLog';
-import type { SearchResult } from '../types';
+import { typedServings, type SearchResult } from '../types';
+import { mapFoodItem } from '../mapFoodItem';
 import { useClientStore } from '../../../store/clientStore';
 
 const logFood = logApi.logFood as jest.MockedFunction<typeof logApi.logFood>;
@@ -74,6 +75,39 @@ describe('mergeWithLoggedMatches', () => {
     const logged = [food('food-oats', 'Rolled oats', { from_log: true })];
     const catalog = [food('usda_1', 'Oat bran'), food('food-oats', 'Rolled oats'), food('usda_2', 'Rolled Oats')];
     expect(mergeWithLoggedMatches(logged, catalog).map((f) => f.id)).toEqual(['food-oats', 'usda_1']);
+  });
+});
+
+// FOOD-PAGES-WEEK-ONE-M, part 8: how many of its own portions the server counted in the typed words.
+describe('typed_servings', () => {
+  it.each([[2, 2], [0.5, 0.5], [0, undefined], [-1, undefined], ['2', undefined], [NaN, undefined], [undefined, undefined]])('%p from the server is %p', (sent, taken) => {
+    expect(mapFoodItem({ id: 'egg', name: 'Egg', typed_servings: sent as number }).typed_servings).toBe(taken);
+  });
+
+  const mine = (id: string, serving_size?: string) => food(id, 'Eggs, whole', { serving_size, last_quantity: 1, last_unit: 'serving', from_log: true });
+  it.each<[string, SearchResult, Partial<SearchResult>[], number | undefined]>([
+    ['the same food by its id', mine('egg', '1 egg'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], 2],
+    ['the same name and the same serving words', mine('old', '1 Large (50g)'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], 2],
+    ['the same name, another portion', mine('old', '1 cup'), [{ id: 'egg', serving_size: '1 large (50g)', typed_servings: 2 }], undefined],
+    ['no serving words on either', mine('old'), [{ id: 'egg', typed_servings: 2 }], undefined],
+    ['its own row has no count, another of its name has', mine('egg', '1 egg'), [{ id: 'x', serving_size: '1 egg', typed_servings: 2 }, { id: 'egg', serving_size: '1 egg' }], undefined],
+  ])('a food eaten before keeps its row and its place, %s', (_, logged, rows, count) => {
+    const found = rows.map((r) => food(r.id ?? '', 'Eggs, whole', r));
+    const merged = mergeWithLoggedMatches([food('a', 'Egg white'), logged], [food('b', 'Egg noodles', { typed_servings: 3 }), ...found]);
+    expect(merged.map((f) => f.id)).toEqual(['a', logged.id, 'b']);
+    expect(merged[1]).toEqual(count ? { ...logged, typed_servings: count } : logged);
+  });
+});
+
+// FOOD-PAGES-WEEK-ONE-M, part 4: a typed unit the food does not offer ("2 slices bacon", the server's 2 and "slice").
+describe('typedServings', () => {
+  it.each<[number, string, string | undefined, number]>([
+    [2, 'slice', '2 slices (16g)', 1], [1, 'slice', '2 slices (16g)', 0.5], [4, 'slice', '2 slices (16g)', 2], [0.5, 'slice', '1 slice', 0.5],
+    [2, 'slice', '1 large slice (43 g)', 2], [2, 'piece', '3 pieces', 0.67], [2, 'cup', '1/2 cup (60g)', 4], [2, 'tbsp', '1 tablespoon (15 g)', 2],
+    [60, 'g', '30g', 2], [2, 'slice', '1 cup', 1], [2, 'slice', '1 cup slices', 1], [2, 'piece', '2 slices (16g)', 1], [2, 'slice', 'slices', 1],
+    [2, 'slice', '0 slices', 1], [2, 'cup', '1/0 cup', 1], [2, 'slice', '', 1], [2, 'slice', undefined, 1],
+  ])('%p %s of a food whose serving is "%s": %p', (quantity, unit, words, servings) => {
+    expect(typedServings(quantity, unit, words)).toBe(servings);
   });
 });
 
