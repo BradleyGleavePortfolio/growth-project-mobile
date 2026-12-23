@@ -1,0 +1,15 @@
+src/screens/coach/__tests__/packagesListRound2.lo.test.tsx
+src/screens/coach/__tests__/packagesListRealNav.lo.test.tsx
+src/screens/coach/__tests__/packagesListTwoReads.ls.test.tsx
+src/screens/coach/__tests__/packagesListNotLoaded.test.tsx
+src/screens/coach/__tests__/coachPackagesStyleC.test.tsx
+src/screens/coach/__tests__/coachPackagesOnPhone.test.tsx
+src/screens/coach/__tests__/coachPackagePriceRule.test.tsx
+src/screens/coach/__tests__/coachPackageSubscriberWords.test.tsx
+src/screens/coach/__tests__/coachPaymentsInsets134.test.tsx
+src/screens/coach/__tests__/coachSheetsB3134.test.tsx
+src/theme/__tests__/archivedPackageCard.test.tsx
+src/ui/layout/__tests__/fieldInView.test.tsx
+src/__tests__/truthfulCopy.guard.test.ts
+src/__tests__/scopedTokenGate.test.ts
+src/__tests__/paymentsConnectPackages.test.ts
