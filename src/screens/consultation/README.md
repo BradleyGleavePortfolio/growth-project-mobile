@@ -28,7 +28,7 @@ The result pages wear the look without a flag (`consultStyleB.test.tsx`). Your a
 
 The buttons stand in a foot that stays, so an answer never stays under it (`inSight.tsx`, `consultInSight.test.tsx`): what a press opens or says sits in an `InSight`, and the page brings it into sight. A page that opens with its answer on it, or that is laid out again, stays where it is. An agreement the server refused says why first on the page. The date over your answers is month first on every phone (`consultDate.test.tsx`).
 
-What has just come takes no press for about 350 ms (`Settling` in `inSight.tsx`, `consultSettles.test.tsx`), so a second quick tap never lands on something its reader has not seen: a page that opens, a page that moves to an answer, and a part that comes with a press (the areas, a note, its Continue). Put `<Settling />` last in such a part. It is unseen, the page scrolls through it, a screen reader or a keyboard presses at once, and Back and Finish later never wait.
+What has just come takes no press for about 350 ms (`Settling` in `inSight.tsx`, `consultSettles.test.tsx`), so a second quick tap never lands on something its reader has not seen: a page that opens, a page that moves to an answer, a foot that comes with a press (Continue under Yes) and a part that does (the areas, a note). Put `<Settling />` last in such a part. It is unseen, the page scrolls through it, a screen reader or a keyboard presses at once, and Back and Finish later never wait.
 
 ## Architecture
 

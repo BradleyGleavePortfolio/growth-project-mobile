@@ -260,7 +260,7 @@ export default function QuestionScreen(props: QuestionScreenProps) {
         showCta || skipLink ? (
           <>
             {skipLink}
-            {showCta ? <View>{continueBtn(validation.valid)}<Settling /></View> : null}
+            {showCta ? continueBtn(validation.valid) : null}
           </>
         ) : null,
       );

@@ -44,7 +44,8 @@ const PageContext = createContext<Page | null>(null);
 
 /**
  * The scrolling part of a page: spread `scroll` on its ScrollView and put `inPage` round what is in it. `settling` goes
- * last in its foot: the whole page settles when it opens and each time it moves to an answer.
+ * last in its foot: the whole page settles when it opens and each time it moves to an answer, and a foot that comes
+ * with a press (Yes brings Continue) when it comes.
  */
 export function useInSight(field: ReturnType<typeof useFieldInView>) {
   const reduced = useReducedMotion();
