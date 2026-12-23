@@ -576,6 +576,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     mockServer.program = program({ weeks: 1, name: NAME, days: [day(0, 0, { name: NAME })] });
     await openProgram();
     const all = onPhone([upright(page().toJSON())], { width, height: 659, fontScale: text });
+    expect(all.filter(({ part }) => /^sign-(chevron|add)/.test(String(part.props.testID)))).toHaveLength(7); // a sign in every row, wherever it stands
     const names = all.filter(({ part }) => part.children?.[0] === NAME);
     expect(names).toHaveLength(2);
     for (const { part, width: room } of names) {
