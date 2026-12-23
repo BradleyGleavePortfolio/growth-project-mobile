@@ -70,7 +70,7 @@ export function PlanTop({ name, first, week, data, place, failed, last, onBack, 
             {words || (failed && week) ? (
               <Text maxFontSizeMultiplier={1.2} style={[typography.h2, s.large, s.grow, light]}>
                 {words?.large ?? weekWords(week as string)}
-                {words?.quiet ? <Text style={[typography.bodySmall, muted]}>{`  ${words.quiet}`}</Text> : null}
+                {words?.quiet ? <Text style={[typography.bodySmall, muted]}>{`  ${words.quiet.replace(' ', '\u00a0')}`}</Text> : null}
               </Text>
             ) : <View style={s.grow}>{failed ? null : <View style={[s.wordsBar, bar]} />}</View>}
             {week ? <View style={s.arrows}>{arrow('back')}{arrow('forward')}</View> : null}
