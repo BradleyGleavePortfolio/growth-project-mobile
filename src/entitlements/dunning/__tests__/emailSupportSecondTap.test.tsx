@@ -5,12 +5,13 @@
  * ones of the built page. With a mail app nothing opens and nothing moves.
  */
 import React from 'react';
-import { Linking, ScrollView } from 'react-native';
+import { Linking, ScrollView, StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('../../../components/StatusBarBand', () => ({ useStatusBarBand: jest.fn(), useStatusBarBandWhile: jest.fn() }));
 jest.mock('../../../theme/ThemeProvider', () => {
   const tokens = jest.requireActual('../../../theme/tokens').default;
@@ -43,17 +44,18 @@ const PHONES: [string, Phone][] = [
 ];
 
 const REFERENCE = '7b1c2d3e-4f50-4a61-9b72-8c93d0e4f5a6';
-/** Presses Email support with the row at `rowAt` on the phone; `again`: what it opened stands there already. */
-async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false } = {}) {
+/** Presses Email support with the row at `rowAt` on the phone; `again`: what it opened stands there already; `grows`: its words get longer after it opened. */
+async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false, grows = 0 } = {}) {
   mockWindow = { width: p.width, height: p.height, scale: 3, fontScale: p.text };
   jest.spyOn(Linking, 'openURL').mockImplementation(async () => { if (!mailApp) throw new Error('no mail app'); return true; });
   const start = p.support - (rowAt - p.from);
   let offset = start;
+  let tall = p.answer;
   jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((o) => { offset = Math.max(0, Math.min((o as { y: number }).y, p.long - (p.height - p.from))); });
   const native = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureInWindow: jest.Mock };
   native.measureInWindow.mockImplementation(function measure(this: { props?: object } | undefined, cb: (...a: number[]) => void) {
     if (this?.props && 'contentContainerStyle' in this.props) cb(0, p.from, p.width, p.height - p.from);
-    else cb(24, p.from + p.support + p.row - offset, p.width - 48, p.answer);
+    else cb(24, p.from + p.support + p.row - offset, p.width - 48, tall);
   });
   const s = await render(
     <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: p.bar, left: 0, right: 0 }}>
@@ -64,16 +66,23 @@ async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false
   const layout = (n: unknown, y: number, height: number) => fireEvent(n as never, 'layout', { nativeEvent: { layout: { x: 0, y, width: p.width - 48, height } } });
   await layout(placed(s.getByTestId('dunning-lockout-support')), p.rows, 431);
   let opened = false;
+  let room: unknown = null;
   for (const _press of again ? [1, 2] : [1]) {
     offset = start;
     await fireEvent.press(s.getByTestId('dunning-lockout-support'));
     const answer = s.queryByTestId('dunning-lockout-support-fallback');
     opened = !!answer;
-    if (answer) await layout(placed(answer), p.support + p.row - p.rows, p.answer);
+    for (tall of answer ? (grows ? [p.answer - grows, p.answer] : [p.answer]) : []) await layout(placed(answer), p.support + p.row - p.rows, tall);
+  }
+  if (opened) {
+    // The second tap can meet the answer's own "Copy address": its words get shorter then, its room does not.
+    await fireEvent.press(s.getByTestId('dunning-lockout-support-fallback-copy'));
+    expect(s.getByText(/^Address copied/)).toBeTruthy();
+    room = StyleSheet.flatten(placed(s.getByTestId('dunning-lockout-support-fallback')).props.style as object | undefined)?.minHeight;
   }
   await s.unmount();
   const at = (y: number) => p.from + y - offset;
-  return { opened, moved: offset - start, answerTop: at(p.support + p.row), answerEnd: at(p.support + p.row + p.answer) };
+  return { opened, room, moved: offset - start, answerTop: at(p.support + p.row), answerEnd: at(p.support + p.row + p.answer) };
 }
 
 describe.each(PHONES)('Email support on the paused page at %s', (_name, p) => {
@@ -97,6 +106,16 @@ describe.each(PHONES)('Email support on the paused page at %s', (_name, p) => {
         if (r.answerTop - p.from > 120) expect(r.answerEnd).toBeLessThanOrEqual(Math.max(p.height - p.bar, lowest));
       }
     });
+
+  it('"Address copied" is shorter: Sign out does not come up to the finger for it', async () => {
+    expect(await pressAt(p, p.height - p.row)).toMatchObject({ opened: true, room: p.answer });
+  });
+
+  it('pressed while "Address copied" stands there: the longer words that follow are brought into sight too', async () => {
+    const rowAt = p.height - p.bar - p.row;
+    const r = await pressAt(p, rowAt, { grows: 40 });
+    expect(r.answerEnd).toBe(p.answer < 300 ? p.height - p.bar : p.from + 120 + p.answer); // the tall one shows its start
+  });
 
   it('with a mail app nothing opens and nothing moves', async () => {
     expect(await pressAt(p, p.height - 32, { mailApp: true })).toMatchObject({ opened: false, moved: 0 });
