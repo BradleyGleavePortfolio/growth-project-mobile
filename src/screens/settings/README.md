@@ -86,7 +86,7 @@ CONSENT-SETTINGS (owner #162-6, b#1117): the screen and the AI help sheet (`AiCo
 
 ### RomanAiConsentScreen: prototype 74 look
 
-Built on the shared `src/ui` `Screen` (`edges={['top']}`, real insets, so Android clears the status bar; it sits in the More stack above the tab bar) with `ScreenTopBar` Back, a "Privacy" overline and the serif title "Roman and AI". When the choice has loaded, Roman's portrait sits beside one state line: "Roman is on. ..." exactly when the heading says Allowed (a live server grant), otherwise "Roman is off. ...". The card uses `radius.card` and a hairline, the buttons `radius.button`. Presentation only (ROMAN-ROOM-133): the consent paragraph, choices, confirmations and ledger writes are unchanged.
+Built on the shared `src/ui` `Screen` (`edges={['top']}`, real insets, so Android clears the status bar; it sits in the More stack above the tab bar) with `StyleCYouBar` Back on the You page's forest masthead, a "Privacy" overline and the serif title "Roman and AI" (SETTINGS-C-M, C9 Style C: `src/ui/layout/StyleCYouPage.tsx`). When the choice has loaded, Roman's portrait sits on the green beside one state line: "Roman is on. ..." exactly when the heading says Allowed (a live server grant), otherwise "Roman is off. ...". The paragraph, the choice, the account line and the memory switch each stand on a white card (`styleCCard`); the one filled button is forest, the others are outlined, all `radius.button`. Presentation only (ROMAN-ROOM-133): the consent paragraph, choices, confirmations and ledger writes are unchanged.
 
 ### RomanAiConsentScreen: "Roman's memory"
 

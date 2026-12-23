@@ -5,12 +5,15 @@
  *   DD · MM · YY   note
  *
  * Unreached milestones are not shown (clean slate until they are reached).
+ *
+ * SETTINGS-C-M: the words and the list stand on Profile's white card (Style C); Profile is the only page that draws it.
  */
 import React, { useEffect, useRef } from 'react';
-import { View, Text } from 'react-native';
+import { Text } from 'react-native';
 import { useMilestones, ApiMilestone } from '../../hooks/useApi';
 import { colors, typography } from '../../theme/tokens';
 import { track } from '../../lib/analytics';
+import { StyleCGroup, StyleCSection } from '../../ui/layout/StyleCYouPage';
 import MilestoneList, { formatMilestoneDate, MilestoneEntry } from '../MilestoneList';
 
 interface MilestoneCabinetProps {
@@ -44,26 +47,27 @@ export default function MilestoneCabinet({ isFoundingMember: _isFoundingMember }
 
   if (milestonesQ.isLoading) {
     return (
-      <Text style={{ ...typography.body, color: colors.graphite, paddingVertical: 16 }}>
-        Loading…
-      </Text>
+      <StyleCGroup>
+        <Text style={{ ...typography.body, color: colors.graphite, padding: 16 }}>
+          Loading…
+        </Text>
+      </StyleCGroup>
     );
   }
 
   if (entries.length === 0) {
     return (
-      <Text style={{ ...typography.body, color: colors.graphite, paddingVertical: 16 }}>
-        Keep training — milestones will appear here.
-      </Text>
+      <StyleCGroup>
+        <Text style={{ ...typography.body, color: colors.graphite, padding: 16 }}>
+          Keep training — milestones will appear here.
+        </Text>
+      </StyleCGroup>
     );
   }
 
   return (
-    <View>
-      <Text style={{ ...typography.eyebrow, color: colors.charcoal, marginBottom: 16 }}>
-        MILESTONES
-      </Text>
-      <MilestoneList entries={entries} />
-    </View>
+    <StyleCSection title="MILESTONES" heading={false}>
+      <StyleCGroup style={{ paddingHorizontal: 16 }}><MilestoneList entries={entries} /></StyleCGroup>
+    </StyleCSection>
   );
 }
