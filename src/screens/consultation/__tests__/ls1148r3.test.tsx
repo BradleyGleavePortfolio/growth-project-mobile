@@ -1,6 +1,7 @@
 /**
- * LS seat, round 3 of growth-project-mobile#1148. The lines over Continue on the agreement fade while more follows
- * (FootLines). Red on purpose: at the end of the lines the fade can stay on an Android phone.
+ * LS seat, round 3 of growth-project-mobile#1148. The part that holds the lines over Continue on the agreement
+ * (FootLines). Red on purpose: on an Android phone the fade can stay at the end of the lines; on an iPhone a tap on the
+ * clock no longer brings the agreement back to its top.
  *
  * Android tells a page less than it scrolls. ReactScrollViewHelper.kt (emitScrollEvent) drops a scroll event that comes
  * within `scrollEventThrottle` of the last one, when that is 17 or more, and sends no other one when the lines stand
@@ -65,4 +66,14 @@ it.each([20, 21])('Android, a drag to the end in %d frames: the last line stands
   await fireEvent(r.getByTestId(PART), 'scrollEndDrag', event(end));
   await fireEvent(r.getByTestId(PART), 'momentumScrollEnd', event(end));
   expect(r.queryByTestId('consult-foot-more', { includeHiddenElements: true })).toBeNull();
+});
+
+// UIScrollView.scrollsToTop: "the scroll-to-top gesture has no effect if there is more than one scroll view on-screen
+// that has scrollsToTop set to true", and React Native sets it on every ScrollView that does not say no.
+it.each([1, 2])('iPhone, text times %d: a tap on the clock still brings the agreement back to its top', async (text) => {
+  mockWindow.fontScale = text;
+  const { r } = await open();
+  const parts = r.root.queryAll((node) => /ScrollView$/.test(String(node.type)) && !node.props.horizontal);
+  expect(parts.map((node) => node.props.testID)).toEqual(expect.arrayContaining(['consult-scroll', PART]));
+  expect(parts.filter((node) => node.props.scrollsToTop !== false).map((node) => node.props.testID)).toEqual(['consult-scroll']);
 });
