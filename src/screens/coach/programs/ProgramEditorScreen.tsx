@@ -19,6 +19,8 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type StyleProp,
+  type TextStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -83,6 +85,8 @@ export default function ProgramEditorScreen({
   const stacked = (width - ROW_AROUND) / fontScale < NAME_ROOM;
   const low = height < LOW;
   const tight = low && height / fontScale < TIGHT;
+  const strip = !low && fontScale <= STRIP_GROWS;
+  const over = strip && daysOut(width, fontScale) < -DAYS_OUT;
   const italic = useCoachItalic();
   const qc = useQueryClient();
   const invalidate = useInvalidatePrograms();
@@ -113,13 +117,15 @@ export default function ProgramEditorScreen({
   const pageAnswerRef = useRef<View>(null);
   const shownDay = useRef<{ box: View | null; answer?: ProgramFailure }>({ box: null });
   const shownAnswer = useRef<ProgramFailure | null>(null);
+  const noticeRef = useRef<View>(null);
+  const justArchived = useRef(false);
   const seen = useRef({ y: 0, height: 0 }); // what the page shows of itself now
   const reduced = useReducedMotion();
   /** Brings a part of the page into sight, its start and what is `over` it first. */
-  const bring = (part: View | null, over: number) => {
+  const bring = (part: View | null, over: number, y = seen.current.y) => {
     const place = placeOnPage(page.current, part);
     if (!place) return;
-    const { y, height: room } = seen.current;
+    const room = seen.current.height;
     const end = place.top + place.height + spacing.xl - room; // under an open day in the card: the day's own two edges
     const to = Math.min(Math.max(y, end), place.top - over);
     if (to !== y) page.current?.scrollTo({ y: to, animated: !reduced });
@@ -144,6 +150,12 @@ export default function ProgramEditorScreen({
 
   /** What Archive and Promote answer stands at the top of the page, far over their buttons. */
   const toTop = () => page.current?.scrollTo({ y: 0, animated: !reduced });
+  /** With large text on a small phone the green leaves no room for the notice: from the top as far down as it needs. */
+  const showNotice = () => {
+    if (!justArchived.current) return;
+    justArchived.current = false;
+    bring(noticeRef.current, spacing.xl, 0);
+  };
 
   // Coming back from the builder (or any sub-screen) shows fresh counts.
   useFocusEffect(
@@ -228,6 +240,7 @@ export default function ProgramEditorScreen({
       </ProgramPlain>
     );
   if (program.error || !data) {
+    seen.current.y = 0; // the page is drawn anew after this, at its top
     return (
       <ProgramPlain>
         <FailureCard
@@ -338,6 +351,7 @@ export default function ProgramEditorScreen({
           onPress: () =>
             void run("archive", "archive the program", async (key) => {
               const next = await programsApi.archive(programId, key);
+              justArchived.current = true;
               toTop();
               return next;
             }),
@@ -392,14 +406,25 @@ export default function ProgramEditorScreen({
       style={[styles.panel, { backgroundColor: sc.bgPrimary }]}
       accessibilityLabel={`Week ${selected.week + 1}, ${DAY_LABELS[selected.day]}`}
     >
-      <Text style={styles.panelTitle}>
+      {/* The row is a button and says its label alone: a screen reader hears the kind and the minutes here. */}
+      <Text
+        style={styles.panelTitle}
+        accessibilityLabel={
+          selectedDay && data.can_edit
+            ? [`Week ${selected.week + 1}`, DAY_LABELS[selected.day], ...factsOf(selectedDay)].join(", ")
+            : undefined
+        }
+      >
         Week {selected.week + 1}, {DAY_LABELS[selected.day]}
       </Text>
       {selectedDay ? (
         <>
           {data.can_edit ? (
             <OutlineButton wrap label="Open in workout builder" onPress={() => openDay(selectedDay)} />
-          ) : null}
+          ) : (
+            // Shared by another coach: no button stands here, so the workout's line does, for everybody.
+            <Facts of={selectedDay} />
+          )}
           {editable ? (
             <View style={styles.actions}>
               <SmallButton
@@ -486,11 +511,11 @@ export default function ProgramEditorScreen({
           weeks={data.weeks}
           under={
             <View style={[styles.weekTop, low && styles.weekTopLow, tight && styles.weekTopTight]}>
-              {data.weeks > WEEKS_WITHOUT_LINE ? <WeekNumbers weeks={data.weeks} week={at.week} onWeek={goTo} /> : null}
+              {data.weeks > WEEKS_WITHOUT_LINE ? <WeekNumbers weeks={data.weeks} week={at.week} over={over} onWeek={goTo} /> : null}
               <WeekLine weeks={data.weeks} week={at.week} onWeek={goTo} />
-              {low || fontScale > STRIP_GROWS ? null : (
-                <DayStrip filled={(day) => dayMap.has(`${at.week}:${day}`)} open={at.day} onDay={(day) => pick(at.week, day)} />
-              )}
+              {strip ? (
+                <DayStrip over={over} filled={(day) => dayMap.has(`${at.week}:${day}`)} open={at.day} onDay={(day) => pick(at.week, day)} />
+              ) : null}
             </View>
           }
         >
@@ -515,7 +540,9 @@ export default function ProgramEditorScreen({
         </ProgramTop>
 
         {archived ? (
-          <Notice text="Archived. Restore it to edit, assign or add it to a package." />
+          <View ref={noticeRef} onLayout={showNotice}>
+            <Notice text="Archived. Restore it to edit, assign or add it to a package." />
+          </View>
         ) : !data.can_edit ? (
           <Notice text="Shared by another coach on your team. Duplicate it to make your own editable copy; you can still assign it." />
         ) : null}
@@ -702,44 +729,65 @@ function WeekLine({ weeks, week, onWeek }: { weeks: number; week: number; onWeek
   );
 }
 
+/** What a row of numbers counts, small beside it or over it. A screen reader goes past it: the numbers and the days say it. */
+function RowWord({ word, over, style }: { word: "Weeks" | "Days"; over: boolean; style: StyleProp<TextStyle> }) {
+  return (
+    <Text
+      numberOfLines={1}
+      maxFontSizeMultiplier={STRIP_GROWS}
+      importantForAccessibility="no"
+      accessibilityElementsHidden
+      style={[styles.weekOf, over && styles.wordOver, style]}
+    >
+      {word}
+    </Text>
+  );
+}
+
 /** C_long: the weeks of a long program in one line that slides; the week on show is ringed and always in sight. */
-function WeekNumbers({ weeks, week, onWeek }: { weeks: number; week: number; onWeek: (week: number) => void }) {
-  const { width } = useWindowDimensions();
+function WeekNumbers({ weeks, week, over, onWeek }: { weeks: number; week: number; over: boolean; onWeek: (week: number) => void }) {
+  const { width, fontScale } = useWindowDimensions();
   const reduced = useReducedMotion();
   const line = useRef<ScrollView>(null);
+  // Over the line: it goes from edge to edge. Beside it: it starts after the word, and that much less of it is in sight.
+  const before = over ? layout.gutter : 0;
+  const room = over ? width : width - layout.gutter - WEEKS_WIDE * Math.min(fontScale, STRIP_GROWS) - spacing.sm;
   /** As near to the middle as the line goes, in whole numbers, so that none is cut at the page's edge. */
   const show = (animated: boolean) => {
-    const end = 2 * layout.gutter + weeks * NUMBER_STEP - NUMBER_GAP - width;
-    const middle = layout.gutter + week * NUMBER_STEP + layout.touchMin / 2 - width / 2;
+    const end = before + weeks * NUMBER_STEP - NUMBER_GAP + layout.gutter - room;
+    const middle = before + week * NUMBER_STEP + layout.touchMin / 2 - room / 2;
     line.current?.scrollTo({ x: Math.max(0, Math.min(end, Math.round(middle / NUMBER_STEP) * NUMBER_STEP)), animated });
   };
   useEffect(() => {
     show(!reduced);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [week, weeks, width]);
+  }, [week, weeks, room]);
   return (
-    <ScrollView
-      ref={line}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      onContentSizeChange={() => show(false)}
-      style={mealStyles.bleed}
-      contentContainerStyle={[mealStyles.bleedPad, styles.numbers]}
-      testID="program-weeks"
-    >
-      {Array.from({ length: weeks }, (_, i) => (
-        <Pressable
-          key={i}
-          accessibilityRole="button"
-          accessibilityLabel={`Week ${i + 1}`}
-          accessibilityState={{ selected: i === week }}
-          onPress={() => onWeek(i)}
-          style={({ pressed }) => [styles.number, i === week && styles.chosen, pressed && styles.pressed]}
-        >
-          <Text maxFontSizeMultiplier={STRIP_GROWS} style={styles.mark}>{i + 1}</Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+    <View style={over ? null : styles.beside}>
+      <RowWord word="Weeks" over={over} style={over ? null : styles.weeksBeside} />
+      <ScrollView
+        ref={line}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onContentSizeChange={() => show(false)}
+        style={over ? mealStyles.bleed : styles.lineBeside}
+        contentContainerStyle={[mealStyles.bleedPad, { paddingLeft: before }, styles.numbers]}
+        testID="program-weeks"
+      >
+        {Array.from({ length: weeks }, (_, i) => (
+          <Pressable
+            key={i}
+            accessibilityRole="button"
+            accessibilityLabel={`Week ${i + 1}`}
+            accessibilityState={{ selected: i === week }}
+            onPress={() => onWeek(i)}
+            style={({ pressed }) => [styles.number, i === week && styles.chosen, pressed && styles.pressed]}
+          >
+            <Text maxFontSizeMultiplier={STRIP_GROWS} style={styles.mark}>{i + 1}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -747,23 +795,27 @@ function WeekNumbers({ weeks, week, onWeek }: { weeks: number; week: number; onW
  * C_week's strip, with the number of the day in place of a weekday, which a program has not: a ring is a day with a
  * workout, the bright ring is the open day. The rows under it say and do the same, so a screen reader goes past it.
  */
-function DayStrip({ filled, open, onDay }: { filled: (day: number) => boolean; open: number | null; onDay: (day: number) => void }) {
-  const { width } = useWindowDimensions();
-  const out = Math.min(0, (width - 2 * layout.gutter - DAY_LABELS.length * layout.touchMin) / 2); // on a narrow phone
+function DayStrip({ over, filled, open, onDay }: { over: boolean; filled: (day: number) => boolean; open: number | null; onDay: (day: number) => void }) {
+  const { width, fontScale } = useWindowDimensions();
+  // On a narrow phone the row takes from the margins: under its word from both, beside it from the right one.
+  const out = Math.min(0, over ? (width - 2 * layout.gutter - DAYS_PLACES) / 2 : daysOut(width, fontScale));
   return (
-    <View
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-      style={[styles.strip, { marginHorizontal: out }]}
-      testID="program-days"
-    >
-      {DAY_LABELS.map((label, day) => (
-        <Pressable key={label} onPress={() => onDay(day)} style={styles.stripDay}>
-          <View style={[styles.disc, filled(day) && styles.ring, open === day && styles.chosen]}>
-            <Text maxFontSizeMultiplier={STRIP_GROWS} style={[styles.mark, !filled(day) && open !== day && styles.markRest]}>{day + 1}</Text>
-          </View>
-        </Pressable>
-      ))}
+    <View style={over ? null : styles.beside}>
+      <RowWord word="Days" over={over} style={over ? styles.daysOver : styles.daysBeside} />
+      <View
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        style={[styles.strip, over ? { marginHorizontal: out } : { flex: 1, marginRight: out }]}
+        testID="program-days"
+      >
+        {DAY_LABELS.map((label, day) => (
+          <Pressable key={label} onPress={() => onDay(day)} style={styles.stripDay}>
+            <View style={[styles.disc, filled(day) && styles.ring, open === day && styles.chosen]}>
+              <Text maxFontSizeMultiplier={STRIP_GROWS} style={[styles.mark, !filled(day) && open !== day && styles.markRest]}>{day + 1}</Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -856,24 +908,22 @@ const DayRow = React.memo(function DayRow({
             </Text>
             {stacked ? null : mark}
           </View>
-          {workout ? (
-            <Text style={styles.small}>
-              {[
-                workout.type,
-                plural(workout.exercise_count, "exercise", "exercises"),
-                workout.duration_estimate_minutes ? `about ${workout.duration_estimate_minutes} min` : null,
-              ]
-                .filter((fact) => fact !== null)
-                .map(together)
-                .join(DOT)}
-            </Text>
-          ) : null}
+          {workout ? <Facts of={workout} /> : null}
         </View>
       </Pressable>
       {panel}
     </View>
   );
 });
+
+/** What a day's workout is: its kind, its exercises and how long it takes. */
+const factsOf = (workout: ProgramDay) =>
+  [
+    workout.type,
+    plural(workout.exercise_count, "exercise", "exercises"),
+    workout.duration_estimate_minutes ? `about ${workout.duration_estimate_minutes} min` : null,
+  ].filter((fact) => fact !== null);
+const Facts = ({ of }: { of: ProgramDay }) => <Text style={styles.small}>{factsOf(of).map(together).join(DOT)}</Text>;
 
 function Notice({ text }: { text: string }) {
   const { semanticColors: sc } = useTheme();
@@ -898,6 +948,17 @@ const WEEK_GROWS = 1.6; // as the name over it
 const WEEKS_WITHOUT_LINE = 8;
 const NUMBER_GAP = 6;
 const NUMBER_STEP = layout.touchMin + NUMBER_GAP;
+/** "Weeks" and "Days" at normal text, from the letters of the font. */
+const WEEKS_WIDE = 45.2;
+const DAYS_WIDE = 33.3;
+/** The last point of "Days" may stand on the empty edge of the first place: 4 more are left before its ring. */
+const DAYS_TUCK = 1;
+/** The seven days keep their 44 points each; beside their word they may go this far into the right margin. */
+const DAYS_PLACES = DAY_LABELS.length * layout.touchMin;
+const DAYS_OUT = 14;
+/** What the days have left beside their word; less than 0 is what they take from the right margin. */
+const daysOut = (width: number, fontScale: number) =>
+  width - 2 * layout.gutter - Math.ceil(DAYS_WIDE * Math.min(fontScale, STRIP_GROWS)) + DAYS_TUCK - DAYS_PLACES;
 const DAY_WIDTH = 56;
 const ROW_IN_SIGHT = 60;
 /** The longest usual word of a workout's name at normal text ("Conditioning"). */
@@ -945,6 +1006,13 @@ const styles = StyleSheet.create({
   chosen: { borderWidth: 2, borderColor: mast.chosen, backgroundColor: mast.field },
   mark: { ...typography.bodySmall, fontFamily: voiceFaces.semibold, fontWeight: "600", lineHeight: 20, color: mast.ink },
   markRest: { fontFamily: typography.bodySmall.fontFamily, fontWeight: "400", color: mast.muted },
+  beside: { flexDirection: "row", alignItems: "center" },
+  weeksBeside: { marginRight: spacing.sm },
+  daysBeside: { marginRight: -DAYS_TUCK },
+  lineBeside: { flex: 1, marginRight: -layout.gutter },
+  // No more air than the letters need: a ring of a week fills its place, one of a day leaves 5 points over it.
+  wordOver: { lineHeight: 18 },
+  daysOver: { marginBottom: -spacing.xs },
   strip: { flexDirection: "row", justifyContent: "space-between" },
   stripDay: { width: layout.touchMin, height: layout.touchMin, alignItems: "center", justifyContent: "center" },
   disc: { width: 34, height: 34, borderRadius: radius.chip, alignItems: "center", justifyContent: "center" },

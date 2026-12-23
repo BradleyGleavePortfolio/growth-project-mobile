@@ -274,6 +274,8 @@ function ProgramForm({
     });
     baseRef.current = next;
     setConflicts(found);
+    // The choice says what happened and the button waits for it: the old answer and its Try again make room for it.
+    if (found.length > 0) setFailure(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverVersion, lockedForRebase]);
 
