@@ -28,7 +28,6 @@ jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get:
 jest.mock('../../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { search: (p: unknown) => mockSearch(p), getById: jest.fn() } }));
 jest.mock('../../../../hooks/useExerciseNames', () => ({ ...jest.requireActual('../../../../hooks/useExerciseNames'), useExerciseNames: () => ({ names: mockNames, loading: false, bodyWeight: {} }) }));
 jest.mock('../../../../lib/userCache', () => ({ readUserCache: async () => mockCoach }));
-jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Icon' }));
 jest.mock('../../../../navigation/coachInbox', () => ({ openInboxChat: (_: unknown, ...to: unknown[]) => mockChat(...to) }));
 
 const row = (order: number, id: string, more: Partial<PlanRow> = {}): PlanRow => ({
@@ -199,7 +198,7 @@ describe('changing', () => {
     expect(card()).toHaveTextContent('Your client gets this when you tap Send.');
     expect(button()).toHaveTextContent('Send to your client');
     await send();
-    expect(card()).toHaveTextContent('Changed for your clientYour client sees the change the next time this workout opens. Done days and a workout in progress stay as they were.Message your client');
+    expect(card()).toHaveTextContent(/^Changed for your clientYour client sees the change the next time this workout opens\. Done days and a workout in progress stay as they were\.Message your client[\ue000-\uf8ff]$/);
   });
 });
 
@@ -234,7 +233,7 @@ describe('sending', () => {
     await more();
     scrolls[0].mockClear();
     await send();
-    expect(card()).toHaveTextContent('Changed for JordanJordan sees the change the next time this workout opens. Done days and a workout in progress stay as they were.Message Jordan');
+    expect(card()).toHaveTextContent(/^Changed for JordanJordan sees the change the next time this workout opens\. Done days and a workout in progress stay as they were\.Message Jordan[\ue000-\uf8ff]$/); // the last letter is the arrow, from the font of the icons
     expect([HapticService.success, scrolls[0]].map((f) => (f as jest.Mock).mock.calls.length)).toEqual([1, 1]);
     expect(scrolls[0]).toHaveBeenLastCalledWith({ y: 0, animated: false });
     expect([button(), arrow(), spoken().join(' ')]).toEqual([null, null, expect.stringMatching(/^Changed for Jordan\. Jordan sees/)]);
@@ -457,13 +456,9 @@ describe('leaving', () => {
   });
 });
 
-/** phoneScreen.ts does not know a border at one side: the 3 points at the left of a card are given to it as room inside, which places the same. `whole`: no text is cut. */
-const drawn = (p: Part | string, whole: boolean): Part | string => {
-  if (typeof p === 'string') return p;
-  const { borderLeftWidth, ...style } = (StyleSheet.flatten(p.props.style as object) ?? {}) as Record<string, number | undefined>;
-  const edge = borderLeftWidth && { paddingLeft: borderLeftWidth + (style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0) };
-  return { type: p.type, props: { ...p.props, style: { ...style, ...(edge || null) }, ...(whole && { numberOfLines: undefined }) }, children: (p.children ?? []).map((c) => drawn(c, whole)) };
-};
+/** The same page with every text whole, none cut after its lines. */
+const uncut = (p: Part | string): Part | string => (typeof p === 'string' ? p
+  : { type: p.type, props: { ...p.props, numberOfLines: undefined }, children: (p.children ?? []).map(uncut) });
 it.each([
   ['Jordan Reyes', 170], ['Christopher Reyes', 110], ['Jordan Alexandria Montgomery-Featherstonehaugh of Northampton', 110],
   ['Maximilian'.repeat(6), 0], // one word of 60 letters: the button cuts it after two lines, and little of the day is left on the smallest phone
@@ -472,8 +467,9 @@ it.each([
   await more();
   for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]]) for (const fontScale of [1, 1.3, 2]) {
     const room = height - 84; // the tabs stand under the page
+    const page = screen.getByTestId('plan-day') as unknown as Part;
     const lay = (whole: boolean) => {
-      const all = onPhone([drawn(screen.getByTestId('plan-day') as unknown as Part, whole) as Part], { width, height: room, fontScale });
+      const all = onPhone([(whole ? uncut(page) : page) as Part], { width, height: room, fontScale });
       const [top, list, foot] = ['plan-top', 'plan-day-scroll', 'plan-send'].map((id) => all.find((p) => p.part.props.testID === id)!);
       return { top, list, foot, words: all.slice(all.indexOf(foot)).find((p) => p.part.type === 'Text')! };
     };
