@@ -10,14 +10,12 @@
  *
  * START-HANG-134 (B36): while the gate checks, only the plain splash
  * background shows (no "Locked", no spinner). "Locked" appears only for a
- * person who turned biometric unlock on and whose unlock did not succeed:
- * the calm forest page of the app's edges (ForestEdgePage, EDGES-C-M), which
- * stays while the check they asked for runs.
+ * person who turned biometric unlock on and whose unlock did not succeed.
  */
-import React, { useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme/tokens';
-import { EdgeSeal, ForestEdgePage } from './ForestEdgePage';
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Colors, Typography, Spacing } from '../theme';
+import { radius } from '../theme/tokens';
 import { useBiometricGate } from '../hooks/useBiometricGate';
 
 interface Props {
@@ -26,27 +24,47 @@ interface Props {
 
 export default function BiometricUnlockGate({ children }: Props) {
   const { status, retry } = useBiometricGate();
-  const shown = useRef(false); // the last answer was Locked
-  if (status !== 'checking') shown.current = status === 'locked';
 
   if (status === 'unlocked') {
     return <>{children}</>;
   }
 
-  if (status === 'checking' && !shown.current) {
+  if (status === 'checking') {
     return <View testID="biometric-gate-checking" style={styles.container} />;
   }
 
   return (
-    <ForestEdgePage
-      mark={<EdgeSeal icon="lock-closed-outline" />}
-      title="Locked"
-      body="Use Face ID, Touch ID, or your passcode to continue."
-      action={{ label: 'Unlock', onPress: retry, accessibilityLabel: 'Try unlocking again', testID: 'biometric-gate-unlock', busy: status === 'checking' }}
-    />
+    <View style={styles.container}>
+      <Text style={styles.title}>Locked</Text>
+      <Text style={styles.body}>Use Face ID, Touch ID, or your passcode to continue.</Text>
+      <TouchableOpacity
+        style={styles.button}
+        onPress={retry}
+        accessibilityRole="button"
+        accessibilityLabel="Try unlocking again"
+        testID="biometric-gate-unlock"
+      >
+        <Text style={styles.buttonLabel}>Unlock</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bone },
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.lg,
+  },
+  title: { ...Typography.h1, marginBottom: Spacing.sm },
+  body: { ...Typography.body, textAlign: 'center', marginBottom: Spacing.lg },
+  button: {
+    backgroundColor: Colors.primary,
+    borderRadius: radius.button,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+  },
+  buttonLabel: { ...Typography.button, color: Colors.white },
 });
