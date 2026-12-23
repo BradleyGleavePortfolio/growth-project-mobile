@@ -89,12 +89,8 @@ export default function CommunityComposerScreen(): React.ReactElement {
     },
     tell: (err) => { close(err); alertFailure(err); },
   });
-  const createPost = useCreatePost(workspaceId, client?.id ?? '', {
-    sent: unsent.sent, failed: (v, err) => unsent.failed(postWords(v.title, v.body), v.idempotencyKey, err),
-  });
-  const sendDm = useSendDm(workspaceId, dmTo, client?.id ?? '', {
-    sent: unsent.sent, failed: (v, err) => unsent.failed(v.body, v.idempotencyKey, err),
-  });
+  const createPost = useCreatePost(workspaceId, client?.id ?? '', (v, err) => unsent.failed(postWords(v.title, v.body), v.idempotencyKey, err));
+  const sendDm = useSendDm(workspaceId, dmTo, client?.id ?? '', (v, err) => unsent.failed(v.body, v.idempotencyKey, err));
   // BLOCK-ALL-M: a block either way (DM) or a ban (post) closes it: the fields go, the typed text stays in this screen.
   // FX-872: the fields draw only once the server answered for this exact place: the DM read with this person, or the
   // feed read for this space (both shared with their screens, so no extra request when you came from there).

@@ -897,7 +897,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         maxLength={COMMENT_MAX}
         sending={commentMutation.isPending}
         placeholder="Send a word of encouragement…"
-        draftKey={challengeId ? `challenge:${challengeId}` : undefined}
+        unsentPlace={challengeId ? `challenge:${challengeId}` : undefined}
         testID="community-challenge-composer"
       />}
       </KeyboardAvoidingView>

@@ -137,16 +137,20 @@ function putBack(scope: string, draft: ChatDraft): void {
   boxes.forEach((tell) => tell(scope, draft));
 }
 
+/** A direct message has a box to wait in, that chat's; anywhere else each unsent send waits for its turn (`aside`). */
+const hasBox = (thread: string) => thread.startsWith('dm:');
+
 /**
- * COMMUNITY-C-M: words whose send failed after their page was left, back in that chat's box with their send-once key.
- * Text already there stays first, the unsent words under it (withKept).
+ * COMMUNITY-C-M: words whose send failed after their page was left, kept at `thread` with their send-once key. In a chat's
+ * box, text already there stays first and the unsent words go under it (withKept).
  */
 export async function keepUnsent(userId: string, thread: string, sent: FailedSend): Promise<void> {
   const scope = `${userId}:${thread}`;
   const was = signIn;
   const kept = await readLater(scope);
   if (was !== signIn) return;
-  putBack(scope, kept && kept.text.trim() !== '' ? withKept(kept, sent.text) : { ...kept, text: sent.text, failed: sent });
+  if (!kept || kept.text.trim() === '') putBack(scope, { ...kept, text: sent.text, failed: sent });
+  else putBack(scope, hasBox(thread) ? withKept(kept, sent.text) : { ...kept, aside: [...(kept.aside ?? []), sent] });
 }
 
 /** The unsent words kept for `thread`, taken out of it (New message shows them in its own field); none for typed text. */
@@ -154,7 +158,8 @@ export async function takeUnsent(userId: string, thread: string): Promise<Failed
   const scope = `${userId}:${thread}`;
   const kept = await readLater(scope);
   if (!kept?.failed || kept.failed.text !== kept.text) return undefined;
-  putBack(scope, { text: '', ...(kept.aside ? { aside: kept.aside } : {}) });
+  const aside = kept.aside ?? [];
+  putBack(scope, aside.length && !hasBox(thread) ? { text: aside[0].text, failed: aside[0], aside: aside.slice(1) } : { text: '', aside });
   return kept.failed;
 }
 

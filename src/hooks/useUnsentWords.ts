@@ -1,11 +1,11 @@
 /**
  * COMMUNITY-C-M (LS-1132 C1): words whose send fails after their page was left.
  *
- * A page that sends its words and closes (New message, New post) holds them only while it is open, so a slow send, Back
- * and a refusal lost them without a word. Now the person is told wherever the app is (`tell`), and the words wait at
- * `place` with their send-once key (lib/chatDrafts): the page shows them when it opens again and gives them back when it
- * is left, until they are sent or cleared. For a direct message `place` is the box of the chat with that person. A
- * failure on the open page stays the page's own, and nothing is told or kept once the person signed out.
+ * New message, New post and the box of a reply or a challenge note (ComposerInput `unsentPlace`) hold their words only
+ * while they are open, so a slow send, Back and a refusal lost them without a word. Now the person is told wherever the
+ * app is, and the words wait at `place` with their send-once key (lib/chatDrafts): the page shows them when it opens again
+ * and gives them back when it is left, until they are sent or cleared. For a direct message `place` is the box of the chat
+ * with that person. A failure on the open page stays the page's own, and nothing is kept once the person signed out.
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { chatSignIn, keepUnsent, takeUnsent } from '../lib/chatDrafts';
@@ -35,12 +35,12 @@ export interface UnsentWords {
   tell: (err: unknown) => void;
 }
 
-export function useUnsentWords(page: UnsentWords): { sending: () => void; sent: () => void; failed: (words: string, key: string, err: unknown) => void } {
+export function useUnsentWords(page: UnsentWords): { sending: () => void; failed: (words: string, key: string, err: unknown) => void } {
   const { userId, place } = page;
   const now = useRef(page);
   now.current = page;
   const state = usePageState();
-  // `owed`: the page shows words that were kept, so it gives them back when it is left. `out`: a send is on its way.
+  // `owed`: the page shows words that were kept, so it gives them back when it is left. `out`: they are on their way, or sent.
   const at = useRef({ owed: false, out: false });
 
   useEffect(() => {
@@ -59,7 +59,6 @@ export function useUnsentWords(page: UnsentWords): { sending: () => void; sent: 
 
   return useMemo(() => ({
     sending: () => { at.current.out = true; },
-    sent: () => { at.current = { owed: false, out: false }; },
     failed: (words, key, err) => {
       at.current.out = false;
       const { userId: who, place: where, tell } = now.current;
