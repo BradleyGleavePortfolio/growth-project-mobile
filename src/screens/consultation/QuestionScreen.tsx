@@ -58,6 +58,7 @@ import {
   s,
   useFittedTitle,
 } from './components';
+import { InSight } from './inSight';
 import { Headline } from '../../ui';
 
 export interface QuestionScreenProps {
@@ -248,11 +249,11 @@ export default function QuestionScreen(props: QuestionScreenProps) {
         />
       ));
       return frame(
-        <View accessibilityRole="radiogroup" style={{ gap: tiles ? 12 : 8 }}>
+        <InSight accessibilityRole="radiogroup" style={{ gap: tiles ? 12 : 8 }}>
           {tiles && yesno ? <View style={{ flexDirection: 'row', gap: 10 }}>{rows}</View> : rows}
           {detail}
           {message}
-        </View>,
+        </InSight>,
         showCta || skipLink ? (
           <>
             {skipLink}
@@ -300,9 +301,13 @@ export default function QuestionScreen(props: QuestionScreenProps) {
               />
             ))}
           </View>
-          {capped ? <Text style={[s.capNote, tiles && s.grey]} accessibilityLiveRegion="polite">Up to three.</Text> : null}
-          {detail}
-          {message}
+          {capped || detail || message ? (
+            <InSight>
+              {capped ? <Text style={[s.capNote, tiles && s.grey]} accessibilityLiveRegion="polite">Up to three.</Text> : null}
+              {detail}
+              {message}
+            </InSight>
+          ) : null}
         </View>,
         showCta || skipLink ? (
           <>
@@ -446,6 +451,8 @@ function DobBody(props: BodyProps) {
     const next = isoOf(ny, nm, nd);
     if (next) onAnswer('B2', next);
   };
+  const badDate = iso && v.message && !under ? <Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">{v.message}</Text> : null;
+  const ways = props.escape?.(false);
   return (
     <BodyFrame
       props={props}
@@ -475,8 +482,12 @@ function DobBody(props: BodyProps) {
           <Wheel label="Birth year" values={range(now.getFullYear() - 100, now.getFullYear() - 10)} value={y} anchor={now.getFullYear() - 30} onChange={(x) => { setY(x); commit(x, m, d); }} testID="wheel-dob-year" />
         </View>
       </View>
-      {iso && v.message && !under ? <Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consult-validation">{v.message}</Text> : null}
-      {props.escape?.(false)}
+      {badDate || ways ? (
+        <InSight>
+          {badDate}
+          {ways}
+        </InSight>
+      ) : null}
     </BodyFrame>
   );
 }
@@ -564,7 +575,9 @@ function GoalWeightBody(props: BodyProps) {
           )}
         </View>
       </View>
-      <Text style={s.softNote} accessibilityLiveRegion="polite" testID="goal-weight-note">{note}</Text>
+      <InSight says={note}>
+        <Text style={s.softNote} accessibilityLiveRegion="polite" testID="goal-weight-note">{note}</Text>
+      </InSight>
     </BodyFrame>
   );
 }
@@ -651,6 +664,12 @@ function ConsentBody(props: BodyProps) {
         </>
       }
     >
+      {/* First on the page: Continue rests in the foot, and this is why. */}
+      {error ? (
+        <Text style={[s.errorNote, { marginTop: 0, marginBottom: 16 }]} accessibilityLiveRegion="polite" testID="consent-error">
+          {CONSENT_ERROR_COPY[error]}
+        </Text>
+      ) : null}
       {copy.paragraphs.map((p) => (
         <View key={p} style={s.discloseCard}>
           <Text style={s.small}>{p}</Text>
@@ -675,11 +694,6 @@ function ConsentBody(props: BodyProps) {
       {/* C-8 (operator 2026-10-01): the Privacy Policy, below the box.
           Not part of the agreement text or its hash; opening it sends nothing. */}
       <TextLink label="Privacy Policy" onPress={openPrivacyPolicy} testID="consent-privacy-link" role="link" />
-      {error ? (
-        <Text style={s.errorNote} accessibilityLiveRegion="polite" testID="consent-error">
-          {CONSENT_ERROR_COPY[error]}
-        </Text>
-      ) : null}
     </BodyFrame>
   );
 }

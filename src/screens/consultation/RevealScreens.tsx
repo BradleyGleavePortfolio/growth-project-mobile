@@ -29,6 +29,7 @@ import {
   weeksEyebrow,
 } from '../../lib/consultation/copy';
 import { FadeIn, ForestCard, Frame, PREP_BAR, PrimaryButton, RomanCard, RomanLine, TextLink, useConsultationStyles, useFittedTitle } from './components';
+import { InSight } from './inSight';
 import { SUPPORT_EMAIL } from '../../constants/support';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { nameOrNull } from '../../utils/userName';
@@ -38,7 +39,7 @@ function Disclosure({ label, children, testID }: { label: string; children: Reac
   const { s } = useConsultationStyles();
   const [open, setOpen] = useState(false);
   return (
-    <View style={{ marginTop: 16 }}>
+    <InSight style={{ marginTop: 16 }}>
       <Pressable
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
@@ -50,7 +51,7 @@ function Disclosure({ label, children, testID }: { label: string; children: Reac
         <Text style={s.forestLinkText}>{label}</Text>
       </Pressable>
       {open ? <FadeIn style={s.paperCard}>{children}</FadeIn> : null}
-    </View>
+    </InSight>
   );
 }
 
@@ -138,7 +139,8 @@ export function SummaryScreen({
     }
   }, [offline, preparing, onPrepare]);
   const sections = buildSummary(answers, now);
-  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // Month first on every phone: v1 is sold in the US (CONSULT-DATE-M).
+  const day = now.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const forName = ctx.firstName?.trim() ? `Prepared for ${ctx.firstName.trim()} · ` : '';
   const prepare = (
     <PrimaryButton
@@ -152,7 +154,7 @@ export function SummaryScreen({
   );
   if (preparing) {
     return (
-      <Frame look="forest" testID="consult-screen-PREP" footer={prepare}>
+      <Frame key="preparing" look="forest" testID="consult-screen-PREP" footer={prepare}>
         <View accessibilityRole="progressbar" accessibilityLiveRegion="polite" accessibilityLabel="Preparing your plan" testID="consult-preparing" style={s.prep}>
           <View style={s.prepFace}><RomanAvatar crop="neutral" size={64} /></View>
           <Headline align="center" style={[s.forestTitle, { marginTop: 20 }]}>Preparing your plan</Headline>
@@ -165,7 +167,7 @@ export function SummaryScreen({
   return (
     <Frame look="tiles" onBack={onBack} testID="consult-screen-SUM" footer={prepare}>
       <ForestCard>
-        <Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>{`${forName}${now.getDate()} ${months[now.getMonth()]}`}</Text>
+        <Text style={[s.eyebrow, s.eyebrowB, s.numberCaps]}>{`${forName}${day}`}</Text>
         <Headline style={[s.forestTitle, { marginTop: 10 }]}>Your consultation</Headline>
       </ForestCard>
       {sections.map((sec) => (
@@ -292,16 +294,18 @@ export function EscapeRow({ onSignOut, onOpenDataExport, onOpenDeleteAccount }: 
     <View style={[s.answerTile, s.waysOut]} testID="consult-escape">
       {onOpenDataExport ? <TextLink {...row(true)} label="Download my data" onPress={onOpenDataExport} testID="consult-data-export" /> : null}
       {onOpenDeleteAccount ? <TextLink {...row(true)} label="Delete my account" onPress={onOpenDeleteAccount} testID="consult-delete-account" /> : null}
-      <TextLink
-        {...row(!!onSignOut)}
-        label={ESCAPE_COPY.support}
-        role="link"
-        testID="consult-support"
-        onPress={() => {
-          void supportEmail.open();
-        }}
-      />
-      <SupportEmailFallback handle={supportEmail} textStyle={s.body} linkColor={palette.accentText} testID="consult-support-fallback" />
+      <InSight>
+        <TextLink
+          {...row(!!onSignOut)}
+          label={ESCAPE_COPY.support}
+          role="link"
+          testID="consult-support"
+          onPress={() => {
+            void supportEmail.open();
+          }}
+        />
+        <SupportEmailFallback handle={supportEmail} textStyle={s.body} linkColor={palette.accentText} testID="consult-support-fallback" />
+      </InSight>
       {onSignOut ? (
         <TextLink
           {...row(false)}

@@ -45,6 +45,7 @@ import { progressSegments } from '../../lib/consultation/engine';
 import { CHAPTER_NAMES } from '../../lib/consultation/definitions';
 import { styleBFieldStyles } from '../auth/AuthStyleB';
 import { MastheadBand } from '../client/workouts/workoutStyleC';
+import { useInSight } from './inSight';
 
 /** Step motion: 280ms decelerate (approved prototype decision C-D7). */
 export const STEP_MS = 280;
@@ -290,13 +291,14 @@ export function useConsultInsets() {
  * scroll view or `automaticallyAdjustKeyboardInsets` (Opus C-6).
  * While a note is typed the page ends at the keyboard, so the footer's Continue
  * stays over it (KEYBOARD-COACH-M). On an iPhone a page with no footer leaves
- * that to its scroll body, as before.
+ * that to its scroll body, as before. What a press opens comes into sight over
+ * the footer (InSight).
  */
 export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, footer, title, look = 'plain', testID }: FrameProps) {
   const { s, palette } = useConsultationStyles();
   const insets = useConsultInsets();
   const keyboardOffset = useScreenAreaKeyboardOffset();
-  const fieldInView = useFieldInView();
+  const { scroll, inPage } = useInSight(useFieldInView());
   const styleB = look !== 'plain';
   const later = onFinishLater ? (
     <TextLink
@@ -328,7 +330,7 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
       )}
       {/* Opus C-6: the notes inputs scroll above the keyboard on iOS. */}
       <ScrollView
-        {...fieldInView}
+        {...scroll}
         ph-no-capture
         contentContainerStyle={[s.scroll, styleB && s.scrollB]}
         keyboardShouldPersistTaps="handled"
@@ -336,7 +338,7 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
         keyboardDismissMode="interactive"
         testID="consult-scroll"
       >
-        {children}
+        {inPage(children)}
       </ScrollView>
       {footer ? (
         <View ph-no-capture style={[s.footer, { paddingBottom: footerBottomPadding(insets.bottom) }]} testID="consult-footer">
