@@ -1,0 +1,10 @@
+src/screens/coach/__tests__/ls2Attack.test.tsx
+src/screens/coach/__tests__/ls2Layout.test.tsx
+src/screens/coach/__tests__/ls2S_m01_404_keeps_items.test.tsx
+src/screens/coach/__tests__/ls2S_m02_config_not_reset.test.tsx
+src/screens/coach/__tests__/ls2S_m06_pull_dead_after_failed_read.test.tsx
+src/screens/coach/__tests__/ls2S_m07_empty_answer_keeps_old_packages.test.tsx
+src/screens/coach/__tests__/ls2A_m01_404_keeps_items.test.tsx
+src/screens/coach/__tests__/ls2A_m02_config_not_reset.test.tsx
+src/screens/coach/__tests__/ls2A_m06_pull_dead_after_failed_read.test.tsx
+src/screens/coach/__tests__/ls2A_m07_empty_answer_keeps_old_packages.test.tsx
