@@ -127,6 +127,17 @@ it('the form: an email address turns only after its dots and its at sign, and is
   expect(wrong).toEqual([]);
 }, 60000);
 
+it('the form with normal text: an address that fits on a line of its own is not turned', async () => {
+  mockDeletion = { state: 'none', grace_days: 14 };
+  mockEmail = 'alexandra.hale@example.com';
+  for (const width of [360, 375, 390]) {
+    const { ui, laid } = await open(deleteAccount, [width, 844, 47, 34], 1);
+    const line = laid().find((l) => l.node.type === 'Text' && said(l.node).startsWith('When you confirm below, deletion of the account')) as Laid;
+    expect({ width, whole: line.words.some(({ word }) => word === mockEmail) }).toEqual({ width, whole: true });
+    await ui.unmount();
+  }
+});
+
 describe('Blocked users: a row on a phone', () => {
   const LONG = ['Christina Anderson', 'Alexander Hamilton', 'Christopher Lee', 'Maximiliana Featherstonehaugh', 'Bartholomew Featherstonehaugh'];
   /** The rows as the phone draws them: whether Unblock stands under the name, and what breaks inside a word that has room under it. */
