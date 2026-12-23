@@ -11,9 +11,10 @@
  * START-HANG-134 (B36): while the gate checks, only the plain splash
  * background shows (no "Locked", no spinner). "Locked" appears only for a
  * person who turned biometric unlock on and whose unlock did not succeed:
- * the calm forest page of the app's edges (ForestEdgePage, EDGES-C-M).
+ * the calm forest page of the app's edges (ForestEdgePage, EDGES-C-M), which
+ * stays while the check they asked for runs.
  */
-import React from 'react';
+import React, { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { colors } from '../theme/tokens';
 import { EdgeSeal, ForestEdgePage } from './ForestEdgePage';
@@ -25,12 +26,14 @@ interface Props {
 
 export default function BiometricUnlockGate({ children }: Props) {
   const { status, retry } = useBiometricGate();
+  const shown = useRef(false); // the last answer was Locked
+  if (status !== 'checking') shown.current = status === 'locked';
 
   if (status === 'unlocked') {
     return <>{children}</>;
   }
 
-  if (status === 'checking') {
+  if (status === 'checking' && !shown.current) {
     return <View testID="biometric-gate-checking" style={styles.container} />;
   }
 
@@ -39,7 +42,7 @@ export default function BiometricUnlockGate({ children }: Props) {
       mark={<EdgeSeal icon="lock-closed-outline" />}
       title="Locked"
       body="Use Face ID, Touch ID, or your passcode to continue."
-      action={{ label: 'Unlock', onPress: retry, accessibilityLabel: 'Try unlocking again', testID: 'biometric-gate-unlock' }}
+      action={{ label: 'Unlock', onPress: retry, accessibilityLabel: 'Try unlocking again', testID: 'biometric-gate-unlock', busy: status === 'checking' }}
     />
   );
 }

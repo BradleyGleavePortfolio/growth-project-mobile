@@ -44,7 +44,7 @@ export interface ForestEdgePageProps {
   title: string;
   titleTestID?: string;
   body?: string;
-  action: { label: string; onPress: () => void; accessibilityLabel?: string; testID?: string };
+  action: { label: string; onPress: () => void; accessibilityLabel?: string; testID?: string; /** Looks the same, takes no press. */ busy?: boolean };
   testID?: string;
 }
 
@@ -75,6 +75,7 @@ export function ForestEdgePage({ mark, title, titleTestID, body, action, testID 
       <View style={card ? undefined : [s.foot, { paddingBottom: footerBottomPadding(bottom) }]}>
         <Pressable
           onPress={action.onPress} accessibilityRole="button" accessibilityLabel={action.accessibilityLabel ?? action.label}
+          disabled={action.busy} accessibilityState={{ busy: !!action.busy, disabled: !!action.busy }}
           testID={action.testID} style={({ pressed }) => [s.button, pressed && s.pressed]}
         >
           <Text style={s.label} maxFontSizeMultiplier={1.6}>{action.label}</Text>

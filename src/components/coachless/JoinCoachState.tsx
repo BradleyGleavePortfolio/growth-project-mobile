@@ -18,7 +18,7 @@ import { BackHandler, StyleSheet, View } from 'react-native';
 import { NavigationContext, NavigationRouteContext, type Route } from '@react-navigation/native';
 import { Lede, PrimaryButton, Screen, TextLink, type ScreenEdge } from '../../ui';
 import { useTheme } from '../../theme/ThemeProvider';
-import { EdgeMasthead, edgeInk, useFooterPins } from '../EdgeMasthead';
+import { EdgeMasthead, edgeInk } from '../EdgeMasthead';
 import { EdgeSeal } from '../ForestEdgePage';
 import RomanAvatar from '../roman/RomanAvatar';
 import { AI_REFUSAL_ACTIONS } from '../ai/AiRefusalNotice';
@@ -90,13 +90,12 @@ export default function JoinCoachState({
 }: JoinCoachStateProps): React.ReactElement {
   const { messageCoach } = useEntitlement();
   const ink = { color: edgeInk(useTheme().semanticColors) };
-  const pinned = useFooterPins();
   const join = action ? null : <PrimaryButton label={JOIN_A_COACH} onPress={messageCoach} testID={`${testID}-join`} />;
   return (
     <Screen
       edges={edges.filter((edge) => edge !== 'top')} // the masthead takes the top
       header={<EdgeMasthead title={title} onBack={onBack} backTestID={`${testID}-top-back`} />}
-      footer={pinned && join ? join : undefined}
+      footer={join ?? undefined}
       centerContent
       contentStyle={styles.page}
       testID={testID}
@@ -106,7 +105,6 @@ export default function JoinCoachState({
       {extra ? <View style={styles.extra}>{extra}</View> : null}
       {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} wrap /> : null}
       {roman && !action ? <RomanLockHelp testID={testID} /> : null}
-      {pinned ? null : join}
     </Screen>
   );
 }

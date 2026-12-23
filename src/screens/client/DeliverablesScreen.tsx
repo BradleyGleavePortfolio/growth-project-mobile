@@ -41,7 +41,7 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 
-import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
+import { StyleCLoadingLines } from '../../ui/layout/StyleCPage';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -62,6 +62,7 @@ import {
   formatUnlockAt,
   formatDeliveredAt,
   upcomingCaption,
+  nothingListed,
   routeForDrop,
 } from './deliverables/dropRow';
 
@@ -253,6 +254,8 @@ export default function DeliverablesScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Back in front: "nothing listed" is not said again while the page reads.
+      setResult((r) => (r && nothingListed(r) ? null : r));
       void load();
     }, [load]),
   );
@@ -268,7 +271,7 @@ export default function DeliverablesScreen() {
     [navigation],
   );
 
-  const content = !result ? <SkeletonScreen count={6} testID="deliverables-skeleton" /> : (
+  const content = !result ? <View style={styles.lines} testID="deliverables-skeleton"><StyleCLoadingLines rows={6} /></View> : (
     <DeliverablesContent
       result={result}
       refreshing={refreshing}
@@ -311,6 +314,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: semanticColors.bgPrimary },
     content: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 48 },
+    lines: { flex: 1, overflow: 'hidden', paddingHorizontal: 24, paddingTop: 12 },
     subheader: { ...tokens.typography.bodySmall, color: ink },
     sectionTitle: { ...tokens.typography.eyebrow, color: ink, marginTop: 24, marginBottom: 4 },
     // The page while it has a note and no list: the note stands in the middle of the paper.
