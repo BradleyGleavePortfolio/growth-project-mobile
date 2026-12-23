@@ -793,6 +793,20 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
             </Text>
           </View>
         ) : null}
+        {/* First on the page, so it is in sight when a sold package opens, however long the description (#203-E194). */}
+        {pricingLocked ? (
+          <View style={styles.lockNotice} accessibilityRole="text">
+            <Ionicons
+              name="lock-closed"
+              size={18}
+              color={gold[700]}
+            />
+            <Text style={styles.lockNoticeText}>
+              Pricing is locked after subscribers join. Create a new package for
+              new pricing.
+            </Text>
+          </View>
+        ) : null}
 
         <Label semanticColors={semanticColors} tokens={tokens}>
           Name
@@ -879,20 +893,6 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
             );
           })}
         </View>
-
-        {pricingLocked ? (
-          <View style={styles.lockNotice} accessibilityRole="text">
-            <Ionicons
-              name="lock-closed"
-              size={18}
-              color={gold[700]}
-            />
-            <Text style={styles.lockNoticeText}>
-              Pricing is locked after subscribers join. Create a new package for
-              new pricing.
-            </Text>
-          </View>
-        ) : null}
 
         {billingInterval !== "one_time" ? (
           <>
@@ -1295,7 +1295,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
     content: { paddingHorizontal: layout.gutter, paddingBottom: 60 },
     archivedBanner: { ...notice, marginTop: 24 },
     archivedText: { ...typography.bodySmall, flex: 1, color: semanticColors.textPrimary },
-    lockNotice: { ...notice, marginTop: 16 },
+    lockNotice: { ...notice, marginTop: 24 },
     lockNoticeText: { ...typography.bodySmall, flex: 1, color: semanticColors.textPrimary },
     trialHelp: { ...small, marginTop: UNDER_FIELD },
     input: {

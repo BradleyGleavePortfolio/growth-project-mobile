@@ -67,11 +67,12 @@ const neverHadAccess = (s: PackageSubscriber): boolean =>
   s.rawStatus === 'pending_consent' ||
   (NEVER_HAD_ACCESS.has(s.status) && !(s.status === 'payment_failed' && s.hadAccess));
 
+/** The parts of a date hold together: a line breaks before it, and no year stands alone (#203-E194). */
 function formatDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(/ /g, '\u00a0');
 }
 
 export default function CoachPackageSubscribersScreen({ navigation, route }: Props) {
