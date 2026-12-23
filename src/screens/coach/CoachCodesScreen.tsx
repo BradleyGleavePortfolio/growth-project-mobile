@@ -15,6 +15,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   Modal,
   Pressable,
   RefreshControl,
@@ -28,6 +29,7 @@ import {
   type LayoutChangeEvent,
   type RefreshControlProps,
   type StyleProp,
+  type TextInputProps,
   type ViewStyle,
 } from 'react-native';
 import * as Sharing from 'expo-sharing';
@@ -38,6 +40,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, radius, spacing, typography, voiceFaces, withAlpha } from '../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../ui/buttons/PrimaryButton';
 import { Screen, useScreenInsets } from '../../ui/layout/Screen';
+import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import CodeQr from '../../components/coach/CodeQr';
 import { Masthead, mealStyles, Notice } from './meals/mealUi';
 import {
@@ -307,7 +310,7 @@ export default function CoachCodesScreen({
     });
   };
 
-  // The Modals stay siblings of the Screen (screenAreaCensus: no top read in this file).
+  // The Modals stay siblings of the Screen.
   return (
     <>
       <CodesPage
@@ -317,7 +320,7 @@ export default function CoachCodesScreen({
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
         testID="coach-codes-screen"
       >
-        <CreateCode onCreated={(c) => applyChange(c)} />
+        <CreateCode onCreated={(c) => applyChange(c)} page={scrollRef} />
         <View style={styles.doors}>
           <OutlineButton label="Bulk invite from a list" onPress={() => navigation.navigate('BulkInvite')} testID="coach-codes-bulk-invite" style={styles.door} />
           <OutlineButton label="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="coach-codes-emailed-invites" style={styles.door} />
@@ -453,7 +456,7 @@ function Action({ label, onPress, id, disabled, destructive }: { label: string; 
 /** A small light window in the middle of the phone; what is longer than the phone scrolls inside it. */
 function SmallWindow({ testID, children }: { testID: string; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
-  const insets = useScreenInsets();
+  const insets = useWindowInsets(); // a Modal starts at the window's top, over the offline band
   return (
     <View style={[styles.scrim, { backgroundColor: withAlpha(sc.textPrimary, 0.42), paddingVertical: Math.max(layout.gutter, insets.top, insets.bottom) }]}>
       <ScrollView style={[styles.window, { backgroundColor: sc.bgSurface }]} contentContainerStyle={styles.windowBody} alwaysBounceVertical={false} testID={testID}>
@@ -463,8 +466,11 @@ function SmallWindow({ testID, children }: { testID: string; children: React.Rea
   );
 }
 
-function CreateCode({ onCreated }: { onCreated: (c: CoachCode) => void }) {
+function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; page: React.RefObject<ScrollView | null> }) {
   const { semanticColors: sc } = useTheme();
+  const clock = useScreenInsets().top + layout.statusBarGap;
+  const formRef = useRef<View>(null);
+  const place = useRef({ y: 0, height: 0 }); // of the form, in the page
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
   const [maxUses, setMaxUses] = useState('');
@@ -477,6 +483,18 @@ function CreateCode({ onCreated }: { onCreated: (c: CoachCode) => void }) {
     keyRef.current = null;
     set(v);
   };
+
+  // The phone brings the field in use over its keyboard, not the buttons under it. This brings the whole form, never its top under the clock.
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
+      formRef.current?.measureInWindow((_x, top) => {
+        const { y, height } = place.current;
+        const to = Math.max(clock, endCoordinates.screenY - spacing.md - height);
+        if (top > to) page.current?.scrollTo({ y: y - to, animated: true });
+      });
+    });
+    return () => shown.remove();
+  }, [clock, page]);
 
   const submit = async () => {
     setError(null);
@@ -511,14 +529,19 @@ function CreateCode({ onCreated }: { onCreated: (c: CoachCode) => void }) {
 
   if (!open) return <PrimaryButton label="Create code" onPress={() => setOpen(true)} testID="coach-code-create-open" />;
   // Several lines, so that a long hint is read whole at any text size; Return still closes the keyboard.
-  const field = {
+  const field: TextInputProps = {
     style: [styles.input, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface }],
     placeholderTextColor: sc.textMuted,
     multiline: true,
     submitBehavior: 'blurAndSubmit',
-  } as const;
+  };
   return (
-    <View style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="coach-code-create-form">
+    <View
+      ref={formRef}
+      onLayout={(e) => { place.current = e.nativeEvent.layout; }}
+      style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}
+      testID="coach-code-create-form"
+    >
       <TextInput {...field} placeholder="Name (optional), e.g. Front desk" value={label} onChangeText={edit((v) => setLabel(v.replace(/\n/g, ' ')))} maxLength={60} testID="coach-code-create-label" />
       <TextInput {...field} placeholder="Signup limit (optional)" value={maxUses} onChangeText={edit(setMaxUses)} keyboardType="number-pad" testID="coach-code-create-max" />
       <TextInput {...field} placeholder="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
@@ -532,7 +555,6 @@ function CreateCode({ onCreated }: { onCreated: (c: CoachCode) => void }) {
 }
 
 function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClose: () => void; onShareText: (c: CoachCode) => void }) {
-  const { width } = useWindowDimensions();
   const shotRef = useRef<View>(null);
   const [error, setError] = useState<string | null>(null);
   const shareImage = async () => {
@@ -553,12 +575,9 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
     <Modal visible={code !== null} transparent animationType="fade" onRequestClose={onClose}>
       {code ? (
         <SmallWindow testID="coach-code-qr-sheet">
-          {/* On a narrow phone the box keeps the code's white edge: it takes the room from the window's own sides. */}
-          <View style={{ marginHorizontal: Math.min(0, (width - 2 * (layout.gutter + WINDOW_PAD) - QR_BOX) / 2) }}>
-            <View ref={shotRef} collapsable={false} style={styles.qrBox}>
-              <CodeQr value={code.qr_payload} size={QR_SIZE} code={code.code} />
-              <Text style={styles.qrCode}>{code.code}</Text>
-            </View>
+          <View ref={shotRef} collapsable={false} style={styles.qrBox}>
+            <CodeQr value={code.qr_payload} size={232} code={code.code} />
+            <Text style={styles.qrCode}>{code.code}</Text>
           </View>
           <Text style={styles.meta}>Scanning opens TGP Fitness with this code filled in.</Text>
           {error ? <Problem text={error} /> : null}
@@ -570,10 +589,6 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
     </Modal>
   );
 }
-
-const WINDOW_PAD = 20;
-const QR_SIZE = 232;
-const QR_BOX = QR_SIZE + 2 * 16; // with the padding of qrBox
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
@@ -605,7 +620,7 @@ const styles = StyleSheet.create({
   note: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, color: palette.graphite, textAlign: 'center' },
   scrim: { flex: 1, justifyContent: 'center', paddingHorizontal: layout.gutter },
   window: { flexGrow: 0, borderRadius: radius.sheet },
-  windowBody: { padding: WINDOW_PAD, gap: 10 },
+  windowBody: { padding: 20, gap: 10 },
   windowTitle: { fontVariant: ['lining-nums'] }, // the code in it is read figure by figure
   // What a phone camera reads and the picture a client gets: black on white, no edge, no shadow.
   qrBox: { alignItems: 'center', backgroundColor: '#FFFFFF', padding: 16, borderRadius: 12, gap: 8 },

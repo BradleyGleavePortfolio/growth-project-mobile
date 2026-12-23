@@ -115,7 +115,7 @@ jest.mock('../lib/userCache', () => ({
 }));
 
 jest.mock('../utils/authEvents', () => ({
-  authEvents: { on: jest.fn(), off: jest.fn(), emit: jest.fn() },
+  authEvents: { on: jest.fn(), off: jest.fn(), emit: jest.fn(), onAuthChange: jest.fn() },
 }));
 
 // Pull the screens / hook AFTER the mocks above are registered.

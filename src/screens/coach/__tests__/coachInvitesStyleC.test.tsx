@@ -5,7 +5,7 @@
  * (testSupport/phoneScreen.ts). What each action does is held by CoachCodesScreen.test.tsx and coachInvitesScreen.test.tsx.
  */
 import React from 'react';
-import { Alert, Dimensions, FlatList, StyleSheet } from 'react-native';
+import { Alert, DeviceEventEmitter, Dimensions, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { layout, lightTokens as sc, radius } from '../../../theme/tokens';
@@ -98,6 +98,9 @@ const inside = (outer: Placed, p: Placed) => p.x >= outer.x - 0.5 && p.y >= oute
 const apart = (a: Placed, b: Placed) => right(a) <= b.x + 0.5 || right(b) <= a.x + 0.5 || foot(a) <= b.y + 0.5 || foot(b) <= a.y + 0.5;
 /** The placed parts inside the placed part with this testID. */
 const within_ = (places: Placed[], id: string) => { const mine = new Set(all(at(places, id).part)); return places.filter((p) => mine.has(p.part)); };
+
+/** Where every View says it stands on the glass. */
+const inWindow = (y: number, height: number) => jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((done) => done(24, y, 342, height));
 
 let ask: jest.SpyInstance;
 beforeEach(() => {
@@ -250,6 +253,28 @@ describe('Codes', () => {
     expect(api.create).not.toHaveBeenCalled();
   });
 
+  // The clock and the top edge of each phone's number pad.
+  it.each([['iPhone 14', 390, 844, 47, 553], ['iPhone SE', 375, 667, 20, 451], ['a small Android', 360, 640, 24, 340]] as const)(
+    '%s, %i by %i: with the keyboard up the form comes over it whole, Create too, and its top stays under the clock', async (_name, width, height, top, keys) => {
+      const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+      for (const fontScale of [1, 1.3]) {
+        to.mockClear();
+        const phone = { width, height, fontScale, top };
+        const view = await show(codes(), phone);
+        await fireEvent.press(view.getByTestId('coach-code-create-open'));
+        const places = lay(view, phone);
+        const [form, days, create] = ['coach-code-create-form', 'coach-code-create-days', 'coach-code-create-submit'].map((id) => at(places, id));
+        await fireEvent(view.getByTestId('coach-code-create-form'), 'layout', { nativeEvent: { layout: { x: 24, y: form.y, width: form.width, height: form.height } } });
+        inWindow(form.y, form.height);
+        await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY: keys, width, height: height - keys }, duration: 0, easing: 'keyboard' }); });
+        const moved = (to.mock.calls[0]?.[0] as { y: number } | undefined)?.y ?? 0;
+        expect(form.y - moved).toBeGreaterThanOrEqual(top + layout.statusBarGap - 0.5);
+        if (form.height <= keys - top - 24) expect(foot(create) - moved).toBeLessThanOrEqual(keys);
+        if (fontScale === 1) expect([form.height <= keys - top - 24, foot(days) - moved <= keys]).toEqual([true, true]);
+        await view.unmount();
+      }
+    });
+
   it('every status has its word; Active and Retiring in forest, the others in grey', async () => {
     const five = (['active', 'retiring', 'revoked', 'expired', 'used_up'] as const).map((status, i) => code({ id: `c${i}`, code: `TGP-CODE23${i}`, status }));
     api.list.mockResolvedValue({ codes: five, tracking_note: '' });
@@ -261,13 +286,13 @@ describe('Codes', () => {
   it('a failure far up the list is brought into view, once, and only when it is out of sight', async () => {
     api.rotate.mockRejectedValue(refusal(500, 'x'));
     const view = await show(codes());
-    const to = jest.spyOn(jest.requireActual('react-native').ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
     const fail = async (y: number) => {
       await fireEvent.press(view.getByTestId('coach-code-rotate-TGP-FRNT234'));
       await act(async () => { await fireEvent.press(view.getByTestId('coach-code-grace-0')); });
       const banner = await view.findByTestId('coach-codes-banner');
       expect(banner.props.accessibilityRole).toBe('alert');
-      jest.spyOn(jest.requireActual('react-native').View.prototype, 'measureInWindow').mockImplementation(((done: (...n: number[]) => void) => done(24, y, 342, 60)) as never);
+      inWindow(y, 60);
       await fireEvent(banner, 'layout', { nativeEvent: { layout: { x: 24, y: 380, width: 342, height: 60 } } });
     };
     await fail(380);
@@ -280,7 +305,8 @@ describe('Codes', () => {
     const view = await show(codes());
     await fireEvent.press(view.getByTestId('coach-code-qr-TGP-FRNT234'));
     const sheet = view.getByTestId('coach-code-qr-sheet');
-    const box = partsOf(view).flatMap(all).find((p) => p.props.collapsable === false)!;
+    const box = partsOf(view).flatMap(all).find((p) => (p.children ?? []).some((c) => typeof c !== 'string' && c.props.testID === 'coach-code-qr'))!;
+    expect(box.props.collapsable).toBe(false);
     expect(flat(box)).toEqual({ alignItems: 'center', backgroundColor: '#FFFFFF', padding: 16, borderRadius: 12, gap: 8 });
     expect(said(box)).toBe('TGP-FRNT234');
     expect(flat(within(sheet).getByText('TGP-FRNT234'))).toEqual({ fontSize: 20, fontWeight: '600', letterSpacing: 1, color: '#000000' });
@@ -503,10 +529,11 @@ describe('as the phone lays it out', () => {
   it.each(PHONES.map(phoneName))('Codes on %s: the doors, the actions of a card and the form are whole, 44 high or more and apart', async (_name, phone) => {
     const view = await show(codes(), phone);
     let places = lay(view, phone);
+    // A phone draws on thirds of a point: 44 can stand as 43.67.
     const check = (ids: string[], card: Placed | null) => {
       const boxes = ids.map((id) => at(places, id));
       for (const box of boxes) {
-        expect([box.width >= 44, box.height >= 44, right(box) <= phone.width - layout.gutter + 0.5]).toEqual([true, true, true]);
+        expect([box.width >= 43.6, box.height >= 43.6, right(box) <= phone.width - layout.gutter + 0.5]).toEqual([true, true, true]);
         if (card) expect(inside(card, box)).toBe(true);
         for (const word of all(box.part).filter((p) => p.type === 'Text').map((p) => places.find((q) => q.part === p)!)) expect(inside(box, word)).toBe(true);
       }
@@ -531,8 +558,8 @@ describe('as the phone lays it out', () => {
       expect(buttons).toHaveLength(choices + 1);
       for (const b of buttons) expect([b.height >= (b === buttons[choices] ? 44 : 48), b.x >= window.x, right(b) <= right(window)]).toEqual([true, true, true]);
       if (open === 'qr') {
-        const box = places.find((p) => p.part.props.collapsable === false)!;
-        expect([box.width >= 264, box.x >= window.x, right(box) <= right(window)]).toEqual([true, true, true]); // the code and its white edge, whole
+        const qr = at(places, 'coach-code-qr');
+        expect([Math.round(qr.width), Math.round(qr.height), qr.x >= window.x, right(qr) <= right(window)]).toEqual([232, 232, true, true]); // the code with its own white edge, whole
       }
       await fireEvent.press(within(view.getByTestId(sheet)).getByText(open === 'qr' ? 'Close' : 'Cancel'));
     }

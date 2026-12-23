@@ -197,7 +197,7 @@ describe('BulkInviteScreen — RTL', () => {
   it('the answer stands at the foot of a long list, so the page goes to it', async () => {
     const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
     const view = await render(<BulkInviteScreen />);
-    await send(view, answered(429), Array.from({ length: 100 }, (_, i) => `u${i}@ex.com`).join('\n'));
+    await send(view, answered(429), Array.from({ length: 50 }, (_, i) => `u${i}@ex.com`).join('\n')); // over 50 the page asks first
     await fireEvent(view.getByTestId('bulk-send-failed'), 'layout', { nativeEvent: { layout: { x: 0, y: 9000, width: 342, height: 80 } } });
     expect(toEnd).toHaveBeenCalledTimes(1);
   });
