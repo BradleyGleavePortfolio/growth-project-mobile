@@ -54,6 +54,7 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, o
   const approve = useApproveSession();
   const decline = useDeclineSession();
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [past, setPast] = useState<Answer[]>([]);
   // Answered requests by id, with the state they were answered in: an older read does not bring one back, a new move does.
   const [answered, setAnswered] = useState<Record<string, string>>({});
   const inFlight = useRef(false);
@@ -66,6 +67,7 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, o
     if (inFlight.current) return;
     inFlight.current = true;
     const say = (text: string, refused: boolean) => {
+      if (answer && !answer.refused && answer.session.id !== s.id) setPast((all) => [...all, answer]);
       setAnswer({ session: s, text, refused, height: drawn.current[s.id]?.height });
       void (refused ? HapticService.error() : HapticService.success());
       AccessibilityInfo.announceForAccessibilityWithOptions?.(text, { queue: true });
@@ -95,12 +97,12 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, o
     [requests.data, answered],
   );
   const open = pending.find((s) => s.id === answer?.session.id);
-  const rows = answer && !open ? [...pending, answer.session].sort(before) : pending;
+  const rows = [...pending, ...past.map((a) => a.session), ...(answer && !open ? [answer.session] : [])].sort(before);
   const more = requests.hasNextPage;
   const first = firstToClose(pending, more, now);
   const line = requestsLine(pending, more, now);
 
-  useEffect(() => { if (!inView) setAnswer(null); }, [inView]);
+  useEffect(() => { if (!inView) { setAnswer(null); setPast([]); } }, [inView]);
 
   // The answer keeps its place on the screen: the page hears how far the list above it closed up, before anything is painted.
   const startsAt = (open ?? answer?.session)?.start_at;
@@ -125,12 +127,15 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, o
         <View ref={list} style={styles.list}>
           {rows.map((s) => {
             const mine = s.id === answer?.session.id;
+            const old = past.find((a) => a.session.id === s.id);
             return (
               <View key={s.id} ref={mine ? slot : undefined} onLayout={(e) => { drawn.current[s.id] = e.nativeEvent.layout; }}>
                 {mine && !open ? (
                   <WhiteCard style={[styles.answer, { minHeight: answer.height }]}>
                     <View ref={foot} style={cardStyles.who}><ClientRound session={s} /><View style={styles.words}>{words}</View></View>
                   </WhiteCard>
+                ) : old ? (
+                  <WhiteCard style={[styles.answer, { minHeight: old.height }]}><View style={cardStyles.who}><ClientRound session={s} /><View style={styles.words}><Text style={[typography.body, { color: sc.textPrimary }]}>{old.text}</Text></View></View></WhiteCard>
                 ) : (
                   <RequestCard session={s} name={clientName(s, pending)} now={now} first={s.id === first?.id} busy={(approve.isPending && approve.variables?.id === s.id) || (decline.isPending && decline.variables?.id === s.id)}
                     onAnswer={actOnRequest} refusal={mine && answer.refused ? words : null} foot={mine ? foot : undefined} />
