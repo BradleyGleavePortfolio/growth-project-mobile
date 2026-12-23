@@ -155,7 +155,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
         <View style={s.top}>
           <View style={s.pulled} />
           {tile(s.leaf)}
-          {nameOr(<Text accessibilityRole="header" style={[typography.h1, s.flex, { color: sc.textOnAccent }]}>{name}</Text>, s.nameBar)}
+          {nameOr(<Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[typography.h1, s.flex, { color: sc.textOnAccent }]}>{name}</Text>, s.nameBar)}
         </View>
         <View style={s.body}>
           <View style={[s.line, s.countBy]}>
