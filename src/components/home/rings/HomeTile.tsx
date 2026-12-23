@@ -7,7 +7,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { radius, typography } from '../../../theme/tokens';
+import { colors, radius, typography } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import type { TileView } from './homeTiles';
 
@@ -37,11 +37,11 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
         accessibilityLabel={spoken}
         style={({ pressed }) => [styles.main, accessory ? styles.mainWithAccessory : null, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <Text style={[typography.eyebrow, { color: sc.textMuted }]} numberOfLines={1}>{label}</Text>
+        <Text style={[typography.eyebrow, { color: colors.graphite }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{label}</Text>
         <Text style={[prompt ? styles.prompt : styles.value, { color: prompt ? sc.accentText : sc.textPrimary }]}
           numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.3}>
           {view.value}
-          {view.small ? <Text style={[styles.small, { color: sc.textMuted }]}>{` ${view.small}`}</Text> : null}
+          {view.small ? <Text style={[styles.small, { color: colors.graphite }]}>{` ${view.small}`}</Text> : null}
         </Text>
         {view.progress !== null ? (
           <View style={[styles.bar, { backgroundColor: sc.border }]}>
@@ -49,7 +49,7 @@ export default function HomeTile({ label, view, onPress, testID, prompt, childre
           </View>
         ) : null}
         {children}
-        {view.sub ? <Text style={[styles.sub, { color: sc.textMuted }]}>{view.sub}</Text> : null}
+        {view.sub ? <Text style={[styles.sub, { color: colors.graphite }]}>{view.sub}</Text> : null}
       </Pressable>
       {accessory ? <View style={styles.accessory}>{accessory}</View> : null}
     </View>
