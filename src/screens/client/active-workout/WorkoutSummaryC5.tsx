@@ -46,6 +46,8 @@ export interface WorkoutSummaryC5Props {
   minutes: number;
   sets: number;
   volume: number;
+  /** LOGGER-WEEK-ONE-M: a set is not done; the page says so while the client can still go back for it. */
+  unfinished?: boolean;
   lines: MovedLine[];
   effort: number | null;
   note: string;
@@ -153,6 +155,9 @@ export default function WorkoutSummaryC5(p: WorkoutSummaryC5Props) {
         ) : null}
         <Text maxFontSizeMultiplier={CAP} accessibilityRole="header" style={[s.complete, light]}>{c.complete}</Text>
         <Text maxFontSizeMultiplier={CAP} testID="summary-totals" style={[s.totals, muted]}>{c.totals(p.minutes, p.sets, p.volume)}</Text>
+        {p.unfinished && p.status === 'open' ? (
+          <Text maxFontSizeMultiplier={CAP} testID="summary-unfinished" style={[s.totals, muted]}>{c.unfinished}</Text>
+        ) : null}
       </View>
 
       <View style={s.body}>
