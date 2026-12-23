@@ -2,7 +2,7 @@
  * The green coach card of a client with no coach (MOCK-C3 style B, B_coachless): what is missing, then Join a coach and
  * Contact support. One card for the Messages list, which drew it first, and for the thread's own page
  * (MESSAGES-NO-COACH-C-M). The buttons' words come from the page; it imports no other part of the coachless pages.
- * Every text grows with the phone's text size up to the point where, 320 pt wide, its longest word still fits the line.
+ * Every text grows with the phone's text size, up to where its longest word still fits a line 320 pt wide.
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -24,7 +24,7 @@ export default function NoCoachCard({ body = 'Messages open once you join a coac
   );
   return (
     <View style={[s.card, { backgroundColor: sc.accent }]} testID={testID}>
-      <Text style={[s.over, { color: gold[200] }]}>Your coach</Text>
+      <Text maxFontSizeMultiplier={2} style={[s.over, { color: gold[200] }]}>Your coach</Text>
       <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} style={[s.title, { color: sc.textOnAccent }]}>No coach connected</Text>
       <Text maxFontSizeMultiplier={3} style={[s.body, { color: sc.textOnAccent }]}>{body}</Text>
       <View style={s.actions}>

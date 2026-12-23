@@ -229,8 +229,8 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
         ) : null}
         <Rise index={2}>
           <Pressable onPress={openChats} accessibilityRole="button" accessibilityLabel={`${ROMAN_CHATS_COPY.entryLabel}${chatCount !== null ? `, ${chatCount}` : ''}`} accessibilityHint={ROMAN_CHATS_COPY.entryHint} testID="inbox-chats" style={({ pressed }) => [s.card, s.row, { backgroundColor: palette.cream }, pressed && s.pressed]}>
-            {chatCount !== null ? <Text maxFontSizeMultiplier={1.4} style={[s.rowCount, { color: sc.textPrimary }]} testID="inbox-chats-count">{chatCount > 99 ? '99+' : chatCount}</Text> : null}
-            <Text maxFontSizeMultiplier={1.6} style={[s.rowText, { color: sc.textPrimary }]}>{ROMAN_CHATS_COPY.entryLabel}</Text>
+            {chatCount !== null ? <Text maxFontSizeMultiplier={1.2} style={[s.rowCount, { color: sc.textPrimary }]} testID="inbox-chats-count">{chatCount > 99 ? '99+' : chatCount}</Text> : null}
+            <Text maxFontSizeMultiplier={1.4} style={[s.rowText, { color: sc.textPrimary }]}>{ROMAN_CHATS_COPY.entryLabel}</Text>
             <Ionicons name="chevron-forward" size={20} color={sc.textPrimary} />
           </Pressable>
         </Rise>
