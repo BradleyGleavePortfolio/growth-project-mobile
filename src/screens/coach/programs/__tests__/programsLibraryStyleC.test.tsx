@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "fs";
 import React from "react";
-import { DeviceEventEmitter, Dimensions, FlatList, Keyboard, PixelRatio, StyleSheet, Text, View } from "react-native";
+import { DeviceEventEmitter, Dimensions, FlatList, Keyboard, PixelRatio, ScrollView, StyleSheet, Text, View } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -23,12 +23,15 @@ const mockServer = {
   fail: null as unknown,
   hold: null as Promise<void> | null,
   reads: [] as string[],
+  asked: [] as Record<string, string>[],
 };
 const mockPage = 50;
 async function mockGet(url: string, config?: { params?: Record<string, string> }) {
   const p = config?.params ?? {};
   if (!url.startsWith("/v1/coach/programs")) return mockServer.hold?.then(() => ({ data: [] })) ?? { data: [] };
-  mockServer.reads.push(url.endsWith("saved-workouts") ? "saved" : "programs");
+  const list = url.endsWith("saved-workouts") ? "saved" : "programs";
+  mockServer.reads.push(list);
+  mockServer.asked.push({ list, ...p });
   await mockServer.hold;
   if (mockServer.fail) throw mockServer.fail;
   const from = Number(p.cursor ?? 0);
@@ -127,7 +130,7 @@ const read = (node: Host | string): string[] => (typeof node === "string" ? [nod
   ? [String(node.props.accessibilityLabel)] : (node.children ?? []).flatMap((c) => read(c)));
 
 beforeEach(() => {
-  Object.assign(mockServer, { programs: [program({ goal_tag: "Strength" })], saved: [workout()], goals: ["Fat loss", "Strength"], fail: null, hold: null, reads: [] });
+  Object.assign(mockServer, { programs: [program({ goal_tag: "Strength" })], saved: [workout()], goals: ["Fat loss", "Strength"], fail: null, hold: null, reads: [], asked: [] });
   [mockAi, mockMeals] = [true, true];
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000, gcTime: Infinity } } });
 });
@@ -177,6 +180,24 @@ describe("the green top", () => {
     mockServer.reads = [];
     await go(spinner.onRefresh as () => void);
     expect(mockServer.reads).toEqual(["programs"]);
+  });
+
+  it.each([["programs", "Programs"], ["saved workouts", "Saved workouts"]])("the spinner is the coach's own pull alone: the page's own read of no %s shows none, so nothing moves", async (_list, half) => {
+    Object.assign(mockServer, { programs: [], saved: [] });
+    await open();
+    const control = () => (host(list()).props.refreshControl as React.ReactElement<{ refreshing: boolean; onRefresh: () => void }>).props;
+    if (half === "Programs") await press("Saved workouts");
+    let answer = () => {};
+    mockServer.hold = new Promise((done) => { answer = done; });
+    await press(half); // read again, for it was empty
+    expect([!!screen.getByLabelText(/^Loading/), control().refreshing]).toEqual([true, false]);
+    await go(answer);
+    expect(screen.getByText(/^No (programs|saved workouts) yet/)).toBeTruthy();
+    mockServer.hold = new Promise((done) => { answer = done; });
+    await go(() => control().onRefresh());
+    expect(control().refreshing).toBe(true);
+    await go(answer);
+    expect(control().refreshing).toBe(false);
   });
 
   it("with the keyboard up the search goes to the top of the list and stops under the clock's strip, not behind it", async () => {
@@ -246,7 +267,80 @@ describe("the green top", () => {
   });
 });
 
+describe("the search while the coach types", () => {
+  /** The room the list has, and where the view around the field starts on its page: what the phone tells the page. */
+  const [ROOM, FIELD] = [508, 190];
+  const least = () => Number((StyleSheet.flatten(list().props.contentContainerStyle as never) as { minHeight?: number }).minHeight ?? 0);
+  const field = () => above(screen.getByLabelText(/^Search (programs|saved workouts) by name$/)).find((n) => typeof n.props.onLayout === "function") as Host;
+
+  it.each([["with one program", "stren"], ["with none", "zz"]])("the field can stay at the top %s: the page is as long as that takes; without the search it is as long as what is on it", async (_found, letters) => {
+    await open();
+    await fireEvent(list() as never, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: ROOM } } });
+    await fireEvent(field() as never, "layout", { nativeEvent: { layout: { x: 0, y: FIELD, width: 342, height: 95 } } });
+    expect(least()).toBe(0);
+    const box = screen.getByLabelText("Search programs by name");
+    await fireEvent(box, "focus");
+    for (let n = 1; n <= letters.length; n += 1) {
+      await fireEvent.changeText(box, letters.slice(0, n));
+      expect(least() - ROOM).toBeGreaterThanOrEqual(FIELD);
+      await settle();
+      expect(least() - ROOM).toBeGreaterThanOrEqual(FIELD);
+    }
+    await fireEvent(box, "blur");
+    expect(least()).toBe(0);
+  });
+});
+
 describe("the filters", () => {
+  /** Where the phone puts the group of goals and one goal in it, told in either order. */
+  const lay = async (label: string, x: number, width: number, groupFirst = true) => {
+    const tell = (node: Host, at: { x: number; width: number }) => fireEvent(node as never, "layout", { nativeEvent: { layout: { y: 0, height: 44, ...at } } });
+    const [chip, group] = [above(screen.getByLabelText(label))[0], host(screen.getByLabelText("Filter by goal"))];
+    const parts: [Host, { x: number; width: number }][] = [[group, { x: 184, width: 1100 }], [chip, { x: x - 184, width }]];
+    for (const [node, at] of groupFirst ? parts : parts.reverse()) await tell(node, at);
+  };
+  const WINDOW = Dimensions.get("window");
+  beforeEach(() => Dimensions.set({ window: { ...WINDOW, width: 390 }, screen: { ...WINDOW, width: 390 } }));
+  afterEach(() => Dimensions.set({ window: WINDOW, screen: WINDOW }));
+
+  it.each([
+    ["Saved workouts", async () => { await press("Saved workouts"); await press("Programs"); }, 508, 89, true],
+    ["Meal plans", async () => { for (const half of ["plans", "workouts"]) { await fireEvent.press(screen.getByTestId(`programs-tab-${half}`)); await settle(); } }, 508, 89, false],
+    ["Meals, with 12 goals", async () => { for (const half of ["meals", "workouts"]) { await fireEvent.press(screen.getByTestId(`programs-tab-${half}`)); await settle(); } }, 1128, 117, true],
+  ] as const)("the picked goal is in sight after a look at %s", async (_away, look, x, width, groupFirst) => {
+    await open();
+    await press("Goal Strength");
+    await look();
+    expect(screen.getByLabelText("Goal Strength").props.accessibilityState).toEqual({ selected: true });
+    const slid = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (to: { x: number }) => void }, "scrollTo");
+    slid.mockClear();
+    await lay("Goal Strength", x, width, groupFirst);
+    const offset = Number(slid.mock.calls.at(-1)?.[0].x ?? 0);
+    expect({ left: x - offset >= 0, right: x + width - offset <= 390 }).toEqual({ left: true, right: true });
+  });
+
+  it("a picked goal that is in sight, and one that is not picked, leave the line where it is", async () => {
+    await open();
+    await press("Goal Fat loss");
+    const slid = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (to: { x: number }) => void }, "scrollTo");
+    slid.mockClear();
+    await lay("Goal Fat loss", 280, 90);
+    await lay("Goal Strength", 508, 89);
+    expect(slid).not.toHaveBeenCalled();
+  });
+
+  it("go to the list as they are picked, and a second tap takes the goal off", async () => {
+    await open();
+    const last = () => mockServer.asked.filter(({ list: of }) => of === "programs").at(-1);
+    await press("Goal Fat loss");
+    expect(last()).toMatchObject({ goal_tag: "Fat loss", status: "active" });
+    await press("Archived");
+    expect(last()).toMatchObject({ goal_tag: "Fat loss", status: "archived" });
+    await press("Goal Fat loss");
+    expect(last()).toMatchObject({ status: "archived" });
+    expect(last()?.goal_tag).toBeUndefined();
+  });
+
   it("stand in one line that slides; a tap lands with the keyboard up; the label is on the goals alone", async () => {
     await open();
     const line = above(screen.getByLabelText("Active")).find((n) => /ScrollView$/.test(n.type)) as Host;
@@ -338,6 +432,35 @@ describe("the cards", () => {
     await go(answer);
     expect(screen.queryByLabelText("Loading more")).toBeNull();
     expect((client.getQueryData(["coach", "programs", "list", "", "", "active"]) as { pages: unknown[] }).pages).toHaveLength(2);
+  });
+});
+
+describe("the saved half of the list", () => {
+  it("reads its own second page and its own pull, and is never asked with the words of the other search", async () => {
+    mockServer.saved = Array.from({ length: 60 }, (_, i) => workout({ name: `Workout ${i + 1}`, id: `w${i}` }));
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("Search programs by name"), "stren");
+    await settle();
+    expect(mockServer.asked.filter(({ list: of, q }) => of === "saved" && q)).toEqual([]);
+    await fireEvent.changeText(screen.getByLabelText("Search programs by name"), "");
+    await press("Saved workouts");
+    Object.assign(mockServer, { reads: [], asked: [] });
+    await go(host(list()).props.onEndReached as () => void ?? (() => fireEvent(list() as never, "endReached")));
+    expect(mockServer.asked).toEqual([expect.objectContaining({ list: "saved", cursor: "50" })]);
+    expect((client.getQueryData(["coach", "programs", "saved-workouts", ""]) as { pages: unknown[] }).pages).toHaveLength(2);
+    Object.assign(mockServer, { reads: [], asked: [] });
+    await go(() => (host(list()).props.refreshControl as React.ReactElement<{ onRefresh: () => void }>).props.onRefresh());
+    expect([...new Set(mockServer.reads)]).toEqual(["saved"]);
+  });
+
+  it("Try again reads the saved workouts", async () => {
+    mockServer.fail = offline;
+    await open();
+    await press("Saved workouts");
+    Object.assign(mockServer, { reads: [], fail: null });
+    await press("Try again");
+    expect(mockServer.reads).toEqual(["saved"]);
+    expect(screen.getByLabelText(/^Lower A/)).toBeTruthy();
   });
 });
 
@@ -545,6 +668,17 @@ describe("what a coach sees first", () => {
     expect(Math.max(everything, complete)).toBeLessThanOrEqual(124);
     expect(Math.min(everything, complete)).toBeGreaterThan(100);
     expect(Math.max(bare, missing)).toBeLessThanOrEqual(90);
+  });
+
+  it.each([[320, 1], [320, 1.3], [320, 2], [320, 3.57], [360, 1.3], [375, 1.3], [375, 3.57], [412, 1.5]])("%i wide with text at %f no word is broken by letters: the title, the longest word of a name, the end of a saved workout's line", async (width, text) => {
+    on(width, 844, text);
+    mockServer.programs = [full("Body Transformation")];
+    mockServer.saved = [workout({ name: "Transformation", duration_estimate_minutes: 145 })];
+    await open();
+    expect(forPhone(host(title()), width - 48, text).broken).toEqual([]);
+    expect(forPhone(host(card("Body Transformation")), width - 48, text).broken).toEqual([]);
+    await press("Saved workouts");
+    expect(forPhone(host(card("Transformation")), width - 48, text).broken).toEqual([]);
   });
 
   const LONG = "Strengthening and conditioning for the whole Transformation of a coach who runs";
