@@ -42,7 +42,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { colors, withAlpha } from '../../../../theme/tokens';
+import { colors, lightTokens, withAlpha } from '../../../../theme/tokens';
 import { CHART_FLARE as FLARE, type BucketTone } from '../wearablesTheme';
 import { smoothLinePath, type PathPoint } from './smoothPath';
 
@@ -66,10 +66,22 @@ export interface RevolutGlowChartProps {
    */
   readonly onSelect?: (index: number | null) => void;
   readonly accessibilityLabel?: string;
+  /** On the green top (HEALTH-C-M): a leaf line or leaf bars with quiet lines behind; left out, nothing changes. */
+  readonly onDark?: boolean;
 }
+
+/** C8 C2_weight_*: the leaf line and its ringed last mark; the chosen bar takes the goal's gold. */
+const DARK = {
+  line: lightTokens.data.leaf,
+  mark: { backgroundColor: lightTokens.data.leaf, borderColor: lightTokens.textOnAccent },
+  bar: lightTokens.data.goal,
+  rule: withAlpha(lightTokens.textOnAccent, 0.14),
+} as const;
 
 const PAD_X = 8;
 const PAD_Y = 14;
+/** The drawing's three quiet lines, in the 0 to 100 plot (onDark only). */
+const RULES = [10, 40, 70];
 
 /** Fire selection haptic, gated so it never throws on web/unsupported. */
 function selectionHaptic(): void {
@@ -90,6 +102,7 @@ export function RevolutGlowChart({
   variant = 'line',
   onSelect,
   accessibilityLabel = 'Interactive trend chart',
+  onDark = false,
 }: RevolutGlowChartProps) {
   const width = useSharedValue(0);
   const thumbX = useSharedValue(0);
@@ -230,6 +243,7 @@ export function RevolutGlowChart({
   const linePath = useMemo(() => smoothLinePath(points), [points]);
   const baseline = variant === 'bar' ? (height - PAD_Y) / height * 100 : 99;
   const flare = selected ?? count - 1;
+  const ink = onDark ? DARK.line : colors.forest;
 
   return (
     <View
@@ -248,6 +262,9 @@ export function RevolutGlowChart({
               preserveAspectRatio="none"
               pointerEvents="none"
             >
+              {onDark ? RULES.map((y) => (
+                <SvgLine key={y} x1="0" y1={y} x2="100" y2={y} stroke={DARK.rule} strokeWidth={0.5} vectorEffect="non-scaling-stroke" />
+              )) : null}
               {variant === 'bar' ? points.map((point, i) => (
                 <Rect
                   key={i}
@@ -255,13 +272,13 @@ export function RevolutGlowChart({
                   y={point.y}
                   width={60 / count}
                   height={baseline - point.y}
-                  fill={i === flare ? FLARE : colors.forest}
+                  fill={i === flare ? (onDark ? DARK.bar : FLARE) : ink}
                 />
               )) : count > 1 ? (
                 <Path
                   d={linePath}
                   fill="none"
-                  stroke={colors.forest}
+                  stroke={ink}
                   strokeWidth={2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -274,7 +291,7 @@ export function RevolutGlowChart({
                 y1={baseline}
                 x2="100"
                 y2={baseline}
-                stroke={withAlpha(colors.ink, 0.06)}
+                stroke={onDark ? DARK.rule : withAlpha(colors.ink, 0.06)}
                 strokeWidth={0.5}
                 vectorEffect="non-scaling-stroke"
               />
@@ -282,7 +299,7 @@ export function RevolutGlowChart({
             {variant === 'line' && selected === null && count > 0 ? (
               <View
                 testID="chart-latest-mark"
-                style={[styles.mark, { left: `${points[flare].x}%`, top: `${points[flare].y}%` }]}
+                style={[styles.mark, onDark && DARK.mark, { left: `${points[flare].x}%`, top: `${points[flare].y}%` }]}
               />
             ) : null}
           </View>
@@ -299,6 +316,7 @@ export function RevolutGlowChart({
                 backgroundColor: FLARE,
                 borderColor: colors.bone,
               },
+              onDark && DARK.mark,
               thumbStyle,
             ]}
           />
