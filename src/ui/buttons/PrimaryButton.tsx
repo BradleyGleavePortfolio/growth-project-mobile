@@ -15,6 +15,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, layout, radius, typography, withAlpha } from '../../theme/tokens';
 import { HapticService } from '../haptics/haptics.service';
@@ -38,6 +39,8 @@ export interface PrimaryButtonProps {
   expanded?: boolean;
   /** Still looks and reads disabled, but a press runs this (no haptic) to show what the button waits for. */
   onDisabledPress?: () => void;
+  /** A line icon before the label (C4 Style C: Join, Try again); decorative. */
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
 }
 
 export function PrimaryButton({
@@ -54,12 +57,19 @@ export function PrimaryButton({
   tone = 'forest',
   expanded,
   onDisabledPress,
+  icon,
 }: PrimaryButtonProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const inert = disabled || loading;
   const cream = tone === 'cream' && !disabled;
   const labelColor = disabled ? sc.textOnDisabled : cream ? sc.surface.forestBand : sc.textOnAccent;
   const waiting = disabled && !loading && onDisabledPress !== undefined;
+  const labelled = (text: React.ReactElement) => (icon ? (
+    <View style={styles.iconRow}>
+      <Ionicons name={icon} size={20} color={labelColor} accessibilityElementsHidden importantForAccessibility="no" />
+      {text}
+    </View>
+  ) : text);
   const handlePress = (e: GestureResponderEvent) => {
     if (waiting) {
       onDisabledPress();
@@ -87,9 +97,11 @@ export function PrimaryButton({
           {loading ? (
             <ActivityIndicator color={labelColor} testID={testID ? `${testID}-spinner` : undefined} />
           ) : (
-            <Text style={[styles.primaryLabel, { color: labelColor }]} numberOfLines={wrap ? 2 : 1} maxFontSizeMultiplier={1.6}>
-              {label}
-            </Text>
+            labelled(
+              <Text style={[styles.primaryLabel, { color: labelColor, ...(icon ? { flexShrink: 1 } : null) }]} numberOfLines={wrap ? 2 : 1} maxFontSizeMultiplier={1.6}>
+                {label}
+              </Text>,
+            )
           )}
         </>
       )}
@@ -108,6 +120,7 @@ export interface TextLinkProps {
   align?: 'center' | 'start' | 'end';
   role?: 'button' | 'link'; // "link" when it opens a web page
   disabled?: boolean;
+  loading?: boolean; // spinner, presses ignored, label kept for screen readers
   accessibilityHint?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -125,12 +138,27 @@ export function TextLink({
   align = 'center',
   role = 'button',
   disabled = false,
+  loading = false,
   accessibilityHint,
   testID,
   style,
 }: TextLinkProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const color = tone === 'accent' ? sc.accentText : tone === 'ink' ? sc.textPrimary : tone === 'onForest' ? sc.textOnAccent : sc.textMuted;
+  if (loading) {
+    return (
+      <Pressable
+        disabled
+        accessibilityRole={role}
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: true, busy: true }}
+        testID={testID}
+        style={[styles.link, { alignSelf: ALIGN[align] }, style]}
+      >
+        <ActivityIndicator color={color} testID={testID ? `${testID}-spinner` : undefined} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
@@ -172,6 +200,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   primaryWrap: { paddingVertical: 12 },
+  iconRow: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: '100%', flexShrink: 1 },
   pressedVeil: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: withAlpha(colors.ink, 0.16) },
   primaryLabel: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0.1, textAlign: 'center' },
   link: { minHeight: layout.touchMin, justifyContent: 'center', paddingHorizontal: 4 },
