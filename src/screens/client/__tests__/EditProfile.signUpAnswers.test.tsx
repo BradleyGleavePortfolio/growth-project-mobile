@@ -208,10 +208,10 @@ describe('safe', () => {
 });
 
 describe('Profile names the equipment as Edit profile does', () => {
-  const PLACES = ['Full gym, regular access', 'Full gym, occasional access', 'Home setup', 'Bodyweight only'];
+  const PLACES = ['A gym', 'Full gym, occasional access', 'Home setup', 'Bodyweight only'];
   it.each<[string, object, string | undefined, string]>([
-    ['a gym', {}, 'Full gym, regular access', 'Full gym, regular access'],
-    ['a mix of gym and home', { equipment_access: ['full_gym', 'dumbbells'] }, 'Full gym, regular access', 'Full gym, regular access'],
+    ['a gym', {}, 'A gym', 'A gym'],
+    ['a mix of gym and home', { equipment_access: ['full_gym', 'dumbbells'] }, 'A gym', 'A gym'],
     ['at home with some equipment', HOME_SETUP, 'Home setup', 'Home setup'],
     ['at home or anywhere, no equipment', NO_EQUIPMENT, 'Bodyweight only', 'Bodyweight only'],
     ['picked on Edit profile since', { ...HOME_SETUP, gym_membership: 'yes_occasional' }, 'Full gym, occasional access', 'Full gym, occasional access'],

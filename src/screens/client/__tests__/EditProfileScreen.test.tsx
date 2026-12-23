@@ -55,7 +55,7 @@ it('keeps all eleven fields and every choice reachable, then saves the same payl
     ['Female', 'Male'], ['Omnivore', 'Vegetarian', 'Vegan', 'Pescatarian', 'Keto', 'Paleo', 'Mediterranean', 'Other'],
     ['Sedentary', 'Lightly active', 'Moderately active', 'Active', 'Very active'],
     ['Lose weight fast', 'Lose weight steady', 'Maintain', 'Build muscle', 'Gain mass', 'Mobility & wellness'],
-    ['Full gym, regular access', 'Full gym, occasional access', 'Home setup', 'Bodyweight only'],
+    ['A gym', 'Full gym, occasional access', 'Home setup', 'Bodyweight only'],
     ['1', '2', '3', '4', '5', '6', '7'],
   ];
   for (const group of groups) for (const label of group) {
@@ -177,7 +177,7 @@ it('shows a Fish answer saved from the Recipes sheet and lets the client remove 
 
 describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
   const GOALS = ['Lose weight fast', 'Lose weight steady', 'Maintain', 'Build muscle', 'Gain mass', 'Mobility & wellness'];
-  const PLACES = ['Full gym, regular access', 'Full gym, occasional access', 'Home setup', 'Bodyweight only'];
+  const PLACES = ['A gym', 'Full gym, occasional access', 'Home setup', 'Bodyweight only'];
   const chosen = (labels: string[]) => labels.filter((l) => screen.getByLabelText(l).props.accessibilityState.selected);
   const open = async (row: object) => {
     mockUser = { id: 'client', email: 'client@example.test', profile: row };
