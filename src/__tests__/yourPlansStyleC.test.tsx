@@ -4,13 +4,14 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 
 let mockCoachId: string | null = null;
 let mockV2 = true;
 const mockBand = jest.fn();
 const mockGoBack = jest.fn();
 const mockParentNavigate = jest.fn();
+let mockFocus: (() => void) | null = null;
 jest.mock('../components/StatusBarBand', () => ({
   useStatusBarBand: (c: string) => mockBand(c), useStatusBarBandWhile: jest.fn(), ForestStatusBar: () => null,
 }));
@@ -30,7 +31,7 @@ jest.mock('@react-navigation/native', () => {
   return {
     NavigationContext: ReactLib.createContext({ isFocused: () => true }),
     useNavigation: () => ({ navigate: jest.fn(), canGoBack: () => true, goBack: mockGoBack, getParent: () => ({ navigate: mockParentNavigate }) }),
-    useFocusEffect: (cb: () => void) => ReactLib.useEffect(cb, []),
+    useFocusEffect: (cb: () => void) => { mockFocus = cb; ReactLib.useEffect(cb, []); },
   };
 });
 jest.mock('../services/api', () => ({ __esModule: true, default: { get: () => new Promise(() => undefined) } }));
@@ -74,6 +75,15 @@ it('no coach: the title stands on the green, the words in a card, one forest but
   expect(mockParentNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', params: { openCoachCode: true } });
   await fireEvent.press(s.getByTestId('client-packages-back'));
   expect(mockGoBack).toHaveBeenCalledTimes(1);
+});
+
+it('no coach, then one is joined on another tab: on the way back the page does not say it again while the plans are read', async () => {
+  const s = await render(<ClientPackagesScreen />);
+  expect(s.getByTestId('client-packages-coachless')).toBeTruthy();
+  mockCoachId = 'coach-1';
+  await act(async () => { mockFocus?.(); });
+  expect(s.queryByTestId('client-packages-coachless')).toBeNull();
+  expect(s.getAllByTestId('client-packages-loading')).toHaveLength(3);
 });
 
 it('loading: the title and Back are there from the first moment, over still cards with a gold left edge', async () => {
