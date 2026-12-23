@@ -6,7 +6,7 @@
  * written by hand here.
  */
 import React from 'react';
-import { Alert, TextInput } from 'react-native';
+import { Alert, DeviceEventEmitter, StyleSheet, TextInput } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -120,8 +120,12 @@ describe('part 1: the sheet opens on the foods', () => {
     ['food-day-first-search', 'foods in Recent', 1], ['food-day-first-search', 'a failed read', 1], ['food-day-add', 'foods in Recent', 0],
   ])('the first day, %s with %s: the keyboard comes %i times', async (door, what, times) => {
     await day();
-    if (what === 'a failed read') read = async () => { throw new Error('Network Error'); };
+    read = async () => {
+      await new Promise((done) => { setTimeout(done, 500); });
+      if (what === 'a failed read') throw new Error('Network Error');
+    };
     await open(door);
+    expect(keyboard()).toBe(times); // at once, and the foods that come later ask for no second one
     await wait(1000);
     expect(keyboard()).toBe(times);
   });
@@ -279,7 +283,9 @@ it('part 2: a tap in the amount box selects the number, and a unit does not chan
   expect([amount(), unit()]).toEqual(['1', 'g']);
   expect(screen.getByLabelText('Food quantity').props.selectTextOnFocus).toBe(true);
   // One keyboard view lifts this page, the sheet's own (PortionSheet.keyboard); a second one would lift it twice.
-  let views = 0;
-  for (let n = screen.getByTestId('quantity-log-food').parent; n; n = n.parent) if (n.type === 'View' && n.props.onLayout) views += 1;
-  expect(views).toBe(1);
+  const views: { props: { style?: never } }[] = [];
+  for (let n = screen.getByTestId('quantity-log-food').parent; n; n = n.parent) if (n.type === 'View' && n.props.onLayout) views.push(n as never);
+  for (const v of views) await fireEvent(v as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } }, persist: () => undefined });
+  await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { screenX: 0, screenY: 553, width: 390, height: 291 }, duration: 0, easing: 'keyboard' }); });
+  expect(views.filter((v) => (StyleSheet.flatten(v.props.style) as { paddingBottom?: number }).paddingBottom === 291).length).toBe(1);
 });

@@ -53,8 +53,8 @@ interface Props {
    */
   saveFailure?: { title: string; message: string; retry: 'confirm' | 'addAnother' } | null;
   /**
-   * FOOD-PAGES-WEEK-ONE-M: drawn inside the Add food sheet, whose own keyboard view starts at the top of the phone. One in
-   * here would count from the top of the sheet and end under the number pad.
+   * FOOD-PAGES-WEEK-ONE-M: drawn inside the Add food sheet, whose own keyboard view starts at the top of the phone. The one
+   * in here would count from the top of the sheet and end under the number pad, so it is a plain view there.
    */
   inSheet?: boolean;
 }
@@ -132,10 +132,10 @@ export function QuantityPickerContent({
     ? `After this plate: ${afterKcal.toLocaleString('en-US')} kcal left and ${afterProtein.toLocaleString('en-US')} g protein to go.`
     : null;
 
-  const Frame = inSheet ? View : KeyboardAvoidingView;
   return (
-    <Frame
+    <KeyboardAvoidingView
       style={styles.quantityModalContainer}
+      enabled={!inSheet}
     >
       <ScrollView
         contentContainerStyle={styles.quantityModalContent}
@@ -224,7 +224,7 @@ export function QuantityPickerContent({
           <TextLink label="Cancel" tone="accent" disabled={saving} onPress={onCancel} />
         )}
       </ScrollView>
-    </Frame>
+    </KeyboardAvoidingView>
   );
 }
 
