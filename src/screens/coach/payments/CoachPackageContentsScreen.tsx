@@ -550,7 +550,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
                 <Text style={[styles.rowMeta, { marginLeft: dot }]}>{assetTypeLabel(item.asset_type)}</Text>
                 <View style={styles.rowTime}>
                   <Text style={[styles.rowMeta, { width: dot }]} accessibilityElementsHidden importantForAccessibility="no">{' ·'}</Text>
-                  <Text style={[styles.rowMeta, styles.rowWhen]}>{timeOf(item)}</Text>
+                  <Text style={styles.rowMeta}>{timeOf(item)}</Text>
                 </View>
               </View>
             </View>
@@ -772,7 +772,6 @@ const makeStyles = (semanticColors: SemanticTokens) => {
     rowMetaEdge: { overflow: 'hidden' },
     rowMetaLine: { flexDirection: 'row', flexWrap: 'wrap' },
     rowTime: { flexDirection: 'row', maxWidth: '100%' }, // a long day at large text turns inside the row
-    rowWhen: { flexShrink: 1 },
     rowMeta: { ...typography.bodySmall, color: colors.graphite },
     // The last sign has 12 pt of its own at its side: this puts it on the page's side line.
     rowActions: { flexDirection: 'row', marginRight: -12 },
