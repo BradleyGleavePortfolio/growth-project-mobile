@@ -25,7 +25,11 @@ jest.mock('../../../services/api', () => {
 jest.mock('../../../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: {
     getById: async (id: string) => ({ data: { id, name: `Name ${id}` } }),
-    search: async () => ({ data: { items: [{ id: mockEnv.found, name: 'Found exercise', bodyPart: 'legs' }], nextCursor: null, total: 1 } }),
+    search: async () => {
+      mockEnv.searches += 1;
+      if (!mockEnv.found) throw new Error('no answer');
+      return { data: { items: [{ id: mockEnv.found, name: 'Found exercise', bodyPart: 'legs' }], nextCursor: null, total: 1 } };
+    },
   },
 }));
 jest.mock('../../../api/aiBuilderApi', () => ({ ...jest.requireActual('../../../api/aiBuilderApi'), aiBuilderApi: { getStatus: async () => mockEnv.ai } }));
@@ -232,6 +236,7 @@ class World {
 
 const mockEnv = {
   found: 'squat',
+  searches: 0,
   /** What Ask AI says of itself; null hides it. */
   ai: null as null | object,
   world: new World(), planId: 'w1' as string | undefined, draws: 0, params: {} as object, leave: new Set<() => void>(), front: new Set<() => void>(), replaced: [] as object[], net: new Set<(s: { isConnected: boolean }) => void>(),
@@ -241,7 +246,7 @@ const newClient = () => { mockEnv.client = new QueryClient({ defaultOptions: app
 async function boot() {
   jest.useFakeTimers();
   await AsyncStorage.clear();
-  mockEnv.leave.clear(); mockEnv.front.clear(); mockEnv.replaced = []; mockEnv.params = {}; mockEnv.net.clear(); mockEnv.app.clear(); mockEnv.connected = true; mockEnv.planId = 'w1'; mockEnv.goBack = 0; mockEnv.told = []; mockEnv.ai = null;
+  mockEnv.leave.clear(); mockEnv.front.clear(); mockEnv.replaced = []; mockEnv.params = {}; mockEnv.net.clear(); mockEnv.app.clear(); mockEnv.connected = true; mockEnv.planId = 'w1'; mockEnv.goBack = 0; mockEnv.told = []; mockEnv.ai = null; mockEnv.found = 'squat';
   mockEnv.world = new World();
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, f: any) => { mockEnv.app.add(f); return { remove: () => mockEnv.app.delete(f) }; }) as never);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -1048,6 +1053,17 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); });
     await untilTold();
     expect([!!p.v.queryByText(/still saving/), made()]).toEqual([true, []]); // the stand-in would have made something of a request
+  });
+  it('the search did not load, and its Try again is tapped while it saves: it asks for nothing and does not move', async () => {
+    const p = await readyToSave('saved');
+    mockEnv.found = '';
+    await p.put('Search exercise catalog', 'other words'); await pass(12_000);
+    const retry = () => act(async () => { await fireEvent.press(p.v.getByTestId('exercise-search-error-retry')); });
+    const { searches } = mockEnv;
+    await p.save(); await pass(50); await retry(); await pass(50);
+    expect([mockEnv.searches - searches, !!p.v.queryByTestId('exercise-search-error')]).toEqual([0, true]);
+    await untilTold(); await retry(); await pass(50);
+    expect(mockEnv.searches - searches).toBe(1);
   });
   // The ready cases of LS round 4. The box takes nothing after the tap; before, it took the note, and the save wrote the older one over it.
   it.each([[1_200, 1_800, 300], [1_200, 1_800, 1_300], [1_200, 1_800, 1_700], [1_200, 1_800, 2_100], [300, 400, 500]])('all saved before, a read of %d ms and a save of %d ms, a note typed %d ms after the tap: "Plan saved" is true of the page', async (get, patch, ms) => {
