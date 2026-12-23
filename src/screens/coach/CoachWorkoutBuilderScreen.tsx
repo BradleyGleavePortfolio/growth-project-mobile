@@ -1521,7 +1521,6 @@ export default function CoachWorkoutBuilderScreen() {
                     else setsInputRefs.current.delete(row.clientId);
                   }}
                   editable={!boxesOff}
-                  held={saving !== 'no'}
                   value={row.sets}
                   step={1}
                   min={1}
@@ -1532,7 +1531,6 @@ export default function CoachWorkoutBuilderScreen() {
                   label={unitOf(row) === 'seconds' ? 'Seconds' : 'Reps'}
                   spoken={unitOf(row) === 'seconds' ? 'seconds' : 'reps'}
                   editable={!boxesOff}
-                  held={saving !== 'no'}
                   value={row.reps_or_duration_seconds}
                   step={unitOf(row) === 'seconds' ? 5 : 1}
                   min={1}
@@ -1544,7 +1542,6 @@ export default function CoachWorkoutBuilderScreen() {
                   label="Rest (s)"
                   spoken="rest"
                   editable={!boxesOff}
-                  held={saving !== 'no'}
                   value={row.rest_seconds ?? 0}
                   step={15}
                   onChange={(v) => updateRow(row.clientId, { rest_seconds: v })}
