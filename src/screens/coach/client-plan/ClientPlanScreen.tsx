@@ -93,7 +93,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
     return arrived ? placeAfterArrow(got) : placeFor(got, { day, workoutId });
   }, [at, arrived, got, day, workoutId]);
   /** The answer for the week of the open place. A workout may lie in a later week than the one read: nothing is drawn of this one then. */
-  const data = got && got.week_start === place?.week ? got : undefined;
+  const data = got;
   // The first answer decides the open day; from then on it stays, through every later read and through a night. Only a read
   // of the week the place lies in can still change it, so only that one is waited for.
   useEffect(() => {

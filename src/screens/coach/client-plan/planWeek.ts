@@ -77,7 +77,7 @@ export const dayLine = (day: string, today: string): string =>
 export const stripOf = (w: PlanWeek): WorkoutWeek => workoutWeek({
   week_start: w.week_start, today: w.today,
   assignments: w.days.map((d) => ({ day: d.day, completed_at: d.state === 'done' ? d.day : null, skipped_at: d.state === 'left_out' ? d.day : null })),
-}, true);
+});
 /** "Tuesday 13, today, Full body A", "Monday 12, done, Upper body", "Friday 16, rest day". */
 export function spokenDay(w: PlanWeek, day: string): string {
   const on = workoutsOn(w, day);

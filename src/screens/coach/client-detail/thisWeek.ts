@@ -39,7 +39,7 @@ export function workoutWeek(w: ClientWeek, coach = false): WorkoutWeek {
     if (d === today) return 'today';
     return mine.length > 0 ? 'planned' : 'rest';
   });
-  const missedDays = week.filter((r) => state(r) === 'missed' && r.day <= today && days[r.day] === 'missed').map((r) => r.day);
+  const missedDays = week.filter((r) => state(r) === 'missed' && r.day <= today).map((r) => r.day);
   return {
     segments, days,
     dates: days.map((_, d) => Number(plusDays(w.week_start, d).slice(8))),

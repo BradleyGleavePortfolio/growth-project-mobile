@@ -51,7 +51,7 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
         <>
           <View style={on.length > 1 && s.others}>
             {on.filter((w) => w.id !== draft.day.id).map((w) => (
-              <Pressable key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`Also on this day: ${workoutName(w)}${ending(w)}`} style={s.also}>
+              <Pressable key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`Also on this day: ${workoutName(w)}`} style={s.also}>
                 <Text style={[typography.bodySmall, s.shrink, quiet]}>
                   Also on this day: <Text style={[s.strong, { color: sc.accentText }]}>{workoutName(w)}</Text>{ending(w)}
                 </Text>
