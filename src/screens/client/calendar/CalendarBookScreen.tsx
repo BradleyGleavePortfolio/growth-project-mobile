@@ -276,11 +276,12 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   if (choosing && type && !sentType && typeRefused(slotsQ.error) && slotsQ.errorUpdatedAt > refusedAt) refuse(type, slotsQ.errorUpdatedAt);
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (!refusedTypeId) return;
-    // Its saved times and their error go too: opened again, the type loads like any other.
-    queryClient.removeQueries({ queryKey: ['scheduling', 'openSlots'], type: 'inactive', predicate: (q) => q.queryKey[3] === refusedTypeId });
-    void queryClient.invalidateQueries({ queryKey: ['scheduling', 'sessionTypes'] });
+    if (refusedTypeId) void queryClient.invalidateQueries({ queryKey: ['scheduling', 'sessionTypes'] });
   }, [refusedTypeId, queryClient]);
+  // Its saved times and their error go at each refusal: opened again, the type loads like any other.
+  useEffect(() => {
+    if (refusedAt) queryClient.removeQueries({ queryKey: ['scheduling', 'openSlots'], type: 'inactive', predicate: (q) => q.queryKey[3] === refusedTypeId });
+  }, [refusedAt, refusedTypeId, queryClient]);
   // Its own page, so Back leads to the choice. A second quick tap finds the choice no longer in front.
   const openTimes = (t: SessionType) => {
     if (navigation.isFocused()) navigation.push('CalendarBook', { coachId: t.coach_id, sessionTypeId: t.id, fromChoice: true });

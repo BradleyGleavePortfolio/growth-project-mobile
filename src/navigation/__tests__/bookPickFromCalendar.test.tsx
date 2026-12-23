@@ -753,7 +753,6 @@ describe('the welcome call, picked in the choice', () => {
 
     it('what it says stays while the coach is read again and when that fails; one read for each return, never two at a time', async () => {
       const road = await reads(BOOKED, BOOKED_WORDS);
-      const answer = held(listCoaches);
       const before = readsOfCoaches();
       later(0);
       for (let i = 0; i < 5; i += 1) {
@@ -761,12 +760,13 @@ describe('the welcome call, picked in the choice', () => {
         await toCalendar(road);
       }
       expect(readsOfCoaches()).toBe(before + 1);
+      const answer = held(listCoaches);
       for (let i = 0; i < 3; i += 1) {
         later(1);
         await toHome(road);
         await toCalendar(road);
       }
-      expect(readsOfCoaches()).toBe(before + 1);
+      expect(readsOfCoaches()).toBe(before + 2);
       expect(road.page().getByText(BOOKED_WORDS)).toBeTruthy();
       await answer.fail(noSignal);
       expect(road.page().getByText(BOOKED_WORDS)).toBeTruthy();
@@ -775,7 +775,7 @@ describe('the welcome call, picked in the choice', () => {
       later(1);
       await toHome(road);
       await toCalendar(road);
-      expect(readsOfCoaches()).toBe(before + 2);
+      expect(readsOfCoaches()).toBe(before + 3);
       await answer.answer([{ ...SAM, welcome: marker() }]);
       expect(await slotIn(road)).toBeTruthy();
     });
@@ -894,23 +894,46 @@ describe('a type the server refused, opened again by the coach', () => {
     expect(api.requestSession.mock.calls.at(-1)?.[0]).toMatchObject({ session_type_id: 'st-2' });
   });
 
-  it('refused by the open times while they stand; back an hour later: they load again, with no word of the refusal', async () => {
+  it('refused by the open times while they stand; back an hour later: they load again, with no word of the refusal, and so once more', async () => {
     const qc = newClient();
     const road = await openCalendar(qc);
     await road.tapBook();
     await fireEvent.press(await choiceIn(road, 'Form review, 45 minutes'));
     await slotIn(road);
-    api.getOpenSlots.mockImplementationOnce(async () => { offers['coach-1'] = [CHECK_IN]; throw refused; });
-    await act(async () => { await qc.refetchQueries({ queryKey: ['scheduling', 'openSlots'], type: 'active' }); });
-    await waitFor(() => road.page().getByText(GONE));
-    await toHome(road);
-    offers['coach-1'] = [CHECK_IN, FORM];
-    const times = held(api.getOpenSlots as unknown as jest.Mock);
-    later(60);
-    await toCalendar(road);
-    await waitFor(() => road.page().getByText(LOADING));
-    expect(road.page().queryByText(/no longer offered/)).toBeNull();
-    await times.answer({ coach_id: 'coach-1', timezone: 'America/Los_Angeles', generated_at: '', slots: [SLOT] });
+    for (let i = 0; i < 2; i += 1) {
+      api.getOpenSlots.mockImplementationOnce(async () => { offers['coach-1'] = [CHECK_IN]; throw refused; });
+      await act(async () => { await qc.refetchQueries({ queryKey: ['scheduling', 'openSlots'], type: 'active' }); });
+      await waitFor(() => road.page().getByText(GONE));
+      await toHome(road);
+      offers['coach-1'] = [CHECK_IN, FORM];
+      const times = held(api.getOpenSlots as unknown as jest.Mock);
+      later(60);
+      await toCalendar(road);
+      await waitFor(() => road.page().getByText(LOADING));
+      expect(road.page().queryByText(/no longer offered/)).toBeNull();
+      await times.answer({ coach_id: 'coach-1', timezone: 'America/Los_Angeles', generated_at: '', slots: [SLOT] });
+      expect(await slotIn(road)).toBeTruthy();
+    }
+  });
+
+  it('refused by the open times in the very moment a newer list still names it: the page settles, and Refresh open times works', async () => {
+    const road = await openCalendar();
+    await road.tapBook();
+    const row = await choiceIn(road, 'Form review, 45 minutes');
+    let refuseTimes = () => undefined as void;
+    let answerList = () => undefined as void;
+    api.getOpenSlots.mockImplementationOnce(() => new Promise((_resolve, reject) => { refuseTimes = () => reject(refused); }));
+    listTypes.mockImplementationOnce(() => new Promise((resolve) => { answerList = () => resolve([CHECK_IN, FORM]); }));
+    await fireEvent.press(row);
+    await drawn();
+    await act(async () => {
+      refuseTimes();
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      later(1);
+      answerList();
+    });
+    await drawn();
+    await fireEvent.press(await choiceIn(road, 'Refresh open times'));
     expect(await slotIn(road)).toBeTruthy();
   });
 
