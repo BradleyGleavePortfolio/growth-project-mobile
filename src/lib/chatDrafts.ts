@@ -26,8 +26,11 @@ export const CHAT_DRAFT_KEY_PREFIX = 'chat_draft_';
  * words (so no more of the reply than `text` already holds) and the chat session it was picked in.
  */
 export interface SentQuote { id: string; excerpt: string; session: string }
-/** A failed send whose key must be replayed while the box still holds the same text. */
-export interface FailedSend { text: string; key: string; quote?: SentQuote }
+/**
+ * A failed send whose key must be replayed while the box still holds the same text. `page`: it was sent from a page
+ * (keepUnsent), which shows it again; a message that failed in the chat itself has none and stays that chat's own.
+ */
+export interface FailedSend { text: string; key: string; quote?: SentQuote; page?: true }
 export interface ChatDraft { text: string; failed?: FailedSend; aside?: FailedSend[] }
 
 const memory = new Map<string, ChatDraft>();
@@ -37,6 +40,8 @@ let signIn = 0;
 export const chatSignIn = (): number => signIn;
 /** The boxes on screen, told when words come back into their chat. */
 const boxes = new Set<(scope: string, draft: ChatDraft) => void>();
+/** The pages on screen that can show what waits at a place, told when that place changes. */
+const pages = new Set<(scope: string) => void>();
 
 const storageKey = (scope: string) => `${CHAT_DRAFT_KEY_PREFIX}${scope}`;
 
@@ -47,7 +52,9 @@ function parse(raw: string | undefined): ChatDraft | undefined {
     if (typeof d?.text !== 'string') return undefined;
     const sendOf = (f: unknown): FailedSend | undefined => {
       const v = f as Partial<FailedSend> | null | undefined;
-      return v && typeof v.text === 'string' && typeof v.key === 'string' ? { text: v.text, key: v.key } : undefined;
+      return v && typeof v.text === 'string' && typeof v.key === 'string'
+        ? { text: v.text, key: v.key, ...(v.page === true ? { page: true } : {}) }
+        : undefined;
     };
     // Only the box's own kept send carries a quote; a malformed one goes and the words and key stay.
     const quoteOf = (q: unknown): SentQuote | undefined => {
@@ -113,6 +120,7 @@ async function readLater(scope: string): Promise<ChatDraft | undefined> {
 
 function write(scope: string, draft: ChatDraft): void {
   const k = storageKey(scope);
+  pages.forEach((look) => quietly(() => look(scope)));
   if (draft.text.trim() === '' && !draft.aside?.length) {
     memory.delete(scope);
     quietly(() => cacheStorage.delete(k));
@@ -140,27 +148,53 @@ function putBack(scope: string, draft: ChatDraft): void {
 /** A direct message has a box to wait in, that chat's; anywhere else each unsent send waits for its turn (`aside`). */
 const hasBox = (thread: string) => thread.startsWith('dm:');
 
+/** What a page left waiting in a draft. */
+const waiting = (kept: ChatDraft | undefined): FailedSend | undefined =>
+  (kept?.failed?.page && kept.failed.text === kept.text ? kept.failed : undefined);
+
 /**
- * COMMUNITY-C-M: words whose send failed after their page was left, kept at `thread` with their send-once key. In a chat's
- * box, text already there stays first and the unsent words go under it (withKept).
+ * COMMUNITY-C-M: words of a page whose send failed, kept at `thread` with their send-once key. In a chat's box, text
+ * already there stays first and the unsent words go under it (withKept).
  */
 export async function keepUnsent(userId: string, thread: string, sent: FailedSend): Promise<void> {
   const scope = `${userId}:${thread}`;
   const was = signIn;
   const kept = await readLater(scope);
   if (was !== signIn) return;
-  if (!kept || kept.text.trim() === '') putBack(scope, { ...kept, text: sent.text, failed: sent });
-  else putBack(scope, hasBox(thread) ? withKept(kept, sent.text) : { ...kept, aside: [...(kept.aside ?? []), sent] });
+  const failed: FailedSend = { ...sent, page: true };
+  if (!kept || kept.text.trim() === '' || kept.text === sent.text) putBack(scope, { ...kept, text: sent.text, failed });
+  else putBack(scope, hasBox(thread) ? withKept(kept, sent.text) : { ...kept, aside: [...(kept.aside ?? []), failed] });
 }
 
-/** The unsent words kept for `thread`, taken out of it (New message shows them in its own field); none for typed text. */
-export async function takeUnsent(userId: string, thread: string): Promise<FailedSend | undefined> {
+/** The unsent words a page left at `thread`. They stay there, on the phone, until replaceUnsent takes them out. */
+export async function unsentAt(userId: string, thread: string): Promise<FailedSend | undefined> {
+  return waiting(await readLater(`${userId}:${thread}`));
+}
+
+/**
+ * The unsent words `was` were sent or cleared, or changed into `next`: they leave `thread`, and `next` (else the send that
+ * waits behind them) takes their place. Where they no longer wait, nothing leaves and `next` is kept as any unsent words are.
+ */
+export async function replaceUnsent(userId: string, thread: string, was: string, next?: FailedSend): Promise<void> {
   const scope = `${userId}:${thread}`;
+  const at = signIn;
   const kept = await readLater(scope);
-  if (!kept?.failed || kept.failed.text !== kept.text) return undefined;
-  const aside = kept.aside ?? [];
-  putBack(scope, aside.length && !hasBox(thread) ? { text: aside[0].text, failed: aside[0], aside: aside.slice(1) } : { text: '', aside });
-  return kept.failed;
+  if (at !== signIn) return;
+  if (!kept || waiting(kept)?.text !== was) {
+    if (next) await keepUnsent(userId, thread, next);
+    return;
+  }
+  const [first, ...rest] = hasBox(thread) ? [] : kept.aside ?? [];
+  if (next) putBack(scope, { ...kept, text: next.text, failed: { ...next, page: true } });
+  else putBack(scope, first ? { text: first.text, failed: first, aside: rest } : { text: '', aside: kept.aside });
+}
+
+/** Calls `hear` with the unsent words a page left at `thread` (none: undefined) each time that place changes. */
+export function watchUnsent(userId: string, thread: string, hear: (words: string | undefined) => void): () => void {
+  const scope = `${userId}:${thread}`;
+  const look = (at: string) => { if (at === scope) hear(waiting(memory.get(scope))?.text); };
+  pages.add(look);
+  return () => { pages.delete(look); };
 }
 
 export type SetChatText = (next: string | ((current: string) => string)) => void;

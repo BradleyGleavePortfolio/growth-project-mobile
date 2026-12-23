@@ -540,13 +540,15 @@ function SpaceChat({ cohortId, messageId }: Params['CommunitySpaceChat']): React
             {cohort && fit.hash ? <HashGlyph color={fp.onDeepMuted} /> : null}
             <Text style={[s.title, { fontSize: fit.size, lineHeight: (fit.size * 24) / 19 }, fit.hash ? null : s.noHash]} numberOfLines={2}>{cohort ? cohort.name : ' '}</Text>
           </View>
-          {cohort ? <Text style={s.sub}>{members}</Text> : null}
+          {/* COMMUNITY-C-M: a name made smaller to fit takes this line down with it, so the count is never the larger one. */}
+          {cohort ? <Text style={[s.sub, fit.size < 13 ? { fontSize: fit.size, lineHeight: (fit.size * 18) / 13 } : null]}>{members}</Text> : null}
         </View>
         <View style={[s.actions, coachStack ? s.apart : null]}>
         {coachStack ? null : <SpaceListButton icon={<MenuGlyph color={fp.onDeep} />} />}
+        {/* COMMUNITY-C-M: a member's bell has its place before it comes, so the space list button never moves under the finger. */}
         {cohort && admitted && !left ? (
           <SpaceBell bar={barRef} notify={lm.notify} busy={lm.busy === 'bell' || lm.busy === 'leave'} canLeave={canLeave(cohort)} onAction={lm.bell} onLeave={confirmLeave} />
-        ) : null}
+        ) : coachStack ? null : <View style={s.icon} />}
         <View style={s.icon}>
           {cohort ? (
             <TouchableOpacity

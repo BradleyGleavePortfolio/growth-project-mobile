@@ -108,7 +108,7 @@ const ComposerInput = forwardRef<ComposerInputHandle, ComposerInputProps>(
     place: unsentPlace ?? null,
     words: trimmed,
     keyFor: (words) => sendKey.keyFor(words) ?? generateIdempotencyKey(),
-    restore: (words, key) => { setField(words); sendKey.keepFailed(words, key); },
+    restore: (words, key) => { setField(words); if (words) sendKey.keepFailed(words, key); },
     tell: () => undefined, // the page that owns the box says why its send failed
   });
 
@@ -129,12 +129,12 @@ const ComposerInput = forwardRef<ComposerInputHandle, ComposerInputProps>(
     // The key goes with these words before the request, beside the box that clears now (LS-953R2 B1): the same
     // words sent again before this send ends (typed again, after a Back, a reopen or a restart) send it again.
     sendKey.keepAside(draft, key);
-    unsent.sending();
+    unsent.sending(draft, key);
     const result = onSubmit(draft, key);
     if (result && typeof result.then === 'function') {
       setField('');
       result
-        .then(() => sendKey.dropFailed(draft), (err: unknown) => {
+        .then(() => { unsent.sent(draft); sendKey.dropFailed(draft); }, (err: unknown) => {
           unsent.failed(draft, key, err);
           const keep = failedSendKeepsKey(err);
           sendKey.dropFailed(draft);
@@ -153,6 +153,7 @@ const ComposerInput = forwardRef<ComposerInputHandle, ComposerInputProps>(
         });
     } else {
       setField('');
+      unsent.sent(draft);
       sendKey.dropFailed(draft); // the call is already complete: nothing is left to send again
       // Synchronous path: the call is already complete, so release immediately.
       submittingRef.current = false;

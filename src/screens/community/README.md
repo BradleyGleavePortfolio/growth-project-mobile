@@ -2,16 +2,21 @@
 
 Every page a client opens from Community home has a way back in every state. The space
 chat, a lesson, a challenge and an event use `communityBack`: one page back, or Community
-home when nothing is beneath it. In a member's space chat the space list button stands beside the bell, and a long space
-name takes the size at which its words stay whole (`space-chat/fitSpaceName`).
-Tests: `COMMUNITYCM.back.test.tsx`.
+home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last three around the bar and the page.
+In a member's space chat the space list button stands beside the bell, whose place is kept before it comes, and a long
+space name takes the size at which its words stay whole (`space-chat/fitSpaceName`); the member line is never larger.
+Tests: `COMMUNITYCM.back.test.tsx`, `challengeKeyboard.test.tsx`.
 
 CommunityComposerScreen uses the shared deep bar, Inter hairline inputs, DTO character
 limits and one forest Post/Send action. Workspace failures retry; rejected drafts stay.
 A message, post, challenge note or reply whose send fails after Back is told in an
 alert, and its words are back where they were written, with their send-once key
 (`hooks/useUnsentWords`, `lib/chatDrafts`; a first message is also in the box of the
-chat with that person). Tests: `COMMUNITYCM.unsent.test.tsx`.
+chat with that person). They stay on the phone until they are sent, cleared or changed.
+A first message or a post that fails on the open page is kept the same way when it is
+left; a note or a reply is not. The message list and a challenge's notes are read again
+when their page is back in front, and say that there is nothing only after a finished
+read. Tests: `COMMUNITYCM.unsent.test.tsx`.
 CommunitySpaceScreen uses a serif space name and unfilled hairline post rows.
 Post, coach-message, safety and flag-gated voice-note pathways remain reachable.
 CommunityThreadScreen reads posts in Inter 17 pt, separates replies with hairlines,

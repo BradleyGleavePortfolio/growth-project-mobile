@@ -8,7 +8,7 @@
  * The shared deep bar, Inter hairline inputs and one forest Post/Send action.
  * Counts mirror real DTO limits; factual post confirmation returns within 300ms.
  * Length caps, post/DM mutations and moderation draft preservation are unchanged.
- * COMMUNITY-C-M: a send that fails after Back is told, and its words are here again next time (hooks/useUnsentWords).
+ * COMMUNITY-C-M: a send that fails is told, after Back too, and its words are here again next time (hooks/useUnsentWords).
  */
 import React, { useState } from 'react';
 import {
@@ -20,7 +20,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { StackActions, useNavigation, useRoute } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { useTheme } from '../../theme/useTheme';
 import { forestPop as fp, spacing, radius, typography } from '../../theme/tokens';
@@ -83,14 +83,19 @@ export default function CommunityComposerScreen(): React.ReactElement {
     keyFor: sendKey.keyFor,
     restore: (words, key) => {
       sendKey.hold(words, key);
-      const [t, b] = mode === 'dm' ? ['', words] : (JSON.parse(words) as [string, string]);
+      const [t, b] = mode === 'dm' || !words ? ['', words] : (JSON.parse(words) as [string, string]);
       setTitle(t);
       setBody(b);
     },
     tell: (err) => { close(err); alertFailure(err); },
+    keepsOpen: true,
   });
-  const createPost = useCreatePost(workspaceId, client?.id ?? '', (v, err) => unsent.failed(postWords(v.title, v.body), v.idempotencyKey, err));
-  const sendDm = useSendDm(workspaceId, dmTo, client?.id ?? '', (v, err) => unsent.failed(v.body, v.idempotencyKey, err));
+  const createPost = useCreatePost(workspaceId, client?.id ?? '', {
+    sent: (v) => unsent.sent(postWords(v.title, v.body)), failed: (v, err) => unsent.failed(postWords(v.title, v.body), v.idempotencyKey, err),
+  });
+  const sendDm = useSendDm(workspaceId, dmTo, client?.id ?? '', {
+    sent: (v) => unsent.sent(v.body), failed: (v, err) => unsent.failed(v.body, v.idempotencyKey, err),
+  });
   // BLOCK-ALL-M: a block either way (DM) or a ban (post) closes it: the fields go, the typed text stays in this screen.
   // FX-872: the fields draw only once the server answered for this exact place: the DM read with this person, or the
   // feed read for this space (both shared with their screens, so no extra request when you came from there).
@@ -124,23 +129,35 @@ export default function CommunityComposerScreen(): React.ReactElement {
   };
   const showSendError = (err: unknown) => { if (!close(err)) alertFailure(err); };
 
+  // The answer closes this page alone: goBack closes whatever is in front, a chat a notice opened over it too.
+  const leave = () => {
+    if (navigation.isFocused()) { navigation.goBack(); return; }
+    const { key, routes } = navigation.getState();
+    if (routes.some((r) => r.key === route.key)) navigation.dispatch({ ...StackActions.pop(), source: route.key, target: key });
+  };
+
+  // Sent words leave the fields at once, so nothing that was sent stands there with Send ready.
+  const sent = () => { sendKey.sent(); setTitle(''); setBody(''); };
+
   const submit = () => {
     if (!canSubmit) return;
-    unsent.sending();
+    const words = mode === 'dm' ? trimmedBody : postWords(trimmedTitle, trimmedBody);
+    const idempotencyKey = sendKey.keyFor(words);
+    unsent.sending(words, idempotencyKey);
     if (mode === 'dm') {
-      sendDm.mutate({ body: trimmedBody, idempotencyKey: sendKey.keyFor(trimmedBody) }, {
-        onSuccess: () => { sendKey.sent(); navigation.goBack(); },
+      sendDm.mutate({ body: trimmedBody, idempotencyKey }, {
+        onSuccess: () => { sent(); leave(); },
         onError: (err) => { sendKey.failed(err); showSendError(err); },
       });
       return;
     }
     createPost.mutate(
-      { title: trimmedTitle, body: trimmedBody, idempotencyKey: sendKey.keyFor(postWords(trimmedTitle, trimmedBody)) },
+      { title: trimmedTitle, body: trimmedBody, idempotencyKey },
       {
         onSuccess: () => {
-          sendKey.sent();
+          sent();
           setConfirmation('Post published.');
-          setTimeout(() => navigation.goBack(), 300);
+          setTimeout(leave, 300);
         },
         onError: (err) => { sendKey.failed(err); showSendError(err); },
       },
