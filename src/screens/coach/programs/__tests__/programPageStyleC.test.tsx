@@ -605,6 +605,9 @@ describe("one week at a time (DECISION 7989170425)", () => {
     await openProgram();
     await fireEvent.press(row(1, 1));
     const done = await stepWhile("Clear day");
+    await fireEvent.press(row(2, 1));
+    expect([read(host(panel())), screen.getByLabelText("Clear day").props.accessibilityState.disabled]).toEqual([["Week 2, Day 1", "Open in workout builder", "Clear day"], true]);
+    await fireEvent.press(row(2, 2));
     mockServer.change = () => ({ days: weeksOf(4).slice(1), filled_days: 11 });
     await done();
     expect(there()).toEqual(WEEK2);
