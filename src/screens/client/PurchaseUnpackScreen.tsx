@@ -70,6 +70,7 @@ import { StyleCLoadingLines } from '../../ui/layout/StyleCPage';
 import { useTheme } from '../../theme/ThemeProvider';
 import { radius, type SemanticTokens, type Tokens } from '../../theme/tokens';
 import { Screen } from '../../ui';
+import { useInSight } from '../../ui/layout/useInSight';
 import {
   clientPaymentsApi,
   type ClientCoachPackage,
@@ -190,8 +191,6 @@ function PurchaseUnpackContent({
   tokens,
 }: PurchaseUnpackContentProps) {
   const v2 = featureFlags.clientBillingV2;
-  const { height, fontScale } = useWindowDimensions();
-  const pinned = height / Math.max(1, fontScale || 1) >= 600; // in points of the reader's own text size; with less they follow the page
   // 'asks' while Retry runs, 'rests' when its answer has only just come: the button that was pressed stays busy in both.
   const [retry, setRetry] = useState<'asks' | 'rests' | null>(null);
   useEffect(() => {
@@ -224,6 +223,15 @@ function PurchaseUnpackContent({
     return { unlocked, coming };
   }, [dropsResult]);
 
+  // The buttons are pinned; with little room, in points of the reader's own text size, they follow the page. A note must
+  // be in sight (useInSight): where it does not end over the buttons its mark makes way, then the buttons follow it.
+  const { height, fontScale } = useWindowDimensions();
+  const roomy = height / Math.max(1, fontScale || 1) >= 600;
+  const note = !dropsResult.ok ? dropsResult.reason : visible.unlocked.length + visible.coming.length === 0 ? 'empty' : null;
+  const { step, page: box, screen, mark } = useInSight(v2 ? note : null, 0, roomy ? 2 : 1);
+  const pinned = roomy && step < 2;
+  const seal = (icon: React.ComponentProps<typeof EdgeSeal>['icon']) => (step ? null : <EdgeSeal icon={icon} />);
+
   // ─── Receipt header ──────────────────────────────────────────────────
   const ReceiptHeader = v2 ? null : (
     <View style={styles.receiptCard} testID="purchase-unpack-receipt">
@@ -253,31 +261,33 @@ function PurchaseUnpackContent({
   // (C_unlocks); with it off `actions` is left out and each state keeps its own row of buttons.
   // Each state is a page of its own (key), so it opens at its top.
   const page = (testID: string, words: string, actions: React.ReactNode, body: React.ReactNode) => (
-    <Screen
-      key={testID}
-      edges={v2 ? [] : ['top']}
-      testID={testID}
-      contentStyle={styles.content}
-      centerContent={v2 && testID !== 'purchase-unpack-list'} // a note stands in the middle of the paper
-      header={v2 ? <UnpackMasthead receipt={receipt} words={words} coachName={coachName} onBack={onBack} /> : undefined}
-      keyboardAware={!v2}
-      footer={v2 && pinned ? <><View style={styles.footerLine} />{actions}</> : undefined}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={semanticColors.accent}
-        />
-      }
-    >
-      {body}
-      {v2 && !pinned ? <View style={styles.flowing}>{actions}</View> : null}
-    </Screen>
+    <View key={testID} style={styles.fill} {...box}>
+      <Screen
+        {...screen}
+        edges={v2 ? [] : ['top']}
+        testID={testID}
+        contentStyle={styles.content}
+        centerContent={v2 && testID !== 'purchase-unpack-list'} // a note stands in the middle of the paper
+        header={v2 ? <UnpackMasthead receipt={receipt} words={words} coachName={coachName} onBack={onBack} /> : undefined}
+        keyboardAware={!v2}
+        footer={v2 && pinned ? <><View style={styles.footerLine} />{actions}</> : undefined}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={semanticColors.accent}
+          />
+        }
+      >
+        {body}
+        {v2 && !pinned ? <View style={styles.flowing}>{actions}</View> : null}
+      </Screen>
+    </View>
   );
   const done = <PrimaryButton label="Done" loading={held} onPress={onDone} testID="purchase-unpack-done" />;
   // With nothing that names the plan the page's own words stand on the green, and the note leaves them out.
   const nameless = v2 && !receipt.packageName && !receipt.amountDisplay;
-  const noteTitle = (words: string) => (nameless ? <View style={{ height: 12 }} /> : <Text style={styles.emptyTitle}>{words}</Text>);
+  const noteTitle = (words: string) => (nameless ? <View style={{ height: 12 }} /> : <Text style={[styles.emptyTitle, step > 0 && { marginTop: 0 }]}>{words}</Text>);
 
   // ─── States: graceful + error ────────────────────────────────────────
   if (!dropsResult.ok && dropsResult.reason === 'not_configured') {
@@ -287,8 +297,8 @@ function PurchaseUnpackContent({
     return page('purchase-unpack-not-configured', 'Purchase complete', done, (
       <>
         {ReceiptHeader}
-        <View style={styles.empty}>
-          {v2 ? <EdgeSeal icon="cube-outline" /> : <Ionicons name="cube-outline" size={36} color={semanticColors.textMuted} />}
+        <View style={styles.empty} {...mark}>
+          {v2 ? seal('cube-outline') : <Ionicons name="cube-outline" size={36} color={semanticColors.textMuted} />}
           {noteTitle('Purchase complete')}
           <Text style={styles.emptyBody}>
             Items appear in Deliverables when they are released.
@@ -318,8 +328,8 @@ function PurchaseUnpackContent({
     return page('purchase-unpack-error', 'What is included did not load', again, (
       <>
         {ReceiptHeader}
-        <View style={styles.empty}>
-          {v2 ? <EdgeSeal icon="cloud-offline-outline" /> : <Ionicons name="alert-circle-outline" size={36} color={tokens.colors.error} />}
+        <View style={styles.empty} {...mark}>
+          {v2 ? seal('cloud-offline-outline') : <Ionicons name="alert-circle-outline" size={36} color={tokens.colors.error} />}
           {noteTitle('What is included did not load')}
           <Text style={styles.emptyBody}>
             Your purchase went through. Check your connection and try again,
@@ -354,8 +364,8 @@ function PurchaseUnpackContent({
     return page('purchase-unpack-empty', 'Nothing released yet.', done, (
       <>
         {ReceiptHeader}
-        <View style={styles.empty}>
-          {v2 ? <EdgeSeal icon="hourglass-outline" /> : <Ionicons name="hourglass-outline" size={36} color={semanticColors.textMuted} />}
+        <View style={styles.empty} {...mark}>
+          {v2 ? seal('hourglass-outline') : <Ionicons name="hourglass-outline" size={36} color={semanticColors.textMuted} />}
           {noteTitle('Nothing released yet.')}
           <Text style={styles.emptyBody}>
             {coachName ? `Items appear here when ${coachName} releases them.` : 'Items appear here when they are released.'}
@@ -657,7 +667,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       color: edgeInk(semanticColors),
       marginBottom: 4,
     },
-    empty: { alignItems: 'center', paddingVertical: 24 },
+    empty: { alignItems: 'center', paddingTop: 24, marginBottom: 24 }, // it ends with its words (useInSight)
     emptyTitle: {
       ...tokens.typography.h2,
       color: semanticColors.textPrimary,

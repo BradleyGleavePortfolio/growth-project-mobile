@@ -78,7 +78,7 @@ it('with normal text the note is whole on every phone, with and without a signal
 
 it.each([
   [390, 844, 1, NOTCH, true, 'mark, pinned'], [390, 844, 1, NOTCH, false, 'mark, pinned'], [390, 844, 1.3, NOTCH, true, 'mark, pinned'], [390, 844, 1.6, NOTCH, true, 'mark, follows'],
-  [360, 640, 1, BUTTONS, false, 'no mark, follows'], [375, 667, 1, HOME_BUTTON, true, 'mark, pinned'], [375, 667, 1, HOME_BUTTON, false, 'no mark, pinned'],
+  [360, 640, 1, BUTTONS, false, 'no mark, pinned'], [375, 667, 1, HOME_BUTTON, true, 'mark, pinned'], [375, 667, 1, HOME_BUTTON, false, 'no mark, pinned'],
 ] as const)('%s by %s at %s: the mark first makes way, then the buttons follow; with room it is as it was', async (width, height, textSize, edges, online, how) => {
   await opened('Monthly coaching', FAIL, width, height, textSize, edges, online);
   expect(stands()).toBe(how);
@@ -94,4 +94,15 @@ it('the signal is back and Retry brings the list: its page starts anew, with its
   await hand.change({});
   expect(stands('purchase-unpack-list')).toBe('no mark, pinned'); // a list has no mark
   await act(async () => undefined);
+});
+
+it('a finger on one state does not hold the next: the new note is whole too', async () => {
+  await opened(TWO_LINES, FAIL, 360, 640, 1, BUTTONS, false);
+  await act(async () => { (hand.v.getByTestId(`${id}-scroll`).props.onScrollBeginDrag as () => void)(); });
+  mockDrops.mockResolvedValue({ ok: true, data: [] });
+  await fireEvent.press(hand.v.getByTestId('purchase-unpack-retry'));
+  await waitFor(() => expect(hand.v.getByTestId('purchase-unpack-empty')).toBeTruthy());
+  await hand.change({});
+  expect(stands('purchase-unpack-empty')).toBe('no mark, pinned');
+  expect(whole(/^Items appear here/, 'purchase-unpack-empty')).toBe(true);
 });

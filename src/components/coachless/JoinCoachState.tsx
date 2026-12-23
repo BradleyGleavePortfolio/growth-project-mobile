@@ -17,6 +17,7 @@ import React, { createContext, useCallback, useContext, useEffect, useReducer, u
 import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { NavigationContext, NavigationRouteContext, type Route } from '@react-navigation/native';
 import { Lede, PrimaryButton, Screen, TextLink, type ScreenEdge } from '../../ui';
+import { useInSight } from '../../ui/layout/useInSight';
 import { useTheme } from '../../theme/ThemeProvider';
 import { EdgeMasthead, edgeInk } from '../EdgeMasthead';
 import { EdgeSeal } from '../ForestEdgePage';
@@ -90,40 +91,55 @@ export default function JoinCoachState({
 }: JoinCoachStateProps): React.ReactElement {
   const { messageCoach } = useEntitlement();
   const { height, fontScale } = useWindowDimensions(), room = height / (fontScale || 1);
-  // Less room: the mark makes way. Less still: the button rolls, right under the crisis line. Largest text: that line is first.
-  const tight = !action && ((roman && Math.min(height, room) <= 640) || (!!extra && room <= 640));
+  // The arrangements, each with more room for the crisis line or the former coach's card: 0 the mark, 1 no mark, 2 the
+  // button rolls, right under it, 3 the line first. The page opens in the one this sum picks and then looks (useInSight).
+  const must = action ? null : roman ? 'line' : extra ? 'card' : null;
+  const first = !must ? 0 : roman && room <= 430 ? 3 : roman && room <= 512 ? 2 : (roman ? Math.min(height, room) : room) <= 640 ? 1 : 0;
+  const { step, page, screen, mark } = useInSight(must, first, roman ? 3 : 2);
+  const gap = step ? spacing.md : spacing.xl;
   const join = action ? null : <PrimaryButton label={JOIN_A_COACH} onPress={messageCoach} testID={`${testID}-join`} />;
   const words = <Lede key="words" align="center" style={{ marginTop: 0, color: edgeInk(useTheme().semanticColors) }}>{body}</Lede>;
-  const help = roman && !action ? <RomanLockHelp key="help" testID={testID} join={room <= 512 ? join : null} /> : null;
+  const help = roman && !action ? <RomanLockHelp key="help" testID={testID} mark={mark} gap={gap} join={step >= 2 ? join : null} /> : null;
   return (
-    <Screen
-      edges={edges.filter((edge) => edge !== 'top')} // the masthead takes the top
-      header={<EdgeMasthead title={title} onBack={onBack} backTestID={`${testID}-top-back`} />}
-      footer={help && room <= 512 ? undefined : join ?? undefined}
-      centerContent
-      contentStyle={[styles.page, tight && { paddingTop: spacing.sm, gap: spacing.md }]}
-      testID={testID}
-    >
-      {tight ? null : roman ? <EdgeSeal><RomanAvatar size={72} /></EdgeSeal> : <EdgeSeal icon="people-outline" />}
-      {room <= 430 ? [help, words] : [words, help]}
-      {extra ? <View style={styles.extra}>{extra}</View> : null}
-      {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} wrap /> : null}
-    </Screen>
+    <View style={styles.fill} {...page}>
+      <Screen
+        {...screen}
+        edges={edges.filter((edge) => edge !== 'top')} // the masthead takes the top
+        header={<EdgeMasthead title={title} onBack={onBack} backTestID={`${testID}-top-back`} />}
+        footer={step >= 2 ? undefined : join ?? undefined}
+        keyboardAware={false}
+        centerContent
+        contentStyle={[styles.page, { gap }, step > 0 && { paddingTop: spacing.sm }]}
+        testID={testID}
+      >
+        {step ? null : roman ? <EdgeSeal><RomanAvatar size={72} /></EdgeSeal> : <EdgeSeal icon="people-outline" />}
+        {step >= 3 ? [help, words] : [words, help]}
+        {extra ? <View style={styles.extra} {...mark}>{extra}</View> : null}
+        {!roman && step >= 2 ? join : null}
+        {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} wrap /> : null}
+      </Screen>
+    </View>
   );
 }
 
 /** b#900 lens: never only a join wall. The app's crisis line, as is, and Contact support. */
-function RomanLockHelp({ testID, join }: { testID: string; join: React.ReactNode }): React.ReactElement {
+function RomanLockHelp({ testID, join, mark, gap }: { testID: string; join: React.ReactNode; mark: object; gap: number }): React.ReactElement {
   const openSupport = useOpenSupport();
   const { semanticColors: sc } = useTheme();
   return (
-    <View style={styles.help} testID={`${testID}-help`}>
-      <Lede size="small" testID={`${testID}-crisis`} style={[styles.crisis, { color: edgeInk(sc), borderLeftColor: sc.textPrimary }]}>{COMMUNITY_REPORT_CRISIS_LINE}</Lede>
-      {join}
-      {openSupport ? (
-        <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={openSupport} size="small" tone="accent" testID={`${testID}-support`} />
+    <>
+      <View {...mark}>
+        <Lede size="small" testID={`${testID}-crisis`} style={[styles.crisis, { color: edgeInk(sc), borderLeftColor: sc.textPrimary }]}>{COMMUNITY_REPORT_CRISIS_LINE}</Lede>
+      </View>
+      {join || openSupport ? (
+        <View style={[styles.help, { marginTop: spacing.sm - gap }]} testID={`${testID}-help`}>
+          {join}
+          {openSupport ? (
+            <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={openSupport} size="small" tone="accent" testID={`${testID}-support`} />
+          ) : null}
+        </View>
       ) : null}
-    </View>
+    </>
   );
 }
 
@@ -245,7 +261,8 @@ function CoachlessLockWithFormer({ title, body, testID = 'join-coach-state', tap
 }
 
 const styles = StyleSheet.create({
-  page: { paddingTop: spacing.xl, gap: spacing.xl },
+  fill: { flex: 1 },
+  page: { paddingTop: spacing.xl },
   help: { gap: spacing.sm },
   crisis: { marginTop: 0, borderLeftWidth: 2, paddingLeft: spacing.md }, // C3 B_coachless: behind its ink edge
   // S3_nocoach: the card 16 pt from the screen's sides (it brings its own margins; the page's 24 pt gutter is let out).
