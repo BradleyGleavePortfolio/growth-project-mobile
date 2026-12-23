@@ -275,6 +275,16 @@ describe('while the page stands open, and when it is left', () => {
     expect(colorOf(view.getByTestId('coach-request-until-r3'))).toBe(gold[800]);
   });
 
+  it('the clock alone closes it, without a read; after a refusal the reason stays and the buttons go all the same', async () => {
+    const still = { data: { pages: [[NINA]] }, isError: false, isFetching: false, isFetchedAfterMount: true, hasNextPage: false } as unknown as ReturnType<typeof useUpcomingSessionsByStatus>;
+    api.approveSession.mockRejectedValue(coded(409, 'CALENDAR_BUSY'));
+    const view = await open(<RequestsSection requests={still} onRefresh={() => undefined} heading />);
+    await press(view, "Confirm Nina's request");
+    await waitFor(() => expect(card(view, 'r1').slice(-3)).toEqual([COACH_CODE_MESSAGES.CALENDAR_BUSY, 'Decline', 'Confirm']));
+    await pass(290); // 2:31 PM
+    expect(card(view, 'r1').slice(-2)).toEqual(['This request closed at 2:30 PM.', COACH_CODE_MESSAGES.CALENDAR_BUSY]);
+  });
+
   it('out of view the clock stands still and the last answer is let go; back in view it has the time and reads again', async () => {
     const view = await open();
     await press(view, "Decline Elena's request");

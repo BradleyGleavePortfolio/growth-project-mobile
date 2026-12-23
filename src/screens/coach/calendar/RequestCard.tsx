@@ -111,7 +111,7 @@ export function RequestCard({ session, name, now, first, busy, onAnswer, refusal
         <ClientRound session={session} />
         <View style={[cardStyles.words, !large && cardStyles.beside]}>
           <Text style={[typography.body, { color: sc.textPrimary }]}><Text style={cardStyles.semibold}>{name ?? 'A client'}</Text>{` ${askedLine(session)}`}</Text>
-          {when ? <Facts line={when} letter={11.35} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} /> : null}
+          {when ? <Facts line={when} letter={11.3} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} /> : null}
           {from ? <Facts line={from} letter={7.6} beside={beside} style={small} /> : null}
           {from ? <Text style={small}>The earlier time is no longer held. Decline ends this session.</Text> : null}
           {detail ? <Facts line={detail} letter={7.3} beside={beside} style={small} /> : null}
