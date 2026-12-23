@@ -116,12 +116,12 @@ describe('a 60-second plank reads in seconds; a squat reads as on main', () => {
     ]);
   });
 
-  it('workout list: "3 sets × 60 sec"; the reps row keeps "reps / sec"', async () => {
+  it('workout list: "3 sets × 60 sec"; the reps row reads "reps", as on the workout\'s own page', async () => {
     mockList = [assignment()];
     const view = await render(wrap(<ClientWorkoutViewerScreen />));
     expect(await view.findByText('Front Plank')).toBeTruthy();
     expect(view.getByText('3 sets × 60 sec')).toBeTruthy();
-    expect(view.getByText('4 sets × 5 reps / sec · 135 lb prescribed')).toBeTruthy();
+    expect(view.getByText('4 sets × 5 reps · 135 lb prescribed')).toBeTruthy();
   });
 
   it('Train today: "3 × 60 sec" and "4 × 5 · 135 lb"', async () => {
