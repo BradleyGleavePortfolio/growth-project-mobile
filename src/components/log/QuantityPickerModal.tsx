@@ -178,7 +178,6 @@ export function QuantityPickerContent({
             value={quantityInput}
             onChangeText={onQuantityChange}
             keyboardType="decimal-pad"
-            selectTextOnFocus
             placeholder="1"
             placeholderTextColor={sc.textMuted}
             maxFontSizeMultiplier={1.3}

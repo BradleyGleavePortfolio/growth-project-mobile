@@ -189,7 +189,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       setFrequentFoods(frequent);
       setLastMeals(meals);
       void keepBrowseCopy(currentUserId, { readFor: selectedDate, recentFoods: recent, frequentFoods: frequent, lastMeals: meals });
-      return recent.length === 0 && settled.every((result) => result.status === 'fulfilled');
+      return recent.length === 0;
     } catch (err) {
       console.error('useFoodBrowse: loadBrowseFoods failed', err);
       setBrowseUnavailable(true);

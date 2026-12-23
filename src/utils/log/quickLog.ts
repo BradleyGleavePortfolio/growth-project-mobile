@@ -56,8 +56,7 @@ export function mergeWithLoggedMatches(logged: SearchResult[], catalog: SearchRe
   );
   const counted = logged.map((f) => {
     const words = normalise(f.serving_size ?? '');
-    const row = catalog.find((c) => !!f.id && c.id === f.id)
-      ?? catalog.find((c) => !!words && nameOf(c) === nameOf(f) && normalise(c.serving_size ?? '') === words);
+    const row = catalog.find((c) => !!words && nameOf(c) === nameOf(f) && normalise(c.serving_size ?? '') === words);
     return row?.typed_servings ? { ...f, typed_servings: row.typed_servings } : f;
   });
   return [...counted, ...rest];

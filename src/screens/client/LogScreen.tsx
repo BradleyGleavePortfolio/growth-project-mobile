@@ -269,7 +269,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   hasSwaps.current = !!planSheet?.swaps.length;
   const keyboardIfNothing = () => {
     const { stands, nothing, touched } = sheet.current;
-    if (stands && nothing && !touched && !hasSwaps.current) searchBox.current?.focus();
+    if (stands && nothing && !hasSwaps.current) searchBox.current?.focus();
   };
   // FIX-930R2 (LS-930R2 B2): `manual` opens the same sheet on its manual entry form (the first day's Enter manually);
   // its Back still returns to search, and every other open starts on search.
@@ -383,7 +383,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     const typedQty = parsedQuantity && parsedQuantity > 0 ? parsedQuantity : null;
     const typedUnit = parsedUnit && allowedUnits.includes(parsedUnit) ? parsedUnit : null;
     const servings = typedQty != null && parsedUnit
-      ? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : food.typed_servings;
+      ? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : undefined;
     const useLast = servings == null && typedQty == null && typedUnit == null && !!food.last_quantity && !!food.last_unit
       && allowedUnits.includes(food.last_unit);
     const unit = servings != null ? 'serving' : useLast ? (food.last_unit as string) : typedUnit ?? 'serving';
@@ -424,7 +424,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     const startAfresh = () => {
       if (tap !== 'keep') return;
       setRecentTab('recent');
-      clearSearch();
     };
     setSaveFailure(null);
     setFoodSaving(true);
@@ -1075,7 +1074,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         saving={foodSaving}
         portionPicker={quantityModalVisible ? (
           <QuantityPickerContent
-            inSheet
             mealLabel={planSheet?.label ?? MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}
             selectedFood={selectedFood}
             quantityInput={quantityInput}

@@ -12,7 +12,7 @@ export const BROWSE_COPY_KEY_PREFIX = 'food_browse_copy_';
 export const browseCopyKey = (userId: string) => `${BROWSE_COPY_KEY_PREFIX}${userId}`;
 
 /** At most 30 Recent and 30 Frequent foods (the sheet's own limit) and 20 foods per Repeat meal. */
-export const BROWSE_COPY_CAP = { foods: 30, foodsPerMeal: 20 } as const;
+export const BROWSE_COPY_CAP = { foods: 12, foodsPerMeal: 20 } as const;
 
 export interface BrowseCopy {
   /** The day the lists were read for: Repeat meals are earlier days than this. */

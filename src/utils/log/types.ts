@@ -102,7 +102,7 @@ const unitWord = (word: string) => {
   return UNIT_WORDS[one] ?? one;
 };
 // "2 slices (16g)", "1/2 cup dry", "1 large slice": a number, a size or none, and the unit.
-const SERVING_WORDS = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*(?:(?:extra|small|medium|large|thin|thick)\s+)*([a-z]+)/i;
+const SERVING_WORDS = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([a-z]+)/i;
 
 /**
  * FOOD-PAGES-WEEK-ONE-M: servings for an amount typed in a unit the food does not offer ("4 slices" of a food whose

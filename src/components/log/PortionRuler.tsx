@@ -40,8 +40,7 @@ export default function PortionRuler({ value, unit, label, onChange, disabled = 
   const [width, setWidth] = useState(0);
   const step = rulerStep(unit);
   const base = value ?? 0;
-  const most = useRef(0);
-  most.current = Math.max(most.current, base);
+  const most = useRef(base);
   const cameUp = useRef(Date.now());
   const drag = useRef({ finger: undefined as unknown, startX: 0, startY: 0, atX: 0, from: 0, last: 0, moved: false, scroll: false, early: false });
 
@@ -74,7 +73,7 @@ export default function PortionRuler({ value, unit, label, onChange, disabled = 
     }
   };
   const onRelease = (e: GestureResponderEvent) => {
-    if (other(e) || isScroll(e) || drag.current.moved || drag.current.early || !width) return;
+    if (isScroll(e) || drag.current.moved || drag.current.early || !width) return;
     emit(snap(drag.current.from + ((drag.current.atX - width / 2) / TICK_GAP) * step, step, most.current));
   };
   const onAction = (e: AccessibilityActionEvent) => {

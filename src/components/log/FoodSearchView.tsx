@@ -342,7 +342,7 @@ export default function FoodSearchView({
         data={showList}
         keyExtractor={(item, index) => `${item.id || item.name}-${index}`}
         ListHeaderComponent={withTop(
-          searchQuery.length < 2 && browseList.length === 0 ? browseLoading ? null : (
+          searchQuery.length < 2 && browseList.length === 0 ? (
             <View style={styles.emptyStateContainer}>
               {browseUnavailable ? (
                 <>
@@ -381,7 +381,6 @@ export default function FoodSearchView({
         ) : null}
         contentContainerStyle={styles.searchList}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
       />}
 
     </View>
