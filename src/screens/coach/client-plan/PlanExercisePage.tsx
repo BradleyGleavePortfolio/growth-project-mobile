@@ -17,6 +17,7 @@ import { layout, radius, schemeCard, spacing, typography, type SemanticTokens } 
 import { PrimaryButton, Screen, useWindowInsets } from '../../../ui';
 import { noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/coach/exerciseNote';
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
+import { useCoachItalic } from '../../client/workouts/workoutStyleC';
 import ExerciseFindSheet from './ExerciseFindSheet';
 import { canMove, canRemove, changeRow, moveRow, removeRow, roundsOf, SETS_MAX, swapRow, wasOf, type PlanDraft, type RowChange, type Way } from './planDraft';
 import { getsOnExercise } from './planWords';
@@ -70,6 +71,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
   const windowTop = useWindowInsets().top;
   const { fontScale } = useWindowDimensions();
   const entrance = useEntrance();
+  const italic = useCoachItalic();
   const [visit, setVisit] = useState<Visit>({ from: draft, changed: {}, now: draft });
   const latest = useRef(visit); // a second tap can come before the first one is drawn
   const row = rowIn(visit.now, rowKey);
@@ -170,13 +172,13 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
             </View>
           </View>
           <View style={s.steppers}>
-            <StepperField label={rounds === null ? 'Sets' : 'Rounds'} spoken={rounds === null ? 'sets' : 'rounds'} sc={sc}
+            <StepperField closer label={rounds === null ? 'Sets' : 'Rounds'} spoken={rounds === null ? 'sets' : 'rounds'} sc={sc}
               value={rounds ?? row.sets} step={1} min={1} max={SETS_MAX} onChange={(n) => change({ sets: n })} />
-            <StepperField label={timed ? 'Seconds' : 'Reps'} spoken={timed ? 'seconds' : 'reps'} sc={sc} divider
+            <StepperField closer label={timed ? 'Seconds' : 'Reps'} spoken={timed ? 'seconds' : 'reps'} sc={sc} divider
               value={row.reps_or_duration_seconds} step={timed ? 5 : 1} min={1} onChange={(n) => change({ reps_or_duration_seconds: n })} />
-            <StepperField label="Load in lb" spoken="load" weight="Load in pounds" sc={sc} divider
+            <StepperField closer label="Load in lb" spoken="load" weight="Load in pounds" sc={sc} divider
               value={row.weight_lbs ?? 0} step={5} max={LOAD_MAX} onChange={(n) => change({ weight_lbs: n || noWeight(latest.current.from, rowKey) })} />
-            <StepperField label="Rest" spoken="rest" show={restShown} sc={sc} divider
+            <StepperField closer label="Rest" spoken="rest" show={restShown} sc={sc} divider
               value={restTrained(row.rest_seconds)} step={15} onChange={(n) => change({ rest_seconds: n })} />
           </View>
           <Text style={[typography.bodyMd, s.noteLabel, ink]}>Note for your client</Text>
@@ -184,7 +186,8 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
             accessibilityLabel="Note for your client" placeholder="1 mile, easy pace" placeholderTextColor={sc.textMuted} testID="plan-exercise-note"
             value={note.notes ?? ''} maxLength={noteRoom(note)} multiline
             onChangeText={(notes) => { setNote({ ...note, notes }); change({ notes: noteToSave({ ...note, notes }) }); }}
-            style={[s.box, ink, { minHeight: lines(1), maxHeight: lines(8) }]} // a longer note scrolls in its box
+            // The coach's voice, once its letters are there; the example in the empty box is not the coach's.
+            style={[s.box, ink, note.notes && italic ? [s.voice, italic] : null, { minHeight: lines(1), maxHeight: lines(8) }]} // a longer note scrolls in its box
           />
           <View testID="plan-exercise-sees" accessible accessibilityLiveRegion="polite" style={s.sees}
             accessibilityLabel={[sees, letter, name, superset, sets.spoken, weight?.spoken, mark?.spoken].filter(Boolean).join(', ')}>
@@ -231,12 +234,14 @@ const makeStyles = (sc: SemanticTokens) => {
     square: { ...middle, width: layout.touchMin, height: layout.touchMin },
     strong: { fontFamily: 'Inter_600SemiBold' },
     numbers: { fontVariant: ['tabular-nums'] },
-    content: { paddingHorizontal: 0 },
+    // The spaces are this small so that the whole page, "Remove from this day" too, stands in one view on an iPhone 14
+    // (390 by 844) with normal text; planExerciseLayout.test.tsx measures it.
+    content: { paddingHorizontal: 0, paddingBottom: spacing.xs },
     // Back stands where it stands on the page of the day.
     bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: sc.surface.masthead, paddingLeft: layout.gutter - 14, paddingRight: layout.gutter, paddingBottom: spacing.xs },
     top: {
-      flexDirection: 'row', gap: spacing.md, backgroundColor: sc.surface.masthead, paddingHorizontal: layout.gutter, paddingTop: spacing.sm,
-      paddingBottom: spacing.lg, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet,
+      flexDirection: 'row', gap: spacing.md, backgroundColor: sc.surface.masthead, paddingHorizontal: layout.gutter, paddingTop: spacing.xs,
+      paddingBottom: spacing.md, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet,
     },
     // An iPhone page can be pulled down past its top: it is green there too.
     pulled: { position: 'absolute', top: -600, height: 601, left: 0, right: 0, backgroundColor: sc.surface.masthead },
@@ -247,17 +252,18 @@ const makeStyles = (sc: SemanticTokens) => {
     loading: { height: 18, width: '60%', borderRadius: radius.control, marginVertical: spacing.xs },
     nameBar: { height: 28, marginVertical: 6, backgroundColor: sc.surface.forestBand },
     body: { paddingHorizontal: layout.gutter },
-    countBy: { flexWrap: 'wrap', marginVertical: spacing.md },
+    countBy: { flexWrap: 'wrap', marginVertical: spacing.sm },
     segments: { flexDirection: 'row', borderWidth: 1.5, borderColor: sc.accent, borderRadius: radius.input },
     segment: { ...middle, minHeight: layout.touchMin, paddingHorizontal: spacing.lg },
     segmentFirst: { borderTopLeftRadius: inner, borderBottomLeftRadius: inner },
     segmentLast: { borderTopRightRadius: inner, borderBottomRightRadius: inner },
     steppers: { ...hairline, backgroundColor: schemeCard.backgroundColor, borderRadius: radius.card, paddingHorizontal: spacing.lg },
-    noteLabel: { marginTop: spacing.sm, marginBottom: spacing.xs },
+    noteLabel: { marginTop: spacing.xs },
     box: { ...typography.body, ...hairline, backgroundColor: sc.bgSurface, borderRadius: radius.input, padding: spacing.md, textAlignVertical: 'top' },
-    sees: { ...schemeCard, backgroundColor: sc.bgSurface, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, padding: spacing.md, marginTop: spacing.md },
+    voice: { fontSize: 19 }, // on the line of the body text, so the box stays as high
+    sees: { ...schemeCard, backgroundColor: sc.bgSurface, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginTop: spacing.sm },
     seen: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
-    actions: { flexWrap: 'wrap', marginTop: spacing.md, marginBottom: spacing.xs },
+    actions: { flexWrap: 'wrap', marginVertical: spacing.sm },
     outlined: { ...middle, minHeight: layout.touchMin, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
     swap: { paddingHorizontal: spacing.md },
     reorder: { marginStart: 'auto' },
