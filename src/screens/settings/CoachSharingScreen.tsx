@@ -13,6 +13,7 @@ import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/
 import HapticPressable from '../../components/HapticPressable';
 import { featureFlags } from '../../config/featureFlags';
 import { isAndroidHealthConnectEnabled } from '../../config/healthConnect';
+import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import { useTheme } from '../../theme/ThemeProvider';
 import { StyleCGroup, styleCRow } from '../../ui/layout/StyleCYouPage';
 import { StyleCButton, StyleCEdgeCard, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
@@ -31,22 +32,24 @@ export default function CoachSharingScreen() {
   const sc = useTheme().semanticColors;
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
+  // Only the newest read answers, and none after the page is closed.
+  const newest = useRef(0);
+  useEffect(() => () => {
+    newest.current = -1;
   }, []);
 
-  const read = useCallback(async () => {
-    setLoad({ kind: 'loading' });
+  /** `quiet`: what the coach sees stays on the page while it reads, and when that read fails. */
+  const read = useCallback(async (quiet = false) => {
+    if (!quiet) setLoad({ kind: 'loading' });
+    const mine = ++newest.current;
     const out = await readCoachSharing();
-    if (mounted.current) setLoad(out);
+    if (mine === newest.current && !(quiet && out.kind === 'error')) setLoad(out);
   }, []);
   useEffect(() => {
     void read();
   }, [read]);
+  // The page stays under its tab: a coach joined in the meantime is not "no coach" when it comes back to the front.
+  useRefreshOnOpen(() => void read(load.kind === 'ok'));
 
   return (
     <StyleCYouScreen navigation={navigation} title={copy.settingsRow} testID="coach-sharing-screen">

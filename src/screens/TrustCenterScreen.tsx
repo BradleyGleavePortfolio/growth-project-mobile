@@ -27,7 +27,6 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   Alert,
   ActivityIndicator,
   AccessibilityInfo,
@@ -40,7 +39,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { layout } from '../theme/tokens';
 import { StyleCGroup, StyleCRow, StyleCRowIcon, StyleCSection, styleCCard, styleCRow } from '../ui/layout/StyleCYouPage';
-import { StyleCBullet, StyleCYouScreen, styleCWords as words } from '../ui/layout/StyleCYouParts';
+import { StyleCAnswer, StyleCBullet, StyleCYouScreen, styleCWords as words, useToldEachTime } from '../ui/layout/StyleCYouParts';
 import { track } from '../lib/analytics';
 import { dataExportApi } from '../services/dataExportApi';
 import { readCoachSharing } from '../api/coachSharingApi';
@@ -107,6 +106,7 @@ function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: 
   const sc = useTheme().semanticColors;
   const linkText = [words.strong, styles.link, { color: sc.accentText }];
   const [copyState, setCopyState] = useState<CopyState>('idle');
+  const [copies, setCopies] = useState(0);
   // Checklist (b): a copy result that lands after the notice is gone writes nothing.
   const alive = useRef(true);
   useEffect(() => {
@@ -116,10 +116,11 @@ function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: 
     };
   }, []);
   const unexpected = failure.cause === 'unexpected';
-  const supportEmail = useSupportEmail(unexpected ? linkFailureEmailSubject(link, failure) : undefined);
+  const supportEmail = useToldEachTime(useSupportEmail(unexpected ? linkFailureEmailSubject(link, failure) : undefined));
   const showAddress = failure.cause !== 'offline';
 
   const copyAddress = useCallback(async () => {
+    setCopies((n) => n + 1);
     try {
       const ok = await Clipboard.setStringAsync(link.url);
       if (alive.current) setCopyState(ok === false ? 'copy_failed' : 'copied');
@@ -129,7 +130,7 @@ function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: 
   }, [link.url]);
 
   return (
-    <View style={styles.notice} testID="trust-link-failure" accessibilityLiveRegion="polite">
+    <StyleCAnswer to="failed" style={styles.notice} testID="trust-link-failure" accessibilityLiveRegion="polite">
       <Text style={words.body} accessibilityRole="alert" testID="trust-link-failure-message">
         {linkFailureMessage(link, failure)}
       </Text>
@@ -163,25 +164,24 @@ function LinkFailureNotice({ link, failure }: { link: TrustCenterLink; failure: 
             ) : null}
           </View>
           {copyState !== 'idle' ? (
-            <Text
-              style={words.body}
-              accessibilityLiveRegion="polite"
-              testID="trust-link-failure-copy-status"
-            >
-              {copyState === 'copied' ? LINK_FAILURE_ACTIONS.copied : LINK_FAILURE_ACTIONS.copyFailed}
-            </Text>
+            <StyleCAnswer to={`${copyState} ${copies}`}>
+              <Text
+                style={words.body}
+                accessibilityLiveRegion="polite"
+                testID="trust-link-failure-copy-status"
+              >
+                {copyState === 'copied' ? LINK_FAILURE_ACTIONS.copied : LINK_FAILURE_ACTIONS.copyFailed}
+              </Text>
+            </StyleCAnswer>
           ) : null}
         </>
       ) : null}
-      {unexpected ? (
-        <SupportEmailFallback
-          handle={supportEmail}
-          textStyle={words.body}
-          linkColor={sc.accentText}
-          testID="trust-link-failure-support"
-        />
+      {unexpected && supportEmail.told ? (
+        <StyleCAnswer to={supportEmail.told}>
+          <SupportEmailFallback handle={supportEmail} textStyle={words.body} linkColor={sc.accentText} testID="trust-link-failure-support" />
+        </StyleCAnswer>
       ) : null}
-    </View>
+    </StyleCAnswer>
   );
 }
 
@@ -202,7 +202,6 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
   const [linkFailure, setLinkFailure] = useState<
     { link: TrustCenterLink; failure: LinkFailure; attempt: number } | null
   >(null);
-  const scrollRef = useRef<ScrollView>(null);
   const mounted = useRef(true);
   const opening = useRef(false);
   const attempts = useRef(0);
@@ -275,17 +274,11 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
     }
   }, []);
 
-  // The notice sits at the foot of a scrolling screen: bring it into view, and
-  // read it out on iOS (Android reads the polite live region).
+  // The notice comes into view by itself (StyleCAnswer); read it out on iOS
+  // (Android reads the polite live region).
   useEffect(() => {
-    if (!linkFailure) return;
-    if (Platform.OS === 'ios') {
-      AccessibilityInfo.announceForAccessibility(
-        linkFailureMessage(linkFailure.link, linkFailure.failure),
-      );
-    }
-    const id = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 0);
-    return () => clearTimeout(id);
+    if (!linkFailure || Platform.OS !== 'ios') return;
+    AccessibilityInfo.announceForAccessibility(linkFailureMessage(linkFailure.link, linkFailure.failure));
   }, [linkFailure]);
 
   // Deletion needs re-authentication and shows the scheduled date + cancel,
@@ -302,7 +295,6 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
       backLabel="Go back"
       title="Trust & Privacy"
       line="Your health data is sensitive. Here is exactly how it is protected."
-      scrollRef={scrollRef}
     >
       {/* ── Section 1: Security metadata ─────────────────────────────────── */}
       <StyleCSection title="Security status" heading={false}>

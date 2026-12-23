@@ -38,7 +38,7 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, typography } from '../../theme/tokens';
 import { StyleCInput, StyleCProblem, StyleCSection, styleCCard } from '../../ui/layout/StyleCYouPage';
-import { StyleCButton, StyleCEdgeCard, StyleCList, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
+import { StyleCAnswer, StyleCButton, StyleCEdgeCard, StyleCList, StyleCSecondTap, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { warningTap, successTap } from '../../utils/haptics';
 import { signOut } from '../../services/authActions';
@@ -399,12 +399,8 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
     ]);
   };
 
-  // `key`: each view of the page starts at its top, the scheduled one with the date first.
-  const page = (key: string, children: React.ReactNode, screen: Partial<React.ComponentProps<typeof StyleCYouScreen>> = {}) => (
-    <StyleCYouScreen key={key} testID="delete-account" navigation={navigation} backLabel="Go back" title="Delete account" {...screen}>
-      {children}
-    </StyleCYouScreen>
-  );
+  // Each view of the page has a `key` of its own, so it starts at its top, the scheduled one with the date first.
+  const page = { testID: 'delete-account', navigation, backLabel: 'Go back', title: 'Delete account' };
   const section = (title: string, children: React.ReactNode) => <StyleCSection title={title} heading={false}>{children}</StyleCSection>;
   const errorView = error ? <StyleCProblem live="assertive">{error}</StyleCProblem> : null;
 
@@ -414,25 +410,33 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
   const isAppleAccount = providers?.includes('apple') ?? false;
 
   if (phase === 'loading') {
-    return page('loading', <ActivityIndicator color={sc.accent} style={styles.wait} accessibilityLabel="Loading deletion status" />);
+    return (
+      <StyleCYouScreen key="loading" {...page}>
+        <ActivityIndicator color={sc.accent} style={styles.wait} accessibilityLabel="Loading deletion status" />
+      </StyleCYouScreen>
+    );
   }
 
   // ── Completed ──────────────────────────────────────────────────────────────
   if (phase === 'deleted') {
-    return page('deleted', <>
-      <Text style={words.title} testID="deletion-complete">Your account has been deleted</Text>
-      <Text style={words.body}>
-        Your personal data has been removed. You are being signed out of this device.
-      </Text>
-    </>);
+    return (
+      <StyleCYouScreen key="deleted" {...page}>
+        <Text style={words.title} testID="deletion-complete">Your account has been deleted</Text>
+        <Text style={words.body}>
+          Your personal data has been removed. You are being signed out of this device.
+        </Text>
+      </StyleCYouScreen>
+    );
   }
 
   // ── Status unknown ─────────────────────────────────────────────────────────
   if (phase === 'error') {
-    return page('error', <>
-      <StyleCProblem testID="status-error">{statusError}</StyleCProblem>
-      <StyleCButton label="Try again" onPress={() => loadStatus()} testID="status-retry" />
-    </>);
+    return (
+      <StyleCYouScreen key="error" {...page}>
+        <StyleCProblem testID="status-error">{statusError}</StyleCProblem>
+        <StyleCButton label="Try again" onPress={() => loadStatus()} testID="status-retry" />
+      </StyleCYouScreen>
+    );
   }
 
   // ── Status view: deletion scheduled ────────────────────────────────────────
@@ -446,7 +450,23 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       appleAccount: isAppleAccount,
       providersUnknown: providers === null && (providersChecked || confirmedWith !== null),
     });
-    return page('scheduled', <>
+    // Always in sight (C_delete_done): what went wrong, the way back, and Sign out.
+    const foot = <>
+      {errorView}
+      {cancellable ? (
+        <StyleCButton
+          look="outline"
+          label="Keep my account"
+          accessibilityLabel="Cancel deletion and keep my account"
+          onPress={handleKeepAccount}
+          busy={busy}
+          testID="keep-account-button"
+        />
+      ) : null}
+      <StyleCButton look="link" label="Sign out" onPress={() => signOut()} testID="sign-out-button" />
+      {confirmedWith ? <StyleCSecondTap /> : null}
+    </>;
+    return <StyleCYouScreen key="scheduled" {...page} footer={foot}>
       <StyleCEdgeCard icon="time-outline">
         <Text style={words.strong} testID="deletion-scheduled-banner">
           Your account is scheduled for deletion.
@@ -483,23 +503,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       </>)}
       {section('Permanently deleted', <StyleCList items={PERMANENTLY_DELETED} />)}
       {section('Subscriptions and payments', <View style={card}><Text style={words.body}>{BILLING_NOTE}</Text></View>)}
-    </>, {
-      // Always in sight (C_delete_done): what went wrong, the way back, and Sign out.
-      footer: <>
-        {errorView}
-        {cancellable ? (
-          <StyleCButton
-            look="outline"
-            label="Keep my account"
-            accessibilityLabel="Cancel deletion and keep my account"
-            onPress={handleKeepAccount}
-            busy={busy}
-            testID="keep-account-button"
-          />
-        ) : null}
-        <StyleCButton look="link" label="Sign out" onPress={() => signOut()} testID="sign-out-button" />
-      </>,
-    });
+    </StyleCYouScreen>;
   }
 
   // ── Request form (also finishes a legacy unconfirmed request) ─────────────
@@ -526,7 +530,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       ? `${methods.slice(0, -1).join(', ')} or ${methods[methods.length - 1]}`
       : methods[0];
 
-  return page('form', <>
+  return <StyleCYouScreen key="form" {...page}>
     {status?.state === 'requested' ? (
       <View style={card}>
         <Text style={words.body} testID="legacy-request-notice">
@@ -623,7 +627,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       </View>
     ))}
 
-    {errorView}
+    {error ? <StyleCAnswer to={error}>{errorView}</StyleCAnswer> : null}
 
     {showPassword ? (
       <StyleCButton
@@ -679,7 +683,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       onPress={() => navigation.goBack()}
       accessibilityLabel="Cancel, go back to Settings"
     />
-  </>, { scrollClearsKeyboard: true });
+  </StyleCYouScreen>;
 }
 
 const styles = StyleSheet.create({

@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { StyleCGroup, StyleCRow, styleCCard } from '../../ui/layout/StyleCYouPage';
-import { StyleCButton, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
+import { StyleCAnswer, StyleCButton, StyleCYouScreen, styleCWords as words, useToldEachTime } from '../../ui/layout/StyleCYouParts';
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { openSupportChat } from '../../services/support/crisp.service';
@@ -54,8 +54,11 @@ export default function SupportInboxScreen({ navigation, preSignIn = false }: Pr
   // and offers email instead of "should open automatically".
   const [unavailable, setUnavailable] = useState(false);
   // Sol B-324-1: a failed email launch is shown, never swallowed.
-  const supportEmail = useSupportEmail('Support request');
-  const problemEmail = useSupportEmail('Report a problem');
+  const supportEmail = useToldEachTime(useSupportEmail('Support request'));
+  const problemEmail = useToldEachTime(useSupportEmail('Report a problem'));
+  const fallback = unavailable ? supportEmail : problemEmail;
+  // How often the chat was asked for by hand: what comes of it is brought into sight.
+  const [asked, setAsked] = useState(0);
   const open = () => {
     const result = openSupportChat({ preSignIn });
     setBlocked(result === 'blocked');
@@ -75,7 +78,7 @@ export default function SupportInboxScreen({ navigation, preSignIn = false }: Pr
   return (
     <StyleCYouScreen navigation={navigation} backLabel="Go back" title="Support">
       {/* Shown while the SDK overlay is loading or as fallback */}
-      <View style={[styleCCard(sc), styles.card]}>
+      <StyleCAnswer to={asked || null} style={[styleCCard(sc), styles.card]}>
         <View style={styles.head}>
           <Ionicons name="chatbubble-ellipses-outline" size={26} color={sc.accentText} />
           <Text style={[words.title, styles.fill]}>Live Support</Text>
@@ -110,13 +113,16 @@ export default function SupportInboxScreen({ navigation, preSignIn = false }: Pr
           <StyleCButton
             intent="medium"
             label={blocked ? 'Try again' : 'Open Support Chat'}
-            onPress={open}
+            onPress={() => {
+              setAsked((n) => n + 1);
+              open();
+            }}
             accessibilityLabel={blocked ? 'Try again' : 'Open support chat'}
             accessibilityHint="Opens the Crisp live support chat overlay"
             testID="support-chat-open"
           />
         )}
-      </View>
+      </StyleCAnswer>
       {!unavailable ? (
         <StyleCGroup>
           <StyleCRow
@@ -128,12 +134,11 @@ export default function SupportInboxScreen({ navigation, preSignIn = false }: Pr
           />
         </StyleCGroup>
       ) : null}
-      <SupportEmailFallback
-        handle={unavailable ? supportEmail : problemEmail}
-        textStyle={words.body}
-        linkColor={sc.accentText}
-        testID="support-email-fallback"
-      />
+      {fallback.told ? (
+        <StyleCAnswer to={fallback.told}>
+          <SupportEmailFallback handle={fallback} textStyle={words.body} linkColor={sc.accentText} testID="support-email-fallback" />
+        </StyleCAnswer>
+      ) : null}
 
       <Text style={words.small}>
         Support is separate from Roman. A person from the support team

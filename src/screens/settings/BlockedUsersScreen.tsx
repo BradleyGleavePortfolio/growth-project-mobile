@@ -28,6 +28,7 @@ import {
 } from '../../store/blockedUsersStore';
 import { messagesModerationApi } from '../../api/messagesApi';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 
 // The error states offer a Retry button; there is no pull-to-refresh.
 const LOAD_FAILED = 'The latest block list could not be loaded. Check your connection, then tap Retry.';
@@ -49,10 +50,7 @@ export default function BlockedUsersScreen(): React.ReactElement {
     let cancelled = false;
     (async () => {
       const uid = currentUser?.id;
-      if (!uid) {
-        if (!cancelled) setLoading(false);
-        return;
-      }
+      if (!uid) return; // not known yet: nothing is said about the list
       setFetchError('');
       const s = useBlockedUsersStore.getState();
       if (!s.hydrated || s.userId !== uid) {
@@ -82,6 +80,12 @@ export default function BlockedUsersScreen(): React.ReactElement {
     setLoading(true);
     setRefreshKey((k) => k + 1);
   }, []);
+  // The page stays under its tab: it reads again when it comes back to the front. People on the list stay on it
+  // meanwhile; an empty list says nothing until the answer is there.
+  useRefreshOnOpen(() => {
+    if (useBlockedUsersStore.getState().blocked.length === 0) setLoading(true);
+    setRefreshKey((k) => k + 1);
+  });
 
   const handleUnblock = useCallback(
     (user: BlockedUser) => {

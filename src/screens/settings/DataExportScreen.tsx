@@ -8,7 +8,7 @@ import {
   AppState,
 } from "react-native";
 import { SkeletonList } from "../../ui/skeletons/Skeleton";
-import { StyleCButton, StyleCEdgeCard, StyleCList, StyleCYouScreen, styleCWords as words } from "../../ui/layout/StyleCYouParts";
+import { StyleCAnswer, StyleCButton, StyleCEdgeCard, StyleCList, StyleCYouScreen, styleCWords as words } from "../../ui/layout/StyleCYouParts";
 import { styleCCard } from "../../ui/layout/StyleCYouPage";
 import { Ionicons } from "@expo/vector-icons";
 import { NavigationContext } from "@react-navigation/native";
@@ -308,6 +308,9 @@ export default function DataExportScreen() {
 
   const [state, setState] = useState<ScreenState>({ phase: "loading" });
   const [clock, setClock] = useState(0);
+  // Where the state on the page came from. The answer to a press is brought into sight; what a poll brings later, only
+  // for a reader who is still at that card; what the page opens with moves nothing.
+  const cameBy = useRef<"opening" | "press" | "poll">("opening");
 
   // ── Session fence ─────────────────────────────────────────────────────────
 
@@ -321,6 +324,7 @@ export default function DataExportScreen() {
     mounted.current = true;
     const retire = () => {
       sessionEpoch.current += 1;
+      cameBy.current = "opening";
     };
     const onLogout = () => {
       retire();
@@ -366,6 +370,7 @@ export default function DataExportScreen() {
     lastUser.current = id;
     if (!changed) return;
     sessionEpoch.current += 1;
+    cameBy.current = "opening";
     setState({ phase: "loading" });
     if (id !== null) reload.current?.();
   }, [user?.id]);
@@ -421,11 +426,13 @@ export default function DataExportScreen() {
         if (!record) {
           // The export is gone (erased, or never stored): stop, start over.
           active = false;
+          cameBy.current = "poll";
           setState({ phase: "idle", notice: GONE_NOTICE });
           return;
         }
         if (record.status !== "PENDING" && record.status !== "RUNNING") {
           active = false;
+          cameBy.current = "poll";
           setState(stateFor(record));
           return;
         }
@@ -434,6 +441,7 @@ export default function DataExportScreen() {
         failures += 1;
         if (failures >= POLL_FAILURES_BEFORE_NOTICE) {
           active = false;
+          cameBy.current = "poll";
           setState({
             phase: "failed",
             next: "reload",
@@ -480,6 +488,7 @@ export default function DataExportScreen() {
 
   const handleRequest = useCallback(async () => {
     const op = begin();
+    cameBy.current = "press";
     setState({ phase: "requesting" });
     try {
       const record = await dataExportApi.requestExport();
@@ -569,6 +578,7 @@ export default function DataExportScreen() {
   const handleDownload = useCallback(
     async (record: DataExportRecord) => {
       const op = begin();
+      cameBy.current = "press";
       setState({ phase: "ready", record, downloading: true, notice: null });
       let path: string;
       try {
@@ -620,6 +630,7 @@ export default function DataExportScreen() {
   );
 
   const handleReload = useCallback(async () => {
+    cameBy.current = "press";
     setState({ phase: "loading" });
     await loadStatus();
   }, [loadStatus]);
@@ -643,7 +654,7 @@ export default function DataExportScreen() {
       </>
     );
     return inCard
-      ? <View style={[styleCCard(sc), styles.notice]} accessibilityRole="alert">{said}</View>
+      ? <StyleCAnswer to={notice.title} style={[styleCCard(sc), styles.notice]} accessibilityRole="alert">{said}</StyleCAnswer>
       : <StyleCEdgeCard edge="gold" accessibilityRole="alert">{said}</StyleCEdgeCard>;
   };
 
@@ -670,6 +681,7 @@ export default function DataExportScreen() {
 
       {/* ── State-specific UI ── */}
 
+      <StyleCAnswer to={cameBy.current === "opening" ? null : state.phase} later={cameBy.current === "poll"} style={styles.state}>
       {state.phase === "loading" && <SkeletonList count={4} />}
 
       {state.phase === "idle" && (
@@ -809,6 +821,7 @@ export default function DataExportScreen() {
           />
         </StyleCEdgeCard>
       )}
+      </StyleCAnswer>
 
       <Text style={words.small}>
         If you plan to delete your account, download your data first. Once
@@ -850,4 +863,5 @@ const styles = StyleSheet.create({
   start: { alignSelf: "flex-start" },
   ready: { flexDirection: "row", alignItems: "center", gap: 8 },
   notice: { padding: 12, gap: 4 },
+  state: { gap: 16 }, // the body's own
 });

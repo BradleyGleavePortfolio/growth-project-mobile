@@ -1,12 +1,15 @@
 /**
  * What the privacy, data and support pages add to StyleCYouPage.tsx (PRIVACY-C-M; MOCKUP3/C9/style-c C_delete, C_export,
- * C_coach): the page put together, the cream card with an edge, a list with dots and the page's buttons. The green top,
- * the white card and the row are StyleCYouPage's own. These parts hold no words, data or requests.
+ * C_coach): the page put together, the cream card with an edge, a list with dots, the page's buttons and the answer to a
+ * press. The green top, the white card and the row are StyleCYouPage's own. These parts hold no words, data or requests.
  */
-import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator, Keyboard, Platform, StyleSheet, Text, View, type HostInstance, type ScrollView, type StyleProp, type ViewProps, type ViewStyle,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable, { type HapticPressableProps } from '../../components/HapticPressable';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, gold, layout, radius, schemeCard, typography } from '../../theme/tokens';
 import { Screen, footerBottomPadding, useScreenInsets, type ScreenProps } from './Screen';
@@ -23,24 +26,92 @@ function underTabs(navigation?: Nav | null): boolean {
   return false;
 }
 
-/** The whole page: Back on the green, the title and its line, the body. `scroll` false: the page's own list brings the masthead. */
-export function StyleCYouScreen({ navigation, backLabel, title, line, masthead, children, scroll = true, ...screen }: Omit<ScreenProps, 'edges' | 'header' | 'contentStyle'> & {
+/** For StyleCAnswer: the page's scroll area, and whether the phone asks for less motion. */
+const PageRef = createContext<{ area: React.RefObject<ScrollView | null>; calm: React.RefObject<boolean> } | null>(null);
+
+/**
+ * The whole page: Back on the green, the title and its line, the body. `scroll` false: the page's own list brings the
+ * masthead. A field on it stays over the keyboard: the scroll area ends there, or with a `footer` the page rises
+ * (fixed for the life of the page: give each view a `key` when only one of them has a footer).
+ */
+export function StyleCYouScreen({ navigation, backLabel, title, line, masthead, children, scroll = true, ...screen }: Omit<ScreenProps, 'edges' | 'header' | 'contentStyle' | 'scrollRef' | 'keyboardAware' | 'scrollClearsKeyboard'> & {
   navigation?: object | null; backLabel?: string; title?: string; line?: string; /** What stands on the green under the title. */ masthead?: React.ReactNode;
 }) {
   const nav = navigation as Nav | null | undefined;
   const bottom = useScreenInsets().bottom;
   const tabs = underTabs(nav);
+  const area = useRef<ScrollView>(null);
+  const calm = useRef(false);
+  calm.current = useReducedMotion();
+  const page = useMemo(() => ({ area, calm }), []);
   return (
-    <Screen {...screen} scroll={scroll} edges={tabs ? ['top'] : ['top', 'bottom']} contentStyle={styleCYouContent}
+    <Screen {...screen} scroll={scroll} scrollRef={area} scrollClearsKeyboard={!screen.footer} edges={tabs ? ['top'] : ['top', 'bottom']} contentStyle={styleCYouContent}
       header={<StyleCYouBar onBack={nav ? () => nav.goBack?.() : undefined} backLabel={backLabel} />}>
       {scroll ? (
-        <>
+        <PageRef.Provider value={page}>
           <StyleCYouMasthead title={title ?? ''} line={line}>{masthead}</StyleCYouMasthead>
           <StyleCYouBody style={tabs || screen.footer ? undefined : { paddingBottom: footerBottomPadding(bottom) }}>{children}</StyleCYouBody>
-        </>
+        </PageRef.Provider>
       ) : children}
     </Screen>
   );
+}
+
+/** The room between an answer that was brought into sight and the edge of the page. */
+const AIR = 12;
+/** Moves the page just enough to show all of `box` over the keyboard, or its start when it is taller. `later`: only while its start is in sight. */
+function bringIntoSight(area: ScrollView | null, box: View | null, later: boolean, animated: boolean) {
+  // React Native 0.85 has getInnerViewRef on every ScrollView, but not in its types.
+  const inner = (area as unknown as { getInnerViewRef: () => HostInstance } | null)?.getInnerViewRef();
+  box?.measureLayout(inner as HostInstance, (_x, top, _w, tall) => box.measureInWindow((_bx, at) => area?.getNativeScrollRef()?.measureInWindow((_px, from, _pw, room) => {
+    const keyboard = Platform.OS === 'ios' && Keyboard.isVisible() ? Keyboard.metrics()?.screenY : undefined; // Android's page is shorter already
+    const to = Math.min(from + room, keyboard ?? Infinity);
+    if (later && (at < from || at > to)) return;
+    const over = at - AIR - from;
+    const move = over < 0 ? over : Math.max(0, Math.min(over, at + tall + AIR - to));
+    if (move !== 0) area.scrollTo({ y: Math.max(0, top - (at - from) + move), animated });
+  })));
+}
+
+const SECOND_TAP_MS = 400;
+/** Over a button that has just come up where the finger is: a touch that starts here is not the button's. Nothing is drawn, and a screen reader does not meet it. */
+export function StyleCSecondTap() {
+  const [there, setThere] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setThere(false), SECOND_TAP_MS);
+    return () => clearTimeout(id);
+  }, []);
+  return there ? <View testID="second-tap" style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /> : null;
+}
+
+/**
+ * What a press answers (on its way, done, failed): the phone shows it without a scroll. Each new `to` moves the page just
+ * enough; null while nothing was pressed, so a page that opens stays at its top. `later`: this answer came by itself after
+ * a wait, so the page moves only for a reader who is still there.
+ */
+export function StyleCAnswer({ to, later = false, children, ...view }: ViewProps & { to: string | number | null; later?: boolean }) {
+  const page = useContext(PageRef);
+  const box = useRef<View>(null);
+  const cameLater = useRef(later);
+  cameLater.current = later;
+  useEffect(() => {
+    if (to === null || !page) return undefined;
+    const id = setTimeout(() => bringIntoSight(page.area.current, box.current, cameLater.current, !page.calm.current), 0);
+    return () => clearTimeout(id);
+  }, [to, page]);
+  return (
+    <View {...view} ref={box} collapsable={false}>
+      {children}
+      {to === null ? null : <StyleCSecondTap key={to} />}
+    </View>
+  );
+}
+
+/** A mail handle whose presses are counted. `told`: its outcome for StyleCAnswer, new at each press, so that the same one given twice comes into sight twice. */
+export function useToldEachTime<Mail extends { state: string; open: () => Promise<void>; copy: () => Promise<void> }>(mail: Mail) {
+  const [presses, setPresses] = useState(0);
+  const counted = (act: () => Promise<void>) => () => { setPresses((n) => n + 1); return act(); };
+  return { ...mail, open: counted(mail.open), copy: counted(mail.copy), told: mail.state === 'idle' ? null : `${mail.state} ${presses}` };
 }
 
 /** The scheme's cream card with a forest edge (owner 203-D40), where the frames draw a pale green one; `gold` for what went wrong. */
