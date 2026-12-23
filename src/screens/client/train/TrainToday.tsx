@@ -39,7 +39,7 @@ import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import { doneLine, workoutWeek, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { DAY_LABELS } from '../habits/constants';
 import { MissedDayCard } from './MissedDayCard';
-import { useWorkoutStart } from './useWorkoutStart';
+import { useWorkoutStart, type StartWait } from './useWorkoutStart';
 import { firstNameOrNull } from '../../../utils/userName';
 
 /** C1 wording IDs (index.md section 10). New ones wait for the owner (PR "Wording needed"); the rest are today's. */
@@ -173,14 +173,14 @@ export function TrainMasthead({ rows, today, state, children }: {
  * The tab's header alone with the flag off; on the masthead with it on (so no status-bar change when off), and under it,
  * once the week is read, the missed-day card (MISSED-DAY-CARD-M).
  */
-export function TrainHead({ on, reading, userId, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
-  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; userId?: string;
+export function TrainHead({ on, reading, wait, userId, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
+  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; userId?: string;
 }) {
   if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} /></>;
   return (
     <>
       <TrainMasthead {...rest}>{children}</TrainMasthead>
-      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} userId={userId} /> : null}
+      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} wait={wait} userId={userId} /> : null}
     </>
   );
 }
@@ -191,13 +191,13 @@ export function TrainHead({ on, reading, userId, children, ...rest }: Omit<React
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */
-export function TrainDay({ workout: featured, rows, reading, hasAny, state, coachless, coachId, userId, onStart, onRetry, today }: {
-  workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; hasAny: boolean; state: TrainState; coachless: boolean;
+export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state, coachless, coachId, userId, onStart, onRetry, today }: {
+  workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
 }) {
-  const { workout, plan, names, loading: namesLoading, waiting, resume, start } = useWorkoutStart(
+  const { workout, plan, names, loading: namesLoading, waiting, off, resume, start } = useWorkoutStart(
     featured && isMissedThisWeek(featured, today) ? null : featured,
-    { rows: rows ?? (featured ? [featured] : []), reading, userId, open: onStart },
+    { rows: rows ?? (featured ? [featured] : []), reading, wait, userId, open: onStart },
   );
   const sc = useTheme().semanticColors;
   const ink = { color: sc.textPrimary };
@@ -271,7 +271,7 @@ export function TrainDay({ workout: featured, rows, reading, hasAny, state, coac
       <View style={s.startWrap}>
         <PrimaryButton
           label={namesLoading ? c.names : resume ? c.resume : c.start} onPress={() => { if (start()) void HapticService.mediumImpact(); }}
-          loading={namesLoading || waiting} haptic={false}
+          loading={namesLoading || waiting} disabled={off} haptic={false}
           accessibilityHint={`Opens ${drawnPlanName(plan.name, 'train')} as a live workout`} testID="train-start"
         />
       </View>

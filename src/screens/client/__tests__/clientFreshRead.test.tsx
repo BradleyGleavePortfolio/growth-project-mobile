@@ -64,7 +64,7 @@ jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_40
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../../../services/queryClient';
-import { saveActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
+import { loadActiveWorkoutSession, saveActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
 import { routineSessionExercises } from '../../../utils/workout/workoutLogging';
 import WorkoutAssignmentDetailScreen from '../WorkoutAssignmentDetailScreen';
 import WorkoutScreen from '../WorkoutScreen';
@@ -116,6 +116,7 @@ const opened = (): Params[] => mockNavigate.mock.calls.flatMap(([, p]) => (p?.ex
 const seeds = (p: Params) => JSON.parse(p.exercises).map((e: { exerciseId: string; sets: number }) => `${e.exerciseId} ${e.sets}`);
 const OLD = [`${SQUAT} 4`, 'push-up 4'];
 const NEW = [`${SQUAT} 3`, 'pull-up 4'];
+const GONE = 'This workout is no longer on your plan.';
 
 beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(`${WED}T12:00:00`) });
@@ -182,6 +183,32 @@ describe('a: the newest workout is read', () => {
     await pass(3000);
     await appToFront();
     expect(mockOne).toHaveBeenCalledTimes(2);
+  });
+
+  it('the phone\'s clock was set back since the last read: the page is read all the same', async () => {
+    queryClient.setQueryData(['assignments', 'wed'], was(), { updatedAt: Date.now() + 3_600_000 });
+    const view = await wrap(<WorkoutAssignmentDetailScreen />);
+    await pass(1);
+    expect(mockOne).toHaveBeenCalledTimes(1);
+    expect(view.getByText(/^3 sets × 5 reps · 185 lb/)).toBeTruthy();
+  });
+
+  it('another workout takes the place of the open one: it is read too, once, also a minute after its last read', async () => {
+    const thu = '2026-11-26';
+    phoneHas([was(), was('thu', thu)]);
+    server.rows = [now(), now('thu', thu)];
+    const view = await wrap(<WorkoutAssignmentDetailScreen />);
+    await pass(1);
+    server.delay = 500;
+    mockAssignmentId = 'thu';
+    await view.rerender(<QueryClientProvider client={queryClient}><WorkoutAssignmentDetailScreen /></QueryClientProvider>);
+    await pass(1);
+    expect(mockOne.mock.calls).toEqual([['wed'], ['thu']]);
+    expect(view.getByText(/^4 sets × 5 reps · 185 lb/)).toBeTruthy(); // the kept one stands there until the answer
+    await appToFront();
+    await pass(500);
+    expect(view.getByText(/^3 sets × 5 reps · 185 lb/)).toBeTruthy();
+    expect(mockOne.mock.calls).toEqual([['wed'], ['thu']]);
   });
 
   it('Train reads on its first opening, once, and shows the new numbers', async () => {
@@ -259,7 +286,7 @@ describe('b: nothing jumps', () => {
     server.rows = [];
     const view = await wrap(<WorkoutAssignmentDetailScreen />);
     const gone = () => {
-      expect(view.getByText('This workout is not on your plan any more.')).toBeTruthy();
+      expect(view.getByText(GONE)).toBeTruthy();
       expect(view.queryByTestId('assignment-start')).toBeNull();
       expect(view.queryByText('Try again')).toBeNull();
       expect(view.queryByText(/did not load|connection/)).toBeNull();
@@ -279,7 +306,80 @@ describe('b: nothing jumps', () => {
     await appToFront();
     await pass(1000);
     expect(view.getByText('Pull Up')).toBeTruthy();
-    expect(view.queryByText('This workout is not on your plan any more.')).toBeNull();
+    expect(view.queryByText(GONE)).toBeNull();
+  });
+});
+
+describe('b: a workout that is gone leaves the phone at that answer', () => {
+  const fri = '2026-11-27';
+  /** The page is opened with yesterday's copy on the phone, and the server says that the workout is gone. */
+  const openedAndGone = async () => {
+    phoneHas([was(), was('fri', fri)]);
+    server.rows = [was('fri', fri)];
+    const view = await wrap(<WorkoutAssignmentDetailScreen />);
+    await pass(1);
+    expect(view.getByText(GONE)).toBeTruthy();
+    return view;
+  };
+
+  it.each([['at the first answer', 0], ['after the last try', 10_000]])('opened again without a connection, %s: no Start, and it does not come back', async (_when, later) => {
+    const view = await openedAndGone();
+    await pass(later);
+    await view.unmount();
+    server.error = NO_CONNECTION;
+    for (let time = 0; time < 3; time += 1) {
+      const again = await wrap(<WorkoutAssignmentDetailScreen />);
+      for (const ms of [1, 1000, 20_000]) {
+        await pass(ms);
+        expect(again.queryByTestId('assignment-start')).toBeNull();
+        expect(again.queryByText('Back Squat')).toBeNull();
+      }
+      // Opened again in the same second, the page goes on with the read that said so; a new read has no answer.
+      expect(again.getByText(later === 0 && time === 0 ? GONE : 'This workout did not load.')).toBeTruthy();
+      await again.unmount();
+    }
+  });
+
+  it('Train without a connection does not offer it either; the other workouts stay, as old as they were', async () => {
+    const age = Date.now() - 60_000;
+    await (await openedAndGone()).unmount();
+    expect(queryClient.getQueryState(['assignments', 'me'])).toMatchObject({ dataUpdatedAt: age, data: [{ id: 'fri' }] });
+    expect(queryClient.getQueryData(['assignments', 'fri'])).toBeTruthy();
+    server.error = NO_CONNECTION;
+    const train = await wrap(<WorkoutScreen />);
+    await pass(20_000);
+    await fireEvent.press(train.getByTestId('train-start'));
+    expect(opened().map((p) => p.assignmentId)).toEqual(['fri']);
+  });
+
+  it('sets already entered stay, and Train still resumes that workout', async () => {
+    const exercisesJson = JSON.stringify([{ exerciseId: SQUAT, exerciseName: 'Back Squat', sets: 4, reps: 5, restSec: 90 }]);
+    const sessionExercises = routineSessionExercises(exercisesJson);
+    sessionExercises[0].sets[0].completed = true;
+    await saveActiveWorkoutSession('client-a', {
+      startedAtMs: Date.now() - 600_000, routineName: 'Full body A', exercisesJson, assignmentId: 'wed', idempotencyKey: 'key-1', sessionExercises,
+    });
+    const before = await loadActiveWorkoutSession('client-a');
+    await (await openedAndGone()).unmount();
+    await pass(10_000);
+    expect((await loadActiveWorkoutSession('client-a'))?.session).toEqual(before?.session);
+    server.error = NO_CONNECTION;
+    const train = await wrap(<WorkoutScreen />);
+    await pass(1);
+    await fireEvent.press(train.getByTestId('workout-resume-card'));
+    expect(opened()).toMatchObject([{ assignmentId: 'wed', exercises: exercisesJson, resume: true }]);
+  });
+
+  it('a read that fails for another reason keeps the copy on the phone', async () => {
+    phoneHas([was()]);
+    server.error = refusal(500);
+    await (await wrap(<WorkoutAssignmentDetailScreen />)).unmount();
+    await pass(20_000);
+    server.error = NO_CONNECTION;
+    const again = await wrap(<WorkoutAssignmentDetailScreen />);
+    await pass(20_000);
+    expect(again.getByTestId('assignment-start')).toBeTruthy();
+    expect(queryClient.getQueryData(['assignments', 'me'])).toHaveLength(1);
   });
 });
 
@@ -305,7 +405,7 @@ describe.each(DOORS)('c: Start waits, but not long: %s', (door, page, button, id
     server.delay = 1000;
     const view = await tapped();
     expect(opened()).toEqual([]);
-    expect(busy(view)).toMatchObject({ disabled: true });
+    expect(busy(view)).toMatchObject({ disabled: true, busy: true });
     await pass(1000);
     expect(opened().map(seeds)).toEqual([NEW]);
     expect(opened()[0]).toMatchObject({ assignmentId: id, routineName: 'Full body A', ...(id === 'mon' ? { logDay: '2026-11-23' } : {}) });

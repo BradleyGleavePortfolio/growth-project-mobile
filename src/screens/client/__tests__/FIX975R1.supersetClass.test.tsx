@@ -91,7 +91,7 @@ it.each(cases)('$name: one chip per block, every prescription and note, first-bl
   const expected = buildActiveWorkoutExercises({ exercises: assignmentPrescription(mockAssignment).exercises })
     .map((exercise) => ({ ...exercise, exerciseName: names[exercise.exerciseId] }));
   expect(mockNavigate).toHaveBeenCalledWith('WorkoutTab', {
-    screen: 'ActiveWorkout', initial: false,
+    screen: 'ActiveWorkout', initial: false, pop: true,
     params: { routineId: 'plan', routineName: 'Full body A', assignmentId: 'a-1', exercises: JSON.stringify(expected) },
   });
 });

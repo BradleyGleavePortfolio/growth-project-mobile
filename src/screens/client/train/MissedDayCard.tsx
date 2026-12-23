@@ -25,7 +25,7 @@ import { missedDayThisWeek, moveDayFor } from '../../../utils/workout/missedDay'
 import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
 import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import type { StartParams, TrainWorkout } from './TrainToday';
-import { useWorkoutStart } from './useWorkoutStart';
+import { useWorkoutStart, type StartWait } from './useWorkoutStart';
 
 /** C1 wording IDs (index.md section 10), status "new": they wait for the owner (PR "Wording needed"). */
 export const MISSED_COPY = {
@@ -52,7 +52,9 @@ const withSaves = (rows: ReadonlyArray<TrainWorkout>, kept: ReadonlyArray<Kept>)
   return !k ? r : k.to ? { ...r, scheduled_for: k.to } : { ...r, skipped_at: k.at };
 });
 
-export function MissedDayCard({ rows, today, reading, userId }: { rows: ReadonlyArray<TrainWorkout>; today: string; reading?: boolean; userId?: string }) {
+export function MissedDayCard({ rows, today, reading, wait, userId }: {
+  rows: ReadonlyArray<TrainWorkout>; today: string; reading?: boolean; wait?: StartWait; userId?: string;
+}) {
   const sc = useTheme().semanticColors;
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
   // The app always mounts a QueryClientProvider; screen tests that draw Train without one still draw the card (as
@@ -73,8 +75,8 @@ export function MissedDayCard({ rows, today, reading, userId }: { rows: Readonly
     });
   }, [rows, kept]);
   const week = withSaves(rows, kept);
-  const { workout: missed, plan, loading, waiting, start } = useWorkoutStart(missedDayThisWeek(week, today), {
-    rows: week, reading, userId, open: (params: StartParams) => navigation.navigate('ActiveWorkout', params),
+  const { workout: missed, plan, loading, waiting, off, start } = useWorkoutStart(missedDayThisWeek(week, today), {
+    rows: week, reading, wait, userId, open: (params: StartParams) => navigation.navigate('ActiveWorkout', params),
   });
   if (!missed || !plan) return null;
   const day = assignmentDay(missed);
@@ -125,7 +127,7 @@ export function MissedDayCard({ rows, today, reading, userId }: { rows: Readonly
         {moveTo ? (
           <Action label={c.move(weekday(moveTo))} onPress={() => void write({ scheduled_for: moveTo })} disabled={busy || waiting} testID="missed-move" />
         ) : null}
-        <Action label={c.log(weekday(day))} onPress={log} disabled={busy || loading || waiting} testID="missed-log" />
+        <Action label={c.log(weekday(day))} onPress={log} disabled={busy || loading || waiting || off} waiting={waiting} testID="missed-log" />
         <Action label={c.leave} quiet onPress={() => void write({ skip: true })} disabled={busy || waiting} testID="missed-leave" />
       </View>
       {problem?.id === missed.id ? (
@@ -138,13 +140,13 @@ export function MissedDayCard({ rows, today, reading, userId }: { rows: Readonly
 }
 
 /** An outlined button (C2_missed): forest for Move and Log it, the quieter stone edge for Leave it. */
-function Action({ label, onPress, disabled, quiet, testID }: {
-  label: string; onPress: () => void; disabled: boolean; quiet?: boolean; testID: string;
+function Action({ label, onPress, disabled, waiting = false, quiet, testID }: {
+  label: string; onPress: () => void; disabled: boolean; waiting?: boolean; quiet?: boolean; testID: string;
 }) {
   const sc = useTheme().semanticColors;
   return (
     <Pressable
-      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} testID={testID}
+      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, busy: waiting }} disabled={disabled} onPress={onPress} testID={testID}
       style={({ pressed }) => [s.button, { borderColor: quiet ? sc.textMuted : sc.accentText }, (pressed || disabled) && s.dim]}
     >
       <Text style={[s.buttonText, { color: quiet ? sc.textPrimary : sc.accentText }]}>{label}</Text>

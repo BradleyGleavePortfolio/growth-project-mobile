@@ -35,6 +35,7 @@ import {
   type PersistedActiveWorkoutSession,
 } from '../../storage/activeWorkoutSession';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { byIdQuery } from '../../hooks/exerciseByIdQuery';
 import { useBodyWeightExercises } from '../../hooks/useBodyWeightExercises';
 import { errorMessage } from '../../types/common';
 import { refusalLines, refusalOf } from '../../offline/sync/refusal';
@@ -43,14 +44,17 @@ import { randomUuid } from '../../utils/idempotency';
 import { toServerMuscleGroup } from '../../utils/workout/muscleGroup';
 import {
   assignmentIdempotencyKey,
+  isSameWorkout,
   isUntouchedSession,
+  openedWorkout,
   resumedPausedMs,
   resumedSessionRouteParams,
   routineSessionExercises,
+  type OpenedWorkout,
 } from '../../utils/workout/workoutLogging';
 import { workoutSaveDay } from '../../utils/workout/workoutDay';
 import { catalogKey } from '../../utils/workout/exerciseId';
-import { pickExercises } from '../../utils/workout/exerciseSearch';
+import { exerciseById, exerciseByName, PICKER_ROWS, pickExercises } from '../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 // Offline-first write path (audit fix H-5: comments were left
 // referencing the deleted WatermelonDB stack — current implementation
@@ -93,8 +97,10 @@ import { blockLetter } from './active-workout/blockLetter';
 import WorkoutFinishSummary from './active-workout/WorkoutFinishSummary';
 import { workoutApi } from '../../services/api';
 import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
+import { carryWeight, enterWeight, lastTimeFirst, ownWeight, withoutSet } from './active-workout/carriedWeight';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
+import { useScreenStaysOn } from './active-workout/useScreenStaysOn';
 import { getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
 import { logger } from '../../utils/logger';
@@ -152,13 +158,16 @@ export default function ActiveWorkoutScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const route = useRoute<RouteProp<RouteParams, 'ActiveWorkout'>>();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { routineName, exercises: exercisesJson, assignmentId } = route.params;
+  // LOGGER-WEEK-ONE-M: the workout on this page. Its name, assignment and day are set together with its exercises
+  // (openWorkout, adoptPersistedSession) and never read from the route again: another workout started while this page is
+  // still open behind a tab changes the route alone.
+  // MISSED-DAY-LOG-M: `logDay`: "Log it for {day}" on the Train card opens the logger for a missed day; the workout is saved
+  // on that day (workoutSaveDay), in the saved session too. A reopened saved workout keeps its own.
+  const [own, setOwn] = useState<OpenedWorkout>(() => openedWorkout(route.params));
+  const { routineName, exercisesJson, assignmentId, logDay } = own;
   // Set by the Workouts tab "Resume workout" card: adopt the saved session
   // without asking again.
   const resumeRequested = (route.params as { resume?: boolean }).resume === true;
-  // MISSED-DAY-LOG-M: "Log it for {day}" on the Train card opens the logger for a missed day; the workout is saved on
-  // that day (workoutSaveDay), in the saved session too. A reopened saved workout keeps its own (restore below).
-  const logDayRef = useRef<string | undefined>(route.params.logDay || undefined);
   // Per-R15 the persisted session key is scoped to the current user
   // (`active_workout_session:<userId>`). The user id resolves
   // asynchronously on cold start (useCurrentUser reads from MMKV/Async),
@@ -201,6 +210,8 @@ export default function ActiveWorkoutScreen() {
   // WORKOUT-RESUME-131: wall-clock time left out of the clock (the gap before
   // a stale reopen). Saved with the session so a later reopen keeps it out.
   const pausedMsRef = useRef<number>(0);
+  // Counts the workouts opened on this page, so no set row keeps a draft of the one before.
+  const openedRef = useRef(0);
   // Track session start time for assignment completion payload.
   const sessionStartTimeRef = useRef<Date>(new Date());
   // Stable idempotency key generated once at session start. Held in a
@@ -217,8 +228,6 @@ export default function ActiveWorkoutScreen() {
   // gate the initial empty `sessionExercises` value would overwrite a
   // real stored session before we got a chance to load it.
   const [hydrated, setHydrated] = useState(false);
-  // CLIENT-FRESH-READ-M: the workout the rows on the screen belong to (the effect after the restore keeps it).
-  const rowsOfRef = useRef<{ routineName: string; exercises: string; assignmentId?: string } | null>(null);
   // Suppresses the persistence write between the user tapping "Finish"
   // (where we clear the stored session) and the navigation completing.
   const finishingRef = useRef(false);
@@ -321,6 +330,22 @@ export default function ActiveWorkoutScreen() {
     return () => { active = false; };
   }, [userId]);
   const queryClient = useOptionalQueryClient();
+  // LOGGER-WEEK-ONE-M: the exercise is known to take a weight. The read behind the "BW" word answers it (bodyWeight: false
+  // is a known exercise that is not body weight; its row has the equipment); unknown equipment and cardio never ask.
+  const needsWeight = ({ exerciseId, exerciseName }: SessionExercise): boolean => {
+    if (bodyWeight[exerciseId] !== false) return false;
+    const row = queryClient?.getQueryData<{ equipment?: string; bodyPart?: string }>(byIdQuery(exerciseId).queryKey)
+      ?? exerciseById(exerciseId) ?? exerciseByName(PICKER_ROWS, exerciseName);
+    return !!row?.equipment && row.bodyPart?.toLowerCase() !== 'cardio';
+  };
+
+  // LOGGER-WEEK-ONE-M: last time's numbers can come after the first tick (a slow signal, a reopened workout).
+  useEffect(() => {
+    setSessionExercises((prev) => {
+      const next = prev.map((e) => lastTimeFirst(e, previousSets(history, e.exerciseName, e.unit)));
+      return next.some((e, i) => e !== prev[i]) ? next : prev;
+    });
+  }, [hydrated, history]);
 
   // Default (fresh) session exercises derived from the routine param.
   // Pulled out so the restore effect can fall back to it cleanly when
@@ -349,9 +374,16 @@ export default function ActiveWorkoutScreen() {
       sessionStartTimeRef.current = new Date(session.startedAtMs);
       // WORKOUT-RESUME-131: reopened after the stale window, the clock counts
       // only up to the session's last change, then carries on from now.
-      pausedMsRef.current = resumedPausedMs(session, isStale, now);
+      // A workout saved for later: only up to that moment.
+      const { savedForLaterAtMs: savedAt } = session;
+      pausedMsRef.current = resumedPausedMs(savedAt ? { ...session, updatedAtMs: savedAt } : session, isStale || !!savedAt, now);
       idempotencyKeyRef.current = session.idempotencyKey;
-      rowsOfRef.current = { routineName: session.routineName, exercises: session.exercisesJson, assignmentId: session.assignmentId };
+      const { exercisesJson: beganWith, assignmentId: savedFor, logDay: savedDay } = session;
+      setOwn((asked) => {
+        const saved = { routineName: session.routineName || asked.routineName, exercisesJson: beganWith, assignmentId: savedFor };
+        // The same workout opened from the card for a day takes that day; else it keeps the day it was saved with.
+        return { ...saved, logDay: (isSameWorkout(saved, asked) && asked.logDay) || savedDay || undefined };
+      });
       setSessionExercises(session.sessionExercises);
       setWorkoutNotes(session.workoutNotes ?? '');
       const elapsedMs = Math.max(0, now - session.startedAtMs - pausedMsRef.current);
@@ -360,6 +392,19 @@ export default function ActiveWorkoutScreen() {
     },
     [],
   );
+
+  // Another workout on a page that is already open: its own exercises, name, assignment, day and clock.
+  const openWorkout = (workout: OpenedWorkout) => {
+    const now = Date.now();
+    sessionStartMsRef.current = now;
+    sessionStartTimeRef.current = new Date(now);
+    pausedMsRef.current = 0;
+    idempotencyKeyRef.current = workout.assignmentId ? randomUuid() : '';
+    openedRef.current += 1;
+    setOwn(workout);
+    setSessionExercises(routineSessionExercises(workout.exercisesJson));
+    recomputeElapsed();
+  };
 
   // Restore-on-mount. Decides between three states:
   //   1. No stored session → start a fresh one.
@@ -419,11 +464,7 @@ export default function ActiveWorkoutScreen() {
           return;
         }
         if (carried) navigation.setParams(carried);
-        // MISSED-DAY-LOG-M: another saved workout comes back with its own day, never the day this one was opened for.
-        if (carried) logDayRef.current = carried.logDay;
       }
-      // The same workout opened from the card for a day takes that day; else it keeps the day it was saved with.
-      if (!logDayRef.current) logDayRef.current = session.logDay || undefined;
       adoptPersistedSession(session, isStale);
       setHydrated(true);
     })();
@@ -437,32 +478,20 @@ export default function ActiveWorkoutScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  // CLIENT-FRESH-READ-M: a start while this logger stands open under Train only changes its route. With nothing entered
-  // it takes that workout, on a new clock; a workout under way stays the one it is, with the list it began with.
-  const routeDay = route.params.logDay;
+  // LOGGER-WEEK-ONE-M: Start (Calendar, You, a missed day, Resume) while this page is still open behind another tab. As on a
+  // new page (above): the workout in progress stays as it is; with nothing entered, the one started opens instead.
   useEffect(() => {
-    if (!hydrated || finishingRef.current) return undefined;
-    const own = rowsOfRef.current;
-    if (own && (own.exercises !== exercisesJson || (own.assignmentId ?? '') !== (assignmentId ?? ''))) {
-      if (!isUntouchedSession({ exercisesJson: own.exercises, sessionExercises, workoutNotes })) {
-        // After the tab above has set this route: in the same breath it would write over it.
-        const back = setTimeout(() => navigation.setParams({ ...own, logDay: logDayRef.current }), 0);
-        return () => clearTimeout(back);
-      }
-      logDayRef.current = undefined;
-      idempotencyKeyRef.current = assignmentId ? randomUuid() : '';
-      sessionStartTimeRef.current = new Date();
-      sessionStartMsRef.current = sessionStartTimeRef.current.getTime();
-      pausedMsRef.current = 0;
-      setSessionExercises(defaultSessionExercises);
-      recomputeElapsed();
+    if (!hydrated) return;
+    const asked = openedWorkout(route.params);
+    const same = isSameWorkout(own, asked);
+    if (!(same && asked.exercisesJson === exercisesJson) && isUntouchedSession({ exercisesJson, sessionExercises, workoutNotes })) {
+      openWorkout(asked);
+    } else if (same && asked.logDay && asked.logDay !== logDay) {
+      setOwn({ ...own, logDay: asked.logDay });
     }
-    // The same workout, opened from the card for a missed day: it takes that day, as a logger that opens does.
-    if (routeDay) logDayRef.current = routeDay;
-    rowsOfRef.current = { routineName, exercises: exercisesJson, assignmentId };
-    return undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the route brings another workout or day, never on a tick or a note
-  }, [hydrated, exercisesJson, assignmentId, routeDay]);
+    // Only a new Start is an occasion to look: never a tick, a note or a render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, route.params]);
 
   // (Fix #2) Removed AsyncStorage user_data read — the backend resolves the
   // current user from the JWT, so we don't need a local user_id to write
@@ -551,7 +580,7 @@ export default function ActiveWorkoutScreen() {
       routineName,
       exercisesJson,
       assignmentId,
-      ...(logDayRef.current ? { logDay: logDayRef.current } : {}),
+      ...(logDay ? { logDay } : {}),
       idempotencyKey: idempotencyKeyRef.current,
       sessionExercises,
       workoutNotes,
@@ -569,7 +598,7 @@ export default function ActiveWorkoutScreen() {
         persistDebounceRef.current = null;
       }
     };
-  }, [hydrated, sessionExercises, workoutNotes, routineName, exercisesJson, assignmentId, userId]);
+  }, [hydrated, sessionExercises, workoutNotes, routineName, exercisesJson, assignmentId, logDay, userId]);
 
   // DES-R-127: one local rest-end alert, set when the app goes to the background during a rest and only
   // if notification permission is already granted (never prompts). Cancelled on return to the app, Skip,
@@ -654,6 +683,14 @@ export default function ActiveWorkoutScreen() {
     restEndsAtRef.current = Date.now() + seconds * 1000;
     restIntervalRef.current = setInterval(refreshRest, 1000);
   };
+  const endRest = () => {
+    if (restIntervalRef.current) clearInterval(restIntervalRef.current);
+    restIntervalRef.current = null;
+    setRestActive(false);
+    cancelRestAlert();
+  };
+
+  useScreenStaysOn(navigation, { summaryOpen, resting: restActive, sets: sessionExercises, notes: workoutNotes });
 
   const formatTime = (sec: number): string => {
     const h = Math.floor(sec / 3600);
@@ -666,6 +703,10 @@ export default function ActiveWorkoutScreen() {
   const updateSet = <K extends keyof SessionSet>(exIdx: number, setIdx: number, field: K, value: SessionSet[K]) => {
     setSessionExercises((prev) => {
       const updated = [...prev];
+      if (field === 'weight') {
+        updated[exIdx] = enterWeight(updated[exIdx], setIdx, value as number);
+        return updated;
+      }
       const sets = [...updated[exIdx].sets];
       sets[setIdx] = { ...sets[setIdx], [field]: value };
       updated[exIdx] = { ...updated[exIdx], sets };
@@ -679,6 +720,14 @@ export default function ActiveWorkoutScreen() {
     if (!wasCompleted) {
       const lastOrder = Math.max(0, ...sessionExercises.flatMap((e) => e.sets.map((s) => s.doneOrder ?? 0)));
       updateSet(exIdx, setIdx, 'doneOrder', lastOrder + 1);
+      setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? ownWeight(e, setIdx) : e)));
+      // LOGGER-WEEK-ONE-M: one weight is typed once. Read inside the updater: this tap may also have filled a blank from
+      // last time (SetLogger). A body-weight or timed row stays as it is.
+      const { exerciseId, exerciseName, unit } = sessionExercises[exIdx];
+      if (!bodyWeight[exerciseId] && !isTimedRow({ unit })) {
+        const last = previousSets(history, exerciseName, unit);
+        setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? carryWeight(e, setIdx, last) : e)));
+      }
       // Set just marked complete — start rest timer.
       const rest = sessionExercises[exIdx].restSec ?? 0;
       startRest(rest, exIdx);
@@ -704,6 +753,8 @@ export default function ActiveWorkoutScreen() {
           completed: false,
           // Another set of a coach's bodyweight exercise stays at the coach's 0.
           ...(lastSet?.prescribedZero ? { prescribedZero: true } : {}),
+          // A copy of a carried weight follows the same set.
+          ...(lastSet?.carriedFrom !== undefined ? { carriedFrom: lastSet.carriedFrom } : {}),
         }],
       };
       return updated;
@@ -744,7 +795,7 @@ export default function ActiveWorkoutScreen() {
         restIntervalRef.current = null;
         setRestActive(false);
       }
-      setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? { ...e, sets: e.sets.filter((_, j) => j !== setIdx) } : e)));
+      setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? withoutSet(e, setIdx) : e)));
       removed();
     };
     if (!target.completed) {
@@ -829,10 +880,7 @@ export default function ActiveWorkoutScreen() {
     if (summaryFirst && !rating) {
       setSummaryMinutes(Math.round(timer / 60));
       // FIX-974R1 (LS-974R1 C2): a rest still running ends here, so no rest-over buzz or alert comes under the summary.
-      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
-      restIntervalRef.current = null;
-      setRestActive(false);
-      cancelRestAlert();
+      endRest();
       setSummaryOpen(true);
       return;
     }
@@ -918,7 +966,7 @@ export default function ActiveWorkoutScreen() {
             // local day the workout began, so finishing after midnight keeps
             // the start day (the shared rule in utils/workout/workoutDay); or
             // the missed day she logs it for (MISSED-DAY-LOG-M).
-            date: workoutSaveDay(sessionStartMsRef.current, logDayRef.current),
+            date: workoutSaveDay(sessionStartMsRef.current, logDay),
             workout_name: routineName || 'Workout',
             workout_type: 'strength',
             duration_minutes: durationMinutes,
@@ -1190,7 +1238,7 @@ export default function ActiveWorkoutScreen() {
                     routineName,
                     exercisesJson,
                     assignmentId,
-                    ...(logDayRef.current ? { logDay: logDayRef.current } : {}),
+                    ...(logDay ? { logDay } : {}),
                     idempotencyKey: idempotencyKeyRef.current,
                     sessionExercises,
                     workoutNotes,
@@ -1288,8 +1336,11 @@ export default function ActiveWorkoutScreen() {
       if (timerRef.current) clearInterval(timerRef.current);
   };
 
-  // `leaveRefused`: how Leave (ALM-D8) leaves; a tab press also closes the logger, which a tab switch keeps open.
-  const askBeforeLeaving = (leave: () => void, releaseIfEmpty: boolean, leaveRefused: () => void = leave) => {
+  // True only while Save for later leaves (below).
+  const answeredRef = useRef(false);
+  // `leaveRefused`, `leaveSaved`: how Leave (ALM-D8) and Save for later leave; from a tab press both also close the logger,
+  // which any other tab switch keeps open.
+  const askBeforeLeaving = (leave: () => void, releaseIfEmpty: boolean, leaveRefused: () => void = leave, leaveSaved: () => void = leave) => {
     if (finishingRef.current) {
       leave();
       return;
@@ -1310,18 +1361,42 @@ export default function ActiveWorkoutScreen() {
       return;
     }
     const unfinished = sessionExercises.reduce((n, ex) => n + ex.sets.length, 0) > logged;
+    const soFar = `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far.`;
+    // LOGGER-WEEK-ONE-M: a client who must stop now and go on later. The workout is written now with this moment, where its
+    // clock stops (finishingRef stays off: it would stop the saving), and the logger closes and its rest with it; from a tab
+    // press the tab then opens. An open logger would ask again on every tab. Resume or Start brings the workout back.
+    const saveForLater = () => {
+      const payload = pendingPersistPayloadRef.current;
+      if (payload) pendingPersistPayloadRef.current = { ...payload, savedForLaterAtMs: Date.now() };
+      flushPendingPersist();
+      // The question is answered: closing the logger fires beforeRemove, which would ask again. The mark holds for this one
+      // call only, so a logger that did not close asks at the next Back.
+      answeredRef.current = true;
+      leaveSaved();
+      answeredRef.current = false;
+    };
+    if (!refusedParkedRef.current) {
+      Alert.alert(
+        'Log this workout?',
+        `${soFar} Save for later to pick up where you left off, or finish now.${unfinished ? ' Finishing leaves out the sets you have not done.' : ''}`,
+        [
+          { text: 'Keep training', style: 'cancel' },
+          { text: 'Save for later', onPress: saveForLater },
+          { text: 'Finish and log', onPress: () => finishWorkout(true) },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       'Log this workout?',
-      `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far. Finish to save ${logged === 1 ? 'it' : 'them'}, or keep training.${
-        unfinished ? ' Unfinished sets will not be saved.' : ''
-      }`,
+      `${soFar} Finish to save ${logged === 1 ? 'it' : 'them'}, or keep training.${unfinished ? ' Unfinished sets will not be saved.' : ''}`,
       [
         { text: 'Keep training', style: 'cancel' },
         { text: 'Finish and log', onPress: () => finishWorkout(true) },
         // ALM-D8 (OPERATOR RULING 7209272454): after a coded refusal parked on this phone, Leave closes the logger and
         // ends the live session (its saved copy, timers and writes, as for an empty one); nothing is sent and the parked
-        // workout stays for the Train tab's card. Before a refusal the question is main's.
-        ...(refusedParkedRef.current ? [{ text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(leaveRefused) }] : []),
+        // workout stays for the Train tab's card. An Android alert shows three answers at most, so Save for later is not here.
+        { text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(leaveRefused) },
       ],
     );
   };
@@ -1333,7 +1408,7 @@ export default function ActiveWorkoutScreen() {
   useEffect(
     () =>
       navigation.addListener('beforeRemove', (e) => {
-        if (finishingRef.current) return;
+        if (finishingRef.current || answeredRef.current) return;
         e.preventDefault();
         // C5: back from the summary (Android back) is back to the logger, nothing saved.
         if (summaryOpenRef.current) {
@@ -1347,6 +1422,10 @@ export default function ActiveWorkoutScreen() {
   // A press on another tab asks the same question (ClientNavigator).
   useEffect(() => setWorkoutLeaveGuard((leave) => askBeforeLeavingRef.current(leave, false, () => {
     navigation.goBack(); // ALM-D8: Leave closes the logger (finishingRef is set, so beforeRemove lets it go), then the tab opens
+    leave();
+  }, () => {
+    // Save for later: back to Train's list, with an exercise page that is open over the logger, then the tab opens.
+    navigation.dispatch(StackActions.popTo('WorkoutMain'));
     leave();
   })), [navigation]);
 
@@ -1481,6 +1560,7 @@ export default function ActiveWorkoutScreen() {
         summary={summary} styles={styles} historyState={historyState} elapsed={formatTime(timer)}
         c5={{
           assignmentId, today: getTodayString(), minutes: summaryMinutes ?? Math.round(timer / 60), sets: summary.sets, volume: summary.volume,
+          unfinished: completedSets < totalSets,
           lines: whatMoved(sessionExercises, history, summary.records, bodyWeight),
           effort, note: coachNote, onEffort: setEffort, onNote: setCoachNote,
           status: notSent ? 'notSent' : saving || sentByPhone ? 'sending' : 'open',
@@ -1577,7 +1657,7 @@ export default function ActiveWorkoutScreen() {
             active={exIdx === activeExercise}
             notStarted={exIdx !== activeExercise && exercise.sets.length > 0 && !exercise.sets.some((set) => set.completed)}
             foldable={activeExercise >= 0 && exIdx !== lastTicked && exercise.sets.length > 0 && exercise.sets.every((set) => set.completed)}
-            key={`${exercise.exerciseId}-${exIdx}`}
+            key={`${openedRef.current}-${exercise.exerciseId}-${exIdx}`}
             exercise={exercise}
             exIdx={exIdx}
             onUpdateSet={updateSet}
@@ -1590,6 +1670,7 @@ export default function ActiveWorkoutScreen() {
             styles={styles}
             previous={previousSets(history, exercise.exerciseName, exercise.unit)}
             bodyWeight={!!bodyWeight[exercise.exerciseId]}
+            needsWeight={needsWeight(exercise)}
             best={bestOf(exIdx)}
             isLast={exIdx === sessionExercises.length - 1}
             disabled={saving}

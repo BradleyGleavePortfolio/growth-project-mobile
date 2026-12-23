@@ -294,6 +294,7 @@ describe('R3: server-confirmed attach survives a local persistence failure', () 
     const utils = await submitCode('INV-ONE');
     await waitFor(() => expect(utils.getByTestId('role-attached-note')).toBeTruthy());
     expect(utils.getByTestId('role-invite-code-input').props.editable).toBe(false);
+    expect(utils.getByTestId('role-paste-invite-code').props.accessibilityState).toEqual({ disabled: true });
     expect(utils.queryByTestId('role-skip-coach')).toBeNull();
     expect(utils.queryByTestId('role-keep-current-coach')).toBeNull();
   });
