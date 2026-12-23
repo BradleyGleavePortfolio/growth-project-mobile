@@ -18,6 +18,7 @@ const mockServer = { program: {} as Row, saved: [] as Row[], fail: null as unkno
 async function mockAsk(method: string, url: string, body?: Row) {
   const ask = { method, url, body };
   if (/saved-workouts/.test(url)) return { data: { items: mockServer.saved, next_cursor: null } };
+  if (/promote-from-program$/.test(url)) { mockServer.program = { ...mockServer.program, ...mockServer.change(ask) }; return { data: {} }; }
   if (!/^\/v1\/coach\/programs\/?[^/]*(\/(days|duplicate|archive|restore).*)?$/.test(url)) return { data: { items: [], next_cursor: null, goal_tags: [] } };
   mockServer.asks.push(ask);
   await mockServer.hold;
@@ -418,6 +419,25 @@ describe("one program", () => {
   });
 });
 
+describe("the buttons at the end of the page", () => {
+  const top0 = [{ y: 0, animated: true }];
+  it.each([
+    ["Archive", { archived_at: "2026-12-23T00:00:00Z" }, top0], ["Restore", { archived_at: null }, null], ["Promote to regime", { is_regime: true }, top0], ["Promote to regime", null, null],
+  ])("%s, answered with %j: the page goes to its top when the answer stands there", async (label, change, to) => {
+    jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.[1]?.onPress?.());
+    if (label === "Restore") mockServer.program = program({ archived_at: "2026-12-01T00:00:00Z" });
+    await openProgram();
+    const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
+    mockServer.change = () => { if (!change) throw refused(404); return change; };
+    await press(label);
+    expect(scroll.mock.calls).toEqual(to === null ? [] : [to]);
+    if (label === "Archive") expect(said()[6]).toBe("Archived. Restore it to edit, assign or add it to a package.");
+    // The button and its neighbours are the answer here, where the coach pressed.
+    if (label === "Restore") expect(said().slice(-6)).toEqual(["Add to package", "Edit details", "Duplicate", "History and clients", "Promote to regime", "Archive"]);
+    if (label === "Promote to regime") expect([/ · Named regime$/.test(said()[1]), !!screen.queryByTestId("program-failure")]).toEqual([!!change, !change]);
+  });
+});
+
 describe("one week at a time (DECISION 7989170425)", () => {
   const rows = () => screen.getAllByLabelText(/^Week \d+, Day \d: /).map((n) => String(n.props.accessibilityLabel).split(":")[0]);
   const seven = (week: number) => [1, 2, 3, 4, 5, 6, 7].map((n) => `Week ${week}, Day ${n}`);
@@ -578,6 +598,12 @@ describe("one week at a time (DECISION 7989170425)", () => {
     expect(there()).toEqual(WEEK2);
     await press("Previous week");
     expect(under(row(1, 2))).toBe(true);
+    expect(inOpenDay(screen.getByText(/^Could not add a workout to this day: /))).toBe(true);
+    // Once it was there, a step closes the day like any other: who goes through the weeks is not taken down to it each time.
+    await press("Next week");
+    await press("Previous week");
+    expect(!!panel()).toBe(false);
+    await fireEvent.press(row(1, 2));
     expect(inOpenDay(screen.getByText(/^Could not add a workout to this day: /))).toBe(true);
   });
 
@@ -826,9 +852,11 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       mockServer.fail = offline;
       await go(() => void client.invalidateQueries());
       mockServer.fail = null;
-      x = 0; // a new line stands at its start
       await press("Try again");
       expect(weekOn()).toBe("Week 52 of 52");
+      // A new line stands at its start until the phone has laid it out, whatever was asked of it before.
+      scroll.mockClear();
+      x = 0;
       await fireEvent(screen.getByTestId("program-weeks"), "contentSizeChange", 2642, 44);
       seen(52);
     }
