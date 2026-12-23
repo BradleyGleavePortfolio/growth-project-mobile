@@ -208,8 +208,10 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const coach = coaches.data?.find((c) => c.coach_id === coachId);
   const coachName = coachWords(coach?.name);
   const welcomeInfo = coach?.welcome ?? null;
-  // Picked or the only one, a type with the server's mark is the welcome call; the type's own mark is the newer of the two.
-  const welcome = !!params.welcome || (choosing && !!type && (type.is_welcome ?? type.id === welcomeInfo?.session_type_id));
+  // Picked or the only one, a type with the server's mark is the welcome call (the type's own mark is the newer of the two),
+  // until the client has had that call: then it is booked like any other, it may be all the coach offers.
+  const hadWelcome = !!welcomeInfo?.completed_at && !welcomeInfo.active_session_id;
+  const welcome = !!params.welcome || (choosing && !!type && !hadWelcome && (type.is_welcome ?? type.id === welcomeInfo?.session_type_id));
   // Welcome heading and tutorial signal follow the type actually booked: a
   // regular type picked from the welcome fallback is not a welcome call.
   const bookingWelcome = welcome && !!type && pickWelcomeType([type], welcomeInfo?.session_type_id) !== null;
