@@ -22,6 +22,11 @@ interface Props {
    * addition 8): calories and protein only. Defaults to 'full'.
    */
   mode?: MacroDisplayMode;
+  /**
+   * FOODEDIT-C-M: the older food log draws the one number on its masthead ('hero') and the bars on its paper
+   * ('macros'). Without it, both, as before.
+   */
+  part?: 'hero' | 'macros';
 }
 
 /**
@@ -34,16 +39,17 @@ export default function DailySummaryBar({
   remaining,
   targets,
   mode = 'full',
+  part,
 }: Props) {
   const simple = mode === 'simple';
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   return (
     <View
-      style={styles.summaryBar}
-      testID={simple ? 'daily-summary-simple' : 'daily-summary-full'}
+      style={[styles.summaryBar, part && styles.part, part === 'hero' && styles.hero]}
+      testID={part === 'hero' ? 'daily-summary-hero' : simple ? 'daily-summary-simple' : 'daily-summary-full'}
     >
-      <View style={styles.summaryItem}>
+      {part === 'macros' ? null : <View style={styles.summaryItem}>
         <QuietOverline>{remaining == null ? 'Calories eaten' : remaining < 0 ? 'Calories over target' : 'Calories left'}</QuietOverline>
         <Text style={styles.summaryValue} maxFontSizeMultiplier={1.3}>
           {Math.round(remaining == null ? dailyTotals.calories : Math.abs(remaining))}
@@ -51,8 +57,8 @@ export default function DailySummaryBar({
         {remaining != null || targets ? <Text style={styles.summaryLabel}>
           {targets ? `of ${targets.calories} · ` : ''}{Math.round(dailyTotals.calories)} eaten
         </Text> : <Text style={styles.summaryLabel}>No target</Text>}
-      </View>
-      <View style={styles.macros}>
+      </View>}
+      {part === 'hero' ? null : <View style={styles.macros}>
         {(simple ? ['protein'] as const : ['protein', 'carbs', 'fat'] as const).map((key) => {
           const eaten = Math.round(dailyTotals[key]);
           const target = targets?.[key];
@@ -60,7 +66,7 @@ export default function DailySummaryBar({
           return <QuietBar key={key} label={key[0].toUpperCase() + key.slice(1)} current={dailyTotals[key]} target={target}
             value={`${eaten}g${target != null ? ` / ${target}g goal` : ''}${over}`} />;
         })}
-      </View>
+      </View>}
     </View>
   );
 }
@@ -73,6 +79,9 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     marginBottom: layout.sectionGap,
     gap: layout.sectionPadY,
   },
+  // Its own ground on each half: no line above it.
+  part: { borderTopWidth: 0, paddingTop: 0 },
+  hero: { marginBottom: 0 },
   summaryItem: {
     alignItems: 'flex-start',
   },

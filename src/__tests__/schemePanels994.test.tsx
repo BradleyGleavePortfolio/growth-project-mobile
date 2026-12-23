@@ -304,6 +304,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/client/wearables/components/FreshnessChip.tsx', 1, 'chip'],
   ['screens/client/wearables/recoveryTestColors.ts', 1, 'test colours, not drawn by the app'],
   ['screens/coach/CoachBillingScreen.tsx', 1, 'chip'],
+  ['screens/coach/CoachBookingInboxScreen.tsx', 1, "icon circle (the round with the client's first letter)"],
   ['screens/coach/CoachHomeScreen.tsx', 5, 'icon circle, button'],
   ['screens/coach/CoachInvitesScreen.tsx', 1, 'button'],
   ['screens/coach/CoachWorkoutBuilderScreen.tsx', 2, 'hairline on a white card, hairline between the stepper lines'],
@@ -336,6 +337,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['theme/index.ts', 3, 'token alias'],
   ['theme/tokens.ts', 9, 'token'],
   ['ui/charts/StyleCMarks.tsx', 1, 'comment'],
+  ['ui/layout/StyleCYouPage.tsx', 2, 'hairline on a white card'],
 ];
 
 function census(): Map<string, number> {

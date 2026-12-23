@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { Headline, Lede, PrimaryButton, footerBottomPadding, useScreenInsets } from '../../../ui';
@@ -7,7 +7,10 @@ import { KeyboardAvoidingView } from '../../../ui/layout/KeyboardAvoidingView';
 import type { SemanticTokens } from '../../../theme/tokens';
 import type { HabitsStyles } from './styles';
 
-/** Bottom sheet for a new habit: rounded top corners, one forest action. */
+/**
+ * Bottom sheet for a new habit, in the check-in's look (CHECKIN-C-M): white boxes under their names, one forest action.
+ * The boxes scroll when the text is large or the keyboard leaves little room; Create habit stays in view under them.
+ */
 export function AddHabitSheet({
   visible,
   onClose,
@@ -36,6 +39,7 @@ export function AddHabitSheet({
   styles: HabitsStyles;
 }) {
   const insets = useScreenInsets();
+  const stacked = useWindowDimensions().fontScale > 1.6; // Target and Unit no longer fit side by side
 
   return (
     <Modal visible={visible} animationType="fade" transparent statusBarTranslucent onRequestClose={onClose}>
@@ -55,44 +59,46 @@ export function AddHabitSheet({
               <Ionicons name="close" size={22} color={sc.textPrimary} />
             </HapticPressable>
           </View>
-          <Lede size="small">One thing to do each day, with this week shown beside it.</Lede>
+          <ScrollView style={styles.sheetFields} keyboardShouldPersistTaps="handled" bounces={false} showsVerticalScrollIndicator={false}>
+            <Lede size="small">One thing to do each day, with this week shown beside it.</Lede>
 
-          <Text style={styles.fieldLabel}>Habit name</Text>
-          <TextInput
-            style={styles.fieldInput}
-            accessibilityLabel="Habit name"
-            placeholder="e.g. Drink 8 glasses of water"
-            placeholderTextColor={sc.textMuted}
-            value={newName}
-            onChangeText={setNewName}
-            maxLength={60}
-          />
+            <Text style={styles.fieldLabel}>Habit name</Text>
+            <TextInput
+              style={styles.fieldInput}
+              accessibilityLabel="Habit name"
+              placeholder="e.g. Drink 8 glasses of water"
+              placeholderTextColor={sc.textMuted}
+              value={newName}
+              onChangeText={setNewName}
+              maxLength={60}
+            />
 
-          <View style={styles.targetRow}>
-            <View style={styles.targetField}>
-              <Text style={styles.fieldLabel}>Target</Text>
-              <TextInput
-                style={styles.fieldInput}
-                accessibilityLabel="Habit target"
-                placeholder="1"
-                placeholderTextColor={sc.textMuted}
-                value={newTarget}
-                onChangeText={setNewTarget}
-                keyboardType="numeric"
-              />
+            <View style={[styles.targetRow, stacked && styles.targetStacked]}>
+              <View style={stacked ? undefined : styles.targetField}>
+                <Text style={styles.fieldLabel}>Target</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  accessibilityLabel="Habit target"
+                  placeholder="1"
+                  placeholderTextColor={sc.textMuted}
+                  value={newTarget}
+                  onChangeText={setNewTarget}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={stacked ? undefined : styles.targetField}>
+                <Text style={styles.fieldLabel}>Unit</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  accessibilityLabel="Habit unit"
+                  placeholder="times"
+                  placeholderTextColor={sc.textMuted}
+                  value={newUnit}
+                  onChangeText={setNewUnit}
+                />
+              </View>
             </View>
-            <View style={styles.targetField}>
-              <Text style={styles.fieldLabel}>Unit</Text>
-              <TextInput
-                style={styles.fieldInput}
-                accessibilityLabel="Habit unit"
-                placeholder="times"
-                placeholderTextColor={sc.textMuted}
-                value={newUnit}
-                onChangeText={setNewUnit}
-              />
-            </View>
-          </View>
+          </ScrollView>
 
           <PrimaryButton
             label={isSaving ? 'Creating habit' : 'Create habit'}

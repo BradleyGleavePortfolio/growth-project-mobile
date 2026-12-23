@@ -28,12 +28,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Alert,
   FlatList,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute } from '@react-navigation/native';
 import {
   useInfiniteQuery,
@@ -47,6 +47,7 @@ import { spacing, radius, typography } from '../../theme/tokens';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { featureFlags } from '../../config/featureFlags';
 import { ComposerInput } from '../../components/community';
+import CommunityPage from '../../components/community/CommunityPage';
 import type { ComposerInputHandle } from '../../components/community/ComposerInput';
 import HapticPressable from '../../components/HapticPressable';
 import ChallengeProgressSheet from '../../components/community/ChallengeProgressSheet';
@@ -68,22 +69,13 @@ import { SafetyHold, useSafetyHolds } from '../../components/community/SafetyHol
 import VoiceRemovedPlaceholder from '../../components/community/removed/VoiceRemovedPlaceholder';
 import { removedRowLine } from '../../components/community/removed/removedRowLine';
 import { dedupeById } from '../../utils/dedupeById';
+import { usePageState } from '../../hooks/useUnsentWords';
+import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import type { CommunityRoute } from './communityNavTypes';
 import { describeCommunityFailure, type CommunityAction } from '../../api/communityErrors';
 import { useConversationClosed, useServerAnswered, ConversationClosedLine } from '../../components/messaging/ConversationClosed';
-import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
-import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 
 const COMMENT_MAX = 2000; // mirror backend CreateChallengeCommentDto
-
-function ThreadHeader({ title, testID }: { title: string; testID: string }) {
-  const { semanticColors: sc } = useTheme();
-  return (
-    <View testID={testID} style={[styles.header, { borderColor: sc.border }]}>
-      <Text accessibilityRole="header" style={[typography.h1, { color: sc.textPrimary }]}>{title}</Text>
-    </View>
-  );
-}
 
 /**
  * A human, non-shaming reason for an error surface (no raw error leakage).
@@ -118,12 +110,12 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   const client = useCurrentUser();
   const queryClient = useQueryClient();
 
+  const page = usePageState();
   const [sheetOpen, setSheetOpen] = useState(false);
   // A calm, surfaced banner for a failed write action (join / opt-in / report /
   // comment). Every mutation has an onError that sets this, and the banner is
   // dismissible, so a failure is never silently swallowed.
   const [actionError, setActionError] = useState<string | null>(null);
-  const keyboardOffset = useScreenAreaKeyboardOffset();
   // Imperative handle to the composer so the empty-state CTA can focus it.
   const composerRef = useRef<ComposerInputHandle>(null);
 
@@ -157,6 +149,10 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled: !!challengeId && featureFlags.communityChallenges,
+  });
+  // COMMUNITY-C-M: the page stays open under others, so a note that arrived meanwhile is read when it is back in front.
+  useRefreshOnOpen(() => {
+    if (challengeId && featureFlags.communityChallenges) void comments.refetch({ cancelRefetch: false });
   });
   // BLOCK-ALL-M: banned from the space -> no note box and no "Leave the first note".
   // FX-872: the note box draws only once the notes read came back (closed until the server says open).
@@ -257,9 +253,10 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   }, [leaderboard.isSuccess, leaderboardCount]);
 
   // The true-empty surface is only shown once the comments query has actually
-  // resolved to zero rows, so a load error never masquerades as "empty". The
-  // copy is a neutral UI string, not a localized voice payload.
-  const commentsResolvedEmpty = comments.isSuccess && commentData.length === 0;
+  // resolved to zero rows, so a load error never masquerades as "empty", and
+  // not while the notes are read again. The copy is a neutral UI string, not a
+  // localized voice payload.
+  const commentsResolvedEmpty = comments.isSuccess && !comments.isFetching && commentData.length === 0;
 
   const detailKey = useMemo(
     () => ['community', 'challenge', challengeId] as const,
@@ -391,7 +388,10 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
       });
     },
     onError: (err: unknown) => {
-      if (!close(err)) setActionError(describeError(err));
+      const said = close(err);
+      // COMMUNITY-C-M: this banner goes with the page; a note that fails after Back is told as an alert.
+      if (page() === 'left') Alert.alert('Not saved', describeError(err));
+      else if (!said) setActionError(describeError(err));
     },
   });
 
@@ -440,30 +440,20 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   // ── Flag-off defense-in-depth ────────────────────────────────────────────
   if (!featureFlags.communityChallenges) {
     return (
-      <SafeAreaView
-        style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-        testID="community-challenge-detail-screen"
-      >
-        <ThreadHeader title="Challenge" testID="community-challenge-header" />
+      <CommunityPage title="Challenge" headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
         <View style={styles.center}>
           <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
             Challenges are not available right now.
           </Text>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
   // ── Loading ────────────────────────────────────────────────────────────────
   if (detail.isLoading) {
     return (
-      <SafeAreaView
-        style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-        testID="community-challenge-detail-screen"
-      >
-        <ThreadHeader title="Challenge" testID="community-challenge-header" />
+      <CommunityPage title="Challenge" headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
         <View
           style={styles.center}
           accessibilityState={{ busy: true }}
@@ -478,19 +468,14 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
             Loading the challenge…
           </Text>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
   // ── Error ────────────────────────────────────────────────────────────────
   if (detail.isError || !detail.data) {
     return (
-      <SafeAreaView
-        style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-        testID="community-challenge-detail-screen"
-      >
-        <ThreadHeader title="Challenge" testID="community-challenge-header" />
+      <CommunityPage title="Challenge" headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
         <View style={styles.center} testID="community-challenge-error">
           <Ionicons
             name="alert-circle-outline"
@@ -516,7 +501,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
             </Text>
           </HapticPressable>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
@@ -613,6 +598,8 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
 
   const Header = (
     <View style={styles.headerBlock}>
+      {/* COMMUNITY-C-M: the whole title on the page; the bar's one line would cut a long one. */}
+      <Text style={[typography.h1, { color: semanticColors.textPrimary }]} accessibilityRole="header">{challenge.title}</Text>
       {challenge.starts_at ? <Text style={[styles.description, { color: semanticColors.textMuted }]}>Starts {new Date(challenge.starts_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</Text> : null}
       {challenge.ends_at ? <Text style={[styles.description, { color: semanticColors.textMuted }]}>Ends {new Date(challenge.ends_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</Text> : null}
       {challenge.description ? (
@@ -859,12 +846,7 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
   ) : null;
 
   return (
-    <SafeAreaView
-      style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-      edges={['top']}
-      testID="community-challenge-detail-screen"
-    >
-      <ThreadHeader title={challenge.title} testID="community-challenge-header" />
+    <CommunityPage title="Challenge" headerTestID="community-challenge-header" testID="community-challenge-detail-screen">
 
       {actionError ? (
         <HapticPressable
@@ -888,7 +870,6 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         </HapticPressable>
       ) : null}
 
-      <KeyboardAvoidingView style={styles.safe} keyboardVerticalOffset={keyboardOffset}>
       <FlatList
         data={hasComments && !closed ? commentData : []}
         accessibilityRole="list"
@@ -918,9 +899,9 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         maxLength={COMMENT_MAX}
         sending={commentMutation.isPending}
         placeholder="Send a word of encouragement…"
+        unsentPlace={challengeId ? `challenge:${challengeId}` : undefined}
         testID="community-challenge-composer"
       />}
-      </KeyboardAvoidingView>
 
       <ChallengeProgressSheet
         visible={sheetOpen}
@@ -931,13 +912,11 @@ export default function CommunityChallengeDetailScreen(): React.ReactElement {
         submitting={progressMutation.isPending}
         testID="community-challenge-progress-sheet"
       />
-    </SafeAreaView>
+    </CommunityPage>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { padding: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth },
-  safe: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',

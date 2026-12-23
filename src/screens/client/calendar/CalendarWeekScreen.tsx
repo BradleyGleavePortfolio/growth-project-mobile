@@ -398,7 +398,8 @@ export function CalendarWeekPage({ data, onRefresh, onSession, onBook, onMonthCh
       testID="calendar-week"
       refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} />}
       footer={coach || data.coachless ? <View style={[styles.footer, { backgroundColor: sc.bgPrimary }]}>
-        <PrimaryButton label={c['C4-S-09']} onPress={() => onBook(coach?.coach_id)}
+        {/* Two coaches: name neither, the booking page asks (BOOK-PICK-M). */}
+        <PrimaryButton label={c['C4-S-09']} onPress={() => onBook(data.coaches.length > 1 ? undefined : coach?.coach_id)}
           testID="week-book" disabled={data.offline} />
       </View> : undefined}>
       <View style={styles.masthead}>

@@ -1,5 +1,6 @@
 /**
- * HomeRomanLine — Roman's one line on the rings Home (UI-1), between hairlines.
+ * HomeRomanLine — Roman's one line on the rings Home (UI-1), over a hairline. The page's own top edge or the notice above it
+ *   stands for the old upper hairline (HOME-C-M).
  *   - Coached: the existing holistic insight sentence (no new AI call; the UI-6
  *     daily brief redo revisits it) and "Ask Roman", which opens Roman chat.
  *   - Coachless (139-15: no Roman without a coach): Roman shown locked with the
@@ -11,7 +12,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { typography } from '../../../theme/tokens';
+import { colors, typography } from '../../../theme/tokens';
 import { featureFlags } from '../../../config/featureFlags';
 import { useHolisticInsights } from '../../../hooks/useHolisticInsights';
 import { TextLink } from '../../../ui';
@@ -36,7 +37,7 @@ function LockedRomanLine() {
       <LockedRomanAvatar />
       <View style={styles.text}>
         <Text style={[styles.title, { color: sc.textPrimary }]}>{ROMAN_LOCKED_TITLE}</Text>
-        <Text style={[typography.bodySmall, { color: sc.textMuted }]}>{ROMAN_LOCKED_BODY}</Text>
+        <Text style={[typography.bodySmall, { color: colors.graphite }]}>{ROMAN_LOCKED_BODY}</Text>
       </View>
     </Pressable>
   );
@@ -54,7 +55,7 @@ function CoachedRomanLine() {
       <View style={styles.text}>
         {sentence ? <Text style={[styles.read, { color: sc.textPrimary }]} testID="home-roman-sentence">{sentence}</Text> : null}
         {featureFlags.romanChat ? (
-          <TextLink label="Ask Roman" tone="accent" size="small" underline={false} align="start" testID="home-ask-roman"
+          <TextLink label="Ask Roman" tone="accent" size="small" underline={false} align="start" testID="home-ask-roman" style={[styles.ask, sentence ? null : styles.askAlone]}
             onPress={() => navigation.navigate('MoreTab', { screen: 'RomanChat', initial: false })} />
         ) : null}
       </View>
@@ -64,10 +65,13 @@ function CoachedRomanLine() {
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 16, marginTop: 20,
-    borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row', alignItems: 'flex-start', paddingBottom: 16, marginTop: 24,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   text: { flex: 1, minWidth: 0, marginLeft: 12 },
+  // The link is 44 tall with a 4 pt inset: its first letter stands under the sentence's, and the space below it is the row's.
+  ask: { marginLeft: -4, marginBottom: -8 },
+  askAlone: { marginTop: -8 }, // no sentence: on the avatar's middle line
   title: { ...typography.bodyMd, fontSize: 14, lineHeight: 22 },
   read: { ...typography.h2, fontStyle: 'italic', fontSize: 19, lineHeight: 26, letterSpacing: 0.2 },
 });

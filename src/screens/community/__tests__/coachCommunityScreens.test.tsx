@@ -467,6 +467,33 @@ describe('Coach Community screens — render with flag ON, mocked API', () => {
     expect(getByTestId('coach-community-post-detail-flagged-badge')).toBeTruthy();
     expect(getByText('No replies yet')).toBeTruthy();
   });
+
+  // COACH-DRAFTS-NAMES-M (sweep): the server's answer names the author of the post and of each reply.
+  it('Post detail names the author of the post and of each reply, never by an id', async () => {
+    mockRouteParams.current = { postId: 'dddddddd-dddd-dddd-dddd-dddddddddddd', flagged: true };
+    mockState.postDetail = {
+      data: { post: post({ author_name: 'Dana Cruz' }), comments: [comment({ author_name: 'Sam Lee' })] },
+      isLoading: false,
+      isError: false,
+    };
+    const { getByText, queryByText } = await render(<CoachCommunityPostDetailScreen />);
+    expect(getByText(/^Dana Cruz · /)).toBeTruthy();
+    expect(getByText('Sam Lee')).toBeTruthy();
+    expect(queryByText(/bbbbbbbb|cccc2222/)).toBeNull();
+  });
+
+  it('Post detail says "Member" for an author the server sends no name for', async () => {
+    mockRouteParams.current = { postId: 'dddddddd-dddd-dddd-dddd-dddddddddddd' };
+    mockState.postDetail = {
+      data: { post: post(), comments: [comment({ author_name: '' })] },
+      isLoading: false,
+      isError: false,
+    };
+    const { getByText, queryByText } = await render(<CoachCommunityPostDetailScreen />);
+    expect(getByText(/^Member · /)).toBeTruthy();
+    expect(getByText('Member')).toBeTruthy();
+    expect(queryByText(/bbbbbbbb|cccc2222/)).toBeNull();
+  });
 });
 
 describe('FACE + VOICE contract — RomanAvatar + BACKEND-PAYLOAD copy on every empty state', () => {
@@ -1513,11 +1540,9 @@ describe('FX4-868 round 4 — offline from the phone, the caught-up page, whole 
     expect(serialised.indexOf('coach-community-inbox-empty-avatar')).toBeLessThan(
       serialised.indexOf('TEST_EMPTY_INBOX_COPY'),
     );
-    // The bar above the dark page turns forest with a bone back arrow.
-    expect(nav.setOptions).toHaveBeenLastCalledWith({
-      headerStyle: { backgroundColor: '#2C4A36' },
-      headerTintColor: '#F7EED9',
-    });
+    // COACH-BARS-C-M: the bar above is the navigator's forest bar in every state; the dark page is the same green.
+    expect(nav.setOptions).not.toHaveBeenCalled();
+    expect(StyleSheet.flatten(getByTestId('coach-community-inbox-screen').props.style).backgroundColor).toBe('#1C3023');
     const back = getByTestId('coach-community-inbox-empty-back');
     expect(back.props.accessibilityLabel).toBe('Back to Community');
     await fireEvent.press(back);
@@ -1531,7 +1556,7 @@ describe('FX4-868 round 4 — offline from the phone, the caught-up page, whole 
     expect(queryByTestId('coach-community-inbox-empty-back')).toBeNull();
   });
 
-  it("while the voice policy loads, the light page keeps the title and the bone bar, and Roman's line waits", async () => {
+  it("while the voice policy loads, the light page keeps the title and leaves the bar to the navigator, and Roman's line waits", async () => {
     mockEmptyResultOverride.current = { coach_community_inbox_empty: { status: 'loading' } };
     const nav = caughtUpNav();
     const { getByRole, getByTestId, queryByTestId, queryByText } = await render(
@@ -1541,20 +1566,14 @@ describe('FX4-868 round 4 — offline from the phone, the caught-up page, whole 
     expect(getByTestId('coach-community-inbox-empty-loading')).toBeTruthy();
     expect(queryByTestId('coach-community-inbox-empty-back')).toBeNull();
     expect(queryByText('TEST_EMPTY_INBOX_COPY')).toBeNull();
-    expect(nav.setOptions).toHaveBeenLastCalledWith({
-      headerStyle: { backgroundColor: '#F7EED9' },
-      headerTintColor: '#1A1A18',
-    });
+    expect(nav.setOptions).not.toHaveBeenCalled();
   });
 
-  it('rows on the page keep the bone bar', async () => {
+  it('rows on the page leave the bar to the navigator', async () => {
     mockState.inbox = { data: { items: [inboxItem()] }, isLoading: false, isError: false, isRefetching: false, refetch: jest.fn() };
     const nav = caughtUpNav();
     await render(<CoachCommunityInboxScreen navigation={nav} />);
-    expect(nav.setOptions).toHaveBeenLastCalledWith({
-      headerStyle: { backgroundColor: '#F7EED9' },
-      headerTintColor: '#1A1A18',
-    });
+    expect(nav.setOptions).not.toHaveBeenCalled();
   });
 
   it('B3: a message row shows its whole text; a post row, which opens, clamps to two lines', async () => {
