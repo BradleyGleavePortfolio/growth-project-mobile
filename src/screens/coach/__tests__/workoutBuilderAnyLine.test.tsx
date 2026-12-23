@@ -1112,11 +1112,72 @@ describe('the tap on the button while the keyboard is open', () => {
     await p.press('Increase sets'); await close(p.v.getByTestId('row-0-note')); await untilTold();
     expect([p.sets(), atRest('saved')]).toEqual([['3', '3'], ['bench|3x10|60|one', 'plank|3x10|60|']]);
   });
+  it.each(['saved', 'new'])('a %s workout: a letter the phone still sends once the boxes are shut is on neither side', async (kind) => {
+    const p = await readyToSave(kind);
+    const before = shown(p);
+    await p.save(); await pass(50);
+    for (const el of [box('Plan name')(p), box('Estimated duration in minutes')(p), box('Search exercise catalog')(p), p.v.getByTestId('row-0-note')]) await act(async () => { el.props.onChangeText('9'); });
+    await untilTold();
+    expect([shown(p), atRest(kind)]).toEqual([before, ['bench|3x10|60|one', 'plank|3x10|60|']]);
+  });
+  it.each(['saved', 'new'])('a %s workout, left in the very moment of the tap: it is saved all the same', async (kind) => {
+    const p = await readyToSave(kind);
+    await p.write('last', 1);
+    await act(async () => { void fireEvent.press(p.v.getByTestId('builder-save')); void p.v.unmount(); });
+    await pass(20_000);
+    expect(atRest(kind)).toEqual(['bench|3x10|60|one', 'plank|3x10|60|last']);
+  });
   it.each(['saved', 'new'])('a %s workout, left with the back arrow before the box has closed: it is saved all the same', async (kind) => {
     const { p } = await typing(kind);
     await p.write('last', 1);
     await p.save(); await p.back(); await pass(20_000);
     expect(atRest(kind)).toEqual(['bench|3x10|60|one', 'plank|3x10|60|last']);
+  });
+});
+
+describe('a workout left while it is saved, and opened again before that save has its answer', () => {
+  const slow: [string, World['delay']][] = [['the list', { get: 200, patch: 200, name: 200, list: 3_000 }], ['the name', { get: 200, patch: 200, name: 3_000, list: 200 }]];
+  const reopen = async (line: World['delay'], fails: Fail[] = []) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    let p = await open();
+    mockEnv.world.delay = line; mockEnv.world.failList = fails;
+    await p.write('one', 0); await pass(300);
+    await p.save(); await pass(500);
+    await p.back();
+    p = await open('w1', 0);
+    return p;
+  };
+  it.each(slow)('%s is slow: it is shut until the answer, and what is typed then is not written over', async (_, line) => {
+    const p = await reopen(line);
+    expect([p.saveState(), isOff(p.v.getByTestId('row-1-note')), isOff(button('Increase sets')(p))]).toEqual([{ busy: true, disabled: true }, true, true]);
+    await p.write('two', 1); await p.press('Increase sets', 1);
+    await untilTold(); await pass(100);
+    expect([p.notes(), p.sets(), isOff(p.v.getByTestId('row-1-note'))]).toEqual([['one', ''], ['3', '3'], false]);
+    await p.write('two', 1); await pass(20_000);
+    expect([mockEnv.told, brief()]).toEqual([['Plan saved'], ['bench|3x10|60|one', 'plank|3x10|60|two']]);
+  });
+  it('the save fails: the page opens all the same, with what was typed before', async () => {
+    const p = await reopen(slow[0][1], [500]);
+    await untilTold(); await pass(2_000);
+    expect([mockEnv.told, p.notes(), isOff(p.v.getByTestId('row-1-note'))]).toEqual([['Could not save workout'], ['one', ''], false]);
+    await p.write('two', 1); await pass(20_000);
+    expect(mockEnv.world.notes('w1')).toEqual(['one', 'two']);
+  });
+  it('a new workout, opened from the list before its exercises are saved', async () => {
+    mockEnv.world.delay = slow[0][1];
+    let p = await open('new');
+    await p.name('Leg day'); await p.add('bench'); await p.save(); await pass(500); await p.back();
+    p = await open('made-1', 600);
+    expect(isOff(p.field('Plan name'))).toBe(true);
+    await untilTold(); await pass(2_000);
+    expect([p.count(), isOff(p.field('Plan name')), mockEnv.world.brief('made-1')]).toEqual([1, false, ['bench|3x10|60|']]);
+  });
+  it('the coach signs out meanwhile: the next page of that workout is open', async () => {
+    let p = await reopen(slow[0][1]);
+    await p.back();
+    await act(async () => { await AsyncStorage.clear(); authEvents.emit('logout'); mockEnv.client.clear(); });
+    p = await open('w1', 600);
+    expect(isOff(p.field('Plan name'))).toBe(false);
   });
 });
 
