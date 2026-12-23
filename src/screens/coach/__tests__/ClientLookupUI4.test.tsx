@@ -44,7 +44,8 @@ jest.mock('../../../components/HapticPressable', () => {
   return (p: { testID?: string }) => { if (p.testID?.startsWith('lookup-az-')) mockRenders.az += 1; return createElement(Pressable, p); };
 });
 const mockText = (t: string) => React.createElement(jest.requireActual('react-native').Text, null, t);
-jest.mock('../../../ui', () => ({ Overline: jest.requireActual('react-native').Text, useScreenInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+let mockTop = 0; // the clock's strip; 0 also under the offline band, which covers it (ScreenArea)
+jest.mock('../../../ui', () => ({ Overline: jest.requireActual('react-native').Text, useScreenInsets: () => ({ top: mockTop, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../../ui/states/QuietStates', () => ({ QuietLoading: () => mockText('Loading clients'), QuietError: (p: { message: string }) => mockText(p.message) }));
 jest.mock('../../../ui/empty-states', () => ({ EmptyStateNoResults: () => mockText('No results') }));
 // The peek sheet has its own tests (ClientPeekUI4); here a stub proves the lookup routes each of its taps.
@@ -70,6 +71,7 @@ import { CoachTeamEntryContext } from '../../../navigation/coachTeamEntry';
 import { useCoachStore } from '../../../store/coachStore';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { featureFlags } from '../../../config/featureFlags';
+import { layout } from '../../../theme/tokens';
 
 // Pins EXPO_PUBLIC_FF_COACH_TABS_V2 off: this file opens chats over the Clients list (coachInbox.ts:18 sends them to Messages when on).
 jest.replaceProperty(featureFlags, 'coachTabsV2', false);
@@ -109,7 +111,7 @@ const NAMES = ['Ana Lopez', 'Ava Price', 'Ben Carter', 'Bianca Shah', 'Chloe Dun
 const MANY = NAMES.map((n, i) => wire(`m${i}`, n, n === 'Ben Carter' ? { last: day(-5) } : n === 'Ava Price' ? {} : { last: day(-1) }));
 
 beforeEach(() => {
-  jest.clearAllMocks(); mockCache.clear(); useCoachStore.getState().reset(); focused = true; mockRole = 'coach'; onTabBlur = undefined;
+  jest.clearAllMocks(); mockCache.clear(); useCoachStore.getState().reset(); focused = true; mockRole = 'coach'; onTabBlur = undefined; mockTop = 0;
   mockListBlocked.mockResolvedValue({ blocked: [] });
   mockQueue.mockResolvedValue({ data: { items: [] } });
 });
@@ -604,5 +606,111 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
     useCoachStore.getState().reset();
     await mount([]);
     expect([none('lookup-card'), !!screen.getByText('0 active clients'), !!screen.getByText('Add your next client')]).toEqual([[0], true, true]);
+  });
+  it('in the shared card a thin line stands between the rows, never over the first', async () => {
+    await mount(UNDER_15);
+    const rows = within(screen.getByTestId('lookup-card')).getAllByTestId(/^lookup-row-/);
+    expect(rows.map((r) => StyleSheet.flatten(r.parent?.parent?.props.style)?.borderTopWidth ?? 0)).toEqual([0, StyleSheet.hairlineWidth, StyleSheet.hairlineWidth]);
+  });
+  it('an archive that did not load has no search box, only the way to try again', async () => {
+    await mount([], {}, async () => { throw new Error('offline'); });
+    await fireEvent.press(screen.getByTestId('lookup-archived-link'));
+    await waitFor(() => expect(screen.getByText('Clients did not load. Check the connection and try again.')).toBeTruthy());
+    expect(none('lookup-search', 'lookup-count')).toEqual([0, 0]);
+  });
+  it('the search field is as high as its white box, so a tap near an edge of the box lands in the field', async () => {
+    await mount(MANY);
+    const field = screen.getByTestId('lookup-search');
+    const box = StyleSheet.flatten(field.parent?.props.style);
+    expect([box.minHeight, box.paddingVertical ?? 0, StyleSheet.flatten(field.props.style).minHeight]).toEqual([54, 0, 54]);
+  });
+  it('"On this phone" goes under "Opened recently" when it has no room beside it, instead of breaking inside a word', async () => {
+    mockCache.set('coach_lookup_recent:coach-1', JSON.stringify(['m9']));
+    await mount(MANY);
+    await waitFor(() => expect(screen.getByText('On this phone')).toBeTruthy());
+    expect(StyleSheet.flatten(screen.getByText('On this phone').parent?.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' });
+  });
+
+  describe('the A to Z letters', () => {
+    const window = Dimensions.get('window');
+    afterEach(async () => { await act(async () => { Dimensions.set({ window }); }); });
+    const at = (id: string, place: { y?: number; height: number }) => fireEvent(screen.getByTestId(id), 'layout', { nativeEvent: { layout: place } });
+    const tellPage = (height: number) => fireEvent(screen.root!, 'layout', { nativeEvent: { layout: { height } } });
+    const scrolledDown = async () => {
+      await at('lookup-everyone', { y: 600, height: 20 });
+      await fireEvent.scroll(screen.getByTestId('lookup-scroll'), { nativeEvent: { contentOffset: { y: 900 } } });
+    };
+    type Phone = { width: number; height: number; scale: number; top: number; bottom: number; band: Record<number, number> };
+    // A phone's window, the clock's strip and the room under the tab bar; `band`: the offline band by text size (its words stop growing at 130 percent).
+    const PHONES: Record<string, Phone> = {
+      '375x667': { width: 375, height: 667, scale: 2, top: 20, bottom: 0, band: { 1: 56, 1.3: 85, 1.5: 85 } },
+      '360x640': { width: 360, height: 640, scale: 3, top: 24, bottom: 24, band: { 1: 60, 1.3: 89, 1.5: 89 } },
+      '360x800': { width: 360, height: 800, scale: 3, top: 24, bottom: 48, band: { 1: 60, 1.3: 89, 1.5: 89 } }, // three buttons
+      '390x844': { width: 390, height: 844, scale: 3, top: 47, bottom: 34, band: { 1: 83, 1.3: 112, 1.5: 112 } },
+      '320x568': { width: 320, height: 568, scale: 2, top: 20, bottom: 0, band: { 1: 74, 1.3: 85, 1.5: 85 } },
+    };
+    const hold = async ({ width, height, scale, top }: Phone, fontScale: number, offline = false) => {
+      mockTop = offline ? 0 : top;
+      await act(async () => { Dimensions.set({ window: { width, height, scale, fontScale } }); });
+    };
+    const pageOf = (p: Phone, fontScale: number, offline = false) => p.height - 60 - p.bottom - (offline ? p.band[fontScale] : 0); // the bar is 60 and the room under it
+    const letter = () => StyleSheet.flatten(within(screen.getByTestId('lookup-index')).getByText('Q').props.style);
+    /** Where the last letter ends. The phone draws each line at its own next whole pixel. */
+    const foot = ({ scale }: Phone, fontScale: number) =>
+      Number(StyleSheet.flatten(screen.getByTestId('lookup-index').props.style).top) + 26 * (Math.ceil(Number(letter().lineHeight) * fontScale * scale - 1e-6) / scale);
+
+    it.each(Object.keys(PHONES))('on a %s phone all 26 end above the tab bar, online and under the offline band, with text at 100, 130 and 150 percent', async (name) => {
+      const p = PHONES[name];
+      await hold(p, 1);
+      await mount(MANY);
+      await scrolledDown();
+      const over: string[] = [];
+      for (const offline of [false, true]) for (const text of [1, 1.3, 1.5]) {
+        await hold(p, text, offline);
+        await tellPage(pageOf(p, text, offline));
+        const past = foot(p, text) - pageOf(p, text, offline);
+        if (past > 0) over.push(`${offline ? 'offline' : 'online'} at ${text}: ${past.toFixed(1)} under the bar`);
+      }
+      expect(over).toEqual([]);
+    });
+    it('online at 100 percent no letter moves when the page tells its height; on a 320x568 phone they stay as small as they were', async () => {
+      await hold(PHONES['390x844'], 1);
+      await mount(MANY);
+      await scrolledDown();
+      const seen: Record<string, unknown> = {};
+      for (const [name, p] of Object.entries(PHONES)) {
+        await hold(p, 1);
+        await tellPage(0); // not told yet: the window's height, as before
+        const before = letter();
+        await tellPage(pageOf(p, 1));
+        seen[name] = [Number(before.lineHeight).toFixed(2), letter().lineHeight === before.lineHeight && letter().fontSize === before.fontSize];
+      }
+      expect(seen).toEqual({ '375x667': ['17.00', true], '360x640': ['17.00', true], '360x800': ['17.00', true], '390x844': ['17.00', true], '320x568': ['14.46', true] });
+    });
+    it('the height the page told while it showed Needs you holds for the full list opened from there', async () => {
+      const p = PHONES['375x667'];
+      await hold(p, 1.3, true);
+      await mount(MANY, {}, undefined, { params: { view: 'needs' } });
+      await tellPage(pageOf(p, 1.3, true));
+      await screen.rerender(<CoachTeamEntryContext.Provider value><ClientLookupScreen navigation={nav} /></CoachTeamEntryContext.Provider>);
+      await scrolledDown();
+      expect(foot(p, 1.3)).toBeLessThanOrEqual(pageOf(p, 1.3, true));
+    });
+    it("a pressed letter stops right under the clock's strip; Everyone and the letters are measured from the page itself", async () => {
+      mockTop = 47;
+      await mount(MANY);
+      // Both stand in the scroll's own content. Inside another box their places would be counted from that box.
+      const content = screen.getByTestId('lookup-everyone').parent;
+      const letters = screen.getByTestId('lookup-letter-B').parent!;
+      expect([content?.parent?.props.testID, letters.parent === content]).toEqual(['lookup-scroll', true]);
+      await scrolledDown();
+      await fireEvent(letters, 'layout', { nativeEvent: { layout: { y: 640, height: 2000 } } });
+      await at('lookup-letter-B', { y: 140, height: 120 });
+      await at('lookup-index', { height: 260 }); // 10 a letter
+      const scrollTo = (ScrollView.prototype as unknown as { scrollTo: jest.Mock }).scrollTo;
+      scrollTo.mockClear();
+      await fireEvent(screen.getByTestId('lookup-index'), 'responderGrant', { nativeEvent: { locationY: 15 } }); // B
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 640 + 140 - 47 - layout.statusBarGap, animated: true });
+    });
   });
 });

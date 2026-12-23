@@ -115,6 +115,12 @@ describe.each(['light', 'dark'] as const)('the Broadcasts button, %s', (scheme) 
     expect(drawn(screen.getByTestId('lookup-pull', { includeHiddenElements: true }))).toMatchObject({ backgroundColor: forest, position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 });
     expect(contrast(String(screen.getByTestId('lookup-scroll').props.refreshControl.props.tintColor), forest)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('writes the count at least 4.5 to 1 on the green', async () => {
+    await clients(scheme);
+    const forest = String((scheme === 'light' ? phone.semanticColors : darkTokens).surface.masthead);
+    expect(contrast(String(drawn(within(screen.getByTestId('lookup-masthead')).getByTestId('lookup-count')).color), forest)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 it('presses as the Invite pill does: the same shrink, fade and light tap', async () => {
