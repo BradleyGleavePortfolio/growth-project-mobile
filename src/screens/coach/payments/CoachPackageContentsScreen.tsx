@@ -561,7 +561,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
               onPress={() => onPushPress(item)}
               style={styles.rowActionBtn}
               accessibilityRole="button"
-              accessibilityLabel={`Push ${rowTitle} to existing clients`}
+              accessibilityLabel={`Send ${rowTitle} to existing clients`}
               testID={`content-row-push-${item.id}`}
             >
               <Ionicons name="paper-plane-outline" size={20} color={semanticColors.accent} />

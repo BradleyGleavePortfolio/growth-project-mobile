@@ -26,7 +26,7 @@
  *    `submitting` disables confirm and shows progress.
  */
 
-import React, { useCallback, useLayoutEffect, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -62,6 +62,9 @@ export interface PushConfirmModalProps {
   onCancel: () => void;
   submitting?: boolean; // disable confirm + show spinner while M5's API call is in flight
 }
+
+/** How long the button that sends takes no tap after the sheet opens (DECISION 8012567068). */
+const NO_TAP_MS = 1000;
 
 // Warm, human preview formatting of the selected fire-at moment. Kept local
 // (not the repo's `formatDate`, which takes a YYYY-MM-DD string) because a
@@ -129,6 +132,17 @@ export default function PushConfirmModal({
     if (visible && !hasFireAt) onChangeFireAt(minimumDate);
   }, [visible, hasFireAt, minimumDate, onChangeFireAt]);
 
+  // The button that sends opens under the finger that tapped "Send to existing clients", so the second of two fast taps
+  // would send. A tap in the first second of each opening is dropped, not kept; nothing on the sheet shows it. A timer,
+  // not the phone's clock: that one can be set back while the sheet is open.
+  const takesTaps = useRef(false);
+  useLayoutEffect(() => {
+    takesTaps.current = false;
+    if (!visible) return undefined;
+    const second = setTimeout(() => { takesTaps.current = true; }, NO_TAP_MS);
+    return () => clearTimeout(second);
+  }, [visible]);
+
   const handlePickerChange = useCallback(
     (event: DateTimePickerEvent, selected?: Date) => {
       // Android closes the dialog on any interaction; iOS stays inline.
@@ -149,6 +163,7 @@ export default function PushConfirmModal({
   );
 
   const handleConfirm = useCallback(() => {
+    if (!takesTaps.current) return;
     // R4 STALE-MIDNIGHT FIX (R2 P1): re-derive start-of-today at CALL TIME and
     // re-validate `fireAt` here, independent of any render-time `canConfirm`.
     // This is the authoritative guard: even if the modal stayed open across
@@ -215,7 +230,7 @@ export default function PushConfirmModal({
                     minimumDate={minimumDate}
                     onChange={handlePickerChange}
                     {...pickerLook}
-                    accessibilityLabel="Choose the date this push goes out"
+                    accessibilityLabel="Choose the date this goes out"
                   />
                 </View>
               ) : (
@@ -224,7 +239,7 @@ export default function PushConfirmModal({
                     style={sheet.field}
                     onPress={() => setPickerOpen(true)}
                     accessibilityRole="button"
-                    accessibilityLabel="Choose the date this push goes out"
+                    accessibilityLabel="Choose the date this goes out"
                     testID="push-confirm-date"
                   >
                     <Text style={sheet.words}>

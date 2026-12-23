@@ -359,10 +359,11 @@ describe('PushConfirmModal — confirm / cancel actions', () => {
     for (let opening = 0; opening < 2; opening += 1) {
       await later(900);
       await fireEvent.press(getByTestId('push-confirm-submit'));
+      // Closed before its second was over: what is left of it does not count for the next opening.
       await rerender(<PushConfirmModal {...baseProps({ onConfirm, visible: false })} />);
-      await later(5000);
       await rerender(<PushConfirmModal {...baseProps({ onConfirm })} />);
     }
+    await later(5000);
     expect([onConfirm, mediumTap, warningTap].map((f) => jest.mocked(f).mock.calls.length)).toEqual([0, 0, 0]);
   });
 
