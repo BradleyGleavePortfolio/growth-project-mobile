@@ -400,7 +400,7 @@ describe('the clients of a package', () => {
     const more = view.getByLabelText('Load more clients');
     expect(Number(style(more).minHeight)).toBeGreaterThanOrEqual(48);
     await fireEvent.press(more);
-    const failed = await view.findByText(/could not be loaded|refused|Tap Load more/);
+    const failed = await view.findByText('The service is temporarily unavailable. Try again in a moment.');
     const foot = failed.parent as unknown as Node;
     const at = (n: unknown) => (foot.children as Node[]).findIndex((c) => c === n || words(c) === words(n));
     expect(at(failed)).toBeLessThan(at(view.getByLabelText('Load more clients')));
