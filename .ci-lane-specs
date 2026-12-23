@@ -1,0 +1,11 @@
+src/screens/client/__tests__/clientSeesChange.test.tsx
+src/utils/workout/__tests__/coachChanges.test.ts
+src/utils/workout/__tests__/changeLine.test.ts
+src/utils/workout/__tests__/startedWorkout.test.ts
+src/screens/client/__tests__/clientFreshRead.test.tsx
+src/__tests__/assignedWorkoutRedo133.test.tsx
+src/__tests__/assignmentSnapshot151.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/timedSets196Display.test.tsx
+src/__tests__/workoutDayRule.test.ts
+src/screens/client/__tests__/WorkoutStates.firstDay.test.tsx
