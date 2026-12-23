@@ -7,7 +7,7 @@
  * checked first, every save gives every row a new id, an id that is gone is a 400, reps under 1 are a 400, a plan write without
  * its key or a list that is not { rows } is a 400, and every answer, a refusal too, takes the whole way back.
  */
-import React from 'react';
+import React, { Profiler } from 'react';
 import { Alert, AppState, Keyboard, TextInput } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -238,6 +238,8 @@ class World {
 const mockEnv = {
   found: 'squat',
   searches: 0,
+  /** Called at each drawing of the page. */
+  drawn: undefined as undefined | (() => void),
   /** What Ask AI says of itself; null hides it. */
   ai: null as null | object,
   world: new World(), planId: 'w1' as string | undefined, draws: 0, params: {} as object, leave: new Set<() => void>(), front: new Set<() => void>(), replaced: [] as object[], net: new Set<(s: { isConnected: boolean }) => void>(),
@@ -247,7 +249,7 @@ const newClient = () => { mockEnv.client = new QueryClient({ defaultOptions: app
 async function boot() {
   jest.useFakeTimers();
   await AsyncStorage.clear();
-  mockEnv.leave.clear(); mockEnv.front.clear(); mockEnv.replaced = []; mockEnv.params = {}; mockEnv.net.clear(); mockEnv.app.clear(); mockEnv.connected = true; mockEnv.planId = 'w1'; mockEnv.goBack = 0; mockEnv.told = []; mockEnv.ai = null; mockEnv.found = 'squat';
+  mockEnv.leave.clear(); mockEnv.front.clear(); mockEnv.replaced = []; mockEnv.params = {}; mockEnv.net.clear(); mockEnv.app.clear(); mockEnv.connected = true; mockEnv.planId = 'w1'; mockEnv.goBack = 0; mockEnv.told = []; mockEnv.ai = null; mockEnv.found = 'squat'; mockEnv.drawn = undefined;
   mockEnv.world = new World();
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, f: any) => { mockEnv.app.add(f); return { remove: () => mockEnv.app.delete(f) }; }) as never);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -273,7 +275,7 @@ async function open(id = 'w1', wait = 1_500) {
   mockEnv.planId = id === 'new' ? undefined : id;
   const v = await render(
     <SafeAreaInsetsContext.Provider value={{ top: 40, bottom: 30, left: 0, right: 0 }}>
-      <QueryClientProvider client={mockEnv.client}><CoachWorkoutBuilderScreen /></QueryClientProvider>
+      <QueryClientProvider client={mockEnv.client}><Profiler id="page" onRender={() => mockEnv.drawn?.()}><CoachWorkoutBuilderScreen /></Profiler></QueryClientProvider>
     </SafeAreaInsetsContext.Provider>,
   );
   if (wait) await pass(wait);
@@ -1234,20 +1236,20 @@ describe('the workout opened again at once after Save changes shows the saved pl
     for (let t = 0; t < 12_000; t += 200) { seen.add(p.reps().join()); await pass(200); }
     expect([...seen]).toEqual(['8,10']);
   });
-  it('the same when nobody is on the page: it was left, opened and left again while it was saved, and that opening\'s read is the slow one', async () => {
+  it('nor when nobody is on the page as the list lands: the new duration, which no autosave holds, stays', async () => {
     mockEnv.world.plan('w1', [{}, {}]);
     let p = await open();
-    mockEnv.world.delay = { get: 200, name: 200, list: 3_000, patch: 20_000 };
-    await p.put('Reps', '8', 0); await p.save(); await pass(500); await p.back(); await pass(300);
+    mockEnv.world.delay = { get: 200, name: 3_000, list: 200, patch: 200 };
+    await p.put('Reps', '8', 0); await p.put('Estimated duration in minutes', '30'); await p.save(); await pass(500); await p.back(); await pass(300);
     mockEnv.world.delay.get = 1_000;
-    p = await open('w1', 700); // the server has read the older rows for it by now, and their way back is long
+    p = await open('w1', 300); // the server reads the older plan for it in a moment, and its way back is long
     mockEnv.world.delay.get = 8_000;
-    await p.back(); await untilTold();
+    await pass(500); await p.back(); await untilTold();
     mockEnv.world.delay = { get: 200, patch: 200 };
     p = await open('w1', 0);
     const seen = new Set<string>();
-    for (let t = 0; t < 8_000; t += 200) { seen.add(p.reps().join()); await pass(200); }
-    expect([...seen]).toEqual(['8,10']);
+    for (let t = 0; t < 8_000; t += 200) { seen.add(`${p.reps()} ${p.field('Estimated duration in minutes').props.value}`); await pass(200); }
+    expect([...seen]).toEqual(['8,10 30']);
   });
   it.each([['no list', {}], ['an empty list', []], ['a list that is one short', [{ id: 'a', exercise_external_id: 'bench' }]]])('the save is answered with %s: the page opens on its loading line, never on the older plan', async (_, odd) => {
     await saved({ get: 1_200, patch: 400 }, odd);
@@ -1380,9 +1382,9 @@ describe('"No exercises yet." is said of a workout that has none, and of no othe
     mockEnv.world.other('w1', () => [{ id: '', ex: 'squat', sets: 3, reps: 10, unit: 'reps', rest: 60, w: null, ss: null, note: null }]);
     await back();
     const heard = new Set<boolean>();
-    await pass(980);
-    for (let t = 0; t < 60; t += 1) { heard.add(said(p)[0]); await pass(1, 1); } // not even for one drawing between the read and its exercises
-    await pass(1_500);
+    mockEnv.drawn = () => { heard.add(said(p)[0]); }; // not even for one drawing between the read and its exercises
+    await pass(2_500);
+    mockEnv.drawn = undefined;
     expect([[...heard], p.count(), mockEnv.world.gets - gets]).toEqual([[false], 1, 2]);
     await back(); await pass(2_000);
     expect(mockEnv.world.gets - gets).toBe(2); // it has an exercise now: nothing is claimed, so nothing is read
