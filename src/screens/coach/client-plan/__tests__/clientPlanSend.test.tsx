@@ -550,7 +550,7 @@ describe('the note', () => {
     await more();
     const { onClick } = link()!.props;
     await fast(1, () => onClick({ stopPropagation: () => undefined }));
-    expect([page(), link()?.props.accessibilityState.disabled]).toEqual([null, true]);
+    expect([page(), link()?.props.accessibilityState.disabled, StyleSheet.flatten(link()?.props.style).opacity]).toEqual([null, true, 0.38]);
     await fireEvent.press(link()!);
     expect(page()).toBeNull();
     await it.come(answer());
