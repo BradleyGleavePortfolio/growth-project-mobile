@@ -14,6 +14,15 @@ import {
   TARGET_INPUT_FIELDS,
 } from '../profileCompletion';
 import type { CurrentUser } from '../../hooks/useCurrentUser';
+import {
+  ALL_THREE,
+  EATS_EVERYTHING,
+  HOME_SETUP,
+  NEVER_ASKED,
+  NO_EQUIPMENT,
+  SIGNED_UP,
+  SPORT_GOAL,
+} from '../__fixtures__/savedProfileRows';
 
 const fullProfile: NonNullable<CurrentUser['profile']> = {
   sex: 'female',
@@ -360,5 +369,99 @@ describe('server column names (sign-in / auth/me profile row)', () => {
     expect(getProfileCompletion(userWith({ ...serverRow, dietary_restrictions: [] })).missing).toEqual([
       'diet_restrictions',
     ]);
+  });
+
+  // PROFILE-NOTICE-M: three honest answers of today's sign-up were read as "not answered".
+  describe('after today\'s sign-up', () => {
+    const missing = (row: object) => getProfileCompletion(userWith(row)).missing;
+
+    it.each([
+      ['eats everything', EATS_EVERYTHING],
+      ['trains at home with some equipment', HOME_SETUP],
+      ['trains without equipment', NO_EQUIPMENT],
+      ['trains for a sport or an event', SPORT_GOAL],
+      ['all three', ALL_THREE],
+      ['all three, without equipment', { ...ALL_THREE, ...NO_EQUIPMENT }],
+    ])('%s: every question counts as answered', (_who, answers) => {
+      const r = getProfileCompletion(userWith({ ...SIGNED_UP, ...answers }));
+      expect(r.missing).toEqual([]);
+      expect(r.percentComplete).toBe(100);
+    });
+
+    it('a goal weight that was left out still counts as missing, and nothing else does', () => {
+      const r = missing({ ...SIGNED_UP, ...ALL_THREE, target_weight_lbs: null });
+      expect(r).toEqual(['target_weight']);
+      expect(profileNudgeLine(r, { hasCoachPlan: false, hasTargets: true })).toBe('Add target weight to your profile.');
+    });
+
+    it('Edit profile\'s choice: Home setup, Bodyweight only, a gym as before', () => {
+      const gym = (answers: object) => resolveProfileFields({ ...SIGNED_UP, ...answers }).gym_membership;
+      expect(gym(HOME_SETUP)).toBe('home_gym');
+      expect(gym(NO_EQUIPMENT)).toBe('no_gym');
+      expect(gym({ has_gym_membership: false, equipment_access: ['dumbbells'] })).toBe('no_gym');
+      expect(gym({})).toBe('yes_regular');
+      expect(gym({ equipment_access: ['full_gym', 'dumbbells'] })).toBe('yes_regular'); // a mix of gym and home
+      expect(gym({ equipment_access: [] })).toBe('yes_regular');
+    });
+
+    it('a client who took the gym back on Edit profile has answered, and no choice is made up', () => {
+      const row = { ...SIGNED_UP, has_gym_membership: false }; // the server keeps ["full_gym"] and a plain no
+      expect(missing(row)).toEqual([]);
+      expect(['yes_regular', 'yes_occasional', 'home_gym', 'no_gym']).not.toContain(
+        resolveProfileFields(row).gym_membership,
+      );
+    });
+
+    it('a sport or an event is never read as another goal', () => {
+      expect(resolveProfileFields({ ...SIGNED_UP, ...SPORT_GOAL }).primary_goal).toBe('performance');
+    });
+
+    it('what the client chose on Edit profile wins over the server columns', () => {
+      const f = resolveProfileFields({
+        ...SIGNED_UP, ...ALL_THREE, primary_goal: 'gain', gym_membership: 'no_gym', diet_restrictions: ['Nut Allergy'],
+      });
+      expect([f.primary_goal, f.gym_membership, f.diet_restrictions]).toEqual(['gain', 'no_gym', ['Nut Allergy']]);
+      // Restrictions edited and cleared: answered, on this phone and after the next sign-in.
+      expect(missing({ ...SIGNED_UP, diet_restrictions: [] })).toEqual([]);
+    });
+  });
+
+  // An empty list says "nothing" only after today's sign-up. Everyone else was never asked: the safety prompt stays.
+  describe('an empty list from a client nobody asked stays unanswered', () => {
+    const missing = (row: object) => getProfileCompletion(userWith(row)).missing;
+    const { onboardingCompleted: _done, ...notMarkedDone } = SIGNED_UP;
+
+    it.each<[string, object]>([
+      ['an old account that finished an older sign-up', NEVER_ASKED],
+      ['the same, later saved on Edit profile',
+        { ...NEVER_ASKED, onboarding_completed: true, diet_type: 'vegan', dietary_pattern: 'vegan', gym_membership: 'home_gym' }],
+      ['a sign-up left before the food questions',
+        { ...SIGNED_UP, ...EATS_EVERYTHING, dietary_pattern: null, onboardingCompleted: false }],
+      ['a sign-up paused between the two food questions', { ...SIGNED_UP, ...EATS_EVERYTHING, onboardingCompleted: false }],
+      ['no way of eating saved', { ...SIGNED_UP, ...EATS_EVERYTHING, dietary_pattern: null }],
+      ['an empty way of eating', { ...SIGNED_UP, ...EATS_EVERYTHING, dietary_pattern: '' }],
+      ['no word on whether sign-up was finished', { ...SIGNED_UP, ...EATS_EVERYTHING, onboardingCompleted: null }],
+      ['only the older sign-up\'s own mark on this phone', { ...notMarkedDone, ...EATS_EVERYTHING, onboarding_completed: true }],
+      ['no equipment list at all', { ...SIGNED_UP, ...EATS_EVERYTHING, equipment_access: null }],
+      ['an equipment list that is text', { ...SIGNED_UP, ...EATS_EVERYTHING, equipment_access: 'home_gym' }],
+    ])('%s', (_who, row) => {
+      expect(missing(row)).toContain('diet_restrictions');
+      expect(resolveProfileFields(row).diet_restrictions).toBeUndefined();
+    });
+
+    it.each<[string, unknown]>([['null', null], ['text', 'peanut_allergy'], ['not there', undefined]])(
+      'a list that is %s is no answer, even after today\'s sign-up',
+      (_what, list) => {
+        expect(missing({ ...SIGNED_UP, dietary_restrictions: list })).toEqual(['diet_restrictions']);
+      },
+    );
+
+    it('a list that still holds the word "nothing" is an answer, as before', () => {
+      expect(missing({ ...NEVER_ASKED, dietary_restrictions: ['nothing'] })).toEqual([]);
+    });
+
+    it('an account with no gym and no equipment list has not answered about equipment, as before', () => {
+      expect(missing({ ...NEVER_ASKED, has_gym_membership: false })).toEqual(['gym_membership', 'diet_restrictions']);
+    });
   });
 });

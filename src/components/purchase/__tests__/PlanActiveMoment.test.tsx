@@ -12,7 +12,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ClientPurchase } from '../../../api/clientPaymentsApi';
 import type { PackagePurchase, PurchaseSuccess } from '../../../hooks/usePackagePurchase';
 import { formatPlanDate } from '../../../lib/planTerms';
-import PlanActiveMoment from '../PlanActiveMoment';
+import PlanActiveMoment, { CoachMark } from '../PlanActiveMoment';
 import PurchaseFeedback from '../PurchaseFeedback';
 
 const mockFlags = { clientBillingV2: true, deliverables: true };
@@ -91,6 +91,15 @@ beforeEach(() => {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(async () => reduceMotion);
 });
 afterEach(() => jest.restoreAllMocks());
+
+it('the coach mark is a drawing on both phones: neither VoiceOver nor TalkBack stops on the lone initial', async () => {
+  const view = await render(<CoachMark name="Sam Carter" size={44} />);
+  expect(view.queryByText('S')).toBeNull();
+  expect(view.getByTestId('coach-mark', { includeHiddenElements: true }).props).toMatchObject({
+    accessibilityElementsHidden: true, // VoiceOver
+    importantForAccessibility: 'no-hide-descendants', // TalkBack
+  });
+});
 
 describe('PlanActiveMoment', () => {
   it('Paid is the server first charge (one-time + first month), never the renewal; Next charge is the period end', async () => {
