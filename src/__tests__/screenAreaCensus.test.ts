@@ -80,7 +80,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['SCREEN', 1, "the package editor's own column (not its preview Modal)"],
   'screens/community/CommunityDmThreadScreen.tsx': ['SCREEN', 1, "a member DM thread (also inline on the locked page, JoinCoachState); m#1002 merged"],
   'screens/community/CommunitySpaceChatScreen.tsx': ['SCREEN', 1, 'space chat'],
-  'screens/community/CommunityChallengeDetailScreen.tsx': ['SCREEN', 1, "a challenge's comments and their box"],
+  'components/community/CommunityPage.tsx': ['SCREEN', 1, "a lesson, an event and a challenge with its comments' box: around the bar and the page"],
   'screens/consultation/components.tsx': ['SCREEN', 1, "a consultation page with buttons under it: the page and its buttons rise together"],
   'components/coach/ai-builder/AiBuilderSheet.tsx': ['MODAL', 1, '<Modal> :110'],
   'screens/coach/SubCoachInviteModal.tsx': ['MODAL', 1, '<Modal>: the invite card (Team Mode)'],
