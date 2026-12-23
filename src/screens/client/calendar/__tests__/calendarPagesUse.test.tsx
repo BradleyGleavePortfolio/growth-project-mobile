@@ -25,6 +25,8 @@ jest.mock('../../../../api/schedulingApi', () => ({
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn() }),
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
+  usePreventRemove: jest.fn(),
 }));
 jest.mock('../../../../components/StatusBarBand', () => ({ useStatusBarBand: jest.fn() }));
 

@@ -8,8 +8,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { Text } from 'react-native';
-import { createNavigationContainerRef, NavigationContainer, type NavigationState, type ParamListBase } from '@react-navigation/native';
+import { AppState, Text, type AppStateStatus } from 'react-native';
+import { createNavigationContainerRef, NavigationContainer, StackActions, type NavigationState, type ParamListBase } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
@@ -81,10 +81,12 @@ const SESSION = {
   title: 'Form review', client_recap_md: null, video_url: null, cancellable: true, reschedulable: true,
 };
 const refused = { response: { status: 400, data: { code: 'SESSION_TYPE_UNAVAILABLE' } } };
+const noSignal = { code: 'ERR_NETWORK', message: 'Network Error' };
 
 const PICK = 'Pick what you want to book.';
 const NOTHING = 'Your coach has not opened any sessions to book yet.';
 const GONE = 'This appointment type is no longer offered.';
+const LOADING = 'Loading open times.';
 
 /** What each coach offers; a later read answers with the newest value. */
 let offers: Record<string, unknown[]>;
@@ -388,5 +390,368 @@ describe('what stays as it was', () => {
     await fireEvent.press(road.page().getByRole('button', { name: 'Form review, 45 minutes' }));
     await slotIn(road);
     expect(road.front().stack).toEqual(stack);
+  });
+});
+
+/** A call whose answers wait until they are given, oldest first. */
+function held(call: jest.Mock) {
+  const waiting: { resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];
+  call.mockImplementation(() => new Promise((resolve, reject) => { waiting.push({ resolve, reject }); }));
+  return {
+    answer: (value: unknown) => act(async () => waiting.splice(0).forEach((w) => w.resolve(value))),
+    fail: (error: unknown) => act(async () => waiting.splice(0).forEach((w) => w.reject(error))),
+  };
+}
+const now = Date.now;
+afterEach(() => { Date.now = now; });
+/** The clock, moved on and then still. */
+const later = (minutes: number) => { const at = Date.now() + minutes * 60_000; Date.now = () => at; };
+const listTypes = api.listSessionTypes as unknown as jest.Mock;
+const readsOfTypes = () => api.listSessionTypes.mock.calls.length;
+const toHome = (road: Road) => act(async () => road.ref.navigate('Home'));
+const toCalendar = (road: Road) => act(async () => road.ref.navigate('CalendarTab'));
+
+describe('the list of types is read again at each opening and each return', () => {
+  it('nothing to book, Message your coach, and an hour later back on the Calendar tab: what the coach opened can be picked', async () => {
+    offers['coach-1'] = [];
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(NOTHING));
+    await fireEvent.press(road.page().getByRole('button', { name: 'Message your coach' }));
+    expect(road.front().tab).toBe('Home');
+    offers['coach-1'] = [CHECK_IN, FORM];
+    later(60);
+    await toCalendar(road);
+    expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+  });
+
+  it('nothing to book, See Calendar and Book a session again: what the coach opened can be picked', async () => {
+    offers['coach-1'] = [];
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(NOTHING));
+    offers['coach-1'] = [CHECK_IN, FORM];
+    await fireEvent.press(road.page().getByRole('button', { name: 'See Calendar' }));
+    await road.tapBook();
+    expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+  });
+
+  it('one type, then the coach opens a second one: the next visit is a choice', async () => {
+    offers['coach-1'] = [CHECK_IN];
+    const road = await openCalendar();
+    await road.tapBook();
+    await slotIn(road);
+    await road.back();
+    offers['coach-1'] = [CHECK_IN, FORM];
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(PICK));
+  });
+
+  it('nothing to book, and the app comes back from the background: what the coach opened can be picked', async () => {
+    const listeners = new Set<(s: AppStateStatus) => void>();
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
+      listeners.add(listener as (s: AppStateStatus) => void);
+      return { remove: () => listeners.delete(listener as (s: AppStateStatus) => void) } as never;
+    });
+    offers['coach-1'] = [];
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(NOTHING));
+    offers['coach-1'] = [CHECK_IN, FORM];
+    await act(async () => listeners.forEach((listener) => listener('active')));
+    expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
+    spy.mockReset().mockReturnValue({ remove: jest.fn() } as never);
+  });
+
+  it('while an empty list is read again the page loads, and says that nothing is open only once that is read', async () => {
+    offers['coach-1'] = [];
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(NOTHING));
+    await fireEvent.press(road.page().getByRole('button', { name: 'See Calendar' }));
+    const list = held(listTypes);
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(LOADING));
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+    await list.answer([]);
+    await waitFor(() => road.page().getByText(NOTHING));
+
+    await toHome(road);
+    await toCalendar(road);
+    await waitFor(() => road.page().getByText(LOADING));
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+    // It cannot be read: the error and its retry, not the old sentence.
+    await list.fail(noSignal);
+    await waitFor(() => road.page().getByTestId('calendar-book-offline'));
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+    await fireEvent.press(road.page().getByRole('button', { name: 'Refresh open times' }));
+    await waitFor(() => road.page().getByText(LOADING));
+    await list.answer([CHECK_IN, FORM]);
+    expect(await choiceIn(road, 'Form review, 45 minutes')).toBeTruthy();
+  });
+
+  it('a choice stays on the page while it is read again, takes in what is new, and outlives a read that fails', async () => {
+    const qc = newClient();
+    const road = await openCalendar(qc);
+    await road.tapBook();
+    await choiceIn(road, 'Form review, 45 minutes');
+    const list = held(listTypes);
+    const before = readsOfTypes();
+    await toHome(road);
+    await toCalendar(road);
+    expect(readsOfTypes()).toBe(before + 1);
+    expect(road.page().getByRole('button', { name: 'Form review, 45 minutes' })).toBeTruthy();
+    expect(road.page().queryByText(LOADING)).toBeNull();
+    await list.answer([CHECK_IN, FORM, type('st-3', 'Nutrition chat', 20)]);
+    expect(await choiceIn(road, 'Nutrition chat, 20 minutes')).toBeTruthy();
+
+    later(1);
+    await toHome(road);
+    await toCalendar(road);
+    expect(readsOfTypes()).toBe(before + 2);
+    await list.fail(noSignal);
+    api.listMyCoaches.mockRejectedValue(noSignal);
+    await act(async () => { await qc.invalidateQueries({ queryKey: ['scheduling', 'myCoaches'] }); });
+    expect(road.page().getByRole('button', { name: 'Nutrition chat, 20 minutes' })).toBeTruthy();
+    expect(road.page().queryByTestId('calendar-book-offline')).toBeNull();
+  });
+
+  it('the times open and stay when the list of types cannot be read again', async () => {
+    const road = await openCalendar();
+    await road.tapBook();
+    const row = await choiceIn(road, 'Form review, 45 minutes');
+    const before = readsOfTypes();
+    listTypes.mockRejectedValue(noSignal);
+    await fireEvent.press(row);
+    await slotIn(road);
+    expect(readsOfTypes()).toBe(before + 1);
+    expect(road.page().queryByTestId('calendar-book-offline')).toBeNull();
+  });
+
+  it('the choice under "no longer offered" stays while it is read again', async () => {
+    const road = await openCalendar();
+    await act(async () => road.ref.navigate('CalendarTab', { screen: 'CalendarBook', params: { coachId: 'coach-1', sessionTypeId: 'st-gone' } }));
+    await waitFor(() => road.page().getByText(GONE));
+    held(listTypes);
+    await toHome(road);
+    await toCalendar(road);
+    expect(road.page().getByRole('button', { name: 'Form review, 45 minutes' })).toBeTruthy();
+    expect(road.page().queryByText(LOADING)).toBeNull();
+  });
+
+  it('one read for each return, none for a tab tapped to and fro, and none beside one that still runs', async () => {
+    const road = await openCalendar();
+    await road.tapBook();
+    await choiceIn(road, 'Form review, 45 minutes');
+    const before = readsOfTypes();
+    later(0);
+    for (let i = 0; i < 5; i += 1) {
+      await toHome(road);
+      await toCalendar(road);
+    }
+    expect(readsOfTypes()).toBe(before + 1);
+
+    held(listTypes);
+    for (let i = 2; i < 5; i += 1) {
+      later(1);
+      await toHome(road);
+      await toCalendar(road);
+      expect(readsOfTypes()).toBe(before + 2);
+    }
+  });
+});
+
+describe('the welcome call, picked in the choice', () => {
+  const WELCOME = type('st-w', 'First chat', 15, { is_welcome: true });
+  const marker = (over: object = {}) => ({
+    session_type_id: 'st-w', name: 'First chat', duration_minutes: 15, active_session_id: null, active_session_status: null,
+    active_session_start_at: null, completed_at: null, ...over,
+  });
+  const BOOKED = marker({ active_session_id: 'sess-1', active_session_status: 'scheduled', active_session_start_at: SLOT.start_at });
+  const BOOKED_WORDS = 'It is booked for Monday, October 7 at 9:00 AM.';
+
+  it('already booked: the page says so before a time is picked, and opens the session', async () => {
+    api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: BOOKED }] as never);
+    offers['coach-1'] = [WELCOME, FORM];
+    const road = await openCalendar();
+    await road.tapBook();
+    await fireEvent.press(await choiceIn(road, 'First chat, 15 minutes'));
+    await waitFor(() => road.page().getByText(BOOKED_WORDS));
+    expect(road.page().queryByTestId(`calendar-slot-${SLOT.start_at}`)).toBeNull();
+    await fireEvent.press(road.page().getByRole('button', { name: 'Open the session' }));
+    expect(road.front().stack.at(-1)).toBe('CalendarSession');
+  });
+
+  it('already booked and the only type: the page says so at once', async () => {
+    api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: BOOKED }] as never);
+    offers['coach-1'] = [WELCOME];
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(BOOKED_WORDS));
+    expect(road.page().queryByTestId(`calendar-slot-${SLOT.start_at}`)).toBeNull();
+  });
+
+  it('not booked yet: its own title over the times, and it is booked like any other', async () => {
+    api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: marker() }] as never);
+    offers['coach-1'] = [WELCOME, FORM];
+    const road = await openCalendar();
+    await road.tapBook();
+    await fireEvent.press(await choiceIn(road, 'First chat, 15 minutes'));
+    await fireEvent.press(await slotIn(road));
+    expect(title(road)).toBe('Book your welcome call with Sam Reid');
+    await fireEvent.press(road.page().getByTestId('calendar-submit'));
+    await waitFor(() => road.page().getByTestId('calendar-book-done'));
+    expect(api.requestSession.mock.calls[0][0]).toMatchObject({ coach_id: 'coach-1', session_type_id: 'st-w' });
+    expect(road.front().stack).toEqual(['CalendarHome', 'CalendarBook']);
+  });
+
+  it('two coaches: each welcome call is its own coach\'s, and any other type keeps the plain title', async () => {
+    api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: BOOKED }, { ...ALEX, welcome: marker({ session_type_id: 'st-a' }) }] as never);
+    offers = { 'coach-1': [WELCOME, FORM], 'coach-2': [type('st-a', 'Hello call', 20, { coach_id: 'coach-2', is_welcome: true })] };
+    const road = await openCalendar();
+    await road.tapBook();
+    await fireEvent.press(await choiceIn(road, 'Hello call, 20 minutes'));
+    await slotIn(road);
+    expect(title(road)).toBe('Book your welcome call with Alex Stone');
+    expect(road.page().queryByText('With Alex Stone')).toBeNull();
+    expect(api.getOpenSlots).toHaveBeenLastCalledWith('coach-2', expect.objectContaining({ sessionTypeId: 'st-a' }));
+    await road.back();
+    await fireEvent.press(await choiceIn(road, 'First chat, 15 minutes'));
+    await waitFor(() => road.page().getByText(BOOKED_WORDS));
+    expect(title(road)).toBe('Welcome call with Sam Reid');
+    await road.back();
+    await fireEvent.press(await choiceIn(road, 'Form review, 45 minutes'));
+    await slotIn(road);
+    expect(title(road)).toBe('Book a session');
+  });
+
+  it('two coaches and one type between them, a welcome call already booked: the page says so at once', async () => {
+    api.listMyCoaches.mockResolvedValue([SAM, { ...ALEX, welcome: { ...BOOKED, session_type_id: 'st-a' } }] as never);
+    offers = { 'coach-1': [], 'coach-2': [type('st-a', 'Hello call', 20, { coach_id: 'coach-2', is_welcome: true })] };
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(BOOKED_WORDS));
+    expect(title(road)).toBe('Welcome call with Alex Stone');
+  });
+
+  it('the coach made another type the welcome call a moment ago: the type picked is the type booked', async () => {
+    api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: marker() }] as never);
+    offers['coach-1'] = [type('st-n', 'New hello', 25, { is_welcome: true }), type('st-w', 'First chat', 15, { is_welcome: false })];
+    const road = await openCalendar();
+    await road.tapBook();
+    await fireEvent.press(await choiceIn(road, 'New hello, 25 minutes'));
+    await slotIn(road);
+    expect(title(road)).toBe('Book your welcome call with Sam Reid');
+    expect(api.getOpenSlots).toHaveBeenLastCalledWith('coach-1', expect.objectContaining({ sessionTypeId: 'st-n' }));
+    await road.back();
+    await fireEvent.press(await choiceIn(road, 'First chat, 15 minutes'));
+    await slotIn(road);
+    expect(title(road)).toBe('Book a session');
+  });
+
+  it('closed between the choice and the times: the true sentence, with the choice under it', async () => {
+    api.listMyCoaches.mockResolvedValue([{ ...SAM, welcome: marker() }] as never);
+    offers['coach-1'] = [WELCOME, FORM];
+    const road = await openCalendar();
+    await road.tapBook();
+    const row = await choiceIn(road, 'First chat, 15 minutes');
+    api.getOpenSlots.mockImplementationOnce(async () => { offers['coach-1'] = [FORM]; throw refused; });
+    await fireEvent.press(row);
+    await waitFor(() => road.page().getByText(GONE));
+    expect(road.page().getByRole('button', { name: 'Form review, 45 minutes' })).toBeTruthy();
+    expect(road.page().queryByRole('button', { name: 'First chat, 15 minutes' })).toBeNull();
+  });
+});
+
+describe('going back never leads to a second booking', () => {
+  const send = async (road: Road) => {
+    await road.tapBook();
+    await fireEvent.press(await choiceIn(road, 'Form review, 45 minutes'));
+    await fireEvent.press(await slotIn(road));
+    await fireEvent.press(road.page().getByTestId('calendar-submit'));
+  };
+  const pushOver = (road: Road) => act(async () => road.ref.navigate('CalendarTab', { screen: 'CalendarSession', params: { sessionId: 'sess-1' }, initial: false }));
+  const readsOfSessions = () => api.listMySessions.mock.calls.length;
+
+  it('no answer to the send: Back leads to the Calendar, which reads the sessions again, not to a new choice', async () => {
+    const road = await openCalendar();
+    api.requestSession.mockRejectedValueOnce(noSignal);
+    await send(road);
+    await waitFor(() => road.page().getByTestId('calendar-verify-booking'));
+    const before = readsOfSessions();
+    await road.back();
+    expect(road.front().stack).toEqual(['CalendarHome']);
+    expect(readsOfSessions()).toBeGreaterThan(before);
+  });
+
+  it.each([
+    ['Back', (road: Road) => road.back()],
+    ['the Calendar tab, tapped again,', (road: Road) => act(async () => road.ref.dispatch(StackActions.popToTop()))],
+  ])('%s while the send is on its way leads to the Calendar, which reads the sessions again once it is booked', async (_name, leave) => {
+    const road = await openCalendar();
+    const answer = held(api.requestSession as unknown as jest.Mock);
+    await send(road);
+    await leave(road);
+    expect(road.front().stack).toEqual(['CalendarHome']);
+    const before = readsOfSessions();
+    await answer.answer(SESSION);
+    await waitFor(() => expect(readsOfSessions()).toBeGreaterThan(before));
+    expect(api.requestSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('a time someone else took a moment earlier: nothing is booked, and Back still leads to the choice', async () => {
+    const road = await openCalendar();
+    api.requestSession.mockRejectedValueOnce({ response: { status: 409, data: { code: 'SLOT_TAKEN' } } });
+    await send(road);
+    await waitFor(() => road.page().getByTestId('calendar-book-error'));
+    await road.back();
+    expect(road.page().getByText(PICK)).toBeTruthy();
+  });
+
+  it.each([
+    ['once booked', (send_: ReturnType<typeof held>) => send_.answer(SESSION), 'calendar-book-done'],
+    ['with no answer', (send_: ReturnType<typeof held>) => send_.fail(noSignal), 'calendar-verify-booking'],
+  ])('a push opens a session over the times while the send is on its way: %s the choice is gone and the session page stays', async (_name, settle, shown) => {
+    const road = await openCalendar();
+    const answer = held(api.requestSession as unknown as jest.Mock);
+    await send(road);
+    await pushOver(road);
+    await settle(answer);
+    expect(road.front().stack).toEqual(['CalendarHome', 'CalendarBook', 'CalendarSession']);
+    await road.back();
+    expect(road.page().getByTestId(shown)).toBeTruthy();
+  });
+});
+
+describe('what is said when a list is short or missing', () => {
+  it('one type only, closed by the coach: no longer offered, never that nothing was opened, and the new type can be booked', async () => {
+    offers['coach-1'] = [CHECK_IN];
+    const road = await openCalendar();
+    api.getOpenSlots.mockImplementationOnce(async () => { offers['coach-1'] = [FORM]; throw refused; });
+    await road.tapBook();
+    await waitFor(() => road.page().getByText(GONE));
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+    await fireEvent.press(await choiceIn(road, 'Form review, 45 minutes'));
+    await fireEvent.press(await slotIn(road));
+    await fireEvent.press(road.page().getByTestId('calendar-submit'));
+    await waitFor(() => road.page().getByTestId('calendar-book-done'));
+    expect(api.requestSession.mock.calls[0][0]).toMatchObject({ session_type_id: 'st-2' });
+    expect(road.front().stack).toEqual(['CalendarHome', 'CalendarBook']);
+  });
+
+  it.each([['coach-1', 'coach-2'], ['coach-2', 'coach-1']])('two coaches, the list of %s comes and that of %s fails: an error, never that nothing was opened; the retry shows both', async (_ok, failed) => {
+    api.listMyCoaches.mockResolvedValue([SAM, ALEX] as never);
+    offers = { 'coach-1': [CHECK_IN], 'coach-2': [type('st-7', 'Mobility session', 25, { coach_id: 'coach-2' })] };
+    api.listSessionTypes.mockImplementation(async (id) => { if (id === failed) throw new Error('Network Error'); return offers[id] as never; });
+    const road = await openCalendar();
+    await road.tapBook();
+    await waitFor(() => road.page().getByTestId('calendar-book-offline'));
+    expect(road.page().queryByText(NOTHING)).toBeNull();
+    api.listSessionTypes.mockImplementation(async (id) => offers[id] as never);
+    await fireEvent.press(road.page().getByRole('button', { name: 'Refresh open times' }));
+    expect(await choiceIn(road, 'Check-in call, 30 minutes')).toBeTruthy();
+    expect(await choiceIn(road, 'Mobility session, 25 minutes')).toBeTruthy();
   });
 });
