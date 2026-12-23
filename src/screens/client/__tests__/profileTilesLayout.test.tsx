@@ -103,5 +103,6 @@ it('the look of a tile is as it was: height, padding, border and corner', async 
     alignItems: 'flex-start', justifyContent: 'space-between',
   });
   const grid = all(root).find((n) => flat(n).flexWrap === 'wrap' && all(n).includes(tile)) as Node;
-  expect(flat(grid)).toMatchObject({ flexDirection: 'row', justifyContent: 'space-between', rowGap: 12, marginBottom: 36 });
+  // SETTINGS-C-M: 36 pt to the next title as before; the page body's own gap gives 24 of it now.
+  expect(flat(grid)).toMatchObject({ flexDirection: 'row', justifyContent: 'space-between', rowGap: 12, marginBottom: 12 });
 });

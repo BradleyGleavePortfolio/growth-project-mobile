@@ -465,6 +465,10 @@ describe("KEYBOARD-COACH-2-M: a box low on a page of the shared Screen, whose fo
 describe('KEYBOARD-COACH-2-M: New message while the clients load, or did not', () => {
   it('iPhone: the area that makes room for the keyboard is there from the start, and is the same one once the clients are in it', async () => {
     answerAs('ios');
+    // The clients wait until the loading line was read: on a slow machine their answer was drawn before it.
+    let answer = (): void => undefined;
+    (jest.requireMock('../services/api').coachApi.getClients as jest.Mock)
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve({ data: mockPeople }); }));
     const view = await render(
       <SafeAreaProvider initialMetrics={{ insets: { top: 24, bottom: 48, left: 0, right: 0 }, frame: { x: 0, y: 0, width: 360, height: 800 } }}>
         <QueryClientProvider client={client}><CoachDmNewScreen /></QueryClientProvider>
@@ -473,6 +477,7 @@ describe('KEYBOARD-COACH-2-M: New message while the clients load, or did not', (
     const area = scrollOf(view, 'coach-dm-new-loading');
     expect(area?.props.automaticallyAdjustKeyboardInsets).toBe(true);
     expect(StyleSheet.flatten(area?.props.contentContainerStyle as never)).toEqual({ flexGrow: 1 }); // the line stays in the middle
+    await act(async () => answer());
     await view.findByTestId('coach-dm-new-row-c8');
     expect(scrollOf(view, 'coach-dm-new-row-c8')).toBe(area);
   });

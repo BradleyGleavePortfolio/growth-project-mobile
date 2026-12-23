@@ -1,14 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   StatusBar,
-  ActivityIndicator,
   Alert,
   TextInput,
-  ScrollView,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -16,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AuthStackParamList } from '../../navigation/AuthNavigator';
 import { authApi, InvitePreview } from '../../services/api';
 import { authEvents } from '../../utils/authEvents';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
 import { readUserCache, setUserCache } from '../../lib/userCache';
 import { purgePersistedQueryCacheForAllUsers } from '../../services/queryClient';
 import { getLastKnownSignupPolicy, loadSignupPolicy, UNKNOWN_SIGNUP_POLICY } from '../../lib/signupPolicy';
@@ -34,12 +31,14 @@ import { restoreOnboardingDoneAtSignIn } from '../../lib/profileOnboarding';
 import { clearRoleSelectionPending } from '../../lib/roleSelectionGate';
 import { isNetworkFailure, unknownAuthFailure } from '../../utils/authFailure';
 import { nameOrNull, YOUR_COACH } from '../../utils/userName';
-import { radius, typography } from '../../theme/tokens';
+import { colors as palette, layout, typography } from '../../theme/tokens';
 import { useCoachSharingNotice } from '../../lib/coachSharingNotice';
 import { presentJoinFrom } from '../../lib/joinPackage';
 import { isCoachNotAcceptingRefusal } from '../../lib/coachNotAccepting';
 import CoachSharingNotice from '../../components/coachSharing/CoachSharingNotice';
-import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
+import { PrimaryButton, Screen, TextLink } from '../../ui';
+import { FieldCard } from './AuthStyleB';
+import { StyleBCoachRow, StyleBNotice, useFirstDayText } from './FirstDayStyleB';
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, 'RoleSelection'>;
@@ -94,8 +93,8 @@ function logRedacted(label: string, err: unknown): void {
 }
 
 export default function RoleSelectionScreen({ navigation, route }: Props) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc } = useTheme();
+  const look = useFirstDayText();
   // Retry mode: signup created the account but the backend reported
   // `invite_attached:false`. The code field is mandatory here so the client
   // cannot slide past without a coach; there is an explicit, labelled
@@ -335,11 +334,11 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
   };
 
   const noticeBox = signupNotice ? (
-    <View style={styles.retryBox} accessible accessibilityRole="alert" testID="signup-role-notice">
-      <Text style={styles.retryText}>{signupRoleNoticeMessage(signupNotice)}</Text>
+    <StyleBNotice accessible accessibilityRole="alert" testID="signup-role-notice">
+      <Text style={look.small}>{signupRoleNoticeMessage(signupNotice)}</Text>
       {signupRoleNoticeNeedsSupport(signupNotice) ? (
         <Text
-          style={styles.supportLink}
+          style={look.noticeLink}
           accessibilityRole="link"
           accessibilityLabel="Contact support"
           testID="signup-role-notice-support"
@@ -348,65 +347,49 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
           Contact support
         </Text>
       ) : null}
-    </View>
+    </StyleBNotice>
   ) : null;
 
   if (acknowledgeOnly && signupNotice) {
     return (
-      <ScrollView style={styles.page} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <Screen
+        contentStyle={styles.page}
+        footer={<PrimaryButton wrap haptic={false} label="Continue" onPress={() => void handleKeepCurrentCoach()} testID="signup-role-notice-acknowledge" />}
+      >
         <StatusBar barStyle="dark-content" />
-        <View style={styles.header}>
-          <Text style={styles.title}>Before you continue</Text>
-          {noticeBox}
-        </View>
-        <View style={styles.cardsContainer}>
-          <TouchableOpacity
-            style={styles.continueBtn}
-            onPress={handleKeepCurrentCoach}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel="Continue"
-            testID="signup-role-notice-acknowledge"
-          >
-            <Text style={styles.continueText}>Continue</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
+        <Text style={look.title} accessibilityRole="header">Before you continue</Text>
+        {noticeBox}
+      </Screen>
     );
   }
 
+  const pairedCoach = invitePreview?.valid ? nameOrNull(invitePreview.coach_name) ?? nameOrNull(invitePreview.business_name) : null;
   return (
-    <AndroidKeyboardSpace style={styles.page}><ScrollView style={styles.page} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <Screen scrollClearsKeyboard contentStyle={styles.page}>
       <StatusBar barStyle="dark-content" />
 
-      <View style={styles.header}>
-        <Text style={styles.greeting}>One more step.</Text>
-        <Text style={styles.title}>Pair with your coach</Text>
-        {noticeBox}
-        {isAttachRetry ? (
-          <View
-            style={styles.retryBox}
-            accessible
-            accessibilityRole="alert"
-            testID="invite-attach-retry-banner"
-          >
-            <Text style={styles.retryText}>{inviteAttachErrorMessage(attachRetryReason)}</Text>
-          </View>
-        ) : null}
-        <Text style={styles.subtitle}>
-          {isAttachRetry
-            ? 'Enter your invite code to connect to your coach.'
-            : requireInviteCode
-            ? 'Enter the invite code your coach shared. This connects you to their roster.'
-            : 'If your coach shared an invite code, enter it now. Otherwise continue.'}
-        </Text>
+      <View>
+        <Text style={[look.eyebrow, styles.greeting]}>One more step.</Text>
+        <Text style={look.title} accessibilityRole="header">Pair with your coach</Text>
       </View>
+      {noticeBox}
+      {isAttachRetry ? (
+        <StyleBNotice accessible accessibilityRole="alert" testID="invite-attach-retry-banner">
+          <Text style={look.strong}>{inviteAttachErrorMessage(attachRetryReason)}</Text>
+        </StyleBNotice>
+      ) : null}
+      <Text style={look.body}>
+        {isAttachRetry
+          ? 'Enter your invite code to connect to your coach.'
+          : requireInviteCode
+          ? 'Enter the invite code your coach shared. This connects you to their roster.'
+          : 'If your coach shared an invite code, enter it now. Otherwise continue.'}
+      </Text>
 
-      <View style={styles.cardsContainer}>
-        <View style={styles.inputBlock}>
-          <Text style={styles.label}>INVITE CODE</Text>
+      <View>
+        <FieldCard label="INVITE CODE" invalid={!!error || invitePreview?.valid === false}>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: sc.textPrimary }]}
             value={inviteCode}
             onChangeText={(v) => {
               setInviteCode(v);
@@ -414,14 +397,18 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
             }}
             onBlur={() => previewCode(inviteCode)}
             placeholder="From your coach"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={sc.textMuted}
             autoCapitalize="characters"
             autoCorrect={false}
             accessibilityLabel="Coach invite code"
             testID="role-invite-code-input"
             editable={!attached}
           />
+        </FieldCard>
+        <View style={styles.paste}>
+          <Ionicons name="clipboard-outline" size={18} color={sc.accentText} accessible={false} />
           <PasteInviteCodeButton
+            underline
             disabled={loading || !!attached}
             testID="role-paste-invite-code"
             onCode={(code) => {
@@ -432,33 +419,44 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
             }}
             onNoCode={(message) => setError(message)}
           />
-          {attached ? (
-            <Text style={styles.invitePreviewOk} testID="role-attached-note">
-              Connected, finishing sign-up.
+        </View>
+      </View>
+      {attached ? (
+        <StyleBCoachRow name={null}>
+          <Text style={look.onForestStrong} testID="role-attached-note">
+            Connected, finishing sign-up.
+          </Text>
+        </StyleBCoachRow>
+      ) : previewLoading ? (
+        <Text style={look.small}>Checking code…</Text>
+      ) : invitePreview?.valid ? (
+        <View>
+          <StyleBCoachRow name={pairedCoach}>
+            <Text style={look.onForestStrong}>
+              You will be paired with{'\n'}
+              <Text style={[look.onForestStrong, styles.coachName]}>{pairedCoach ?? YOUR_COACH}</Text>.
             </Text>
-          ) : previewLoading ? (
-            <Text style={styles.invitePreviewMuted}>Checking code…</Text>
-          ) : invitePreview?.valid ? (
-            <>
-              <Text style={styles.invitePreviewOk}>
-                You will be paired with{' '}
-                <Text style={styles.coachName}>{nameOrNull(invitePreview.coach_name) ?? nameOrNull(invitePreview.business_name) ?? YOUR_COACH}</Text>.
-              </Text>
-              <InviteCoachCardDetails
-                headline={invitePreview.headline}
-                specialties={invitePreview.specialties}
-                testID="role-coach-card"
-              />
-            </>
-          ) : invitePreview && !invitePreview.valid ? (
-            <Text style={styles.invitePreviewBad}>
-              {invitePreview.reason || 'This code is not currently active.'}
-            </Text>
-          ) : null}
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          {error && errorSupport ? (
+          </StyleBCoachRow>
+          <InviteCoachCardDetails
+            graphite
+            headline={invitePreview.headline}
+            specialties={invitePreview.specialties}
+            testID="role-coach-card"
+          />
+        </View>
+      ) : invitePreview && !invitePreview.valid ? (
+        <StyleBNotice>
+          <Text style={look.strong}>
+            {invitePreview.reason || 'This code is not currently active.'}
+          </Text>
+        </StyleBNotice>
+      ) : null}
+      {error ? (
+        <StyleBNotice>
+          <Text style={look.strong}>{error}</Text>
+          {errorSupport ? (
             <Text
-              style={styles.supportLink}
+              style={look.noticeLink}
               accessibilityRole="link"
               accessibilityLabel="Contact support"
               testID="role-error-support"
@@ -467,159 +465,63 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
               Contact support
             </Text>
           ) : null}
-        </View>
+        </StyleBNotice>
+      ) : null}
 
+      <View style={styles.actions}>
         <CoachSharingNotice
           version={!attached && inviteCode.trim() ? sharingVersion : null}
           coachName={invitePreview?.valid ? invitePreview.business_name || invitePreview.coach_name : null}
+          style={look.small}
         />
-        <TouchableOpacity
-          style={[styles.continueBtn, loading && styles.btnDisabled]}
-          onPress={() => handleContinue()}
-          disabled={loading}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={attached ? 'Finish sign-up' : isAttachRetry ? 'Connect to my coach' : 'Continue'}
+        <PrimaryButton
+          wrap
+          haptic={false}
+          label={attached ? 'Finish sign-up' : isAttachRetry ? 'Connect to my coach' : 'Continue'}
+          onPress={() => void handleContinue()}
+          loading={loading}
           testID="role-continue"
-        >
-          {loading ? (
-            <ActivityIndicator color={colors.textOnPrimary} />
-          ) : (
-            <Text style={styles.continueText}>
-              {attached ? 'Finish sign-up' : isAttachRetry ? 'Connect to my coach' : 'Continue'}
-            </Text>
-          )}
-        </TouchableOpacity>
+        />
 
         {isAttachRetry && cachedCoachId && !attached ? (
-          <TouchableOpacity
-            onPress={handleKeepCurrentCoach}
+          <TextLink
+            label="Keep my current coach"
+            tone="accent"
+            onPress={() => void handleKeepCurrentCoach()}
             disabled={loading}
-            accessibilityRole="button"
-            accessibilityLabel="Keep my current coach"
             testID="role-keep-current-coach"
-          >
-            <Text style={styles.skipText}>Keep my current coach</Text>
-          </TouchableOpacity>
+          />
         ) : null}
 
         {isAttachRetry && !requireInviteCode && !cachedCoachId && !attached ? (
-          <TouchableOpacity
-            onPress={() => handleContinue({ skipCode: true })}
+          <TextLink
+            label="Continue without a coach for now"
+            tone="accent"
+            onPress={() => void handleContinue({ skipCode: true })}
             disabled={loading}
-            accessibilityRole="button"
-            accessibilityLabel="Continue without a coach for now"
             testID="role-skip-coach"
-          >
-            <Text style={styles.skipText}>Continue without a coach for now</Text>
-          </TouchableOpacity>
+          />
         ) : null}
 
         <View style={styles.coachNote}>
-          <Ionicons name="information-circle-outline" size={16} color={colors.textMuted} />
-          <Text style={styles.coachNoteText}>
+          <Ionicons name="information-circle-outline" size={16} color={palette.graphite} />
+          <Text style={[look.small, styles.coachNoteText]}>
             Coach access is managed by the platform team. If you should be a coach, contact your administrator.
           </Text>
         </View>
       </View>
-    </ScrollView></AndroidKeyboardSpace>
+    </Screen>
   );
 }
 
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.background },
-  container: {
-    flexGrow: 1,
-    backgroundColor: colors.background,
-    paddingHorizontal: 24,
-    paddingTop: 64,
-    paddingBottom: 40,
-  },
-  header: {
-    marginBottom: 40,
-  },
-  greeting: {
-    ...typography.eyebrow,
-    color: colors.textMuted,
-    marginBottom: 16,
-  },
-  title: {
-    fontFamily: 'CormorantGaramond_400Regular',
-    fontSize: 32,
-    lineHeight: 35,
-    letterSpacing: 0.6,
-    fontWeight: '400',
-    color: colors.textPrimary,
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: 16,
-    lineHeight: 26,
-    letterSpacing: -0.16,
-    color: colors.textSecondary,
-  },
-  cardsContainer: {
-    gap: 16,
-  },
-  inputBlock: {
-    gap: 6,
-  },
-  label: {
-    ...typography.eyebrow,
-    color: colors.textSecondary,
-    letterSpacing: 1,
-  },
-  input: {
-    ...typography.body,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.divider,
-    minHeight: 52,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: colors.textPrimary,
-  },
-  coachName: { ...typography.h2, color: colors.textPrimary },
-  invitePreviewOk: { ...typography.bodySmall, color: colors.textSecondary, marginTop: 12 },
-  invitePreviewBad: { ...typography.bodySmall, color: colors.textSecondary, marginTop: 12 },
-  invitePreviewMuted: { ...typography.bodySmall, color: colors.textMuted, marginTop: 12 },
-  errorText: { ...typography.bodySmall, color: colors.textPrimary, marginTop: 12 },
-  retryBox: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.divider,
-    paddingVertical: 16,
-    marginVertical: 12,
-  },
-  retryText: { ...typography.bodySmall, color: colors.textPrimary },
-  supportLink: { ...typography.bodySmall, color: colors.primary, textDecorationLine: 'underline', marginTop: 8, minHeight: 44, paddingVertical: 11 },
-  skipText: { ...typography.bodySmall, color: colors.textMuted, textAlign: 'center', minHeight: 44, paddingVertical: 11 },
-  continueBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.button,
-    paddingVertical: 16,
-    minHeight: 52,
-    alignItems: 'center',
-  },
-  btnDisabled: { opacity: 0.6 },
-  continueText: {
-    ...typography.bodyMd,
-    color: colors.textOnPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  coachNote: {
-    flexDirection: 'row',
-    gap: 8,
-    alignItems: 'flex-start',
-    paddingHorizontal: 4,
-    marginTop: 8,
-  },
-  coachNoteText: {
-    ...typography.bodySmall,
-    flex: 1,
-    color: colors.textMuted,
-  },
-
-  });
+const styles = StyleSheet.create({
+  page: { gap: 16, paddingTop: 24 },
+  greeting: { marginBottom: 8 },
+  input: { ...typography.body, minHeight: layout.touchMin, paddingVertical: 8 },
+  paste: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  coachName: { ...typography.h2 },
+  // Under the fold line on a tall phone, one scroll away with the keyboard up or at large text.
+  actions: { marginTop: 'auto', paddingTop: 8, gap: 8 },
+  coachNote: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  coachNoteText: { flex: 1 },
+});
