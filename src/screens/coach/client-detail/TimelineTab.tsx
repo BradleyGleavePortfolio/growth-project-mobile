@@ -7,6 +7,7 @@ import { successTap, warningTap } from '../../../utils/haptics';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { RomanMark } from '../home-v11/RomanMark';
 import { CheckInDraftSheet } from './CheckInDraftSheet';
+import { CheckInSent } from './CheckInSent';
 import { firstOf } from './StyleCFile';
 import type { CheckInDraftFields, TimelineEvent } from './types';
 
@@ -169,7 +170,9 @@ export function TimelineTab({
           {/* Right column: content */}
           <View style={tlStyles.content}>
             <Text style={tlStyles.title}>{event.title}</Text>
-            <Text style={tlStyles.subtitle}>{event.subtitle}</Text>
+            {event.checkInDraft
+              ? <CheckInSent sent={event.checkInDraft} style={tlStyles.subtitle} />
+              : <Text style={tlStyles.subtitle}>{event.subtitle}</Text>}
             <Text style={tlStyles.date}>{formatDate(event.date)}</Text>
             {event.checkIn && (event.checkIn.reviewed || canMarkReviewed(event, viewerId)) ? (
               <CheckInReview

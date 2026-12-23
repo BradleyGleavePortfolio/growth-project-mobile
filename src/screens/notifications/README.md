@@ -46,7 +46,9 @@ error (message shown in empty state)
 - Pull-to-refresh resets cursor and replaces the list.
 - The screen stays mounted under Messages and ContactView, so a block or unblock clears the loaded rows at once and reads the list again; the server decides which rows a block hides (B-LSNOTIFY4-B1171-1).
 - Empty state: "No notifications."; failed loads show the notification-specific error instead.
-- Rows use theme hairlines without fills; unread is a small forest dot and medium Inter title. Titles/body remain fully visible; relative times are 13 pt.
+- Look (Style C, BELL-C-M): the shared `StyleCMastheadView` (Back, mark-all, title, unread line, preferences link) over the paper page. Its green is named once for both screens in `ground.ts`.
+- Rows sit under italic day headings (Today, Yesterday, Earlier this week, then the month), drawn with the first row of each day so paging is untouched. No filter chips: rows arrive a page at a time and the phone keeps only a short kind for each, so a filter would hide rows that are not loaded yet.
+- Rows use theme hairlines without fills, with a round tan tile holding the in-app banner's icon for that kind (`KIND_MARKS`, one table for both); unread is a small gold-brown dot and a semibold Inter title. Titles/body remain fully visible; relative times are 12 pt, and take their own line at the largest text sizes.
 - Back, mark-all, and the notification-preferences text link have 44 pt minimum targets. Existing refresh, pagination and role-aware destinations are unchanged.
 - Tapping an unread row marks it read (optimistic, then API), then routes to `actionScreen`.
 - Tapping a read row routes without any API call.
@@ -75,7 +77,7 @@ idle
 
 #### Controls
 
-Semantic-theme bone page, unfilled hairline groups, small-caps overlines and 44 pt controls preserve mute-all and every mapped category/channel switch. Quiet hours remain read-only. Milestone/check-in descriptions do not invent a coach-set goal or a midday schedule.
+The list's masthead stays in every state (loading and failed too); below it, white grouped cards under small-caps overlines, one line per channel with its switch, and 44 pt controls preserve mute-all and every mapped category/channel switch. Quiet hours remain read-only. Milestone/check-in descriptions do not invent a coach-set goal or a midday schedule.
 
 | Control | What it does |
 | --- | --- |
@@ -124,7 +126,7 @@ Rows without `payload.title` use their kind's push title: "New content" (`drip_r
 
 | Component | Location | Purpose |
 | --- | --- | --- |
-| `NotificationBadge` | `src/components/NotificationBadge.tsx` | Bell icon badge; count capped at "99+"; theme accent background |
+| `NotificationBadge` | `src/components/NotificationBadge.tsx` | Bell icon badge; count capped at "99+"; theme accent background; `onForest` (Home's masthead): cream with ink words |
 | Center row | `NotificationCenterScreen.tsx` | Scoped hairline row; read/unread dot, outline kind icon, full title/body, relative time |
 | `ForegroundNotificationBanner` | `src/components/ForegroundNotificationBanner.tsx` | In-app banner for foreground pushes, mounted once by `RootNavigator` over the signed-in client and coach apps; the Masthead slip (#203-E44): shows the notification's own title and body with the kind's mark (by the data's kind or type); its tap is the device tap; auto-dismisses after 4 s; swipe-up to dismiss; a safety alert (`CoachSafetyAlert`) takes the safety look and stays until closed or opened; a push whose tap would land on the screen already open shows nothing; pushes arriving while a card shows become one card with a count (REFINE-966) |
 
@@ -168,6 +170,7 @@ No additional env vars are required while mocked. When live, the standard `EXPO_
 | | Preferences screen calls `saveNotificationPreferences` on mute-all toggle |
 | | Badge renders "99+" for count > 99 |
 | | Badge renders nothing for count = 0 |
+| `__tests__/notificationsStyleC.test.tsx` | The Style C look: masthead ground, day headings, tiles, unread dot, small text colour, the settings cards and rows, and the settings masthead in every state |
 | `src/__tests__/moneyInboxRows.test.tsx` | Backend money rows (content unlocked, trial ending, payment blocker, full refund, new purchase) get real titles; "New content" opens Deliverables for its purchase and lists it; the blocker row and an `UpdateCard` push open the card screen; a coach never does |
 
 ---

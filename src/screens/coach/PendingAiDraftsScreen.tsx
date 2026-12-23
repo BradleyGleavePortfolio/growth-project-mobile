@@ -23,7 +23,7 @@
  * `useIsFocused`.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -121,7 +121,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
   );
   // CHECKIN-DRAFT-M: the check-in draft whose sheet is open (layout B), and the coach's roster names for the cards.
   const [reviewing, setReviewing] = useState<CheckInDraft | null>(null);
-  const stored = useCoachStore((s) => s.clients);
+  const { clients: stored, loadClients } = useCoachStore();
   const roster = Array.isArray(stored) ? stored : NO_CLIENTS;
   const clientNames = useMemo(
     () => new Map(roster.flatMap((c) => {
@@ -130,6 +130,15 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
     })),
     [roster],
   );
+  // COACH-DRAFTS-NAMES-M: every card names its client from that roster, and none shows an id. While a draft's client is
+  // not on it (not read yet, a failed read, a filtered list), each answer of the drafts read has the roster read again,
+  // archived clients too, as the client's file reads it (useClientDetailData).
+  const nameFor = (id: string | null) => clientNames.get(id ?? '') ?? unnamedClient(roster.find((c) => c.id === id)?.email);
+  const coachId = allowed && isFocused ? user?.id : undefined;
+  const missing = (query.data?.drafts ?? []).some((d) => d.subject_user_id && !roster.some((c) => c.id === d.subject_user_id));
+  useEffect(() => {
+    if (coachId && missing) void loadClients(coachId, 'all', { silent: true });
+  }, [coachId, missing, query.dataUpdatedAt, loadClients]);
 
   if (!allowed) {
     return (
@@ -215,13 +224,14 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
             return reply ? (
               <CheckInDraftCard
                 draft={reply}
-                name={clientNames.get(reply.clientId) ?? clientLabel(reply.clientId)}
+                name={nameFor(reply.clientId)}
                 onReview={() => setReviewing(reply)}
                 onBack={() => navigation.navigate('ClientDetail', { clientId: reply.clientId, clientName: clientNames.get(reply.clientId) ?? '', initialTab: 'timeline' })}
               />
             ) : (
               <DraftCard
                 draft={item}
+                name={nameFor(item.subject_user_id)}
                 capability={item.capability as CoachAiDraftCapability}
                 styles={styles}
                 onApprove={onApprove}
@@ -267,8 +277,8 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
         {reviewing ? (
           <CheckInDraftSheet
             clientId={reviewing.clientId}
-            clientName={clientNames.get(reviewing.clientId) ?? clientLabel(reviewing.clientId)}
-            first={clientNames.has(reviewing.clientId) ? firstWord(clientNames.get(reviewing.clientId) as string) : clientLabel(reviewing.clientId)}
+            clientName={nameFor(reviewing.clientId)}
+            first={firstWord(nameFor(reviewing.clientId))}
             checkInId={reviewing.checkInId}
             day={reviewing.day}
             draft={{ draftId: reviewing.draftId, body: reviewing.body }}
@@ -284,6 +294,7 @@ export default function PendingAiDraftsScreen(): React.ReactElement {
 
 interface DraftCardProps {
   draft: AiActionDraftRow;
+  name: string;
   capability: CoachAiDraftCapability;
   styles: ReturnType<typeof makeStyles>;
   onApprove: (draftId: string) => void;
@@ -293,19 +304,19 @@ interface DraftCardProps {
 
 const NO_CLIENTS: never[] = [];
 
-/** The card's name for a client the roster does not name (main's label). */
-const clientLabel = (id: string | null | undefined) => (id ? `client ${id.slice(0, 8)}` : 'client');
+/** A client with no name on the roster: "Client (their email)" where the roster holds it (DECISION 7947519213), else "Client". */
+const unnamedClient = (email?: string) => (email ? `Client (${email})` : 'Client');
 
 function DraftCard({
   draft,
+  name,
   capability,
   styles,
   onApprove,
   onReject,
   disabled,
 }: DraftCardProps): React.ReactElement {
-  const subjectLabel = clientLabel(draft.subject_user_id);
-  const a11yBase = `${capabilityLabel(capability)} for ${subjectLabel}`;
+  const a11yBase = `${capabilityLabel(capability)} for ${name}`;
   // FIX-952R1: with larger text the badge goes under the title, so a narrow phone never splits "suggestion" mid-word.
   const badgeBelow = useWindowDimensions().fontScale > 1;
   const badge = (
@@ -314,13 +325,9 @@ function DraftCard({
     </View>
   );
   return (
-    <View
-      style={styles.card}
-      accessible
-      accessibilityLabel={a11yBase}
-      testID={`ai-draft-card-${capability}`}
-    >
-      <View style={styles.cardHeaderRow}>
+    <View style={styles.card} testID={`ai-draft-card-${capability}`}>
+      {/* The header alone is one spoken element: on an iPhone `accessible` on the card would hide Approve and Reject. */}
+      <View style={styles.cardHeaderRow} accessible accessibilityLabel={a11yBase}>
         <View style={styles.cardHeaderIconWrap}>
           <Ionicons
             name={iconForCapability(capability)}
@@ -330,7 +337,7 @@ function DraftCard({
         </View>
         <View style={styles.cardHeaderTextWrap}>
           <Text style={styles.cardTitle}>{capabilityLabel(capability)}</Text>
-          <Text style={styles.cardSubtitle}>For {subjectLabel}</Text>
+          <Text style={styles.cardSubtitle}>For {name}</Text>
           {badgeBelow ? badge : null}
         </View>
         {badgeBelow ? null : badge}
