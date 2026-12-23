@@ -187,8 +187,8 @@ describe('2. no weight from the coach and no last time', () => {
     const view = await open(PRESS);
     await tap(view, 'set-done-0-0');
     expect(view.getByText('0 / 3 sets')).toBeTruthy();
-    if (text) await type(view, 'set-weight-0-0', text);
-    now.mockReturnValue(Date.now() + 5000);
+    if (text) await type(view, 'set-weight-0-0', text); // an answer: the very next tap saves it
+    else now.mockReturnValue(Date.now() + 5000);
     expect(within(pill(view, 0, 0)).getByText('As planned')).toBeTruthy();
     await tap(view, 'set-done-0-0');
     expect(view.getByText('1 / 3 sets')).toBeTruthy();
