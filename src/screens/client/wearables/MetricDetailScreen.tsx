@@ -290,12 +290,13 @@ function MetricDetailLegacy() {
   const [through] = useState(() => dayX(bucketDateLocal(new Date(Date.now()))));
   const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: p.y * LB_PER_KG })) : []), [isWeight, points]);
   const change = useMemo(() => {
-    if (!isWeight || period !== '7D') return changeLine(points);
-    // The chart's own seven days: they end on the later of today and the last reading (an evening weigh-in in the United
-    // States is filed under the next day).
-    const start = (Math.floor(Math.max(through, points[points.length - 1]?.x ?? 0) / WEIGHT_DAY) - 6) * WEIGHT_DAY;
-    const week = points.filter((p) => p.x >= start);
-    return week.length > 1 ? changeLine(week) : null;
+    if (!isWeight) return changeLine(points);
+    // The chart's own 7 or 30 days: they end on the later of today and the last reading (an evening weigh-in in the United
+    // States is filed under the next day). The page reads 30 times 24 hours, which touches a 31st day.
+    const week = period === '7D';
+    const start = (Math.floor(Math.max(through, points[points.length - 1]?.x ?? 0) / WEIGHT_DAY) - (week ? 6 : 29)) * WEIGHT_DAY;
+    const shown = points.filter((p) => p.x >= start);
+    return week && shown.length < 2 ? null : changeLine(shown);
   }, [isWeight, period, points, through]);
 
   const goal = starterGoalFor(metric);

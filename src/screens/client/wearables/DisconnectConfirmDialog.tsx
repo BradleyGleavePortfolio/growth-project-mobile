@@ -47,11 +47,13 @@ export default function DisconnectConfirmDialog({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable
         style={styles.backdrop}
+        // Both outer parts are closed as elements: an iPhone's screen reader does not go inside one that is.
+        accessible={false}
         onPress={pending ? undefined : onCancel}
         accessibilityRole="button"
         accessibilityLabel={`Cancel, keep ${name} connected`}
       >
-        <Pressable style={styles.card} accessibilityViewIsModal onPress={() => undefined}>
+        <Pressable style={styles.card} accessible={false} accessibilityViewIsModal onPress={() => undefined}>
           {/* With large text the words scroll; the answer to a failed try and the buttons stay in sight under them. */}
           <ScrollView style={styles.words} contentContainerStyle={styles.wordsInside} bounces={false}>
             <Text style={styles.title} accessibilityRole="header">

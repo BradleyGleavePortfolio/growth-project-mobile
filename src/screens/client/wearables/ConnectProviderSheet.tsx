@@ -642,12 +642,14 @@ export default function ConnectProviderSheet({
     >
       <Pressable
         style={styles.scrim}
+        // Both outer parts are closed as elements: an iPhone's screen reader does not go inside one that is.
+        accessible={false}
         accessibilityRole="button"
         accessibilityLabel="Dismiss"
         onPress={onClose}
       >
         {/* Inner pressable stops scrim taps from closing when tapping the sheet. */}
-        <Pressable style={styles.sheet} onPress={() => {}}>
+        <Pressable style={styles.sheet} accessible={false} onPress={() => {}}>
           <View style={styles.grabber} accessibilityElementsHidden />
 
           {config != null && (
@@ -694,7 +696,7 @@ export default function ConnectProviderSheet({
               )}
 
               {error != null && (
-                <ScrollView style={[styles.answer, { maxHeight: height * 0.35 }]} bounces={false}>
+                <ScrollView style={[styles.answer, { maxHeight: height * 0.35 - spacing.md }]} bounces={false}>
                   <Text style={styles.error} accessibilityRole="alert">
                     {error}
                   </Text>
@@ -799,7 +801,7 @@ const styles = StyleSheet.create({
   },
   // The words alone give way, down to a line of the title. The foot never shrinks: on a phone, two parts that both shrink,
   // one of them with a least height, push the buttons under the bottom edge (a browser does not show it). A long answer
-  // scrolls in a third of the window instead.
+  // scrolls instead; with its room over the button, which stays, it takes 35 percent of the window.
   scroll: {
     flexGrow: 0,
     flexShrink: 1,
@@ -810,6 +812,7 @@ const styles = StyleSheet.create({
   },
   answer: {
     flexGrow: 0,
+    marginBottom: spacing.md,
   },
   importing: {
     marginBottom: spacing.md,
@@ -854,7 +857,6 @@ const styles = StyleSheet.create({
   error: {
     ...typography.bodySmall,
     color: colors.error,
-    marginBottom: spacing.md,
   },
   cta: {
     backgroundColor: colors.forest,
