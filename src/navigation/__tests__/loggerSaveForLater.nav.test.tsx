@@ -187,6 +187,23 @@ it('L3: a running rest ends with Save for later: no rest bar, buzz or alert from
   expect(view.queryByTestId('rest-timer')).toBeNull();
 });
 
+it('L5: the clock stands still while the workout is saved for later, closed or behind another tab', async () => {
+  const { ref, view } = await train();
+  const now = Date.now;
+  const hours = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => now() + n * 3_600_000);
+  await act(async () => { fireEvent.press(view.getByLabelText('Log food')); });
+  await answer('Save for later');
+  hours(5);
+  await act(async () => { ref.navigate('WorkoutTab'); });
+  expect(view.getByLabelText(/^Workout time 0:/)).toBeTruthy();
+  await act(async () => { ref.goBack(); });
+  await answer('Save for later');
+  hours(10);
+  await openLogger(ref, view);
+  await expectWhole(view);
+  expect(view.getByLabelText(/^Workout time 0:/)).toBeTruthy();
+});
+
 it('L4: the question says what each answer does; one set, and every set done, read right', async () => {
   const { ref, view } = await train();
   await act(async () => { ref.goBack(); });

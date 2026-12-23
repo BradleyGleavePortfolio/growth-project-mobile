@@ -35,6 +35,7 @@ import {
   type PersistedActiveWorkoutSession,
 } from '../../storage/activeWorkoutSession';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { byIdQuery } from '../../hooks/exerciseByIdQuery';
 import { useBodyWeightExercises } from '../../hooks/useBodyWeightExercises';
 import { errorMessage } from '../../types/common';
 import { refusalLines, refusalOf } from '../../offline/sync/refusal';
@@ -50,7 +51,7 @@ import {
 } from '../../utils/workout/workoutLogging';
 import { workoutSaveDay } from '../../utils/workout/workoutDay';
 import { catalogKey } from '../../utils/workout/exerciseId';
-import { pickExercises } from '../../utils/workout/exerciseSearch';
+import { exerciseById, exerciseByName, PICKER_ROWS, pickExercises } from '../../utils/workout/exerciseSearch';
 import { isTimedRow } from '../../utils/workout/exerciseUnit';
 // Offline-first write path (audit fix H-5: comments were left
 // referencing the deleted WatermelonDB stack — current implementation
@@ -95,6 +96,7 @@ import { workoutApi } from '../../services/api';
 import { completedExercisePayload, moveExercise, newSessionExercise, previousSets, swapExercise, workoutSummary, type LoggedWorkout } from './active-workout/sessionQuality';
 import { coachRatingInput, whatMoved, type CoachRating } from './active-workout/summaryC5';
 import { blockBests, type BlockBest } from './active-workout/blockBest';
+import { useScreenStaysOn } from './active-workout/useScreenStaysOn';
 import { getTodayString } from '../../utils/date';
 import { featureFlags } from '../../config/featureFlags';
 import { logger } from '../../utils/logger';
@@ -139,6 +141,19 @@ function restOverMessage(exercises: SessionExercise[], fromExercise: number): st
     if (setIndex >= 0) return `Rest over. Next: ${exercise.exerciseName}, set ${setIndex + 1}.`;
   }
   return 'Rest over.';
+}
+
+/**
+ * LOGGER-WEEK-ONE-M: the weight of the set just done goes to the later sets of the same exercise that hold none: not
+ * done, at 0, not the coach's own 0, and with no set last time at their place. Reps are never copied.
+ */
+function carryWeight(exercise: SessionExercise, from: number, last: SessionSet[]): SessionExercise {
+  const weight = exercise.sets[from]?.weight ?? 0;
+  if (!(weight > 0)) return exercise;
+  return {
+    ...exercise,
+    sets: exercise.sets.map((s, i) => (i > from && !s.completed && s.weight <= 0 && !s.prescribedZero && !last[i] ? { ...s, weight } : s)),
+  };
 }
 
 function dropRestAlert(id: string): void {
@@ -201,6 +216,8 @@ export default function ActiveWorkoutScreen() {
   // WORKOUT-RESUME-131: wall-clock time left out of the clock (the gap before
   // a stale reopen). Saved with the session so a later reopen keeps it out.
   const pausedMsRef = useRef<number>(0);
+  // LOGGER-WEEK-ONE-M: when Save for later opened another tab over this page (0: it did not).
+  const savedForLaterAtRef = useRef(0);
   // Track session start time for assignment completion payload.
   const sessionStartTimeRef = useRef<Date>(new Date());
   // Stable idempotency key generated once at session start. Held in a
@@ -319,6 +336,14 @@ export default function ActiveWorkoutScreen() {
     return () => { active = false; };
   }, [userId]);
   const queryClient = useOptionalQueryClient();
+  // LOGGER-WEEK-ONE-M: the exercise is known to take a weight. The read behind the "BW" word answers it (bodyWeight: false
+  // is a known exercise that is not body weight; its row has the equipment); unknown equipment and cardio never ask.
+  const needsWeight = ({ exerciseId, exerciseName }: SessionExercise): boolean => {
+    if (bodyWeight[exerciseId] !== false) return false;
+    const row = queryClient?.getQueryData<{ equipment?: string; bodyPart?: string }>(byIdQuery(exerciseId).queryKey)
+      ?? exerciseById(exerciseId) ?? exerciseByName(PICKER_ROWS, exerciseName);
+    return !!row?.equipment && row.bodyPart?.toLowerCase() !== 'cardio';
+  };
 
   // Default (fresh) session exercises derived from the routine param.
   // Pulled out so the restore effect can fall back to it cleanly when
@@ -347,7 +372,9 @@ export default function ActiveWorkoutScreen() {
       sessionStartTimeRef.current = new Date(session.startedAtMs);
       // WORKOUT-RESUME-131: reopened after the stale window, the clock counts
       // only up to the session's last change, then carries on from now.
-      pausedMsRef.current = resumedPausedMs(session, isStale, now);
+      // A workout saved for later: only up to that moment.
+      const { savedForLaterAtMs: savedAt } = session;
+      pausedMsRef.current = resumedPausedMs(savedAt ? { ...session, updatedAtMs: savedAt } : session, isStale || !!savedAt, now);
       idempotencyKeyRef.current = session.idempotencyKey;
       setSessionExercises(session.sessionExercises);
       setWorkoutNotes(session.workoutNotes ?? '');
@@ -357,6 +384,16 @@ export default function ActiveWorkoutScreen() {
     },
     [],
   );
+
+  // Back on the page Save for later left open behind another tab: the time in between is not training time.
+  useEffect(() => navigation.addListener('focus', () => {
+    if (!savedForLaterAtRef.current) return;
+    pausedMsRef.current += Math.max(0, Date.now() - savedForLaterAtRef.current);
+    savedForLaterAtRef.current = 0;
+    const payload = pendingPersistPayloadRef.current;
+    if (payload) pendingPersistPayloadRef.current = { ...payload, pausedMs: pausedMsRef.current, savedForLaterAtMs: undefined };
+    recomputeElapsed();
+  }), [navigation, recomputeElapsed]);
 
   // Restore-on-mount. Decides between three states:
   //   1. No stored session → start a fresh one.
@@ -624,6 +661,14 @@ export default function ActiveWorkoutScreen() {
     restEndsAtRef.current = Date.now() + seconds * 1000;
     restIntervalRef.current = setInterval(refreshRest, 1000);
   };
+  const endRest = () => {
+    if (restIntervalRef.current) clearInterval(restIntervalRef.current);
+    restIntervalRef.current = null;
+    setRestActive(false);
+    cancelRestAlert();
+  };
+
+  useScreenStaysOn(navigation, { summaryOpen, resting: restActive, sets: sessionExercises, notes: workoutNotes });
 
   const formatTime = (sec: number): string => {
     const h = Math.floor(sec / 3600);
@@ -649,6 +694,13 @@ export default function ActiveWorkoutScreen() {
     if (!wasCompleted) {
       const lastOrder = Math.max(0, ...sessionExercises.flatMap((e) => e.sets.map((s) => s.doneOrder ?? 0)));
       updateSet(exIdx, setIdx, 'doneOrder', lastOrder + 1);
+      // LOGGER-WEEK-ONE-M: one weight is typed once. Read inside the updater: this tap may also have filled a blank from
+      // last time (SetLogger). A body-weight or timed row stays as it is.
+      const { exerciseId, exerciseName, unit } = sessionExercises[exIdx];
+      if (!bodyWeight[exerciseId] && !isTimedRow({ unit })) {
+        const last = previousSets(history, exerciseName, unit);
+        setSessionExercises((prev) => prev.map((e, i) => (i === exIdx ? carryWeight(e, setIdx, last) : e)));
+      }
       // Set just marked complete — start rest timer.
       const rest = sessionExercises[exIdx].restSec ?? 0;
       startRest(rest, exIdx);
@@ -799,10 +851,7 @@ export default function ActiveWorkoutScreen() {
     if (summaryFirst && !rating) {
       setSummaryMinutes(Math.round(timer / 60));
       // FIX-974R1 (LS-974R1 C2): a rest still running ends here, so no rest-over buzz or alert comes under the summary.
-      if (restIntervalRef.current) clearInterval(restIntervalRef.current);
-      restIntervalRef.current = null;
-      setRestActive(false);
-      cancelRestAlert();
+      endRest();
       setSummaryOpen(true);
       return;
     }
@@ -1258,6 +1307,8 @@ export default function ActiveWorkoutScreen() {
       if (timerRef.current) clearInterval(timerRef.current);
   };
 
+  // True only while Save for later leaves (below).
+  const answeredRef = useRef(false);
   // `leaveRefused`: how Leave (ALM-D8) leaves; a tab press also closes the logger, which a tab switch keeps open.
   const askBeforeLeaving = (leave: () => void, releaseIfEmpty: boolean, leaveRefused: () => void = leave) => {
     if (finishingRef.current) {
@@ -1280,18 +1331,43 @@ export default function ActiveWorkoutScreen() {
       return;
     }
     const unfinished = sessionExercises.reduce((n, ex) => n + ex.sets.length, 0) > logged;
+    const soFar = `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far.`;
+    // LOGGER-WEEK-ONE-M: a client who must stop now and go on later. The workout is written now and stays open
+    // (finishingRef stays off: it would stop the saving), the rest ends with the page, and the logger closes or the tab opens.
+    const saveForLater = () => {
+      savedForLaterAtRef.current = Date.now();
+      const payload = pendingPersistPayloadRef.current;
+      if (payload) pendingPersistPayloadRef.current = { ...payload, savedForLaterAtMs: savedForLaterAtRef.current };
+      flushPendingPersist();
+      endRest();
+      // The question is answered: the Back arrow's goBack fires beforeRemove, which would ask again. The mark holds for
+      // this one call only, because a tab press leaves the logger open and the next Back must ask.
+      answeredRef.current = true;
+      leave();
+      answeredRef.current = false;
+    };
+    if (!refusedParkedRef.current) {
+      Alert.alert(
+        'Log this workout?',
+        `${soFar} Save for later to pick up where you left off, or finish now.${unfinished ? ' Finishing leaves out the sets you have not done.' : ''}`,
+        [
+          { text: 'Keep training', style: 'cancel' },
+          { text: 'Save for later', onPress: saveForLater },
+          { text: 'Finish and log', onPress: () => finishWorkout(true) },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       'Log this workout?',
-      `${logged} ${logged === 1 ? 'set' : 'sets'} logged so far. Finish to save ${logged === 1 ? 'it' : 'them'}, or keep training.${
-        unfinished ? ' Unfinished sets will not be saved.' : ''
-      }`,
+      `${soFar} Finish to save ${logged === 1 ? 'it' : 'them'}, or keep training.${unfinished ? ' Unfinished sets will not be saved.' : ''}`,
       [
         { text: 'Keep training', style: 'cancel' },
         { text: 'Finish and log', onPress: () => finishWorkout(true) },
         // ALM-D8 (OPERATOR RULING 7209272454): after a coded refusal parked on this phone, Leave closes the logger and
         // ends the live session (its saved copy, timers and writes, as for an empty one); nothing is sent and the parked
-        // workout stays for the Train tab's card. Before a refusal the question is main's.
-        ...(refusedParkedRef.current ? [{ text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(leaveRefused) }] : []),
+        // workout stays for the Train tab's card. An Android alert shows three answers at most, so Save for later is not here.
+        { text: REFUSAL_COPY.leave, onPress: () => void releaseEmptySession().then(leaveRefused) },
       ],
     );
   };
@@ -1303,7 +1379,7 @@ export default function ActiveWorkoutScreen() {
   useEffect(
     () =>
       navigation.addListener('beforeRemove', (e) => {
-        if (finishingRef.current) return;
+        if (finishingRef.current || answeredRef.current) return;
         e.preventDefault();
         // C5: back from the summary (Android back) is back to the logger, nothing saved.
         if (summaryOpenRef.current) {
@@ -1451,6 +1527,7 @@ export default function ActiveWorkoutScreen() {
         summary={summary} styles={styles} historyState={historyState} elapsed={formatTime(timer)}
         c5={{
           assignmentId, today: getTodayString(), minutes: summaryMinutes ?? Math.round(timer / 60), sets: summary.sets, volume: summary.volume,
+          unfinished: completedSets < totalSets,
           lines: whatMoved(sessionExercises, history, summary.records, bodyWeight),
           effort, note: coachNote, onEffort: setEffort, onNote: setCoachNote,
           status: notSent ? 'notSent' : saving || sentByPhone ? 'sending' : 'open',
@@ -1560,6 +1637,7 @@ export default function ActiveWorkoutScreen() {
             styles={styles}
             previous={previousSets(history, exercise.exerciseName, exercise.unit)}
             bodyWeight={!!bodyWeight[exercise.exerciseId]}
+            needsWeight={needsWeight(exercise)}
             best={bestOf(exIdx)}
             isLast={exIdx === sessionExercises.length - 1}
             disabled={saving}
