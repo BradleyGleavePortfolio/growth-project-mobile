@@ -9,6 +9,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { render, screen } from '@testing-library/react-native';
 import { onPhone, type Part } from '../phoneScreen';
+import { MastTile } from '../../screens/client/mealplan/planStyleC';
+import { typography } from '../../theme/tokens';
+import { Skeleton } from '../../ui/skeletons/Skeleton';
 
 // The engine is built once, by the first case.
 jest.setTimeout(120000);
@@ -83,6 +86,8 @@ describe('rows, columns and room', () => {
       .toEqual([[3, 0, 30, 15], [15, 1, 20, 10], [62, 39, 20, 10]]); // 3 + 12; 100 - 6 - 12 - 20; 50 - 1 - 10
     expect(at({ width: 100, borderLeftWidth: 3, borderRightWidth: 6 }, { height: 10 })).toEqual([[3, 0, 91, 10]]); // 100 - 3 - 6
     expect(lay(v({ width: 100, paddingLeft: 3, paddingRight: 6, borderTopWidth: 1, borderBottomWidth: 2 }, v({ height: 10 })))).toEqual([[0, 0, 100, 13], [3, 1, 91, 10]]); // 1 + 10 + 2
+    // The app is read from left to right, so start is left and end is right: 3 + 4; 100 - 6 - 9 - 20.
+    expect(at({ ...row, justifyContent: 'space-between', paddingStart: 3, paddingEnd: 6 }, { ...box, marginStart: 4 }, { ...box, marginEnd: 9 })).toEqual([[7, 0, 20, 10], [65, 0, 20, 10]]);
   });
 
   it('two parts at the top of a page both stand on the phone', async () => {
@@ -118,14 +123,14 @@ describe('rows, columns and room', () => {
 
 describe('(g) what it does not know stops with its name, and only paint passes in silence', () => {
   const styleNames = jest.requireActual<{ default: Record<string, unknown> }>('react-native/Libraries/Components/View/ReactNativeStyleAttributes').default;
-  const LAID = /^(flex(Grow|Shrink|Basis|Direction|Wrap)?|justifyContent|align(Items|Self|Content)|position|left|right|top|bottom|(min|max)?(W|w)idth|(min|max)?(H|h)eight|overflow|display|aspectRatio|border(Top|Bottom|Left|Right)?Width|gap|rowGap|columnGap|(padding|margin)(Horizontal|Vertical|Top|Bottom|Left|Right)?)$/;
+  const LAID = /^(flex(Grow|Shrink|Basis|Direction|Wrap)?|justifyContent|align(Items|Self|Content)|position|left|right|top|bottom|(min|max)?(W|w)idth|(min|max)?(H|h)eight|overflow|display|aspectRatio|border(Top|Bottom|Left|Right)?Width|gap|rowGap|columnGap|(padding|margin)(Horizontal|Vertical|Top|Bottom|Left|Right|Start|End)?)$/;
   const PAINT = /(Color|Radius|Curve|Style)$|^(shadow|outline|textShadow|textDecoration|experimental_|mixBlend|boxShadow|font|zIndex$|elevation$|transformOrigin$|filter$|isolation$|backfaceVisibility$|cursor$|opacity$|pointerEvents$|userSelect$|resizeMode$|objectFit$|color$)/;
   // What a Text is made of: its size, spacing and letters are measured below, the rest moves no box.
   const TYPE = /^(letterSpacing|lineHeight|includeFontPadding|textAlign|textAlignVertical|verticalAlign|textTransform|writingDirection)$/;
 
   it('every style name of the installed React Native is laid out, paint, type, or loud', () => {
     const rest = Object.keys(styleNames).filter((n) => ![LAID, PAINT, TYPE].some((r) => r.test(n)));
-    expect(rest).toEqual(expect.arrayContaining(['borderStartWidth', 'borderEndWidth', 'marginStart', 'paddingEnd', 'marginInline', 'marginBlockStart', 'paddingBlock', 'paddingInlineEnd', 'inset', 'start', 'end', 'transform']));
+    expect(rest).toEqual(expect.arrayContaining(['borderStartWidth', 'borderEndWidth', 'marginInline', 'marginBlockStart', 'paddingBlock', 'paddingInlineEnd', 'inset', 'start', 'end', 'transform']));
     const silent = rest.filter((name) => { try { lay(v({ [name]: 7 })); return true; } catch (e) { return !String(e).includes(`does not know ${name};`); } });
     expect(silent).toEqual([]);
   });
@@ -277,8 +282,31 @@ describe('texts', () => {
   it('capitals and figures of one width are measured as they are drawn', () => {
     expect(wide({ ...INTER, textTransform: 'uppercase' }, 'ds')[2]).toBe(2792); // D 1478 + S 1314, not d 1254 + s 1081
     expect(wide({ ...INTER, textTransform: 'capitalize' }, 'ds ds')[2]).toBe(5694); // D 1478 + s 1081, twice, and 576
-    expect(wide({ ...INTER, fontVariant: ['tabular-nums'] }, '11')[2]).toBe(2655); // 2 x 0.648 x 2048 = 2654.2, not 2 x 833
+    expect(wide({ ...INTER, fontVariant: ['tabular-nums'] }, '11')[2]).toBe(2656); // 2 x 1328, not 2 x 833
+    expect(wide({ ...INTER, fontVariant: ['tabular-nums'] }, '(1)')[2]).toBe(2928); // 800 + 1328 + 800, and not 747 for each bracket
     expect(wide({ ...SERIF, fontVariant: ['tabular-nums'] }, '11')[2]).toBe(982); // 2 x 491, not 2 x 332
+  });
+
+  it('figures of one height are the ones the font file has for that weight, and wider than the old ones', () => {
+    const serif = (face: string, words: string, ...fontVariant: string[]) => wide({ fontFamily: `CormorantGaramond_${face}`, fontSize: 1000, fontVariant }, words)[2];
+    expect(serif('500Medium', '11', 'lining-nums')).toBe(782); // 2 x 391, not 2 x 332
+    expect(['400Regular', '500Medium', '600SemiBold'].map((face) => serif(face, '2026', 'lining-nums'))).toEqual([1887, 1885, 1884]); // 448 + 501 + 448 + 490; 446 + 501 + 446 + 492; 445 + 501 + 445 + 493
+    expect(serif('500Medium', '$1,250', 'lining-nums')).toBe(2510); // $ 503, 1 391, comma 222, 2 446, 5 447, 0 501
+    expect(serif('500Medium', '$12', 'lining-nums', 'tabular-nums')).toBe(1485); // 503 + 2 x 491
+    expect(wide({ ...INTER, fontVariant: ['lining-nums'] }, '11')[2]).toBe(1666); // Inter has one set: 2 x 833
+    expect(() => serif('500Medium', 'Hello', 'small-caps')).toThrow('phoneScreen does not know fontVariant small-caps; add it');
+  });
+
+  it('a figure of one height turns where the phone turns it: the tiles of Your daily targets, the hours of a session', async () => {
+    // (342 - 2 x 8) / 3 = 108.67 for a tile, less 2 x 12 and 2 x 1 = 82.67. "150g" at 48 is 391 + 445 + 501 + 445 = 1782: 85.5.
+    const tiles = <View style={{ width: 342, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><MastTile value="150g" label="Protein" /><MastTile value="210g" label="Carbs" /><MastTile value="70g" label="Fat" /></View>;
+    expect((await drawn(tiles, { fontScale: 2 }))[2][3]).toBe(112); // two lines of 28 x 2
+    // The coach's booking inbox: 375 less 2 x 24, 2 x 16, 40 and 12 is 243 for the hours, and they are 248; 390 less those and a line of 1 is 257, and they are 260.7.
+    const hours = (width: number, words: string, fontScale: number) => lay(v({ width }, t({ ...typography.h2, fontVariant: ['lining-nums'] }, words)), { fontScale })[1][3];
+    expect(hours(243, '11:30 AM\u201312:15 PM', 1.3)).toBe(78); // two lines of 30 x 1.3
+    expect(hours(257, '11:30 AM\u201312:30 PM', 1.35)).toBe(81); // two lines of 30 x 1.35
+    // Kerning is not read, so here the card of drafts on coach Home turns in its 284 points (285.3); a phone draws 283.1, one line.
+    expect(wide({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 30, fontVariant: ['lining-nums'] }, 'Roman has 1 draft ready')[2]).toBe(286);
   });
 
   it('a font that is not one of the two, a letter the font has not, and a box inside a text stop with their names', () => {
@@ -383,6 +411,12 @@ describe('parts with a size or a place of their own', () => {
     expect(await drawn(<Switch value />)).toEqual([[0, 0, 65, 31]]);
     // An icon does not grow with the text.
     expect((await drawn(<View style={{ flexDirection: 'row' }}><Ionicons name="close" size={24} /></View>, { fontScale: 2 }))[1][2]).toBe(24);
+    // Its line is as high as its own font says, 24 x (454 + 71) / 512 = 24.61, not 24 x 1.21: a button round it is 40.61, not 45.
+    expect((await drawn(<View style={{ padding: 8 }}><Ionicons name="close" size={24} /></View>))[0][3]).toBeCloseTo(40.67, 1); // up to a pixel
+  });
+
+  it('a size given to a View as a prop is its size: the grey bar of a loading page, as jest.setup.js draws it', async () => {
+    expect(await drawn(<View><Skeleton width="50%" height={16} />{box}</View>)).toEqual([[0, 0, 390, 56], [0, 0, 195, 16], [0, 16, 40, 40]]);
   });
 
   it('a picture of the app without a size stops, one from the net takes no room until it is given some', async () => {
