@@ -36,10 +36,10 @@ const Settings = require('../NotificationPreferencesScreen').default as React.Co
 const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 const GREENS = [lightTokens.surface.masthead, lightTokens.surface.forestBand];
 
-/** The start of a day, so many calendar days back: yesterday is a day old at any hour, in any zone. */
+/** Noon today less whole calendar days, so no case depends on the hour or the zone it runs in. */
 const daysAgo = (days: number): string => {
   const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).toISOString();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, days === 0 ? 0 : 12).toISOString();
 };
 const row = (id: string, days: number, extra: object = {}) =>
   ({ id, kind: 'system', title: `Title ${id}`, body: `Body ${id}`, read: true, createdAt: daysAgo(days), ...extra });
