@@ -70,12 +70,8 @@ it('Done, Back and the Back of an Android phone do the same: they close, the wor
   }
 });
 
-/** For phoneScreen.ts: plain parts, and the upright letters, because it does not find the file of the italic; they are wider, on the same line height. */
-const known = (p: Part): Part => {
-  const style = { ...(StyleSheet.flatten(p.props.style as object) as Record<string, unknown>) };
-  if (typeof style.fontFamily === 'string') style.fontFamily = style.fontFamily.replace('_Italic', '');
-  return { type: p.type, props: { ...p.props, style }, children: p.children?.map((c) => (typeof c === 'string' ? c : known(c))) ?? null };
-};
+/** Plain parts: of a part that was found on the page phoneScreen.ts cannot copy a field. */
+const plain = (p: Part): Part => ({ type: p.type, props: p.props, children: p.children?.map((c) => (typeof c === 'string' ? c : plain(c))) ?? null });
 const end = (p: Placed) => p.y + p.height;
 const PHONES = [[320, 568, 20, 0, 216], [360, 640, 24, 0, 250], [375, 667, 20, 0, 260], [390, 844, 47, 34, 336]] as const;
 describe('on the phone', () => {
@@ -94,14 +90,14 @@ describe('on the phone', () => {
       for (let n = lift; n.parent; n = n.parent) expect([n.parent.children.indexOf(n as never), flat(n.parent).paddingTop ?? 0]).toEqual([0, 0]);
       await fireEvent(lift as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } }, persist: () => undefined });
       await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - keyboard, width, height: keyboard } }); });
-      const all = onPhone([known(screen.getByTestId('plan-note-page') as unknown as Part)], { width, height, fontScale });
+      const all = onPhone([plain(screen.getByTestId('plan-note-page') as unknown as Part)], { width, height, fontScale });
       const at = (id: string) => all.find((p) => p.part.props.testID === id)!;
       const [area, done] = [at('plan-note-page-scroll'), at('plan-note-done')];
       expect([end(done) <= height - keyboard - 8, done.height >= 54, done.y >= end(area), Math.round(done.x), Math.round(done.x + done.width)]).toEqual([true, true, true, 24, width - 24]);
       // The page brings the line in use into this room (keepInView.ts): it holds a line of the box.
       expect(area.height).toBeGreaterThanOrEqual(32 * fontScale);
       await type('Go slow and rest. '.repeat(28).slice(0, 500));
-      const long = onPhone([known(screen.getByTestId('plan-note-page') as unknown as Part)], { width, height, fontScale }).find((p) => p.part.props.testID === 'plan-note-box')!;
+      const long = onPhone([plain(screen.getByTestId('plan-note-page') as unknown as Part)], { width, height, fontScale }).find((p) => p.part.props.testID === 'plan-note-box')!;
       expect(Math.abs(long.height - Math.max(168, height * 0.32))).toBeLessThan(1); // a long note scrolls in its box
       await screen.unmount();
     }

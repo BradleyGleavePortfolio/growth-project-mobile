@@ -581,14 +581,14 @@ describe('the note', () => {
   // Words that may shrink never turn: a long name would be squeezed beside the button instead (the sixth trap).
   it.each([
     ['Full body A', [1, 0, 0, 1, 1, 0, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1]], // 1: the button stands beside the name
-    ['Upper body strength and conditioning, second week', [0, 0, 0, 0, 0, 0, 0, 1, 0], [3, 4, 4, 3, 4, 4, 3, 4, 4]],
+    ['Upper body strength and conditioning, second week', [0, 0, 0, 0, 0, 0, 0, 0, 0], [3, 4, 4, 3, 4, 4, 3, 4, 4]],
   ])('on a small phone and with large text the button turns under the name and both are whole: %s', async (name, stands, lines) => {
     read = () => week([{ ...TUE, name }]);
     await render(app({ clientId: 'c1', clientName: 'Jordan Reyes' }));
     await titled(name);
     const [beside, high]: number[][] = [[], []];
     for (const width of [320, 360, 390]) for (const fontScale of [1, 1.3, 2]) {
-      const all = onPhone([drawn(screen.getByTestId('plan-day') as unknown as Part, true) as Part], { width, height: 1200, fontScale });
+      const all = onPhone([uncut(screen.getByTestId('plan-day') as unknown as Part) as Part], { width, height: 1200, fontScale });
       const [words, open] = ['plan-day-title', 'plan-note-open'].map((id) => all.find((p) => p.part.props.testID === id)!);
       const label = all.slice(all.indexOf(open)).find((p) => p.part.type === 'Text')!;
       const next = open.y < words.y + words.height;
