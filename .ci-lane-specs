@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/LS1170r2.longDescription.btest.test.tsx
+src/screens/coach/__tests__/coachPackagePriceRule.test.tsx
+src/screens/coach/__tests__/coachPackagesOnPhone.test.tsx
+src/screens/coach/__tests__/coachPackagesStyleC.test.tsx
+src/ui/layout/__tests__/fieldInView.test.tsx
