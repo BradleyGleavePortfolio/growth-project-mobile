@@ -20,8 +20,9 @@ jest.mock("@react-navigation/native", () => ({
 }));
 
 jest.mock("react-native-safe-area-context", () => {
+  // COACH-PROGRAMS-C-M: the green top (mealUi's Masthead) reads the insets, so the rest of the package stays real.
   const { View } = jest.requireActual("react-native");
-  return { SafeAreaView: View };
+  return { ...jest.requireActual("react-native-safe-area-context"), SafeAreaView: View };
 });
 
 jest.mock("../../../../theme/ThemeProvider", () => ({
