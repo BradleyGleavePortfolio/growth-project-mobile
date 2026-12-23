@@ -344,6 +344,7 @@ export default function HomeScreen() {
       navigation.navigate('WorkoutTab', {
         screen: 'ActiveWorkout',
         initial: false,
+        pop: true, // back to the logger that is open, never a second one over an exercise page
         params: {
           routineName: activeWorkout.routineName,
           exercises: activeWorkout.exercisesJson,

@@ -322,8 +322,8 @@ export function SetLogger({
             weightInput.current?.focus(); // the next set's field is there already
             return;
           }
-          // The second of two fast taps on "Add weight" is the same tap, not a 0.
-          if (noWeight && Date.now() - askedAt < DOUBLE_TAP_MS) return;
+          // The second of two fast taps on "Add weight" is the same tap, not a 0 (a phone clock set back does not hold the pill).
+          if (noWeight && Math.abs(Date.now() - askedAt) < DOUBLE_TAP_MS) return;
           // Without its fields on screen, a blank is read from the set itself.
           // A BW cell is blank on screen, but a coach's 0 is still the weight.
           const blankWeight = fields ? weightBlank && !(bwCell && set.prescribedZero) : set.weight <= 0 && !set.prescribedZero;
