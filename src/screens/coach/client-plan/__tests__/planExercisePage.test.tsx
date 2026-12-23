@@ -3,7 +3,7 @@
  * planDraft and search hook run here, on a stand-in for the day's page that holds the draft; only the network is made up.
  */
 import React, { useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useExerciseNames } from '../../../../hooks/useExerciseNames';
@@ -237,7 +237,8 @@ describe('the note', () => {
   const heights = () => { const { minHeight, maxHeight, padding } = StyleSheet.flatten(screen.getByLabelText('Note for your client').props.style); return { minHeight, maxHeight, padding }; };
   const BODY = { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 26, fontWeight: '400' };
   const VOICE = { ...BODY, fontFamily: 'CormorantGaramond_400Regular_Italic', fontSize: 19 };
-  const BOX = { minHeight: 52, maxHeight: 234, padding: 12 }; // one line at rest, eight at most
+  const line = 26 * Dimensions.get('window').fontScale;
+  const BOX = { minHeight: line + 26, maxHeight: 8 * line + 26, padding: 12 }; // one line at rest, eight at most
   it('is in the voice of the coach from the first letter on, the example in the empty box is not, and the box stays as high', async () => {
     await open(five());
     expect([letters(), heights(), screen.getByLabelText('Note for your client').props.placeholder]).toEqual([BODY, BOX, '1 mile, easy pace']);
