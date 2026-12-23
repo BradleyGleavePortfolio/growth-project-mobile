@@ -20,6 +20,10 @@
  * PROFILE-SAVE-M: a save can be answered up to 30 s later. By then this phone
  * may hold another account, or none: such an answer writes nothing, says
  * nothing, counts nothing and moves no page (the AGE-RECORD-M check).
+ *
+ * PROFILE-TRUE-M: while a save works every choice and box is off, so what is
+ * shown as picked is what is saved; a failed save turns them on again. Back
+ * stays on, and the answer closes this page alone.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -29,11 +33,12 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { CommonActions, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useCurrentUser, CurrentUser } from '../../hooks/useCurrentUser';
@@ -50,6 +55,7 @@ import { Screen } from '../../ui';
 import {
   getProfileCompletion,
   buildProfileUpdatePayload,
+  equipmentForPlace,
   resolveProfileFields,
   ProfileField,
 } from '../../lib/profileCompletion';
@@ -138,6 +144,8 @@ interface FormState {
   dietType: DietType | null;
   workoutDaysPerWeek: number | null;
   gymMembership: GymMembership | null;
+  /** True once the client has tapped a place on this page: only then does the equipment list go along. */
+  gymTapped: boolean;
   // Wave 5: TDEE inputs + dietary safety.
   currentWeight: string;
   heightCm: string;
@@ -190,6 +198,7 @@ function profileToForm(user: CurrentUser | null): FormState {
     workoutDaysPerWeek:
       typeof p?.workout_days_per_week === 'number' ? p.workout_days_per_week : null,
     gymMembership,
+    gymTapped: false,
     currentWeight:
       typeof p?.current_weight === 'number' ? String(p.current_weight) : '',
     heightCm: typeof p?.height_cm === 'number' ? String(p.height_cm) : '',
@@ -298,6 +307,13 @@ export default function EditProfileScreen() {
   // A saved answer without a choice of its own (Halal only, Something else) is shown after the choices, to be taken out.
   const savedOnly = restrictionNames(initial.dietRestrictions).filter((name) => !RESTRICTION_CHOICES.includes(name));
 
+  /** The answer can come after Back, or with another page over this one: the target is this stack, the source this page. */
+  const closeThisPage = () => {
+    const stack = navigation.getState?.();
+    if (stack) navigation.dispatch({ ...CommonActions.goBack(), target: stack.key });
+    else navigation.goBack();
+  };
+
   const handleSave = async () => {
     if (form.dob && !isValidDob(form.dob)) {
       // Phase 11 / Track 3: warning haptic on form validation error
@@ -325,6 +341,8 @@ export default function EditProfileScreen() {
     setWeightError(null);
 
     const payload = buildProfileUpdatePayload(form);
+    const equipment = form.gymTapped && form.gymMembership ? equipmentForPlace(currentUser?.profile, form.gymMembership) : undefined;
+    if (equipment) payload.equipment_access = equipment;
 
     // If we have every TDEE input, recompute targets so the user does NOT
     // need to re-onboard. The lean flow only runs once; subsequent changes
@@ -343,6 +361,7 @@ export default function EditProfileScreen() {
       return;
     }
 
+    Keyboard.dismiss(); // the boxes are off while Save works
     setSaving(true);
     const who = readUserCacheSync() ?? (await readUserCache());
     const held = () => {
@@ -395,7 +414,7 @@ export default function EditProfileScreen() {
       });
       // Phase 11 / Track 3: success haptic on profile saved
       HapticService.success();
-      navigation.goBack();
+      closeThisPage();
     } catch (err) {
       if (!held()) return;
       // Phase 11 / Track 3: error haptic on failed profile save
@@ -456,6 +475,7 @@ export default function EditProfileScreen() {
               label={opt.label}
               selected={form.sex === opt.value}
               onPress={() => setField('sex', opt.value)}
+              disabled={saving}
             />
           ))}
         </View>
@@ -472,6 +492,7 @@ export default function EditProfileScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={10}
+          editable={!saving}
           accessibilityLabel="Date of birth"
         />
         {dobError ? <Text style={styles.errorText}>{dobError}</Text> : null}
@@ -487,6 +508,7 @@ export default function EditProfileScreen() {
             placeholder="180"
             placeholderTextColor={colors.textMuted}
             keyboardType="decimal-pad"
+            editable={!saving}
             accessibilityLabel="Current weight in pounds"
           />
           <Text style={styles.unit}>lbs</Text>
@@ -504,6 +526,7 @@ export default function EditProfileScreen() {
             placeholderTextColor={colors.textMuted}
             keyboardType="number-pad"
             maxLength={3}
+            editable={!saving}
             accessibilityLabel="Height in centimetres"
           />
           <Text style={styles.unit}>cm</Text>
@@ -521,6 +544,7 @@ export default function EditProfileScreen() {
             placeholder="165"
             placeholderTextColor={colors.textMuted}
             keyboardType="decimal-pad"
+            editable={!saving}
             accessibilityLabel="Target weight in pounds"
           />
           <Text style={styles.unit}>lbs</Text>
@@ -539,6 +563,7 @@ export default function EditProfileScreen() {
             description={opt.description}
             selected={form.activityLevel === opt.value}
             onPress={() => setField('activityLevel', opt.value)}
+            disabled={saving}
           />
         ))}
       </Section>
@@ -554,6 +579,7 @@ export default function EditProfileScreen() {
             description={opt.description}
             selected={form.primaryGoal === opt.value}
             onPress={() => setField('primaryGoal', opt.value)}
+            disabled={saving}
           />
         ))}
       </Section>
@@ -569,6 +595,7 @@ export default function EditProfileScreen() {
               label={label}
               selected={pickedRestrictions.includes(label)}
               onPress={() => tapRestriction(label)}
+              disabled={saving}
             />
           ))}
         </View>
@@ -582,6 +609,7 @@ export default function EditProfileScreen() {
               label={opt.label}
               selected={form.dietType === opt.value}
               onPress={() => setField('dietType', opt.value)}
+              disabled={saving}
             />
           ))}
         </View>
@@ -595,6 +623,7 @@ export default function EditProfileScreen() {
               label={String(n)}
               selected={form.workoutDaysPerWeek === n}
               onPress={() => setField('workoutDaysPerWeek', n)}
+              disabled={saving}
             />
           ))}
         </View>
@@ -610,7 +639,8 @@ export default function EditProfileScreen() {
             label={opt.label}
             description={opt.description}
             selected={form.gymMembership === opt.value}
-            onPress={() => setField('gymMembership', opt.value)}
+            onPress={() => setForm((prev) => ({ ...prev, gymMembership: opt.value, gymTapped: true }))}
+            disabled={saving}
           />
         ))}
       </Section>
@@ -660,10 +690,12 @@ function ChoicePill({
   label,
   selected,
   onPress,
+  disabled,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  disabled: boolean;
 }) {
   const styles = useStyles();
   return (
@@ -671,8 +703,9 @@ function ChoicePill({
       intent="light"
       style={[styles.pill, selected ? styles.pillSelected : null]}
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
       accessibilityLabel={label}
     >
       <Text style={[styles.pillLabel, selected ? styles.pillLabelSelected : null]}>
@@ -687,11 +720,13 @@ function SelectRow({
   description,
   selected,
   onPress,
+  disabled,
 }: {
   label: string;
   description: string;
   selected: boolean;
   onPress: () => void;
+  disabled: boolean;
 }) {
   const { semanticColors: colors } = useTheme();
   const styles = useStyles();
@@ -700,8 +735,9 @@ function SelectRow({
       intent="light"
       style={[styles.selectRow, selected ? styles.selectRowSelected : null]}
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
       accessibilityLabel={label}
     >
       <View style={{ flex: 1 }}>

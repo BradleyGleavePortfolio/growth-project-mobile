@@ -18,7 +18,7 @@ jest.mock('@react-navigation/native', () => {
     useFocusEffect: (cb: () => void | (() => void)) => R.useEffect(cb, [cb]),
   };
 });
-const mockServer: { row: Record<string, unknown>; puts: Record<string, unknown>[] } = { row: {}, puts: [] };
+const mockServer: { row: Record<string, unknown>; puts: Record<string, unknown>[]; answerLost?: boolean } = { row: {}, puts: [] };
 const mockEquipment = ['full_gym', 'home_gym', 'dumbbells', 'kettlebells', 'barbell', 'resistance_bands', 'pull_up_bar', 'cardio_machine', 'bodyweight_only', 'other'];
 const mockPut = async (body: Record<string, unknown>) => {
   mockServer.puts.push(body);
@@ -30,6 +30,7 @@ const mockPut = async (body: Record<string, unknown>) => {
   if (body.gym_membership) row.has_gym_membership = String(body.gym_membership).startsWith('yes');
   if (list) row.equipment_access = list;
   mockServer.row = row;
+  if (mockServer.answerLost) { mockServer.answerLost = false; throw { code: 'ERR_NETWORK' }; }
   return { data: { ...row } };
 };
 jest.mock('../../../services/api', () => ({
@@ -135,6 +136,18 @@ describe('equipment: Profile names what the client has just saved on Edit profil
     await editProfile(async () => { await tap('A gym'); await save(); });
     await editProfile(async () => { await tap('Home setup'); await save(); });
     expect(mockServer.row).toMatchObject({ has_gym_membership: false, equipment_access: ['home_gym', 'dumbbells'] });
+  });
+  it('a save whose answer was lost, then the old place picked again: Profile names that one', async () => {
+    await signedUp(HOME_SETUP);
+    mockServer.answerLost = true;
+    await editProfile(async () => {
+      await tap('Bodyweight only'); await save();
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(mockServer.row.equipment_access).toEqual(['bodyweight_only']); // the server has it all the same
+      await tap('Home setup'); await save();
+    });
+    expect(mockServer.row.equipment_access).toEqual(['home_gym', 'dumbbells']);
+    expect(await profileRow('Equipment')).toBe('Home setup');
   });
   it('left alone while something else is changed: the list is not in the request', async () => {
     await signedUp(HOME_SETUP);
