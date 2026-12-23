@@ -190,7 +190,7 @@ describe('large text', () => {
         for (const t of [name, state]) { const cut = cutWords(t, size, width - 48 - 41); if (cut.length) wrong.push(`${at}: ${cut} is cut`); }
         if (state.x + state.width > width - 48 - 20) wrong.push(`${at}: the state runs out of the card`);
         // At normal size nothing moved: the state stands at the right of the name.
-        if (fontScale === 1 && state.x <= name.x) wrong.push(`${at}: the state stands under the name`);
+        if (fontScale === 1 && state.y >= ends(name)) wrong.push(`${at}: the state stands under the name`);
       }
       await view.unmount();
     }
