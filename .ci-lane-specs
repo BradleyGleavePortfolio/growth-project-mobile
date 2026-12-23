@@ -1,0 +1,4 @@
+src/screens/client/__tests__/LogScreen.fpAttack.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.test.tsx
+src/components/log/__tests__/PortionSheet.keyboard.test.tsx
+src/components/log/__tests__/PortionSheet.rulerTouch.test.tsx
