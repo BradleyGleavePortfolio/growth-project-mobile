@@ -418,6 +418,11 @@ describe('other weeks', () => {
     await press('Next week');
     await settled('Tuesday has 2 workouts.');
   });
+  it('beside the arrows, on a small phone with large text, the number of weeks never stands alone on a line', async () => {
+    await show();
+    await settled('Full body A');
+    expect(screen.getByText(/of\u00a06$/, { normalizer: (words) => words })).toBeTruthy();
+  });
   it('a week that does not load says so; the arrows go on from there', async () => {
     server = (_, asked) => (asked === '2026-10-19' ? refusal(500) : week([MON, TUE], ENDS));
     await show();
