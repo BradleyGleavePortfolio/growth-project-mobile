@@ -20,7 +20,8 @@ jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-nav
 jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { softImpact: jest.fn(), selection: jest.fn() } }));
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn() }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1' }) }));
-jest.mock('../../../hooks/useCalendar', () => ({ useBookingOptions: () => ({ isError: false }), bookingOptionsUnavailable: () => false }));
+let mockOptionsMissing = false; // an older server answers 404 for the booking options
+jest.mock('../../../hooks/useCalendar', () => ({ useBookingOptions: () => ({ isError: mockOptionsMissing }), bookingOptionsUnavailable: () => mockOptionsMissing }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('react-native-safe-area-context', () => {
   const R = jest.requireActual<typeof import('react')>('react');
@@ -89,6 +90,24 @@ it('Hours and rules: every row opens its booking screen in the Calendar stack', 
     expect(mockNav.navigate).toHaveBeenLastCalledWith(...call);
   }
   expect(mediumTap).toHaveBeenCalledTimes(rows.length);
+});
+
+// COACH-BARS-C-M (owner #DYN-E31, K5 Style C C_availability): the stack's own forest bar with Back sits above this page.
+it.each([false, true])('Hours and rules: the forest top right under the bar, then one white card of rows (older server: %s)', async (olderServer) => {
+  mockOptionsMissing = olderServer;
+  const view = await render(<CoachHoursScreen />);
+  const styleOf = (node: unknown) => StyleSheet.flatten((node as { props: { style?: object } }).props.style) as Record<string, unknown>;
+  const title = view.getByRole('header', { name: 'Hours and rules' });
+  expect(styleOf(title)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 40, color: '#FBF7F0' });
+  // No clock inset (47 here) is added a second time: the bar above has it.
+  expect(styleOf(title.parent)).toMatchObject({ backgroundColor: '#1C3023', paddingTop: 4, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 });
+  const page = view.getByTestId('coach-hours');
+  expect(StyleSheet.flatten(page.props.contentContainerStyle)).toMatchObject({ paddingHorizontal: 24 });
+  expect(styleOf(view.getByTestId('coach-hours-pull', { includeHiddenElements: true }))).toMatchObject({ position: 'absolute', top: -1000, height: 1000, left: 0, right: 0, backgroundColor: '#1C3023' });
+  expect(styleOf(view.getByTestId('coach-hours-rows'))).toMatchObject({ backgroundColor: '#FFFDF8', borderRadius: 16, marginHorizontal: 0, marginTop: 24 });
+  const labels = ['Availability', 'Booking options', 'Appointment types', 'Time off'];
+  expect(labels.filter((label) => view.queryByText(label))).toEqual(olderServer ? labels.filter((label) => label !== 'Booking options') : labels);
+  mockOptionsMissing = false;
 });
 
 it('Money: no Back on the Money tab root, Back above it, and flag off Back as today', async () => {
