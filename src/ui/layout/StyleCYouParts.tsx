@@ -163,7 +163,7 @@ export function StyleCButton({ label, look = 'forest', icon, busy = false, disab
   const box = look === 'link' ? s.link : [s.button, under, filled ? { backgroundColor: disabled ? sc.disabledBg : own } : { borderWidth: 1, borderColor: disabled ? sc.border : own }];
   return (
     <Press accessibilityRole="button" accessibilityLabel={label} {...press} disabled={disabled || busy} accessibilityState={{ disabled: disabled || busy, busy }}
-      style={({ pressed }) => [box, !tap && pressed && s.pressed]}>
+      style={({ pressed }: { pressed: boolean }) => [box, !tap && pressed && s.pressed]}>
       {busy ? <ActivityIndicator color={words} /> : (
         <>
           {icon ? <Ionicons name={icon} size={20} color={words} /> : null}
