@@ -4,6 +4,7 @@
  * B_plan, B_food1). The look only: words, labels, testIDs, handlers and their arguments are the ones on main.
  */
 import React from 'react';
+import { readFileSync } from 'fs';
 import { StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -16,6 +17,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { RoundBack } from '../../auth/AuthStyleB';
 import QuestionScreen, { TILE_SCREENS } from '../QuestionScreen';
 import ConsultationFlow from '../ConsultationFlow';
+import * as parts from '../components';
 import { CompleteProblemScreen, EscapeRow, MacroRevealScreen, PausedScreen, PlanRevealScreen, SummaryScreen } from '../RevealScreens';
 import { SCREENS, screenById } from '../../../lib/consultation/definitions';
 import { P8_COPY } from '../../../lib/consultation/copy';
@@ -68,6 +70,10 @@ async function renderQ(id: string, answers: Answers = {}) {
   );
   return { r, ...h };
 }
+
+it('no part is left without a page that draws it', () => {
+  expect(Object.keys(parts)).not.toContain('Eyebrow');
+});
 
 it('every question wears the look; the agreement keeps its own boxes and takes the frame only', () => {
   expect(featureFlags.consultTilesV2).toBe(true);
@@ -276,6 +282,78 @@ describe('a small phone and the largest text', () => {
     const r = await render(<PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
     for (const word of ['Calories', 'Protein']) expect(r.getByText(word).props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.3);
     expect(r.getByText('1,789').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+  });
+
+  /** How wide words are, in parts of their size, read from the font file itself. */
+  const measure = (file: string) => {
+    const font = readFileSync(require.resolve(file));
+    const at: Record<string, number> = {};
+    for (let i = 0; i < font.readUInt16BE(4); i++) at[font.toString('ascii', 12 + i * 16, 16 + i * 16)] = font.readUInt32BE(20 + i * 16);
+    const map = [...Array(font.readUInt16BE(at.cmap + 2)).keys()].map((i) => at.cmap + font.readUInt32BE(at.cmap + 8 + i * 8)).find((x) => font.readUInt16BE(x) === 4)!;
+    const n = font.readUInt16BE(map + 6);
+    const glyph = (code: number) => {
+      let i = 0;
+      while (code > font.readUInt16BE(map + 14 + i)) i += 2;
+      const offset = font.readUInt16BE(map + 16 + 3 * n + i);
+      const delta = font.readInt16BE(map + 16 + 2 * n + i);
+      const id = offset ? font.readUInt16BE(map + 16 + 3 * n + i + offset + 2 * (code - font.readUInt16BE(map + 16 + n + i))) : code;
+      return (id + delta) & 0xffff;
+    };
+    const last = font.readUInt16BE(at.hhea + 34) - 1;
+    return (words: string) => [...words].reduce((sum, c) => sum + font.readUInt16BE(at.hmtx + 4 * Math.min(glyph(c.charCodeAt(0)), last)), 0) / font.readUInt16BE(at.head + 18);
+  };
+  const inter = measure('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf');
+  const serif = measure('@expo-google-fonts/cormorant-garamond/400Regular/CormorantGaramond_400Regular.ttf');
+  /** The size a phone draws these words at: the nearest size and the nearest limit, over them or around them. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const drawn = (el: any): number => {
+    let [size, limit] = [undefined as number | undefined, undefined as number | undefined];
+    for (let n = el; n && (size === undefined || limit === undefined); n = n.parent) { size ??= flat(n).fontSize as number; limit ??= n.props.maxFontSizeMultiplier; }
+    return size! * Math.min(mockWindow.fontScale, limit ?? Infinity);
+  };
+  const SIZES = [1, 1.15, 1.3, 1.45, 2, 3.1];
+
+  describe.each([320, 360, 375, 390])('%i wide', (width) => {
+    it.each(['unknown', 'invalid_answers'] as const)('could not prepare (%s): the support address is one whole word at every text size, and the words round it still grow', async (problem) => {
+      for (const fontScale of SIZES) {
+        mockWindow = { ...mockWindow, width, fontScale };
+        const r = await render(<CompleteProblemScreen problem={problem} onAction={noop} onBack={noop} />);
+        const words = r.getByText(/support@/);
+        const card = r.getByTestId('consult-problem-roman').parent;
+        const room = width - 2 * layout.gutter - 2 * (flat(card).padding as number);
+        const address = 'support@thegrowthproject.site.';
+        expect([fontScale, inter(address) * drawn(words) <= room]).toEqual([fontScale, true]);
+        expect(drawn(words)).toBeGreaterThanOrEqual(15);
+        expect(drawn(r.getByText(/^(The server ran into a problem|Some of your answers)/))).toBeCloseTo(16 * Math.min(1.8, fontScale));
+        await r.unmount();
+      }
+    });
+
+    it("daily targets: each number's name stays whole in its tile", async () => {
+      for (const fontScale of SIZES) {
+        mockWindow = { ...mockWindow, width, fontScale };
+        const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+        const page = width - 2 * layout.gutter;
+        for (const name of ['Protein', 'Carbs', 'Fat']) {
+          const word = r.getByText(name);
+          const tile = flat(word.parent);
+          const gap = flat(word.parent!.parent).gap as number;
+          // As the row lays them out: as many as fit at their least width, then each as wide as its share.
+          const inRow = Math.min(3, Math.floor((page + gap) / ((tile.minWidth as number) + gap)));
+          const room = (page - gap * (inRow - 1)) / inRow - 2 * (tile.paddingHorizontal as number) - 2 * (tile.borderWidth as number);
+          expect([fontScale, name, inter(name) * drawn(word) <= room]).toEqual([fontScale, name, true]);
+        }
+        await r.unmount();
+      }
+    });
+
+    it("daily targets: the day's total stays in the page, on one line that shrinks to fit", async () => {
+      mockWindow = { ...mockWindow, width, fontScale: 3.1 };
+      const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+      const total = r.getByTestId('macro-calories');
+      expect(serif('1,789') * drawn(total)).toBeLessThanOrEqual(width - 2 * layout.gutter);
+      expect([total.props.numberOfLines, total.props.adjustsFontSizeToFit]).toEqual([1, true]); // five figures
+    });
   });
 
   it('the step bars take their own line; a long area wraps inside its pill; no button cuts its words', async () => {
