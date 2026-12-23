@@ -4,7 +4,7 @@
  * the real navigators is src/navigation/__tests__/loggerSaveForLater.nav.test.tsx.
  */
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, TextInput } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { buildActiveWorkoutExercises } from '../utils/workout/buildActiveWorkout';
@@ -74,6 +74,8 @@ jest.mock('expo-keep-awake', () => ({
 const screenStaysOn = () => mockTags.size > 0;
 
 import ActiveWorkoutScreen from '../screens/client/ActiveWorkoutScreen';
+import api, { workoutApi } from '../services/api';
+import { loadActiveWorkoutSession, saveActiveWorkoutSession } from '../storage/activeWorkoutSession';
 
 const PRESS = { id: 'seed:push-011', name: 'Dumbbell Bench Press' };
 const LEG_PRESS = { id: 'seed:legs-004', name: 'Leg Press' };
@@ -164,11 +166,15 @@ describe('2. no weight from the coach and no last time', () => {
   it('Z1: the first tap on the pill opens the weight field and saves nothing; 40 and a second tap save 40', async () => {
     const view = await open(PRESS);
     expect(within(pill(view, 0, 0)).getByText('Add weight')).toBeTruthy();
-    expect(pill(view, 0, 0).props.accessibilityLabel).toBe('Add a weight for set 1');
+    expect(pill(view, 0, 0).props).toMatchObject({ accessibilityLabel: 'Add a weight for set 1', accessibilityRole: 'button' });
     expect(view.getAllByText('0 lb × 10')).toHaveLength(2); // the rows keep their words
     await tap(view, 'set-done-0-0');
     expect(view.getByText('0 / 3 sets')).toBeTruthy();
     expect(view.getByTestId('set-weight-0-0').props.autoFocus).toBe(true);
+    // The next set's field was there before the tap, where autoFocus does nothing: the cursor is put in it.
+    const { focus } = (TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype;
+    expect(focus.mock.instances.map((field) => (field as { props: { testID: string } }).props.testID)).toEqual(['set-weight-0-0']);
+    expect(pill(view, 0, 0).props.accessibilityRole).toBe('checkbox');
     await type(view, 'set-weight-0-0', '40');
     await tap(view, 'set-done-0-0');
     expect(view.getByText('1 / 3 sets')).toBeTruthy();
@@ -224,6 +230,23 @@ describe('2. no weight from the coach and no last time', () => {
     await tap(view, 'set-done-0-0');
     expect(view.getByText('1 / 3 sets')).toBeTruthy();
   });
+
+  it('Z7: a body-weight exercise from the catalog is done in one tap while its equipment is still being read', async () => {
+    (api.get as jest.Mock).mockImplementation(() => new Promise(() => undefined));
+    const view = await open({ id: '0652', name: PULL_UP.name });
+    expect(view.queryByText('Add weight')).toBeNull();
+    await tap(view, 'set-done-0-0');
+    expect(view.getByText('1 / 3 sets')).toBeTruthy();
+  });
+
+  it('Z8: the phone\'s clock set back an hour after "Add weight": the next tap still counts', async () => {
+    const now = jest.spyOn(Date, 'now');
+    const view = await open(PRESS);
+    await tap(view, 'set-done-0-0');
+    now.mockReturnValue(Date.now() - 3_600_000);
+    await tap(view, 'set-done-0-0');
+    expect(view.getByText('1 / 3 sets')).toBeTruthy();
+  });
 });
 
 describe('3. the same weight again', () => {
@@ -231,9 +254,10 @@ describe('3. the same weight again', () => {
     const view = await open(PRESS);
     await tap(view, 'set-done-0-0');
     await type(view, 'set-weight-0-0', '40');
+    await type(view, 'set-reps-0-0', '12'); // the reps of one set are never the next set's
     for (const set of [0, 1, 2]) await tap(view, `set-done-0-${set}`);
     expect(view.getByText('3 / 3 sets')).toBeTruthy();
-    expect((await finished(view))[0]).toMatchObject({ weight_per_set: [40, 40, 40], reps_per_set: [10, 10, 10] });
+    expect((await finished(view))[0]).toMatchObject({ weight_per_set: [40, 40, 40], reps_per_set: [12, 10, 10] });
   });
 
   it('C2: a coach\'s weights stay when the client lifts more on set 1', async () => {
@@ -307,6 +331,137 @@ describe('3. the same weight again', () => {
     expect(view.getByTestId('set-weight-0-0').props.value).toBe('40');
     expect(view.getByLabelText('Set 2, 40 pounds, 10 reps. Change the numbers')).toBeTruthy();
     expect(view.getByLabelText('Set 3, 40 pounds, 10 reps. Change the numbers')).toBeTruthy();
+  });
+
+  it('C8: a set done at 0 stays 0 when an earlier set is done with a weight afterwards', async () => {
+    const view = await open(PRESS);
+    await tap(view, 'set-done-0-2');
+    await type(view, 'set-weight-0-2', '0');
+    await tap(view, 'set-done-0-2');
+    await type(view, 'set-weight-0-0', '40');
+    await tap(view, 'set-done-0-0');
+    await tap(view, 'set-done-0-1');
+    expect((await finished(view))[0]).toMatchObject({ weight_per_set: [40, 40, 0] });
+  });
+});
+
+describe('3b. a weight that was carried over follows the set it came from', () => {
+  /** The number set `set` offers, whether it is a text row or the next set's fields. */
+  const reads = (view: View, set: number) => {
+    const field = view.queryByTestId(`set-weight-0-${set}`);
+    return field ? field.props.value || field.props.placeholder
+      : /, ([\d.]+) pounds/.exec(view.getByTestId(`set-value-0-${set}`).props.accessibilityLabel)?.[1];
+  };
+  const all = (view: View) => view.getAllByTestId(/^set-row-0-/).map((_row, set) => reads(view, set));
+  /** A done set's numbers opened, one retyped, and the tick that closes them. */
+  const correct = async (view: View, set: number, text: string) => {
+    await tap(view, `set-value-0-${set}`);
+    await type(view, `set-weight-0-${set}`, text);
+    await tap(view, `set-done-0-${set}`);
+  };
+  /** Set 1 typed and done; the later sets that hold no number take it. */
+  const firstSet = async (text: string, row: Row = PRESS) => {
+    const view = await open(row);
+    await type(view, 'set-weight-0-0', text);
+    await tap(view, 'set-done-0-0');
+    return view;
+  };
+  /** Last time's workout still on its way; the returned call lets it arrive. */
+  const slowHistory = () => {
+    let arrive: (value: unknown) => void = () => undefined;
+    (workoutApi.getAll as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => { arrive = resolve; }));
+    return (weights: number[]) => act(async () => { arrive({ data: lastTime(PRESS.name, weights, weights.map(() => 10)) }); });
+  };
+
+  it('M1: 400 typed for 40, done, then corrected to 40: the later sets read 40, and Finish sends 40, 40, 40', async () => {
+    const view = await firstSet('400');
+    expect(all(view)).toEqual(['400', '400', '400']);
+    await correct(view, 0, '40');
+    expect(all(view)).toEqual(['40', '40', '40']);
+    for (const set of [1, 2]) await tap(view, `set-done-0-${set}`);
+    expect((await finished(view))[0]).toMatchObject({ weight_per_set: [40, 40, 40] });
+  });
+
+  it('M2: the same after an un-tick, a new number and a tick; the next set never offers the old one, not even before the tick', async () => {
+    const view = await firstSet('400');
+    await tap(view, 'set-done-0-0');
+    await type(view, 'set-weight-0-0', '42.5');
+    expect(all(view)).toEqual(['42.5', '42.5', '42.5']);
+    await tap(view, 'set-done-0-0');
+    expect(all(view)).toEqual(['42.5', '42.5', '42.5']);
+  });
+
+  it('M3: a weight typed on a later set, the same number too, and a done set keep theirs', async () => {
+    const view = await firstSet('40', { ...PRESS, sets: 5 });
+    await tap(view, 'set-done-0-1'); // done with the carried 40
+    await type(view, 'set-weight-0-2', '40'); // typed by the client: the same number, now the set's own
+    await tap(view, 'set-value-0-3');
+    await type(view, 'set-weight-0-3', '30');
+    await correct(view, 0, '45');
+    expect(all(view)).toEqual(['45', '40', '40', '30', '45']);
+    await tap(view, 'set-done-0-1'); // un-done: still the client's 40
+    await correct(view, 0, '50');
+    expect(all(view)).toEqual(['50', '40', '40', '30', '50']);
+  });
+
+  it('M4: the coach\'s own 0 and the coach\'s weights stay through a correction', async () => {
+    const zero = await firstSet('25', { ...PRESS, weight: 0 });
+    await correct(zero, 0, '30');
+    expect(all(zero)).toEqual(['30', '0', '0']);
+    await cleanup();
+    const fifty = await firstSet('60', { ...PRESS, weight: 50 });
+    await correct(fifty, 0, '65');
+    expect(all(fifty)).toEqual(['65', '50', '50']);
+  });
+
+  it('M5: last time\'s numbers that arrive after the tick take the place of the carried ones, not of a typed or a done one', async () => {
+    const arrive = slowHistory();
+    const view = await firstSet('40', { ...PRESS, sets: 5 });
+    await tap(view, 'set-done-0-1');
+    await type(view, 'set-weight-0-2', '35');
+    await tap(view, 'set-done-0-2');
+    expect(all(view)).toEqual(['40', '40', '35', '40', '40']);
+    await arrive([60, 65, 70, 75]);
+    expect(all(view)).toEqual(['40', '40', '35', '75', '40']); // set 5 is one last time did not have
+    await correct(view, 0, '42');
+    expect(all(view)).toEqual(['42', '40', '35', '75', '42']);
+    for (const set of [3, 4]) await tap(view, `set-done-0-${set}`);
+    expect((await finished(view))[0]).toMatchObject({ weight_per_set: [42, 40, 35, 75, 42] });
+  });
+
+  it('M6: the workout closed and opened again: the carried sets still follow a correction, and take last time\'s numbers late', async () => {
+    let view = await firstSet('400', { ...PRESS, sets: 4 });
+    await type(view, 'set-weight-0-1', '30');
+    const written = () => (saveActiveWorkoutSession as jest.Mock).mock.calls.at(-1)?.[1];
+    await waitFor(() => expect(written()?.sessionExercises[0].sets[1].weight).toBe(30), { timeout: 3000 });
+    (loadActiveWorkoutSession as jest.Mock).mockResolvedValueOnce(
+      { session: JSON.parse(JSON.stringify({ ...written(), updatedAtMs: Date.now() })), isStale: false });
+    await cleanup();
+    const arrive = slowHistory();
+    view = await open({ ...PRESS, sets: 4 });
+    expect(all(view)).toEqual(['400', '30', '400', '400']);
+    await correct(view, 0, '40');
+    expect(all(view)).toEqual(['40', '30', '40', '40']);
+    await arrive([50, 50, 55]);
+    expect(all(view)).toEqual(['40', '30', '55', '40']);
+  });
+
+  it('M7: with a set removed or added, each set still follows the one its number came from', async () => {
+    const view = await open({ ...PRESS, sets: 4 });
+    await tap(view, 'set-value-0-1');
+    await type(view, 'set-weight-0-1', '400');
+    await tap(view, 'set-done-0-1');
+    await tap(view, 'remove-set-0-0'); // the set the number came from is set 1 now
+    await act(async () => { fireEvent.press(view.getByText('Add set')); });
+    expect(all(view)).toEqual(['400', '400', '400', '400']);
+    await correct(view, 0, '40');
+    expect(all(view)).toEqual(['40', '40', '40', '40']);
+    await tap(view, 'set-value-0-0');
+    await tap(view, 'remove-set-0-0'); // a done set asks first
+    const ask = (Alert.alert as jest.Mock).mock.calls.find((c) => c[0] === 'Remove set 1?');
+    await act(async () => { ask[2].find((b: { text: string }) => b.text === 'Remove').onPress(); });
+    await type(view, 'set-weight-0-0', '60');
+    expect(all(view)).toEqual(['60', '40', '40']); // the set their number came from is gone: the numbers stay
   });
 });
 

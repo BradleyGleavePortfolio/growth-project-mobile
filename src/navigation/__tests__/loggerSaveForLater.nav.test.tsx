@@ -1,7 +1,8 @@
 /**
- * LOGGER-WEEK-ONE-M: "Save for later" on the leave question. The real ClientNavigator (real tabs and native stacks), the
- * real live workout and the real saved session; other pages are shallow (trainRootReturn.test.tsx's harness). A mocked
- * navigator cannot show a second question, because its goBack never fires beforeRemove.
+ * LOGGER-WEEK-ONE-M: "Save for later" on the leave question, and one workout at a time in the logger. The real
+ * ClientNavigator (real tabs and native stacks), the real live workout, the real saved session and the real "Workout in
+ * progress" card on Train; other pages are shallow (trainRootReturn.test.tsx's harness). A mocked navigator cannot show a
+ * second question, because its goBack never fires beforeRemove.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -10,6 +11,7 @@ import { Alert, AppState, Text, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createNavigationContainerRef, NavigationContainer, type NavigationState, type ParamListBase } from '@react-navigation/native';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { bucketDateLocal } from '../../utils/date';
 
 const mockUser = { id: 'client-save-later', role: 'client', coach_id: 'coach', profile: {} };
 jest.mock('../../entitlements/EntitlementProvider', () => ({
@@ -25,7 +27,9 @@ jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () 
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: 0 }) }));
 const mockMutate = jest.fn();
 jest.mock('../../hooks/useApi', () => ({ useCreateWorkout: () => ({ mutate: mockMutate }) }));
-jest.mock('../../db/workoutDb', () => ({ getAllExercises: async () => [] }));
+jest.mock('../../db/workoutDb', () => ({
+  getAllExercises: async () => [{ id: 'seed:legs-004', name: 'Leg Press', muscle: 'legs', equipment: 'Machine' }],
+}));
 jest.mock('../../api/workoutBuilderApi', () => ({ workoutBuilderApi: { completeMyAssignment: jest.fn() } }));
 jest.mock('../../services/api', () => ({
   __esModule: true, default: { get: () => Promise.reject(new Error('offline')) }, workoutApi: { getAll: async () => ({ data: [] }) },
@@ -34,6 +38,8 @@ const mockQueue = jest.fn();
 jest.mock('../../offline', () => ({
   queueWorkout: (...a: unknown[]) => mockQueue(...a), settleQueuedWorkout: jest.fn(async () => undefined),
   releaseQueuedWorkout: jest.fn(async () => undefined), triggerSync: jest.fn(async () => undefined),
+  countQueuedWorkouts: jest.fn(async () => 0), pushQueuedWorkouts: jest.fn(async () => undefined),
+  workoutSyncEvents: { on: jest.fn(), off: jest.fn() },
 }));
 jest.mock('../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../components/roman/RomanVoiceLogReadback', () => () => null);
@@ -61,12 +67,17 @@ jest.mock('expo-notifications', () => ({
 const navSource = fs.readFileSync(path.join(__dirname, '..', 'ClientNavigator.tsx'), 'utf8');
 for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const modulePath = match[1];
-  if (modulePath.endsWith('/ActiveWorkoutScreen')) continue;
+  if (modulePath.endsWith('/ActiveWorkoutScreen') || modulePath.endsWith('/client/WorkoutScreen')) continue;
   jest.doMock(`../${modulePath}`, () => ({
     __esModule: true, default: function LeafScreen() { return <Text>{modulePath}</Text>; },
   }));
 }
 jest.doMock('../CommunityNavigator', () => ({ __esModule: true, default: function Community() { return null; } }));
+// Train's root: only its "Workout in progress" card, the real one.
+jest.doMock('../../screens/client/WorkoutScreen', () => ({ __esModule: true, default: function Train() {
+  const Cards = require('../../components/workout/WorkoutSyncCards').default;
+  return <Cards userId={mockUser.id} />;
+} }));
 const ClientNavigator = require('../ClientNavigator').default;
 
 const COACH_DAY = {
@@ -90,14 +101,38 @@ const trainStack = (ref: Ref) =>
 const saved = async () => JSON.parse((await AsyncStorage.getItem(`active_workout_session:${mockUser.id}`)) ?? 'null');
 
 async function openLogger(ref: Ref, view: View, params: object = COACH_DAY) {
-  await act(async () => ref.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, params }));
+  // As WorkoutAssignmentDetailScreen's Start does.
+  await act(async () => ref.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, pop: true, params }));
   await waitFor(() => expect(view.getByTestId('live-set-count')).toBeTruthy());
 }
-async function train() {
+/** The logger just opened, nothing entered. */
+async function started(params: object = COACH_DAY) {
   const ref = createNavigationContainerRef<ParamListBase>();
   const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
-  await openLogger(ref, view);
-  await act(async () => { fireEvent.changeText(view.getByLabelText('Workout notes'), 'Left shoulder tight'); });
+  await openLogger(ref, view, params);
+  return { ref, view };
+}
+const press = (view: View, label: string) => act(async () => { fireEvent.press(view.getByLabelText(label)); });
+const tap = (view: View, testID: string) => act(async () => { fireEvent.press(view.getByTestId(testID)); });
+const note = (view: View, text: string) => act(async () => { fireEvent.changeText(view.getByLabelText('Workout notes'), text); });
+/** The app goes to the background: what is pending is written at once. */
+const writtenNow = () => act(async () => { [...appListeners].forEach((l) => l('background')); });
+const realNow = Date.now;
+const hoursLater = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => realNow() + n * 3_600_000);
+async function finish(view: View) {
+  await tap(view, 'finish-workout');
+  const ask = (Alert.alert as jest.Mock).mock.calls.find((c) => c[0] === 'Finish workout?');
+  await act(async () => { await ask[2].find((b: Button) => b.text === 'Finish').onPress(); });
+}
+/** What Finish put on its way to the coach. */
+const sent = () => {
+  const { payload, assignment } = mockQueue.mock.calls[0][0];
+  return { name: payload.workout_name, assignment: assignment.assignmentId, date: payload.date,
+    exercises: payload.exercises.map((e: { exercise_name: string }) => e.exercise_name) };
+};
+async function train() {
+  const { ref, view } = await started();
+  await note(view, 'Left shoulder tight');
   await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
   await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-0-1'), '42.5'); });
   await act(async () => { fireEvent.press(view.getByTestId('set-done-0-1')); });
@@ -115,6 +150,7 @@ let appListeners: Array<(state: AppStateStatus) => void> = [];
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
+  mockQueue.mockResolvedValue({ id: 'queued', alreadySynced: false });
   appListeners = [];
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
@@ -154,21 +190,25 @@ it.each(WAYS)('L1: Save for later from %s asks once, closes the logger, and the 
   await expectWhole(view);
 });
 
-it('L2: from a tab it saves and opens that tab; the logger is as it was on the way back, and the next Back asks', async () => {
+it('L2: from a tab it saves, closes the logger and opens that tab; no tab asks again, and the next Back in the workout does', async () => {
   const { ref, view } = await train();
-  await act(async () => { fireEvent.press(view.getByLabelText('Log food')); });
+  await press(view, 'Log food');
   expect(focusedTab(ref)).toBe('WorkoutTab');
   expect(questions()).toHaveLength(1);
   await answer('Save for later');
   expect(focusedTab(ref)).toBe('Log');
-  expect(questions()).toHaveLength(1);
+  expect(trainStack(ref)).toEqual(['WorkoutMain']);
   expect((await saved()).workoutNotes).toBe('Left shoulder tight');
-  await act(async () => { ref.navigate('WorkoutTab'); });
-  expect(trainStack(ref)).toEqual(['WorkoutMain', 'ActiveWorkout']);
+  for (const [label, tab] of [['Home', 'Home'], ['Calendar', 'CalendarTab'], ['Profile and more', 'MoreTab'], ['Train', 'WorkoutTab'], ['Log food', 'Log']]) {
+    await press(view, label);
+    expect(focusedTab(ref)).toBe(tab);
+  }
+  expect(questions()).toHaveLength(1);
+  await openLogger(ref, view);
   await expectWhole(view);
   await act(async () => { ref.goBack(); });
   expect(questions()).toHaveLength(2);
-  await act(async () => { fireEvent.press(view.getByLabelText('Leave workout')); });
+  await press(view, 'Leave workout');
   expect(questions()).toHaveLength(3);
   expect(trainStack(ref)).toEqual(['WorkoutMain', 'ActiveWorkout']);
 });
@@ -187,21 +227,69 @@ it('L3: a running rest ends with Save for later: no rest bar, buzz or alert from
   expect(view.queryByTestId('rest-timer')).toBeNull();
 });
 
-it('L5: the clock stands still while the workout is saved for later, closed or behind another tab', async () => {
+it('L5: the clock stands still from the first Save for later until the client is back in the workout, whatever tab is used meanwhile', async () => {
   const { ref, view } = await train();
-  const now = Date.now;
-  const hours = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => now() + n * 3_600_000);
-  await act(async () => { fireEvent.press(view.getByLabelText('Log food')); });
+  await press(view, 'Log food');
   await answer('Save for later');
-  hours(5);
-  await act(async () => { ref.navigate('WorkoutTab'); });
-  expect(view.getByLabelText(/^Workout time 0:/)).toBeTruthy();
-  await act(async () => { ref.goBack(); });
-  await answer('Save for later');
-  hours(10);
+  hoursLater(5);
+  await press(view, 'Home');
+  expect(focusedTab(ref)).toBe('Home');
+  hoursLater(6);
   await openLogger(ref, view);
   await expectWhole(view);
   expect(view.getByLabelText(/^Workout time 0:/)).toBeTruthy();
+  await act(async () => { ref.goBack(); });
+  await answer('Save for later');
+  hoursLater(12);
+  await openLogger(ref, view);
+  await expectWhole(view);
+  expect(view.getByLabelText(/^Workout time 0:/)).toBeTruthy();
+});
+
+const resumeFromHome = async (ref: Ref) => {
+  const { routineName, exercisesJson, assignmentId } = await saved();
+  // HomeScreen's Resume workout.
+  await act(async () => ref.navigate('WorkoutTab', { screen: 'ActiveWorkout', initial: false, pop: true,
+    params: { routineName, exercises: exercisesJson, assignmentId, resume: true } }));
+};
+it.each<[string, (ref: Ref, view: View) => Promise<void>]>([
+  ['Home', async (ref) => resumeFromHome(ref)],
+  ['the card on Train', async (_ref, view) => {
+    await press(view, 'Train');
+    await waitFor(() => expect(view.getByTestId('workout-resume-card')).toBeTruthy());
+    await press(view, 'Resume workout: Monday upper');
+  }],
+  ['Start', async (ref, view) => openLogger(ref, view)],
+])('L6: saved for later from a tab, the workout comes back once from %s: its name, sets, notes, and the rest over', async (_door, back) => {
+  const { ref, view } = await train();
+  await press(view, 'Log food');
+  await answer('Save for later');
+  await back(ref, view);
+  await expectWhole(view);
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'ActiveWorkout']);
+  expect(view.queryByTestId('rest-timer')).toBeNull();
+  expect(questions()).toHaveLength(1);
+  await finish(view);
+  expect(sent()).toMatchObject({ name: 'Monday upper', assignment: 'asg-monday', exercises: ['Dumbbell Bench Press'] });
+});
+
+it.each<[string, (view: View) => Promise<void>, () => Promise<void>]>([
+  ['sets done, Save for later', async (view) => { await tap(view, 'set-done-0-0'); }, async () => answer('Save for later')],
+  ['a note, which asks nothing', async () => undefined, async () => undefined],
+])('L7: an exercise page open over the logger, a tab, then Resume ends with one logger (%s)', async (_name, work, leave) => {
+  const { ref, view } = await started();
+  await note(view, 'Left shoulder tight');
+  await work(view);
+  await press(view, 'How to do Dumbbell Bench Press');
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'ActiveWorkout', 'ExerciseDetail']);
+  await press(view, 'Log food');
+  await leave();
+  expect(focusedTab(ref)).toBe('Log');
+  await writtenNow();
+  await resumeFromHome(ref);
+  await waitFor(() => expect(view.getAllByTestId('live-set-count')).toHaveLength(1));
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'ActiveWorkout']);
+  expect(view.getByLabelText('Workout notes').props.value).toBe('Left shoulder tight');
 });
 
 it('L4: the question says what each answer does; one set, and every set done, read right', async () => {
@@ -218,4 +306,120 @@ it('L4: the question says what each answer does; one set, and every set done, re
   expect(questions().at(-1)![1]).toBe(`${text('1 set')} Finishing leaves out the sets you have not done.`);
   await answer('Finish and log');
   await waitFor(() => expect(mockQueue).toHaveBeenCalledTimes(1));
+});
+
+describe('one workout at a time: its exercises and the name, assignment and day they are saved under', () => {
+  const MISSED = '2026-01-05';
+  const WEDNESDAY = {
+    routineName: 'Wednesday lower', assignmentId: 'asg-wednesday',
+    exercises: JSON.stringify([{ exerciseId: 'seed:legs-001', exerciseName: 'Back Squat', sets: 2, reps: 5, restSec: 90, weightLbs: 135 }]),
+  };
+  const WORK: Array<[string, boolean, (view: View) => Promise<void>]> = [
+    ['a set done', true, async (view) => tap(view, 'set-done-0-0')],
+    ['only a note', false, async (view) => note(view, 'Left shoulder tight')],
+    ['only a weight typed', false, async (view) => { await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-0-0'), '45'); }); }],
+    ['only an exercise added', false, async (view) => {
+      await act(async () => { fireEvent.press(view.getByText('Add exercise')); });
+      await act(async () => { fireEvent.press(view.getByText('Leg Press')); });
+    }],
+  ];
+  /** Out of the logger, then Start on the workout: the assignment page (Calendar, You) or Train itself. */
+  const throughTab = (tab: string) => async (ref: Ref, view: View, params: object, asks: boolean) => {
+    await press(view, tab);
+    if (asks) await answer('Save for later');
+    await openLogger(ref, view, params);
+  };
+  const DOORS: Array<[string, (ref: Ref, view: View, params: object, asks: boolean) => Promise<void>, object?]> = [
+    ['Calendar', throughTab('Calendar')],
+    ['You', throughTab('Profile and more')],
+    ['Train', throughTrain],
+    ['the missed-day card on Train', throughTrain, { logDay: MISSED }],
+    // A tapped notification opens another tab and asks nothing: the logger stays open behind it.
+    ['a notification, then the workout\'s page', async (ref, view, params) => {
+      await act(async () => ref.navigate('Home'));
+      await openLogger(ref, view, params);
+    }],
+  ];
+  async function throughTrain(ref: Ref, view: View, params: object, asks: boolean) {
+    await press(view, 'Leave workout');
+    if (asks) await answer('Save for later');
+    expect(trainStack(ref)).toEqual(['WorkoutMain']);
+    await act(async () => ref.navigate('ActiveWorkout', params));
+    await waitFor(() => expect(view.getByTestId('live-set-count')).toBeTruthy());
+  }
+  const today = () => bucketDateLocal(new Date());
+  /** What is on the page, in the saved session, and sent by Finish: one and the same workout. */
+  async function expectOne(ref: Ref, view: View, is: { name: string; assignment: string; json: string; exercises: string[]; day?: string }) {
+    expect(trainStack(ref)).toEqual(['WorkoutMain', 'ActiveWorkout']);
+    await waitFor(() => expect(view.getByLabelText(`How to do ${is.exercises[0]}`)).toBeTruthy());
+    await writtenNow();
+    const session = await saved();
+    expect({ name: session.routineName, assignment: session.assignmentId, json: session.exercisesJson, day: session.logDay,
+      exercises: session.sessionExercises.map((e: { exerciseName: string }) => e.exerciseName) }).toEqual({ day: undefined, ...is });
+    if (session.sessionExercises[0].sets[0].completed === false) await tap(view, 'set-done-0-0');
+    await finish(view);
+    expect(sent()).toEqual({ name: is.name, assignment: is.assignment, exercises: [is.exercises[0]], date: is.day ?? today() });
+  }
+  const MONDAY_IS = { name: 'Monday upper', assignment: 'asg-monday', json: COACH_DAY.exercises, exercises: ['Dumbbell Bench Press'] };
+
+  it.each(DOORS.flatMap(([door, start, day]) => WORK.map(([what, asks, work]) => [what, door, start, day, asks, work] as const)))(
+    'O1: %s, then another workout started from %s: the one in progress opens, as itself',
+    async (what, _door, start, day, asks, work) => {
+      const { ref, view } = await started();
+      await work(view);
+      await start(ref, view, { ...WEDNESDAY, ...day }, asks);
+      const exercises = what === 'only an exercise added' ? ['Dumbbell Bench Press', 'Leg Press'] : MONDAY_IS.exercises;
+      await expectOne(ref, view, { ...MONDAY_IS, exercises });
+    },
+  );
+
+  it.each(DOORS.map(([door, start, day]) => [door, start, day] as const))('O2: untouched, then another workout started from %s: that one opens, with its own exercises, name and day, on a new clock', async (_door, start, day) => {
+    const { ref, view } = await started();
+    await writtenNow();
+    const before = await saved();
+    hoursLater(1);
+    await start(ref, view, { ...WEDNESDAY, ...day }, false);
+    await waitFor(() => expect(view.getByText('0 / 2 sets')).toBeTruthy());
+    expect(view.getByLabelText(/^Workout time 0:0/)).toBeTruthy();
+    await expectOne(ref, view, { name: 'Wednesday lower', assignment: 'asg-wednesday', json: WEDNESDAY.exercises, exercises: ['Back Squat'], ...(day ? { day: MISSED } : {}) });
+    expect(mockQueue.mock.calls[0][0].assignment.input.idempotency_key).not.toBe(before.idempotencyKey);
+  });
+
+  it('O3: untouched but with "Add weight" tapped: the same exercise in the next workout asks for its weight again', async () => {
+    const press3 = (over: object) => ({ ...COACH_DAY, exercises: JSON.stringify([{ ...JSON.parse(COACH_DAY.exercises)[0], weightLbs: undefined }]), ...over });
+    const { ref, view } = await started(press3({}));
+    await tap(view, 'set-done-0-0');
+    await press(view, 'Calendar');
+    await openLogger(ref, view, press3({ routineName: 'Friday upper', assignmentId: 'asg-friday' }));
+    await waitFor(() => expect(view.getByLabelText('Add a weight for set 1')).toBeTruthy());
+  });
+
+  it('O4: the same workout started again goes on as it is; untouched, it takes the exercises the coach has changed since', async () => {
+    const changed = { ...COACH_DAY, exercises: COACH_DAY.exercises.replace('"sets":3', '"sets":4') };
+    const { ref, view } = await started();
+    await writtenNow();
+    const began = (await saved()).startedAtMs;
+    await press(view, 'Calendar');
+    await openLogger(ref, view);
+    expect(view.getByText('0 / 3 sets')).toBeTruthy();
+    await writtenNow();
+    expect((await saved()).startedAtMs).toBe(began);
+    await press(view, 'Calendar');
+    await openLogger(ref, view, changed);
+    await waitFor(() => expect(view.getByText('0 / 4 sets')).toBeTruthy());
+    await note(view, 'Left shoulder tight');
+    await press(view, 'Calendar');
+    await openLogger(ref, view); // the first list again: this workout has its own by now
+    expect(view.getByText('0 / 4 sets')).toBeTruthy();
+    await expectOne(ref, view, { ...MONDAY_IS, json: changed.exercises });
+  });
+
+  it('O5: the workout in progress, started for a missed day, takes that day; another workout\'s day never moves it', async () => {
+    const { ref, view } = await started();
+    await note(view, 'Left shoulder tight');
+    await press(view, 'Calendar');
+    await openLogger(ref, view, { ...COACH_DAY, logDay: MISSED });
+    await openLogger(ref, view, { ...WEDNESDAY, logDay: '2026-01-07' });
+    await expectOne(ref, view, { ...MONDAY_IS, day: MISSED });
+  });
 });
