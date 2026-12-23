@@ -50,8 +50,9 @@ import { ActivityIndicator, Alert, StyleSheet, Switch, Text, View } from 'react-
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import RomanAvatar from '../../components/roman/RomanAvatar';
-import { Headline, Overline, Screen, ScreenTopBar } from '../../ui';
-import { layout, radius } from '../../theme/tokens';
+import { Screen } from '../../ui';
+import { StyleCProblem, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCCard, styleCYouContent } from '../../ui/layout/StyleCYouPage';
+import { colors as palette, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import {
   aiConsentApi as defaultApi,
@@ -265,8 +266,8 @@ export default function RomanAiConsentScreen({
   /** The signed-in user right now (pending onboarding withdrawal, B-310-5). */
   sessionUserId?: () => string | null;
 }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, semanticColors: sc } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, sc), [colors, sc]);
   // Owner 62x: a client with no coach has no access to Roman (no ledger read, no controls).
   const cachedUser = readUserCacheSync();
   const coachless = Boolean(cachedUser?.id && !cachedUser.coach_id);
@@ -505,9 +506,7 @@ export default function RomanAiConsentScreen({
     if (!sw) return null;
     const onCopy = sw.onCopy;
     return (
-      <>
-        <View style={styles.divider} />
-        <View style={styles.switchRow} testID="roman-ai-memory-row">
+        <View style={[styles.card, styles.switchRow]} testID="roman-ai-memory-row">
           <View style={styles.switchText}>
             <Text style={styles.head}>{ROMAN_AI_COPY.memoryLabel}</Text>
             <Text style={styles.caption}>{ROMAN_AI_COPY.memoryHelper}</Text>
@@ -528,7 +527,6 @@ export default function RomanAiConsentScreen({
             testID="roman-ai-memory-switch"
           />
         </View>
-      </>
     );
   }
 
@@ -539,11 +537,12 @@ export default function RomanAiConsentScreen({
     // actions and its own empty state. The one action, so the one filled button.
     return (
       <View style={styles.container} testID="roman-ai-screen" ph-no-capture>
-        <Screen edges={['top']} header={<ScreenTopBar onBack={() => navigation.goBack()} />} contentStyle={styles.content}>
-          <Overline>{ROMAN_AI_COPY.overline}</Overline>
-          <Headline level="h1">{ROMAN_AI_COPY.title}</Headline>
-          <Text style={styles.body} testID="roman-ai-no-access">{ROMAN_AI_COPY.noAccess}</Text>
-          {button(ROMAN_CHATS_COPY.entryLabel, openChats, 'roman-ai-conversations', false, ROMAN_CHATS_COPY.entryHint)}
+        <Screen edges={['top']} contentStyle={styleCYouContent} header={<StyleCYouBar onBack={() => navigation.goBack()} />}>
+          <StyleCYouMasthead eyebrow={ROMAN_AI_COPY.overline} title={ROMAN_AI_COPY.title} />
+          <StyleCYouBody style={styles.page}>
+            <View style={styles.card}><Text style={styles.body} testID="roman-ai-no-access">{ROMAN_AI_COPY.noAccess}</Text></View>
+            {button(ROMAN_CHATS_COPY.entryLabel, openChats, 'roman-ai-conversations', false, ROMAN_CHATS_COPY.entryHint)}
+          </StyleCYouBody>
         </Screen>
       </View>
     );
@@ -553,76 +552,71 @@ export default function RomanAiConsentScreen({
     // C-310-4: excluded from analytics autocapture, so the Allow / Withdraw
     // choice never reaches product analytics.
     <View style={styles.container} testID="roman-ai-screen" ph-no-capture>
-      <Screen edges={['top']} header={<ScreenTopBar onBack={() => navigation.goBack()} />} contentStyle={styles.content}>
-        <Overline>{ROMAN_AI_COPY.overline}</Overline>
-        <Headline level="h1">{ROMAN_AI_COPY.title}</Headline>
-        {renderStateRow()}
-        <Text style={styles.body} testID="roman-ai-paragraph">
-          {view.phase === 'ready' && isNewChoice(view.status)
-            ? // B-A: a new choice shows the one pinned copy it grants, exactly (the asked family's).
-              (allowCopyOf(view.status, asked)?.paragraph.text ?? asked.paragraph)
-            : withSafetyException(
-                (view.phase === 'ready' && isMemoryAllowed(view.status) && memoryParagraphOf(view.status)) ||
-                  family.paragraph,
-                crisisOn,
-              )}
-        </Text>
-        {renderState()}
-        {notice ? (
-          <Text style={styles.notice} accessibilityLiveRegion="polite" testID="roman-ai-notice">{notice}</Text>
-        ) : null}
-        {/* Owner 10-01 20:32 + OR-110-1: chats are kept until the client deletes
-            them or their account, so they can be found and deleted here. */}
-        {button(ROMAN_CHATS_COPY.entryLabel, openChats, 'roman-ai-conversations', true)}
-        <View style={styles.divider} />
-        <Text style={styles.caption} testID="roman-ai-account-line">{ROMAN_AI_COPY.accountLine}</Text>
-        {button(ROMAN_AI_COPY.deleteAccount, () => navigation.navigate('DeleteAccount'), 'roman-ai-delete-account', true)}
-        {renderMemorySwitch()}
+      <Screen edges={['top']} contentStyle={styleCYouContent} header={<StyleCYouBar onBack={() => navigation.goBack()} />}>
+        <StyleCYouMasthead eyebrow={ROMAN_AI_COPY.overline} title={ROMAN_AI_COPY.title}>{renderStateRow()}</StyleCYouMasthead>
+        <StyleCYouBody style={styles.page}>
+          <View style={styles.card}>
+            <Text style={styles.body} testID="roman-ai-paragraph">
+              {view.phase === 'ready' && isNewChoice(view.status)
+                ? // B-A: a new choice shows the one pinned copy it grants, exactly (the asked family's).
+                  (allowCopyOf(view.status, asked)?.paragraph.text ?? asked.paragraph)
+                : withSafetyException(
+                    (view.phase === 'ready' && isMemoryAllowed(view.status) && memoryParagraphOf(view.status)) ||
+                      family.paragraph,
+                    crisisOn,
+                  )}
+            </Text>
+          </View>
+          {renderState()}
+          {notice ? <StyleCProblem live="polite" testID="roman-ai-notice">{notice}</StyleCProblem> : null}
+          {/* Owner 10-01 20:32 + OR-110-1: chats are kept until the client deletes
+              them or their account, so they can be found and deleted here. */}
+          {button(ROMAN_CHATS_COPY.entryLabel, openChats, 'roman-ai-conversations', true)}
+          <View style={styles.card}>
+            <Text style={styles.caption} testID="roman-ai-account-line">{ROMAN_AI_COPY.accountLine}</Text>
+            {button(ROMAN_AI_COPY.deleteAccount, () => navigation.navigate('DeleteAccount'), 'roman-ai-delete-account', true)}
+          </View>
+          {renderMemorySwitch()}
+        </StyleCYouBody>
       </Screen>
     </View>
   );
 }
 
-function makeStyles(colors: ThemeColors) {
+function makeStyles(colors: ThemeColors, sc: SemanticTokens) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    content: { gap: 16 },
-    stateRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-    stateLine: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: colors.textPrimary },
-    card: {
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      borderRadius: radius.card,
-      padding: 16,
-      gap: 12,
-      backgroundColor: colors.surface,
-    },
-    head: { fontFamily: 'Inter_500Medium', fontSize: 17, color: colors.textPrimary },
-    body: { fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 22, color: colors.textPrimary },
-    caption: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, color: colors.textSecondary },
-    notice: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: colors.textPrimary },
-    divider: { height: 1, backgroundColor: colors.divider },
-    switchRow: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 44 },
+    page: { paddingTop: layout.gutter },
+    // On the green, under the title: Roman's portrait beside the on or off line.
+    stateRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 16 },
+    stateLine: { ...typography.body, lineHeight: 23, flex: 1, color: sc.textOnAccent },
+    card: { ...styleCCard(sc), padding: 16, gap: 12 },
+    head: { ...typography.h3, color: sc.textPrimary },
+    body: { ...typography.body, lineHeight: 24, color: sc.textPrimary },
+    caption: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
+    switchRow: { flexDirection: 'row', alignItems: 'center' },
     switchText: { flex: 1, gap: 4 },
     button: {
-      minHeight: layout.touchMin,
+      minHeight: layout.buttonHeight,
       borderRadius: radius.button,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.primary,
+      backgroundColor: sc.accent,
       paddingHorizontal: 16,
+      paddingVertical: 12,
     },
-    buttonText: { fontFamily: 'Inter_500Medium', fontSize: 15, color: colors.textOnPrimary },
+    buttonText: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center', color: sc.textOnAccent },
     buttonQuiet: {
-      minHeight: layout.touchMin,
+      minHeight: layout.buttonHeight,
       borderRadius: radius.button,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: sc.accent,
       paddingHorizontal: 16,
+      paddingVertical: 12,
     },
-    buttonQuietText: { fontFamily: 'Inter_500Medium', fontSize: 15, color: colors.textPrimary },
+    buttonQuietText: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center', color: sc.accentText },
     disabled: { opacity: 0.5 },
   });
 }

@@ -359,13 +359,13 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     const table: [string, () => void][] = [
       ['Back', () => expect(mockGoBack).toHaveBeenCalledTimes(1)],
       ['Back to check-in', () => expect(mockNavigate).toHaveBeenCalledWith('ClientDetail', { clientId: 'client-1', clientName: 'Jordan Reyes', initialTab: 'timeline' })],
-      ['Reject Workout suggestion for client client-2', () => expect(mockPatch).toHaveBeenCalledWith('/ai/gateway/drafts/w-1', { decision: 'rejected' })],
-      ['Approve Check-in nudge for client client-2', () => expect(mockPatch).toHaveBeenCalledWith('/ai/gateway/drafts/n-1', { decision: 'approved' })],
+      ['Reject Workout suggestion for Client', () => expect(mockPatch).toHaveBeenCalledWith('/ai/gateway/drafts/w-1', { decision: 'rejected' })],
+      ['Approve Check-in nudge for Client', () => expect(mockPatch).toHaveBeenCalledWith('/ai/gateway/drafts/n-1', { decision: 'approved' })],
       ['Review draft', () => expect(view.getByText("Roman's draft for Jordan")).toBeTruthy()],
     ];
     // The table names every button the list draws (the sheet is not open yet): a new pressable with no row here fails.
     const labels = allWith(view.root, (p) => p.accessibilityRole === 'button' && typeof p.accessibilityLabel === 'string').map((n) => n?.props?.accessibilityLabel);
-    expect([...new Set(labels)].sort()).toEqual(table.map(([l]) => l).concat('Approve Workout suggestion for client client-2', 'Reject Check-in nudge for client client-2').sort());
+    expect([...new Set(labels)].sort()).toEqual(table.map(([l]) => l).concat('Approve Workout suggestion for Client', 'Reject Check-in nudge for Client').sort());
     for (const [label, did] of table) {
       // A Stream 2 decision disables the card buttons until it settles: wait for the button to take a press again.
       await waitFor(() => expect(view.getByLabelText(label).props.accessibilityState?.disabled ?? false).toBe(false));
