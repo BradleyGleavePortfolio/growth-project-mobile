@@ -1,0 +1,104 @@
+/**
+ * PAYPAGES-C-M fix round 2. Your plan is paused, Email support on a phone without a mail app: the page moves up to the
+ * answer only by what is missing, so what stood below the answer (Sign out, which asks nothing) never comes to rest
+ * where the finger is, at any place the pressed row can stand, the strip of the home bar included. The numbers are the
+ * ones of the built page. With a mail app nothing opens and nothing moves.
+ */
+import React from 'react';
+import { Linking, ScrollView } from 'react-native';
+import { fireEvent, render } from '@testing-library/react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+
+let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
+jest.mock('../../../components/StatusBarBand', () => ({ useStatusBarBand: jest.fn(), useStatusBarBandWhile: jest.fn() }));
+jest.mock('../../../theme/ThemeProvider', () => {
+  const tokens = jest.requireActual('../../../theme/tokens').default;
+  return { useTheme: () => ({ colors: {}, semanticColors: tokens.lightTokens, tokens, colorScheme: 'light' }) };
+});
+
+import { DunningLockoutScreen } from '../DunningLockoutScreen';
+import type { ClientDunningStatus } from '../dunningApi';
+
+type Node = { props: Record<string, unknown>; parent: Node | null };
+const placed = (n: unknown): Node => {
+  let p = n as Node | null;
+  while (p && typeof p.props.onLayout !== 'function') p = p.parent;
+  return p as Node;
+};
+const STATUS = {
+  enabled: true, state: 'locked', kind: 'payment', reason: null, purchase_id: 'p1', amount_cents: 14900, currency: 'usd', failed_at: '2026-10-02T15:00:00Z',
+  lockout_at: null, locked_at: '2026-10-12T15:00:00Z', day: 12, coach_name: 'Sam', card_last4: '4242', card_brand: 'visa',
+} as unknown as ClientDunningStatus;
+const noop = jest.fn();
+
+/** Places in the page, from its top: the rows, one row's height, the row of Email support, the answer's height, the length. */
+interface Phone { width: number; height: number; bar: number; text: number; from: number; rows: number; row: number; support: number; answer: number; long: number }
+const PHONES: [string, Phone][] = [
+  ['360 by 640', { width: 360, height: 640, bar: 24, text: 1, from: 136, rows: 336, row: 56, support: 655, answer: 152, long: 983 }],
+  ['375 by 667', { width: 375, height: 667, bar: 0, text: 1, from: 132, rows: 336, row: 56, support: 655, answer: 152, long: 975 }],
+  ['390 by 844', { width: 390, height: 844, bar: 34, text: 1, from: 159, rows: 336, row: 56, support: 655, answer: 152, long: 993 }],
+  ['360 by 640, text at 130 percent', { width: 360, height: 640, bar: 24, text: 1.3, from: 149, rows: 484, row: 58, support: 851, answer: 202, long: 1265 }],
+  ['320 by 568, text at 145 percent, with a reference to send', { width: 320, height: 568, bar: 0, text: 1.45, from: 184, rows: 702, row: 61, support: 1125, answer: 362, long: 1703 }],
+];
+
+const REFERENCE = '7b1c2d3e-4f50-4a61-9b72-8c93d0e4f5a6';
+/** Presses Email support with the row at `rowAt` on the phone; `again`: what it opened stands there already. */
+async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false } = {}) {
+  mockWindow = { width: p.width, height: p.height, scale: 3, fontScale: p.text };
+  jest.spyOn(Linking, 'openURL').mockImplementation(async () => { if (!mailApp) throw new Error('no mail app'); return true; });
+  const start = p.support - (rowAt - p.from);
+  let offset = start;
+  jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((o) => { offset = Math.max(0, Math.min((o as { y: number }).y, p.long - (p.height - p.from))); });
+  const native = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureInWindow: jest.Mock };
+  native.measureInWindow.mockImplementation(function measure(this: { props?: object } | undefined, cb: (...a: number[]) => void) {
+    if (this?.props && 'contentContainerStyle' in this.props) cb(0, p.from, p.width, p.height - p.from);
+    else cb(24, p.from + p.support + p.row - offset, p.width - 48, p.answer);
+  });
+  const s = await render(
+    <SafeAreaInsetsContext.Provider value={{ top: 24, bottom: p.bar, left: 0, right: 0 }}>
+      <DunningLockoutScreen status={STATUS} loadError={null} refreshing={false} onRefresh={noop} onUpdateCard={noop} onEndPlan={noop} onMessageCoach={noop}
+        onOpenDataExport={noop} onOpenDeleteAccount={noop} onSignOut={noop} supportReference={p.answer > 300 ? REFERENCE : null} />
+    </SafeAreaInsetsContext.Provider>,
+  );
+  const layout = (n: unknown, y: number, height: number) => fireEvent(n as never, 'layout', { nativeEvent: { layout: { x: 0, y, width: p.width - 48, height } } });
+  await layout(placed(s.getByTestId('dunning-lockout-support')), p.rows, 431);
+  let opened = false;
+  for (const _press of again ? [1, 2] : [1]) {
+    offset = start;
+    await fireEvent.press(s.getByTestId('dunning-lockout-support'));
+    const answer = s.queryByTestId('dunning-lockout-support-fallback');
+    opened = !!answer;
+    if (answer) await layout(placed(answer), p.support + p.row - p.rows, p.answer);
+  }
+  await s.unmount();
+  const at = (y: number) => p.from + y - offset;
+  return { opened, moved: offset - start, answerTop: at(p.support + p.row), answerEnd: at(p.support + p.row + p.answer) };
+}
+
+describe.each(PHONES)('Email support on the paused page at %s', (_name, p) => {
+  /** Every place of the row, from its first points at the lower edge up to as far as the page scrolls. */
+  const places = (long: number) => {
+    const last = p.from + Math.max(12 - p.row, p.support - (long - (p.height - p.from)));
+    return Array.from({ length: Math.floor((p.height - 12 - last) / 20) + 1 }, (_, i) => p.height - 12 - i * 20);
+  };
+
+  it.each([['pressed once', false], ['pressed again under the open answer', true]] as const)(
+    '%s: no other row comes to rest where the finger is, and the answer is in sight', async (_what, again) => {
+      const all = places(again ? p.long : p.long - p.answer);
+      expect(all.length).toBeGreaterThan(5);
+      for (const rowAt of all) {
+        const r = await pressAt(p, rowAt, { again });
+        const lowest = Math.min(rowAt + p.row, p.height); // the lowest point of the row a finger can press
+        expect({ rowAt, under: r.answerEnd < lowest ? 'Sign out' : r.moved < 0 ? 'Delete my account' : null }).toEqual({ rowAt, under: null });
+        const missing = rowAt + p.row + p.answer - (p.height - p.bar);
+        expect(r.moved).toBeLessThanOrEqual(Math.max(0, missing)); // only what is missing, nothing when it is in sight
+        // Whole over the strip of the home bar, or as far into it as the pressed row stood; one too tall for that shows its start.
+        if (r.answerTop - p.from > 120) expect(r.answerEnd).toBeLessThanOrEqual(Math.max(p.height - p.bar, lowest));
+      }
+    });
+
+  it('with a mail app nothing opens and nothing moves', async () => {
+    expect(await pressAt(p, p.height - 32, { mailApp: true })).toMatchObject({ opened: false, moved: 0 });
+  });
+});
