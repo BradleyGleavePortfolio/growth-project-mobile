@@ -112,6 +112,13 @@ describe('where the lines fit, they stand as on the approved head (60e550fb)', (
   });
 });
 
+it.each(Object.keys(PHONES) as Phone[])('%s: with nothing to say over it, ticked and no coach, Continue has no empty part over it', async (phone) => {
+  const all = await laid(phone, 1, null, 'ticked');
+  expect(at(all, 'consult-foot-lines')).toBeUndefined();
+  // The foot is Continue with 12 over it, as on the approved head.
+  expect(at(all, 'consult-continue')!.y - at(all, 'consult-footer')!.y).toBe(12);
+});
+
 describe('a sign that more follows', () => {
   /** What the phone tells the part after it is laid out. */
   const told = async (r: R) => {
@@ -203,6 +210,7 @@ describe('a sign that more follows', () => {
       expect(over).toEqual(expect.arrayContaining(['consult-foot-lines', 'consult-footer']));
     }
     expect(r.queryByTestId('consult-foot-more')).toBeNull();
-    expect(more(r)).toBeTruthy();
+    // A finger that comes down on the fade moves the lines under it.
+    expect(more(r)!.props.pointerEvents).toBe('none');
   });
 });
