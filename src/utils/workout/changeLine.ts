@@ -39,6 +39,16 @@ export function restSpoken(seconds: Maybe<number>): string {
   return `rest${s >= 60 ? ` ${many(Math.floor(s / 60), 'minute')}` : ''}${s % 60 ? ` ${many(s % 60, 'second')}` : ''}`;
 }
 
+/** Sets and count as they stand: "3 × 10", "3 × 60 sec"; read aloud "3 sets of 10". `named` says "10 reps" too. */
+export function setsWords({ sets, reps_or_duration_seconds: count, unit }: Pick<Row, 'sets' | 'reps_or_duration_seconds' | 'unit'>, named = false): Words {
+  const timed = unitOf({ unit }) === 'seconds';
+  const reps = named ? many(count, 'rep') : count;
+  return { shown: `${sets} × ${timed ? `${count} sec` : reps}`, spoken: `${many(sets, 'set')} of ${timed ? many(count, 'second') : reps}` };
+}
+/** A weight as it stands: "185 lb", read aloud "185 pounds". 0 is body weight: for a reader neither 0 nor none is a weight. */
+export const weightWords = (lb: Maybe<number>): Words => (lb ? { shown: `${lb} lb`, spoken: many(lb, 'pound') } : both('no weight'));
+
+const wasWords = ({ shown, spoken }: Words): Words => ({ shown: `was ${shown}`, spoken: `was ${spoken}` });
 /** What the exercise was, without the person: "was 3 × 10". Empty when there is nothing to say after the name. */
 export function changeWords(row: Row, was: Maybe<Was>, nameOf: NameOf): Words {
   const old = was ?? {};
@@ -48,16 +58,16 @@ export function changeWords(row: Row, was: Maybe<Was>, nameOf: NameOf): Words {
     if (!name || !row.exercise_external_id || name !== nameOf(row.exercise_external_id)) return both(name ? `was ${name}` : '');
   }
   if (old.sets !== undefined || old.reps_or_duration_seconds !== undefined || old.unit !== undefined) {
-    const [sets, count] = [old.sets ?? row.sets, old.reps_or_duration_seconds ?? row.reps_or_duration_seconds];
-    const timed = unitOf(old.unit === undefined ? row : old) === 'seconds';
-    const reps = old.unit === undefined ? count : many(count, 'rep'); // named only when the unit itself changed
-    return { shown: `was ${sets} × ${timed ? `${count} sec` : reps}`, spoken: `was ${many(sets, 'set')} of ${timed ? many(count, 'second') : reps}` };
+    const newUnit = old.unit !== undefined;
+    const before = {
+      sets: old.sets ?? row.sets, reps_or_duration_seconds: old.reps_or_duration_seconds ?? row.reps_or_duration_seconds, unit: newUnit ? old.unit : row.unit,
+    };
+    return wasWords(setsWords(before, newUnit)); // "reps" is said only when the unit itself changed
   }
-  // 0 is body weight. For a reader neither 0 nor none is a weight, so from one to the other there is nothing to say.
-  if (old.weight_lbs) return { shown: `was ${old.weight_lbs} lb`, spoken: `was ${many(old.weight_lbs, 'pound')}` };
-  if (old.weight_lbs !== undefined && row.weight_lbs) return both('was no weight');
+  // From none to 0, or back, there is nothing to say.
+  if (old.weight_lbs !== undefined && (old.weight_lbs || row.weight_lbs)) return wasWords(weightWords(old.weight_lbs));
   if (old.rest_seconds !== undefined && restTrained(old.rest_seconds) !== restTrained(row.rest_seconds)) {
-    return { shown: `was ${restWords(old.rest_seconds)}`, spoken: `was ${restSpoken(old.rest_seconds)}` };
+    return wasWords({ shown: restWords(old.rest_seconds), spoken: restSpoken(old.rest_seconds) });
   }
   return both('');
 }
@@ -82,16 +92,25 @@ export function clientLine(row: Row, { was, added }: Change, coachFirst: Maybe<s
   return line(`Changed by ${who}`, setsAlone ? { ...words, shown: `${many(row.sets, 'set')}, was ${was.sets}` } : words);
 }
 
-/** Each name once; one that is not known is left away. No line when there is nothing to name. */
-const namesOf = (exerciseIds: readonly string[], nameOf: NameOf) => [...new Set(exerciseIds.flatMap((id) => nameOf(id) || []))];
-/** "Taken out: Walking lunge, Calf raise" */
-export function coachTakenOutLine(exerciseIds: readonly string[], nameOf: NameOf): string | null {
-  const names = namesOf(exerciseIds, nameOf);
+/**
+ * Each name once; one that is not known is left away, and so is one that an exercise on the day has now (`standing`):
+ * one of two rows of Back squat is gone, or it was added again, and a reader still sees Back squat in the list. By name,
+ * because one exercise can have two ids. No line when there is nothing to name.
+ */
+function goneNames(exerciseIds: readonly string[], nameOf: NameOf, standing: readonly string[]): string[] {
+  const still = new Set(standing.map((id) => nameOf(id)));
+  return [...new Set(exerciseIds.flatMap((id) => nameOf(id) || []))].filter((name) => !still.has(name));
+}
+/** "Taken out: Walking lunge, Calf raise". `standing`: the ids of all exercises on the day now. */
+export function coachTakenOutLine(exerciseIds: readonly string[], nameOf: NameOf, standing: readonly string[]): string | null {
+  const names = goneNames(exerciseIds, nameOf, standing);
   return names.length ? `Taken out: ${names.join(', ')}` : null;
 }
-/** "Sam took out Walking lunge and Calf raise." */
-export function clientTakenOutLine(exerciseIds: readonly string[], coachFirst: Maybe<string>, nameOf: NameOf): string | null {
-  const names = namesOf(exerciseIds, nameOf);
+/** "Sam took out Walking lunge and Calf raise." `standing` as above. */
+export function clientTakenOutLine(
+  exerciseIds: readonly string[], coachFirst: Maybe<string>, nameOf: NameOf, standing: readonly string[],
+): string | null {
+  const names = goneNames(exerciseIds, nameOf, standing);
   const last = names.pop();
   return last ? `${atStart(coachFirst || YOUR_COACH)} took out ${names.length ? `${names.join(', ')} and ` : ''}${last}.` : null;
 }

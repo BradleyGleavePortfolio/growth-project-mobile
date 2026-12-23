@@ -7,10 +7,13 @@
  */
 import { NOTE_MAX } from '../../../utils/coach/exerciseNote';
 import { restTrained, WAS_FIELDS, type Was } from '../../../utils/workout/changeLine';
+import { exerciseById } from '../../../utils/workout/exerciseSearch';
 import { unitOf } from '../../../utils/workout/exerciseUnit';
 import type { PlanDay, PlanRow, SaveBody, SaveRow } from './planTypes';
 
-const MAX = { rows: 200, sets: 100 };
+/** The server's limits. At SETS_MAX the page dims the plus. */
+export const SETS_MAX = 100;
+const ROWS_MAX = 200;
 
 type Values = Required<Was>;
 export interface DraftRow extends Values {
@@ -37,11 +40,25 @@ const valuesOf = (r: PlanRow): Values => ({
   weight_lbs: r.weight_lbs ?? null, rest_seconds: r.rest_seconds ?? null, notes: r.notes ?? null,
 });
 const firstGiven = (read: PlanRow): Values => ({ ...valuesOf(read), ...read.was });
-/** Weight, note and swap choices belong to an exercise: another one in its place starts without them. */
-const ownOf = (read: PlanRow | undefined, exerciseId: string) => (read?.exercise_external_id === exerciseId
+/** A note without the spaces around it; a blank one is none. */
+const tidy = (note: string | null | undefined): string | null => note?.trim() || null;
+/** Weight, note and swap choices belong to an exercise: the server keeps them for the one that was read, another one starts without. */
+const keptOf = (read: PlanRow | undefined, exerciseId: string) => (read?.exercise_external_id === exerciseId
   ? { weight_lbs: read.weight_lbs ?? null, notes: read.notes ?? null, alternatives: read.alternatives ?? 0 }
   : { weight_lbs: null, notes: null, alternatives: 0 });
-const differing = (a: Values, b: Values) => WAS_FIELDS.filter((f) => a[f] !== b[f]);
+/**
+ * What an exercise has when it comes in place of another. The one first given, swapped away in an earlier save, has its
+ * first weight and note again: they are sent, because the server has dropped them. Its swap choices stay gone: the read
+ * does not hold them, and the request has no field for them.
+ */
+function ownOf(read: PlanRow | undefined, exerciseId: string) {
+  const kept = keptOf(read, exerciseId);
+  const first = read && firstGiven(read);
+  if (!first || exerciseId === read.exercise_external_id || exerciseId !== first.exercise_external_id) return kept;
+  return { ...kept, weight_lbs: first.weight_lbs, notes: tidy(first.notes) };
+}
+const plain = (values: Values, field: keyof Values) => (field === 'notes' ? tidy(values.notes) : values[field]);
+const differing = (a: Values, b: Values) => WAS_FIELDS.filter((f) => plain(a, f) !== plain(b, f));
 const only = (values: Values, fields: ReadonlyArray<keyof Values>): Was => Object.fromEntries(fields.map((f) => [f, values[f]]));
 
 /** Supersets as the client's phone and the server see them: neighbours with the same id. One left alone is a normal exercise. */
@@ -49,8 +66,8 @@ function grouped(day: PlanDay, rows: DraftRow[]): DraftRow[] {
   const ids = rows.map((r) => readOf(day, r)?.superset_group_id || null);
   return rows.map((r, i) => ({ ...r, superset_group_id: ids[i] === ids[i - 1] || ids[i] === ids[i + 1] ? ids[i] : null }));
 }
-/** The rows in blocks: a whole superset, or one normal exercise. */
-function blocksIn(rows: DraftRow[]): DraftRow[][] {
+/** The rows in blocks, for the letters A, B, C: a whole superset, or one normal exercise. */
+export function blocksIn(rows: DraftRow[]): DraftRow[][] {
   const out: DraftRow[][] = [];
   for (const r of rows) {
     const last = out[out.length - 1];
@@ -83,9 +100,9 @@ const whole = (n: number | null | undefined, low: number, high = Number.MAX_SAFE
   (typeof n === 'number' && Number.isFinite(n) ? Math.min(high, Math.max(low, Math.round(n))) : undefined);
 /** A note as the server keeps it: trimmed, empty is none, too long is not taken. The words that were read stay as they were read. */
 function noteAs(text: string | null, read: string | null, now: string | null): string | null {
-  const tidy = text?.trim() || null;
-  if (tidy === (read?.trim() || null)) return read;
-  return tidy && tidy.length > NOTE_MAX ? now : tidy;
+  const next = tidy(text);
+  if (next === tidy(read)) return read;
+  return next && next.length > NOTE_MAX ? now : next;
 }
 /** A rest trained like the one read, or first given, is that very one: 1:00 set by hand where none was given is no change. */
 function restAs(rest: number | null, read: PlanRow | undefined): number | null {
@@ -113,7 +130,7 @@ export function changeRow(draft: PlanDraft, key: string, change: RowChange): Pla
     rest_seconds: rest === undefined ? row.rest_seconds : restAs(rest, read),
     notes: change.notes === undefined ? row.notes : noteAs(change.notes, own.notes, row.notes),
   };
-  const sets = whole(change.sets, 1, MAX.sets);
+  const sets = whole(change.sets, 1, SETS_MAX);
   const together = blockOf(draft, key);
   return step(draft, draft.rows.map((r) => ({ ...(r === row ? next : r), sets: sets !== undefined && together.includes(r) ? sets : r.sets })));
 }
@@ -124,18 +141,24 @@ export function roundsOf(draft: PlanDraft, key: string): number | null {
 }
 
 /**
- * Sets, count, unit, rest and superset stay. Back at the exercise that was read, its own weight, note and choices return:
- * also when it is picked by its id in the app's list (`key`), because every plan from sign-up holds older ids.
+ * The id this row knows the picked exercise by: the search gives the app's list's own, and every plan from sign-up holds
+ * older ones. `key` is the list's id of the exercise that was read; of the one first given the app looks it up itself.
  */
+function knownAs(read: PlanRow | undefined, exerciseId: string): string {
+  if (!read || read.key === exerciseId) return read?.exercise_external_id ?? exerciseId;
+  const first = firstGiven(read).exercise_external_id;
+  return exerciseById(first)?.id === exerciseId ? first : exerciseId;
+}
+/** Sets, count, unit, rest and superset stay. Weight and note come back with the exercise that was read, or first given (ownOf). */
 export function swapRow(draft: PlanDraft, key: string, exerciseId: string): PlanDraft {
   const row = draft.rows.find((r) => r.key === key);
   const read = row && readOf(draft.day, row);
-  const id = read?.key === exerciseId ? read.exercise_external_id : exerciseId;
+  const id = knownAs(read, exerciseId);
   if (!row || row.exercise_external_id === id) return draft;
   return step(draft, draft.rows.map((r) => (r === row ? { ...r, exercise_external_id: id, ...ownOf(read, id) } : r)));
 }
 
-export const canAdd = (draft: PlanDraft): boolean => draft.rows.length < MAX.rows;
+export const canAdd = (draft: PlanDraft): boolean => draft.rows.length < ROWS_MAX;
 /** At the end, with what the builder gives a new exercise. */
 export function addRow(draft: PlanDraft, exerciseId: string): PlanDraft {
   if (!canAdd(draft)) return draft;
@@ -178,7 +201,10 @@ export function wasOf(draft: PlanDraft, row: DraftRow): Was | null {
   const fields = differing(row, first);
   return fields.length ? only(first, fields) : null;
 }
-/** The exercises of the day as first given that are gone, in an earlier change or in this draft. */
+/**
+ * The exercises of the day as first given that are gone, in an earlier change or in this draft: all of them, as the
+ * server counts `removed`. What the lines name is less: not one that still stands on the day (coachTakenOutLine).
+ */
 export function takenOut(draft: PlanDraft): string[] {
   const gone = draft.day.exercises.filter((r) => !r.added && !draft.rows.some((d) => d.from === r.order));
   return [...(draft.day.removed ?? []), ...gone.map((r) => firstGiven(r).exercise_external_id)];
@@ -187,7 +213,7 @@ export function takenOut(draft: PlanDraft): string[] {
 function rowToSend(day: PlanDay, row: DraftRow): SaveRow {
   const read = readOf(day, row);
   if (!read) return only(row, WAS_FIELDS.filter((f) => row[f] !== null));
-  const { weight_lbs, notes } = ownOf(read, row.exercise_external_id);
+  const { weight_lbs, notes } = keptOf(read, row.exercise_external_id);
   return { from: read.order, ...only(row, differing(row, { ...valuesOf(read), weight_lbs, notes })) };
 }
 /** The request, or null when it would change nothing. For a new note alone the exercises are left out: they keep their numbers. */
