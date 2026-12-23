@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors, gold, layout, radius, schemeCard, typography } from '../../../theme/tokens';
+import { colors, gold, layout, radius, schemeCard, spacing, typography } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui/layout/Screen';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -44,11 +44,15 @@ export const SLOT_NAMES: Record<SlotLabel, string> = {
 };
 export const sortedSlots = (p: DailyMealPlan) => [...p.slots].sort((a, b) => a.order - b.order);
 
-/** `trailing` sits at the right of the Back row (the meal page's "Edit details"); without it the masthead is as before. */
-export function Masthead({ title, sub, onBack, trailing, children }: { title: React.ReactNode; sub?: string; onBack?: () => void;
-  trailing?: React.ReactNode; children?: React.ReactNode }) {
+/**
+ * `trailing` sits at the right of the Back row (the meal page's "Edit details"); without it the masthead is as before.
+ * `underBar`: the page keeps the phone's own bar in this same green (navigation/forestBar.tsx), which has Back, the clock's
+ * height and the strip behind it, so the title starts right under the bar.
+ */
+export function Masthead({ title, sub, onBack, trailing, underBar = false, children }: { title: React.ReactNode; sub?: string; onBack?: () => void;
+  trailing?: React.ReactNode; underBar?: boolean; children?: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
-  const top = useScreenInsets().top + layout.statusBarGap;
+  const clock = useScreenInsets().top + layout.statusBarGap;
   const back = onBack ? (
     <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={8}
       style={({ pressed }) => [s.back, pressed && s.pressed]}>
@@ -56,8 +60,8 @@ export function Masthead({ title, sub, onBack, trailing, children }: { title: Re
     </Pressable>
   ) : null;
   return (
-    <View style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: top }]}>
-      <ForestStatusBar />
+    <View style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: underBar ? spacing.xs : clock }]}>
+      {underBar ? null : <ForestStatusBar />}
       {trailing ? <View style={s.backRow}>{back}{trailing}</View> : back}
       {typeof title === 'string' ? <Text accessibilityRole="header" style={[s.title, { color: sc.textOnAccent }]}>{title}</Text> : title}
       {sub ? <Text style={[typography.body, { color: sc.textOnMastheadMuted }]}>{sub}</Text> : null}
