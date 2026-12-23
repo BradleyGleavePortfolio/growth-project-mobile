@@ -65,10 +65,10 @@ for (const match of fs.readFileSync(NAV, 'utf8').matchAll(/^import (?!type\b)[^;
   const modulePath = match[1];
   if (REAL.includes(modulePath)) continue;
   jest.doMock(`../../../navigation/${modulePath}`, () => ({
-    __esModule: true, default: () => <Text testID="destination">{modulePath}</Text>,
+    __esModule: true, default: function Screen() { return <Text testID="destination">{modulePath}</Text>; },
   }));
 }
-jest.doMock('../../../navigation/CommunityNavigator', () => ({ __esModule: true, default: () => null }));
+jest.doMock('../../../navigation/CommunityNavigator', () => ({ __esModule: true, default: function Screen() { return null; } }));
 const ClientNavigator = require('../../../navigation/ClientNavigator').default;
 const { resolveAppLink } = require('../../../navigation/incomingLinks');
 
