@@ -46,6 +46,12 @@ const ALLOWLIST_LEADERBOARD_REFERENCE: Set<string> = new Set([
   path.join(ROOT, 'screens', 'community', '__tests__', 'CommunityHomeScreen.test.tsx'),
 ]);
 
+// LEARN-SOON-M: the one file that may say "Coming soon", once, as the label of its Learn row.
+// Reason: #203-E194, D102: the owner's word for v1. It goes when Learn comes (docs/QUIET_LUXURY_DOCTRINE.md section 2).
+const ALLOWLIST_COMING_SOON: Set<string> = new Set([
+  path.join(ROOT, 'components', 'community', 'SpaceTree.tsx'),
+]);
+
 function walk(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
   const out: string[] = [];
@@ -93,12 +99,14 @@ describe('Quiet-luxury doctrine (docs/QUIET_LUXURY_DOCTRINE.md)', () => {
     for (const file of FILES) {
       if (/\/__tests__\/|\.(?:test|spec)\./.test(file)) continue;
       const src = stripComments(fs.readFileSync(file, 'utf8'));
-      if (re.test(src)) offenders.push(path.relative(ROOT, file));
+      // The exception takes the one label out; a second one, or any other of these words, is an offence there too.
+      if (re.test(ALLOWLIST_COMING_SOON.has(file) ? src.replace("chip: 'Coming soon'", '') : src)) offenders.push(path.relative(ROOT, file));
     }
     expect(offenders).toEqual([]);
   });
 
   it('says "Coming soon" in SpaceTree.tsx exactly once: the label of its Learn row', () => {
+    expect([...ALLOWLIST_COMING_SOON].map((f) => path.relative(ROOT, f))).toEqual(['components/community/SpaceTree.tsx']);
     const src = stripComments(fs.readFileSync(path.join(ROOT, 'components', 'community', 'SpaceTree.tsx'), 'utf8'));
     expect(src.match(/coming\s+soon/gi) ?? []).toHaveLength(1);
     expect(src).toMatch(/label: 'Learn'[^\n]*chip: 'Coming soon'/);

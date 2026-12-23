@@ -79,8 +79,10 @@ embedded Challenges list); Activity takes its place between them when its feed s
 and one segment draws no control. The leaf pill slides 180 ms with a selection tick;
 Reduce Motion moves it at once. Home is `components/community/SpaceTree`: a Spaces
 section (the server's spaces in its order, announcement spaces with a megaphone, the
-rest with #; Leaderboard with a Private chip for coached clients; Classroom with
-`communityClassroom`) and Direct messages (the coach's first name and "Your coach",
+rest with #; Leaderboard with a Private chip for coached clients; with
+`communityClassroom` a last row: Classroom when `learnHub` is on, else, as in the store
+build, "Learn" with the label "Coming soon", quiet text that opens nothing,
+LEARN-SOON-M) and Direct messages (the coach's first name and "Your coach",
 opening the C3 coach thread, with its `/messages/unread-count` in a leaf badge capped at
 99+), then Community safety. Sections fold. Spaces render flat and carry no count until
 B-LAYERS (layers) and B3 (per-space unread) ship; section spaces wait for layers. A space
