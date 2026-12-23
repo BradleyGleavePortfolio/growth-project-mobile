@@ -52,6 +52,7 @@ jest.mock('../../../hooks/useCurrentUser', () => ({
 import { schedulingApi } from '../../../api/schedulingApi';
 import { COACH_CODE_MESSAGES, COACH_INTENT_CODE_MESSAGES } from '../../../calendar/schedulingErrors';
 import { formatSessionSpan } from '../../../calendar/calendarTime';
+import { whenLine } from '../calendar/requestWords';
 import CoachAppointmentTypesScreen from '../CoachAppointmentTypesScreen';
 import CoachTimeOffScreen from '../CoachTimeOffScreen';
 import CoachBookingInboxScreen from '../CoachBookingInboxScreen';
@@ -114,11 +115,11 @@ describe('CoachBookingInboxScreen (S-SCHED-3)', () => {
     serveByStatus([session(), session({ id: 'ok-1', status: 'scheduled', start_at: '2030-10-06T18:00:00.000Z', end_at: '2030-10-06T18:20:00.000Z' })]);
     api.approveSession.mockResolvedValue(session({ status: 'scheduled' }));
     const r = await renderQ(<CoachBookingInboxScreen />);
-    await waitFor(() => expect(r.getByLabelText('Confirm session Quick Q/A Call')).toBeTruthy());
+    await waitFor(() => expect(r.getByLabelText('Confirm this request')).toBeTruthy());
     expect(api.listMySessions).toHaveBeenCalledWith(50, { status: ['requested'], after: undefined, afterId: undefined });
     expect(api.listMySessions).toHaveBeenCalledWith(50, { status: ['scheduled', 'pending_provider'], after: undefined, afterId: undefined });
     expect(r.getByTestId('coach-agenda-ok-1')).toBeTruthy();
-    await fireEvent.press(r.getByLabelText('Confirm session Quick Q/A Call'));
+    await fireEvent.press(r.getByLabelText('Confirm this request'));
     await waitFor(() =>
       expect(api.approveSession).toHaveBeenCalledWith('rq-1', { expected_start_at: '2030-10-06T17:00:00.000Z' }),
     );
@@ -128,9 +129,9 @@ describe('CoachBookingInboxScreen (S-SCHED-3)', () => {
     serveByStatus([session()]);
     api.declineSession.mockRejectedValue(coded(409, 'SESSION_MOVED'));
     const r = await renderQ(<CoachBookingInboxScreen />);
-    await waitFor(() => expect(r.getByLabelText('Decline session Quick Q/A Call')).toBeTruthy());
+    await waitFor(() => expect(r.getByLabelText('Decline this request')).toBeTruthy());
     const before = api.listMySessions.mock.calls.length;
-    await fireEvent.press(r.getByLabelText('Decline session Quick Q/A Call'));
+    await fireEvent.press(r.getByLabelText('Decline this request'));
     await waitFor(() => expect(r.getByText(COACH_CODE_MESSAGES.SESSION_MOVED)).toBeTruthy());
     expect(api.declineSession).toHaveBeenCalledWith('rq-1', { expected_start_at: '2030-10-06T17:00:00.000Z' });
     expect(COACH_CODE_MESSAGES.SESSION_MOVED).not.toMatch(CLIENT_ONLY);
@@ -148,7 +149,7 @@ describe('CoachBookingInboxScreen (S-SCHED-3)', () => {
     const r = await renderQ(<CoachBookingInboxScreen />);
     await waitFor(() => expect(r.getByTestId('coach-requests-more')).toBeTruthy());
     await fireEvent.press(r.getByTestId('coach-requests-more'));
-    await waitFor(() => expect(r.getByText('Last request')).toBeTruthy());
+    await waitFor(() => expect(r.getByText('A client asks for a last request')).toBeTruthy());
     expect(api.listMySessions).toHaveBeenCalledWith(50, {
       status: ['requested'],
       after: '2030-10-06T17:00:00.000Z',
@@ -230,17 +231,18 @@ describe('CoachBookingInboxScreen past sessions and times (U-04-3, U-04-4)', () 
     await waitFor(() => expect(r.getByTestId('coach-ended-empty')).toBeTruthy());
   });
 
-  it('request times read weekday, date and range; Confirm shows a success line', async () => {
+  it('request times read weekday, date and time on one line; Confirm shows a success line', async () => {
     const rq = session();
     serveByStatus([rq]);
     api.approveSession.mockResolvedValue({ ...rq, status: 'scheduled' });
     const r = await renderQ(<CoachBookingInboxScreen />);
-    await waitFor(() => expect(r.getByLabelText('Confirm session Quick Q/A Call')).toBeTruthy());
-    expect(r.getByText(formatSessionSpan(rq.start_at, rq.end_at))).toBeTruthy();
+    await waitFor(() => expect(r.getByLabelText('Confirm this request')).toBeTruthy());
+    expect(r.getByText(whenLine(rq.start_at, Date.now())!)).toBeTruthy();
+    expect(r.getByText('20 min')).toBeTruthy();
     expect(r.queryByText(/\d{1,2}\/\d{1,2}\/\d{4}/)).toBeNull();
-    await fireEvent.press(r.getByLabelText('Confirm session Quick Q/A Call'));
+    await fireEvent.press(r.getByLabelText('Confirm this request'));
     await waitFor(() => expect(r.getByTestId('coach-request-message')).toBeTruthy());
-    expect(r.getByTestId('coach-request-message').props.children).toMatch(/^Confirmed\. Quick Q\/A Call is now under Upcoming sessions/);
+    expect(r.getByTestId('coach-request-message').props.children).toMatch(/^Confirmed\. Quick Q\/A Call is now in your Calendar and in your client's\.$/);
   });
 });
 
@@ -311,8 +313,8 @@ describe('S-SCHED-4 B-325-2: an expired request gets the action the card actuall
     api.approveSession.mockRejectedValue(tooLate);
     api.declineSession.mockResolvedValue({ ...row, status: 'declined' });
     const r = await renderQ(<CoachBookingInboxScreen />);
-    await waitFor(() => expect(r.getByLabelText('Confirm session Quick Q/A Call')).toBeTruthy());
-    await fireEvent.press(r.getByLabelText('Confirm session Quick Q/A Call'));
+    await waitFor(() => expect(r.getByLabelText('Confirm this request')).toBeTruthy());
+    await fireEvent.press(r.getByLabelText('Confirm this request'));
     await waitFor(() =>
       expect(
         r.getByText(
@@ -324,7 +326,7 @@ describe('S-SCHED-4 B-325-2: an expired request gets the action the card actuall
     // impossible ones (complete / no-show on a request) are neither offered
     // as controls nor suggested.
     expect(r.queryByText(/complete|no-show/i)).toBeNull();
-    const declineBtn = await waitFor(() => r.getByLabelText('Decline session Quick Q/A Call'));
+    const declineBtn = await waitFor(() => r.getByLabelText('Decline this request'));
     await fireEvent.press(declineBtn);
     await waitFor(() =>
       expect(api.declineSession).toHaveBeenCalledWith('rq-late', { expected_start_at: row.start_at }),
