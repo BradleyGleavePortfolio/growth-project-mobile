@@ -871,6 +871,23 @@ describe("CoachWorkoutBuilderScreen — Ask AI (AIB-5)", () => {
     await press(screen, "ai-toast-undo");
     expect(mockUndoCall).toHaveBeenCalledWith("plan-1", { to_revision_index: 0, expected_head_index: 1 });
   });
+
+  it("BUILDER-SAVE-M: the toast Undo is off while Save changes runs, and on again when that fails", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const screen = await applyOnce({ plan_id: "plan-1", revision_index: 1, lock_token: "abcdefabcdefabcd" }, Promise.resolve({ data: EXISTING_PLAN, isError: false }));
+    await waitFor(() => expect(screen.getByTestId("ai-toast-undo")).toBeTruthy());
+    const off = () => screen.getByTestId("ai-toast-undo").props.accessibilityState;
+    let fail!: () => void;
+    mockUpdateMutateAsync.mockReturnValueOnce(new Promise((_, reject) => { fail = () => reject(new Error("no")); }));
+    expect(off()).toEqual({ disabled: false });
+    await press(screen, "builder-save");
+    expect(off()).toEqual({ disabled: true });
+    await press(screen, "ai-toast-undo");
+    expect(mockUndoCall).not.toHaveBeenCalled();
+    await act(async () => { fail(); });
+    expect(off()).toEqual({ disabled: false });
+    alert.mockRestore();
+  });
 });
 
 describe("CoachWorkoutBuilderScreen — Ask AI on a new workout (AIB-FINISH-127 U3)", () => {
