@@ -350,7 +350,12 @@ describe('the form', () => {
         await place('content-attach-keyboard', height - start);
         await fireEvent.changeText(view.getByTestId('content-attach-message'), 'One more line for the client to read. '.repeat(40));
         const e = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - keys, width, height: keys } };
+        await fireEvent(view.getByTestId('content-attach-message'), 'focus');
         await act(async () => { if (os === 'ios') DeviceEventEmitter.emit('keyboardWillShow', e); DeviceEventEmitter.emit('keyboardDidShow', e); });
+        // The part that scrolls has got its smaller height: only now can the box go all the way up.
+        const up = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+        await fireEvent(view.getByTestId('content-attach-form'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: 200 } } });
+        expect(up).toHaveBeenCalledWith({ y: 0, animated: true });
         const own = sheet(view);
         // Android's own measure is not there in a test: the part under the keys is taken as the page takes it.
         const root = os === 'ios' ? own : own.map((p) => ({ ...p, props: { ...p.props, style: [p.props.style, { paddingBottom: keys }] } }));
