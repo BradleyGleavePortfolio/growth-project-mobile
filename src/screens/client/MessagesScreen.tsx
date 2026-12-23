@@ -15,7 +15,8 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/ClientNavigator';
 import { messagesApi, profileApi } from '../../services/api';
-import { useCurrentUser } from '../../hooks/useCurrentUser';
+import type { CurrentUser } from '../../hooks/useCurrentUser';
+import { usePersonOnPage } from '../../hooks/usePersonOnPage';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
 import { subscribeToMessages } from '../../services/realtime';
@@ -45,14 +46,17 @@ import {
   resolveSenderRole,
   type ThreadV2Fields,
 } from '../../components/messaging/threadV2';
+import { onMessageTap } from '../../services/pushTapRouter';
 import { useThreadV2 } from '../../hooks/useThreadV2';
-import { messagingV2Api, toMessagingError, type ThreadScope } from '../../api/messagingV2Api';
+import { messagingV2Api, toMessagingError, type ThreadMessage, type ThreadScope } from '../../api/messagingV2Api';
 import { useNetworkStatus, isEffectivelyOnline } from '../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useNewestInView } from '../../ui/layout/keepInView';
+import { useReadOnScreen } from '../../hooks/useReadOnScreen';
+import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
 import { useMessageOutbox } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
@@ -84,8 +88,15 @@ export const CACHE_KEY_PREFIX = 'messages_thread_client_';
 export function cacheKeyFor(userId: string): string {
   return `${CACHE_KEY_PREFIX}${userId}`;
 }
+const keepForNextStart = (uid: string, rows: Message[]) => void cacheStorage.set(cacheKeyFor(uid), JSON.stringify(forNextStart(rows)));
 
+/** One page per person: another account starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function MessagesScreen() {
+  const { person, start } = usePersonOnPage();
+  return <ClientThread key={start} currentUser={person} />;
+}
+
+function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
   const colors = useThreadColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -97,13 +108,14 @@ export default function MessagesScreen() {
   const textOnPrimaryFaint = colors.textMuted;
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const route = useRoute<RouteProp<HomeStackParamList, 'Messages'>>();
-  const currentUser = useCurrentUser();
   const { flags } = useFeatureFlags();
   // C3B-THREAD: Style B thread (MOCK-C3 slice 1). Off: main's thread, unchanged.
   const styleB = featureFlags.c3StyleB;
   const online = isEffectivelyOnline(useNetworkStatus());
   const reduceMotion = useReducedMotion();
   const [messages, setMessages] = useState<Message[]>([]);
+  const onPage = useRef(messages);
+  onPage.current = messages;
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMoreOlder, setHasMoreOlder] = useState<boolean>(true);
@@ -117,7 +129,7 @@ export default function MessagesScreen() {
     if (!route.params?.openCoachCode) return;
     setShowCoachCode(true);
     navigation.setParams({ openCoachCode: undefined });
-  }, [route.params?.openCoachCode, navigation]);
+  }, [route.params, navigation]); // the params, not the word in them: each "Join a coach" brings new ones
   const [coachName, setCoachName] = useState('');
   const [coachId, setCoachId] = useState('');
   // BLOCK-ALL-M: a block either way closes the chat; a refused send keeps its text in the draft (or the outbox).
@@ -141,7 +153,6 @@ export default function MessagesScreen() {
   // the default-OFF state.
   const [coachReviewedAt, setCoachReviewedAt] = useState<string | null>(null);
   const flatListRef = useRef<FlatList<Message>>(null);
-  const newestInView = useNewestInView(flatListRef);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // iMessage-grade action state.
@@ -152,8 +163,6 @@ export default function MessagesScreen() {
 
   const blockStore = useBlockedUsersStore();
   const blockedIds = useMemo(() => blockStore.blocked.map((b) => b.id), [blockStore.blocked]);
-
-  const PAGE_LIMIT = 100;
 
   // Hydrate the block store: local MMKV first (instant paint) then layer
   // GET /users/blocks on top so blocks made on another device or after a
@@ -170,6 +179,7 @@ export default function MessagesScreen() {
       try {
         const parsed = JSON.parse(cached) as Message[];
         if (Array.isArray(parsed) && parsed.length > 0) {
+          onPage.current = parsed; // on the page before the next read asks: a row the server no longer has goes
           setMessages(parsed);
           setLoading(false);
         }
@@ -204,27 +214,36 @@ export default function MessagesScreen() {
     }
   }, []);
 
-  const load = useCallback(async (): Promise<Message[]> => {
+  // v2: read up to the newest coach message actually loaded, so a message
+  // that lands after this fetch is never marked read unseen.
+  const { onNewest, arrived, inFront } = useReadOnScreen(async (upTo) => {
+    if (!thread.enabled) await messagesApi.markRead();
+    else if (upTo) await messagingV2Api.markReadUpTo(CLIENT_SCOPE, upTo);
+  });
+  /** Reads the newest page. The one way in for every read of it, so what it brings is marked by the one rule. */
+  const load = useCallback(async (): Promise<void> => {
+    const asked = onPage.current;
     try {
-      const res = await messagesApi.list({ limit: PAGE_LIMIT });
+      const res = await messagesApi.list({ limit: THREAD_PAGE });
       setThreadClosed(closedByHeader(res)); // same batch as `answered`: never a render with a box first
       setThreadSide(closedSideOfHeader(res));
       setAnswered(true); // FR-872 (Sol B2): only a read that came back answers; a failed first read leaves no box
       const list = normalizeList(res.data, currentUser?.id);
       if (outboxOn() && currentUser?.id) settleOutbox(currentUser.id, list.map((m) => m.v2?.client_message_id));
-      setMessages((prev) => mergeById(list, reconcilePending(prev, list)));
-      setHasMoreOlder(list.length >= PAGE_LIMIT);
+      const there = onPage.current;
+      setMessages((prev) => mergeById(withNewestPage(prev, list, asked), reconcilePending(prev, list)));
+      setHasMoreOlder((before) => olderAfter(before, there, list));
       setError('');
       setNoCoach(false);
       void loadCoachReview();
       const uid = currentUser?.id;
       if (uid) {
         setMessages((current) => {
-          cacheStorage.set(cacheKeyFor(uid), JSON.stringify(current));
+          keepForNextStart(uid, current);
           return current;
         });
       }
-      return list;
+      arrived(newestFrom(list, 'coach'));
     } catch (err) {
       const code = errorCode(err);
       if (errorStatus(err) === 409 || code === 'NO_COACH_ASSIGNED') {
@@ -234,15 +253,15 @@ export default function MessagesScreen() {
         console.error('client MessagesScreen: load failed', err);
         setError('Messages could not be loaded. Tap to try again.');
       }
-      return [];
     } finally {
       setLoading(false);
     }
-  }, [currentUser?.id, loadCoachReview]);
+  }, [currentUser?.id, loadCoachReview, arrived]);
 
-  const onThreadChanged = useCallback(() => {
+  const onThreadChanged = useCallback((answer: ThreadMessage) => {
+    setMessages((prev) => withAnswer(prev, normalizeMessage(answer, currentUser?.id)));
     void load();
-  }, [load]);
+  }, [load, currentUser?.id]);
   const thread = useThreadV2(noCoach ? null : CLIENT_SCOPE, onThreadChanged);
 
   const loadOlder = useCallback(async () => {
@@ -250,13 +269,14 @@ export default function MessagesScreen() {
     setLoadingOlder(true);
     try {
       const oldest = messages[0];
-      const res = await messagesApi.list({ before: oldest.created_at, limit: PAGE_LIMIT });
+      const res = await messagesApi.list({ before: oldest.created_at, limit: THREAD_PAGE });
       const page = normalizeList(res.data, currentUser?.id);
+      if (!onPage.current.some((m) => m.id === oldest.id)) return; // the page began anew meanwhile: these no longer join it
       if (page.length === 0) {
         setHasMoreOlder(false);
       } else {
         setMessages((prev) => mergeById(page, prev));
-        setHasMoreOlder(page.length >= PAGE_LIMIT);
+        setHasMoreOlder(page.length >= THREAD_PAGE);
       }
     } catch (err) {
       console.error('client MessagesScreen: loadOlder failed', err);
@@ -265,32 +285,26 @@ export default function MessagesScreen() {
     }
   }, [loadingOlder, hasMoreOlder, messages, currentUser?.id]);
 
-  // v2: read up to the newest coach message actually loaded, so a message
-  // that lands after this fetch is never marked read unseen.
-  const markRead = useCallback(async (list?: Message[]) => {
-    try {
-      if (thread.enabled) {
-        const lastIncoming = [...(list ?? [])].reverse().find((m) => m.sender_role === 'coach' && !m.pending);
-        if (list && !lastIncoming) return;
-        await messagingV2Api.markReadUpTo(CLIENT_SCOPE, lastIncoming?.id ?? null);
-      } else {
-        await messagesApi.markRead();
-      }
-    } catch {
-      /* no-op */
-    }
-  }, [thread.enabled]);
+  const { toNewest, showNewest, keepPlace } = useNewestInView(flatListRef, messages.length >= THREAD_PAGE, onNewest);
 
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
-      load().then((list) => markRead(list));
+      const away = inFront();
+      // A tap heard while the chat is in front reads it again; one that brought it here is read by the opening below.
+      let opened = false;
+      const untapped = onMessageTap(() => {
+        showNewest();
+        if (opened) void load();
+      });
+      opened = true;
+      void load();
 
       const unsubscribe = currentUser?.id
         ? subscribeToMessages(
             currentUser.id,
             () => {
-              load().then((list) => markRead(list));
+              void load();
             },
             thread.enabled
               ? () => {
@@ -302,16 +316,18 @@ export default function MessagesScreen() {
         : () => {};
 
       pollRef.current = setInterval(() => {
-        load();
+        void load();
       }, FALLBACK_POLL_MS);
 
       return () => {
+        away();
+        untapped();
         unsubscribe();
         if (pollRef.current) clearInterval(pollRef.current);
         pollRef.current = null;
       };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [load, markRead, currentUser?.id, thread.enabled]),
+    }, [load, inFront, showNewest, currentUser?.id, thread.enabled]),
   );
 
   const handleSend = async () => {
@@ -326,6 +342,7 @@ export default function MessagesScreen() {
       setInputText('');
       setReplyTarget(null);
       setSending(false);
+      toNewest();
       void sendViaOutbox(currentUser.id, text, reply?.id ?? null);
       return;
     }
@@ -362,10 +379,10 @@ export default function MessagesScreen() {
       const uid = currentUser?.id;
       setMessages((prev) => {
         const next = mergeById(prev, [created]);
-        if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
+        if (uid) keepForNextStart(uid, next);
         return next;
       });
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+      toNewest();
     } catch (err) {
       const code = errorCode(err);
       if (errorStatus(err) === 409 || code === 'NO_COACH_ASSIGNED') {
@@ -383,12 +400,12 @@ export default function MessagesScreen() {
         const uid = currentUser?.id;
         setMessages((prev) => {
           const next = [...prev, pendingMsg];
-          if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
+          if (uid) keepForNextStart(uid, next);
           return next;
         });
         setInputText('');
         setReplyTarget(null);
-        setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+        toNewest();
       }
     } finally {
       setSending(false);
@@ -400,7 +417,7 @@ export default function MessagesScreen() {
   const sendV2 = async (text: string, key: string, replyToId: string | null, pendingId?: string) => {
     const uid = currentUser?.id;
     const persist = (next: Message[]) => {
-      if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
+      if (uid) keepForNextStart(uid, next);
       return next;
     };
     try {
@@ -409,7 +426,7 @@ export default function MessagesScreen() {
       setInputText((t) => (pendingId ? t : ''));
       if (!pendingId) setReplyTarget(null);
       setMessages((prev) => persist(mergeById(prev.filter((m) => m.id !== pendingId), [created])));
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+      toNewest();
     } catch (err) {
       const e = toMessagingError(err);
       if (e.code === 'NO_COACH_ASSIGNED') {
@@ -421,6 +438,7 @@ export default function MessagesScreen() {
         else {
           setInputText('');
           setReplyTarget(null);
+          toNewest();
         }
         void load();
       } else if (e.kind === 'network' || e.status >= 500 || e.status === 429) {
@@ -430,6 +448,7 @@ export default function MessagesScreen() {
         }
         const pendingMsg = normalizeMessage({ id: `pending_${key}`, sender_id: uid, sender_role: 'client', body: text, client_message_id: key }, uid);
         setMessages((prev) => persist([...prev, { ...pendingMsg, pending: true, parent_message_id: replyToId }]));
+        toNewest();
         setInputText('');
         setReplyTarget(null);
       } else if (!close(err)) {
@@ -450,10 +469,9 @@ export default function MessagesScreen() {
       const created = normalizeMessage(ev.row, uid);
       setMessages((prev) => {
         const next = mergeById(prev, [created]);
-        if (uid) cacheStorage.set(cacheKeyFor(uid), JSON.stringify(next));
+        if (uid) keepForNextStart(uid, next);
         return next;
-      });
-      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+      }); // its row was on the page already: the reader stays
     } else if (ev.error.code === 'NO_COACH_ASSIGNED') setNoCoach(true);
     else if (close(ev.error)) return; // the message waits in the outbox, on this phone
     else if (!isTransient(ev.error)) thread.report('Message not sent', ev.error);
@@ -771,12 +789,11 @@ export default function MessagesScreen() {
 
       <FlatList
         ref={flatListRef}
-        {...newestInView}
+        {...keepPlace}
         data={closed ? [] : visibleMessages /* FX-872: a closed chat shows no message text */}
         keyExtractor={(item) => (styleB && item.v2?.client_message_id) || item.id}
         contentContainerStyle={[styles.chatList, styleB && styles.bChatList]}
         showsVerticalScrollIndicator={false}
-        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
         onScrollToIndexFailed={({ averageItemLength, index }) =>
           flatListRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })
         }
@@ -1058,15 +1075,6 @@ export function reconcilePending(prev: Message[], serverList: Message[]): Messag
     }
     return true;
   });
-}
-
-function mergeById(existing: Message[], incoming: Message[]): Message[] {
-  const map = new Map<string, Message>();
-  existing.forEach((m) => map.set(m.id, m));
-  incoming.forEach((m) => map.set(m.id, m));
-  return Array.from(map.values()).sort(
-    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-  );
 }
 
 const makeStyles = (colors: ThreadColors) => {

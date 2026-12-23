@@ -155,6 +155,19 @@ describe("Android: the shared Screen's footer, part by part", () => {
     expect(lift(view, 'send')).toBe(296);
   });
 
+  it('KEYBOARD-COACH-2-M: drawn in the moment the keyboard goes, it does not keep room for it', async () => {
+    await emit('keyboardDidShow', SHOWN);
+    const listen = Keyboard.addListener.bind(Keyboard);
+    // The phone's word comes after the first drawing and before the view listens.
+    const spy = jest.spyOn(Keyboard, 'addListener').mockImplementationOnce((name, heard) => {
+      DeviceEventEmitter.emit('keyboardDidHide', HIDDEN);
+      return listen(name, heard);
+    });
+    const view = await render(page);
+    await layOut(view, 'send', 0, 800);
+    expect([spy.mock.calls[0]?.[0], lift(view, 'send')]).toEqual(['keyboardDidShow', 0]);
+  });
+
   it('a place that ends above the keyboard does not move', async () => {
     const view = await render(page);
     place = { pageY: 100, height: 300 };

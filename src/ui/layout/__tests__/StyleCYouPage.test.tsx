@@ -164,6 +164,25 @@ describe('the white card and its rows', () => {
     expect(ui.getByLabelText('Email, riley.hartwell@example.com')).toBeTruthy();
   });
 
+  // m and w are the widest letters: at 100 percent Inter draws Wimmermann 105 pt wide, not the 80 of ten average letters.
+  it('a name with wide letters (m, w) goes under its label before its last letter breaks off', async () => {
+    const { StyleCRow } = kit();
+    mockWidth = 320; mockFontScale = 1.4;
+    const ui = await render(<StyleCRow icon="person-outline" label="Name" value="Eva Wimmermann" />);
+    expect((ui.getByText('Name').parent as never as { children: unknown[] }).children).toHaveLength(2);
+  });
+
+  it.each([
+    ['beside its icon, 390 wide', 390, 'mail-outline', 'emma.thompson@example.com', 'emma.\u200Bthompson@\u200Bexample.com'],
+    ['with wide letters, 320 wide', 320, undefined, 'w.wimmermann@example.com', 'w.\u200Bwimmermann@\u200Bexample.com'],
+  ])('an address too wide for its line, %s, turns after the at sign at 130 percent', async (_where, width, icon, address, turns) => {
+    const { StyleCRow } = kit();
+    mockWidth = width; mockFontScale = 1.3;
+    const ui = await render(<StyleCRow icon={icon} label="Email" detail={address} />);
+    expect(ui.getByText(turns)).toBeTruthy();
+    expect(ui.getByLabelText(`Email, ${address}`)).toBeTruthy();
+  });
+
   it('a wide control (a stepper) goes under its label when the words need the room', async () => {
     const { StyleCRow } = kit();
     const row = () => <StyleCRow testID="row" label="Water goal" wide trailing={<Text>- 100 +</Text>} />;

@@ -23,6 +23,7 @@ import { rememberUnreadCounts } from '../../../store/closedClientsStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, layout, radius, typography } from '../../../theme/tokens';
 import { Overline, useScreenInsets } from '../../../ui';
+import { AndroidKeyboardSpace } from '../../../ui/layout/KeyboardAvoidingView';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { EmptyStateNoResults } from '../../../ui/empty-states';
 import { matchesRosterSearch, rosterDisplayName, sortRoster, type RosterClient } from '../../../utils/coach/clientRoster';
@@ -499,11 +500,12 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
 
   return (
     <View style={s.screen}>
-      <ScrollView
+      <AndroidKeyboardSpace><ScrollView
         ref={scrollRef}
         testID="lookup-scroll"
         contentContainerStyle={[s.content, { paddingTop: insets.top + layout.statusBarGap + 12 }]}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         keyboardDismissMode="on-drag"
         scrollEventThrottle={64}
         onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; onScrollY.current?.(scrollY.current); }}
@@ -511,7 +513,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
       >
         {header}
         {body}
-      </ScrollView>
+      </ScrollView></AndroidKeyboardSpace>
       {/* The index (top at insets.top + 72) shows once Everyone is near the top, so it never sits beside the header or search box. */}
       <LookupSideIndex
         enabled={searchFirst && !narrowing && everyoneY != null && roster.length > 0}

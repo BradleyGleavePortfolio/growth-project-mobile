@@ -35,8 +35,12 @@ const STACKS = 1.5;
  *  which only decorates, leaves, and a wide control goes under its label. */
 const ROOM = 260;
 
-/** The width a word takes in Inter Medium at 16 pt, on the wide side. */
-const wordWidth = (text: string, scale: number) => (Math.max(0, ...text.split(/[\s-]/).map((word) => word.length)) * 8 + 10) * scale;
+/** The pt a letter takes in Inter Medium at 16 pt, rounded up: an m is more than three times as wide as an i. */
+const letterWidth = (c: string) => (/[mw@]/i.test(c) ? 15 : /[A-Z]/.test(c) ? 11.5 : /[ijltfr.,' ]/.test(c) ? 6 : 9.9);
+/** The width words take on one line in Inter Medium at 16 pt, on the wide side. */
+const lineWidth = (text: string) => Math.max(text.length * 8 + 10, [...text].reduce((sum, c) => sum + letterWidth(c), 0));
+/** The same for the widest word of `text`: a line may turn at a space or a hyphen. */
+const wordWidth = (text: string, scale: number) => Math.max(...text.split(/[\s-]/).map(lineWidth)) * scale;
 
 /** What a row of this page has room for at the phone's width and text size. */
 export function useRowRoom() {
@@ -49,12 +53,13 @@ export function useRowRoom() {
     under: (label: string, value: string, share: number, icon = false) => {
       const row = width - 2 * layout.gutter - 2 * 16;
       const most = share * row;
-      const beside = Math.min(most, (value.length * 8 + 10) * scale);
+      const beside = Math.min(most, lineWidth(value) * scale);
       return fontScale >= STACKS || wordWidth(value, scale) > most || beside + 12 + wordWidth(label, scale) + (icon && roomy ? 40 : 0) > row;
     },
     /** An email address wider than its line gets break points nobody sees, after "@" and after a dot before it: without them
-     *  it breaks by letters. The caller keeps the plain address as the spoken label. `letter`: pt a letter takes at 100 percent. */
-    address: (text: string, letter: number) => (/^\S+@\S+$/.test(text) && text.length * letter * scale > width - 2 * layout.gutter - 2 * 16
+     *  it breaks by letters. The caller keeps the plain address as the spoken label. `letter`: pt a letter takes at 100 percent (8.5 at 16 pt).
+     *  The line is the one beside a row's icon; a point that is not needed changes nothing. */
+    address: (text: string, letter: number) => (/^\S+@\S+$/.test(text) && lineWidth(text) * (letter / 8.5) * scale > width - 2 * layout.gutter - 2 * 16 - (roomy ? 40 : 0)
       ? text.replace(/@|\.(?=.*@)/g, '$&\u200B') : text),
   };
 }
@@ -140,10 +145,7 @@ export interface StyleCRowProps {
   onPress?: () => void;
   /** A choice in a radio group: the drawn ring at the left, no chevron. */
   checked?: boolean;
-  /** Defaults to true when the row is pressable and no radio. */
-  chevron?: boolean;
-  tone?: 'ink' | 'danger';
-  haptic?: 'selection' | 'softImpact' | 'warning';
+  haptic?: 'selection' | 'softImpact';
   /** The action is on its way: a spinner for the chevron, and no second press. */
   busy?: boolean;
   /** A control at the right; it brings its own label. */
@@ -162,27 +164,26 @@ export function StyleCRowIcon({ name, color }: { name: string; color?: string })
 }
 
 /** One row of a card. It reads as QuietRow does: "label, detail, value". */
-export function StyleCRow({ label, detail, value, icon, onPress, checked, chevron, tone = 'ink', haptic = 'selection', busy = false, trailing, wide = false, accessibilityHint, testID }: StyleCRowProps) {
-  const { semanticColors: sc, colors: theme } = useTheme();
+export function StyleCRow({ label, detail, value, icon, onPress, checked, haptic = 'selection', busy = false, trailing, wide = false, accessibilityHint, testID }: StyleCRowProps) {
+  const sc = useTheme().semanticColors;
   const room = useRowRoom();
   const under = !!value && room.under(label, value, 0.6, !!icon);
   const stacks = wide && !room.roomy;
   const radio = checked !== undefined;
-  const ink = tone === 'danger' ? theme.error : sc.textPrimary;
   const valueText = value ? <Text maxFontSizeMultiplier={GROWS} style={[s.value, under ? s.valueUnder : s.valueRight]}>{value}</Text> : null;
   const body = (
     <>
       {radio ? <View style={[s.ring, { borderColor: checked ? sc.accent : sc.textMuted }]}>{checked ? <View style={[s.dot, { backgroundColor: sc.accent }]} /> : null}</View> : null}
-      {icon ? <StyleCRowIcon name={icon} color={tone === 'danger' ? ink : undefined} /> : null}
+      {icon ? <StyleCRowIcon name={icon} /> : null}
       <View style={stacks ? null : s.words}>
-        <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: ink }]}>{label}</Text>
+        <Text maxFontSizeMultiplier={GROWS} style={[styleCRow.label, { color: sc.textPrimary }]}>{label}</Text>
         {detail ? <Text maxFontSizeMultiplier={GROWS} style={s.detail}>{room.address(detail, 7.5)}</Text> : null}
         {under ? valueText : null}
       </View>
       {under ? null : valueText}
       {trailing}
       {busy ? <ActivityIndicator size="small" color={sc.accent} />
-        : chevron ?? (!!onPress && !radio) ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
+        : onPress && !radio ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
     </>
   );
   const says = [label, detail, value].filter(Boolean).join(', ');

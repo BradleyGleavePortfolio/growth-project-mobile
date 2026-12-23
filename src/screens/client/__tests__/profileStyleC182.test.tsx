@@ -40,8 +40,9 @@ jest.mock('../../../hooks/useApi', () => ({ useMilestones: () => mockMilestones 
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 
 let mockScale = 1;
+let mockWidth = 390;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockScale }),
+  __esModule: true, default: () => ({ width: mockWidth, height: 844, scale: 3, fontScale: mockScale }),
 }));
 
 const show = async () => {
@@ -61,6 +62,7 @@ const onGreen = (node: unknown) => up(node).map(flat).some((st) => st.background
 beforeEach(() => {
   jest.clearAllMocks();
   mockScale = 1;
+  mockWidth = 390;
   mockUser = { id: 'client', name: 'Avery Stone', email: 'avery@example.com', coach_id: 'coach', profile: {} };
   mockMilestones = { data: [], isLoading: false };
   mockTargets.mockResolvedValue({ data: { calories_kcal: 2200, protein_g: 145, carbs_g: 260, fats_g: 65 } });
@@ -107,6 +109,14 @@ it('an answer that would break by letters goes under its label; the others stay 
   const ui = await show();
   expect(rowOf(ui.getByText('Email'))).toMatchObject({ flexDirection: 'column' });
   for (const label of ['Name', 'Current weight', 'Allergies and restrictions']) expect(rowOf(ui.getByText(label))).toMatchObject({ flexDirection: 'row' });
+});
+
+it('a name with wide letters (m, w) goes under its label before its last letter breaks off', async () => {
+  mockUser.name = 'Anna Zimmermann';
+  mockWidth = 320; mockScale = 1.35;
+  const ui = await show();
+  expect(rowOf(ui.getByText('Name'))).toMatchObject({ flexDirection: 'column' });
+  expect(rowOf(ui.getByText('Sex'))).toMatchObject({ flexDirection: 'row' });
 });
 
 it('with text at 150 percent every answer stands under its label', async () => {

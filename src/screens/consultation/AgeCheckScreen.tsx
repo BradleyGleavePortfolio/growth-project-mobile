@@ -12,6 +12,8 @@
  * lockout's data and deletion rows, which open the real screens).
  * AGE-RECORD-M: a save can be answered up to 30 s later. By then this phone may hold another account, or none: such an
  * answer writes nothing, says nothing and opens nothing.
+ * PROFILE-SAVE-M: a failed read of this phone looks the same while the step stands, so the next tap on Continue tries
+ * again, and reads whose record it is first.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
@@ -24,7 +26,7 @@ import DataExportScreen from '../settings/DataExportScreen';
 import { screenById } from '../../lib/consultation/definitions';
 import type { Answers, ScreenDef } from '../../lib/consultation/types';
 import { profileApi } from '../../services/api';
-import { patchUserCache, readUserCacheSync } from '../../lib/userCache';
+import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 import { errorMessage } from '../../types/common';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { logger } from '../../utils/logger';
@@ -41,7 +43,7 @@ export default function AgeCheckScreen({ onConfirmed, ...exits }: { onConfirmed:
     const dob = patch?.B2;
     if (typeof dob !== 'string' || saving.current) return;
     saving.current = true;
-    const who = readUserCacheSync();
+    const who = readUserCacheSync() ?? (await readUserCache());
     const held = () => {
       const now = readUserCacheSync();
       return who !== null && now !== null && now.id === who.id;
@@ -58,14 +60,20 @@ export default function AgeCheckScreen({ onConfirmed, ...exits }: { onConfirmed:
       );
       return;
     }
-    if (!held()) return;
+    if (!held()) {
+      saving.current = false;
+      return;
+    }
     try {
       await patchUserCache({ profile: { date_of_birth: dob } });
     } catch (err) {
       // RootNavigator reads it from the server instead.
       logger.warn('AgeCheckScreen', 'date of birth not cached', err);
     }
-    if (!held()) return;
+    if (!held()) {
+      saving.current = false;
+      return;
+    }
     HapticService.success();
     // FIXAGE R3: requests refused for age while this was open are sent again.
     settleAgeConfirmation(true);
