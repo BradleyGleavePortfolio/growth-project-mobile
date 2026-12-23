@@ -223,7 +223,7 @@ it('hydrates and updates an existing check-in without changing the accepted payl
   const screen = await openCheckIn();
   await waitFor(() => expect(screen.getByText('Update check-in')).toBeTruthy());
   expect(screen.getByPlaceholderText('Anything worth noting about today').props.value).toBe(savedRow.notes);
-  expect(screen.getByText('6.5h')).toBeTruthy();
+  expect(screen.getByText('6.5\u00A0h')).toBeTruthy(); // ruling #203-E15: a space between the number and its unit
   await fireEvent.press(screen.getByText('Update check-in'));
   await waitFor(() => expect(mockSaveCheckIn).toHaveBeenCalledWith(savedRow));
 });
