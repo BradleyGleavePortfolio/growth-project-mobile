@@ -134,7 +134,7 @@ describe('part 1: the sheet opens on the foods', () => {
     read = () => gate;
     await open(from);
     await wait(1000);
-    expect([keyboard(), screen.queryByText(NOTHING)]).toEqual([0, null]);
+    expect([keyboard(), !!screen.queryByText(NOTHING)]).toEqual([0, false]);
     await act(async () => answer());
     expect(await screen.findByText(NOTHING)).toBeTruthy();
     expect(keyboard()).toBe(1);
@@ -178,7 +178,7 @@ describe('part 1: the sheet opens on the foods', () => {
     yesterday = [eaten(oats, 60, 'g', 0.6)];
     read = () => new Promise((done) => { setTimeout(done, 500); });
     await open();
-    expect(screen.queryByText(NOTHING)).toBeNull();
+    expect(!!screen.queryByText(NOTHING)).toBe(false);
     expect(await screen.findByLabelText(/^Rolled oats, /)).toBeTruthy();
   });
 
