@@ -115,7 +115,18 @@ describe('part 1: the sheet opens on the foods', () => {
     expect(keyboard()).toBe(0);
   });
 
-  it.each(['food-day-first-search', 'food-day-first-breakfast'])('%s with nothing to choose: the keyboard comes once the foods have answered', async (from) => {
+  // DECISION on growth-project-mobile#1184: a box that says "Search foods..." brings the keyboard; the Add button shows the foods.
+  it.each([
+    ['food-day-first-search', 'foods in Recent', 1], ['food-day-first-search', 'a failed read', 1], ['food-day-add', 'foods in Recent', 0],
+  ])('the first day, %s with %s: the keyboard comes %i times', async (door, what, times) => {
+    await day();
+    if (what === 'a failed read') read = async () => { throw new Error('Network Error'); };
+    await open(door);
+    await wait(1000);
+    expect(keyboard()).toBe(times);
+  });
+
+  it.each(['food-day-add', 'food-day-first-breakfast'])('%s with nothing to choose: the keyboard comes once the foods have answered', async (from) => {
     yesterday = [];
     await day();
     let answer = () => undefined as void;
@@ -136,6 +147,7 @@ describe('part 1: the sheet opens on the foods', () => {
     expect(await screen.findByText(NOTHING)).toBeTruthy();
     expect(keyboard()).toBe(0);
     await fireEvent(screen.getByTestId('food-search-sheet'), 'show');
+    await wait(1000);
     expect(keyboard()).toBe(1);
   });
 
