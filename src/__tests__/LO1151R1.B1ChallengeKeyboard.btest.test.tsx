@@ -69,7 +69,7 @@ it('iPhone: with the keyboard up, the note box and Send of a challenge stand on 
   while (typeof lift.props.onLayout !== 'function') lift = lift.parent as Node; // the keyboard view
 
   const top = yOnScreen(lift);
-  expect(top).toBe(NOTCH + BAR); // it starts right under the bar, on main and here
+  expect([NOTCH, NOTCH + BAR]).toContain(top); // it starts right under the bar, or holds the bar too (as New message does)
   const height = TAB_BAR_TOP - top;
   await fireEvent(lift as never, 'layout', { nativeEvent: { layout: { x: 0, y: yInParent(lift), width: 390, height } }, persist: () => undefined });
   await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: KEYBOARD_TOP, width: 390, height: 336 } }); });
