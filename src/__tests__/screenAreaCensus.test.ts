@@ -73,7 +73,6 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/client/LeaderboardSettingsScreen.tsx': ['SCREEN', 1, 'leaderboard settings'],
   'screens/client/WorkoutHistoryEditScreen.tsx': ['SCREEN', 1, 'edit a past workout'],
   'screens/coach/CoachWorkoutBuilderScreen.tsx': ['SCREEN', 1, "the coach's workout builder"],
-  'screens/coach/programs/ProgramFormScreen.tsx': ['SCREEN', 1, 'a program form'],
   'screens/coach/import-journey/ImportSetupView.tsx': ['SCREEN', 1, 'import setup (ImportDataScreen)'],
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['SCREEN', 1, "the package editor's own column (not its preview Modal)"],
   'screens/community/CommunityDmThreadScreen.tsx': ['SCREEN', 1, "a member DM thread (also inline on the locked page, JoinCoachState); m#1002 merged"],
