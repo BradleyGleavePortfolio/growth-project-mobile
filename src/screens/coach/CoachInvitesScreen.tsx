@@ -185,7 +185,7 @@ export default function CoachInvitesScreen({
   }, [invites, filter]);
 
   // Back on the page (from the bulk invite or another tab): read again. Rows stay while it runs; "No invites" is not said meanwhile.
-  useComeBack(navigation, filtered.length === 0 ? retry : () => void load());
+  useComeBack(navigation, () => void load());
 
   const setStatus = useCallback((id: string, status: InviteStatus) => {
     setInvites((prev) => prev.map((i) => (i.id === id ? { ...i, status } : i)));
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   status: { fontFamily: voiceFaces.semibold },
   pill: { paddingHorizontal: 8, paddingVertical: 1, borderWidth: 1, borderRadius: radius.chip },
   signs: { flexDirection: 'row', flexShrink: 0, marginLeft: 'auto', marginRight: -6 },
-  sign: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  sign: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
 });
 

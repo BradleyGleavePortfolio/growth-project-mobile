@@ -139,7 +139,7 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
           data={people}
           keyExtractor={(r) => r.user_id}
           contentContainerStyle={[styles.list, { backgroundColor: sc.bgPrimary }]}
-          ListHeaderComponent={<Masthead title="Who joined" sub={code} onBack={() => navigation.goBack()} />}
+          ListHeaderComponent={() => <Masthead title="Who joined" sub={code} onBack={() => navigation.goBack()} />}
           ListHeaderComponentStyle={styles.top}
           ListEmptyComponent={nobody}
           renderItem={row}
@@ -166,5 +166,5 @@ const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { fontFamily: voiceFaces.semibold, fontSize: 16, lineHeight: 22 },
   grey: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
-  dates: { fontSize: 12, lineHeight: 18, letterSpacing: -0.1 }, // both dates on one line at 390 wide
+  dates: { fontSize: 14, lineHeight: 20 }, // both dates on one line at 390 wide
 });
