@@ -22,7 +22,7 @@ jest.mock('../../../theme/useTheme', () => {
   return { useTheme: () => ({ colorScheme: 'light', semanticColors: lightTokens }) };
 });
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
+  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), isFocused: () => true }),
   useRoute: () => ({ params: { mode: 'post' } }),
   useFocusEffect: () => undefined,
 }));
@@ -121,6 +121,7 @@ it('after a success the same words posted again are a new key', async () => {
   const r = await open();
   await write(r, 'ok', 'ok');
   await post(r);
+  await write(r, 'ok', 'ok'); // published words leave the fields (COMMUNITY-C-M)
   await post(r);
   expect(posted(1).key).not.toBe(posted(0).key);
 });
