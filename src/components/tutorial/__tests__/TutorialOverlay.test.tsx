@@ -190,6 +190,39 @@ describe('TutorialOverlay', () => {
     aboveBar('Step 5 of 7'); // 55 Tap Home
   });
 
+  // WORKOUT-C-M, fix round 1 (LO C1): the pages of the third step have Back on their first 44 pt under the status bar.
+  it.each([[360, 800], [390, 844]])('the third step: a card at the top stands one Back row lower; no other step moves at %sx%s', async (w, h) => {
+    mockWindow = { width: w, height: h };
+    const place = (step: string) => {
+      expect(screen.getByTestId('tutorial-step-count').props.children).toBe(step);
+      const { bottom, top } = StyleSheet.flatten(screen.getByTestId('tutorial-card-wrap').props.style);
+      return { bottom, top };
+    };
+    const exerciseAt = (y: number | null) => act(async () => {
+      useTutorialStore.setState({ targets: y === null ? {} : { 'first-exercise': { x: 24, y, width: w - 48, height: 100 } } });
+    });
+    await begin();
+    await render(<TutorialOverlay tabs={TABS} onNavigate={jest.fn()} />);
+    await fireEvent.press(screen.getByLabelText('Begin'));
+    await act(async () => { setTutorialRoute(['WorkoutTab', 'WorkoutMain']); });
+    expect(place('Step 2 of 7')).toEqual({ top: 20 + 12, bottom: undefined }); // Train has no Back
+    await act(async () => {
+      setTutorialRoute(['MoreTab', 'WorkoutAssignmentDetail']);
+      useTutorialStore.setState({ celebration: null });
+    });
+    await exerciseAt(null); // loading, did not load, or a page without the exercise
+    expect(place('Step 3 of 7')).toEqual({ top: 20 + 44 + 12, bottom: undefined });
+    await exerciseAt(h / 2); // a long name pushed the exercise past the middle
+    expect(place('Step 3 of 7')).toEqual({ top: 20 + 44 + 12, bottom: undefined });
+    await exerciseAt(h / 4); // the exercise in the upper half: the card stands above the tab bar, as it did
+    expect(place('Step 3 of 7')).toEqual({ top: undefined, bottom: 34 + 64 + 12 });
+    await act(async () => {
+      dispatchTutorial({ type: 'ACK' });
+      setTutorialRoute(['Log']);
+    });
+    expect(place('Step 4 of 7')).toEqual({ top: 20 + 12, bottom: undefined }); // Food has no Back
+  });
+
   it('the spotlight path is a full-screen rect with a rounded hole', () => {
     const d = spotlightPath(390, 844, 10, 20, 100, 60, radius.card);
     expect(d.startsWith('M0 0H390V844H0Z')).toBe(true);
