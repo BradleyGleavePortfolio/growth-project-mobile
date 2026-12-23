@@ -5,7 +5,7 @@
  * ones of the built page. With a mail app nothing opens and nothing moves.
  */
 import React from 'react';
-import { Linking, ScrollView, StyleSheet } from 'react-native';
+import { Linking, ScrollView, StyleSheet, type ViewStyle } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -78,7 +78,7 @@ async function pressAt(p: Phone, rowAt: number, { again = false, mailApp = false
     // The second tap can meet the answer's own "Copy address": its words get shorter then, its room does not.
     await fireEvent.press(s.getByTestId('dunning-lockout-support-fallback-copy'));
     expect(s.getByText(/^Address copied/)).toBeTruthy();
-    room = StyleSheet.flatten(placed(s.getByTestId('dunning-lockout-support-fallback')).props.style as object | undefined)?.minHeight;
+    room = StyleSheet.flatten(placed(s.getByTestId('dunning-lockout-support-fallback')).props.style as ViewStyle | undefined)?.minHeight;
   }
   await s.unmount();
   const at = (y: number) => p.from + y - offset;
