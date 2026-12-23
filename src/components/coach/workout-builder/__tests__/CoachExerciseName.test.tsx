@@ -102,7 +102,7 @@ describe('EXERCISE-NAME-M: the pages', () => {
   it('Ask AI for a week: a removed exercise in the older answer has its name', async () => {
     const change = { change_id: 'c0', kind: 'removed', op: {}, exercise: null, reason: 'Less for the knee.', warnings: [], before: { exercise_external_id: 'seed:legs-001', sets: 3, reps_or_duration_seconds: 8 }, after: null };
     mockWrite.mockResolvedValue({ data: { draft_id: 'd0', summary: 'One less.', dropped: [], context_used: [], screening_flag: false, changes: [change] } });
-    const day = { week_index: 0, day_index: 0, plan_id: 'plan-0', name: 'Legs', type: 'strength', duration_estimate_minutes: null, exercise_count: 4, updated_at: '' };
+    const day = { week_index: 0, day_index: 0, plan_id: 'plan-0', name: 'Legs', type: 'strength' as const, duration_estimate_minutes: null, exercise_count: 4, updated_at: '' };
     const status = { state: 'on' as const, create: true, edit: true, credits: { remaining_pct: 50, resets_at: null }, label: 'Ask AI' };
     const s = await render(<WeekAiSheet action="deload" week={0} days={[day]} status={status} onClose={jest.fn()} onApplied={jest.fn()} />);
     await land();
