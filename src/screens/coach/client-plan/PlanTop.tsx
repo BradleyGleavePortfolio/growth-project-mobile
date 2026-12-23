@@ -49,7 +49,7 @@ export function PlanTop({ name, first, week, data, place, failed, onBack, onDay,
         {onUndo ? (
           <Pressable
             onPress={() => { void HapticService.selection(); onUndo(); }} disabled={sending}
-            accessibilityRole="button" accessibilityLabel="Undo last change" accessibilityState={{ disabled: sending }} style={[s.icon, s.undo, sending && s.off]}
+            accessibilityRole="button" accessibilityLabel="Undo last change" style={[s.icon, s.undo, sending && s.off]}
           >
             <Ionicons name="arrow-undo-outline" size={24} color={sc.textOnAccent} />
           </Pressable>

@@ -87,7 +87,9 @@ const more = async (times = 1) => {
 };
 const send = () => fireEvent.press(screen.getByTestId('plan-send'));
 /** Taps that come before the first one is drawn. */
-const fast = (times: number) => act(async () => { const { onClick } = screen.getByTestId('plan-send').props; for (let i = 0; i < times; i += 1) onClick({ stopPropagation: () => undefined }); });
+const fast = (times: number, then: () => void) => act(async () => { const { onClick } = screen.getByTestId('plan-send').props; for (let i = 0; i < times; i += 1) onClick({ stopPropagation: () => undefined }); then(); });
+/** A store that has read tells its pages a moment later. */
+const tick = () => act(async () => { await jest.advanceTimersByTimeAsync(100); });
 /** An answer that has not come yet. */
 const later = () => { const it: { come: (a: unknown) => Promise<void>; fail: (e: unknown) => Promise<void> } = {} as never; const p = new Promise((yes, no) => { it.come = (a) => act(async () => yes(a)); it.fail = (e) => act(async () => no(e)); }); return Object.assign(it, { p }); };
 const sent = () => put.mock.calls.map(([url, body, config]) => ({ url, body, key: config.headers['Idempotency-Key'] }));
@@ -197,17 +199,18 @@ describe('sending', () => {
     put.mockReturnValue(it.p);
     await show();
     await more();
-    await fast(2);
+    const squat = screen.getByLabelText(SQUAT).props.onClick;
+    await fast(2, () => squat({ stopPropagation: () => undefined }));
+    expect(screen.queryByTestId('plan-exercise-page')).toBeNull();
     const { body, url, key } = sent()[0];
     expect([put.mock.calls.length, url, body]).toEqual([1, '/coach/clients/c1/plan-days/tue', saveBody(changeRow(openDraft(TUE), 'read-1-0', { reps_or_duration_seconds: 11 }))]);
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
     expect(button()?.props.accessibilityState).toEqual({ disabled: true, busy: true });
     for (const label of [SQUAT, 'Add exercise', 'Undo last change']) expect(screen.getByLabelText(label).props.accessibilityState.disabled).toBe(true);
-    await tap(SQUAT);
-    await tap('Back');
+    for (const label of [SQUAT, 'Add exercise', 'Undo last change', 'Back']) await tap(label);
     await tap('Thursday 15, planned, Lower body');
     await act(async () => nav.dispatch(StackActions.popToTop()));
-    expect([screen.queryByTestId('plan-exercise-page'), there('Full body A'), there('Elsewhere'), asked().mock.calls.length]).toEqual([null, 1, 0, 0]);
+    expect([screen.queryByTestId('plan-exercise-page'), there('Full body A'), there('3 \u00d7 11'), there('Elsewhere'), asked().mock.calls.length]).toEqual([null, 1, 1, 0, 0]);
     await act(async () => { await jest.advanceTimersByTimeAsync(29_000); });
     await it.come(answer());
     expect([button(), card()?.props.testID, put.mock.calls.length]).toEqual([null, 'plan-send-card', 1]);
@@ -250,7 +253,38 @@ describe('sending', () => {
     put.mockResolvedValue(answer({ ...SAVED, day: '2026-10-16' }));
     await send();
     await old.come(week([TUE, THU]));
+    await tick();
     expect([there('Fri, Oct 16'), there('3 \u00d7 11'), card()?.props.testID]).toEqual([1, 1, 'plan-send-card']);
+  });
+  it('refused while an older read is on its way: the day shown is the one read after the refusal, and the same change is then a new request', async () => {
+    await show();
+    await more();
+    const old = later();
+    read = () => old.p;
+    await act(async () => { await jest.advanceTimersByTimeAsync(6_000); foreground.forEach((f) => f('active')); });
+    put.mockRejectedValue(refusal(409, 'day_changed'));
+    read = () => week([{ ...TUE, name: 'Read after' }, THU]); // changed there and set back: the version is the first one again
+    await send();
+    await old.come(week([{ ...TUE, name: 'Read before' }, THU]));
+    await tick();
+    await titled('Read after');
+    await more();
+    await send();
+    const [first, again] = sent();
+    expect([again.body, again.key === first.key]).toEqual([first.body, false]);
+  });
+  it('an answer without its day is no answer; one that leaves out what is empty is a day', async () => {
+    await show();
+    await more();
+    for (const day of [undefined, { id: 'tue' }]) {
+      put.mockResolvedValue({ data: { changed: ['tue'], day } });
+      await send();
+      expect([there('That did not save. Check your connection, then try again.'), !!button()]).toEqual([1, true]);
+    }
+    const { program: _p, removed: _r, ...bare } = SAVED;
+    put.mockResolvedValue({ data: { day: bare, changed: ['tue'] } });
+    await send();
+    expect([new Set(sent().map((s) => s.key)).size, card()?.props.testID, there('3 \u00d7 11'), kept()?.days[0]]).toEqual([1, 'plan-send-card', 1, { ...bare, program: null, removed: [] }]);
   });
   it('no answer: the change and the button stay, nothing goes by itself, and the same request goes again under its key; one more change has its own', async () => {
     put.mockRejectedValue(LOST);
@@ -282,7 +316,7 @@ describe('sending', () => {
     [404, 'not_found', "This workout is no longer on Jordan's plan."],
   ])('%i %s: the week is read again and says why, the change is gone', async (status, code, line) => {
     put.mockRejectedValue(refusal(status, code));
-    await show();
+    await show({ day: '2026-10-13' });
     await more();
     const now = { ...TUE, version: 'v9', exercises: [row(7, 'bench', { sets: 5 })] };
     let stored: unknown;
@@ -310,7 +344,9 @@ describe('sending', () => {
     await send();
     expect([there('That did not save. Check your connection, then try again.'), !!button(), there('3 \u00d7 11')]).toEqual([1, true, 1]);
     read = () => { throw refusal(403); };
+    (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
     await send();
+    expect(spoken()).toEqual([]);
     expect([there('The plan did not load.'), button(), there('3 \u00d7 11')]).toEqual([1, null, 0]);
     await tap('Back');
     expect([there('Elsewhere'), asked().mock.calls.length]).toEqual([1, 0]);
@@ -363,6 +399,8 @@ describe('leaving', () => {
       expect([screen.queryByTestId('plan-exercise-page'), screen.queryByLabelText('Search exercise catalog')]).toEqual([null, null]);
       read = () => week([{ ...TUE, version: 'v5', name: 'Newer', exercises: [row(9, 'bench')] }]);
       await act(async () => { await jest.advanceTimersByTimeAsync(6_000); nav.goBack(); });
+      await tick();
+      expect([screen.queryByTestId('plan-exercise-page'), screen.queryByLabelText('Search exercise catalog')]).toEqual([null, null]);
     }
     await waitFor(() => expect(kept()?.days[0].version).toBe('v5'));
     expect([there('Full body A'), there('3 \u00d7 11'), !!button()]).toEqual([1, 1, true]);
@@ -374,6 +412,7 @@ describe('leaving', () => {
     await tap(/^Push-up, 3/);
     read = () => week([{ ...TUE, version: 'v5', exercises: [row(9, 'bench')] }]);
     await act(async () => { await jest.advanceTimersByTimeAsync(6_000); foreground.forEach((f) => f('active')); });
+    await tick();
     expect(kept()?.days[0].version).toBe('v5');
     expect(screen.getByTestId('plan-exercise-sees').props.accessibilityLabel).toMatch(/^Jordan sees, B, Push-up/);
     await fireEvent.press(screen.getByTestId('plan-exercise-done')); // left as it was: now the newest day shows
@@ -389,26 +428,33 @@ describe('leaving', () => {
     mockCoach = { id: 'kim', name: 'Kim Park' };
     await act(async () => { authEvents.emit('login'); });
     expect([button(), arrow(), there('3 \u00d7 11')]).toEqual([null, null, 0]);
+    const asks = get.mock.calls.length;
     await it.fail(refusal(409, 'day_changed'));
+    expect(get.mock.calls.length).toBe(asks); // nothing is read for the one before
     expect([card(), spoken(), wrote.mock.calls.length]).toEqual([null, [], 0]);
   });
 });
 
-/** The drawn page without the 3 point edge at the left of a card: phoneScreen.ts does not know it, and it moves nothing up or down. */
+/** The drawn page, no text cut, without the 3 point edge at the left of a card: phoneScreen.ts does not know it, and it moves nothing up or down. */
 const drawn = (p: Part | string): Part | string => {
   if (typeof p === 'string') return p;
+  const { numberOfLines: _all, ...props } = p.props; // so a label shows the lines it needs, not the lines it gets
   const { borderLeftWidth: _, ...style } = (StyleSheet.flatten(p.props.style as object) ?? {}) as Record<string, unknown>;
-  return { type: p.type, props: { ...p.props, style }, children: (p.children ?? []).map(drawn) };
+  return { type: p.type, props: { ...props, style }, children: (p.children ?? []).map(drawn) };
 };
-it('on every phone, with every size of text and the longest name, the button stands whole over the tabs and the day keeps its room', async () => {
-  for (const clientName of ['Jordan Reyes', `${'Maximilian'.repeat(6)} Reyes`]) {
+it('on every phone and with every size of text the button stands over the tabs with its words whole, and the day keeps its room; a name of 60 letters moves neither', async () => {
+  for (const clientName of ['Jordan Reyes', 'Christopher Reyes', `${'Maximilian'.repeat(6)} Reyes`]) {
     await show({ clientName });
     await more();
     for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]]) for (const fontScale of [1, 1.3, 2]) {
       const room = height - 84; // the tabs stand under the page
       const all = onPhone([drawn(screen.getByTestId('plan-day') as unknown as Part) as Part], { width, height: room, fontScale });
       const [top, list, foot] = ['plan-top', 'plan-day-scroll', 'plan-send'].map((id) => all.find((p) => p.part.props.testID === id)!);
-      expect([foot.y + foot.height <= room - 8, foot.height > 54 === clientName.length > 20, foot.y >= list.y + list.height, list.y >= top.y + top.height, list.height > 88]).toEqual([true, true, true, true, true]);
+      const words = all.slice(all.indexOf(foot)).find((p) => p.part.type === 'Text')!;
+      const { lineHeight = 0 } = StyleSheet.flatten(words.part.props.style as object) as { lineHeight?: number };
+      expect([lineHeight > 0, words.height <= 2 * lineHeight * Math.min(fontScale, 1.6) + 1]).toEqual([true, true]); // the button shows two lines
+      expect([words.y >= foot.y, words.y + words.height <= foot.y + foot.height, words.x >= foot.x, words.x + words.width <= foot.x + foot.width]).toEqual([true, true, true, true]);
+      expect([foot.y + foot.height <= room - 8, foot.height >= 54, foot.y >= list.y + list.height, list.y >= top.y + top.height, list.height > 88]).toEqual([true, true, true, true, true]);
     }
     await cleanup();
   }

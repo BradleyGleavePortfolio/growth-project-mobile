@@ -161,7 +161,7 @@ function Exercises({ draft, first, names, taps }: { draft: PlanDraft; first: str
       })}
       {out ? <Text style={[typography.bodySmall, s.out, { borderTopColor: sc.border, color: sc.textPrimary }]}>{out}</Text> : null}
       {taps && canAdd(draft) ? (
-        <Pressable onPress={taps.onAdd} disabled={taps.off} accessibilityRole="button" accessibilityLabel="Add exercise" accessibilityState={{ disabled: taps.off }} style={[s.add, { borderTopColor: sc.border }, taps.off && s.off]}>
+        <Pressable onPress={taps.onAdd} disabled={taps.off} accessibilityRole="button" accessibilityLabel="Add exercise" style={[s.add, { borderTopColor: sc.border }, taps.off && s.off]}>
           <View style={s.plus}><Ionicons name="add" size={22} color={sc.accentText} /></View>
           <Text style={[typography.bodySmall, s.shrink, s.strong, { color: sc.accentText }]}>Add exercise</Text>
         </Pressable>
@@ -193,7 +193,7 @@ function Exercise({ row, name, inner, mark, onPress, off }: ExerciseProps) {
     </>
   );
   if (!onPress) return <View accessible accessibilityLabel={label} style={look}>{lines}</View>;
-  return <Pressable onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} style={[s.tap, look]}>{lines}</Pressable>;
+  return <Pressable onPress={onPress} disabled={off} accessibilityRole="button" accessibilityLabel={label} style={[s.tap, look]}>{lines}</Pressable>;
 }
 
 const s = StyleSheet.create({
