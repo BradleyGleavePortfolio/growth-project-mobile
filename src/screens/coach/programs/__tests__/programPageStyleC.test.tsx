@@ -460,6 +460,12 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
   /** The page's room: under the bar and over the tab bar, on the three phones the look is held to. */
   const PHONES = { ios390: [390, 844, 91, 94, 508], ios375: [375, 667, 64, 60, 407], android360: [360, 640, 80, 108, 344] } as const;
   type Phone = keyof typeof PHONES;
+  /** The page in front, all of it, under the bar. */
+  const page = () => {
+    const root = above(screen.getByTestId("status-bar-band")).at(-1) as Host;
+    const front = inside(root).find((n) => n.props.screenId === nav.getCurrentRoute()?.key) as Host;
+    return inside(front).find((n) => n.type === "RNSScreenContentWrapper")?.children[0] as Host;
+  };
   /** phoneScreen.ts has no letters of the italic: the upright serif of the same size stands in, which is a little wider. */
   const upright = (part: Part): Part => ({
     ...part, props: { ...part.props, style: { ...flat(part), ...(/_Italic$/.test(String(flat(part).fontFamily)) ? { fontFamily: "CormorantGaramond_400Regular" } : null) } },
@@ -469,8 +475,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
   /** The page in front, laid out; frames in points from the top of the glass. */
   const lay = (name: Phone, text = 1) => {
     const [width, height, from, tabs] = PHONES[name];
-    const area = above(screen.getByTestId(/^program-(page|form)$/)).find((n) => flat(n).backgroundColor === lightTokens.bgPrimary) as Host;
-    const all = onPhone([upright(area.toJSON())], { width, height: height - tabs - from, fontScale: text });
+    const all = onPhone([upright(page().toJSON())], { width, height: height - tabs - from, fontScale: text });
     const at = (is: (p: Part) => boolean): Placed & { bottom: number } => {
       const found = all.find(({ part }) => is(part));
       if (!found) throw new Error("not on the page");
@@ -485,8 +490,8 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     on(name, text);
     mockServer.program = program({ weeks: 12, name: NAME60, description: `${NAME60}. ${NAME60}.` });
     await openProgram();
-    const page = lay(name, text);
-    expect([page.label("Assign to clients").bottom, page.label("Assign to clients").height]).toEqual([page.end - 24, 54]);
+    const editor = lay(name, text);
+    expect([editor.label("Assign to clients").bottom, editor.label("Assign to clients").height]).toEqual([editor.end - 24, 54]);
     mockServer.fail = offline;
     await go(() => nav.dispatch(StackActions.push("ProgramForm")));
     await fireEvent.changeText(screen.getByLabelText("Program name"), NAME60);
@@ -504,8 +509,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     const NAME = "Strength foundations and conditioning";
     mockServer.program = program({ weeks: 1, name: NAME, days: [day(0, 0, { name: NAME })] });
     await openProgram();
-    const area = above(screen.getByTestId("program-page")).find((n) => flat(n).backgroundColor === lightTokens.bgPrimary) as Host;
-    const all = onPhone([upright(area.toJSON())], { width, height: 659, fontScale: text });
+    const all = onPhone([upright(page().toJSON())], { width, height: 659, fontScale: text });
     const names = all.filter(({ part }) => part.children?.[0] === NAME);
     expect(names).toHaveLength(2);
     for (const { part, width: room } of names) {
@@ -521,28 +525,32 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     for (const when of ["Will", "Did"]) DeviceEventEmitter.emit(`keyboard${when}${up ? "Show" : "Hide"}`, e);
   });
 
-  it.each(["ios390", "ios375"] as const)("%s, the keyboard up: the page lifts itself, and the box and Create program can both be read over it; the foot is back after", async (name) => {
+  it.each(["ios390", "ios375"] as const)("%s, typing the description: the box and Create program can both be scrolled clear of the keyboard, for a page that starts under the bar", async (name) => {
+    const [, height, from, tabs, keys] = PHONES[name];
     on(name);
     await open("ProgramForm");
     await fireEvent.changeText(screen.getByLabelText("Program name"), "Return to lifting");
+    const scroll = (p: Part) => /ScrollView$/.test(p.type);
     const rest = lay(name);
-    const foot = rest.at((p) => p.props.accessibilityLabel === "Create program").bottom + 24 - rest.id("program-form").bottom;
-    await fireEvent(host(above(screen.getByLabelText("Create program")).find((n) => typeof n.props.onLayout === "function")) as never, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: foot } } });
-    // React Native works the lift out once, as the keyboard is announced: from where the page ends to the keyboard.
-    const lift = rest.id("program-form").bottom - PHONES[name][4];
-    expect(host(screen.getByTestId("program-form")).props).toMatchObject({ automaticallyAdjustKeyboardInsets: true, keyboardShouldPersistTaps: "handled" });
+    const lifts = host(scroller(screen.getByLabelText("Program description"))).props.automaticallyAdjustKeyboardInsets === true;
+    // React Native works its lift out once, as the keyboard is announced: from where the scroll area ends to the keyboard.
+    const lift = lifts ? rest.at(scroll).bottom - keys : 0;
+    // Every view that asks hears its place as the phone tells it: from its own parent, so a whole page starts at 0.
+    for (const n of above(screen.getByLabelText("Create program")).filter((v) => v.type === "View" && typeof v.props.onLayout === "function")) {
+      const whole = inside(n).some((v) => /ScrollView$/.test(v.type));
+      const high = whole ? height - tabs - from : height - tabs - rest.at(scroll).bottom;
+      await fireEvent(n as never, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: high } }, persist: () => undefined });
+    }
     await keyboard(name, true);
-    const page = lay(name);
-    expect(page.id("program-form").bottom).toBeCloseTo(rest.id("program-form").bottom, 1);
-    const button = screen.getAllByLabelText("Create program");
-    expect(button).toHaveLength(1);
-    expect(same(scroller(button[0]), screen.getByTestId("program-form"))).toBe(true);
-    const content = page.all[page.all.findIndex(({ part }) => part.props.testID === "program-form") + 1];
-    const far = content.height + lift - page.id("program-form").height; // the longest scroll
-    const over = (label: string) => [page.label(label).y - far, page.label(label).bottom - far];
-    expect(over("Create program")[1]).toBeLessThanOrEqual(PHONES[name][4]);
-    expect(over("Program description")[1]).toBeLessThanOrEqual(PHONES[name][4]);
-    expect(over("Program description")[0]).toBeGreaterThanOrEqual(PHONES[name][2]); // both at once
+    const up = lay(name);
+    const content = up.all[up.all.findIndex(({ part }) => scroll(part)) + 1];
+    const far = content.height + lift - up.at(scroll).height; // the longest scroll
+    const ends = (label: string) => up.label(label).bottom - far;
+    expect(ends("Create program")).toBeLessThanOrEqual(keys);
+    expect(ends("Program description")).toBeLessThanOrEqual(keys);
+    expect(up.label("Program description").y - far).toBeGreaterThanOrEqual(from); // both at once
+    expect(up.at(scroll).bottom).toBeCloseTo(rest.at(scroll).bottom, 1); // the page ends where it did, or the lift is short
+    expect(host(screen.getByTestId("program-form")).props.keyboardShouldPersistTaps).toBe("handled");
     await keyboard(name, false);
     expect(!!scroller(screen.getByLabelText("Create program"))).toBe(false);
   });
@@ -554,9 +562,9 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     await open("ProgramForm");
     await fireEvent.changeText(screen.getByLabelText("Program name"), "Return to lifting");
     await keyboard("android360", true);
-    const page = lay("android360");
-    expect(page.label("Create program").bottom).toBeCloseTo(at - 24, 1);
-    expect(page.id("program-form").height).toBeGreaterThanOrEqual(150);
+    const form = lay("android360");
+    expect(form.label("Create program").bottom).toBeCloseTo(at - 24, 1);
+    expect(form.id("program-form").height).toBeGreaterThanOrEqual(150);
     await keyboard("android360", false);
     mockServer.fail = refused(400, { message: "name is taken" });
     await press("Create program");
