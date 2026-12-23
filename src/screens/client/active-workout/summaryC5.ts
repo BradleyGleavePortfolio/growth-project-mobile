@@ -36,6 +36,7 @@ export const SUMMARY_COPY = {
   complete: 'Workout complete.', // EX-31
   totals: (minutes: number, sets: number, volume: number) =>
     `${minutes} min · ${sets} ${sets === 1 ? 'set' : 'sets'} · ${volume.toLocaleString()} lb`, // WSM-01
+  unfinished: 'Unfinished sets will not be saved.', // main's, from the older finish question
   moved: 'What moved', // C1-C-33
   more: (exercise: string, lb: number) => `${exercise}: ${lb.toLocaleString()} lb more on every set`, // C1-C-34
   best: (exercise: string, weight: number, reps: number) =>
