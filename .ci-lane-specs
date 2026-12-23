@@ -1,0 +1,9 @@
+src/components/community/__tests__/learnComingSoon.mut1button.test.tsx
+src/components/community/__tests__/learnComingSoon.mut2nochip.test.tsx
+src/components/community/__tests__/learnComingSoon.mut3switch.test.tsx
+src/components/community/__tests__/learnComingSoon.mut4both.test.tsx
+src/components/community/__tests__/learnComingSoon.mut5loud.test.tsx
+src/components/community/__tests__/learnComingSoon.mut7nocaps.test.tsx
+src/components/community/__tests__/learnComingSoon.mut8labelcaponly.test.tsx
+src/components/community/__tests__/learnComingSoon.mut9capall.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts
