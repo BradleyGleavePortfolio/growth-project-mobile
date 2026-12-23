@@ -6,7 +6,7 @@
  * banner if the backend reports a past-due row.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Platform,
@@ -26,6 +26,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
 import { formatCurrencyCents } from '../../../utils/currency';
 import { Screen } from '../../../ui';
+import { useScreenInsets } from '../../../ui/layout/Screen';
 import GreenBack from '../../../components/coach/GreenBack';
 import { colors, layout, radius, typography } from '../../../theme/tokens';
 import { Masthead, mealStyles } from '../meals/mealUi';
@@ -76,6 +77,7 @@ function formatDate(iso: string | null | undefined): string | null {
 export default function CoachPackageSubscribersScreen({ navigation, route }: Props) {
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
+  const clock = useScreenInsets().top;
   const { packageId, title } = route.params;
   const [data, setData] = useState<PackageSubscribersResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,8 +127,10 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
     setRefreshing(false);
   }, [load]);
 
+  const moreInFlight = useRef(false); // a second tap can come before the page is drawn again
   const loadMore = async () => {
-    if (data?.nextOffset == null || loadingMore) return;
+    if (data?.nextOffset == null || moreInFlight.current) return;
+    moreInFlight.current = true;
     setLoadingMore(true);
     setError('');
     try {
@@ -135,6 +139,7 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
     } catch (err) {
       setError(errorMessage(err, 'The next clients could not be loaded. Tap Load more to try again.'));
     } finally {
+      moreInFlight.current = false;
       setLoadingMore(false);
     }
   };
@@ -155,7 +160,8 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
         ListHeaderComponentStyle={styles.head}
         ListHeaderComponent={
           <Masthead
-            title={<Text accessibilityRole="header" numberOfLines={3} style={styles.title}>{title}</Text>}
+            // 1.3: a word like "Transformation" stands whole on a 320 pt phone at the largest text.
+            title={<Text accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={1.3} style={styles.title}>{title}</Text>}
             trailing={<GreenBack onPress={() => navigation.goBack()} />}
           >
             <View style={styles.above} />
@@ -217,6 +223,7 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
               onRefresh={onRefresh}
               enabled={!loading}
               tintColor={semanticColors.textOnAccent}
+              progressViewOffset={clock} // the list starts at the top of the glass: the sign turns under the clock
             />
           )
         }
@@ -275,7 +282,7 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
 function Figure({ styles, value, size, label }: { styles: ReturnType<typeof makeStyles>; value: string | null; size: number; label: string }) {
   return (
     <View style={styles.figure}>
-      {value === null ? <Text style={styles.noValue}>Not available</Text>
+      {value === null ? <Text maxFontSizeMultiplier={1.7} style={styles.noValue}>Not available</Text>
         : <Text style={[styles.value, { fontSize: size }]}>{value}</Text>}
       <Text style={styles.label}>{label}</Text>
     </View>

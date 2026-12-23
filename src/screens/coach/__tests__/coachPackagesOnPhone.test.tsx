@@ -79,11 +79,11 @@ afterEach(async () => {
 });
 
 // The phone, its clock and the number pad of it; Android's as tall as Gboard's.
-const PHONES = [
+type Phone = [name: string, os: 'ios' | 'android', width: number, height: number, clock: number, keys: number];
+const PHONES: Phone[] = [
   ['iPhone SE', 'ios', 375, 667, 20, 216], ['iPhone 14', 'ios', 390, 844, 47, 291], ['iPhone 15 and 16', 'ios', 393, 852, 59, 291], ['iPhone 16 Pro Max', 'ios', 440, 956, 62, 300],
   ['Android', 'android', 360, 640, 24, 250], ['Android', 'android', 360, 800, 24, 280], ['Android', 'android', 412, 915, 32, 290],
-] as const;
-type Phone = (typeof PHONES)[number];
+];
 
 /** The editor with this much typed in the price; `up` taps a field and brings the keyboard as this phone does. */
 async function typing([, os, width, height, clock, keys]: Phone, fontScale: number, typed: string) {

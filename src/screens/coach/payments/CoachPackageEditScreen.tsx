@@ -155,8 +155,9 @@ function serverMessageOf(err: unknown): string | null {
 
 export default function CoachPackageEditScreen({ navigation, route }: Props) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
-  const { ref: scrollRef, ...fieldInView } = useFieldInView();
   const { width, fontScale } = useWindowDimensions();
+  // What stands under a field comes over the keyboard with it: the price's line and two lines of its rule.
+  const { ref: scrollRef, ...fieldInView } = useFieldInView(PRICE_LINE + UNDER_FIELD + 2 * typography.bodySmall.lineHeight * fontScale);
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(
     () => makeStyles(semanticColors, tokens),
@@ -489,11 +490,12 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   // applies the $19.99 floor to a first publish); a live package can be taken
   // off sale. The row the server answers decides what the screen shows next.
   const [publishing, setPublishing] = useState(false);
+  const publishInFlight = useRef(false); // a second tap can come before the page is drawn again
   const handlePublishToggleRef = useRef<() => Promise<void>>(
     async () => undefined,
   );
   const handlePublishToggle = useCallback(async () => {
-    if (!original || publishing) return;
+    if (!original || publishInFlight.current) return;
     const mode = isLivePackage(original) ? "unpublish" : "publish";
     // The button is disabled while the form has edits; the line under it
     // says why (SAVE_BEFORE_PUBLISH).
@@ -503,6 +505,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     }
     mediumTap();
     setError("");
+    publishInFlight.current = true;
     setPublishing(true);
     try {
       const res =
@@ -533,9 +536,10 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
         () => void handlePublishToggleRef.current(),
       );
     } finally {
+      publishInFlight.current = false;
       setPublishing(false);
     }
-  }, [original, publishing, unsaved, showSaveFailure]);
+  }, [original, unsaved, showSaveFailure]);
   handlePublishToggleRef.current = handlePublishToggle;
 
   const handleArchive = useCallback(() => {
@@ -665,6 +669,13 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     return navigation.addListener?.("focus", () => void readPayGate());
   }, [shareable, navigation, readPayGate]);
 
+  // Unpublish acts at once, so a tap aimed at a row that has just moved away may not land on it. Share link moves none
+  // (its place is kept while Stripe is asked); a sentence that comes in over Get paid does.
+  const rowsMovedAt = useRef(0);
+  const handleUnpublish = () => {
+    if (Date.now() - rowsMovedAt.current > ROWS_SETTLE_MS) void handlePublishToggle();
+  };
+
   // The coach's own display name for the preview header. Falls back to a
   // neutral label rather than inventing data — the buyer-facing public route
   // resolves the real coach profile server-side at purchase time.
@@ -763,8 +774,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     >
       <ScrollView
         ref={scrollRef}
-        // An iPhone does not bring the field in use over the keyboard by itself; Android does.
-        {...(Platform.OS === "ios" ? fieldInView : null)}
+        // An iPhone does not bring the field in use over the keyboard by itself; Android brings the field alone.
+        {...fieldInView}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
@@ -1001,6 +1012,16 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                 />
                 <Text style={styles.secondaryBtnText}>Share link</Text>
               </TouchableOpacity>
+            ) : shareable && payGate === "loading" ? (
+              // The place of Share link, as tall as it is at this text size, so the rows under it stay under the thumb.
+              <View
+                style={[styles.secondaryBtn, styles.checking]}
+                testID="package-share-checking"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Text style={styles.secondaryBtnText}> </Text>
+              </View>
             ) : shareable && payGate === "not_ready" ? (
               // The picked Option 1 drawing: a plain helper line, then a Get paid button.
               <View testID="package-share-needs-get-paid">
@@ -1043,7 +1064,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               </View>
             ) : null}
 
-            <View style={styles.rows}>
+            <View style={styles.rows} onLayout={() => { rowsMovedAt.current = Date.now(); }}>
               <ActionRow
                 styles={styles}
                 label="Preview as buyer"
@@ -1082,7 +1103,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                     line="On sale. Unpublishing stops new sales; current clients keep access."
                     lineTestID="package-publish-state"
                     busy={publishing}
-                    onPress={() => void handlePublishToggle()}
+                    onPress={handleUnpublish}
                   />
                 </View>
               ) : null}
@@ -1152,7 +1173,11 @@ function PreviewBar({ styles, children }: { styles: ReturnType<typeof makeStyles
   );
 }
 
+const PRICE_LINE = 2;
+const UNDER_FIELD = 8;
+const ROWS_SETTLE_MS = 500;
 const PART_GAP = 4;
+const PART_SIDE = 3;
 const PART_TEXT_MAX = 1.8;
 /**
  * The width of one part of a "pick one" track: all in one row while the widest word fits its part, else two by two.
@@ -1161,7 +1186,7 @@ const PART_TEXT_MAX = 1.8;
 function partWidth(windowWidth: number, fontScale: number, parts: number, widest: number): number {
   const room = windowWidth - 2 * layout.gutter - 2 * PART_GAP - 2 * StyleSheet.hairlineWidth;
   const each = (inRow: number) => Math.floor((room - (inRow - 1) * PART_GAP) / inRow);
-  return each(parts) >= widest * fontScale + 2 * PART_GAP ? each(parts) : each(2);
+  return each(parts) >= widest * fontScale + 2 * PART_SIDE ? each(parts) : each(2);
 }
 
 /** What else can be done with the package (K4V3-A-06): a row on the sand, its arrow or its busy sign at the right. */
@@ -1266,13 +1291,13 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
       justifyContent: "center",
       alignItems: "center",
     },
-    topTitle: { ...typography.h3, fontSize: 22, lineHeight: 28, color: semanticColors.textOnAccent },
+    topTitle: { ...typography.h3, fontSize: 22, lineHeight: 28, flexShrink: 1, textAlign: "center", color: semanticColors.textOnAccent },
     content: { paddingHorizontal: layout.gutter, paddingBottom: 60 },
     archivedBanner: { ...notice, marginTop: 24 },
     archivedText: { ...typography.bodySmall, flex: 1, color: semanticColors.textPrimary },
     lockNotice: { ...notice, marginTop: 16 },
     lockNoticeText: { ...typography.bodySmall, flex: 1, color: semanticColors.textPrimary },
-    trialHelp: { ...small, marginTop: 8 },
+    trialHelp: { ...small, marginTop: UNDER_FIELD },
     input: {
       ...white,
       minHeight: 52,
@@ -1288,7 +1313,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
       textAlignVertical: "top",
     },
     trialDays: { marginTop: 12 },
-    priceLine: { borderBottomWidth: 2, borderBottomColor: semanticColors.accent },
+    priceLine: { borderBottomWidth: PRICE_LINE, borderBottomColor: semanticColors.accent },
     price: {
       minHeight: 64,
       padding: 0,
@@ -1311,6 +1336,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
     primaryBtnText: { ...typography.bodyMd, lineHeight: 22, textAlign: "center", color: semanticColors.textOnAccent },
     secondaryBtn: { ...button, marginTop: 12, borderWidth: 1, borderColor: semanticColors.accent },
     secondaryBtnText: { ...typography.bodyMd, lineHeight: 22, flexShrink: 1, textAlign: "center", color: semanticColors.accent },
+    checking: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
     rows: { ...line, marginTop: 28, borderBottomWidth: 0, borderTopWidth: StyleSheet.hairlineWidth },
     row: { ...line, minHeight: 60, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 14 },
     rowWords: { flex: 1, gap: 2 },
@@ -1318,8 +1344,8 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
     rowLine: small,
     errorText: { ...small, marginTop: 20, color: tokens.colors.error },
     resumedText: { ...small, marginTop: 20 },
-    priceHelperText: { ...small, marginTop: 8 },
+    priceHelperText: { ...small, marginTop: UNDER_FIELD },
     weekly: { marginTop: 0, marginBottom: 10 },
-    priceIssueText: { ...small, marginTop: 8, color: tokens.colors.error },
+    priceIssueText: { ...small, marginTop: UNDER_FIELD, color: tokens.colors.error },
   });
 };

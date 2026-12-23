@@ -29,6 +29,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
 import { formatCurrencyCents } from '../../../utils/currency';
 import { Screen } from '../../../ui';
+import { useScreenInsets } from '../../../ui/layout/Screen';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import GreenBack from '../../../components/coach/GreenBack';
 import { colors, layout, radius, typography } from '../../../theme/tokens';
@@ -63,6 +64,7 @@ function packagesConfigCopy(code: string): { title: string; body: string } {
 export default function CoachPackagesListScreen({ navigation }: Props) {
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
+  const clock = useScreenInsets().top;
   const [items, setItems] = useState<CoachPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -205,6 +207,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
               onRefresh={onRefresh}
               enabled={!loading}
               tintColor={semanticColors.textOnAccent}
+              progressViewOffset={clock} // the list starts at the top of the glass: the sign turns under the clock
             />
           )
         }
@@ -233,7 +236,10 @@ function PackageRow({
   onPress: () => void;
 }) {
   const archived = pkg.status === 'archived';
-  const large = useWindowDimensions().fontScale > 1.5; // the name needs the whole line: the state stands under it
+  // Beside the widest state (Archived: 66, and 20 at its sides) the name needs room for a word like "transformation" (123):
+  // without it the name has the whole line and the state stands under it.
+  const { width, fontScale } = useWindowDimensions();
+  const under = width - 2 * layout.gutter - 42 - CARD_GAP - 20 < (123 + 66) * fontScale;
   return (
     <TouchableOpacity
       style={[mealStyles.card, styles.ground, styles.card]}
@@ -241,8 +247,8 @@ function PackageRow({
       accessibilityRole="button"
       accessibilityLabel={`Edit ${pkg.title}`}
     >
-      <View style={[styles.cardHeader, large && styles.under]}>
-        <Text style={[styles.cardTitle, large && styles.whole]} numberOfLines={2}>
+      <View style={[styles.cardHeader, under && styles.under]}>
+        <Text style={[styles.cardTitle, under && styles.whole]} numberOfLines={2}>
           {pkg.title}
         </Text>
         <View
@@ -294,6 +300,8 @@ function PackageRow({
   );
 }
 
+const CARD_GAP = 12;
+
 const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
   StyleSheet.create({
     // The list keeps its own 24 pt sides and foot.
@@ -317,7 +325,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'flex-start',
-      gap: 12,
+      gap: CARD_GAP,
     },
     under: { flexDirection: 'column', gap: 4 },
     whole: { flex: 0 },
