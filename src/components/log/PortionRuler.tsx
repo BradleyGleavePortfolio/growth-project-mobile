@@ -8,6 +8,8 @@ import { formatPortion } from '../../utils/log/quickLog';
 const STEPS: Record<string, number> = { g: 10, oz: 0.5, serving: 0.5, cup: 0.25, tbsp: 0.5, tsp: 0.5 };
 export const TICK_GAP = 12;
 const MAX_STEPS = 500;
+// A tap this soon after the ruler came up is the second of a double tap on the food that opened its sheet.
+const SECOND_TAP_MS = 400;
 const tidy = (n: number) => Math.round(n * 1000) / 1000;
 
 export const rulerStep = (unit: string) => STEPS[unit] ?? 1;
@@ -25,12 +27,16 @@ interface Props {
   disabled?: boolean;
 }
 
-/** Drag or tap to move by the unit's step; screen readers swipe up or down (adjustable). React Native views only. */
+/**
+ * Drag or tap to move by the unit's step; screen readers swipe up or down (adjustable). React Native views only. The
+ * sheet around it scrolls: a touch that goes up or down before it goes sideways is that scroll, and moves nothing.
+ */
 export default function PortionRuler({ value, unit, label, onChange, disabled = false }: Props) {
   const [width, setWidth] = useState(0);
   const step = rulerStep(unit);
   const base = value ?? 0;
-  const drag = useRef({ startX: 0, atX: 0, from: 0, last: 0, moved: false });
+  const cameUp = useRef(Date.now());
+  const drag = useRef({ startX: 0, startY: 0, atX: 0, from: 0, last: 0, moved: false, scroll: false, early: false });
 
   const emit = (next: number) => {
     if (disabled || next === value) return;
@@ -38,9 +44,16 @@ export default function PortionRuler({ value, unit, label, onChange, disabled = 
     void HapticService.selection();
   };
   const onGrant = (e: GestureResponderEvent) => {
-    drag.current = { startX: e.nativeEvent.pageX, atX: e.nativeEvent.locationX, from: base, last: base, moved: false };
+    drag.current = { startX: e.nativeEvent.pageX, startY: e.nativeEvent.pageY, atX: e.nativeEvent.locationX, from: base, last: base,
+      moved: false, scroll: false, early: Date.now() - cameUp.current < SECOND_TAP_MS };
+  };
+  const isScroll = (e: GestureResponderEvent) => {
+    const up = Math.abs(e.nativeEvent.pageY - drag.current.startY);
+    if (!drag.current.moved && up >= 4 && up > Math.abs(e.nativeEvent.pageX - drag.current.startX)) drag.current.scroll = true;
+    return drag.current.scroll;
   };
   const onMove = (e: GestureResponderEvent) => {
+    if (isScroll(e)) return;
     const dx = e.nativeEvent.pageX - drag.current.startX;
     if (Math.abs(dx) >= 4) drag.current.moved = true;
     if (!drag.current.moved) return;
@@ -50,8 +63,8 @@ export default function PortionRuler({ value, unit, label, onChange, disabled = 
       emit(next);
     }
   };
-  const onRelease = () => {
-    if (drag.current.moved || !width) return;
+  const onRelease = (e: GestureResponderEvent) => {
+    if (isScroll(e) || drag.current.moved || drag.current.early || !width) return;
     emit(snap(drag.current.from + ((drag.current.atX - width / 2) / TICK_GAP) * step, step));
   };
   const onAction = (e: AccessibilityActionEvent) => {
@@ -86,7 +99,7 @@ export default function PortionRuler({ value, unit, label, onChange, disabled = 
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
       onStartShouldSetResponder={() => !disabled}
       onMoveShouldSetResponder={() => !disabled}
-      onResponderTerminationRequest={() => false}
+      onResponderTerminationRequest={() => drag.current.scroll}
       onResponderGrant={onGrant}
       onResponderMove={onMove}
       onResponderRelease={onRelease}

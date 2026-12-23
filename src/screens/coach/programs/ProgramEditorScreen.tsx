@@ -487,6 +487,10 @@ export default function ProgramEditorScreen({
             );
             void program.refetch();
             void invalidate();
+            // ROW-NOTE-M: a kept plan of that week is read again now, so the builder does not open on the old one.
+            for (const d of data.days) {
+              if (d.week_index === weekAi.week) void qc.invalidateQueries({ queryKey: ["workout-plans", d.plan_id], refetchType: "all" });
+            }
           }}
         />
       ) : null}

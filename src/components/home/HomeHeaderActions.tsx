@@ -18,7 +18,8 @@
  * `layout="rings"` (UI-1 rings Home): a coachless client sees Roman locked
  * ("Opens with a coach") instead of "Ask Roman" (139-15). The tap opens Roman's
  * existing lock screen (Join a coach), never a chat (owner 10-17: no dead tap).
- * A coached client's Roman avatar moves to "Ask Roman" under Roman's line.
+ * A coached client's Roman avatar moves to "Ask Roman" under Roman's line. The row stands on Home's forest masthead
+ * there (HOME-C-M), so its words, marks and counts are the on-forest cream, each count beside its own mark (UI-1).
  *
  * The coach name comes from `GET /v1/clients/me/coach` (same endpoint as
  * CoachIntroductionBanner); any failure keeps the generic label.
@@ -52,19 +53,20 @@ export function messageCoachLabel(coachName?: string | null): string {
 }
 
 /** Roman's face, dimmed, with an ink lock badge: Roman opens with a coach (139-15). */
-export function LockedRomanAvatar({ size = 28 }: { size?: number }) {
+export function LockedRomanAvatar({ size = 28, onGreen }: { size?: number; /** The green it stands on. */ onGreen?: string }) {
   const { semanticColors: sc } = useTheme();
+  const [badge, ground] = onGreen ? [sc.textOnAccent, onGreen] : [sc.textPrimary, sc.bgPrimary];
   return (
     <View style={{ width: size, height: size }} testID="roman-locked-avatar">
       <View style={styles.dimmed}><RomanAvatar size={size} /></View>
-      <View style={[styles.lock, { backgroundColor: sc.textPrimary, borderColor: sc.bgPrimary }]}>
-        <Ionicons name="lock-closed" size={10} color={sc.bgPrimary} />
+      <View style={[styles.lock, { backgroundColor: badge, borderColor: ground }]}>
+        <Ionicons name="lock-closed" size={10} color={ground} />
       </View>
     </View>
   );
 }
 
-export default function HomeHeaderActions({ layout = 'classic' }: { layout?: 'classic' | 'rings' } = {}) {
+export default function HomeHeaderActions({ layout = 'classic', ground }: { layout?: 'classic' | 'rings'; /** 'rings': the green it stands on. */ ground?: string } = {}) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -149,6 +151,7 @@ export default function HomeHeaderActions({ layout = 'classic' }: { layout?: 'cl
   const userKnown = currentUser !== null;
 
   const rings = layout === 'rings';
+  const ink = rings ? sc.textOnAccent : sc.textPrimary;
 
   return (
     <View style={[styles.row, rings && styles.ringsRow]}>
@@ -165,19 +168,20 @@ export default function HomeHeaderActions({ layout = 'classic' }: { layout?: 'cl
             { opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <Ionicons name="chatbubble-ellipses-outline" size={24} color={sc.textPrimary} />
-          <Text style={[rings ? typography.bodyMd : typography.bodySmall, styles.messageText, { color: sc.textPrimary }]}>
+          <Ionicons name="chatbubble-ellipses-outline" size={24} color={ink} />
+          <Text style={[rings ? typography.bodyMd : typography.bodySmall, styles.messageText, { color: ink }]}>
             {label}
           </Text>
-          <NotificationBadge count={unreadMessages} />
+          {rings ? (unreadMessages > 0 ? <View style={[styles.count, { width: unreadMessages > 99 ? 22 : 12 }]}><NotificationBadge count={unreadMessages} onForest /></View> : null)
+            : <NotificationBadge count={unreadMessages} />}
         </Pressable>
       ) : userKnown && rings && featureFlags.romanChat ? (
         <Pressable onPress={openRoman} accessibilityRole="button" accessibilityLabel="Roman. Opens with a coach"
           testID="home-roman-locked-header" style={({ pressed }) => [styles.message, { opacity: pressed ? 0.85 : 1 }]}>
-          <LockedRomanAvatar />
+          <LockedRomanAvatar onGreen={ground} />
           <View style={styles.lockedText}>
-            <Text style={[typography.bodyMd, styles.lockedName, { color: sc.textPrimary }]}>Roman</Text>
-            <Text style={[typography.bodySmall, { color: sc.textMuted }]}>Opens with a coach</Text>
+            <Text style={[typography.bodyMd, styles.lockedName, { color: ink }]}>Roman</Text>
+            <Text style={[typography.bodySmall, { color: sc.textOnMastheadMuted }]}>Opens with a coach</Text>
           </View>
         </Pressable>
       ) : userKnown && featureFlags.romanChat ? (
@@ -214,8 +218,8 @@ export default function HomeHeaderActions({ layout = 'classic' }: { layout?: 'cl
         hitSlop={8}
         style={styles.bell}
       >
-        <Ionicons name="notifications-outline" size={24} color={sc.textPrimary} />
-        <NotificationBadge count={unreadCount} />
+        <Ionicons name="notifications-outline" size={24} color={ink} />
+        {rings ? <View style={[styles.bellCount, unreadCount > 99 && styles.bellCountWide]} pointerEvents="none"><NotificationBadge count={unreadCount} onForest /></View> : <NotificationBadge count={unreadCount} />}
       </Pressable>
     </View>
   );
@@ -234,6 +238,12 @@ const styles = StyleSheet.create({
   },
   messageText: { marginLeft: 8, flexShrink: 1 },
   ringsRow: { marginBottom: 20 },
+  // NotificationBadge draws itself 4 above and 6 right of its parent's corner (18 wide, 28 for 99+): so it starts 8 pt after the name...
+  // Both boxes are rows: in a column a phone gives the badge no more room than the box is wide, and its digits turn to dots.
+  count: { flexDirection: 'row', height: 10, marginLeft: 8, marginRight: 6 },
+  // ...and on the bell's own shoulder; 99+ stands further out, so the bell still shows.
+  bellCount: { flexDirection: 'row', position: 'absolute', top: 9, right: 12, width: 1, height: 1 },
+  bellCountWide: { top: 6, right: 1 },
   lockedText: { marginLeft: 12, flexShrink: 1 },
   lockedName: { lineHeight: 22 },
   // Paler, as drawn: the lock badge says the rest.

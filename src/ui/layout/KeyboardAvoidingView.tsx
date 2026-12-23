@@ -65,6 +65,12 @@ function AndroidKeyboardView({ enabled = true, keyboardVerticalOffset: _iphoneOn
       keyboardTop.current = null;
       update();
     });
+    // The keyboard can come or go between the first drawing and this listening.
+    const now = Keyboard.metrics()?.screenY ?? null;
+    if (now !== keyboardTop.current) {
+      keyboardTop.current = now;
+      update();
+    }
     return () => {
       shown.remove();
       hidden.remove();

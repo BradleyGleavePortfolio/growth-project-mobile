@@ -6,7 +6,8 @@
  * `enabled` = flag ON and no 503 `messaging.feature_disabled` seen yet (a
  * stale flag cache falls back to the legacy thread on the first refusal).
  * Every failure shows its own copy; nothing claims success before the server
- * confirms. `scope` must be referentially stable; `onChanged` refetches.
+ * confirms. `scope` must be referentially stable; `onChanged` gets the changed
+ * message as the server answered it, and refetches.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
@@ -18,7 +19,7 @@ export interface EditDraft {
   body: string;
 }
 
-export function useThreadV2(scope: ThreadScope | null, onChanged: () => void) {
+export function useThreadV2(scope: ThreadScope | null, onChanged: (answer: ThreadMessage) => void) {
   const { flags } = useFeatureFlags();
   const [refused, setRefused] = useState(false);
   const enabled = flags.messaging_core_v2 && !refused && scope !== null;
@@ -55,12 +56,12 @@ export function useThreadV2(scope: ThreadScope | null, onChanged: () => void) {
 
   /** Runs one server action; on success refetches the thread and the pins. */
   const run = useCallback(
-    async (title: string, fn: () => Promise<unknown>, after?: () => void) => {
+    async (title: string, fn: () => Promise<ThreadMessage>, after?: () => void) => {
       setBusy(true);
       try {
-        await fn();
+        const answer = await fn();
         after?.();
-        onChanged();
+        onChanged(answer);
         await refresh();
       } catch (err) {
         report(title, err);

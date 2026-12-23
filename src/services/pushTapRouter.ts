@@ -95,6 +95,18 @@ export function onPlanRenewalTap(listener: () => void): () => void {
   return () => { if (planRenewalTap === listener) planRenewalTap = null; };
 }
 
+let messageTap: (() => void) | null = null;
+let messageTapWaiting = false;
+/**
+ * A delivered tap on a new message, however it came (deliverTarget): the client's chat in front hears it and shows that
+ * message. With no chat in front it waits for the one the tap brings there. A coach's goes through the inbox: not told.
+ */
+export function onMessageTap(listener: () => void): () => void {
+  messageTap = listener;
+  if (messageTapWaiting) { messageTapWaiting = false; listener(); }
+  return () => { if (messageTap === listener) messageTap = null; };
+}
+
 /** Client (student) destinations. Root = ClientNavigator tab names. */
 export const CLIENT_PUSH_ROUTES: Record<string, Resolver> = {
   Messages: () => ({ root: 'Home', screen: 'Messages' }),
@@ -278,6 +290,7 @@ export function attachPushNavigator(nav: PushNavigator): () => void {
  */
 export function setPushSession(next: PushSession): void {
   session = next;
+  if (next.kind === 'signedOut') messageTapWaiting = false;
   if (!pending) return;
   if (next.kind === 'signedOut' && !pending.waitForSignIn) {
     pending = null;
@@ -508,6 +521,10 @@ function deliverTarget(nav: PushNavigator, target: Target, params?: Record<strin
       nav.navigate(target.root, target.params ? { ...params, ...target.params } : params);
     }
     target.after?.();
+    if (target.root === 'Home' && target.screen === 'Messages') {
+      if (messageTap) messageTap();
+      else messageTapWaiting = true;
+    }
     return true;
   } catch {
     return false;
@@ -569,6 +586,8 @@ export function __resetPushTapRouterForTests(): void {
   navigator = null;
   pending = null;
   shownPreview = null;
+  messageTap = null;
+  messageTapWaiting = false;
   session = { kind: 'unknown' };
   seen.clear();
 }

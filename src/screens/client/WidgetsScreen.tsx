@@ -1,22 +1,15 @@
-import React, { useCallback, useState, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 
 import FadeInView from '../../components/FadeInView';
 import { fastingApi } from '../../services/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { scheduleFastEndAlert } from '../../utils/fastingAlert';
-import { typography, spacing, radius } from '../../theme/tokens';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { Screen } from '../../ui';
+import {
+  StyleCGroup, StyleCRow, StyleCSection, StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCYouContent,
+} from '../../ui/layout/StyleCYouPage';
 import { errorStatus } from '../../types/common';
 
 // Wave 5b: WidgetsScreen reduced to the actions that actually work today.
@@ -30,7 +23,7 @@ interface QuickAction {
   id: QuickActionId;
   title: string;
   description: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: string;
 }
 
 const QUICK_ACTIONS: QuickAction[] = [
@@ -51,8 +44,6 @@ const QUICK_ACTIONS: QuickAction[] = [
 const DEFAULT_FAST_PROTOCOL = '16:8';
 
 export default function WidgetsScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [startingFast, setStartingFast] = useState(false);
   const currentUser = useCurrentUser();
@@ -105,135 +96,20 @@ export default function WidgetsScreen() {
   );
 
   return (
-    <Screen edges={['top']} contentStyle={styles.content}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Shortcuts</Text>
-      </View>
-
-      <FadeInView>
-        <View style={styles.section}>
-          <Text style={styles.eyebrow}>Quick actions</Text>
-          {QUICK_ACTIONS.map((action) => {
-            const isStartFast = action.id === 'start-fast';
-            const isLoading = isStartFast && startingFast;
-
-            return (
-              <TouchableOpacity
-                key={action.id}
-                style={styles.card}
-                activeOpacity={0.7}
-                onPress={() => handlePress(action.id)}
-                disabled={isLoading}
-              >
-                <View style={styles.cardIcon}>
-                  <Ionicons name={action.icon} size={22} color={colors.primary} />
-                </View>
-                <View style={styles.cardContent}>
-                  <Text style={styles.cardTitle}>{action.title}</Text>
-                  <Text style={styles.cardDesc}>{action.description}</Text>
-                </View>
-                {isLoading ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                )}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </FadeInView>
+    <Screen edges={['top']} contentStyle={styleCYouContent} header={<StyleCYouBar onBack={() => navigation.goBack()} />}>
+      <StyleCYouMasthead title="Shortcuts" />
+      <StyleCYouBody>
+        <FadeInView>
+          <StyleCSection title="Quick actions" heading={false}>
+            <StyleCGroup>
+              {QUICK_ACTIONS.map((action) => (
+                <StyleCRow key={action.id} icon={action.icon} label={action.title} detail={action.description}
+                  onPress={() => handlePress(action.id)} busy={action.id === 'start-fast' && startingFast} />
+              ))}
+            </StyleCGroup>
+          </StyleCSection>
+        </FadeInView>
+      </StyleCYouBody>
     </Screen>
   );
 }
-
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-  // Screen owns the inset top (insets.top + 12) and the page colour.
-  content: {
-    paddingHorizontal: 0,
-    paddingBottom: spacing['2xl'],
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.xl,
-    gap: spacing.md,
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-  },
-  title: {
-    fontFamily:    typography.h1.fontFamily,
-    fontSize:      typography.h1.fontSize,
-    lineHeight:    typography.h1.lineHeight,
-    fontWeight:    typography.h1.fontWeight,
-    letterSpacing: typography.h1.letterSpacing,
-    color:         colors.textPrimary,
-  },
-  section: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    padding: spacing.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  eyebrow: {
-    fontFamily:     typography.eyebrow.fontFamily,
-    fontSize:       typography.eyebrow.fontSize,
-    lineHeight:     typography.eyebrow.lineHeight,
-    fontWeight:     typography.eyebrow.fontWeight,
-    letterSpacing:  typography.eyebrow.letterSpacing,
-    textTransform:  'uppercase',
-    color:          colors.textSecondary,
-    marginBottom:   spacing.md,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.input,
-    paddingVertical: spacing.md,
-    marginBottom: spacing.sm,
-    gap: spacing.md,
-  },
-  cardIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.input,
-    backgroundColor: colors.surfaceElevated,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cardContent: {
-    flex: 1,
-  },
-  cardTitle: {
-    fontFamily:    typography.bodyMd.fontFamily,
-    fontSize:      typography.bodyMd.fontSize,
-    lineHeight:    typography.bodyMd.lineHeight,
-    fontWeight:    typography.bodyMd.fontWeight,
-    letterSpacing: typography.bodyMd.letterSpacing,
-    color:         colors.textPrimary,
-    marginBottom:  2,
-  },
-  cardDesc: {
-    fontFamily:    typography.bodySmall.fontFamily,
-    fontSize:      typography.bodySmall.fontSize,
-    lineHeight:    typography.bodySmall.lineHeight,
-    color:         colors.textSecondary,
-  },
-
-  });

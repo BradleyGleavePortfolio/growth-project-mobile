@@ -44,7 +44,14 @@ let mockCoachlessEnabled = true;
 jest.mock('../../../hooks/useFeatureFlags', () => ({
   useFeatureFlags: () => ({ flags: { messaging_core_v2: false, coachless_home: mockCoachlessEnabled } }),
 }));
-jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-1' }) }));
+/** The app's own hook, null on the first draw, in the case that asks for it. */
+const mockPerson = { fromPhone: false };
+jest.mock('../../../hooks/useCurrentUser', () => {
+  const { useCurrentUser } = jest.requireActual('../../../hooks/useCurrentUser');
+  const known = { id: 'client-1' };
+  return { useCurrentUser: () => { const read = useCurrentUser(); return mockPerson.fromPhone ? read : known; } };
+});
+jest.mock('../../../lib/userCache', () => ({ ...jest.requireActual('../../../lib/userCache'), readUserCache: async () => ({ id: 'client-1', role: 'student' }) }));
 jest.mock('../../../hooks/useBlockedUsersHydration', () => ({
   useBlockedUsersHydration: () => ({ serverHydrationComplete: true }),
 }));
@@ -87,6 +94,7 @@ describe('client MessagesScreen with no coach', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRouteParams = undefined;
+    mockPerson.fromPhone = false;
     mockCoachlessEnabled = true;
     mockList.mockRejectedValue({ response: { status: 409, data: { code: 'NO_COACH_ASSIGNED' } } });
   });
@@ -105,6 +113,16 @@ describe('client MessagesScreen with no coach', () => {
     const utils = await render(<MessagesScreen />);
     expect(await utils.findByTestId('mock-coach-code-sheet')).toBeTruthy();
     expect(mockSetParams).toHaveBeenCalledWith({ openCoachCode: undefined });
+  });
+
+  it('the same while the person is still being read from the phone: the sheet stays open once known', async () => {
+    mockPerson.fromPhone = true;
+    mockRouteParams = { openCoachCode: true };
+    mockSetParams.mockImplementationOnce(() => { mockRouteParams = undefined; });
+    const utils = await render(<MessagesScreen />);
+    expect(await utils.findByText('No coach connected')).toBeTruthy();
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(utils.queryByTestId('mock-coach-code-sheet')).toBeTruthy();
   });
 
   it('opens the existing code sheet and refreshes the thread after connecting', async () => {
