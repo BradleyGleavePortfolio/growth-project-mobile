@@ -134,6 +134,8 @@ describe('swapping, adding and removing', () => {
     const opened = open([row(1, 'back-squat', { key: 'seed:legs-001', weight_lbs: 0, notes: 'Chest up', alternatives: 2 })]);
     const back = swap(swap(opened, 0, 'press'), 0, 'seed:legs-001');
     expect([swap(opened, 0, 'seed:legs-001') === opened, back.rows, saveBody(back), wasAt(back, 0)]).toEqual([true, opened.rows, null, null]);
+    const newer = open([row(1, 'later-than-the-app', { key: 'seed:new-001' })]); // the server's `key` counts, whatever the app's own list knows
+    expect(swap(newer, 0, 'seed:new-001')).toBe(newer);
   });
   it('swapped away in an earlier save and back now, it has the weight and the note it was first given; they are sent and the mark goes', () => {
     const d = open([row(9, 'press', { was: { exercise_external_id: 'bench', weight_lbs: 185, notes: ' Bar low ' }, alternatives: 1 })]);
