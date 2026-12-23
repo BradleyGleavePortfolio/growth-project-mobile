@@ -489,6 +489,17 @@ describe('D10-BUILD-CLOSE: the Roman card on the list (C3 Style B, B_inbox and B
       expect(u.queryByText(ANSWER)).toBeNull();
     });
 
+    // MESSAGES-NO-COACH-C-M: 320 wide the row has 236 pt: the number ("99+" is 46 pt), "conversations" (104 pt) and the arrow (20 pt).
+    it('the row keeps "conversations" whole beside any number, with the largest text; the number stands 14 before it, as drawn', async () => {
+      mockList.mockResolvedValue(chats(100));
+      const { u } = await show();
+      const count = await u.findByText('99+');
+      const gap = Number(flat(u.getByTestId('inbox-chats')).gap);
+      expect(gap + Number(flat(count).marginRight)).toBe(14);
+      const left = 236 - 20 - 2 * gap - Number(flat(count).marginRight) - 46 * count.props.maxFontSizeMultiplier;
+      expect(left).toBeGreaterThanOrEqual(104 * u.getByText('Your conversations with Roman').props.maxFontSizeMultiplier);
+    });
+
     it.each([
       ['no chats', chats(0)],
       ['more than one page (no guessed total)', chats(100, 'rs100')],
@@ -555,7 +566,9 @@ describe('D10-BUILD-CLOSE: the Roman card on the list (C3 Style B, B_inbox and B
       const { u } = await show();
       expect(flat(u.getByTestId('inbox-join'))).toMatchObject({ paddingHorizontal: 0, minHeight: 48 });
       expect(flat(u.getByTestId('inbox-support'))).toMatchObject({ paddingHorizontal: 0, minHeight: 48 });
-      expect(SRC).toMatch(/actions: \{ flexDirection: 'row', flexWrap: 'wrap', gap: 10,/);
+      // MESSAGES-NO-COACH-C-M: the card is its own file now; the thread's no-coach page draws the same one.
+      const CARD = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'components', 'coachless', 'NoCoachCard.tsx'), 'utf8');
+      expect(CARD).toMatch(/actions: \{ flexDirection: 'row', flexWrap: 'wrap', gap: 10,/);
     });
   });
 });

@@ -12,6 +12,7 @@ import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 const mockGoBack = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ goBack: mockGoBack }),
+  useFocusEffect: () => undefined,
 }));
 
 jest.mock('../../../storage/mmkv', () => {

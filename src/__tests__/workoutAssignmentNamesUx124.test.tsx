@@ -28,6 +28,7 @@ jest.mock('@react-navigation/native', () => {
       getParent: () => ({ navigate: mockNavigate }),
     }),
     useRoute: () => ({ params: { assignmentId: 'asg-1' } }),
+    useFocusEffect: () => undefined,
   };
 });
 
