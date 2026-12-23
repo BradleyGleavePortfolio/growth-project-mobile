@@ -217,7 +217,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const ring: TopRing | null = first ? { segments: ['missed'], label: 'No sessions yet', small: 'Your first booking lands here' }
     : numbers.all ? {
       segments: ringParts(numbers), label: ringLabel(numbers, isThis ? 'This week' : range), big: String(numbers.come || numbers.done),
-      small: numbers.come ? 'to come' : 'done', event: `calendar ${user?.id ?? ''} ${+monday}`,
+      small: numbers.come ? 'to come' : 'done', event: `calendar ${+monday}`,
     } : null;
   const top = (
     <CalendarTop title={name ? `${name}\u2019s week` : 'Your week'} line={numbersLine(numbers)} ring={failure ? null : !data || unsure ? 'waiting' : ring}
