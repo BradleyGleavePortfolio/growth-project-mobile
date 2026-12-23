@@ -155,9 +155,9 @@ describe('on the phone', () => {
       expect(end(done)).toBeLessThanOrEqual(phone[1] - phone[3]);
       // The room came from the spaces: every button is as large as it was, and two of them have 8 points between them.
       expect(buttons.filter((b) => b.width < 44 || b.height < 44).map(nameOfPart)).toEqual([]);
-      const close = buttons.flatMap((a, i) => buttons.slice(i + 1).map((b) => ({ pair: `${nameOfPart(a)} | ${nameOfPart(b)}`,
-        gap: Math.round(Math.max(b.y - end(a), a.y - end(b), b.x - a.x - a.width, a.x - b.x - b.width)) }))).filter((p) => p.gap < 8);
-      expect(close).toEqual([{ pair: 'Reps | Seconds', gap: 0 }]); // the two halves of one control
+      const apart = (a: Placed, b: Placed) => Math.round(Math.max(b.y - end(a), a.y - end(b), b.x - a.x - a.width, a.x - b.x - b.width));
+      const close = buttons.flatMap((a, i) => buttons.slice(i + 1).filter((b) => apart(a, b) < 8).map((b) => `${nameOfPart(a)}, ${nameOfPart(b)}: ${apart(a, b)}`));
+      expect(close).toEqual(['Reps, Seconds: 0']); // the two halves of one control
     });
   });
 
