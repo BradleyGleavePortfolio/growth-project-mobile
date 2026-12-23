@@ -31,8 +31,9 @@ const THEME_COLORS = {
   info: '#1A73E8',
 };
 
+// COACH-PACKAGE-PARTS-C-M: the form takes its colours from the semantic tokens, the real ones here.
 jest.mock('../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: THEME_COLORS }),
+  useTheme: () => ({ colors: THEME_COLORS, semanticColors: jest.requireActual('../theme/tokens').lightTokens }),
 }));
 
 jest.mock('expo-font', () => ({ isLoaded: () => true }));
@@ -260,7 +261,8 @@ describe('ContentAttachForm — P1 #2 valid cadence_payload per exposed kind', (
     await waitFor(() => expect(getByText('Pick the day it goes out.')).toBeTruthy());
     expect(onSubmitAttach).not.toHaveBeenCalled();
 
-    // Pick a day → 9 in the morning of it is submitted.
+    // Pick a day → 9 in the morning of it is submitted. The calendar comes with a tap on the row (COACH-PACKAGE-PARTS-C-M).
+    await fireEvent.press(getByTestId('content-attach-day'));
     await act(async () => mockPickDay({ type: 'set' }, new Date(2099, 8, 1)));
     await fireEvent.press(getByTestId('content-attach-submit'));
     await waitFor(() => expect(onSubmitAttach).toHaveBeenCalledTimes(1));
