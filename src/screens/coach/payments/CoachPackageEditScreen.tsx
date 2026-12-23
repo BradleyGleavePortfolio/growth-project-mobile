@@ -25,6 +25,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -64,8 +65,10 @@ import { track } from "../../../lib/analytics";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { featureFlags } from "../../../config/featureFlags";
 import type { SemanticTokens, Tokens } from "../../../theme/tokens";
-import { layout, radius } from "../../../theme/tokens";
-import { useScreenInsets } from "../../../ui";
+import { colors, gold, layout, radius, typography } from "../../../theme/tokens";
+import { useFieldInView } from "../../../ui/layout/keepInView";
+import GreenBack from "../../../components/coach/GreenBack";
+import { Masthead, mealStyles } from "../meals/mealUi";
 import { parseDollarsToCents } from "../../../utils/currency";
 import {
   packagePriceHelper,
@@ -152,11 +155,9 @@ function serverMessageOf(err: unknown): string | null {
 
 export default function CoachPackageEditScreen({ navigation, route }: Props) {
   const keyboardOffset = useScreenAreaKeyboardOffset();
-  // COACH-INSETS-B-134 (B13 B28 B39): the top bars take the real status-bar
-  // inset from the shared Screen module (react-native-safe-area-context) plus
-  // 12 pt, never a fixed 56. The keyboard-aware column stays as it was.
-  const insets = useScreenInsets();
-  const topBarInset = { paddingTop: insets.top + layout.statusBarGap };
+  const { width, fontScale } = useWindowDimensions();
+  // What stands under a field comes over the keyboard with it: the price's line and two lines of its rule.
+  const { ref: scrollRef, ...fieldInView } = useFieldInView(PRICE_LINE + UNDER_FIELD + 2 * typography.bodySmall.lineHeight * fontScale);
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(
     () => makeStyles(semanticColors, tokens),
@@ -489,11 +490,12 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   // applies the $19.99 floor to a first publish); a live package can be taken
   // off sale. The row the server answers decides what the screen shows next.
   const [publishing, setPublishing] = useState(false);
+  const publishInFlight = useRef(false); // a second tap can come before the page is drawn again
   const handlePublishToggleRef = useRef<() => Promise<void>>(
     async () => undefined,
   );
   const handlePublishToggle = useCallback(async () => {
-    if (!original || publishing) return;
+    if (!original || publishInFlight.current) return;
     const mode = isLivePackage(original) ? "unpublish" : "publish";
     // The button is disabled while the form has edits; the line under it
     // says why (SAVE_BEFORE_PUBLISH).
@@ -503,6 +505,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     }
     mediumTap();
     setError("");
+    publishInFlight.current = true;
     setPublishing(true);
     try {
       const res =
@@ -533,9 +536,10 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
         () => void handlePublishToggleRef.current(),
       );
     } finally {
+      publishInFlight.current = false;
       setPublishing(false);
     }
-  }, [original, publishing, unsaved, showSaveFailure]);
+  }, [original, unsaved, showSaveFailure]);
   handlePublishToggleRef.current = handlePublishToggle;
 
   const handleArchive = useCallback(() => {
@@ -665,6 +669,13 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     return navigation.addListener?.("focus", () => void readPayGate());
   }, [shareable, navigation, readPayGate]);
 
+  // Unpublish acts at once, so a tap aimed at a row that has just moved away may not land on it. Share link moves none
+  // (its place is kept while Stripe is asked); a sentence that comes in over Get paid does.
+  const rowsMovedAt = useRef(0);
+  const handleUnpublish = () => {
+    if (Date.now() - rowsMovedAt.current > ROWS_SETTLE_MS) void handlePublishToggle();
+  };
+
   // The coach's own display name for the preview header. Falls back to a
   // neutral label rather than inventing data — the buyer-facing public route
   // resolves the real coach profile server-side at purchase time.
@@ -710,10 +721,30 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
     coachDisplayName,
   ]);
 
+  // The green top (shared Masthead) is the first thing in the scroll area: it scrolls away with the form, so the field in
+  // use has the room an open keyboard leaves. A pull shows green above it.
+  const top = (
+    <Masthead
+      // 1.9: "package" stands whole on a 320 pt phone at the largest text.
+      title={
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.9} style={styles.title}>
+          {isEdit ? "Edit package" : "New package"}
+        </Text>
+      }
+      trailing={<GreenBack onPress={() => navigation.goBack()} />}
+    >
+      <View style={styles.above} />
+    </Masthead>
+  );
   if (!loaded) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color={semanticColors.accent} />
+      <View style={styles.container}>
+        <ScrollView contentContainerStyle={styles.content}>
+          {top}
+          <View accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} style={styles.still}>
+            {[0, 1, 2].map((i) => <View key={i} style={[mealStyles.card, mealStyles.ghost, styles.ground]} />)}
+          </View>
+        </ScrollView>
       </View>
     );
   }
@@ -728,6 +759,12 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   // up-front (helper copy) and again if the backend rejects a price change.
   const pricingLocked = isEdit &&
     (original?.pricingLocked ?? (original?.subscriberCount ?? 0) > 0);
+  // The digits stand at 48 and get smaller with their number and the text size, so twelve of them fit a 320 pt phone.
+  // Half an em is Cormorant's widest lining digit (0.493) and a hair.
+  const priceSize = Math.min(48, Math.floor(
+    (width - 2 * layout.gutter) / (Math.max(priceText.length, 6) * 0.5 * fontScale)));
+  const billingPart = { width: partWidth(width, fontScale, INTERVAL_OPTIONS.length, 63) };
+  const trialPart = { width: partWidth(width, fontScale, TRIAL_DAY_PRESETS.length + 1, 54) };
 
   return (
     <KeyboardAvoidingView
@@ -735,34 +772,20 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
       style={styles.container}
       testID="coach-package-edit"
     >
-      <View style={[styles.topBar, topBarInset]}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color={semanticColors.textPrimary}
-          />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>
-          {isEdit ? "Edit package" : "New package"}
-        </Text>
-        <View style={styles.backBtn} />
-      </View>
       <ScrollView
+        ref={scrollRef}
+        // An iPhone does not bring the field in use over the keyboard by itself; Android brings the field alone.
+        {...fieldInView}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
+        {top}
         {archived ? (
           <View style={styles.archivedBanner}>
             <Ionicons
               name="archive-outline"
-              size={16}
-              color={tokens.semantic.warning.icon}
+              size={18}
+              color={gold[700]}
             />
             <Text style={styles.archivedText}>
               This package is archived. It cannot be sold or changed. Create a
@@ -802,15 +825,17 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
         <Label semanticColors={semanticColors} tokens={tokens}>
           Price ({(original?.currency ?? "usd").toUpperCase()})
         </Label>
-        <TextInput
-          value={priceText}
-          onChangeText={setPriceText}
-          placeholder="199.00"
-          style={styles.input}
-          placeholderTextColor={semanticColors.textMuted}
-          keyboardType="decimal-pad"
-          maxLength={12}
-        />
+        <View style={styles.priceLine}>
+          <TextInput
+            value={priceText}
+            onChangeText={setPriceText}
+            placeholder="199.00"
+            style={[styles.price, { fontSize: priceSize }]}
+            placeholderTextColor={semanticColors.textMuted}
+            keyboardType="decimal-pad"
+            maxLength={12}
+          />
+        </View>
         <Text
           testID="package-price-helper"
           style={
@@ -824,7 +849,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
           Billing
         </Label>
         {billingInterval === "weekly" ? (
-          <Text style={styles.priceHelperText} testID="package-weekly-note">
+          <Text style={[styles.priceHelperText, styles.weekly]} testID="package-weekly-note">
             Billed weekly. Leave this as it is to keep weekly billing, or pick
             another option to change it.
           </Text>
@@ -835,13 +860,14 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
             return (
               <TouchableOpacity
                 key={opt.value}
-                style={[styles.segmentItem, active && styles.segmentItemActive]}
+                style={[styles.segmentItem, billingPart, active && styles.segmentItemActive]}
                 onPress={() => setBillingInterval(opt.value)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={opt.label}
               >
                 <Text
+                  maxFontSizeMultiplier={PART_TEXT_MAX}
                   style={[
                     styles.segmentText,
                     active && styles.segmentTextActive,
@@ -858,8 +884,8 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
           <View style={styles.lockNotice} accessibilityRole="text">
             <Ionicons
               name="lock-closed"
-              size={14}
-              color={tokens.semantic.warning.icon}
+              size={18}
+              color={gold[700]}
             />
             <Text style={styles.lockNoticeText}>
               Pricing is locked after subscribers join. Create a new package for
@@ -880,13 +906,13 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                   <TouchableOpacity
                     key={days}
                     testID={`trial-preset-${days}`}
-                    style={[styles.segmentItem, active && styles.segmentItemActive]}
+                    style={[styles.segmentItem, trialPart, active && styles.segmentItemActive]}
                     onPress={() => setTrialText(days === 0 ? "" : String(days))}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={days === 0 ? "No free trial" : `${days}-day free trial`}
                   >
-                    <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                    <Text maxFontSizeMultiplier={PART_TEXT_MAX} style={[styles.segmentText, active && styles.segmentTextActive]}>
                       {label}
                     </Text>
                   </TouchableOpacity>
@@ -898,7 +924,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               value={trialText}
               onChangeText={setTrialText}
               placeholder="Days, 1 to 30"
-              style={styles.input}
+              style={[styles.input, styles.trialDays]}
               placeholderTextColor={semanticColors.textMuted}
               keyboardType="number-pad"
               maxLength={2}
@@ -934,6 +960,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
 
         {isEdit && original ? (
           <>
+            {/* What the package asks for now: to go live, its link, or Get paid. */}
             {draft ? (
               <View testID="package-edit-draft">
                 <Text style={styles.resumedText}>
@@ -961,66 +988,14 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                 </TouchableOpacity>
                 {unsaved ? (
                   <Text
-                    style={styles.resumedText}
+                    style={styles.priceHelperText}
                     testID="package-edit-publish-unsaved"
                   >
                     {SAVE_BEFORE_PUBLISH}
                   </Text>
                 ) : null}
               </View>
-            ) : !archived ? (
-              <View testID="package-edit-live">
-                <Text
-                  style={styles.priceHelperText}
-                  testID="package-publish-state"
-                >
-                  On sale. Unpublishing stops new sales; current clients keep
-                  access.
-                </Text>
-                <TouchableOpacity
-                  style={[
-                    styles.secondaryBtn,
-                    publishing && styles.primaryBtnDisabled,
-                  ]}
-                  onPress={() => void handlePublishToggle()}
-                  disabled={publishing}
-                  accessibilityRole="button"
-                  accessibilityLabel="Unpublish package"
-                  accessibilityState={{ busy: publishing, disabled: publishing }}
-                >
-                  {publishing ? (
-                    <ActivityIndicator color={semanticColors.accent} />
-                  ) : (
-                    <>
-                      <Ionicons
-                        name="eye-off-outline"
-                        size={18}
-                        color={semanticColors.accent}
-                      />
-                      <Text style={styles.secondaryBtnText}>
-                        Unpublish package
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
             ) : null}
-            <TouchableOpacity
-              style={styles.secondaryBtn}
-              onPress={() => {
-                mediumTap();
-                setPreviewOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Preview as buyer"
-            >
-              <Ionicons
-                name="eye-outline"
-                size={18}
-                color={semanticColors.accent}
-              />
-              <Text style={styles.secondaryBtnText}>Preview as buyer</Text>
-            </TouchableOpacity>
 
             {/* The buyer pages answer 404 for a draft, an archived or a non-USD package. */}
             {shareable && payGate === "ready" ? (
@@ -1032,11 +1007,21 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               >
                 <Ionicons
                   name="share-outline"
-                  size={18}
+                  size={20}
                   color={semanticColors.accent}
                 />
                 <Text style={styles.secondaryBtnText}>Share link</Text>
               </TouchableOpacity>
+            ) : shareable && payGate === "loading" ? (
+              // The place of Share link, as tall as it is at this text size, so the rows under it stay under the thumb.
+              <View
+                style={[styles.secondaryBtn, styles.checking]}
+                testID="package-share-checking"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Text style={styles.secondaryBtnText}> </Text>
+              </View>
             ) : shareable && payGate === "not_ready" ? (
               // The picked Option 1 drawing: a plain helper line, then a Get paid button.
               <View testID="package-share-needs-get-paid">
@@ -1054,7 +1039,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                 >
                   <Ionicons
                     name="card-outline"
-                    size={18}
+                    size={20}
                     color={semanticColors.accent}
                   />
                   <Text style={styles.secondaryBtnText}>Get paid</Text>
@@ -1062,11 +1047,11 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               </View>
             ) : shareable && payGate === "error" ? (
               <View testID="package-share-check-failed">
-                <Text style={styles.priceHelperText}>
+                <Text style={styles.resumedText}>
                   This could not be checked just now.
                 </Text>
                 <TouchableOpacity
-                  style={styles.linkBtn}
+                  style={styles.secondaryBtn}
                   onPress={() => {
                     setPayGate("loading");
                     void readPayGate();
@@ -1074,89 +1059,63 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
                   accessibilityRole="button"
                   accessibilityLabel="Try again"
                 >
-                  <Text style={styles.linkBtnText}>Try again</Text>
+                  <Text style={styles.secondaryBtnText}>Try again</Text>
                 </TouchableOpacity>
               </View>
             ) : null}
 
-            <TouchableOpacity
-              style={[
-                styles.tertiaryBtn,
-                archiving && styles.primaryBtnDisabled,
-              ]}
-              onPress={handleArchive}
-              disabled={archiving || archived}
-              accessibilityRole="button"
-              accessibilityLabel="Archive package"
-            >
-              {archiving ? (
-                <ActivityIndicator color={tokens.semantic.warning.icon} />
-              ) : (
-                <>
-                  <Ionicons
-                    name="archive-outline"
-                    size={18}
-                    color={
-                      archived
-                        ? semanticColors.textMuted
-                        : tokens.semantic.warning.icon
-                    }
+            <View style={styles.rows} onLayout={() => { rowsMovedAt.current = Date.now(); }}>
+              <ActionRow
+                styles={styles}
+                label="Preview as buyer"
+                onPress={() => {
+                  mediumTap();
+                  setPreviewOpen(true);
+                }}
+              />
+              {/* PR-17 M2 — entry point to the content-authoring screen. */}
+              <ActionRow
+                styles={styles}
+                label="Manage content"
+                onPress={() =>
+                  navigation.navigate("CoachPackageContents", {
+                    packageId: original.id,
+                    title: original.title,
+                  })
+                }
+              />
+              <ActionRow
+                styles={styles}
+                label="View subscribers"
+                text={original.statsAvailable === false ? undefined : `View subscribers (${original.subscriberCount})`}
+                onPress={() =>
+                  navigation.navigate("CoachPackageSubscribers", {
+                    packageId: original.id,
+                    title: original.title,
+                  })
+                }
+              />
+              {!draft && !archived ? (
+                <View testID="package-edit-live">
+                  <ActionRow
+                    styles={styles}
+                    label="Unpublish package"
+                    line="On sale. Unpublishing stops new sales; current clients keep access."
+                    lineTestID="package-publish-state"
+                    busy={publishing}
+                    onPress={handleUnpublish}
                   />
-                  <Text
-                    style={[
-                      styles.tertiaryBtnText,
-                      archived && { color: semanticColors.textMuted },
-                    ]}
-                  >
-                    {archived ? "Archived" : "Archive package"}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-
-            {/* PR-17 M2 — entry point to the content-authoring screen.
-                Mirrors the subscribers-button nav pattern below. */}
-            <TouchableOpacity
-              style={styles.linkBtn}
-              onPress={() =>
-                navigation.navigate("CoachPackageContents", {
-                  packageId: original.id,
-                  title: original.title,
-                })
-              }
-              accessibilityRole="button"
-              accessibilityLabel="Manage content"
-            >
-              <Text style={styles.linkBtnText}>Manage content</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={semanticColors.accent}
+                </View>
+              ) : null}
+              <ActionRow
+                styles={styles}
+                label="Archive package"
+                text={archived ? "Archived" : undefined}
+                off={archived}
+                busy={archiving}
+                onPress={handleArchive}
               />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.linkBtn}
-              onPress={() =>
-                navigation.navigate("CoachPackageSubscribers", {
-                  packageId: original.id,
-                  title: original.title,
-                })
-              }
-              accessibilityRole="button"
-              accessibilityLabel="View subscribers"
-            >
-              <Text style={styles.linkBtnText}>
-                {original.statsAvailable === false
-                  ? "View subscribers"
-                  : `View subscribers (${original.subscriberCount})`}
-              </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={semanticColors.accent}
-              />
-            </TouchableOpacity>
+            </View>
           </>
         ) : null}
       </ScrollView>
@@ -1178,10 +1137,10 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               <Ionicons
                 name="close"
                 size={24}
-                color={semanticColors.textPrimary}
+                color={semanticColors.textOnAccent}
               />
             </TouchableOpacity>
-            <Text style={styles.topTitle}>Buyer preview</Text>
+            <Text accessibilityRole="header" style={styles.topTitle}>Buyer preview</Text>
             <View style={styles.backBtn} />
           </PreviewBar>
           {/* coachPreview mode: checkout CTA is disabled and never calls a
@@ -1214,10 +1173,59 @@ function PreviewBar({ styles, children }: { styles: ReturnType<typeof makeStyles
   );
 }
 
+const PRICE_LINE = 2;
+const UNDER_FIELD = 8;
+const ROWS_SETTLE_MS = 500;
+const PART_GAP = 4;
+const PART_SIDE = 3;
+const PART_TEXT_MAX = 1.8;
+/**
+ * The width of one part of a "pick one" track: all in one row while the widest word fits its part, else two by two.
+ * `widest` is that word's width at 14 pt, from the font.
+ */
+function partWidth(windowWidth: number, fontScale: number, parts: number, widest: number): number {
+  const room = windowWidth - 2 * layout.gutter - 2 * PART_GAP - 2 * StyleSheet.hairlineWidth;
+  const each = (inRow: number) => Math.floor((room - (inRow - 1) * PART_GAP) / inRow);
+  return each(parts) >= widest * fontScale + 2 * PART_SIDE ? each(parts) : each(2);
+}
+
+/** What else can be done with the package (K4V3-A-06): a row on the sand, its arrow or its busy sign at the right. */
+function ActionRow({ styles, label, text = label, line, lineTestID, busy = false, off = false, onPress }: {
+  styles: ReturnType<typeof makeStyles>;
+  /** What a screen reader says. */
+  label: string;
+  text?: string;
+  line?: string;
+  lineTestID?: string;
+  busy?: boolean;
+  off?: boolean;
+  onPress: () => void;
+}) {
+  const { semanticColors } = useTheme();
+  return (
+    <TouchableOpacity
+      style={[styles.row, busy && styles.primaryBtnDisabled]}
+      onPress={onPress}
+      disabled={busy || off}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={line}
+      accessibilityState={{ busy, disabled: busy || off }}
+    >
+      <View style={styles.rowWords}>
+        <Text style={[styles.rowText, off && { color: semanticColors.textMuted }]}>{text}</Text>
+        {line ? <Text style={styles.rowLine} testID={lineTestID}>{line}</Text> : null}
+      </View>
+      {busy ? <ActivityIndicator color={semanticColors.accent} /> : off ? null : (
+        <Ionicons name="chevron-forward" size={18} color={colors.graphite} accessibilityElementsHidden importantForAccessibility="no" />
+      )}
+    </TouchableOpacity>
+  );
+}
+
 function Label({
   children,
   semanticColors,
-  tokens,
 }: {
   children: React.ReactNode;
   semanticColors: SemanticTokens;
@@ -1225,31 +1233,57 @@ function Label({
 }) {
   return (
     <Text
-      style={{
-        marginTop: 16,
-        marginBottom: 6,
-        fontSize: 12,
-        color: semanticColors.textMuted,
-        textTransform: "uppercase",
-        letterSpacing: 0.5,
-        fontWeight: "500",
-      }}
+      style={{ ...typography.eyebrow, marginTop: 28, marginBottom: 10, color: semanticColors.accentText }}
     >
       {children}
     </Text>
   );
 }
 
-const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
-  StyleSheet.create({
+const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
+  const small = { ...typography.bodySmall, color: colors.graphite };
+  /** A white ground with a hairline edge: fields and tracks (12 pt corners), notices (16). */
+  const white = {
+    backgroundColor: semanticColors.bgSurface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: semanticColors.border,
+  };
+  const notice = {
+    ...white,
+    flexDirection: "row" as const,
+    gap: 12,
+    padding: 16,
+    borderRadius: radius.card,
+    borderLeftWidth: 3,
+    borderLeftColor: gold[400],
+  };
+  const button = {
+    minHeight: layout.buttonHeight,
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: radius.button,
+  };
+  const line = { borderColor: semanticColors.border, borderBottomWidth: StyleSheet.hairlineWidth };
+  return StyleSheet.create({
     container: { flex: 1, backgroundColor: semanticColors.bgPrimary },
-    center: { justifyContent: "center", alignItems: "center" },
+    above: {
+      position: "absolute", left: 0, right: 0, top: -1000, height: 1000,
+      backgroundColor: semanticColors.surface.masthead,
+    },
+    title: { ...mealStyles.title, color: semanticColors.textOnAccent },
+    ground: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
+    still: { gap: 16, marginTop: 24 },
     topBar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: 16,
-      paddingBottom: 12,
+      paddingBottom: 4,
+      backgroundColor: semanticColors.surface.masthead,
     },
     backBtn: {
       width: layout.touchMin,
@@ -1257,166 +1291,61 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       justifyContent: "center",
       alignItems: "center",
     },
-    topTitle: {
-      fontSize: 18,
-      fontWeight: "500",
-      color: semanticColors.textPrimary,
-    },
-    content: { paddingHorizontal: 24, paddingBottom: 60 },
-    archivedBanner: {
-      flexDirection: "row",
-      gap: 8,
-      padding: 10,
-      borderRadius: radius.card,
-      backgroundColor: tokens.semantic.warning.bg,
-      marginBottom: 12,
-    },
-    archivedText: { flex: 1, fontSize: 12, color: semanticColors.textPrimary },
-    lockNotice: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: 8,
-      marginTop: 10,
-      paddingVertical: 10,
-      paddingHorizontal: 12,
-      borderRadius: radius.card,
-      borderWidth: 1,
-      borderColor: tokens.semantic.warning.border,
-      backgroundColor: tokens.semantic.warning.bg,
-    },
-    lockNoticeText: {
-      flex: 1,
-      fontSize: 12,
-      lineHeight: 17,
-      color: semanticColors.textPrimary,
-    },
-    trialHelp: {
-      fontSize: 12,
-      lineHeight: 17,
-      color: semanticColors.textMuted,
-      marginTop: 6,
-    },
+    topTitle: { ...typography.h3, fontSize: 22, lineHeight: 28, flexShrink: 1, textAlign: "center", color: semanticColors.textOnAccent },
+    content: { paddingHorizontal: layout.gutter, paddingBottom: 60 },
+    archivedBanner: { ...notice, marginTop: 24 },
+    archivedText: { ...typography.bodySmall, flex: 1, color: semanticColors.textPrimary },
+    lockNotice: { ...notice, marginTop: 16 },
+    lockNoticeText: { ...typography.bodySmall, flex: 1, color: semanticColors.textPrimary },
+    trialHelp: { ...small, marginTop: UNDER_FIELD },
     input: {
-      backgroundColor: semanticColors.bgSurface,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
+      ...white,
+      minHeight: 52,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
       borderRadius: radius.input,
-      fontSize: 15,
+      fontFamily: typography.body.fontFamily,
+      fontSize: 16,
       color: semanticColors.textPrimary,
     },
     inputMultiline: {
-      minHeight: 80,
+      minHeight: 96,
       textAlignVertical: "top",
     },
-    segment: {
-      flexDirection: "row",
-      backgroundColor: semanticColors.bgSurface,
-      borderRadius: radius.input,
-      padding: 4,
-      gap: 4,
+    trialDays: { marginTop: 12 },
+    priceLine: { borderBottomWidth: PRICE_LINE, borderBottomColor: semanticColors.accent },
+    price: {
+      minHeight: 64,
+      padding: 0,
+      fontFamily: typography.display.fontFamily,
+      fontVariant: ["lining-nums"],
+      color: semanticColors.textPrimary,
     },
+    segment: { ...white, flexDirection: "row", flexWrap: "wrap", gap: PART_GAP, padding: PART_GAP, borderRadius: radius.input },
     segmentItem: {
-      flex: 1,
-      paddingVertical: 10,
-      borderRadius: radius.button,
+      minHeight: layout.touchMin,
+      justifyContent: "center",
+      borderRadius: radius.input - PART_GAP,
       alignItems: "center",
     },
     segmentItemActive: { backgroundColor: semanticColors.accent },
-    segmentText: {
-      fontSize: 12,
-      color: semanticColors.textMuted,
-      fontWeight: "500",
-    },
+    segmentText: { ...small, fontFamily: typography.bodyMd.fontFamily, fontWeight: "500", textAlign: "center" },
     segmentTextActive: { color: semanticColors.textOnAccent },
-    primaryBtn: {
-      marginTop: 28,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      backgroundColor: semanticColors.accent,
-      paddingVertical: 14,
-      borderRadius: radius.button,
-    },
+    primaryBtn: { ...button, marginTop: 24, backgroundColor: semanticColors.accent },
     primaryBtnDisabled: { opacity: 0.6 },
-    primaryBtnText: {
-      color: semanticColors.textOnAccent,
-      fontSize: 15,
-      fontWeight: "500",
-    },
-    secondaryBtn: {
-      marginTop: 12,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      paddingVertical: 14,
-      borderRadius: radius.button,
-      borderWidth: 1,
-      borderColor: semanticColors.accent,
-    },
-    secondaryBtnText: {
-      color: semanticColors.accent,
-      fontSize: 15,
-      fontWeight: "500",
-    },
-    secondaryBtnDisabled: {
-      marginTop: 12,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      paddingVertical: 14,
-      borderRadius: radius.button,
-      borderWidth: 1,
-      borderColor: semanticColors.border,
-      backgroundColor: semanticColors.bgSurface,
-    },
-    secondaryBtnTextDisabled: {
-      color: semanticColors.textMuted,
-      fontSize: 14,
-      fontWeight: "400",
-    },
-    tertiaryBtn: {
-      marginTop: 8,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      paddingVertical: 14,
-      borderRadius: radius.button,
-    },
-    tertiaryBtnText: {
-      color: tokens.semantic.warning.icon,
-      fontSize: 14,
-      fontWeight: "500",
-    },
-    linkBtn: {
-      marginTop: 16,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingVertical: 12,
-    },
-    linkBtnText: {
-      fontSize: 14,
-      color: semanticColors.accent,
-      fontWeight: "500",
-    },
-    errorText: {
-      marginTop: 12,
-      color: tokens.colors.error,
-      fontSize: 13,
-    },
-    resumedText: {
-      marginTop: 12,
-      color: semanticColors.textMuted,
-      fontSize: 13,
-    },
-    priceHelperText: {
-      marginTop: 6,
-      fontSize: 12,
-      color: semanticColors.textMuted,
-    },
-    priceIssueText: { marginTop: 6, fontSize: 12, color: tokens.colors.error },
+    primaryBtnText: { ...typography.bodyMd, lineHeight: 22, textAlign: "center", color: semanticColors.textOnAccent },
+    secondaryBtn: { ...button, marginTop: 12, borderWidth: 1, borderColor: semanticColors.accent },
+    secondaryBtnText: { ...typography.bodyMd, lineHeight: 22, flexShrink: 1, textAlign: "center", color: semanticColors.accent },
+    checking: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
+    rows: { ...line, marginTop: 28, borderBottomWidth: 0, borderTopWidth: StyleSheet.hairlineWidth },
+    row: { ...line, minHeight: 60, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 14 },
+    rowWords: { flex: 1, gap: 2 },
+    rowText: { ...typography.bodyMd, color: semanticColors.textPrimary },
+    rowLine: small,
+    errorText: { ...small, marginTop: 20, color: tokens.colors.error },
+    resumedText: { ...small, marginTop: 20 },
+    priceHelperText: { ...small, marginTop: UNDER_FIELD },
+    weekly: { marginTop: 0, marginBottom: 10 },
+    priceIssueText: { ...small, marginTop: UNDER_FIELD, color: tokens.colors.error },
   });
+};
