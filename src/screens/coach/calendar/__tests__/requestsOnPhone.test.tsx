@@ -76,6 +76,12 @@ it.each([390, 375])('at %i wide and normal text the day and the hour stand on on
   }
 });
 
+it('at 360 wide an hour of one figure stands beside its day too', async () => {
+  api.listMySessions.mockImplementation(async (_n, opts) => (opts?.status?.includes('requested') ? [row({ id: 'r3', start_at: on(5, 20, 9), end_at: on(5, 20, 10) })] : []));
+  const { within } = await page(360, 1);
+  expect(texts(within('coach-request-r3')).find((p) => words(p.part).startsWith('Wed May 20'))?.height).toBe(30);
+});
+
 const SIZES = [320, 360, 375, 390].flatMap((width) => [1, 1.3, 2].map((scale) => [width, scale] as const));
 
 it.each(SIZES)('%i wide, text at %d: no line starts or ends in the dot; the buttons are whole, 44 or more, and equally wide', async (width, scale) => {

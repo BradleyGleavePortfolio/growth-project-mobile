@@ -240,8 +240,27 @@ describe('the answer', () => {
   });
 });
 
+const pass = (minutes: number) => act(async () => { jest.setSystemTime(Date.now() + minutes * 60_000 - 30_000); jest.advanceTimersByTime(30_000); });
+
+it('a later read that fails keeps the requests: after "Refresh sessions" the reason stands over them, beside the press; else under them, so nothing moves', async () => {
+  const view = await open();
+  const list = api.listMySessions.getMockImplementation()!;
+  api.listMySessions.mockRejectedValue(new Error('Network Error'));
+  const place = () => { const all = lines(view.getByTestId('coach-calendar')); return ['Try again', 'Pending requests', RULE].sort((a, b) => all.indexOf(a) - all.indexOf(b)); };
+  await press(view, 'Refresh sessions');
+  await waitFor(() => expect(view.getByTestId('coach-requests-error')).toBeTruthy());
+  expect(place()).toEqual(['Try again', 'Pending requests', RULE]);
+  expect(view.getByTestId('coach-request-r3')).toBeTruthy();
+  api.listMySessions.mockImplementation(list);
+  await fireEvent.press(within(view.getByTestId('coach-requests-error')).getByText('Try again'));
+  await waitFor(() => expect(view.queryByTestId('coach-requests-error')).toBeNull());
+  api.listMySessions.mockRejectedValue(new Error('Network Error'));
+  await pass(1); // the page's own read every 30 seconds
+  await waitFor(() => expect(view.getByTestId('coach-requests-error')).toBeTruthy());
+  expect(place()).toEqual(['Pending requests', RULE, 'Try again']);
+});
+
 describe('while the page stands open, and when it is left', () => {
-  const pass = (minutes: number) => act(async () => { jest.setSystemTime(Date.now() + minutes * 60_000 - 30_000); jest.advanceTimersByTime(30_000); });
 
   it('a request that closes says when, and its two buttons go; it does not count as waiting', async () => {
     server = [NINA, BEN];
@@ -315,9 +334,10 @@ describe('the answer stays in sight', () => {
     const { view, to } = await page(500, 544, 700);
     await press(view, "Confirm Ben's request");
     const words = await waitFor(() => view.getByTestId('coach-request-message'));
+    const least = (node: typeof words.parent) => (StyleSheet.flatten(node?.props.style as object) as { minHeight?: number } | undefined)?.minHeight;
     let box = words.parent;
-    while (box && StyleSheet.flatten(box.props.style as object)?.minHeight === undefined) box = box.parent;
-    expect(StyleSheet.flatten(box?.props.style as object).minHeight).toBe(260);
+    while (box && least(box) === undefined) box = box.parent;
+    expect(least(box)).toBe(260);
     expect(to()).toEqual([]);
   });
 
