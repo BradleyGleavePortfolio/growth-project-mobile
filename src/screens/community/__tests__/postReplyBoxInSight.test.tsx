@@ -11,8 +11,8 @@ import { Platform } from 'react-native';
 import { render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { engine, findParts, type Frame } from '../../../testSupport/pageLayout';
-import { endOf, onPhone, SIZES, type SmallPhone } from '../../../testSupport/phonePage';
+import { engine, findParts, pageLayout, type Frame, type Part } from '../../../testSupport/pageLayout';
+import { endOf, onPhone, SIZES, withId, type SmallPhone } from '../../../testSupport/phonePage';
 
 jest.mock('@expo/vector-icons', () => {
   const { View } = require('react-native');
@@ -94,9 +94,9 @@ it('a reply of your own, which has no three dots, keeps the same room at the rig
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const view: RenderResult = await render(<QueryClientProvider client={client}><CommunityThreadScreen /></QueryClientProvider>);
   await waitFor(() => expect(view.getByText('See you on Monday.')).toBeTruthy());
-  const page = findParts(view.toJSON() as unknown as Part, idOf('community-thread-screen'))[0].part;
+  const page = findParts(view.toJSON() as unknown as Part, withId('community-thread-screen'))[0].part;
   const frames = pageLayout(page, { width: 360, height: 640, strip: 24, text: 1 });
-  const row = findParts(page, idOf('comment-c-1'))[0].part;
+  const row = findParts(page, withId('comment-c-1'))[0].part;
   const words = findParts(row, (p) => p.type === 'Text' && (p.children ?? []).some((c) => typeof c === 'string' && c.startsWith('I plan mine')))[0];
   const [card, text] = [frames.get(row) as Frame, frames.get(words.part) as Frame];
   expect(card.x + card.width - (text.x + text.width)).toBeGreaterThanOrEqual(16);
