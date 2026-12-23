@@ -28,6 +28,8 @@ export interface SessionSet {
   prescribedZero?: boolean;
   /** Order the client marked sets done in (1, 2, ...): Roman reads back the latest. */
   doneOrder?: number;
+  /** LOGGER-WEEK-ONE-M: `weight` was carried over from the set at this index (carriedWeight.ts). Never on a done set. */
+  carriedFrom?: number;
 }
 
 export interface RoutineExercise {
