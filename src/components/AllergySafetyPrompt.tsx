@@ -29,7 +29,9 @@
  */
 import React from 'react';
 import { Modal, View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
-import { colors, typography, spacing, radius } from '../theme/tokens';
+import { colors, layout, lightTokens, typography, radius } from '../theme/tokens';
+import { footerBottomPadding, useScreenInsets } from '../ui/layout/Screen';
+import SheetGrip from './log/SheetGrip';
 import type { RecipeAllergenRule } from '../lib/recipeAllergens';
 
 const LEDE: Record<RecipeAllergenRule, string> = {
@@ -82,6 +84,8 @@ export default function AllergySafetyPrompt({
 }: Props) {
   const [selected, setSelected] = React.useState<string[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
+  const insets = useScreenInsets();
+  const scroll = React.useRef<ScrollView>(null);
 
   const toggle = (label: string) => {
     setSelected((prev) => {
@@ -126,41 +130,42 @@ export default function AllergySafetyPrompt({
       animationType="slide"
       transparent
       onRequestClose={handleLater}
+      onShow={() => scroll.current?.flashScrollIndicators()}
       statusBarTranslucent
     >
       <View style={styles.backdrop}>
-        <View style={styles.sheet} accessibilityViewIsModal>
-          <Text style={styles.eyebrow}>BEFORE YOU BROWSE</Text>
-          <Text style={styles.headline}>Anything to avoid?</Text>
-          <Text style={styles.lede}>{LEDE[rule]}</Text>
-
-          <ScrollView
-            style={styles.chipsScroll}
-            contentContainerStyle={styles.chipsContainer}
-            showsVerticalScrollIndicator={false}
-          >
-            {RESTRICTION_OPTIONS.map((label) => {
-              const isSelected = selected.includes(label);
-              return (
-                <Pressable
-                  key={label}
-                  onPress={() => toggle(label)}
-                  style={[styles.chip, isSelected ? styles.chipSelected : null]}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected: isSelected }}
-                >
-                  <Text
-                    style={[
-                      styles.chipLabel,
-                      isSelected ? styles.chipLabelSelected : null,
-                    ]}
+        <View style={[styles.sheet, { paddingBottom: footerBottomPadding(insets.bottom) }]} accessibilityViewIsModal testID="allergy-sheet">
+          <SheetGrip />
+          {/* Words and choices in one scroll: at large text the words alone fill the sheet, and the choices must still be
+              reached. Its bar, in the side margin, shows as the sheet comes up with more than fits. */}
+          <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.scrollIn} testID="allergy-scroll">
+            <Text style={styles.eyebrow}>BEFORE YOU BROWSE</Text>
+            <Text style={styles.headline} accessibilityRole="header">Anything to avoid?</Text>
+            <Text style={styles.lede}>{LEDE[rule]}</Text>
+            <View style={styles.chipsContainer}>
+              {RESTRICTION_OPTIONS.map((label) => {
+                const isSelected = selected.includes(label);
+                return (
+                  <Pressable
+                    key={label}
+                    onPress={() => toggle(label)}
+                    style={[styles.chip, isSelected ? styles.chipSelected : null]}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected: isSelected }}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text
+                      style={[
+                        styles.chipLabel,
+                        isSelected ? styles.chipLabelSelected : null,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </ScrollView>
 
           <Pressable
@@ -174,7 +179,7 @@ export default function AllergySafetyPrompt({
             accessibilityLabel="Save restrictions"
             accessibilityState={{ disabled: !canSubmit || submitting }}
           >
-            <Text style={styles.primaryBtnText}>SAVE</Text>
+            <Text style={[styles.primaryBtnText, (!canSubmit || submitting) && styles.primaryBtnTextDisabled]}>SAVE</Text>
           </Pressable>
 
           <Pressable
@@ -192,38 +197,46 @@ export default function AllergySafetyPrompt({
   );
 }
 
+// FOODEDIT-C-M: the food area's sheet (C2 C_portion): grip, small line, serif line, words in graphite, one forest button,
+// one quiet link. The choices are outlined pills; the chosen one is filled forest, as the kitchen's round check is.
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(26, 26, 24, 0.45)',
+    backgroundColor: lightTokens.overlay,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: colors.bone,
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 32,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    maxHeight: '80%',
+    backgroundColor: lightTokens.bgPrimary,
+    paddingHorizontal: layout.gutter,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    maxHeight: '88%',
   },
   eyebrow: {
     ...typography.eyebrow,
-    color: colors.charcoal,
-    marginBottom: 6,
+    fontFamily: 'Inter_600SemiBold',
+    fontWeight: '600',
+    color: colors.graphite,
+    marginBottom: 2,
   },
   headline: {
     ...typography.h2,
     color: colors.ink,
-    marginBottom: 8,
   },
   lede: {
-    ...typography.body,
-    color: colors.charcoal,
-    marginBottom: spacing.lg,
+    ...typography.bodySmall,
+    lineHeight: 20,
+    color: colors.graphite,
+    marginTop: 6,
+    marginBottom: 16,
   },
-  chipsScroll: {
-    marginBottom: spacing.lg,
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+    marginHorizontal: -layout.gutter,
+  },
+  scrollIn: {
+    paddingHorizontal: layout.gutter,
   },
   chipsContainer: {
     flexDirection: 'row',
@@ -231,45 +244,60 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
+    minHeight: layout.touchMin,
+    justifyContent: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderWidth: 0.5,
-    borderColor: colors.stone,
-    borderRadius: radius.lg,
-    backgroundColor: colors.cream,
+    borderWidth: 1,
+    borderColor: lightTokens.border,
+    borderRadius: radius.chip,
+    backgroundColor: lightTokens.bgSurface,
   },
   chipSelected: {
     borderColor: colors.forest,
-    borderWidth: 1,
+    backgroundColor: colors.forest,
   },
   chipLabel: {
-    ...typography.bodySmall,
-    color: colors.charcoal,
-    fontWeight: '500' as const,
+    ...typography.bodyMd,
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: 0,
+    color: colors.ink,
   },
   chipLabelSelected: {
-    color: colors.forest,
+    color: lightTokens.textOnAccent,
   },
   primaryBtn: {
-    backgroundColor: colors.ink,
-    paddingVertical: 16,
+    minHeight: layout.buttonHeight,
+    borderRadius: radius.button,
+    backgroundColor: colors.forest,
     alignItems: 'center',
-    marginTop: 4,
+    justifyContent: 'center',
+    marginTop: 18,
   },
   primaryBtnDisabled: {
-    opacity: 0.4,
+    backgroundColor: lightTokens.disabledBg,
   },
   primaryBtnText: {
-    ...typography.eyebrow,
-    color: colors.bone,
+    ...typography.bodyMd,
+    fontFamily: 'Inter_600SemiBold',
+    fontWeight: '600',
+    fontSize: 14,
+    lineHeight: 18,
+    letterSpacing: 0.6,
+    color: lightTokens.textOnAccent,
   },
+  primaryBtnTextDisabled: { color: lightTokens.textOnDisabled },
   laterBtn: {
-    paddingVertical: 14,
+    minHeight: layout.touchMin,
     alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
   },
   laterText: {
-    ...typography.bodySmall,
+    ...typography.body,
+    lineHeight: 22,
     color: colors.graphite,
+    textDecorationLine: 'underline',
   },
   // While a save is pending Later cannot be tapped: it keeps the disabled stone (#168-13 applies to live text only).
   laterTextDisabled: { color: colors.stone },
