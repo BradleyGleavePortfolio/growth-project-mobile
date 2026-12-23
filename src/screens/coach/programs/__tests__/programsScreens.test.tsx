@@ -148,10 +148,14 @@ describe("ProgramsLibraryScreen", () => {
     mockProgramList.mockReturnValue(listResult());
     const screen = await render(<ProgramsLibraryScreen />);
     expect(screen.getByText("Men's intro")).toBeTruthy();
+    // DECISION on COACH-PROGRAMS-C-M: the card as drawn; its whole sentence stays as the spoken label.
+    for (const line of ["2 weeks x 3 days", "2 of 14 days filled", "14", "clients"])
+      expect(screen.getByText(line)).toBeTruthy();
     expect(
-      screen.getByText(/2 weeks x 3 days · 2 of 14 days filled/),
+      screen.getByLabelText(
+        "Men's intro, goal Intro, 2 weeks x 3 days, 2 workouts, 14 clients assigned, 1 package",
+      ),
     ).toBeTruthy();
-    expect(screen.getByText(/14 clients assigned · in 1 package/)).toBeTruthy();
     expect(screen.getByLabelText("Goal Strength")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(/^Men's intro, goal Intro/));
     expect(mockNavigate).toHaveBeenCalledWith("ProgramEditor", {
