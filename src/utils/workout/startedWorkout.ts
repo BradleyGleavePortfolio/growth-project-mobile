@@ -44,7 +44,7 @@ export function startedPlan(saved: PersistedActiveWorkoutSession, plan: Assignme
   if (!was) return null;
   const exercises = was.map((e, i): AssignmentExercise => ({
     exercise_external_id: e.exerciseId, order: e.planOrder ?? i + 1, sets: e.sets, reps_or_duration_seconds: e.reps, unit: e.unit,
-    weight_lbs: e.weightLbs ?? null, rest_seconds: e.restSec, superset_group_id: e.supersetGroupId ?? null, notes: e.coachNote ?? null,
+    weight_lbs: e.weightLbs ?? null, rest_seconds: e.restEmpty ? null : e.restSec, superset_group_id: e.supersetGroupId ?? null, notes: e.coachNote ?? null,
   }));
   return { ...plan, name: saved.routineName || plan.name, exercises, adjustedOrders: new Set(), names: Object.fromEntries(was.map((e) => [e.exerciseId, e.exerciseName])) };
 }
