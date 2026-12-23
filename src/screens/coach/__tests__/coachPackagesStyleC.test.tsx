@@ -248,6 +248,15 @@ describe('the list', () => {
     for (const line of ['3 clients', '$540.00 / mo']) expect(style(within(card).getByText(line)).color).toBe(colors.graphite);
   });
 
+  // On a 320 pt phone the page has 272 pt, and "Packages" at 40 pt is 138 wide.
+  it('at twice the text on a small phone the title stays whole and the state stands under the name', async () => {
+    phone(320, 640, 2);
+    const view = await LIST();
+    const card = await view.findByLabelText('Edit Strength, 12 weeks');
+    expect(style(within(card).getByText('Strength, 12 weeks').parent)).toMatchObject({ flexDirection: 'column' });
+    expect(view.getByRole('header', { name: 'Packages' }).props.maxFontSizeMultiplier).toBeLessThan(272 / 138);
+  });
+
   it('plus makes a package, and is not there when packages are not', async () => {
     const view = await LIST();
     await fireEvent.press(await view.findByLabelText('Create package'));

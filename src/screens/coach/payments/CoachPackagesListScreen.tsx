@@ -263,7 +263,7 @@ function PackageRow({
           </Text>
         </View>
       </View>
-      <Text style={styles.cardPrice}>
+      <Text maxFontSizeMultiplier={1.6} style={styles.cardPrice}>
         {formatCurrencyCents(pkg.priceCents, pkg.currency)}
         {pkg.billingInterval !== 'one_time' ? (
           <Text style={styles.cardPriceMeta}>
