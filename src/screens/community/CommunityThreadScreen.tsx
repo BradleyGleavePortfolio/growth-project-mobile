@@ -194,10 +194,10 @@ export default function CommunityThreadScreen(): React.ReactElement {
   const last = data[data.length - 1]?.id;
   const sending = last && isOptimisticId(last) ? last : null;
   const letGo = useRef<string | null>(null);
-  // The scroll view's own end: the list's scrollToEnd guesses the height of a row it has not drawn yet, and stops short.
+  // The scroll view's own end, as ui/layout/keepInView: the list's scrollToEnd guesses at a row it has not drawn, and stops short.
   const toEnd = () => {
     if (!sending || letGo.current === sending) return;
-    (list.current?.getScrollResponder() as unknown as Pick<ScrollView, 'scrollToEnd'> | null)?.scrollToEnd({ animated: !still });
+    (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated: !still });
   };
   // A deep link can open the thread with nothing beneath it on the stack.
   const leave = () => {
