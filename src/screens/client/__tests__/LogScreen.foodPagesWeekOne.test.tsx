@@ -177,7 +177,7 @@ describe('part 1: the sheet opens on the foods', () => {
     for (const name of [/^Rolled oats, /, /^Eggs, whole, /]) {
       let list = (await screen.findByLabelText(name)).parent;
       while (list && !list.props.keyboardShouldPersistTaps) list = list.parent;
-      expect(list?.props).toMatchObject({ keyboardDismissMode: 'on-drag', keyboardShouldPersistTaps: 'handled' });
+      expect([list?.props.keyboardDismissMode, list?.props.keyboardShouldPersistTaps]).toEqual(['on-drag', 'handled']);
       await fireEvent.changeText(box(), 'egg');
       await wait(700);
     }
