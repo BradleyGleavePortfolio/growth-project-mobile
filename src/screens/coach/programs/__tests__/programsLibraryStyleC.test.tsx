@@ -3,9 +3,11 @@
  * The real page in a real tab bar over the real hooks, against a stand-in for the two list routes: the green top and
  * the clock's strip in every state, what a coach could lose (the words, the doors, the filters, a way to start a
  * program), an empty list that is read again, and the parts other pages share, which draw as before.
+ * FIX ROUND 1 (DECISION on the look): the card as drawn, the list first, and what is seen of it without a scroll.
  */
+import { readFileSync } from "fs";
 import React from "react";
-import { DeviceEventEmitter, FlatList, Keyboard, PixelRatio, StyleSheet, Text, View } from "react-native";
+import { DeviceEventEmitter, Dimensions, FlatList, Keyboard, PixelRatio, StyleSheet, Text, View } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -25,7 +27,7 @@ const mockServer = {
 const mockPage = 50;
 async function mockGet(url: string, config?: { params?: Record<string, string> }) {
   const p = config?.params ?? {};
-  if (!url.startsWith("/v1/coach/programs")) return { data: [] };
+  if (!url.startsWith("/v1/coach/programs")) return mockServer.hold?.then(() => ({ data: [] })) ?? { data: [] };
   mockServer.reads.push(url.endsWith("saved-workouts") ? "saved" : "programs");
   await mockServer.hold;
   if (mockServer.fail) throw mockServer.fail;
@@ -59,6 +61,7 @@ jest.mock("../../../../config/featureFlags", () => {
 });
 
 import { STATUS_BAR_BONE, StatusBarBand } from "../../../../components/StatusBarBand";
+import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Frame, type Part } from "../../../../testSupport/phoneLayout";
 import { colors, lightTokens, schemeCard } from "../../../../theme/tokens";
 import ProgramsLibraryScreen from "../ProgramsLibraryScreen";
 import { Chip, FailureBox, LoadingRow, SmallButton } from "../ProgramUi";
@@ -84,9 +87,9 @@ const ProgramsTab = () => (
   </Stack.Navigator>
 );
 let client: QueryClient;
-const open = async () => {
+const open = async (top = CLOCK) => {
   await render(
-    <SafeAreaProvider initialMetrics={{ insets: { top: CLOCK, bottom: 34, left: 0, right: 0 }, frame: { x: 0, y: 0, width: 390, height: 844 } }}>
+    <SafeAreaProvider initialMetrics={{ insets: { top, bottom: 34, left: 0, right: 0 }, frame: { x: 0, y: 0, width: 390, height: 844 } }}>
       <QueryClientProvider client={client}>
         <NavigationContainer ref={nav}>
           <Tabs.Navigator screenOptions={{ headerShown: false }}>
@@ -111,8 +114,9 @@ const above = (node: unknown): Host[] => (host(node).parent ? [host(node).parent
 const ground = (node: unknown) => [host(node), ...above(node)].map((n) => flat(n).backgroundColor).find((c) => typeof c === "string" && c !== "transparent");
 const hidden = (node: unknown) => [host(node), ...above(node)].some((n) => n.props.importantForAccessibility === "no-hide-descendants" && n.props.accessibilityElementsHidden === true);
 const strip = () => flat(screen.getByTestId("status-bar-band")).backgroundColor;
+const words = (node: Host | string): string => (typeof node === "string" ? node : (node.children ?? []).map(words).join(""));
 /** The lines written on a card, one for each Text. */
-const lines = (node: Host | string): string[] => (typeof node === "string" ? [] : node.type === "Text" ? [(node.children ?? []).join("").replace(/\s/g, " ")] : (node.children ?? []).flatMap(lines));
+const lines = (node: Host | string): string[] => (typeof node === "string" ? [] : node.type === "Text" ? [words(node).replace(/\s/g, " ")] : (node.children ?? []).flatMap(lines));
 /** The card of a failed read (a live region, not one control: queried by what the phone is told). */
 const failed = (node: Host | string = host(above(title()).at(-1))): Host | undefined => (typeof node === "string" ? undefined
   : node.props.accessibilityRole === "alert" ? node : (node.children ?? []).map((c) => failed(c)).find(Boolean));
@@ -208,7 +212,7 @@ describe("the green top", () => {
     expect(screen.getByLabelText(/^Strength foundations, goal Strength/)).toBeTruthy();
   });
 
-  it("the tabs stand at one height on Workouts and on the Meals halves, which write their counts over them", async () => {
+  it("the tabs stand right under the title on Workouts and on the Meals halves, which write their counts under them", async () => {
     await open();
     const tabsAt = () => {
       const top = above(screen.getByTestId("programs-tab-meals")).find((n) => flat(n).backgroundColor === GREEN) as Host;
@@ -217,10 +221,18 @@ describe("the green top", () => {
       return parts.slice(0, tabs).map((n) => Number(flat(n).height ?? Number(flat(n).lineHeight) * PixelRatio.getFontScale()));
     };
     const workouts = tabsAt();
+    expect(workouts).toEqual([50 * PixelRatio.getFontScale()]); // the title's one line, and no free line under it
+    let answer = () => {};
+    mockServer.hold = new Promise((done) => { answer = done; });
     await fireEvent.press(screen.getByTestId("programs-tab-plans"));
     await settle();
-    expect(screen.getByText(/^0 day plans · 0 meals/)).toBeTruthy();
-    expect(tabsAt()).toEqual(workouts);
+    // The line of the counts keeps its place while they are read: nothing under it moves when they come.
+    const green = () => (above(screen.getByTestId("programs-tab-meals")).find((n) => flat(n).backgroundColor === GREEN) as Host).children as Host[];
+    const [before, line] = [tabsAt(), green().at(-1) as Host];
+    expect([line.type, words(line).trim(), hidden(line)]).toEqual(["Text", "", true]);
+    await go(answer);
+    expect(words(green().at(-1) as Host)).toMatch(/^0 day plans · 0 meals/);
+    expect([hidden(green().at(-1)), before, tabsAt()]).toEqual([false, workouts, workouts]);
   });
 
   it("the search box is the same one on both halves, so it keeps the keyboard and its words", async () => {
@@ -268,20 +280,38 @@ describe("the cards", () => {
     expect(hidden(number)).toBe(true);
   });
 
-  it("keep today's name, tags, two sentences and spoken label, and open the program; the coach's own line comes last", async () => {
-    const SPOKEN = "Lean and strong, goal Fat loss, 2 weeks x 3 days, 2 workouts, 14 clients assigned, 1 package, named regime, read only";
-    const base = { name: "Lean and strong", goal_tag: "Fat loss", weeks: 2, days_per_week: 3, filled_days: 2, is_regime: true, regime_display_name: "The Lean Method", can_edit: false };
-    mockServer.programs = [program({ ...base, id: "a", description: " Twelve weeks of steady lifting. " }), program({ ...base, id: "b", description: "  " }), program({ name: "Plain", id: "c" })];
+  const base = { name: "Lean and strong", goal_tag: "Fat loss", weeks: 2, days_per_week: 3, filled_days: 2, is_regime: true, regime_display_name: "The Lean Method", can_edit: false };
+  const SPOKEN = "Lean and strong, goal Fat loss, 2 weeks x 3 days, 2 workouts, 14 clients assigned, 1 package, named regime, read only";
+
+  it("say the name, the weeks, the coach's own line and the clients at the right; the spoken label is today's whole sentence, and a tap opens the program", async () => {
+    mockServer.programs = [program({ ...base, id: "a", description: " Twelve weeks of steady lifting. " }), program({ ...base, id: "b", description: "  " }), program({ name: "Plain", id: "c", filled_days: 24, description: "Four days a week." })];
     await open();
     const [first, second] = [screen.getByLabelText(`${SPOKEN}, Twelve weeks of steady lifting.`), screen.getByLabelText(SPOKEN)];
-    const today = ["2", "The Lean Method", "Fat loss", "Regime", "Team, read only", "2 weeks x 3 days · 2 of 14 days filled", "14 clients assigned · in 1 package"];
-    expect(lines(host(first))).toEqual([...today, "Twelve weeks of steady lifting."]);
-    expect(within(first).getByText("Twelve weeks of steady lifting.").props.numberOfLines).toBe(2);
-    expect(lines(host(second))).toEqual(today);
-    expect(lines(host(screen.getByLabelText(/^Plain/)))).toEqual(["6", "Plain", "6 weeks x 4 days · 20 of 42 days filled", "14 clients assigned · in 1 package"]);
+    const said = ["2", "The Lean Method", "2 weeks x 3 days", "Regime", "Team, read only", "2 of 14 days filled"];
+    expect(lines(host(first))).toEqual([...said, "Twelve weeks of steady lifting.", "14", "clients"]);
+    expect(lines(host(second))).toEqual([...said, "14", "clients"]);
+    expect(lines(host(screen.getByLabelText(/^Plain/)))).toEqual(["6", "Plain", "6 weeks x 4 days", "Four days a week.", "14", "clients"]);
+    expect(within(screen.getByLabelText(/^Plain/)).getByText("Four days a week.").props.numberOfLines).toBe(2);
     expect(flat(first)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: 16 });
     await press(`${SPOKEN}, Twelve weeks of steady lifting.`);
     expect(screen.getByText('ProgramEditor {"programId":"a"}')).toBeTruthy();
+  });
+
+  it.each([[0, []], [1, ["1", "client"]], [2, ["2", "clients"]], [100, ["100", "clients"]]])("%i clients: the number in bold at the right with its word under it, nothing for none, and no arrow", async (assigned_count, said) => {
+    mockServer.programs = [program({ filled_days: 24, assigned_count })];
+    await open();
+    const card = host(screen.getByLabelText(new RegExp(`${assigned_count} clients? assigned, 1 package$`)));
+    expect(lines(card)).toEqual(["6", "Strength foundations", "6 weeks x 4 days", ...said]);
+    const right = (card.children ?? []).slice(2) as Host[]; // after the ring and the words
+    expect(right.map((n) => lines(n))).toEqual(said.length ? [said] : []);
+    if (said.length) expect((right[0].children as Host[]).map((n) => flat(n).fontFamily)).toEqual(["Inter_600SemiBold", "Inter_400Regular"]);
+  });
+
+  // An empty day of the week is a rest day in the app's words: a day is missing while the program has fewer workouts than its weeks x days.
+  it.each([[6, 4, 24, null], [6, 4, 23, "23 of 42 days filled"], [6, 4, 0, "0 of 42 days filled"], [4, 3, 14, null], [2, 7, 13, "13 of 14 days filled"]])("%i weeks x %i days with %i workouts: %s", async (weeks, days_per_week, filled_days, line) => {
+    mockServer.programs = [program({ weeks, days_per_week, filled_days })];
+    await open();
+    expect(lines(host(screen.getByLabelText(/^Strength foundations/))).filter((l) => l.includes("filled"))).toEqual(line ? [line] : []);
   });
 
   it("a saved workout is the same card with its line, label and door", async () => {
@@ -289,6 +319,7 @@ describe("the cards", () => {
     await press("Saved workouts");
     const card = screen.getByLabelText("Lower A, strength, 6 exercises · about 45 min");
     expect(within(card).getByText("strength · 6 exercises · about 45 min")).toBeTruthy();
+    expect(lines(host(card))).toEqual(["Lower A", "strength · 6 exercises · about 45 min"]);
     expect(flat(card)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: 16 });
     const disc = host(card).children?.[0] as Host;
     expect(flat(disc)).toMatchObject({ width: 48, height: 48, backgroundColor: lightTokens.surface.sage });
@@ -307,6 +338,36 @@ describe("the cards", () => {
     await go(answer);
     expect(screen.queryByLabelText("Loading more")).toBeNull();
     expect((client.getQueryData(["coach", "programs", "list", "", "", "active"]) as { pages: unknown[] }).pages).toHaveLength(2);
+  });
+});
+
+describe("New workout with AI", () => {
+  const after = (label: string | RegExp) => read(list()).slice(read(list()).findIndex((w) => (typeof label === "string" ? w === label : label.test(w))) + 1);
+
+  it("stands after the last program, and first on the sand in Saved workouts", async () => {
+    mockServer.programs = [program({ name: "One" }), program({ name: "Two" })];
+    await open();
+    expect(after("Search programs by name")).toEqual(["Active", "Archived", "Filter by goal", expect.stringMatching(/^One, /), expect.stringMatching(/^Two, /), "New workout with AI"]);
+    await press("Saved workouts");
+    expect(after("Search saved workouts by name")).toEqual(["New workout with AI", expect.stringMatching(/^Lower A, /)]);
+  });
+
+  it("stands after the words when there is no program, after the still cards while they load, and after the last of 100", async () => {
+    mockServer.programs = [];
+    let answer = () => {};
+    mockServer.hold = new Promise((done) => { answer = done; });
+    await open();
+    expect(after("Loading programs")).toEqual(["New workout with AI"]);
+    await go(answer);
+    expect(after(/^No programs yet/)).toEqual(["New workout with AI"]);
+    Object.assign(mockServer, { hold: null, programs: Array.from({ length: 60 }, (_, i) => program({ name: `Program ${i + 1}`, id: `p${i}` })) });
+    await go(() => void client.invalidateQueries());
+    mockServer.hold = new Promise((done) => { answer = done; });
+    await go(host(list()).props.onEndReached as () => void ?? (() => fireEvent(list() as never, "endReached")));
+    expect(after("Loading more")).toEqual(["New workout with AI"]);
+    await go(answer);
+    await press("New workout with AI");
+    expect(screen.getByText('CoachWorkoutBuilder {"openAi":true}')).toBeTruthy();
   });
 });
 
@@ -373,6 +434,135 @@ describe("the page's one button", () => {
     expect(footHigh).toBe(parts[1].high);
     expect(listHigh + 12 + buttonHeight).toBeLessThanOrEqual(room - 24);
   });
+});
+
+/** The widths of a font's letters, from the font file the app ships (cmap format 4, hmtx), for a size of 1. */
+const FACES: Record<string, string> = {
+  CormorantGaramond_400Regular: "cormorant-garamond/400Regular", CormorantGaramond_400Regular_Italic: "cormorant-garamond/400Regular_Italic",
+  Inter_400Regular: "inter/400Regular", Inter_500Medium: "inter/500Medium", Inter_600SemiBold: "inter/600SemiBold",
+};
+const letters: Record<string, (letter: string) => number> = {};
+const lettersOf = (face: string) => (letters[face] ??= (() => {
+  const font = readFileSync(require.resolve(`@expo-google-fonts/${FACES[face]}/${face}.ttf`));
+  const at: Record<string, number> = {};
+  for (let i = 0; i < font.readUInt16BE(4); i += 1) at[font.toString("ascii", 12 + i * 16, 16 + i * 16)] = font.readUInt32BE(20 + i * 16);
+  const maps = Array.from({ length: font.readUInt16BE(at.cmap + 2) }, (_, i) => at.cmap + font.readUInt32BE(at.cmap + 8 + i * 8));
+  const map = maps.find((m) => font.readUInt16BE(m) === 4) as number;
+  const n = font.readUInt16BE(map + 6);
+  return (letter) => {
+    const code = letter.charCodeAt(0);
+    let s = 0;
+    while (font.readUInt16BE(map + 14 + s) < code) s += 2;
+    const [start, delta, offset] = [16 + n, 16 + 2 * n, 16 + 3 * n].map((o) => font.readUInt16BE(map + o + s));
+    const glyph = offset ? font.readUInt16BE(map + 16 + 3 * n + s + offset + (code - start) * 2) + delta : code + delta;
+    return font.readUInt16BE(at.hmtx + Math.min(glyph & 0xffff, font.readUInt16BE(at.hhea + 34) - 1) * 4) / font.readUInt16BE(at.head + 18);
+  };
+})());
+
+/**
+ * The drawn page for the phone's own layout engine (testSupport/phoneLayout). That helper knows no gap, no padding above
+ * or under a part, no room that is left over, and one line a Text, so each of these is handed to it as a box of its own,
+ * and each line of a Text as a Text. `parts` finds a drawn part again; `broken` holds the words that did not fit a line.
+ */
+const forPhone = (root: Host, width: number, text: number) => {
+  const parts = new Map<Host, Part>();
+  const broken: string[] = [];
+  const box = (style: object, children: Part[] = []): Part => ({ props: { style }, children });
+  const fit = (node: Host, room: number): { part: Part; wide: number } | null => {
+    const s = flat(node) as Record<string, number> & { flexDirection?: string; alignItems?: string; justifyContent?: string; fontFamily: string; position?: string };
+    if (s.position === "absolute" || node.type === "TextInput") return null;
+    let made: { part: Part; wide: number };
+    if (node.type === "Text") {
+      const size = s.fontSize * Math.min(text, Number(node.props.maxFontSizeMultiplier ?? Infinity));
+      const wide = (w: string) => [...w].reduce((sum, c) => sum + lettersOf(s.fontFamily)(c) * size + (s.letterSpacing ?? 0) * (size / s.fontSize), 0);
+      const said: string[] = [];
+      for (const word of words(node).split(" ")) {
+        if (wide(word) > room) broken.push(word);
+        if (said.length && wide(`${said.at(-1)} ${word}`) <= room) said.push(`${said.pop()} ${word}`);
+        else said.push(word);
+      }
+      const shown = said.slice(0, Number(node.props.numberOfLines ?? said.length));
+      const line = ((s.lineHeight ?? 1.21 * s.fontSize) * size) / s.fontSize;
+      made = { part: box({}, shown.map((w) => box({ width: Math.min(wide(w), room), height: line }))), wide: Math.min(room, Math.max(...shown.map(wide))) };
+    } else {
+      const [edge, row] = [s.borderWidth ?? 0, s.flexDirection === "row" || node.parent?.props.horizontal === true]; // a line that slides
+      const side = (s.paddingHorizontal ?? s.padding ?? 0) + edge;
+      const [top, bottom] = [s.paddingTop, s.paddingBottom].map((pad) => (pad ?? s.paddingVertical ?? s.padding ?? 0) + edge);
+      const [inner, gap] = [(s.width ?? room) - 2 * side, s.gap ?? 0];
+      const kids = s.width && s.height ? [] : (node.children ?? []).filter((c): c is Host => typeof c !== "string");
+      const stiff = kids.map((k) => (row && (flat(k).flexGrow ?? flat(k).flex) ? undefined : fit(k, inner)));
+      const taken = stiff.reduce((sum, k) => sum + (k?.wide ?? 0), 0) + gap * (stiff.filter((k) => k !== null).length - 1);
+      const all = kids.map((k, i) => {
+        if (stiff[i] !== undefined) return stiff[i];
+        const rest = fit(k, inner - taken);
+        return rest && { wide: inner - taken, part: box({ width: inner - taken }, [rest.part]) };
+      }).filter((k) => k !== null) as { part: Part; wide: number }[];
+      const between = all.flatMap(({ part }, i) => (i ? [box(row ? { width: gap } : { height: gap }), part] : [part]));
+      const middle = { ...(s.alignItems === "center" ? { alignItems: "center" } : {}), ...(s.justifyContent === "center" ? { justifyContent: "center" } : {}) };
+      const body = box({ ...middle, flexDirection: row ? "row" : "column", paddingHorizontal: side, minHeight: Math.max(0, (s.minHeight ?? 0) - top - bottom), ...(s.width ? { width: s.width } : {}), ...(s.height ? { height: s.height } : {}) }, between);
+      const wides = all.map((k) => k.wide);
+      made = { wide: s.width ?? 2 * side + (row ? wides.reduce((a, b) => a + b, gap * Math.max(0, wides.length - 1)) : Math.max(0, ...wides)), part: box({}, [box({ height: top + (s.marginTop ?? 0) }), body, box({ height: bottom + (s.marginBottom ?? 0) })]) };
+    }
+    parts.set(node, made.part);
+    return made;
+  };
+  const page = box({ width }, [(fit(root, width) as { part: Part }).part]);
+  const frames = phoneLayout(page, 1, {});
+  return { at: (node: unknown) => frames.get(parts.get(host(node))) as Frame, broken };
+};
+
+describe("what a coach sees first", () => {
+  beforeAll(buildPhoneLayout, 120_000);
+  afterAll(removePhoneLayout);
+  const window = Dimensions.get("window");
+  const on = (width: number, height: number, fontScale: number) => Dimensions.set({ window: { width, height, scale: 3, fontScale }, screen: { width, height, scale: 3, fontScale } });
+  afterEach(() => Dimensions.set({ window, screen: window }));
+  const NOTE = "Twelve weeks of steady lifting with short conditioning finishers for a coach who wants more.";
+  const full = (name: string, over: Row = {}) => program({ name, goal_tag: "Strength", filled_days: 20, assigned_count: 38, package_count: 2, description: NOTE, ...over });
+  const card = (name: string) => screen.getByLabelText(new RegExp(`^${name}, `));
+
+  it.each([[390, 844, 47, 34, 2], [375, 667, 20, 0, 1]])("on a phone of %i by %i, normal text, every program with a description and days missing: the first cards are whole and the next one starts", async (width, height, clock, edge, whole) => {
+    on(width, height, 1);
+    const names = ["Strength foundations", "Lean and strong", "Spring reset", "Return to running"];
+    mockServer.programs = names.map((name) => full(name));
+    await open(clock);
+    const { at } = forPhone(list(), width, 1);
+    const ends = height - (60 + edge) - (12 + 54 + 24); // the tab bar, and the foot over it
+    const cards = names.map((name) => at(card(name)));
+    for (const { height: high } of cards) expect(high - 12).toBeLessThanOrEqual(124); // 12: the room under a card
+    expect(cards[whole - 1].y + cards[whole - 1].height - 12).toBeLessThanOrEqual(ends);
+    expect(ends - cards[whole].y).toBeGreaterThanOrEqual(16);
+  });
+
+  it("a card is 124 high at most at normal text with everything on it, and lower without a description", async () => {
+    on(390, 844, 1);
+    mockServer.programs = [full("Everything", { is_regime: true, can_edit: true }), full("Complete", { filled_days: 24 }), full("Bare", { description: null, filled_days: 24 }), full("Missing", { description: null })];
+    await open();
+    const { at } = forPhone(list(), 390, 1);
+    const [everything, complete, bare, missing] = ["Everything", "Complete", "Bare", "Missing"].map((name) => at(card(name)).height - 12);
+    expect(Math.max(everything, complete)).toBeLessThanOrEqual(124);
+    expect(Math.min(everything, complete)).toBeGreaterThan(100);
+    expect(Math.max(bare, missing)).toBeLessThanOrEqual(90);
+  });
+
+  const LONG = "Strengthening and conditioning for the whole Transformation of a coach who runs";
+  it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text, (width > 320 && text === 1) || (width === 390 && text < 2)] as const)))(
+    "%i wide with text at %f: no word of a long or a short name breaks beside the number (at the right: %s; else under the words)", async (width, text, beside) => {
+      on(width, 844, text);
+      mockServer.programs = [full(LONG), full("Tone", { assigned_count: 100 })];
+      await open();
+      for (const [name, clients] of [[LONG, 38], ["Tone", 100]] as const) {
+        const { at, broken } = forPhone(host(card(name)), width - 48, text);
+        expect(broken).toEqual([]);
+        const said = lines(host(card(name)));
+        expect(said.slice(-2)).toEqual(beside ? [String(clients), "clients"] : [NOTE, `${clients} clients`]);
+        const number = at(within(card(name)).getByText(beside ? String(clients) : `${clients} clients`));
+        const title = at(within(card(name)).getByText(name));
+        if (beside) expect(title.x + title.width).toBeLessThanOrEqual(number.x);
+        else expect(number.y).toBeGreaterThanOrEqual(title.y + title.height);
+      }
+    },
+  );
 });
 
 describe("nothing to show", () => {
@@ -447,7 +637,7 @@ describe("a failed read", () => {
     expect(screen.queryByText(/^No programs/)).toBeNull();
     // Right under the green, over everything else on the sand: on a small phone the words are seen without a scroll.
     const page = read(list());
-    expect(page.slice(page.indexOf("Search programs by name") + 1)).toEqual([words.children[0], "Try again", "Contact support", "New workout with AI", "Active", "Archived"]);
+    expect(page.slice(page.indexOf("Search programs by name") + 1)).toEqual([words.children[0], "Try again", "Contact support", "Active", "Archived", "New workout with AI"]);
     expect(screen.getByLabelText("Try again").props.accessibilityHint).toBe("Runs the action again");
     mockServer.fail = null;
     await press("Try again");
