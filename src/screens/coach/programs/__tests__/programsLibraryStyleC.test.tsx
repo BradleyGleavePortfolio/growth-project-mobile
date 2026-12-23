@@ -469,14 +469,15 @@ const forPhone = (root: Host, width: number, text: number) => {
   const broken: string[] = [];
   const box = (style: object, children: Part[] = []): Part => ({ props: { style }, children });
   const fit = (node: Host, room: number): { part: Part; wide: number } | null => {
-    const s = flat(node) as Record<string, number> & { flexDirection?: string; alignItems?: string; justifyContent?: string; fontFamily: string; position?: string };
-    if (s.position === "absolute" || node.type === "TextInput") return null;
+    // This stand-in of a scroll view leaves its content's own style on itself.
+    const s = { ...(StyleSheet.flatten(node.parent?.props.contentContainerStyle as never) as object), ...flat(node) } as Record<string, number> & { flexDirection?: string; flexWrap?: string; alignItems?: string; justifyContent?: string; fontFamily: string; position?: string };
+    if (s.position === "absolute" || /TextInput|RefreshControl/.test(node.type)) return null;
     let made: { part: Part; wide: number };
     if (node.type === "Text") {
       const size = s.fontSize * Math.min(text, Number(node.props.maxFontSizeMultiplier ?? Infinity));
       const wide = (w: string) => [...w].reduce((sum, c) => sum + lettersOf(s.fontFamily)(c) * size + (s.letterSpacing ?? 0) * (size / s.fontSize), 0);
       const said: string[] = [];
-      for (const word of words(node).split(" ")) {
+      for (const word of (String(flat(node).textTransform) === "uppercase" ? words(node).toUpperCase() : words(node)).split(" ")) {
         if (wide(word) > room) broken.push(word);
         if (said.length && wide(`${said.at(-1)} ${word}`) <= room) said.push(`${said.pop()} ${word}`);
         else said.push(word);
@@ -488,10 +489,11 @@ const forPhone = (root: Host, width: number, text: number) => {
       const [edge, row] = [s.borderWidth ?? 0, s.flexDirection === "row" || node.parent?.props.horizontal === true]; // a line that slides
       const side = (s.paddingHorizontal ?? s.padding ?? 0) + edge;
       const [top, bottom] = [s.paddingTop, s.paddingBottom].map((pad) => (pad ?? s.paddingVertical ?? s.padding ?? 0) + edge);
-      const [inner, gap] = [(s.width ?? room) - 2 * side, s.gap ?? 0];
+      const [inner, gap] = [(s.width ?? room) - 2 * side, (row ? s.columnGap : s.rowGap) ?? s.gap ?? 0];
       const kids = s.width && s.height ? [] : (node.children ?? []).filter((c): c is Host => typeof c !== "string");
       const stiff = kids.map((k) => (row && (flat(k).flexGrow ?? flat(k).flex) ? undefined : fit(k, inner)));
       const taken = stiff.reduce((sum, k) => sum + (k?.wide ?? 0), 0) + gap * (stiff.filter((k) => k !== null).length - 1);
+      if (row && s.flexWrap === "wrap" && taken > inner) return fit({ type: node.type, parent: null, children: kids, props: { style: { ...s, flexDirection: "column", gap: s.rowGap ?? s.gap } } }, room); // it turns: one part a line
       const all = kids.map((k, i) => {
         if (stiff[i] !== undefined) return stiff[i];
         const rest = fit(k, inner - taken);
@@ -534,11 +536,11 @@ describe("what a coach sees first", () => {
     expect(ends - cards[whole].y).toBeGreaterThanOrEqual(16);
   });
 
-  it("a card is 124 high at most at normal text with everything on it, and lower without a description", async () => {
-    on(390, 844, 1);
-    mockServer.programs = [full("Everything", { is_regime: true, can_edit: true }), full("Complete", { filled_days: 24 }), full("Bare", { description: null, filled_days: 24 }), full("Missing", { description: null })];
+  it.each([360, 375, 390])("%i wide: a card is 124 high at most at normal text with everything on it, and lower without a description", async (width) => {
+    on(width, 844, 1);
+    mockServer.programs = [full("Everything", { is_regime: true, regime_display_name: "Everything", can_edit: false }), full("Complete", { filled_days: 24 }), full("Bare", { description: null, filled_days: 24 }), full("Missing", { description: null })];
     await open();
-    const { at } = forPhone(list(), 390, 1);
+    const { at } = forPhone(list(), width, 1);
     const [everything, complete, bare, missing] = ["Everything", "Complete", "Bare", "Missing"].map((name) => at(card(name)).height - 12);
     expect(Math.max(everything, complete)).toBeLessThanOrEqual(124);
     expect(Math.min(everything, complete)).toBeGreaterThan(100);
@@ -556,6 +558,8 @@ describe("what a coach sees first", () => {
         expect(broken).toEqual([]);
         const said = lines(host(card(name)));
         expect(said.slice(-2)).toEqual(beside ? [String(clients), "clients"] : [NOTE, `${clients} clients`]);
+        // Larger text takes the height it needs: both lines of the coach's own stay.
+        if (text > 1) expect(within(card(name)).getByText(NOTE).props.numberOfLines).toBe(2);
         const number = at(within(card(name)).getByText(beside ? String(clients) : `${clients} clients`));
         const title = at(within(card(name)).getByText(name));
         if (beside) expect(title.x + title.width).toBeLessThanOrEqual(number.x);
