@@ -1,0 +1,3 @@
+src/components/community/__tests__/learnComingSoon.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx

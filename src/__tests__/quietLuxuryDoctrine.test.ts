@@ -98,6 +98,12 @@ describe('Quiet-luxury doctrine (docs/QUIET_LUXURY_DOCTRINE.md)', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('says "Coming soon" in SpaceTree.tsx exactly once: the label of its Learn row', () => {
+    const src = stripComments(fs.readFileSync(path.join(ROOT, 'components', 'community', 'SpaceTree.tsx'), 'utf8'));
+    expect(src.match(/coming\s+soon/gi) ?? []).toHaveLength(1);
+    expect(src).toMatch(/label: 'Learn'[^\n]*chip: 'Coming soon'/);
+  });
+
   it('does not contain TODO / FIXME / XXX comments', () => {
     const offenders: string[] = [];
     const re = /\b(?:TODO|FIXME|XXX)\b/;
