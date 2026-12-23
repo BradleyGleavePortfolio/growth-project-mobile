@@ -972,8 +972,10 @@ export default function ConsultationFlow({
       if (value === undefined) delete next[key];
       setAnswers(next);
       persistLocal(next, screenRef.current);
-      if (opts?.advance) {
-        const from = screenRef.current;
+      // Only the question it was made on moves on: a second tap that still meets the old page, in the moment the next one
+      // comes, never leaves that next one unseen.
+      const from = screenRef.current;
+      if (opts?.advance && key === from) {
         if (autoAdvanceMs <= 0) goNext(from, next);
         else timer.current = setTimeout(() => goNext(from, answersRef.current), autoAdvanceMs);
       }

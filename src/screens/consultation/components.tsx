@@ -10,7 +10,7 @@
  * CONSULT-C-M (owner #ALM-E182, C7 Style B): Frame `look`, the round Back,
  * the pill, Roman's forest card and the forest card are the first-day look.
  */
-import React, { useContext, useEffect, useMemo, useRef } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityActionEvent,
   Animated,
@@ -29,6 +29,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
 import { colors, darkTokens, layout, lightTokens, radius, SERIF_MIN_LINE_RATIO, spacing, typography, withAlpha } from '../../theme/tokens';
 import { footerBottomPadding, Headline, PrimaryButton, ScreenTopBar, TextLink } from '../../ui';
@@ -342,6 +343,59 @@ export function Frame({ progress, onBack, onFinishLater, pauseLabel, children, f
         <View style={{ height: footerBottomPadding(insets.bottom) }} testID="consult-footer" />
       )}
     </KeyboardAvoidingView>
+  );
+}
+
+/** The most of the phone's height that the lines over a button in the foot take, and the room between two of them. */
+const FOOT_LINES_MOST = 0.35;
+const FOOT_LINES_GAP = layout.footerItemGap + spacing.md;
+
+/**
+ * The lines over the button in the foot (the agreement). They are as tall as their words. At very large text they stop
+ * at 35 percent of the phone and scroll in themselves, so the page keeps its room and the button stays on the screen,
+ * under the offline band too. While more follows, the last line in sight fades into the page, as on the Kitchen's sheet:
+ * the fade is one line and one gap high, so it meets words wherever the part ends. The scroll bar shows as well.
+ */
+export function FootLines({ children }: { children: React.ReactNode }) {
+  const { s, palette } = useConsultationStyles();
+  const { height, fontScale } = useWindowDimensions();
+  const part = useRef<ScrollView>(null);
+  const [at, setAt] = useState({ room: 0, all: 0, y: 0 });
+  const put = (now: Partial<typeof at>) => setAt((was) => ({ ...was, ...now }));
+  const more = at.room > 0 && at.y + at.room < at.all - 1;
+  useEffect(() => { if (more) part.current?.flashScrollIndicators(); }, [more]);
+  const fade = FOOT_LINES_GAP + typography.bodySmall.lineHeight * fontScale;
+  return (
+    <View style={s.footLines}>
+      <ScrollView
+        ref={part}
+        ph-no-capture
+        style={{ flexGrow: 0, flexShrink: 0, maxHeight: height * FOOT_LINES_MOST }}
+        contentContainerStyle={s.footLinesIn}
+        alwaysBounceVertical={false}
+        persistentScrollbar
+        scrollEventThrottle={32}
+        onLayout={(e) => put({ room: e.nativeEvent.layout.height })}
+        onContentSizeChange={(_width, all) => put({ all })}
+        onScroll={(e) => put({ y: e.nativeEvent.contentOffset.y })}
+        testID="consult-foot-lines"
+      >
+        {children}
+      </ScrollView>
+      {more ? (
+        <View pointerEvents="none" style={[s.footFade, { height: fade }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="consult-foot-more">
+          <Svg width="100%" height={fade}>
+            <Defs>
+              <LinearGradient id="consult-foot-more" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={palette.bg} stopOpacity={0} />
+                <Stop offset="1" stopColor={palette.bg} stopOpacity={1} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height={fade} fill="url(#consult-foot-more)" />
+          </Svg>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -748,6 +802,9 @@ const createStyles = (palette: ReturnType<typeof semanticPalette>) => StyleSheet
   scrollB: { flexGrow: 1, paddingTop: spacing.sm },
   scroll: { paddingHorizontal: layout.gutter, paddingTop: spacing.xl, paddingBottom: spacing.xl },
   footer: { paddingHorizontal: layout.gutter, paddingTop: layout.footerTopGap, gap: layout.footerItemGap },
+  footLines: { marginBottom: spacing.md },
+  footLinesIn: { gap: FOOT_LINES_GAP },
+  footFade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   eyerow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   eyerowCentered: { justifyContent: 'center' },
   titleCentered: { ...typography.h4, fontFamily: 'Inter_600SemiBold', fontWeight: '600', color: palette.ink, textAlign: 'center' },

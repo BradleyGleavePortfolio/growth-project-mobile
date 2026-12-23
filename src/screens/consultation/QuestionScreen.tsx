@@ -43,6 +43,7 @@ import {
   Checkbox,
   Chip,
   FadeIn,
+  FootLines,
   ForestCard,
   Frame,
   LabeledInput,
@@ -626,25 +627,28 @@ function ConsentBody(props: BodyProps) {
     [checked, copy.version],
   );
   const blocked = error === 'version_mismatch';
+  const sharing = state?.coachSharing?.version ? (
+    <CoachSharingNotice
+      version={state.coachSharing.version}
+      coachName={state.coachSharing.coachName}
+      style={[s.mutedSmall, { marginBottom: 0 }]}
+      testID="consent-coach-sharing"
+    />
+  ) : null;
+  // SHOTS-134B 6: on a 360x800 phone the box sits below the fold, so a
+  // disabled Continue says why. Not part of the agreement text or its hash.
+  const hint = !checked && !blocked ? (
+    <Text style={s.mutedSmall} accessibilityLiveRegion="polite" testID="consent-tick-hint">
+      {offersBox ? CONSENT_TICK_FIRST_HINT : CONSENT_TICK_HINT}
+    </Text>
+  ) : null;
   return (
     <BodyFrame
       props={props}
       header={header}
       footer={
         <>
-          <CoachSharingNotice
-            version={state?.coachSharing?.version ?? null}
-            coachName={state?.coachSharing?.coachName}
-            style={[s.mutedSmall, { marginBottom: 12 }]}
-            testID="consent-coach-sharing"
-          />
-          {/* SHOTS-134B 6: on a 360x800 phone the box sits below the fold, so a
-              disabled Continue says why. Not part of the agreement text or its hash. */}
-          {!checked && !blocked ? (
-            <Text style={[s.mutedSmall, { marginBottom: 12 }]} accessibilityLiveRegion="polite" testID="consent-tick-hint">
-              {offersBox ? CONSENT_TICK_FIRST_HINT : CONSENT_TICK_HINT}
-            </Text>
-          ) : null}
+          {sharing || hint ? <FootLines>{sharing}{hint}</FootLines> : null}
           <PrimaryButton
             label={props.screen.cta ?? 'Continue'}
             disabled={!checked || blocked}
