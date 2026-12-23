@@ -1,0 +1,17 @@
+src/screens/coach/programs/__tests__/LO-1178-r1.btest.test.tsx
+src/screens/coach/programs/__tests__/mut.m10_ai_empty_week.test.tsx
+src/screens/coach/programs/__tests__/mut.m11_busy_label.test.tsx
+src/screens/coach/programs/__tests__/mut.m12_sentence_over.test.tsx
+src/screens/coach/programs/__tests__/mut.m13_choices_top.test.tsx
+src/screens/coach/programs/__tests__/mut.m14_lift.test.tsx
+src/screens/coach/programs/__tests__/mut.m15_foot_room.test.tsx
+src/screens/coach/programs/__tests__/mut.m16_ring_wrong.test.tsx
+src/screens/coach/programs/__tests__/mut.m1_late_seen.test.tsx
+src/screens/coach/programs/__tests__/mut.m2_late_kept.test.tsx
+src/screens/coach/programs/__tests__/mut.m3_builder_over.test.tsx
+src/screens/coach/programs/__tests__/mut.m4_clear_any.test.tsx
+src/screens/coach/programs/__tests__/mut.m5_seven.test.tsx
+src/screens/coach/programs/__tests__/mut.m6_shorter.test.tsx
+src/screens/coach/programs/__tests__/mut.m7_answer_sight.test.tsx
+src/screens/coach/programs/__tests__/mut.m8_archive_top.test.tsx
+src/screens/coach/programs/__tests__/mut.m9_arrow_off.test.tsx
