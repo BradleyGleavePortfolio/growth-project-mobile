@@ -7,11 +7,12 @@
  * server's answers, the signed-in person, the navigator, icons (a box of their size).
  */
 import React from 'react';
-import { DeviceEventEmitter, Platform, View as RNView } from 'react-native';
-import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
+import { Platform } from 'react-native';
+import { render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { engine, findParts, pageLayout, type Frame, type Part } from '../../../testSupport/pageLayout';
+import { engine, findParts, type Frame } from '../../../testSupport/pageLayout';
+import { endOf, onPhone, SIZES, type SmallPhone } from '../../../testSupport/phonePage';
 
 jest.mock('@expo/vector-icons', () => {
   const { View } = require('react-native');
@@ -48,25 +49,13 @@ jest.mock('../../../api/communityRemovedRows', () => ({
 
 import CommunityThreadScreen from '../CommunityThreadScreen';
 
-/** The strip at the top, the tab bar under the page (64 and the phone's own space), the keyboard. Android's tab bar steps aside. */
-const PHONES = [
-  { name: 'Android 360 by 640', os: 'android', width: 360, height: 640, strip: 24, tabs: 64, keyboard: 260 },
-  { name: 'iPhone 375 by 667', os: 'ios', width: 375, height: 667, strip: 20, tabs: 64, keyboard: 260 },
-  { name: 'iPhone 390 by 844', os: 'ios', width: 390, height: 844, strip: 47, tabs: 98, keyboard: 336 },
-] as const;
-type Phone = (typeof PHONES)[number];
 const POSTS = [40, 100, 160, 400];
-const CASES = PHONES.flatMap((phone) => [1, 1.3, 2].map((text) => [`${phone.name}, text at ${text * 100} percent`, phone, text] as const));
-
 const realOS = Platform.OS;
 beforeAll(() => { engine(); }, 120_000);
 afterEach(() => { jest.restoreAllMocks(); Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS }); });
 
-const idOf = (id: string) => (part: Part) => part.props.testID === id;
-const bottom = (f: Frame) => f.y + f.height;
-
 /** What is wrong on this phone with this post, in words; nothing when all is well. */
-async function wrongOn(phone: Phone, text: number, words: number, keyboard: boolean): Promise<string[]> {
+async function wrongOn(phone: SmallPhone, text: number, words: number, keyboard: boolean): Promise<string[]> {
   mockWords.count = words;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const view: RenderResult = await render(
@@ -77,46 +66,23 @@ async function wrongOn(phone: Phone, text: number, words: number, keyboard: bool
   await waitFor(() => expect(view.getByText('See you on Monday.')).toBeTruthy());
   const box = 'community-thread-composer';
   await waitFor(() => expect(view.getByTestId(`${box}-field`)).toBeTruthy());
-  const room = keyboard && phone.os === 'android' ? phone.height : phone.height - phone.tabs;
-  const drawn = (): { page: Part; frames: Map<Part, Frame> } => {
-    const top = view.toJSON() as unknown as Part;
-    const page = findParts(top, idOf('community-thread-screen'))[0].part;
-    return { page, frames: pageLayout(page, { width: phone.width, height: room, strip: phone.strip, text }) };
-  };
-  if (keyboard) {
-    // The phone tells the keyboard view its place in its parent (iPhone) or on the screen (Android), then the keyboard comes.
-    const { page, frames } = drawn();
-    const { part, inside } = findParts(page, idOf(box))[0];
-    const lift = [part, ...inside].find((p) => p.type === 'View' && typeof p.props.onLayout === 'function') as Part;
-    const parent = inside[inside.indexOf(lift) + 1];
-    const [at, up] = [frames.get(lift) as Frame, frames.get(parent) as Frame];
-    jest.spyOn(RNView.prototype, 'measure').mockImplementation((answer) => answer(0, 0, at.width, at.height, at.x, at.y));
-    let host = view.getByTestId(box) as unknown as { type: string; parent: unknown; props: Record<string, unknown> };
-    while (typeof host.props.onLayout !== 'function') host = host.parent as typeof host;
-    await fireEvent(host as never, 'layout', { nativeEvent: { layout: { ...at, y: at.y - up.y } }, persist: () => undefined });
-    const e = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: phone.height - phone.keyboard, width: phone.width, height: phone.keyboard } };
-    await act(async () => { DeviceEventEmitter.emit(phone.os === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', e); });
-  }
-  const { page, frames } = drawn();
-  const edge = keyboard ? phone.height - phone.keyboard : room;
+  const { page, frames, frame, edge } = await onPhone(view, 'community-thread-screen', phone, text, keyboard);
   const at = `${words} words, keyboard ${keyboard ? 'up' : 'down'}`;
   const wrong: string[] = [];
   for (const [what, id] of [['the reply box', `${box}-field`], ['Send', `${box}-send`]]) {
-    const frame = frames.get(findParts(page, idOf(id))[0].part) as Frame;
-    if (bottom(frame) > edge) wrong.push(`${at}: ${what} ends ${Math.round(bottom(frame) - edge)} under the edge`);
+    if (endOf(frame(id)) > edge) wrong.push(`${at}: ${what} ends ${Math.round(endOf(frame(id)) - edge)} under the edge`);
   }
-  const dock = frames.get(findParts(page, idOf(box))[0].part) as Frame;
   const post = findParts(page, (p) => p.type === 'Text' && (p.children ?? []).some((c) => typeof c === 'string' && c.startsWith(mockSaid.slice(0, 40))))[0];
   const scroll = post.inside.find((p) => /ScrollView$/.test(p.type));
   // In a part that scrolls, with room for two lines of it; or all of it over the box.
-  const window = scroll ? Math.min(bottom(frames.get(scroll) as Frame), edge) - (frames.get(scroll) as Frame).y : 0;
-  if (scroll ? window < 2 * 27 * text : bottom(frames.get(post.part) as Frame) > Math.min(dock.y, edge)) wrong.push(`${at}: the post cannot be read to its end`);
+  const window = scroll ? Math.min(endOf(frames.get(scroll) as Frame), edge) - (frames.get(scroll) as Frame).y : 0;
+  if (scroll ? window < 2 * 27 * text : endOf(frames.get(post.part) as Frame) > Math.min(frame(box).y, edge)) wrong.push(`${at}: the post cannot be read to its end`);
   await view.unmount();
   client.clear();
   return wrong;
 }
 
-it.each(CASES)('%s: the reply box and Send are in sight, and the whole post can be read', async (_name, phone, text) => {
+it.each(SIZES)('%s: the reply box and Send are in sight, and the whole post can be read', async (_name, phone, text) => {
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => phone.os });
   const wrong: string[] = [];
   for (const words of POSTS) for (const keyboard of [false, true]) wrong.push(...(await wrongOn(phone, text, words, keyboard)));
