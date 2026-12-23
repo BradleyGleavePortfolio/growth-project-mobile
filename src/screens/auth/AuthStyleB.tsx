@@ -45,16 +45,26 @@ export function RoundBack({ onBack, label = 'Back', testID, step }: { onBack: ()
       >
         <Ionicons name="chevron-back" size={22} color={sc.textPrimary} />
       </Pressable>
-      {/* The pill reads the step; the bars are drawn only (no second announcement). */}
-      {step ? (
-        <View style={s.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="signup-step-bars">
-          {Array.from({ length: step.of }, (_, i) => (
-            <View key={i} style={[s.bar, { backgroundColor: i < step.n ? sc.accent : sc.border }]} />
-          ))}
-        </View>
-      ) : null}
+      {step ? <Bars step={step} /> : null}
     </View>
   );
+}
+
+/** The pill reads the step; the bars are drawn only (no second announcement). */
+function Bars({ step }: { step: SignupStep }) {
+  const { semanticColors: sc = lightTokens } = useTheme();
+  return (
+    <View style={s.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="signup-step-bars">
+      {Array.from({ length: step.of }, (_, i) => (
+        <View key={i} style={[s.bar, { backgroundColor: i < step.n ? sc.accent : sc.border }]} />
+      ))}
+    </View>
+  );
+}
+
+/** The bars alone, in the back button's own row, on a page that has no back button (Check your inbox). */
+export function StepBars({ step }: { step: SignupStep }) {
+  return <View style={[s.topBar, s.topRow, s.barsAlone]}><Bars step={step} /></View>;
 }
 
 /** "Step n of m" under the bars; the count is the client's own path (role, account, inbox; no role step from a link). */
@@ -156,6 +166,7 @@ const s = StyleSheet.create({
   },
   pressed: { opacity: 0.6 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 16 },
+  barsAlone: { paddingLeft: layout.gutter },
   bars: { flex: 1, flexDirection: 'row', gap: 4, paddingRight: 8 },
   bar: { flex: 1, height: 4, borderRadius: radius.chip },
   pill: { alignSelf: 'flex-start', borderRadius: radius.chip, paddingHorizontal: 12, paddingVertical: 6, marginBottom: 12 },

@@ -120,6 +120,7 @@ export interface TextLinkProps {
   align?: 'center' | 'start' | 'end';
   role?: 'button' | 'link'; // "link" when it opens a web page
   disabled?: boolean;
+  loading?: boolean; // spinner, presses ignored, label kept for screen readers
   accessibilityHint?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -137,12 +138,27 @@ export function TextLink({
   align = 'center',
   role = 'button',
   disabled = false,
+  loading = false,
   accessibilityHint,
   testID,
   style,
 }: TextLinkProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const color = tone === 'accent' ? sc.accentText : tone === 'ink' ? sc.textPrimary : tone === 'onForest' ? sc.textOnAccent : sc.textMuted;
+  if (loading) {
+    return (
+      <Pressable
+        disabled
+        accessibilityRole={role}
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: true, busy: true }}
+        testID={testID}
+        style={[styles.link, { alignSelf: ALIGN[align] }, style]}
+      >
+        <ActivityIndicator color={color} testID={testID ? `${testID}-spinner` : undefined} />
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
