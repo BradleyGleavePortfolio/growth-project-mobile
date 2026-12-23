@@ -16,6 +16,7 @@ jest.mock('../../../theme/useTheme', () => {
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
   useRoute: () => ({ params: { challengeId: 'ch-1' } }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'me-1', firstName: 'Dana', name: 'Dana' }) }));
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { communityChallenges: true } }));

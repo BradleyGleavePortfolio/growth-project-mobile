@@ -25,7 +25,7 @@ jest.mock('../../../theme/useTheme', () => {
 });
 const mockParams: { current: Record<string, unknown> } = { current: {} };
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
+  useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), isFocused: () => true }),
   useRoute: () => ({ params: mockParams.current }),
   useFocusEffect: () => undefined,
 }));
@@ -197,6 +197,7 @@ describe('New message composer: the key lives with the draft in the screen', () 
     const r = await openComposer();
     await fireEvent.changeText(r.getByTestId('community-composer-body'), 'ok');
     await act(async () => { fireEvent.press(r.getByTestId('community-composer-submit')); });
+    await fireEvent.changeText(r.getByTestId('community-composer-body'), 'ok'); // sent words leave the field (COMMUNITY-C-M)
     await act(async () => { fireEvent.press(r.getByTestId('community-composer-submit')); });
     expect(sent(mockSendMutate, 1).key).not.toBe(sent(mockSendMutate, 0).key);
   });
