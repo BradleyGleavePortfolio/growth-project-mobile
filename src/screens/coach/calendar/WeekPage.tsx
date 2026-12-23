@@ -135,7 +135,7 @@ export interface WeekPageProps {
   linkActions: (s: CoachingSession, onCancelled: () => void) => React.ReactNode;
   outcomeActions: (s: CoachingSession, onNotice: (n: OutcomeNotice) => void, lead?: string) => React.ReactNode;
   endedCard: (s: CoachingSession, children: React.ReactNode) => React.ReactNode;
-  requests: (requests: Read, onRefresh: () => void, inView: boolean) => React.ReactNode;
+  requests: (requests: Read, onRefresh: (pressed?: boolean) => void, inView: boolean) => React.ReactNode;
   /** COACH-CALENDAR-FIRST-M: the three first steps, directly under the green top. */
   firstSteps?: React.ReactNode;
 }
@@ -146,6 +146,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const user = useCurrentUser();
   const [tab, setTab] = useState<'week' | 'requests'>('week');
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
+  const [pressed, setPressed] = useState<number | null>(null); // which list stood there at "Refresh sessions"
   const { now, inView, monday, data, isThis, failure } = week;
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
@@ -193,10 +194,15 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     <CalendarTabs value={tab} onChange={change}
       tabs={[['week', 'Week'], ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
   );
+  // Why it failed stands over the requests when "Refresh sessions" asked for that read, else under them, so no card moves.
+  const over = pressed !== null && pressed === requestsQ.dataUpdatedAt;
+  const reason = <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" />;
   const answering = asked ? (
     <View style={[styles.section, tab === 'week' && styles.away]}>
-      {requestsQ.data ? requests(requestsQ, () => void readAll(), inView && tab === 'requests') : requestsQ.isError ? null : <Loading label="Loading" />}
-      <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" />
+      {over ? reason : null}
+      {requestsQ.data ? requests(requestsQ, (byHand) => { setPressed(byHand ? requestsQ.dataUpdatedAt : null); void readAll(); }, inView && tab === 'requests')
+        : requestsQ.isError ? null : <Loading label="Loading" />}
+      {over ? null : reason}
     </View>
   ) : null;
   if (tab === 'requests') {
