@@ -1056,7 +1056,8 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       if (how === "beside") {
         expect([line.x - right(weeks), Math.abs(middle(weeks) - middle(line)) < 0.6]).toEqual([8, true]);
         if (!days) return;
-        expect([Math.abs(middle(days) - middle(first)) < 0.6, first.x + RING - right(days) >= 4, right(last) <= width - 24 + 14]).toEqual([true, true, true]);
+        // As far from its ring as "Weeks" from its number; on 375 the row is as far in the right margin as it may go, and 4 are left.
+        expect([Math.abs(middle(days) - middle(first)) < 0.6, first.x + RING - right(days), right(last) <= width - 24 + 14]).toEqual([true, width === 375 ? 4 : 8, true]);
       } else {
         const air = (word: Placed, ring: number) => Math.round(ring - (word.y + word.height));
         expect([line.x, air(weeks, line.y)]).toEqual([0, 0]);
@@ -1092,8 +1093,35 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
           for (const [to] of scroll.mock.calls as unknown as [{ x?: number }][]) if (to.x !== undefined) x = to.x;
           const at = (all.find(({ part }) => part.props.accessibilityLabel === `Week ${week}`) as Placed).x - x;
           expect([weeks, week, at >= line.x, at + 44 <= width, !!word]).toEqual([weeks, week, true, true, true]);
+          // Beside the word no number is cut, at the end of the line either.
+          if (text === 1 && width > 360) expect([weeks, week, x % 50]).toEqual([weeks, week, 0]);
         }
       }
+    });
+
+    /** At normal text the words take nothing from the days: the numbers are those of ca9a41bb, before the words. */
+    it.each([
+      [390, 844, 4, 207, 271.7], [390, 844, 12, 253, 317.7], [375, 812, 4, 207, 271.7], [375, 812, 12, 253, 317.7], [375, 667, 4, 155, 219.7], [375, 667, 12, 201, 265.7],
+    ])("%i by %i, %i weeks: the green is %f high and the first day stands at %f, as before the words", async (width, height, weeks, high, first) => {
+      phone(width, height);
+      mockServer.program = program({ weeks });
+      await openProgram();
+      const { all } = rowsOf(width, height, 1);
+      const day1 = all.find(({ part }) => /^Week 1, Day 1: /.test(String(part.props.accessibilityLabel))) as Placed;
+      expect([(all.find(({ part }) => part.props.testID === "program-top") as Placed).height, Math.round(day1.y * 10) / 10]).toEqual([high, first]);
+    });
+
+    /** Whole days without a scroll where the words stand over their rows: under the bar and over the tab bar, less Android's three buttons at 360. */
+    it.each([
+      [360, 800, 1, 4, 3], [360, 800, 1, 12, 2], [360, 800, 1.3, 4, 1], [360, 800, 1.3, 12, 0], [375, 812, 1.3, 4, 2], [375, 812, 1.3, 12, 0],
+    ])("first sight at %i by %i, text at %f, %i weeks: %i whole days", async (width, height, text, weeks, whole) => {
+      phone(width, height, text);
+      mockServer.program = program({ weeks });
+      await openProgram();
+      const all = onPhone([upright(page().toJSON())], { width, height: height - (width === 360 ? 188 : 182), fontScale: text });
+      const view = all.find(({ part }) => part.props.testID === "program-page") as Placed;
+      const days = all.filter(({ part }) => /^Week \d+, Day \d: /.test(String(part.props.accessibilityLabel)));
+      expect(days.filter((one) => one.y + one.height <= view.y + view.height + 0.01)).toHaveLength(whole);
     });
 
     it("a phone turned narrower and back: the words change their place with the width, and the week on show stays in sight", async () => {
