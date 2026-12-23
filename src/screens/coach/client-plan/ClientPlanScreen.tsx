@@ -97,7 +97,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   // The first answer decides the open day; from then on it stays, through every later read and through a night. Only a read
   // of the week the place lies in can still change it, so only that one is waited for.
   useEffect(() => {
-    if (at.day || !place || !got || (isFetching && data)) return;
+    if (at.day || !place || !got || isFetching) return;
     if (at.week === NOW && !isFetching) {
       cache.setQueryDefaults([ROOT], NOT_ON_THE_PHONE);
       cache.setQueryData([ROOT, clientId, got.week_start], got); // counts as read just now, so it is not read twice
@@ -120,7 +120,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
     drop();
     toTop();
   };
-  const go = (to: { week: string } & Partial<Place>) => { setAt(to); drop(); toTop(); };
+  const go = (to: { week: string } & Partial<Place>) => { setAt(to); drop(); };
   const again = useCallback(() => refetch({ cancelRefetch: false }), [refetch]);
   useRefreshOnOpen(() => { void again(); });
   const { pulling, onRefresh } = usePullToRefresh(again);

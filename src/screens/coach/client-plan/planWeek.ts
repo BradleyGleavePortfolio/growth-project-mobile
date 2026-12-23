@@ -36,8 +36,7 @@ export const workoutsOn = (w: PlanWeek, day: string): PlanDay[] => w.days.filter
 export const workoutName = (d: PlanDay): string => (d.program ? shortPlanName(d.name) : d.name);
 
 /** After an arrow: this week as it opens at first; another one at its first day that can be changed, else the first with a workout, else Monday. */
-export const placeAfterArrow = (w: PlanWeek): Place => (mondayOf(w.today) === w.week_start ? placeFor(w, {})
-  : placeAt((w.days.find((d) => d.can_change) ?? w.days[0])?.day ?? w.week_start));
+export const placeAfterArrow = (w: PlanWeek): Place => (placeAt((w.days.find((d) => d.can_change) ?? w.days[0])?.day ?? w.week_start));
 /** The Monday of the last week with a planned day, never before this week; null while the server does not say that it named all. */
 export const lastWeekOf = (w: PlanWeek): string | null =>
   (w.ahead_complete ? mondayOf([w.today, ...(w.ahead ?? []).map((a) => a.day)].sort().pop() as string) : null);

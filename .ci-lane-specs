@@ -1,0 +1,6 @@
+src/screens/coach/client-plan/__tests__/ClientPlanScreen.test.tsx
+src/screens/coach/client-plan/__tests__/clientPlanSend.test.tsx
+src/screens/coach/client-plan/__tests__/planWeek.test.ts
+src/screens/coach/client-detail/__tests__/thisWeek.test.ts
+src/screens/client/train/__tests__/TrainToday.trainTab2160.test.tsx
+src/ui/charts/__tests__/StyleCMarks.test.tsx

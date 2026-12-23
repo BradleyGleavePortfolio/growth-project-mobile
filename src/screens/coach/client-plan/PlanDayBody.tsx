@@ -65,7 +65,7 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
         </>
       ) : <SendCard card={card} first={first} onMessage={onMessage} />}
       {draft ? null : on.map((w, i) => {
-        const count = `${TRAIN_COPY.exercises(w.exercises.length)}${ending(w)}`;
+        const count = `${TRAIN_COPY.exercises(w.exercises.length)}`;
         return (
           <Pressable
             key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`${workoutName(w)}, ${count}`}
@@ -119,7 +119,7 @@ function StateCard({ day, first }: { day: PlanDay; first: string | null }) {
       {day.state === 'done' ? (
         <>
           <Text style={[typography.h4, { color: sc.textPrimary }]}>Done.</Text>
-          <Text style={text}>{`${Who}'s latest workouts are under Recent workouts.`}</Text>
+          <Text style={text}>{`What ${first ?? 'your client'} did is under Recent workouts.`}</Text>
           {day.kept_earlier ? <Text style={[text, s.kept, { borderTopColor: sc.border }]}>{`${Who} trained the version from before your change.`}</Text> : null}
         </>
       ) : <Text style={text}>{day.state === 'left_out' ? `${Who} left this day out.` : 'This workout cannot be changed here.'}</Text>}

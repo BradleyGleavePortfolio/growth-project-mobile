@@ -35,7 +35,7 @@ export function workoutWeek(w: ClientWeek, coach = false): WorkoutWeek {
   const days = Array.from({ length: 7 }, (_, d): DayState => {
     const mine = week.filter((r) => r.day === d).map(state);
     if (mine.length > 0 && mine.every((s) => s === 'done')) return 'done';
-    if (mine.includes('missed') && !(coach && mine.includes('planned'))) return 'missed';
+    if (mine.includes('missed')) return 'missed';
     if (d === today) return 'today';
     return mine.length > 0 ? 'planned' : 'rest';
   });
