@@ -27,7 +27,8 @@
   "jest": {
     "preset": "jest-expo",
     "setupFilesAfterEnv": [
-      "<rootDir>/jest.setup.js"
+      "<rootDir>/jest.setup.js",
+      "<rootDir>/src/testSupport/__probe__/probe.js"
     ],
     "testPathIgnorePatterns": [
       "/node_modules/",

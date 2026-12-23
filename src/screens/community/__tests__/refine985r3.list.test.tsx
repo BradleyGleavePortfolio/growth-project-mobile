@@ -61,6 +61,7 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
   useRoute: () => ({ params: {} }),
+  useFocusEffect: () => undefined, // the list is read again when it is back in front (COMMUNITYCM.unsent)
 }));
 jest.mock('../../../components/community/SafetyMenu', () => (p: { authorName?: string; testID?: string }) =>
   require('react').createElement(require('react-native').Text, { testID: p.testID }, `menu:${p.authorName}`));

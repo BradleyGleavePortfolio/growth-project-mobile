@@ -33,6 +33,7 @@ const mockGoBack = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
   useRoute: () => ({ params: { challengeId: 'ch-1' } }),
+  useFocusEffect: () => undefined,
 }));
 
 // ── Current user ─────────────────────────────────────────────────────────────

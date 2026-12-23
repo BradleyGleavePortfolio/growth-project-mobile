@@ -148,6 +148,8 @@ type Face = { wide: (letter: number) => number; up: number; down: number };
 // An icon is one letter of its own font, as wide as it is high; up and down are the numbers of Ionicons, the app's one icon font.
 const ICON: Face = { wide: () => 1, up: 454 / 512, down: 71 / 512 };
 const memo: Record<string, Face> = {};
+/** The figures lining-nums draws in Cormorant Garamond, the widest of its weights (feature lnum); without it the font draws narrower, old-style ones. */
+const LINING: Record<string, number> = { $: 0.503, 0: 0.501, 1: 0.391, 2: 0.448, 3: 0.435, 4: 0.472, 5: 0.448, 6: 0.493, 7: 0.429, 8: 0.493, 9: 0.489 };
 /** One of the app's fonts, read from its file (cmap format 4, hmtx, hhea). */
 function font(name: string): Face {
   if (memo[name]) return memo[name];
@@ -252,13 +254,14 @@ export function onPhone(tree: Part[], phone: { width: number; height: number; fo
       if (family && !FACE.test(family) && [...shown].length > 1) throw new Error(`phoneScreen does not know the font ${family}`);
       // In tabular-nums every figure is as wide as the next: the tnum figures of the two fonts.
       const figure = String(style.fontVariant).includes('tabular-nums') ? (/^Corm/.test(family ?? '') ? 0.491 : 0.648) : 0;
+      const lined = String(style.fontVariant).includes('lining-nums') && /^Corm/.test(family ?? '') ? LINING : {};
       set = Math.max(set, Number(style.lineHeight ?? 0) * grown);
       line = Math.max(line, Number(style.lineHeight ?? 0) * grown || size * 1.21);
       over = Math.max(over, up * size);
       under = Math.max(under, down * size);
       space = Math.max(space, wide(32) * size + between);
       for (const c of shown) {
-        if (c === ' ' || c === '\n') { close(); words.push(c === ' ' ? '_' : '/'); } else word.push(((figure && /[\d-]/.test(c) ? figure : wide(c.codePointAt(0)!)) * size + between).toFixed(5));
+        if (c === ' ' || c === '\n') { close(); words.push(c === ' ' ? '_' : '/'); } else word.push(((figure && /[\d-]/.test(c) ? figure : lined[c] ?? wide(c.codePointAt(0)!)) * size + between).toFixed(5));
       }
     };
     run(part, {});
