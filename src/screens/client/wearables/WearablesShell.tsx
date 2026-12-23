@@ -69,6 +69,7 @@ import ClientWearableInsightPanel from './ClientWearableInsightPanel';
 import HealthFitnessScreen from './HealthFitnessScreen';
 import HealthFitnessTab from './HealthFitnessTab';
 import SleepRecoveryScreen from './SleepRecoveryScreen';
+import { MastheadBand } from '../workouts/workoutStyleC';
 
 type HealthRouteParams = { bucket?: 'fitness' | 'recovery' };
 
@@ -400,6 +401,8 @@ export default function WearablesShell() {
             : styles.titleBlock
         }
       >
+        {/* HEALTH-C-M: the green runs to the very top, as on the pages one tap away. */}
+        {v2 && <MastheadBand color={sc.surface.masthead} />}
         {back}
         <Overline style={v2 ? { color: sc.textOnMastheadMuted } : undefined}>Health data</Overline>
         <Headline level="h1" style={v2 ? { color: sc.textOnAccent } : undefined}>Health and sleep</Headline>

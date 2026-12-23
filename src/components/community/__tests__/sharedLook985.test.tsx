@@ -97,7 +97,8 @@ describe('REFINE-985: each shared piece with every new prop unset draws as at f9
   });
 });
 
-describe('REFINE-985: no caller but the client\'s DM thread passes a new prop', () => {
+// COMMUNITY-C-3-M: the post page passes voiceB too, for its reply box (the drawn box, C6CHAT-S-V2 S2_c03).
+describe('REFINE-985: no caller but the client\'s DM thread and the post page passes a new prop', () => {
   const SRC = path.resolve(__dirname, '../../..');
   const DEFINES = ['components/community/ThreadHeader.tsx', 'components/community/MessageBubble.tsx', 'components/community/ComposerInput.tsx',
     'components/community/EmptyState.tsx', 'components/community/SafetyMenu.tsx'];
@@ -107,9 +108,9 @@ describe('REFINE-985: no caller but the client\'s DM thread passes a new prop', 
     return /\.(tsx?|jsx?)$/.test(d.name) ? [p] : [];
   });
 
-  it('every file under src that names voiceB, triggerColor or triggerSize is a defining piece or CommunityDmThreadScreen', () => {
+  it('every file under src that names voiceB, triggerColor or triggerSize is a defining piece, CommunityDmThreadScreen or CommunityThreadScreen', () => {
     const users = files(SRC).filter((f) => /\b(voiceB|triggerColor|triggerSize)\b/.test(fs.readFileSync(f, 'utf8')))
       .map((f) => path.relative(SRC, f).split(path.sep).join('/')).sort();
-    expect(users).toEqual([...DEFINES, 'screens/community/CommunityDmThreadScreen.tsx'].sort());
+    expect(users).toEqual([...DEFINES, 'screens/community/CommunityDmThreadScreen.tsx', 'screens/community/CommunityThreadScreen.tsx'].sort());
   });
 });
