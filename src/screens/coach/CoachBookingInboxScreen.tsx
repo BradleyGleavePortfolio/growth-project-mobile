@@ -56,7 +56,7 @@ import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { formatSessionSpan } from '../../calendar/calendarTime';
 import { normalizeCallLinkInput, resolveCallLink } from '../../api/schedulingApi';
 import { WeekPage, useShownWeek, type CalendarNavigation, type OutcomeNotice, type ShownWeek } from './calendar/WeekPage';
-import { ButtonPair, ClientRound, LETTER_CAP, NothingThere, OutlineButton, SectionHead, ShowMore, WhiteCard, cardStyles } from './calendar/RequestCard';
+import { ButtonPair, ClientRound, Facts, LETTER_CAP, NothingThere, OutlineButton, SectionHead, ShowMore, WhiteCard, cardStyles } from './calendar/RequestCard';
 import { RequestsSection } from './calendar/RequestsSection';
 import { DOT, whenLine } from './calendar/requestWords';
 
@@ -140,6 +140,7 @@ function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKe
 function SessionCard({ session, line, when, testID, children }: { session: CoachingSession; line: string; when?: string | null; testID?: string; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const large = useWindowDimensions().fontScale > LETTER_CAP; // the words need the whole card then
+  const beside = 2 * spacing.lg + (large ? 0 : cardStyles.round.width + spacing.md);
   return (
     <WhiteCard testID={testID}>
       <View style={[cardStyles.who, large && cardStyles.whoLarge]}>
@@ -147,8 +148,8 @@ function SessionCard({ session, line, when, testID, children }: { session: Coach
         <View style={cardStyles.words}>
           <Text style={[cardStyles.semibold, { color: sc.textPrimary }]}>{session.title}</Text>
           {/* The day, then the hours under it: on one line a phone leaves "PM" alone on the next. */}
-          <Text style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]}>{when ?? formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\u00A0\u00B7\n')}</Text>
-          <Text style={[typography.bodySmall, cardStyles.grey]}>{line}</Text>
+          <Facts line={when ?? formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\u00A0\u00B7\n')} letter={11.4} beside={beside} style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]} />
+          <Facts line={line} letter={7.3} beside={beside} style={[typography.bodySmall, cardStyles.grey]} />
         </View>
       </View>
       {children}

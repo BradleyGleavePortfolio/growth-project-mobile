@@ -109,7 +109,7 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
                 <Facts line={title} letter={LETTER} beside={room} style={[typography.body, styles.title, { color: sc.textPrimary }, bold]} />
               </View>
               <View pointerEvents="box-none" style={styles.second}>
-                {line ? <View {...drawn} style={styles.whole}><Facts line={line} letter={6.3} beside={room} style={[typography.bodySmall, cardStyles.grey, color ? [cardStyles.semibold, styles.line, { color }] : null]} /></View> : null}
+                {line ? <View {...drawn} style={styles.whole}><Facts line={line} letter={6.1} beside={room} style={[typography.bodySmall, cardStyles.grey, color ? [cardStyles.semibold, styles.line, { color }] : null]} /></View> : null}
                 {action}
               </View>
             </View>
