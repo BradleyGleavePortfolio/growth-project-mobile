@@ -135,6 +135,7 @@ describe("the green top", () => {
     expect(ground(title())).toBe(GREEN);
     const top = above(title()).find((n) => flat(n).backgroundColor === GREEN) as Host;
     expect(read(top)).toEqual(["Programs", "Workouts", "Meal plans", "Meals", "Programs", "Saved workouts", "Search programs by name"]);
+    expect(["Programs", "Saved workouts"].map((label) => flat(screen.getAllByLabelText(label).find((n) => n.props.accessibilityState) as unknown as Host).backgroundColor)).toEqual([lightTokens.data.leaf, "transparent"]);
     for (const label of ["New workout with AI", "Active", "Archived", "All goals", /^Strength foundations/]) expect(ground(above(screen.getByLabelText(label))[0])).toBe(lightTokens.bgPrimary);
     expect(flat(list()).backgroundColor).toBeUndefined();
     expect(StyleSheet.flatten(list().props.contentContainerStyle as never)).not.toHaveProperty("paddingTop");
@@ -274,6 +275,9 @@ describe("the cards", () => {
     const card = screen.getByLabelText("Lower A, strength, 6 exercises · about 45 min");
     expect(within(card).getByText("strength · 6 exercises · about 45 min")).toBeTruthy();
     expect(flat(card)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: 16 });
+    const disc = host(card).children?.[0] as Host;
+    expect(flat(disc)).toMatchObject({ width: 48, height: 48, backgroundColor: lightTokens.surface.sage });
+    expect(hidden(disc)).toBe(true);
     await press("Lower A, strength, 6 exercises · about 45 min");
     expect(screen.getByText('CoachWorkoutBuilder {"planId":"w"}')).toBeTruthy();
   });
@@ -478,7 +482,7 @@ describe("the parts other pages draw too (Assign, Fill day, package contents)", 
         <SmallButton label="Remove" tone="danger" onPress={press} disabled />
         <FailureBox failure={FAILURE} onRetry={press} />
         <FailureBox failure={{ ...FAILURE, support: false, recovery: "wait" }} onRetry={press} retryLabel="Send again" />
-        <FailureBox failure={{ ...FAILURE, support: false, recovery: "sign_in" }} onRetry={press} />
+        <FailureBox failure={{ ...FAILURE, recovery: "sign_in" }} onRetry={press} />
         <FailureBox failure={FAILURE} />
         <LoadingRow label="Loading your files" />
       </View>
