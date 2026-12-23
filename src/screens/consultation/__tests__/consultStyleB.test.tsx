@@ -313,6 +313,12 @@ describe('a small phone and the largest text', () => {
   };
   const SIZES = [1, 1.15, 1.3, 1.45, 2, 3.1];
 
+  it('on a tablet the support address is as large as the words round it, never larger', async () => {
+    mockWindow = { ...mockWindow, width: 820, fontScale: 3.1 };
+    const r = await render(<CompleteProblemScreen problem="unknown" onAction={noop} onBack={noop} />);
+    expect(drawn(r.getByText(/support@/))).toBeCloseTo(drawn(r.getByText(/^The server ran into a problem/)));
+  });
+
   describe.each([320, 360, 375, 390])('%i wide', (width) => {
     it.each(['unknown', 'invalid_answers'] as const)('could not prepare (%s): the support address is one whole word at every text size, and the words round it still grow', async (problem) => {
       for (const fontScale of SIZES) {

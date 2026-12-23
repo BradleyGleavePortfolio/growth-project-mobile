@@ -31,6 +31,7 @@ const place = { top: 0, height: 0 };
 beforeEach(async () => {
   Object.assign(place, { top: 0, height: 0 });
   await resetStores();
+  (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(false);
   jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, 'measureLayout')
     .mockImplementation((_within, done) => done(24, place.top, 312, place.height));
   jest.spyOn(ScrollView.prototype as unknown as { getInnerViewRef: () => object }, 'getInnerViewRef').mockReturnValue({});
@@ -53,6 +54,13 @@ const covered = (el: Host): boolean => {
 const tap = async (r: R, id: string) => {
   const el = r.getByTestId(id);
   if (!covered(el)) await fireEvent.press(el);
+};
+const HIDDEN = { includeHiddenElements: true };
+/** The page has stood for a while; from here on the clock is held. */
+const stood = async (r: R, id: string) => {
+  await waitFor(() => r.getByTestId(id));
+  await waitFor(() => expect(r.queryAllByTestId('consult-settling', HIDDEN)).toHaveLength(0));
+  jest.useFakeTimers();
 };
 const later = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 
@@ -139,9 +147,7 @@ describe('an answer that moves on, and the last buttons', () => {
   it.each(TOO_SOON)('where you train: a second tap after %i ms does not answer how you eat', async (ms) => {
     await seedLocal(upTo('S3'), 'S3');
     const { r } = await flow();
-    await waitFor(() => r.getByTestId('consult-screen-S3'));
-    jest.useFakeTimers();
-    await later(1000);
+    await stood(r, 'consult-screen-S3');
     await tapThird(r);
     await later(ms);
     await tapThird(r);
@@ -153,9 +159,7 @@ describe('an answer that moves on, and the last buttons', () => {
   it('400 ms after the next question came, one tap answers it and moves on', async () => {
     await seedLocal(upTo('S3'), 'S3');
     const { r } = await flow();
-    await waitFor(() => r.getByTestId('consult-screen-S3'));
-    jest.useFakeTimers();
-    await later(1000);
+    await stood(r, 'consult-screen-S3');
     await tapThird(r);
     await later(280);
     expect(r.getByTestId('consult-screen-N1')).toBeTruthy();
@@ -170,9 +174,7 @@ describe('an answer that moves on, and the last buttons', () => {
     for (const ms of [...TOO_SOON, 400]) {
       jest.useRealTimers();
       const { r, onFinished } = await flow({ getState: jest.fn(async () => ({ completed: true, result: RESULT, answers: fullAnswers() })) });
-      await waitFor(() => r.getByTestId('consult-macro-next'));
-      jest.useFakeTimers();
-      await later(1000);
+      await stood(r, 'consult-macro-next');
       await tap(r, 'consult-macro-next');
       await later(ms);
       expect(r.getByTestId('plan-name')).toBeTruthy();
@@ -215,7 +217,7 @@ describe('a fast person on a page that did not move', () => {
 
 describe('who does not wait', () => {
   it('with a screen reader on, a press works at once, on the first page too', async () => {
-    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(true);
     jest.useFakeTimers();
     onNext = jest.fn();
     Object.assign(place, { top: 420, height: 180 });
@@ -242,7 +244,7 @@ describe('who does not wait', () => {
     jest.useFakeTimers();
     onNext = jest.fn();
     const r = await render(<Question id="T3" from={{}} />);
-    const HIDDEN = { includeHiddenElements: true };
+    await later(0);
     const over = r.getAllByTestId('consult-settling', HIDDEN);
     expect(over.length).toBeGreaterThan(0);
     for (const el of over) {
