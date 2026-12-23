@@ -30,7 +30,7 @@ jest.mock('../../hooks/useLeanOnboardingReconcile', () => ({
 jest.mock('../../services/foodLogQueue', () => ({ flush: jest.fn() }));
 jest.mock('../../screenshots', () => ({ isScreenshotMode: () => false }));
 jest.mock('../../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }) }),
+  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }), semanticColors: jest.requireActual('../../theme/tokens').lightTokens }),
 }));
 
 import { linking } from '../RootNavigator';

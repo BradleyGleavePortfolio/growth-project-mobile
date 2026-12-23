@@ -48,6 +48,7 @@ jest.mock('../../../components/HapticPressable', () => {
     React.createElement(View, props) };
 });
 import ProfileScreen from '../ProfileScreen';
+import { ALL_THREE, NEVER_ASKED, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
 
 function focusSaved() {
   const cleanup = mockFocus.mock.calls.at(-2)?.[0]();
@@ -71,6 +72,17 @@ it('reads saved server answers and current daily targets on focus instead of sta
   expect(view.queryByText('TDEE')).toBeNull(); expect(view.queryByText(/fields? to add/)).toBeNull();
   expect(StyleSheet.flatten(view.getByText('Allergies and restrictions').props.style).flex).toBe(1);
   expect(StyleSheet.flatten(view.getByText('Nut allergy').props.style).flexShrink).toBe(1);
+});
+
+it('counts "Nothing", training at home and a sport as answered, and still asks an old account about allergies (PROFILE-NOTICE-M)', async () => {
+  mockProfileGet.mockResolvedValue({ data: { ...SIGNED_UP, ...ALL_THREE } as StoredProfile });
+  const view = await render(<ProfileScreen />);
+  await act(async () => { focusSaved(); });
+  for (const value of ['None', 'Performance']) expect(view.getByText(value)).toBeTruthy();
+  expect(view.queryByText(/fields? to add/)).toBeNull();
+  mockProfileGet.mockResolvedValue({ data: NEVER_ASKED as StoredProfile });
+  await act(async () => { focusSaved(); });
+  expect(view.getByText('91% complete · 1 field to add')).toBeTruthy();
 });
 
 it('refreshes saved values after Edit and removes targets when the server confirms none', async () => {

@@ -17,14 +17,17 @@ const SIDE = 6;
 const LONGEST = MEAL_SECTIONS.reduce((a, m) => (m.label.length > a.length ? m.label : a), '');
 
 interface Props {
-  value: MealType;
+  /** null: no meal chosen yet (FOODEDIT-C-M: a planned meal whose slot names none). */
+  value: MealType | null;
   onChange: (meal: MealType) => void;
   disabled?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  /** FOODEDIT-C-M: the ink of the meals not chosen; the theme's muted grey without it. */
+  restColor?: string;
 }
 
-export default function MealChoiceRow({ value, onChange, disabled, testID, style }: Props) {
+export default function MealChoiceRow({ value, onChange, disabled, testID, style, restColor }: Props) {
   const { semanticColors: sc } = useTheme();
   const s = useMemo(() => makeStyles(sc), [sc]);
   const { fontScale } = useWindowDimensions();
@@ -48,7 +51,7 @@ export default function MealChoiceRow({ value, onChange, disabled, testID, style
               <Pressable key={meal.type} disabled={disabled} accessibilityRole="radio" accessibilityLabel={meal.label}
                 accessibilityState={{ checked: on }} style={[s.seg, on && s.segOn]}
                 onPress={() => { void HapticService.softImpact(); onChange(meal.type); }}>
-                <Text style={[s.label, on && s.labelOn]}>{meal.label}</Text>
+                <Text style={[s.label, restColor ? { color: restColor } : null, on && s.labelOn]}>{meal.label}</Text>
               </Pressable>
             );
           })}
