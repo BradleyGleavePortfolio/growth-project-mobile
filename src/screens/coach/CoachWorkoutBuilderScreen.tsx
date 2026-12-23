@@ -1209,14 +1209,15 @@ export default function CoachWorkoutBuilderScreen() {
             onChangeText={(next) => {
               if (shutRef.current) return;
               metaTouchedRef.current = true;
-              setName(next);
+              setName(next.replace(/\s*\n\s*/g, ' '));
             }}
             editable={!boxesOff}
             placeholder="e.g. Push day A"
             placeholderTextColor={mast.muted}
             cursorColor={mast.chosen}
             selectionColor={mast.chosen}
-            // A long name takes a second line. The return key closes the keyboard, as in a box of one line.
+            // A long name takes a second line. It is one line of words all the same: the return key closes the keyboard, and a line
+            // break that is pasted in is a space.
             multiline
             scrollEnabled={false}
             submitBehavior="blurAndSubmit"
@@ -1696,7 +1697,7 @@ function makeStyles(sc: SemanticTokens) {
     },
     // The toast has 16 at its sides of its own.
     toast: { paddingHorizontal: layout.gutter - spacing.lg },
-    aiSaveError: { ...typography.bodySmall, fontSize: 14, color: sc.textPrimary, paddingHorizontal: layout.gutter, paddingBottom: spacing.sm },
+    aiSaveError: { ...typography.bodySmall, fontSize: 14, color: sc.textPrimary, paddingHorizontal: layout.gutter, paddingVertical: spacing.sm },
     // As wide as "Working", which takes the place of "Undo" while it runs: the other two stay where they are.
     historyButton: { flexDirection: 'row', gap: spacing.sm, minHeight: 44, minWidth: 82, alignItems: 'center' },
     historyButtonDisabled: { opacity: 0.5 },

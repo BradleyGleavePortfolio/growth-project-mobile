@@ -86,7 +86,6 @@ export function useUpdateWorkoutPlan() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ['workout-plans'] });
       qc.invalidateQueries({ queryKey: ['workout-plans', vars.planId] });
-      refreshSavedWorkouts(qc);
     },
   });
 }

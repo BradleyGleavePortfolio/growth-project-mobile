@@ -24,6 +24,8 @@ const mockServer = {
   listReads: 0,
   planId: undefined as string | undefined,
   leave: new Set<() => void>(),
+  /** Its list of exercises is refused, as on a lost line. */
+  noList: false,
   add(id: string, name: string, rows: object[] = []) {
     const p: Plan = { id, name, type: 'strength', duration_estimate_minutes: 45, rows, revs: [{ name, rows }] };
     this.plans.unshift(p);
@@ -52,7 +54,7 @@ const mockServer = {
     if (url.endsWith('/undo')) { const p = this.of(url); Object.assign(p, p.revs[body.to_revision_index]); const { head_revision_index, lock_token } = this.commit(p); return { data: { head_revision_index, lock_token } }; }
     return { data: this.body(this.add(`new-${this.plans.length}`, body.name)) };
   },
-  async put(url: string, body: any) { const p = this.of(url); p.rows = body.rows; this.commit(p); return { data: this.body(p).exercises }; },
+  async put(url: string, body: any) { if (this.noList) throw { isAxiosError: true, code: 'ERR_NETWORK' }; const p = this.of(url); p.rows = body.rows; this.commit(p); return { data: this.body(p).exercises }; },
   async delete(url: string) { const p = this.of(url); this.plans = this.plans.filter((q) => q !== p); return { data: this.body(p) }; },
   async patch(url: string, body: any) {
     await new Promise((r) => setTimeout(r, 100));
@@ -129,7 +131,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-  Object.assign(mockServer, { plans: [], listReads: 0, planId: 'w1' });
+  Object.assign(mockServer, { plans: [], listReads: 0, planId: 'w1', noList: false });
   mockServer.add('w2', 'Leg day');
   mockServer.add('w1', 'Push day', [{ exercise_external_id: 'bench', sets: 3, reps_or_duration_seconds: 10 }]);
   client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
@@ -203,4 +205,16 @@ it('Saved workouts follows an undo of the name and a new number of exercises, an
   await p.back(0);
   expect(p.v.getByText('Push day')).toBeTruthy();
   expect(p.v.getByLabelText(/^Push day, strength, 2 exercises/)).toBeTruthy();
+});
+
+it('Saved workouts has the workout that was made also when its exercises were not saved', async () => {
+  const p = await open('Saved workouts');
+  mockServer.planId = undefined;
+  mockServer.noList = true;
+  await p.over(<CoachWorkoutBuilderScreen />);
+  await p.type('Plan name', 'Pull day');
+  await act(async () => { await fireEvent.press(p.v.getByTestId('builder-save')); });
+  await pass(1_000);
+  await p.back(0);
+  expect(p.v.getByText('Pull day')).toBeTruthy();
 });

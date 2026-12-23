@@ -140,7 +140,8 @@ describe('the forest top', () => {
     expect(flat(name)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 28, color: lightTokens.textOnAccent, minHeight: 52 });
     // A long name takes a second line, and the return key still ends the typing.
     expect(name.props).toMatchObject({ value: 'Full body A', maxLength: 120, multiline: true, submitBehavior: 'blurAndSubmit', placeholder: 'e.g. Push day A' });
-    await type(v, 'Plan name', 'Upper body');
+    await type(v, 'Plan name', 'Upper\n body');
+    expect(within(green).getByLabelText('Plan name').props.value).toBe('Upper body');
     await wait(3_000);
     expect(within(green).getByTestId('mwb-autosave-pill').props.accessibilityLabel).toMatch(/^Saved/);
     await press(within(green).getByLabelText('Undo last change'));
