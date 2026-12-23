@@ -112,7 +112,7 @@ describe.each([['Your workouts', ClientWorkoutViewerScreen], ['Your weeks', Your
 
   it('what stands on the page stays while it is read again, and when that read fails', async () => {
     mockList.mockResolvedValue([assigned('Upper body', '2026-11-19')]);
-    const { view, away, back, refresh } = await open(Page);
+    const { view, away, back, refresh, pull } = await open(Page);
     await away();
     const next = held();
     mockList.mockReturnValue(next.read);
@@ -123,6 +123,15 @@ describe.each([['Your workouts', ClientWorkoutViewerScreen], ['Your weeks', Your
     await next.fail();
     expect(view.getByText('Upper body')).toBeTruthy();
     expect(view.queryByText(FAILED)).toBeNull();
+
+    const pulled = held(); // a pull after that failure: "Could not load" waits for the pull's own answer
+    mockList.mockReturnValue(pulled.read);
+    await pull();
+    expect(refresh().refreshing).toBe(true);
+    expect(view.getByText('Upper body')).toBeTruthy();
+    expect(view.queryByText(FAILED)).toBeNull();
+    await pulled.answer([assigned('Lower body', '2026-11-20')]);
+    expect(view.getByText('Lower body')).toBeTruthy();
   });
 
   it('a pull shows its spinner, and says so when it fails, also after a quiet read', async () => {
