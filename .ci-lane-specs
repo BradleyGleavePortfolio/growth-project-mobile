@@ -1,0 +1,7 @@
+src/testSupport/__tests__/phoneScreen.test.tsx
+src/screens/coach/client-plan/__tests__/planExerciseLayout.test.tsx
+src/navigation/__tests__/calendarBell.test.tsx
+src/screens/coach/calendar/__tests__/requestsOnPhone.test.tsx
+src/components/coachless/__tests__/crisisLineRoom.test.tsx
+src/screens/client/__tests__/unpackNoteRoom.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
