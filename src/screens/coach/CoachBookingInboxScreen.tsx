@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   stack: { gap: 10 },
   linkInput: { borderWidth: 1, borderRadius: radius.input, padding: spacing.md, ...typography.body },
   outline: { minHeight: layout.buttonHeight, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
-  outlineWord: { textAlign: 'center' },
+  outlineWord: { textAlign: 'center', lineHeight: 22 }, // PrimaryButton's: the two stay equally high at every text size
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   half: { flexGrow: 1, paddingHorizontal: spacing.sm },
   more: { minHeight: 48 },

@@ -179,11 +179,18 @@ it.each([
   serve({ ended: [session({ id: 'past-1', status: 'scheduled', start_at: iso(-DAY), end_at: iso(-DAY + 30 * 60_000) })] });
   const r = await mount();
   const { flexBasis, paddingHorizontal } = styleOf(await r.findByTestId('coach-complete-past-1')) as { flexBasis: number; paddingHorizontal: number };
+  // Equally high as well: what is in each (its word, padding and line) stays inside the 54 both have at least.
+  const high = (label: string) => {
+    const [button, word] = [styleOf(r.getByLabelText(`Mark Check-in call ${label}`)), styleOf(r.getByText(`Mark ${label}`))] as Record<string, number>[];
+    return word.lineHeight * Math.min(fontScale, 1.6) + 2 * (button.paddingVertical ?? 0) + 2 * (button.borderWidth ?? 0);
+  };
+  const heights = [high('missed'), high('complete')];
   await act(async () => Dimensions.set({ window: before }));
   const [card, word] = [width - 2 * 24 - 2 * 16 - 2, 115.7 * Math.min(fontScale, 1.6)];
   expect(flexBasis - 2 * paddingHorizontal).toBeGreaterThanOrEqual(word);
   expect(flexBasis).toBeLessThanOrEqual(card);
   expect(2 * flexBasis + 10 <= card ? 'beside' : 'under').toBe(place);
+  expect(Math.max(...heights)).toBeLessThanOrEqual(54);
 });
 
 it('the inline errors stand in white cards under their heads, beside the requests that did load', async () => {
@@ -226,7 +233,9 @@ describe('the call link and its Save button end above the keyboard', () => {
     serve({ agenda: [session({ id: 's1', status: 'scheduled' })] });
     const r = await mount();
     const field = await r.findByTestId('coach-call-link-s1');
-    jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, 308, 240, 41, 330));
+    // The row (field and Save) is 120 high; the block with the answer under it is 240.
+    const measured: unknown[] = [];
+    jest.spyOn(View.prototype, 'measure').mockImplementation(function (this: unknown, answer) { measured.push(this); answer(0, 0, 308, this === measured[0] ? 120 : 240, 41, 330); });
     const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
     await fireEvent(field, 'focus');
     expect(scrollTo).not.toHaveBeenCalled();
