@@ -57,6 +57,7 @@ const fast = (on: ReturnType<typeof screen.getByText>, times: number) => act(asy
 const press = (words: string) => fireEvent.press(screen.getByText(words));
 const type = async (label: string, ...texts: string[]) => { for (const t of texts) await fireEvent.changeText(screen.getByLabelText(label), t); };
 const leave = (label: string) => fireEvent(screen.getByLabelText(label), 'blur');
+const count = (words: string) => screen.queryAllByText(words).length;
 const off = (label: string) => screen.getByLabelText(label).props.accessibilityState.disabled === true;
 const sees = () => screen.getByTestId('plan-exercise-sees').props.accessibilityLabel;
 const load = () => { const box = screen.getByLabelText('Load in pounds'); return box.props.value || box.props.placeholder; };
@@ -97,13 +98,15 @@ describe('one visit is one step', () => {
     expect([day.rows[0].reps_or_duration_seconds, stepBack(day) === start]).toEqual([12, true]);
   });
   it.each([['with nothing', false], ['with a change', true]])('Swap, an arrow and Remove are steps of their own, %s before', async (_w, before) => {
-    for (const go of [async () => { await press('Swap exercise'); await find('leg', 'Leg Press'); await press('Leg Press'); }, () => tap('Move down'), () => press('Remove from this day')]) {
+    const swap = async () => { await press('Swap exercise'); await find('leg', 'Leg Press'); await press('Leg Press'); };
+    for (const [go, closes] of [[swap, 1], [() => tap('Move down'), 0], [() => press('Remove from this day'), 1]] as const) {
+      closed.mockClear();
       const start = five();
       const page = await open(start);
       if (before) await tap('Increase reps', 3);
       const changed = day;
       await go();
-      expect([day === changed, stepBack(day) === changed, before && stepBack(changed) === start]).toEqual([false, true, before]);
+      expect([day === changed, stepBack(day) === changed, before && stepBack(changed) === start, closed.mock.calls.length]).toEqual([false, true, before, closes]);
       await page.unmount();
     }
   });
@@ -114,7 +117,7 @@ describe('one visit is one step', () => {
     expect([day.rows[0].exercise_external_id, told.mock.calls.length, off('Move up'), off('Move down')]).toEqual(['lunge', 3, true, false]);
     const moved = day;
     await tap('Increase reps', 2);
-    expect([stepBack(day) === moved, screen.getAllByText('A')]).toEqual([true, [expect.anything(), expect.anything()]]);
+    expect([stepBack(day) === moved, count('A')]).toEqual([true, 2]);
     await tap('Move down');
     expect(jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([said]) => said)).toEqual([4, 2, 1, 2].map((n) => `Exercise ${n} of 5`));
   });
@@ -124,7 +127,7 @@ describe('one visit is one step', () => {
       await tap('Increase sets');
       await type('Sets', ''); // an emptied box: the last number stands, as the card says
       await go();
-      expect([closed.mock.calls.length, day.rows[0].sets, screen.queryByTestId('plan-exercise')]).toEqual([1, 4, null]);
+      expect([closed.mock.calls.length, day.rows[0].sets, screen.queryAllByTestId('plan-exercise').length]).toEqual([1, 4, 0]);
       expect([mockSearch, mockById].map((f) => f.mock.calls.length)).toEqual([0, 0]);
     });
 });
@@ -149,12 +152,12 @@ describe('the four lines', () => {
     await tap('Increase rest', 4);
     expect(day).toBe(start);
     await tap('Increase rest', 4);
-    expect([screen.getByLabelText('Rest, 2 minutes').props.children, screen.queryByLabelText('Rest')]).toEqual(['2:00', null]);
+    expect([screen.getByLabelText('Rest, 2 minutes').props.children, screen.queryAllByLabelText('Rest').length]).toEqual(['2:00', 0]);
   });
   it('Rounds start from the highest of the superset, go to all of it, and plus then minus is no change', async () => {
     const start = five();
     await open(start, { at: 1 });
-    expect([screen.getByLabelText('Rounds').props.value, screen.getByText('Superset · 4 rounds')]).toEqual(['4', expect.anything()]);
+    expect([screen.getByLabelText('Rounds').props.value, count('Superset · 4 rounds')]).toEqual(['4', 1]);
     await tap('Increase rounds');
     expect(day.rows.map((r) => r.sets)).toEqual([3, 5, 5, 3, 3]);
     await tap('Decrease rounds');
@@ -233,11 +236,11 @@ describe('what the client sees', () => {
   it('follows at once, with what it was', async () => {
     await open(five({ weight_lbs: 185 }));
     screen.getByText('Jordan gets this when you send the day.');
-    expect([sees(), screen.getByText('3 × 10 · 185 lb')]).toEqual(['Jordan sees, A, Back squat, 3 sets of 10, 185 pounds', expect.anything()]);
+    expect([sees(), count('3 × 10 · 185 lb')]).toEqual(['Jordan sees, A, Back squat, 3 sets of 10, 185 pounds', 1]);
     await tap('Decrease reps', 2);
     screen.getByText('Changed by Sam · was 3 × 10');
     await tap('Increase reps', 2); await type('Load in pounds', '187.5');
-    expect(screen.getByText('Changed by Sam · was 185 lb')).toBeTruthy();
+    expect(count('Changed by Sam · was 185 lb')).toBe(1);
     expect(sees()).toBe('Jordan sees, A, Back squat, 3 sets of 10, 187.5 pounds, Changed, was 185 pounds');
   });
   it('without names it says your client and your coach; an added exercise says so; a first weight says there was none', async () => {
@@ -250,11 +253,11 @@ describe('what the client sees', () => {
   });
   it('a name that is not known is a quiet bar, never the id, and the only exercise cannot be removed', async () => {
     await open(dayOf(row(1, 'zz-91')), { nameOf: () => undefined });
-    expect([screen.getAllByTestId('plan-exercise-no-name').length, screen.queryByText(/zz-91/)]).toEqual([2, null]);
-    expect([screen.queryByText('Remove from this day'), screen.getByText('A workout needs one exercise.')]).toEqual([null, expect.anything()]);
+    expect([screen.getAllByTestId('plan-exercise-no-name').length, screen.queryAllByText(/zz-91/).length]).toEqual([2, 0]);
+    expect([count('Remove from this day'), count('A workout needs one exercise.')]).toEqual([0, 1]);
     expect([off('Move up'), off('Move down'), StyleSheet.flatten(screen.getByLabelText('Move up').props.style).opacity]).toEqual([true, true, 0.4]);
     await press('Swap exercise');
-    expect(screen.getAllByText('Swap exercise')).toHaveLength(2);
+    expect(count('Swap exercise')).toBe(2);
   });
 });
 
@@ -277,7 +280,7 @@ describe('Swap exercise', () => {
     await press('Swap exercise');
     await gone(() => tap('Close'));
     await press('Swap exercise');
-    await gone(async () => { await find('squat', 'Back Squat'); await press('Back Squat'); expect([closed.mock.calls.length, screen.queryByTestId('exercise-find-sheet')]).toEqual([0, null]); });
+    await gone(async () => { await find('squat', 'Back Squat'); await press('Back Squat'); expect([closed.mock.calls.length, screen.queryAllByTestId('exercise-find-sheet').length]).toEqual([0, 0]); });
     expect([told.mock.calls.length, closed.mock.calls.length]).toEqual([0, 1]);
   });
   it('the exercise that was read, picked again, has its weight and its note again', async () => {
@@ -296,7 +299,7 @@ it('comes in with no slide when the phone wants less motion, and not before it i
   let say: (less: boolean) => void = () => undefined;
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockReturnValue(new Promise((r) => { say = r; }));
   await open(five());
-  expect(screen.queryByTestId('plan-exercise')).toBeNull();
+  expect(screen.queryAllByTestId('plan-exercise').length).toBe(0);
   await act(async () => say(true));
   expect(screen.getByTestId('plan-exercise').props.animationType).toBe('none');
 });

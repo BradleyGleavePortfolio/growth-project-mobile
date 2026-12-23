@@ -14,7 +14,7 @@ import { openDraft } from '../planDraft';
 import type { PlanDay } from '../planTypes';
 
 type Node = { props: Record<string, any>; parent: Node | null; children: (Node | string)[] };
-const flat = (n: Node) => (StyleSheet.flatten(n.props.style) ?? {}) as Record<string, number | undefined>;
+const flat = (n: Node) => (StyleSheet.flatten(n.props.style) ?? {}) as Record<string, any>;
 const kids = (n: Node) => n.children.filter((c): c is Node => typeof c !== 'string');
 const holds = (n: Node, what: (n: Node) => boolean): boolean => what(n) || kids(n).some((c) => holds(c, what));
 const named = (label: string) => (n: Node) => n.props.accessibilityLabel === label;
@@ -85,7 +85,7 @@ it.each([[360, 640, 24, 0], [375, 667, 20, 0], [390, 844, 47, 34]])('%d by %d: D
       const basis = i === 1 ? 0 : tall(p, scale);
       return { basis, grow: s.flex ?? s.flexGrow ?? 0, shrink: s.flex ?? s.flexShrink ?? 0, least: s.minHeight ?? 0 };
     }), height);
-    expect(heights.reduce((a, b) => a + b, 0) - flat(parts[2]).paddingBottom!).toBeLessThan(height);
+    expect(heights.reduce((a, b) => a + b, 0) - flat(parts[2]).paddingBottom).toBeLessThan(height);
     expect(heights[1]).toBeGreaterThan(height / 2);
     expect(parts.map((p) => flat(p).flexShrink ?? 0)[2]).toBe(0);
   }
@@ -96,7 +96,7 @@ it('plus and minus of the four lines stand under each other: a wide number takes
   await render(<><StepperField {...line} label="Reps" spoken="reps" /><StepperField {...line} label="Load" spoken="load" weight="Load in pounds" />
     <StepperField {...line} label="Rest" spoken="rest" show={() => ({ shown: '33:20', spoken: '33 minutes' })} /></>);
   const across = [screen.getByLabelText('Reps'), screen.getByLabelText('Load in pounds'), screen.getByLabelText('Rest, 33 minutes')].map((n) => flat(n as unknown as Node));
-  expect(across.map((s) => s.width! + 2 * (s.marginHorizontal ?? 0))).toEqual([60, 60, 60]);
+  expect(across.map((s) => s.width + 2 * (s.marginHorizontal ?? 0))).toEqual([60, 60, 60]);
   // "187.5" in 17 point semi-bold is about 47 wide, and its size stops growing at 150 percent.
-  expect(screen.getByLabelText('Load in pounds').props.maxFontSizeMultiplier * 47).toBeLessThan(across[1].width!);
+  expect(screen.getByLabelText('Load in pounds').props.maxFontSizeMultiplier * 47).toBeLessThan(across[1].width);
 });
