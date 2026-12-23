@@ -450,6 +450,22 @@ describe('sending a piece', () => {
     expect(calls('/push')).toHaveLength(1);
   });
 
+  it.each<[typeof Platform.OS, number, number, number]>([['ios', 320, 568, 30], ['android', 360, 640, 0], ['ios', 375, 667, 30], ['ios', 390, 844, 57]])(
+    '%s %i by %i: Confirm and Cancel stand still in the foot, above the lower edge, and the part over them keeps its room', async (os, width, height, start) => {
+      rows = [piece({ display_title: LONG })];
+      const wrong: string[] = [];
+      for (const fontScale of [1, 1.3, 2, 3.1]) {
+        phone(os, width, height, fontScale);
+        const view = await confirm();
+        const all = onPhone(sheet(view), { ...size, height: height - start, insets: edges() });
+        const [form, send, cancel] = ['push-confirm-modal', 'push-confirm-submit', 'push-confirm-cancel'].map((id) => at(all, id));
+        if (end(cancel) > height - start - edges().bottom + 0.5 || send.y < end(form) || cancel.y < end(send)) wrong.push(`${fontScale * 100} percent: the foot`);
+        if (form.height < 200) wrong.push(`${fontScale * 100} percent: ${Math.round(form.height)} for what is sent`);
+        await view.unmount();
+      }
+      expect(wrong).toEqual([]);
+    });
+
   it.each([[320, 568], [360, 640], [390, 844]])('%i by %i: both answers of the question stay on the phone at the largest text', async (width, height) => {
     rows = [piece({ display_title: LONG })];
     for (const fontScale of [1, 1.3, 2, 3.1]) {

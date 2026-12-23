@@ -179,12 +179,12 @@ export default function PushConfirmModal({
       presentationStyle="pageSheet"
       onRequestClose={onCancel}
     >
-      {/* COACH-PACKAGE-PARTS-C-M: SheetTop has the room at the top; Cancel at the end is the way out. */}
+      {/* COACH-PACKAGE-PARTS-C-M: SheetTop has the room at the top; Cancel in the foot is the way out. */}
       <SafeAreaView style={sheet.page} edges={['bottom']}>
         <SheetTop title="Confirm push" />
 
         <ScrollView
-          contentContainerStyle={sheet.content}
+          contentContainerStyle={[sheet.content, styles.above]}
           keyboardShouldPersistTaps="handled"
           testID="push-confirm-modal"
         >
@@ -264,38 +264,39 @@ export default function PushConfirmModal({
               />
             </View>
           </View>
-
-          <View style={styles.end}>
-            {/* Primary action — visually dominant (CALM / Hick's). */}
-            <TouchableOpacity
-              style={[sheet.button, !canConfirm && styles.dim]}
-              onPress={handleConfirm}
-              disabled={!canConfirm}
-              accessibilityRole="button"
-              accessibilityLabel="Confirm and schedule"
-              accessibilityState={{ disabled: !canConfirm }}
-              testID="push-confirm-submit"
-            >
-              {submitting ? (
-                <ActivityIndicator color={colors.textOnAccent} />
-              ) : (
-                <Text style={sheet.buttonText}>Confirm &amp; schedule</Text>
-              )}
-            </TouchableOpacity>
-
-            {/* Secondary action — de-emphasised. */}
-            <TouchableOpacity
-              style={styles.cancelBtn}
-              onPress={onCancel}
-              disabled={submitting}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel"
-              testID="push-confirm-cancel"
-            >
-              <Text style={[sheet.buttonText, styles.cancelText]}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
         </ScrollView>
+
+        {/* It stands still: the calendar is so high that both answers would fall below the edge of most phones. */}
+        <View style={styles.foot}>
+          {/* Primary action — visually dominant (CALM / Hick's). */}
+          <TouchableOpacity
+            style={[sheet.button, !canConfirm && styles.dim]}
+            onPress={handleConfirm}
+            disabled={!canConfirm}
+            accessibilityRole="button"
+            accessibilityLabel="Confirm and schedule"
+            accessibilityState={{ disabled: !canConfirm }}
+            testID="push-confirm-submit"
+          >
+            {submitting ? (
+              <ActivityIndicator color={colors.textOnAccent} />
+            ) : (
+              <Text style={sheet.buttonText} maxFontSizeMultiplier={1.6}>Confirm &amp; schedule</Text>
+            )}
+          </TouchableOpacity>
+
+          {/* Secondary action — de-emphasised. */}
+          <TouchableOpacity
+            style={styles.cancelBtn}
+            onPress={onCancel}
+            disabled={submitting}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+            testID="push-confirm-cancel"
+          >
+            <Text style={[sheet.buttonText, styles.cancelText]} maxFontSizeMultiplier={1.6}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
       </SafeAreaView>
     </Modal>
   );
@@ -305,7 +306,8 @@ const styles = StyleSheet.create({
   previewLine: { ...typography.h3, fontSize: 22, lineHeight: 28, fontVariant: ['lining-nums'] },
   notifyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: layout.touchMin },
   notifyWords: { flex: 1 },
-  end: { gap: 8 },
+  above: { paddingBottom: 20 },
+  foot: { paddingHorizontal: layout.gutter, paddingTop: 12, paddingBottom: 4, gap: 4 },
   dim: { opacity: 0.5 },
   cancelBtn: { minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   cancelText: { color: palette.graphite },
