@@ -52,7 +52,9 @@ const withSaves = (rows: ReadonlyArray<TrainWorkout>, kept: ReadonlyArray<Kept>)
   return !k ? r : k.to ? { ...r, scheduled_for: k.to } : { ...r, skipped_at: k.at };
 });
 
-export function MissedDayCard({ rows, today, reading, wait }: { rows: ReadonlyArray<TrainWorkout>; today: string; reading?: boolean; wait?: StartWait }) {
+export function MissedDayCard({ rows, today, reading, wait, userId }: {
+  rows: ReadonlyArray<TrainWorkout>; today: string; reading?: boolean; wait?: StartWait; userId?: string;
+}) {
   const sc = useTheme().semanticColors;
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
   // The app always mounts a QueryClientProvider; screen tests that draw Train without one still draw the card (as
@@ -74,7 +76,7 @@ export function MissedDayCard({ rows, today, reading, wait }: { rows: ReadonlyAr
   }, [rows, kept]);
   const week = withSaves(rows, kept);
   const { workout: missed, plan, loading, waiting, off, start } = useWorkoutStart(missedDayThisWeek(week, today), {
-    rows: week, reading, wait, open: (params: StartParams & { logDay?: string }) => navigation.navigate('ActiveWorkout', params),
+    rows: week, reading, wait, userId, open: (params: StartParams) => navigation.navigate('ActiveWorkout', params),
   });
   if (!missed || !plan) return null;
   const day = assignmentDay(missed);

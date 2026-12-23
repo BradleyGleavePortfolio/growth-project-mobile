@@ -15,14 +15,17 @@ export default function PeriodTabs({
   value,
   onChange,
   variant,
+  periods,
 }: {
   value: Period;
   onChange: (period: Period) => void;
   variant?: 'dark';
+  /** The dark tabs a page has the days for (HEALTH-C-M: 30 days, so Week and Month); left out, Week, Month and All. */
+  periods?: ReadonlyArray<'7D' | '30D' | 'All'>;
 }): React.ReactElement {
   const { semanticColors: sc } = useTheme();
-  if (featureFlags.clientProgressV2 && variant === 'dark') {
-    return <WeightPeriodTabs value={value} onChange={onChange} />;
+  if ((featureFlags.clientProgressV2 || periods) && variant === 'dark') {
+    return <WeightPeriodTabs value={value} onChange={onChange} periods={periods} />;
   }
   return (
     <View style={styles.row} accessibilityRole="tablist">
@@ -47,7 +50,10 @@ export default function PeriodTabs({
   );
 }
 
-function WeightPeriodTabs({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+const DARK_LABEL = { '7D': 'Week', '30D': 'Month', All: 'All' } as const;
+const ALL_DARK = ['7D', '30D', 'All'] as const;
+
+function WeightPeriodTabs({ value, onChange, periods = ALL_DARK }: { value: Period; onChange: (p: Period) => void; periods?: ReadonlyArray<'7D' | '30D' | 'All'> }) {
   const { semanticColors: sc } = useTheme();
   const reduceMotion = useReduceMotion();
   const layouts = useRef<Record<string, { x: number; width: number }>>({});
@@ -65,15 +71,15 @@ function WeightPeriodTabs({ value, onChange }: { value: Period; onChange: (p: Pe
     return () => animation.stop();
   }, [value, reduceMotion, left, width]);
   return <View style={styles.row} accessibilityRole="tablist" accessibilityLabel="Weight period">
-    {(['7D', '30D', 'All'] as const).map((p, i) => <Pressable key={p} style={styles.tab}
+    {periods.map((p) => <Pressable key={p} style={styles.tab}
       onLayout={({ nativeEvent: { layout } }) => {
         layouts.current[p] = layout;
         if (p === value) { left.setValue(layout.x); width.setValue(layout.width); }
       }}
-      accessibilityRole="tab" accessibilityLabel={['Week', 'Month', 'All'][i]}
+      accessibilityRole="tab" accessibilityLabel={DARK_LABEL[p]}
       accessibilityState={{ selected: value === p }}
       onPress={() => { void HapticService.selection(); onChange(p); }}>
-      <Text style={[styles.label, { color: value === p ? sc.textOnAccent : sc.textOnMastheadMuted }]}>{['Week', 'Month', 'All'][i]}</Text>
+      <Text style={[styles.label, { color: value === p ? sc.textOnAccent : sc.textOnMastheadMuted }]}>{DARK_LABEL[p]}</Text>
     </Pressable>)}
     <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, left, width, height: 1, backgroundColor: sc.data.trend }} />
   </View>;
