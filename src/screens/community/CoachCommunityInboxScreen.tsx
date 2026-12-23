@@ -31,7 +31,6 @@ import {
   RefreshControl,
   ScrollView,
 } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { useTheme } from '../../theme/useTheme';
 import {
@@ -483,7 +482,6 @@ function InboxCaughtUp({
   const crop = payload.avatar_crop === 'smile' ? 'smile' : 'neutral';
   return (
     <View style={styles.caughtUpPage} testID="coach-community-inbox-screen">
-      <StatusBar style="light" />
       <ScrollView
         testID="coach-community-inbox-empty-scroll"
         contentContainerStyle={styles.emptyScroll}

@@ -107,6 +107,9 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
       screenLayout={coachCommunityScreenLayout}
       screenOptions={{
         headerShown: true,
+        // An iPhone writes the title of the page below beside Back. A page that draws its own top and has no title here
+        // hands over none, so Back reads "Back", never the route's name.
+        title: '',
         headerTintColor: Colors.textPrimary,
         headerStyle: { backgroundColor: Colors.surface },
         contentStyle: { backgroundColor: Colors.background },
@@ -115,7 +118,7 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
       <CoachCommunityStack.Screen
         name="CoachCommunityHome"
         component={spacesHome ? CoachSpacesHomeScreen : CoachCommunityHomeScreen}
-        options={spacesHome ? { headerShown: false } : ({ navigation }) => ({
+        options={spacesHome ? { headerShown: false, title: 'Community' } : ({ navigation }) => ({
           title: 'Community',
           // K2: the page draws its serif title; the bar keeps only the back control.
           headerTitle: '',

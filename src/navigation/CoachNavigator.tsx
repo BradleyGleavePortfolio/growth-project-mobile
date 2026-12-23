@@ -1118,6 +1118,8 @@ const styles = StyleSheet.create({
   },
   bellWrap: {
     position: 'relative',
+    // A row: in a column the phone gives the count no more room than these 28 pt, and "99+" loses its end.
+    flexDirection: 'row',
     width: 28,
     height: 28,
     justifyContent: 'center',
