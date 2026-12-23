@@ -222,7 +222,7 @@ describe("one program", () => {
     await openProgram();
     const page = host(screen.getByTestId("program-page"));
     expect(read(page)).toEqual([
-      `${NAME60} at home`, "Strength · 1 week x 3 days · Named regime", "3 of 7 days filled · 14 clients assigned · in 1 package",
+      `${NAME60} at home`, "Strength · 1 week x 3 days · Named regime", "3 of 3 days filled · 14 clients assigned · in 1 package",
       "Four days, simple lifts.", "Workouts save when you tap Save in the builder.",
       "Add to package", "Edit details", "Duplicate", "History and clients", "Archive",
       "In packages", "Partner intro", "Schedule", "Day 1 of week 1 lands on the start date. Tap a day to open, fill or clear it.",
@@ -234,6 +234,14 @@ describe("one program", () => {
     expect([ground(name), name.props.numberOfLines, flat(name).fontSize]).toEqual([GREEN, undefined, 28]);
     expect(hidden(within(top()).getByText("1", { includeHiddenElements: true }))).toBe(true); // the ring's number
     expect(flat(host(screen.getByText(/^Workouts save when/)).parent)).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderLeftWidth: 3, borderLeftColor: gold[500] });
+  });
+
+  it.each([
+    [3, 1, 4, "3 of 4 days filled"], [0, 6, 4, "0 of 24 days filled"], [24, 6, 4, "24 of 24 days filled"], [26, 6, 4, "26 days filled"],
+  ])("%i workouts in %i weeks x %i days: \"%s\"", async (filled_days, weeks, days_per_week, said) => {
+    mockServer.program = program({ weeks, days_per_week, filled_days, assigned_count: 1 });
+    await openProgram();
+    expect(read(host(top()))[2]).toBe(`${said} · 1 client assigned · in 1 package`);
   });
 
   it.each([
