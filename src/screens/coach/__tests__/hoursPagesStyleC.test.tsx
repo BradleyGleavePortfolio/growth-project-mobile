@@ -75,7 +75,7 @@ const PAGES = [
   { title: 'Weekly availability', read: 'windows', el: () => <CoachAvailabilityEditorScreen route={route} />, sub: 'Times use your coach calendar time zone: America/New_York.',
     loading: 'Loading', failed: /load weekly availability/, again: 'Retry', filled: 'Monday' },
   { title: 'Booking options', read: 'options', el: () => <CoachBookingOptionsScreen />, sub: 'These rules apply to every appointment type, for new bookings and client moves. Sessions already booked stay as they are.',
-    loading: 'Loading booking options.', failed: /load booking options/, again: 'Refresh booking options', filled: 'Daily maximum' },
+    loading: 'Loading booking options.', failed: /load booking options/, again: 'Refresh booking options', filled: 'Most sessions in a day' },
   { title: 'Appointment types', read: 'types', el: () => <CoachAppointmentTypesScreen />, sub: 'Clients book from these in their Calendar, inside your availability and time off.',
     loading: 'Loading.', failed: /load appointment types/, again: 'Refresh appointment types', filled: 'Weekly check-in' },
   { title: 'Time off', read: 'off', el: () => <CoachTimeOffScreen />, sub: 'Coach calendar time zone: America/New York.',
@@ -138,19 +138,19 @@ describe.each(PAGES)('$title', ({ title, read, el, sub, loading, failed, again, 
   });
 });
 
-/** Every word and testID of a page (with its sheet open) before COACH-HOURS-C-M, each once, sorted. */
+/** Every word and testID of a page (with its sheet open) before COACH-HOURS-C-M, each once, sorted; the names of the rules are COACH-HOURS-CHART-M's. */
 const TODAY: [title: string, words: string[], ids: string[]][] = [
   ['Weekly availability', [
       '+', '09:00', '17:00', 'Add window', 'Friday', 'Monday', 'No windows.', 'Remove', 'Saturday', 'Save availability', 'Sunday', 'Thursday',
       'Times use your coach calendar time zone: America/New_York.', 'Tuesday', 'Wednesday', 'Weekly availability', 'to', '−',
     ], []],
   ['Booking options', [
-      'A day stops taking bookings once it has this many sessions, requests included.', 'Booking options', 'Buffer after each session (minutes)',
-      'Buffer before each session (minutes)',
-      'Clients cannot book a time sooner than this from now. Keep it under 14 days so clients can see open times.', 'Daily maximum', 'Days',
+      'A day stops taking bookings once it has this many sessions, requests included.', 'Book up to (days ahead)', 'Booking options',
+      'Break after each session (minutes)', 'Break before (minutes)',
+      'Clients cannot book a time sooner than this from now. Keep it under 14 days so clients can see open times.', 'Days',
       'Free time kept after a booked session before the next one can start.',
-      'Free time kept before a booked session, so clients cannot book right up to it.', 'Hours', 'How far ahead clients can book (days)',
-      'Minimum notice', 'Minutes', 'Open times are offered up to this many days from today.', 'Save booking options',
+      'Free time kept before a booked session, so clients cannot book right up to it.', 'Hours',
+      'Minimum notice', 'Minutes', 'Most sessions in a day', 'Open times are offered up to this many days from today.', 'Save booking options',
       'These rules apply to every appointment type, for new bookings and client moves. Sessions already booked stay as they are.',
       'Use the standard options',
     ], [
@@ -234,9 +234,9 @@ describe('what a coach could lose', () => {
   it('Booking options: each value stands in the row of its name, and what is wrong with it right under its own rule', async () => {
     const view = await open(page('Booking options'));
     const RULES = [
-      ['Minimum notice', 'booking-options-notice', 'min_notice_minutes'], ['How far ahead clients can book (days)', 'booking-options-window', 'booking_window_days'],
-      ['Buffer before each session (minutes)', 'booking-options-buffer-before', 'buffer_before_minutes'], ['Buffer after each session (minutes)', 'booking-options-buffer-after', 'buffer_after_minutes'],
-      ['Daily maximum', 'booking-options-daily-max', 'daily_max_sessions'],
+      ['Minimum notice', 'booking-options-notice', 'min_notice_minutes'], ['Book up to (days ahead)', 'booking-options-window', 'booking_window_days'],
+      ['Break after each session (minutes)', 'booking-options-buffer-after', 'buffer_after_minutes'], ['Break before (minutes)', 'booking-options-buffer-before', 'buffer_before_minutes'],
+      ['Most sessions in a day', 'booking-options-daily-max', 'daily_max_sessions'],
     ];
     for (const [, field] of RULES) await fireEvent.changeText(view.getByTestId(field), '999999');
     await fireEvent.changeText(view.getByTestId('booking-options-notice'), '0');
@@ -251,6 +251,9 @@ describe('what a coach could lose', () => {
       expect(rule.getByTestId(field).props.value).toBeTruthy();
       expect(inside(card.children[i] as Node).filter((n) => n.props.testID).pop()?.props.testID).toBe(`booking-options-error-${key}`);
     });
+    expect(view.getByText('Enter a whole number of sessions from 1 to 50, or turn off the limit.')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('booking-options-defaults'));
+    expect(view.getByText('Standard options filled in: 5 minutes notice, 120 days ahead, no breaks, no limit on sessions in a day. Save to apply them.')).toBeTruthy();
   });
 });
 
