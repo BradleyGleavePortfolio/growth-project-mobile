@@ -151,7 +151,8 @@ export function dunningSupportReferenceNote(reference: string | null): string | 
 /** The room over an answer that is brought up: what was pressed stays in sight above it. */
 const PRESSED_ROOM = 120;
 
-/** What a press answers, under the thing that was pressed. When it opens below the phone's edge, the page moves up to it. */
+/** What a press answers, under the thing that was pressed. When it opens below the phone's edge, the page moves up to it, only
+ *  by what is missing: what stands below the answer stays below the edge, so a second tap never lands on it. */
 function AnswerInSight({ page, under = 0, children }: { page: React.RefObject<ScrollView | null>; under?: number; children: React.ReactNode }) {
   const { height } = useWindowDimensions();
   const { bottom } = useScreenInsets();
@@ -164,9 +165,14 @@ function AnswerInSight({ page, under = 0, children }: { page: React.RefObject<Sc
       onLayout={({ nativeEvent: { layout } }) => {
         if (placed.current) return;
         placed.current = true;
-        box.current?.measureInWindow((_x, top, _w, tall) => {
-          if (top + tall > height - bottom) page.current?.scrollTo({ y: Math.max(0, under + layout.y - PRESSED_ROOM), animated: !reduced });
-        });
+        // The ref of a scroll view is the native view itself; React Native's types say less.
+        (page.current as unknown as View | null)?.measureInWindow((_left, from) => box.current?.measureInWindow((_x, top, _w, tall) => {
+          // The answer ends over the home bar's strip, or as far into it as the pressed row stood: the finger can be there.
+          const edge = Math.max(height - bottom, Math.min(top, height));
+          const by = Math.min(top + tall - edge, top - from - PRESSED_ROOM);
+          // Never back, unless what was pressed has left the view.
+          if (top + tall > edge && (by > 0 || top <= from)) page.current?.scrollTo({ y: under + layout.y - (top - from) + by, animated: !reduced });
+        }));
       }}
     >
       {children}

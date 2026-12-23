@@ -184,6 +184,9 @@ function keepDrawn<T>(was: PaymentsResult<T> | null, next: PaymentsResult<T>): P
   return was?.ok && !next.ok && next.reason === 'error' ? was : next;
 }
 
+/** The answers that say this coach has no plans. */
+const saysNone = (r: PaymentsResult<unknown[]> | null): boolean => !!r && (r.ok ? r.data.length === 0 : r.reason === 'not_configured');
+
 /** The parts of the current plan that Your plans draws too. */
 const planKey = (r: PaymentsResult<ClientPaymentStatus> | null): string =>
   r?.ok ? JSON.stringify([r.data.purchase_id, r.data.state, r.data.current_period_end, r.data.cancel_at_period_end]) : '';
@@ -228,13 +231,16 @@ export default function ClientPackagesScreen() {
         if (mountedRef.current && mine === coachAsk.current) setCoachNameFailed(true);
       });
   }, []);
+  const signedOut = React.useRef(false);
   useEffect(() => {
     mountedRef.current = true;
-    readCoachName();
+    // Once for each coach: as the page opens, or when one is joined from it. Nothing of an earlier coach stays.
+    if (noCoach) { coachAsk.current += 1; setCoachName(null); setCoachRead(false); }
+    else if (!signedOut.current) readCoachName();
     return () => {
       mountedRef.current = false;
     };
-  }, [readCoachName]);
+  }, [readCoachName, noCoach]);
 
   const [packages, setPackages] = useState<PaymentsResult<ClientCoachPackage[]> | null>(null);
   const [status, setStatus] = useState<PaymentsResult<ClientPaymentStatus> | null>(null);
@@ -251,7 +257,11 @@ export default function ClientPackagesScreen() {
   const tappedOn = React.useRef<string | null>(null);
   // PLANS-REREAD-M: every read of this page goes through one rule (useFreshRead).
   const drawnPlan = React.useRef('');
+  // "No plans" is said of the newest read alone, once it has answered: a coach may have been joined since the last one.
+  const plansAsk = React.useRef(0);
   const askPlans = useCallback(async (why: FreshReadReason) => {
+    const mine = ++plansAsk.current;
+    setPackages((was) => (saysNone(was) ? null : was));
     const [pkgs, st] = await Promise.all([
       clientPaymentsApi.getPackages(),
       clientPaymentsApi.getPaymentStatus(),
@@ -259,7 +269,7 @@ export default function ClientPackagesScreen() {
     return {
       good: pkgs.ok && st.ok,
       show: () => {
-        setPackages((was) => keepDrawn(was, pkgs));
+        if (mine === plansAsk.current || !saysNone(pkgs)) setPackages((was) => keepDrawn(was, pkgs));
         setStatus((was) => keepDrawn(was, st));
         // Your plans reads again with the page; after a return to the front only when the plan changed.
         const plan = planKey(st);
@@ -292,6 +302,7 @@ export default function ClientPackagesScreen() {
       setCoachRead(false);
       drawnPlan.current = '';
       coachAsk.current += 1;
+      signedOut.current = !signedIn;
       if (!signedIn) return;
       readCoachName();
       void load();
@@ -434,7 +445,8 @@ export default function ClientPackagesScreen() {
     );
   }
 
-  if (!packages || !status) {
+  // An empty list that is read again leaves the page of a plan in hand as it is; a still card stands in the list's place.
+  if (!status || (!packages && !(status.ok && status.data.state !== 'none'))) {
     if (!featureFlags.clientBillingV2) return <SkeletonScreen count={5} />;
     // C_loading: the loaded page's own title and Back, over still cards.
     return (
@@ -451,12 +463,9 @@ export default function ClientPackagesScreen() {
   // call is the other. A 404 / transport error on either now arrives as
   // `reason: 'error'` and lands in the retryable error branches below
   // instead of being silently mapped to the calm "not enabled yet" gate.
-  const packagesNotConfigured = !packages.ok && packages.reason === 'not_configured';
-  const packagesEmptyOk = packages.ok && packages.data.length === 0;
   const statusUnavailable = !status.ok && status.reason === 'not_configured';
   const statusNone = status.ok && status.data.state === 'none';
-  const notConfigured =
-    (packagesNotConfigured || packagesEmptyOk) && (statusUnavailable || statusNone);
+  const notConfigured = saysNone(packages) && (statusUnavailable || statusNone);
   const currentId = status.ok && status.data.state !== 'none' ? status.data.purchase_id : null;
   // PR-13 buyer-facing Deliverables entry, on the plan's one place (U-7):
   // gated by `featureFlags.deliverables` and a real purchase id.
@@ -479,7 +488,7 @@ export default function ClientPackagesScreen() {
   // A read that failed says so at the plan that is open, else at the one tapped last (a purchase starts with a
   // tap), else, or when that plan has left the list, above the list.
   const rereadId = openPlanId ?? tappedId;
-  const rereadFor = packages.ok && packages.data.some((p) => p.id === rereadId) ? rereadId : null;
+  const rereadFor = packages?.ok && packages.data.some((p) => p.id === rereadId) ? rereadId : null;
   const rereadRetry = failed ? (
     <TouchableOpacity onPress={load} style={styles.errorBanner} accessibilityRole="button" testID="plans-reread-retry">
       <Ionicons name="alert-circle-outline" size={18} color={semanticColors.textPrimary} />
@@ -582,6 +591,8 @@ export default function ClientPackagesScreen() {
             <Text style={styles.ctaText}>Message your coach</Text>
           </TouchableOpacity>
         </View>
+      ) : !packages ? (
+        <PayLoadingCard rows={1} testID="client-packages-loading" />
       ) : packages.ok ? (
         packages.data.length === 0 ? (
           <View style={styles.gate}>

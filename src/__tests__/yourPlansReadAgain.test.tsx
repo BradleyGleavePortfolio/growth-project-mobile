@@ -108,9 +108,9 @@ describe('back from joining a coach', () => {
     join(); await back();
     await answer(null);
     expect(said(s)).toEqual([]);
+    slow = false; onSale = [PLAN];
     await fireEvent.press(s.getByTestId('client-packages-error'));
-    expect(said(s)).toEqual([]);
-    await answer([PLAN]);
+    await settle();
     expect(s.getByText('Monthly coaching')).toBeTruthy();
     expect(s.queryByTestId('client-packages-error')).toBeNull();
   });
