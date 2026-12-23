@@ -137,7 +137,7 @@ describe('a second finger on the glass', () => {
     await open();
     await fireEvent(ruler(), 'responderGrant', by(0, 234));
     await fireEvent(ruler(), 'responderMove', by(0, 234, 340));
-    await fireEvent(ruler(), 'responderGrant', by(1, 150));
+    await fireEvent(ruler(), 'responderGrant', by(1, 150, 300));
     await fireEvent(ruler(), 'responderRelease', by(0, 234, 300));
     expect(onQuantity).not.toHaveBeenCalled();
   });
