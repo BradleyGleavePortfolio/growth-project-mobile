@@ -30,9 +30,9 @@ export function useCoachCalendar(monday: Date, on: boolean) {
   });
 }
 
-/** Writes the outcome the server just took into the weeks in hand, so that row, ring and numbers follow at once. */
+/** Writes the outcome the server just took into the week in hand that holds the session: row, ring and numbers follow at once. */
 export function useMarkInWeeks() {
   const qc = useQueryClient();
   return (id: string, status: SchedulingSessionStatus) => qc.setQueriesData<CoachCalendar>({ queryKey: KEY },
-    (week) => week && { ...week, sessions: week.sessions.map((s) => (s.id === id ? { ...s, status } : s)) });
+    (week) => (week?.sessions.some((s) => s.id === id) ? { ...week, sessions: week.sessions.map((s) => (s.id === id ? { ...s, status } : s)) } : undefined));
 }

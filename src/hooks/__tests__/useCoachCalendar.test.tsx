@@ -65,4 +65,9 @@ it('an outcome is written into the week in hand, and only into its own session',
   await waitFor(() => expect(result.current.week.data).toBeDefined());
   result.current.mark('a', 'completed');
   expect(qc.getQueryData(key)).toEqual(week('completed'));
+  // Another week in hand is not touched: it stays as old as it is, and is read again.
+  const other = ['scheduling', 'sessions', 'me', 'calendar', 'x', 'y'];
+  qc.setQueryData(other, { ...week(), sessions: [] }, { updatedAt: 5 });
+  result.current.mark('a', 'no_show');
+  expect(qc.getQueryState(other)?.dataUpdatedAt).toBe(5);
 });

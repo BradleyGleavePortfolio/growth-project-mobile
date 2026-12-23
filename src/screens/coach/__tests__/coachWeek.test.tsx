@@ -286,11 +286,15 @@ describe('Mark done', () => {
     expect(HapticService.success).toHaveBeenCalledTimes(1);
   });
 
-  it('a refusal stands under the row, which keeps its button', async () => {
-    api.completeSession.mockRejectedValue(refusal(409, 'SESSION_NOT_ACTIVE'));
+  it.each([[refusal(409, 'SESSION_NOT_ACTIVE'), 'This session has not started yet. Mark it done after it starts.'],
+    [offline, 'The connection dropped before the app could mark the session done. Reconnect and refresh your schedule before trying again.']])(
+    'a refusal, or a press without a connection, says why under the row, aloud, and the row keeps its button', async (error, line) => {
+    const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    api.completeSession.mockRejectedValue(error);
     const r = await opened();
     await fireEvent.press(done(r));
-    expect((await r.findByTestId('calendar-refused')).props.children).toBe('This session has not started yet. Mark it done after it starts.');
+    expect((await r.findByTestId('calendar-refused')).props.children).toBe(line);
+    expect(aloud.mock.calls).toEqual([[line]]);
     expect(done(r).props.accessibilityState.disabled).toBe(false);
     expect([HapticService.error, HapticService.success].map((f) => (f as jest.Mock).mock.calls.length)).toEqual([1, 0]);
   });
@@ -362,6 +366,7 @@ describe('a press on a session opens it in its place, one at a time', () => {
 
   it('Cancel session: today\'s question, today\'s call, and the answer stays in the row\'s place after the session has left the week', async () => {
     const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     api.cancelSession.mockResolvedValue({ id: 'ruth' } as CoachingSession);
     const r = await opened();
     await fireEvent.press(row(r, 'ruth'));
@@ -372,6 +377,7 @@ describe('a press on a session opens it in its place, one at a time', () => {
     expect(api.cancelSession).toHaveBeenCalledWith('ruth', { expected_start_at: at(15, 11).toISOString() });
     await waitFor(() => expect(ring(r)).toBe('This week: 9 sessions, 3 done, 1 to mark done, 1 missed, 4 to come'));
     expect(labels(r, 'calendar-week-card')[0]).toBe('Ruth, Welcome call, Session cancelled in TGP.');
+    expect(aloud.mock.calls).toEqual([['Session cancelled in TGP.']]);
     expect(r.queryByTestId('calendar-open')).toBeNull();
     await fireEvent.press(row(r, 'jordan'));
     expect(r.queryByTestId('calendar-row-ruth')).toBeNull();
@@ -596,7 +602,14 @@ describe('another week', () => {
 describe('the first week', () => {
   beforeEach(() => { server.weeks = () => []; server.requests = []; });
   it('is said only when there never was a session: the week, the requests, the sessions coming up and the past ones are read and empty', async () => {
+    let past: () => void = () => undefined;
+    const reads = api.listMySessions.getMockImplementation()!;
+    api.listMySessions.mockImplementation((limit, o) => (o?.scope === 'past' && !o.status ? new Promise((ok) => { past = () => ok([]); }) : reads(limit, o)));
     const r = await opened();
+    await wait(1000);
+    // Until the last of them is read nothing is claimed, and the pale ring holds the place: the page does not jump.
+    expect([texts(r)[1], !!r.queryByTestId('calendar-ring-waiting')]).toEqual(['Oct 12 to 18', true]);
+    await act(async () => past());
     await waitFor(() => expect(r.getByTestId('calendar-ring').props.accessibilityLabel).toBe('No sessions yet'));
     expect(texts(r).slice(1, 3)).toEqual(['Oct 12 to 18 \u00B7 no sessions yet', 'Your first booking lands here']);
   });

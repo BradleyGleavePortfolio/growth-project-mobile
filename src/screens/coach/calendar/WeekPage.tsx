@@ -136,7 +136,7 @@ export interface WeekPageProps {
   outcomeActions: (s: CoachingSession, onNotice: (n: OutcomeNotice) => void, lead?: string) => React.ReactNode;
   endedCard: (s: CoachingSession, children: React.ReactNode) => React.ReactNode;
   requests: (requests: Read, onRefresh: (pressed?: boolean) => void, inView: boolean) => React.ReactNode;
-  /** COACH-CALENDAR-FIRST-M: the three first steps, directly under the green top. */
+  /** COACH-CALENDAR-FIRST-M: the three first steps, directly under the green top; left out where they do not stand. */
   firstSteps?: React.ReactNode;
 }
 
@@ -158,6 +158,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const confirmedQ = useUpcomingSessionsByStatus(CONFIRMED, maybeFirst);
   const pastQ = usePastSessions(maybeFirst);
   const first = maybeFirst && empty(confirmedQ) && empty(pastQ);
+  // Until that is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
+  const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)));
 
   // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled here, and
   // the row stays where it stood to say so. COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
@@ -167,10 +169,10 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
   const mark = useMarkInWeeks();
   const heard = (id: string, n: OutcomeNotice) => {
+    AccessibilityInfo.announceForAccessibility(n.text);
     setRefused(n.status ? null : { id, text: n.text });
     if (!n.status) { void HapticService.error(); return; }
     void HapticService.success();
-    AccessibilityInfo.announceForAccessibility(n.text);
     mark(id, n.status);
     setOpen((at) => (at?.p.s.id === id ? null : at));
   };
@@ -218,8 +220,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
       small: numbers.come ? 'to come' : 'done', event: `calendar ${user?.id ?? ''} ${+monday}`,
     } : null;
   const top = (
-    <CalendarTop title={name ? `${name}\u2019s week` : 'Your week'} line={numbersLine(numbers)} ring={data ? ring : failure ? null : 'waiting'}
-      sub={data ? `${range}${DOT}${numbers.all ? count(numbers.all, 'session') : first ? 'no sessions yet' : 'no sessions'}` : range}
+    <CalendarTop title={name ? `${name}\u2019s week` : 'Your week'} line={numbersLine(numbers)} ring={failure ? null : !data || unsure ? 'waiting' : ring}
+      sub={data && !unsure ? `${range}${DOT}${numbers.all ? count(numbers.all, 'session') : first ? 'no sessions yet' : 'no sessions'}` : range}
       days={weekDays(data ? inWeek : null, monday, now)}>{tabs}</CalendarTop>
   );
   if (!data) {
@@ -246,10 +248,10 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s.id, n), lead) : null,
       below: refused?.id === p.s.id || (mine && !mine.answer) ? (
         <View style={styles.below}>
-          {refused?.id === p.s.id ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: c.error }]} testID="calendar-refused">{refused.text}</Text> : null}
+          {refused?.id === p.s.id ? <Text style={[typography.bodySmall, { color: c.error }]} testID="calendar-refused">{refused.text}</Text> : null}
           {mine && !mine.answer ? (
             <WhiteCard testID="calendar-open">
-              {link ? linkActions(p.s, () => { mark(p.s.id, 'canceled'); setOpen({ p, answer: CANCELLED }); }) : outcomeActions(p.s, (n) => heard(p.s.id, n))}
+              {link ? linkActions(p.s, () => { AccessibilityInfo.announceForAccessibility(CANCELLED); mark(p.s.id, 'canceled'); setOpen({ p, answer: CANCELLED }); }) : outcomeActions(p.s, (n) => heard(p.s.id, n))}
             </WhiteCard>
           ) : null}
         </View>
@@ -271,6 +273,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   return page(top, readAll, (
     <>
       {answering}
+      {isThis ? firstSteps : null}
       {week.isError ? isConnectionFailure(week.error) ? (
         <GoldNote icon="cloud-offline-outline">
           {`You\u2019re offline. This is your week as of ${clockOn(new Date(week.readAt), now)}. Moves, cancels and answers wait until you\u2019re back online.`}
@@ -278,7 +281,6 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
       ) : <Failed read={week} task="load your week" testID="calendar-stale" /> : null}
       {isThis ? (
         <>
-          {firstSteps}
           <View style={styles.heads}>
             <Eyebrow>{`Today${width / fontScale < 165 ? '\n' : DOT}${dayName(now)}`}</Eyebrow>
             <Facts line={holds(today.filter((p) => p.s.id !== cancelled))} letter={6.6} style={[typography.bodySmall, cardStyles.grey]} />
@@ -292,7 +294,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
       {card.length ? <WeekCard list={card} acts={acts} nameOf={nameOf} now={now} /> : null}
       {isThis ? (
         <PastSessions read={endedQ} shown={today} now={now} card={endedCard}
-          actions={(s, say) => outcomeActions(s, (n) => { say(n); if (n.status) heard(s.id, n); else void HapticService.error(); })} />
+          actions={(s, say) => outcomeActions(s, (n) => { say(n); heard(s.id, n); })} />
       ) : null}
     </>
   ));
@@ -389,7 +391,7 @@ function PastSessions({ read, shown, now, card, actions }: { read: Read; shown: 
             {card(s, (
               <>
                 {n?.status ? null : actions(s, (answer) => setSaid((all) => ({ ...all, [s.id]: { s, n: answer } })))}
-                {n ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: n.tone === 'error' ? c.error : sc.textPrimary }]} testID="coach-outcome-message">{n.text}</Text> : null}
+                {n ? <Text style={[typography.bodySmall, { color: n.tone === 'error' ? c.error : sc.textPrimary }]} testID="coach-outcome-message">{n.text}</Text> : null}
               </>
             ))}
           </React.Fragment>
