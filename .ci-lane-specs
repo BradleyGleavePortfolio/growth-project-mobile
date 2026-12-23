@@ -1,0 +1,10 @@
+src/screens/coach/programs/__tests__/programPageStyleC.test.tsx
+src/screens/coach/programs/__tests__/programsScreens.test.tsx
+src/screens/coach/programs/__tests__/programsFixRound.test.tsx
+src/screens/coach/programs/__tests__/programsLibraryStyleC.test.tsx
+src/screens/coach/programs/__tests__/StyleLogging.assign.goal.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/schemePanels994.test.tsx
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+src/navigation/__tests__/coachForestBars.test.tsx
+src/__tests__/copyVoice.guard.test.ts

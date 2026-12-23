@@ -29,6 +29,7 @@ jest.mock('../ui', () => ({
   useScreenInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 
 const navigation = {
   navigate: jest.fn(), setParams: jest.fn(), isFocused: () => true,
