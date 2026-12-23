@@ -44,7 +44,7 @@ export function PlanTop({ name, first, week, data, place, failed, last, onBack, 
     return (
       <Pressable
         onPress={() => { void HapticService.selection(); onWeek(way === 'back' ? -7 : 7); }} disabled={off}
-        accessibilityRole="button" accessibilityLabel={way === 'back' ? 'Previous week' : 'Next week'} accessibilityState={{ disabled: off }}
+        accessibilityRole="button" accessibilityLabel={way === 'back' ? 'Previous week' : 'Next week'}
         style={[s.icon, off && s.off]}
       >
         <Ionicons name={`chevron-${way}`} size={24} color={sc.textOnAccent} />

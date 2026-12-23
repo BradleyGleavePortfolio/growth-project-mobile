@@ -162,7 +162,8 @@ describe('the day', () => {
     await settled('Full body A');
     await press('Wednesday 14, rest day');
     await settled('Rest day');
-    expect([screen.getByText('Wed, Oct 14'), chosen()]).toEqual([expect.anything(), ['Wednesday 14, rest day']]);
+    expect(screen.getByText('Wed, Oct 14')).toBeTruthy();
+    expect(chosen()).toEqual(['Wednesday 14, rest day']);
     expect(screen.queryByTestId('plan-block-A')).toBeNull();
     await press('Thursday 15, planned, Lower body');
     await settled('Lower body');
@@ -205,7 +206,8 @@ describe('reading', () => {
     await show();
     expect(screen.getByText('Jordan Reyes')).toBeTruthy();
     expect(screen.getByLabelText('Loading')).toBeTruthy();
-    expect(screen.queryAllByLabelText(/day \d| week$/)).toEqual([]);
+    expect(screen.queryAllByLabelText(/day \d/)).toEqual([]);
+    expect(screen.queryAllByLabelText(/ week$/).length).toBe(0);
     await press('Back');
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
@@ -265,7 +267,8 @@ describe('reading', () => {
     // A night later: another today, and the day has a new exercise.
     await act(async () => { done(week([MON, TUE, { ...THU, exercises: [row(9, 'legpress')] }], { today: '2026-10-19' })); });
     await waitFor(() => expect(screen.getByText('Leg press')).toBeTruthy());
-    expect([screen.getByText('Thu, Oct 15'), chosen()]).toEqual([expect.anything(), ['Thursday 15, missed, Lower body']]);
+    expect(screen.getByText('Thu, Oct 15')).toBeTruthy();
+    expect(chosen()).toEqual(['Thursday 15, missed, Lower body']);
     expect(screen.getByText("Jordan's own copy")).toBeTruthy();
     server = () => week([MON, TUE, THU]);
     const pull = () => screen.getByTestId('plan-day-scroll').props.refreshControl as React.ReactElement<React.ComponentProps<typeof RefreshControl>>;
@@ -377,9 +380,19 @@ describe('other weeks', () => {
     await taps(10, 'Next week');
     await waitFor(() => expect(calls().pop()?.[1]).toBe('2026-11-02'));
     // The end is known while that week still loads.
-    expect([screen.getByLabelText('Monday 2'), screen.getByLabelText('Loading'), next().props.accessibilityState.disabled]).toEqual([expect.anything(), expect.anything(), true]);
+    expect(screen.getByLabelText('Monday 2')).toBeTruthy();
+    expect(screen.getByLabelText('Loading')).toBeTruthy();
+    expect(next().props.accessibilityState.disabled).toBe(true);
     await taps(10, 'Previous week');
     await waitFor(() => expect(calls().pop()?.[1]).toBe('2026-08-24'));
+  });
+  it('opened past the last planned week: the way back stays open', async () => {
+    server = (_, asked) => week([], { week_start: asked, ...ENDS });
+    await show({ day: '2026-11-24' });
+    await waitFor(() => expect(screen.getByText('Nov 23 to 29')).toBeTruthy());
+    expect(next().props.accessibilityState.disabled).toBe(true);
+    await press('Previous week');
+    await waitFor(() => expect(screen.getByText('Nov 16 to 22')).toBeTruthy());
   });
   it('a slow week that lands after a second tap is not drawn', async () => {
     let slow: (w: PlanWeek) => void = () => undefined;
@@ -391,7 +404,8 @@ describe('other weeks', () => {
     await settled('The second');
     await act(async () => { slow(NEXT); });
     await seconds(2);
-    expect([screen.getByTestId('plan-day-title'), chosen()]).toEqual([expect.anything(), ['Wednesday 28, planned, The second']]);
+    expect(screen.getByTestId('plan-day-title')).toHaveTextContent('The second');
+    expect(chosen()).toEqual(['Wednesday 28, planned, The second']);
     expect(screen.queryByText('Full body A')).toBeNull();
   });
   it('over the end of a year', async () => {
@@ -429,7 +443,9 @@ describe('other weeks', () => {
     await settled('Full body A');
     await press('Next week');
     await seconds(10);
-    expect([screen.getByText('The plan did not load.'), screen.getByText('Oct 19 to 25'), next()]).toHaveLength(3);
+    expect(screen.getByText('The plan did not load.')).toBeTruthy();
+    expect(screen.getByText('Oct 19 to 25')).toBeTruthy();
+    expect(next()).toBeTruthy();
     await press('Previous week');
     await settled('Full body A');
   });
