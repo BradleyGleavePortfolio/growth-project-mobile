@@ -151,20 +151,24 @@ export function SmallButton({
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  tone?: "neutral" | "primary" | "danger";
+  /** `outline`: K3 C_week, a forest edge and forest words on the page's own ground. */
+  tone?: "neutral" | "primary" | "danger" | "outline";
   accessibilityHint?: string;
   icon?: keyof typeof Ionicons.glyphMap;
   /** Never wider than its place: with large text the label takes a second line. */
   wrap?: boolean;
 }) {
   const { colors } = useTheme();
-  const bg = tone === "primary" ? colors.primary : colors.surface;
+  const outline = tone === "outline";
+  const bg = tone === "primary" ? colors.primary : outline ? "transparent" : colors.surface;
   const fg =
     tone === "primary"
       ? colors.textOnPrimary
       : tone === "danger"
         ? colors.error
-        : colors.textPrimary;
+        : outline
+          ? colors.primary
+          : colors.textPrimary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -176,9 +180,10 @@ export function SmallButton({
       style={({ pressed }) => [
         styles.smallButton,
         wrap && styles.smallButtonWrap,
+        outline && styles.smallButtonOutline,
         {
           backgroundColor: bg,
-          borderColor: tone === "primary" ? colors.primary : colors.border,
+          borderColor: tone === "primary" || outline ? colors.primary : colors.border,
         },
         (pressed || disabled) && { opacity: disabled ? 0.5 : 0.8 },
       ]}
@@ -391,6 +396,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   smallButtonText: { fontSize: 14, fontFamily: voiceFaces.semibold },
+  smallButtonOutline: { borderRadius: radius.button },
   smallButtonWrap: { maxWidth: "100%", paddingVertical: spacing.xs },
   shrinks: { flexShrink: 1 },
   chip: {

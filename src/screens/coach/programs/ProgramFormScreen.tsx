@@ -90,15 +90,17 @@ const SILENT = { importantForAccessibility: "no-hide-descendants", accessibility
 /**
  * The green top of a program's own pages, under the phone's bar in the same green: the ring for the weeks and, beside it,
  * what the page says. Without words it is the plain top of a page that loads or failed. `silent`: a screen reader goes
- * past it.
+ * past it. `under`: what stands under both, as wide as the page (the week of a program).
  */
 export function ProgramTop({
   weeks = null,
   silent = false,
+  under,
   children,
 }: {
   weeks?: number | null;
   silent?: boolean;
+  under?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const { width, fontScale } = useWindowDimensions();
@@ -117,7 +119,9 @@ export function ProgramTop({
             </View>
           ) : null
         }
-      />
+      >
+        {under}
+      </Masthead>
     </View>
   );
 }
