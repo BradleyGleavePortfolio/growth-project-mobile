@@ -144,14 +144,15 @@ function NameLine({ label, when, small = false, testID }: { label: string | null
 const MOMENT = 1000;
 /**
  * A reply just sent comes into view, however many stand above it. The list knows the height of drawn rows alone, so its end
- * moves on as the page reaches it: from the send on the page goes to the end each time the list has grown, until a moment
- * after the answer is here and the last reply is drawn. A drag ends it at once, and so does a reply that the server did not take.
+ * moves on as the page reaches it: from the send on the page goes to the end each time the list has grown, until the answer
+ * is here, the last reply is drawn and nothing has grown for a moment. A drag ends it at once, and so does a reply that the
+ * server did not take.
  */
 function useSentInView(list: RefObject<FlatList | null>, sending: string | null) {
   const still = useReducedMotion();
   const now = useRef<{ on: boolean; answered: boolean; drawn: boolean; rest?: ReturnType<typeof setTimeout> }>({ on: false, answered: false, drawn: false }).current;
   const stop = () => { now.on = false; clearTimeout(now.rest); };
-  // Never by the clock alone: a slow phone can need longer than a moment for one stretch of the way.
+  // Not by the clock alone: a slow phone can need longer than a moment for one stretch of the way.
   const rest = () => {
     if (!now.on || !now.answered || !now.drawn) return;
     clearTimeout(now.rest);
@@ -159,7 +160,9 @@ function useSentInView(list: RefObject<FlatList | null>, sending: string | null)
   };
   // The scroll view's own end, as ui/layout/keepInView: the list's scrollToEnd guesses at a row it has not drawn, and stops short.
   const toEnd = () => {
-    if (now.on) (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated: !still });
+    if (!now.on) return;
+    (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated: !still });
+    rest();
   };
   const go = useRef(toEnd);
   go.current = toEnd;
