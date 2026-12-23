@@ -21,11 +21,9 @@ type Copy = Part & { of: Part; inside: Copy | null };
 const TAB_BAR = 64; // ClientNavigator: 64 plus the bottom inset
 const hidden = { includeHiddenElements: true };
 
-/** phoneScreen stops at `borderLeftWidth` (the edge beside a quoted line): handed over as padding, which takes the same room. */
+/** The drawn tree as it is now, each part with the one around it. */
 function copy(part: Part, inside: Copy | null): Copy {
-  const { borderLeftWidth, ...style } = (StyleSheet.flatten(part.props.style as object) ?? {}) as Record<string, number>;
-  if (borderLeftWidth) style.paddingLeft = (style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0) + borderLeftWidth;
-  const own: Copy = { type: part.type, props: { ...part.props, style }, children: [], of: part, inside };
+  const own: Copy = { type: part.type, props: { ...part.props, style: StyleSheet.flatten(part.props.style as object) }, children: [], of: part, inside };
   own.children = (part.children ?? []).map((child) => (typeof child === 'string' ? child : copy(child, own)));
   return own;
 }
@@ -38,6 +36,8 @@ export async function takePhone(phone: Phone) {
   const edges = () => ({ top: phone.top, bottom: phone.bottom, left: 0, right: 0 });
   const window = () => ({ frame: { x: 0, y: 0, width: phone.width, height: phone.height }, insets: edges() });
   let page: React.ReactElement | null = null;
+  let pages = 0;
+  let stood = '';
   const app = () => (
     <SafeAreaProvider initialMetrics={window()} testID="window">
       <OfflineBanner />
@@ -94,19 +94,23 @@ export async function takePhone(phone: Phone) {
   return {
     v,
     at,
-    /** The page comes anew, as it does when a person goes there; with `to` on another phone. */
+    /** The page comes anew, as it does when a person goes there; with `to` on another phone, which first stands without it. */
     open: async (what: React.ReactElement, to?: Phone) => {
-      page = null;
-      Object.assign(phone, to);
-      await v.rerender(app());
-      await untilStill();
-      page = what;
+      const { fontScale: _text, ...glass } = Object.assign(phone, to);
+      if (JSON.stringify(glass) !== stood) {
+        page = null;
+        await v.rerender(app());
+        await untilStill();
+        stood = JSON.stringify(glass);
+      }
+      page = React.cloneElement(what, { key: `page ${++pages}` });
       await v.rerender(app());
       await untilStill();
     },
     /** The band comes or goes, or the phone changes in another way, while the page is open. */
     change: async (to: Partial<Phone>) => {
       Object.assign(phone, to);
+      stood = '';
       // Only the window's own news draws the page again; of the band it hears by its place alone, as on a phone.
       if (page && ('width' in to || 'height' in to || 'fontScale' in to)) page = React.cloneElement(page);
       await v.rerender(app());
