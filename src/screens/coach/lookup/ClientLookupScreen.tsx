@@ -8,7 +8,7 @@
  * (meals/mealUi Masthead); clients are white cards on sand, and A to Z rows under serif letters. What stands where is UI-4's.
  */
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -65,7 +65,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { colors, semanticColors: sem } = theme;
   const insets = useScreenInsets();
-  const { width, height, fontScale } = useWindowDimensions();
+  const { width, height, fontScale, scale } = useWindowDimensions();
   const me = useCurrentUser();
   const coachId = me?.id;
   // S-REACH, as on today's list: head coaches and the owner read the risk board; it answers 403 to other roles, so no pill.
@@ -109,6 +109,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const focusedOnce = useRef(!navigation.isFocused());
   const [everyoneY, setEveryoneY] = useState<number | null>(null);
   const [greenH, setGreenH] = useState(0); // the forest top's height: the index waits until its foot has gone by
+  const [pageH, setPageH] = useState(0); // the page's own height, between the offline band and the tab bar; 0 until the phone tells it
+  const onPage = (e: LayoutChangeEvent) => setPageH(e.nativeEvent.layout.height); // on both views: one opened on Needs you hears it there
   const activeTotal = useRef<number | null>(null);
   const shownStatus = useRef<string | null>(null); // which list (active or archived) the rows on screen are
   const shownList = useRef<unknown>(null);
@@ -488,8 +490,11 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     );
   }
 
-  // Large text or a short phone: the 26 letters shrink until all of them stand above the tab bar.
-  const indexFit = Math.min(1, (height - insets.top - INDEX_TOP - 100) / (LETTERS.length * INDEX_LINE * fontScale));
+  // Large text, a short phone or the offline band: the 26 letters shrink until all of them stand above the tab bar, where the page ends
+  // (a phone may draw each line up to a pixel higher). Until the page is measured the window less 100 stands in for it; that also stays
+  // the most they get, so letters that fit without the band do not move.
+  const indexRoom = Math.min(height - 100, (pageH || height) - LETTERS.length / scale) - insets.top - INDEX_TOP;
+  const indexFit = Math.min(1, indexRoom / (LETTERS.length * INDEX_LINE * fontScale));
   const overlays = (
     <>
       {peek ? null : nudge.modal}
@@ -504,7 +509,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     const rows = sortRoster(archived ? [] : roster, 'recent').map((client) => ({ client, reason: needsYouReason(client, unread, blockedIds) }))
       .filter((r) => r.reason.action !== null);
     return (
-      <View style={s.screen}>
+      <View style={s.screen} onLayout={onPage}>
         <ForestStatusBar />
         <NeedsYouList
           areas={needsYouAreas(rows, unread, alerts.items, blockedIds)}
@@ -531,7 +536,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   }
 
   return (
-    <View style={s.screen}>
+    <View style={s.screen} onLayout={onPage}>
       <AndroidKeyboardSpace><ScrollView
         ref={scrollRef}
         testID="lookup-scroll"
@@ -620,7 +625,7 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     tip: { marginTop: 14 },
     archivedLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
     search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, marginTop: 8, paddingHorizontal: 14, borderRadius: radius.input, backgroundColor: sem.bgSurface },
-    searchInput: { ...typography.body, flex: 1, minWidth: 0, color: colors.textPrimary, paddingVertical: 0 },
+    searchInput: { ...typography.body, flex: 1, minWidth: 0, minHeight: 54, color: colors.textPrimary, paddingVertical: 0 }, // as high as its box, so the whole box takes a tap
     chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, marginTop: 10 }, // 44 pt targets around 36 pt pills (as the peek sheet)
     chipBox: { maxWidth: '100%' }, // at the largest text a long chip takes a second line
     chipTarget: { minHeight: layout.touchMin, paddingVertical: 4, justifyContent: 'center' },
@@ -629,7 +634,7 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     chipText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', lineHeight: 18, color: colors.textPrimary },
     chipTextOn: { color: colors.primary },
     chipCount: { fontFamily: 'Inter_600SemiBold', color: small },
-    sect: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 10, marginTop: 22, marginBottom: 4 },
+    sect: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 10, marginTop: 22, marginBottom: 4 },
     eyebrow: { fontFamily: 'Inter_600SemiBold', color: colors.primary },
     azList: { paddingRight: 20 },
     letter: { ...typography.h2, color: colors.primary, marginTop: 12, paddingBottom: 4 },
