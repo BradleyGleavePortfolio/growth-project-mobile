@@ -118,7 +118,7 @@ const stepperStyles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.sm, rowGap: spacing.xs, paddingVertical: spacing.sm },
   closer: { paddingVertical: spacing.xs },
   // It never shrinks: a phone gives a part that both grows and shrinks only the room left over, never turns the line, and breaks the word.
-  label: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
+  label: { flex: 1 },
   group: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginStart: 'auto' },
   button: { width: 44, height: 44, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   value: { width: 60, minHeight: 44, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'], paddingVertical: 0 },

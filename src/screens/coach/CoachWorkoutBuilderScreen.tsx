@@ -1186,7 +1186,7 @@ export default function CoachWorkoutBuilderScreen() {
   // AIB-6: revision history sheet. Shown with Ask AI: the status and revisions routes ship together (b#808).
   const [revisionsOpen, setRevisionsOpen] = useState(false);
 
-  const pillStatus = replayRefetch === 'failed' ? 'conflict' : saving === 'before' ? 'saving' : autosave.status;
+  const pillStatus = replayRefetch === 'failed' ? 'conflict' : autosave.status;
   const onPillPress = useCallback(() => {
     if (historyGateRef.current) return;
     if (replayRefetch === 'failed') {

@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
+src/screens/coach/__tests__/workoutBuilderOnPhone.test.tsx
+src/screens/coach/__tests__/workoutBuilderStyleC.test.tsx
