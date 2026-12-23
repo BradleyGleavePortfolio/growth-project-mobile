@@ -19,12 +19,12 @@ const day = (note: string | null, name = 'Full body A') => openDraft({ id: 'd', 
 
 let now: PlanDraft;
 const close = jest.fn();
-const show = async (note: string | null = null, { first = 'Jordan', name = 'Full body A', insets = { top: 47, bottom: 34 }, frame = { width: 390, height: 844 } }: { first?: string | null; name?: string; insets?: { top: number; bottom: number }; frame?: { width: number; height: number } } = {}) => {
+const show = async (note: string | null = null, { still = true, first = 'Jordan', name = 'Full body A', insets = { top: 47, bottom: 34 }, frame = { width: 390, height: 844 } }: { still?: boolean; first?: string | null; name?: string; insets?: { top: number; bottom: number }; frame?: { width: number; height: number } } = {}) => {
   now = day(note, name);
   close.mockClear();
   return render(
     <SafeAreaProvider initialMetrics={{ insets: { ...insets, left: 0, right: 0 }, frame: { x: 0, y: 0, ...frame } }}>
-      <PlanNotePage draft={now} first={first} still onChange={(next) => { now = next; }} onClose={close} />
+      <PlanNotePage draft={now} first={first} still={still} onChange={(next) => { now = next; }} onClose={close} />
     </SafeAreaProvider>,
   );
 };
@@ -35,8 +35,11 @@ it('names the workout, its day and the client; the keyboard opens for a box of 5
   await show('Go slow.');
   for (const words of ['Full body A', 'Tue, Oct 13', 'Your note to Jordan', 'Shown above the workout']) expect(screen.getByText(words)).toBeTruthy();
   expect([box().props.value, box().props.maxLength, box().props.autoFocus, box().props.multiline, box().props.accessibilityLabel]).toEqual(['Go slow.', 500, true, true, 'Your note to Jordan']);
+  expect(flat(box() as unknown as Node).fontFamily).toBe('CormorantGaramond_400Regular_Italic'); // as the client reads it
+  expect(screen.getByTestId('plan-note').props.animationType).toBe('none'); // the phone wants less motion
   await screen.unmount();
-  await show(null, { first: null });
+  await show(null, { first: null, still: false });
+  expect(screen.getByTestId('plan-note').props.animationType).toBe('slide');
   expect(screen.getByText('Your note to your client')).toBeTruthy();
 });
 it('every letter is in the day at once and the whole visit is one step', async () => {
@@ -97,6 +100,9 @@ describe('on the phone', () => {
       expect([end(done) <= height - keyboard - 8, done.height >= 54, done.y >= end(area), Math.round(done.x), Math.round(done.x + done.width)]).toEqual([true, true, true, 24, width - 24]);
       // The page brings the line in use into this room (keepInView.ts): it holds a line of the box.
       expect(area.height).toBeGreaterThanOrEqual(32 * fontScale);
+      await type('Go slow and rest. '.repeat(28).slice(0, 500));
+      const long = onPhone([known(screen.getByTestId('plan-note-page') as unknown as Part)], { width, height, fontScale }).find((p) => p.part.props.testID === 'plan-note-box')!;
+      expect(Math.abs(long.height - Math.max(168, height * 0.32))).toBeLessThan(1); // a long note scrolls in its box
       await screen.unmount();
     }
   }, 120_000);
