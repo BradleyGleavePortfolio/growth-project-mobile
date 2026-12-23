@@ -66,16 +66,16 @@ describe('time off this week', () => {
     ['parts that together take all', [off('2026-12-24', 8, 12), off('2026-12-24', 12, 18)], 'Off this week: Thu', 'Thursday: 9 AM to 12 PM and 1 PM to 5 PM. Off this week all day.'],
     ['nothing: outside the hours, an added day, before today, next month', [off('2026-12-24', 12, 13), off('2026-12-24', 9, 12, 'extra'), off('2026-12-22'), off('2026-12-26'), off('2027-01-21')], null, 'Thursday: 9 AM to 12 PM and 1 PM to 5 PM.'],
   ])('%s', (_name, list, line, spoken) => {
-    expect(offLine(cut(list))).toBe(line);
+    expect(offLine(week, cut(list))).toBe(line);
     expect(spokenDay(3, week[3], cut(list)[3])).toBe(spoken);
   });
-  it('names each day once, Monday first, today too', () => expect(offLine(cut([off('2026-12-25', 13, 17), off(WED), off('2026-12-24')]))).toBe('Off this week: Wed \u00b7 Thu \u00b7 Fri 1 PM to 5 PM'));
+  it('names each day once, Monday first, today too', () => expect(offLine(week, cut([off('2026-12-25', 13, 17), off(WED), off('2026-12-24')]))).toBe('Off this week: Wed \u00b7 Thu \u00b7 Fri 1 PM to 5 PM'));
   it('a day without hours says so', () => expect([spokenDay(5, [], []), spokenDay(0, [span(9, 17)], [])]).toEqual(['Saturday: no hours.', 'Monday: 9 AM to 5 PM.']));
   it('ends on Sunday in the zone of the coach: at one moment it is Sunday in Los Angeles and Monday in Sydney', () => {
     const now = new Date('2026-12-27T14:00:00Z');
     const all = weekOf([win(SUN, 9, 17), ...five([9, 17])]);
     const list = [off('2026-12-27'), off('2026-12-28'), off('2027-01-03')];
-    const line = (zone: string) => offLine(cutThisWeek(all, list, calendarDateInZone(now, zone)));
+    const line = (zone: string) => offLine(all, cutThisWeek(all, list, calendarDateInZone(now, zone)));
     expect([line('America/Los_Angeles'), line('Australia/Sydney')]).toEqual(['Off this week: Sun', 'Off this week: Mon \u00b7 Sun']);
   });
 });
