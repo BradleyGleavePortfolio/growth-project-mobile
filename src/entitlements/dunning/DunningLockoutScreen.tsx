@@ -158,13 +158,14 @@ function AnswerInSight({ page, under = 0, children }: { page: React.RefObject<Sc
   const { bottom } = useScreenInsets();
   const reduced = useReducedMotion();
   const box = useRef<View>(null);
-  const placed = useRef(false);
+  const [room, setRoom] = useState(0); // kept when its words get shorter ("Address copied"): nothing comes up to the finger
   return (
     <View
       ref={box}
+      style={{ minHeight: room }}
       onLayout={({ nativeEvent: { layout } }) => {
-        if (placed.current) return;
-        placed.current = true;
+        if (layout.height <= room) return;
+        setRoom(layout.height);
         // The ref of a scroll view is the native view itself; React Native's types say less.
         (page.current as unknown as View | null)?.measureInWindow((_left, from) => box.current?.measureInWindow((_x, top, _w, tall) => {
           // The answer ends over the home bar's strip, or as far into it as the pressed row stood: the finger can be there.
