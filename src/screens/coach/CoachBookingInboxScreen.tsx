@@ -329,7 +329,7 @@ export default function CoachBookingInboxScreen({ navigation }: Props) {
   // requests, beside the press, when the coach asked for it; else under them, so no card moves.
   if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
 
-  const over = asked === requestsQ.dataUpdatedAt;
+  const over = asked !== null && asked === requestsQ.dataUpdatedAt; // read only after a press: a page that reads it draws anew at every read
   const toneOf = (n: Notice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
     <CalendarPage keyboard={keyboard}>
