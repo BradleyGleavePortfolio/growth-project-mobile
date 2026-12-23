@@ -5,8 +5,8 @@
  * ones of the built page. With a mail app nothing opens and nothing moves.
  */
 import React from 'react';
-import { Linking, ScrollView, StyleSheet, type ViewStyle } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { Alert, Linking, ScrollView, StyleSheet, type ViewStyle } from 'react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
@@ -120,4 +120,24 @@ describe.each(PHONES)('Email support on the paused page at %s', (_name, p) => {
   it('with a mail app nothing opens and nothing moves', async () => {
     expect(await pressAt(p, p.height - 32, { mailApp: true })).toMatchObject({ opened: false, moved: 0 });
   });
+});
+
+it('End my plan keeps the place it had: a question stands between that press and its answer, so no second tap can follow', async () => {
+  mockWindow = { width: 360, height: 640, scale: 3, fontScale: 1.3 };
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  const moved: number[] = [];
+  jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((o) => { moved.push((o as { y: number }).y); });
+  const native = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureInWindow: jest.Mock };
+  native.measureInWindow.mockImplementation(function measure(this: { props?: object } | undefined, cb: (...a: number[]) => void) {
+    if (this?.props && 'contentContainerStyle' in this.props) cb(0, 149, 360, 491); else cb(24, 500, 312, 281);
+  });
+  const failed = async () => ({ ok: false as const, error: { code: 'CANCEL_INCOMPLETE' as const, message: 'Your plan did not finish ending.', reference: null, report: false } });
+  const s = await render(
+    <DunningLockoutScreen status={STATUS} loadError={null} refreshing={false} onRefresh={noop} onUpdateCard={noop} onEndPlan={failed} onMessageCoach={noop}
+      onOpenDataExport={noop} onOpenDeleteAccount={noop} onSignOut={noop} supportReference={null} />,
+  );
+  await fireEvent.press(s.getByTestId('dunning-lockout-end-plan'));
+  await act(async () => { (alert.mock.calls.at(-1)?.[2] as { onPress?: () => void }[])[1].onPress?.(); });
+  await fireEvent(placed(await s.findByTestId('dunning-lockout-end-error')) as never, 'layout', { nativeEvent: { layout: { x: 0, y: 520, width: 312, height: 281 } } });
+  expect(moved).toEqual([400]);
 });
