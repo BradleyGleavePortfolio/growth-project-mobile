@@ -388,7 +388,7 @@ function EmptyPanel({ children }: { children: string }) {
 /** Under this width at normal text, a long word of a name would break beside the ring: the ring stands over the words. */
 const NAME_ROOM = 130;
 
-/** The last part of a sentence stays together, so a card never ends in one lone word ("min", "packages"). */
+/** The last part of a sentence stays together, so a card never ends in one lone word ("min", "filled"). */
 const whole = (part: string) => part.replace(/ /g, "\u00a0");
 
 /** K3 C_templates' card: the ring or disc, a serif name with its lines, the chevron. */
@@ -488,7 +488,7 @@ function ProgramCard({
       ) : null}
       <Text style={styles.meta}>
         {weeksByDays(item.weeks, item.days_per_week)} · {item.filled_days} of{" "}
-        {slots} days filled
+        {slots} {whole("days filled")}
       </Text>
       <Text style={styles.meta}>
         {plural(item.assigned_count, "client", "clients")} assigned ·{" "}
