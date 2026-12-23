@@ -144,19 +144,22 @@ function NameLine({ label, when, small = false, testID }: { label: string | null
 const MOMENT = 1000;
 /**
  * A reply just sent comes into view, however many stand above it. The list knows the height of drawn rows alone, so its end
- * moves on as the page reaches it: from the send on the page goes to the end each time the list has grown, until the answer
- * is here and nothing has grown for a moment. A drag ends it at once, and so does a reply that the server did not take.
+ * moves on as the page reaches it: from the send on the page goes to the end each time the list has grown, until a moment
+ * after the answer is here and the last reply is drawn. A drag ends it at once, and so does a reply that the server did not take.
  */
 function useSentInView(list: RefObject<FlatList | null>, sending: string | null) {
   const still = useReducedMotion();
-  const now = useRef<{ on: boolean; answered: boolean; rest?: ReturnType<typeof setTimeout> }>({ on: false, answered: false }).current;
+  const now = useRef<{ on: boolean; answered: boolean; drawn: boolean; rest?: ReturnType<typeof setTimeout> }>({ on: false, answered: false, drawn: false }).current;
   const stop = () => { now.on = false; clearTimeout(now.rest); };
-  const rest = () => { clearTimeout(now.rest); now.rest = setTimeout(stop, MOMENT); };
+  // Never by the clock alone: a slow phone can need longer than a moment for one stretch of the way.
+  const rest = () => {
+    if (!now.on || !now.answered || !now.drawn) return;
+    clearTimeout(now.rest);
+    now.rest = setTimeout(stop, MOMENT);
+  };
   // The scroll view's own end, as ui/layout/keepInView: the list's scrollToEnd guesses at a row it has not drawn, and stops short.
   const toEnd = () => {
-    if (!now.on) return;
-    (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated: !still });
-    if (now.answered) rest();
+    if (now.on) (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated: !still });
   };
   const go = useRef(toEnd);
   go.current = toEnd;
@@ -165,8 +168,9 @@ function useSentInView(list: RefObject<FlatList | null>, sending: string | null)
   return {
     toEnd,
     stop,
-    start: () => { stop(); now.on = true; now.answered = false; },
-    answered: () => { now.answered = true; if (now.on) rest(); },
+    start: () => { stop(); now.on = true; now.answered = false; now.drawn = false; },
+    answered: () => { now.answered = true; rest(); },
+    lastDrawn: () => { now.drawn = true; rest(); },
   };
 }
 
@@ -336,6 +340,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
               <View
                 style={[styles.reply, card, index === 0 && styles.first, index === data.length - 1 && styles.last]}
                 testID={`comment-${item.id}`}
+                onLayout={index === data.length - 1 ? sent.lastDrawn : undefined}
               >
                 <LetterTile small name={item.author_name} coach={!!client?.coach_id && item.author_user_id === client.coach_id} />
                 <View style={styles.flex}>
