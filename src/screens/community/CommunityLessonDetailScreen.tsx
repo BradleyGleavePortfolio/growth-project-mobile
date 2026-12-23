@@ -27,14 +27,13 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
 import { spacing, radius } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
-import { ThreadHeader } from '../../components/community';
+import CommunityPage from '../../components/community/CommunityPage';
 import LessonReleaseLockBadge from '../../components/community/LessonReleaseLockBadge';
 import HapticPressable from '../../components/HapticPressable';
 import {
@@ -160,27 +159,19 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
   // Defense-in-depth: never reachable with the flag off (route not registered).
   if (!featureFlags.communityClassroom) {
     return (
-      <SafeAreaView
-        style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-      >
-        <ThreadHeader title="Lesson" testID="community-lesson-header" />
+      <CommunityPage title="Lesson" headerTestID="community-lesson-header">
         <View style={styles.center}>
           <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
             This lesson is not available right now.
           </Text>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
   if (lesson.isLoading) {
     return (
-      <SafeAreaView
-        style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-      >
-        <ThreadHeader title="Lesson" testID="community-lesson-header" />
+      <CommunityPage title="Lesson" headerTestID="community-lesson-header">
         <View
           style={styles.center}
           accessibilityState={{ busy: true }}
@@ -195,17 +186,13 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
             Loading lesson…
           </Text>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
   if (lesson.isError || !lesson.data) {
     return (
-      <SafeAreaView
-        style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-      >
-        <ThreadHeader title="Lesson" testID="community-lesson-header" />
+      <CommunityPage title="Lesson" headerTestID="community-lesson-header">
         <View style={styles.center} testID="community-lesson-error">
           <Ionicons
             name="alert-circle-outline"
@@ -228,18 +215,14 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
             </Text>
           </HapticPressable>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
   const post = lesson.data;
 
   return (
-    <SafeAreaView
-      style={[styles.flex, { backgroundColor: semanticColors.bgPrimary }]}
-      edges={['top']}
-    >
-      <ThreadHeader title="Lesson" testID="community-lesson-header" />
+    <CommunityPage title="Lesson" headerTestID="community-lesson-header">
       <ScrollView
         contentContainerStyle={styles.content}
         testID="community-lesson-scroll"
@@ -289,12 +272,11 @@ export default function CommunityLessonDetailScreen(): React.ReactElement {
           </View>
         ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </CommunityPage>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',
