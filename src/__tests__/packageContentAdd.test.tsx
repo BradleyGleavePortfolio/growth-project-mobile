@@ -482,14 +482,16 @@ describe('the message box and the iPhone keyboard', () => {
 });
 
 describe('large text', () => {
-  it.each([[1, 66], [1.3, 85.8], [2, 132]])('at %f times the size a kind and a time are never narrower than their longest word (%f)', async (fontScale, room) => {
+  it.each([[1, 66, 142], [1.3, 85.8, 132], [2, 132, 120]])('at %f times the size kinds and times keep their longest word (%f), and the message box leaves the bar room (%i)', async (fontScale, room, box) => {
     const size = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale });
-    const page = await openAdd();
+    const page = await openAdd('Message');
     await timing(page);
+    const style = (at: { props: Row }) => StyleSheet.flatten(at.props.style as object) as { minWidth: number; flexBasis: string; maxHeight: number };
     for (const label of ['Workout program', 'Message', 'After purchase']) {
-      const { minWidth, flexBasis } = StyleSheet.flatten(page.getByLabelText(label).props.style) as { minWidth: number; flexBasis: string };
+      const { minWidth, flexBasis } = style(page.getAllByLabelText(label)[0]);
       expect([minWidth, flexBasis]).toEqual([room, '30%']); // three a row while that fits, then fewer: the row wraps
     }
+    expect(Math.floor(style(page.getByTestId('content-attach-message')).maxHeight)).toBe(box);
     size.mockRestore();
   });
 });
