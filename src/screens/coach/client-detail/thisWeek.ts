@@ -27,7 +27,7 @@ const plusDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY_
  * `coach`, for the coach's pages of one client's days (DECISION 7991572228 on #1166): a day from today on that still has a
  * planned session is planned, or today, also when its other one was skipped.
  */
-export function workoutWeek(w: ClientWeek, coach = false): WorkoutWeek {
+export function workoutWeek(w: ClientWeek, coach = true): WorkoutWeek {
   const today = daysFrom(w.week_start, w.today);
   const week = w.assignments.map((a) => ({ day: daysFrom(w.week_start, a.day), done: !!a.completed_at, skipped: !!a.skipped_at }));
   const state = (r: (typeof week)[number]): SegmentState => (r.done ? 'done' : r.skipped || r.day < today ? 'missed' : 'planned');

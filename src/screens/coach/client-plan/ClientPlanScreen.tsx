@@ -98,7 +98,7 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   // of the week the place lies in can still change it, so only that one is waited for.
   useEffect(() => {
     if (at.day || !place || !got || (isFetching && data)) return;
-    if (at.week === NOW && !isFetching) {
+    if (at.week === NOW) {
       cache.setQueryDefaults([ROOT], NOT_ON_THE_PHONE);
       cache.setQueryData([ROOT, clientId, got.week_start], got); // counts as read just now, so it is not read twice
     }
