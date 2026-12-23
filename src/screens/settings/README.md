@@ -8,7 +8,7 @@ Settings-area screens for The Growth Project mobile app.
 
 `DeleteAccountScreen.tsx` — GDPR right-to-erasure flow (Phase 10).
 
-Look (PRIVACY-C-M, C9 Style C, `src/ui/layout/StyleCYouParts.tsx`): the You page's green masthead, the state in the cream card, white cards under small-caps titles. The delete button is ink, never forest or red. Once scheduled, the date stands first in the large serif and **Keep my account** and **Sign out** stay at the foot of the page. Each view starts at its own top, and what went wrong comes into sight by itself. Flow, re-auth and wording unchanged.
+Look (PRIVACY-C-M, C9 Style C, `src/ui/layout/StyleCYouParts.tsx`): the You page's green masthead, the state in the cream card, white cards under small-caps titles. The delete button is ink, never forest or red. Once scheduled, the date stands first in the large serif and **Keep my account** and **Sign out** stay at the foot of the page; what went wrong stands over them, in at most 35 percent of the phone's height, and scrolls there. Each view starts at its own top, and what went wrong comes into sight by itself. Flow, re-auth and wording unchanged.
 
 **Purpose**
 
