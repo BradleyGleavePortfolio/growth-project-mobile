@@ -27,6 +27,7 @@ jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ 
 const mockHaptic = { softImpact: jest.fn(), selection: jest.fn() };
 jest.mock('../../../../ui/haptics/haptics.service', () => ({ get HapticService() { return mockHaptic; } }));
 jest.mock('../../../../components/home/PushPermissionCard', () => () => null);
+jest.mock('../../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -101,6 +102,24 @@ describe.each(['light', 'dark'] as const)('the Broadcasts button, %s', (scheme) 
     expect(drawn(invite).borderRadius).toBeGreaterThanOrEqual(22); // a full pill at 44 high
     expect(drawn(button).borderRadius).toBe(drawn(invite).borderRadius);
     expect(drawn(button).minHeight).toBe(drawn(invite).minHeight);
+  });
+
+  // COACH-CLIENTS-C-M: the title's pills are on the forest top. Invite is filled, At risk is an outline on the green itself.
+  it('leaves Invite and At risk readable on the green, and a pull shows green above it with a light spinner', async () => {
+    const { invite } = await clients(scheme);
+    const forest = String((scheme === 'light' ? phone.semanticColors : darkTokens).surface.masthead);
+    const risk = screen.getByTestId('lookup-risk');
+    expect(drawn(within(screen.getByTestId('lookup-masthead')).getByRole('header').parent?.parent as unknown as Node).backgroundColor).toBe(forest);
+    expect(contrast(String(drawn(within(invite).getByText('Invite')).color), String(drawn(invite).backgroundColor))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(String(drawn(within(risk).getByText('At risk')).color), String(drawn(risk).backgroundColor ?? forest))).toBeGreaterThanOrEqual(4.5);
+    expect(drawn(screen.getByTestId('lookup-pull', { includeHiddenElements: true }))).toMatchObject({ backgroundColor: forest, position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 });
+    expect(contrast(String(screen.getByTestId('lookup-scroll').props.refreshControl.props.tintColor), forest)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('writes the count at least 4.5 to 1 on the green', async () => {
+    await clients(scheme);
+    const forest = String((scheme === 'light' ? phone.semanticColors : darkTokens).surface.masthead);
+    expect(contrast(String(drawn(within(screen.getByTestId('lookup-masthead')).getByTestId('lookup-count')).color), forest)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

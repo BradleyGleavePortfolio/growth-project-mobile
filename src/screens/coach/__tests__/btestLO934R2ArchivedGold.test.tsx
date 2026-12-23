@@ -31,6 +31,7 @@ jest.mock('../../../theme/ThemeProvider', () => {
   return { useTheme: () => ({ colors: anyColor, semanticColors: anyColor }) };
 });
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../../components/HapticPressable', () => {
   const { Pressable } = jest.requireActual('react-native');
   const { createElement } = jest.requireActual('react');
