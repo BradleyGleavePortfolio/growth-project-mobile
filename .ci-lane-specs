@@ -1,0 +1,3 @@
+src/components/coach/workout-builder/__tests__/stepperFieldHeld.test.tsx
+src/components/coach/workout-builder/__tests__/tmpHeldDefault.test.tsx
+src/components/coach/workout-builder/__tests__/tmpLabel.test.tsx
