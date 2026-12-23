@@ -799,8 +799,8 @@ describe('the coach closes the type while its send is on its way', () => {
     await fireEvent.press(road.page().getByTestId('calendar-submit'));
     return { road, qc, list, answer };
   };
-  const offersNothingElse = (road: Road) => {
-    expect(road.page().getByTestId('calendar-type-card')).toBeTruthy();
+  const offersNothingElse = (road: Road, sent = 'Form review') => {
+    expect(within(road.page().getByTestId('calendar-type-card')).getByText(sent)).toBeTruthy();
     expect(road.page().getByTestId('calendar-submit')).toBeTruthy();
     expect(road.page().queryByText(/no longer offered/)).toBeNull();
     expect(road.page().queryByRole('button', { name: 'Check-in call, 30 minutes' })).toBeNull();
@@ -851,7 +851,7 @@ describe('the coach closes the type while its send is on its way', () => {
   it.each([
     ['the welcome call from its own card', { coachId: 'coach-1', welcome: true }, 'requestSession'],
     ['moving a session', { coachId: 'coach-1', sessionTypeId: 'st-w', rescheduleSessionId: 'sess-1' }, 'rescheduleSession'],
-  ] as const)('%s: the page stays the same until the answer is in', async (_name, params, call) => {
+  ] as const)('%s, and another type is the welcome call now: the page stays the same until the answer is in', async (_name, params, call) => {
     offers['coach-1'] = [type('st-w', 'First chat', 15, { is_welcome: true }), NUTRITION];
     api.getSession.mockResolvedValue({ ...SESSION, start_at: '2030-10-06T16:00:00.000Z', end_at: '2030-10-06T16:45:00.000Z' } as never);
     const qc = newClient();
@@ -860,10 +860,10 @@ describe('the coach closes the type while its send is on its way', () => {
     await act(async () => road.ref.navigate('CalendarTab', { screen: 'CalendarBook', params }));
     await fireEvent.press(await slotIn(road));
     await fireEvent.press(road.page().getByTestId('calendar-submit'));
-    offers['coach-1'] = [NUTRITION];
+    offers['coach-1'] = [{ ...NUTRITION, is_welcome: true }];
     await act(async () => { await qc.refetchQueries({ queryKey: ['scheduling', 'sessionTypes'] }); });
     await drawn();
-    offersNothingElse(road);
+    offersNothingElse(road, 'First chat');
     expect(road.page().queryByRole('button', { name: 'Nutrition chat, 20 minutes' })).toBeNull();
     expect(api[call]).toHaveBeenCalledTimes(1);
     await answer.answer(SESSION);
