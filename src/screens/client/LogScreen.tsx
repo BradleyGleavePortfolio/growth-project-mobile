@@ -270,7 +270,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   hasSwaps.current = !!planSheet?.swaps.length;
   const keyboardIfWanted = () => {
     const { stands, wants, touched } = sheet.current;
-    if (!stands || !wants || touched || hasSwaps.current) return;
+    if (!wants || touched) return;
     sheet.current.touched = true;
     searchBox.current?.focus();
   };
@@ -306,7 +306,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   // Debounced food search via REST API
   const handleSearch = (query: string) => {
     const request = ++searchRequest.current;
-    sheet.current.touched = true;
     setSearchQuery(query);
     // Foods already in the client's log show the moment they type; catalog
     // results are appended when the search returns.
@@ -386,7 +385,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     const typedQty = parsedQuantity && parsedQuantity > 0 ? parsedQuantity : null;
     const typedUnit = parsedUnit && allowedUnits.includes(parsedUnit) ? parsedUnit : null;
     const servings = typedQty != null && parsedUnit
-      ? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : food.typed_servings;
+      ? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : undefined;
     const useLast = servings == null && typedQty == null && typedUnit == null && !!food.last_quantity && !!food.last_unit
       && allowedUnits.includes(food.last_unit);
     const unit = servings != null ? 'serving' : useLast ? (food.last_unit as string) : typedUnit ?? 'serving';
@@ -427,7 +426,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     const startAfresh = () => {
       if (tap !== 'keep') return;
       setRecentTab('recent');
-      clearSearch();
     };
     setSaveFailure(null);
     setFoodSaving(true);
@@ -935,7 +933,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           onLogPlanned={(slot) => void logPlanned(slot)}
           onRepeat={(slot) => void repeatMealTo(slot.usual?.meal ?? null, slot.mealType, { fillsUsualMeal: true })}
           // `manual` false, not left out, is the first day's "Search foods..." (FoodDayView.tsx:374).
-          onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual, manual === false)}
+          onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual)}
           onEditFood={handleEditFood}
           // R7: the Food tab has no stack; the plan meal page opens in the You stack over its home (HomeTiles.tsx:128).
           onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('MoreTab', { screen: 'PlanMeal', params: planMealParams(selectedDate, slotId), initial: false }) : undefined}
@@ -1051,7 +1049,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         didYouMean={didYouMean}
         correctedQuery={correctedQuery}
         recentTab={recentTab}
-        onRecentTabChange={(tab) => { sheet.current.touched = true; setSavedFailure(null); setRecentTab(tab); }}
+        onRecentTabChange={(tab) => { setSavedFailure(null); setRecentTab(tab); }}
         // R3: a plan meal's or a usual meal's Something else (a link) has no Saved meals tab.
         saved={sheetLink ? undefined : savedPart}
         recentFoods={recentFoods}
@@ -1060,7 +1058,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         browseLoading={browseLoading}
         searchBox={searchBox}
         onShow={() => { sheet.current.stands = true; keyboardIfWanted(); }}
-        onTouched={() => { sheet.current.touched = true; }}
         onSelectFood={handleSelectFood}
         repeatMeal={repeatMeal}
         repeatMealTitle={repeatMealTitle}
@@ -1079,7 +1076,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         saving={foodSaving}
         portionPicker={quantityModalVisible ? (
           <QuantityPickerContent
-            inSheet
             mealLabel={planSheet?.label ?? MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}
             selectedFood={selectedFood}
             quantityInput={quantityInput}
