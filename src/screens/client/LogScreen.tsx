@@ -262,19 +262,22 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     ? somethingElseSheet(sheetPlanSlot, firstName(cache?.getQueryData<{ name?: string }>(['clients', 'me', 'coach'])?.name)) : undefined;
   const navigation = React.useContext(contextOf(Navigation.NavigationContext)) as { navigate: (name: string, params?: object) => void } | undefined;
   // FOOD-PAGES-WEEK-ONE-M (part 1): the sheet opens on the foods. The search box takes the keyboard by itself only when the
-  // sheet stands, its foods have answered and there is nothing to choose; never once the client has touched the sheet.
+  // sheet stands, its foods have answered and there is nothing to choose, or at once for a client who came in through the
+  // first day's "Search foods..."; once, and never when the client has touched the sheet.
   const searchBox = useRef<TextInput>(null);
-  const sheet = useRef({ stands: false, nothing: false, touched: false });
+  const sheet = useRef({ stands: false, wants: false, touched: false });
   const hasSwaps = useRef(false);
   hasSwaps.current = !!planSheet?.swaps.length;
-  const keyboardIfNothing = () => {
-    const { stands, nothing, touched } = sheet.current;
-    if (stands && nothing && !touched && !hasSwaps.current) searchBox.current?.focus();
+  const keyboardIfWanted = () => {
+    const { stands, wants, touched } = sheet.current;
+    if (!stands || !wants || touched || hasSwaps.current) return;
+    sheet.current.touched = true;
+    searchBox.current?.focus();
   };
   // FIX-930R2 (LS-930R2 B2): `manual` opens the same sheet on its manual entry form (the first day's Enter manually);
   // its Back still returns to search, and every other open starts on search.
-  const openAddFood = useCallback(async (mealType: MealType, link?: PlanLink, choose = false, manual = false) => {
-    const opened = { stands: false, nothing: false, touched: false };
+  const openAddFood = useCallback(async (mealType: MealType, link?: PlanLink, choose = false, manual = false, search = false) => {
+    const opened = { stands: false, wants: search, touched: false };
     sheet.current = opened;
     setSheetLink(link);
     setMealChoice(choose);
@@ -296,8 +299,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     resetManualFields();
     setModalVisible(true);
     // One parallel fetch fills Recent, Frequent and the repeat-meal card.
-    opened.nothing = await loadBrowseFoods();
-    keyboardIfNothing();
+    if (await loadBrowseFoods()) opened.wants = true;
+    keyboardIfWanted();
   }, [loadBrowseFoods]);
 
   // Debounced food search via REST API
@@ -931,7 +934,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           onDateChange={handleDateChange}
           onLogPlanned={(slot) => void logPlanned(slot)}
           onRepeat={(slot) => void repeatMealTo(slot.usual?.meal ?? null, slot.mealType, { fillsUsualMeal: true })}
-          onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual)}
+          // `manual` false, not left out, is the first day's "Search foods..." (FoodDayView.tsx:374).
+          onSomethingElse={(meal, link, manual) => void openAddFood(meal, link, !link, manual, manual === false)}
           onEditFood={handleEditFood}
           // R7: the Food tab has no stack; the plan meal page opens in the You stack over its home (HomeTiles.tsx:128).
           onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('MoreTab', { screen: 'PlanMeal', params: planMealParams(selectedDate, slotId), initial: false }) : undefined}
@@ -1055,7 +1059,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         browseUnavailable={browseUnavailable}
         browseLoading={browseLoading}
         searchBox={searchBox}
-        onShow={() => { sheet.current.stands = true; keyboardIfNothing(); }}
+        onShow={() => { sheet.current.stands = true; keyboardIfWanted(); }}
         onTouched={() => { sheet.current.touched = true; }}
         onSelectFood={handleSelectFood}
         repeatMeal={repeatMeal}
