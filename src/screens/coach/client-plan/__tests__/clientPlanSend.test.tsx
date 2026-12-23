@@ -217,6 +217,7 @@ describe('sending', () => {
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
     expect(button()?.props.accessibilityState).toEqual({ disabled: true, busy: true });
     for (const label of [SQUAT, 'Add exercise', 'Undo last change']) expect(screen.getByLabelText(label).props.accessibilityState.disabled).toBe(true);
+    for (const label of ['Add exercise', 'Undo last change']) expect(StyleSheet.flatten(screen.getByLabelText(label).props.style).opacity).toBe(0.38); // and they look it
     for (const label of [SQUAT, 'Add exercise', 'Undo last change', 'Back']) await tap(label);
     await tap('Thursday 15, planned, Lower body');
     await act(async () => nav.dispatch(StackActions.popToTop()));
