@@ -200,6 +200,25 @@ describe("the green top", () => {
     expect(control().refreshing).toBe(false);
   });
 
+  it("the end of one half's pull leaves the spinner of the other half's pull", async () => {
+    await open();
+    const control = () => (host(list()).props.refreshControl as React.ReactElement<{ refreshing: boolean; onRefresh: () => void }>).props;
+    const answers: (() => void)[] = [];
+    const held = () => { mockServer.hold = new Promise((done) => { answers.push(done); }); };
+    held();
+    await go(() => control().onRefresh());
+    mockServer.hold = null;
+    await press("Saved workouts");
+    expect(control().refreshing).toBe(false);
+    held();
+    await go(() => control().onRefresh());
+    expect(control().refreshing).toBe(true);
+    await go(answers[0]);
+    expect(control().refreshing).toBe(true);
+    await go(answers[1]);
+    expect(control().refreshing).toBe(false);
+  });
+
   it("with the keyboard up the search goes to the top of the list and stops under the clock's strip, not behind it", async () => {
     await open();
     const FIELD = 214; // where the drawn field starts on the page
@@ -336,6 +355,20 @@ describe("the filters", () => {
     await lay("Goal Fat loss", 280, 90);
     await lay("Goal Strength", 508, 89);
     expect(slid).not.toHaveBeenCalled();
+  });
+
+  it("the line knows where the coach slid it to: a goal picked there is in sight, and the line stays", async () => {
+    await open();
+    await fireEvent(screen.getByTestId("programs-filters"), "scroll", { nativeEvent: { contentOffset: { x: 300, y: 0 } } });
+    await press("Goal Strength");
+    const slid = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (to: { x: number }) => void }, "scrollTo");
+    slid.mockClear();
+    await lay("Goal Strength", 508, 89);
+    expect(slid).not.toHaveBeenCalled();
+    // The first goal is out of sight there, at the left.
+    await press("Goal Fat loss");
+    await lay("Goal Fat loss", 184, 90);
+    expect(slid).toHaveBeenCalled();
   });
 
   it("go to the list as they are picked, and a second tap takes the goal off", async () => {
@@ -610,7 +643,7 @@ const forPhone = (root: Host, width: number, text: number) => {
       const size = s.fontSize * Math.min(text, Number(node.props.maxFontSizeMultiplier ?? Infinity));
       const wide = (w: string) => [...w].reduce((sum, c) => sum + lettersOf(s.fontFamily)(c) * size + (s.letterSpacing ?? 0) * (size / s.fontSize), 0);
       const said: string[] = [];
-      for (const word of (String(flat(node).textTransform) === "uppercase" ? words(node).toUpperCase() : words(node)).split(" ")) {
+      for (const word of (String(flat(node).textTransform) === "uppercase" ? words(node).toUpperCase() : words(node)).split(/[ \n]/)) {
         if (wide(word) > room) broken.push(word);
         if (said.length && wide(`${said.at(-1)} ${word}`) <= room) said.push(`${said.pop()} ${word}`);
         else said.push(word);
@@ -693,11 +726,11 @@ describe("what a coach sees first", () => {
 
   const LONG = "Strengthening and conditioning for the whole Transformation of a coach who runs";
   it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((text) => [width, text, (width > 320 && text === 1) || (width === 390 && text < 2)] as const)))(
-    "%i wide with text at %f: no word of a long or a short name breaks beside the number (at the right: %s; else under the words)", async (width, text, beside) => {
+    "%i wide with text at %f: no word of a long or a short name breaks beside the number (the short one's at the right: %s; else, and for the long one, under the words)", async (width, text, right) => {
       on(width, 844, text);
       mockServer.programs = [full(LONG), full("Tone", { assigned_count: 100 })];
       await open();
-      for (const [name, clients] of [[LONG, 38], ["Tone", 100]] as const) {
+      for (const [name, clients, beside] of [[LONG, 38, false], ["Tone", 100, right]] as const) {
         const { at, broken } = forPhone(host(card(name)), width - 48, text);
         expect(broken).toEqual([]);
         const said = lines(host(card(name)));
@@ -802,6 +835,23 @@ describe("a failed read", () => {
     expect(screen.getByLabelText("Contact support").props.accessibilityHint).toMatch(/^Opens support chat\. Quote reference [0-9A-Z]{8}$/);
     await press("Contact support");
     expect(screen.getByText("SupportInbox {}")).toBeTruthy();
+  });
+
+  it("Try again over programs that are on the page shows that it works, and takes no second press while it does", async () => {
+    await open();
+    mockServer.fail = refused(500);
+    await go(() => void client.invalidateQueries());
+    const again = () => screen.getByLabelText("Try again").props.accessibilityState;
+    expect(again()).toEqual({ disabled: false, busy: false });
+    let answer = () => {};
+    Object.assign(mockServer, { fail: null, reads: [], hold: new Promise<void>((done) => { answer = done; }) });
+    await press("Try again");
+    expect(again()).toEqual({ disabled: true, busy: true });
+    expect(screen.getByLabelText(/^Strength foundations/)).toBeTruthy();
+    await press("Try again");
+    expect(mockServer.reads).toEqual(["programs"]);
+    await go(answer);
+    expect(failed()).toBeUndefined();
   });
 
   it("an ended session offers Sign in again in the place of Try again, and no support", async () => {

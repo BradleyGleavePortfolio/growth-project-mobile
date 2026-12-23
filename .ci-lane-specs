@@ -1,0 +1,3 @@
+src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
+src/screens/coach/programs/__tests__/scratchAttack.test.tsx
+src/screens/coach/programs/__tests__/ls1163r2.btest.test.tsx
