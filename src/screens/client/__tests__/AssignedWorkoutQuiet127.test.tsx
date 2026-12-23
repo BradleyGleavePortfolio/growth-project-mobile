@@ -23,6 +23,7 @@ jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockBack }),
   useRoute: () => ({ params: { workout: JSON.stringify(mockWorkout) } }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock('../../../hooks/useWorkoutBuilder', () => ({
   useMyWorkoutAssignments: () => ({ data: mockAssignments, isLoading: mockLoading,
@@ -95,7 +96,7 @@ it('shows named prescribed rows and coach-approved set counts without invented p
   mockAssignments = [a];
   const view = await render(<ClientWorkoutViewerScreen />);
   expect(view.getByText('Bench press')).toBeTruthy();
-  expect(view.getByText('2 sets × 8 reps / sec · 95 lb prescribed')).toBeTruthy();
+  expect(view.getByText('2 sets × 8 reps · 95 lb prescribed')).toBeTruthy();
   expect(view.queryByText(/Last time/)).toBeNull();
 });
 it.each([false, true])('uses semantic-theme hairlines and one serif title in edit (dark=%s)', async (dark) => {
