@@ -84,28 +84,31 @@ function ClientPlan({ clientId, clientName, day, workoutId }: Params) {
   const refused = read.isError && isRefused(read.error);
   const drop = useCallback(() => { setEdit(null); setOver(null); setSaid(null); }, []);
   useEffect(() => { if (refused) { cache.removeQueries({ queryKey: [ROOT, clientId], type: 'inactive' }); drop(); } }, [refused, cache, clientId, drop]);
-  const data = refused ? undefined : read.data;
-  const failed = !data && read.isError;
+  const got = refused ? undefined : read.data;
+  const failed = !got && read.isError;
 
   const place = useMemo<Place | null>(() => {
     if (at.day) return { week: at.week, day: at.day, id: at.id ?? null };
-    if (!data) return null;
-    return arrived ? placeAfterArrow(data) : placeFor(data, { day, workoutId });
-  }, [at, arrived, data, day, workoutId]);
-  // The first answer decides the open day; from then on it stays, through every later read and through a night.
+    if (!got) return null;
+    return arrived ? placeAfterArrow(got) : placeFor(got, { day, workoutId });
+  }, [at, arrived, got, day, workoutId]);
+  /** The answer for the week of the open place. A workout may lie in a later week than the one read: nothing is drawn of this one then. */
+  const data = got && got.week_start === place?.week ? got : undefined;
+  // The first answer decides the open day; from then on it stays, through every later read and through a night. Only a read
+  // of the week the place lies in can still change it, so only that one is waited for.
   useEffect(() => {
-    if (at.day || !place || !data || isFetching) return;
-    if (at.week === NOW) {
+    if (at.day || !place || !got || (isFetching && data)) return;
+    if (at.week === NOW && !isFetching) {
       cache.setQueryDefaults([ROOT], NOT_ON_THE_PHONE);
-      cache.setQueryData([ROOT, clientId, data.week_start], data); // counts as read just now, so it is not read twice
+      cache.setQueryData([ROOT, clientId, got.week_start], got); // counts as read just now, so it is not read twice
     }
     setAt(place);
-  }, [at, place, data, isFetching, cache, clientId]);
+  }, [at, place, got, data, isFetching, cache, clientId]);
 
-  const week = at.week === NOW ? data?.week_start ?? null : at.week;
+  const week = place?.week ?? (at.week === NOW ? null : at.week);
   /** Every answer names the last planned day, so the arrow keeps its end while the next week loads. */
   const last = useRef<string | null>(null);
-  if (data) last.current = lastWeekOf(data);
+  if (got) last.current = lastWeekOf(got);
   const toTop = () => area.current?.scrollTo({ y: 0, animated: false });
   const turn = (days: 7 | -7) => {
     setArrived(true);

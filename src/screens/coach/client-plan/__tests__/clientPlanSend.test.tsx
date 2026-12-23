@@ -496,8 +496,9 @@ it.each([['Push day'], ['Upper body strength and conditioning with accessories']
       const row = all[at];
       const inside = all.slice(at + 1).filter((p) => p.part.type === 'Text' && p.y >= row.y && p.y < row.y + row.height);
       expect([row.height >= 44, inside.length, row.x >= 0, row.x + row.width <= width]).toEqual([true, room, true, true]);
-      for (const { part, x, y, width: wide, height: high } of inside) {
-        expect([x >= row.x, x + wide <= row.x + row.width, y + high <= row.y + row.height + 0.5]).toEqual([true, true, true]);
+      expect(inside.filter((p) => p.x < row.x || p.x + p.width > row.x + row.width || p.y + p.height > row.y + row.height + 0.5)
+        .map((p) => ({ width, fontScale, text: textOf(p.part), at: [p.x, p.y, p.width, p.height], row: [row.x, row.y, row.width, row.height] }))).toEqual([]);
+      for (const { part, width: wide } of inside) {
         // Every word by itself, on a line without an end: an icon is no word.
         const words = textOf(part).split(' ').filter((w) => /\w/.test(w));
         const family = (StyleSheet.flatten(part.props.style as object) as { fontFamily?: string }).fontFamily ?? '';
