@@ -77,21 +77,50 @@ const GOAL_FROM_TYPE: Record<string, string> = {
   fat_loss: 'lose_moderate',
   maintenance: 'maintain',
   muscle_gain: 'gain',
+  // A sport or an event: answered, but no choice on Edit profile, which shows none chosen.
+  performance: 'performance',
 };
+
+type SavedProfile = NonNullable<CurrentUser['profile']>;
+
+/** Where and with what the client trains, from the sign-up consultation: nothing else fills this list. */
+function equipmentList(p: SavedProfile): string[] {
+  return Array.isArray(p.equipment_access) ? p.equipment_access : [];
+}
+
+/** Edit profile's choice for the server's gym and equipment columns; undefined when the client never answered. */
+function gymFromServer(p: SavedProfile): string | undefined {
+  if (p.has_gym_membership === true) return 'yes_regular';
+  const equipment = equipmentList(p);
+  if (equipment.includes('home_gym')) return 'home_gym';
+  // Said a gym at sign-up and took it back on Edit profile: answered, and no choice is made up.
+  if (equipment.includes('full_gym')) return 'full_gym';
+  return equipment.length > 0 ? 'no_gym' : undefined;
+}
+
+/**
+ * PROFILE-NOTICE-M: an empty server restrictions list means "Nothing" only for a client who finished the sign-up
+ * consultation. The server finishes it only once "Anything you can't or won't eat?" is answered (409
+ * consultation_incomplete), and only its answers fill the equipment list. An account that finished an older
+ * sign-up, or left this one halfway, was never asked: its empty list stays unanswered.
+ */
+function askedWhatToAvoid(p: SavedProfile): boolean {
+  return p.onboardingCompleted === true && !!p.dietary_pattern && equipmentList(p).length > 0;
+}
 
 /**
  * Sign-in and /auth/me return the stored profile row, whose columns use the
  * server names (date_of_birth, current_weight_lbs, goal_type, ...). The app's
  * own writes use the older names. Read the older name first, then the server
  * column, so answers given in onboarding still count after the next sign-in.
- * An empty server restrictions list stays unanswered (safety prompt).
+ * An empty server restrictions list stays unanswered (safety prompt) unless askedWhatToAvoid.
  */
 export function resolveProfileFields(
-  p: NonNullable<CurrentUser['profile']>,
+  p: SavedProfile,
 ): Record<ProfileField, unknown> {
   const dobIso = typeof p.date_of_birth === 'string' ? p.date_of_birth.slice(0, 10) : undefined;
   const serverRestrictions =
-    Array.isArray(p.dietary_restrictions) && p.dietary_restrictions.length > 0
+    Array.isArray(p.dietary_restrictions) && (p.dietary_restrictions.length > 0 || askedWhatToAvoid(p))
       ? p.dietary_restrictions
       : undefined;
   return {
@@ -100,7 +129,7 @@ export function resolveProfileFields(
     target_weight: p.target_weight ?? p.target_weight_lbs,
     diet_type: p.diet_type ?? (p.dietary_pattern ? DIET_FROM_PATTERN[p.dietary_pattern] : undefined),
     workout_days_per_week: p.workout_days_per_week,
-    gym_membership: p.gym_membership ?? (p.has_gym_membership === true ? 'yes_regular' : undefined),
+    gym_membership: p.gym_membership ?? gymFromServer(p),
     current_weight: p.current_weight ?? p.current_weight_lbs,
     height_cm: p.height_cm,
     activity_level: p.activity_level,

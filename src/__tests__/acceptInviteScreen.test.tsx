@@ -13,7 +13,8 @@
  */
 
 import React from 'react';
-import { render, waitFor, within } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
 const mockAcceptInvite = jest.fn();
 jest.mock('../api/invites', () => ({
@@ -40,6 +41,7 @@ jest.mock('../theme/ThemeProvider', () => ({
       success: '#0a0', warning: '#aa0', error: '#a00', info: '#00a',
       streak: '#aa0', primaryTint: '#000',
     },
+    semanticColors: jest.requireActual('../theme/tokens').lightTokens,
   }),
 }));
 
@@ -186,6 +188,50 @@ describe('AcceptInviteScreen — RTL', () => {
     expect(queryByText(/_TOKEN/)).toBeNull();
     expect(queryByText(/postgres/i)).toBeNull();
     expect(queryByText(/ECONNREFUSED/)).toBeNull();
+  });
+
+  // SIGNIN-C-M fix round 1: only a missing connection can be tried again; a refused invite has the one way on.
+  it.each(['expired', 'already_accepted', 'invalid'])('%s: offers no Try again', async (reason) => {
+    mockAcceptInvite.mockResolvedValueOnce({ accepted: false, reason });
+    const view = await render(<AcceptInviteScreen route={makeRoute('tok-valid-abc')} navigation={makeNav() as never} />);
+    await view.findByTestId(`accept-failed-${reason}`);
+    expect(view.getByTestId('accept-failed-cta')).toBeTruthy();
+    expect(view.queryByTestId('accept-retry')).toBeNull();
+    expect(view.queryByText('Try again')).toBeNull();
+  });
+
+  it('Try again waits on its own link: the light page stays, one press sends one request, the answer is heard once', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    mockAcceptInvite.mockRejectedValueOnce(new Error('Network unavailable'));
+    const view = await render(<AcceptInviteScreen route={makeRoute('tok-valid-abc')} navigation={makeNav() as never} />);
+    const link = await view.findByTestId('accept-retry');
+    expect(speak).not.toHaveBeenCalled(); // a page that opens is read by itself
+
+    let fail: (err: unknown) => void = () => undefined;
+    mockAcceptInvite.mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    await act(async () => { link.props.onClick(); link.props.onClick(); }); // two taps before the page is drawn again
+    expect(mockAcceptInvite).toHaveBeenCalledTimes(2);
+    expect(view.queryByTestId('accept-loading')).toBeNull();
+    expect(view.getByTestId('accept-failed-network')).toBeTruthy();
+    expect(view.getByText("Can't reach server")).toBeTruthy();
+    expect(view.getByLabelText('Try again').props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(view.getByTestId('accept-retry-spinner')).toBeTruthy();
+    expect(view.getByTestId('accept-failed-cta').props.accessibilityState).toMatchObject({ disabled: false, busy: false });
+    await fireEvent.press(view.getByTestId('accept-retry'));
+    expect(mockAcceptInvite).toHaveBeenCalledTimes(2);
+
+    await act(async () => { fail(new Error('Network unavailable')); });
+    expect(view.getByText('Try again')).toBeTruthy();
+    expect(view.getByLabelText('Try again').props.accessibilityState).toEqual({ disabled: false });
+    expect(speak.mock.calls).toEqual([["Can't reach server. Check your connection and try again."]]);
+
+    mockAcceptInvite.mockResolvedValueOnce({ accepted: true, coachName: 'Coach K' });
+    await fireEvent.press(view.getByTestId('accept-retry'));
+    expect(await view.findByTestId('accept-success')).toBeTruthy();
+    expect(mockAcceptInvite).toHaveBeenCalledTimes(3);
+    expect(speak).toHaveBeenCalledTimes(1);
+    jest.restoreAllMocks();
   });
 
   it('renders the loading state initially', async () => {
