@@ -2,6 +2,8 @@
  * S-COACH-MOB-2 — "See all" charges from the Money page, filtered by
  * All / Paid / Failed / Refunded / Disputed, newest first, paged by the server cursor
  * (GET /v1/coach/money/charges). Tap a charge for its fee breakdown.
+ * COACH-MONEY-C-M: the green top stays while the rows move under it (K4V3
+ * A-26); an empty list is read again when the page comes back to the front.
  */
 import React, {
   useCallback,
@@ -13,8 +15,11 @@ import React, {
 import {
   ActivityIndicator,
   FlatList,
+  ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -39,11 +44,12 @@ import {
   shortDate,
 } from "../../../lib/money/moneyCopy";
 import { useNetworkStatus } from "../../../hooks/useNetworkStatus";
+import { useRefreshOnOpen } from "../../../hooks/useRefreshOnOpen";
+import { layout, typography } from "../../../theme/tokens";
 import SetupNotice from "../../../components/coach/setup/SetupNotice";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
 import { makeStyles } from "./MoneyScreen";
-import { SafeAreaView } from "react-native-safe-area-context";
-import MoneyBack from "./MoneyBack";
+import { LARGE_TEXT, MoneyTop, StillBar } from "./moneyStyleC";
 
 type Props = NativeStackScreenProps<
   SettingsStackParamList,
@@ -59,8 +65,10 @@ const EMPTY: Record<ChargeFilter, string> = {
 };
 
 export default function MoneyChargesScreen({ navigation, route }: Props) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc } = useTheme();
+  const styles = useMemo(() => makeStyles(sc), [sc]);
+  const { width, fontScale } = useWindowDimensions();
+  const largeText = fontScale > LARGE_TEXT;
   const { isOnline } = useNetworkStatus();
   const [filter, setFilter] = useState<ChargeFilter>(
     route.params?.filter ?? "all",
@@ -114,60 +122,75 @@ export default function MoneyChargesScreen({ navigation, route }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter, link.n]);
 
+  // The page stays open under another tab: with nothing on it, coming back
+  // reads again before "No charges yet." is said again. Rows stay as they are.
+  useRefreshOnOpen(() => {
+    if (done && !loading && !error && items.length === 0) void load(true);
+  });
+
+  // The five filters stand in one row wider than a phone: the picked one comes into view.
+  const chipRow = useRef<ScrollView>(null);
+  const [places, setPlaces] = useState<Partial<Record<ChargeFilter, { x: number; width: number }>>>({});
+  const picked = places[filter];
+  useEffect(() => {
+    if (picked) chipRow.current?.scrollTo({ x: Math.max(0, picked.x - (width - picked.width) / 2), animated: false });
+  }, [picked, width]);
+
   return (
-    <SafeAreaView ph-no-capture
-      style={styles.page}
-      edges={["top"]}
-      testID="money-charges-screen"
-    >
-      <View style={[styles.inner, { paddingBottom: 0 }]}>
-        <MoneyBack />
-        <Text style={styles.h1} accessibilityRole="header">
-          Charges
-        </Text>
-        {!isOnline ? (
-          <View style={styles.offline} accessibilityRole="alert">
-            <Text style={styles.offlineTitle}>You are offline</Text>
-            <Text style={styles.offlineBody}>
-              Connect to the internet to load more charges.
-            </Text>
-          </View>
-        ) : null}
-        <View
-          style={styles.chips}
-          accessibilityRole="tablist"
-          accessibilityLabel="Filter charges"
-        >
-          {CHARGE_FILTERS.map((f) => (
-            <TouchableOpacity
-              key={f}
-              onPress={() => setFilter(f)}
-              style={[styles.chip, f === filter && styles.chipOn]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: f === filter }}
-              accessibilityLabel={FILTER_LABEL[f]}
-              testID={`money-filter-${f}`}
-            >
-              <Text
-                style={[styles.chipText, f === filter && styles.chipTextOn]}
-              >
-                {FILTER_LABEL[f]}
+    <View ph-no-capture style={styles.page} testID="money-charges-screen">
+      <View style={own.head}>
+        <MoneyTop title="Charges">
+          {!isOnline ? (
+            <View style={styles.offline} accessibilityRole="alert">
+              <Text style={styles.offlineTitle}>You are offline</Text>
+              <Text style={styles.offlineBody}>
+                Connect to the internet to load more charges.
               </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+            </View>
+          ) : null}
+          <ScrollView
+            ref={chipRow}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={own.bleed}
+            contentContainerStyle={own.chipRow}
+            accessibilityRole="tablist"
+            accessibilityLabel="Filter charges"
+          >
+            {CHARGE_FILTERS.map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setFilter(f)}
+                onLayout={({ nativeEvent: { layout: at } }) =>
+                  setPlaces((prev) => ({ ...prev, [f]: { x: at.x, width: at.width } }))
+                }
+                style={[styles.chip, f === filter && styles.chipOn]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: f === filter }}
+                accessibilityLabel={FILTER_LABEL[f]}
+                testID={`money-filter-${f}`}
+              >
+                <Text
+                  style={[styles.chipText, own.chipText, f === filter && styles.chipTextOn]}
+                >
+                  {FILTER_LABEL[f]}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </MoneyTop>
       </View>
       <FlatList
         data={items}
         keyExtractor={(c) => c.id}
-        contentContainerStyle={styles.inner}
+        contentContainerStyle={own.list}
         onEndReachedThreshold={0.4}
         onEndReached={() => {
           if (!loading && !done && !error && items.length > 0) void load(false);
         }}
         renderItem={({ item: ch }) => (
           <TouchableOpacity
-            style={styles.row}
+            style={[styles.row, largeText && styles.rowDown]}
             onPress={() =>
               navigation.navigate("CoachMoneyCharge", { chargeId: ch.id })
             }
@@ -175,7 +198,7 @@ export default function MoneyChargesScreen({ navigation, route }: Props) {
             accessibilityLabel={chargeRowLabel(ch)}
             testID={`money-charges-row-${ch.id}`}
           >
-            <View style={styles.rowText}>
+            <View style={largeText ? null : styles.rowText}>
               <Text style={styles.rowTitle}>{ch.client.name}</Text>
               <Text style={styles.rowSub}>
                 {[ch.packageName, shortDate(ch.createdAt)]
@@ -186,14 +209,14 @@ export default function MoneyChargesScreen({ navigation, route }: Props) {
                 <Text style={styles.rowSub}>{movedAwayLine(ch)}</Text>
               ) : null}
             </View>
-            <View style={styles.chargeRowEnd}>
+            <View style={largeText ? null : styles.chargeRowEnd}>
               <Text style={styles.rowAmount}>
                 {money(ch.amountCents, ch.currency)}
               </Text>
               <Text
                 style={[
                   styles.rowSub,
-                  styles.rowEndText,
+                  !largeText && styles.rowEndText,
                   chargeIsProblem(ch) && styles.problem,
                 ]}
               >
@@ -203,30 +226,61 @@ export default function MoneyChargesScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         )}
         ListEmptyComponent={
-          !loading && !error ? (
-            <Text style={styles.body} testID="money-charges-empty">
-              {EMPTY[filter]}
-            </Text>
+          loading ? (
+            <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading charges">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <View key={i} style={[styles.row, own.stillRow]}>
+                  <View style={own.stillWords}>
+                    <StillBar onWhite width="45%" height={14} />
+                    <StillBar onWhite width="75%" height={10} />
+                  </View>
+                  <StillBar onWhite width={64} height={14} />
+                </View>
+              ))}
+            </View>
+          ) : !error ? (
+            <View style={[styles.card, own.under]}>
+              <Text style={styles.body} testID="money-charges-empty">
+                {EMPTY[filter]}
+              </Text>
+            </View>
           ) : null
         }
         ListFooterComponent={
           <View>
-            {loading ? (
+            {loading && items.length > 0 ? (
               <ActivityIndicator
-                color={colors.primary}
+                style={own.under}
+                color={sc.accent}
                 accessibilityLabel="Loading charges"
               />
             ) : null}
             {error ? (
-              <SetupNotice
-                error={error}
-                onRetry={() => void load(items.length === 0)}
-                testID="money-charges-screen-error"
-              />
+              <View style={own.notice}>
+                <SetupNotice
+                  card
+                  error={error}
+                  onRetry={() => void load(items.length === 0)}
+                  testID="money-charges-screen-error"
+                />
+              </View>
             ) : null}
           </View>
         }
       />
-    </SafeAreaView>
+    </View>
   );
 }
+
+const own = StyleSheet.create({
+  head: { paddingHorizontal: layout.gutter },
+  // The row runs to both edges of the page.
+  bleed: { marginHorizontal: -layout.gutter, marginTop: 8, flexGrow: 0 },
+  chipRow: { paddingHorizontal: layout.gutter, gap: 8 },
+  chipText: { ...typography.bodyMd },
+  list: { paddingHorizontal: layout.gutter, paddingBottom: 48 },
+  under: { marginTop: 16 },
+  notice: { marginTop: 8 },
+  stillRow: { justifyContent: "space-between" },
+  stillWords: { flex: 1, gap: 8 },
+});

@@ -3,10 +3,11 @@
  * price - card processing - TGP 2% (- head coach share - refunds) = net
  * (GET /v1/coach/money/charges/:id; another coach's id is a 404 with
  * MONEY_CHARGE_NOT_FOUND and gets specific copy).
+ * COACH-MONEY-C-M: the price in the green top, the client on white, the
+ * coach's side of the money on forest (K4V3 A-14, A-12).
  */
 import React, { useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -31,12 +32,12 @@ import {
   shortDate,
 } from "../../../lib/money/moneyCopy";
 import SetupNotice from "../../../components/coach/setup/SetupNotice";
+import type { FriendlyError } from "../../../lib/coachSetup/errors";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
 import { openInboxChat } from "../../../navigation/coachInbox";
 import { makeStyles } from "./MoneyScreen";
 import { useSection } from "./useSection";
-import { SafeAreaView } from "react-native-safe-area-context";
-import MoneyBack from "./MoneyBack";
+import { MoneyLoading, MoneyTop } from "./moneyStyleC";
 
 type Props = NativeStackScreenProps<SettingsStackParamList, "CoachMoneyCharge">;
 
@@ -85,8 +86,8 @@ export default function MoneyChargeScreen(props: Props) {
 }
 
 function ChargePage({ navigation, route }: Props) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc } = useTheme();
+  const styles = useMemo(() => makeStyles(sc), [sc]);
   const id = route.params.chargeId;
   const detail = useSection(
     () => coachMoneyApi.charge(id),
@@ -96,31 +97,33 @@ function ChargePage({ navigation, route }: Props) {
   // m#1088 LS N2: draw only the charge this page's route names.
   const d = detail.data?.charge.id === id ? detail.data : null;
 
+  if (!d && !detail.error) {
+    return (
+      <MoneyLoading label="Loading this charge" testID="money-charge-screen" bars={[["65%", 40], ["35%", 18]]} />
+    );
+  }
   if (!d) {
     return (
-      <View ph-no-capture style={styles.centred} testID="money-charge-screen">
-        {detail.error ? (
-          <View style={styles.inner}>
+      <View ph-no-capture style={styles.page} testID="money-charge-screen">
+        <ScrollView style={styles.page} contentContainerStyle={styles.inner}>
+          <MoneyTop title="Money" />
+          <View style={styles.alone}>
             <SetupNotice
-              error={detail.error}
+              card
+              error={detail.error as FriendlyError}
               onRetry={() => void detail.reload()}
               testID="money-charge-error"
             />
-            <TouchableOpacity
-              onPress={() => navigation.goBack()}
-              style={styles.linkBtn}
-              accessibilityRole="button"
-              testID="money-charge-back"
-            >
-              <Text style={styles.link}>Back to Money</Text>
-            </TouchableOpacity>
           </View>
-        ) : (
-          <ActivityIndicator
-            color={colors.primary}
-            accessibilityLabel="Loading this charge"
-          />
-        )}
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.linkBtn}
+            accessibilityRole="button"
+            testID="money-charge-back"
+          >
+            <Text style={styles.link}>Back to Money</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
     );
   }
@@ -155,24 +158,26 @@ function ChargePage({ navigation, route }: Props) {
   // a free trial that has not billed), so there is no paid-money equation.
   // LO-1202B B1: a plan paid before keeps its totals so far instead.
   const pending = (c.state === "pending" || held) && !paidBefore;
+  const problem = chargeIsProblem(c);
+  const note = [styles.card, problem ? styles.problemEdge : styles.goldEdge];
   const scheduled = `Price, not paid yet: ${money(d.priceCents, c.currency)}`;
 
   return (
-    <SafeAreaView ph-no-capture style={styles.page} edges={["top"]}>
+    <View ph-no-capture style={styles.page}>
       <ScrollView
         style={styles.page}
         contentContainerStyle={styles.inner}
         testID="money-charge-screen"
       >
-        <MoneyBack />
-        <Text style={styles.h1} accessibilityRole="header">
-          {chargeHeadline(c)}
-        </Text>
-        <Text style={[styles.rowSub, chargeIsProblem(c) && styles.problem]}>
-          {chargeStateLabel(c)}
-        </Text>
+        <MoneyTop title={chargeHeadline(c)}>
+          <View style={problem ? styles.pill : null}>
+            <Text style={problem ? styles.pillText : styles.netSub}>
+              {chargeStateLabel(c)}
+            </Text>
+          </View>
+        </MoneyTop>
         <View style={styles.card}>
-          <Text style={styles.rowTitle}>{c.client.name}</Text>
+          <Text style={styles.serif}>{c.client.name}</Text>
           <Text style={styles.rowSub} testID="money-charge-meta">
             {[c.packageName, cadenceLabel(c), shortDate(c.createdAt)]
               .filter(Boolean)
@@ -185,14 +190,14 @@ function ChargePage({ navigation, route }: Props) {
           ) : null}
         </View>
         {noMoney ? (
-          <View style={styles.card} testID="money-charge-no-money">
-            <Text style={styles.rowTitle}>No money moved</Text>
+          <View style={note} testID="money-charge-no-money">
+            <Text style={styles.cardTitle}>No money moved</Text>
             <Text style={styles.body}>{noMoney}</Text>
           </View>
         ) : null}
         {latestFailed ? (
-          <View style={styles.card} testID="money-charge-latest-failed">
-            <Text style={styles.rowTitle}>Latest payment failed</Text>
+          <View style={note} testID="money-charge-latest-failed">
+            <Text style={styles.cardTitle}>Latest payment failed</Text>
             <Text style={styles.body}>
               The latest payment on this plan did not go through. Earlier
               payments are counted below. Needs attention on Money shows whether
@@ -201,7 +206,7 @@ function ChargePage({ navigation, route }: Props) {
           </View>
         ) : null}
         {held ? (
-          <View style={styles.card} testID="money-charge-held">
+          <View style={note} testID="money-charge-held">
             <Text style={styles.body}>
               {paidBefore
                 ? "1 renewal is waiting on your Stripe account. Fix it in Stripe, and TGP tries again. Earlier payments are counted below."
@@ -216,7 +221,7 @@ function ChargePage({ navigation, route }: Props) {
                 ? "No payment has gone through for this yet, so nothing has reached your payouts. The fee breakdown appears here after the first payment."
                 : "No payment has gone through for this yet, so nothing has reached your payouts. A free trial is billed when it ends. The fee breakdown appears here after the first payment."}
             </Text>
-            <View style={styles.bRow} accessible accessibilityLabel={scheduled}>
+            <View style={[styles.bRow, styles.priceDue]} accessible accessibilityLabel={scheduled}>
               <Text style={styles.bLabel}>Price, not paid yet</Text>
               <Text style={styles.bLabel}>
                 {money(d.priceCents, c.currency)}
@@ -225,20 +230,18 @@ function ChargePage({ navigation, route }: Props) {
           </View>
         ) : null}
         {noMoney || pending ? null : (
-          <Text style={styles.h2} accessibilityRole="header">
-            {plan ? "This plan so far" : "How this adds up to your net"}
-          </Text>
-        )}
-        {noMoney || pending ? null : (
-          <View style={styles.card} testID="money-charge-breakdown">
+          <View style={styles.forest} testID="money-charge-breakdown">
+            <Text style={styles.forestTitle} accessibilityRole="header">
+              {plan ? "This plan so far" : "How this adds up to your net"}
+            </Text>
             {plan ? (
-              <Text style={styles.body} testID="money-charge-plan-totals">
+              <Text style={styles.forestNote} testID="money-charge-plan-totals">
                 Totals for every payment on this plan so far, not only the one
                 above.
               </Text>
             ) : null}
             {!d.settled ? (
-              <Text style={styles.body} testID="money-charge-fees-pending">
+              <Text style={styles.forestNote} testID="money-charge-fees-pending">
                 Stripe has not posted the fees for this charge yet, so the
                 amounts below are not final.
               </Text>
@@ -246,18 +249,18 @@ function ChargePage({ navigation, route }: Props) {
             {rows.map((r) => (
               <View
                 key={r.key}
-                style={styles.bRow}
+                style={[styles.bRow, styles.forestLine]}
                 accessible
                 accessibilityLabel={spokenRow(r, c.currency)}
               >
-                <Text style={r.sign === 0 ? styles.bTotal : styles.bLabel}>
+                <Text style={[styles.bLabel, r.sign === 0 ? styles.forestTotal : styles.forestLabel]}>
                   {r.label}
                 </Text>
-                <Text style={r.sign === 0 ? styles.bTotal : styles.bLabel}>
+                <Text style={[styles.bLabel, styles.forestAmount, r.sign === 0 && styles.forestTotal]}>
                   {r.sign < 0 ? "-" : ""}
                   {money(r.cents, c.currency)}
                 </Text>
-                {r.note ? <Text style={styles.bNote}>{r.note}</Text> : null}
+                {r.note ? <Text style={[styles.bNote, styles.forestLabel]}>{r.note}</Text> : null}
               </View>
             ))}
           </View>
@@ -274,6 +277,6 @@ function ChargePage({ navigation, route }: Props) {
           </TouchableOpacity>
         ) : null}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

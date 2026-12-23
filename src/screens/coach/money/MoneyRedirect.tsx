@@ -5,33 +5,17 @@
  * nothing reachable calls the six routes that never shipped.
  */
 import React, { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useTheme } from "../../../theme/ThemeProvider";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
+import { MoneyLoading } from "./moneyStyleC";
 
 export default function MoneyRedirect() {
-  const { colors } = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
   useEffect(() => {
     navigation.replace("CoachMoney");
   }, [navigation]);
-  return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: colors.background,
-      }}
-      testID="money-redirect"
-    >
-      <ActivityIndicator
-        color={colors.primary}
-        accessibilityLabel="Opening Money"
-      />
-    </View>
-  );
+  // Money's own first load, so no sand flashes before Money.
+  return <MoneyLoading title="Money" label="Opening Money" testID="money-redirect" />;
 }

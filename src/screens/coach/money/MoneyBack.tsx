@@ -8,24 +8,31 @@
  */
 import React from "react";
 import { Text, TouchableOpacity } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
+import { useNavigation, type NavigationProp, type ParamListBase } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import type { CoachTabParamList } from "../../../navigation/CoachNavigator";
 import { useTheme } from "../../../theme/ThemeProvider";
+import { layout } from "../../../theme/tokens";
 import { featureFlags } from "../../../config/featureFlags";
+
+/** Nothing to go back to, or (COACHTABS) the Money tab's root with the six tabs: no Back there. */
+export const moneyBackHidden = (navigation: Pick<NavigationProp<ParamListBase>, "canGoBack" | "getState">): boolean =>
+  !navigation.canGoBack() || (featureFlags.coachTabsV2 && navigation.getState()?.index === 0);
 
 export default function MoneyBack({
   testID,
   toHome = false,
+  onGreen = false,
 }: {
   testID?: string;
   toHome?: boolean;
+  /** On a green top: the coach pages' light Back sign in place of the word. */
+  onGreen?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, semanticColors } = useTheme();
   const navigation = useNavigation();
-  if (!navigation.canGoBack()) return null;
-  // COACHTABS: with the six tabs Money is the Money tab's root: no Back there.
-  if (featureFlags.coachTabsV2 && navigation.getState()?.index === 0) return null;
+  if (moneyBackHidden(navigation)) return null;
   const onPress = () => {
     navigation.goBack();
     if (toHome) {
@@ -38,23 +45,29 @@ export default function MoneyBack({
     <TouchableOpacity
       onPress={onPress}
       style={{
-        minHeight: 44,
+        minHeight: layout.touchMin,
         justifyContent: "center",
         alignSelf: "flex-start",
+        // The sign's arm stands on the page's side line, as in the shared Masthead's own Back.
+        ...(onGreen ? { width: layout.touchMin, height: layout.touchMin, marginLeft: -10 } : null),
       }}
       accessibilityRole="button"
       accessibilityLabel={toHome ? "Back to Home" : "Go back"}
       testID={testID ?? "money-back"}
     >
-      <Text
-        style={{
-          fontFamily: "Inter_600SemiBold",
-          fontSize: 15,
-          color: colors.primary,
-        }}
-      >
-        Back
-      </Text>
+      {onGreen ? (
+        <Ionicons name="chevron-back" size={24} color={semanticColors.textOnAccent} />
+      ) : (
+        <Text
+          style={{
+            fontFamily: "Inter_600SemiBold",
+            fontSize: 15,
+            color: colors.primary,
+          }}
+        >
+          Back
+        </Text>
+      )}
     </TouchableOpacity>
   );
 }

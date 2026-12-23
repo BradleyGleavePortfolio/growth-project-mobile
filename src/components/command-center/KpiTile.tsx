@@ -9,7 +9,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { colors, spacing, typography, radius } from '../../theme/tokens';
+import { colors, lightTokens, spacing, typography, radius } from '../../theme/tokens';
 
 interface KpiTileProps {
   label: string;
@@ -18,6 +18,8 @@ interface KpiTileProps {
   subtext?: string;
   testID?: string;
   style?: ViewStyle;
+  /** On a forest card (Money, K4V3 Style A): no ground, the number in serif over its label; 'lead' is the card's first, larger one. */
+  onForest?: boolean | 'lead';
 }
 
 export default function KpiTile({
@@ -26,21 +28,30 @@ export default function KpiTile({
   subtext,
   testID,
   style,
+  onForest = false,
 }: KpiTileProps) {
+  const words = (
+    <Text style={[styles.label, onForest && styles.labelOnForest]} numberOfLines={2}>
+      {label}
+    </Text>
+  );
   return (
     <View
-      style={[styles.tile, style]}
+      style={[!onForest && styles.tile, style]}
       testID={testID}
       accessible
       accessibilityRole="text"
       accessibilityLabel={`${label}: ${value}${subtext ? `. ${subtext}` : ''}`}
     >
-      <Text style={styles.label} numberOfLines={2}>
-        {label}
-      </Text>
-      <Text style={styles.value} numberOfLines={1}>
+      {onForest ? null : words}
+      <Text
+        style={[styles.value, onForest && styles.valueOnForest, onForest === 'lead' && styles.lead]}
+        numberOfLines={1}
+        {...(onForest ? { adjustsFontSizeToFit: true, maxFontSizeMultiplier: 1.3 } : null)}
+      >
         {value}
       </Text>
+      {onForest ? words : null}
       {subtext ? (
         <Text style={styles.subtext} numberOfLines={1}>
           {subtext}
@@ -75,4 +86,7 @@ const styles = StyleSheet.create({
     color: colors.charcoal,
     marginTop: 2,
   },
+  labelOnForest: { ...typography.bodySmall, textTransform: 'none', color: lightTokens.textOnMastheadMuted, marginBottom: 0 },
+  valueOnForest: { ...typography.h1, fontVariant: ['lining-nums'], color: lightTokens.textOnAccent },
+  lead: { fontSize: 40, lineHeight: 50 },
 });

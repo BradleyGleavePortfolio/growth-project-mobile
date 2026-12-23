@@ -24,6 +24,10 @@
  * (B-332-1).
  * Every state is handled: loading, empty (no Stripe yet -> set up), error
  * with specific copy and a reference, offline (last numbers kept).
+ * COACH-MONEY-C-M: the picked look (K4V3 Style A). The green top (MoneyTop)
+ * holds the periods and the net; the cards under it are white, the business
+ * numbers stand on one forest card. Before Stripe is set up the green holds
+ * the setup and the net stands on white, in the same block.
  */
 import React, {
   useCallback,
@@ -39,12 +43,15 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as WebBrowser from "expo-web-browser";
-import { useTheme, ThemeColors } from "../../../theme/ThemeProvider";
+import { useTheme } from "../../../theme/ThemeProvider";
+import { brand, colors, layout, radius, typography, type SemanticTokens } from "../../../theme/tokens";
 import {
   coachMoneyApi,
   MONEY_RANGES,
@@ -95,9 +102,9 @@ import AlertRow from "../../../components/command-center/AlertRow";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
 import { openInboxChat } from "../../../navigation/coachInbox";
 import { useSection } from "./useSection";
-import { SafeAreaView } from "react-native-safe-area-context";
-import MoneyBack from "./MoneyBack";
+import { useScreenInsets } from "../../../ui/layout/Screen";
 import MoneyAIPool from "./MoneyAIPool";
+import { LARGE_TEXT, MoneyLoading, MoneyTop, serifFit, StillBar } from "./moneyStyleC";
 
 type Nav = NativeStackNavigationProp<SettingsStackParamList, "CoachMoney">;
 
@@ -125,8 +132,10 @@ export default function MoneyScreen({
 }: {
   route?: { params?: SettingsStackParamList["CoachMoney"] };
 } = {}) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc } = useTheme();
+  const styles = useMemo(() => makeStyles(sc), [sc]);
+  const clock = useScreenInsets().top;
+  const { width, fontScale } = useWindowDimensions();
   const navigation = useNavigation<Nav>();
   // B-332-7: the navigator passes the route; Back returns to Home when the
   // Home card opened this page.
@@ -286,6 +295,7 @@ export default function MoneyScreen({
   // period, so the last summary in the same currency can show them.
   const business =
     s ?? (tagged && tagged.currency === currency ? tagged.summary : null);
+  const largeText = fontScale > LARGE_TEXT;
   const currencies =
     business && business.currencies.length > 0
       ? business.currencies
@@ -297,9 +307,9 @@ export default function MoneyScreen({
     currency ?? shownCurrency ?? knownCurrencies.serverDefault;
   // C-332-11 (Opus): "No sales yet" only when the charges list actually
   // loaded and is empty, never while it loads or after it failed.
+  // While another period or this one again is read, its room stays (Said).
   const noSalesYet =
-    s !== null &&
-    s.totals.chargeCount === 0 &&
+    (s ? s.totals.chargeCount === 0 : summary.error === null) &&
     charges.data !== null &&
     charges.error === null &&
     charges.data.charges.length === 0;
@@ -356,32 +366,31 @@ export default function MoneyScreen({
   // build may not sell packs. While the Stripe setup card shows its filled
   // button, buying is the quiet text action, so one filled button per page.
   const aiPool = (
-    <MoneyAIPool
-      query={aiBudget}
-      onBuy={creditPacksHidden() ? undefined : () => navigation.navigate("CreditPackCheckout", undefined)}
-      quiet={!!c && !stripeActive}
-    />
+    <View style={styles.pool}>
+      <MoneyAIPool
+        query={aiBudget}
+        onBuy={creditPacksHidden() ? undefined : () => navigation.navigate("CreditPackCheckout", undefined)}
+        quiet={!!c && !stripeActive}
+      />
+    </View>
   );
 
   if (headCoachHandles) {
     return (
-      <SafeAreaView ph-no-capture style={styles.page} edges={["top"]}>
+      <View ph-no-capture style={styles.page}>
         <ScrollView
           style={styles.page}
           contentContainerStyle={styles.inner}
           testID="money-screen"
         >
-          <MoneyBack toHome={fromHome} />
-          <Text style={styles.h1} accessibilityRole="header">
-            Money
-          </Text>
+          <MoneyTop title="Money" toHome={fromHome} />
           <View
             style={styles.card}
             testID="money-head-coach"
             accessible
             accessibilityLabel="Money is handled by your head coach. Their practice takes payments and receives payouts for the clients you coach. Ask your head coach about payments."
           >
-            <Text style={styles.rowTitle}>
+            <Text style={styles.serif}>
               Money is handled by your head coach
             </Text>
             <Text style={styles.body}>
@@ -392,19 +401,12 @@ export default function MoneyScreen({
           </View>
           {aiPool}
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (firstLoad) {
-    return (
-      <View ph-no-capture style={styles.centred} testID="money-loading">
-        <ActivityIndicator
-          color={colors.primary}
-          accessibilityLabel="Loading Money"
-        />
-      </View>
-    );
+    return <MoneyLoading title="Money" toHome={fromHome} label="Loading Money" testID="money-loading" />;
   }
 
   const loadedTime = (at: number | null) =>
@@ -458,8 +460,150 @@ export default function MoneyScreen({
     }
   };
 
+  // Before Stripe is set up (A-21) the green holds the setup and the net
+  // stands on white; in every other state the net is in the green (A-22).
+  const notStarted = c?.state === "not_started";
+  const setup = c && !stripeActive ? connectCopy(c) : null;
+  const setupButton = setup ? (
+    <TouchableOpacity
+      style={styles.primary}
+      onPress={openStripeSetup}
+      accessibilityRole="button"
+      accessibilityLabel={setup.action ?? "Set up payouts"}
+      testID="money-setup-open"
+    >
+      <Text style={styles.primaryText}>{setup.action ?? "Set up payouts"}</Text>
+    </TouchableOpacity>
+  ) : null;
+
+  // The business numbers after the first, in today's order, two in a row.
+  const team = roster.data?.team;
+  const hasTeam = !!team && (team.acquired30d > 0 || team.churned30d > 0);
+  const tiles = !business ? [] : [
+    { label: "Paying clients", value: business.recurring.payingClients, testID: "money-kpi-paying" },
+    { label: "New paying, 30 days", value: business.recurring.newClients30d, testID: "money-kpi-new" },
+    { label: "Canceled, 30 days", value: business.recurring.churned30d, testID: "money-kpi-churn" },
+    ...(roster.data ? [
+      { label: "Clients on your roster", value: roster.data.rosterClients, testID: "money-kpi-roster" },
+      { label: "Joined, 30 days", value: roster.data.joined30d, testID: "money-kpi-joined" },
+    ] : []),
+    ...(hasTeam ? [
+      { label: "Your team gained, 30 days", value: team.acquired30d, testID: "money-kpi-team-acquired" },
+      { label: "Your team lost, 30 days", value: team.churned30d, testID: "money-kpi-team-churned" },
+    ] : []),
+  ];
+  // Two in a row while half the card holds a label on two lines, else one under the other.
+  const oneColumn = (width - 2 * layout.gutter - 2 * CARD_PADDING) / 2 - TILE_GAP < (hasTeam ? 120 : 104) * fontScale;
+
+  const look = notStarted ? netOnWhite(styles, sc) : styles;
+  const netPart = (
+    <View style={styles.net} testID="money-net">
+      <View
+        style={styles.chips}
+        accessibilityRole="tablist"
+        accessibilityLabel="Time period"
+      >
+        {MONEY_RANGES.map((r) => (
+          <TouchableOpacity
+            key={r}
+            onPress={() => setRange(r)}
+            style={[look.chip, styles.period, r === range && look.chipOn]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: r === range }}
+            accessibilityLabel={RANGE_LABEL[r]}
+            testID={`money-range-${r}`}
+          >
+            <Text style={[look.chipText, r === range && look.chipTextOn]}>
+              {RANGE_LABEL[r]}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {currencies.length > 1 ? (
+        <View
+          style={styles.chips}
+          accessibilityRole="tablist"
+          accessibilityLabel="Currency"
+          testID="money-currencies"
+        >
+          {currencies.map((cur) => {
+            const on = cur === selectedCurrency;
+            return (
+              <TouchableOpacity
+                key={cur}
+                onPress={() => setCurrency(cur)}
+                style={[look.chip, on && look.chipOn]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`Show amounts in ${cur.toUpperCase()}`}
+                testID={`money-currency-${cur}`}
+              >
+                <Text style={[look.chipText, on && look.chipTextOn]}>
+                  {cur.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : null}
+      {s ? (
+        <NetBlock
+          s={s}
+          range={range}
+          loading={summary.loading}
+          open={showBreakdown}
+          onToggle={() => setShowBreakdown((v) => !v)}
+          room={notStarted ? 2 * CARD_PADDING : 0}
+          styles={look}
+        />
+      ) : summary.error ? (
+        <Text style={look.netEyebrow}>Net to you, {RANGE_LABEL[range]}</Text>
+      ) : (
+        // The period's own name over still bars, as high as the amount, its
+        // line and its link: the top does not jump when a period is picked.
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={`Loading net to you, ${RANGE_LABEL[range]}`}
+          testID="money-summary-loading"
+        >
+          <Text style={look.netEyebrow}>Net to you, {RANGE_LABEL[range]}</Text>
+          <View style={styles.netWait}>
+            <StillBar width="65%" height={50} onWhite={notStarted} />
+            <StillBar width="85%" height={16} onWhite={notStarted} />
+          </View>
+        </View>
+      )}
+      {noSalesYet ? (
+        <Said reading={summary.loading || charges.loading}>
+          <View testID="money-empty">
+            <Text style={look.netSub}>
+              {stripeActive
+                ? "No sales yet. Share your invite link so a client can buy your package."
+                : "No sales yet. Connect Stripe so clients can pay you, or start with a free package."}
+            </Text>
+            <TouchableOpacity
+              onPress={() =>
+                stripeActive
+                  ? navigation.navigate("CoachSetup", { section: "invite" })
+                  : openStripeSetup()
+              }
+              style={styles.linkBtn}
+              accessibilityRole="button"
+              testID="money-empty-action"
+            >
+              <Text style={look.netLink}>
+                {stripeActive ? "Share your invite link" : "Connect Stripe"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </Said>
+      ) : null}
+    </View>
+  );
+
   return (
-    <SafeAreaView ph-no-capture style={styles.page} edges={["top"]}>
+    <View ph-no-capture style={styles.page}>
       <ScrollView
         style={styles.page}
         contentContainerStyle={styles.inner}
@@ -467,176 +611,100 @@ export default function MoneyScreen({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void onRefresh()}
-            tintColor={colors.primary}
+            tintColor={sc.textOnAccent}
+            progressViewOffset={clock} // the page starts at the top of the glass: the sign turns under the clock
           />
         }
         testID="money-screen"
       >
-        <MoneyBack toHome={fromHome} />
-        <Text style={styles.h1} accessibilityRole="header">
-          Money
-        </Text>
+        <MoneyTop title="Money" toHome={fromHome}>
+          {!isOnline ? (
+            <View
+              style={styles.offline}
+              accessibilityRole="alert"
+              testID="money-offline"
+            >
+              <Text style={styles.offlineTitle}>You are offline</Text>
+              <Text style={styles.offlineBody}>
+                {lastLoaded
+                  ? `These are the numbers from ${lastLoaded}. Pull down to refresh once you are back online.`
+                  : "Connect to the internet, then pull down to load your numbers."}
+              </Text>
+            </View>
+          ) : null}
+          {setup && notStarted ? (
+            <View style={styles.net} testID="money-setup">
+              <Text style={styles.setupTitle}>{setup.title}</Text>
+              <Text style={styles.netSub}>{setup.body}</Text>
+            </View>
+          ) : null}
+          {notStarted ? null : netPart}
+        </MoneyTop>
 
-        {!isOnline ? (
-          <View
-            style={styles.offline}
-            accessibilityRole="alert"
-            testID="money-offline"
-          >
-            <Text style={styles.offlineTitle}>You are offline</Text>
-            <Text style={styles.offlineBody}>
-              {lastLoaded
-                ? `These are the numbers from ${lastLoaded}. Pull down to refresh once you are back online.`
-                : "Connect to the internet, then pull down to load your numbers."}
+        {notStarted ? setupButton : null}
+        {notStarted ? <View style={styles.card}>{netPart}</View> : null}
+        {/* Right under the net it explains, so the answer to the tap is in sight. */}
+        {s && showBreakdown ? <Breakdown s={s} styles={styles} /> : null}
+
+        {/* Stripe setup state: the setup action when payouts are not ready. */}
+        {setup && !notStarted ? (
+          <View style={[styles.card, styles.goldEdge]} testID="money-setup">
+            <Text style={styles.cardTitle}>{setup.title}</Text>
+            <Text style={styles.body}>{setup.body}</Text>
+            <View style={styles.inCard}>{setupButton}</View>
+          </View>
+        ) : null}
+        {connect.error && !c ? (
+          <View style={styles.alone}>
+            <SetupNotice
+              card
+              error={connect.error}
+              onRetry={() => void connect.reload()}
+              testID="money-connect-error"
+            />
+          </View>
+        ) : null}
+
+        {s && s.heldFromNextSaleCents !== null && s.heldFromNextSaleCents > 0 ? (
+          // Sol B-349-2: the hold is everything still owed back on refunds and
+          // chargebacks, not fees only.
+          <View style={[styles.card, styles.goldEdge]} testID="money-held">
+            <Text style={styles.cardTitle}>
+              Held from your next sales:{" "}
+              {money(s.heldFromNextSaleCents, s.currency)}
+            </Text>
+            <Text style={styles.bNote}>
+              Still owed back on refunds and chargebacks. It can include money
+              from those sales that was already paid out to your bank, plus the
+              TGP 2% and Stripe fees on them. TGP takes it from your next sales,
+              on top of their usual fees.
             </Text>
           </View>
         ) : null}
 
-        {/* Stripe setup state: the setup action when payouts are not ready. */}
-        {c && !stripeActive ? (
-          <View style={styles.card} testID="money-setup">
-            <Text style={styles.cardTitle}>{connectCopy(c).title}</Text>
-            <Text style={styles.body}>{connectCopy(c).body}</Text>
-            <TouchableOpacity
-              style={styles.primary}
-              onPress={openStripeSetup}
-              accessibilityRole="button"
-              accessibilityLabel={connectCopy(c).action ?? "Set up payouts"}
-              testID="money-setup-open"
-            >
-              <Text style={styles.primaryText}>
-                {connectCopy(c).action ?? "Set up payouts"}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-        {connect.error && !c ? (
-          <SetupNotice
-            error={connect.error}
-            onRetry={() => void connect.reload()}
-            testID="money-connect-error"
-          />
-        ) : null}
-
-        {/* Net to you */}
-        <View style={styles.card} testID="money-net">
-          <View
-            style={styles.chips}
-            accessibilityRole="tablist"
-            accessibilityLabel="Time period"
-          >
-            {MONEY_RANGES.map((r) => (
-              <TouchableOpacity
-                key={r}
-                onPress={() => setRange(r)}
-                style={[styles.chip, r === range && styles.chipOn]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: r === range }}
-                accessibilityLabel={RANGE_LABEL[r]}
-                testID={`money-range-${r}`}
-              >
-                <Text
-                  style={[styles.chipText, r === range && styles.chipTextOn]}
-                >
-                  {RANGE_LABEL[r]}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {currencies.length > 1 ? (
-            <View
-              style={styles.chips}
-              accessibilityRole="tablist"
-              accessibilityLabel="Currency"
-              testID="money-currencies"
-            >
-              {currencies.map((cur) => {
-                const on = cur === selectedCurrency;
-                return (
-                  <TouchableOpacity
-                    key={cur}
-                    onPress={() => setCurrency(cur)}
-                    style={[styles.chip, on && styles.chipOn]}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={`Show amounts in ${cur.toUpperCase()}`}
-                    testID={`money-currency-${cur}`}
-                  >
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>
-                      {cur.toUpperCase()}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          ) : null}
-          {s ? (
-            <>
-              <NetBlock
-                s={s}
-                range={range}
-                loading={summary.loading}
-                open={showBreakdown}
-                onToggle={() => setShowBreakdown((v) => !v)}
-                styles={styles}
-              />
-              {summary.error ? (
-                <View testID="money-summary-stale">
-                  <Text style={styles.bNote}>
-                    {lastLoaded
-                      ? `These are the numbers from ${lastLoaded}. They could not be refreshed.`
-                      : "These numbers could not be refreshed."}
-                  </Text>
-                  <SetupNotice
-                    error={summary.error}
-                    onRetry={() => void summary.reload()}
-                    testID="money-summary-error"
-                  />
-                </View>
-              ) : null}
-            </>
-          ) : summary.error ? (
-            <View testID="money-summary-failed">
-              <Text style={styles.eyebrow}>
-                Net to you, {RANGE_LABEL[range]}
-              </Text>
-              <SetupNotice
-                error={summary.error}
-                onRetry={() => void summary.reload()}
-                testID="money-summary-error"
-              />
-            </View>
-          ) : (
-            <ActivityIndicator
-              color={colors.primary}
-              accessibilityLabel={`Loading net to you, ${RANGE_LABEL[range]}`}
-              testID="money-summary-loading"
+        {summary.error && s ? (
+          <View style={styles.card} testID="money-summary-stale">
+            <Text style={styles.body}>
+              {lastLoaded
+                ? `These are the numbers from ${lastLoaded}. They could not be refreshed.`
+                : "These numbers could not be refreshed."}
+            </Text>
+            <SetupNotice
+              error={summary.error}
+              onRetry={() => void summary.reload()}
+              testID="money-summary-error"
             />
-          )}
-          {noSalesYet ? (
-            <View testID="money-empty">
-              <Text style={styles.body}>
-                {stripeActive
-                  ? "No sales yet. Share your invite link so a client can buy your package."
-                  : "No sales yet. Connect Stripe so clients can pay you, or start with a free package."}
-              </Text>
-              <TouchableOpacity
-                onPress={() =>
-                  stripeActive
-                    ? navigation.navigate("CoachSetup", { section: "invite" })
-                    : openStripeSetup()
-                }
-                style={styles.linkBtn}
-                accessibilityRole="button"
-                testID="money-empty-action"
-              >
-                <Text style={styles.link}>
-                  {stripeActive ? "Share your invite link" : "Connect Stripe"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-        </View>
+          </View>
+        ) : summary.error ? (
+          <View style={styles.alone} testID="money-summary-failed">
+            <SetupNotice
+              card
+              error={summary.error}
+              onRetry={() => void summary.reload()}
+              testID="money-summary-error"
+            />
+          </View>
+        ) : null}
 
         {aiPool}
 
@@ -648,16 +716,23 @@ export default function MoneyScreen({
             : ""}
         </Text>
         {attention.error && !attention.data ? (
-          <SetupNotice
-            error={attention.error}
-            onRetry={() => void attention.reload()}
-            testID="money-attention-error"
-          />
+          <View style={styles.alone}>
+            <SetupNotice
+              card
+              error={attention.error}
+              onRetry={() => void attention.reload()}
+              testID="money-attention-error"
+            />
+          </View>
         ) : attention.data ? (
           attention.data.items.length === 0 ? (
-            <Text style={styles.body} testID="money-attention-empty">
-              Nothing needs you right now.
-            </Text>
+            <View style={styles.card}>
+              <Said reading={attention.loading} label="Loading what needs your attention">
+                <Text style={styles.body} testID="money-attention-empty">
+                  Nothing needs you right now.
+                </Text>
+              </Said>
+            </View>
           ) : (
             attention.data.items.map((a) => {
               const copy = attentionCopy(a);
@@ -679,13 +754,14 @@ export default function MoneyScreen({
                   }
                   onPress={act}
                   testID={`money-attention-${a.kind}-${a.id}`}
+                  style={styles.alert}
                 />
               );
             })
           )
         ) : (
           <ActivityIndicator
-            color={colors.primary}
+            color={sc.accent}
             accessibilityLabel="Loading what needs your attention"
           />
         )}
@@ -696,7 +772,7 @@ export default function MoneyScreen({
         </Text>
         <View style={styles.card} testID="money-payouts">
           {payoutsLoaded ? (
-            <Text style={styles.bNote} testID="money-payouts-stale">
+            <Text style={[styles.bNote, styles.staleLine]} testID="money-payouts-stale">
               {`These are the numbers from ${payoutsLoaded}. They could not be refreshed.`}
             </Text>
           ) : null}
@@ -720,13 +796,14 @@ export default function MoneyScreen({
               ) : null}
               <PayoutsBlock
                 list={payouts.data}
+                reading={payouts.loading}
                 stripeActive={stripeActive}
                 styles={styles}
               />
             </>
           ) : (
             <ActivityIndicator
-              color={colors.primary}
+              color={sc.accent}
               accessibilityLabel="Loading payouts"
             />
           )}
@@ -737,73 +814,41 @@ export default function MoneyScreen({
           Business
         </Text>
         {business ? (
-          <View testID="money-business">
+          <View style={styles.forest} testID="money-business">
             {summary.error && lastLoaded ? (
               // C-332-6: kept from an earlier load; say when.
-              <Text style={styles.bNote} testID="money-business-stale">
+              <Text style={styles.forestNote} testID="money-business-stale">
                 {`These are the numbers from ${lastLoaded}. They could not be refreshed.`}
               </Text>
             ) : null}
-            <View style={styles.tiles}>
-              <KpiTile
-                label="Monthly recurring"
-                value={money(business.recurring.mrrCents, business.currency)}
-                testID="money-kpi-mrr"
-              />
-              <KpiTile
-                label="Paying clients"
-                value={business.recurring.payingClients}
-                testID="money-kpi-paying"
-              />
-            </View>
-            <View style={styles.tiles}>
-              <KpiTile
-                label="New paying, 30 days"
-                value={business.recurring.newClients30d}
-                testID="money-kpi-new"
-              />
-              <KpiTile
-                label="Canceled, 30 days"
-                value={business.recurring.churned30d}
-                testID="money-kpi-churn"
-              />
-            </View>
-            {roster.data ? (
-              <View style={styles.tiles}>
-                <KpiTile
-                  label="Clients on your roster"
-                  value={roster.data.rosterClients}
-                  testID="money-kpi-roster"
-                />
-                <KpiTile
-                  label="Joined, 30 days"
-                  value={roster.data.joined30d}
-                  testID="money-kpi-joined"
-                />
+            <KpiTile
+              onForest="lead"
+              label="Monthly recurring"
+              value={money(business.recurring.mrrCents, business.currency)}
+              testID="money-kpi-mrr"
+            />
+            {pairs(tiles).map((pair) => (
+              <View key={pair[0].testID} style={[styles.tiles, oneColumn && styles.tilesDown]}>
+                {pair.map((tile, i) => (
+                  <KpiTile
+                    key={tile.testID}
+                    onForest
+                    {...tile}
+                    style={oneColumn ? (i ? styles.tileUnder : undefined) : i ? styles.tileRight : styles.tileLeft}
+                  />
+                ))}
               </View>
-            ) : roster.error ? (
-              <SetupNotice
-                error={roster.error}
-                onRetry={() => void roster.reload()}
-                testID="money-roster-error"
-              />
-            ) : null}
-            {roster.data &&
-            (roster.data.team.acquired30d > 0 ||
-              roster.data.team.churned30d > 0) ? (
-              <View style={styles.tiles}>
-                <KpiTile
-                  label="Your team gained, 30 days"
-                  value={roster.data.team.acquired30d}
-                  testID="money-kpi-team-acquired"
-                />
-                <KpiTile
-                  label="Your team lost, 30 days"
-                  value={roster.data.team.churned30d}
-                  testID="money-kpi-team-churned"
-                />
-              </View>
-            ) : null}
+            ))}
+          </View>
+        ) : null}
+        {business && !roster.data && roster.error ? (
+          <View style={styles.alone}>
+            <SetupNotice
+              card
+              error={roster.error}
+              onRetry={() => void roster.reload()}
+              testID="money-roster-error"
+            />
           </View>
         ) : null}
 
@@ -811,7 +856,7 @@ export default function MoneyScreen({
         <Text style={styles.h2} accessibilityRole="header">
           Recent charges
         </Text>
-        <View style={styles.card} testID="money-charges">
+        <View style={[styles.card, styles.listCard]} testID="money-charges">
           {charges.error && !charges.data ? (
             <SetupNotice
               error={charges.error}
@@ -820,12 +865,16 @@ export default function MoneyScreen({
             />
           ) : charges.data ? (
             charges.data.charges.length === 0 ? (
-              <Text style={styles.body}>No charges yet.</Text>
+              <View style={styles.listLine}>
+                <Said reading={charges.loading} label="Loading recent charges">
+                  <Text style={styles.body}>No charges yet.</Text>
+                </Said>
+              </View>
             ) : (
               charges.data.charges.map((ch) => (
                 <TouchableOpacity
                   key={ch.id}
-                  style={styles.row}
+                  style={[styles.row, largeText && styles.rowDown]}
                   onPress={() =>
                     navigation.navigate("CoachMoneyCharge", { chargeId: ch.id })
                   }
@@ -833,7 +882,7 @@ export default function MoneyScreen({
                   accessibilityLabel={chargeRowLabel(ch)}
                   testID={`money-charge-${ch.id}`}
                 >
-                  <View style={styles.rowText}>
+                  <View style={largeText ? null : styles.rowText}>
                     <Text style={styles.rowTitle}>{ch.client.name}</Text>
                     <Text style={styles.rowSub}>
                       {[ch.packageName, shortDate(ch.createdAt)]
@@ -844,14 +893,14 @@ export default function MoneyScreen({
                       <Text style={styles.rowSub}>{movedAwayLine(ch)}</Text>
                     ) : null}
                   </View>
-                  <View style={styles.chargeRowEnd}>
+                  <View style={largeText ? null : styles.chargeRowEnd}>
                     <Text style={styles.rowAmount}>
                       {money(ch.amountCents, ch.currency)}
                     </Text>
                     <Text
                       style={[
                         styles.rowSub,
-                        styles.rowEndText,
+                        !largeText && styles.rowEndText,
                         chargeIsProblem(ch) && styles.problem,
                       ]}
                     >
@@ -862,14 +911,16 @@ export default function MoneyScreen({
               ))
             )
           ) : (
-            <ActivityIndicator
-              color={colors.primary}
-              accessibilityLabel="Loading recent charges"
-            />
+            <View style={styles.listLine}>
+              <ActivityIndicator
+                color={sc.accent}
+                accessibilityLabel="Loading recent charges"
+              />
+            </View>
           )}
           <TouchableOpacity
             onPress={() => navigation.navigate("CoachMoneyCharges", {})}
-            style={styles.linkBtn}
+            style={styles.seeAll}
             accessibilityRole="button"
             accessibilityLabel="See all charges"
             testID="money-charges-all"
@@ -896,15 +947,19 @@ export default function MoneyScreen({
             accessibilityState={{ busy: opening, disabled: opening }}
             testID="money-payout-settings"
           >
-            <Text style={styles.footerText}>
-              {opening ? "Opening payout settings" : "Payout settings"}
-            </Text>
-            {!stripeActive ? (
-              <Text style={styles.rowSub}>Finish Stripe setup first</Text>
-            ) : null}
+            <View style={styles.rowText}>
+              <Text style={styles.footerText}>
+                {opening ? "Opening payout settings" : "Payout settings"}
+              </Text>
+              {!stripeActive ? (
+                <Text style={styles.rowSub}>Finish Stripe setup first</Text>
+              ) : null}
+            </View>
+            <Arrow />
           </TouchableOpacity>
           {dashError ? (
             <SetupNotice
+              card
               error={dashError}
               onRetry={() => void openPayoutSettings()}
               testID="money-payout-settings-error"
@@ -920,16 +975,20 @@ export default function MoneyScreen({
             accessibilityState={{ busy: exporting, disabled: exporting }}
             testID="money-export-csv"
           >
-            <Text style={styles.footerText}>
-              {exporting ? "Preparing your CSV" : "Export CSV for taxes"}
-            </Text>
-            <Text style={styles.rowSub}>
-              {RANGE_LABEL[range]}
-              {shownCurrency ? `, ${shownCurrency.toUpperCase()}` : ""}
-            </Text>
+            <View style={styles.rowText}>
+              <Text style={styles.footerText}>
+                {exporting ? "Preparing your CSV" : "Export CSV for taxes"}
+              </Text>
+              <Text style={styles.rowSub}>
+                {RANGE_LABEL[range]}
+                {shownCurrency ? `, ${shownCurrency.toUpperCase()}` : ""}
+              </Text>
+            </View>
+            <Arrow />
           </TouchableOpacity>
           {exportError ? (
             <SetupNotice
+              card
               error={exportError}
               onRetry={() => void exportCsv()}
               testID="money-export-csv-error"
@@ -937,7 +996,7 @@ export default function MoneyScreen({
           ) : null}
           {exportedAsText && !exportError ? (
             <Text
-              style={styles.rowSub}
+              style={[styles.rowSub, styles.underRow]}
               accessibilityLiveRegion="polite"
               testID="money-export-csv-text"
             >
@@ -948,16 +1007,56 @@ export default function MoneyScreen({
           ) : null}
           <TouchableOpacity
             onPress={() => navigation.navigate("CoachPackagesList")}
-            style={styles.footerRow}
+            style={[styles.footerRow, styles.footerLast]}
             accessibilityRole="button"
             accessibilityLabel="Packages"
             testID="money-packages"
           >
-            <Text style={styles.footerText}>Packages</Text>
+            <Text style={[styles.footerText, styles.rowText]}>Packages</Text>
+            <Arrow />
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
+  );
+}
+
+type Styles = ReturnType<typeof makeStyles>;
+/** The room inside a card, and beside the thin line between two business numbers. */
+const [CARD_PADDING, TILE_GAP] = [20, 16];
+/** The amount grows with the text up to here: beyond it no line of a phone holds it. */
+const AMOUNT_CAP = 1.3;
+
+const pairs = <T,>(list: T[]): T[][] =>
+  list.flatMap((_, i) => (i % 2 ? [] : [list.slice(i, i + 2)]));
+
+/** The arrow at the end of a row that opens a page; the row says what it does. */
+const Arrow = () => (
+  <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Ionicons name="chevron-forward" size={20} color={colors.graphite} />
+  </View>
+);
+
+/**
+ * An empty sentence is not said while the page reads again (this tab stays
+ * open under the others): its room stays, so nothing under it moves.
+ */
+function Said({ reading, label, children }: { reading: boolean; label?: string; children: React.ReactNode }) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <View>
+      <View
+        style={reading ? { opacity: 0 } : null}
+        pointerEvents={reading ? "none" : "auto"}
+        accessibilityElementsHidden={reading}
+        importantForAccessibility={reading ? "no-hide-descendants" : "auto"}
+      >
+        {children}
+      </View>
+      {reading && label ? (
+        <ActivityIndicator style={StyleSheet.absoluteFill} color={sc.accent} accessibilityLabel={label} />
+      ) : null}
+    </View>
   );
 }
 
@@ -967,6 +1066,7 @@ function NetBlock({
   loading,
   open,
   onToggle,
+  room,
   styles,
 }: {
   s: MoneySummary;
@@ -974,9 +1074,45 @@ function NetBlock({
   loading: boolean;
   open: boolean;
   onToggle: () => void;
-  styles: ReturnType<typeof makeStyles>;
+  /** What the card around the block takes of the page's width. */
+  room: number;
+  styles: Styles;
 }) {
+  const { width, fontScale } = useWindowDimensions();
   const change = changeLine(range, s.changeCents, s.changePct, s.currency);
+  const net = money(s.totals.netCents, s.currency);
+  const fontSize = serifFit(net, width - 2 * layout.gutter - room, 56, Math.min(fontScale, AMOUNT_CAP));
+  return (
+    <TouchableOpacity
+      onPress={onToggle}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open, busy: loading }}
+      accessibilityLabel={`Net to you, ${RANGE_LABEL[range]}: ${net}. ${change ?? ""}. ${open ? "Hide" : "Show"} how this adds up`}
+      testID="money-net-toggle"
+    >
+      <Text style={styles.netEyebrow}>Net to you, {RANGE_LABEL[range]}</Text>
+      <Text
+        style={[styles.netAmount, { fontSize }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={AMOUNT_CAP}
+        testID="money-net-amount"
+      >
+        {net}
+      </Text>
+      {change ? (
+        <Text style={styles.netSub} testID="money-net-change">
+          {change}
+        </Text>
+      ) : null}
+      <Text style={styles.netLink}>
+        {open ? "Hide how this adds up" : "How this adds up"}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+function Breakdown({ s, styles }: { s: MoneySummary; styles: Styles }) {
   const rows = breakdownRows({
     priceCents: s.totals.grossCents,
     processingCents: s.totals.processingCents,
@@ -990,95 +1126,62 @@ function NetBlock({
     processingPaidBy: s.totals.processingPaidBy,
   });
   return (
-    <View>
-      <TouchableOpacity
-        onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open, busy: loading }}
-        accessibilityLabel={`Net to you, ${RANGE_LABEL[range]}: ${money(
-          s.totals.netCents,
-          s.currency,
-        )}. ${change ?? ""}. ${open ? "Hide" : "Show"} how this adds up`}
-        testID="money-net-toggle"
-      >
-        <Text style={styles.eyebrow}>Net to you, {RANGE_LABEL[range]}</Text>
-        <Text style={styles.hero} testID="money-net-amount">
-          {money(s.totals.netCents, s.currency)}
-        </Text>
-        {change ? (
-          <Text style={styles.rowSub} testID="money-net-change">
-            {change}
+    <View style={styles.card} testID="money-net-breakdown">
+      {rows.map((r, i) => (
+        <View
+          key={r.key}
+          style={[styles.bRow, i === 0 && styles.first]}
+          accessible
+          accessibilityLabel={spokenRow(r, s.currency)}
+        >
+          <Text style={[styles.bLabel, r.sign === 0 && styles.bTotal]}>
+            {r.label}
           </Text>
-        ) : null}
-        <Text style={styles.link}>
-          {open ? "Hide how this adds up" : "How this adds up"}
-        </Text>
-      </TouchableOpacity>
-      {open ? (
-        <View testID="money-net-breakdown">
-          {rows.map((r) => (
-            <View key={r.key} style={styles.bRow} accessible accessibilityLabel={spokenRow(r, s.currency)}>
-              <Text style={r.sign === 0 ? styles.bTotal : styles.bLabel}>
-                {r.label}
-              </Text>
-              <Text style={r.sign === 0 ? styles.bTotal : styles.bLabel}>
-                {r.sign < 0 ? "-" : ""}
-                {money(r.cents, s.currency)}
-              </Text>
-              {r.note ? <Text style={styles.bNote}>{r.note}</Text> : null}
-            </View>
-          ))}
-          <Text style={styles.bNote}>
-            Counts sales made in this period, minus refunds and chargebacks made
-            in this period, including those on earlier sales.
+          <Text style={[styles.bLabel, r.sign === 0 && styles.bTotal]}>
+            {r.sign < 0 ? "-" : ""}
+            {money(r.cents, s.currency)}
           </Text>
+          {r.note ? <Text style={styles.bNote}>{r.note}</Text> : null}
         </View>
-      ) : null}
-      {s.heldFromNextSaleCents !== null && s.heldFromNextSaleCents > 0 ? (
-        // Sol B-349-2: the hold is everything still owed back on refunds and
-        // chargebacks, not fees only.
-        <View style={styles.held} testID="money-held">
-          <Text style={styles.bLabel}>
-            Held from your next sales:{" "}
-            {money(s.heldFromNextSaleCents, s.currency)}
-          </Text>
-          <Text style={styles.bNote}>
-            Still owed back on refunds and chargebacks. It can include money
-            from those sales that was already paid out to your bank, plus the
-            TGP 2% and Stripe fees on them. TGP takes it from your next sales,
-            on top of their usual fees.
-          </Text>
-        </View>
-      ) : null}
+      ))}
+      <Text style={styles.bNote}>
+        Counts sales made in this period, minus refunds and chargebacks made
+        in this period, including those on earlier sales.
+      </Text>
     </View>
   );
 }
 
 function PayoutsBlock({
   list,
+  reading,
   stripeActive,
   styles,
 }: {
   list: MoneyPayout[];
+  reading: boolean;
   stripeActive: boolean;
-  styles: ReturnType<typeof makeStyles>;
+  styles: Styles;
 }) {
   const next = nextPayout(list);
+  const largeText = useWindowDimensions().fontScale > LARGE_TEXT;
   if (list.length === 0) {
     return (
-      <Text style={styles.body} testID="money-payouts-empty">
-        {stripeActive
-          ? "No payout is scheduled in Stripe yet. Open Payout settings to check your balance and payout schedule."
-          : "Payouts start once Stripe has approved your account."}
-      </Text>
+      <Said reading={reading} label="Loading payouts">
+        <Text style={styles.body} testID="money-payouts-empty">
+          {stripeActive
+            ? "No payout is scheduled in Stripe yet. Open Payout settings to check your balance and payout schedule."
+            : "Payouts start once Stripe has approved your account."}
+        </Text>
+      </Said>
     );
   }
   return (
     <View>
       {next ? (
-        <View testID="money-next-payout">
+        <View style={styles.next} testID="money-next-payout">
           <Text style={styles.eyebrow}>Next payout</Text>
-          <Text style={styles.rowAmount}>
+          <Text style={styles.nextAmount} maxFontSizeMultiplier={AMOUNT_CAP}>
             {money(next.amountCents, next.currency)}
           </Text>
           <Text style={styles.rowSub}>
@@ -1088,16 +1191,16 @@ function PayoutsBlock({
           </Text>
         </View>
       ) : null}
-      {list.slice(0, 5).map((p) => (
+      {list.slice(0, 5).map((p, i) => (
         <View
           key={p.id}
-          style={styles.row}
+          style={[styles.payout, largeText && styles.rowDown, i === 0 && !next && styles.first]}
           accessible
           accessibilityLabel={`${money(p.amountCents, p.currency)}, ${PAYOUT_LABEL[p.status]}${
             p.arrivalDate ? `, ${shortDate(p.arrivalDate)}` : ""
           }`}
         >
-          <View style={styles.rowText}>
+          <View style={largeText ? null : styles.rowText}>
             <Text style={styles.rowTitle}>
               {money(p.amountCents, p.currency)}
             </Text>
@@ -1107,10 +1210,11 @@ function PayoutsBlock({
               </Text>
             ) : null}
           </View>
-          <View style={styles.rowEnd}>
+          <View style={largeText ? null : styles.chargeRowEnd}>
             <Text
               style={[
                 styles.rowSub,
+                !largeText && styles.rowEndText,
                 (p.status === "failed" || p.status === "canceled") &&
                   styles.problem,
               ]}
@@ -1125,191 +1229,181 @@ function PayoutsBlock({
   );
 }
 
-export const makeStyles = (colors: ThemeColors) =>
+const semibold = typography.micro.fontFamily;
+const small = { ...typography.bodySmall, color: colors.graphite } as const;
+const line = StyleSheet.hairlineWidth;
+
+const caps = { ...typography.caption, fontFamily: semibold, fontWeight: "600", textTransform: "uppercase" } as const;
+const link = { ...typography.body, fontFamily: semibold, fontWeight: "600" } as const;
+
+export const makeStyles = (sc: SemanticTokens) =>
   StyleSheet.create({
-    page: { flex: 1, backgroundColor: colors.background },
-    inner: { padding: 16, paddingBottom: 48 },
-    centred: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.background,
-    },
-    h1: {
-      fontFamily: "CormorantGaramond_400Regular",
-      fontSize: 32,
-      color: colors.textPrimary,
-      marginBottom: 12,
-    },
-    h2: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 17,
-      color: colors.textPrimary,
-      marginTop: 20,
-      marginBottom: 8,
-    },
+    // The page: the green top first, then cards with 16 between them.
+    page: { flex: 1, backgroundColor: sc.bgPrimary },
+    inner: { paddingHorizontal: layout.gutter, paddingBottom: 48, gap: 16 },
+    h2: { ...typography.h2, color: sc.textPrimary, marginTop: 12, marginBottom: -4 },
     card: {
+      borderWidth: line,
+      borderColor: sc.border,
+      borderRadius: radius.card,
+      backgroundColor: sc.bgSurface,
+      padding: CARD_PADDING,
+    },
+    // Gold (and red, on a charge) only as the edge of a card.
+    goldEdge: { borderLeftWidth: 3, borderLeftColor: colors.warning },
+    problemEdge: { borderLeftWidth: 3, borderLeftColor: colors.error },
+    // SetupNotice and the AI pool bring room of their own.
+    alone: { marginVertical: -8 },
+    pool: { marginBottom: -12 },
+    alert: {
+      backgroundColor: sc.bgSurface,
+      borderTopWidth: line,
+      borderRightWidth: line,
+      borderBottomWidth: line,
+      borderTopColor: sc.border,
+      borderRightColor: sc.border,
+      borderBottomColor: sc.border,
+      padding: CARD_PADDING,
+      marginBottom: 0,
+    },
+    serif: { ...typography.h2, color: sc.textPrimary, marginBottom: 4 },
+    cardTitle: { ...typography.bodyMd, fontFamily: semibold, fontWeight: "600", color: sc.textPrimary },
+    body: { ...typography.body, color: colors.graphite },
+    // In the green.
+    offline: {
       borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-      padding: 16,
-      marginBottom: 12,
+      borderColor: sc.surface.forestBandLine,
+      borderRadius: radius.button,
+      padding: 12,
+      marginTop: 4,
     },
-    cardTitle: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 16,
-      color: colors.textPrimary,
-      marginBottom: 4,
-    },
-    body: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.textSecondary,
-      marginVertical: 6,
-    },
-    eyebrow: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 12,
-      letterSpacing: 0.6,
-      textTransform: "uppercase",
-      color: colors.textSecondary,
-    },
-    hero: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 34,
-      color: colors.textPrimary,
-      marginVertical: 4,
-    },
-    chips: { flexDirection: "row", flexWrap: "wrap", marginBottom: 12 },
+    offlineTitle: { ...typography.bodyMd, color: sc.textOnAccent },
+    offlineBody: { ...typography.bodySmall, color: sc.textOnMastheadMuted },
+    setupTitle: { ...typography.h1, color: sc.textOnAccent },
+    net: { gap: 6 },
+    netEyebrow: { ...caps, color: sc.textOnMastheadMuted, marginTop: 8 },
+    netAmount: { ...typography.display, fontSize: 56, lineHeight: 70, fontVariant: ["lining-nums"], color: sc.textOnAccent },
+    netSub: { ...typography.body, color: sc.textOnMastheadMuted },
+    netLink: { ...link, marginTop: 6, color: sc.data.leaf },
+    netWait: { height: 128, paddingTop: 10, gap: 14 },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
     chip: {
       minHeight: 44,
       minWidth: 44,
       alignItems: "center",
-      paddingHorizontal: 12,
       justifyContent: "center",
+      paddingHorizontal: 14,
       borderWidth: 1,
-      borderColor: colors.border,
-      marginRight: 8,
-      marginBottom: 8,
+      borderRadius: radius.button,
+      borderColor: sc.data.plannedOnDark,
     },
-    chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-    chipText: {
-      fontFamily: "Inter_500Medium",
-      fontSize: 14,
-      color: colors.textPrimary,
-    },
-    chipTextOn: { color: colors.textOnPrimary },
+    period: { flexGrow: 1, paddingHorizontal: 7 }, // the four stand on one line from 360 on
+    chipOn: { backgroundColor: sc.bgSurface, borderColor: sc.bgSurface },
+    chipText: { ...typography.bodySmall, fontFamily: typography.bodyMd.fontFamily, fontWeight: "500", color: sc.textOnAccent },
+    chipTextOn: { color: sc.textPrimary },
     primary: {
-      backgroundColor: colors.primary,
-      minHeight: 48,
+      backgroundColor: sc.accent,
+      borderRadius: radius.button,
+      minHeight: layout.buttonHeight,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
       alignItems: "center",
       justifyContent: "center",
-      marginTop: 10,
     },
-    primaryText: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 15,
-      color: colors.textOnPrimary,
-    },
-    linkBtn: { minHeight: 44, justifyContent: "center" },
-    link: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 14,
-      color: colors.primary,
-      marginTop: 6,
-    },
+    primaryText: { ...typography.bodyMd, color: sc.textOnAccent, textAlign: "center" },
+    inCard: { marginTop: 16 },
+    linkBtn: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+    link: { ...link, color: sc.accentText },
+    // Rows: a thin line over each but the first.
+    listCard: { paddingVertical: 4 },
     row: {
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 64,
+      paddingVertical: 10,
+      borderBottomWidth: line,
+      borderBottomColor: sc.border,
+    },
+    rowDown: { flexDirection: "column", alignItems: "flex-start", justifyContent: "center" },
+    listLine: { minHeight: 64, justifyContent: "center", borderBottomWidth: line, borderBottomColor: sc.border },
+    seeAll: { minHeight: 52, justifyContent: "center" },
+    payout: {
       flexDirection: "row",
       alignItems: "center",
       minHeight: 56,
       paddingVertical: 8,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
+      borderTopWidth: line,
+      borderTopColor: sc.border,
     },
+    next: { paddingBottom: 14 },
+    nextAmount: { ...typography.h1, fontVariant: ["lining-nums"], color: sc.textPrimary },
+    eyebrow: { ...caps, color: colors.graphite },
+    first: { borderTopWidth: 0, paddingTop: 0 },
     rowText: { flex: 1, marginRight: 8 },
-    rowEnd: { alignItems: "flex-end" },
     // A charge row's state label ("Waiting on your Stripe account") can be
     // long; it wraps inside at most half the row so the client name keeps the
     // other half.
     chargeRowEnd: { alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" },
     rowEndText: { textAlign: "right" },
-    rowTitle: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 15,
-      color: colors.textPrimary,
-    },
-    rowAmount: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 16,
-      color: colors.textPrimary,
-    },
-    rowSub: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 13,
-      lineHeight: 18,
-      color: colors.textSecondary,
-    },
+    rowTitle: { ...typography.bodyMd, lineHeight: 22, color: sc.textPrimary },
+    rowAmount: { ...typography.bodyMd, lineHeight: 22, fontFamily: semibold, fontWeight: "600", color: sc.textPrimary },
+    rowSub: { ...small, lineHeight: 20 },
     problem: { color: colors.error },
-    tiles: { flexDirection: "row", gap: 8, marginBottom: 8 },
+    // The business numbers on one forest card.
+    forest: { borderRadius: radius.card, backgroundColor: sc.surface.forestBand, padding: CARD_PADDING },
+    forestNote: { ...typography.bodySmall, color: sc.textOnMastheadMuted, marginBottom: 8 },
+    forestTitle: { ...typography.h4, color: sc.textOnAccent, marginBottom: 8 },
+    forestLine: { borderTopColor: brand[500] },
+    forestLabel: { color: sc.textOnMastheadMuted },
+    forestAmount: { color: sc.textOnAccent },
+    forestTotal: { fontFamily: semibold, fontWeight: "600", color: sc.textOnAccent },
+    // A charge's state in the green: a problem on a small white pill.
+    pill: { alignSelf: "flex-start", borderRadius: radius.chip, backgroundColor: sc.bgSurface, paddingHorizontal: 12, paddingVertical: 4 },
+    pillText: { ...typography.bodySmall, fontFamily: semibold, fontWeight: "600", color: colors.error },
+    tiles: { flexDirection: "row", borderTopWidth: line, borderTopColor: brand[500], marginTop: 14 },
+    tilesDown: { flexDirection: "column" },
+    tileLeft: { flex: 1, paddingTop: 12, paddingRight: TILE_GAP },
+    tileRight: { flex: 1, paddingTop: 12, paddingLeft: TILE_GAP, borderLeftWidth: line, borderLeftColor: brand[500] },
+    tileUnder: { marginTop: 14, paddingTop: 12, borderTopWidth: line, borderTopColor: brand[500] },
+    // How it adds up: label left, amount right.
     bRow: {
       flexDirection: "row",
       flexWrap: "wrap",
       justifyContent: "space-between",
-      paddingVertical: 6,
+      columnGap: 12,
+      paddingVertical: 10,
+      borderTopWidth: line,
+      borderTopColor: sc.border,
     },
-    bLabel: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 14,
-      color: colors.textPrimary,
-    },
-    bTotal: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 15,
-      color: colors.textPrimary,
-    },
-    bNote: {
-      width: "100%",
-      fontFamily: "Inter_400Regular",
-      fontSize: 12,
-      lineHeight: 17,
-      color: colors.textSecondary,
-      marginTop: 2,
-    },
-    held: {
-      marginTop: 12,
-      paddingTop: 12,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-    },
-    offline: {
-      borderWidth: 1,
-      borderColor: colors.warning,
-      padding: 12,
-      marginBottom: 12,
-      backgroundColor: colors.surface,
-    },
-    offlineTitle: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 15,
-      color: colors.textPrimary,
-    },
-    offlineBody: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.textSecondary,
-    },
-    footer: { marginTop: 20 },
+    bLabel: { ...typography.body, lineHeight: 24, color: sc.textPrimary },
+    priceDue: { marginTop: 12, paddingBottom: 0 },
+    bTotal: { fontFamily: semibold, fontWeight: "600" },
+    bNote: { width: "100%", ...small, marginTop: 4 },
+    staleLine: { marginTop: 0, marginBottom: 12 },
+    // Plain rows on the sand.
+    footer: { marginTop: 8 },
     footerRow: {
-      minHeight: 52,
-      justifyContent: "center",
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 60,
+      paddingVertical: 10,
+      borderTopWidth: line,
+      borderTopColor: sc.border,
     },
-    footerText: {
-      fontFamily: "Inter_600SemiBold",
-      fontSize: 15,
-      color: colors.primary,
-    },
+    footerLast: { borderBottomWidth: line, borderBottomColor: sc.border },
+    footerText: { ...typography.h4, color: sc.textPrimary },
+    underRow: { paddingBottom: 12 },
   });
+
+/** The net block on white, before Stripe is set up: the same block with dark words. */
+const netOnWhite = (styles: Styles, sc: SemanticTokens) => ({
+  ...styles,
+  chip: { ...styles.chip, borderColor: sc.border },
+  chipOn: { backgroundColor: sc.accent, borderColor: sc.accent },
+  chipText: { ...styles.chipText, color: sc.textPrimary },
+  chipTextOn: { color: sc.textOnAccent },
+  netEyebrow: { ...styles.netEyebrow, color: colors.graphite },
+  netAmount: { ...styles.netAmount, color: sc.textPrimary },
+  netSub: { ...styles.netSub, color: colors.graphite },
+  netLink: { ...styles.netLink, color: sc.accentText },
+});

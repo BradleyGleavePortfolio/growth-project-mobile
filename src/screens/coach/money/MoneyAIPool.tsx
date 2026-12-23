@@ -27,8 +27,8 @@ interface Props {
 const HINT = "Opens the credit pack checkout.";
 
 export default function MoneyAIPool({ query, onBuy, quiet = false }: Props) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, semanticColors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, semanticColors.bgSurface), [colors, semanticColors]);
   const budget = query.data;
   const pct = budget ? clampPctForDisplay(budget.pct_used) : 0;
   const amount = budget
@@ -79,11 +79,11 @@ export default function MoneyAIPool({ query, onBuy, quiet = false }: Props) {
   );
 }
 
-const makeStyles = (colors: ThemeColors) =>
+const makeStyles = (colors: ThemeColors, ground: string) =>
   StyleSheet.create({
     card: {
       borderWidth: 1, borderColor: colors.border, borderRadius: radius.card,
-      backgroundColor: colors.surface, padding: 16, marginBottom: 12,
+      backgroundColor: ground, padding: 16, marginBottom: 12,
     },
     label: { ...typography.body, color: colors.textSecondary },
     amount: {
