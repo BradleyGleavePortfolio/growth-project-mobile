@@ -449,14 +449,14 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 10 },
   chipText: { fontSize: 15, lineHeight: 22 },
   card: { paddingHorizontal: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card },
-  // Room for the longest status words and the three signs side by side on a phone 375 wide.
+  // The widest words ("Delivered", "59m ago") and the three signs need 301 of the 302 points a phone 375 wide has here.
   row: { paddingTop: 8, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
   email: { ...typography.bodyMd, lineHeight: 22 },
   under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   words: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', marginVertical: 3, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 5 },
   small: { fontFamily: voiceFaces.regular, fontSize: 12, lineHeight: 18, letterSpacing: -0.1, color: palette.graphite },
   status: { fontFamily: voiceFaces.semibold },
-  pill: { paddingHorizontal: 7, paddingVertical: 1, borderWidth: 1, borderRadius: radius.chip },
+  pill: { paddingHorizontal: 6, paddingVertical: 1, borderWidth: 1, borderRadius: radius.chip },
   signs: { flexDirection: 'row', flexShrink: 0, marginLeft: 'auto', marginRight: -6 },
   sign: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
