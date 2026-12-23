@@ -472,6 +472,124 @@ it.each([
   }
 }, 120_000);
 
+describe('the note', () => {
+  const link = () => screen.queryByTestId('plan-note-open');
+  const page = () => screen.queryByTestId('plan-note-page');
+  const write = (words: string) => fireEvent.changeText(screen.getByTestId('plan-note-box'), words);
+  const done = () => fireEvent.press(screen.getByTestId('plan-note-done'));
+  const note = async (words: string) => { await fireEvent.press(link()!); await write(words); await done(); };
+
+  it('stands beside the name of the workout, is one step back however much was typed, and goes with Send', async () => {
+    await show();
+    expect([link()?.props.accessibilityRole, StyleSheet.flatten(link()?.props.style).minHeight]).toEqual(['button', 44]);
+    expect(link()).toHaveTextContent('Add a note');
+    await fireEvent.press(link()!);
+    expect([there('Your note to Jordan'), there('Tue, Oct 13'), put.mock.calls.length]).toEqual([1, 1, 0]);
+    for (const words of ['G', 'Go', 'Go slow.\nRest more. ']) await write(words);
+    await done();
+    expect([page(), put.mock.calls.length]).toEqual([null, 0]);
+    expect(link()).toHaveTextContent('Edit note');
+    expect(card()).toHaveTextContent('Jordan gets this when you tap Send.');
+    await tap('Undo last change');
+    expect(link()).toHaveTextContent('Add a note');
+    expect([card(), button(), arrow()]).toEqual([null, null, null]);
+    await note('Go slow.\nRest more. ');
+    put.mockResolvedValue(answer({ ...TUE, version: 'v2', note: 'Go slow.\nRest more.' }));
+    await send();
+    expect(sent().map((s) => s.body)).toEqual([{ version: 'v1', note: 'Go slow.\nRest more.' }]);
+    expect(card()).toHaveTextContent(/^Changed for Jordan/);
+    await fireEvent.press(link()!);
+    expect(screen.getByTestId('plan-note-box').props.value).toBe('Go slow.\nRest more.');
+  });
+  it('emptied takes the note away; opened and closed again it is no change', async () => {
+    read = () => week([{ ...TUE, note: 'Go slow.' }]);
+    await show();
+    expect(link()).toHaveTextContent('Edit note');
+    await fireEvent.press(link()!);
+    await done();
+    expect([card(), button(), arrow()]).toEqual([null, null, null]);
+    await note('');
+    expect(link()).toHaveTextContent('Add a note');
+    await send();
+    expect(sent()[0].body).toEqual({ version: 'v1', note: null });
+  });
+  it('an exercise added, one taken out and a note: three steps back, and then there is nothing to send', async () => {
+    await show();
+    await tap('Add exercise');
+    await fireEvent.changeText(screen.getByLabelText('Search exercise catalog'), 'glute');
+    for (let i = 0; i < 2; i += 1) await act(async () => { await jest.advanceTimersByTimeAsync(500); });
+    await fireEvent.press(screen.getByText('Glute Bridge'));
+    await tap(/^Push-up, 3/);
+    await fireEvent.press(screen.getByText('Remove from this day'));
+    await note('Go slow.');
+    expect([there('Taken out: Push-up'), there('Added for Jordan')]).toEqual([1, 1]);
+    await tap('Undo last change');
+    expect(link()).toHaveTextContent('Add a note');
+    await tap('Undo last change');
+    expect([there('Taken out: Push-up'), there('Added for Jordan'), !!button()]).toEqual([0, 1, true]);
+    await tap('Undo last change');
+    expect([there('Added for Jordan'), card(), button(), arrow()]).toEqual([0, null, null, null]);
+  });
+  it('closes when another page comes to the front, and its words are still there after', async () => {
+    await show();
+    await fireEvent.press(link()!);
+    await write('Go slow.');
+    await act(async () => nav.dispatch(StackActions.push('Chat')));
+    expect(page()).toBeNull();
+    await act(async () => nav.goBack());
+    expect([page(), !!button()]).toEqual([null, true]);
+    await fireEvent.press(link()!);
+    expect(screen.getByTestId('plan-note-box').props.value).toBe('Go slow.');
+  });
+  it('cannot be opened while a request runs, nor by a tap in the same moment', async () => {
+    const it = later();
+    put.mockReturnValue(it.p);
+    await show();
+    await more();
+    const { onClick } = link()!.props;
+    await fast(1, () => onClick({ stopPropagation: () => undefined }));
+    expect([page(), link()?.props.accessibilityState.disabled]).toEqual([null, true]);
+    await fireEvent.press(link()!);
+    expect(page()).toBeNull();
+    await it.come(answer());
+    await fireEvent.press(link()!);
+    expect(page()).toBeTruthy();
+  });
+  it.each([
+    ['the server cannot save', () => week([TUE], { can: [] })], ['the day cannot be changed', () => week([{ ...TUE, can_change: false }])],
+    ['one of two is still to be chosen', () => week([TUE, PUSH])], ['the day is a rest day', () => week([THU])],
+  ])('has no button when %s', async (_, server) => {
+    read = server;
+    await render(app({ clientId: 'c1', clientName: 'Jordan Reyes', day: '2026-10-13' }));
+    await waitFor(() => expect(screen.getByTestId('plan-day-title')).toBeTruthy());
+    expect(link()).toBeNull();
+  });
+  it('without a name it is a note to your client', async () => {
+    await show({ clientName: '' });
+    await fireEvent.press(link()!);
+    expect(there('Your note to your client')).toBe(1);
+  });
+  // Words that may shrink never turn: a long name would be squeezed beside the button instead (the sixth trap).
+  it.each(['Full body A', 'Upper body strength and conditioning, second week'])('on a small phone and with large text the button turns under the name and both are whole: %s', async (name) => {
+    read = () => week([{ ...TUE, name }]);
+    await render(app({ clientId: 'c1', clientName: 'Jordan Reyes' }));
+    await titled(name);
+    const beside: boolean[] = [];
+    for (const width of [320, 360, 390]) for (const fontScale of [1, 1.3, 2]) {
+      const all = onPhone([drawn(screen.getByTestId('plan-day') as unknown as Part, true) as Part], { width, height: 1200, fontScale });
+      const [words, open] = ['plan-day-title', 'plan-note-open'].map((id) => all.find((p) => p.part.props.testID === id)!);
+      const label = all.slice(all.indexOf(open)).find((p) => p.part.type === 'Text')!;
+      const oneLine = 40 * Math.min(fontScale, 1.3);
+      const next = open.y < words.y + words.height;
+      beside.push(next);
+      expect([words.x, open.x + open.width <= width - 24 + 0.5, open.height >= 44, label.height <= 21 * Math.min(fontScale, 1.6) + 1]).toEqual([24, true, true, true]);
+      // Beside it: a name of one line that does not touch the button. Under it: the name has the whole line for itself.
+      expect(next ? [Math.round(words.height - oneLine), words.x + words.width <= open.x] : [open.y >= words.y + words.height, Math.round(words.width)]).toEqual(next ? [0, true] : [true, width - 48]);
+    }
+    expect(beside).toEqual(name === 'Full body A' ? [true, true, false, true, true, true, true, true, true] : Array(9).fill(false));
+  }, 120_000);
+});
+
 it('nothing in the app opens the page yet: no route, no button and no link names it', () => {
   const src = path.join(__dirname, '../../../..');
   const names = (readdirSync(src, { recursive: true, encoding: 'utf8' })).filter((f) => /\.tsx?$/.test(f) && !/__tests__|client-plan/.test(f));
