@@ -1,0 +1,5 @@
+-i
+src/screens/client/wearables/__tests__/LO1142r4.walk.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.monthLosangeles.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.monthTokyo.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.mutate.test.ts
