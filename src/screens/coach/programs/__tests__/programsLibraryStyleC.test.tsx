@@ -390,7 +390,7 @@ describe("the cards", () => {
     mockServer.programs = [program({ ...base, id: "a", description: " Twelve weeks of steady lifting. " }), program({ ...base, id: "b", description: "  " }), program({ name: "Plain", id: "c", filled_days: 24, description: "Four days a week." })];
     await open();
     const [first, second] = [screen.getByLabelText(`${SPOKEN}, Twelve weeks of steady lifting.`), screen.getByLabelText(SPOKEN)];
-    const said = ["2", "The Lean Method", "2 weeks x 3 days", "Regime", "Team, read only", "2 of 14 days filled"];
+    const said = ["2", "The Lean Method", "2 weeks x 3 days", "Regime", "Team, read only", "2 of 6 days filled"];
     expect(lines(host(first))).toEqual([...said, "Twelve weeks of steady lifting.", "14", "clients"]);
     expect(lines(host(second))).toEqual([...said, "14", "clients"]);
     expect(lines(host(screen.getByLabelText(/^Plain/)))).toEqual(["6", "Plain", "6 weeks x 4 days", "Four days a week.", "14", "clients"]);
@@ -410,8 +410,9 @@ describe("the cards", () => {
     if (said.length) expect((right[0].children as Host[]).map((n) => flat(n).fontFamily)).toEqual(["Inter_600SemiBold", "Inter_400Regular"]);
   });
 
-  // An empty day of the week is a rest day in the app's words: a day is missing while the program has fewer workouts than its weeks x days.
-  it.each([[6, 4, 24, null], [6, 4, 23, "23 of 42 days filled"], [6, 4, 0, "0 of 42 days filled"], [4, 3, 14, null], [2, 7, 13, "13 of 14 days filled"]])("%i weeks x %i days with %i workouts: %s", async (weeks, days_per_week, filled_days, line) => {
+  // An empty day of the week is a rest day in the app's words: a day is missing while the program has fewer workouts than its weeks x days,
+  // and the line counts against that same number.
+  it.each([[6, 4, 24, null], [6, 4, 23, "23 of 24 days filled"], [6, 4, 0, "0 of 24 days filled"], [6, 4, 30, null], [4, 3, 14, null], [12, 3, 35, "35 of 36 days filled"], [2, 7, 13, "13 of 14 days filled"]])("%i weeks x %i days with %i workouts: %s", async (weeks, days_per_week, filled_days, line) => {
     mockServer.programs = [program({ weeks, days_per_week, filled_days })];
     await open();
     expect(lines(host(screen.getByLabelText(/^Strength foundations/))).filter((l) => l.includes("filled"))).toEqual(line ? [line] : []);
