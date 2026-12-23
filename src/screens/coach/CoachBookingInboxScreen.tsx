@@ -159,9 +159,10 @@ function SessionCard({ session, line, when, testID, children }: { session: Coach
 /**
  * Mark done / Mark missed for one ended session. The result line lives
  * on the screen, because the card leaves the list once the outcome saves.
- * `word`: only Mark done, as a word beside the line of its row (COACH-WEEK-M).
+ * `lead` given: only Mark done, as a word beside the line of its row, after `lead` (COACH-WEEK-M).
  */
-function SessionOutcomeActions({ session, onNotice, word = false }: { session: CoachingSession; onNotice: (n: OutcomeNotice) => void; word?: boolean }) {
+function SessionOutcomeActions({ session, onNotice, lead }: { session: CoachingSession; onNotice: (n: OutcomeNotice) => void; lead?: string }) {
+  const word = lead !== undefined;
   const { semanticColors: sc } = useTheme();
   const complete = useCompleteSession();
   const noShow = useMarkNoShow();
@@ -198,7 +199,7 @@ function SessionOutcomeActions({ session, onNotice, word = false }: { session: C
     return (
       <Pressable {...done} accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} onPress={onComplete}
         style={({ pressed }) => [styles.word, (busy || pressed) && styles.wordPressed]}>
-        <Text style={[typography.bodySmall, styles.wordText, { color: sc.accentText }]}><Text style={cardStyles.grey}>{'\u00B7\u00A0'}</Text>Mark done</Text>
+        <Text style={[typography.bodySmall, styles.wordText, { color: sc.accentText }]}>{lead ? <Text style={cardStyles.grey}>{lead}</Text> : null}Mark done</Text>
       </Pressable>
     );
   }
@@ -304,7 +305,7 @@ function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: Calenda
       show={(block) => { if (!Keyboard.metrics()) keyboard.hold(block, 0); }} // with the keyboard up the box in use goes first (bring)
       page={(top, onPull, body) => <CalendarPage keyboard={keyboard} top={top} onPull={onPull}>{body}</CalendarPage>}
       linkActions={(s, onCancelled) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} onCancelled={onCancelled} />}
-      outcomeActions={(s, onNotice, word) => <SessionOutcomeActions session={s} onNotice={onNotice} word={word} />}
+      outcomeActions={(s, onNotice, lead) => <SessionOutcomeActions session={s} onNotice={onNotice} lead={lead} />}
       endedCard={(s, children) => ( // day and start on one line, how long it was under it
         <SessionCard session={s} when={whenLine(s.start_at, Date.now())} line={`${Math.round((+new Date(s.end_at) - +new Date(s.start_at)) / 60_000)} min${DOT}${endedLine(s)}`} testID={`coach-ended-${s.id}`}>{children}</SessionCard>
       )}

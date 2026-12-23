@@ -28,7 +28,8 @@ export function weekRange(monday: Date): string {
 }
 /** "9:12 AM", and "Tue, 9:12 AM" on another day than today. */
 export const clockOn = (d: Date, now: Date) => (sameDay(d, now) ? clock(d) : `${shortDay(d)}, ${clock(d)}`);
-export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** "10 sessions", never apart. */
+export const count = (n: number, one: string) => `${n}\u00A0${one}${n === 1 ? '' : 's'}`;
 
 /** How a session stands: `mark` has ended without an answer, `now` is under way. */
 export type Standing = 'request' | 'done' | 'missed' | 'mark' | 'now' | 'coming';
@@ -84,10 +85,10 @@ export function ringParts(n: Numbers): SegmentState[] {
 }
 
 /** "3 sessions \u00B7 1 request", only what is not zero. */
-export function holds(list: Placed[], between = DOT): string {
+export function holds(list: Placed[]): string {
   const requests = list.filter((p) => p.is === 'request').length;
   return ([[list.length - requests, 'session'], [requests, 'request']] as const)
-    .flatMap(([n, word]) => (n ? [count(n, word)] : [])).join(between);
+    .flatMap(([n, word]) => (n ? [count(n, word)] : [])).join(DOT);
 }
 export interface CalendarDay { date: Date; state: DayState; label: string }
 /** Monday to Sunday as the strip draws and reads them. Before a week is read (null) only today is marked. */
@@ -99,7 +100,7 @@ export function weekDays(list: Placed[] | null, monday: Date, now: Date): Calend
     const state: DayState = sameDay(date, now) ? 'today' : !here.length ? 'rest'
       : date > now || answered.length < here.length ? 'planned' : answered.some((p) => p.is === 'done') ? 'done' : 'missed';
     const day = `${shortDay(date)} ${date.getDate()}`;
-    return { date, state, label: list ? `${day}: ${holds(here, ', ') || 'no sessions'}` : day };
+    return { date, state, label: list ? `${day}: ${spoken(holds(here)) || 'no sessions'}` : day };
   });
 }
 

@@ -49,7 +49,9 @@ beforeEach(() => {
 });
 afterEach(async () => { await cleanup(); for (const client of clients.splice(0)) client.clear(); jest.useRealTimers(); });
 
-const words = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(words).join('')).replace(/\u00A0/g, ' ');
+const drawnWords = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(drawnWords).join('')).replace(/\u00A0/g, ' ');
+/** Where two facts have no room side by side, the second stands under the first and the dot goes: here they read as one. */
+const words = (p: Part | string) => drawnWords(p).replace(/\n/g, ' \u00B7 ');
 const right = (p: Placed) => p.x + p.width;
 const under = (p: Placed) => p.y + p.height;
 const lineOf = (p: Placed, scale: number) => {
@@ -81,6 +83,8 @@ it.each(SIZES)('%i wide, text at %d: every word stands whole inside the page, no
   const said = parts.filter((p) => p.part.type === 'Text' && words(p.part).trim() && words(p.part) !== '\uE000');
   for (const p of said) {
     expect([words(p.part), p.x >= 0, right(p) <= width + 0.5]).toEqual([words(p.part), true, true]);
+    // No line turns at a dot: it is one line, or the dot is gone.
+    if (drawnWords(p.part).includes('\u00B7') && !drawnWords(p.part).includes('\n')) expect([words(p.part), Math.round(p.height / lineOf(p, scale))]).toEqual([words(p.part), 1]);
     // A time, a day, a word of the tabs, of the bar's numbers: one line each.
     if (/^(\d+:\d\d [AP]M|[A-Z][a-z]{2} \d+|Week|Requests 50\+|Mark done|Done|to come|\d+)$/.test(words(p.part))) {
       expect([words(p.part), Math.round(p.height / lineOf(p, scale))]).toEqual([words(p.part), 1]);

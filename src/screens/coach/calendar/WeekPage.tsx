@@ -23,8 +23,8 @@ import { QuietError, isConnectionFailure } from '../../../ui/states/QuietStates'
 import { firstNameOrNull } from '../../../utils/userName';
 import { Loading, Notice as GoldNote, mealStyles } from '../meals/mealUi';
 import { CalendarTabs, CalendarTop, type TopRing } from './CalendarTop';
-import { CalendarTimeline, PressRow, drawn, type PressRowProps, type TimelineRow } from './CalendarTimeline';
-import { ShowMore, WhiteCard, cardStyles } from './RequestCard';
+import { CalendarTimeline, LETTER, PressRow, drawn, type PressRowProps, type TimelineRow } from './CalendarTimeline';
+import { Facts, ShowMore, WhiteCard, cardStyles } from './RequestCard';
 import { DOT, requestsLine } from './requestWords';
 import {
   byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
@@ -37,6 +37,7 @@ const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
 const TICK = 30_000;
 const FURTHEST = 52; // weeks either way
 const CANCELLED = 'Session cancelled in TGP.';
+const DAY = 54; // "Wed 28" in a row of the week card
 
 /** What the page takes of its stack's navigation prop; without it the page draws the same and has no arrows. */
 export interface CalendarNavigation {
@@ -130,9 +131,9 @@ export interface WeekPageProps {
   toTop: () => void;
   /** Brings an opened block into sight. */
   show: (block: View) => void;
-  /** Today's own parts: call link and cancel; the outcome as two buttons, or as the one word "Mark done"; the card. */
+  /** Today's own parts: call link and cancel; the outcome as two buttons, or as the one word "Mark done" after `lead`; the card. */
   linkActions: (s: CoachingSession, onCancelled: () => void) => React.ReactNode;
-  outcomeActions: (s: CoachingSession, onNotice: (n: OutcomeNotice) => void, word?: boolean) => React.ReactNode;
+  outcomeActions: (s: CoachingSession, onNotice: (n: OutcomeNotice) => void, lead?: string) => React.ReactNode;
   endedCard: (s: CoachingSession, children: React.ReactNode) => React.ReactNode;
   requests: (requests: Read, onRefresh: () => void, inView: boolean) => React.ReactNode;
   /** COACH-CALENDAR-FIRST-M: the three first steps, directly under the green top. */
@@ -141,6 +142,7 @@ export interface WeekPageProps {
 
 export function WeekPage({ week, navigation, page, toTop, show, linkActions, outcomeActions, endedCard, requests, firstSteps }: WeekPageProps) {
   const { colors: c } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   const user = useCurrentUser();
   const [tab, setTab] = useState<'week' | 'requests'>('week');
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
@@ -225,7 +227,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const nameOf = namesOf(rows);
   const cancelled = open?.answer ? open.p.s.id : null;
   /** What a press does, what stands under the row, and its second button. */
-  const acts = (p: Placed): PressRowProps & { action?: React.ReactNode; answer?: string } => {
+  const acts = (p: Placed, lead = ''): PressRowProps & { action?: React.ReactNode; answer?: string } => {
     const mine = open?.p.s.id === p.s.id ? open : null;
     const over = p.is === 'mark' && p.s.status === 'scheduled'; // the server takes no outcome for pending_provider
     // A row opened with its call link keeps it, also when the session ends meanwhile: a half typed link is not lost.
@@ -235,7 +237,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
       label: '', testID: `calendar-row-${p.s.id}`, onGrow: show, answer: mine?.answer,
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
       expanded: opens && !mine?.answer ? !!mine : undefined,
-      action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s.id, n), true) : null,
+      action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s.id, n), lead) : null,
       below: refused?.id === p.s.id || (mine && !mine.answer) ? (
         <View style={styles.below}>
           {refused?.id === p.s.id ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: c.error }]} testID="calendar-refused">{refused.text}</Text> : null}
@@ -251,7 +253,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const nextId = today.find((p) => p.is === 'coming' && p.s.id !== cancelled)?.s.id;
   const busyNow = today.some((p) => p.is === 'now' && p.s.id !== cancelled);
   const timeline: TimelineRow[] = today.map((p) => {
-    const { answer, ...act } = acts(p);
+    const { answer, ...act } = acts(p, width / fontScale < 185 ? '' : DOT.trimStart()); // under that "Mark done" stands on a line of its own
     const words = todayWords(p, nameOf(p.s), p.s.id === nextId, now);
     return {
       ...act, id: p.s.id, time: clock(p.start), title: words.title, line: answer ?? words.line, label: answer ? spoken(words.title, answer) : words.label,
@@ -272,8 +274,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
         <>
           {firstSteps}
           <View style={styles.heads}>
-            <Eyebrow>{`Today${DOT}${dayName(now)}`}</Eyebrow>
-            <Text style={[typography.bodySmall, cardStyles.grey]}>{holds(today.filter((p) => p.s.id !== cancelled))}</Text>
+            <Eyebrow>{`Today${width / fontScale < 165 ? '\n' : DOT}${dayName(now)}`}</Eyebrow>
+            <Facts line={holds(today.filter((p) => p.s.id !== cancelled))} letter={6.6} style={[typography.bodySmall, cardStyles.grey]} />
           </View>
           {timeline.length ? <CalendarTimeline rows={timeline} testID="calendar-today" />
             : firstSteps ? null : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
@@ -311,15 +313,16 @@ function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Place
   const { width, fontScale } = useWindowDimensions();
   // Under 250 pt a row (as words measure at 100 percent) day and time stand over the words, not beside them.
   const stacked = (width - 2 * (layout.gutter + spacing.lg)) / fontScale < 250;
+  const beside = 2 * spacing.lg + (stacked ? 0 : (DAY + 66) * fontScale + 2 * spacing.sm); // "10:00 AM" in the serif is 66 wide
   return (
     <View style={[mealStyles.card, styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="calendar-week-card">
       {list.map((p, i) => {
         const { answer, action, ...act } = acts(p);
         const words = weekWords(p, nameOf(p.s), now);
         const line = answer ?? words.line;
-        const day = <Text style={[typography.bodySmall, styles.clock, cardStyles.grey, stacked ? null : { width: 54 * fontScale }]}>
+        const day = <Text style={[typography.bodySmall, styles.clock, cardStyles.grey, stacked ? null : { width: DAY * fontScale }]}>
           {i && sameDay(list[i - 1].start, p.start) ? '' : `${shortDay(p.start)} ${p.start.getDate()}`}</Text>;
-        const title = <Text style={[typography.body, styles.clock, { color: p.is === 'request' ? sc.data.peakInk : sc.textPrimary }]}>{words.title}</Text>;
+        const title = <Facts line={words.title} letter={LETTER} beside={beside} style={[typography.body, styles.clock, { color: p.is === 'request' ? sc.data.peakInk : sc.textPrimary }]} />;
         const time = <Text style={[typography.h3, styles.time, { color: sc.textPrimary }]}>{clock(p.start)}</Text>;
         const end = p.is === 'done' ? 'Done' : p.is === 'missed' ? 'Missed' : null;
         return (
@@ -328,7 +331,7 @@ function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Place
               {stacked ? <View {...drawn} style={styles.over}>{day}{time}</View> : <View {...drawn}>{day}</View>}
               <View {...drawn} style={stacked ? null : styles.words}>
                 {title}
-                {line ? <Text style={[typography.bodySmall, cardStyles.grey]}>{line}</Text> : null}
+                {line ? <Facts line={line} letter={6.3} beside={beside} style={[typography.bodySmall, cardStyles.grey]} /> : null}
               </View>
               <View pointerEvents="box-none" style={stacked ? null : styles.end}>
                 {stacked ? null : <View {...drawn}>{time}</View>}

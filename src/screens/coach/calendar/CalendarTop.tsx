@@ -10,6 +10,7 @@ import { layout, radius, spacing, typography, withAlpha } from '../../../theme/t
 import { useTheme } from '../../../theme/ThemeProvider';
 import { Masthead, mealStyles } from '../meals/mealUi';
 import type { CalendarDay } from './calendarWeek';
+import { Facts } from './RequestCard';
 
 const RING = 94;
 const GROWTH = 1.3; // how far words beside a drawn mark grow, as on the client file's head
@@ -45,7 +46,8 @@ export function CalendarTop({ title, sub, line, ring, days, children }: { title:
   const room = width - 2 * layout.gutter;
   const longest = Math.max(...title.split(' ').map((word) => word.length)) * LETTER;
   // The ring never presses the words together: at 320, with large text and beside a long name it goes under them.
-  const under = width < 340 || fontScale > GROWTH || longest * fontScale > room - RING - spacing.md;
+  const under = width < 340 || fontScale > GROWTH || longest * fontScale > room - RING - styles.head.gap;
+  const facts = { letter: 6.6, beside: ring && !under ? RING + styles.head.gap : 0 };
   const ink = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
   const pale = withAlpha(sc.textOnAccent, 0.12);
@@ -54,8 +56,8 @@ export function CalendarTop({ title, sub, line, ring, days, children }: { title:
       <View style={[styles.head, under && styles.headUnder]} testID="calendar-top">
         <View style={under ? null : styles.words}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={Math.max(1, Math.min(1.6, room / longest))} style={[mealStyles.title, ink]}>{title}</Text>
-          {sub ? <Text style={[typography.bodySmall, muted]}>{sub}</Text> : null}
-          {line ? <Text style={[typography.bodySmall, ink]}>{line}</Text> : null}
+          {sub ? <Facts line={sub} {...facts} style={[typography.bodySmall, muted]} /> : null}
+          {line ? <Facts line={line} {...facts} style={[typography.bodySmall, ink]} /> : null}
           {ring === 'waiting' ? <View style={[styles.paleLine, { backgroundColor: pale }]} /> : null}
         </View>
         {ring === 'waiting' ? <View style={[styles.paleRing, under && styles.middle, { borderColor: pale }]} testID="calendar-ring-waiting" /> : null}
@@ -86,7 +88,7 @@ export function CalendarTop({ title, sub, line, ring, days, children }: { title:
 
 const styles = StyleSheet.create({
   tabs: { flexWrap: 'wrap', columnGap: spacing['2xl'], rowGap: 0 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   headUnder: { flexDirection: 'column', alignItems: 'stretch' },
   words: { flex: 1, gap: 2 },
   middle: { alignSelf: 'center' },

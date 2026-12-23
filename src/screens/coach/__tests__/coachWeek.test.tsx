@@ -533,6 +533,7 @@ describe('another week', () => {
     await r.findByTestId('calendar-week-card');
     expect(labels(r, 'calendar-week-card')).toEqual([
       'Mon 5, 9:00 AM, Leo, Check-in call, Done', 'Mon 5, 11:00 AM, Ivy, Check-in call, Missed', 'Fri 9, 9:00 AM, Max, Form review', 'Mark Form review done']);
+    expect(within(r.getByTestId('coach-complete-p3')).queryByText(/\u00B7/)).toBeNull(); // nothing stands before it here, so no dot
     api.getCoachCalendar.mockReturnValue(new Promise(() => undefined));
     await fireEvent.press(r.getByTestId('coach-complete-p3'));
     await waitFor(() => expect(ring(r)).toBe('Oct 5 to 11: 3 sessions, 2 done, 1 missed'));
