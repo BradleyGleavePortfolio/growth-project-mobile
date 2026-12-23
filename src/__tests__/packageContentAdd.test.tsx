@@ -57,6 +57,7 @@ const row = (over: Row = {}): Row => ({
   display_title: 'Start here', display_caption: null, created_at: 'a', updated_at: 'b', removed_at: null, ...over,
 });
 const plan = (n: number) => ({ id: `plan-${n}`, name: `Day ${n}`, notes: null, slots: [{ id: 's' }, { id: 't' }] });
+const mealless = (n: number) => ({ ...plan(n), slots: [] });
 let rows: Row[];
 let plans: unknown[];
 let answers: Record<string, () => Promise<unknown>>;
@@ -108,6 +109,8 @@ async function openAdd(kind?: string): Promise<Page> {
   if (kind) await fireEvent.press(page.getByLabelText(kind));
   return page;
 }
+/** The coach leaves the tab and comes back. */
+const comeBack = () => act(async () => { focus.forEach((again) => again()); });
 const openEdit = async (id = 'r1') => { const page = await openPage(); await fireEvent.press(page.getByTestId(`content-row-edit-${id}`)); return page; };
 const tap = async (page: Page, label: string) => fireEvent.press(await page.findByLabelText(label));
 const timing = async (page: Page, label?: string) => { await fireEvent.press(page.getByTestId('content-attach-cadence-disclosure')); if (label) await tap(page, label); };
@@ -258,9 +261,12 @@ describe('changing the kind', () => {
 });
 
 describe('the list of day plans', () => {
-  it('none yet is said once the read has ended, and a plan made since is there without the sentence in between', async () => {
-    const none = 'No day plans yet. Build one in Programs, Meal plans.';
-    plans = [];
+  const none = 'No day plans with meals yet. Build one in Programs, Meal plans.';
+  it.each([
+    ['none yet', []],
+    ['only plans without a meal', [mealless(8)]],
+  ])('%s is said once the read has ended, and a plan made since is there without the sentence in between', async (_what, first) => {
+    plans = first;
     const page = await openAdd('Meal plan');
     expect(await page.findByText(none)).toBeTruthy();
     await fireEvent.press(page.getByLabelText('Cancel'));
@@ -273,6 +279,22 @@ describe('the list of day plans', () => {
     expect(page.getByLabelText('Loading your library')).toBeTruthy();
     await act(async () => { read.open(); });
     expect(await page.findByLabelText('Day 3, 2 meals')).toBeTruthy();
+  });
+
+  it('a plan without a meal is left out, and stays in the list the meal pages keep', async () => {
+    plans = [mealless(1), plan(2)];
+    const page = await openAdd('Meal plan');
+    expect(await page.findByLabelText('Day 2, 2 meals')).toBeTruthy();
+    expect(page.queryByText('Day 1')).toBeNull();
+    expect(client.getQueryData(['daily-meal-plans'])).toEqual(plans);
+  });
+
+  it('with only a plan without a meal known, a read that fails says so, not that there are none', async () => {
+    client.setQueryData(['daily-meal-plans'], [mealless(1)]);
+    answers[PLANS] = async () => { throw refusal(500, {}); };
+    const page = await openAdd('Meal plan');
+    expect(await page.findByText(/^Could not load your day plans/)).toBeTruthy();
+    expect(page.queryByText(none)).toBeNull();
   });
 
   it('a read that fails says so, and Try again reads it', async () => {
@@ -382,8 +404,35 @@ describe('when it goes out', () => {
     expect(sent()).toEqual([piece('auto_message', 'message', null, { display_caption: 'Well done', cadence_kind: 'on_completion' })]);
   });
 
+  it.each(['relative_to_purchase', 'fixed_calendar'])('a saved workout that goes out later (%s) still goes out: On completion is offered after it', async (cadence_kind) => {
+    rows = [{ ...workout, cadence_kind }];
+    const page = await openAdd();
+    await timing(page);
+    expect(page.getByLabelText('On completion')).toBeTruthy();
+  });
+
+  it.each(['content-loading', 'content-error'])('the piece before is not known while the page stands at %s, so On completion is not offered', async (state) => {
+    rows = [workout];
+    const page = await openAdd('Message');
+    await fireEvent.changeText(page.getByTestId('content-attach-message'), 'Hello');
+    const read = until();
+    answers[CONTENTS] = async () => { if (state === 'content-error') throw refusal(500, {}); await read.gate; return { data: { contents: rows } }; };
+    await save(page); // the piece is added, and the list is read again
+    await waitFor(() => expect(page.getByTestId(state)).toBeTruthy());
+    await fireEvent.press(page.getByTestId('content-add-button'));
+    await timing(page);
+    expect(page.queryByLabelText('On completion')).toBeNull();
+    if (state === 'content-error') return;
+    await act(async () => { read.open(); });
+    expect(await page.findByLabelText('On completion')).toBeTruthy();
+  });
+
+  const waits = row({ id: 'w2', asset_type: 'workout_plan', display_title: 'Push day', cadence_kind: 'on_completion' });
   it.each([
     ['nothing', []],
+    ['a saved workout on a milestone', [{ ...workout, cadence_kind: 'on_milestone' }]],
+    ['a saved workout that waits and stands first', [waits]],
+    ['a saved workout that waits behind a PDF', [workout, row(), waits]],
     ['a PDF', [workout, row()]],
     ['a program', [row({ asset_type: 'workout_program' })]],
     ['a meal plan', [row({ asset_type: 'meal_plan' })]],
@@ -467,6 +516,41 @@ describe('the page under its tab', () => {
     answers[CONTENTS] = async () => { throw refusal(500, {}); };
     await act(async () => { focus.forEach((again) => again()); });
     expect(page.getByTestId('content-row-r1')).toBeTruthy();
+  });
+
+  it('two reads under way: the older one answers last and does not take the newer list away', async () => {
+    rows = [row()];
+    const page = await openPage();
+    const older = until();
+    answers[CONTENTS] = async () => { await older.gate; return { data: { contents: [row()] } }; };
+    await comeBack();
+    answers[CONTENTS] = async () => ({ data: { contents: [row(), row({ id: 'r2' })] } });
+    await comeBack();
+    expect(await page.findByTestId('content-row-r2')).toBeTruthy();
+    await act(async () => { older.open(); });
+    expect(page.getByTestId('content-row-r2')).toBeTruthy();
+  });
+
+  it('a page whose first read failed is read again when it comes back', async () => {
+    answers[CONTENTS] = async () => { throw refusal(500, {}); };
+    const page = await openPage();
+    expect(page.getByTestId('content-error')).toBeTruthy();
+    delete answers[CONTENTS];
+    rows = [row()];
+    await comeBack();
+    expect(await page.findByTestId('content-row-r1')).toBeTruthy();
+  });
+
+  it('an error over known rows goes when a read on the way back is good', async () => {
+    rows = [row()];
+    const page = await openAdd('Message');
+    await fireEvent.changeText(page.getByTestId('content-attach-message'), 'Hello');
+    answers[CONTENTS] = async () => { throw refusal(500, {}); };
+    await save(page);
+    expect(await page.findByTestId('content-error')).toBeTruthy();
+    delete answers[CONTENTS];
+    await comeBack();
+    expect(await page.findByTestId('content-row-r1')).toBeTruthy();
   });
 });
 
