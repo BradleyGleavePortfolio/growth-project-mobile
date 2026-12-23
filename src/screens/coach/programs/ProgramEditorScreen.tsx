@@ -111,6 +111,7 @@ export default function ProgramEditorScreen({
   const openDayRef = useRef<View>(null);
   const answerRef = useRef<View>(null);
   const pageAnswerRef = useRef<View>(null);
+  const shownDay = useRef<{ box: View | null; answer?: ProgramFailure }>({ box: null });
   const shownAnswer = useRef<ProgramFailure | null>(null);
   const seen = useRef({ y: 0, height: 0 }); // what the page shows of itself now
   const reduced = useReducedMotion();
@@ -124,10 +125,15 @@ export default function ProgramEditorScreen({
     if (to !== y) page.current?.scrollTo({ y: to, animated: !reduced });
   };
   /**
-   * The open day stays in sight with its row: opened low on the page, or moved up because the day over it closed. An
-   * answer in it comes first.
+   * An open day comes into sight with its row: opened low on the page, or moved up because the day over it closed. An
+   * answer in it comes first. Once each: whatever else changes in it leaves the page where the coach is.
    */
-  const showOpenDay = () => bring(answerRef.current ?? openDayRef.current, answerRef.current ? 0 : ROW_IN_SIGHT * fontScale);
+  const showOpenDay = () => {
+    const answer = answerRef.current ? failure?.f : undefined;
+    if (shownDay.current.box === openDayRef.current && (!answer || shownDay.current.answer === answer)) return;
+    shownDay.current = { box: openDayRef.current, answer };
+    bring(answerRef.current ?? openDayRef.current, answer ? 0 : ROW_IN_SIGHT * fontScale);
+  };
   /** An answer over the page's buttons comes into sight once: a longer or shorter week over it moves it too. */
   const showPageAnswer = () => {
     if (!failure || shownAnswer.current === failure.f) return;
