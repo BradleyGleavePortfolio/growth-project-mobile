@@ -21,7 +21,8 @@ import EditProfileScreen from '../EditProfileScreen';
 import { SCREENS } from '../../../lib/consultation/definitions';
 import { clearUserCache, readUserCache, setUserCache } from '../../../lib/userCache';
 import { allergensFromRestrictions as hidden } from '../../../lib/__fixtures__/serverAllergens';
-import { SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
+import { HOME_SETUP, NO_EQUIPMENT, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
+import { buildProfileRows, type ProfileValues } from '../profileDisplay';
 import type { CurrentUser } from '../../../hooks/useCurrentUser';
 
 /** The sign-up answer, and the one choice the page shows as picked for it. */
@@ -203,6 +204,25 @@ describe('safe', () => {
     await settle();
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(await readUserCache()).toEqual(next);
+  });
+});
+
+describe('Profile names the equipment as Edit profile does', () => {
+  const PLACES = ['Full gym, regular access', 'Full gym, occasional access', 'Home setup', 'Bodyweight only'];
+  it.each<[string, object, string | undefined, string]>([
+    ['a gym', {}, 'Full gym, regular access', 'Full gym, regular access'],
+    ['a mix of gym and home', { equipment_access: ['full_gym', 'dumbbells'] }, 'Full gym, regular access', 'Full gym, regular access'],
+    ['at home with some equipment', HOME_SETUP, 'Home setup', 'Home setup'],
+    ['at home or anywhere, no equipment', NO_EQUIPMENT, 'Bodyweight only', 'Bodyweight only'],
+    ['picked on Edit profile since', { ...HOME_SETUP, gym_membership: 'yes_occasional' }, 'Full gym, occasional access', 'Full gym, occasional access'],
+    ['a gym that was taken back: nothing more is known', { has_gym_membership: false }, undefined, 'No gym membership'],
+    ['no gym and nothing more', { has_gym_membership: false, equipment_access: [] }, undefined, 'No gym membership'],
+    ['never answered', { has_gym_membership: null, equipment_access: [] }, undefined, 'Not set'],
+  ])('%s', async (_what, answers, onPage, onProfile) => {
+    const saved = { ...row(['nuts']), ...answers } as ProfileValues;
+    await open(['nuts'], saved);
+    expect(PLACES.find((name) => chip(name).props.accessibilityState.selected)).toBe(onPage);
+    expect(buildProfileRows(null, saved).find((r) => r.label === 'Equipment')?.value).toBe(onProfile);
   });
 });
 
