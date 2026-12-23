@@ -40,6 +40,12 @@ it('nothing touched: every list goes through word for word', () => {
   for (const saved of SAVED_LISTS) expect(applyRestrictionPicks(saved, saved, saved)).toEqual(saved);
 });
 
+it('taken out on another phone since, but still picked on this page: what the page shows as picked is what is saved', () => {
+  expect(applyRestrictionPicks([], ['nuts'], ['nuts', 'Soy'])).toEqual(['nuts', 'Soy']);
+  expect(applyRestrictionPicks(['dairy'], ['nuts'], ['nuts', 'Soy'])).toEqual(['dairy', 'nuts', 'Soy']);
+  expect(applyRestrictionPicks(['None'], ['nuts', 'halal'], ['nuts'])).toEqual(['nuts']);
+});
+
 it('every single answer and every pair, with every choice picked and taken out: nothing else comes back into sight', () => {
   let cases = 0;
   for (const saved of SAVED_LISTS) {
