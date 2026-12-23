@@ -1,6 +1,6 @@
 # Client Settings
 
-`SettingsScreen.tsx` shows seven visible groups on one scrollable screen. `SettingsSection` supplies themed small-caps headings, generous spacing and hairlines, not disclosure controls. No new destination or extra tap is introduced.
+`SettingsScreen.tsx` shows seven visible groups on one scrollable screen. `SettingsSection` supplies the small-caps heading over white cards of one-line rows (SETTINGS-C-M, C9 Style C: `src/ui/layout/StyleCYouPage.tsx`, as `AddCoachCodeScreen` beside it), not disclosure controls. No new destination or extra tap is introduced.
 
 | Group | Existing rows and controls |
 |---|---|
