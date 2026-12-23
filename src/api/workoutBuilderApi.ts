@@ -173,11 +173,11 @@ export const workoutBuilderApi = {
   setExercises: (planId: string, rows: UpsertExerciseRowInput[]) =>
     api.put<WorkoutPlanExercise[]>(`/workout-plans/${planId}/exercises`, { rows }, keyed()),
 
-  assignPlan: (planId: string, input: CreateAssignmentInput) =>
+  assignPlan: (planId: string, input: CreateAssignmentInput, key?: string) =>
     api.post<ClientWorkoutAssignment>(
       `/workout-plans/${planId}/assignments`,
       input,
-      keyed(),
+      keyed(key),
     ),
 
   listAssignmentsForPlan: (planId: string) =>

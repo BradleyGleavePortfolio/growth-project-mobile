@@ -16,7 +16,7 @@
  * cache headroom.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import {
@@ -120,14 +120,22 @@ export function useSetWorkoutExercises() {
 
 export function useAssignWorkoutPlan() {
   const qc = useQueryClient();
+  // BUILDER-SAVE-M: asked again after no answer came, the server gives back the assignment it made, with the workout as it was then.
+  // So the key stays until one has succeeded, and another day, or a workout that has changed since, gets a new one.
+  const asked = useRef<{ what: string; key: string } | null>(null);
   return useMutation<
     ClientWorkoutAssignment,
     Error,
-    { planId: string; input: CreateAssignmentInput }
+    /** `content`: the workout as it is given, to tell whether it has changed. */
+    { planId: string; input: CreateAssignmentInput; content?: string }
   >({
-    mutationFn: (args) =>
-      workoutBuilderApi.assignPlan(args.planId, args.input).then((r) => r.data),
+    mutationFn: ({ planId, input, content }) => {
+      const what = JSON.stringify([planId, input, content]);
+      if (asked.current?.what !== what) asked.current = { what, key: generateIdempotencyKey() };
+      return workoutBuilderApi.assignPlan(planId, input, asked.current.key).then((r) => r.data);
+    },
     onSuccess: (_data, vars) => {
+      asked.current = null;
       qc.invalidateQueries({
         queryKey: ['workout-plans', vars.planId, 'assignments'],
       });
