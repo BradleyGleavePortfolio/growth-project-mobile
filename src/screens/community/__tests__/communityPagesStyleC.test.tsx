@@ -212,7 +212,9 @@ describe('COMMUNITY-C-3-M: one post with its replies', () => {
     const view = await open();
     expect(view.queryByTestId('community-thread-header')).toBeNull();
     expect(view.getAllByText('Post')).toHaveLength(1);
-    // Nothing is said about the wait but by the replies' own line.
+    // Two waits, the post's and the replies'; nothing is said about them but by the replies' own line.
+    const busy = (el: Element): number => (el.props.accessibilityState?.busy ? 1 : 0) + el.children.reduce((sum, c) => sum + (typeof c === 'string' ? 0 : busy(c as Element)), 0);
+    expect(busy(list(view))).toBe(2);
     expect(view.queryAllByRole('progressbar')).toHaveLength(0);
   });
 
