@@ -1,0 +1,315 @@
+/** PLAN-DAY-PAGE-M: the coach's page of one client's own days, against a pretend server. */
+import React from 'react';
+import { AppState, RefreshControl, StyleSheet } from 'react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import api from '../../../../services/api';
+import { colors } from '../../../../theme/tokens';
+import ClientPlanScreen, { type ClientPlanParamList } from '../ClientPlanScreen';
+import type { PlanDay, PlanRow, PlanWeek } from '../planTypes';
+
+const mockNav = { goBack: jest.fn() };
+let mockParams: ClientPlanParamList['ClientPlan'];
+let mockNames: Record<string, string>;
+const mockFocus = new Set<() => void>();
+jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get: jest.fn() } }));
+jest.mock('@react-navigation/native', () => ({
+  useNavigation: () => mockNav,
+  useRoute: () => ({ params: mockParams }),
+  useFocusEffect: (cb: () => void) => {
+    const { useEffect } = jest.requireActual('react');
+    useEffect(() => { mockFocus.add(cb); const off = cb() as unknown as (() => void) | undefined; return () => { mockFocus.delete(cb); off?.(); }; }, [cb]);
+  },
+}));
+jest.mock('../../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => ({ names: mockNames, loading: false, bodyWeight: {} }) }));
+jest.mock('../../../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));
+
+const FOUNDATIONS = { id: 'p1', name: 'Strength foundations', week: 3, weeks: 6 };
+const row = (order: number, id: string, more: Partial<PlanRow> = {}): PlanRow => ({
+  order, exercise_external_id: id, key: id, sets: 3, reps_or_duration_seconds: 10, unit: 'reps', weight_lbs: null, rest_seconds: 120,
+  superset_group_id: null, notes: null, alternatives: 0, was: null, added: false, ...more,
+});
+const day = (id: string, date: string, name: string, more: Partial<PlanDay> = {}): PlanDay => ({
+  id, day: date, name, type: 'strength', program: FOUNDATIONS, program_day: 1, state: 'open', can_change: true, version: 'v', note: null,
+  kept_earlier: false, exercises: [row(1, 'squat'), row(2, 'bench')], removed: [], ...more,
+});
+const DONE = { state: 'done', can_change: false } as const;
+const MON = day('mon', '2026-10-12', 'Upper body', DONE);
+const TUE = day('tue', '2026-10-13', 'Full body A');
+const PUSH = day('push', '2026-10-13', 'Push day', { program: null, exercises: [row(1, 'press')] });
+const THU = day('thu', '2026-10-15', 'Lower body');
+const week = (days: PlanDay[], more: Partial<PlanWeek> = {}): PlanWeek =>
+  ({ week_start: '2026-10-12', today: '2026-10-13', can: [], days, ...more });
+const NEXT = week([day('n1', '2026-10-20', 'Full body A', { program: { ...FOUNDATIONS, week: 4 } })], { week_start: '2026-10-19' });
+
+type Answer = PlanWeek | Record<string, unknown> | Error | Promise<unknown>;
+const get = api.get as jest.Mock;
+/** What the server says to each call: by client and by the week that was asked for ('now' when none was). */
+let server: (client: string, asked: string) => Answer;
+const calls = () => get.mock.calls.map(([url, config]) => [url, config?.params?.week ?? 'now']);
+const refusal = (status: number) => Object.assign(new Error(String(status)), { response: { status } });
+
+let client: QueryClient;
+let foreground: Array<(s: string) => void>;
+const page = () => <QueryClientProvider client={client}><ClientPlanScreen /></QueryClientProvider>;
+const show = async (params: Partial<ClientPlanParamList['ClientPlan']> = {}) => {
+  mockParams = { clientId: 'c1', clientName: 'Jordan Reyes', ...params };
+  return render(page());
+};
+const settled = (text: string) => waitFor(() => expect(screen.getByTestId('plan-day-title')).toHaveTextContent(text));
+const chosen = () => screen.getAllByRole('button').filter((b) => b.props.accessibilityState?.selected).map((b) => b.props.accessibilityLabel);
+/** Second by second, as the page would draw in between. */
+const seconds = async (n: number) => { for (let i = 0; i < n; i += 1) await act(async () => { await jest.advanceTimersByTimeAsync(1_000); }); };
+const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2031-02-03T04:05:06Z') }); // the coach's own phone: another day, month and year
+  client = new QueryClient();
+  mockNames = { squat: 'Back squat', bench: 'Bench press', press: 'Incline press', pull: 'Pull-up', push: 'Push-up', plank: 'Plank', legpress: 'Leg press', rdl: 'Romanian deadlift' };
+  foreground = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_, cb) => {
+    foreground.push(cb as (s: string) => void);
+    return { remove: () => { foreground = foreground.filter((f) => f !== cb); } } as never;
+  });
+  get.mockReset().mockImplementation(async (url: string, config?: { params?: { week?: string } }) => {
+    const answer = await server(url.split('/')[3], config?.params?.week ?? 'now');
+    if (answer instanceof Error) throw answer;
+    return { data: answer };
+  });
+  server = (_, asked) => (asked === '2026-10-19' ? NEXT : week([MON, TUE, THU]));
+});
+afterEach(async () => { await cleanup(); client.clear(); jest.useRealTimers(); jest.restoreAllMocks(); });
+
+describe('the day', () => {
+  it('opens today with the week in the top, and asks for no week and no day of its own', async () => {
+    await show();
+    await settled('Full body A');
+    expect(calls()).toEqual([['/coach/clients/c1/plan-days', 'now']]);
+    const top = within(screen.getByTestId('plan-top'));
+    for (const words of ['Jordan Reyes', 'Strength foundations', "Jordan's own copy \u00b7 This week", 'Week 3 of 6', '1/3']) expect(top.getByText(words)).toBeTruthy();
+    expect(top.getByLabelText('1 of 3 done')).toBeTruthy();
+    expect(screen.getByText('Today \u00b7 Tue, Oct 13')).toBeTruthy();
+    expect(chosen()).toEqual(['Tuesday 13, today, Full body A']);
+    await seconds(10);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+  it('shows each exercise with letter, numbers, weight, rest and note, and says them in one piece', async () => {
+    const G = { superset_group_id: 'g' };
+    server = () => week([{ ...TUE, exercises: [
+      row(1, 'squat', { weight_lbs: 185, notes: 'REPS. Pause one second.' }), row(2, 'plank', { unit: 'seconds', reps_or_duration_seconds: 60, rest_seconds: 0, weight_lbs: 0 }),
+      row(3, 'pull', { ...G, reps_or_duration_seconds: 8, rest_seconds: null }), row(4, 'push', { ...G, sets: 4, notes: 'SECONDS.', was: { sets: 3 } }), row(5, 'nobody'),
+    ] }]);
+    await show();
+    await settled('Full body A');
+    const block = (letter: string) => within(screen.getByTestId(`plan-block-${letter}`));
+    expect(block('A').getByLabelText('Back squat, 3 sets of 10, 185 pounds, rest 2 minutes. Pause one second')).toHaveTextContent('Back squat3 \u00d7 10 \u00b7 185 lb \u00b7 rest 2:00Pause one second.');
+    expect(block('B').getByLabelText('Plank, 3 sets of 60 seconds, no rest')).toHaveTextContent('Plank3 \u00d7 60 sec \u00b7 no rest');
+    expect(block('C').getByLabelText('Pull-up + Push-up, Superset, 4 rounds')).toHaveTextContent('Pull-up + Push-upSuperset \u00b7 4 rounds');
+    expect(block('C').getByLabelText('Pull-up, 3 sets of 8, rest 1 minute')).toHaveTextContent('Pull-up3 \u00d7 8 \u00b7 rest 1:00');
+    expect(block('C').getByLabelText('Push-up, 4 sets of 10, rest 2 minutes. Changed, was 3 sets of 10')).toHaveTextContent('Push-up4 \u00d7 10 \u00b7 rest 2:00Changed for Jordan \u00b7 was 3 \u00d7 10');
+    expect(StyleSheet.flatten(block('C').getByLabelText(/^Push-up/).props.style).borderLeftColor).toBe(colors.forest);
+    expect(block('C').getByLabelText('Pull-up, 3 sets of 8, rest 1 minute').props.style).toBeFalsy();
+    expect(block('D').getByText('Nobody')).toBeTruthy();
+    expect(screen.queryByText(/REPS|SECONDS|0 lb/)).toBeNull();
+  });
+  it('names a change, an added and a taken-out exercise, and never guesses a name that comes late', async () => {
+    server = () => week([{ ...TUE, removed: ['rdl', 'squat'], exercises: [
+      row(1, 'legpress', { was: { exercise_external_id: 'old' } }), row(2, 'bench', { added: true }), row(3, 'squat'),
+    ] }]);
+    const view = await show();
+    await settled('Full body A');
+    expect(screen.getByText('Changed for Jordan')).toBeTruthy();
+    expect(screen.getByText('Added for Jordan')).toBeTruthy();
+    expect(screen.getByText('Taken out: Romanian deadlift')).toBeTruthy();
+    mockNames = { ...mockNames, old: 'Hack squat' };
+    await view.rerender(page());
+    expect(screen.getByText('Changed for Jordan \u00b7 was Hack squat')).toBeTruthy();
+  });
+  it('a finished day says so, and which version was trained', async () => {
+    server = () => week([{ ...MON, kept_earlier: true }, TUE]);
+    await show({ day: '2026-10-12' });
+    await settled('Upper body');
+    expect(screen.getByTestId('plan-day-card')).toHaveTextContent('Done.What Jordan did is under Recent workouts.Jordan trained the version from before your change.');
+    expect(screen.getByTestId('plan-block-A')).toBeTruthy();
+    expect(chosen()).toEqual(['Monday 12, done, Upper body']);
+  });
+  it.each([
+    ['done', { ...DONE }, 'Done.What Jordan did is under Recent workouts.', 'Done.What your client did is under Recent workouts.'],
+    ['left out', { state: 'left_out', can_change: false }, 'Jordan left this day out.', 'Your client left this day out.'],
+    ['closed', { can_change: false }, 'This workout cannot be changed here.', 'This workout cannot be changed here.'],
+    ['missed', { state: 'missed' }, null, null],
+  ] as Array<[string, Partial<PlanDay>, string | null, string | null]>)('a %s day', async (_, more, named, nameless) => {
+    server = () => week([{ ...TUE, ...more }]);
+    for (const [clientName, words] of [['Jordan', named], ['jordan@example.com', nameless]] as const) {
+      await show({ clientName, day: '2026-10-13' });
+      await settled('Full body A');
+      if (words) expect(screen.getByTestId('plan-day-card')).toHaveTextContent(words);
+      else expect(screen.queryByTestId('plan-day-card')).toBeNull();
+      expect(screen.getByTestId('plan-block-B')).toBeTruthy();
+      expect(screen.queryByText(/@example/)).toBeNull();
+      await cleanup();
+    }
+  });
+  it('a day without a workout is a rest day; the days of the strip open', async () => {
+    await show();
+    await settled('Full body A');
+    await press('Wednesday 14, rest day');
+    await settled('Rest day');
+    expect([screen.getByText('Wed, Oct 14'), chosen()]).toEqual([expect.anything(), ['Wednesday 14, rest day']]);
+    expect(screen.queryByTestId('plan-block-A')).toBeNull();
+    await press('Thursday 15, planned, Lower body');
+    await settled('Lower body');
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+  it('two and three workouts on one day: a list, one tap opens one, one more goes to another', async () => {
+    const LEGS = day('legs', '2026-10-13', 'Leg day');
+    server = () => week([TUE, PUSH, LEGS]);
+    await show();
+    await settled('Tuesday has 3 workouts.');
+    expect(screen.getByLabelText('Push day, 1 exercise')).toBeTruthy();
+    await press('Full body A, 2 exercises');
+    await settled('Full body A');
+    await press('Also on this day: Push day');
+    await settled('Push day');
+    expect(screen.getByLabelText('Also on this day: Full body A')).toBeTruthy();
+    expect(screen.getByLabelText('Also on this day: Leg day')).toBeTruthy();
+    expect(screen.queryByText('Strength foundations')).toBeNull();
+    await press('Tuesday 13, today, 3 workouts');
+    await settled('Tuesday has 3 workouts.');
+  });
+  it('opened for one workout of two: that one, at once', async () => {
+    server = () => week([TUE, PUSH]);
+    await show({ workoutId: 'push', day: '2026-10-13' });
+    await settled('Push day');
+    expect(calls()).toEqual([['/coach/clients/c1/plan-days', '2026-10-12']]);
+    await cleanup();
+    // Moved to a later week: the answer names its day, and that week is read.
+    server = (_, asked) => (asked === '2026-10-19' ? NEXT : week([TUE], { ahead: [{ id: 'n1', day: '2026-10-20', program_id: 'p1', program_day: 1, keys: [] }] }));
+    await show({ clientId: 'c3', workoutId: 'n1' });
+    await waitFor(() => expect(chosen()).toEqual(['Tuesday 20, planned, Full body A']));
+    expect(client.getQueryCache().getAll().every((q) => q.meta?.persist === false)).toBe(true);
+  });
+});
+
+describe('reading', () => {
+  const failed = () => waitFor(() => expect(screen.getByText('The plan did not load.')).toBeTruthy());
+  it('the first read: quiet bars, Back works, no arrow and no day that nobody knows yet', async () => {
+    server = () => new Promise(() => undefined);
+    await show();
+    expect(screen.getByText('Jordan Reyes')).toBeTruthy();
+    expect(screen.getByLabelText('Loading')).toBeTruthy();
+    expect(screen.queryAllByLabelText(/day \d/)).toEqual([]);
+    await press('Back');
+    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+  });
+  it('a failed first read says so and tries again', async () => {
+    server = () => new Error('no signal');
+    await show({ day: '2026-10-13' });
+    await seconds(10);
+    await failed();
+    expect([screen.getByText('Oct 12 to 18'), screen.getByLabelText('Tuesday 13')]).toHaveLength(2);
+    server = () => week([MON, TUE]);
+    await press('Try again');
+    await settled('Full body A');
+  });
+  it('an answer that is no week is a failed read; lists that are missing are empty', async () => {
+    server = () => ({ days: [] });
+    await show();
+    await seconds(10);
+    await failed();
+    server = () => ({ week_start: '2026-10-12', today: '2026-10-13', days: [{ ...TUE, exercises: null, removed: undefined, program: undefined }] });
+    await press('Try again');
+    await settled('Full body A');
+    server = () => ({ week_start: '2026-10-12', today: '2026-10-13' });
+    await act(async () => { foreground.forEach((f) => f('active')); });
+    await settled('Rest day');
+  });
+  it('a week that was seen shows at once and is read again behind it; a failure there says nothing', async () => {
+    await show();
+    await settled('Full body A');
+    await cleanup();
+    await seconds(20);
+    server = () => new Error('no signal');
+    for (const params of [{ day: '2026-10-13' }, {}]) {
+      get.mockClear();
+      await show(params);
+      expect(screen.getByTestId('plan-day-title')).toHaveTextContent('Full body A');
+      await seconds(10);
+      expect(get).toHaveBeenCalledTimes(3); // the read and two more tries
+      expect(screen.getByTestId('plan-day-title')).toHaveTextContent('Full body A');
+      expect(screen.queryByText('The plan did not load.')).toBeNull();
+      await cleanup();
+    }
+  });
+  it('reads again on return, on opening the app and on a pull, one read at a time; the open day stays', async () => {
+    await show();
+    await settled('Full body A');
+    await press('Thursday 15, planned, Lower body');
+    let done: (w: PlanWeek) => void = () => undefined;
+    server = () => new Promise((r) => { done = r; });
+    await act(async () => { mockFocus.forEach((f) => f()); foreground.forEach((f) => f('active')); });
+    expect(calls().slice(1)).toEqual([['/coach/clients/c1/plan-days', '2026-10-12']]);
+    // A night later: another today, and the day has a new exercise.
+    await act(async () => { done(week([MON, TUE, { ...THU, exercises: [row(9, 'legpress')] }], { today: '2026-10-19' })); });
+    await waitFor(() => expect(screen.getByText('Leg press')).toBeTruthy());
+    expect([screen.getByText('Thu, Oct 15'), chosen()]).toEqual([expect.anything(), ['Thursday 15, missed, Lower body']]);
+    expect(screen.getByText("Jordan's own copy")).toBeTruthy();
+    server = () => week([MON, TUE, THU]);
+    const pull = () => screen.getByTestId('plan-day-scroll').props.refreshControl as React.ReactElement<React.ComponentProps<typeof RefreshControl>>;
+    expect(pull().props.refreshing).toBe(false);
+    await act(async () => { pull().props.onRefresh?.(); });
+    expect(get).toHaveBeenCalledTimes(3);
+    await settled('Lower body');
+  });
+  it('access that ended closes the page: nothing of the client stays, in no week', async () => {
+    await show();
+    await settled('Full body A');
+    await cleanup();
+    await show({ day: '2026-10-20' });
+    await waitFor(() => expect(screen.getByText('Week 4 of 6')).toBeTruthy());
+    await cleanup();
+    await show({ day: '2026-10-13' });
+    server = () => refusal(403);
+    await act(async () => { foreground.forEach((f) => f('active')); });
+    await failed();
+    expect([screen.queryByText('Full body A'), screen.queryByText('Strength foundations')]).toEqual([null, null]);
+    expect(client.getQueryCache().getAll().filter((q) => q.state.status === 'success')).toEqual([]);
+    await cleanup();
+    await show(); // opened again: not even for the moment until the next refusal
+    expect(screen.queryByText('Full body A')).toBeNull();
+  });
+  it('another client: nothing of the one before is drawn, and nothing is written to the store of the phone', async () => {
+    const view = await show();
+    await settled('Full body A');
+    server = () => new Promise(() => undefined);
+    mockParams = { clientId: 'c2', clientName: 'Maya' };
+    await view.rerender(page());
+    expect(screen.getByText('Maya')).toBeTruthy();
+    expect([screen.queryByText(/Jordan/), screen.queryByText('Full body A'), screen.queryByText('Week 3 of 6')]).toEqual([null, null, null]);
+    expect(calls()[1]).toEqual(['/coach/clients/c2/plan-days', 'now']);
+    expect(client.getQueryCache().getAll().every((q) => q.meta?.persist === false)).toBe(true);
+  });
+  it('opened again: the week shows at once, and the newest answer decides which day opens', async () => {
+    await show();
+    await settled('Full body A');
+    await cleanup();
+    await seconds(20);
+    let done: (w: PlanWeek) => void = () => undefined;
+    server = () => new Promise((r) => { done = r; });
+    await show();
+    expect(screen.getByTestId('plan-day-title')).toHaveTextContent('Full body A');
+    expect(calls()[1][1]).toBe('now');
+    await act(async () => { done({ ...NEXT, today: '2026-10-20' }); });
+    await waitFor(() => expect(chosen()).toEqual(['Tuesday 20, today, Full body A']));
+  });
+});
+
+it('a very full week and a very long day are drawn whole', async () => {
+  const days = Array.from({ length: 21 }, (_, i) => day(`d${i}`, `2026-10-${12 + (i % 7)}`, `Workout ${i}`));
+  server = () => week([...days, day('long', '2026-10-13', 'Long', { exercises: Array.from({ length: 200 }, (_, i) => row(i + 1, 'squat')) })]);
+  await show({ workoutId: 'long' });
+  await settled('Long');
+  expect(screen.getByLabelText('0 of 22 done')).toBeTruthy();
+  expect(screen.getAllByTestId(/^plan-block-/)).toHaveLength(200);
+  expect(screen.getByTestId('plan-block-200')).toBeTruthy();
+});
