@@ -1,6 +1,6 @@
-/* scratch kit of the review: every state of the six pages, drawn and laid out. */
+/* Kit of review LS round 2 (growth-project-mobile#1144): a page drawn at a size, and phoneScreen's one gap filled (an edge at one side only). */
 import React from 'react';
-import { Alert, Dimensions, Linking } from 'react-native';
+import { Alert, Dimensions, Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -24,7 +24,6 @@ export { Alert, Linking, act, fireEvent };
 /** phoneScreen.ts knows no edge at one side only: that edge takes the same room as padding. */
 type P = { type: string; props: Record<string, unknown>; children: Array<P | string> | null };
 export const sides = <T,>(tree: T): T => {
-  const { StyleSheet } = require('react-native');
   const go = (n: P | string): P | string => {
     if (typeof n === 'string') return n;
     const st = { ...(StyleSheet.flatten(n.props.style as never) ?? {}) } as Record<string, number | undefined>;

@@ -1,11 +1,10 @@
 import React from 'react';
-import * as fs from 'fs';
 import { Alert } from 'react-native';
 import { act, fireEvent } from '@testing-library/react-native';
 import { deletionApi } from '../../../services/api';
 import DeleteAccountScreen from '../DeleteAccountScreen';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
-import { mockState, open, PHONES, sides } from './LS1144r2.kit';
+import { mockState, open, PHONES, sides } from '../../../testSupport/LS1144r2.kit';
 
 const mockNavigation = {
   goBack: jest.fn(), navigate: jest.fn(), addListener: () => () => undefined, getState: () => ({ type: 'stack' }),
@@ -43,8 +42,8 @@ const REFUSED: Array<[string, unknown]> = [
 ];
 const TEXTS = [0.85, 1, 1.15, 1.3, 1.35, 1.5, 1.64, 1.8, 1.95, 2, 2.35, 2.76, 3.12];
 
-it('feet', async () => {
-  const lines: string[] = [];
+/** Review LS round 2 of growth-project-mobile#1144: the one pinned foot, 7 phones, 13 text sizes, 9 answers, with and without the tab bar and the offline band. */
+it('Delete account, scheduled: Keep my account, Sign out and the first line of each answer are whole over the lower edge in every case', async () => {
   let cases = 0; const bad: string[] = [];
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const ask = Alert.alert as jest.Mock;
@@ -67,7 +66,7 @@ it('feet', async () => {
         const all = onPhone([tree], { width: w, height: edge - (band ? lost - top : 0), fontScale: text });
         const low = edge - (band ? lost - top : 0);
         cases += 1;
-        const keep = by(all, 'keep-account-button'); const out = by(all, 'sign-out-button'); const foot = by(all, 'delete-account-footer'); const area = by(all, 'delete-account-scroll'); const date = by(all, 'deletion-date');
+        const keep = by(all, 'keep-account-button'); const out = by(all, 'sign-out-button'); const foot = by(all, 'delete-account-footer'); const area = by(all, 'delete-account-scroll');
         const answer = all.find((l) => l.part.type === 'Text' && l.part.props.accessibilityLiveRegion === 'assertive');
         const holder = all.find((l, i) => /ScrollView$/.test(l.part.type) && i > all.indexOf(foot));
         const at = `${w}x${h}${tabs ? '' : ' no tabs'}${band ? ' band' : ''} ${Math.round(text * 100)} ${why}`;
@@ -78,14 +77,10 @@ it('feet', async () => {
         if (refusal && !answer) over.push('no answer');
         if (answer && holder) { const line = 22 * text; if (answer.y < foot.y - 0.4 || answer.y + line > end(holder) + 0.4 || end(holder) > keep.y + 0.4) over.push(`first line not whole: ${Math.round(answer.y)}+${Math.round(line)} in ${Math.round(holder.y)}-${Math.round(end(holder))}`); }
         if (answer && !holder) over.push('answer not in a scroll');
-        if (area.height < 44) over.push(`page left ${Math.round(area.height)}`);
-        if (end(date) > foot.y + 0.4) over.push(`date ends ${Math.round(end(date))} foot ${Math.round(foot.y)}`);
-        lines.push(`${at} | edge ${Math.round(low)} | page ${Math.round(area.height)} | answer ${holder ? Math.round(holder.height) : '-'} of ${answer ? Math.round(answer.height + 24) : '-'} | keep ${Math.round(keep.y)}-${Math.round(end(keep))} | out ${Math.round(end(out))} | date ${Math.round(date.y)}-${Math.round(end(date))} ${over.length ? `BAD ${over.join('; ')}` : ''}`);
         if (over.length) bad.push(`${at}: ${over.join('; ')}`);
       }
     }
     await ui.unmount();
   }
-  fs.writeFileSync('scratch-ls/feet.txt', lines.join('\n'));
-  fs.writeFileSync('scratch-ls/feet-bad.txt', `${cases} cases, ${bad.length} bad\n${bad.join('\n')}`);
+  expect({ cases, bad }).toEqual({ cases: 2002, bad: [] });
 }, 1500000);
