@@ -219,6 +219,14 @@ describe('what a coach could lose', () => {
     expect(styleOf(row[1])).toMatchObject({ flexWrap: 'wrap' });
   });
 
+  it('Time off: the form, from the date to Add, is one white card', async () => {
+    const view = await open(page('Time off'));
+    await fireEvent(view.getByTestId('time-off-full-day'), 'valueChange', false);
+    const card = cardOf(view.getByTestId('time-off-date'));
+    expect(styleOf(card)).toMatchObject({ backgroundColor: lightTokens.bgSurface });
+    for (const id of ['time-off-full-day', 'time-off-start', 'time-off-end', 'time-off-add']) expect([id, cardOf(view.getByTestId(id)) === card]).toEqual([id, true]);
+  });
+
   it('Booking options: each value stands in the row of its name, and what is wrong with it right under its own rule', async () => {
     const view = await open(page('Booking options'));
     const RULES = [
