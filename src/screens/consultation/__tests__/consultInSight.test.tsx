@@ -3,8 +3,9 @@
  * that scrolls is brought into sight over that foot (the trap of growth-project-mobile#1135, #1136 and #1141).
  */
 import React, { useState } from 'react';
-import { Linking, ScrollView, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Linking, ScrollView, TextInput, View } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { AccountAndSupport } from '../AccountAndSupport';
 import QuestionScreen from '../QuestionScreen';
 import { CompleteProblemScreen, EscapeRow, MacroRevealScreen, PausedScreen, PlanRevealScreen, SummaryScreen } from '../RevealScreens';
 import { screenById } from '../../../lib/consultation/definitions';
@@ -47,64 +48,55 @@ afterEach(() => jest.restoreAllMocks());
 /** Where the page went. The wheels scroll themselves too, always at once, so a page that slides is told apart. */
 const went = () => slide.mock.calls.map(([to]) => to as { y: number; animated: boolean }).filter((to) => to.animated).map((to) => to.y);
 
-function Question({ id, from, onNext = noop, error = null }: { id: string; from: Answers; onNext?: () => void; error?: 'version_mismatch' | null }) {
+function Question({ id, from, error = null, ways = null }: { id: string; from: Answers; error?: 'version_mismatch' | null; ways?: React.ReactNode }) {
   const [answers, setAnswers] = useState<Answers>(from);
   const screen = screenById(id) as ScreenDef;
   return (
     <QuestionScreen screen={screen} answers={answers} progress={screen.chapter ? chapterProgress(id, answers) : null} ctx={ctx} now={NOW}
-      onAnswer={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))} onNext={onNext} onBack={noop} onFinishLater={noop} consent={{ error }}
-      escape={(stopped) => (stopped ? <EscapeRow onSignOut={noop} /> : null)} />
+      onAnswer={(k, v) => setAnswers((a) => ({ ...a, [k]: v }))} onNext={noop} onBack={noop} onFinishLater={noop} consent={{ error }}
+      escape={(stopped) => (stopped ? <EscapeRow onSignOut={noop} /> : ways)} />
   );
 }
 
 const box = (r: R, at: string) => (at === 'Up to three.' ? r.getByText(at) : r.getByTestId(at));
 /** Laid out by the phone: the part of the page this stands in hears it. */
 const laid = (r: R, at: string, height: number) => fireEvent(box(r, at), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 312, height } } });
-/** The page is laid out as it opens: its room, then the part `at` stands in. */
-async function opens(r: R, at: string, height: number) {
-  await laid(r, 'consult-scroll', ROOM);
-  await laid(r, at, height);
-}
-/** What a press opened is laid out at this place on the page. */
-async function answers(r: R, at: string, top: number, height: number) {
-  Object.assign(place, { top, height });
-  await laid(r, at, height);
-}
+/** The place on the page of what the next press opens. */
+const answersAt = (top: number, height: number) => Object.assign(place, { top, height });
 
-type Case = { name: string; el: () => React.ReactElement; born?: string; press: (r: R) => Promise<void>; answer: string };
+type Case = { name: string; el: () => React.ReactElement; press: (r: R) => Promise<void>; answer: string };
 const tap = (...ids: string[]) => async (r: R) => { for (const id of ids) await fireEvent.press(await waitFor(() => r.getByTestId(id))); };
 const turn = (id: string, actionName: 'increment' | 'decrement') => async (r: R) => { await fireEvent(r.getByTestId(id), 'accessibilityAction', { nativeEvent: { actionName } }); };
 const CASES: Case[] = [
-  { name: 'P1, Yes: the note', el: () => <Question id="P1" from={{}} />, born: 'consult-option-yes', press: tap('consult-option-yes'), answer: 'consult-detail-text-P1' },
-  { name: 'T3, Yes: the areas', el: () => <Question id="T3" from={{}} />, born: 'consult-option-yes', press: tap('consult-option-yes'), answer: 'consult-detail-text-T3' },
+  { name: 'P1, Yes: the note', el: () => <Question id="P1" from={{}} />, press: tap('consult-option-yes'), answer: 'consult-detail-text-P1' },
+  { name: 'T3, Yes: the areas', el: () => <Question id="T3" from={{}} />, press: tap('consult-option-yes'), answer: 'consult-detail-text-T3' },
   { name: 'G2, Something else: the field', el: () => <Question id="G2" from={{ G2: ['energy'] }} />, press: tap('consult-chip-other'), answer: 'consult-detail-text-G2' },
   { name: 'G2, the third: up to three', el: () => <Question id="G2" from={{ G2: ['energy', 'strength'] }} />, press: tap('consult-chip-longevity'), answer: 'Up to three.' },
   { name: 'N2, Something else: the field', el: () => <Question id="N2" from={{ N2: ['dairy'] }} />, press: tap('consult-chip-other'), answer: 'consult-detail-text-N2' },
   { name: 'B2, from 28 to 29 February 1997: not a date', el: () => <Question id="B2" from={{ B2: '1997-02-28' }} />, press: turn('wheel-dob-day', 'increment'), answer: 'consult-validation' },
-  { name: 'Paused, Contact support with no mail app', el: () => <PausedScreen ctx={ctx} onResume={noop} onSignOut={noop} />, born: 'consult-support', press: tap('consult-support'), answer: 'consult-support-fallback' },
-  { name: 'Could not save, Contact support with no mail app', el: () => <CompleteProblemScreen problem="network" onAction={noop} onBack={noop} />, born: 'consult-support', press: tap('consult-support'), answer: 'consult-support-fallback' },
-  { name: 'Too young, Contact support with no mail app', el: () => <Question id="B2" from={{ B2: '2015-01-01' }} />, born: 'consult-support', press: tap('consult-support'), answer: 'consult-support-fallback' },
-  { name: 'Why these numbers', el: () => <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />, born: 'macro-why', press: tap('macro-why'), answer: 'macro-why' },
-  { name: 'Why this plan', el: () => <PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />, born: 'plan-why', press: tap('plan-why'), answer: 'plan-why' },
+  { name: 'Paused, Contact support with no mail app', el: () => <PausedScreen ctx={ctx} onResume={noop} onSignOut={noop} />, press: tap('consult-support'), answer: 'consult-support-fallback' },
+  { name: 'Could not save, Contact support with no mail app', el: () => <CompleteProblemScreen problem="network" onAction={noop} onBack={noop} />, press: tap('consult-support'), answer: 'consult-support-fallback' },
+  { name: 'Too young, Contact support with no mail app', el: () => <Question id="B2" from={{ B2: '2015-01-01' }} />, press: tap('consult-support'), answer: 'consult-support-fallback' },
+  { name: 'Why these numbers', el: () => <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />, press: tap('macro-why'), answer: 'macro-why' },
+  { name: 'Why this plan', el: () => <PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />, press: tap('plan-why'), answer: 'plan-why' },
 ];
 
 describe('what a press opens or says stands over the foot', () => {
-  it.each(CASES)('$name', async ({ name, el, born, press, answer }) => {
+  it.each(CASES)('$name', async ({ name, el, press, answer }) => {
     const r = await render(el());
     if (name.startsWith('Too young')) await tap('consult-continue')(r);
     await laid(r, 'consult-scroll', ROOM);
-    if (born) await laid(r, born, 64);
     expect(went()).toEqual([]);
+    answersAt(420, 180);
     await press(r);
     await waitFor(() => box(r, answer));
-    await answers(r, answer, 420, 180);
     expect(went().at(-1)).toBe(420 + 180 + EDGE - ROOM);
   });
 
   it('B4: the words under the wheel come into sight each time they change, also at the same height', async () => {
     const r = await render(<Question id="B4" from={{ B3: { height_cm: 170, weight_lbs: 182, unit: 'imperial' }, B4: 128 }} />);
-    await opens(r, 'goal-weight-note', 22);
-    Object.assign(place, { top: 520, height: 34 });
+    await laid(r, 'consult-scroll', ROOM);
+    answersAt(520, 34);
     expect(went()).toEqual([]);
     await turn('wheel-goal', 'decrement')(r);
     expect(r.getByTestId('goal-weight-note').props.children).toMatch(/^That's a long road/);
@@ -113,42 +105,61 @@ describe('what a press opens or says stands over the foot', () => {
 
   it('an answer taller than the page starts at its top; one that is in sight moves nothing', async () => {
     const r = await render(<Question id="T3" from={{}} />);
-    await opens(r, 'consult-option-yes', 64);
+    await laid(r, 'consult-scroll', ROOM);
+    answersAt(60, 200);
     await tap('consult-option-yes')(r);
-    await answers(r, 'consult-option-yes', 60, 200);
     expect(went()).toEqual([]);
-    await answers(r, 'consult-option-yes', 300, 640);
-    expect(went()).toEqual([300 - EDGE]);
+    await tap('consult-option-no')(r);
+    answersAt(300, 640);
+    await tap('consult-option-yes')(r);
+    expect(went().at(-1)).toBe(300 - EDGE);
   });
 
-  it('a page that opens with its answer on it stays at its top', async () => {
-    Object.assign(place, { top: 420, height: 180 });
+  it('T3: the last area taken back, and why Continue rests comes into sight', async () => {
+    const r = await render(<Question id="T3" from={{ T3: 'yes', T3_areas: ['knee'] }} />);
+    await laid(r, 'consult-scroll', ROOM);
+    answersAt(640, 22);
+    await tap('consult-detail-chip-knee')(r);
+    expect(r.getByTestId('consult-validation')).toBeTruthy();
+    expect(went()).toEqual([640 + 22 + EDGE - ROOM]);
+  });
+
+  it('the age step, no mail app: under its link', async () => {
+    const r = await render(<Question id="B2" from={{}} ways={<AccountAndSupport />} />);
+    await laid(r, 'consult-scroll', ROOM);
+    answersAt(420, 180);
+    jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(({ options }, pick) => void pick(options.indexOf('Contact support')));
+    await tap('age-account-support')(r);
+    await waitFor(() => r.getByTestId('consult-support-fallback'));
+    expect(went()).toEqual([420 + 180 + EDGE - ROOM]);
+  });
+
+  it('a page that opens with its answer on it stays at its top, also when a font or a name lays it out again', async () => {
+    answersAt(420, 180);
     const r = await render(<Question id="P1" from={{ P1: 'yes', P1_note: 'Left knee' }} />);
-    await opens(r, 'consult-option-yes', 180);
-    expect(went()).toEqual([]);
+    await laid(r, 'consult-scroll', ROOM);
+    for (const height of [180, 260]) await fireEvent(r.getByTestId('consult-option-yes'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 312, height } } });
+    expect(slide).not.toHaveBeenCalled();
   });
 
   it('Continue arrives with the answer and shortens the page: once more then, but never while a field is in use', async () => {
     const r = await render(<Question id="P1" from={{}} />);
-    await opens(r, 'consult-option-yes', 64);
     await laid(r, 'consult-scroll', ROOM + 90);
+    answersAt(420, 180);
     await tap('consult-option-yes')(r);
-    await answers(r, 'consult-option-yes', 420, 180);
-    slide.mockClear();
     await laid(r, 'consult-scroll', ROOM);
-    expect(slide.mock.calls).toEqual([[{ y: 420 + 180 + EDGE - ROOM, animated: false }]]);
+    expect(went()).toEqual([420 + 180 + EDGE - ROOM - 90, 420 + 180 + EDGE - ROOM]);
     jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: noop } as never);
     slide.mockClear();
-    await laid(r, 'consult-scroll', ROOM - 260); // Android's keyboard; the note that grows as it is typed keeps its own place
-    await answers(r, 'consult-option-yes', 420, 240);
+    await laid(r, 'consult-scroll', ROOM - 260); // Android's keyboard
     expect(slide).not.toHaveBeenCalled();
   });
 
   it('a person who scrolls on is left alone', async () => {
     const r = await render(<Question id="P1" from={{}} />);
-    await opens(r, 'consult-option-yes', 64);
+    await laid(r, 'consult-scroll', ROOM);
+    answersAt(420, 180);
     await tap('consult-option-yes')(r);
-    await answers(r, 'consult-option-yes', 420, 180);
     await fireEvent(r.getByTestId('consult-scroll'), 'scrollBeginDrag', { nativeEvent: {} });
     slide.mockClear();
     await laid(r, 'consult-scroll', ROOM - 40);
@@ -158,10 +169,9 @@ describe('what a press opens or says stands over the foot', () => {
   it('with Reduce Motion it comes without a slide', async () => {
     mockReduced = true;
     const r = await render(<Question id="P1" from={{}} />);
-    await opens(r, 'consult-option-yes', 64);
+    await laid(r, 'consult-scroll', ROOM);
+    answersAt(420, 180);
     await tap('consult-option-yes')(r);
-    slide.mockClear();
-    await answers(r, 'consult-option-yes', 420, 180);
     expect(slide.mock.calls).toEqual([[{ y: 420 + 180 + EDGE - ROOM, animated: false }]]);
   });
 
