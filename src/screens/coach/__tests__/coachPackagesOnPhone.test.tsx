@@ -154,7 +154,7 @@ describe('the price while it is typed: digits, forest line and rule stand over t
 });
 
 describe('a package on sale while Stripe is asked', () => {
-  const ROWS = ['Preview as buyer', 'Manage content', 'View subscribers', 'Unpublish package', 'Archive package'];
+  const ROWS = ['Preview as client', 'Manage content', 'View subscribers', 'Unpublish package', 'Archive package'];
   it.each([[320, 1], [320, 2], [360, 1.3], [390, 1], [390, 1.3]])('%i wide, text at %f: no row moves when the answer arrives, and the still block says nothing', async (width, fontScale) => {
     let answer: (v: unknown) => void = () => undefined;
     mockConnect.mockImplementation(() => new Promise((ok) => { answer = ok; }));
@@ -213,13 +213,13 @@ describe('large text', () => {
     expect(wrong).toEqual([]);
   });
 
-  it.each([375, 390])('%i wide: "Buyer preview" is whole in its bar at the iPhone text size of 2.643', async (width) => {
+  it.each([375, 390])('%i wide: "Client preview" is whole in its bar at the iPhone text size of 2.643', async (width) => {
     for (const fontScale of [1, 2.643]) {
       const size = { width, height: 800, fontScale };
       const view = await show(editor({}), size);
-      await fireEvent.press(view.getByLabelText('Preview as buyer'));
+      await fireEvent.press(view.getByLabelText('Preview as client'));
       const all = layOut(find(tree(view), (p) => p.props.testID === 'coach-package-preview-bar')!, size);
-      const [title, close] = [all.find((a) => said(a.part) === 'Buyer preview' && a.part.type === 'Text')!, all.find((a) => a.part.props.accessibilityLabel === 'Close preview')!];
+      const [title, close] = [all.find((a) => said(a.part) === 'Client preview' && a.part.type === 'Text')!, all.find((a) => a.part.props.accessibilityLabel === 'Close preview')!];
       expect(cutWords(title, size)).toEqual([]);
       expect(title.x).toBeGreaterThanOrEqual(close.x + close.width);
       expect(title.x + title.width).toBeLessThanOrEqual(width - 16 - 44 + 0.5);

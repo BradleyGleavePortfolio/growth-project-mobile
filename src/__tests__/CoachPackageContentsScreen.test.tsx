@@ -75,7 +75,7 @@ describe('CoachPackageContents — nav + wiring source guards', () => {
   });
 
   it('uses warm empty-state copy, never "No data"', () => {
-    expect(SCREEN_SRC).toMatch(/No content yet — add the first piece/);
+    expect(SCREEN_SRC).toMatch(/No content yet\. Add the first piece\./);
     // Check the rendered copy (comments stripped) — the doctrine note above
     // intentionally references the forbidden phrase to document the rule.
     expect(SCREEN_CODE).not.toMatch(/No data/);
@@ -300,7 +300,7 @@ describe('CoachPackageContentsScreen — RTL mount', () => {
     await waitFor(() => {
       expect(getByTestId('content-empty')).toBeTruthy();
     });
-    expect(getByText('No content yet — add the first piece')).toBeTruthy();
+    expect(getByText('No content yet. Add the first piece.')).toBeTruthy();
   });
 
   it('"Add content" opens the attach form', async () => {
@@ -814,7 +814,7 @@ describe('CoachPackageContentsScreen — per-card push flow (M5)', () => {
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
-    expect(alertSpy.mock.calls.some((c) => /Could not push/.test(String(c[0])))).toBe(true);
+    expect(alertSpy.mock.calls.some((c) => /Could not send/.test(String(c[0])))).toBe(true);
     // Modal stays OPEN for retry, and submitting is reset to false.
     expect(getByTestId('mock-confirm-modal')).toBeTruthy();
     await waitFor(() =>

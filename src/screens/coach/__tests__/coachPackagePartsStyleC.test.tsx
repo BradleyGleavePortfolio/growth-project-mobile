@@ -3,10 +3,10 @@
  * in the picked look (Style C). The real pages under the real status bar band; only the server, the phone's date picker and
  * the signs are stood in, and what a phone would do with the room is asked of its own layout engine (phoneScreen.ts).
  * Held here: the green and Back in every state, nothing cream, one word for a client, no text squeezed or cut, a
- * button that stays on the phone, one send for two taps, and no day taken before the calendar was seen.
+ * button that stays on the phone, one send for two taps, and what the calendar marks is what is sent.
  */
 import React from 'react';
-import { Alert, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -33,7 +33,7 @@ jest.mock('../../../services/api', () => {
   const verb = (method: string) => (url: string, body: unknown) => mockSay(method, url, body);
   return { __esModule: true, coachApi: {}, default: { get: verb('get'), post: verb('post'), patch: verb('patch'), delete: verb('delete') } };
 });
-let mockPicker: { value: Date; accentColor?: string; positiveButton?: object; negativeButton?: object; onChange: (e: { type: string }, d?: Date) => void } | null = null;
+let mockPicker: { value: Date; minimumDate?: Date; accentColor?: string; positiveButton?: object; negativeButton?: object; onChange: (e: { type: string }, d?: Date) => void } | null = null;
 jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: (props: never) => {
   mockPicker = props;
   const { style } = props as { style?: object };
@@ -111,6 +111,9 @@ const ask = async () => { const view = await open(); await fireEvent.press(view.
 const confirm = async () => { const view = await ask(); await fireEvent.press(view.getByTestId('push-prompt-existing')); await act(async () => undefined); return view; };
 /** Taps before the page is drawn again, without waiting for what they start. */
 const touch = (n: { props: Row }, times: number) => act(async () => { const tap = n.props.onClick as (e: unknown) => void; for (let i = 0; i < times; i += 1) tap({ stopPropagation: () => undefined }); });
+const pick = (day: Date) => act(async () => { mockPicker!.onChange({ type: 'set' }, day); });
+/** A day as the last sheet writes it; the form and the list add the year. */
+const dayOf = (d: Date, year?: 'numeric') => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year });
 /** The short wait: the answer about who gets it does not come. */
 const waiting = async () => { answers[`${AT}/r1/push/preview`] = never; const view = await ask(); await touch(view.getByTestId('push-prompt-existing'), 1); return view; };
 
@@ -186,6 +189,15 @@ describe('the page', () => {
     expect(view.getByTestId('content-row-r1')).toBeTruthy();
   });
 
+  it('when it did not load and nobody knows why, the sentence asks for the button that is there, not for a pull', async () => {
+    answers[AT] = () => Promise.reject({});
+    const view = await open();
+    expect(view.getByText('Could not load content. Try again.')).toBeTruthy();
+    delete answers[AT];
+    await fireEvent.press(view.getByLabelText('Try again'));
+    expect(view.getByTestId('content-row-r1')).toBeTruthy();
+  });
+
   it('a piece says its picked day in place of "On a date"', async () => {
     const day = new Date(2027, 0, 4, 9).toISOString();
     rows = [piece({ cadence_kind: 'fixed_calendar', cadence_payload: { release_at: day } }), piece({ id: 'r2', cadence_kind: 'fixed_calendar' })];
@@ -220,6 +232,31 @@ describe('the page', () => {
     expect(wrong).toEqual([]);
   });
 
+  it.each([320, 360, 390, 430])('%i wide: the dot stands between the kind and the time, and is gone when the time takes the next line', async (width) => {
+    const wrong: string[] = [];
+    for (const fontScale of [1, 1.3, 2]) {
+      phone('ios', width, 844, fontScale);
+      const day = new Date(2027, 8, 29, 9);
+      rows = [piece({ id: 'a', asset_type: 'workout_plan' }), piece({ id: 'b', asset_type: 'workout_plan', cadence_kind: 'fixed_calendar', cadence_payload: { release_at: day.toISOString() } })];
+      const view = await open();
+      const all = onPhone([page(view)], size);
+      for (const [id, when] of [['a', 'Right away'], ['b', dayOf(day, 'numeric')]]) {
+        const own = inside(at(all, `content-row-${id}`).part, all);
+        const [kind, dot, time] = [/^Workout plan/, /·/, new RegExp(`${when}$`)].map((w) => own.find((a) => a.part.type === 'Text' && w.test(said(a.part)))!);
+        const say = (what: string) => wrong.push(`${fontScale * 100} percent, ${when}: ${what}`);
+        // What lies outside a box that cuts is not seen.
+        const seen = own.filter((b) => style(b.part).overflow === 'hidden' && parts([b.part]).includes(dot.part)).every((b) => right(dot) > b.x + 0.5 && dot.x < right(b) - 0.5);
+        const turned = time.y >= kind.y + 20;
+        if (fontScale === 1 && turned !== (id === 'b')) say(`the time ${turned ? 'takes the next line' : 'stays on the line'}`);
+        if (turned && seen) say('a dot is left hanging');
+        if (turned && Math.abs(time.x - kind.x) > 0.5) say('the time does not start under the kind');
+        if (!turned && (!seen || right(dot) > time.x + 0.5 || (dot !== kind && dot.x < right(kind) - 0.5))) say('the dot is not between the two');
+      }
+      await view.unmount();
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it.each([[320, 568], [360, 640], [375, 667], [390, 844]])('%i by %i: Add content ends on the page and the list keeps room for a piece, with the longest name', async (width, height) => {
     const [tabBar, wrong] = [49, [] as string[]];
     for (const fontScale of [1, 1.3, 2]) for (const title of ['Run', 'x'.repeat(8).concat(' transformation'.repeat(7)).slice(0, 120)]) {
@@ -236,7 +273,7 @@ describe('the page', () => {
   });
 });
 
-describe('every state: nothing cream, one word for a client, no word broken', () => {
+describe('every state: nothing cream, one word for a client, no long dash, no pull that is not there, no word broken', () => {
   // The old look's cream, whichever way it was named.
   const CREAM = [colors.cream, 'rgba(176,141,87,0.2)', 'rgba(176,141,87,0.15)'].map((c) => c.toLowerCase().replace(/\s/g, ''));
   /** Every ground and edge, and everything read or spoken. */
@@ -244,10 +281,11 @@ describe('every state: nothing cream, one word for a client, no word broken', ()
     const all = parts(drawn(view));
     const grounds = all.flatMap((p) => { const s = style(p); return [s.backgroundColor, s.borderColor, s.borderTopColor].filter(Boolean).map((c) => String(c).toLowerCase().replace(/\s/g, '')); });
     const heard = all.flatMap((p) => [p.type === 'Text' ? said(p) : '', p.props.accessibilityLabel, p.props.accessibilityHint, p.props.placeholder].filter(Boolean).map(String));
-    return [...grounds.filter((c) => CREAM.includes(c)), ...heard.filter((w) => /buyer/i.test(w))];
+    return [...grounds.filter((c) => CREAM.includes(c)), ...heard.filter((w) => /buyer|\u2014|pull to/i.test(w))];
   };
   const SHOWN: [string, () => Promise<RenderResult>][] = [
     ...STATES.map(([state, set]) => [`the page ${state}`, async () => { set(); return open(); }] as [string, () => Promise<RenderResult>]),
+    ['the page when nobody knows why it did not load', async () => { answers[AT] = () => Promise.reject({}); return open(); }],
     ...['Workout program', 'Meal plan', 'PDF', 'Video', 'Message'].map((kind) => [`Add content, ${kind}`, () => add(kind)] as [string, () => Promise<RenderResult>]),
     ...['After purchase', 'On a date'].map((time) => [`Add content, ${time}`, async () => { const view = await add(); await timing(view, time); return view; }] as [string, () => Promise<RenderResult>]),
     ['Edit content', async () => { const view = await open(); await fireEvent.press(view.getByTestId('content-row-edit-r1')); return view; }],
@@ -318,9 +356,9 @@ describe('the form', () => {
     await fireEvent.press(view.getByLabelText('Cancel'));
     await fireEvent.press(view.getByTestId('content-row-push-r1'));
     await fireEvent.press(view.getByTestId('push-prompt-existing'));
-    expect(style(greenOf(view.getByRole('header', { name: 'Confirm push' }))).paddingTop).toBe(room);
+    expect(style(greenOf(view.getByRole('header', { name: 'Send to clients' }))).paddingTop).toBe(room);
     // Nothing above the green: the room at the top is counted once.
-    expect(words(onPhone(sheet(view), { ...size, insets: edges() }), 'Confirm push').y).toBe(room + 2);
+    expect(words(onPhone(sheet(view), { ...size, insets: edges() }), 'Send to clients').y).toBe(room + 2);
   });
 
   it.each([320, 360, 390])('%i wide: every kind, file and time keeps its words whole and stays on the page, at every text size', async (width) => {
@@ -380,24 +418,26 @@ describe('the form', () => {
     expect(button.y - end(error)).toBe(12);
   });
 
-  it('iPhone: "Pick a day" opens the calendar and takes no day; the row tapped again takes the marked one', async () => {
+  it('iPhone: "Pick a day" opens the calendar and takes the day it marks: the row names it at once, it is read aloud, and it is sent', async () => {
+    const read = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     const view = await add('Message');
     await fireEvent.changeText(view.getByTestId('content-attach-message'), 'Hello');
     await timing(view, 'On a date');
     expect(view.queryByTestId('phone-calendar')).toBeNull();
+    await fireEvent.press(view.getByTestId('content-attach-submit'));
+    expect(view.getByText('Pick the day it goes out.')).toBeTruthy();
+    const today = new Date();
     await fireEvent.press(view.getByTestId('content-attach-day'));
-    expect(view.getByTestId('phone-calendar')).toBeTruthy();
-    expect(view.getByText('Pick a day')).toBeTruthy();
+    expect(mockPicker!.value.toDateString()).toBe(today.toDateString());
+    expect(view.queryByText('Pick a day')).toBeNull();
+    expect(view.getByText(dayOf(today, 'numeric'))).toBeTruthy();
+    expect(read.mock.calls).toEqual([[dayOf(today, 'numeric')]]);
     // It comes under the row, so the form goes to its end: once, when the calendar has its height.
     const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined).mockClear();
     for (const height of [0, 330, 370]) await fireEvent(view.getByTestId('content-attach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 326, height } } });
     expect(toEnd).toHaveBeenCalledTimes(1);
     await fireEvent.press(view.getByTestId('content-attach-submit'));
-    expect(view.getByText('Pick the day it goes out.')).toBeTruthy();
-    await fireEvent.press(view.getByTestId('content-attach-day'));
-    expect(view.queryByText('Pick a day')).toBeNull();
-    await fireEvent.press(view.getByTestId('content-attach-submit'));
-    expect(calls('/contents')).toHaveLength(1);
+    expect(calls('/contents').map(([, , body]) => (body as { cadence_payload: unknown }).cadence_payload)).toEqual([{ release_at: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 9).toISOString() }]);
   });
 });
 
@@ -438,7 +478,7 @@ describe('sending a piece', () => {
     const view = await ask();
     await touch(view.getByTestId('push-prompt-existing'), 2);
     expect(calls('/push/preview')).toHaveLength(1);
-    expect(view.getByText('This delivers “Strength foundations” to 12 active clients. Choose a date below.')).toBeTruthy();
+    expect(view.getByText(`This delivers “Strength foundations” to 12 active clients on ${dayOf(new Date())}.`)).toBeTruthy();
     await act(async () => { mockPicker!.onChange({ type: 'set' }, new Date(2099, 0, 5)); });
     await fireEvent.press(view.getByTestId('push-confirm-cancel'));
     expect(calls('/push')).toHaveLength(0);
@@ -479,6 +519,127 @@ describe('sending a piece', () => {
       expect(end(later)).toBeLessThanOrEqual(height - edges().bottom);
       await view.unmount();
     }
+  });
+});
+
+describe('what the calendar marks is what is sent', () => {
+  /** Node reads the zone of the real process, not of the test's copy. */
+  const zone = (tz?: string) => require('vm').runInThisContext(tz ? `process.env.TZ = '${tz}'` : 'delete process.env.TZ');
+  const before = process.env.TZ;
+  const NOON = new Date(2026, 11, 30, 12);
+  const [TODAY, TOMORROW, LATER] = [30, 31, 35].map((d) => new Date(2026, 11, d));
+  const clock = (now: Date) => jest.useFakeTimers({ now, doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+  let back: ((state: string) => void)[];
+  beforeEach(() => {
+    back = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_event: string, say: (state: string) => void) => { back.push(say); return { remove: () => { back = back.filter((b) => b !== say); } }; }) as never);
+  });
+  afterEach(() => { jest.useRealTimers(); zone(before); });
+  const sent = () => calls('/push').map(([, , body]) => new Date((body as { fire_at: string }).fire_at));
+  const send = (view: RenderResult) => fireEvent.press(view.getByTestId('push-confirm-submit'));
+  /** The calendar marks this day, the sentence names it and the button is full. */
+  const stands = (view: RenderResult, day: Date) => {
+    expect(view.getByText(`This delivers “Strength foundations” to 12 active clients on ${dayOf(day)}.`)).toBeTruthy();
+    expect(view.getByTestId('push-confirm-submit').props.accessibilityState.disabled).toBe(false);
+    if (Platform.OS === 'ios') expect(mockPicker!.value.toDateString()).toBe(day.toDateString());
+    else expect(view.getByText(dayOf(day))).toBeTruthy(); // Android's row; its window is not open
+  };
+
+  it.each<[typeof Platform.OS]>([['ios'], ['android']])('%s: the last sheet opens with today, and today is sent without touching the calendar', async (os) => {
+    phone(os, 390, 844);
+    clock(NOON);
+    const view = await confirm();
+    stands(view, TODAY);
+    await send(view);
+    expect(sent().map((d) => d.toDateString())).toEqual([TODAY.toDateString()]);
+  });
+
+  it('another day is sent from its start, as before', async () => {
+    clock(NOON);
+    const view = await confirm();
+    await pick(LATER);
+    stands(view, LATER);
+    await send(view);
+    expect(sent()).toEqual([LATER]);
+  });
+
+  it('another day and back to today: today is sent', async () => {
+    clock(NOON);
+    const view = await confirm();
+    await pick(LATER);
+    await pick(TODAY);
+    stands(view, TODAY);
+    await send(view);
+    expect(sent().map((d) => d.toDateString())).toEqual([TODAY.toDateString()]);
+  });
+
+  // The server's day starts at midnight UTC and it refuses what lies before (package-push.service.ts): the start of the
+  // coach's own day does, in New York every evening and in Berlin from one in the morning on.
+  it.each([['America/New_York', '2026-12-31T01:30:00Z', '2026-12-31T00:00:00Z'], ['Europe/Berlin', '2026-12-30T09:00:00Z', '2026-12-30T00:00:00Z']])(
+    'in %s at %s today is a moment the server takes', async (tz, now, serverDay) => {
+      zone(tz);
+      clock(new Date(now));
+      const view = await confirm();
+      stands(view, new Date(now));
+      await send(view);
+      expect(sent().map((d) => d.toDateString())).toEqual([new Date(now).toDateString()]);
+      expect(sent()[0].getTime()).toBeGreaterThanOrEqual(Date.parse(serverDay));
+    });
+
+  it.each<[string, () => Promise<void>]>([
+    ['as the day turns', () => act(async () => { jest.advanceTimersByTime(40_000); })],
+    ['when the phone was in a pocket meanwhile', () => act(async () => { jest.setSystemTime(new Date(2026, 11, 31, 7)); back.forEach((b) => b('active')); })],
+  ])('the last sheet open over midnight marks, names and sends the new today, %s', async (_how, wait) => {
+    clock(new Date(2026, 11, 30, 23, 59, 30));
+    const view = await confirm();
+    stands(view, TODAY);
+    await wait();
+    stands(view, TOMORROW);
+    expect(mockPicker!.minimumDate).toEqual(TOMORROW);
+    await send(view);
+    expect(sent().map((d) => d.toDateString())).toEqual([TOMORROW.toDateString()]);
+  });
+
+  it('a later day stays the day over midnight', async () => {
+    clock(new Date(2026, 11, 30, 23, 59, 30));
+    const view = await confirm();
+    await pick(LATER);
+    await act(async () => { jest.advanceTimersByTime(40_000); });
+    stands(view, LATER);
+  });
+
+  it('iPhone: the form with its calendar open over midnight names and sends the new today', async () => {
+    clock(new Date(2026, 11, 30, 23, 59, 30));
+    const view = await add('Message');
+    await fireEvent.changeText(view.getByTestId('content-attach-message'), 'Hello');
+    await timing(view, 'On a date');
+    await fireEvent.press(view.getByTestId('content-attach-day'));
+    expect(view.getByText(dayOf(TODAY, 'numeric'))).toBeTruthy();
+    await act(async () => { jest.advanceTimersByTime(40_000); });
+    expect(view.getByText(dayOf(TOMORROW, 'numeric'))).toBeTruthy();
+    expect(mockPicker!.value.toDateString()).toBe(TOMORROW.toDateString());
+    await fireEvent.press(view.getByTestId('content-attach-submit'));
+    expect(calls('/contents').map(([, , body]) => (body as { cadence_payload: unknown }).cadence_payload)).toEqual([{ release_at: new Date(2026, 11, 31, 9).toISOString() }]);
+  });
+});
+
+describe('one client is one client', () => {
+  it.each([[0, '0 active clients'], [1, '1 active client'], [2, '2 active clients']])('%i: the sentence before sending and the message after it say "%s"', async (count, who) => {
+    answers[`${AT}/r1/push/preview`] = async () => ({ data: { count } });
+    const view = await confirm();
+    await pick(new Date(2099, 0, 5));
+    expect(view.getByText(`This delivers “Strength foundations” to ${who} on Monday, January 5.`)).toBeTruthy();
+    expect(view.queryAllByText('No clients match yet. There is no one to deliver this to right now.')).toHaveLength(count ? 0 : 1);
+    expect(view.getByTestId('push-confirm-submit').props.accessibilityState.disabled).toBe(!count);
+    await fireEvent.press(view.getByTestId('push-confirm-cancel'));
+    // What the server counted when it was sent, nobody included.
+    answers[`${AT}/r1/push/preview`] = async () => ({ data: { count: 2 } });
+    answers[`${AT}/r1/push`] = async () => ({ data: { scheduled: count } });
+    await fireEvent.press(view.getByTestId('content-row-push-r1'));
+    await fireEvent.press(view.getByTestId('push-prompt-existing'));
+    await pick(new Date(2099, 0, 5));
+    await fireEvent.press(view.getByTestId('push-confirm-submit'));
+    expect(alert).toHaveBeenLastCalledWith('Scheduled', `This delivers to ${who}.`);
   });
 });
 

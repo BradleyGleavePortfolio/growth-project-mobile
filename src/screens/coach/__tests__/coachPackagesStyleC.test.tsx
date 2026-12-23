@@ -296,7 +296,7 @@ describe('the list', () => {
 });
 
 describe('the editor', () => {
-  const SALE = ['Preview as buyer', 'Manage content', 'View subscribers', 'Unpublish package', 'Archive package'];
+  const SALE = ['Preview as client', 'Manage content', 'View subscribers', 'Unpublish package', 'Archive package'];
   const DRAFT = SALE.filter((a) => a !== 'Unpublish package');
   it.each([
     ['on sale, Stripe ready', {}, { state: 'active' }, ['Share package link', ...SALE]],
@@ -428,10 +428,10 @@ describe('the editor', () => {
   it.each([['ios', layout.statusBarGap], ['android', INSETS.top + layout.statusBarGap]] as const)('the buyer preview on %s: its bar is the green of the page under it, and Close leads back', async (os, top) => {
     answerAs(os);
     const view = await EDIT();
-    await fireEvent.press(view.getByLabelText('Preview as buyer'));
+    await fireEvent.press(view.getByLabelText('Preview as client'));
     const bar = view.getByTestId('coach-package-preview-bar');
     expect(style(bar)).toMatchObject({ backgroundColor: MAST, paddingTop: top });
-    expect(style(within(bar).getByRole('header', { name: 'Buyer preview' }))).toMatchObject({ color: lightTokens.textOnAccent, fontSize: 22 });
+    expect(style(within(bar).getByRole('header', { name: 'Client preview' }))).toMatchObject({ color: lightTokens.textOnAccent, fontSize: 22 });
     await fireEvent.press(within(bar).getByLabelText('Close preview'));
     expect(view.queryByTestId('coach-package-preview-bar')).toBeNull();
   });

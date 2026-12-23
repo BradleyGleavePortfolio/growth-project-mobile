@@ -344,13 +344,12 @@ describe('when it goes out', () => {
     expect(sent()).toEqual([piece('meal_plan', 'plan-1', 'Day 1', { cadence_kind: 'fixed_calendar', cadence_payload: { release_at: iso } })]);
   });
 
-  it('iPhone: the marked day, today, can be taken too; a day before today cannot', async () => {
+  it('iPhone: the tap that opens the calendar takes the day it marks, today; a day before today cannot be taken', async () => {
     const page = await openAdd('Message');
     await fireEvent.changeText(page.getByTestId('content-attach-message'), 'Hello');
     await timing(page, 'On a date');
     await tap(page, 'Pick a day'); // the calendar comes with the tap (COACH-PACKAGE-PARTS-C-M)
     await act(async () => { mockPicker?.onChange({ type: 'set' }, new Date(2020, 0, 1)); });
-    await tap(page, 'Pick a day');
     await save(page);
     const now = new Date();
     expect(sent()[0].cadence_payload).toEqual({ release_at: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9).toISOString() });
@@ -390,9 +389,9 @@ describe('when it goes out', () => {
     expect(page.queryByTestId('phone-date-picker')).toBeNull();
     await tap(page, passed);
     expect(page.getByTestId('phone-date-picker')).toBeTruthy();
-    expect(inForm(page).getByText(passed)).toBeTruthy(); // looking does not change it
-    await tap(page, passed); // the calendar marks today: the row takes it
+    // The calendar marks today, so the row names today (DECISION 7992993046, point 1).
     expect(inForm(page).queryByText(passed)).toBeNull();
+    expect(inForm(page).getByText(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))).toBeTruthy();
     await act(async () => { mockPicker?.onChange({ type: 'set' }, new Date(2099, 4, 1)); });
     await save(page);
     expect(saved()[0].cadence_payload).toEqual({ release_at: new Date(2099, 4, 1, 9).toISOString() });
