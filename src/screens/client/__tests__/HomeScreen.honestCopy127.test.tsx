@@ -21,6 +21,7 @@ const mockSavedWorkout = {
 const mockResumeDestination = ['WorkoutTab', {
   screen: 'ActiveWorkout',
   initial: false,
+  pop: true,
   params: {
     routineName: mockSavedWorkout.routineName,
     exercises: mockSavedWorkout.exercisesJson,
