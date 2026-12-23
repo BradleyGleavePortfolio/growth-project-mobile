@@ -1,0 +1,12 @@
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/c6Copy.test.tsx
+src/screens/client/wearables/__tests__/connectSheetOnPhone.test.tsx
+src/screens/client/wearables/__tests__/connectSheetLongAnswer.test.tsx
+src/screens/client/wearables/__tests__/disconnectOnPhone.test.tsx
+src/screens/client/wearables/__tests__/healthStyleC.test.tsx
+src/screens/client/wearables/__tests__/weightChartEndsToday.test.tsx
+src/screens/client/wearables/__tests__/healthTopStrip.test.tsx
+src/screens/client/wearables/__tests__/ConnectionsScreen.test.tsx
+src/screens/client/wearables/__tests__/ConnectProviderSheet.test.tsx
+src/screens/client/wearables/__tests__/metricDetailRedesign133.test.tsx
+src/screens/client/wearables/__tests__/WearablesShell.test.tsx
