@@ -112,7 +112,7 @@ describe('the first place of the page', () => {
   });
 
   it('the same answer a second time brings the page to its top again; a page that is only read again does not move', async () => {
-    mockRun.mockResolvedValue(NO_FORM);
+    mockRun.mockImplementation(async () => ({ kind: 'error', error: failed('The card form did not finish.') }));
     const s = await open();
     await s.press('update-card-add');
     await s.findByTestId('update-card-error');
@@ -123,7 +123,7 @@ describe('the first place of the page', () => {
     await s.findByTestId('update-card-error');
     expect(toTop).toHaveBeenCalledTimes(2);
 
-    mockRun.mockResolvedValue(done('declined'));
+    mockRun.mockImplementation(async () => done('declined'));
     await s.press('update-card-add');
     await s.findByTestId('update-card-result-declined');
     expect(toTop).toHaveBeenCalledTimes(3);
@@ -136,23 +136,25 @@ describe('the first place of the page', () => {
     let finish: (v: unknown) => void = () => undefined;
     mockRun.mockImplementation(async (o: Opts) => { o.onConfirming?.(); return new Promise((r) => { finish = r; }); });
     const s = await open();
-    await s.press('update-card-add');
+    let pressed = s.press('update-card-add'); // the press ends with the answer, so it is not waited for here
     await s.findByTestId('update-card-confirming');
     leads(s, ['update-card-confirming']);
     expect(toTop).toHaveBeenCalledTimes(1);
-    await act(async () => { finish(LOST); });
+    finish(LOST);
+    await pressed;
     await s.findByTestId('update-card-error');
     expect(s.queryByTestId('update-card-confirming')).toBeNull();
     leads(s, ['update-card-error']);
     expect(toTop).toHaveBeenCalledTimes(2);
 
     mockConfirm.mockImplementation(() => new Promise((r) => { finish = r; }));
-    await s.press('update-card-resume');
+    pressed = s.press('update-card-resume');
     await s.findByTestId('update-card-confirming');
     leads(s, ['update-card-confirming']);
     expect(s.queryByTestId('update-card-error')).toBeNull();
     expect(toTop).toHaveBeenCalledTimes(3);
-    await act(async () => { finish(LOST); });
+    finish({ ...LOST, error: failed('The answer was lost.', 'ref-1') });
+    await pressed;
     await s.findByTestId('update-card-error');
     expect(toTop).toHaveBeenCalledTimes(4);
   });
@@ -255,5 +257,16 @@ describe('"Saving this card pays ... now." stands only where a card would pay th
     await s.findByTestId('update-card-result-declined');
     expect(s.getByText(/\$100\.00 went through, but your bank declined the rest \(\$49\.00\)/)).toBeTruthy();
     expect(s.queryByTestId('update-card-figure', { includeHiddenElements: true })).toBeNull();
+
+    // The next try reads the new total; the old one does not come back meanwhile.
+    let read: (v: unknown) => void = () => undefined;
+    jest.mocked(dunningApi.getPaymentQuote).mockImplementation(() => new Promise((r) => { read = r as typeof read; }));
+    mockRun.mockResolvedValue({ kind: 'canceled' });
+    const pressed = s.press('update-card-add');
+    await waitFor(() => expect(s.queryByTestId('update-card-result-declined')).toBeNull());
+    expect(s.queryByTestId('update-card-quote')).toBeNull();
+    read(quote(4900));
+    await pressed;
+    expect(await s.findByText('Saving this card pays $49.00 now.')).toBeTruthy();
   });
 });
