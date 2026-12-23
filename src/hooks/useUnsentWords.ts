@@ -14,7 +14,7 @@ import { chatSignIn, keepUnsent, replaceUnsent, unsentAt, watchUnsent } from '..
 import { failedSendKeepsKey } from '../lib/sendOnce';
 import { generateIdempotencyKey } from '../utils/idempotency';
 
-/** Where this page stands when a send ends: open, left, or signed out since it opened. */
+/** Where this page stands when a send ends: open, left, or left and signed out since. */
 export function usePageState(): () => 'open' | 'left' | 'signed out' {
   const page = useRef({ open: true, signIn: chatSignIn() });
   useEffect(() => {
@@ -22,7 +22,7 @@ export function usePageState(): () => 'open' | 'left' | 'signed out' {
     here.open = true;
     return () => { here.open = false; };
   }, []);
-  return useCallback(() => (page.current.signIn !== chatSignIn() ? 'signed out' : page.current.open ? 'open' : 'left'), []);
+  return useCallback(() => (page.current.open ? 'open' : page.current.signIn === chatSignIn() ? 'left' : 'signed out'), []);
 }
 
 export interface UnsentWords {
