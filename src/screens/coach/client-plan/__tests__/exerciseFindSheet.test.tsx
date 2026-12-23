@@ -32,6 +32,7 @@ const fast = (words: string, times: number) => act(async () => {
   while (node && !node.props.onClick) node = node.parent;
   for (let i = 0; i < times; i += 1) node?.props.onClick({ stopPropagation: () => undefined });
 });
+const count = (words: string) => screen.queryAllByText(words).length;
 const drawn = (icon: string) => JSON.stringify(screen.toJSON()).includes(`"${icon}"`);
 
 beforeEach(() => {
@@ -43,12 +44,12 @@ afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 
 it('asks what the builder asks, from two letters on, with the box in use at once', async () => {
   await render(sheet());
-  expect([screen.getByText('Add exercise'), box().props.autoFocus]).toEqual([expect.anything(), true]);
+  expect([count('Add exercise'), box().props.autoFocus]).toEqual([1, true]);
   await find('l');
   await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
   expect(mockSearch).not.toHaveBeenCalled();
   await find('leg', 'Leg Press');
-  expect([mockSearch.mock.calls, screen.getAllByText('legs').length]).toEqual([[[{ q: 'leg', limit: 8 }]], 2]);
+  expect([mockSearch.mock.calls, count('legs')]).toEqual([[[{ q: 'leg', limit: 8 }]], 2]);
 });
 
 it('a pick counts once however fast it is tapped, and its name is known with no call; a name that is there stays', async () => {
@@ -75,8 +76,25 @@ it('closed while an answer is under way it changes nothing, and it opens empty f
   await view.rerender(sheet({ visible: false }));
   await act(async () => answer(found('leg press')));
   await view.rerender(sheet({ title: 'Swap Bench press', purpose: 'swap' }));
-  expect([screen.getByText('Swap Bench press'), box().props.value, screen.queryByText('Leg Press')]).toEqual([expect.anything(), '', null]);
+  expect([count('Swap Bench press'), box().props.value, count('Leg Press')]).toEqual([1, '', 0]);
   expect([closed.mock.calls.length, picks.mock.calls.length]).toEqual([1, 0]);
+});
+
+it('while it slides away it takes no tap; opened again before it has gone it is empty and takes a pick', async () => {
+  const sliding = { visible: undefined }; // the Modal of the tests keeps what it shows then, as an iPhone does until the sheet has gone
+  const view = await render(sheet());
+  await find('leg', 'Leg Press');
+  await view.rerender(sheet(sliding));
+  await press('Leg Press');
+  expect(picks).not.toHaveBeenCalled();
+  for (const name of ['Leg Press', 'Leg Curl']) {
+    await view.rerender(sheet());
+    expect(box().props.value).toBe('');
+    await find('leg', name);
+    await press(name);
+    await view.rerender(sheet(sliding));
+  }
+  expect(picks.mock.calls).toEqual([['leg-press'], ['leg-curl']]);
 });
 
 it('says when nothing is found and when it did not load; a quick second tap after Try again picks no row', async () => {
