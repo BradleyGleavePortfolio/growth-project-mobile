@@ -9,7 +9,7 @@
 import React from "react";
 import { Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation, type NavigationProp, type ParamListBase } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import type { CoachTabParamList } from "../../../navigation/CoachNavigator";
 import { useTheme } from "../../../theme/ThemeProvider";
@@ -17,7 +17,7 @@ import { layout } from "../../../theme/tokens";
 import { featureFlags } from "../../../config/featureFlags";
 
 /** Nothing to go back to, or (COACHTABS) the Money tab's root with the six tabs: no Back there. */
-export const moneyBackHidden = (navigation: Pick<NavigationProp<ParamListBase>, "canGoBack" | "getState">): boolean =>
+export const moneyBackHidden = (navigation: { canGoBack: () => boolean; getState: () => { index: number } | undefined }): boolean =>
   !navigation.canGoBack() || (featureFlags.coachTabsV2 && navigation.getState()?.index === 0);
 
 export default function MoneyBack({
