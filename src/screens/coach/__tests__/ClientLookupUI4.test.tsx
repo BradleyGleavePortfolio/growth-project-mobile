@@ -5,7 +5,7 @@
 import React from 'react';
 import fs from 'fs';
 import path from 'path';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 const mockGetClients = jest.fn();
@@ -569,6 +569,24 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
     expect(screen.queryByTestId('lookup-index')).toBeNull();
     await scrollTo(628); // the foot is at the index's top
     expect(screen.getByTestId('lookup-index')).toBeTruthy();
+  });
+  it('on a narrow phone with large text the buttons go under the name, on both lists; else they stay beside it', async () => {
+    const window = Dimensions.get('window');
+    const across = (id: string) => StyleSheet.flatten(screen.getByTestId(id).parent?.parent?.props.style)?.flexDirection;
+    try {
+      for (const [width, fontScale, want] of [[320, 1.3, 'column'], [320, 1, 'row'], [390, 1.3, 'row']] as const) {
+        await act(async () => { Dimensions.set({ window: { ...window, width, fontScale } }); });
+        await mount(UNDER_15);
+        expect([width, fontScale, across('lookup-row-c1')]).toEqual([width, fontScale, want]);
+        await screen.unmount();
+        useCoachStore.getState().reset();
+        await mount(MANY);
+        await fireEvent.changeText(screen.getByTestId('lookup-search'), 'ben');
+        expect([width, fontScale, across('lookup-row-m2')]).toEqual([width, fontScale, want]);
+        await screen.unmount();
+        useCoachStore.getState().reset();
+      }
+    } finally { await act(async () => { Dimensions.set({ window }); }); }
   });
   it('under 15 all rows are in one card, with their buttons; no clients, no card', async () => {
     await mount(UNDER_15);

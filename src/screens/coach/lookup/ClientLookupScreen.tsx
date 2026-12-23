@@ -24,7 +24,7 @@ import { coachApi } from '../../../services/api';
 import { ROSTER_PAGE_SIZE, useCoachStore } from '../../../store/coachStore';
 import { rememberUnreadCounts } from '../../../store/closedClientsStore';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors as palette, layout, radius, typography } from '../../../theme/tokens';
+import { colors as palette, layout, radius, spacing, typography } from '../../../theme/tokens';
 import { Overline, useScreenInsets } from '../../../ui';
 import { AndroidKeyboardSpace } from '../../../ui/layout/KeyboardAvoidingView';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
@@ -65,7 +65,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { colors, semanticColors: sem } = theme;
   const insets = useScreenInsets();
-  const { height, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const me = useCurrentUser();
   const coachId = me?.id;
   // S-REACH, as on today's list: head coaches and the owner read the risk board; it answers 403 to other roles, so no pill.
@@ -264,11 +264,13 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     </HapticPressable>
   );
   // From 15 up each row is its own white card; under 15 the rows share one, with a thin line over all but the first (`k` 0).
+  // Large text on a narrow phone: the buttons of every row go under the name, at the right, so a name keeps its whole words.
+  const under = 52 + 96 * fontScale + (searchFirst ? 88 : 42 + 62 * fontScale) > width - 2 * layout.gutter - 14;
   const clientRow = (c: RosterClient, r: LookupReason, trailing: React.ReactNode, messaged?: string | null, parts?: LineParts, k = 0) => {
     const name = rosterDisplayName(c);
     return (
-      <View key={c.id} style={[s.row, searchFirst ? s.rowCard : k > 0 && s.rowLine]}>
-        <View style={[s.mid, { minWidth: 52 + 96 * fontScale }]}>
+      <View key={c.id} style={[s.row, trailing && under ? s.rowUnder : null, searchFirst ? s.rowCard : k > 0 && s.rowLine]}>
+        <View style={trailing && under ? null : s.mid}>
           <HapticPressable intent="light" style={s.rowMain} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={[name, r.text, messaged].filter(Boolean).join(', ')} testID={`lookup-row-${c.id}`}>
             {avatar(c, 40)}
             <View style={s.mid}>
@@ -287,7 +289,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
             {trailing ? null : <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />}
           </HapticPressable>
         </View>
-        {trailing ? <View style={s.trailing}>{trailing}</View> : null}
+        {trailing ? <View style={[s.trailing, under && s.trailingUnder]}>{trailing}</View> : null}
       </View>
     );
   };
@@ -325,7 +327,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           trailing={<Overline style={s.date}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Overline>}
           title={(
             <View style={s.titleRow}>
-              <Text style={s.title} accessibilityRole="header">Clients</Text>
+              <Text style={s.title} maxFontSizeMultiplier={2.3} accessibilityRole="header">Clients</Text>
               <View style={s.titleActions}>
                 {canSeeRiskBoard ? (
                   <HapticPressable intent="light" style={s.riskPill} onPress={() => navigation.navigate('RiskBoard')} accessibilityRole="button" accessibilityLabel="Clients at risk" accessibilityHint="Opens the clients who may need a check-in, sorted by risk" testID="lookup-risk">
@@ -424,16 +426,16 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
       <>
         <View style={s.chips}>
           {(archived ? [] : FILTERS).map((f) => (
-            <HapticPressable key={f} intent="light" style={s.chipTarget} onPress={() => setChip(chip === f ? null : f)} accessibilityRole="button" accessibilityState={{ selected: chip === f }} accessibilityLabel={`${FILTER_LABELS[f]}, ${chipCount(f)}`} testID={`lookup-chip-${f}`}>
+            <HapticPressable key={f} intent="light" containerStyle={s.chipBox} style={s.chipTarget} onPress={() => setChip(chip === f ? null : f)} accessibilityRole="button" accessibilityState={{ selected: chip === f }} accessibilityLabel={`${FILTER_LABELS[f]}, ${chipCount(f)}`} testID={`lookup-chip-${f}`}>
               <View style={[s.chip, chip === f && s.chipOn]}><Text style={[s.chipText, chip === f && s.chipTextOn]}>{FILTER_LABELS[f]} <Text style={s.chipCount}>{chipCount(f)}</Text></Text></View>
             </HapticPressable>
           ))}
           {!archived && endedPage ? ( // RN3-38; {n} is the server's `total`, as on the Home
-            <HapticPressable intent="light" style={s.chipTarget} onPress={() => setChip(chip === 'ended' ? null : 'ended')} accessibilityRole="button" accessibilityState={{ selected: chip === 'ended' }} accessibilityLabel={planEndedTitle(endedPage.total)} testID="lookup-chip-ended">
+            <HapticPressable intent="light" containerStyle={s.chipBox} style={s.chipTarget} onPress={() => setChip(chip === 'ended' ? null : 'ended')} accessibilityRole="button" accessibilityState={{ selected: chip === 'ended' }} accessibilityLabel={planEndedTitle(endedPage.total)} testID="lookup-chip-ended">
               <View style={[s.chip, chip === 'ended' && s.chipOn]}><Text style={[s.chipText, chip === 'ended' && s.chipTextOn]}>Plan ended last 7 days <Text style={s.chipCount}>{endedPage.total}</Text></Text></View>
             </HapticPressable>
           ) : null}
-          <HapticPressable intent="light" style={s.chipTarget} onPress={toggleArchived} accessibilityRole="button" accessibilityState={{ selected: archived }} accessibilityLabel={archivedCount != null || archived ? `Archived, ${archived ? roster.length : archivedCount}` : 'Archived'} testID="lookup-chip-archived">
+          <HapticPressable intent="light" containerStyle={s.chipBox} style={s.chipTarget} onPress={toggleArchived} accessibilityRole="button" accessibilityState={{ selected: archived }} accessibilityLabel={archivedCount != null || archived ? `Archived, ${archived ? roster.length : archivedCount}` : 'Archived'} testID="lookup-chip-archived">
             <View style={[s.chip, archived && s.chipOn]}><Text style={[s.chipText, archived && s.chipTextOn]}>
               Archived{archived || archivedCount != null ? <Text style={s.chipCount}> {archived ? roster.length : archivedCount}</Text> : null}
             </Text></View>
@@ -567,28 +569,29 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000, backgroundColor: sem.surface.masthead },
     spinner: { zIndex: 1 },
     date: { color: sem.textOnMastheadMuted, flexShrink: 1 },
-    // The pills wrap under the title when large text leaves no room beside it.
+    // The pills (as wide around their words as Broadcasts) stand beside the title from 360 wide; else they wrap under it.
     titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 8 },
     title: { ...typography.display, fontSize: 40, lineHeight: 50, flexGrow: 1, color: sem.textOnAccent },
-    titleActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    invite: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: 14, borderRadius: radius.chip, backgroundColor: sem.textOnAccent },
+    titleActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, maxWidth: '100%' },
+    invite: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: spacing.md, borderRadius: radius.chip, backgroundColor: sem.textOnAccent },
     inviteText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', color: colors.primary },
-    riskPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: 14, borderRadius: radius.chip, borderWidth: 1, borderColor: sem.data.frameOnDark },
+    riskPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: spacing.md, borderRadius: radius.chip, borderWidth: 1, borderColor: sem.data.frameOnDark },
     riskText: { color: sem.textOnAccent },
     // The count and, at the right under the pills, Broadcasts, as far below them (8) as they are apart. Like the title's
     // row, the button wraps under the count when large text leaves no room beside it.
     countRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },
-    countSlot: { flexGrow: 1 },
+    countSlot: { flexGrow: 1, maxWidth: '100%' },
     count: { ...typography.bodySmall, color: sem.textOnMastheadMuted },
     broadcasts: { marginTop: 2 },
     sentence: { ...typography.bodySmall, color: colors.textPrimary, marginTop: 18, marginBottom: 12 },
-    // The buttons go under the name, at the right, when large text leaves no room for a name beside them.
-    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: 64, paddingRight: 12 },
+    row: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingRight: 12 },
+    rowUnder: { flexDirection: 'column', alignItems: 'stretch' },
     rowCard: { marginTop: 8, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sem.border, backgroundColor: sem.bgSurface },
     listCard: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sem.border, backgroundColor: sem.bgSurface },
     rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: sem.border },
     rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12, paddingVertical: 12, minHeight: 64 },
-    trailing: { flexDirection: 'row', marginLeft: 'auto', paddingVertical: 10 },
+    trailing: { flexDirection: 'row' },
+    trailingUnder: { alignSelf: 'flex-end', marginTop: -6, marginBottom: 10 },
     mid: { flex: 1, minWidth: 0 },
     avatar: { borderRadius: radius.chip, borderWidth: 1, borderColor: sem.surface.sageLine, backgroundColor: sem.bgSurface, alignItems: 'center', justifyContent: 'center' },
     avatarText: { fontFamily: 'Inter_600SemiBold', color: colors.primary },
@@ -613,23 +616,24 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     note: { ...typography.caption, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, letterSpacing: 0, color: small, flexShrink: 1 },
     tip: { marginTop: 14 },
     archivedLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 54, marginTop: 8, paddingHorizontal: 14, borderRadius: radius.input, backgroundColor: sem.bgSurface },
+    search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, marginTop: 8, paddingHorizontal: 14, borderRadius: radius.input, backgroundColor: sem.bgSurface },
     searchInput: { ...typography.body, flex: 1, minWidth: 0, color: colors.textPrimary, paddingVertical: 0 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, marginTop: 10 }, // 44 pt targets around 36 pt pills (as the peek sheet)
+    chipBox: { maxWidth: '100%' }, // at the largest text a long chip takes a second line
     chipTarget: { minHeight: layout.touchMin, paddingVertical: 4, justifyContent: 'center' },
     chip: { minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radius.chip, borderWidth: 1, borderColor: sem.border, backgroundColor: sem.bgSurface },
     chipOn: { borderColor: colors.primary },
     chipText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', lineHeight: 18, color: colors.textPrimary },
     chipTextOn: { color: colors.primary },
     chipCount: { fontFamily: 'Inter_600SemiBold', color: small },
-    sect: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 22, marginBottom: 4 },
+    sect: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 10, marginTop: 22, marginBottom: 4 },
     eyebrow: { fontFamily: 'Inter_600SemiBold', color: colors.primary },
     azList: { paddingRight: 20 },
     letter: { ...typography.h2, color: colors.primary, marginTop: 12, paddingBottom: 4 },
     azRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: sem.border },
-    azWrap: { flexWrap: 'wrap', rowGap: 2 }, // when it logged goes under the name, at the right, when large text leaves no room beside it
+    azWrap: { flexWrap: 'wrap', alignContent: 'center', rowGap: 2 }, // when it logged goes under the name, at the right, when large text leaves no room beside it
     azName: { ...typography.h4, flex: 1, color: colors.textPrimary },
-    azWhen: { ...typography.bodySmall, color: small, maxWidth: '45%', marginLeft: 'auto', textAlign: 'right' },
+    azWhen: { ...typography.bodySmall, color: small, maxWidth: '100%', marginLeft: 'auto', textAlign: 'right' },
     index: { position: 'absolute', right: 0, width: layout.touchMin, alignItems: 'flex-end', paddingRight: 4 }, // one 44 pt wide strip over the row's right padding
     indexLetter: { ...typography.caption, fontFamily: 'Inter_600SemiBold', letterSpacing: 0, color: colors.primary, paddingHorizontal: 4 },
   });
