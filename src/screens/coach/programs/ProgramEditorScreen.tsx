@@ -126,11 +126,12 @@ export default function ProgramEditorScreen({
   };
   /**
    * An open day comes into sight with its row: opened low on the page, or moved up because the day over it closed. An
-   * answer in it comes first. Once each: whatever else changes in it leaves the page where the coach is.
+   * answer in it comes first. Again when an answer comes or goes; whatever else changes in it leaves the page where the
+   * coach is.
    */
   const showOpenDay = () => {
     const answer = answerRef.current ? failure?.f : undefined;
-    if (shownDay.current.box === openDayRef.current && (!answer || shownDay.current.answer === answer)) return;
+    if (shownDay.current.box === openDayRef.current && shownDay.current.answer === answer) return;
     shownDay.current = { box: openDayRef.current, answer };
     bring(answerRef.current ?? openDayRef.current, answer ? 0 : ROW_IN_SIGHT * fontScale);
   };
