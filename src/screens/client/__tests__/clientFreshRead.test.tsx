@@ -501,6 +501,18 @@ it('d: "Log it for Monday" on a workout under way hands over the exercises it be
   expect(opened()).toEqual([expect.objectContaining({ exercises: json, resume: true, assignmentId: 'mon', logDay: '2026-11-23' })]);
 });
 
+it('d: a workout finished on another phone while a start of it is still kept here: the newest exercises, and nothing to resume', async () => {
+  server.rows = [was()];
+  await startFrom(() => <WorkoutAssignmentDetailScreen />, 'assignment-start', true);
+  server.rows = [now('wed', WED, { completed_at: `${WED}T11:00:00.000Z` })];
+  const view = await wrap(<WorkoutAssignmentDetailScreen />);
+  await pass(1);
+  expect(view.getByText('Completed')).toBeTruthy();
+  expect(view.getByText('Pull Up')).toBeTruthy();
+  expect(view.queryByText('Push Up')).toBeNull();
+  expect(view.queryByTestId('assignment-start')).toBeNull();
+});
+
 describe('e: the "Workout in progress" card, while there is no reason to hide it', () => {
   it.each([
     ['the list was not read', () => { server.silent = true; }, undefined],
