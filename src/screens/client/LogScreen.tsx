@@ -1148,7 +1148,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
                   value={editQty}
                   onChangeText={setEditQty}
                   keyboardType="decimal-pad"
-                  selectTextOnFocus
                   maxFontSizeMultiplier={1.3}
                   style={[portion.quantityInput, { width: Math.ceil(digitsWidth * amountFit) }, amountFit < 1 && { fontSize: Math.floor(48 * amountFit) }]}
                 />

@@ -175,6 +175,7 @@ export default function FoodSearchModal(props: Props) {
     <Modal testID="food-search-sheet" visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose} onShow={props.onShow}>
       <KeyboardAvoidingView
         style={[styles.over, { paddingTop: insets.top }]}
+        enabled={!portionOpen}
       >
         <Pressable testID="food-search-dim" style={[StyleSheet.absoluteFill, styles.dim]} onPress={shut}
           accessible={false} importantForAccessibility="no" />

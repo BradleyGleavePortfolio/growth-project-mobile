@@ -112,5 +112,5 @@ export function typedServings(quantity: number, unit: string, servingWords: stri
   const [, count, parts = '1', word] = SERVING_WORDS.exec(servingWords ?? '') ?? [];
   const each = Number(count) / Number(parts);
   if (!word || unitWord(word) !== unitWord(unit) || !Number.isFinite(each) || each <= 0) return 1;
-  return Math.max(0.01, Math.round((quantity / each) * 100) / 100);
+  return quantity;
 }

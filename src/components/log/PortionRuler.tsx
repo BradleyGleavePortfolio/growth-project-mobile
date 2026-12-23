@@ -63,7 +63,7 @@ export default function PortionRuler({ value, unit, label, onChange, disabled = 
   };
   const other = (e: GestureResponderEvent) => e.nativeEvent.identifier !== drag.current.finger;
   const onMove = (e: GestureResponderEvent) => {
-    if (other(e) || isScroll(e)) return;
+    if (isScroll(e)) return;
     const dx = e.nativeEvent.pageX - drag.current.startX;
     if (Math.abs(dx) >= 4) drag.current.moved = true;
     if (!drag.current.moved) return;

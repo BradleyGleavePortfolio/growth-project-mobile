@@ -14,7 +14,7 @@ import { earlierMeals, keepBrowseCopy, readBrowseCopy } from '../utils/log/brows
 // with the same number of requests the Frequent tab already made.
 export const BROWSE_LOOKBACK_DAYS = 7;
 // FOOD-PAGES-WEEK-ONE-M: 30 foods, so a varied week keeps its first days' foods and their portions (also the kept copy).
-const BROWSE_LIMIT = 30;
+const BROWSE_LIMIT = 12;
 
 // One logged entry of a past meal, carrying exactly what is needed to log
 // the same portion again: the stored food item and its saved multiplier.

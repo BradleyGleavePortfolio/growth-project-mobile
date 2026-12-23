@@ -247,6 +247,7 @@ export default function FoodSearchView({
         <SheetGlyph name="search" size={22} color={sc.textMuted} />
         <TextInput
           ref={searchBox}
+          autoFocus={swaps.length === 0}
           style={styles.searchInput}
           placeholder="Search foods..."
           placeholderTextColor={sc.textMuted}
