@@ -291,7 +291,9 @@ function MetricDetailLegacy() {
   const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: p.y * LB_PER_KG })) : []), [isWeight, points]);
   const change = useMemo(() => {
     if (!isWeight || period !== '7D') return changeLine(points);
-    const start = (Math.floor(through / WEIGHT_DAY) - 6) * WEIGHT_DAY;
+    // The chart's own seven days: they end on the later of today and the last reading (an evening weigh-in in the United
+    // States is filed under the next day).
+    const start = (Math.floor(Math.max(through, points[points.length - 1]?.x ?? 0) / WEIGHT_DAY) - 6) * WEIGHT_DAY;
     const week = points.filter((p) => p.x >= start);
     return week.length > 1 ? changeLine(week) : null;
   }, [isWeight, period, points, through]);

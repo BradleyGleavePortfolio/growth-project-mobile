@@ -54,7 +54,7 @@ it.each(CASES)('%s, %s: every button is whole on the screen, and so is the answe
     if (card.y < 0) wrong.push(`${at}: ${Math.round(-card.y)} pt of the card are over the top edge`);
     for (const b of buttons) if (b.x < card.x || b.x + b.width > card.x + card.width) wrong.push(`${at}: a button stands from ${Math.round(b.x)} to ${Math.round(b.x + b.width)} on a card from ${card.x} to ${card.x + card.width}`);
     if (alert && answer!.height < Math.min(66 * fontScale, alert.height)) wrong.push(`${at}: ${Math.round(answer!.height)} of ${Math.round(alert.height)} pt of the answer are in sight`);
-    if (alert && buttons[0].y - ends(answer!) < 12) wrong.push(`${at}: the answer ends ${Math.round(buttons[0].y - ends(answer!))} pt over the buttons`);
+    if (alert && Math.round(buttons[0].y - ends(answer!)) < 12) wrong.push(`${at}: the answer ends ${Math.round(buttons[0].y - ends(answer!))} pt over the buttons`);
   }
   expect(wrong).toEqual([]);
 });

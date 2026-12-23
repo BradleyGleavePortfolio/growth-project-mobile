@@ -42,6 +42,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import {
@@ -143,6 +144,7 @@ export default function ConnectProviderSheet({
   coachless = false,
   returnTicket = null,
 }: ConnectProviderSheetProps) {
+  const { height } = useWindowDimensions();
   const startOauth = useStartOauth();
   const invalidate = useInvalidateWearableConnections();
   const [error, setError] = useState<string | null>(null);
@@ -686,13 +688,13 @@ export default function ConnectProviderSheet({
             // The buttons stay in sight under the words, with what Continue answers right over them.
             <View style={styles.foot}>
               {importing && (
-                <Text style={styles.noteText} accessibilityLiveRegion="polite">
+                <Text style={[styles.noteText, styles.importing]} accessibilityLiveRegion="polite">
                   Bringing in your last 30 days of health data. This can take a minute.
                 </Text>
               )}
 
               {error != null && (
-                <ScrollView style={styles.answer} bounces={false}>
+                <ScrollView style={[styles.answer, { maxHeight: height * 0.35 }]} bounces={false}>
                   <Text style={styles.error} accessibilityRole="alert">
                     {error}
                   </Text>
@@ -795,18 +797,22 @@ const styles = StyleSheet.create({
     // The outlined button ends clear of the home indicator.
     paddingBottom: spacing['3xl'],
   },
-  // The words give way first, down to a line of the title; only then does a very long answer scroll in its own place.
+  // The words alone give way, down to a line of the title. The foot never shrinks: on a phone, two parts that both shrink,
+  // one of them with a least height, push the buttons under the bottom edge (a browser does not show it). A long answer
+  // scrolls in a third of the window instead.
   scroll: {
     flexGrow: 0,
-    flexShrink: 1000,
+    flexShrink: 1,
     minHeight: 40,
   },
   foot: {
-    flexShrink: 1,
     paddingTop: spacing.lg,
   },
   answer: {
     flexGrow: 0,
+  },
+  importing: {
+    marginBottom: spacing.md,
   },
   grabber: {
     alignSelf: 'center',

@@ -88,7 +88,8 @@ it.each(CASES)('%s: every button ends above the lower edge and the answer is in 
     if (alert && box!.height < Math.min(44, alert.height)) wrong.push(`${at}: ${Math.round(box!.height)} of ${Math.round(alert.height)} pt of the answer are in sight`);
     const line = all.find((a) => a.part.children?.some((c) => /^Bringing in your last 30 days/.test(String(c))));
     expect(!!line).toBe(name === 'Apple Health, bringing in');
-    if (line && buttons[0].y - ends(line) < 12) wrong.push(`${at}: ${Math.round(buttons[0].y - ends(line))} pt between the import line and the button`);
+    // The engine rounds each place to the phone's own pixels, a third of a point.
+    if (line && Math.round(buttons[0].y - ends(line)) < 12) wrong.push(`${at}: ${Math.round(buttons[0].y - ends(line))} pt between the import line and the button`);
     await page.unmount();
   }
   expect(wrong).toEqual([]);
