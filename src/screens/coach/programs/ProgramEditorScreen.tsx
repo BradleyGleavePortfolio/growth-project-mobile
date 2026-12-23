@@ -202,6 +202,7 @@ export default function ProgramEditorScreen({
 
   const archived = data.archived_at !== null;
   const editable = data.can_edit && !archived;
+  const planned = data.weeks * data.days_per_week;
   const selectedDay = selected
     ? (dayMap.get(`${selected.week}:${selected.day}`) ?? null)
     : null;
@@ -425,7 +426,8 @@ export default function ProgramEditorScreen({
           </TopLine>
           <TopLine>
             {[
-              `${data.filled_days} of ${data.weeks * 7} days filled`,
+              // The other days of a week are rest days; with more workouts than planned there is no "of".
+              `${data.filled_days > planned ? data.filled_days : `${data.filled_days} of ${planned}`} days filled`,
               `${plural(data.assigned_count, "client", "clients")} assigned`,
               `in ${plural(data.package_count, "package", "packages")}`,
             ].join(DOT)}
