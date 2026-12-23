@@ -22,8 +22,10 @@
  * that type as the next page, so Back leads to the choice. One type only
  * opens at once. A type that is gone says so, with the choice under it. The
  * list is read again at each opening and each return to the page, so it never
- * says that nothing is open from an old list. A coach's welcome type, picked or
- * the only one, takes the welcome road below.
+ * says that nothing is open from an old list. A return reads the coaches again
+ * too: they hold the welcome mark. A coach's welcome type, picked or the only
+ * one, takes the welcome road below. The type a client sent stays on the page
+ * until the answer is in, whatever the newest list says: one wish, one request.
  *
  * U-04-2: open times load 14 days at a time (the server's range cap). Show
  * later times / Show earlier times step through the coach's booking window
@@ -116,8 +118,10 @@ export function moveNeedsApprovalWarning(
   return `This session is confirmed. Moving it sends the new time to ${coachName} for approval and gives up your current time. If ${coachName} declines, you will need to pick another time.`;
 }
 
+const typeRefused = (err: unknown) => schedulingErrorCode(err) === 'SESSION_TYPE_UNAVAILABLE';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A return to the page this soon after the last one does not read the types again (a tab tapped to and fro). */
+/** A return to the page this soon after the last one reads nothing again (a tab tapped to and fro). */
 const RETURN_GAP_MS = 2000;
 
 /**
@@ -182,11 +186,20 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     if (Math.abs(Date.now() - returnedAt.current) < RETURN_GAP_MS) return;
     returnedAt.current = Date.now();
     void types.refetch();
+    // The welcome mark lies here: a call booked, asked for, cancelled or had since.
+    void coaches.refetch({ cancelRefetch: false });
   });
 
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
   const [refusedTypeId, setRefusedTypeId] = useState<string | null>(null);
-  const offered = useMemo(() => (types.data ?? []).filter((t) => !t.archived_at && t.id !== refusedTypeId), [types.data, refusedTypeId]);
+  const [refusedAt, setRefusedAt] = useState(0);
+  // A type the server refused is offered again once a list read after that holds it: the coach opened it again.
+  const offered = useMemo(
+    () => (types.data ?? []).filter((t) => !t.archived_at && (t.id !== refusedTypeId || types.readAt > refusedAt)),
+    [types.data, types.readAt, refusedTypeId, refusedAt],
+  );
+  // The type of a request that is on its way, had no answer or was booked: the page keeps it. A refusal lets it go.
+  const [sentType, setSentType] = useState<SessionType | null>(null);
   // One type only opens at once. Decided once, on a list read now: a list saved yesterday may be short, and a later
   // read must not swap the page under a finger. Undefined until then; null when there is a choice.
   const [onlyTypeId, setOnlyTypeId] = useState<string | null | undefined>(undefined);
@@ -196,12 +209,13 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const askedTypeId = params.sessionTypeId ?? onlyTypeId;
   const markedTypeId = coaches.data?.find((c) => c.coach_id === namedCoachId)?.welcome?.session_type_id;
   const type = useMemo(() => {
+    if (sentType) return sentType;
     // The server marks the welcome type; renamed offerings stay bookable by
     // explicit selection instead of inferring a welcome call by length.
     if (params.welcome && !selectedTypeId) return pickWelcomeType(offered, markedTypeId);
     const id = selectedTypeId ?? askedTypeId ?? moving.data?.session_type_id ?? undefined;
     return offered.find((t) => t.id === id) ?? null;
-  }, [offered, params.welcome, askedTypeId, moving.data?.session_type_id, selectedTypeId, markedTypeId]);
+  }, [offered, params.welcome, askedTypeId, moving.data?.session_type_id, selectedTypeId, markedTypeId, sentType]);
   // A list read since this page opened, with something in it, stays on the page while it is read again and when that fails.
   const standing = offered.length > 0 && types.readAt >= openedAt;
   const coachId = namedCoachId ?? type?.coach_id;
@@ -251,13 +265,21 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
   const busy = request.isPending || reschedule.isPending;
 
   // The coach closed this type a moment ago and the server refuses it before the saved list knows: it is gone here too,
-  // and the lists are read again so the choice is a true one.
-  if (choosing && type && [slotsQ.error, request.error].some((e) => schedulingErrorCode(e) === 'SESSION_TYPE_UNAVAILABLE')) {
-    setRefusedTypeId(type.id);
-  }
+  // and the lists are read again so the choice is a true one. A refusal counts once: one of the open times here, unless
+  // the type was sent (the answer to that comes first), and one of the request itself in submit.
+  const refuse = (t: SessionType, at: number) => {
+    setRefusedTypeId(t.id);
+    setRefusedAt(at);
+    setPicked(null);
+    setError(null);
+  };
+  if (choosing && type && !sentType && typeRefused(slotsQ.error) && slotsQ.errorUpdatedAt > refusedAt) refuse(type, slotsQ.errorUpdatedAt);
   const queryClient = useQueryClient();
   useEffect(() => {
-    if (refusedTypeId) void queryClient.invalidateQueries({ queryKey: ['scheduling', 'sessionTypes'] });
+    if (!refusedTypeId) return;
+    // Its saved times and their error go too: opened again, the type loads like any other.
+    queryClient.removeQueries({ queryKey: ['scheduling', 'openSlots'], type: 'inactive', predicate: (q) => q.queryKey[3] === refusedTypeId });
+    void queryClient.invalidateQueries({ queryKey: ['scheduling', 'sessionTypes'] });
   }, [refusedTypeId, queryClient]);
   // Its own page, so Back leads to the choice. A second quick tap finds the choice no longer in front.
   const openTimes = (t: SessionType) => {
@@ -292,6 +314,7 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
       return;
     }
     inFlight.current = true;
+    setSentType(type);
     setError(null);
     const onSuccess = (s: CoachingSession) => {
       setDone(s);
@@ -303,6 +326,9 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
       if (bookingOutcomeUncertain(err)) {
         setVerifyBooking(true);
         dropChoice();
+      } else {
+        setSentType(null);
+        if (choosing && typeRefused(err)) refuse(type, Date.now());
       }
       if (shouldRefreshSlots(err) || schedulingErrorStatus(err) === 409) {
         setPicked(null);
@@ -441,7 +467,8 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
     );
   }
 
-  const offline = (coaches.isError && !coaches.data) || (types.isError && !type && !standing) || slotsQ.isError || moving.isError;
+  // The times of a type that was sent stay when they cannot be read again: what counts now is the answer.
+  const offline = (coaches.isError && !coaches.data) || (types.isError && !type && !standing) || (slotsQ.isError && !(sentType && slotsQ.data)) || moving.isError;
   if (offline) {
     return (
       <CalendarPage
