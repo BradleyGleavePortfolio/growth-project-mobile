@@ -50,23 +50,30 @@ const Main = () => (
 const Here = () => <JoinCoachState roman title={ROMAN_LOCK_TITLE} body={ROMAN_LOCK_BODY} onBack={jest.fn()} testID="lock" />;
 const TAB_BAR = 64;
 
-/** How many points of the crisis line are cut as the page opens, nothing rolled. */
-async function cut(Page: React.ComponentType, width: number, height: number, fontScale: number, top: number, bottom: number) {
+/** The page over the tab bar, under the offline bar when there is no signal. `area`: the place the page is told it has. */
+async function opened(Page: React.ComponentType, width: number, height: number, fontScale: number, top: number, bottom: number, area: { y: number; height: number }) {
   Object.assign(mockWindow, { width, height, fontScale });
   const insets = { top, bottom, left: 0, right: 0 };
-  const frame = { x: 0, y: 0, width, height };
   const v = await render(
-    <SafeAreaProvider initialMetrics={{ frame, insets }}>
+    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets }}>
       <View testID="phone" style={{ flex: 1 }}>
         <OfflineBanner />
-        <SafeAreaProvider initialMetrics={{ frame, insets: { ...insets, top: mockOnline ? top : 0 } }}><Page /></SafeAreaProvider>
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, width, ...area }, insets: { ...insets, top: mockOnline ? top : 0 } }}><Page /></SafeAreaProvider>
       </View>
     </SafeAreaProvider>,
   );
   const frames = phoneLayout(v.getByTestId('phone') as unknown as Part, fontScale, undefined, { width, height: height - TAB_BAR - bottom });
-  const line = frames.get(v.getByTestId('lock-crisis')) as Frame;
-  const sheet = frames.get(v.getByTestId('lock-scroll')) as Frame;
+  const at = (testID: string) => frames.get(v.getByTestId(testID)) as Frame;
+  const places = { page: at('lock'), line: at('lock-crisis'), sheet: at('lock-scroll') };
   await v.unmount();
+  return places;
+}
+
+/** How many points of the crisis line are cut as the page opens, nothing rolled. */
+async function cut(Page: React.ComponentType, width: number, height: number, fontScale: number, top: number, bottom: number) {
+  // On a phone the area's own view tells the page where it starts and how high it is (ui/layout/ScreenArea).
+  const { page } = await opened(Page, width, height, fontScale, top, bottom, { y: 0, height });
+  const { line, sheet } = await opened(Page, width, height, fontScale, top, bottom, { y: page.y, height: height - page.y });
   return Math.round(line.height - Math.max(0, Math.min(line.y + line.height, sheet.y + sheet.height) - Math.max(line.y, sheet.y))) + 0; // + 0: no minus zero
 }
 
