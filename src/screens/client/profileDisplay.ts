@@ -81,8 +81,8 @@ const DIET_LABEL: Record<string, string> = {
 };
 
 const GYM_LABEL: Record<string, string> = {
-  yes_regular: 'Full gym, regular access',
-  yes_occasional: 'Full gym, occasional access',
+  yes_regular: 'A gym',
+  yes_occasional: 'A gym, now and then',
   home_gym: 'Home setup',
   no_gym: 'Bodyweight only',
 };

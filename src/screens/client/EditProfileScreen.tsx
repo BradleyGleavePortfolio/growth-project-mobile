@@ -102,8 +102,8 @@ const DIET_OPTIONS: { value: DietType; label: string }[] = [
 ];
 
 const GYM_OPTIONS: { value: GymMembership; label: string; description: string }[] = [
-  { value: 'yes_regular', label: 'Full gym, regular access', description: 'Three or more sessions a week' },
-  { value: 'yes_occasional', label: 'Full gym, occasional access', description: 'One or two sessions a week' },
+  { value: 'yes_regular', label: 'A gym', description: 'Three or more sessions a week' },
+  { value: 'yes_occasional', label: 'A gym, now and then', description: 'One or two sessions a week' },
   { value: 'home_gym', label: 'Home setup', description: 'Dumbbells, bands, or a small rack at home' },
   { value: 'no_gym', label: 'Bodyweight only', description: 'Outdoors or living-room training' },
 ];
