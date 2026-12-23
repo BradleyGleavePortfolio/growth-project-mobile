@@ -7,10 +7,14 @@
  * other) and a default call link used when a session has no other link.
  * Archived types come from the server (include_archived) so they can be
  * restored at any time.
+ *
+ * COACH-HOURS-C-M: drawn as K5 Style C. In every state the forest top goes on under the bar's own forest
+ * (navigation/forestBar.tsx); under it a white card for each type. The sheet has the same top and one white card.
  */
 import React, { useRef, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,8 +30,11 @@ import { useCoachAppointmentTypes } from '../../hooks/useCalendar';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { useCreateSessionType, useUpdateSessionType } from '../../hooks/useScheduling';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
-import { radius, spacing, typography } from '../../theme/tokens';
+import { colors as palette, layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
+import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
+import { useWindowInsets } from '../../ui/layout/ScreenArea';
+import { Loading, Masthead } from './meals/mealUi';
 
 type Params = { CoachAppointmentTypes: { coachId?: string } | undefined };
 
@@ -83,7 +90,8 @@ export function validateDraft(d: TypeDraft): string | null {
 }
 
 export default function CoachAppointmentTypesScreen({ route }: { route?: RouteProp<Params, 'CoachAppointmentTypes'> }) {
-  const { colors } = useTheme();
+  const { colors, semanticColors: sc } = useTheme();
+  const clock = useWindowInsets().top;
   const me = useCurrentUser();
   const coachId = route?.params?.coachId ?? me?.id;
   const q = useCoachAppointmentTypes(coachId);
@@ -153,147 +161,168 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
   const rows = [...all.filter((row) => !row.archived_at), ...archivedRows];
   const busy = create.isPending || update.isPending;
 
+  const grey = { color: palette.graphite };
+  const card = [styles.card, { backgroundColor: sc.bgSurface, borderColor: colors.border }];
+  const outlined = [styles.outlined, { borderColor: colors.border }];
+  const buttonWord = [typography.bodyMd, styles.buttonText, { color: colors.textPrimary }];
+  const label = [styles.label, { color: colors.textPrimary }];
+  const input = [styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.background }];
+  const track = { trackColor: { false: colors.border, true: colors.primary }, thumbColor: sc.textOnAccent, ios_backgroundColor: colors.border };
+  // A pull down shows the top's forest above it, never a light line.
+  const pull = <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} />;
+
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} testID="coach-types">
-      <Text style={[typography.h2, { color: colors.textPrimary }]} accessibilityRole="header">
-        Appointment types
-      </Text>
-      <Text style={[typography.bodySmall, { color: colors.textMuted, marginTop: spacing.sm }]}>
-        Clients book from these in their Calendar, inside your availability and time off.
-      </Text>
-      <Pressable
-        onPress={() => open('new')}
-        accessibilityRole="button"
-        accessibilityLabel="Add appointment type"
-        style={[styles.primary, { backgroundColor: colors.textPrimary }]}
-        testID="coach-types-add"
-      >
-        <Text style={[typography.bodyMd, { color: colors.background }]}>Add appointment type</Text>
-      </Pressable>
-      {q.isLoading ? <Text style={[typography.body, { color: colors.textMuted }]}>Loading.</Text> : null}
-      {q.isError ? (
-        <View>
-          <Text style={[typography.body, { color: colors.textMuted }]}>{calendarErrorMessage(q.error, 'load appointment types', 'coach')}</Text>
-          <Pressable onPress={() => void q.refetch()} accessibilityRole="button" accessibilityLabel="Refresh appointment types" style={[styles.primary, { borderColor: colors.border, borderWidth: 1 }]}>
-            <Text style={[typography.body, { color: colors.textPrimary }]}>Refresh appointment types</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {!q.isLoading && !q.isError && rows.length === 0 ? (
-        <Text style={[typography.body, { color: colors.textMuted, marginTop: spacing.lg }]} testID="coach-types-empty">
-          No appointment types yet. Clients cannot book until you add one.
-        </Text>
-      ) : null}
-      {rows.map((t) => (
-        <View key={t.id} style={[styles.card, { borderColor: colors.border, opacity: t.archived_at ? 0.6 : 1 }]} testID={`coach-type-${t.id}`}>
-          <Text style={[typography.bodyMd, { color: colors.textPrimary }]}>
-            {t.name}
-            {t.archived_at ? ' (archived)' : ''}
-          </Text>
-          <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
-            {`${t.duration_minutes} minutes. ${t.auto_approve ? 'Confirmed right away.' : 'You confirm each request.'}`}
-          </Text>
-          {t.is_welcome && !t.archived_at ? (
-            <Text style={[typography.bodySmall, { color: colors.textMuted }]} testID={`coach-type-welcome-${t.id}`}>
-              Welcome call. New clients are asked to book this one first.
-            </Text>
-          ) : null}
-          {!t.archived_at ? (
-            <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
-              {t.default_meeting_url ? 'Default call link set.' : 'No default call link. You add a link to each session.'}
-            </Text>
-          ) : null}
-          <View style={styles.actions}>
-            <Pressable onPress={() => open(t)} accessibilityRole="button" accessibilityLabel={`Edit ${t.name}`} style={[styles.secondary, { borderColor: colors.textPrimary }]} testID={`coach-type-edit-${t.id}`}>
-              <Text style={[typography.body, { color: colors.textPrimary }]}>Edit</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setArchived(t, !t.archived_at)}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel={t.archived_at ? `Restore ${t.name}` : `Archive ${t.name}`}
-              style={[styles.secondary, { borderColor: colors.textPrimary }]}
-              testID={`coach-type-archive-${t.id}`}
-            >
-              <Text style={[typography.body, { color: colors.textPrimary }]}>{t.archived_at ? 'Restore' : 'Archive'}</Text>
+      {pull}
+      <Masthead underBar title="Appointment types" sub="Clients book from these in their Calendar, inside your availability and time off." />
+      <View style={styles.body}>
+        <PrimaryButton wrap label="Add appointment type" onPress={() => open('new')} testID="coach-types-add" />
+        {q.isLoading ? <Loading label="Loading." /> : null}
+        {q.isError ? (
+          <View style={card}>
+            <Text style={[typography.body, grey]}>{calendarErrorMessage(q.error, 'load appointment types', 'coach')}</Text>
+            <Pressable onPress={() => void q.refetch()} accessibilityRole="button" accessibilityLabel="Refresh appointment types" style={[outlined, styles.gap]}>
+              <Text style={buttonWord} maxFontSizeMultiplier={1.6}>Refresh appointment types</Text>
             </Pressable>
           </View>
-        </View>
-      ))}
-      {archivedRows.length ? <Text style={[typography.bodySmall, { color: colors.textMuted }]}>Archived types stay here so you can restore them. Clients cannot book them.</Text> : null}
-      {!editing && error ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: colors.error }]}>{error}</Text> : null}
+        ) : null}
+        {!q.isLoading && !q.isError && rows.length === 0 ? (
+          <View style={card}>
+            <Text style={[typography.body, grey]} testID="coach-types-empty">
+              No appointment types yet. Clients cannot book until you add one.
+            </Text>
+          </View>
+        ) : null}
+        {rows.map((t) => (
+          <View key={t.id} style={[card, t.archived_at ? styles.archived : null]} testID={`coach-type-${t.id}`}>
+            <Text style={[typography.h3, { color: colors.textPrimary }]}>
+              {t.name}
+              {t.archived_at ? ' (archived)' : ''}
+            </Text>
+            <Text style={[typography.bodySmall, grey]}>
+              {`${t.duration_minutes} minutes. ${t.auto_approve ? 'Confirmed right away.' : 'You confirm each request.'}`}
+            </Text>
+            {t.is_welcome && !t.archived_at ? (
+              <Text style={[typography.bodySmall, grey]} testID={`coach-type-welcome-${t.id}`}>
+                Welcome call. New clients are asked to book this one first.
+              </Text>
+            ) : null}
+            {!t.archived_at ? (
+              <Text style={[typography.bodySmall, grey]}>
+                {t.default_meeting_url ? 'Default call link set.' : 'No default call link. You add a link to each session.'}
+              </Text>
+            ) : null}
+            <View style={styles.actions}>
+              <Pressable onPress={() => open(t)} accessibilityRole="button" accessibilityLabel={`Edit ${t.name}`} style={[outlined, styles.half]} testID={`coach-type-edit-${t.id}`}>
+                <Text style={buttonWord} maxFontSizeMultiplier={1.6}>Edit</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setArchived(t, !t.archived_at)}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={t.archived_at ? `Restore ${t.name}` : `Archive ${t.name}`}
+                style={[outlined, styles.half]}
+                testID={`coach-type-archive-${t.id}`}
+              >
+                <Text style={buttonWord} maxFontSizeMultiplier={1.6}>{t.archived_at ? 'Restore' : 'Archive'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ))}
+        {archivedRows.length ? <Text style={[typography.bodySmall, grey]}>Archived types stay here so you can restore them. Clients cannot book them.</Text> : null}
+        {!editing && error ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: colors.error }]}>{error}</Text> : null}
+      </View>
 
       <Modal visible={editing !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { if (!busy) setEditing(null); }}>
         {/* The link field and Save sit low: the sheet scrolls them above the keyboard. */}
-        <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" testID="coach-type-editor">
-          <Text style={[typography.h2, { color: colors.textPrimary }]} accessibilityRole="header">
-            {editing === 'new' ? 'New appointment type' : 'Edit appointment type'}
-          </Text>
-          <Text style={[styles.label, { color: colors.textMuted }]}>Name</Text>
-          <TextInput value={draft.name} onChangeText={(name) => setDraft({ ...draft, name })} maxLength={120} accessibilityLabel="Name" style={[styles.input, { color: colors.textPrimary, borderColor: colors.border }]} testID="coach-type-name" />
-          <Text style={[styles.label, { color: colors.textMuted }]}>Description (optional)</Text>
-          <TextInput value={draft.description} onChangeText={(description) => setDraft({ ...draft, description })} maxLength={2000} multiline accessibilityLabel="Description" style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, minHeight: 72 }]} />
-          <Text style={[styles.label, { color: colors.textMuted }]}>Length in minutes</Text>
-          <View style={styles.chips}>
-            {DURATIONS.map((m) => (
-              <Pressable key={m} onPress={() => setDraft({ ...draft, duration: String(m) })} accessibilityRole="button" accessibilityState={{ selected: draft.duration === String(m) }} accessibilityLabel={`${m} minutes`} style={[styles.chip, { borderColor: colors.textPrimary, backgroundColor: draft.duration === String(m) ? colors.textPrimary : 'transparent' }]}>
-                <Text style={[typography.body, { color: draft.duration === String(m) ? colors.background : colors.textPrimary }]}>{m}</Text>
+        <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}>
+          {/* Android: the sheet is a whole window and takes the page's light clock, so the green stays behind the clock. */}
+          {Platform.OS === 'android' ? <View style={{ height: clock, backgroundColor: sc.surface.masthead }} /> : null}
+          <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" testID="coach-type-editor">
+            {pull}
+            <Masthead underBar title={editing === 'new' ? 'New appointment type' : 'Edit appointment type'} />
+            <View style={styles.body}>
+              <View style={card}>
+                <Text style={[label, styles.first]}>Name</Text>
+                <TextInput value={draft.name} onChangeText={(name) => setDraft({ ...draft, name })} maxLength={120} accessibilityLabel="Name" style={input} testID="coach-type-name" />
+                <Text style={label}>Description (optional)</Text>
+                <TextInput value={draft.description} onChangeText={(description) => setDraft({ ...draft, description })} maxLength={2000} multiline accessibilityLabel="Description" style={[input, styles.long]} />
+                <Text style={label}>Length in minutes</Text>
+                <View style={styles.chips}>
+                  {DURATIONS.map((m) => {
+                    const selected = draft.duration === String(m);
+                    return (
+                      <Pressable key={m} onPress={() => setDraft({ ...draft, duration: String(m) })} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${m} minutes`} style={[styles.chip, { borderColor: selected ? sc.accent : colors.border, backgroundColor: selected ? sc.accent : 'transparent' }]}>
+                        <Text style={[typography.body, { color: selected ? sc.textOnAccent : colors.textPrimary }]} maxFontSizeMultiplier={2}>{m}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <TextInput value={draft.duration} onChangeText={(duration) => setDraft({ ...draft, duration: duration.replace(/[^0-9]/g, '') })} keyboardType="number-pad" maxLength={3} accessibilityLabel="Length in minutes" style={input} testID="coach-type-duration" />
+                <View style={styles.switchRow}>
+                  <Text style={[typography.body, { color: colors.textPrimary, flex: 1 }]}>Confirm right away (no approval)</Text>
+                  <Switch value={draft.autoApprove} onValueChange={(autoApprove) => setDraft({ ...draft, autoApprove })} {...track} accessibilityLabel="Confirm right away" testID="coach-type-auto" />
+                </View>
+                <View style={styles.switchRow}>
+                  <Text style={[typography.body, { color: colors.textPrimary, flex: 1 }]}>Welcome call (new clients book this first)</Text>
+                  <Switch value={draft.isWelcome} onValueChange={(isWelcome) => setDraft({ ...draft, isWelcome })} {...track} accessibilityLabel="Welcome call" testID="coach-type-welcome" />
+                </View>
+                {draft.isWelcome ? (
+                  <Text style={[typography.bodySmall, grey]}>
+                    Only one type can be the welcome call. Saving this one moves the welcome call here.
+                  </Text>
+                ) : null}
+                <Text style={label}>Default call link (optional)</Text>
+                <TextInput
+                  value={draft.defaultLink}
+                  onChangeText={(defaultLink) => setDraft({ ...draft, defaultLink })}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  maxLength={500}
+                  placeholder="https://your-call-link"
+                  placeholderTextColor={colors.textMuted}
+                  accessibilityLabel="Default call link"
+                  style={input}
+                  testID="coach-type-link"
+                />
+                <Text style={[typography.bodySmall, grey]}>
+                  Used for sessions of this type that have no other call link. Clients see it only on confirmed sessions.
+                </Text>
+              </View>
+              {error ? <Text style={[typography.bodySmall, { color: colors.error }]} testID="coach-type-error" accessibilityLiveRegion="polite">{error}</Text> : null}
+              <PrimaryButton label="Save" onPress={save} loading={busy} style={styles.save} testID="coach-type-save" />
+              <Pressable onPress={() => setEditing(null)} disabled={busy} accessibilityRole="button" accessibilityLabel="Close" style={[outlined, styles.underSave]}>
+                <Text style={buttonWord} maxFontSizeMultiplier={1.6}>Close</Text>
               </Pressable>
-            ))}
-          </View>
-          <TextInput value={draft.duration} onChangeText={(duration) => setDraft({ ...draft, duration: duration.replace(/[^0-9]/g, '') })} keyboardType="number-pad" maxLength={3} accessibilityLabel="Length in minutes" style={[styles.input, { color: colors.textPrimary, borderColor: colors.border }]} testID="coach-type-duration" />
-          <View style={styles.switchRow}>
-            <Text style={[typography.body, { color: colors.textPrimary, flex: 1 }]}>Confirm right away (no approval)</Text>
-            <Switch value={draft.autoApprove} onValueChange={(autoApprove) => setDraft({ ...draft, autoApprove })} accessibilityLabel="Confirm right away" testID="coach-type-auto" />
-          </View>
-          <View style={styles.switchRow}>
-            <Text style={[typography.body, { color: colors.textPrimary, flex: 1 }]}>Welcome call (new clients book this first)</Text>
-            <Switch value={draft.isWelcome} onValueChange={(isWelcome) => setDraft({ ...draft, isWelcome })} accessibilityLabel="Welcome call" testID="coach-type-welcome" />
-          </View>
-          {draft.isWelcome ? (
-            <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
-              Only one type can be the welcome call. Saving this one moves the welcome call here.
-            </Text>
-          ) : null}
-          <Text style={[styles.label, { color: colors.textMuted }]}>Default call link (optional)</Text>
-          <TextInput
-            value={draft.defaultLink}
-            onChangeText={(defaultLink) => setDraft({ ...draft, defaultLink })}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            maxLength={500}
-            placeholder="https://your-call-link"
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Default call link"
-            style={[styles.input, { color: colors.textPrimary, borderColor: colors.border }]}
-            testID="coach-type-link"
-          />
-          <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
-            Used for sessions of this type that have no other call link. Clients see it only on confirmed sessions.
-          </Text>
-          {error ? <Text style={[typography.bodySmall, { color: colors.error, marginTop: spacing.md }]} testID="coach-type-error" accessibilityLiveRegion="polite">{error}</Text> : null}
-          <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel="Save" accessibilityState={{ disabled: busy, busy }} style={[styles.primary, { backgroundColor: colors.textPrimary, opacity: busy ? 0.6 : 1 }]} testID="coach-type-save">
-            <Text style={[typography.bodyMd, { color: colors.background }]}>Save</Text>
-          </Pressable>
-          <Pressable onPress={() => setEditing(null)} disabled={busy} accessibilityRole="button" accessibilityLabel="Close" style={[styles.secondary, { borderColor: colors.textPrimary, marginTop: spacing.md }]}>
-            <Text style={[typography.body, { color: colors.textPrimary }]}>Close</Text>
-          </Pressable>
-        </ScrollView></AndroidKeyboardSpace>
+            </View>
+          </ScrollView>
+        </AndroidKeyboardSpace>
       </Modal>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.md, marginTop: spacing.md },
-  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  primary: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: spacing.lg, paddingHorizontal: spacing.lg },
-  secondary: { flex: 1, minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  label: { ...typography.caption, marginTop: spacing.lg, marginBottom: spacing.xs },
+  // Masthead steps out of the 24 at the sides.
+  container: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
+  pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
+  body: { marginTop: layout.gutter, gap: spacing.md },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.lg },
+  archived: { opacity: 0.6 },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+  half: { flex: 1, paddingHorizontal: spacing.xs },
+  gap: { marginTop: spacing.lg },
+  save: { marginTop: spacing.md },
+  outlined: { minHeight: 48, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center' },
+  underSave: { minHeight: layout.buttonHeight },
+  buttonText: { textAlign: 'center' },
+  label: { ...typography.bodySmall, fontFamily: voiceFaces.semibold, marginTop: spacing.lg, marginBottom: spacing.sm },
+  first: { marginTop: 0 },
   input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input, padding: spacing.md, ...typography.body },
+  long: { minHeight: 72 },
+  // Five in a row; on a 320 phone four, and the fifth keeps their width.
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
-  chip: { minWidth: 56, minHeight: 40, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg, gap: spacing.md },
+  chip: { flexGrow: 1, flexBasis: 48, maxWidth: '22%', minHeight: layout.touchMin, borderWidth: 1, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, marginTop: spacing.md, gap: spacing.md },
 });
