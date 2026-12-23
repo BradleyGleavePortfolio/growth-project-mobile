@@ -268,7 +268,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     const name = rosterDisplayName(c);
     return (
       <View key={c.id} style={[s.row, searchFirst ? s.rowCard : k > 0 && s.rowLine]}>
-        <View style={[s.mid, { minWidth: 52 + 90 * fontScale }]}>
+        <View style={[s.mid, { minWidth: 52 + 96 * fontScale }]}>
           <HapticPressable intent="light" style={s.rowMain} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={[name, r.text, messaged].filter(Boolean).join(', ')} testID={`lookup-row-${c.id}`}>
             {avatar(c, 40)}
             <View style={s.mid}>
@@ -364,7 +364,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
       {coachLandingTab() === 'ClientsStack' ? <PushPermissionCard audience="coach" /> /* C-S-PUSH-3 + COACHLAND, as on today's list */ : null}
     </>
   );
-  const stale = loadError && roster.length > 0 ? <Text style={s.note} testID="lookup-stale">Clients did not refresh. Pull down to try again.</Text> : null;
+  const stale = loadError && roster.length > 0 ? <Text style={[s.note, s.tip]} testID="lookup-stale">Clients did not refresh. Pull down to try again.</Text> : null;
   const privacy = (
     <View style={s.privacy}>
       <Ionicons name="shield-outline" size={16} color={colors.textMuted} style={s.privacyIcon} />
@@ -454,7 +454,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
               </>
             ) : null}
             <View style={[s.sect, s.azList]} onLayout={(e) => setEveryoneY(e.nativeEvent.layout.y)} testID="lookup-everyone">
-              <Overline style={s.eyebrow}>{archived ? 'Archived' : 'Everyone'} <Text style={s.eyebrowCount}>{roster.length}</Text></Overline>
+              <Overline style={s.eyebrow}>{archived ? 'Archived' : 'Everyone'} {roster.length}</Overline>
               <Text style={s.note}>A to Z</Text>
             </View>
             <View style={s.azList} onLayout={(e) => { azBase.current = e.nativeEvent.layout.y; }}>
@@ -465,9 +465,9 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
                     const name = rosterDisplayName(c);
                     const when = lastLoggedWord(c);
                     return (
-                      <HapticPressable key={c.id} intent="light" style={s.azRow} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={`${name}, ${when}`} testID={`lookup-az-${c.id}`}>
+                      <HapticPressable key={c.id} intent="light" style={[s.azRow, s.azWrap]} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={`${name}, ${when}`} testID={`lookup-az-${c.id}`}>
                         {avatar(c, 32)}
-                        <Text style={s.azName} numberOfLines={2}>{name}</Text>
+                        <Text style={[s.azName, { minWidth: 80 * fontScale }]} numberOfLines={2}>{name}</Text>
                         <Text style={s.azWhen} numberOfLines={2}>{when}</Text>
                       </HapticPressable>
                     );
@@ -588,7 +588,7 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     listCard: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sem.border, backgroundColor: sem.bgSurface },
     rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: sem.border },
     rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12, paddingVertical: 12, minHeight: 64 },
-    trailing: { flexDirection: 'row', marginLeft: 'auto' },
+    trailing: { flexDirection: 'row', marginLeft: 'auto', paddingVertical: 10 },
     mid: { flex: 1, minWidth: 0 },
     avatar: { borderRadius: radius.chip, borderWidth: 1, borderColor: sem.surface.sageLine, backgroundColor: sem.bgSurface, alignItems: 'center', justifyContent: 'center' },
     avatarText: { fontFamily: 'Inter_600SemiBold', color: colors.primary },
@@ -623,13 +623,13 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     chipTextOn: { color: colors.primary },
     chipCount: { fontFamily: 'Inter_600SemiBold', color: small },
     sect: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 22, marginBottom: 4 },
-    eyebrow: { color: colors.primary },
-    eyebrowCount: { fontFamily: 'Inter_600SemiBold' },
+    eyebrow: { fontFamily: 'Inter_600SemiBold', color: colors.primary },
     azList: { paddingRight: 20 },
     letter: { ...typography.h2, color: colors.primary, marginTop: 12, paddingBottom: 4 },
     azRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: sem.border },
+    azWrap: { flexWrap: 'wrap', rowGap: 2 }, // when it logged goes under the name, at the right, when large text leaves no room beside it
     azName: { ...typography.h4, flex: 1, color: colors.textPrimary },
-    azWhen: { ...typography.bodySmall, color: small, maxWidth: '45%', textAlign: 'right' },
+    azWhen: { ...typography.bodySmall, color: small, maxWidth: '45%', marginLeft: 'auto', textAlign: 'right' },
     index: { position: 'absolute', right: 0, width: layout.touchMin, alignItems: 'flex-end', paddingRight: 4 }, // one 44 pt wide strip over the row's right padding
     indexLetter: { ...typography.caption, fontFamily: 'Inter_600SemiBold', letterSpacing: 0, color: colors.primary, paddingHorizontal: 4 },
   });
