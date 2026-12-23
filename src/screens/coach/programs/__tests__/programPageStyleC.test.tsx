@@ -355,6 +355,14 @@ describe("one program", () => {
     await fireEvent.press(row(1, 7));
     await laidOut(high);
     expect(scroll.mock.calls).toEqual(to === null ? [] : [[{ y: to, animated: true }]]);
+    // Archive and Restore at the end of the page change what is in it: that takes nobody away from the buttons.
+    scroll.mockClear();
+    await laidOut(high - 60);
+    expect(scroll.mock.calls).toEqual([]);
+    await fireEvent.press(row(1, 7));
+    await fireEvent.press(row(1, 7));
+    await laidOut(high);
+    expect(scroll.mock.calls).toHaveLength(to === null ? 0 : 1); // opened again: in sight again
   });
 
   it("New workout that fails says so in the open day, and Try again there adds it", async () => {
