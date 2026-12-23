@@ -461,23 +461,73 @@ function EmptyPanel({ children }: { children: string }) {
   );
 }
 
+/** The letters whose widths are known: " " to "~", and those a phone's keyboard puts in by itself. */
+export const LETTERS = `${String.fromCharCode(...Array.from({ length: 95 }, (_, i) => 32 + i))}‘’“”–—…·`;
 /**
- * The last part of a sentence stays together, so a card never ends in one lone word ("min"). Not with text over twice the
- * normal size: there it is wider than a small phone's card, and would be broken by letters.
+ * How wide they are in the app's own font files, in thousandths of the text size: CormorantGaramond_400Regular for a name,
+ * Inter_400Regular for the lines under it. A phone tells the width of a text after it is drawn; a card must know before.
  */
-const whole = (part: string, textSize: number) => (textSize > 2 ? part : part.replace(/ /g, "\u00a0"));
+export const SERIF = [
+  234, 247, 283, 526, 411, 574, 697, 140, 309, 309, 448, 398, 222, 323, 197, 341, 477, 332, 402, 389, 451, 409, 465,
+  429, 489, 465, 197, 224, 407, 468, 407, 329, 719, 702, 558, 686, 691, 537, 509, 713, 759, 332, 322, 650, 533, 835,
+  727, 766, 543, 766, 673, 491, 634, 698, 666, 931, 652, 609, 595, 274, 341, 274, 392, 398, 213, 419, 510, 411, 512,
+  408, 305, 445, 499, 273, 257, 491, 258, 763, 517, 479, 511, 488, 364, 338, 338, 493, 434, 671, 439, 435, 405, 289,
+  168, 283, 443, 194, 192, 340, 340, 515, 830, 665, 195,
+];
+export const SANS = [
+  281, 288, 466, 633, 642, 982, 644, 300, 365, 365, 501, 662, 288, 460, 288, 360, 631, 407, 610, 618, 646, 593, 620,
+  566, 619, 620, 288, 302, 662, 662, 662, 511, 966, 690, 654, 730, 722, 601, 590, 746, 743, 269, 571, 672, 565, 903,
+  753, 765, 639, 765, 644, 642, 646, 744, 690, 985, 682, 679, 629, 365, 360, 365, 471, 456, 323, 562, 612, 571, 612,
+  583, 370, 613, 591, 242, 242, 549, 242, 876, 591, 600, 612, 612, 376, 528, 327, 591, 562, 818, 546, 562, 552, 426,
+  333, 426, 662, 261, 261, 440, 440, 500, 1000, 864, 288,
+];
 
-/** At normal text, the room the longest word of a name needs ("Transformation"). */
+/** The width of a text for a size of 1. An accent takes no room of its own; a letter that is not known counts as a wide one. */
+const wide = (text: string, font: number[]) =>
+  [...text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")].reduce(
+    (sum, letter) => sum + (font[LETTERS.indexOf(letter)] ?? 1000),
+    0,
+  ) / 1000;
+
+/** How many lines a name takes in a room for a size of 1; with a word wider than the room no number of lines is enough. */
+function linesOf(name: string, room: number): number {
+  let [lines, line] = [0, ""];
+  for (const word of name.trim().split(/\s+/)) {
+    if (wide(word, SERIF) > room) return Infinity;
+    const longer = `${line} ${word}`;
+    if (line && wide(longer, SERIF) <= room) line = longer;
+    else [lines, line] = [lines + 1, word];
+  }
+  return lines;
+}
+
+/** The parts of a line with a dot between two of them; where the next part does not fit, a new line stands in the dot's place. */
+const dotted = (parts: string[], room: number) =>
+  parts.reduce((said, part) => {
+    const longer = `${said} · ${part}`;
+    return wide(longer.slice(longer.lastIndexOf("\n") + 1), SANS) <= room ? longer : `${said}\n${part}`;
+  });
+
+/** The room inside a card, without its two hairlines. */
+const useCardRoom = () => useWindowDimensions().width - 2 * (layout.gutter + spacing.lg);
+const HAIRLINES = 2 * StyleSheet.hairlineWidth;
+
+/** The room any name gets at normal text ("Transformation"): with large text the cards of a list turn together. */
 const NAME_ROOM = 138;
+const NAME_SIZE = 22;
+const NAME_GROWS = 1.7;
 
 /**
- * Whether a name still has its room with `side` more points taken beside it. The cards ask this instead of using a row that
+ * Whether the whole name, as it is written, stands beside the ring or disc in this many lines, no word broken, with `side`
+ * more points taken beside it (`real`: as wide as that part really is). The cards ask this instead of using a row that
  * wraps: a phone squeezes the words to single letters before it turns such a row.
  */
-function useNameFits() {
-  const { width, fontScale } = useWindowDimensions();
-  const beside = width - 2 * (layout.gutter + spacing.lg) - MARK - CARD_GAP;
-  return (side: number) => (beside - side) / fontScale >= NAME_ROOM;
+function useNameFits(name: string) {
+  const { fontScale } = useWindowDimensions();
+  const beside = useCardRoom() - MARK - CARD_GAP;
+  return (lines: number, side = 0, real = side) =>
+    (beside - side) / fontScale >= NAME_ROOM &&
+    linesOf(name, (beside - HAIRLINES - real) / (NAME_SIZE * Math.min(fontScale, NAME_GROWS))) <= lines;
 }
 
 /** K3 C_library's card: the ring or disc, a serif name with its lines, and what stands at the right. */
@@ -506,6 +556,9 @@ function LibraryCard({
   children: React.ReactNode;
 }) {
   const { semanticColors: sc } = useTheme();
+  // A word wider than the whole card would be broken by letters: such a name grows with the text only as far as it fits.
+  const longest = Math.max(...name.split(/\s+/).map((word) => wide(word, SERIF)));
+  const grows = (useCardRoom() - HAIRLINES - 1) / (NAME_SIZE * longest);
   return (
     <Pressable
       accessibilityRole="button"
@@ -523,8 +576,8 @@ function LibraryCard({
       <View style={styles.words}>
         <Text
           style={[styles.name, { color: sc.textPrimary }]}
-          numberOfLines={2}
-          maxFontSizeMultiplier={1.7}
+          numberOfLines={3}
+          maxFontSizeMultiplier={Math.max(1, Math.min(NAME_GROWS, grows))}
         >
           {name}
         </Text>
@@ -547,11 +600,14 @@ function ProgramCard({
 }) {
   const { semanticColors: sc } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const nameFits = useNameFits();
-  const note = item.description?.trim();
+  const name = item.is_regime && item.regime_display_name ? item.regime_display_name : item.name;
+  const nameFits = useNameFits(name);
+  // Two lines are what a card has for it: written with an empty line in it, one of the two would be empty.
+  const note = item.description?.replace(/\s+/g, " ").trim();
   const clients = item.assigned_count;
   const unit = clients === 1 ? "client" : "clients";
-  const under = !nameFits(CARD_GAP + CLIENTS * fontScale);
+  const number = Math.max(12 * wide(unit, SANS), 12 * String(clients).length);
+  const under = !nameFits(2, CARD_GAP + CLIENTS * fontScale, CARD_GAP + Math.ceil(number * fontScale));
   const tagged = item.is_regime || !item.can_edit;
   // The other days of a week are rest days (ProgramEditor): days are missing while there are fewer workouts than weeks x days.
   const planned = item.weeks * item.days_per_week;
@@ -576,13 +632,9 @@ function ProgramCard({
   return (
     <LibraryCard
       mark={<WeekRing weeks={item.weeks} />}
-      over={!nameFits(0)}
+      over={!nameFits(3)}
       pad={note ? (more > 0 ? spacing.sm : 10) : spacing.md}
-      name={
-        item.is_regime && item.regime_display_name
-          ? item.regime_display_name
-          : item.name
-      }
+      name={name}
       label={label}
       hint="Opens the program"
       onPress={onPress}
@@ -634,7 +686,9 @@ function SavedWorkoutRow({
 }) {
   const { semanticColors: sc } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const nameFits = useNameFits();
+  const over = !useNameFits(item.name)(3, CARD_GAP + CHEVRON);
+  const room = useCardRoom() - HAIRLINES - (over ? 0 : MARK + 2 * CARD_GAP + CHEVRON);
+  const exercises = plural(item.exercise_count, "exercise", "exercises");
   const about = item.duration_estimate_minutes
     ? `about ${item.duration_estimate_minutes} min`
     : null;
@@ -649,16 +703,15 @@ function SavedWorkoutRow({
           <Ionicons name="barbell-outline" size={22} color={sc.accentText} />
         </View>
       }
-      over={!nameFits(CARD_GAP + CHEVRON)}
+      over={over}
       side={<Ionicons name="chevron-forward" size={CHEVRON} color={sc.textPrimary} />}
       name={item.name}
-      label={`${item.name}, ${item.type}, ${plural(item.exercise_count, "exercise", "exercises")}${about ? ` · ${about}` : ""}`}
+      label={`${item.name}, ${item.type}, ${exercises}${about ? ` · ${about}` : ""}`}
       hint="Opens the workout builder"
       onPress={onPress}
     >
       <Text style={styles.meta}>
-        {item.type} · {plural(item.exercise_count, "exercise", "exercises")}
-        {about ? ` · ${whole(about, fontScale)}` : null}
+        {dotted([item.type, exercises, ...(about ? [about] : [])], room / (META_SIZE * fontScale))}
       </Text>
     </LibraryCard>
   );
@@ -675,6 +728,7 @@ const CHEVRON = 18;
 const CARD_GAP = spacing.md;
 /** The width of "clients" at normal text. */
 const CLIENTS = 37;
+const META_SIZE = 13;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
@@ -743,11 +797,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   words: { flexGrow: 1, flexShrink: 1 },
-  name: { ...typography.h2, fontSize: 22, lineHeight: 28, letterSpacing: 0 },
+  name: { ...typography.h2, fontSize: NAME_SIZE, lineHeight: 28, letterSpacing: 0 },
   // Both tags stay on one line beside the clients at 360 wide.
   tags: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm },
   tagText: { ...typography.eyebrow, lineHeight: 16, letterSpacing: 0.8, color: palette.graphite },
-  meta: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: palette.graphite },
+  meta: { ...typography.bodySmall, fontSize: META_SIZE, lineHeight: 18, color: palette.graphite },
   quiet: { ...typography.bodySmall, fontSize: 12, lineHeight: 16, color: palette.graphite },
   note: { fontFamily: typography.h2.fontFamily, fontSize: 17, lineHeight: 22 },
   noteApart: { marginTop: spacing.xs },

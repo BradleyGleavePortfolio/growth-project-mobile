@@ -1,0 +1,8 @@
+src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
+src/screens/coach/programs/__tests__/scratch320x568.test.tsx
+src/screens/coach/programs/__tests__/scratch360x640.test.tsx
+src/screens/coach/programs/__tests__/scratch375x667.test.tsx
+src/screens/coach/programs/__tests__/scratch390x844.test.tsx
+src/screens/coach/programs/__tests__/scratch402x874.test.tsx
+src/screens/coach/programs/__tests__/scratch412x915.test.tsx
+src/screens/coach/programs/__tests__/scratch430x932.test.tsx
