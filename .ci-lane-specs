@@ -1,0 +1,17 @@
+src/__tests__/CoachPackageContentsScreen.test.tsx
+src/__tests__/ContentAttachForm.test.tsx
+src/__tests__/PackageDetailSurface.preview.test.tsx
+src/__tests__/PushConfirmModal.test.tsx
+src/__tests__/PushPromptSheet.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/__tests__/packageContentAdd.brokenChain.test.tsx
+src/__tests__/packageContentAdd.test.tsx
+src/__tests__/scopedTokenGate.test.ts
+src/__tests__/screenAreaCensus.test.ts
+src/__tests__/truthfulCopy.guard.test.ts
+src/config/__tests__/declaredDependencies.test.ts
+src/screens/coach/__tests__/coachPackagePartsStyleC.test.tsx
+src/screens/coach/__tests__/coachPackagesOnPhone.test.tsx
+src/screens/coach/__tests__/coachPaymentsInsets134.test.tsx
+src/screens/coach/__tests__/coachSheetsB3134.test.tsx
+src/ui/layout/__tests__/fieldInView.test.tsx
