@@ -10,6 +10,7 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ getParent: () => ({ navigate: mockNavigate }) }),
   useRoute: () => ({ params: { assignmentId: 'a-1' } }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: require('../wearables/recoveryTestColors').testColors,
