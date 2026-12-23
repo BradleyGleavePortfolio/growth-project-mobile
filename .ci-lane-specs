@@ -1,0 +1,12 @@
+src/screens/client/wearables/__tests__/LO1142r4.monthLosangeles.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.monthNewyork.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.monthTokyo.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.monthKolkata.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.monthAuckland.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.sheets.test.tsx
+src/screens/client/wearables/__tests__/LO1142r4.walk.test.tsx
+src/screens/client/wearables/__tests__/weightChartEndsToday.test.tsx
+src/screens/client/wearables/__tests__/connectSheetOnPhone.test.tsx
+src/screens/client/wearables/__tests__/connectSheetLongAnswer.test.tsx
+src/screens/client/wearables/__tests__/disconnectOnPhone.test.tsx
+src/screens/client/wearables/__tests__/healthStyleC.test.tsx
