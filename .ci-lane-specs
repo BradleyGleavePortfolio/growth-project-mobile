@@ -1,0 +1,9 @@
+src/screens/community/__tests__/firstLook.audit.test.tsx
+src/screens/community/__tests__/cure_sentReplyTwice.audit.test.tsx
+src/screens/community/__tests__/cure_sentReplyInView.test.tsx
+src/screens/community/__tests__/cure_communityPagesStyleC.test.tsx
+src/screens/community/__tests__/mutA4_sentReplyInView.test.tsx
+src/screens/community/__tests__/mutA5_sentReplyInView.test.tsx
+src/screens/community/__tests__/mutA6_sentReplyInView.test.tsx
+src/screens/community/__tests__/mutA8_sentReplyInView.test.tsx
+src/screens/community/__tests__/mutB5_sentReplyInView.test.tsx
