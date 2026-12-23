@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as fs from 'fs';
 import * as path from 'path';
 import { StyleSheet } from 'react-native';
@@ -14,7 +14,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 const mockUser = jest.fn();
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser() }));
-jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => 3 }));
+let mockBell = 3;
+jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => mockBell }));
 const mockGet = jest.fn();
 const mockRomanChat = jest.fn(() => false);
 const mockStyleB = jest.fn(() => false);
@@ -34,7 +35,7 @@ jest.mock('@expo/vector-icons', () => ({
 import HomeHeaderActions, { messageCoachLabel } from '../HomeHeaderActions';
 
 describe('HomeHeaderActions', () => {
-  beforeEach(() => { jest.clearAllMocks(); mockRomanChat.mockReturnValue(false); mockStyleB.mockReturnValue(false); });
+  beforeEach(() => { jest.clearAllMocks(); mockRomanChat.mockReturnValue(false); mockStyleB.mockReturnValue(false); mockBell = 3; });
 
   it.each([false, true])('adds the Roman shortcut beside the coach entry only when chat is enabled: %s', async (enabled) => {
     mockRomanChat.mockReturnValue(enabled);
@@ -154,6 +155,42 @@ describe('HomeHeaderActions', () => {
     const { findByLabelText } = await render(<HomeHeaderActions />);
     expect(await findByLabelText('Message Bradley, 2 unread')).toBeTruthy();
     expect(mockGet).toHaveBeenCalledWith('/messages/unread-count');
+  });
+
+  // The rings Home (HOME-C-M): NotificationBadge hangs from the corner of a small box; these read where that puts it, in pt.
+  describe.each([[3, '3'], [150, '99+']])('rings Home, %i unread', (count, words) => {
+    const flat = (n: { props: { style?: unknown } } | null) => StyleSheet.flatten(n?.props.style as never) as Record<string, number>;
+    const drawn = async () => {
+      mockBell = count;
+      mockUser.mockReturnValue({ id: 'u1', coach_id: 'c1' });
+      mockGet.mockImplementation(async (u: string) => ({ data: u === '/messages/unread-count' ? { total: count } : { name: 'Sam Carter' } }));
+      const view = await render(<HomeHeaderActions layout="rings" />);
+      await view.findByText('Message Sam');
+      return view;
+    };
+
+    it('the message count starts 8 pt after the coach\'s name, level with it', async () => {
+      const view = await drawn();
+      const badge = await within(view.getByTestId('home-message-coach')).findByLabelText(`${words} unread notifications`);
+      const [own, box] = [flat(badge), flat(badge.parent)];
+      expect(badge.parent?.parent?.children.indexOf(badge.parent)).toBe(2); // the mark, the name, the count
+      expect(box.marginLeft + box.width - own.right - own.minWidth).toBe(8);
+      expect(own.top + own.height / 2).toBe(box.height / 2);
+    });
+
+    it('the bell\'s count covers the top right corner of the bell and leaves its left side to see', async () => {
+      const view = await drawn();
+      const badge = within(view.getByTestId('home-notification-bell')).getByLabelText(`${words} unread notifications`);
+      const [own, box, bell] = [flat(badge), flat(badge.parent), flat(view.getByTestId('home-notification-bell'))];
+      const right = bell.width - box.right - own.right;
+      const top = box.top + own.top;
+      const mark = (bell.width - 24) / 2; // the 24 pt bell stands in the middle of its 44 pt button
+      expect(right).toBeGreaterThan(mark + 24);
+      expect(right - own.minWidth).toBeGreaterThanOrEqual(mark + 10);
+      expect(right - own.minWidth).toBeLessThan(mark + 24);
+      expect(top).toBeLessThan(mark);
+      expect(top + own.height).toBeGreaterThan(mark);
+    });
   });
 
   // FR-880: a block or unblock reads the count again at once (the server counts a blocked pair 0), not on the 30 s tick.

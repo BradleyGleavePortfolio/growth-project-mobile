@@ -26,7 +26,8 @@ import { askRomanToDraft } from '../home-v11/DraftSheets';
 import { SEMI, styleA } from '../home-v11/HomeParts';
 import { RomanMark } from '../home-v11/RomanMark';
 import { sheetDayLine } from '../checkInDrafts';
-import { checkInDraftFields, checkInSubtitle } from './useClientDetailData';
+import { CheckInSent } from './CheckInSent';
+import { checkInDraftFields } from './useClientDetailData';
 import type { CheckInDraftFields } from './types';
 
 /** Reused words (DraftSheets.tsx:135, :142, :176) and the approved new lines (ctx#503 CD-41, CD-49, CD-55, CD-60, CD-61). */
@@ -176,7 +177,7 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
   const panel = step === 'sent' || read === 'loading' || read === null ? null : (
     <View style={s.source} testID="checkin-draft-source">
       <Text style={s.sourceHead}>{read.note ? `${first}’s check-in` : 'No written note'}</Text>
-      <Text style={s.sourceText}>{read.note ?? checkInSubtitle({ mood: read.mood, energy: read.energy, sleep_hours: read.sleepHours })}</Text>
+      <CheckInSent sent={read} style={s.sourceText} />
     </View>
   );
   const banner = hasDraft && !online ? OFFLINE_DRAFT : hasDraft && sendFailed ? `Not sent to ${first}. Try again.` : null;
