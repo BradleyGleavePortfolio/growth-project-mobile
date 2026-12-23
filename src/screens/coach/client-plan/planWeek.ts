@@ -1,7 +1,7 @@
 /**
  * PLAN-DAY-PAGE-M: one week of one client on the coach's page, as plain functions: which day opens, the words of the green
- * top, the marks and the spoken days of the strip. A day is a calendar day of the client ("2026-10-13") and is counted as
- * one: never a moment, never the day of the coach's phone.
+ * top, the marks and the spoken days of the strip, where the arrow stops. A day is a calendar day of the client
+ * ("2026-10-13") and is counted as one: never a moment, never the day of the coach's phone.
  */
 import { shortPlanName } from '../../../utils/workout/planDisplayName';
 import { mondayOf, plusDays, weekdayName } from '../../client/habits/ring/ringModel';
@@ -34,6 +34,12 @@ export function placeFor(w: PlanWeek, ask: { day?: string; workoutId?: string })
 export const workoutsOn = (w: PlanWeek, day: string): PlanDay[] => w.days.filter((d) => d.day === day);
 /** A program from sign-up writes its week and its own name before that of the workout; the top says both already. */
 export const workoutName = (d: PlanDay): string => (d.program ? shortPlanName(d.name) : d.name);
+
+/** After an arrow: the first day that can be changed, else the first with a workout, else Monday. */
+export const placeAfterArrow = (w: PlanWeek): Place => placeAt((w.days.find((d) => d.can_change) ?? w.days[0])?.day ?? w.week_start);
+/** The Monday of the last week with a planned day, never before this week; null while the server does not say that it named all. */
+export const lastWeekOf = (w: PlanWeek): string | null =>
+  (w.ahead_complete ? mondayOf([w.today, ...(w.ahead ?? []).map((a) => a.day)].sort().pop() as string) : null);
 
 /** The program of what is open. A rest day belongs to the only program of its week, by the workout before it. */
 function programAt(w: PlanWeek, { day, id }: Pick<Place, 'day' | 'id'>): PlanDay['program'] {
