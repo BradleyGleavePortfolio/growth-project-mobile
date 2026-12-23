@@ -9,7 +9,7 @@
  * A coachless client keeps every logging route and reads "Your plan" with no coach voice (NOLOCK-R).
  * Reads only GET /assignments/me, the signed-in client's own rows; no write. TRAIN-TAB-2 (agent 160) reads three more of
  * its fields (backend main, C1V2-C1): the coach's day note (`client_note`) leads the note card; a changed row reads
- * "Changed by Sam · 3 sets, was 4" on the cream card with the coach's reason (`sets_before`, `client_reason`); a skipped day
+ * "Changed by Sam · 3 sets, was 4" on the cream card with the coach's reason (coachChanges, changeLine); a skipped day
  * (`skipped_at`) is never offered with Start and reads missed on the strip, as on the coach's This week.
  * "Week 3, day 2" still waits for `program_week` and `program_day`, which are not on main.
  * WORKOUT-REFUSAL-M: a workout the server refused with a reason shows first under the header (RefusedWorkoutCard); it
@@ -31,6 +31,8 @@ import { DayLetter, DayMark, SegmentedRing, type DayState } from '../../../ui/ch
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { noteForClient } from '../../../utils/coach/exerciseNote';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
+import { clientLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
+import type { CoachChanges } from '../../../utils/workout/coachChanges';
 import { assignmentDay, dayStart } from '../../../utils/workout/workoutDay';
 import { isTimedRow } from '../../../utils/workout/exerciseUnit';
 import { isMissedThisWeek, weekStartOf } from '../../../utils/workout/missedDay';
@@ -38,6 +40,7 @@ import { nextAssignment } from '../../../utils/workout/nextAssignment';
 import { drawnPlanName } from '../../../utils/workout/planDisplayName';
 import { doneLine, workoutWeek, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { DAY_LABELS } from '../habits/constants';
+import { CoachNoteCard, noteCardStyles } from './CoachNoteCard';
 import { MissedDayCard } from './MissedDayCard';
 import { useWorkoutStart, type StartWait } from './useWorkoutStart';
 import { firstNameOrNull } from '../../../utils/userName';
@@ -65,8 +68,6 @@ export const TRAIN_COPY = {
   retry: 'Try again', // today's
   adjusted: 'Updated by your coach', // today's (WorkoutAssignmentDetail); kept for a change saved without its sets before
   adjustedToday: (coach: string | null) => `${coach ?? 'Your coach'} adjusted today's workout.`, // C1-S-36
-  changed: (coach: string | null, sets: number, was: number) =>
-    `Changed by ${coach ?? 'your coach'} · ${sets} ${sets === 1 ? 'set' : 'sets'}, was ${was}`, // C1-C-07, C1-S-04, C1-B-46
 };
 const c = TRAIN_COPY;
 const CAP = 1.3;
@@ -77,13 +78,18 @@ export type StartParams = { routineId?: string; routineName: string; exercises: 
 type Row = Pick<ClientWorkoutAssignmentWithPlan, 'scheduled_for' | 'completed_at' | 'skipped_at'>;
 /** GET /assignments/me: the coach's day note and the day the client skipped are on the shared type (C1V2-C1, backend main). */
 export type TrainWorkout = ClientWorkoutAssignmentWithPlan;
-/** One coach-approved change as the server sends it: the sets before it and the coach's reason, null when not saved. */
-type Change = { order: number; sets_before?: number | null; client_reason?: string | null };
 
 const DAY = 86_400_000;
 // The day it was assigned for: a calendar date, never moved west (utils/workout/workoutDay).
 const dayOf = (a: Row) => assignmentDay(a);
 const firstName = (name?: string) => firstNameOrNull(name); // NAME-FALLBACK-M: never a coach's address
+/** The day above the workout's name, on Train and on its own page: "Today", or "Thu, Oct 15"; '' when it cannot be read. */
+export const dayTitle = (a: Row, today: string): string => (dayOf(a) === today
+  ? c.today
+  : dayStart(dayOf(a))?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) ?? '');
+/** The first name of one of the client's coaches; null for one who is not among them (a former coach), or with no coach. */
+export const coachFirstName = (coaches: ReadonlyArray<{ coach_id: string; name?: string }> | undefined, id: string) =>
+  firstName(coaches?.find((x) => x.coach_id === id)?.name);
 /** The coach the tab's own lines name: hers by coach_id, else the first of her coaches (TrainDay and the first day's link). */
 export const trainCoachName = (coaches: ReadonlyArray<{ coach_id: string; name?: string }> | undefined, coachId?: string | null) =>
   firstName((coaches?.find((x) => x.coach_id === coachId) ?? coaches?.[0])?.name);
@@ -111,12 +117,38 @@ export function blocksOf(rows: ReadonlyArray<AssignmentExercise>): Block[] {
   return out;
 }
 
-const blockLine = (b: Block) => {
+/** The rounds of a superset: its highest set count, on Train and on the workout's page. */
+export const roundsOf = (rows: ReadonlyArray<{ sets: number }>) => Math.max(...rows.map((r) => r.sets));
+
+const blockLine = (b: Block, { marks }: CoachChanges) => {
   const r = b.rows[0];
-  if (b.rows.length > 1) return `${c.superset} · ${c.rounds(r.sets)}`;
-  // TIMED-SETS-M: a timed row reads "3 × 60 sec"; a reps row as before.
-  return `${r.sets} × ${r.reps_or_duration_seconds}${isTimedRow(r) ? ' sec' : ''}${r.weight_lbs ? ` · ${r.weight_lbs} lb` : ''}`;
+  if (b.rows.length > 1) return `${c.superset} · ${c.rounds(roundsOf(b.rows))}`;
+  // TIMED-SETS-M: a timed row reads "3 × 60 sec"; a reps row as before. A rest shows only where the coach changed it.
+  const rest = marks.get(r.order)?.was?.rest_seconds !== undefined ? ` · ${restWords(r.rest_seconds)}` : '';
+  return `${r.sets} × ${r.reps_or_duration_seconds}${isTimedRow(r) ? ' sec' : ''}${r.weight_lbs ? ` · ${r.weight_lbs} lb` : ''}${rest}`;
 };
+
+/** The words on one changed exercise; a set count saved without the one before it keeps today's line. Null: not changed. */
+export function rowChange(r: AssignmentExercise, { marks }: CoachChanges, coach: string | null, nameOf: NameOf): Words | null {
+  const mark = marks.get(r.order);
+  return mark && (clientLine(r, mark, coach, nameOf) ?? { shown: c.adjusted, spoken: c.adjusted });
+}
+/** Train draws a superset as one block, so it has one line: its rounds, or its one swap; anything else says only whose change. */
+function blockChange({ rows }: Block, changes: CoachChanges, coach: string | null, nameOf: NameOf): Words | null {
+  const changed = rows.filter((r) => changes.marks.has(r.order));
+  if (rows.length === 1 || !changed.length) return rowChange(rows[0], changes, coach, nameOf);
+  const marks = changed.map((r) => changes.marks.get(r.order));
+  const bare = marks.findIndex((m) => !m?.added && !m?.was);
+  if (bare >= 0) return rowChange(changed[bare], changes, coach, nameOf);
+  const other = marks.some((m) => m?.added || (m?.was?.exercise_external_id ?? m?.was?.reps_or_duration_seconds ?? m?.was?.unit) !== undefined);
+  const before = roundsOf(rows.map((r) => ({ sets: changes.marks.get(r.order)?.was?.sets ?? r.sets })));
+  const now = { ...changed[0], sets: roundsOf(rows) };
+  if (!other && before !== now.sets) return clientLine(now, { was: { sets: before } }, coach, nameOf);
+  // The weight and the note of an exercise go with it when it is swapped.
+  const { exercise_external_id, weight_lbs, notes, ...more } = marks[0]?.was ?? {};
+  const swapAlone = changed.length === 1 && exercise_external_id !== undefined && !Object.keys(more).length;
+  return clientLine(changed[0], { was: swapAlone ? { exercise_external_id } : { notes: null } }, coach, nameOf);
+}
 
 /** The deep-forest week above the page. `children`: the tab's own header (title and icons), drawn light. */
 export function TrainMasthead({ rows, today, state, children }: {
@@ -195,7 +227,7 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
   workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
 }) {
-  const { workout, plan, names, loading: namesLoading, waiting, off, resume, start } = useWorkoutStart(
+  const { workout, plan, names, nameOf: known, loading: namesLoading, waiting, off, resume, start } = useWorkoutStart(
     featured && isMissedThisWeek(featured, today) ? null : featured,
     { rows: rows ?? (featured ? [featured] : []), reading, wait, userId, open: onStart },
   );
@@ -204,10 +236,10 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
   const muted = { color: sc.textMuted };
   const [italic] = useFonts({ CormorantGaramond_400Regular_Italic });
   const coaches = useMyCoaches(!coachless && !!userId).data;
-  // The empty line names the client's coach; a note is signed only by the coach who set that workout (a note
-  // kept from a former coach shows unsigned, never under the current coach's name).
+  // The empty line names the client's coach; a note is signed only by who wrote it (a note kept from a former coach
+  // shows unsigned, never under the current coach's name).
   const coachName = coachless ? null : trainCoachName(coaches, coachId);
-  const author = coachless || !workout ? null : firstName(coaches?.find((x) => x.coach_id === workout.assigned_by_coach_id)?.name);
+  const coach = (id: string) => (coachless ? null : coachFirstName(coaches, id));
   const nameOf = (id: string) => names[id] || prettifyExerciseName(id) || 'Exercise';
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
@@ -256,17 +288,20 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
     );
   }
 
-  // The day's note first; before the coach writes one, the first coach note in its rows (plan C1 section 8).
-  const note = coachless ? undefined : workout.client_note?.trim() || plan.exercises.map((e) => noteForClient(e.notes)).find(Boolean);
-  const changes = new Map(((workout.roman_adjusted_sets ?? []) as Change[]).map((x) => [x.order, x]));
-  const isToday = dayOf(workout) === today;
-  const when = isToday
-    ? c.today
-    : dayStart(dayOf(workout))?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) ?? '';
+  const { changes, changedSince } = plan;
+  const by = coach(changes.by);
+  // The day's note first; before the coach writes one, the first coach note in its rows (plan C1 section 8). None while the
+  // exercises are not the newest: it may speak of those.
+  const dayNote = workout.client_note?.trim();
+  const noted = plan.exercises.find((e) => noteForClient(e.notes));
+  const note = coachless || changedSince ? undefined : dayNote || noteForClient(noted?.notes);
+  const edited = noted && changes.marks.get(noted.order);
+  const writer = dayNote ? changes.noteBy : edited?.added || edited?.was?.notes !== undefined ? changes.by : workout.assigned_by_coach_id;
+  const takenOut = clientTakenOutLine(changes.removed, by, known, plan.exercises.map((e) => e.exercise_external_id));
   const minutes = plan.durationMinutes ? ` · ${c.minutes(plan.durationMinutes)}` : '';
   return (
     <View style={s.body} testID="train-day">
-      <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{when}</Text>
+      <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted, s.over]}>{dayTitle(workout, today)}</Text>
       <Text accessibilityRole="header" style={[typography.h1, ink]}>{drawnPlanName(plan.name, 'train')}</Text>
       <View style={s.startWrap}>
         <PrimaryButton
@@ -275,27 +310,15 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
           accessibilityHint={`Opens ${drawnPlanName(plan.name, 'train')} as a live workout`} testID="train-start"
         />
       </View>
-      {isToday && plan.adjustedOrders.size > 0 ? (
-        <Text style={[typography.h4, ink, s.lead]} testID="train-adjusted-lead">{c.adjustedToday(author)}</Text>
+      {changedSince ? <Text style={[typography.bodySmall, ink, s.since]} testID="train-changed-since">{clientStartedLine(by)}</Text> : null}
+      {dayOf(workout) === today && (changes.marks.size > 0 || changes.removed.length > 0) ? (
+        <Text style={[typography.h4, ink, s.lead]} testID="train-adjusted-lead">{c.adjustedToday(by)}</Text>
       ) : null}
-      {note ? (
-        <View style={[s.card, schemeCard]} testID="train-coach-note" accessible>
-          {author ? (
-            <View style={[s.avatar, { backgroundColor: sc.surface.masthead }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-              <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textOnAccent }]}>{author.charAt(0).toUpperCase()}</Text>
-            </View>
-          ) : null}
-          <View style={s.flex}>
-            <Text style={[s.note, italic && s.italic, ink]}>{note}</Text>
-            {author ? <Text style={[typography.bodySmall, ink]} testID="train-coach-note-author">{author}</Text> : null}
-          </View>
-        </View>
-      ) : null}
+      {note ? <CoachNoteCard note={note} author={coach(writer)} /> : null}
       <Text style={[typography.bodySmall, muted, s.tabular, s.meta]} testID="train-details">{`${c.exercises(plan.exercises.length)}${minutes}`}</Text>
       {blocksOf(plan.exercises).map((b) => {
-        const changed = b.rows.find((r) => plan.adjustedOrders.has(r.order));
-        const change = changed ? changes.get(changed.order) : undefined;
-        const reason = typeof change?.client_reason === 'string' ? change.client_reason.trim() : '';
+        const changed = blockChange(b, changes, by, known);
+        const reason = b.rows.map((r) => changes.marks.get(r.order)?.reason).find(Boolean);
         return (
           <View key={b.letter} style={[s.block, { borderTopColor: sc.border }]} accessible testID={`train-block-${b.letter}`}>
             <View style={[s.letter, { borderColor: sc.data.moss }]}>
@@ -303,10 +326,11 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
             </View>
             <View style={[s.flex, changed && [s.changed, schemeCard]]}>
               <Text style={[typography.h4, ink]}>{b.rows.map((r) => nameOf(r.exercise_external_id)).join(' + ')}</Text>
-              <Text style={[typography.bodySmall, muted, s.tabular]}>{blockLine(b)}</Text>
+              <Text style={[typography.bodySmall, muted, s.tabular]}>{blockLine(b, changes)}</Text>
               {changed ? (
-                <Text style={[typography.bodySmall, s.mark, s.tabular, { color: sc.accentText }]} testID={`train-block-${b.letter}-adjusted`}>
-                  {typeof change?.sets_before === 'number' ? c.changed(author, changed.sets, change.sets_before) : c.adjusted}
+                <Text style={[typography.bodySmall, s.mark, s.tabular, { color: sc.accentText }]} accessibilityLabel={changed.spoken}
+                  testID={`train-block-${b.letter}-adjusted`}>
+                  {changed.shown}
                 </Text>
               ) : null}
               {reason ? <Text style={[typography.h3, italic && s.italic, ink, s.reason]} testID={`train-block-${b.letter}-reason`}>{reason}</Text> : null}
@@ -314,15 +338,16 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
           </View>
         );
       })}
+      {takenOut ? <Text style={[typography.bodySmall, ink, s.out, { borderTopColor: sc.border }]} testID="train-taken-out">{takenOut}</Text> : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  ...noteCardStyles,
   mast: { borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet, paddingBottom: 24, marginBottom: 24 },
   pad: { paddingHorizontal: layout.gutter },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  flex: { flex: 1, minWidth: 0 },
   gap: { gap: 10 },
   strip: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   day: { alignItems: 'center', gap: 6, minWidth: 40 },
@@ -333,13 +358,11 @@ const s = StyleSheet.create({
   body: { marginHorizontal: layout.gutter, marginBottom: 24 },
   over: { marginBottom: 8 },
   lede: { marginTop: 8 },
-  card: { flexDirection: 'row', gap: 14, padding: 20, borderRadius: radius.card, marginBottom: 16 },
-  avatar: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  note: { ...typography.h3, lineHeight: 26, marginBottom: 6 },
-  italic: { fontFamily: 'CormorantGaramond_400Regular_Italic', fontWeight: '400' },
   startWrap: { marginTop: 16, marginBottom: 20 },
   meta: { marginBottom: 12 },
   lead: { marginBottom: 12 },
+  since: { marginBottom: 16 },
+  out: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
   changed: { borderLeftWidth: 3, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingVertical: 10, paddingHorizontal: 14 },
   mark: { fontFamily: 'Inter_600SemiBold', marginTop: 2 },
   reason: { marginTop: 6 },
