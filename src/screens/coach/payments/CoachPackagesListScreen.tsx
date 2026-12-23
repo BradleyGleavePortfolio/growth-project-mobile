@@ -7,7 +7,7 @@
  * never a fake list.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -65,13 +65,18 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
   const [configState, setConfigState] = useState<EmptyConfig | null>(null);
   const [error, setError] = useState('');
 
+  // PACKAGE-CONTENT-M: the page says "No packages yet" only when the newest read has answered so.
+  const newestRead = useRef(0);
   const load = useCallback(async () => {
+    const read = (newestRead.current += 1);
+    setLoading(true);
     setError('');
     setConfigState(null);
     try {
       const res = await coachPackagesApi.list();
-      setItems(res.data ?? []);
+      if (read === newestRead.current) setItems(res.data ?? []);
     } catch (err) {
+      if (read !== newestRead.current) return;
       const code = errorCode(err);
       const httpCode = errorStatus(err);
       if (httpCode === 404) {
@@ -83,7 +88,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
         setError(errorMessage(err, 'Could not load packages.'));
       }
     } finally {
-      setLoading(false);
+      if (read === newestRead.current) setLoading(false);
     }
   }, []);
 
@@ -166,7 +171,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
         )}
       </View>
 
-      {loading ? (
+      {loading && items.length === 0 ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={semanticColors.accent} />
         </View>
@@ -178,11 +183,21 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
           contentContainerStyle={
             items.length === 0 ? styles.contentEmpty : styles.content
           }
-          ListEmptyComponent={renderEmpty()}
+          ListEmptyComponent={error ? null : renderEmpty()}
           ListHeaderComponent={
             error ? (
               <View style={styles.errorBanner}>
                 <Text style={styles.errorBannerText}>{error}</Text>
+                {items.length === 0 ? (
+                  <TouchableOpacity
+                    style={styles.retryBtn}
+                    onPress={load}
+                    accessibilityRole="button"
+                    accessibilityLabel="Try again"
+                  >
+                    <Text style={styles.retryBtnText}>Try again</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             ) : null
           }
@@ -374,4 +389,6 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       marginBottom: 12,
     },
     errorBannerText: { fontSize: 13, color: semanticColors.textPrimary },
+    retryBtn: { alignSelf: 'flex-start', minHeight: layout.touchMin, justifyContent: 'center' },
+    retryBtnText: { fontSize: 14, fontWeight: '500', color: semanticColors.accent },
   });
