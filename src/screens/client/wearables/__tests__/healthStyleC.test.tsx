@@ -4,7 +4,7 @@
  * older suites of these pages. Real navigator, so the status-bar band is the app's own.
  */
 import React from 'react';
-import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Platform, StyleSheet, Text, View } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
@@ -13,11 +13,14 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 const mockSamples = jest.fn();
 jest.mock('../../../../hooks/useWearableSamples', () => ({ useWearableSamples: (o: unknown) => mockSamples(o) }));
 const mockConnections = jest.fn();
+const mockLocal = jest.fn();
+const mockDisconnect = jest.fn();
+const mockStart = jest.fn();
 jest.mock('../../../../hooks/useWearableConnections', () => ({
   useWearableConnections: () => mockConnections(),
-  useLocalOnDeviceAuthorization: () => ({ data: undefined }),
-  useDisconnectProvider: () => ({ mutate: jest.fn(), isPending: false, variables: undefined }),
-  useStartOauth: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useLocalOnDeviceAuthorization: () => ({ data: mockLocal() }),
+  useDisconnectProvider: () => ({ mutate: jest.fn(), isPending: false, variables: undefined, ...mockDisconnect() }),
+  useStartOauth: () => ({ mutateAsync: (p: unknown) => mockStart(p), isPending: false }),
   useInvalidateWearableConnections: () => jest.fn(),
 }));
 jest.mock('../../../../hooks/useConnectableCloudProviders', () => ({ useConnectableCloudProviders: () => new Set(['OURA', 'GARMIN']) }));
@@ -35,9 +38,11 @@ import SleepRecoveryScreen from '../SleepRecoveryScreen';
 import WearablesShell from '../WearablesShell';
 import { featureFlags } from '../../../../config/featureFlags';
 import { SleepConsistencyCard } from '../cards/SleepConsistencyCard';
+import { RespirationCard } from '../cards/RespirationCard';
+import { RECOVERY_PALETTE } from '../recoveryTheme';
 import { RevolutGlowChart } from '../charts/RevolutGlowChart';
 import { StatusBarBand } from '../../../../components/StatusBarBand';
-import { colors, gold, layout, lightTokens, radius } from '../../../../theme/tokens';
+import { colors, gold, layout, lightTokens, radius, semantic } from '../../../../theme/tokens';
 import { testColors } from '../recoveryTestColors';
 
 const GREEN = lightTokens.surface.masthead;
@@ -54,6 +59,23 @@ const ground = (n: unknown): unknown => {
   for (let at = n as Host | null | undefined; at; at = at.parent) if (flat(at).backgroundColor) return flat(at).backgroundColor;
   return undefined;
 };
+
+const light = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: unknown, b: unknown) => {
+  const [x, y] = [light(String(a)), light(String(b))].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+/** The boxes a node stands in, nearest first. */
+const around = (n: unknown) => {
+  const out: Host[] = [];
+  for (let at = (n as Host).parent; at; at = at.parent) out.push(at);
+  return out;
+};
+const scrollerOf = (n: unknown) => around(n).find((h) => /ScrollView/.test(String(h.type)));
+const words = (n: unknown): string => (typeof n === 'string' ? n : ((n as Host)?.children ?? []).map(words).join(''));
 
 const Stack = createNativeStackNavigator();
 const nav = createNavigationContainerRef<Record<string, object | undefined>>();
@@ -283,6 +305,137 @@ describe('Connected devices', () => {
   });
 });
 
+/**
+ * Fix round 1 (LO C2, LS C3): the button stands beside the name, but a screen reader meets the name, then the state, then
+ * the button. Readers go by the place on the glass on both phones, so the words of a row are one stop and the button,
+ * which is not inside it, is the next one.
+ */
+describe('a row of Connected devices to a screen reader', () => {
+  const was = Dimensions.get('window');
+  const wasOs = Platform.OS;
+  afterEach(() => { Dimensions.set({ window: was }); Platform.OS = wasOs; mockLocal.mockReset(); mockDisconnect.mockReset(); });
+  const hidden = (n: Host) => n.props.accessibilityElementsHidden === true || n.props.importantForAccessibility === 'no-hide-descendants' || flat(n).display === 'none';
+  /** What a reader stops at, in the order of the tree: an accessible box is one stop, a loose word is one too. */
+  const stops = (n: Host, out: Host[] = []): Host[] => {
+    if (hidden(n)) return out;
+    if (n.props.accessible === true || n.type === 'Text') { out.push(n); return out; }
+    (n.children ?? []).forEach((c) => { if (typeof c === 'object' && c) stops(c as Host, out); });
+    return out;
+  };
+  /** Every word a person sees in the row, without the button's. */
+  const seen = (n: Host, out: string[] = []): string[] => {
+    if (hidden(n) || n.props.accessibilityRole === 'button') return out;
+    if (n.type === 'Text') { out.push(words(n)); return out; }
+    (n.children ?? []).forEach((c) => { if (typeof c === 'object' && c) seen(c as Host, out); });
+    return out;
+  };
+  const SIZES = [[320, 1], [359, 1], [360, 1], [390, 1], [390, 1.3], [390, 2], [320, 2]] as const;
+
+  it.each(SIZES)('%i wide, text at %f: the name, the state, then the button', async (width, fontScale) => {
+    Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
+    await open('Connections');
+    for (const [id, name, state, label] of [['OURA', 'Oura', 'Connected', 'Disconnect Oura'], ['GARMIN', 'Garmin', 'Expired', 'Reconnect Garmin'], ['APPLE_HEALTHKIT', 'Apple Health', 'Not connected', 'Connect Apple Health']]) {
+      const line = screen.getByTestId(`connection-row-${id}`) as unknown as Host;
+      const met = stops(line);
+      expect(met.map((s) => s.props.accessibilityLabel)).toEqual([expect.stringMatching(new RegExp(`^${name}, ${state}\\b`)), label]);
+      expect(met[1].props.accessibilityRole).toBe('button');
+      // An iPhone does not go inside a box that is one stop: the button is never in there.
+      expect(around(met[1])).not.toContain(met[0]);
+      // Nothing a person sees in the row is lost to the ear.
+      const said = String(met[0].props.accessibilityLabel);
+      expect(seen(line).filter((w) => !said.includes(w))).toEqual([]);
+      expect(seen(line).length).toBeGreaterThan(1);
+    }
+  });
+
+  it('says it all in the longer rows: not syncing on this phone, no sync yet, Samsung Health', async () => {
+    Dimensions.set({ window: { width: 390, height: 800, scale: 2, fontScale: 1 } });
+    mockConnections.mockReturnValue(read({ data: [row('APPLE_HEALTHKIT', 'connected'), { ...row('OURA', 'connected'), last_synced_at: null }] }));
+    mockLocal.mockReturnValue({ connectionId: null });
+    await open('Connections');
+    const said = (id: string) => String(stops(screen.getByTestId(`connection-row-${id}`) as unknown as Host)[0].props.accessibilityLabel);
+    expect(said('APPLE_HEALTHKIT')).toMatch(/^Apple Health, Not syncing here, Last synced .+\. Apple Health is not syncing on this phone\. Tap Reconnect to continue\.$/);
+    expect(said('OURA')).toBe('Oura, Connected, No sync yet. Sleep, readiness and heart rate from your Oura ring.');
+  });
+
+  it('Samsung Health says where its data comes from, with one full stop between two lines', async () => {
+    Platform.OS = 'android';
+    mockConnections.mockReturnValue(read({ data: [row('HEALTH_CONNECT', 'connected')] }));
+    mockLocal.mockReturnValue({ connectionId: null });
+    await open('Connections');
+    const met = stops(screen.getByTestId('connection-row-SAMSUNG_HEALTH') as unknown as Host).map((s) => String(s.props.accessibilityLabel));
+    expect(met).toEqual([
+      expect.stringMatching(/^Samsung Health, Not syncing here, .*Tap Reconnect to continue\. Samsung Health shares its data through Health Connect, so this row shows the Health Connect connection\.$/),
+      'Reconnect Samsung Health',
+    ]);
+  });
+
+  it('the button is still one button, and it says it is busy while it disconnects', async () => {
+    mockDisconnect.mockReturnValue({ isPending: true, variables: 'OURA' });
+    await open('Connections');
+    expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).sort()).toEqual(['Back', 'Connect Apple Health', 'Disconnect Oura', 'Reconnect Garmin']);
+    expect(screen.getByLabelText('Disconnect Oura').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect(screen.getByLabelText('Reconnect Garmin').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
+  });
+
+  it.each([[320, 1, true], [359, 1, true], [360, 1, false], [390, 1.15, false], [390, 1.3, true], [390, 2, true]])('%i wide, text at %f: the button goes under the words: %s', async (width, fontScale, under) => {
+    Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
+    await open('Connections');
+    const button = flat(screen.getByLabelText('Reconnect Garmin'));
+    expect([button.alignSelf, button.marginTop]).toEqual(under ? ['flex-start', 8] : [undefined, undefined]);
+  });
+});
+
+/**
+ * Fix round 1 (LS C1, LO C5): the sheet is never higher than the page, its words scroll, and its buttons do not: they stand
+ * in a foot under the words. What Continue answers stands in that foot too, over the button that was pressed.
+ */
+describe('the foot of the connect sheet', () => {
+  const sheet = (provider: 'OURA' | 'APPLE_HEALTHKIT' = 'OURA') => render(<ConnectProviderSheet provider={provider} visible onClose={jest.fn()} onConnected={jest.fn()} />);
+  beforeEach(() => { mockStart.mockReset(); });
+
+  it('the sheet is at most 92 percent high and the words in it are what gives way', async () => {
+    await sheet();
+    const title = screen.getByRole('header', { name: 'Connect Oura' });
+    const box = around(title).find((h) => flat(h).borderTopLeftRadius === radius.sheet);
+    expect(flat(box).maxHeight).toBe('92%');
+    const scroller = scrollerOf(title);
+    expect(scroller).toBeTruthy();
+    expect(flat(scroller).flexGrow).toBe(0);
+    expect(Number(flat(scroller).flexShrink ?? 1)).toBeGreaterThan(0);
+  });
+
+  it.each(['OURA', 'APPLE_HEALTHKIT'] as const)('%s: Continue and Cancel stand under the scrolling words and clear of the bottom edge', async (provider) => {
+    await sheet(provider);
+    const title = screen.getByRole('header');
+    expect(scrollerOf(title)).toBeTruthy();
+    const box = around(title).find((h) => flat(h).borderTopLeftRadius === radius.sheet)!;
+    for (const button of [screen.getByLabelText(/^Continue connecting /), screen.getByLabelText('Cancel')]) {
+      expect(scrollerOf(button)).toBeUndefined();
+      expect(around(button)).toContain(box);
+    }
+    expect(Number(flat(box).paddingBottom)).toBeGreaterThanOrEqual(INSETS.bottom);
+  });
+
+  it('a refused Continue answers in the foot, over the button, and not in the part that scrolls', async () => {
+    mockStart.mockRejectedValue(Object.assign(new Error('Network Error'), { isAxiosError: true }));
+    await sheet();
+    const scroller = scrollerOf(screen.getByRole('header', { name: 'Connect Oura' }));
+    await fireEvent.press(screen.getByLabelText('Continue connecting Oura'));
+    const answer = await screen.findByRole('alert');
+    expect(words(answer)).toMatch(/^TGP Fitness couldn't be reached, so Oura isn't connected yet\./);
+    expect(around(answer)).not.toContain(scroller);
+    const again = screen.getByLabelText('Continue connecting Oura');
+    const foot = (again as unknown as Host).parent!;
+    expect(around(answer)).toContain(foot);
+    const order = all(foot).filter((n) => n === (answer as unknown) || n === (again as unknown));
+    expect(order).toEqual([answer, again]);
+    // A very long answer gives way before the buttons do.
+    expect(Number(flat(foot).flexShrink)).toBeGreaterThan(0);
+    expect(Number(flat(scrollerOf(answer)).flexShrink ?? 1)).toBeGreaterThan(0);
+  });
+});
+
 describe('Recovery tab cards', () => {
   const night = { start_at: '2026-05-01T22:00:00Z', end_at: '2026-05-02T06:00:00Z', provider: 'OURA' };
   const one = (metric: string, value: number) => ({ metric, unit: '', provider_used: 'OURA', sample_count: 1, samples: [{ ...night, value }] });
@@ -324,6 +477,33 @@ describe('Recovery tab cards', () => {
     await tab();
     expect(flat(screen.getByTestId('sleep-recovery-empty-cta'))).toMatchObject({ backgroundColor: colors.forest, minHeight: layout.buttonHeight });
     expect(flat(screen.getByText(/^Connect a tracker to see/)).fontFamily).toBe('CormorantGaramond_500Medium');
+  });
+
+  // Fix round 1 (LO C1, LS C2): from the review of round 1 (btest/LO-1142-r1 at 6e136c18).
+  it.each(['respiration-spo2', 'respiration-attention'])('a night below 90 percent: %s reads at 4.5 to 1 on the white card', async (id) => {
+    mockSamples.mockReturnValue(read({ data: { series: [one('RESPIRATORY_RATE_BRPM', 14.6), one('SPO2_PCT', 88)] } }));
+    await tab();
+    await fireEvent.press(screen.getByTestId('sleep-recovery-more-toggle'));
+    const warned = all(screen.getByTestId(id)).filter((n) => n.type === 'Text');
+    expect(warned.length).toBeGreaterThan(0);
+    for (const n of warned) {
+      expect(flat(n).color).toBe(semantic.warning.fg);
+      expect(contrast(flat(n).color, ground(n))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('a night at 97 percent has no warning colour', async () => {
+    mockSamples.mockReturnValue(read({ data: { series: [one('RESPIRATORY_RATE_BRPM', 14.6), one('SPO2_PCT', 97)] } }));
+    await tab();
+    await fireEvent.press(screen.getByTestId('sleep-recovery-more-toggle'));
+    expect(flat(screen.getByTestId('respiration-spo2')).color).toBe(testColors.textPrimary);
+    expect(screen.queryByTestId('respiration-attention')).toBeNull();
+  });
+
+  it('the same low night outside Style C keeps its own colour', async () => {
+    await render(<View><RespirationCard respiration={{ respiratoryRate: 14.6, spo2: 88, spo2NeedsAttention: true }} colors={testColors} /></View>);
+    expect(flat(screen.getByTestId('respiration-spo2')).color).toBe(RECOVERY_PALETTE.attention);
+    expect(flat(screen.getByTestId('respiration-attention')).color).toBe(RECOVERY_PALETTE.attention);
   });
 
   it('the same card on the coach page keeps its own look', async () => {
