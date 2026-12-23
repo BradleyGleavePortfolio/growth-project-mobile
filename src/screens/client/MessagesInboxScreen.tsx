@@ -229,8 +229,8 @@ export default function MessagesInboxScreen({ navigation }: { navigation: Naviga
         ) : null}
         <Rise index={2}>
           <Pressable onPress={openChats} accessibilityRole="button" accessibilityLabel={`${ROMAN_CHATS_COPY.entryLabel}${chatCount !== null ? `, ${chatCount}` : ''}`} accessibilityHint={ROMAN_CHATS_COPY.entryHint} testID="inbox-chats" style={({ pressed }) => [s.card, s.row, { backgroundColor: palette.cream }, pressed && s.pressed]}>
-            {chatCount !== null ? <Text maxFontSizeMultiplier={1.2} style={[s.rowCount, { color: sc.textPrimary }]} testID="inbox-chats-count">{chatCount > 99 ? '99+' : chatCount}</Text> : null}
-            <Text maxFontSizeMultiplier={1.4} style={[s.rowText, { color: sc.textPrimary }]}>{ROMAN_CHATS_COPY.entryLabel}</Text>
+            {chatCount !== null ? <Text maxFontSizeMultiplier={1.1} style={[s.rowCount, { color: sc.textPrimary }]} testID="inbox-chats-count">{chatCount > 99 ? '99+' : chatCount}</Text> : null}
+            <Text maxFontSizeMultiplier={1.3} style={[s.rowText, { color: sc.textPrimary }]}>{ROMAN_CHATS_COPY.entryLabel}</Text>
             <Ionicons name="chevron-forward" size={20} color={sc.textPrimary} />
           </Pressable>
         </Rise>
@@ -354,7 +354,8 @@ const s = StyleSheet.create({
   small: { ...typography.bodySmall },
   crisis: { borderLeftWidth: 2, paddingLeft: 12 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: 12 },
-  rowCount: { ...typography.h1, fontVariant: ['lining-nums', 'tabular-nums'], marginRight: 12 },
+  // B_coachless: the number stands 14 pt before the words (the row's own gap of 12, and 2).
+  rowCount: { ...typography.h1, fontVariant: ['lining-nums', 'tabular-nums'], marginRight: 2 },
   rowText: { ...typography.body, flex: 1 },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: layout.touchMin, paddingHorizontal: 4, justifyContent: 'center' },
 });
