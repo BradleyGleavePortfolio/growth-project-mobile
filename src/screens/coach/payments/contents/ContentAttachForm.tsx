@@ -629,7 +629,7 @@ export default function ContentAttachForm({
  * The day a piece goes out, with the phone's own date picker: in line on iPhone, opened from the row on Android, today
  * or later (the few lines of PushConfirmModal, which picks a moment and not a day). The row always says what is sent. The
  * iPhone calendar marks today before anything is picked and says nothing when the marked day is tapped, so there the row
- * takes that day.
+ * takes that day. A day that has passed cannot be marked: its calendar comes when the row is tapped.
  */
 function DayField({
   value,
@@ -644,15 +644,17 @@ function DayField({
   const inline = Platform.OS === 'ios';
   const today = startOfToday();
   const picked = value ? new Date(value) : null;
+  const marked = picked && picked >= today ? picked : null;
+  const shown = open || (inline && (!picked || Boolean(marked)));
   const words = <Text style={styles.dayText}>{value ? dayName(value) : 'Pick a day'}</Text>;
   return (
     <>
-      {inline && value ? (
+      {inline && marked ? (
         <View style={styles.dayRow}>{words}</View>
       ) : (
         <TouchableOpacity
           style={styles.dayRow}
-          onPress={() => (inline ? onPick(nineOn(today)) : setOpen(true))}
+          onPress={() => (inline && shown ? onPick(nineOn(today)) : setOpen(true))}
           accessibilityRole="button"
           accessibilityLabel={value ? dayName(value) : 'Pick a day'}
           testID="content-attach-day"
@@ -660,9 +662,9 @@ function DayField({
           {words}
         </TouchableOpacity>
       )}
-      {inline || open ? (
+      {shown ? (
         <DateTimePicker
-          value={picked && picked >= today ? picked : today}
+          value={marked ?? today}
           mode="date"
           display={inline ? 'inline' : 'default'}
           minimumDate={today}
