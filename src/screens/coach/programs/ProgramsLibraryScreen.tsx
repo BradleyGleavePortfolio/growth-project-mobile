@@ -19,6 +19,8 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
   type StyleProp,
   type TextStyle,
 } from "react-native";
@@ -80,6 +82,13 @@ export default function ProgramsLibraryScreen() {
   const [tab, setTab] = useState<Tab>("programs");
   const [query, setQuery] = useState("");
   const search = useSearchOnTop();
+  // While the search is in use the page is long enough for the field to stay at the top, whatever is found: how high the
+  // list is, and where the field stands on its page.
+  const [searching, setSearching] = useState(false);
+  const [room, setRoom] = useState(0);
+  const [fieldAt, setFieldAt] = useState(0);
+  // The spinner is for the coach's own pull: an iPhone moves the page down for it, also when nobody pulled.
+  const [pulled, setPulled] = useState<Tab | null>(null);
   const [goalTag, setGoalTag] = useState<string | null>(null);
   const [status, setStatus] = useState<ProgramStatusFilter>("active");
   const [half, setHalf] = useState<ProgramsHalf>("workouts");
@@ -156,7 +165,7 @@ export default function ProgramsLibraryScreen() {
           // The Masthead's own title, held where the one word still fits a 320 pt phone.
           <Text
             accessibilityRole="header"
-            maxFontSizeMultiplier={1.9}
+            maxFontSizeMultiplier={1.7}
             style={[mealStyles.title, { color: sc.textOnAccent }]}
           >
             Programs
@@ -165,7 +174,14 @@ export default function ProgramsLibraryScreen() {
       >
         {featureFlags.mealPlansV2 ? (
           <ScrollView {...SLIDES} style={mealStyles.bleed} contentContainerStyle={mealStyles.bleedPad}>
-            <ProgramsTabs value="workouts" onChange={setHalf} onDark />
+            <ProgramsTabs
+              value="workouts"
+              onChange={(next) => {
+                setSearching(false); // the field goes with this half, and no blur is told for it
+                setHalf(next);
+              }}
+              onDark
+            />
           </ScrollView>
         ) : null}
         <View style={styles.pills} accessibilityRole="tablist">
@@ -186,13 +202,21 @@ export default function ProgramsLibraryScreen() {
         <View
           ref={search.row}
           collapsable={false}
+          onLayout={(e) => setFieldAt(e.nativeEvent.layout.y)}
           pointerEvents="box-none"
           style={{ marginTop: spacing.xs - clock, paddingTop: clock }}
         >
           <View style={styles.search}>
             <Ionicons name="search-outline" size={18} color={mast.muted} />
             <TextInput
-              {...search.box}
+              onFocus={() => {
+                search.box.onFocus();
+                setSearching(true);
+              }}
+              onBlur={() => {
+                search.box.onBlur();
+                setSearching(false);
+              }}
               value={query}
               onChangeText={setQuery}
               placeholder={
@@ -223,41 +247,7 @@ export default function ProgramsLibraryScreen() {
       <CoachLessonsEntry />
       {tab === "saved" ? withAi : null}
       {tab === "programs" ? (
-        <ScrollView
-          {...SLIDES}
-          style={mealStyles.bleed}
-          contentContainerStyle={[mealStyles.bleedPad, styles.filterLine]}
-          testID="programs-filters"
-        >
-          <Chip
-            label="Active"
-            selected={status === "active"}
-            onPress={() => setStatus("active")}
-          />
-          <Chip
-            label="Archived"
-            selected={status === "archived"}
-            onPress={() => setStatus("archived")}
-          />
-          {goalTags.length > 0 ? (
-            <View style={styles.goals} accessibilityLabel="Filter by goal">
-              <Chip
-                label="All goals"
-                selected={goalTag === null}
-                onPress={() => setGoalTag(null)}
-              />
-              {goalTags.map((t) => (
-                <Chip
-                  key={t}
-                  label={t}
-                  selected={goalTag === t}
-                  onPress={() => setGoalTag(goalTag === t ? null : t)}
-                  accessibilityLabel={`Goal ${t}`}
-                />
-              ))}
-            </View>
-          ) : null}
-        </ScrollView>
+        <FilterLine status={status} onStatus={setStatus} goals={goalTags} goal={goalTag} onGoal={setGoalTag} />
       ) : null}
     </View>
   );
@@ -265,12 +255,19 @@ export default function ProgramsLibraryScreen() {
   // One list object for both halves: the search box in it keeps the keyboard when the coach changes the half.
   const list = {
     ...search.list,
-    contentContainerStyle: styles.list,
+    onLayout: (e: LayoutChangeEvent) => {
+      setRoom(e.nativeEvent.layout.height);
+      search.list.onLayout();
+    },
+    contentContainerStyle: [styles.list, searching && { minHeight: fieldAt + room }],
     // Under the clock's strip and, on iPhone, over the forest block.
     refreshControl: (
       <RefreshControl
-        refreshing={shown.isRefetching}
-        onRefresh={() => void shown.refetch()}
+        refreshing={pulled === tab}
+        onRefresh={() => {
+          setPulled(tab);
+          void shown.refetch().finally(() => setPulled((half) => (half === tab ? null : half)));
+        }}
         tintColor={mast.ink}
         progressViewOffset={clock}
         style={styles.spinner}
@@ -377,6 +374,83 @@ export default function ProgramsLibraryScreen() {
   );
 }
 
+/**
+ * Active, Archived and the goals in one line that slides. It is drawn anew, from its start, after a look at another half:
+ * the picked goal is then brought into sight, or the short list looks like the whole one.
+ */
+function FilterLine({
+  status,
+  onStatus,
+  goals,
+  goal,
+  onGoal,
+}: {
+  status: ProgramStatusFilter;
+  onStatus: (status: ProgramStatusFilter) => void;
+  goals: string[];
+  goal: string | null;
+  onGoal: (goal: string | null) => void;
+}) {
+  const { width } = useWindowDimensions();
+  const line = useRef<ScrollView>(null);
+  const slid = useRef(0);
+  // Told by the phone, in any order: where the group of goals starts, and each goal in it.
+  const group = useRef<number | null>(null);
+  const spots = useRef<Record<string, LayoutRectangle>>({});
+  const showPicked = () => {
+    const spot = goal === null ? undefined : spots.current[goal];
+    if (group.current === null || !spot) return;
+    const left = group.current + spot.x;
+    const right = left + spot.width;
+    if (left >= slid.current && right <= slid.current + width) return;
+    line.current?.scrollTo({ x: Math.max(0, right + layout.gutter - width), animated: false });
+  };
+  return (
+    <ScrollView
+      {...SLIDES}
+      ref={line}
+      onScroll={(e) => {
+        slid.current = e.nativeEvent.contentOffset.x;
+      }}
+      scrollEventThrottle={16}
+      style={mealStyles.bleed}
+      contentContainerStyle={[mealStyles.bleedPad, styles.filterLine]}
+      testID="programs-filters"
+    >
+      <Chip label="Active" selected={status === "active"} onPress={() => onStatus("active")} />
+      <Chip label="Archived" selected={status === "archived"} onPress={() => onStatus("archived")} />
+      {goals.length > 0 ? (
+        <View
+          style={styles.goals}
+          accessibilityLabel="Filter by goal"
+          onLayout={(e) => {
+            group.current = e.nativeEvent.layout.x;
+            showPicked();
+          }}
+        >
+          <Chip label="All goals" selected={goal === null} onPress={() => onGoal(null)} />
+          {goals.map((t) => (
+            <View
+              key={t}
+              onLayout={(e) => {
+                spots.current[t] = e.nativeEvent.layout;
+                showPicked();
+              }}
+            >
+              <Chip
+                label={t}
+                selected={goal === t}
+                onPress={() => onGoal(goal === t ? null : t)}
+                accessibilityLabel={`Goal ${t}`}
+              />
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
 /** Today's sentence on the scheme's panel, as the Meals halves say theirs (FirstCard). */
 function EmptyPanel({ children }: { children: string }) {
   const { semanticColors: sc } = useTheme();
@@ -387,11 +461,14 @@ function EmptyPanel({ children }: { children: string }) {
   );
 }
 
-/** The last part of a sentence stays together, so a card never ends in one lone word ("min"). */
-const whole = (part: string) => part.replace(/ /g, "\u00a0");
+/**
+ * The last part of a sentence stays together, so a card never ends in one lone word ("min"). Not with text over twice the
+ * normal size: there it is wider than a small phone's card, and would be broken by letters.
+ */
+const whole = (part: string, textSize: number) => (textSize > 2 ? part : part.replace(/ /g, "\u00a0"));
 
 /** At normal text, the room the longest word of a name needs ("Transformation"). */
-const NAME_ROOM = 135;
+const NAME_ROOM = 138;
 
 /**
  * Whether a name still has its room with `side` more points taken beside it. The cards ask this instead of using a row that
@@ -555,6 +632,7 @@ function SavedWorkoutRow({
   onPress: () => void;
 }) {
   const { semanticColors: sc } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const nameFits = useNameFits();
   const about = item.duration_estimate_minutes
     ? `about ${item.duration_estimate_minutes} min`
@@ -579,7 +657,7 @@ function SavedWorkoutRow({
     >
       <Text style={styles.meta}>
         {item.type} · {plural(item.exercise_count, "exercise", "exercises")}
-        {about ? ` · ${whole(about)}` : null}
+        {about ? ` · ${whole(about, fontScale)}` : null}
       </Text>
     </LibraryCard>
   );

@@ -153,7 +153,7 @@ describe('H-resume (U5): a saved session still reads Resume workout', () => {
     await waitFor(() => expect(lastWorkout()?.label).toBe('Resume workout'));
     await act(async () => { lastWorkout().onContinue(); });
     expect(mockNavigate).toHaveBeenLastCalledWith('WorkoutTab', {
-      screen: 'ActiveWorkout', initial: false,
+      screen: 'ActiveWorkout', initial: false, pop: true,
       params: { routineName: seeded('Full body A'), exercises: '[]', assignmentId: 'a-today', resume: true },
     });
   });

@@ -69,6 +69,7 @@
     "expo-font": "~56.0.5",
     "expo-haptics": "~56.0.3",
     "expo-image-picker": "~56.0.18",
+    "expo-keep-awake": "~56.0.3",
     "expo-linear-gradient": "~56.0.4",
     "expo-local-authentication": "~56.0.4",
     "expo-localization": "~56.0.6",
