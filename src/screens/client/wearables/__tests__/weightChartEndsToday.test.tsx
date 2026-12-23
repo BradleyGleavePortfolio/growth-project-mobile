@@ -6,7 +6,8 @@
  * evening in New York (winter time) it ended tomorrow, and a weigh-in of two days ago already counted as missed.
  *
  * From the two reviews of round 1: "October 14" (btest/LO-1142-r1 at 6e136c18) and the two evening cases of December 22
- * (btest/LS-1142-r1 at 52591b96). The whole file runs with the clock of Los Angeles.
+ * (btest/LS-1142-r1 at 52591b96). From round 2: the week after an evening weigh-in (btest/LS-1142-r2 at dd653c8c). The
+ * whole file runs with the clock of Los Angeles.
  */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -96,6 +97,15 @@ describe('around the turn of a day, Tuesday 22 December in Los Angeles', () => {
     expect(dates()).toEqual([`Dec ${today - 6}`, `Dec ${today}`]);
     // The change under the number names the same week.
     expect(screen.getByText(new RegExp(`from ${today - 6} Dec to 22 Dec$`))).toBeTruthy();
+  });
+
+  it('after an evening weigh-in, which the server files under the next day, the change under the number and the chart start on the same day', async () => {
+    clock(Date.UTC(2026, 11, 23, 3)); // seven in the evening on 22 December
+    mockSamples.mockReturnValue(weighIns([...tenDays(1), Date.UTC(2026, 11, 23)], (i) => 83 - i * 0.3));
+    await render(<MetricDetailScreen />);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
+    expect(dates()).toEqual(['Dec 17', 'Dec 23']);
+    expect(screen.getByText(/^Down .+ from/)).toHaveTextContent(/from 17 Dec to 23 Dec$/);
   });
 
   it('three days without a weigh-in are a gap at any hour of that day', async () => {

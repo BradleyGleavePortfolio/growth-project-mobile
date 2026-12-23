@@ -44,6 +44,7 @@ import { RevolutGlowChart } from '../charts/RevolutGlowChart';
 import { StatusBarBand } from '../../../../components/StatusBarBand';
 import { colors, gold, layout, lightTokens, radius, semantic } from '../../../../theme/tokens';
 import { testColors } from '../recoveryTestColors';
+import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
 
 const GREEN = lightTokens.surface.masthead;
 const INSETS = { top: 47, bottom: 34, left: 0, right: 0 };
@@ -378,6 +379,26 @@ describe('a row of Connected devices to a screen reader', () => {
     expect(screen.getByLabelText('Reconnect Garmin').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
   });
 
+  it.each([[360, 1], [390, 1], [390, 1.15], [430, 1]])('%i wide, text at %f: the button beside the name lies on the place kept for it, and that place is not seen', async (width, fontScale) => {
+    Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
+    await open('Connections');
+    for (const [id, name, label] of [['OURA', 'Oura', 'Disconnect Oura'], ['GARMIN', 'Garmin', 'Reconnect Garmin'], ['APPLE_HEALTHKIT', 'Apple Health', 'Connect Apple Health']]) {
+      // The row in its card (24 pt margin, 16 pt inside), laid out by the phone's own engine.
+      const line = screen.getByTestId(`connection-row-${id}`) as unknown as Part;
+      const all = onPhone([line], { width: width - 2 * (layout.gutter + 16), height: 800, fontScale });
+      const place = (p: { x: number; y: number; width: number; height: number }) => [p.x, p.y, p.width, p.height];
+      const button = all.find((a) => a.part.props.accessibilityLabel === label)!;
+      const kept = all.find((a) => a.part !== button.part && flat(a.part).minHeight === layout.touchMin)!;
+      expect(place(button)).toEqual(place(kept));
+      expect([flat(kept.part).opacity, flat(button.part).opacity]).toEqual([0, 1]);
+      expect(flat(around(button.part).find((n) => flat(n).position === 'absolute')!)).toMatchObject({ top: 0, left: 0, right: 0 });
+      // The name is drawn once: its twin beside the button only keeps the room.
+      const names = all.filter((a) => a.part.type === 'Text' && words(a.part) === name);
+      expect(names.map((a) => flat(a.part).opacity ?? 1)).toEqual([1, 0]);
+      expect(place(names[1])).toEqual(place(names[0]));
+    }
+  });
+
   it.each([[320, 1, true], [359, 1, true], [360, 1, false], [390, 1.15, false], [390, 1.3, true], [390, 2, true]])('%i wide, text at %f: the button goes under the words: %s', async (width, fontScale, under) => {
     Dimensions.set({ window: { width, height: 800, scale: 2, fontScale } });
     await open('Connections');
@@ -430,9 +451,10 @@ describe('the foot of the connect sheet', () => {
     expect(around(answer)).toContain(foot);
     const order = all(foot).filter((n) => n === (answer as unknown) || n === (again as unknown));
     expect(order).toEqual([answer, again]);
-    // A very long answer gives way before the buttons do.
-    expect(Number(flat(foot).flexShrink)).toBeGreaterThan(0);
-    expect(Number(flat(scrollerOf(answer)).flexShrink ?? 1)).toBeGreaterThan(0);
+    // Fix round 2: on a phone a foot that shrinks beside words with a least height goes under the bottom edge with its buttons
+    // (connectSheetOnPhone.test.tsx). The foot keeps its height, and a very long answer scrolls in 35 percent of the window.
+    expect(flat(foot).flexShrink ?? 0).toBe(0);
+    expect(flat(scrollerOf(answer)).maxHeight).toBeCloseTo(Dimensions.get('window').height * 0.35);
   });
 });
 
