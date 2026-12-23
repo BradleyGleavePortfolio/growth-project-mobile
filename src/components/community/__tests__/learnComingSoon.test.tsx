@@ -66,17 +66,23 @@ const mount = async (ui: React.ReactElement) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 };
+/** Every read is answered, and the answer is drawn (the query library tells the page one turn later). */
+const settled = async () => {
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+};
 const PLACES: Array<[string, (flags: Record<string, boolean>) => Promise<void>, { quiet: string; sign: string; name: string }]> = [
   ['Community Home', async (flags) => {
     Object.assign(mockFlags, { communitySpaceChat: true }, flags);
     await mount(<CommunityHomeScreen />);
     await waitFor(() => expect(screen.getByTestId('community-home-list')).toBeTruthy());
+    await settled();
   }, { quiet: fp.brand400, sign: fp.forest, name: fp.ink }],
   ['the space list', async (flags) => {
     Object.assign(mockFlags, { communitySpaceChat: true }, flags);
     await mount(<SpaceListButton />);
     await fireEvent.press(screen.getByTestId('space-list-open'));
-    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await settled();
   }, { quiet: fp.onDeepMuted, sign: fp.onDeepMuted, name: fp.onDeep }],
 ];
 const rowKeys = () => screen.queryAllByTestId(/^space-row-(?!.*-badge$)/).map((n) => String(n.props.testID).slice('space-row-'.length));
@@ -202,6 +208,7 @@ describe.each(PLACES)('%s', (place, open, { quiet, sign, name }) => {
     expect(rowKeys()).toEqual(['learn']);
     mockRows = [space('c-new', 'Morning Mobility')];
     await act(async () => { await client.invalidateQueries(); });
+    await settled();
     expect(rowKeys()).toEqual(['c-new', 'learn']);
   });
 
@@ -212,6 +219,7 @@ describe.each(PLACES)('%s', (place, open, { quiet, sign, name }) => {
       const phone = { width, height: 844, scale: 3, fontScale };
       Dimensions.set({ window: phone, screen: phone });
       await open(STORE);
+      expect(screen.getByTestId('space-row-learn')).toBeTruthy();
       const all = onPhone(tree(), phone);
       const row = all.find((p) => p.part.props.testID === 'space-row-learn')!;
       const inside = all.slice(all.indexOf(row) + 1);
