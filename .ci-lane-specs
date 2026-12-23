@@ -1,0 +1,3 @@
+src/screens/community/__tests__/sentReplyInView.test.tsx
+src/screens/community/__tests__/sentReplySlowRead.audit.test.tsx
+src/screens/community/__tests__/sentReplyTwice.audit.test.tsx
