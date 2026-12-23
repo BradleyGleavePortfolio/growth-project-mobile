@@ -4,7 +4,8 @@
  * serif question and its quiet line, which scrolls with the page, then the body on sand and a pinned footer (one forest
  * button, at most one quiet link). One green for all of it: surface.forestBand. The pause and the problem page
  * (CoachConsultationFlow) stand in the same frame. Built from the shared Screen, StyleCPage's masthead and the answers of
- * the client's own questions. The strip behind the clock is the flow's: these pages stand in no navigator's screen.
+ * the client's own questions. What has just come takes no press for a moment (Settling, last in the page and in its foot):
+ * a second quick tap was meant for the step before. The strip behind the clock is the flow's: these pages stand in no navigator's screen.
  */
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -18,6 +19,7 @@ import { segmentFill } from '../../../lib/coachConsultation/flow';
 import type { CoachProgress } from '../../../lib/coachConsultation/types';
 import { styleBFieldStyles } from '../../auth/AuthStyleB';
 import { Chip, OptionRow, useConsultationStyles } from '../../consultation/components';
+import { Settling } from '../../consultation/inSight';
 
 export function ChapterBar({ progress }: { progress: CoachProgress }) {
   const { semanticColors: sc } = useTheme();
@@ -99,7 +101,7 @@ export function CoachStepFrame(props: CoachStepFrameProps) {
   const { progress, eyebrow, headline, sub, onBack, onFinishLater, footer, children, testID } = props;
   const green = { backgroundColor: useTheme().semanticColors.surface.forestBand };
   return (
-    <Screen header={<TopRow progress={progress} onBack={onBack} onFinishLater={onFinishLater} />} footer={footer}
+    <Screen header={<TopRow progress={progress} onBack={onBack} onFinishLater={onFinishLater} />} footer={footer ? <>{footer}<Settling /></> : undefined}
       contentStyle={styles.content} testID={testID}>
       <View>
         {/* A pull or a bounce shows more green over the title, never the page (StyleCYouPage). */}
@@ -110,6 +112,7 @@ export function CoachStepFrame(props: CoachStepFrameProps) {
         </StyleCMastheadView>
       </View>
       <View style={styles.body}>{children}</View>
+      <Settling />
     </Screen>
   );
 }
