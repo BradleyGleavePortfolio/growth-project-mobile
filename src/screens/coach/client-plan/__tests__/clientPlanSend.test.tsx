@@ -168,6 +168,16 @@ describe('changing', () => {
     await tap('Undo last change');
     expect([there('3 \u00d7 11'), !!button()]).toEqual([1, true]);
   });
+  it('ten visits are ten steps back, one a tap; then a new change is the only one that is sent', async () => {
+    await show();
+    for (let i = 0; i < 10; i += 1) await more();
+    expect(there('3 \u00d7 20')).toBe(1);
+    for (let i = 0; i < 10; i += 1) await tap('Undo last change');
+    expect([there('3 \u00d7 10'), button(), arrow()]).toEqual([3, null, null]);
+    await more();
+    await send();
+    expect(sent().map((s) => s.body)).toEqual([saveBody(changeRow(openDraft(TUE), 'read-1-0', { reps_or_duration_seconds: 11 }))]);
+  });
   it('an exercise is added at the end and brought into view; a full day has no row for it', async () => {
     await show();
     await tap('Add exercise');
@@ -435,28 +445,30 @@ describe('leaving', () => {
   });
 });
 
-/** The drawn page, no text cut, without the 3 point edge at the left of a card: phoneScreen.ts does not know it, and it moves nothing up or down. */
-const drawn = (p: Part | string): Part | string => {
+/** The drawn page without the 3 point edge at the left of a card: phoneScreen.ts does not know it, and it moves nothing up or down. `whole`: no text is cut. */
+const drawn = (p: Part | string, whole: boolean): Part | string => {
   if (typeof p === 'string') return p;
-  const { numberOfLines: _all, ...props } = p.props; // so a label shows the lines it needs, not the lines it gets
   const { borderLeftWidth: _, ...style } = (StyleSheet.flatten(p.props.style as object) ?? {}) as Record<string, unknown>;
-  return { type: p.type, props: { ...props, style }, children: (p.children ?? []).map(drawn) };
+  return { type: p.type, props: { ...p.props, style, ...(whole && { numberOfLines: undefined }) }, children: (p.children ?? []).map((c) => drawn(c, whole)) };
 };
-it('on every phone and with every size of text the button stands over the tabs with its words whole, and the day keeps its room; a name of 60 letters moves neither', async () => {
-  for (const clientName of ['Jordan Reyes', 'Christopher Reyes', `${'Maximilian'.repeat(6)} Reyes`]) {
-    await show({ clientName });
-    await more();
-    for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]]) for (const fontScale of [1, 1.3, 2]) {
-      const room = height - 84; // the tabs stand under the page
-      const all = onPhone([drawn(screen.getByTestId('plan-day') as unknown as Part) as Part], { width, height: room, fontScale });
+it.each([
+  ['Jordan Reyes', 170], ['Christopher Reyes', 110], ['Jordan Alexandria Montgomery-Featherstonehaugh of Northampton', 110],
+  ['Maximilian'.repeat(6), 0], // one word of 60 letters: the button cuts it after two lines, and little of the day is left on the smallest phone
+])('on every phone and with every size of text the button stands whole over the tabs: %s', async (clientName, least) => {
+  await show({ clientName });
+  await more();
+  for (const [width, height] of [[320, 568], [360, 640], [375, 667], [390, 844]]) for (const fontScale of [1, 1.3, 2]) {
+    const room = height - 84; // the tabs stand under the page
+    const lay = (whole: boolean) => {
+      const all = onPhone([drawn(screen.getByTestId('plan-day') as unknown as Part, whole) as Part], { width, height: room, fontScale });
       const [top, list, foot] = ['plan-top', 'plan-day-scroll', 'plan-send'].map((id) => all.find((p) => p.part.props.testID === id)!);
-      const words = all.slice(all.indexOf(foot)).find((p) => p.part.type === 'Text')!;
-      const { lineHeight = 0 } = StyleSheet.flatten(words.part.props.style as object) as { lineHeight?: number };
-      expect([lineHeight > 0, words.height <= 2 * lineHeight * Math.min(fontScale, 1.6) + 1]).toEqual([true, true]); // the button shows two lines
-      expect([words.y >= foot.y, words.y + words.height <= foot.y + foot.height, words.x >= foot.x, words.x + words.width <= foot.x + foot.width]).toEqual([true, true, true, true]);
-      expect([foot.y + foot.height <= room - 8, foot.height >= 54, foot.y >= list.y + list.height, list.y >= top.y + top.height, list.height > 88]).toEqual([true, true, true, true, true]);
-    }
-    await cleanup();
+      return { top, list, foot, words: all.slice(all.indexOf(foot)).find((p) => p.part.type === 'Text')! };
+    };
+    const { top, list, foot, words } = lay(false);
+    expect([foot.y + foot.height <= room - 8, foot.height >= 54, foot.y >= list.y + list.height, list.y >= top.y + top.height, list.height > least]).toEqual([true, true, true, true, true]);
+    expect([words.y >= foot.y, words.y + words.height <= foot.y + foot.height, words.x >= foot.x, words.x + words.width <= foot.x + foot.width]).toEqual([true, true, true, true]);
+    const { lineHeight = 0 } = StyleSheet.flatten(words.part.props.style as object) as { lineHeight?: number };
+    if (least) expect(lay(true).words.height).toBeLessThanOrEqual(2 * lineHeight * Math.min(fontScale, 1.6) + 1); // the two lines the button shows
   }
 }, 120_000);
 

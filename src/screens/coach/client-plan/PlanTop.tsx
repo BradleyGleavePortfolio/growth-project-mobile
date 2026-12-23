@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
@@ -51,7 +52,10 @@ export function PlanTop({ name, first, week, data, place, failed, onBack, onDay,
             onPress={() => { void HapticService.selection(); onUndo(); }} disabled={sending}
             accessibilityRole="button" accessibilityLabel="Undo last change" style={[s.icon, s.undo, sending && s.off]}
           >
-            <Ionicons name="arrow-undo-outline" size={24} color={sc.textOnAccent} />
+            {/* The design's own arrow: the one of the icon font reads as "reply". */}
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={sc.textOnAccent} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M9.5 7.5 5.5 11.5l4 4M5.5 11.5h9a4.6 4.6 0 0 1 0 9.2h-1.8" />
+            </Svg>
           </Pressable>
         ) : null}
       </View>
