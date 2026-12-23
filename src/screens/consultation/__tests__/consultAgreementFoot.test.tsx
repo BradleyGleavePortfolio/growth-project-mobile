@@ -4,7 +4,7 @@
  * layout engine (testSupport/phoneScreen.ts), with and without the app's offline band over the page (RootNavigator).
  */
 import React from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import OfflineBanner from '../../../components/OfflineBanner';
@@ -138,6 +138,45 @@ describe('a sign that more follows', () => {
     expect(more(r)).toBeNull();
     await scrollTo(r, 0);
     expect(more(r)).toBeTruthy();
+  });
+
+  it('the fade meets words wherever the part ends, also between the sentence and the hint', async () => {
+    const wrong: string[] = [];
+    let shown = 0;
+    for (const phone of Object.keys(PHONES) as Phone[]) for (const text of [1.15, 1.3, 1.5, 2, 3.1]) for (const coach of [SHORT, LONG]) {
+      const r = await open(phone, text, coach);
+      await told(r);
+      const all = lay(r);
+      const part = at(all, 'consult-foot-lines')!;
+      const end = part.y + part.height;
+      const fade = at(all, 'consult-foot-more');
+      await r.unmount();
+      if (!fade) continue;
+      shown += 1;
+      // The last line of words that begins over the end of the part, 22 high at normal text.
+      const line = 22 * text;
+      const tops = ['consent-coach-sharing', 'consent-tick-hint'].map((id) => at(all, id)!)
+        .flatMap((words) => Array.from({ length: Math.round(words.height / line) }, (_, i) => words.y + i * line));
+      const last = Math.max(...tops.filter((top) => top < end - 1));
+      const where = `${phone}, times ${text}, ${coach}`;
+      if (fade.y > last + 1) wrong.push(`${where}: the fade begins ${Math.round(fade.y - last)} under the top of the last line`);
+      if (Math.abs(fade.y + fade.height - end) > 0.5) wrong.push(`${where}: the fade does not end with the part`);
+    }
+    expect(wrong).toEqual([]);
+    expect(shown).toBeGreaterThan(20);
+  });
+
+  it('the scroll bar shows itself when more follows, and stays on Android', async () => {
+    const flash = jest.spyOn(ScrollView.prototype as unknown as { flashScrollIndicators: () => void }, 'flashScrollIndicators').mockClear();
+    const small = await open('360 by 640', 1, SHORT);
+    await told(small);
+    expect(flash).not.toHaveBeenCalled();
+    await small.unmount();
+    const r = await open('360 by 640', 2, SHORT);
+    await told(r);
+    expect(flash).toHaveBeenCalledTimes(1);
+    expect(r.getByTestId('consult-foot-lines').props.persistentScrollbar).toBe(true);
+    flash.mockRestore();
   });
 
   it.each(['360 by 640', '375 by 667'] as Phone[])('%s: no fade where all of it fits, at normal text and times 1.3', async (phone) => {
