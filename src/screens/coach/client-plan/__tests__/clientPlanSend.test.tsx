@@ -220,6 +220,7 @@ describe('sending', () => {
     for (const label of ['Add exercise', 'Undo last change']) expect(StyleSheet.flatten(screen.getByLabelText(label).props.style).opacity).toBe(0.38); // and they look it
     for (const label of [SQUAT, 'Add exercise', 'Undo last change', 'Back']) await tap(label);
     await tap('Thursday 15, planned, Lower body');
+    await tap('Next week');
     await act(async () => nav.dispatch(StackActions.popToTop()));
     expect([screen.queryByTestId('plan-exercise-page'), there('Full body A'), there('3 \u00d7 11'), there('Elsewhere'), asked().mock.calls.length]).toEqual([null, 1, 1, 0, 0]);
     await act(async () => { await jest.advanceTimersByTimeAsync(29_000); });
@@ -246,6 +247,16 @@ describe('sending', () => {
     await send();
     expect(sent()[1].body.version).toBe('v2');
     await tap('Thursday 15, planned, Lower body');
+    expect(card()).toBeNull();
+  });
+  it('the card of a sent change does not come along to another week', async () => {
+    read = (_c, w) => (w === '2026-10-19' ? week([], { week_start: w }) : week([TUE]));
+    await show();
+    await more();
+    await send();
+    expect(card()).toBeTruthy();
+    await tap('Next week');
+    await titled('Rest day');
     expect(card()).toBeNull();
   });
   it('an answer that changed nothing gives the day as it came, without the card', async () => {
@@ -378,12 +389,12 @@ describe('sending', () => {
 
 describe('leaving', () => {
   const ways: Array<[string, () => unknown, string]> = [
-    ['another day', () => tap('Thursday 15, planned, Lower body'), 'Lower body'],
+    ['another day', () => tap('Thursday 15, planned, Lower body'), 'Lower body'], ['an arrow', () => tap('Next week'), 'Rest day'],
     ['the other workout', () => tap('Also on this day: Push day'), 'Push day'], ['Back', () => tap('Back'), 'Elsewhere'],
     ["the tab's second tap", () => act(async () => nav.dispatch(StackActions.popToTop())), 'Elsewhere'],
   ];
   it.each(ways)('by %s asks once while a change is unsent, and not without one', async (_, go, place) => {
-    read = () => week([TUE, PUSH, THU]);
+    read = (_c, w) => (w === '2026-10-19' ? week([], { week_start: w }) : week([TUE, PUSH, THU]));
     await show({ workoutId: 'tue' });
     await more();
     await go();
