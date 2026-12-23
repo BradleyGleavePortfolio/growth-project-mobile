@@ -138,7 +138,8 @@ function pair({ s, is }: Placed, name: string): string {
   const asks = askedLine(s);
   return `${name} ${asks}${asks.startsWith('asks to move') ? ' here' : ''}`;
 }
-const spoken = (...words: (string | null)[]) => words.filter(Boolean).join(', ').replace(/ ?\u00B7\u00A0/g, ', ').replace(/\u00A0/g, ' ');
+/** The same words for a screen reader: commas for the dots. */
+export const spoken = (...words: (string | null)[]) => words.filter(Boolean).join(', ').replace(/ ?\u00B7\u00A0/g, ', ').replace(/\u00A0/g, ' ');
 
 /** A row of today. The first one still to come (`next`) says in how many minutes it begins, up to an hour ahead. */
 export function todayWords(p: Placed, name: string, next: boolean, now: Date): RowWords {

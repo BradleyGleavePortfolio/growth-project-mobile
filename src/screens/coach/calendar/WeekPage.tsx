@@ -28,7 +28,7 @@ import { ShowMore, WhiteCard, cardStyles } from './RequestCard';
 import { DOT, requestsLine } from './requestWords';
 import {
   byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
-  ringLabel, ringParts, sameDay, shortDay, todayWords, waitingWords, weekDays, weekRange, weekWords, type Placed,
+  ringLabel, ringParts, sameDay, shortDay, spoken, todayWords, waitingWords, weekDays, weekRange, weekWords, type Placed,
 } from './calendarWeek';
 
 const REQUESTED: readonly SchedulingSessionStatus[] = ['requested'];
@@ -223,6 +223,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const today = isThis ? ofToday(rows, now) : [];
   const card = isThis ? rows.filter((p) => p.start >= dayAt(now, 1) && p.start < dayAt(monday, 7)) : ofWeek(rows, monday);
   const nameOf = namesOf(rows);
+  const cancelled = open?.answer ? open.p.s.id : null;
   /** What a press does, what stands under the row, and its second button. */
   const acts = (p: Placed): PressRowProps & { action?: React.ReactNode; answer?: string } => {
     const mine = open?.p.s.id === p.s.id ? open : null;
@@ -240,22 +241,22 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
           {refused?.id === p.s.id ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: c.error }]} testID="calendar-refused">{refused.text}</Text> : null}
           {mine && !mine.answer ? (
             <WhiteCard testID="calendar-open">
-              {link ? linkActions(p.s, () => setOpen({ p, answer: CANCELLED })) : outcomeActions(p.s, (n) => heard(p.s.id, n))}
+              {link ? linkActions(p.s, () => { mark(p.s.id, 'canceled'); setOpen({ p, answer: CANCELLED }); }) : outcomeActions(p.s, (n) => heard(p.s.id, n))}
             </WhiteCard>
           ) : null}
         </View>
       ) : null,
     };
   };
-  const nextId = today.find((p) => p.is === 'coming')?.s.id;
-  const busyNow = today.some((p) => p.is === 'now');
+  const nextId = today.find((p) => p.is === 'coming' && p.s.id !== cancelled)?.s.id;
+  const busyNow = today.some((p) => p.is === 'now' && p.s.id !== cancelled);
   const timeline: TimelineRow[] = today.map((p) => {
     const { answer, ...act } = acts(p);
     const words = todayWords(p, nameOf(p.s), p.s.id === nextId, now);
     return {
-      ...act, id: p.s.id, time: clock(p.start), title: words.title, line: answer ?? words.line, label: answer ? `${words.title}, ${answer}` : words.label,
+      ...act, id: p.s.id, time: clock(p.start), title: words.title, line: answer ?? words.line, label: answer ? spoken(words.title, answer) : words.label,
       mark: p.is === 'request' ? 'request' : p.is === 'missed' ? 'missed' : p.is === 'done' || p.is === 'mark' ? 'check'
-        : p.is === 'now' || (!busyNow && p.s.id === nextId) ? 'next' : 'later',
+        : (p.is === 'now' && p.s.id !== cancelled) || (!busyNow && p.s.id === nextId) ? 'next' : 'later',
     };
   });
 
@@ -272,7 +273,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
           {firstSteps}
           <View style={styles.heads}>
             <Eyebrow>{`Today${DOT}${dayName(now)}`}</Eyebrow>
-            <Text style={[typography.bodySmall, cardStyles.grey]}>{holds(today.filter((p) => !(open?.answer && open.p.s.id === p.s.id)))}</Text>
+            <Text style={[typography.bodySmall, cardStyles.grey]}>{holds(today.filter((p) => p.s.id !== cancelled))}</Text>
           </View>
           {timeline.length ? <CalendarTimeline rows={timeline} testID="calendar-today" />
             : firstSteps ? null : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
@@ -323,7 +324,7 @@ function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Place
         const end = p.is === 'done' ? 'Done' : p.is === 'missed' ? 'Missed' : null;
         return (
           <View key={p.s.id} style={[styles.weekRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: sc.border }]}>
-            <PressRow {...act} label={answer ? `${words.title}, ${answer}` : words.label} style={stacked ? styles.stacked : styles.columns}>
+            <PressRow {...act} label={answer ? spoken(words.title, answer) : words.label} style={stacked ? styles.stacked : styles.columns}>
               {stacked ? <View {...drawn} style={styles.over}>{day}{time}</View> : <View {...drawn}>{day}</View>}
               <View {...drawn} style={stacked ? null : styles.words}>
                 {title}

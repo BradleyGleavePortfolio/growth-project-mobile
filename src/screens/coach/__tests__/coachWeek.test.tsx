@@ -347,6 +347,19 @@ describe('a press on a session opens it in its place, one at a time', () => {
     expect(r.queryByTestId('calendar-open')).toBeNull();
   });
 
+  it('the next session cancelled: numbers and ring follow at once, and the one after it is next', async () => {
+    api.cancelSession.mockResolvedValue({ id: 'maya' } as CoachingSession);
+    const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('calendar-row-maya'));
+    await fireEvent.press(r.getByTestId('coach-cancel-session-maya'));
+    api.getCoachCalendar.mockImplementation(() => new Promise(() => undefined)); // the week is not read again yet
+    await act(async () => ask.mock.calls[0][2]?.find((b) => b.text === 'Cancel session')?.onPress?.());
+    await waitFor(() => expect(labels(r, 'calendar-today')).toContain('Maya, Form review, Session cancelled in TGP.'));
+    expect(labels(r, 'calendar-today').filter((l) => l.startsWith('Up next'))).toEqual(['Up next, Strength session with Omar, 1:00 PM, 60 min, no call link yet']);
+    await waitFor(() => expect(ring(r)).toBe('This week: 9 sessions, 3 done, 1 to mark done, 1 missed, 4 to come'));
+  });
+
   it('Cancel session: today\'s question, today\'s call, and the answer stays in the row\'s place after the session has left the week', async () => {
     const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     api.cancelSession.mockResolvedValue({ id: 'ruth' } as CoachingSession);
@@ -358,7 +371,7 @@ describe('a press on a session opens it in its place, one at a time', () => {
     await act(async () => ask.mock.calls[0][2]?.[1].onPress?.());
     expect(api.cancelSession).toHaveBeenCalledWith('ruth', { expected_start_at: at(15, 11).toISOString() });
     await waitFor(() => expect(ring(r)).toBe('This week: 9 sessions, 3 done, 1 to mark done, 1 missed, 4 to come'));
-    expect(labels(r, 'calendar-week-card')[0]).toBe('Ruth \u00B7 Welcome call, Session cancelled in TGP.'.replace('\u00B7 ', '\u00B7\u00A0'));
+    expect(labels(r, 'calendar-week-card')[0]).toBe('Ruth, Welcome call, Session cancelled in TGP.');
     expect(r.queryByTestId('calendar-open')).toBeNull();
     await fireEvent.press(row(r, 'jordan'));
     expect(r.queryByTestId('calendar-row-ruth')).toBeNull();
