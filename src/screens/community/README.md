@@ -1,13 +1,36 @@
 # Client Community
 
-CommunityComposerScreen uses a serif heading, Inter hairline inputs, DTO character
+Every page a client opens from Community home has a way back in every state. The space
+chat, a lesson, a challenge, an event and a post use `communityBack`: one page back, or Community
+home when nothing is beneath it. `CommunityPage` holds the keyboard view of the last four around the bar and the page.
+`CommunityStates` holds their wait (three still rows), their "did not load", and the rule that a true "none yet" is read
+again when its page is back in front (`useReadAgainWhenEmpty`).
+In a member's space chat the space list button stands beside the bell, whose place is kept before it comes, and a long
+space name takes the size at which its words stay whole (`space-chat/fitSpaceName`); the member line is never larger.
+Tests: `COMMUNITYCM.back.test.tsx`, `challengeKeyboard.test.tsx`.
+
+CommunityComposerScreen uses the shared deep bar, Inter hairline inputs, DTO character
 limits and one forest Post/Send action. Workspace failures retry; rejected drafts stay.
+A message, post, challenge note or reply whose send fails after Back is told in an
+alert, and its words are back where they were written, with their send-once key
+(`hooks/useUnsentWords`, `lib/chatDrafts`; a first message is also in the box of the
+chat with that person). They stay on the phone until they are sent, cleared or changed.
+A first message or a post that fails on the open page is kept the same way when it is
+left; a note or a reply is not. The message list and a challenge's notes are read again
+when their page is back in front, and say that there is nothing only after a finished
+read. Tests: `COMMUNITYCM.unsent.test.tsx`.
 CommunitySpaceScreen uses a serif space name and unfilled hairline post rows.
 Post, coach-message, safety and flag-gated voice-note pathways remain reachable.
-CommunityThreadScreen reads posts in Inter 17 pt, separates replies with hairlines,
-distinguishes loading/failure/empty, and focuses the reply input from its empty action.
-A Back row returns (or opens the Community tab when a link opened the thread). The post
-and each reply carry a muted author/time line: "You" and "Your coach" come from ids, any
+CommunityThreadScreen is one list under the green bar: the post is its first part, a white card
+that scrolls away with the replies, so the reply box stays in sight under a post of any length
+(`postReplyBoxInSight.test.tsx` lays the page out with the phone's own engine). The replies are the
+rows of a second card, each reply's three dots on the line of its name (`postFirstSight.test.tsx`:
+how many stand whole without a scroll). A reply just sent is brought into view, however many stand
+above it, and a drag ends that (`sentReplyInView.test.tsx`). A drag, or a tap on the words, puts the
+keyboard away. The post and the replies each distinguish loading and failure, the replies a true
+empty too, whose action focuses the reply input.
+The post and each reply carry a letter tile, whose letter comes from a sent name alone, and
+an author/time line: "You" and "Your coach" come from ids, any
 other name only from the server's `author_name` (first name), otherwise only the time.
 Reactions show the server's summary (the post's `reactions`, else the state the last tap
 returned), flip while a tap is in flight, and a second tap removes the reaction. The

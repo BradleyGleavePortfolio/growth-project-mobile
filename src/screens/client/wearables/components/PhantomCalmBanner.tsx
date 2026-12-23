@@ -17,7 +17,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
+import { gold } from '../../../../theme/tokens';
 import { RECOVERY_PALETTE } from '../recoveryTheme';
+import { useSrStyleC } from '../cards/SrCard';
 
 export interface PhantomCalmBannerProps {
   /** Reassurance copy — ALWAYS rendered first/large. Required by design. */
@@ -37,11 +39,12 @@ export function PhantomCalmBanner({
   tone = 'calm',
   testID,
 }: PhantomCalmBannerProps) {
-  const accent = tone === 'attention' ? RECOVERY_PALETTE.attention : RECOVERY_PALETTE.accent;
+  const c = useSrStyleC();
+  const accent = tone === 'attention' ? RECOVERY_PALETTE.attention : c ? gold[500] : RECOVERY_PALETTE.accent;
   const styles = makeStyles(colors, accent);
   return (
     <View
-      style={styles.wrap}
+      style={[styles.wrap, c?.card]}
       testID={testID ?? 'phantom-calm-banner'}
       accessibilityRole="summary"
       // VoiceOver reads reassurance first, then the number — same order as sighted.
@@ -49,10 +52,10 @@ export function PhantomCalmBanner({
     >
       <View style={styles.accentBar} />
       <View style={styles.body}>
-        <Text style={styles.reassurance} testID="phantom-calm-reassurance">
+        <Text style={[styles.reassurance, c?.figure]} testID="phantom-calm-reassurance">
           {reassurance}
         </Text>
-        <Text style={styles.deficit} testID="phantom-calm-deficit">
+        <Text style={[styles.deficit, c?.note]} testID="phantom-calm-deficit">
           {deficit}
         </Text>
       </View>
