@@ -28,6 +28,7 @@ import {
   type LayoutChangeEvent,
   type RefreshControlProps,
   type StyleProp,
+  type TextInputProps,
   type ViewStyle,
 } from 'react-native';
 import * as Sharing from 'expo-sharing';
@@ -511,12 +512,12 @@ function CreateCode({ onCreated }: { onCreated: (c: CoachCode) => void }) {
 
   if (!open) return <PrimaryButton label="Create code" onPress={() => setOpen(true)} testID="coach-code-create-open" />;
   // Several lines, so that a long hint is read whole at any text size; Return still closes the keyboard.
-  const field = {
+  const field: TextInputProps = {
     style: [styles.input, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface }],
     placeholderTextColor: sc.textMuted,
     multiline: true,
     submitBehavior: 'blurAndSubmit',
-  } as const;
+  };
   return (
     <View style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="coach-code-create-form">
       <TextInput {...field} placeholder="Name (optional), e.g. Front desk" value={label} onChangeText={edit((v) => setLabel(v.replace(/\n/g, ' ')))} maxLength={60} testID="coach-code-create-label" />
