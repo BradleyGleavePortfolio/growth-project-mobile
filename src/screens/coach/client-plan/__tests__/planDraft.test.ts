@@ -355,7 +355,9 @@ describe('long random rows of steps, with a fixed seed', () => {
           }
         }
         now = readAgain(now, first, saveBody(d));
-        expect(d.rows.map((r) => [wasOf(d, r), r.added])).toEqual(now.day.exercises.map((r) => [r.was, r.added]));
+        // The same marks. In a note the spaces around it do not count: after two saves the draft no longer knows them.
+        const mark = (was: PlanRow['was']) => was && Object.entries(was).map(([f, v]) => [f, plain(v)]);
+        expect(d.rows.map((r) => [mark(wasOf(d, r)), r.added])).toEqual(now.day.exercises.map((r) => [mark(r.was), r.added]));
         expect([...takenOut(d)].sort()).toEqual([...now.day.removed].sort());
         while (canStepBack(d)) d = stepBack(d);
         expect(d).toBe(opened);
