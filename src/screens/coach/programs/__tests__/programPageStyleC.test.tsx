@@ -369,6 +369,7 @@ describe("one program", () => {
     await openProgram();
     await toWeek(4);
     await fireEvent.press(row(4, 7));
+    await laidOut(200);
     mockServer.fail = offline;
     await press("New workout");
     const answer = screen.getByText(/^Could not add a workout to this day: the app could not reach the server\./);
@@ -395,12 +396,22 @@ describe("one program", () => {
     await fireEvent.press(row(2, 1));
     let answer = () => {};
     Object.assign(mockServer, { fail: offline, hold: new Promise<void>((done) => { answer = done; }) });
+    await laidOut(160);
     await press("Clear day");
     expect(screen.getByLabelText("Clearing").props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(row(2, 1));
     expect(!!panel()).toBe(false);
     await go(answer);
     expect(inOpenDay(screen.getByText(/^Could not clear this day: /))).toBe(true);
+    await laidOut(400);
+    // Try again takes the answer away: the day comes back into sight with its row, which then says how it went.
+    let again = () => {};
+    Object.assign(mockServer, { fail: offline, hold: new Promise<void>((done) => { again = done; }) });
+    const scroll = await placed(60, 160);
+    await press("Try again");
+    await laidOut(160);
+    expect(scroll.mock.calls).toEqual([[{ y: 0, animated: true }]]);
+    await go(again);
     Object.assign(mockServer, { fail: null, hold: null, change: () => ({ days: weeksOf(4).filter((d) => d.plan_id !== "plan-1-0"), filled_days: 11 }) });
     await press("Try again");
     expect([!!panel(), !!screen.queryByText(/^Could not clear/)]).toEqual([false, false]);
