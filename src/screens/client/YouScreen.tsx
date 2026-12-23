@@ -6,7 +6,7 @@
  * Coachless clients get every row; only Roman needs a coach (owner 10-17). Detail: src/screens/client/README.md.
  */
 import React, { useCallback, useEffect, useReducer, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
@@ -134,6 +134,11 @@ export default function YouScreen() {
   // A join from the sheet patches the cached user; re-read it then.
   const [, reread] = useReducer((n: number) => n + 1, 0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Android draws the sheet over the whole page and keeps the clock it opened with: dark first, or it is white on cream.
+  const showCodeSheet = (open: boolean) => {
+    if (Platform.OS === 'android') StatusBar.setBarStyle(open ? 'dark-content' : 'light-content');
+    setSheetOpen(open);
+  };
   const user = readUserCacheSync() ?? currentUser;
   const coachId = user?.coach_id ?? null;
 
@@ -248,7 +253,7 @@ export default function YouScreen() {
       <View style={styles.card} testID="you-join-coach">
         <Overline accessibilityRole="header" style={styles.cardOverline}>{JOIN_COACH_TITLE}</Overline>
         <Text style={styles.cardBody}>{JOIN_COACH_BODY}</Text>
-        <PrimaryButton label={YOU_COPY.enterCode} onPress={() => setSheetOpen(true)} style={styles.cardButton} testID="you-enter-code" />
+        <PrimaryButton label={YOU_COPY.enterCode} onPress={() => showCodeSheet(true)} style={styles.cardButton} testID="you-enter-code" />
       </View>
     );
   } else if (coachId && coach.data?.id) {
@@ -366,7 +371,7 @@ export default function YouScreen() {
       {sheetOpen ? (
         <CoachCodeSheet
           visible
-          onClose={() => setSheetOpen(false)}
+          onClose={() => showCodeSheet(false)}
           onAttached={refresh}
           onChoosePlan={() => navigation.navigate('ClientPackages')}
           onMessageCoach={openCoachThread}
