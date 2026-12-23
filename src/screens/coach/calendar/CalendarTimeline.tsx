@@ -21,7 +21,7 @@ export interface PressRowProps {
   expanded?: boolean;
   /** Under the row: what it opened, or the answer to its button. `onGrow` gets it each time it takes more room. */
   below?: React.ReactNode;
-  onGrow?: (below: View | null) => void;
+  onGrow?: (below: View) => void;
   testID?: string;
 }
 
@@ -38,7 +38,7 @@ export function PressRow({ label, onPress, expanded, below, onGrow, testID, styl
         ) : <View accessible accessibilityLabel={label} style={StyleSheet.absoluteFill} testID={testID} />}
         {children}
       </View>
-      {below ? <View ref={box} onLayout={() => onGrow?.(box.current)}>{below}</View> : null}
+      {below ? <View ref={box} onLayout={() => { if (box.current) onGrow?.(box.current); }}>{below}</View> : null}
     </View>
   );
 }
@@ -55,7 +55,7 @@ export interface TimelineRow extends PressRowProps {
 }
 
 const DOT = 16;
-const TIME = 62; // "10:00 AM" in bold
+const TIME = 68; // "10:00 AM" in bold is 64.7 wide
 const LINE = 24; // the title's own line at 100 percent
 
 function Dot({ mark }: { mark: TimelineMark }) {
@@ -84,7 +84,7 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
   const { width, fontScale } = useWindowDimensions();
   const time = Math.ceil(TIME * fontScale);
   // Under 110 pt for the words (as they measure at 100 percent) the time stands over them, not beside them.
-  const stacked = (width - 2 * layout.gutter - time - DOT - 2 * spacing.md) / fontScale < 110;
+  const stacked = (width - 2 * layout.gutter - time - DOT - 2 * styles.row.gap) / fontScale < 110;
   const rail = { width: 1.5, backgroundColor: withAlpha(sc.data.moss, 0.35) };
   return (
     <View testID={testID}>
@@ -119,9 +119,9 @@ export function CalendarTimeline({ rows, testID }: { rows: TimelineRow[]; testID
 
 const styles = StyleSheet.create({
   press: { borderRadius: radius.button },
-  row: { flexDirection: 'row', gap: spacing.md, minHeight: 56 },
+  row: { flexDirection: 'row', gap: 10, minHeight: 56 },
   time: { alignItems: 'flex-end' },
-  clock: { lineHeight: LINE, fontVariant: ['tabular-nums'] },
+  clock: { lineHeight: LINE },
   rail: { width: DOT, alignItems: 'center' },
   rest: { flexGrow: 1 },
   words: { flex: 1, paddingBottom: spacing.md },

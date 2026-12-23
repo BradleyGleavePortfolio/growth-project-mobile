@@ -6,11 +6,10 @@
 import { resolveCallLink, type CoachingSession } from '../../../api/schedulingApi';
 import type { DayState, SegmentState } from '../../../ui/charts/StyleCMarks';
 import { firstNameOrNull, nameOrNull } from '../../../utils/userName';
+import { DOT, askedLine, firstToClose } from './requestWords';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** Between two facts of one line. The dot stays with the word after it: where a line turns, none ends in a dot. */
-export const DOT = ' \u00B7\u00A0';
 
 /** The start of the day `days` after the one `d` lies on. */
 export const dayAt = (d: Date, days = 0) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
@@ -131,16 +130,14 @@ function movedWords(s: CoachingSession, name: string, now: Date): string | null 
   const far = dayAt(from) < dayAt(now, -6) || dayAt(from) > dayAt(now, 6);
   return `Moved by ${s.moved_by_role === 'coach' ? 'you' : name} from ${shortDay(from)}${far ? `, ${dated(from)}` : ''}`;
 }
-/** "asks for a check-in call", "asks to move a form review here". A name the coach made of other letters stands as it is. */
-function askedWords(s: CoachingSession): string {
-  const kind = kindOf(s);
-  const plain = /^[A-Z][^A-Z]*$/.test(kind);
-  const what = plain ? `${/^[AEIOU]/.test(kind) ? 'an' : 'a'} ${kind[0].toLowerCase()}${kind.slice(1)}` : kind;
-  return s.moved_by_role === 'client' && s.moved_from_start_at ? `asks to move ${what} here` : `asks for ${what}`;
-}
 
 export interface RowWords { title: string; line: string | null; label: string }
-const pair = (p: Placed, name: string) => (p.is === 'request' ? `${name} ${askedWords(p.s)}` : `${name}${DOT}${kindOf(p.s)}`);
+/** "Ana \u00B7 Check-in call", "Nina asks for a check-in call", "Elena asks to move a form review here". */
+function pair({ s, is }: Placed, name: string): string {
+  if (is !== 'request') return `${name}${DOT}${kindOf(s)}`;
+  const asks = askedLine(s);
+  return `${name} ${asks}${asks.startsWith('asks to move') ? ' here' : ''}`;
+}
 const spoken = (...words: (string | null)[]) => words.filter(Boolean).join(', ').replace(/ ?\u00B7\u00A0/g, ', ').replace(/\u00A0/g, ' ');
 
 /** A row of today. The first one still to come (`next`) says in how many minutes it begins, up to an hour ahead. */
@@ -167,12 +164,11 @@ export function weekWords(p: Placed, name: string, now: Date): RowWords {
     label: spoken(`${shortDay(p.start)} ${p.start.getDate()}`, clock(p.start), title, line, p.is === 'done' ? 'Done' : p.is === 'missed' ? 'Missed' : null) };
 }
 
-/** The pale card: how many wait, and whose closes first. With more pages the first to close may stand on the next one. */
+/** The pale card: how many wait, and whose closes first, where that can be known. */
 export function waitingWords(requests: Placed[], more: boolean, name: (s: CoachingSession) => string, now: Date): [string, string | null] {
   const lead = `${requests.length}${more ? '+' : ''} request${requests.length === 1 && !more ? '' : 's'} waiting.`;
-  const closes = (p: Placed) => +new Date(p.s.request_expires_at ?? NaN) || Infinity;
-  const first = [...requests].sort((a, b) => closes(a) - closes(b) || 0)[0];
-  if (more || !first || closes(first) === Infinity) return [lead, null];
-  const by = new Date(closes(first));
-  return [lead, `${name(first.s)}\u2019s closes ${sameDay(by, now) ? '' : `${shortDay(by)} `}at ${clock(by)}.`];
+  const first = firstToClose(requests.map((p) => p.s), more, +now);
+  if (!first?.request_expires_at) return [lead, null];
+  const by = new Date(first.request_expires_at);
+  return [lead, `${name(first)}\u2019s closes ${sameDay(by, now) ? '' : `${shortDay(by)} `}at ${clock(by)}.`];
 }

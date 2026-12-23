@@ -188,6 +188,8 @@ The legacy `Notifications` screen name (pointing to the old `NotificationsScreen
 
 The bell is rendered as `headerRight` on every screen inside `ClientsStackNavigator` that shows the header (the six with the forest bar above), so it is light and its count is ink on a cream round (`NotificationBadge` `onForest`). Same badge, same 30-second polling via a separate `useCoachNotificationUnreadCount` hook (so it does not interfere with the existing `useCoachUnreadPolling` that powers the message tab badge).
 
+COACH-REQUESTS-M: the Calendar tab's first page has the same bell (`HeaderBell`) left of its gear; both read one count, taken once above the tabs (`UnreadNoticesProvider`), and Calendar's opens `NotificationCenter` in the Clients tab with the client list under it. Tests: `__tests__/calendarBell.test.tsx`.
+
 New screen names added to `ClientsStackParamList`:
 
 | Name | Screen | Purpose |

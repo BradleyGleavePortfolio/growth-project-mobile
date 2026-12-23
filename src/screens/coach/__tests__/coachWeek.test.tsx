@@ -115,7 +115,7 @@ describe('the door', () => {
     expect(r.getByRole('header', { name: 'Sam\u2019s week' })).toBeTruthy();
     expect(r.queryByText('Pending requests')).toBeNull();
     await waitFor(() => expect(r.getByRole('header', { name: 'Calendar' })).toBeTruthy());
-    await waitFor(() => expect(r.getByLabelText('Confirm session Form review')).toBeTruthy());
+    await waitFor(() => expect(r.getByLabelText("Confirm Elena's request")).toBeTruthy());
     for (const name of ['Pending requests', 'Upcoming sessions', 'Past sessions']) expect(r.getByRole('header', { name })).toBeTruthy();
     expect(s.labels()).toEqual([]);
     await s.say('blur');
@@ -137,7 +137,7 @@ describe('the door', () => {
       expect(r.queryByTestId('calendar-ring')).toBeNull();
       // The requests stand on their own read.
       await fireEvent.press(r.getByTestId('calendar-tab-requests'));
-      expect(await r.findByLabelText('Confirm session Form review')).toBeTruthy();
+      expect(await r.findByLabelText("Confirm Elena's request")).toBeTruthy();
       await fireEvent.press(r.getByTestId('calendar-tab-week'));
       let go: () => void = () => undefined;
       api.getCoachCalendar.mockImplementationOnce(() => new Promise((_, no) => { go = () => no(error); }));
@@ -248,10 +248,10 @@ describe('the week as drawn', () => {
     await s.say('blur');
     await wait(120_000);
     expect(next()).toBe('Up next, Form review with Maya, 10:00 AM, in 18 minutes, call link ready');
-    api.getCoachCalendar.mockClear();
+    [api.getCoachCalendar, api.listMySessions].forEach((f) => (f as jest.Mock).mockClear());
     await s.say('focus');
     expect(next()).toBe('Up next, Form review with Maya, 10:00 AM, in 16 minutes, call link ready');
-    expect(api.getCoachCalendar).toHaveBeenCalledTimes(1);
+    expect([api.getCoachCalendar.mock.calls.length, api.listMySessions.mock.calls.length]).toEqual([1, 2]);
     await wait(16 * 60_000); // over the start of the session
     expect(labels(r, 'calendar-today')).toContain('10:00 AM, Maya, Form review, Until 10:30, call link ready');
   });
@@ -408,8 +408,9 @@ describe('the tab Requests', () => {
     for (const door of ['calendar-tab-requests', 'calendar-waiting', 'calendar-row-nina', 'calendar-row-elena']) {
       await fireEvent.press(r.getByTestId(door));
       expect(r.getAllByRole('header')[0].props.children).toBe('Requests');
+      expect(texts(r)[1]).toBe('3 waiting \u00B7 the first closes at 2:30 PM');
       expect(r.queryByTestId('calendar-day-1')).toBeNull();
-      for (const label of ['Confirm session Check-in call', 'Decline session Check-in call', 'Refresh sessions']) expect(r.getByLabelText(label)).toBeTruthy();
+      for (const label of ["Confirm Nina's request", "Decline Nina's request", 'Refresh sessions']) expect(r.getByLabelText(label)).toBeTruthy();
       await fireEvent.press(r.getByTestId('calendar-tab-week'));
       expect(r.getAllByRole('header')[0].props.children).toBe('Sam\u2019s week');
     }
@@ -422,23 +423,38 @@ describe('the tab Requests', () => {
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
     server.requests = [elena, ben];
     server.weeks = () => drawn().map((s) => (s.id === 'nina' ? { ...s, ...LINK, status: 'scheduled' as const } : s));
-    await fireEvent.press(r.getByLabelText('Confirm session Check-in call'));
+    await fireEvent.press(r.getByLabelText("Confirm Nina's request"));
     await waitFor(() => expect(r.getByRole('tab', { name: 'Requests 2' })).toBeTruthy());
     expect(api.approveSession).toHaveBeenCalledWith('nina', { expected_start_at: nina.start_at });
     await fireEvent.press(r.getByTestId('calendar-tab-week'));
     expect(labels(r, 'calendar-today')).toContain('3:30 PM, Nina, Check-in call, 30 min, call link ready');
   });
 
+  it('an answer still under way when the coach is back on Week says there, aloud, how it ended', async () => {
+    const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
+    let refuse: () => void = () => undefined;
+    api.approveSession.mockImplementation(() => new Promise((_, no) => { refuse = () => no(refusal(409, 'SESSION_MOVED')); }));
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    await fireEvent.press(r.getByLabelText("Confirm Nina's request"));
+    await fireEvent.press(r.getByTestId('calendar-tab-week'));
+    await act(async () => refuse());
+    await waitFor(() => expect(aloud).toHaveBeenCalledTimes(1));
+    expect(HapticService.error).toHaveBeenCalledTimes(1);
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    expect(r.getByTestId('coach-request-message').props.children).toMatch(/moved/);
+  });
+
   it('fifty and another page: "50+", on the tab and on the card; the page shows more', async () => {
-    const many = Array.from({ length: 50 }, (_, i) => ({ ...ben, id: `r${i}`, title: `Ask ${i}` }));
+    const many = Array.from({ length: 50 }, (_, i) => ({ ...ben, id: `r${i}`, client_id: `r${i}`, client_name: `Asker${i} Ford` }));
     server.requests = many;
     const r = await opened();
     expect(await r.findByRole('tab', { name: 'Requests 50+' })).toBeTruthy();
     expect(r.getByTestId('calendar-waiting').props.accessibilityLabel).toBe('50+ requests waiting.');
     await fireEvent.press(r.getByTestId('calendar-waiting'));
-    server.requests = [{ ...ben, id: 'r50', title: 'Ask 50' }];
+    server.requests = [{ ...ben, id: 'r50', client_id: 'r50', client_name: 'Last Ford' }];
     await fireEvent.press(r.getByTestId('coach-requests-more'));
-    expect(await r.findByLabelText('Confirm session Ask 50')).toBeTruthy();
+    expect(await r.findByLabelText("Confirm Last's request")).toBeTruthy();
     expect(api.listMySessions).toHaveBeenLastCalledWith(50, expect.objectContaining({ afterId: 'r49' }));
   });
 });

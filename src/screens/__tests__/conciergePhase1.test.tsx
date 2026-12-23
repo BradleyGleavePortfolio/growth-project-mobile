@@ -107,7 +107,7 @@ describe('CoachBookingInboxScreen', () => {
       status: 'scheduled',
     });
     const { findByLabelText } = await withQc(<CoachBookingInboxScreen />);
-    const btn = await findByLabelText('Confirm session Intro call');
+    const btn = await findByLabelText('Confirm this request');
     await fireEvent.press(btn);
     await waitFor(() =>
       // S-SCHED-3: the start time on the card goes with the answer.
@@ -124,7 +124,7 @@ describe('CoachBookingInboxScreen', () => {
       status: 'declined',
     });
     const { findByLabelText } = await withQc(<CoachBookingInboxScreen />);
-    const btn = await findByLabelText('Decline session Intro call');
+    const btn = await findByLabelText('Decline this request');
     await fireEvent.press(btn);
     await waitFor(() =>
       expect(mockApi.declineSession).toHaveBeenCalledWith('sess-pending', {

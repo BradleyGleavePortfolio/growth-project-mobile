@@ -5,7 +5,7 @@
  * CoachBookingInboxScreen.tsx, so that no file imports in a circle. It asks for no navigator: the page is drawn without
  * one in tests, and `navigation` is the prop of its stack.
  */
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CoachingSession, SchedulingSessionStatus } from '../../../api/schedulingApi';
@@ -25,8 +25,9 @@ import { Loading, Notice as GoldNote, mealStyles } from '../meals/mealUi';
 import { CalendarTabs, CalendarTop, type TopRing } from './CalendarTop';
 import { CalendarTimeline, PressRow, drawn, type PressRowProps, type TimelineRow } from './CalendarTimeline';
 import { ShowMore, WhiteCard, cardStyles } from './RequestCard';
+import { DOT, requestsLine } from './requestWords';
 import {
-  DOT, byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
+  byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
   ringLabel, ringParts, sameDay, shortDay, todayWords, waitingWords, weekDays, weekRange, weekWords, type Placed,
 } from './calendarWeek';
 
@@ -37,11 +38,11 @@ const TICK = 30_000;
 const FURTHEST = 52; // weeks either way
 const CANCELLED = 'Session cancelled in TGP.';
 
-/** What the page needs of its stack's navigation prop; without one it draws the same and has no arrows. */
+/** What the page takes of its stack's navigation prop; without it the page draws the same and has no arrows. */
 export interface CalendarNavigation {
   addListener(event: 'focus' | 'blur', heard: () => void): () => void;
-  setOptions(options: { headerLeft?: () => React.ReactNode }): void;
-  getState(): { routes: { name: string }[] } | undefined;
+  setOptions?(options: { headerLeft?: () => React.ReactNode }): void;
+  getState?(): { routes: { name: string }[] } | undefined;
 }
 /** The answer to an outcome; `status` is what the server made of the session, absent when it refused. */
 export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' }
@@ -70,13 +71,13 @@ export function useShownWeek(navigation?: CalendarNavigation) {
   }, [gone, inView]);
   useEffect(() => {
     if (gone || !navigation) return undefined;
-    const back = navigation.addListener('focus', () => { setInView(true); setNow(new Date()); void refetch({ cancelRefetch: false }); });
+    const back = navigation.addListener('focus', () => { setInView(true); setNow(new Date()); });
     const away = navigation.addListener('blur', () => setInView(false));
     return () => { back(); away(); };
-  }, [gone, navigation, refetch]);
+  }, [gone, navigation]);
 
   return {
-    gone, now, monday, data, error, isError, refetch, reading: read.isFetching, readAt: read.dataUpdatedAt,
+    gone, now, inView, monday, data, error, isError, refetch, isFetching: read.isFetching, readAt: read.dataUpdatedAt,
     failure: !data && failed?.week === +monday ? failed.error : null,
     isThis: +monday === +thisMonday,
     /** Whole weeks forward or back; 0 is this week again. */
@@ -93,9 +94,9 @@ export type ShownWeek = ReturnType<typeof useShownWeek>;
 /** Earlier and later, and back to this week, at the left of the bar while the tab Week stands. */
 function useWeekArrows(navigation: CalendarNavigation | undefined, go: (weeks: number) => void, isThis: boolean, stands: boolean) {
   // Pushed onto another page (the old tab layout) the bar has Back at that place.
-  const [first] = useState(() => navigation?.getState()?.routes[0]?.name === 'CoachBookingInbox');
+  const [first] = useState(() => navigation?.getState?.()?.routes[0]?.name === 'CoachBookingInbox');
   useLayoutEffect(() => {
-    if (!navigation || !first || !stands) return undefined;
+    if (!navigation?.setOptions || !first || !stands) return undefined;
     const to = (weeks: number) => () => { void HapticService.selection(); go(weeks); };
     const arrow = (label: string, name: 'chevron-back' | 'chevron-forward', weeks: number) => (
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={to(weeks)} style={({ pressed }) => [styles.arrow, pressed && mealStyles.pressed]}>
@@ -113,7 +114,7 @@ function useWeekArrows(navigation: CalendarNavigation | undefined, go: (weeks: n
         )}
       </View>
     ) });
-    return () => navigation.setOptions({ headerLeft: undefined });
+    return () => navigation.setOptions?.({ headerLeft: undefined });
   }, [navigation, first, stands, isThis, go]);
 }
 
@@ -127,22 +128,23 @@ export interface WeekPageProps {
   /** The page around it: the forest top, pulling down, and its body. */
   page: (top: React.ReactNode, onPull: () => Promise<unknown>, body: React.ReactNode) => React.ReactElement;
   toTop: () => void;
-  /** Brings an opened block, or an answer in it, into sight. */
-  show: (block: View | null) => void;
+  /** Brings an opened block into sight. */
+  show: (block: View) => void;
   /** Today's own parts: call link and cancel; the outcome as two buttons, or as the one word "Mark done"; the card. */
   linkActions: (s: CoachingSession, onCancelled: () => void) => React.ReactNode;
   outcomeActions: (s: CoachingSession, onNotice: (n: OutcomeNotice) => void, word?: boolean) => React.ReactNode;
   endedCard: (s: CoachingSession, children: React.ReactNode) => React.ReactNode;
-  requests: (requests: Read, onRefresh: () => void) => React.ReactNode;
+  requests: (requests: Read, onRefresh: () => void, inView: boolean) => React.ReactNode;
   /** COACH-CALENDAR-FIRST-M: the three first steps, directly under the green top. */
   firstSteps?: React.ReactNode;
 }
 
 export function WeekPage({ week, navigation, page, toTop, show, linkActions, outcomeActions, endedCard, requests, firstSteps }: WeekPageProps) {
-  const { colors: c, semanticColors: sc } = useTheme();
+  const { colors: c } = useTheme();
   const user = useCurrentUser();
   const [tab, setTab] = useState<'week' | 'requests'>('week');
-  const { now, monday, data, isThis, failure } = week;
+  const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
+  const { now, inView, monday, data, isThis, failure } = week;
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
   const list = useMemo(() => place(data?.sessions ?? [], now), [data, now]);
@@ -171,11 +173,17 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   };
 
   const leave = () => { setOpen(null); setRefused(null); toTop(); };
-  const change = (to: 'week' | 'requests') => { leave(); setTab(to); };
+  const change = (to: 'week' | 'requests') => { leave(); setTab(to); if (to === 'requests') setAsked(true); };
   const { go } = week;
   const travel = useCallback((weeks: number) => { setOpen(null); setRefused(null); toTop(); go(weeks); }, [go, toTop]);
   useWeekArrows(navigation, travel, isThis, tab === 'week');
   const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch()]);
+  // The tab stays mounted: back in view it reads again.
+  const away = useRef(false);
+  useEffect(() => {
+    if (inView && away.current) void readAll();
+    away.current = !inView;
+  }, [inView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const known = !!requestsQ.data && !requestsQ.isError;
   const more = known && requestsQ.hasNextPage;
@@ -183,10 +191,14 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     <CalendarTabs value={tab} onChange={change}
       tabs={[['week', 'Week'], ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
   );
+  const answering = asked ? (
+    <View style={[styles.section, tab === 'week' && styles.away]}>
+      {requestsQ.data ? requests(requestsQ, () => void readAll(), inView && tab === 'requests') : requestsQ.isError ? null : <Loading label="Loading" />}
+      <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" />
+    </View>
+  ) : null;
   if (tab === 'requests') {
-    const [lead, closes] = waitingWords(waiting, !!more, () => 'the first', now);
-    return page(<CalendarTop title="Requests" sub={known && waiting.length ? `${lead} ${closes ?? ''}` : null}>{tabs}</CalendarTop>, readAll,
-      requests(requestsQ, () => void readAll()));
+    return page(<CalendarTop title="Requests" sub={known ? requestsLine(waiting.map((p) => p.s), !!more, +now) : null}>{tabs}</CalendarTop>, readAll, <>{answering}</>);
   }
 
   const numbers = numbersOf(inWeek);
@@ -202,7 +214,9 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
       sub={data ? `${range}${DOT}${numbers.all ? count(numbers.all, 'session') : first ? 'no sessions yet' : 'no sessions'}` : range}
       days={weekDays(data ? inWeek : null, monday, now)}>{tabs}</CalendarTop>
   );
-  if (!data) return page(top, readAll, failure ? <WeekFailed error={failure} onRetry={() => void week.refetch()} retrying={week.reading} /> : <Loading label="Loading your week" />);
+  if (!data) {
+    return page(top, readAll, <>{answering}{failure ? <WeekFailed error={failure} onRetry={() => void week.refetch()} retrying={week.isFetching} /> : <Loading label="Loading your week" />}</>);
+  }
 
   // A row that stands open, or says that it was cancelled, stays when a new answer leaves its session out.
   const rows = open && !list.some((p) => p.s.id === open.p.s.id) ? [...list, open.p].sort(byStart) : list;
@@ -247,13 +261,12 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
 
   return page(top, readAll, (
     <>
+      {answering}
       {week.isError ? isConnectionFailure(week.error) ? (
         <GoldNote icon="cloud-offline-outline">
           {`You\u2019re offline. This is your week as of ${clockOn(new Date(week.readAt), now)}. Moves, cancels and answers wait until you\u2019re back online.`}
         </GoldNote>
-      ) : (
-        <WhiteCard><QuietError layout="inline" message={FAILED.join(' ')} onRetry={() => void week.refetch()} retrying={week.reading} testID="calendar-stale" /></WhiteCard>
-      ) : null}
+      ) : <Failed read={week} task="load your week" testID="calendar-stale" /> : null}
       {isThis ? (
         <>
           {firstSteps}
@@ -263,12 +276,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
           </View>
           {timeline.length ? <CalendarTimeline rows={timeline} testID="calendar-today" />
             : firstSteps ? null : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
-          {requestsQ.isError ? (
-            <WhiteCard>
-              <QuietError layout="inline" message={calendarErrorMessage(requestsQ.error, 'load booking requests', 'coach')}
-                onRetry={() => void requestsQ.refetch()} retrying={requestsQ.isFetching} testID="coach-requests-error" />
-            </WhiteCard>
-          ) : waiting.length ? <WaitingCard words={waitingWords(waiting, !!more, nameOf, now)} onPress={() => change('requests')} /> : null}
+          {requestsQ.isError ? <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" /> : waiting.length ? <WaitingCard words={waitingWords(waiting, !!more, nameOf, now)} onPress={() => change('requests')} /> : null}
           {card.length ? <Eyebrow>Rest of the week</Eyebrow> : null}
         </>
       ) : card.length ? null : <Text style={[typography.body, cardStyles.grey]}>{`No sessions from ${range}.`}</Text>}
@@ -284,6 +292,16 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
 const FAILED = ['Your week didn\u2019t load.', 'Your sessions are safe. Try again in a moment.'] as const;
 
 const Eyebrow = ({ children }: { children: string }) => <Text accessibilityRole="header" style={[typography.eyebrow, styles.eyebrow, cardStyles.grey]}>{children}</Text>;
+
+/** One calm line with Try again where a read of this page failed. */
+function Failed({ read, task, testID }: { read: Pick<Read, 'isError' | 'error' | 'isFetching'> & { refetch: () => Promise<unknown> }; task: string; testID: string }) {
+  if (!read.isError) return null;
+  return (
+    <WhiteCard>
+      <QuietError layout="inline" message={calendarErrorMessage(read.error, task, 'coach')} onRetry={() => void read.refetch()} retrying={read.isFetching} testID={testID} />
+    </WhiteCard>
+  );
+}
 
 /** One white card, a row per session and request; the day stands at the first row of each day. */
 function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Placed) => PressRowProps & { action?: React.ReactNode; answer?: string };
@@ -353,11 +371,7 @@ function PastSessions({ read, shown, now, card, actions }: { read: Read; shown: 
       <Text style={[typography.bodySmall, cardStyles.grey]}>
         {"Sessions that have ended. Record whether each one happened so your client's Calendar shows how it went."}
       </Text>
-      {read.isError ? (
-        <WhiteCard>
-          <QuietError layout="inline" message={calendarErrorMessage(read.error, 'load past sessions', 'coach')} onRetry={() => void read.refetch()} retrying={read.isFetching} testID="coach-ended-error" />
-        </WhiteCard>
-      ) : null}
+      <Failed read={read} task="load past sessions" testID="coach-ended-error" />
       {list.map((s) => {
         const n = said[s.id]?.n;
         return (
@@ -397,6 +411,8 @@ const styles = StyleSheet.create({
   back: { justifyContent: 'center', paddingHorizontal: spacing.xs },
   heads: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   eyebrow: { fontFamily: voiceFaces.semibold, letterSpacing: 1.1, lineHeight: 22 },
+  section: { gap: spacing.md },
+  away: { display: 'none' },
   below: { paddingBottom: spacing.lg, gap: spacing.sm },
   card: { padding: 0, gap: 0 },
   weekRow: { paddingHorizontal: spacing.lg },

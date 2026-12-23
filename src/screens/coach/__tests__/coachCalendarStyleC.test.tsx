@@ -101,7 +101,7 @@ describe('the forest top with the page name, the same in every state', () => {
   it('with sessions: the top once, then the three sections, each a header', async () => {
     serve({ requests: [session()] });
     const r = await mount();
-    await r.findByText('Check-in call');
+    await r.findByText('Nina asks for a check-in call');
     top(r);
     for (const name of ['Pending requests', 'Upcoming sessions', 'Past sessions']) expect(r.getByRole('header', { name })).toBeTruthy();
   });
@@ -111,10 +111,9 @@ describe('a request', () => {
   it('is one white card: who asks, then Decline, then Confirm, equally wide', async () => {
     serve({ requests: [session()] });
     const r = await mount();
-    const card = within(cardOf(await r.findByText('Check-in call')));
-    expect(card.getByText('Client: Nina Ortiz')).toBeTruthy();
+    const card = within(cardOf(await r.findByText('Nina asks for a check-in call')));
     // In reading order Decline comes first; nothing else in the card can be pressed.
-    expect(card.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Decline session Check-in call', 'Confirm session Check-in call']);
+    expect(card.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(["Decline Nina's request", "Confirm Nina's request"]);
     const [decline, confirm] = card.getAllByRole('button').map(styleOf);
     expect(confirm.backgroundColor).toBe(lightTokens.accent);
     expect(decline).toMatchObject({ backgroundColor: 'transparent', borderColor: lightTokens.border });
@@ -125,7 +124,7 @@ describe('a request', () => {
   it.each([['Nina Ortiz', 'N'], [' élodie', 'É'], [null, null], ['  ', null]])('from %p has the letter %p in its round, else a person, and a screen reader skips it', async (client_name, letter) => {
     serve({ requests: [session({ client_name })] });
     const r = await mount();
-    await r.findByText('Check-in call');
+    await r.findByText(/ asks for a check-in call$/);
     const round = r.getByTestId('coach-who-rq-1', hidden);
     expect(r.queryByTestId('coach-who-rq-1')).toBeNull();
     expect(round.props.importantForAccessibility).toBe('no-hide-descendants');
@@ -134,14 +133,14 @@ describe('a request', () => {
   });
 
   it('while it is being answered both its buttons are off, and only its own', async () => {
-    serve({ requests: [session(), session({ id: 'rq-2', title: 'Form review' })] });
+    serve({ requests: [session(), session({ id: 'rq-2', client_id: 'client-2', client_name: 'Ben Hale', title: 'Form review' })] });
     api.approveSession.mockReturnValue(new Promise(() => undefined));
     const r = await mount();
-    await fireEvent.press(await r.findByLabelText('Confirm session Check-in call'));
+    await fireEvent.press(await r.findByLabelText("Confirm Nina's request"));
     const off = (label: string) => r.getByLabelText(label).props.accessibilityState?.disabled === true;
-    await waitFor(() => expect([off('Decline session Check-in call'), off('Confirm session Check-in call')]).toEqual([true, true]));
-    expect([off('Decline session Form review'), off('Confirm session Form review')]).toEqual([false, false]);
-    await fireEvent.press(r.getByLabelText('Decline session Check-in call'));
+    await waitFor(() => expect([off("Decline Nina's request"), off("Confirm Nina's request")]).toEqual([true, true]));
+    expect([off("Decline Ben's request"), off("Confirm Ben's request")]).toEqual([false, false]);
+    await fireEvent.press(r.getByLabelText("Decline Nina's request"));
     expect(api.declineSession).not.toHaveBeenCalled();
   });
 
@@ -213,7 +212,7 @@ it('the inline errors stand in white cards under their heads, beside the request
   const r = await mount();
   cardOf(await r.findByTestId('coach-agenda-error'));
   cardOf(await r.findByTestId('coach-ended-error'));
-  expect(r.getByLabelText('Confirm session Check-in call')).toBeTruthy();
+  expect(r.getByLabelText("Confirm Nina's request")).toBeTruthy();
 });
 
 /**

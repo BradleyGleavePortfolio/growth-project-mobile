@@ -71,6 +71,9 @@ function useRowOverKeyboard() {
   const reduced = useReducedMotion();
   const scroll = useRef<ScrollView>(null);
   const y = useRef(0);
+  const height = useRef(0);
+  const body = useRef<View>(null);
+  const bodyTop = useRef(0);
   const inUse = useRef<View | null>(null);
   const drafts = useRef<Record<string, string>>({}); // a half typed link, by session: it outlives its row while the page stands
   const bring = useCallback(() => {
@@ -85,17 +88,20 @@ function useRowOverKeyboard() {
     const shown = Keyboard.addListener('keyboardDidShow', bring);
     return () => shown.remove();
   }, [bring]);
-  /** COACH-WEEK-M: a block that opened, or grew by an answer, ends above the page's lower edge or the keyboard. */
-  const show = useCallback((block: View | null) => {
-    scroll.current?.getNativeScrollRef()?.measure((_x, _y, _width, height, _pageX, pageY) => {
-      const edge = Keyboard.metrics()?.screenY ?? pageY + height;
-      block?.measure((_bx, _by, _bWidth, tall, _bPageX, top) => {
-        if (top + tall > edge) scroll.current?.scrollTo({ y: y.current + top + tall - edge, animated: !reduced });
-      });
+  /** The answer to a request stands still while the list above it closes up by `gone`, and is whole on the screen. */
+  const hold = useCallback((place: View, gone: number) => {
+    if (!body.current) return;
+    place.measureLayout(body.current, (_x, y0, _width, tall) => {
+      const top = bodyTop.current + y0;
+      const from = Math.max(0, y.current - gone);
+      if (gone !== 0) scroll.current?.scrollTo({ y: from, animated: false });
+      const under = top + tall + spacing.xl - (from + height.current);
+      const to = Math.max(0, Math.min(top - spacing.xl, under > 0 ? from + under : from));
+      if (height.current > 0 && to !== from) scroll.current?.scrollTo({ y: to, animated: !reduced });
     });
   }, [reduced]);
   const toTop = useCallback(() => scroll.current?.scrollTo({ y: 0, animated: false }), []);
-  return { scroll, y, inUse, drafts, bring, show, toTop };
+  return { scroll, y, height, body, bodyTop, inUse, drafts, bring, hold, toTop };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
@@ -113,7 +119,10 @@ function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKe
       automaticallyAdjustKeyboardInsets
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
       scrollEventThrottle={16}
-      onLayout={keyboard.bring} // Android has made room for the keyboard: there is a way to scroll now
+      onLayout={(e) => {
+        keyboard.height.current = e.nativeEvent.layout.height;
+        keyboard.bring(); // Android has made room for the keyboard: there is a way to scroll now
+      }}
       refreshControl={onPull ? (
         <RefreshControl refreshing={pulled} tintColor={sc.textOnAccent} onRefresh={() => { setPulled(true); void onPull().finally(() => setPulled(false)); }} />
       ) : undefined}
@@ -121,7 +130,7 @@ function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKe
     >
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} testID="coach-calendar-pull" />
       {top ?? <Masthead underBar title="Calendar" />}
-      <View style={styles.body}>{children}</View>
+      <View ref={keyboard.body} style={styles.body} onLayout={(e) => { keyboard.bodyTop.current = e.nativeEvent.layout.y; }}>{children}</View>
     </ScrollView></AndroidKeyboardSpace>
   );
 }
@@ -279,10 +288,10 @@ function CoachSessionActions({ session, keyboard, onCancelled }: { session: Coac
   );
 }
 
-/** The door of the Calendar tab. `navigation` comes from the tab's stack; the tests draw the page without one. */
+/** The door of the Calendar tab. The page asks for no navigator: `navigation` comes from its stack, the tests draw it without one. */
 export default function CoachBookingInboxScreen({ navigation }: { navigation?: CalendarNavigation }) {
   const week = useShownWeek(navigation);
-  return week.gone ? <BookingInbox /> : <CoachWeek week={week} navigation={navigation} />;
+  return week.gone ? <BookingInbox navigation={navigation} /> : <CoachWeek week={week} navigation={navigation} />;
 }
 
 /** The coach's week with this page's own parts in it. */
@@ -290,39 +299,42 @@ function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: Calenda
   const keyboard = useRowOverKeyboard();
   return (
     <WeekPage
-      week={week} navigation={navigation} toTop={keyboard.toTop} show={keyboard.show}
+      week={week} navigation={navigation} toTop={keyboard.toTop}
+      show={(block) => { if (!Keyboard.metrics()) keyboard.hold(block, 0); }} // with the keyboard up the box in use goes first (bring)
       page={(top, onPull, body) => <CalendarPage keyboard={keyboard} top={top} onPull={onPull}>{body}</CalendarPage>}
       linkActions={(s, onCancelled) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} onCancelled={onCancelled} />}
       outcomeActions={(s, onNotice, word) => <SessionOutcomeActions session={s} onNotice={onNotice} word={word} />}
       endedCard={(s, children) => <SessionCard session={s} line={endedLine(s)} testID={`coach-ended-${s.id}`}>{children}</SessionCard>}
-      requests={(requests, onRefresh) => requests.isLoading ? <Loading label="Loading" />
-        : requests.isError ? <RequestsFailed requests={requests} onRetry={onRefresh} />
-          : <RequestsSection requests={requests} onRefresh={onRefresh} heading={false} />}
+      requests={(requests, onRefresh, inView) => <RequestsSection requests={requests} onRefresh={onRefresh} heading={false} inView={inView} onAnswer={inView ? keyboard.hold : undefined} />}
     />
   );
 }
 
 const endedLine = (s: CoachingSession) => (s.client_name ? `Client: ${s.client_name}` : 'Client not named on this session');
 
-// QA-COACH-STATES-131: one calm error (words, forest Try again text action).
-function RequestsFailed({ requests, onRetry }: { requests: ReturnType<typeof useUpcomingSessionsByStatus>; onRetry: () => void }) {
-  return (
-    <WhiteCard>
-      <QuietError layout="inline" message={calendarErrorMessage(requests.error, 'load booking requests', 'coach')} onRetry={onRetry} retrying={requests.isFetching} testID="coach-requests-error" />
-    </WhiteCard>
-  );
-}
-
-function BookingInbox() {
+/** The lists over all days: the whole tab for a server without the coach's calendar, and for who is not a coach. */
+function BookingInbox({ navigation }: { navigation?: CalendarNavigation }) {
   const { colors, semanticColors: sc } = useTheme();
   const keyboard = useRowOverKeyboard();
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const agendaQ = useUpcomingSessionsByStatus(CONFIRMED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
   const isLoading = requestsQ.isLoading || agendaQ.isLoading;
-  const refetch = async () => {
-    await Promise.all([requestsQ.refetch(), agendaQ.refetch(), endedQ.refetch()]);
-  };
+  const { isError, error } = requestsQ;
+  const { refetch: readRequests } = requestsQ;
+  const { refetch: readAgenda } = agendaQ;
+  const { refetch: readEnded } = endedQ;
+  const refetch = useCallback(() => Promise.all([readRequests(), readAgenda(), readEnded()]), [readRequests, readAgenda, readEnded]);
+  // The tab stays mounted: out of view it lets the last answer go, and it reads again when it comes back.
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    let left = false;
+    const stop = [
+      navigation?.addListener('blur', () => { left = true; setInView(false); }),
+      navigation?.addListener('focus', () => { setInView(true); if (left) void refetch(); left = false; }),
+    ];
+    return () => stop.forEach((off) => off?.());
+  }, [navigation, refetch]);
   const [outcome, setOutcome] = useState<OutcomeNotice | null>(null);
   // Server-filtered pages; the status check stays as a guard for an older
   // backend that ignores the filter.
@@ -347,12 +359,26 @@ function BookingInbox() {
     return <CalendarPage keyboard={keyboard}><Loading label="Loading" /></CalendarPage>;
   }
 
-  if (requestsQ.isError) return <CalendarPage keyboard={keyboard}><RequestsFailed requests={requestsQ} onRetry={() => void refetch()} /></CalendarPage>;
+  // QA-COACH-STATES-131: one calm error (words, forest Try again text action).
+  const failed = isError ? (
+    <WhiteCard>
+      <QuietError
+        layout="inline"
+        message={calendarErrorMessage(error, 'load booking requests', 'coach')}
+        onRetry={() => void refetch()}
+        retrying={requestsQ.isFetching}
+        testID="coach-requests-error"
+      />
+    </WhiteCard>
+  ) : null;
+  // What was read stays on the page, with the last answer in its place: a later read that fails says so under it.
+  if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
 
   const toneOf = (n: OutcomeNotice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
     <CalendarPage keyboard={keyboard}>
-      <RequestsSection requests={requestsQ} onRefresh={() => void refetch()} heading />
+      <RequestsSection requests={requestsQ} onRefresh={() => void refetch()} heading inView={inView} onAnswer={keyboard.hold} />
+      {failed}
 
       <SectionHead title="Upcoming sessions" />
       {agendaQ.isError ? (
