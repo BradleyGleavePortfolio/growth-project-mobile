@@ -137,7 +137,7 @@ function SessionCard({ session, line, testID, children }: { session: CoachingSes
         <View style={styles.words}>
           <Text style={[styles.semibold, { color: sc.textPrimary }]}>{session.title}</Text>
           {/* The day, then the hours under it: on one line a phone leaves "PM" alone on the next. */}
-          <Text style={[typography.h2, styles.time, { color: sc.textPrimary }]}>{formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', ' \u00B7\n')}</Text>
+          <Text style={[typography.h2, styles.time, { color: sc.textPrimary }]}>{formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\u00A0\u00B7\n')}</Text>
           <Text style={[typography.bodySmall, styles.grey]}>{line}</Text>
         </View>
       </View>
@@ -161,7 +161,7 @@ function OutlineButton({ label, accessibilityLabel = label, onPress, disabled = 
 /** Two buttons, equally wide and high; one under the other when the longer word would not fit in half the card. */
 function ButtonPair({ left, right }: { left: ButtonProps; right: ButtonProps }) {
   const scale = Math.min(useWindowDimensions().fontScale, LETTER_CAP);
-  const half = [styles.half, { minWidth: Math.max(left.label.length, right.label.length) * PER_LETTER * scale + 2 * spacing.sm }];
+  const half = [styles.half, { flexBasis: Math.max(left.label.length, right.label.length) * PER_LETTER * scale + 2 * spacing.sm }];
   return (
     <View style={styles.pair}>
       <OutlineButton {...left} style={half} />
@@ -506,6 +506,6 @@ const styles = StyleSheet.create({
   outline: { minHeight: layout.buttonHeight, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
   outlineWord: { textAlign: 'center' },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  half: { flexGrow: 1, flexBasis: 0, paddingHorizontal: spacing.sm },
+  half: { flexGrow: 1, paddingHorizontal: spacing.sm },
   more: { minHeight: 48 },
 });

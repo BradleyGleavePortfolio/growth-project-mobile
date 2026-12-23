@@ -4,7 +4,7 @@
  * call link's Save button over the keyboard.
  */
 import React from 'react';
-import { DeviceEventEmitter, ScrollView, StyleSheet, View } from 'react-native';
+import { DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../api/schedulingApi';
@@ -116,8 +116,8 @@ describe('a request', () => {
     const [decline, confirm] = card.getAllByRole('button').map(styleOf);
     expect(confirm.backgroundColor).toBe(lightTokens.accent);
     expect(decline).toMatchObject({ backgroundColor: 'transparent', borderColor: lightTokens.border });
-    for (const button of [decline, confirm]) expect(button).toMatchObject({ flexGrow: 1, flexBasis: 0, minHeight: 54, borderRadius: 12 });
-    expect(decline.minWidth).toBe(confirm.minWidth);
+    for (const button of [decline, confirm]) expect(button).toMatchObject({ flexGrow: 1, minHeight: 54, borderRadius: 12 });
+    expect(decline.flexBasis).toBe(confirm.flexBasis);
   });
 
   it.each([['Nina Ortiz', 'N'], [' élodie', 'É'], [null, null], ['  ', null]])('from %p has the letter %p in its round, else a person, and a screen reader skips it', async (client_name, letter) => {
@@ -168,6 +168,22 @@ it('an ended session: Mark missed at the left, Mark complete at the right', asyn
   const r = await mount();
   const card = within(await r.findByTestId('coach-ended-past-1'));
   expect(card.getAllByRole('button').map((b) => b.props.testID)).toEqual(['coach-no-show-past-1', 'coach-complete-past-1']);
+});
+
+/** 115.7 pt: "Mark complete" in Inter 500 at 16 (the font file's own widths), the widest word on such a pair. */
+it.each([
+  ['a 360 phone', 360, 1, 'beside'], ['a 390 phone at 130 percent', 390, 1.3, 'under'], ['a 320 phone', 320, 1, 'under'], ['a 320 phone at the largest text', 320, 3.1, 'under'],
+])('on %s the two buttons of an ended session have room for their words, and go under each other when they need it', async (_name, width, fontScale, place) => {
+  const before = Dimensions.get('window');
+  Dimensions.set({ window: { ...before, width, fontScale } });
+  serve({ ended: [session({ id: 'past-1', status: 'scheduled', start_at: iso(-DAY), end_at: iso(-DAY + 30 * 60_000) })] });
+  const r = await mount();
+  const { flexBasis, paddingHorizontal } = styleOf(await r.findByTestId('coach-complete-past-1')) as { flexBasis: number; paddingHorizontal: number };
+  await act(async () => Dimensions.set({ window: before }));
+  const [card, word] = [width - 2 * 24 - 2 * 16 - 2, 115.7 * Math.min(fontScale, 1.6)];
+  expect(flexBasis - 2 * paddingHorizontal).toBeGreaterThanOrEqual(word);
+  expect(flexBasis).toBeLessThanOrEqual(card);
+  expect(2 * flexBasis + 10 <= card ? 'beside' : 'under').toBe(place);
 });
 
 it('the inline errors stand in white cards under their heads, beside the requests that did load', async () => {
