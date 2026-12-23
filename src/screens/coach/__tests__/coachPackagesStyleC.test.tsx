@@ -102,6 +102,8 @@ const green = (n: unknown): Node => {
   if (!at) throw new Error('not on the green');
   return at;
 };
+/** Two taps before the page is drawn again. */
+const twice = (n: unknown) => act(async () => { const { onClick } = (n as { props: { onClick: () => void } }).props; onClick(); onClick(); });
 const words = (n: unknown): string => (typeof n === 'string' ? n : ((n as Node).children ?? []).map(words).join(''));
 /** The scroll view a node is in. */
 const scrollOf = (n: unknown): Node => {
@@ -146,7 +148,7 @@ const STATES: State[] = [
   ['the list', () => undefined, LIST, 'Packages', 'Strength, 12 weeks'],
   ['the list, none yet', () => mockApi.list.mockResolvedValue({ data: [] }), LIST, 'Packages', 'No packages yet'],
   ['the list, not in this version', () => mockApi.list.mockRejectedValue(refused(404, 'PACKAGES_DISABLED')), LIST, 'Packages', 'Packages unavailable'],
-  ['the list, a failed read', () => mockApi.list.mockRejectedValue(refused(500)), LIST, 'Packages', ''],
+  ['the list, a failed read', () => mockApi.list.mockRejectedValue(refused(500)), LIST, 'Packages', 'The service is temporarily unavailable. Try again in a moment.'],
   ['a new package', () => undefined, () => EDIT(null), 'New package', 'Create package'],
   ['a package on sale', () => undefined, () => EDIT(), 'Edit package', 'Save changes'],
   ['a draft', () => undefined, () => EDIT({ status: 'draft', publishedAt: null }), 'Edit package', 'Make Strength, 12 weeks live'],
@@ -155,7 +157,7 @@ const STATES: State[] = [
   ['the clients', () => undefined, CLIENTS, 'Strength, 12 weeks', 'Riley Hart'],
   ['the clients, none yet', () => mockApi.subscribers.mockResolvedValue(page([])), CLIENTS, 'Strength, 12 weeks', 'No subscribers yet'],
   ['the clients of a package that is gone', () => mockApi.subscribers.mockRejectedValue(refused(404)), CLIENTS, 'Strength, 12 weeks', 'Not available'],
-  ['the clients, a failed read', () => mockApi.subscribers.mockRejectedValue(refused(500)), CLIENTS, 'Strength, 12 weeks', ''],
+  ['the clients, a failed read', () => mockApi.subscribers.mockRejectedValue(refused(500)), CLIENTS, 'Strength, 12 weeks', 'The service is temporarily unavailable. Try again in a moment.'],
 ];
 
 describe('the green top', () => {
@@ -185,11 +187,12 @@ describe('the green top', () => {
       mockApi[call].mockImplementation(() => new Promise((ok) => { answer = ok; }));
       const view = await go();
       expect(view.getByRole('progressbar').children).toHaveLength(3);
-      const sign = () => scrollOf(view.getByLabelText('Go back')).props.refreshControl as React.ReactElement<{ tintColor: string }> | undefined;
+      const sign = () => scrollOf(view.getByLabelText('Go back')).props.refreshControl as React.ReactElement<{ tintColor: string; progressViewOffset?: number }> | undefined;
       expect(sign()).toBeUndefined();
       await act(async () => { answer(call === 'list' ? { data: [pkg()] } : page([person()])); });
       expect(view.queryByRole('progressbar')).toBeNull();
       expect(sign()?.props.tintColor).toBe(lightTokens.textOnAccent);
+      expect(sign()?.props.progressViewOffset).toBe(INSETS.top); // under the clock and the notch, not behind them
     });
 
   // Android draws the pull sign around the scroll view: one that came later would draw the page, and its green, anew.
@@ -198,10 +201,12 @@ describe('the green top', () => {
     let answer: (v: unknown) => void = () => undefined;
     mockApi[call].mockImplementation(() => new Promise((ok) => { answer = ok; }));
     const view = await go();
-    const sign = () => (scrollOf(view.getByLabelText('Go back')).props.refreshControl as React.ReactElement<{ enabled: boolean }> | undefined)?.props.enabled;
+    const props = () => (scrollOf(view.getByLabelText('Go back')).props.refreshControl as React.ReactElement<{ enabled: boolean; progressViewOffset?: number }> | undefined)?.props;
+    const sign = () => props()?.enabled;
     expect(sign()).toBe(false);
     await act(async () => { answer(call === 'list' ? { data: [pkg()] } : page([person()])); });
     expect(sign()).toBe(true);
+    expect(props()?.progressViewOffset).toBe(INSETS.top);
   });
 });
 
@@ -223,6 +228,20 @@ describe('an empty page that stays open under another tab', () => {
     await act(async () => { answer(some); });
     expect(view.getByText(found)).toBeTruthy();
     expect(view.queryByText(nothing)).toBeNull();
+  });
+
+  it('the list: with two reads at once it says nothing yet until the last one is answered', async () => {
+    const answers: ((v: unknown) => void)[] = [];
+    mockApi.list.mockImplementation(() => new Promise((ok) => { answers.push(ok); }));
+    const view = await LIST();
+    await act(async () => { nav.navigate('Elsewhere'); });
+    await act(async () => { nav.navigate('Settings'); });
+    expect(answers.length).toBeGreaterThan(1);
+    await act(async () => { answers.slice(0, -1).forEach((answer) => answer({ data: [] })); });
+    expect(view.queryByText('No packages yet')).toBeNull();
+    expect(view.getByRole('progressbar')).toBeTruthy();
+    await act(async () => { answers.at(-1)?.({ data: [] }); });
+    expect(view.getByText('No packages yet')).toBeTruthy();
   });
 
   it('the clients: a page with people on it is not read again', async () => {
@@ -255,6 +274,13 @@ describe('the list', () => {
     const card = await view.findByLabelText('Edit Strength, 12 weeks');
     expect(style(within(card).getByText('Strength, 12 weeks').parent)).toMatchObject({ flexDirection: 'column' });
     expect(view.getByRole('header', { name: 'Packages' }).props.maxFontSizeMultiplier).toBeLessThan(272 / 138);
+  });
+
+  it('with no package yet the button on the card makes one too', async () => {
+    mockApi.list.mockResolvedValue({ data: [] });
+    const view = await LIST();
+    await fireEvent.press(await view.findByLabelText('Create your first package'));
+    expect(nav.getCurrentRoute()).toMatchObject({ name: 'CoachPackageEdit', params: { packageId: null } });
   });
 
   it('plus makes a package, and is not there when packages are not', async () => {
@@ -295,6 +321,7 @@ describe('the editor', () => {
     const row = view.getByLabelText('Unpublish package');
     expect(Number(style(row).minHeight)).toBeGreaterThanOrEqual(60);
     expect(within(row).getByText('On sale. Unpublishing stops new sales; current clients keep access.')).toBeTruthy();
+    expect(row.props.accessibilityHint).toBe('On sale. Unpublishing stops new sales; current clients keep access.');
     expect(view.getByText('View subscribers (3)')).toBeTruthy();
     const arrow = within(row).getByTestId('sign-chevron-forward', { includeHiddenElements: true });
     expect(arrow.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no' });
@@ -305,6 +332,61 @@ describe('the editor', () => {
     expect(within(busy).getByText('Unpublish package')).toBeTruthy();
     await fireEvent.press(busy);
     expect(mockApi.unpublish).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Unpublish package', {}, 'unpublish'], ['Make Strength, 12 weeks live', { status: 'draft', publishedAt: null }, 'publish'],
+  ] as const)('%s: two taps before the page is drawn again send one request, and a later tap one more', async (name, over, call) => {
+    let answer: (v: unknown) => void = () => undefined;
+    mockApi[call].mockImplementation(() => new Promise((_ok, no) => { answer = no; }));
+    const view = await EDIT(over as Partial<CoachPackage>);
+    await twice(view.getByLabelText(name));
+    expect(mockApi[call]).toHaveBeenCalledTimes(1);
+    await act(async () => { answer(refused(500)); });
+    await fireEvent.press(view.getByLabelText(name));
+    expect(mockApi[call]).toHaveBeenCalledTimes(2);
+  });
+
+  // Unpublish acts at once and Archive asks first: a tap aimed at a row that has just moved away may not take a package off sale.
+  it('Unpublish takes no tap in the half second after its row moved, as when the sentence over Get paid comes in', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(50_000);
+    const view = await EDIT();
+    await fireEvent(view.getByTestId('package-edit-live'), 'layout', { nativeEvent: { layout: { x: 0, y: 1300, width: 342, height: 400 } } });
+    for (const [at, sent] of [[50_020, 0], [50_490, 0], [50_510, 1]]) {
+      now.mockReturnValue(at);
+      await fireEvent.press(view.getByLabelText('Unpublish package'));
+      expect(mockApi.unpublish).toHaveBeenCalledTimes(sent);
+    }
+  });
+
+  it('Archive package shows its sign and takes no second tap while it is archived, and none afterwards', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    mockApi.archive.mockImplementation(() => new Promise((ok) => { answer = ok; }));
+    const view = await EDIT();
+    const row = () => view.getByLabelText('Archive package');
+    await fireEvent.press(row());
+    const [, , buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1) as [string, string, { text: string; onPress?: () => void }[]];
+    await act(async () => { buttons.find((b) => b.text === 'Archive')?.onPress?.(); });
+    expect(row().props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect((row() as unknown as { queryAll: (is: (n: Node) => boolean) => Node[] }).queryAll((n) => n.type === 'ActivityIndicator')).toHaveLength(1);
+    await fireEvent.press(row());
+    await act(async () => { answer({ data: pkg({ status: 'archived', archivedAt: '2026-10-20T00:00:00Z' }) }); });
+    expect(within(row()).getByText('Archived')).toBeTruthy();
+    expect(row().props.accessibilityState).toMatchObject({ busy: false, disabled: true });
+    await fireEvent.press(row());
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(mockApi.archive).toHaveBeenCalledTimes(1);
+  });
+
+  it('a number of clients the server does not have is left out', async () => {
+    const view = await EDIT({ statsAvailable: false });
+    expect(within(view.getByLabelText('View subscribers')).getByText('View subscribers')).toBeTruthy();
+    expect(view.queryByText(/View subscribers \(/)).toBeNull();
+  });
+
+  it('the price is typed on the number keys, twelve signs at most', async () => {
+    const view = await EDIT(null);
+    expect(view.getByPlaceholderText('199.00').props).toMatchObject({ keyboardType: 'decimal-pad', maxLength: 12 });
   });
 
   it.each([[320, 1], [320, 1.3], [320, 2], [360, 1.3], [390, 1]])('%i wide, text at %f: twelve signs of a price fit its line', async (width, scale) => {
@@ -319,7 +401,7 @@ describe('the editor', () => {
   });
 
   it.each([
-    [390, 1, 4, 5], [360, 1, 4, 2], [320, 1, 2, 2], [390, 1.3, 2, 2],
+    [390, 1, 4, 5], [375, 1, 4, 5], [360, 1, 4, 2], [320, 1, 2, 2], [390, 1.3, 2, 2],
   ])('%i wide, text at %f: Billing stands %i in a row and Free trial %i, all the same width and 44 high', async (width, scale, billing, trial) => {
     phone(width, 844, scale);
     const view = await EDIT(null);
@@ -371,7 +453,10 @@ describe('the editor', () => {
     const field = { top: 620, height: 96 };
     jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(24, field.top, 342, field.height) } as never);
     await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', e); });
-    expect(to).toHaveBeenCalledWith(expect.objectContaining({ y: field.top + field.height - room }));
+    // At least the end of the field: what stands under it comes too (coachPackagesOnPhone.test.tsx). Its top stays in sight.
+    const { y } = to.mock.calls.at(-1)?.[0] as { y: number };
+    expect(y).toBeGreaterThanOrEqual(field.top + field.height - room);
+    expect(y).toBeLessThanOrEqual(field.top);
     // The button is in the same scroll area, one scroll away, and the first tap on it lands.
     expect(scrollOf(view.getByLabelText('Save changes'))).toBe(scrollOf(view.getByPlaceholderText('199.00')));
     expect(area.props.keyboardShouldPersistTaps).toBe('handled');
@@ -406,6 +491,20 @@ describe('the clients of a package', () => {
     await view.findByText('Riley Hart');
     for (const n of view.getAllByText('Not available')) expect(green(n)).toBeTruthy();
     expect(view.getAllByText('Not available')).toHaveLength(2);
+  });
+
+  it('Load more clients: two taps before the page is drawn again send one request, and it is off until that is answered', async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    mockApi.subscribers.mockResolvedValueOnce(page([person()], { nextOffset: 50 })).mockImplementation(() => new Promise((ok) => { answer = ok; }));
+    const view = await CLIENTS();
+    await twice(await view.findByLabelText('Load more clients'));
+    expect(mockApi.subscribers.mock.calls).toEqual([['p1'], ['p1', 50]]);
+    expect(view.getByText('Loading clients')).toBeTruthy();
+    expect(view.getByLabelText('Load more clients').props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => { answer(page([person({ id: 's2', name: 'Avery Cole' })], { nextOffset: 100 })); });
+    expect(view.getByText('Avery Cole')).toBeTruthy();
+    await fireEvent.press(view.getByLabelText('Load more clients'));
+    expect(mockApi.subscribers).toHaveBeenLastCalledWith('p1', 100);
   });
 
   it('a person: name, state, the line of access and dates, the price; more of them one tap away, with its error above it', async () => {
