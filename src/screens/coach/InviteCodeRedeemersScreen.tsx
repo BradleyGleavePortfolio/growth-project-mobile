@@ -11,28 +11,28 @@
  * GET /coach/invite-codes/:id/redeemers
  *
  * A missing code and a failed history request have separate states.
+ * Style C (K1, COACH-INVITES-C-M): the green top, the people in one white card.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  FlatList,
-} from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { RouteProp } from '@react-navigation/native';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
 import { coachApi } from '../../services/api';
 import { errorStatus } from '../../types/common';
 import { Screen } from '../../ui';
-import { layout } from '../../theme/tokens';
+import { StyleCEmpty } from '../../ui/layout/StyleCPage';
+import { colors as palette, layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
+import { initialsOf } from '../../utils/coach/clientLookup';
+import type { RosterClient } from '../../utils/coach/clientRoster';
+import { nameOrNull } from '../../utils/userName';
+import { PullGround, useComeBack } from './CoachCodesScreen';
+import { Loading, Masthead, mealStyles } from './meals/mealUi';
 
 interface Redeemer {
   user_id: string;
-  name: string;
+  name: string | null;
   email: string;
   redeemed_at: string;
   last_active_at: string | null;
@@ -58,8 +58,7 @@ type LoadState =
   | { kind: 'error' };
 
 export default function InviteCodeRedeemersScreen({ route, navigation }: Props) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc } = useTheme();
   const { inviteCodeId, code } = route.params;
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
 
@@ -78,122 +77,91 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
     void load();
   }, [load]);
 
-  // COACH-INSETS-B-134 (B13 B28 B39): the shared Screen owns the status-bar
-  // inset (Android edge-to-edge included); the tab bar owns the bottom.
+  // "No clients joined yet" is read again when the coach comes back, and is not said meanwhile.
+  const people = state.kind === 'ok' ? state.redeemers : [];
+  useComeBack(navigation, () => { if (state.kind === 'ok' && people.length === 0) void load(); });
+
+  const card = { backgroundColor: sc.bgSurface, borderColor: sc.border };
+  const row = ({ item, index }: { item: Redeemer; index: number }) => {
+    const name = nameOrNull(item.name, item.email);
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.row, card, index === 0 && styles.first, index === people.length - 1 && styles.last, pressed && mealStyles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${name ?? item.email}`}
+        onPress={() => navigation.navigate('ClientDetail', { clientId: item.user_id, clientName: item.name })}
+        testID={`joined-${item.user_id}`}
+      >
+        <View style={[styles.round, { backgroundColor: sc.surface.sage }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {name ? <Text maxFontSizeMultiplier={1.3} style={[styles.letters, { color: sc.accentText }]}>{initialsOf({ firstName: name } as RosterClient)}</Text>
+            : <Ionicons name="person-outline" size={20} color={sc.accentText} />}
+        </View>
+        <View style={styles.words}>
+          <View style={styles.who}>
+            <View style={styles.words}>
+              {name ? <Text style={[styles.name, { color: sc.textPrimary }]}>{name}</Text> : null}
+              <Text style={styles.grey}>{item.email}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={palette.graphite} />
+          </View>
+          <Text style={[styles.grey, styles.dates]}>
+            Redeemed {new Date(item.redeemed_at).toLocaleDateString()}
+            {item.last_active_at
+              ? ` · Last active ${new Date(item.last_active_at).toLocaleDateString()}`
+              : ' · Not yet active'}
+          </Text>
+        </View>
+      </Pressable>
+    );
+  };
+
+  const nobody = state.kind === 'loading' ? (
+    <Loading label="Loading who joined" />
+  ) : state.kind === 'error' ? (
+    <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel="Retry" style={({ pressed }) => [mealStyles.card, card, pressed && mealStyles.pressed]}>
+      <Text style={[typography.body, { color: sc.textPrimary }]}>Could not load who joined. Check your connection, then tap to retry.</Text>
+    </Pressable>
+  ) : state.kind === 'missing' ? (
+    <StyleCEmpty icon="link-outline" title="Invite code unavailable" subtitle="This invite code could not be found. Go back to Codes and refresh the list." />
+  ) : (
+    <StyleCEmpty icon="people-outline" title="No clients joined yet" subtitle="Once a client signs up with this code they'll appear here." />
+  );
+
+  // The Masthead pads the clock; the tab bar owns the bottom. The people are one card: the first and the last row carry its corners.
   return (
-    <Screen edges={['top']} scroll={false} contentStyle={styles.body} testID="invite-code-redeemers">
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          style={styles.backBtn}
-        >
-          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.topTitle}>Who joined</Text>
-          <Text style={styles.subTitle}>{code}</Text>
-        </View>
-        <View style={styles.backBtn} />
-      </View>
-
-      {state.kind === 'loading' && (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} size="large" />
-        </View>
-      )}
-
-      {state.kind === 'error' && (
-        <TouchableOpacity onPress={load} accessibilityRole="button" accessibilityLabel="Retry">
-          <Text style={styles.errorText}>Could not load who joined. Check your connection, then tap to retry.</Text>
-        </TouchableOpacity>
-      )}
-
-      {state.kind === 'missing' && (
-        <View style={styles.empty}>
-          <Ionicons name="link-outline" size={36} color={colors.textMuted} />
-          <Text style={styles.emptyTitle}>Invite code unavailable</Text>
-          <Text style={styles.emptyBody}>
-            This invite code could not be found. Go back to Codes and refresh the list.
-          </Text>
-        </View>
-      )}
-
-      {state.kind === 'ok' && state.redeemers.length === 0 && (
-        <View style={styles.empty}>
-          <Ionicons name="people-outline" size={36} color={colors.textMuted} />
-          <Text style={styles.emptyTitle}>No clients joined yet</Text>
-          <Text style={styles.emptyBody}>
-            Once a client signs up with this code they'll appear here.
-          </Text>
-        </View>
-      )}
-
-      {state.kind === 'ok' && state.redeemers.length > 0 && (
+    <View style={styles.fill}>
+      <PullGround />
+      <Screen edges={[]} scroll={false} style={styles.clear} contentStyle={styles.body} testID="invite-code-redeemers">
         <FlatList
-          data={state.redeemers}
+          data={people}
           keyExtractor={(r) => r.user_id}
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={styles.row}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${item.name}`}
-              onPress={() =>
-                navigation.navigate('ClientDetail', {
-                  clientId: item.user_id,
-                  clientName: item.name,
-                })
-              }
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowName}>{item.name}</Text>
-                <Text style={styles.rowEmail}>{item.email}</Text>
-                <Text style={styles.rowMeta}>
-                  Redeemed {new Date(item.redeemed_at).toLocaleDateString()}
-                  {item.last_active_at
-                    ? ` · Last active ${new Date(item.last_active_at).toLocaleDateString()}`
-                    : ' · Not yet active'}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-            </TouchableOpacity>
-          )}
+          contentContainerStyle={[styles.list, { backgroundColor: sc.bgPrimary }]}
+          ListHeaderComponent={<Masthead title="Who joined" sub={code} onBack={() => navigation.goBack()} />}
+          ListHeaderComponentStyle={styles.top}
+          ListEmptyComponent={nobody}
+          renderItem={row}
+          showsVerticalScrollIndicator={false}
         />
-      )}
-    </Screen>
+      </Screen>
+    </View>
   );
 }
 
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-    // The list and states keep their own sides and foot.
-    body: { paddingHorizontal: 0, paddingBottom: 0 },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingBottom: 12,
-      gap: 8,
-    },
-    backBtn: { width: layout.touchMin, height: layout.touchMin, justifyContent: 'center', alignItems: 'center' },
-    topTitle: { fontSize: 18, fontWeight: '600', color: colors.textPrimary },
-    subTitle: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    list: { paddingHorizontal: 20, paddingBottom: 40 },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    rowName: { fontSize: 15, fontWeight: '500', color: colors.textPrimary },
-    rowEmail: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
-    rowMeta: { fontSize: 12, color: colors.textMuted, marginTop: 4 },
-    empty: { alignItems: 'center', padding: 32 },
-    emptyTitle: { fontSize: 16, fontWeight: '600', color: colors.textPrimary, marginTop: 12 },
-    emptyBody: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 18 },
-    errorText: { color: colors.error, padding: 20, textAlign: 'center' },
-  });
+const line = StyleSheet.hairlineWidth;
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  clear: { backgroundColor: 'transparent' },
+  body: { paddingHorizontal: 0, paddingBottom: 0 },
+  list: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
+  top: { marginBottom: spacing.lg },
+  row: { minHeight: layout.rowMinHeight, flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: 10, borderTopWidth: line, borderLeftWidth: line, borderRightWidth: line },
+  first: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  last: { borderBottomWidth: line, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  round: { width: 40, height: 40, marginTop: 2, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
+  letters: { fontFamily: voiceFaces.semibold, fontSize: 14, lineHeight: 20 },
+  words: { flex: 1 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  name: { fontFamily: voiceFaces.semibold, fontSize: 16, lineHeight: 22 },
+  grey: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
+  dates: { fontSize: 12, lineHeight: 18 },
+});
