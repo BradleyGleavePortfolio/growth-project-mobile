@@ -76,7 +76,7 @@ export default function SupportInboxScreen({ navigation, preSignIn = false }: Pr
   }, [preSignIn]);
 
   return (
-    <StyleCYouScreen navigation={navigation} backLabel="Go back" title="Support">
+    <StyleCYouScreen navigation={navigation} backLabel="Go back" backTap title="Support">
       {/* Shown while the SDK overlay is loading or as fallback */}
       <StyleCAnswer to={asked || null} style={[styleCCard(sc), styles.card]}>
         <View style={styles.head}>

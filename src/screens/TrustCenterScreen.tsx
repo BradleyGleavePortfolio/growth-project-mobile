@@ -229,8 +229,9 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
 
   // Who can see your data: the server's coach link (no sharing switches)
   // (400 = no coach). A coach account has no coach and /consent is for
-  // clients only, so nothing is read for it. If the read fails, the account's
-  // own coach link decides whether a coach line shows at all.
+  // clients only, so nothing is read for it. If the read fails, a coach read
+  // before stays; else the account's own coach link decides whether a coach
+  // line shows at all, so a coach just joined is named.
   useEffect(() => {
     if (!userId) return;
     if (coachAccount) {
@@ -242,7 +243,7 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
       if (!alive) return;
       if (read.kind === 'ok') setCoachView({ kind: 'read', state: read.state });
       else if (read.kind === 'no_coach') setCoachView({ kind: 'no_coach' });
-      else setCoachView((known) => (known.kind !== 'checking' ? known : { kind: cachedCoach ? 'unread' : 'no_coach' }));
+      else setCoachView((known) => (known.kind === 'read' ? known : { kind: cachedCoach ? 'unread' : 'no_coach' }));
     });
     return () => {
       alive = false;
@@ -371,7 +372,7 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
                 >
                   {link.label}
                 </Text>
-                <View style={styles.linkIcon} pointerEvents="none"><Ionicons name="open-outline" size={20} color={sc.textMuted} /></View>
+                <View style={styles.linkIcon} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Ionicons name="open-outline" size={20} color={sc.textMuted} /></View>
               </View>
               {linkFailure?.link.id === link.id ? (
                 <LinkFailureNotice

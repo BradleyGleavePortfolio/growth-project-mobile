@@ -5,13 +5,14 @@
  */
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Keyboard, Platform, StyleSheet, Text, View, type HostInstance, type ScrollView, type StyleProp, type ViewProps, type ViewStyle,
+  ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, View, type HostInstance, type ScrollView, type StyleProp, type ViewProps, type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable, { type HapticPressableProps } from '../../components/HapticPressable';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors, gold, layout, radius, schemeCard, typography } from '../../theme/tokens';
+import { HapticService } from '../haptics/haptics.service';
 import { Screen, footerBottomPadding, useScreenInsets, type ScreenProps } from './Screen';
 import { StyleCYouBar, StyleCYouBody, StyleCYouMasthead, styleCCard, styleCYouContent } from './StyleCYouPage';
 
@@ -34,8 +35,8 @@ const PageRef = createContext<{ area: React.RefObject<ScrollView | null>; calm: 
  * masthead. A field on it stays over the keyboard: the scroll area ends there, or with a `footer` the page rises
  * (fixed for the life of the page: give each view a `key` when only one of them has a footer).
  */
-export function StyleCYouScreen({ navigation, backLabel, title, line, masthead, children, scroll = true, ...screen }: Omit<ScreenProps, 'edges' | 'header' | 'contentStyle' | 'scrollRef' | 'keyboardAware' | 'scrollClearsKeyboard'> & {
-  navigation?: object | null; backLabel?: string; title?: string; line?: string; /** What stands on the green under the title. */ masthead?: React.ReactNode;
+export function StyleCYouScreen({ navigation, backLabel, backTap = false, title, line, masthead, children, scroll = true, ...screen }: Omit<ScreenProps, 'edges' | 'header' | 'contentStyle' | 'scrollRef' | 'keyboardAware' | 'scrollClearsKeyboard'> & {
+  navigation?: object | null; backLabel?: string; /** Back gives a light tap. */ backTap?: boolean; title?: string; line?: string; /** What stands on the green under the title. */ masthead?: React.ReactNode;
 }) {
   const nav = navigation as Nav | null | undefined;
   const bottom = useScreenInsets().bottom;
@@ -44,9 +45,10 @@ export function StyleCYouScreen({ navigation, backLabel, title, line, masthead, 
   const calm = useRef(false);
   calm.current = useReducedMotion();
   const page = useMemo(() => ({ area, calm }), []);
+  const back = () => { if (backTap) void HapticService.softImpact(); nav?.goBack?.(); };
   return (
     <Screen {...screen} scroll={scroll} scrollRef={area} scrollClearsKeyboard={!screen.footer} edges={tabs ? ['top'] : ['top', 'bottom']} contentStyle={styleCYouContent}
-      header={<StyleCYouBar onBack={nav ? () => nav.goBack?.() : undefined} backLabel={backLabel} />}>
+      header={<StyleCYouBar onBack={nav ? back : undefined} backLabel={backLabel} />}>
       {scroll ? (
         <PageRef.Provider value={page}>
           <StyleCYouMasthead title={title ?? ''} line={line}>{masthead}</StyleCYouMasthead>
@@ -114,12 +116,14 @@ export function useToldEachTime<Mail extends { state: string; open: () => Promis
   return { ...mail, open: counted(mail.open), copy: counted(mail.copy), told: mail.state === 'idle' ? null : `${mail.state} ${presses}` };
 }
 
-/** The scheme's cream card with a forest edge (owner 203-D40), where the frames draw a pale green one; `gold` for what went wrong. */
+/** A button on a cream card stands 12 pt under its words (C_export); the words themselves 8 pt apart. */
+const OnEdgeCard = createContext(false);
+/** The scheme's cream card with a forest edge (owner 203-D40), where the frames draw a pale green one; `gold` for what went wrong. Its icon only decorates. */
 export function StyleCEdgeCard({ edge = 'forest', icon, style, children, ...view }: ViewProps & { edge?: 'forest' | 'gold'; icon?: IconName }) {
   return (
     <View {...view} style={[schemeCard, s.edge, edge === 'gold' && { borderLeftColor: gold[500] }, style]}>
-      {icon ? <Ionicons name={icon} size={22} color={colors.forest} style={s.edgeIcon} /> : null}
-      <View style={[s.fill, s.edgeWords]}>{children}</View>
+      {icon ? <View style={s.edgeIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Ionicons name={icon} size={22} color={colors.forest} /></View> : null}
+      <View style={[s.fill, s.edgeWords]}><OnEdgeCard.Provider value>{children}</OnEdgeCard.Provider></View>
     </View>
   );
 }
@@ -146,24 +150,27 @@ export function StyleCList({ items, lines = true }: { items: readonly string[]; 
   );
 }
 
-/** The page's buttons: one filled in forest (ink for a deletion, C_delete_auth), a second one outlined, a quiet one underlined. */
-export function StyleCButton({ label, look = 'forest', icon, busy = false, disabled = false, ...press }: Omit<HapticPressableProps, 'style' | 'children' | 'disabled'> & {
-  label: string; look?: 'forest' | 'ink' | 'outline' | 'inkOutline' | 'link'; icon?: IconName; busy?: boolean; disabled?: boolean;
+/** The page's buttons: one filled in forest (ink for a deletion, C_delete_auth), a second one outlined, a quiet one underlined. `tap` false: the phone gives no tap. */
+export function StyleCButton({ label, look = 'forest', icon, busy = false, disabled = false, tap = true, ...press }: Omit<HapticPressableProps, 'style' | 'children' | 'disabled'> & {
+  label: string; look?: 'forest' | 'ink' | 'outline' | 'inkOutline' | 'link'; icon?: IconName; busy?: boolean; disabled?: boolean; tap?: boolean;
 }) {
   const sc = useTheme().semanticColors;
+  const under = useContext(OnEdgeCard) && look !== 'link' && s.underWords;
+  const Press = tap ? HapticPressable : Pressable;
   const own = look === 'ink' || look === 'inkOutline' ? sc.textPrimary : sc.accentText;
   const filled = look === 'forest' || look === 'ink';
   const words = disabled ? sc.textOnDisabled : filled ? sc.textOnAccent : own;
-  const box = look === 'link' ? s.link : [s.button, filled ? { backgroundColor: disabled ? sc.disabledBg : own } : { borderWidth: 1, borderColor: disabled ? sc.border : own }];
+  const box = look === 'link' ? s.link : [s.button, under, filled ? { backgroundColor: disabled ? sc.disabledBg : own } : { borderWidth: 1, borderColor: disabled ? sc.border : own }];
   return (
-    <HapticPressable accessibilityRole="button" accessibilityLabel={label} {...press} disabled={disabled || busy} accessibilityState={{ disabled: disabled || busy, busy }} style={box}>
+    <Press accessibilityRole="button" accessibilityLabel={label} {...press} disabled={disabled || busy} accessibilityState={{ disabled: disabled || busy, busy }}
+      style={({ pressed }) => [box, !tap && pressed && s.pressed]}>
       {busy ? <ActivityIndicator color={words} /> : (
         <>
           {icon ? <Ionicons name={icon} size={20} color={words} /> : null}
           <Text maxFontSizeMultiplier={1.6} style={[s.label, look === 'link' && s.underline, { color: words }]}>{label}</Text>
         </>
       )}
-    </HapticPressable>
+    </Press>
   );
 }
 
@@ -189,6 +196,8 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: layout.buttonHeight,
     borderRadius: radius.button, paddingHorizontal: 16, paddingVertical: 12,
   },
+  underWords: { marginTop: 4 },
+  pressed: { opacity: 0.6 },
   link: { alignSelf: 'center', minHeight: layout.touchMin, justifyContent: 'center', paddingHorizontal: 12 },
   label: { ...typography.bodyMd, lineHeight: 22, flexShrink: 1, textAlign: 'center' },
   underline: { textDecorationLine: 'underline' },

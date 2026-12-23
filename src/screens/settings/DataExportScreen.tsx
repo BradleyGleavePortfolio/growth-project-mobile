@@ -731,7 +731,7 @@ export default function DataExportScreen() {
         <>
           <StyleCEdgeCard>
             <View style={styles.ready}>
-              <Ionicons name="checkmark" size={24} color={sc.accentText} />
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Ionicons name="checkmark" size={24} color={sc.accentText} /></View>
               <Text style={[words.title, styles.fill]}>Your file is ready</Text>
             </View>
             <Text style={words.body}>

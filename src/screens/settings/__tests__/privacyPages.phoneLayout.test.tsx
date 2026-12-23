@@ -161,7 +161,7 @@ describe('Blocked users: a row on a phone', () => {
   it('normal text: Unblock stays beside a short name, and goes under one that is too long for it', async () => {
     for (const width of [360, 375, 390]) {
       const { 'Robin Vale': short, 'Maximiliana Featherstonehaugh': long } = await rows(width, 1);
-      expect({ width, short: short.under, long: long.under }).toEqual({ width, short: false, long: true });
+      expect({ width, short: short.under, long: long.under }).toEqual({ width, short: false, long: width < 390 }); // at 390 each word of the long one fits beside it
     }
   });
 
