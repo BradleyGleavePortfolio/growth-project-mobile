@@ -1025,6 +1025,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await p.save(); await pass(100);
     expect(p.saveState()).toEqual({ busy: true, disabled: true });
     expect(look()).toBe(before);
+    await untilTold(); // no case ends in the middle of a save: it would go on in the next one
   });
   it.each(['saved', 'new'].flatMap((kind) => (['failName', 'failList'] as const).flatMap((which) => ([500, 400, 'drop'] as Fail[]).map((f) => [kind, which, f] as const))))('a %s workout, %s %s: everything is open again at once, with all that was typed', async (kind, which, f) => {
     const p = await readyToSave(kind);
@@ -1045,6 +1046,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     const p = await open();
     await p.save();
     await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); });
+    await untilTold();
     expect([!!p.v.queryByText(/still saving/), made()]).toEqual([true, []]); // the stand-in would have made something of a request
   });
   // The ready cases of LS round 4. The box takes nothing after the tap; before, it took the note, and the save wrote the older one over it.
@@ -1178,6 +1180,7 @@ describe('a workout left while it is saved, and opened again before that save ha
     await act(async () => { await AsyncStorage.clear(); authEvents.emit('logout'); mockEnv.client.clear(); });
     p = await open('w1', 600);
     expect(isOff(p.field('Plan name'))).toBe(false);
+    await untilTold();
   });
 });
 
