@@ -193,6 +193,18 @@ it.each([
   expect(Math.max(...heights)).toBeLessThanOrEqual(54);
 });
 
+it('the empty call link field shows its whole hint on a 375 phone, as before the wider margin', async () => {
+  serve({ agenda: [session({ id: 's1', status: 'scheduled' })] });
+  const r = await mount();
+  const field = await r.findByTestId('coach-call-link-s1');
+  const { fontSize, letterSpacing, paddingHorizontal, padding, borderWidth } = styleOf(field) as Record<string, number>;
+  const hint = field.props.placeholder as string;
+  // 19.07: the hint's width in Inter 400 at size 1, its letters added up from the font file.
+  const words = 19.07 * fontSize + (letterSpacing ?? 0) * hint.length;
+  expect(hint).toBe('https://your-call-link or +1 425 555 0100');
+  expect(words).toBeLessThanOrEqual(375 - 2 * 24 - 2 * (16 + 1) - 2 * ((paddingHorizontal ?? padding) + borderWidth));
+});
+
 it('the inline errors stand in white cards under their heads, beside the requests that did load', async () => {
   const down = Object.assign(new Error('500'), { isAxiosError: true, response: { status: 500, data: {} } });
   serve({ requests: [session()], agenda: down, ended: down });

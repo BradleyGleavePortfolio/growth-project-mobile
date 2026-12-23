@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
   time: { fontVariant: ['lining-nums'] },
   grey: { color: palette.graphite },
   stack: { gap: 10 },
-  linkInput: { borderWidth: 1, borderRadius: radius.input, padding: spacing.md, ...typography.body },
+  linkInput: { minHeight: layout.touchMin, borderWidth: 1, borderRadius: radius.input, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, ...typography.bodySmall }, // the whole hint fits at 390 and 375
   outline: { minHeight: layout.buttonHeight, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
   outlineWord: { textAlign: 'center', lineHeight: 22 }, // PrimaryButton's: the two stay equally high at every text size
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
