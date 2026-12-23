@@ -120,8 +120,8 @@ async function onPhone(count: number, tall: number) {
     },
     /** Whether that reply is drawn, whole, between the bar and the reply box. */
     seen: (id: RegExp) => { const at = drawn().find((d) => d.reply && id.test(String(d.reply.props.testID))); return !!at && at.top >= phone.y && at.top + at.tall <= phone.y + phone.height; },
-    /** The server's answer after `ms`: it has the reply from then on. */
-    answers: (ms: number) => mockSend.mockReset().mockImplementation(() => new Promise((r) => { setTimeout(() => { const mine = row('r-mine', '00000010-0000-4000-8000-000000000000', 'Mine'); rows.push(mine); r(mine); }, ms); })),
+    /** The server's answer after `ms`: it has the reply from then on, and what came before it meanwhile. */
+    answers: (ms: number, ...meanwhile: Array<ReturnType<typeof row>>) => mockSend.mockReset().mockImplementation(() => new Promise((r) => { setTimeout(() => { const mine = row('r-mine', '00000010-0000-4000-8000-000000000000', 'Mine'); rows.push(...meanwhile, mine); r(mine); }, ms); })),
     close: async () => { await view.unmount(); client.clear(); },
   };
 }
@@ -158,6 +158,37 @@ it('a phone that needs more than a second for each stretch of the way: the page 
   const { asked } = page.phone;
   await fireEvent(page.list() as never, 'contentSizeChange', 375, page.phone.size + 200);
   expect(page.phone.asked).toBe(asked);
+  await page.close();
+});
+
+it('an answer that comes late and brings a reply of someone else with it: the one just sent still stands in sight', async () => {
+  const page = await onPhone(8, SHORT);
+  page.answers(2500, row('r-other', 'member-9', 'Me too'));
+  await page.send();
+  await page.follow();
+  expect(page.seen(MINE)).toBe(true);
+  await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2), { timeout: 5000 });
+  await page.follow();
+  expect([page.seen(/r-other/), page.seen(/r-mine/)]).toEqual([true, true]);
+  await page.close();
+});
+
+it('a row above it that a slow phone measures late moves the page once more: the second counts from the last time the list has grown', async () => {
+  const page = await onPhone(24, SHORT);
+  page.answers(100);
+  await page.send();
+  await page.follow();
+  await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  await page.follow();
+  const grows = async () => { page.phone.size += 40; const { asked } = page.phone; await fireEvent(page.list() as never, 'contentSizeChange', 375, page.phone.size); return page.phone.asked - asked; };
+  const times = [await grows()];
+  await wait(600);
+  times.push(await grows());
+  await wait(600); // more than a second after the reply was drawn, less than one after the last of these
+  times.push(await grows());
+  await wait(1100);
+  times.push(await grows());
+  expect(times).toEqual([1, 1, 1, 0]);
   await page.close();
 });
 
