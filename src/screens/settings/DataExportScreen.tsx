@@ -8,10 +8,11 @@ import {
   AppState,
 } from "react-native";
 import { SkeletonList } from "../../ui/skeletons/Skeleton";
-import { Headline, PrimaryButton, Screen, ScreenTopBar, TextLink } from "../../ui";
+import { StyleCAnswer, StyleCButton, StyleCEdgeCard, StyleCList, StyleCYouScreen, styleCWords as words } from "../../ui/layout/StyleCYouParts";
+import { styleCCard } from "../../ui/layout/StyleCYouPage";
+import { Ionicons } from "@expo/vector-icons";
 import { NavigationContext } from "@react-navigation/native";
-import { radius, typography } from "../../theme/tokens";
-import { useTheme } from "../../theme/useTheme";
+import { useTheme } from "../../theme/ThemeProvider";
 import {
   dataExportApi,
   dataExportErrorCode,
@@ -297,17 +298,24 @@ const MAX_DEADLINE_WAIT_MS = 6 * 60 * 60 * 1000;
  * dropped, and the browser is never opened for it.
  *
  * Note: per doctrine, no emoji, no confetti, no inline hex colours.
- * All colours come from useTheme().colors.
+ * The look is Style C's (StyleCYouParts.tsx); every colour comes from the theme.
  */
 export default function DataExportScreen() {
-  const { colors } = useTheme();
+  const sc = useTheme().semanticColors;
   // Context, not useNavigation: the screen also renders outside a navigator (tests).
   const navigation = React.useContext(NavigationContext);
-  const styles = makeStyles(colors);
   const user = useCurrentUser();
 
   const [state, setState] = useState<ScreenState>({ phase: "loading" });
   const [clock, setClock] = useState(0);
+  // Where the state on the page came from. The answer to a press is brought into sight; what a poll brings later, only
+  // for a reader who is still at that card; what the page opens with moves nothing.
+  const cameBy = useRef<"opening" | "press" | "poll">("opening");
+  const presses = useRef(0); // so that the same answer given twice is a new one
+  const pressed = useCallback(() => {
+    cameBy.current = "press";
+    presses.current += 1;
+  }, []);
 
   // ── Session fence ─────────────────────────────────────────────────────────
 
@@ -321,6 +329,7 @@ export default function DataExportScreen() {
     mounted.current = true;
     const retire = () => {
       sessionEpoch.current += 1;
+      cameBy.current = "opening";
     };
     const onLogout = () => {
       retire();
@@ -366,6 +375,7 @@ export default function DataExportScreen() {
     lastUser.current = id;
     if (!changed) return;
     sessionEpoch.current += 1;
+    cameBy.current = "opening";
     setState({ phase: "loading" });
     if (id !== null) reload.current?.();
   }, [user?.id]);
@@ -421,11 +431,13 @@ export default function DataExportScreen() {
         if (!record) {
           // The export is gone (erased, or never stored): stop, start over.
           active = false;
+          cameBy.current = "poll";
           setState({ phase: "idle", notice: GONE_NOTICE });
           return;
         }
         if (record.status !== "PENDING" && record.status !== "RUNNING") {
           active = false;
+          cameBy.current = "poll";
           setState(stateFor(record));
           return;
         }
@@ -434,6 +446,7 @@ export default function DataExportScreen() {
         failures += 1;
         if (failures >= POLL_FAILURES_BEFORE_NOTICE) {
           active = false;
+          cameBy.current = "poll";
           setState({
             phase: "failed",
             next: "reload",
@@ -480,6 +493,7 @@ export default function DataExportScreen() {
 
   const handleRequest = useCallback(async () => {
     const op = begin();
+    pressed();
     setState({ phase: "requesting" });
     try {
       const record = await dataExportApi.requestExport();
@@ -512,7 +526,7 @@ export default function DataExportScreen() {
         notice: describeError(err, "request"),
       });
     }
-  }, [begin, loadStatus]);
+  }, [begin, loadStatus, pressed]);
 
   const openInBrowser = useCallback(
     async (
@@ -569,6 +583,7 @@ export default function DataExportScreen() {
   const handleDownload = useCallback(
     async (record: DataExportRecord) => {
       const op = begin();
+      pressed();
       setState({ phase: "ready", record, downloading: true, notice: null });
       let path: string;
       try {
@@ -616,59 +631,53 @@ export default function DataExportScreen() {
       }
       await openInBrowser(record, path, op);
     },
-    [begin, loadStatus, openInBrowser],
+    [begin, loadStatus, openInBrowser, pressed],
   );
 
   const handleReload = useCallback(async () => {
+    pressed();
     setState({ phase: "loading" });
     await loadStatus();
-  }, [loadStatus]);
+  }, [loadStatus, pressed]);
 
   const handleReset = useCallback(() => {
     setState({ phase: "idle" });
   }, []);
 
-  const renderNotice = (notice: Notice | null | undefined) =>
-    notice ? (
-      <View style={styles.noticeBox} accessibilityRole="alert">
-        <Text style={styles.noticeTitle}>{notice.title}</Text>
-        <Text style={styles.statusBody}>{notice.message}</Text>
+  /** `inCard`: under the words of the ready card, on white; else a card of its own. */
+  const renderNotice = (notice: Notice | null | undefined, inCard = false) => {
+    if (!notice) return null;
+    const said = (
+      <>
+        <Text style={words.strong}>{notice.title}</Text>
+        <Text style={words.body}>{notice.message}</Text>
         {notice.reference ? (
-          <Text style={styles.caption} selectable>
+          <Text style={words.small} selectable>
             Reference: {notice.reference}
           </Text>
         ) : null}
-      </View>
-    ) : null;
+      </>
+    );
+    return inCard
+      ? <StyleCAnswer to={`${notice.title} ${presses.current}`} style={[styleCCard(sc), styles.notice]} accessibilityRole="alert">{said}</StyleCAnswer>
+      : <StyleCEdgeCard edge="gold" accessibilityRole="alert">{said}</StyleCEdgeCard>;
+  };
 
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <Screen
-      edges={["top"]}
-      testID="data-export-screen"
-      header={<ScreenTopBar onBack={navigation ? () => navigation.goBack() : undefined} backLabel="Go back" />}
-    >
-      <Headline level="h1" style={styles.heading}>Request my data</Headline>
-
-      <Text style={styles.body}>
+    <StyleCYouScreen testID="data-export-screen" navigation={navigation} backLabel="Go back" title="Request my data">
+      <Text style={words.body}>
         Under UK/EU data protection law (GDPR Article 20), you have the right to
         receive a copy of the personal data you have given TGP Fitness.
         Your export will include:
       </Text>
 
-      <View style={styles.listContainer}>
-        {INCLUDED_DATA.map((item) => (
-          <View key={item} style={styles.listRow}>
-            <View style={styles.bullet} />
-            <Text style={styles.listText}>{item}</Text>
-          </View>
-        ))}
-      </View>
+      <StyleCList items={INCLUDED_DATA} lines={false} />
 
-      <Text style={styles.caption}>{FILE_LEAVES_OUT}</Text>
+      <Text style={words.small}>{FILE_LEAVES_OUT}</Text>
 
-      <Text style={styles.caption}>
+      <Text style={words.small}>
         The file is in JSON format and can be opened in any text editor or
         imported into compatible tools. It is kept for {KEEP_DAYS} days after it
         is ready. Each tap on Download file makes a private link that works for{" "}
@@ -677,151 +686,157 @@ export default function DataExportScreen() {
 
       {/* ── State-specific UI ── */}
 
+      <StyleCAnswer
+        to={cameBy.current === "opening" ? null : `${state.phase} ${state.phase === "ready" ? "" : presses.current}`}
+        later={cameBy.current === "poll"}
+        style={styles.state}
+      >
       {state.phase === "loading" && <SkeletonList count={4} />}
 
       {state.phase === "idle" && (
         <>
           {renderNotice(state.notice)}
-          <PrimaryButton
+          <StyleCButton
             label="Request my data"
             onPress={handleRequest}
             accessibilityHint="Starts a copy of your personal data"
-            style={styles.primaryButton}
           />
         </>
       )}
 
       {state.phase === "requesting" && (
-        <View style={styles.statusRow}>
-          <ActivityIndicator color={colors.primary} />
-          <Text style={styles.statusText}>Sending request...</Text>
-        </View>
+        <StyleCEdgeCard>
+          <ActivityIndicator color={sc.accent} style={styles.start} />
+          <Text style={words.body}>Sending request...</Text>
+        </StyleCEdgeCard>
       )}
 
       {state.phase === "polling" && (
-        <View style={styles.statusCard}>
-          <ActivityIndicator color={colors.primary} />
-          <Text style={styles.statusHeading}>Export in progress</Text>
-          <Text style={styles.statusBody}>
+        <StyleCEdgeCard>
+          <ActivityIndicator color={sc.accent} style={styles.start} />
+          <Text style={words.title}>Export in progress</Text>
+          <Text style={words.body}>
             Your file is being assembled. This usually takes under 60 seconds.
             Your export will be available to download from this screen when it
             is ready. This screen updates automatically, and you can leave it
             and come back.
           </Text>
-          <Text style={styles.caption}>
+          <Text style={words.small}>
             Requested {formatDate(state.record.created_at)}
           </Text>
-        </View>
+        </StyleCEdgeCard>
       )}
 
       {state.phase === "ready" && (
-        <View style={styles.statusCard}>
-          <Text style={styles.statusHeading}>Your file is ready</Text>
-          <Text style={styles.statusBody}>
-            Your data export is ready to download.
-            {state.record.file_size_bytes
-              ? ` File size: ${formatFileSize(state.record.file_size_bytes)}.`
-              : ""}
-            {state.record.expires_at
-              ? ` Available until ${formatDate(state.record.expires_at)}.`
-              : ""}
-          </Text>
-          {renderNotice(state.notice)}
-          <PrimaryButton
-            label="Download file"
-            onPress={() => handleDownload(state.record)}
-            loading={state.downloading}
-            accessibilityHint="Opens your data file in the browser"
-            style={styles.primaryButton}
-          />
-          <Text style={styles.caption}>
+        <>
+          <StyleCEdgeCard>
+            <View style={styles.ready}>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Ionicons name="checkmark" size={24} color={sc.accentText} /></View>
+              <Text style={[words.title, styles.fill]}>Your file is ready</Text>
+            </View>
+            <Text style={words.body}>
+              Your data export is ready to download.
+              {state.record.file_size_bytes
+                ? ` File size: ${formatFileSize(state.record.file_size_bytes)}.`
+                : ""}
+              {state.record.expires_at
+                ? ` Available until ${formatDate(state.record.expires_at)}.`
+                : ""}
+            </Text>
+            {renderNotice(state.notice, true)}
+            <StyleCButton
+              label="Download file"
+              icon="download-outline"
+              onPress={() => handleDownload(state.record)}
+              busy={state.downloading}
+              accessibilityHint="Opens your data file in the browser"
+            />
+          </StyleCEdgeCard>
+          <Text style={words.small}>
             The download opens in your browser, which saves the file. The file
             is not stored inside the app.
           </Text>
           {isInFuture(state.record.next_request_at) ? (
-            <Text style={styles.caption}>
+            <Text style={words.small}>
               You can request a new export after{" "}
               {formatDateTime(state.record.next_request_at)}.
             </Text>
           ) : (
-            <TextLink
+            <StyleCButton
+              look="link"
               label="Request a new export"
-              tone="accent"
               onPress={handleRequest}
               accessibilityHint="Starts a new copy of your personal data"
             />
           )}
-        </View>
+        </>
       )}
 
       {state.phase === "unavailable" && (
-        <View style={styles.statusCard}>
-          <Text style={styles.statusHeading}>
+        <StyleCEdgeCard edge="gold">
+          <Text style={words.title}>
             This file is no longer available
           </Text>
-          <Text style={styles.statusBody}>
+          <Text style={words.body}>
             The file for your last export is gone, so it cannot be downloaded.
             Your data is unchanged. Request a new export and it will be ready
             here in about a minute.
           </Text>
-          <PrimaryButton
+          <StyleCButton
             label="Request a new export"
             onPress={handleRequest}
             accessibilityHint="Starts a new copy of your personal data"
-            style={styles.primaryButton}
           />
-        </View>
+        </StyleCEdgeCard>
       )}
 
       {state.phase === "failed" && (
-        <View style={styles.statusCard}>
-          <Text style={styles.errorHeading}>{state.notice.title}</Text>
-          <Text style={styles.statusBody}>{state.notice.message}</Text>
+        <StyleCEdgeCard edge="gold">
+          <Text style={words.title}>{state.notice.title}</Text>
+          <Text style={words.body}>{state.notice.message}</Text>
           {state.notice.reference ? (
-            <Text style={styles.caption} selectable>
+            <Text style={words.small} selectable>
               Reference: {state.notice.reference}
             </Text>
           ) : null}
           {state.next === "reload" ? (
-            <PrimaryButton
+            <StyleCButton
               label="Check again"
               onPress={handleReload}
               accessibilityHint="Checks your export status again"
-              style={styles.primaryButton}
             />
           ) : (
-            <PrimaryButton
+            <StyleCButton
               label="Request my data"
               onPress={handleRequest}
               accessibilityHint="Asks for your data again"
-              style={styles.primaryButton}
             />
           )}
-          <TextLink label="Cancel" onPress={handleReset} accessibilityHint="Goes back to the start" />
-        </View>
+          <StyleCButton look="link" label="Cancel" onPress={handleReset} accessibilityHint="Goes back to the start" />
+        </StyleCEdgeCard>
       )}
 
       {state.phase === "expired" && (
-        <View style={styles.statusCard}>
-          <Text style={styles.statusHeading}>Previous export expired</Text>
-          <Text style={styles.statusBody}>
+        <StyleCEdgeCard>
+          <Text style={words.title}>Previous export expired</Text>
+          <Text style={words.body}>
             Your last export has expired (files are kept for {KEEP_DAYS} days).
             You can request a fresh export below.
           </Text>
-          <PrimaryButton
+          <StyleCButton
             label="Request new export"
             onPress={handleRequest}
             accessibilityHint="Starts a fresh copy of your personal data"
-            style={styles.primaryButton}
           />
-        </View>
+        </StyleCEdgeCard>
       )}
+      </StyleCAnswer>
 
-      <Text style={styles.legalNote}>
+      <Text style={words.small}>
         If you plan to delete your account, download your data first. Once
         the deletion completes, your data cannot be recovered.
       </Text>
-    </Screen>
+    </StyleCYouScreen>
   );
 }
 
@@ -852,107 +867,10 @@ const INCLUDED_DATA = [
   "Audit log entries about your account",
 ];
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
-  return StyleSheet.create({
-    heading: {
-      marginBottom: 16,
-    },
-    body: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 15,
-      lineHeight: 22,
-      color: colors.textPrimary,
-      marginBottom: 16,
-    },
-    caption: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 13,
-      lineHeight: 19,
-      color: colors.textSecondary,
-      marginTop: 8,
-    },
-    listContainer: {
-      marginBottom: 16,
-    },
-    listRow: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      marginBottom: 8,
-    },
-    bullet: {
-      width: 4,
-      height: 4,
-      borderRadius: radius.chip,
-      backgroundColor: colors.textMuted,
-      marginTop: 9,
-      marginRight: 10,
-      flexShrink: 0,
-    },
-    listText: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 15,
-      lineHeight: 22,
-      color: colors.textPrimary,
-      flex: 1,
-    },
-    spinner: {
-      marginTop: 32,
-    },
-    statusRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      marginTop: 24,
-    },
-    statusText: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 15,
-      color: colors.textPrimary,
-    },
-    statusCard: {
-      marginTop: 24,
-      paddingTop: 20,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-      gap: 12,
-    },
-    statusHeading: {
-      ...typography.h2,
-      color: colors.textPrimary,
-    },
-    errorHeading: {
-      ...typography.h2,
-      color: colors.textPrimary,
-    },
-    statusBody: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 15,
-      lineHeight: 22,
-      color: colors.textPrimary,
-    },
-    primaryButton: {
-      marginTop: 8,
-    },
-    noticeBox: {
-      paddingVertical: 12,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      gap: 4,
-    },
-    noticeTitle: {
-      fontFamily: "Inter_500Medium",
-      fontSize: 15,
-      color: colors.textPrimary,
-    },
-    legalNote: {
-      fontFamily: "Inter_400Regular",
-      fontSize: 13,
-      lineHeight: 19,
-      color: colors.textSecondary,
-      marginTop: 32,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  start: { alignSelf: "flex-start" },
+  ready: { flexDirection: "row", alignItems: "center", gap: 8 },
+  notice: { padding: 12, gap: 4 },
+  state: { gap: 16 }, // the body's own
+});

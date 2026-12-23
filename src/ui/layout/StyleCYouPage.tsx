@@ -58,8 +58,9 @@ export function useRowRoom() {
     },
     /** An email address wider than its line gets break points nobody sees, after "@" and after a dot before it: without them
      *  it breaks by letters. The caller keeps the plain address as the spoken label. `letter`: pt a letter takes at 100 percent (8.5 at 16 pt).
-     *  The line is the one beside a row's icon; a point that is not needed changes nothing. */
-    address: (text: string, letter: number) => (/^\S+@\S+$/.test(text) && lineWidth(text) * (letter / 8.5) * scale > width - 2 * layout.gutter - 2 * 16 - (roomy ? 40 : 0)
+     *  The line is the one beside a row's icon (`icon` false: the card's own). In a sentence a point that is not needed
+     *  would turn an address that fits on the next line. */
+    address: (text: string, letter: number, icon = true) => (/^\S+@\S+$/.test(text) && lineWidth(text) * (letter / 8.5) * scale > width - 2 * layout.gutter - 2 * 16 - (icon && roomy ? 40 : 0)
       ? text.replace(/@|\.(?=.*@)/g, '$&\u200B') : text),
   };
 }
