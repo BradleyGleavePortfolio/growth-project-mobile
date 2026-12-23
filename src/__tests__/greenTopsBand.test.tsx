@@ -6,7 +6,7 @@
  * the server's answers are stood in, never the focus hook.
  */
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StatusBar, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -30,7 +30,12 @@ jest.mock('../lib/userCache', () => ({ ...jest.requireActual('../lib/userCache')
 jest.mock('../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => mockCoachless }));
 jest.mock('../hooks/useCoachChatClosed', () => ({ useCoachChatClosed: () => ({ known: true, closed: false }) }));
 jest.mock('../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, status: 'active', confirmedActive: true }) }));
-jest.mock('../components/coachless/CoachCodeSheet', () => () => jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, 'the code sheet'));
+const mockSeen: string[] = []; // the clock's colour and the sheet, in the order they come
+jest.mock('../components/coachless/CoachCodeSheet', () => ({ onClose }: { onClose: () => void }) => {
+  const R = jest.requireActual('react');
+  R.useState(() => mockSeen.push('the sheet'));
+  return R.createElement(jest.requireActual('react-native').Text, { onPress: onClose }, 'the code sheet');
+});
 
 // Every read of every page gives this one answer: none yet, a failure, or what its page's row below says.
 let mockAnswer: (page: string) => Promise<unknown> = async () => undefined;
@@ -192,6 +197,23 @@ describe('You', () => {
     await fireEvent.press(await v.findByTestId('you-enter-code'));
     expect(v.getByText('the code sheet')).toBeTruthy();
     expect(band(v)).toEqual([MAST, true]);
+  });
+
+  it.each([
+    ['android', ['dark-content', 'the sheet', 'light-content']], // it fills the page and keeps the clock it opened with
+    ['ios', ['the sheet']], // it leaves the top free: the clock stays as it is
+  ] as const)('the sheet for a coach code on %s: the clock can be read on it, and is light again after it', async (os, order) => {
+    const real = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: os });
+    jest.spyOn(StatusBar, 'setBarStyle').mockImplementation((s) => { mockSeen.push(s); });
+    mockSeen.length = 0;
+    mockCoachless = true;
+    const v = await render(app(YouScreen));
+    await fireEvent.press(await v.findByTestId('you-enter-code'));
+    await fireEvent.press(v.getByText('the code sheet'));
+    expect(v.queryByText('the code sheet')).toBeNull();
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: real });
+    expect(mockSeen).toEqual(order);
   });
 
   it('Edit opens Profile with its own strip, and Back is green again', async () => {
