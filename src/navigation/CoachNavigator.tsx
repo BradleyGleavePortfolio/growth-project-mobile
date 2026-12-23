@@ -696,10 +696,8 @@ function CalendarStackNavigator() {
         name="CoachBookingInbox"
         component={CoachBookingInboxScreen}
         options={({ navigation }) => ({
-          // The tab root names itself like the other tab roots (no empty band).
-          headerTitle: 'Calendar',
-          headerTitleAlign: 'left',
-          headerTitleStyle: styles.calendarTitle,
+          // The page's own forest top names the tab root; the bar above it holds the gear alone.
+          headerTitle: '',
           headerRight: () => (
             <Pressable
               onPress={() => {
@@ -1101,7 +1099,6 @@ export default function CoachNavigator() {
 }
 
 const styles = StyleSheet.create({
-  calendarTitle: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 28 },
   headerGear: {
     width: 44,
     height: 44,
