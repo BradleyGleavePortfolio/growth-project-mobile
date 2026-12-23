@@ -23,6 +23,9 @@ export const WEEK_COPY = {
   '917-W5': 'Next month',
   // C4 Style C Month legend and a missed day's spoken mark (PR words table 917-W11).
   '917-W11': 'Missed',
+  // BOOK-PICK-M: the choice of what to book (operator, 12-22 18:02Z).
+  'BOOK-PICK-1': 'Pick what you want to book.',
+  'BOOK-PICK-2': 'Your coach has not opened any sessions to book yet.',
   'C4S1-S-01': 'You are offline. Only previously loaded calendar items are shown.',
   'C4S1-S-02': 'Open today’s check-in',
   'C4S1-S-03': 'Your calendar has not been saved on this phone yet. Connect to load it.',

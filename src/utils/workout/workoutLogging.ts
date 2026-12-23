@@ -301,6 +301,28 @@ export function resumedSessionRouteParams(
 }
 
 /**
+ * LOGGER-WEEK-ONE-M: the workout the logger holds: its name, assignment and day with the exercises it was opened with.
+ * They are one value and change together.
+ */
+export interface OpenedWorkout {
+  routineName: string;
+  exercisesJson: string;
+  assignmentId?: string;
+  logDay?: string;
+}
+
+/** The workout the route asks for. */
+export function openedWorkout(params: { routineName: string; exercises: string; assignmentId?: string; logDay?: string }): OpenedWorkout {
+  const { routineName, exercises, assignmentId, logDay } = params;
+  return { routineName, exercisesJson: exercises, assignmentId, logDay: logDay || undefined };
+}
+
+/** The same workout by name and assignment (a coach may have changed its exercises since). */
+export function isSameWorkout(a: OpenedWorkout, b: OpenedWorkout): boolean {
+  return resumedSessionRouteParams(a, { routineName: b.routineName, assignmentId: b.assignmentId }) === null;
+}
+
+/**
  * The session a routine opens with: every set at the routine's reps and the
  * coach's target weight, nothing ticked. ActiveWorkout starts from it, and a
  * saved session equal to it holds nothing the client entered.

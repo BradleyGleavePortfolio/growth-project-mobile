@@ -270,7 +270,7 @@ describe('ALM-D8: leaving the logger after a refused Finish', () => {
     expect(i).toBeGreaterThanOrEqual(0);
     const texts = alertButtons[i].map((b) => b.text);
     if (!leave) {
-      expect(texts).toEqual(['Keep training', 'Finish and log']);
+      expect(texts).toEqual(['Keep training', 'Save for later', 'Finish and log']);
       expect(mockGoBack).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
       expect(mockTabLeave).not.toHaveBeenCalled();

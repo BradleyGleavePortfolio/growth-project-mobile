@@ -204,11 +204,14 @@ export interface SendOnceBody {
   idempotencyKey: string;
 }
 
+/** COMMUNITY-C-M: told how a send ended even when its page is gone (the callbacks of one `mutate` call are not). */
+export interface SendEnded<V> { sent: (vars: V) => void; failed: (vars: V, err: unknown) => void }
+
 /**
  * Create a Hall/Lab post with an optimistic insert at the top of the feed,
  * rolling back the snapshot if the server rejects.
  */
-export function useCreatePost(workspaceId: string, authorUserId: string) {
+export function useCreatePost(workspaceId: string, authorUserId: string, ended?: SendEnded<SendOnceBody & { title: string }>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ title, body, idempotencyKey }: { title: string; body: string; idempotencyKey: string }) =>
@@ -234,8 +237,10 @@ export function useCreatePost(workspaceId: string, authorUserId: string) {
       qc.setQueryData<CommunityPost[]>(key, [optimistic, ...prev]);
       return { prev };
     },
-    onError: (_err, _input, ctx) => {
+    onSuccess: (_post, input) => ended?.sent(input),
+    onError: (err, input, ctx) => {
       if (ctx?.prev) qc.setQueryData(communityKeys.posts(workspaceId), ctx.prev);
+      ended?.failed(input, err);
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: communityKeys.posts(workspaceId) });
@@ -276,6 +281,7 @@ export function useSendDm(
   workspaceId: string,
   recipientId: string,
   senderUserId: string,
+  ended?: SendEnded<SendOnceBody>,
 ) {
   const qc = useQueryClient();
   return useMutation({
@@ -297,13 +303,19 @@ export function useSendDm(
       qc.setQueryData<CommunityDmMessage[]>(key, [optimistic, ...prev]);
       return { prev };
     },
-    onError: (_err, _body, ctx) => {
+    onSuccess: (_message, input) => {
+      ended?.sent(input);
+      // COMMUNITY-C-M: the list behind New message is read again (as the coach's is), so it stops saying there is nothing.
+      void qc.invalidateQueries({ queryKey: communityKeys.dmThreads(workspaceId) });
+    },
+    onError: (err, input, ctx) => {
       if (ctx?.prev) {
         qc.setQueryData(
           communityKeys.dmMessages(workspaceId, recipientId),
           ctx.prev,
         );
       }
+      ended?.failed(input, err);
     },
     onSettled: () => {
       qc.invalidateQueries({

@@ -53,7 +53,7 @@ const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockRouteParams: { current: Record<string, unknown> } = { current: {} };
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack, isFocused: () => true }),
   useRoute: () => ({ params: mockRouteParams.current }),
   useFocusEffect: () => undefined, // the DM's status band (FR-880R4)
 }));

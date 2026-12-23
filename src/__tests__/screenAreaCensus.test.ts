@@ -54,7 +54,9 @@ const keyboardTags = (text: string) => Array.from(text.matchAll(/<KeyboardAvoidi
 const PASSES_OFFSET = /keyboardVerticalOffset=\{(?:inModal \? 0 : )?keyboardOffset\}/;
 const CALLS_OFFSET = /const keyboardOffset = useScreenAreaKeyboardOffset\(\);/;
 
-type Kind = 'SCREEN' | 'MODAL' | 'SHEET' | `WAITS m#${number}`;
+// MEASURED: a screen's own view under the phone's own back bar. The area's offset knows the offline band but not that bar,
+// so the page asks the phone where it starts (pageY: the bar and the band together) and passes that.
+type Kind = 'SCREEN' | 'MEASURED' | 'MODAL' | 'SHEET' | `WAITS m#${number}`;
 // file -> kind (or, for a mixed file, one kind per view in source order), count, and why (the Modal at file:line, or
 // the screen it roots); lines at mobile main 27fd81d1.
 type KeyboardRow = [Kind | Kind[], number, string];
@@ -78,7 +80,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['SCREEN', 1, "the package editor's own column (not its preview Modal)"],
   'screens/community/CommunityDmThreadScreen.tsx': ['SCREEN', 1, "a member DM thread (also inline on the locked page, JoinCoachState); m#1002 merged"],
   'screens/community/CommunitySpaceChatScreen.tsx': ['SCREEN', 1, 'space chat'],
-  'screens/community/CommunityChallengeDetailScreen.tsx': ['SCREEN', 1, "a challenge's comments and their box"],
+  'components/community/CommunityPage.tsx': ['SCREEN', 1, "a lesson, an event and a challenge with its comments' box: around the bar and the page"],
   'screens/consultation/components.tsx': ['SCREEN', 1, "a consultation page with buttons under it: the page and its buttons rise together"],
   'components/coach/ai-builder/AiBuilderSheet.tsx': ['MODAL', 1, '<Modal> :110'],
   'screens/coach/SubCoachInviteModal.tsx': ['MODAL', 1, '<Modal>: the invite card (Team Mode)'],
@@ -94,7 +96,8 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/client/LogScreen.tsx': ['MODAL', 1, '<Modal> :911'],
   'screens/client/ProgressScreen.tsx': ['MODAL', 1, '<Modal> :643'],
   'screens/client/SettingsScreen.tsx': ['MODAL', 1, '<Modal> :470'],
-  'screens/client/habits/AddHabitSheet.tsx': ['MODAL', 1, '<Modal> :40'],
+  'screens/client/habits/CheckInPage.tsx': ['MEASURED', 1, "the daily check-in, under the Home stack's back bar: Save is pinned and rises with the page"],
+  'screens/client/habits/AddHabitSheet.tsx': ['MODAL', 1, '<Modal> :45'],
   'screens/client/kitchen/SavedMealSheet.tsx': ['MODAL', 1, "<Modal> :119 (KitchenSheet, the Kitchen's sheet frame; the Name field's padding view)"],
   'screens/client/progress/LogWeightSheetV2.tsx': ['MODAL', 1, '<Modal> :117'],
   'screens/coach/AIWorkoutDraftScreen.tsx': ['MODAL', 1, '<Modal> :491'],
@@ -153,6 +156,12 @@ describe('every KeyboardAvoidingView in src is classified, and only a screen-lev
     expect(viewProblems(f, read(f), row, 'SCREEN')).toEqual([]);
   });
 
+  it.each(Object.entries(KEYBOARD).filter(([, row]) => kindsOf(row).includes('MEASURED')))('MEASURED %s passes where the phone says it starts', (f) => {
+    const text = read(f);
+    expect(keyboardTags(text).map((tag) => /keyboardVerticalOffset=\{above\}/.test(tag))).toEqual([true]);
+    expect(text).toMatch(/\.measure\(\(_x, _y, _w, _h, _pageX, pageY\) => setAbove\(pageY \|\| 0\)\)/);
+  });
+
   it.each(Object.entries(KEYBOARD).filter(([, row]) => kindsOf(row).some(inModal)))('%s (in a Modal) passes no area offset', (f, row) => {
     expect(viewProblems(f, read(f), row, 'MODAL')).toEqual([]);
   });
@@ -172,6 +181,7 @@ const MODAL_TOPS: Record<string, [ModalKind, RegExp, string]> = {
   'screens/coach/SettingsScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ layout\.statusBarGap/, 'the top read (:452-453) is the page header, outside both Modals (:909, :964)'],
   'components/community/SpaceDrawer.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "the space list drawer: the panel's top (insets.top + 12); m#944 merged (LS-OFFLINE-BAND-ROOT-M-1 B1)"],
   'components/workout/RefusedWorkoutCard.tsx': ['MODAL-READS', /const windowTop = useWindowInsets\(\)\.top;[\s\S]*paddingTop: windowTop \+ 8/, "the refusal sheet's scrim top (m#1000, merged); its bottom keeps the area's (the same)"],
+  'screens/client/LogScreen.tsx': ['SCREEN-ONLY', /topForest, \{ height: insets\.top \+ layout\.statusBarGap \}/, "the top read is the page's own forest strip under the status bar, outside its Modal, which reads no top"],
   'screens/client/RoutineBuilderScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ spacing\.xs/, "the top read (:308) is the page's own masthead, outside its Modal (:415), which reads no top"],
 };
 const modalTopHint = (f: string) =>

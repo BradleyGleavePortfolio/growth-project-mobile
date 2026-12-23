@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Text, type TextProps } from 'react-native';
 import { exerciseLibraryApi } from '../../../api/exerciseLibraryApi';
+import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 
 /** Resolve server-loaded ids without changing the builder's working copy or wire payload. */
 export default function CoachExerciseName({ id, fallback, prefix, style, onName }: {
@@ -19,5 +20,7 @@ export default function CoachExerciseName({ id, fallback, prefix, style, onName 
     }).catch(() => undefined);
     return () => { mounted = false; };
   }, [id, fallback, onName]);
-  return <Text style={style}>{prefix}{resolved?.id === id ? resolved.name : fallback}</Text>;
+  // Until the server answers, and when it never does: the phone's own name, as the client's pages have it. Never the id.
+  const own = fallback === id ? prettifyExerciseName(id) || 'Exercise' : fallback;
+  return <Text style={style}>{prefix}{resolved?.id === id ? resolved.name : own}</Text>;
 }
