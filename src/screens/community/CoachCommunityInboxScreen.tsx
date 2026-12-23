@@ -16,7 +16,6 @@
 import React, {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
 } from 'react';
@@ -40,6 +39,7 @@ import {
   colors,
   semantic,
   layout,
+  lightTokens,
   radius,
   forestPop,
   neutral,
@@ -87,10 +87,6 @@ import type { CoachInboxItem, RomanCopyPayload } from '../../api/coachCommunityA
 type InboxNav = Pick<CoachCommunityNav, 'navigate'> & {
   goBack?: () => void;
   canGoBack?: () => boolean;
-  setOptions?: (options: {
-    headerStyle?: { backgroundColor: string };
-    headerTintColor?: string;
-  }) => void;
 };
 
 // v2-2 kill switch: when OFF the inbox renders exactly as the v1-6 surface
@@ -230,20 +226,13 @@ export default function CoachCommunityInboxScreen({
   // Offline: NetInfo, or react-query pausing a fetch while it thinks so.
   const offline = inbox.fetchStatus === 'paused' || !isEffectivelyOnline(network);
 
-  // K2: the dark caught-up page gets a forest bar; every other state keeps bone.
+  // The bar above is the navigator's forest bar in every state; the dark caught-up page below it is the same green.
   const caughtUp =
     !hasItems &&
     !offline &&
     !inbox.isLoading &&
     !inbox.isError &&
     emptyState.status === 'ready';
-  const setOptions = navigation?.setOptions;
-  useLayoutEffect(() => {
-    setOptions?.({
-      headerStyle: { backgroundColor: caughtUp ? colors.forest : colors.bone },
-      headerTintColor: caughtUp ? colors.bone : colors.ink,
-    });
-  }, [caughtUp, setOptions]);
 
   const openItem = useCallback(
     (item: CoachInboxItem) => {
@@ -1131,10 +1120,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
   },
-  // K2 caught-up page: forest, Roman in his gold ring, his serif line, a cream button.
+  // K2 caught-up page: the masthead's forest, as the bar and the strip above it; Roman in his gold ring, his serif line,
+  // a cream button.
   caughtUpPage: {
     flex: 1,
-    backgroundColor: colors.forest,
+    backgroundColor: lightTokens.surface.masthead,
     paddingBottom: spacing.xl,
   },
   caughtUpBody: {
