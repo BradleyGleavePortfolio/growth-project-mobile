@@ -289,6 +289,15 @@ describe("the search while the coach types", () => {
     await fireEvent(box, "blur");
     expect(least()).toBe(0);
   });
+
+  it("a look at Meal plans ends the search: the phone tells no blur for a field that is gone", async () => {
+    await open();
+    await fireEvent(list() as never, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: ROOM } } });
+    await fireEvent(screen.getByLabelText("Search programs by name"), "focus");
+    expect(least()).toBeGreaterThan(0);
+    for (const half of ["plans", "workouts"]) { await fireEvent.press(screen.getByTestId(`programs-tab-${half}`)); await settle(); }
+    expect(least()).toBe(0);
+  });
 });
 
 describe("the filters", () => {
