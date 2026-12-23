@@ -1,0 +1,8 @@
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/fontsLoaded.guard.test.ts
+src/__tests__/timedSets196Builder.test.tsx
+src/screens/coach/client-plan/__tests__/exerciseFindSheet.test.tsx
+src/screens/coach/client-plan/__tests__/planExerciseLayout.test.tsx
+src/screens/coach/client-plan/__tests__/planExercisePage.test.tsx
+src/screens/coach/client-plan/__tests__/planDraft.test.ts
+src/screens/coach/client-plan/__tests__/ClientPlanScreen.test.tsx

@@ -134,13 +134,16 @@ export interface DayMarkProps {
   /** Spoken label, e.g. "12, missed" once approved. */
   label: string;
   onDark?: boolean;
+  /** On the masthead, the day the page shows (PLAN-DAY-PAGE-M): a white disc, number or check in ink, inside the ring of the day. */
+  open?: boolean;
   /** The real event that set this state (the done fill at Send to Sam): it fades in over 200 ms once; Reduce Motion: instant. */
   event?: string;
   testID?: string;
 }
 
-export function DayMark({ state, day, label, onDark, event, testID }: DayMarkProps) {
-  const m = marks(useTheme().semanticColors, onDark);
+export function DayMark({ state, day, label, onDark, open, event, testID }: DayMarkProps) {
+  const sc = useTheme().semanticColors;
+  const m = marks(sc, onDark);
   const { v } = useAppear('day', event, FADE_MS, 0);
   const w = state === 'today' ? 3 : 1.5;
   const ring = state === 'today' ? m.done : state === 'planned' ? m.planned : m.missed;
@@ -149,12 +152,13 @@ export function DayMark({ state, day, label, onDark, event, testID }: DayMarkPro
       testID={testID} accessible accessibilityRole="text" accessibilityLabel={label}
       style={[styles.center, { width: DAY, height: DAY, opacity: v }]}
     >
-      {state !== 'rest' && (
+      {(open || state !== 'rest') && (
         <Svg width={DAY} height={DAY} style={StyleSheet.absoluteFill}>
-          {state === 'done' ? (
+          {open && state !== 'done' ? <Circle cx={DAY / 2} cy={DAY / 2} r={state === 'rest' ? DAY / 2 : (DAY - w) / 2} fill={sc.textOnAccent} /> : null}
+          {state === 'rest' ? null : state === 'done' ? (
             <>
-              <Circle cx={DAY / 2} cy={DAY / 2} r={DAY / 2} fill={m.done} />
-              <Path d="M11.5 18.5l4.5 4.5 8.5-9" stroke={m.onDone} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <Circle cx={DAY / 2} cy={DAY / 2} r={DAY / 2} fill={open ? sc.textOnAccent : m.done} />
+              <Path d="M11.5 18.5l4.5 4.5 8.5-9" stroke={open ? colors.ink : m.onDone} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
             </>
           ) : (
             <Circle
@@ -165,7 +169,7 @@ export function DayMark({ state, day, label, onDark, event, testID }: DayMarkPro
         </Svg>
       )}
       {state !== 'done' && (
-        <Text maxFontSizeMultiplier={1.3} style={[styles.day, { color: state === 'missed' ? m.missed : state === 'rest' ? m.muted : m.text }]}>
+        <Text maxFontSizeMultiplier={1.3} style={[styles.day, { color: open ? colors.ink : state === 'missed' ? m.missed : state === 'rest' ? m.muted : m.text }]}>
           {day}
         </Text>
       )}

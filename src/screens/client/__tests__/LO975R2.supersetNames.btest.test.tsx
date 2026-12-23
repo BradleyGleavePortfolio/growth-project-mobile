@@ -12,6 +12,7 @@ import type { ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilde
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ getParent: () => ({ navigate: jest.fn() }) }),
   useRoute: () => ({ params: { assignmentId: 'a-1' } }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: require('../wearables/recoveryTestColors').testColors,
