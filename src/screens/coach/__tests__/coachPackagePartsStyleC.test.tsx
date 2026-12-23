@@ -1,0 +1,470 @@
+/**
+ * COACH-PACKAGE-PARTS-C-M: what is in a package, the form that adds or changes a piece and the two sheets that send one,
+ * in the picked look (Style C). The real pages under the real status bar band; only the server, the phone's date picker and
+ * the signs are stood in, and what a phone would do with the room is asked of its own layout engine (phoneScreen.ts).
+ * Held here: the green and Back in every state, nothing cream, one word for a client, no text squeezed or cut, a
+ * button that stays on the phone, one send for two taps, and no day taken before the calendar was seen.
+ */
+import React from 'react';
+import { Alert, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
+import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
+import { colors, layout, lightTokens, radius } from '../../../theme/tokens';
+
+jest.mock('expo-status-bar', () => ({ StatusBar: ({ style }: { style: string }) =>
+  jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, `icons-${style}`) }));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size, ...rest }: { name: string; size: number }) =>
+  jest.requireActual('react').createElement(jest.requireActual('react-native').View, { ...rest, testID: `sign-${name}`, style: { width: size, height: size } }) }));
+jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
+jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
+jest.mock('../../../utils/haptics', () => ({ lightTap: jest.fn(), mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn() }));
+jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: new Proxy({}, { get: () => jest.fn(async () => undefined) }) }));
+jest.mock('../../../config/featureFlags', () => {
+  const actual = jest.requireActual('../../../config/featureFlags');
+  return { ...actual, featureFlags: Object.create(actual.featureFlags, { mwbPrograms: { get: () => true } }) };
+});
+const mockSay = jest.fn();
+jest.mock('../../../services/api', () => {
+  const verb = (method: string) => (url: string, body: unknown) => mockSay(method, url, body);
+  return { __esModule: true, coachApi: {}, default: { get: verb('get'), post: verb('post'), patch: verb('patch'), delete: verb('delete') } };
+});
+let mockPicker: { value: Date; accentColor?: string; positiveButton?: object; negativeButton?: object; onChange: (e: { type: string }, d?: Date) => void } | null = null;
+jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, default: (props: never) => {
+  mockPicker = props;
+  const { style } = props as { style?: object };
+  return jest.requireActual('react').createElement(jest.requireActual('react-native').View, { testID: 'phone-calendar', style: [{ height: 330 }, style] });
+} }));
+
+import CoachPackageContentsScreen from '../payments/CoachPackageContentsScreen';
+import CoachPackagesListScreen from '../payments/CoachPackagesListScreen';
+import CoachPackageSubscribersScreen from '../payments/CoachPackageSubscribersScreen';
+
+jest.setTimeout(120000);
+const AT = '/v1/coach/packages/pkg1/contents';
+type Row = Record<string, unknown>;
+const piece = (over: Row = {}): Row => ({
+  id: 'r1', package_id: 'pkg1', asset_type: 'workout_program', asset_id: 'a1', asset_revision_id: null, display_order: 0, cadence_kind: 'immediate',
+  cadence_payload: {}, display_title: 'Strength foundations', display_caption: null, created_at: 'a', updated_at: 'b', removed_at: null, ...over,
+});
+const LONG = 'How to warm up before every heavy session, step by step';
+const never = () => new Promise<never>(() => undefined);
+const refused = (status: number) => Object.assign(new Error('refused'), { response: { status, data: {} } });
+let rows: Row[];
+let answers: Record<string, () => Promise<unknown>>;
+const known: Record<string, () => unknown> = {
+  [AT]: () => ({ contents: rows }),
+  '/coach/daily-meal-plans': () => [{ id: 'd1', name: 'Training day', notes: null, slots: [{ id: 's' }] }],
+  '/v1/coach/programs': () => ({ items: [{ id: 'p1', name: 'Strength foundations', filled_days: 24 }], next_cursor: null, goal_tags: [] }),
+  '/v1/coach/media': () => ({ media: [{ id: 'm1', kind: 'pdf', title: LONG, status: 'ready' }] }),
+  [`${AT}/r1/push/preview`]: () => ({ count: 12, audience: 'active', already_delivered: 0 }),
+  [`${AT}/r1/push`]: () => ({ scheduled: 12 }),
+};
+const calls = (end: string) => mockSay.mock.calls.filter(([method, url]) => String(url).endsWith(end) && !(method === 'get' && end === '/contents'));
+
+const [realOS, realWindow] = [Platform.OS, Dimensions.get('window')];
+type Size = { width: number; height: number; fontScale: number };
+let size: Size;
+const phone = (os: typeof Platform.OS, width: number, height: number, fontScale = 1) => {
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+  size = { width, height, fontScale };
+  Dimensions.set({ window: { ...size, scale: 3 } });
+};
+/** The edges of the phones here: a notch, an iPhone without one, Android. */
+const edges = () => (size.height < 700 ? { top: Platform.OS === 'ios' ? 20 : 24, bottom: 0, left: 0, right: 0 } : { top: 47, bottom: 34, left: 0, right: 0 });
+const Stack = createNativeStackNavigator();
+const nav = createNavigationContainerRef<Record<string, object | undefined>>();
+const Under = () => <Text>the page under it</Text>;
+let client: QueryClient;
+async function open(title: string | undefined = NAME, name = 'CoachPackageContents'): Promise<RenderResult> {
+  const view = await render(
+    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: size.width, height: size.height }, insets: edges() }}>
+      <QueryClientProvider client={client}>
+        <NavigationContainer ref={nav}>
+          <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
+            <Stack.Screen name="Under" component={Under} />
+            <Stack.Screen name="CoachPackageContents" component={CoachPackageContentsScreen as never} />
+            <Stack.Screen name="CoachPackagesList" component={CoachPackagesListScreen as never} />
+            <Stack.Screen name="CoachPackageSubscribers" component={CoachPackageSubscribersScreen as never} />
+          </Stack.Navigator>
+        </NavigationContainer>
+      </QueryClientProvider>
+      <StatusBarBand />
+    </SafeAreaProvider>,
+  );
+  await act(async () => { nav.navigate(name, { packageId: 'pkg1', title }); });
+  return view;
+}
+const add = async (kind?: string) => {
+  const view = await open();
+  await fireEvent.press(view.getByTestId('content-add-button'));
+  if (kind) await fireEvent.press(view.getByLabelText(kind));
+  await act(async () => undefined);
+  return view;
+};
+const timing = async (view: RenderResult, time: string) => { await fireEvent.press(view.getByTestId('content-attach-cadence-disclosure')); await fireEvent.press(view.getByLabelText(time)); };
+const ask = async () => { const view = await open(); await fireEvent.press(view.getByTestId('content-row-push-r1')); return view; };
+const confirm = async () => { const view = await ask(); await fireEvent.press(view.getByTestId('push-prompt-existing')); await act(async () => undefined); return view; };
+/** Taps before the page is drawn again, without waiting for what they start. */
+const touch = (n: { props: Row }, times: number) => act(async () => { const tap = n.props.onClick as (e: unknown) => void; for (let i = 0; i < times; i += 1) tap({ stopPropagation: () => undefined }); });
+/** The short wait: the answer about who gets it does not come. */
+const waiting = async () => { answers[`${AT}/r1/push/preview`] = never; const view = await ask(); await touch(view.getByTestId('push-prompt-existing'), 1); return view; };
+
+type Node = { type: string; props: Row; parent: Node | null; children: (Node | string)[] };
+const style = (n: unknown) => (StyleSheet.flatten((n as Node).props.style as never) ?? {}) as Record<string, number | string | undefined>;
+const greenOf = (n: unknown): Node => {
+  let at = n as Node | null;
+  while (at && style(at).backgroundColor !== lightTokens.surface.masthead) at = at.parent;
+  if (!at) throw new Error('not on the green');
+  return at;
+};
+/** Everything drawn, as the phone's engine takes it. A page sheet is a window of its own: `sheet` gives what is in it. */
+const drawn = (view: RenderResult) => ([view.toJSON()].flat() as unknown as Part[]);
+const parts = (tree: (Part | string)[]): Part[] => tree.flatMap((p) => (typeof p === 'string' ? [] : [p, ...parts(p.children ?? [])]));
+const sheet = (view: RenderResult) => parts(drawn(view)).find((p) => p.type === 'Modal')!.children as Part[];
+const page = (view: RenderResult) => parts(drawn(view)).find((p) => p.props.testID === 'coach-package-contents')!;
+const said = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(said).join(''));
+const at = (all: Placed[], id: string) => all.find((a) => a.part.props.testID === id)!;
+const words = (all: Placed[], text: string) => all.find((a) => a.part.type === 'Text' && said(a.part) === text)!;
+const right = (p: Placed) => p.x + p.width;
+const end = (p: Placed) => p.y + p.height;
+const inside = (outer: Part, all: Placed[]) => { const own = new Set(parts([outer])); return all.filter((a) => own.has(a.part)); };
+/** The words of a text that are wider than the room it has: a phone breaks them by letters. */
+const cut = (t: Placed) => said(t.part).split(' ').filter((word) => onPhone([{ type: 'View', props: { style: { flexDirection: 'row' } }, children: [
+  { ...t.part, props: { ...t.part.props, style: { ...(StyleSheet.flatten(t.part.props.style as never) as object), flex: undefined } }, children: [word] }] }], { ...size, width: 5000 })[2].width > t.width + 0.5);
+
+let alert: jest.SpyInstance;
+beforeEach(() => {
+  rows = [piece()]; answers = {}; mockPicker = null;
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  mockSay.mockReset().mockImplementation(async (_method: string, url: string) => (answers[url] ? answers[url]() : { data: known[url]?.() ?? {} }));
+  alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  phone('ios', 390, 844);
+});
+afterEach(async () => {
+  client.clear();
+  jest.restoreAllMocks();
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS });
+  Dimensions.set({ window: realWindow });
+});
+
+const NAME = 'Strength, 12 weeks';
+const STATES: [string, () => void, string, string][] = [
+  ['with its pieces', () => undefined, 'content-row-r1', NAME],
+  ['with nothing yet', () => { rows = []; }, 'content-empty', NAME],
+  ['while it loads', () => { answers[AT] = never; }, 'content-loading', NAME],
+  ['when it did not load', () => { answers[AT] = async () => { throw refused(500); }; }, 'content-error', NAME],
+  ['without a name', () => undefined, 'content-row-r1', ''],
+];
+
+describe('the page', () => {
+  it.each(STATES)('%s: the green reaches the clock, with Back and the name in serif; the one button stands under it', async (_state, set, id, title) => {
+    set();
+    const view = await open(title);
+    const name = title || 'Package content';
+    const head = view.getByRole('header', { name });
+    expect(style(head)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', color: lightTokens.textOnAccent });
+    expect(style(greenOf(head)).paddingTop).toBe(edges().top + layout.statusBarGap);
+    expect(greenOf(view.getByRole('button', { name: 'Go back' }))).toBe(greenOf(head));
+    expect(view.getByText('icons-light')).toBeTruthy(); // the clock is light
+    expect(view.getByTestId(id)).toBeTruthy();
+    expect(style(view.getByTestId('content-add-button'))).toMatchObject({ minHeight: 54, borderRadius: radius.button, backgroundColor: colors.forest });
+    await fireEvent.press(view.getByLabelText('Go back'));
+    expect(view.getByText('the page under it')).toBeTruthy();
+    expect(style(view.getByTestId('status-bar-band')).backgroundColor).toBe(STATUS_BAR_BONE);
+  });
+
+  it('when it did not load, Try again reads it once more', async () => {
+    answers[AT] = async () => { throw refused(500); };
+    const view = await open();
+    delete answers[AT];
+    await fireEvent.press(view.getByLabelText('Try again'));
+    expect(view.getByTestId('content-row-r1')).toBeTruthy();
+  });
+
+  it('a piece says its picked day in place of "On a date"', async () => {
+    const day = new Date(2027, 0, 4, 9).toISOString();
+    rows = [piece({ cadence_kind: 'fixed_calendar', cadence_payload: { release_at: day } }), piece({ id: 'r2', cadence_kind: 'fixed_calendar' })];
+    const view = await open();
+    expect(view.getByText('Monday, January 4, 2027')).toBeTruthy();
+    expect(view.getAllByText('On a date')).toHaveLength(1); // the piece without one
+  });
+
+  it.each([320, 360, 390])('%i wide: a name is never squeezed, and its three signs stand whole at the right', async (width) => {
+    const wrong: string[] = [];
+    for (const fontScale of [1, 1.3, 2]) {
+      phone('ios', width, 844, fontScale);
+      rows = [piece({ id: 'a', display_title: 'Run' }), piece({ id: 'b', display_title: LONG, cadence_kind: 'fixed_calendar', cadence_payload: { release_at: new Date(2027, 8, 29, 9).toISOString() } }), piece({ id: 'c', display_title: 'Photoshoot transformation' })];
+      const view = await open();
+      const all = onPhone([page(view)], size);
+      for (const r of rows) {
+        const row = at(all, `content-row-${r.id}`);
+        const own = inside(row.part, all);
+        const [name, send] = [words(own, String(r.display_title)), at(all, `content-row-push-${r.id}`)];
+        const signs = ['push', 'edit', 'remove'].map((s) => at(all, `content-row-${s}-${r.id}`));
+        const say = (what: string) => wrong.push(`${fontScale * 100} percent, ${r.id}: ${what}`);
+        for (const t of own.filter((a) => a.part.type === 'Text')) if (cut(t).length) say(`"${cut(t)}" is broken by letters`);
+        if (signs.some((s) => Math.round(s.width) !== 44 || Math.round(s.height) !== 44)) say('a sign is smaller than 44');
+        if (Math.round(right(signs[2])) !== width - 24 + 12) say('the signs do not end on the side line');
+        if (row.height < 72 || signs.some((s) => end(s) > end(row) + 0.5)) say('the row is too low');
+        const under = send.y >= end(name);
+        if (under !== (fontScale >= 1.3 || width === 320)) say(`the signs stand ${under ? 'under' : 'beside'} the name`);
+        if (!under && right(name) > send.x) say('the name runs into the signs');
+      }
+      await view.unmount();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it.each([[320, 568], [360, 640], [375, 667], [390, 844]])('%i by %i: Add content ends on the page and the list keeps room for a piece, with the longest name', async (width, height) => {
+    const [tabBar, wrong] = [49, [] as string[]];
+    for (const fontScale of [1, 1.3, 2]) for (const title of ['Run', 'x'.repeat(8).concat(' transformation'.repeat(7)).slice(0, 120)]) {
+      phone('ios', width, height, fontScale);
+      const view = await open(title);
+      const all = onPhone([page(view)], { ...size, height: height - tabBar });
+      const say = (what: string) => wrong.push(`${fontScale * 100} percent, a name of ${title.length}: ${what}`);
+      if (end(at(all, 'content-add-button')) > height - tabBar - 24) say('the button falls off the page');
+      if (at(all, 'content-list').height < 72) say(`the list has ${Math.round(at(all, 'content-list').height)}`);
+      if (cut(words(all, title)).length) say('the name is broken by letters');
+      await view.unmount();
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('nothing cream, and one word for a client', () => {
+  // The old look's cream, whichever way it was named.
+  const CREAM = [colors.cream, 'rgba(176,141,87,0.2)', 'rgba(176,141,87,0.15)'].map((c) => c.toLowerCase().replace(/\s/g, ''));
+  /** Every ground and edge, and everything read or spoken. */
+  const look = (view: RenderResult) => {
+    const all = parts(drawn(view));
+    const grounds = all.flatMap((p) => { const s = style(p); return [s.backgroundColor, s.borderColor, s.borderTopColor].filter(Boolean).map((c) => String(c).toLowerCase().replace(/\s/g, '')); });
+    const heard = all.flatMap((p) => [p.type === 'Text' ? said(p) : '', p.props.accessibilityLabel, p.props.accessibilityHint, p.props.placeholder].filter(Boolean).map(String));
+    return [...grounds.filter((c) => CREAM.includes(c)), ...heard.filter((w) => /buyer/i.test(w))];
+  };
+  it.each<[string, () => Promise<RenderResult>]>([
+    ...STATES.map(([state, set]) => [`the page ${state}`, async () => { set(); return open(); }] as [string, () => Promise<RenderResult>]),
+    ...['Workout program', 'Meal plan', 'PDF', 'Video', 'Message'].map((kind) => [`Add content, ${kind}`, () => add(kind)] as [string, () => Promise<RenderResult>]),
+    ...['After purchase', 'On a date'].map((time) => [`Add content, ${time}`, async () => { const view = await add(); await timing(view, time); return view; }] as [string, () => Promise<RenderResult>]),
+    ['Edit content', async () => { const view = await open(); await fireEvent.press(view.getByTestId('content-row-edit-r1')); return view; }],
+    ['the question', ask],
+    ['the wait', waiting],
+    ['the sheet that sends', confirm],
+    ['the sheet without a client', async () => { answers[`${AT}/r1/push/preview`] = async () => ({ data: { count: 0 } }); return confirm(); }],
+    ['the sheet that sends, Android', async () => { phone('android', 360, 640); return confirm(); }],
+  ])('%s', async (_name, show) => { expect(look(await show())).toEqual([]); });
+
+  it('the phone\'s own questions and answers say client too', async () => {
+    const view = await confirm();
+    await act(async () => { mockPicker!.onChange({ type: 'set' }, new Date(2099, 0, 5)); });
+    await fireEvent.press(view.getByTestId('push-confirm-submit'));
+    expect(alert).toHaveBeenLastCalledWith('Scheduled', 'This delivers to 12 active clients.');
+    await fireEvent.press(view.getByTestId('content-row-remove-r1'));
+    expect(alert.mock.calls.at(-1)!.slice(0, 2)).toEqual(['Remove this content?', 'Clients who already received it keep it. New clients will no longer get it.']);
+    answers[`${AT}/r1/push/preview`] = async () => { throw refused(500); };
+    await fireEvent.press(view.getByTestId('content-row-push-r1'));
+    await fireEvent.press(view.getByTestId('push-prompt-existing'));
+    expect(alert.mock.calls.at(-1)![0]).toBe('Could not check clients');
+  });
+});
+
+describe('the form', () => {
+  it('green top with the serif title and Cancel at its right; round kinds, the picked one forest; white fields', async () => {
+    const view = await add('PDF');
+    const head = view.getByRole('header', { name: 'Add content' });
+    const bar = greenOf(head);
+    expect(style(head).fontFamily).toBe('CormorantGaramond_400Regular');
+    const all = onPhone(sheet(view), { ...size, height: 844 - 57 });
+    const cancel = all.find((a) => a.part.props.accessibilityLabel === 'Cancel')!;
+    expect(greenOf(view.getByLabelText('Cancel'))).toBe(bar);
+    expect([cancel.width, cancel.height, right(cancel)]).toEqual([44, 44, 390 - 24 + 10]);
+    const kind = (name: string) => view.getAllByRole('button', { name })[0];
+    expect(style(kind('PDF'))).toMatchObject({ backgroundColor: colors.forest, borderRadius: radius.chip, minHeight: 44 });
+    expect(kind('PDF').props.accessibilityState).toMatchObject({ selected: true, disabled: false });
+    expect(style(kind('Video')).backgroundColor).toBeUndefined();
+    for (const id of ['content-attach-title', 'content-attach-caption']) expect(style(view.getByTestId(id)).backgroundColor).toBe(lightTokens.bgSurface);
+    expect(view.getByText('Default · Right away')).toBeTruthy();
+    await fireEvent.press(view.getByLabelText('Cancel'));
+    expect(view.queryByTestId('content-attach-form')).toBeNull();
+  });
+
+  it('in edit the kinds are locked, the own one marked', async () => {
+    const view = await open();
+    await fireEvent.press(view.getByTestId('content-row-edit-r1'));
+    expect(view.getByRole('header', { name: 'Edit content' })).toBeTruthy();
+    expect(view.getByLabelText('Workout program').props.accessibilityState).toEqual({ selected: true, disabled: true });
+    expect(view.getByLabelText('PDF').props.accessibilityState).toEqual({ selected: false, disabled: true });
+  });
+
+  it.each<[typeof Platform.OS, number]>([['ios', 16], ['android', 47 + 16]])('%s: the title has %i pt above it, so it never stands under the clock', async (os, room) => {
+    phone(os, 390, 844);
+    const view = await add();
+    expect(style(greenOf(view.getByRole('header', { name: 'Add content' }))).paddingTop).toBe(room);
+    await fireEvent.press(view.getByLabelText('Cancel'));
+    await fireEvent.press(view.getByTestId('content-row-push-r1'));
+    await fireEvent.press(view.getByTestId('push-prompt-existing'));
+    expect(style(greenOf(view.getByRole('header', { name: 'Confirm push' }))).paddingTop).toBe(room);
+  });
+
+  it.each([320, 360, 390])('%i wide: every kind, file and time keeps its words whole and stays on the page, at every text size', async (width) => {
+    const wrong: string[] = [];
+    for (const fontScale of [1, 1.3, 2]) {
+      phone('ios', width, 844, fontScale);
+      const view = await add('PDF');
+      await timing(view, 'After purchase');
+      const all = onPhone(sheet(view), size);
+      for (const p of all.filter((a) => style(a.part).borderRadius === radius.chip)) {
+        const t = all.find((a) => a.part === p.part.children![0])!;
+        if (cut(t).length || right(p) > width - 24 + 0.5 || p.height < 44) wrong.push(`${fontScale * 100} percent: ${said(p.part)}`);
+      }
+      await view.unmount();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  // The sheet starts 57 under the top of a phone with a notch, 30 without one; the keys as tall as these phones have them.
+  it.each<[typeof Platform.OS, number, number, number, number]>([['ios', 390, 844, 57, 336], ['ios', 375, 667, 30, 260], ['android', 360, 640, 0, 250]])(
+    '%s %i by %i: while a message is typed its box and the button end above the keyboard', async (os, width, height, start, keys) => {
+      for (const fontScale of [1, 1.3]) {
+        phone(os, width, height, fontScale);
+        const view = await add('Message');
+        const place = (id: string, h: number) => fireEvent(view.getByTestId(id), 'layout', { persist: () => undefined, nativeEvent: { layout: { x: 0, y: 0, width, height: h } } });
+        await place('content-attach-sheet', height - start);
+        await place('content-attach-keyboard', height - start);
+        await fireEvent.changeText(view.getByTestId('content-attach-message'), 'One more line for the client to read. '.repeat(40));
+        const e = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - keys, width, height: keys } };
+        await act(async () => { if (os === 'ios') DeviceEventEmitter.emit('keyboardWillShow', e); DeviceEventEmitter.emit('keyboardDidShow', e); });
+        const own = sheet(view);
+        // Android's own measure is not there in a test: the part under the keys is taken as the page takes it.
+        const root = os === 'ios' ? own : own.map((p) => ({ ...p, props: { ...p.props, style: [p.props.style, { paddingBottom: keys }] } }));
+        const all = onPhone(root, { ...size, height: height - start });
+        const [form, box, button] = ['content-attach-form', 'content-attach-message', 'content-attach-submit'].map((id) => at(all, id));
+        expect(Math.round(end(form))).toBe(height - start - keys); // the part that scrolls ends at the keys
+        expect(box.height + 30 * fontScale).toBeLessThanOrEqual(form.height); // the box and its label fit in it
+        expect(button.height).toBeLessThanOrEqual(form.height);
+        await act(async () => { DeviceEventEmitter.emit('keyboardDidHide', {}); });
+        await view.unmount();
+      }
+    });
+
+  it('an error stands right above the button, in red', async () => {
+    const view = await add('Message');
+    await fireEvent.press(view.getByTestId('content-attach-submit'));
+    const all = onPhone(sheet(view), size);
+    const [error, button] = [words(all, 'Write the message first.'), at(all, 'content-attach-submit')];
+    expect(style(error.part).color).toBe(colors.error);
+    expect(button.y - end(error)).toBe(12);
+  });
+
+  it('iPhone: "Pick a day" opens the calendar and takes no day; the row tapped again takes the marked one', async () => {
+    const view = await add('Message');
+    await fireEvent.changeText(view.getByTestId('content-attach-message'), 'Hello');
+    await timing(view, 'On a date');
+    expect(view.queryByTestId('phone-calendar')).toBeNull();
+    await fireEvent.press(view.getByTestId('content-attach-day'));
+    expect(view.getByTestId('phone-calendar')).toBeTruthy();
+    expect(view.getByText('Pick a day')).toBeTruthy();
+    // It comes under the row, so the form goes to its end: once, when the calendar has its height.
+    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    for (const height of [0, 330, 370]) await fireEvent(view.getByTestId('content-attach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 326, height } } });
+    expect(toEnd).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByTestId('content-attach-submit'));
+    expect(view.getByText('Pick the day it goes out.')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('content-attach-day'));
+    expect(view.queryByText('Pick a day')).toBeNull();
+    await fireEvent.press(view.getByTestId('content-attach-submit'));
+    expect(calls('/contents')).toHaveLength(1);
+  });
+});
+
+describe('the phone\'s calendar', () => {
+  const inForm = async () => { const view = await add('Message'); await timing(view, 'On a date'); await fireEvent.press(view.getByTestId('content-attach-day')); return view; };
+  const inConfirm = async () => { const view = await confirm(); if (Platform.OS === 'android') await fireEvent.press(view.getByTestId('push-confirm-date')); return view; };
+  it.each([['the form', inForm], ['the sheet that sends', inConfirm]])('in %s: forest, with the 280 pt it needs; on Android the two buttons of its window are forest', async (_where, show) => {
+    for (const width of [320, 360, 375, 390]) {
+      phone('ios', width, 844);
+      const view = await show();
+      expect(mockPicker!.accentColor).toBe(colors.forest);
+      const calendar = at(onPhone(sheet(view), { ...size, insets: edges() }), 'phone-calendar');
+      expect(calendar.width).toBeGreaterThanOrEqual(280);
+      expect(calendar.x).toBeGreaterThanOrEqual(19.5);
+      await view.unmount();
+    }
+    phone('android', 360, 640);
+    await show();
+    expect(mockPicker).toMatchObject({ positiveButton: { textColor: colors.forest }, negativeButton: { textColor: colors.forest } });
+  });
+});
+
+describe('sending a piece', () => {
+  it('the short wait covers the whole page under a clear veil, with its words on a white card', async () => {
+    const view = await waiting();
+    const veil = view.getByTestId('push-preview-loading');
+    expect(style(veil)).toMatchObject({ position: 'absolute', backgroundColor: lightTokens.overlay });
+    expect(style(veil).opacity).toBeUndefined();
+    const all = onPhone([page(view)], size);
+    expect(style(view.getByTestId('status-bar-band')).backgroundColor).toBe('transparent'); // no bright strip over the veil
+    expect(view.getByText('icons-light')).toBeTruthy();
+    const { x, y, width, height } = at(all, 'push-preview-loading');
+    expect([x, y, width, height]).toEqual([0, 0, 390, 844]);
+    expect(style((view.getByText('Checking your clients…') as unknown as Node).parent).backgroundColor).toBe(lightTokens.bgSurface);
+  });
+
+  it('two fast taps on a slow line ask once and send once, and Cancel sends nothing', async () => {
+    const view = await ask();
+    await touch(view.getByTestId('push-prompt-existing'), 2);
+    expect(calls('/push/preview')).toHaveLength(1);
+    expect(view.getByText('This delivers “Strength foundations” to 12 active clients. Choose a date below.')).toBeTruthy();
+    await act(async () => { mockPicker!.onChange({ type: 'set' }, new Date(2099, 0, 5)); });
+    await fireEvent.press(view.getByTestId('push-confirm-cancel'));
+    expect(calls('/push')).toHaveLength(0);
+    await fireEvent.press(view.getByTestId('content-row-push-r1'));
+    await fireEvent.press(view.getByTestId('push-prompt-existing'));
+    answers[`${AT}/r1/push`] = never;
+    await act(async () => { mockPicker!.onChange({ type: 'set' }, new Date(2099, 0, 5)); });
+    await touch(view.getByTestId('push-confirm-submit'), 2);
+    expect(calls('/push')).toHaveLength(1);
+  });
+
+  it.each([[320, 568], [360, 640], [390, 844]])('%i by %i: both answers of the question stay on the phone at the largest text', async (width, height) => {
+    rows = [piece({ display_title: LONG })];
+    for (const fontScale of [1, 1.3, 2, 3.1]) {
+      phone('ios', width, height, fontScale);
+      const view = await ask();
+      // The close sign is a letter that is not in the app's font: a box of its size stands in for it.
+      const tree = JSON.parse(JSON.stringify(drawn(view)).split('✕').join('x')) as Part[];
+      const all = onPhone(tree, size);
+      const [panel, later] = [at(all, 'push-prompt-panel'), at(all, 'push-prompt-future')];
+      expect(panel.y).toBeGreaterThanOrEqual(72 - 0.5);
+      expect(end(later)).toBeLessThanOrEqual(height - edges().bottom);
+      await view.unmount();
+    }
+  });
+});
+
+describe('two small points on the pages before it', () => {
+  it('the clients of a package that did not load: Try again reads them', async () => {
+    const clients = '/v1/coach/packages/pkg1/subscribers';
+    answers[clients] = async () => { throw refused(500); };
+    const view = await open(NAME, 'CoachPackageSubscribers');
+    expect(view.getByText('The service is temporarily unavailable. Try again in a moment.')).toBeTruthy();
+    answers[clients] = async () => ({ data: { subscribers: [], totalActive: 0, monthlyRecurringRevenueCents: null, currency: null, nextOffset: null } });
+    await fireEvent.press(view.getByRole('button', { name: 'Try again' }));
+    expect(view.getByText('No subscribers yet')).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('a draft has an outlined pill and an active package a filled one', async () => {
+    answers['/v1/coach/packages'] = async () => ({ data: ['draft', 'active'].map((status) => ({ id: status, title: status, status, priceCents: 14900, currency: 'usd', billingInterval: 'monthly', intervalCount: 1, subscriberCount: 0, monthlyRevenueCents: 0 })) });
+    const view = await open(undefined, 'CoachPackagesList');
+    const pill = (word: string) => style((view.getByText(word) as unknown as Node).parent);
+    expect(pill('Draft')).toMatchObject({ borderWidth: 1, borderColor: colors.forest });
+    expect(pill('Draft').backgroundColor).toBeUndefined();
+    expect(pill('Active').backgroundColor).toBeTruthy();
+    expect(pill('Active').borderWidth).toBeUndefined();
+  });
+});

@@ -15,12 +15,11 @@
  * PACKAGE-CONTENT-M: only what arrives is offered. Every kind has a list or a
  * field of its own, and a time is offered only when something sends it.
  *
- * Reuse (consistency): the segmented-TouchableOpacity picker pattern mirrors
- * CoachPackageEditScreen.tsx:62-67/345-368; the primary-button TouchableOpacity
- * style mirrors CoachPackageEditScreen.tsx:397-411; modal precedent is
- * PackageSelectionSheet.tsx:343-354 (RN core <Modal presentationStyle="pageSheet">).
- * Colors come from useTheme() ({ colors }) — no hardcoded hex, no emoji, no new
- * design dependency.
+ * Reuse (consistency): modal precedent is PackageSelectionSheet.tsx:343-354
+ * (RN core <Modal presentationStyle="pageSheet">).
+ * Colors come from useTheme() ({ semanticColors }) — no hardcoded hex, no emoji,
+ * no new design dependency. COACH-PACKAGE-PARTS-C-M (Style C, drawing C_new): the
+ * green top and the white fields are SheetTop.tsx, the round choices PickPill.tsx.
  *
  * This form is mode-agnostic: passing an existing `content` puts it in edit
  * mode (it seeds the fields and the parent routes submit → patch); omitting it
@@ -28,7 +27,7 @@
  * calls + idempotency keys; this component only collects + validates input.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -53,12 +52,14 @@ import {
   PackageContent,
   PatchContentBody,
 } from '../../../../api/packageContentsApi';
-import { useTheme, ThemeColors } from '../../../../theme/ThemeProvider';
-import { radius } from '../../../../theme/tokens';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { colors } from '../../../../theme/tokens';
 import { mediumTap, warningTap } from '../../../../utils/haptics';
 import { featureFlags } from '../../../../config/featureFlags';
 import ProgramAssetPicker from '../../programs/ProgramAssetPicker';
 import MediaAssetPicker from './MediaAssetPicker';
+import PickPill from './PickPill';
+import SheetTop, { usePickerLook, useSheetStyles } from './SheetTop';
 
 // ─── option tables (mirror the M1 ContentAssetType / CadenceKind unions) ──────
 
@@ -115,15 +116,12 @@ export function assetTypeLabel(type: ContentAssetType): string {
   return found ? found.label : type;
 }
 
-/** "completion" at the size of the kinds and times, a little to spare. */
-const LONGEST_WORD = 66;
-
 const NOT_SENT = 'Nothing sends this yet. Pick another time.';
 
 /** Today or later goes out at 9 in the morning of that day, on this phone. */
 const startOfToday = () => new Date(new Date().setHours(0, 0, 0, 0));
 const nineOn = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9).toISOString();
-const dayName = (iso: string) =>
+export const dayName = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
 export interface ContentAttachFormProps {
@@ -155,8 +153,8 @@ export default function ContentAttachForm({
   onSubmitAttach,
   onSubmitPatch,
 }: ContentAttachFormProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc } = useTheme();
+  const sheet = useSheetStyles();
   const isEdit = Boolean(content);
 
   const [assetType, setAssetType] = useState<ContentAssetType>(
@@ -355,8 +353,6 @@ export default function ContentAttachForm({
   // the sheet, so it is told how far down the sheet starts; without it the last part of the form stays behind the keys.
   const { height: windowHeight, fontScale } = useWindowDimensions();
   const [sheetTop, setSheetTop] = useState(0);
-  // With large text the kinds and the times wrap to fewer a row, so that their longest word stays whole.
-  const wordRoom = { minWidth: LONGEST_WORD * fontScale };
   // The phone does not bring a box of several lines above the keyboard by itself: the box in use goes to the top.
   const scroll = useRef<ScrollView>(null);
   const textTop = useRef(0);
@@ -377,7 +373,7 @@ export default function ContentAttachForm({
       onRequestClose={onCancel}
     >
       <KeyboardAvoidingView
-        style={styles.sheet}
+        style={sheet.page}
         keyboardVerticalOffset={sheetTop}
         testID="content-attach-keyboard"
       >
@@ -387,101 +383,61 @@ export default function ContentAttachForm({
           onLayout={(e) => setSheetTop(Math.max(0, windowHeight - e.nativeEvent.layout.height))}
           testID="content-attach-sheet"
         />
-        <View style={styles.topBar}>
-          <TouchableOpacity
-            onPress={onCancel}
-            style={styles.iconBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel"
-          >
-            <Ionicons name="close" size={24} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.topTitle}>
-            {isEdit ? 'Edit content' : 'Add content'}
-          </Text>
-          <View style={styles.iconBtn} />
-        </View>
+        <SheetTop title={isEdit ? 'Edit content' : 'Add content'} onClose={onCancel} closeLabel="Cancel" />
 
         <ScrollView
           ref={scroll}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={sheet.content}
           keyboardShouldPersistTaps="handled"
           testID="content-attach-form"
         >
-          {/* Asset type — segmented picker (disabled in edit; asset_type is
-              immutable once attached). */}
-          <Label colors={colors}>What are you adding?</Label>
-          <View style={styles.segment}>
-            {ASSET_TYPE_OPTIONS.filter((o) => isKindOffered(o.value) || o.value === assetType).map((opt) => {
-              const active = assetType === opt.value;
-              return (
-                <TouchableOpacity
-                  key={opt.value}
-                  style={[
-                    styles.segmentItem,
-                    wordRoom,
-                    active && styles.segmentItemActive,
-                    isEdit && styles.segmentItemLocked,
-                  ]}
-                  onPress={() => changeKind(opt.value)}
-                  disabled={isEdit}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active, disabled: isEdit }}
-                  accessibilityLabel={opt.label}
-                >
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      active && styles.segmentTextActive,
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+          {/* The kinds; locked in edit, because a piece never changes its kind. */}
+          <View style={sheet.group}>
+            <Text style={sheet.label}>What are you adding?</Text>
+            <View style={styles.pills}>
+              {ASSET_TYPE_OPTIONS.filter((o) => isKindOffered(o.value) || o.value === assetType).map((opt) => (
+                <PickPill key={opt.value} label={opt.label} selected={assetType === opt.value} onPress={() => changeKind(opt.value)} disabled={isEdit} />
+              ))}
+            </View>
           </View>
 
-          {!isEdit ? (
-            <>
-              {assetType === 'workout_program' || assetType === 'workout_plan' || assetType === 'meal_plan' ? (
-                <>
-                  <Label colors={colors}>{LIST_LABEL[assetType]}</Label>
-                  {/* A key each: a list is read when it comes on the page. */}
-                  <ProgramAssetPicker key={assetType} assetType={assetType} selectedId={assetId} onSelect={choose} />
-                </>
-              ) : null}
-              {/* B-DROPS-125: PDFs and videos are picked from (or uploaded
-                  to) the coach's own media library instead of pasting an ID. */}
-              {assetType === 'pdf' || assetType === 'video' ? (
-                <>
-                  <Label colors={colors}>
-                    {assetType === 'pdf' ? 'PDF' : 'Video'}
-                  </Label>
-                  <MediaAssetPicker key={assetType} kind={assetType} selectedId={assetId} title={title} onSelect={choose} />
-                </>
-              ) : null}
-            </>
+          {!isEdit && (assetType === 'workout_program' || assetType === 'workout_plan' || assetType === 'meal_plan') ? (
+            <View style={sheet.group}>
+              <Text style={sheet.label}>{LIST_LABEL[assetType]}</Text>
+              {/* A key each: a list is read when it comes on the page. */}
+              <ProgramAssetPicker key={assetType} assetType={assetType} selectedId={assetId} onSelect={choose} />
+            </View>
+          ) : null}
+          {/* B-DROPS-125: PDFs and videos are picked from (or uploaded
+              to) the coach's own media library instead of pasting an ID. */}
+          {!isEdit && (assetType === 'pdf' || assetType === 'video') ? (
+            <View style={sheet.group}>
+              <Text style={sheet.label}>{assetType === 'pdf' ? 'PDF' : 'Video'}</Text>
+              <MediaAssetPicker key={assetType} kind={assetType} selectedId={assetId} title={title} onSelect={choose} />
+            </View>
           ) : null}
 
-          <Label colors={colors}>Title (optional)</Label>
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder="What the buyer sees"
-            style={styles.input}
-            placeholderTextColor={colors.textMuted}
-            maxLength={120}
-            testID="content-attach-title"
-          />
+          <View style={sheet.group}>
+            <Text style={sheet.label}>Title (optional)</Text>
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              placeholder="What the client sees"
+              style={[sheet.field, sheet.fieldText]}
+              placeholderTextColor={sc.textMuted}
+              maxLength={120}
+              testID="content-attach-title"
+            />
+          </View>
 
           <View
+            style={sheet.group}
             onLayout={(e) => {
               textTop.current = e.nativeEvent.layout.y;
             }}
             testID="content-attach-text"
           >
-            <Label colors={colors}>{isMessage ? 'Message' : 'Caption (optional)'}</Label>
+            <Text style={sheet.label}>{isMessage ? 'Message' : 'Caption (optional)'}</Text>
             <TextInput
               key={isMessage ? 'message' : 'caption'}
               value={text}
@@ -493,15 +449,16 @@ export default function ContentAttachForm({
               onBlur={() => {
                 typing.current = false;
               }}
-              placeholder={isMessage ? 'What should your client read?' : 'A short note for the buyer'}
+              placeholder={isMessage ? 'What should your client read?' : 'A short note for the client'}
               style={[
-                styles.input,
-                styles.inputMultiline,
+                sheet.field,
+                sheet.fieldText,
+                styles.multiline,
                 // A long message scrolls inside its box (lower with large text, which makes the bar above it higher), so
                 // the line being written and the button stay in reach.
                 isMessage && { minHeight: 120, maxHeight: Math.max(120, windowHeight / (3 + fontScale)) },
               ]}
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor={sc.textMuted}
               multiline
               maxLength={isMessage ? MESSAGE_MAX : 500}
               accessibilityLabel={isMessage ? 'Message' : undefined}
@@ -511,117 +468,92 @@ export default function ContentAttachForm({
 
           {/* Progressive disclosure: the default cadence is `immediate`. The
               advanced cadence picker only appears once the coach opts in. */}
-          <TouchableOpacity
-            style={styles.disclosureRow}
-            onPress={() => {
-              const next = !advancedOpen;
-              setAdvancedOpen(next);
-              if (!next) {
-                // Collapsing returns to the safe default.
-                setCadenceKind('immediate');
-              }
-            }}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: advancedOpen }}
-            accessibilityLabel="Advanced delivery timing"
-            testID="content-attach-cadence-disclosure"
-          >
-            <View style={styles.disclosureWords}>
-              <Text style={styles.disclosureTitle}>Delivery timing</Text>
-              <Text style={styles.disclosureHint}>
-                {advancedOpen
-                  ? 'Choose when buyers receive this'
-                  : `Default — ${cadenceLabel('immediate')}`}
-              </Text>
-            </View>
-            <Ionicons
-              name={advancedOpen ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color={colors.textSecondary}
-            />
-          </TouchableOpacity>
-
-          {advancedOpen ? (
-            <View testID="content-attach-cadence-advanced">
-              <View style={styles.segment}>
-                {times.map((opt) => {
-                  const active = cadenceKind === opt.value;
-                  return (
-                    <TouchableOpacity
-                      key={opt.value}
-                      style={[
-                        styles.segmentItem,
-                        wordRoom,
-                        active && styles.segmentItemActive,
-                      ]}
-                      onPress={() => setCadenceKind(opt.value)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={opt.label}
-                    >
-                      <Text
-                        style={[
-                          styles.segmentText,
-                          active && styles.segmentTextActive,
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {cadenceKind === 'relative_to_purchase' ? (
-                <>
-                  <Label colors={colors}>Days after purchase</Label>
-                  <TextInput
-                    value={relativeDays}
-                    onChangeText={setRelativeDays}
-                    placeholder="7"
-                    style={styles.input}
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="number-pad"
-                    maxLength={3}
-                    testID="content-attach-relative-days"
-                  />
-                </>
-              ) : null}
-
-              {cadenceKind === 'fixed_calendar' ? (
-                <>
-                  <Label colors={colors}>When should this go out?</Label>
-                  <DayField value={releaseAt} onPick={setReleaseAt} styles={styles} />
-                </>
-              ) : null}
-
-              {unsent ? <Text style={styles.timeNote}>{NOT_SENT}</Text> : null}
-              {!unsent && cadenceKind === 'on_completion' && rowBefore ? (
-                <Text style={styles.timeNote}>
-                  {`Goes out when the client finishes ${rowBefore.display_title?.trim() || assetTypeLabel(rowBefore.asset_type)}.`}
+          <View style={sheet.card}>
+            <TouchableOpacity
+              style={styles.disclosureRow}
+              onPress={() => {
+                const next = !advancedOpen;
+                setAdvancedOpen(next);
+                if (!next) {
+                  // Collapsing returns to the safe default.
+                  setCadenceKind('immediate');
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: advancedOpen }}
+              accessibilityLabel="Advanced delivery timing"
+              testID="content-attach-cadence-disclosure"
+            >
+              <View style={styles.disclosureWords}>
+                <Text style={sheet.strong}>Delivery timing</Text>
+                <Text style={sheet.small}>
+                  {advancedOpen
+                    ? 'Choose when clients receive this'
+                    : `Default · ${cadenceLabel('immediate')}`}
                 </Text>
-              ) : null}
-            </View>
-          ) : null}
+              </View>
+              <Ionicons name={advancedOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.graphite} />
+            </TouchableOpacity>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {advancedOpen ? (
+              <View style={styles.times} testID="content-attach-cadence-advanced">
+                <View style={sheet.line} />
+                <View style={styles.pills}>
+                  {times.map((opt) => (
+                    <PickPill key={opt.value} label={opt.label} selected={cadenceKind === opt.value} onPress={() => setCadenceKind(opt.value)} />
+                  ))}
+                </View>
 
-          <TouchableOpacity
-            style={[styles.primaryBtn, saving && styles.primaryBtnDisabled]}
-            onPress={handleSubmit}
-            disabled={saving}
-            accessibilityRole="button"
-            accessibilityLabel={isEdit ? 'Save content' : 'Add content'}
-            testID="content-attach-submit"
-          >
-            {saving ? (
-              <ActivityIndicator color={colors.textOnPrimary} />
-            ) : (
-              <Text style={styles.primaryBtnText}>
-                {isEdit ? 'Save content' : 'Add content'}
-              </Text>
-            )}
-          </TouchableOpacity>
+                {cadenceKind === 'relative_to_purchase' ? (
+                  <View style={sheet.group}>
+                    <Text style={sheet.label}>Days after purchase</Text>
+                    <TextInput
+                      value={relativeDays}
+                      onChangeText={setRelativeDays}
+                      placeholder="7"
+                      style={[sheet.field, sheet.fieldText]}
+                      placeholderTextColor={sc.textMuted}
+                      keyboardType="number-pad"
+                      maxLength={3}
+                      testID="content-attach-relative-days"
+                    />
+                  </View>
+                ) : null}
+
+                {cadenceKind === 'fixed_calendar' ? (
+                  <View style={sheet.group}>
+                    <Text style={sheet.label}>When should this go out?</Text>
+                    <DayField value={releaseAt} onPick={setReleaseAt} onOpened={() => scroll.current?.scrollToEnd({ animated: true })} />
+                  </View>
+                ) : null}
+
+                {unsent ? <Text style={sheet.small}>{NOT_SENT}</Text> : null}
+                {!unsent && cadenceKind === 'on_completion' && rowBefore ? (
+                  <Text style={sheet.small}>
+                    {`Goes out when the client finishes ${rowBefore.display_title?.trim() || assetTypeLabel(rowBefore.asset_type)}.`}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.end}>
+            {error ? <Text style={[sheet.small, { color: colors.error }]}>{error}</Text> : null}
+            <TouchableOpacity
+              style={[sheet.button, saving && styles.saving]}
+              onPress={handleSubmit}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel={isEdit ? 'Save content' : 'Add content'}
+              testID="content-attach-submit"
+            >
+              {saving ? (
+                <ActivityIndicator color={sc.textOnAccent} />
+              ) : (
+                <Text style={sheet.buttonText}>{isEdit ? 'Save content' : 'Add content'}</Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
@@ -629,35 +561,35 @@ export default function ContentAttachForm({
 }
 
 /**
- * The day a piece goes out, with the phone's own date picker: in line on iPhone, opened from the row on Android, today
- * or later (the few lines of PushConfirmModal, which picks a moment and not a day). The row always says what is sent. The
- * iPhone calendar marks today before anything is picked and says nothing when the marked day is tapped, so there the row
- * takes that day. A day that has passed cannot be marked: its calendar comes when the row is tapped.
+ * The day a piece goes out, with the phone's own date picker, today or later (the few lines of PushConfirmModal, which
+ * picks a moment and not a day). The row always says what is sent; a tap on it opens the calendar, in line on iPhone. That
+ * one marks today before anything is picked and says nothing when the marked day is tapped, so the row, tapped again,
+ * takes that day. Once a day is picked the iPhone calendar stays; a day that has passed cannot be marked, so its calendar
+ * comes with the tap too. It opens under the row, often below the edge of the phone: `onOpened` brings it into sight.
  */
-function DayField({
-  value,
-  onPick,
-  styles,
-}: {
-  value: string;
-  onPick: (iso: string) => void;
-  styles: ReturnType<typeof makeStyles>;
-}) {
+function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: string) => void; onOpened: () => void }) {
+  const sheet = useSheetStyles();
+  const pickerLook = usePickerLook();
   const [open, setOpen] = useState(false);
+  const tapped = useRef(false);
   const inline = Platform.OS === 'ios';
   const today = startOfToday();
   const picked = value ? new Date(value) : null;
   const marked = picked && picked >= today ? picked : null;
-  const shown = open || (inline && (!picked || Boolean(marked)));
-  const words = <Text style={styles.dayText}>{value ? dayName(value) : 'Pick a day'}</Text>;
+  const shown = open || (inline && Boolean(marked));
+  const words = <Text style={sheet.words}>{value ? dayName(value) : 'Pick a day'}</Text>;
   return (
     <>
       {inline && marked ? (
-        <View style={styles.dayRow}>{words}</View>
+        <View style={sheet.field}>{words}</View>
       ) : (
         <TouchableOpacity
-          style={styles.dayRow}
-          onPress={() => (inline && shown ? onPick(nineOn(today)) : setOpen(true))}
+          style={sheet.field}
+          onPress={() => {
+            if (inline && shown) return onPick(nineOn(today));
+            tapped.current = true;
+            setOpen(true);
+          }}
           accessibilityRole="button"
           accessibilityLabel={value ? dayName(value) : 'Pick a day'}
           testID="content-attach-day"
@@ -666,137 +598,41 @@ function DayField({
         </TouchableOpacity>
       )}
       {shown ? (
-        <DateTimePicker
-          value={marked ?? today}
-          mode="date"
-          display={inline ? 'inline' : 'default'}
-          minimumDate={today}
-          onChange={(event: DateTimePickerEvent, day?: Date) => {
-            setOpen(false);
-            if (event.type !== 'dismissed' && day && day >= today) onPick(nineOn(day));
+        <View
+          onLayout={(e) => {
+            // The iPhone's calendar gets its height a moment after it comes.
+            if (!tapped.current || e.nativeEvent.layout.height < 100) return;
+            tapped.current = false;
+            onOpened();
           }}
-          accessibilityLabel="Pick a day"
-        />
+          style={!inline && styles.window}
+          testID="content-attach-calendar"
+        >
+          <DateTimePicker
+            value={marked ?? today}
+            mode="date"
+            display={inline ? 'inline' : 'default'}
+            minimumDate={today}
+            onChange={(event: DateTimePickerEvent, day?: Date) => {
+              if (!inline) setOpen(false); // Android's window has closed itself
+              if (event.type !== 'dismissed' && day && day >= today) onPick(nineOn(day));
+            }}
+            {...pickerLook}
+            accessibilityLabel="Pick a day"
+          />
+        </View>
       ) : null}
     </>
   );
 }
 
-function Label({
-  children,
-  colors,
-}: {
-  children: React.ReactNode;
-  colors: ThemeColors;
-}) {
-  return (
-    <Text
-      style={{
-        marginTop: 16,
-        marginBottom: 6,
-        fontSize: 12,
-        color: colors.textSecondary,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-        fontWeight: '500',
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
-
-const makeStyles = (colors: ThemeColors) =>
-  StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: colors.background },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingTop: 20,
-      paddingBottom: 12,
-    },
-    iconBtn: {
-      width: 40,
-      height: 40,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    topTitle: { fontSize: 18, fontWeight: '500', color: colors.textPrimary },
-    content: { paddingHorizontal: 24, paddingBottom: 60 },
-    input: {
-      backgroundColor: colors.surface,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderRadius: radius.input,
-      fontSize: 15,
-      color: colors.textPrimary,
-    },
-    inputMultiline: {
-      minHeight: 80,
-      textAlignVertical: 'top',
-    },
-    dayRow: {
-      minHeight: 44,
-      justifyContent: 'center',
-      backgroundColor: colors.surface,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderRadius: radius.input,
-    },
-    dayText: { fontSize: 15, color: colors.textPrimary },
-    timeNote: { marginTop: 12, fontSize: 13, lineHeight: 19, color: colors.textSecondary },
-    segment: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      backgroundColor: colors.surface,
-      borderRadius: radius.input,
-      padding: 4,
-      gap: 4,
-    },
-    segmentItem: {
-      flexGrow: 1,
-      flexBasis: '30%',
-      paddingVertical: 10,
-      borderRadius: radius.button,
-      alignItems: 'center',
-    },
-    segmentItemActive: { backgroundColor: colors.primary },
-    segmentItemLocked: { opacity: 0.6 },
-    segmentText: { fontSize: 12, color: colors.textSecondary, fontWeight: '500' },
-    segmentTextActive: { color: colors.textOnPrimary },
-    disclosureRow: {
-      marginTop: 20,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: 12,
-      borderTopWidth: 1,
-      borderTopColor: colors.divider,
-    },
-    disclosureWords: { flexShrink: 1 },
-    disclosureTitle: { fontSize: 15, fontWeight: '500', color: colors.textPrimary },
-    disclosureHint: { marginTop: 2, fontSize: 12, color: colors.textSecondary },
-    primaryBtn: {
-      marginTop: 28,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      backgroundColor: colors.primary,
-      paddingVertical: 14,
-      borderRadius: radius.button,
-    },
-    primaryBtnDisabled: { opacity: 0.6 },
-    primaryBtnText: {
-      color: colors.textOnPrimary,
-      fontSize: 15,
-      fontWeight: '500',
-    },
-    errorText: {
-      marginTop: 12,
-      color: colors.error,
-      fontSize: 13,
-    },
-  });
+const styles = StyleSheet.create({
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  multiline: { minHeight: 96, textAlignVertical: 'top' },
+  disclosureRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  disclosureWords: { flex: 1 },
+  times: { gap: 16 },
+  window: { position: 'absolute' }, // Android draws its own window: nothing on the page moves
+  end: { gap: 12 },
+  saving: { opacity: 0.6 },
+});

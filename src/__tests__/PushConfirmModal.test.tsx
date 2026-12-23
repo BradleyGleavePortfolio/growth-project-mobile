@@ -109,7 +109,7 @@ describe('PushConfirmModal — preview copy (decision #10)', () => {
     const { getByTestId } = await render(
       <PushConfirmModal {...baseProps({ audienceLabel: undefined })} />,
     );
-    expect(getByTestId('push-confirm-preview').props.children).toContain('buyers');
+    expect(getByTestId('push-confirm-preview').props.children).toContain('clients');
   });
 });
 
