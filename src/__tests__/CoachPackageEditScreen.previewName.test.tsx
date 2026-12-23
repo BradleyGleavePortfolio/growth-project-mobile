@@ -19,6 +19,8 @@ jest.mock('../theme/ThemeProvider', () => {
   };
 });
 jest.mock('expo-font', () => ({ isLoaded: () => true }));
+// The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('../services/authActions', () => ({ signOut: jest.fn() }));

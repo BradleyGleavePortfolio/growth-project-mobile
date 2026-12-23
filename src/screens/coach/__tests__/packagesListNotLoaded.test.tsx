@@ -6,6 +6,7 @@ import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn() }));
 const mockList = jest.fn();
