@@ -205,7 +205,7 @@ describe('the result pages', () => {
     const title = r.getByText('Your consultation');
     expect(ground(title)).toBe(FOREST);
     expect(title.props.accessibilityRole).toBe('header');
-    expect(ground(r.getByText('Prepared for Maya · 30 September'))).toBe(FOREST);
+    expect(ground(r.getByText('Prepared for Maya · September 30'))).toBe(FOREST);
     for (const t of ['Your goal', 'Your body', 'Your week', 'Care notes', 'How you eat', 'Safety screening']) expect(ground(r.getByText(t))).toBe(colors.cream);
     expect(ground(r.getByTestId('roman-line-text'))).toBe(FOREST);
   });
