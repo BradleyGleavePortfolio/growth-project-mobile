@@ -445,11 +445,12 @@ describe('leaving', () => {
   });
 });
 
-/** The drawn page without the 3 point edge at the left of a card: phoneScreen.ts does not know it, and it moves nothing up or down. `whole`: no text is cut. */
+/** phoneScreen.ts does not know a border at one side: the 3 points at the left of a card are given to it as room inside, which places the same. `whole`: no text is cut. */
 const drawn = (p: Part | string, whole: boolean): Part | string => {
   if (typeof p === 'string') return p;
-  const { borderLeftWidth: _, ...style } = (StyleSheet.flatten(p.props.style as object) ?? {}) as Record<string, unknown>;
-  return { type: p.type, props: { ...p.props, style, ...(whole && { numberOfLines: undefined }) }, children: (p.children ?? []).map((c) => drawn(c, whole)) };
+  const { borderLeftWidth, ...style } = (StyleSheet.flatten(p.props.style as object) ?? {}) as Record<string, number | undefined>;
+  const edge = borderLeftWidth && { paddingLeft: borderLeftWidth + (style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0) };
+  return { type: p.type, props: { ...p.props, style: { ...style, ...(edge || null) }, ...(whole && { numberOfLines: undefined }) }, children: (p.children ?? []).map((c) => drawn(c, whole)) };
 };
 it.each([
   ['Jordan Reyes', 170], ['Christopher Reyes', 110], ['Jordan Alexandria Montgomery-Featherstonehaugh of Northampton', 110],
