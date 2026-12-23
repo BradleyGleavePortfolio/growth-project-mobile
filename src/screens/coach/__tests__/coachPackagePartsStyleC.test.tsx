@@ -196,7 +196,7 @@ describe('the page', () => {
 
   it.each([320, 360, 390])('%i wide: a name is never squeezed, and its three signs stand whole at the right', async (width) => {
     const wrong: string[] = [];
-    for (const fontScale of [1, 1.3, 2]) {
+    for (const fontScale of [1, 1.235, 1.3, 2]) { // 1.235: the iPhone's last step before the signs turn
       phone('ios', width, 844, fontScale);
       rows = [piece({ id: 'a', display_title: 'Run' }), piece({ id: 'b', display_title: LONG, cadence_kind: 'fixed_calendar', cadence_payload: { release_at: new Date(2027, 8, 29, 9).toISOString() } }), piece({ id: 'c', display_title: 'Photoshoot transformation' })];
       const view = await open();
@@ -319,6 +319,8 @@ describe('the form', () => {
     await fireEvent.press(view.getByTestId('content-row-push-r1'));
     await fireEvent.press(view.getByTestId('push-prompt-existing'));
     expect(style(greenOf(view.getByRole('header', { name: 'Confirm push' }))).paddingTop).toBe(room);
+    // Nothing above the green: the room at the top is counted once.
+    expect(words(onPhone(sheet(view), { ...size, insets: edges() }), 'Confirm push').y).toBe(room + 2);
   });
 
   it.each([320, 360, 390])('%i wide: every kind, file and time keeps its words whole and stays on the page, at every text size', async (width) => {
