@@ -152,7 +152,7 @@ const memo: Record<string, Face> = {};
 function font(name: string): Face {
   if (memo[name]) return memo[name];
   if (!FACE.test(name)) return ICON;
-  const [family, ...face] = name.split('_'); // "CormorantGaramond_400Regular_Italic" stands in 400Regular_Italic
+  const [family, ...face] = name.split('_'); // an italic one has three parts: it stands in 400Regular_Italic
   const folder = family === 'Inter' ? 'inter' : 'cormorant-garamond';
   const f = readFileSync(require.resolve(`@expo-google-fonts/${folder}/${face.join('_')}/${name}.ttf`));
   const at: Record<string, number> = {};
@@ -247,7 +247,7 @@ export function onPhone(tree: Part[], phone: { width: number; height: number; fo
       const between = Number(style.letterSpacing ?? 0) * (Number(style.letterSpacing) < 0 ? 1 : grown);
       const family = style.fontFamily as string | undefined;
       // The phone's own font is not in the repo: Inter stands for it, a bold one for a weight of 600 and up.
-      const { wide, up, down } = font(family ?? (/^([6-9]00|\w*bold|heavy|black)$/i.test(String(style.fontWeight)) ? 'Inter_700Bold' : 'Inter_400Regular'));
+      const { wide, up, down } = font(family ?? `Inter_${/^([6-9]00|\w*bold|heavy|black)$/i.test(String(style.fontWeight)) ? '700Bold' : '400Regular'}`);
       const shown = style.textTransform === 'uppercase' ? piece.toUpperCase() : style.textTransform === 'capitalize' ? piece.replace(/(^|\s)\S/g, (w) => w.toUpperCase()) : piece;
       if (family && !FACE.test(family) && [...shown].length > 1) throw new Error(`phoneScreen does not know the font ${family}`);
       // In tabular-nums every figure is as wide as the next: the tnum figures of the two fonts.
