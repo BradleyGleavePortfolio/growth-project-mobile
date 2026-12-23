@@ -54,7 +54,7 @@ const mockServer = {
     if (url.endsWith('/undo')) { const p = this.of(url); Object.assign(p, p.revs[body.to_revision_index]); const { head_revision_index, lock_token } = this.commit(p); return { data: { head_revision_index, lock_token } }; }
     return { data: this.body(this.add(`new-${this.plans.length}`, body.name)) };
   },
-  async put(url: string, body: any) { if (this.noList) throw { isAxiosError: true, code: 'ERR_NETWORK' }; const p = this.of(url); p.rows = body.rows; this.commit(p); return { data: this.body(p).exercises }; },
+  async put(url: string, body: any) { await new Promise((r) => setTimeout(r, 300)); if (this.noList) throw { isAxiosError: true, code: 'ERR_NETWORK' }; const p = this.of(url); p.rows = body.rows; this.commit(p); return { data: this.body(p).exercises }; },
   async delete(url: string) { const p = this.of(url); this.plans = this.plans.filter((q) => q !== p); return { data: this.body(p) }; },
   async patch(url: string, body: any) {
     await new Promise((r) => setTimeout(r, 100));
@@ -207,14 +207,17 @@ it('Saved workouts follows an undo of the name and a new number of exercises, an
   expect(p.v.getByLabelText(/^Push day, strength, 2 exercises/)).toBeTruthy();
 });
 
-it('Saved workouts has the workout that was made also when its exercises were not saved', async () => {
+it.each([[false, 1], [true, 0]])('Saved workouts has the workout that was made with the exercises it has on the server (their save refused: %s)', async (refused, exercises) => {
   const p = await open('Saved workouts');
   mockServer.planId = undefined;
-  mockServer.noList = true;
+  mockServer.noList = refused;
   await p.over(<CoachWorkoutBuilderScreen />);
   await p.type('Plan name', 'Pull day');
-  await act(async () => { await fireEvent.press(p.v.getByTestId('builder-save')); });
+  await p.type('Search exercise catalog', 'squat');
   await pass(1_000);
+  await act(async () => { await fireEvent.press(p.v.getByText('Found exercise')); });
+  await act(async () => { await fireEvent.press(p.v.getByTestId('builder-save')); });
+  await pass(1_500);
   await p.back(0);
-  expect(p.v.getByText('Pull day')).toBeTruthy();
+  expect(p.v.getByLabelText(new RegExp(`^Pull day, strength, ${exercises} exercise`))).toBeTruthy();
 });
