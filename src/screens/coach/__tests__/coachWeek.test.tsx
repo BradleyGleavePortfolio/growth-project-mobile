@@ -165,6 +165,19 @@ describe('the door', () => {
     expect(r.queryByTestId('calendar-today')).toBeNull(); // Sunday's week is not this week on Monday
   });
 
+  it('a saved week and a server without the route: the lists, not the saved week', async () => {
+    const qc = newClient();
+    const first = await opened(undefined, qc);
+    await first.unmount();
+    server.weeks = () => refusal(404);
+    const r = await mount(undefined, qc);
+    await waitFor(() => expect(r.getByRole('header', { name: 'Calendar' })).toBeTruthy());
+    expect(await r.findByLabelText("Confirm Elena's request")).toBeTruthy();
+    expect(r.queryByTestId('calendar-today')).toBeNull();
+    await wait(180_000);
+    expect(api.getCoachCalendar).toHaveBeenCalledTimes(2); // once saved, once refused
+  });
+
   it('while it loads: the title and the dates at once, no number, and "Loading your week" once', async () => {
     api.getCoachCalendar.mockReturnValue(new Promise(() => undefined));
     const r = await mount();
