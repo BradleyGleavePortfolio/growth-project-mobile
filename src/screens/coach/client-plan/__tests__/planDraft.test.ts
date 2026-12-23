@@ -1,8 +1,8 @@
 /** PLAN-DAY-DRAFT-M: the steps on one day of one client's plan, the marks, the request, and the words for the last button. */
-import { WAS_FIELDS } from '../../../../utils/workout/changeLine';
+import { clientTakenOutLine, coachTakenOutLine, WAS_FIELDS } from '../../../../utils/workout/changeLine';
 import {
-  addRow, canAdd, canMove, canRemove, canStepBack, changeRow, isChanged, moveRow, openDraft, removeRow, roundsOf, saveBody,
-  setNote, stepBack, swapRow, takenOut, wasOf, type DraftRow, type PlanDraft, type RowChange,
+  addRow, blocksIn, canAdd, canMove, canRemove, canStepBack, changeRow, isChanged, moveRow, openDraft, removeRow, roundsOf, saveBody,
+  setNote, SETS_MAX, stepBack, swapRow, takenOut, wasOf, type DraftRow, type PlanDraft, type RowChange,
 } from '../planDraft';
 import type { PlanDay, PlanRow, SaveBody, SaveRow } from '../planTypes';
 import { getsOnDay, getsOnExercise, sendLabel, wordsFor } from '../planWords';
@@ -55,6 +55,7 @@ describe('changing one exercise', () => {
   it('takes a note of 500 characters and not one of 501; an empty one means none', () => {
     const d = open([BENCH], { note: 'Take it easy' });
     expect(change(d, 0, { notes: 'a'.repeat(500) }).rows[0].notes).toHaveLength(500);
+    expect(change(d, 0, { notes: ` ${'a'.repeat(500)} ` }).rows[0].notes).toHaveLength(500); // counted without the spaces around it
     expect(change(d, 0, { notes: 'a'.repeat(501), sets: 5 }).rows[0]).toMatchObject({ sets: 5, notes: BENCH.notes });
     expect(setNote(d, 'a'.repeat(501))).toBe(d);
     expect([sent(change(d, 0, { notes: '  ' })), saveBody(setNote(d, ' '))]).toEqual([[{ from: 1, notes: null }], { version: 'v1', note: null }]);
@@ -83,6 +84,13 @@ describe('changing one exercise', () => {
     expect([wasAt(d, 0), wasAt(change(d, 0, { sets: 5 }), 0), wasAt(back, 0)]).toEqual([{ sets: 3, rest_seconds: null }, { sets: 3, rest_seconds: null }, null]);
     expect(sent(back)).toEqual([{ from: 5, sets: 3, rest_seconds: null }]);
   });
+  it('a note typed back as it was first given has no mark, whatever spaces stood around it, and a blank one was none', () => {
+    const d = open([row(5, 'squat', { notes: 'Slow', was: { notes: 'Chest up ' } }), row(6, 'lunge', { notes: 'Slow', was: { notes: ' ' } })]);
+    expect([wasAt(d, 0), wasAt(d, 1)]).toEqual([{ notes: 'Chest up ' }, { notes: ' ' }]);
+    const back = change(change(d, 0, { notes: 'Chest up' }), 1, { notes: '' });
+    expect([wasAt(back, 0), wasAt(back, 1)]).toEqual([null, null]);
+    expect(sent(back)).toEqual([{ from: 5, notes: 'Chest up' }, { from: 6, notes: null }]);
+  });
 });
 
 describe('the weight', () => {
@@ -110,6 +118,8 @@ describe('swapping, adding and removing', () => {
     expect(sent(d)).toEqual([{ from: 1, exercise_external_id: 'press' }, { from: 2 }]);
     expect(wasAt(d, 0)).toEqual({ exercise_external_id: 'bench', weight_lbs: 185, notes: BENCH.notes });
     expect([swap(opened, 0, 'bench') === opened, stepBack(d) === opened]).toEqual([true, true]);
+    const timed = swap(open([row(1, 'plank', { sets: 4, reps_or_duration_seconds: 8, unit: 'seconds', rest_seconds: 45 })]), 0, 'press');
+    expect(timed.rows[0]).toMatchObject({ exercise_external_id: 'press', sets: 4, reps_or_duration_seconds: 8, unit: 'seconds', rest_seconds: 45 });
   });
   it('swapped, given a note and swapped back, it has its own weight, note and choices again', () => {
     const opened = open([BENCH]);
@@ -124,6 +134,23 @@ describe('swapping, adding and removing', () => {
     const opened = open([row(1, 'back-squat', { key: 'seed:legs-001', weight_lbs: 0, notes: 'Chest up', alternatives: 2 })]);
     const back = swap(swap(opened, 0, 'press'), 0, 'seed:legs-001');
     expect([swap(opened, 0, 'seed:legs-001') === opened, back.rows, saveBody(back), wasAt(back, 0)]).toEqual([true, opened.rows, null, null]);
+  });
+  it('swapped away in an earlier save and back now, it has the weight and the note it was first given; they are sent and the mark goes', () => {
+    const d = open([row(9, 'press', { was: { exercise_external_id: 'bench', weight_lbs: 185, notes: ' Bar low ' }, alternatives: 1 })]);
+    const back = swap(d, 0, 'bench');
+    expect(sent(back)).toEqual([{ from: 9, exercise_external_id: 'bench', weight_lbs: 185, notes: 'Bar low' }]);
+    expect([wasAt(back, 0), back.rows[0].alternatives, stepBack(back) === d]).toEqual([null, 0, true]); // its swap choices are not in the read
+    expect([change(back, 0, { weight_lbs: 185, notes: 'Bar low ' }) === back, swap(back, 0, 'press').rows]).toEqual([true, d.rows]);
+  });
+  it('the same after two saves, with its older id, picked by its id in the list', () => {
+    const first = dayOf([row(1, 'back-squat', { key: 'seed:legs-001', weight_lbs: 22.0462, notes: 'Chest up', alternatives: 2 })]);
+    const day = afterSaves(first, (d) => swap(d, 0, 'press'), (d) => change(swap(d, 0, 'lunge'), 0, { sets: 4, weight_lbs: 40, notes: 'Long steps' }));
+    const d = openDraft(day);
+    expect(wasAt(d, 0)).toEqual({ exercise_external_id: 'back-squat', sets: 3, weight_lbs: 22.0462, notes: 'Chest up' });
+    const back = swap(d, 0, 'seed:legs-001');
+    expect(sent(back)).toEqual([{ from: day.exercises[0].order, exercise_external_id: 'back-squat', weight_lbs: 22.0462, notes: 'Chest up' }]);
+    expect([wasAt(back, 0), swap(back, 0, 'seed:legs-001') === back, change(back, 0, { weight_lbs: 22.0462 }) === back]).toEqual([{ sets: 3 }, true, true]);
+    expect(afterSaves(first, (x) => swap(x, 0, 'press'), (x) => swap(x, 0, 'seed:legs-001')).exercises[0].was).toBeNull();
   });
   it('knows the same exercise twice apart', () => {
     const d = open([row(1, 'squat'), row(2, 'squat')]);
@@ -157,6 +184,29 @@ describe('swapping, adding and removing', () => {
   });
 });
 
+describe('the line for what was taken out, while the list still holds the exercise', () => {
+  const names: Record<string, string> = { squat: 'Back squat', lunge: 'Walking lunge' };
+  const lines = (d: PlanDraft) => {
+    const standing = d.rows.map((r) => r.exercise_external_id);
+    return [coachTakenOutLine(takenOut(d), (id) => names[id], standing), clientTakenOutLine(takenOut(d), 'Sam', (id) => names[id], standing)];
+  };
+  it('one of two rows of Back squat taken out is not "took out Back squat"; both are', () => {
+    const one = remove(open([row(1, 'squat', { sets: 1 }), row(2, 'squat'), row(3, 'press')]), 0);
+    expect([takenOut(one), lines(one)]).toEqual([['squat'], [null, null]]);
+    expect(lines(remove(one, 0))).toEqual(['Taken out: Back squat', 'Sam took out Back squat.']);
+  });
+  it('taken out and added again, in one draft and over two saves, it is only added', () => {
+    const first = dayOf([row(1, 'squat'), row(2, 'lunge')]);
+    const out = remove(openDraft(first), 1);
+    const again = addRow(out, 'lunge');
+    expect([lines(out), takenOut(again), lines(again)]).toEqual([['Taken out: Walking lunge', 'Sam took out Walking lunge.'], ['lunge'], [null, null]]);
+    const later = openDraft(afterSaves(first, (d) => remove(d, 1)));
+    expect([lines(later)[1], lines(addRow(later, 'lunge'))]).toEqual(['Sam took out Walking lunge.', [null, null]]);
+    const sentAgain = openDraft(afterSaves(first, (d) => remove(d, 1), (d) => addRow(d, 'lunge')));
+    expect([sentAgain.rows[1].added, takenOut(sentAgain), lines(sentAgain)]).toEqual([true, ['lunge'], [null, null]]);
+  });
+});
+
 describe('supersets', () => {
   it('Rounds go to every exercise of the superset, and the number shown is the highest', () => {
     const d = open([row(1, 'a', G), row(2, 'b', { ...G, sets: 4 }), row(3, 'c', G), row(4, 'd')]);
@@ -168,6 +218,12 @@ describe('supersets', () => {
     const less = remove(open(MIXED), 1);
     expect([groups(less), roundsOf(less, key(less, 1)), change(less, 1, { sets: 6 }).rows.map((r) => r.sets)]).toEqual([[null, null, null], null, [3, 6, 3]]);
     expect(groups(open([row(1, 'a', G), row(2, 'x'), row(3, 'b', G)]))).toEqual([null, null, null]);
+    expect(groups(open([row(1, 'a', { superset_group_id: '' }), row(2, 'b', { superset_group_id: '' })]))).toEqual([null, null]); // an empty id is none
+  });
+  it('gives the page its blocks to letter, whole rows of the draft, and the highest number of sets', () => {
+    const d = change(open(MIXED), 0, { sets: SETS_MAX + 1 });
+    expect(blocksIn(d.rows)).toEqual([[d.rows[0]], [d.rows[1], d.rows[2]], [d.rows[3]]]);
+    expect([SETS_MAX, d.rows[0].sets]).toEqual([100, 100]);
   });
   it('a superset is never pulled apart: up and down go past all of it, and inside a row moves among its own first', () => {
     const d = open(MIXED);
@@ -200,6 +256,36 @@ function saved(day: PlanDay, body: SaveBody | null) {
   return { rows: rows.map((r, i) => (alone[i] ? { ...r, superset_group_id: null } : r)), note: body?.note === undefined ? day.note : body.note };
 }
 
+/** Older ids, as the programs from sign-up hold them, and the ids of the same exercises in the app's list. */
+const LISTED: Record<string, string> = {
+  'back-squat': 'seed:legs-001', 'bench-press': 'seed:push-001', 'leg-press': 'seed:legs-004', 'walking-lunge': 'seed:legs-005', plank: 'seed:core-001',
+};
+const listed = (id: string) => LISTED[id] ?? id;
+/** A read, and which exercise of the day as first given each of its numbers comes from. */
+interface Read { day: PlanDay; origins: Map<unknown, PlanRow> }
+const asGiven = (first: PlanDay): Read => ({ day: first, origins: new Map(first.exercises.map((r) => [r.order, r])) });
+/** For a comparison: a note without the spaces around it, a blank one as none. */
+const plain = (value: unknown) => (typeof value === 'string' ? value.trim() || null : value);
+/** The next read, as the server makes it: new numbers, and `was`, `added` and `removed` against the day as first given. */
+function readAgain({ day, origins }: Read, first: PlanDay, body: SaveBody | null): Read {
+  const { rows, note } = saved(day, body);
+  const next = new Map<unknown, PlanRow>();
+  const exercises = rows.map(({ from, ...kept }, i) => {
+    const r = { ...kept, key: listed(kept.exercise_external_id) };
+    const order = 100 + day.exercises[0].order + i;
+    const origin = origins.get(from);
+    if (!origin) return row(order, '', { ...r, order, added: true });
+    next.set(order, origin);
+    const was = WAS_FIELDS.filter((f) => plain(r[f]) !== plain({ ...NONE, ...origin }[f])).map((f) => [f, { ...NONE, ...origin }[f]]);
+    return row(order, '', { ...r, order, was: was.length ? Object.fromEntries(was) : null });
+  });
+  const removed = first.exercises.filter((r) => ![...next.values()].includes(r)).map((r) => r.exercise_external_id);
+  return { day: dayOf(exercises, { note, removed }), origins: next };
+}
+/** The day as it is read after each of these drafts was sent. */
+const afterSaves = (first: PlanDay, ...drafts: Array<(d: PlanDraft) => PlanDraft>) =>
+  drafts.reduce((now, make) => readAgain(now, first, saveBody(make(openDraft(now.day)))), asGiven(first)).day;
+
 describe('long random rows of steps, with a fixed seed', () => {
   let seed = 20261222;
   const dice = (n: number) => { // mulberry32
@@ -209,18 +295,17 @@ describe('long random rows of steps, with a fixed seed', () => {
     return ((t ^ (t >>> 14)) >>> 0) % n;
   };
   const pick = <T,>(...from: T[]): T => from[dice(from.length)];
-  const exercise = () => pick('a', 'b', 'c', 'd', 'e');
-  const listed = (id: string) => id.replace('old-', '');
+  const exercise = () => pick(...Object.values(LISTED));
   const numbers = () => ({
     sets: 1 + dice(5), reps_or_duration_seconds: 5 + dice(9), unit: pick<'reps' | 'seconds'>('reps', 'seconds'),
-    rest_seconds: pick(null, 0, 60, 90), weight_lbs: pick(null, 0, 45, 22.0462), notes: pick(null, 'REPS. Slow', ' as typed '),
+    rest_seconds: pick(null, 0, 60, 90), weight_lbs: pick(null, 0, 45, 22.0462), notes: pick(null, ' ', 'REPS. Slow', ' as typed '),
   });
   /** `whole`: every superset stands together; else one can come pulled apart, as the builder can leave it. */
   const randomDay = (whole: boolean) => {
     const sizes = Array.from({ length: 1 + dice(5) }, () => pick(1, 1, 2, 3));
     const inGroups = sizes.flatMap((size, b) => Array.from({ length: size }, () => (size === 1 ? null : `g${whole ? b : dice(2)}`)));
     return dayOf(inGroups.map((superset_group_id, i) => {
-      const id = pick('', 'old-') + exercise();
+      const id = pick(exercise(), ...Object.keys(LISTED));
       const r = row(i + 1, id, { ...numbers(), key: listed(id), superset_group_id, alternatives: dice(3) });
       return Object.fromEntries(Object.entries(r).filter(([f, v]) => v !== null || f === 'was' || dice(2))) as unknown as PlanRow; // null or missing
     }), { note: pick(null, 'Take it easy') });
@@ -234,28 +319,11 @@ describe('long random rows of steps, with a fixed seed', () => {
       () => changeRow(d, k, { [field]: numbers()[field as 'sets'] }), () => changeRow(d, k, numbers()),
     )();
   };
-  /** The next read, as the server makes it: new numbers, and `was`, `added` and `removed` against the day as first given. */
-  const readAgain = (day: PlanDay, first: PlanDay, origins: Map<unknown, PlanRow>, body: SaveBody | null) => {
-    const { rows, note } = saved(day, body);
-    const next = new Map<unknown, PlanRow>();
-    const exercises = rows.map(({ from, ...kept }, i) => {
-      const r = { ...kept, key: listed(kept.exercise_external_id) };
-      const order = 100 + day.exercises[0].order + i;
-      const origin = origins.get(from);
-      if (!origin) return row(order, '', { ...r, order, added: true });
-      next.set(order, origin);
-      const was = WAS_FIELDS.filter((f) => r[f] !== { ...NONE, ...origin }[f]).map((f) => [f, { ...NONE, ...origin }[f]]);
-      return row(order, '', { ...r, order, was: was.length ? Object.fromEntries(was) : null });
-    });
-    const removed = first.exercises.filter((r) => ![...next.values()].includes(r)).map((r) => r.exercise_external_id);
-    return { day: dayOf(exercises, { note, removed }), origins: next };
-  };
-
   it.each([['whole supersets', true], ['supersets that came pulled apart', false]])('request, marks and draft agree: %s', (_, whole) => {
     let steps = 0;
     for (let run = 0; run < 60; run++) {
       const first = randomDay(whole);
-      let now = { day: first, origins: new Map<unknown, PlanRow>(first.exercises.map((r) => [r.order, r])) };
+      let now = asGiven(first);
       for (let save = 0; save < 3; save++) {
         const day = now.day;
         const opened = frozen(openDraft(day));
@@ -267,10 +335,13 @@ describe('long random rows of steps, with a fixed seed', () => {
           if (d !== before) steps += 1;
           expect(d === before || d === before.before || stepBack(d) === before).toBe(true);
           expect(new Set(d.rows.map((r) => r.key)).size).toBe(d.rows.length || 'never an empty day');
-          // Never swapped for itself: the list's own id of the exercise that was read stands only where it was read so.
+          // Never swapped for itself: the list's own id of the exercise that was read stands only where it was read so;
+          // and the one first given always comes back under the id it was given with.
           for (const r of d.rows) {
             const read = day.exercises.find((x) => x.order === r.from);
             if (r.exercise_external_id === read?.key) expect(read.exercise_external_id).toBe(read.key);
+            const origin = now.origins.get(r.from);
+            if (r.exercise_external_id === origin?.key) expect(origin.exercise_external_id).toBe(origin.key);
           }
           // The request, put on the day that was read, is exactly what the draft shows.
           const there = saved(day, saveBody(d));
@@ -283,7 +354,7 @@ describe('long random rows of steps, with a fixed seed', () => {
             expect(own).toEqual(own.map((_n, n) => own[0] + n)); // side by side, with nobody in between
           }
         }
-        now = readAgain(day, first, now.origins, saveBody(d));
+        now = readAgain(now, first, saveBody(d));
         expect(d.rows.map((r) => [wasOf(d, r), r.added])).toEqual(now.day.exercises.map((r) => [r.was, r.added]));
         expect([...takenOut(d)].sort()).toEqual([...now.day.removed].sort());
         while (canStepBack(d)) d = stepBack(d);

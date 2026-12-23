@@ -1,7 +1,11 @@
 /** PLAN-DAY-DRAFT-M: the words for an exercise the coach changed on one client's day, on both sides, shown and spoken. */
-import { changeWords, clientLine, clientTakenOutLine, coachLine, coachTakenOutLine, restSpoken, restWords, type Was } from '../changeLine';
+import {
+  changeWords, clientLine, clientTakenOutLine, coachLine, coachTakenOutLine, restSpoken, restWords, setsWords, weightWords, type Was,
+} from '../changeLine';
 
-const NAMES: Record<string, string> = { squat: 'Back squat', lunge: 'Walking lunge', calf: 'Calf raise', dead: 'Romanian deadlift' };
+const NAMES: Record<string, string> = {
+  squat: 'Back squat', 'seed:legs-001': 'Back squat', lunge: 'Walking lunge', calf: 'Calf raise', dead: 'Romanian deadlift',
+};
 const nameOf = (id: string) => NAMES[id];
 const row = { sets: 3, reps_or_duration_seconds: 8, unit: 'reps', rest_seconds: 120 as number | null, weight_lbs: null as number | null };
 type Row = Partial<typeof row>;
@@ -18,6 +22,8 @@ describe('one changed exercise', () => {
     ['sets and count', { sets: 4, reps_or_duration_seconds: 6 }, {}, 'was 4 × 6', 'was 4 × 6', 'was 4 sets of 6'],
     ['a timed count', { reps_or_duration_seconds: 60 }, { unit: 'seconds' }, 'was 3 × 60 sec', 'was 3 × 60 sec', 'was 3 sets of 60 seconds'],
     ['reps before', { reps_or_duration_seconds: 10, unit: 'reps' }, { unit: 'seconds' }, 'was 3 × 10 reps', 'was 3 × 10 reps', 'was 3 sets of 10 reps'],
+    ['one rep before', { reps_or_duration_seconds: 1, unit: 'reps' }, { unit: 'seconds' }, 'was 3 × 1 rep', 'was 3 × 1 rep', 'was 3 sets of 1 rep'],
+    ['sets and the unit', { sets: 4, unit: 'reps' }, { unit: 'seconds' }, 'was 4 × 8 reps', 'was 4 × 8 reps', 'was 4 sets of 8 reps'],
     ['the unit alone', { unit: 'seconds' }, { reps_or_duration_seconds: 60 }, 'was 3 × 60 sec', 'was 3 × 60 sec', 'was 3 sets of 60 seconds'],
     ['another exercise', { exercise_external_id: 'squat' }, {}, 'was Back squat', 'was Back squat', 'was Back squat'],
     ['the rest', { rest_seconds: 90 }, {}, 'was rest 1:30', 'was rest 1:30', 'was rest 1 minute 30 seconds'],
@@ -87,7 +93,7 @@ describe('one changed exercise', () => {
       expect(coachLine(row, { added: true }, none, nameOf)?.spoken).toBe('Added for your client');
       expect(clientLine(row, { was: { sets: 4 } }, none, nameOf)?.shown).toBe('Changed by your coach · 3 sets, was 4');
       expect(clientLine(row, { added: true }, none, nameOf)?.spoken).toBe('Added by your coach');
-      expect(clientTakenOutLine(['lunge'], none, nameOf)).toBe('Your coach took out Walking lunge.');
+      expect(clientTakenOutLine(['lunge'], none, nameOf, [])).toBe('Your coach took out Walking lunge.');
     }
   });
 });
@@ -100,7 +106,28 @@ it.each([
   ['none that can be named', ['new'], null, null],
   ['none', [], null, null],
 ])('taken out: %s', (_, gone, forCoach, forClient) => {
-  expect([coachTakenOutLine(gone, nameOf), clientTakenOutLine(gone, 'Sam', nameOf)]).toEqual([forCoach, forClient]);
+  expect([coachTakenOutLine(gone, nameOf, []), clientTakenOutLine(gone, 'Sam', nameOf, [])]).toEqual([forCoach, forClient]);
+});
+it.each([
+  ['one of three', ['lunge', 'calf', 'dead'], ['squat', 'calf'], 'Taken out: Walking lunge, Romanian deadlift', 'Sam took out Walking lunge and Romanian deadlift.'],
+  ['the only one, under its newer id', ['squat'], ['seed:legs-001'], null, null],
+  ['all of them', ['lunge', 'calf'], ['calf', 'dead', 'lunge'], null, null],
+  ['others, one whose name is not known', ['lunge'], ['squat', 'new'], 'Taken out: Walking lunge', 'Sam took out Walking lunge.'],
+])('taken out, and still on the day: %s', (_, gone, standing, forCoach, forClient) => {
+  expect([coachTakenOutLine(gone, nameOf, standing), clientTakenOutLine(gone, 'Sam', nameOf, standing)]).toEqual([forCoach, forClient]);
+});
+
+it('a count and a weight as they stand now: shown and read aloud', () => {
+  const now = [{}, { unit: 'seconds' }, { sets: 1, unit: null }, { sets: 1, reps_or_duration_seconds: 1, unit: 'seconds' }];
+  expect(now.map((r) => setsWords({ ...row, ...r }))).toEqual([
+    { shown: '3 × 8', spoken: '3 sets of 8' }, { shown: '3 × 8 sec', spoken: '3 sets of 8 seconds' },
+    { shown: '1 × 8', spoken: '1 set of 8' }, { shown: '1 × 1 sec', spoken: '1 set of 1 second' },
+  ]);
+  expect([185, 187.5, 1].map(weightWords)).toEqual([
+    { shown: '185 lb', spoken: '185 pounds' }, { shown: '187.5 lb', spoken: '187.5 pounds' }, { shown: '1 lb', spoken: '1 pound' },
+  ]);
+  // 0 is body weight: for a reader neither 0 nor none is a weight.
+  expect([0, null, undefined].map(weightWords)).toEqual(Array(3).fill({ shown: 'no weight', spoken: 'no weight' }));
 });
 
 it('a rest: shown and read aloud', () => {
