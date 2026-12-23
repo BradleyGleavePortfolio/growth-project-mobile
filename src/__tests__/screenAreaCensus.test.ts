@@ -161,6 +161,7 @@ describe('every KeyboardAvoidingView in src is classified, and only a screen-lev
 type ModalKind = 'MODAL-READS' | 'SCREEN-ONLY' | `WAITS m#${number}`;
 // file -> kind, the read it must hold (MODAL-READS: through useWindowInsets; WAITS: the read its follow-up changes), why.
 const MODAL_TOPS: Record<string, [ModalKind, RegExp, string]> = {
+  'screens/client/SettingsScreen.tsx': ['MODAL-READS', /const windowTop = useWindowInsets\(\)\.top;/, 'the password sheet grows no higher than the status bar'],
   'components/log/FoodSearchModal.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "the food log's add sheet: overlay top and sheet height"],
   'components/community/coach/FlaggedPhoto.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, 'the flagged photo viewer: Close under the clock'],
   'screens/client/learn/CourseMomentSheet.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "a course moment: the peak's top"],
