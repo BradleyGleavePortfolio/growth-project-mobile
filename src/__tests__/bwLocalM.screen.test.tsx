@@ -181,6 +181,9 @@ describe('BW-LOCAL-M: red at 3287119c', () => {
   it('2. a coach workout, Swap the squat for Pull-Ups: the swapped-in rows read BW, the logged squat set keeps its own reading', async () => {
     const view = await coachWorkout([{ id: 'seed:legs-001', name: 'Back Squat', reps: 5, weight: null }]);
     await waitFor(() => expect(view.getByTestId('set-done-0-0')).toBeTruthy());
+    // LOGGER-WEEK-ONE-M: a squat without a weight asks for one first; the client types 0.
+    await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
+    await act(async () => { fireEvent.changeText(view.getByTestId('set-weight-0-0'), '0'); });
     await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
     await act(async () => { fireEvent.press(view.getByLabelText('Swap Back Squat')); });
     const swap = (Alert.alert as jest.Mock).mock.calls.find((args) => args[0] === 'Swap remaining sets?');
