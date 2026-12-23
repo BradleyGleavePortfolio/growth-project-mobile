@@ -60,6 +60,9 @@ export interface PersistedActiveWorkoutSession {
   // WORKOUT-RESUME-131: wall-clock time left out of the workout's clock (the
   // gap before a stale reopen), so a later reopen keeps it out. Absent = 0.
   pausedMs?: number;
+  // LOGGER-WEEK-ONE-M: "Save for later" was tapped at this moment; the clock
+  // stands still from then until the workout is opened again.
+  savedForLaterAtMs?: number;
   // Route params we need to rebuild the screen on resume.
   routineName: string;
   exercisesJson: string;
