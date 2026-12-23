@@ -295,6 +295,7 @@ describe('on the phone', () => {
       const seen = all.filter((p) => p.width > 0 && p.height > 0 && flat(p.part).position !== 'absolute');
       const cardEdge = width - 24 - 16;
       expect(seen.filter((p) => p.x < -0.5 || wide(p) > width + 0.5).map((p) => said(p.part) || p.part.props.testID)).toEqual([]);
+      expect(seen.filter((p) => p.x > 16.5 && wide(p) > width - 24 + 0.5).map((p) => said(p.part) || p.part.props.testID)).toEqual([]); // the margin stays free
       expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5).map((b) => b.part.props.accessibilityLabel ?? said(b.part))).toEqual([]);
       const over = (a: Placed, b: Placed) => Math.min(wide(a), wide(b)) - Math.max(a.x, b.x) > 0.5 && Math.min(end(a), end(b)) - Math.max(a.y, b.y) > 0.5;
       const scrolled = buttons.filter((b) => b !== at('ai-prompt-bar') && b !== at('builder-top-bar-back'));
@@ -306,6 +307,7 @@ describe('on the phone', () => {
         const least = Math.max(...said(name.part).split(' ').map((w) => w.length)) * 24 * fontScale * 0.42;
         expect(name.width).toBeGreaterThan(least);
         expect(end(name)).toBeLessThanOrEqual(inside(at(`row-${i}-header`)).find((p) => p.part.props.accessibilityLabel === 'Move exercise up')!.y + 0.5);
+        expect(Math.max(...['count-by', 'steppers', 'note'].map((part) => wide(at(`row-${i}-${part}`))))).toBeLessThanOrEqual(cardEdge + 0.5);
       });
       // The label of the time keeps room for its longest word, or its box goes under it.
       expect(text('Estimated duration (minutes, optional)').width).toBeGreaterThanOrEqual(80 * fontScale);

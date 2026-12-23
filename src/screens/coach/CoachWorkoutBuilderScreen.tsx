@@ -1489,7 +1489,8 @@ export default function CoachWorkoutBuilderScreen() {
                       onPress={() => updateRow(row.clientId, { unit: u })}
                       style={[styles.countSegment, i === 0 ? styles.countSegmentFirst : styles.countSegmentLast, on && { backgroundColor: sc.accent }]}
                     >
-                      <Text style={[typography.bodyMd, styles.countSegmentText, { color: on ? sc.textOnAccent : sc.textPrimary }]}>
+                      {/* The two halves stand beside each other, so their words grow to 150 percent, as the numbers under them do. */}
+                      <Text maxFontSizeMultiplier={1.5} style={[typography.bodyMd, styles.countSegmentText, { color: on ? sc.textOnAccent : sc.textPrimary }]}>
                         {u === 'reps' ? 'Reps' : 'Seconds'}
                       </Text>
                     </HapticPressable>
