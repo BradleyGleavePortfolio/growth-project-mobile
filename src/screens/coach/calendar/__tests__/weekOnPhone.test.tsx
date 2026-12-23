@@ -116,10 +116,10 @@ it.each(SIZES)('%i wide, text at %d: the ring stands beside the words or under t
     expect([name, Math.round(sub.height / lineOf(sub, scale)) <= 2]).toEqual([name, true]);
     const small = text('to come', parts);
     const big = parts.find((p) => p.part.type === 'Text' && p.x >= ring.x && right(p) <= right(ring) && p.y >= ring.y && under(p) <= small.y + 0.5 && /^\d+$/.test(words(p.part)))!;
-    // Inside the band: 94 less two times its 9.
+    // Inside the band: 94 less two times its 9. No letter of either stands below its line, 3 above the box's end.
     const middle = [ring.x + 47, ring.y + 47];
-    for (const p of [big, small]) for (const [x, y] of [[p.x, p.y], [right(p), p.y], [p.x, under(p)], [right(p), under(p)]]) {
-      expect([name, words(p.part), Math.hypot(x - middle[0], (y - middle[1]) * 0.8) <= 38.5]).toEqual([name, words(p.part), true]);
+    for (const p of [big, small]) for (const [x, y] of [p.x, right(p)].flatMap((side) => [[side, p.y + 3], [side, under(p) - 3]])) {
+      expect([name, words(p.part), Math.hypot(x - middle[0], y - middle[1]) <= 37.6]).toEqual([name, words(p.part), true]);
     }
     await view.unmount();
   }

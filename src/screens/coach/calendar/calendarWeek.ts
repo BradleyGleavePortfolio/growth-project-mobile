@@ -56,6 +56,8 @@ export const ofWeek = (list: Placed[], monday: Date) => list.filter((p) => p.sta
 /** Today's timeline: what starts today, and first the one that began before midnight and is still under way. */
 export const ofToday = (list: Placed[], now: Date) => list.filter((p) => sameDay(p.start, now) || (p.is === 'now' && p.start < dayAt(now)));
 
+/** The same words for a screen reader: commas for the dots. */
+export const spoken = (...words: (string | null)[]) => words.filter(Boolean).join(', ').replace(/ ?\u00B7\u00A0/g, ', ').replace(/\u00A0/g, ' ');
 export interface Numbers { all: number; done: number; mark: number; missed: number; come: number }
 /** Requests are never sessions. */
 export function numbersOf(list: Placed[]): Numbers {
@@ -64,10 +66,10 @@ export function numbersOf(list: Placed[]): Numbers {
   return { all: n.done + n.mark + n.missed + n.come, ...n };
 }
 const parts = (n: Numbers) => ([[n.done, 'done'], [n.mark, 'to mark done'], [n.missed, 'missed'], [n.come, 'to come']] as const)
-  .flatMap(([many, words]) => (many ? [`${many} ${words}`] : []));
+  .flatMap(([many, words]) => (many ? [`${many}\u00A0${words}`] : [])); // "1 missed" never breaks in two
 /** "3 done \u00B7 1 to mark done \u00B7 1 missed", only what is not zero. */
 export const numbersLine = (n: Numbers) => parts({ ...n, come: 0 }).join(DOT);
-export const ringLabel = (n: Numbers, week: string) => `${week}: ${[count(n.all, 'session'), ...parts(n)].join(', ')}`;
+export const ringLabel = (n: Numbers, week: string) => spoken(`${week}: ${count(n.all, 'session')}`, ...parts(n));
 
 /** Every part gives 10 degrees to its gap, so 36 parts would be nothing but gaps: above 18 sessions the ring shows shares. */
 const MOST_PARTS = 18;
@@ -138,8 +140,6 @@ function pair({ s, is }: Placed, name: string): string {
   const asks = askedLine(s);
   return `${name} ${asks}${asks.startsWith('asks to move') ? ' here' : ''}`;
 }
-/** The same words for a screen reader: commas for the dots. */
-export const spoken = (...words: (string | null)[]) => words.filter(Boolean).join(', ').replace(/ ?\u00B7\u00A0/g, ', ').replace(/\u00A0/g, ' ');
 
 /** A row of today. The first one still to come (`next`) says in how many minutes it begins, up to an hour ahead. */
 export function todayWords(p: Placed, name: string, next: boolean, now: Date): RowWords {

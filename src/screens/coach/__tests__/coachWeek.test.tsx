@@ -486,6 +486,7 @@ describe('Past sessions', () => {
     await wait(1000); // the list has read again without it
     expect(within(r.getByTestId('coach-ended-old1')).queryAllByRole('button')).toHaveLength(0);
     expect(within(r.getByTestId('coach-ended-old0')).getByTestId('coach-no-show-old0')).toBeTruthy();
+    expect(texts(r)).toEqual(expect.arrayContaining(['Fri Oct 9 \u00B7 9:00 AM', '30 min \u00B7 Client: Pat Moss']));
   });
 
   it('more than twenty: Show more past sessions; their read failed: today\'s line with Try again', async () => {

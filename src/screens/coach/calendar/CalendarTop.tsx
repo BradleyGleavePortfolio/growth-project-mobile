@@ -63,7 +63,7 @@ export function CalendarTop({ title, sub, line, ring, days, children }: { title:
           <View style={under && styles.middle}>
             <SegmentedRing onDark size={RING} segments={ring.segments} label={ring.label} drawIndex={ring.segments.lastIndexOf('done')} event={ring.event} testID="calendar-ring">
               {ring.big ? <Text maxFontSizeMultiplier={1.15} style={[mealStyles.title, styles.big, ink]}>{ring.big}</Text> : null}
-              <Text maxFontSizeMultiplier={1.15} style={[typography.caption, styles.small, muted]}>{ring.small}</Text>
+              <Text maxFontSizeMultiplier={1.05} style={[typography.caption, styles.small, muted]}>{ring.small}</Text>
             </SegmentedRing>
           </View>
         ) : null}

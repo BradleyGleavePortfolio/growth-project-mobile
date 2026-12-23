@@ -58,6 +58,7 @@ import { normalizeCallLinkInput, resolveCallLink } from '../../api/schedulingApi
 import { WeekPage, useShownWeek, type CalendarNavigation, type OutcomeNotice, type ShownWeek } from './calendar/WeekPage';
 import { ButtonPair, ClientRound, LETTER_CAP, NothingThere, OutlineButton, SectionHead, ShowMore, WhiteCard, cardStyles } from './calendar/RequestCard';
 import { RequestsSection } from './calendar/RequestsSection';
+import { DOT, whenLine } from './calendar/requestWords';
 
 const REQUESTED: readonly SchedulingSessionStatus[] = ['requested'];
 const CONFIRMED: readonly SchedulingSessionStatus[] = ['scheduled', 'pending_provider'];
@@ -136,7 +137,7 @@ function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKe
 }
 
 /** One session: the client's first letter, what it is, when, a grey line, then what the coach can do. */
-function SessionCard({ session, line, testID, children }: { session: CoachingSession; line: string; testID?: string; children: React.ReactNode }) {
+function SessionCard({ session, line, when, testID, children }: { session: CoachingSession; line: string; when?: string | null; testID?: string; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const large = useWindowDimensions().fontScale > LETTER_CAP; // the words need the whole card then
   return (
@@ -146,7 +147,7 @@ function SessionCard({ session, line, testID, children }: { session: CoachingSes
         <View style={cardStyles.words}>
           <Text style={[cardStyles.semibold, { color: sc.textPrimary }]}>{session.title}</Text>
           {/* The day, then the hours under it: on one line a phone leaves "PM" alone on the next. */}
-          <Text style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]}>{formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\u00A0\u00B7\n')}</Text>
+          <Text style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]}>{when ?? formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\u00A0\u00B7\n')}</Text>
           <Text style={[typography.bodySmall, cardStyles.grey]}>{line}</Text>
         </View>
       </View>
@@ -304,7 +305,9 @@ function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: Calenda
       page={(top, onPull, body) => <CalendarPage keyboard={keyboard} top={top} onPull={onPull}>{body}</CalendarPage>}
       linkActions={(s, onCancelled) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} onCancelled={onCancelled} />}
       outcomeActions={(s, onNotice, word) => <SessionOutcomeActions session={s} onNotice={onNotice} word={word} />}
-      endedCard={(s, children) => <SessionCard session={s} line={endedLine(s)} testID={`coach-ended-${s.id}`}>{children}</SessionCard>}
+      endedCard={(s, children) => ( // day and start on one line, how long it was under it
+        <SessionCard session={s} when={whenLine(s.start_at, Date.now())} line={`${Math.round((+new Date(s.end_at) - +new Date(s.start_at)) / 60_000)} min${DOT}${endedLine(s)}`} testID={`coach-ended-${s.id}`}>{children}</SessionCard>
+      )}
       requests={(requests, onRefresh, inView) => <RequestsSection requests={requests} onRefresh={onRefresh} heading={false} inView={inView} onAnswer={inView ? keyboard.hold : undefined} />}
     />
   );
