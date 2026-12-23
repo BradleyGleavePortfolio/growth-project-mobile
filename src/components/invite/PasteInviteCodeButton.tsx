@@ -29,9 +29,11 @@ interface Props {
   onNoCode?: (message: string) => void;
   disabled?: boolean;
   testID?: string;
+  /** SIGNIN-C-M: underlined, as the picked look draws a link. */
+  underline?: boolean;
 }
 
-export default function PasteInviteCodeButton({ onCode, onNoCode, disabled, testID }: Props) {
+export default function PasteInviteCodeButton({ onCode, onNoCode, disabled, testID, underline = false }: Props) {
   // A ref, not state: a second tap while iOS shows its paste prompt is
   // ignored without greying the label on every tap.
   const busy = useRef(false);
@@ -61,6 +63,7 @@ export default function PasteInviteCodeButton({ onCode, onNoCode, disabled, test
       label="Paste code"
       onPress={() => void handlePress()}
       disabled={disabled}
+      underline={underline}
       accessibilityHint="Pastes an invite code or join link you copied"
       testID={testID ?? 'paste-invite-code'}
       style={styles.button}

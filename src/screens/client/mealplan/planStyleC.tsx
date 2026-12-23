@@ -93,11 +93,19 @@ interface MastheadProps {
   foot?: 'paper' | 'short' | 'round';
   /** C_loading: still bones where the eyebrow and title will be (the block around them says main's Loading). */
   bones?: boolean;
+  /** C4 C_booked: a mark above the eyebrow and title (the gold ring). Absent, nothing changes. */
+  above?: React.ReactNode;
+  /** A title in another weight than C_day's 500. */
+  titleStyle?: StyleProp<TextStyle>;
+  /** How far the eyebrow and title grow with the phone's text size; absent, without a limit. */
+  maxScale?: number;
+  /** The title itself, for a page that a screen reader must start at. */
+  titleRef?: React.Ref<Text>;
   children?: React.ReactNode;
 }
 
 /** Deep-forest masthead: letterspaced eyebrow, serif title, then the screen's summary. */
-export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, children }: MastheadProps) {
+export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, above, titleStyle, maxScale, titleRef, children }: MastheadProps) {
   const inNavigator = React.useContext(NavigatorContext) != null;
   return (
     <View style={[s.mast, { backgroundColor: ground }, foot === 'short' && s.mastShort, foot === 'round' && s.mastRound]} testID={testID}>
@@ -111,8 +119,9 @@ export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mas
         </View>
       ) : (
         <>
-          {eyebrow ? <Text style={s.eyebrow}>{eyebrow}</Text> : null}
-          <Text style={s.title} accessibilityRole="header" testID={titleTestID}>{title}</Text>
+          {above}
+          {eyebrow ? <Text style={s.eyebrow} maxFontSizeMultiplier={maxScale}>{eyebrow}</Text> : null}
+          <Text ref={titleRef} style={titleStyle ? [s.title, titleStyle] : s.title} maxFontSizeMultiplier={maxScale} accessibilityRole="header" testID={titleTestID}>{title}</Text>
           {children}
         </>
       )}

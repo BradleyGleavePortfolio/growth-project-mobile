@@ -15,7 +15,7 @@ import { colors } from '../tokens';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../ThemeProvider', () => ({
-  useTheme: () => ({ colors: jest.requireActual('../../constants/colors').default }),
+  useTheme: () => ({ colors: jest.requireActual('../../constants/colors').default, semanticColors: jest.requireActual('../tokens').lightTokens }),
 }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: jest.fn(), navigate: jest.fn() }) }));
 jest.mock('../../services/api', () => ({ crossPillarApi: { getAnalytics: jest.fn(), getClients: jest.fn() } }));
