@@ -480,3 +480,16 @@ describe('the message box and the iPhone keyboard', () => {
     size.mockRestore();
   });
 });
+
+describe('large text', () => {
+  it.each([[1, 66], [1.3, 85.8], [2, 132]])('at %f times the size a kind and a time are never narrower than their longest word (%f)', async (fontScale, room) => {
+    const size = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale });
+    const page = await openAdd();
+    await timing(page);
+    for (const label of ['Workout program', 'Message', 'After purchase']) {
+      const { minWidth, flexBasis } = StyleSheet.flatten(page.getByLabelText(label).props.style) as { minWidth: number; flexBasis: string };
+      expect([minWidth, flexBasis]).toEqual([room, '30%']); // three a row while that fits, then fewer: the row wraps
+    }
+    size.mockRestore();
+  });
+});
