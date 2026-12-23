@@ -219,6 +219,7 @@ function ProgramForm({
   const typing = useTyping();
   const page = useRef<ScrollView>(null);
   const footHeight = useRef(0);
+  const room = useRef(height - 200); // the page's own height; until it is laid out, the window less its bars
   const qc = useQueryClient();
   const invalidate = useInvalidatePrograms();
   const [name, setName] = useState(existing?.name ?? "");
@@ -366,7 +367,7 @@ function ProgramForm({
     <>
       {failure || locked ? (
         <Answer
-          style={atEnd ? null : [styles.answer, { maxHeight: height * (locked ? ANSWER.both : ANSWER.one) }]}
+          style={atEnd ? null : [styles.answer, { maxHeight: (room.current - UNDER_ANSWER) * (locked ? 1 : 0.8) }]}
           testID="program-form-answer"
         >
           {failure ? <FailureBox failure={failure} onRetry={submit} /> : null}
@@ -411,7 +412,10 @@ function ProgramForm({
   );
 
   return (
-    <View style={[styles.screen, { backgroundColor: sc.bgPrimary }]}>
+    <View
+      style={[styles.screen, { backgroundColor: sc.bgPrimary }]}
+      onLayout={(e) => { room.current = e.nativeEvent.layout.height; }}
+    >
       <AndroidKeyboardSpace>
         <ScrollView
           ref={page}
@@ -546,8 +550,11 @@ function ProgramForm({
   );
 }
 
-/** The answer over the button takes at most this part of the screen, then it scrolls in itself: the button never leaves. */
-const ANSWER = { one: 0.4, both: 0.55 };
+/**
+ * The answer over the button takes at most the room the button leaves, then it scrolls in itself: the button never leaves
+ * the page. While the fields can still be changed a part of the page stays for them.
+ */
+const UNDER_ANSWER = layout.footerTopGap + layout.footerItemGap + layout.buttonHeight + layout.gutter + spacing.lg;
 
 /** From when the keyboard is announced until it goes. */
 function useTyping(): boolean {

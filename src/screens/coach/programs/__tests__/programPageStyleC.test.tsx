@@ -519,6 +519,15 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     mockServer.fail = offline;
     await go(() => nav.dispatch(StackActions.push("ProgramForm")));
     await fireEvent.changeText(screen.getByLabelText("Program name"), NAME60);
+    const room = editor.end - PHONES[name][2];
+    await fireEvent(page() as never, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: room } } });
+    mockServer.fail = refused(400, { message: "a program with this name is already in your library" });
+    await press("Create program");
+    const one = lay(name, text);
+    expect(one.label("Create program").bottom).toBeCloseTo(one.end - 24, 1);
+    expect(one.id("program-form").height).toBeGreaterThanOrEqual(60); // the name can still be changed
+    if (text < 2) expect(one.label("Try again").bottom).toBeLessThanOrEqual(one.id("program-form-answer").bottom + 0.5);
+    mockServer.fail = offline;
     await press("Create program");
     const form = lay(name, text);
     expect(form.label("Create program").bottom).toBeCloseTo(form.end - 24, 1);
