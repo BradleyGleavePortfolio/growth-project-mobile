@@ -49,8 +49,10 @@ const PAGES = [
 beforeEach(() => mockDrops.mockReset());
 
 describe.each(PAGES)('%s', (_n, Page, nothing, lines, list) => {
-  it('opened with nothing, then to another tab and back: it reads again, says nothing meanwhile, and shows what came', async () => {
-    mockDrops.mockResolvedValue({ ok: true, data: [] });
+  it.each([
+    ['nothing', []], ['nothing but steps that failed or were canceled', [{ ...ready, status: 'failed' }, { ...ready, id: '2', status: 'canceled' }]],
+  ])('opened with %s, then to another tab and back: it reads again, says nothing meanwhile, and shows what came', async (_what, data) => {
+    mockDrops.mockResolvedValue({ ok: true, data });
     const v = await open(Page);
     await waitFor(() => expect(v.getByText(nothing)).toBeTruthy());
     await go('B');

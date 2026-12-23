@@ -61,8 +61,10 @@ const css = (n: unknown) => (StyleSheet.flatten((n as Node).props.style as objec
 const all = (n: unknown): Node[] => (n && typeof n === 'object' ? [n as Node, ...((n as Node).children ?? []).flatMap(all)] : []);
 const hidden = { includeHiddenElements: true };
 const band = (v: View) => css(v.getByTestId('status-bar-band', hidden)).backgroundColor;
+/** The edges each phone really has: a notch, Android with three buttons, a home button. */
+const edges = () => (mockWindow.height > 800 ? { top: 47, bottom: 34 } : mockWindow.width === 360 ? { top: 24, bottom: 48 } : { top: 20, bottom: 0 });
 const page = (ui: React.ReactElement) => (
-  <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } }}>{ui}<StatusBarBand /></SafeAreaProvider>
+  <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: mockWindow.width, height: mockWindow.height }, insets: { ...edges(), left: 0, right: 0 } }}>{ui}<StatusBarBand /></SafeAreaProvider>
 );
 const ready = {
   id: '1', asset_type: 'workout_program', asset_id: 'a', asset_revision_id: null, cadence_kind: 'immediate', display_title: 'Strength base',
@@ -160,7 +162,9 @@ describe('What you unlocked, its top', () => {
     mockDrops.mockReturnValue(new Promise(() => undefined));
     const v = await render(page(<PurchaseUnpackScreen />));
     expect(v.getByTestId('purchase-unpack-skeleton', hidden)).toBeTruthy();
-    await fireEvent.press(v.getByRole('button', { name: 'Back' }));
+    const back = v.getByRole('button', { name: 'Back' });
+    expect(Math.min(Number(css(back).width), Number(css(back).height))).toBeGreaterThanOrEqual(44); // a finger finds it
+    await fireEvent.press(back);
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
     expect(v.queryAllByRole('header')).toHaveLength(0);
   });
@@ -245,7 +249,7 @@ describe('Join a coach', () => {
   });
 
   // Where the crisis line and the button do not both fit, Roman's button rolls under the line (fix round 2, crisisLineInSight.test.tsx).
-  it.each([[390, 844, 1, true], [390, 844, 1.6, true], [360, 640, 1.15, true], [360, 640, 1.3, false], [320, 568, 2, false]])('%s by %s at %s: one button on both pages, pinned (on Roman: %s)', async (width, height, fontScale, romanPinned) => {
+  it.each([[390, 844, 1, true], [390, 844, 1.6, true], [390, 844, 1.64, true], [390, 844, 1.66, false], [360, 640, 1.15, true], [360, 640, 1.3, false], [320, 568, 2, false]])('%s by %s at %s: one button on both pages, pinned (on Roman: %s)', async (width, height, fontScale, romanPinned) => {
     Object.assign(mockWindow, { width, height, fontScale });
     for (const ui of [
       <JoinCoachState key="r" roman title="Roman works with a coach" body="The body" onBack={jest.fn()} testID="lock" />,
@@ -309,9 +313,11 @@ describe('the app lock', () => {
     await turn(v, 'checking');
     expect(v.getByText('Locked')).toBeTruthy();
     expect(v.queryByText('app')).toBeNull();
+    expect(v.getByTestId('biometric-gate-unlock').props.accessibilityState).toMatchObject({ busy: true, disabled: true }); // a screen reader says so
     await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
     expect(mockUnlock).toHaveBeenCalledTimes(1);
     await turn(v, 'locked');
+    expect(v.getByTestId('biometric-gate-unlock').props.accessibilityState).toMatchObject({ busy: false });
     await fireEvent.press(v.getByTestId('biometric-gate-unlock'));
     expect(mockUnlock).toHaveBeenCalledTimes(2);
   });
