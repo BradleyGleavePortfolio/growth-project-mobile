@@ -125,7 +125,7 @@ describe('AiBuilderSheet + useAiBuilder', () => {
     const s = await render(<Harness />);
     await proposeFromInput(s);
     await waitFor(() => expect(s.getByTestId('ai-builder-review')).toBeTruthy());
-    for (const t of ['seed:back-squat', 'New order', 'Workout details', 'Using your exercise library, this workout', 'Apply 3 changes']) expect(s.getByText(t)).toBeTruthy();
+    for (const t of ['Back Squat', 'New order', 'Workout details', 'Using your exercise library, this workout', 'Apply 3 changes']) expect(s.getByText(t)).toBeTruthy();
     await press(s, 'ai-builder-apply');
     [expect(mockOnApplied).toHaveBeenCalledWith(null, 3), expect(s.queryByTestId('ai-builder-error')).toBeNull(), expect(timing).not.toHaveBeenCalled()];
     timing.mockRestore();

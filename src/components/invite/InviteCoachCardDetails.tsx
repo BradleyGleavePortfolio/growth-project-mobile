@@ -9,7 +9,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import { lightTokens, typography } from '../../theme/tokens';
+import { colors as palette, lightTokens, typography } from '../../theme/tokens';
 import { SPECIALTY_OPTIONS } from '../../lib/coachConsultation/flow';
 
 const LABEL: ReadonlyMap<string, string> = new Map(
@@ -32,9 +32,11 @@ interface Props {
   headline?: string | null;
   specialties?: readonly string[] | null;
   testID?: string;
+  /** SIGNIN-C-M: small grey text on light in graphite (owner #168-13). */
+  graphite?: boolean;
 }
 
-export default function InviteCoachCardDetails({ headline, specialties, testID }: Props) {
+export default function InviteCoachCardDetails({ headline, specialties, testID, graphite = false }: Props) {
   const { semanticColors: colors = lightTokens } = useTheme();
   const head = headline?.trim() || null;
   const spec = specialtiesSentence(specialties);
@@ -47,7 +49,7 @@ export default function InviteCoachCardDetails({ headline, specialties, testID }
         </Text>
       ) : null}
       {spec ? (
-        <Text style={[styles.specialties, { color: colors.textMuted }]} testID={testID ? `${testID}-specialties` : undefined}>
+        <Text style={[styles.specialties, { color: graphite ? palette.graphite : colors.textMuted }]} testID={testID ? `${testID}-specialties` : undefined}>
           {spec}
         </Text>
       ) : null}

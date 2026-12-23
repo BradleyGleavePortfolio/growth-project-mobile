@@ -156,6 +156,18 @@ describe('RoleSelection retry step', () => {
     await waitFor(() => expect(mockEmit).toHaveBeenCalled());
   });
 
+  it('the join is waited for on the button, and a second tap sends no second code', async () => {
+    mockAttach.mockImplementation(() => new Promise(() => undefined));
+    const view = await render(<RoleSelectionScreen navigation={{} as never} route={route({ inviteCode: 'GP-TEST1' })} />);
+    expect(view.getByTestId('role-paste-invite-code').props.accessibilityState).toEqual({ disabled: false });
+    await fireEvent.press(view.getByTestId('role-continue'));
+    expect(view.getByTestId('role-continue').props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    expect(view.getByTestId('role-continue-spinner')).toBeTruthy();
+    expect(view.getByTestId('role-paste-invite-code').props.accessibilityState).toEqual({ disabled: true });
+    await fireEvent.press(view.getByTestId('role-continue'));
+    expect(mockAttach).toHaveBeenCalledTimes(1);
+  });
+
   it('a 4xx on retry shows mapped copy, not the raw server string', async () => {
     mockAttach.mockRejectedValue({ response: { status: 400, data: { message: 'Invite code max_uses reached for row 991' } } });
     const { findByTestId, getByTestId, findAllByText, queryByText } = await render(

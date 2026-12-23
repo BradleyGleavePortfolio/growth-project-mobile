@@ -138,11 +138,12 @@ describe('CHECKIN-DRAFT-M: the check-in card in Roman\'s drafts list', () => {
     expect(view.getByText('2 drafts to review')).toBeTruthy();
   });
 
-  it('case 17: an older day reads as its date; a client not on the roster keeps main\'s card label', async () => {
+  it('case 17: an older day reads as its date; a client not on the roster reads "Client", never an id', async () => {
     mockListPending.mockResolvedValue({ drafts: [bound('d-8', 'abcdef12-3456-7890', 'ci-8', '2026-11-03')] });
     const view = await render(wrap(<PendingAiDraftsScreen />));
     const card = within(await view.findByTestId('checkin-draft-card-d-8'));
-    expect(card.getByText('client abcdef12')).toBeTruthy();
+    expect(card.getByText('Client')).toBeTruthy();
+    expect(card.queryByText(/abcdef12/)).toBeNull();
     expect(card.getByText('Check-in · Nov 3')).toBeTruthy();
   });
 
