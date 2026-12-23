@@ -1,0 +1,4 @@
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/ProfileScreen.savedValues.test.tsx
+src/screens/client/__tests__/profileDisplay.test.ts
