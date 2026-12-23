@@ -102,7 +102,7 @@ class PlanServer {
     return { data: { head_revision_index: this.head, lock_token: this.token, saved_at: '2026-12-22T00:00:00.000Z' } };
   }
 
-  async put(_url: string, rows: Partial<Row>[]) {
+  async put(_url: string, { rows }: { rows: Partial<Row>[] }) {
     this.puts.push(rows);
     this.store(rows.map((r) => ({ unit: 'reps', notes: null, ...r }) as Row));
     return { data: this.rows };
