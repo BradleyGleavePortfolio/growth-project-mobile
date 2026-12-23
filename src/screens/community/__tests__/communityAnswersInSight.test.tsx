@@ -83,7 +83,9 @@ describe('one event: an answer that failed', () => {
         await act(async () => { (listens.props.onLayout as (e: object) => void)({ nativeEvent: { layout: at(listens) } }); });
       }
       expect([button, at(part).y - now >= page.y, endOf(at(part)) - now <= endOf(page)]).toEqual([button, true, true]);
-      expect(after.frame('community-event-rsvp-going').y - endOf(at(part))).toBeLessThan(24); // right over the buttons
+      const next = after.frame('community-event-rsvp-going');
+      expect(next.y - endOf(at(part))).toBeLessThan(24); // right over the buttons
+      if (text < 2) expect(endOf(next) - now).toBeLessThanOrEqual(endOf(page)); // and the first of them is in sight with it
       expect(after.frame('community-event-rsvp-maybe').width).toBeCloseTo(after.frame('community-event-rsvp-declined').width, 0);
       await view.unmount();
     }

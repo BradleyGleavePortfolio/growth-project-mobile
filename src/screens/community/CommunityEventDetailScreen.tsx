@@ -115,7 +115,8 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
     [rsvp, completion, eventQuery],
   );
 
-  // The sentence of an answer that failed comes into view when it is drawn: over the buttons it can be above the edge.
+  // The sentence of an answer that failed comes into view when it is drawn, with the button under it: a press low on the
+  // page, or the sentence itself, can put either out of sight.
   const page = useRef<ScrollView>(null);
   const failure = useRef<View>(null);
   const seen = useRef({ y: 0, height: 0 });
@@ -124,8 +125,9 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
     const at = placeOnPage(page.current, failure.current);
     if (!at) return;
     const { y, height } = seen.current;
-    const to = at.top < y ? at.top - spacing.md : Math.max(y, at.top + at.height + spacing.md - height);
-    if (to !== y) page.current?.scrollTo({ y: Math.max(0, to), animated: !still });
+    const end = at.top + at.height + layout.buttonHeight + 2 * spacing.md;
+    const to = Math.max(0, Math.min(at.top - spacing.md, Math.max(y, end - height)));
+    if (to !== y) page.current?.scrollTo({ y: to, animated: !still });
   };
   const card = [styles.card, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine }];
   const green = { backgroundColor: semanticColors.surface.masthead };
