@@ -385,13 +385,14 @@ describe('one workout at a time: its exercises and the name, assignment and day 
     expect(mockQueue.mock.calls[0][0].assignment.input.idempotency_key).not.toBe(before.idempotencyKey);
   });
 
-  it('O3: untouched but with "Add weight" tapped: the same exercise in the next workout asks for its weight again', async () => {
-    const press3 = (over: object) => ({ ...COACH_DAY, exercises: JSON.stringify([{ ...JSON.parse(COACH_DAY.exercises)[0], weightLbs: undefined }]), ...over });
-    const { ref, view } = await started(press3({}));
-    await tap(view, 'set-done-0-0');
+  it('O3: untouched but with the numbers of a set open: the next workout opens with every row closed, the same exercise too', async () => {
+    const { ref, view } = await started();
+    await tap(view, 'set-value-0-1');
+    expect(view.getByTestId('set-weight-0-1')).toBeTruthy();
     await press(view, 'Calendar');
-    await openLogger(ref, view, press3({ routineName: 'Friday upper', assignmentId: 'asg-friday' }));
-    await waitFor(() => expect(view.getByLabelText('Add a weight for set 1')).toBeTruthy());
+    await openLogger(ref, view, { ...COACH_DAY, routineName: 'Friday upper', assignmentId: 'asg-friday' });
+    await waitFor(() => expect(view.getByTestId('set-value-0-1')).toBeTruthy());
+    expect(view.queryByTestId('set-weight-0-1')).toBeNull();
   });
 
   it('O4: the same workout started again goes on as it is; untouched, it takes the exercises the coach has changed since', async () => {
