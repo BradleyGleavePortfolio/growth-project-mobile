@@ -118,9 +118,12 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
   const nobody = state.kind === 'loading' ? (
     <Loading label="Loading who joined" />
   ) : state.kind === 'error' ? (
-    <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel="Retry" style={({ pressed }) => [mealStyles.card, card, pressed && mealStyles.pressed]}>
-      <Text style={[typography.body, { color: sc.textPrimary }]}>Could not load who joined. Check your connection, then tap to retry.</Text>
-    </Pressable>
+    // In a View: the list gives the element it draws a style of its own.
+    <View>
+      <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel="Retry" style={({ pressed }) => [mealStyles.card, card, pressed && mealStyles.pressed]}>
+        <Text style={[typography.body, { color: sc.textPrimary }]}>Could not load who joined. Check your connection, then tap to retry.</Text>
+      </Pressable>
+    </View>
   ) : state.kind === 'missing' ? (
     <StyleCEmpty icon="link-outline" title="Invite code unavailable" subtitle="This invite code could not be found. Go back to Codes and refresh the list." />
   ) : (
@@ -154,7 +157,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 0, paddingBottom: 0 },
   list: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   top: { marginBottom: spacing.lg },
-  row: { minHeight: layout.rowMinHeight, flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: 10, borderTopWidth: line, borderLeftWidth: line, borderRightWidth: line },
+  row: { minHeight: layout.rowMinHeight, flexDirection: 'row', gap: 10, paddingHorizontal: spacing.md, paddingVertical: 10, borderTopWidth: line, borderLeftWidth: line, borderRightWidth: line },
   first: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
   last: { borderBottomWidth: line, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   round: { width: 40, height: 40, marginTop: 2, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
@@ -163,5 +166,5 @@ const styles = StyleSheet.create({
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { fontFamily: voiceFaces.semibold, fontSize: 16, lineHeight: 22 },
   grey: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
-  dates: { fontSize: 12, lineHeight: 18 },
+  dates: { fontSize: 12, lineHeight: 18, letterSpacing: -0.1 }, // both dates on one line at 390 wide
 });

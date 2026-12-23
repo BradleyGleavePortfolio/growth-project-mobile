@@ -173,7 +173,7 @@ function Problem({ text, card, box, onLayout, testID }: {
       accessible
       accessibilityRole="alert"
       onLayout={onLayout}
-      style={[card && [styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }], styles.problem]}
+      style={[card && [styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }], styles.problem, { borderLeftColor: gold[500] }]}
       testID={testID}
     >
       <Text style={[typography.body, { color: sc.textPrimary }]}>{text}</Text>
@@ -403,7 +403,7 @@ export default function CoachCodesScreen({
 
       <Modal visible={rotating !== null} transparent animationType="fade" onRequestClose={() => setRotating(null)}>
         <SmallWindow testID="coach-code-rotate-sheet">
-          <Text accessibilityRole="header" style={[mealStyles.cardTitle, { color: sc.textPrimary }]}>Replace {rotating?.code}</Text>
+          <Text accessibilityRole="header" style={[mealStyles.cardTitle, styles.windowTitle, { color: sc.textPrimary }]}>Replace {rotating?.code}</Text>
           <Text style={styles.meta}>
             A new code with the same settings is made now. Clients who already joined stay connected to you.
           </Text>
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
   outline: { minHeight: 48, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.button },
   outlineText: { ...typography.bodyMd, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
-  problem: { borderLeftWidth: 3, borderLeftColor: gold[500], paddingLeft: spacing.md },
+  problem: { borderLeftWidth: 3, paddingLeft: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
   code: { flexShrink: 0, maxWidth: '100%', fontFamily: voiceFaces.semibold, fontSize: 22, lineHeight: 28, letterSpacing: 1 },
   state: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -606,6 +606,7 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'center', paddingHorizontal: layout.gutter },
   window: { flexGrow: 0, borderRadius: radius.sheet },
   windowBody: { padding: WINDOW_PAD, gap: 10 },
+  windowTitle: { fontVariant: ['lining-nums'] }, // the code in it is read figure by figure
   // What a phone camera reads and the picture a client gets: black on white, no edge, no shadow.
   qrBox: { alignItems: 'center', backgroundColor: '#FFFFFF', padding: 16, borderRadius: 12, gap: 8 },
   qrCode: { fontSize: 20, fontWeight: '600', letterSpacing: 1, color: '#000000' },
