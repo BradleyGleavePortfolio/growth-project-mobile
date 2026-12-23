@@ -2,7 +2,10 @@ import React from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { StatusBarBand } from '../../../components/StatusBarBand';
+import { colors, lightTokens } from '../../../theme/tokens';
 import { getTodayString } from '../../../utils/date';
 import type { WearableSamplesResponse } from '../../../api/wearablesSamplesApi';
 
@@ -27,6 +30,7 @@ const mockConnectionReads = {
 };
 let mockConnections: keyof typeof mockConnectionReads = 'connected';
 const mockUser: { id: string; coach_id: string; profile: Record<string, unknown> } = { id: 'u1', coach_id: 'c1', profile: {} };
+let mockUserRead = true;
 const mockDay = {
   foodLogs: [], dailyTotals: { calories: 1030, protein: 73, carbs: 100, fat: 38 }, waterOz: 48, selectedDate: getTodayString(),
   hasLoadedDay: true, loadDayData: jest.fn(), loadProfile: jest.fn(), isLoading: false, loadError: null as string | null,
@@ -39,7 +43,7 @@ jest.mock('../../../config/featureFlags', () => {
   Object.defineProperty(flags, 'romanChat', { get: () => mockRomanChat });
   return { featureFlags: flags };
 });
-jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => (mockUserRead ? mockUser : null) }));
 jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => ({ calories: 1850, protein: 150, carbs: 200, fat: 60 }) }));
 jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => 0 }));
 jest.mock('../../../store/clientStore', () => ({ useClientStore: Object.assign(() => mockDay, { getState: () => mockDay }) }));
@@ -105,6 +109,7 @@ const { start: weekStart } = require('../../../components/home/rings/homeRings')
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockUserRead = true;
   mockUser.coach_id = 'c1'; mockUser.profile = { workout_days_per_week: 3 };
   mockRomanChat = true; mockSleepData = undefined; mockCheckIn = null; mockFitness = undefined;
   mockSleepRead = 'ok'; mockCheckInRead = 'ok';
@@ -369,4 +374,132 @@ it("coachless: Roman's line is locked, makes no insights read and opens Roman's 
   expect(mockInsights).not.toHaveBeenCalled();
   await fireEvent.press(locked);
   expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'RomanChat', initial: false });
+});
+
+// HOME-C-M (#ALM-E182): the look only. Everything down to the dials stands on one forest masthead; the rest on the page.
+describe('the forest top of Style C', () => {
+  const sc = lightTokens;
+  const green = sc.surface.forestBand; // the page's one green (RingsHomeScreen)
+  const cream = sc.textOnAccent;
+  const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never) as Record<string, unknown>;
+  const rgb = (c: string): number[] => (c.startsWith('#') ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
+  const alphaOf = (c: string): number => (c.startsWith('#') ? (c.length === 9 ? parseInt(c.slice(7), 16) / 255 : 1) : Number((c.match(/[\d.]+/g) ?? [])[3] ?? 1));
+  const lum = (c: number[]) => c.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  /** react-native-svg hands the native ring a packed colour. */
+  const ringColor = (stroke: unknown): string => {
+    if (typeof stroke === 'string') return stroke;
+    const n = (stroke as { payload: number }).payload >>> 0;
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${(n >>> 24) / 255})`;
+  };
+  // On either forest of the theme, so the owner's choice of green never costs a word.
+  const onGreen = (c: string): number => Math.min(...[sc.surface.masthead, sc.surface.forestBand].map((g) => {
+    const mixed = rgb(c).map((v, i) => v * alphaOf(c) + rgb(g)[i] * (1 - alphaOf(c)));
+    return (lum(mixed) + 0.05) / (lum(rgb(g)) + 0.05);
+  }));
+
+  it('one masthead from the top of the phone holds the actions, the date and the dials; the page over its foot holds the rest', async () => {
+    await render(<HomeScreen />);
+    await screen.findByLabelText('Start Full Body A');
+    const head = within(screen.getByTestId('home-masthead'));
+    for (const id of ['home-message-coach', 'home-notification-bell', 'home-date', 'home-dials']) expect(head.getByTestId(id)).toBeTruthy();
+    expect(flat(screen.getByTestId('home-masthead')).backgroundColor).toBe(green);
+    expect(flat(screen.getByTestId('home-ground')).backgroundColor).toBe(green);
+    const page = within(screen.getByTestId('home-page'));
+    for (const id of ['home-roman-line', 'home-tiles', 'home-notice-slot']) {
+      expect(page.getByTestId(id)).toBeTruthy();
+      expect(head.queryByTestId(id)).toBeNull();
+    }
+    expect(page.getByLabelText('Start Full Body A')).toBeTruthy();
+    expect(flat(screen.getByTestId('home-page').children[0] as never)).toMatchObject({ backgroundColor: sc.bgPrimary, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24 });
+  });
+
+  it('before the signed-in person is read the same green top stands there, so no sand flashes ahead of Home', async () => {
+    mockUserRead = false;
+    await render(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 0, left: 0, right: 0 }}><StatusBarBand /><HomeScreen /></SafeAreaInsetsContext.Provider>);
+    const waiting = screen.getByTestId('home-waiting', { includeHiddenElements: true });
+    expect(flat(waiting).backgroundColor).toBe(green);
+    expect(flat(screen.getByTestId('home-waiting-masthead', { includeHiddenElements: true })).backgroundColor).toBe(green);
+    expect(flat(screen.getByTestId('status-bar-band')).backgroundColor).toBe(green);
+    expect(screen.queryAllByText(/./, { includeHiddenElements: true })).toHaveLength(0); // no words
+  });
+
+  it('gives the phone\'s top strip the same green while Home is open, and gives it back when Home closes', async () => {
+    const view = await render(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 0, left: 0, right: 0 }}><StatusBarBand /><HomeScreen /></SafeAreaInsetsContext.Provider>);
+    await screen.findByTestId('home-masthead');
+    expect(flat(screen.getByTestId('status-bar-band')).backgroundColor).toBe(green);
+    await view.rerender(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 0, left: 0, right: 0 }}><StatusBarBand /></SafeAreaInsetsContext.Provider>);
+    expect(flat(screen.getByTestId('status-bar-band')).backgroundColor).toBe(sc.bgPrimary);
+  });
+
+  it('pull to refresh: a cream spinner, green above the masthead and the page colour only behind the lower half', async () => {
+    await render(<HomeScreen />);
+    await screen.findByTestId('home-dials');
+    expect(screen.getByTestId('home-scroll').props.refreshControl.props.tintColor).toBe(cream);
+    expect(flat(screen.getByTestId('home-page-behind'))).toMatchObject({ position: 'absolute', bottom: 0, height: '50%', backgroundColor: sc.bgPrimary });
+    expect(flat(screen.getByTestId('home-page-behind')).top).toBeUndefined();
+  });
+
+  it.each([
+    ['with data', () => undefined],
+    ['nothing connected', () => { mockConnections = 'none'; }],
+    ['a failed read', () => { mockDay.loadError = 'Today could not load. Try again.'; mockSleepRead = 'failed'; }],
+    ['over the target', () => { mockDay.dailyTotals = { ...mockDay.dailyTotals, calories: 2400 }; }],
+  ])('dials, %s: every word is 4.5:1 and every ring 3:1 on the green', async (_state, arrange) => {
+    const totals = mockDay.dailyTotals;
+    arrange();
+    try {
+      await render(<HomeScreen />);
+      await screen.findByLabelText('Start Full Body A');
+      const words = within(screen.getByTestId('home-dials')).getAllByText(/./);
+      expect(words.length).toBeGreaterThanOrEqual(6);
+      for (const word of words) expect(onGreen(String(flat(word).color))).toBeGreaterThanOrEqual(4.5);
+      for (const dial of ['food', 'train', 'sleep']) {
+        const track = screen.getByTestId(`home-dial-${dial}-track`).props.stroke;
+        expect(onGreen(String(ringColor(track)))).toBeGreaterThanOrEqual(3);
+      }
+    } finally { mockDay.dailyTotals = totals; }
+  });
+
+  it('the line under a dial keeps its two lines and stops growing at 160%, so "of" never ends in dots at 320 pt', async () => {
+    await render(<HomeScreen />);
+    expect((await screen.findByText('1,030 of 1,850')).props).toMatchObject({ numberOfLines: 2, maxFontSizeMultiplier: 1.6 });
+  });
+
+  it('a failed read keeps its place above the date, in a light card so its ink words read', async () => {
+    mockDay.loadError = 'Today could not load. Try again.';
+    await render(<HomeScreen />);
+    await screen.findByText('Today could not load. Try again.');
+    expect(within(screen.getByTestId('home-masthead')).getByTestId('home-day-data-error')).toBeTruthy();
+    expect(flat(screen.getByTestId('home-day-data-error-card')).backgroundColor).toBe(sc.bgSurface);
+  });
+
+  it('the Message row is cream, with its count in cream beside the name; the locked Roman row too', async () => {
+    const view = await render(<HomeScreen />);
+    expect(flat(await screen.findByText('Message Jordan')).color).toBe(cream);
+    expect(flat(await screen.findByLabelText('1 unread notifications')).backgroundColor).toBe(cream);
+    // The count's round is a fixed 18 pt: its digits stop before the largest text sizes would cut them.
+    expect(within(screen.getByLabelText('1 unread notifications')).getByText('1').props.maxFontSizeMultiplier).toBe(1.2);
+    await view.unmount();
+    mockUser.coach_id = '';
+    await render(<HomeScreen />);
+    expect(flat(await screen.findByText('Roman')).color).toBe(cream);
+    expect(flat(screen.getByText('Opens with a coach')).color).toBe(sc.textOnMastheadMuted);
+  });
+
+  it("Ask Roman starts under Roman's words, with a 44 pt touch area", async () => {
+    mockInsights.mockReturnValue({ data: { status: 'ok', insights: [{ text: 'Your protein held steady this week.' }] } });
+    await render(<HomeScreen />);
+    await screen.findByText('Your protein held steady this week.');
+    const link = flat(screen.getByTestId('home-ask-roman'));
+    expect(Number(link.marginLeft) + Number(link.paddingHorizontal)).toBe(0);
+    expect(link.minHeight).toBe(44);
+  });
+
+  it('small words on the white tiles are the ink grey of the owner\'s rule', async () => {
+    await render(<HomeScreen />);
+    await screen.findByLabelText('Water, 48 of 100 oz');
+    const tiles = within(screen.getByTestId('home-tiles'));
+    for (const word of ['Protein', 'Water', 'Down 1.2 lb in 30 days']) expect(flat(tiles.getByText(word)).color).toBe(colors.graphite);
+  });
 });
