@@ -30,6 +30,7 @@ import { Colors } from '../theme';
 import { colors as tokenColors } from '../theme/tokens';
 import { featureFlags } from '../config/featureFlags';
 import { LightTheme } from '../theme/ThemeProvider';
+import { forestBar, forestBarLayout } from './forestBar';
 import CoachCommunityHomeScreen from '../screens/community/CoachCommunityHomeScreen';
 import CoachSpacesHomeScreen from '../screens/community/CoachSpacesHomeScreen';
 import CoachNewSpaceScreen from '../screens/community/CoachNewSpaceScreen';
@@ -64,6 +65,15 @@ const K2_ROUTES: ReadonlySet<string> = new Set([
   'CoachSpacePosting',
 ]);
 
+/** The pages under this stack's own bar in forest (forestBar): the strip behind the clock is the same green. */
+const FOREST_BAR_ROUTES: ReadonlySet<string> = new Set([
+  'CoachCommunityInbox',
+  'CoachSpaceMembers',
+  'CoachCommunityPostDetail',
+  'CoachCommunityModeration',
+  'CoachCommunityEvents',
+]);
+
 export function coachCommunityScreenLayout({
   route,
   children,
@@ -71,7 +81,8 @@ export function coachCommunityScreenLayout({
   route: { name: string };
   children: React.ReactElement;
 }): React.ReactElement {
-  return K2_ROUTES.has(route.name) ? <LightTheme>{children}</LightTheme> : children;
+  const page = K2_ROUTES.has(route.name) ? <LightTheme>{children}</LightTheme> : children;
+  return FOREST_BAR_ROUTES.has(route.name) ? forestBarLayout({ children: page }) : page;
 }
 
 /**
@@ -96,6 +107,9 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
       screenLayout={coachCommunityScreenLayout}
       screenOptions={{
         headerShown: true,
+        // An iPhone writes the title of the page below beside Back. A page that draws its own top and has no title here
+        // hands over none, so Back reads "Back", never the route's name.
+        title: '',
         headerTintColor: Colors.textPrimary,
         headerStyle: { backgroundColor: Colors.surface },
         contentStyle: { backgroundColor: Colors.background },
@@ -104,7 +118,7 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
       <CoachCommunityStack.Screen
         name="CoachCommunityHome"
         component={spacesHome ? CoachSpacesHomeScreen : CoachCommunityHomeScreen}
-        options={spacesHome ? { headerShown: false } : ({ navigation }) => ({
+        options={spacesHome ? { headerShown: false, title: 'Community' } : ({ navigation }) => ({
           title: 'Community',
           // K2: the page draws its serif title; the bar keeps only the back control.
           headerTitle: '',
@@ -133,12 +147,7 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         name="CoachCommunityInbox"
         component={CoachCommunityInboxScreen}
         // K2: the page draws its serif title; the bar keeps only the back control.
-        options={{
-          title: 'Inbox',
-          headerTitle: '',
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: tokenColors.bone },
-        }}
+        options={{ ...forestBar, title: 'Inbox', headerTitle: '' }}
       />
       <CoachCommunityStack.Screen
         name="CoachCommunityCohorts"
@@ -171,25 +180,25 @@ function CoachCommunityNavigatorStack(): React.ReactElement {
         <CoachCommunityStack.Screen
           name="CoachSpaceMembers"
           component={CoachCommunityCohortDetailScreen}
-          options={{ title: 'Members', headerTitle: '', headerShadowVisible: false, headerStyle: { backgroundColor: tokenColors.bone } }}
+          options={{ ...forestBar, title: 'Members', headerTitle: '' }}
         />
       ) : null}
       {featureFlags.communitySpaceChat ? <CoachCommunityStack.Screen name="CommunitySpaceChat" component={CommunitySpaceChatScreen} options={{ headerShown: false }} /> : null}
       <CoachCommunityStack.Screen
         name="CoachCommunityPostDetail"
         component={CoachCommunityPostDetailScreen}
-        options={{ title: 'Post' }}
+        options={{ ...forestBar, title: 'Post' }}
       />
       <CoachCommunityStack.Screen
         name="CoachCommunityModeration"
         component={CoachCommunityModerationScreen}
-        options={{ title: 'Moderation' }}
+        options={{ ...forestBar, title: 'Moderation' }}
       />
       {featureFlags.communityEvents && (
         <CoachCommunityStack.Screen
           name="CoachCommunityEvents"
           component={CoachCommunityEventsScreen}
-          options={{ title: 'Events' }}
+          options={{ ...forestBar, title: 'Events' }}
         />
       )}
       {featureFlags.communityWearablePrompts ? (

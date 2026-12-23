@@ -31,12 +31,15 @@ import { COACH_AI_PENDING_DRAFTS_QUERY_KEY } from '../../../hooks/usePendingAiDr
 import { blockPlaced, registerBlockSyncClient } from '../../../lib/blockSync';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { useClosedClientsStore } from '../../../store/closedClientsStore';
+import { useCoachStore } from '../../../store/coachStore';
 
 it('B4: blocking a client removes the cached workout quoting their chat, but keeps a plain workout', async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   registerBlockSyncClient(qc);
   useBlockedUsersStore.setState({ userId: 'coach-1', hydrated: true, blocked: [] });
   useClosedClientsStore.setState({ bySource: {} });
+  // COACH-DRAFTS-NAMES-M: both clients are on the roster the phone holds, as after coach Home, so the page reads nothing.
+  useCoachStore.setState({ clients: [{ id: 'client-blocked', firstName: 'Ana' }, { id: 'client-open', firstName: 'Ben' }] as never });
   const plain = {
     id: 'w-plain', subject_user_id: 'client-blocked', capability: 'draft.assign_workout', status: 'pending',
     payload: { notificationBody: 'A plain workout adjustment.' }, provenance: [],
@@ -69,5 +72,6 @@ it('B4: blocking a client removes the cached workout quoting their chat, but kee
     await view.unmount();
     qc.clear();
     useBlockedUsersStore.setState({ userId: null, hydrated: false, blocked: [] });
+    useCoachStore.getState().reset();
   }
 });

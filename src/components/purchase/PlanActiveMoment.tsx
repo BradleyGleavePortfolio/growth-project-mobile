@@ -101,6 +101,7 @@ export function CoachMark({
     <View
       style={{ width: size, height: size }}
       accessible={false}
+      accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       testID="coach-mark"
     >

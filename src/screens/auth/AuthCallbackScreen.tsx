@@ -16,8 +16,9 @@
  *     re-runs `bootstrapAuth` and drops them on Home / Coach as before.
  *   - unauthenticated → land on Login so they can sign in fresh.
  *
- * The screen renders a minimal centered spinner while the redirect
- * happens; the user should never see it for more than a frame or two.
+ * The screen renders a centered spinner while the redirect happens; the
+ * user should never see it for more than a frame or two. SIGNIN-C-M: on the
+ * first-day green (C7 B_loading), so a slow phone shows the sign-in look; no words.
  *
  * Mounted in AuthNavigator under `AuthCallback` (launch C10: the linking
  * entry used to point at an unmounted route, so the URL went nowhere).
@@ -26,11 +27,10 @@
  * that does not exist in this navigator.
  */
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Colors } from '../../constants/colors';
 import { secureStorage } from '../../services/secureStorage';
 import { authEvents } from '../../utils/authEvents';
+import { ForestPage, StyleBDisc } from './FirstDayStyleB';
 
 export default function AuthCallbackScreen() {
   const navigation = useNavigation<{
@@ -58,17 +58,8 @@ export default function AuthCallbackScreen() {
   }, [navigation]);
 
   return (
-    <View style={styles.container}>
-      <ActivityIndicator size="large" color={Colors.primary} />
-    </View>
+    <ForestPage>
+      <StyleBDisc busy onForest />
+    </ForestPage>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.background,
-  },
-});
