@@ -129,6 +129,16 @@ describe('part 1: the sheet opens on the foods', () => {
     expect(keyboard()).toBe(1);
   });
 
+  it('waits for the sheet to stand when the foods answer first: a phone brings no keyboard to a sheet on its way up', async () => {
+    yesterday = [];
+    await day();
+    await fireEvent.press(screen.getByTestId('food-day-first-search'));
+    expect(await screen.findByText(NOTHING)).toBeTruthy();
+    expect(keyboard()).toBe(0);
+    await fireEvent(screen.getByTestId('food-search-sheet'), 'show');
+    expect(keyboard()).toBe(1);
+  });
+
   const nothing = async () => undefined;
   it.each<[string, (date: string) => Promise<void>, () => Promise<unknown>]>([
     ['the foods could not be read', async () => { throw new Error('Network Error'); }, nothing],
@@ -256,4 +266,8 @@ it('part 2: a tap in the amount box selects the number, and a unit does not chan
   await fireEvent.press(screen.getByLabelText('Portion unit g'));
   expect([amount(), unit()]).toEqual(['1', 'g']);
   expect(screen.getByLabelText('Food quantity').props.selectTextOnFocus).toBe(true);
+  // One keyboard view lifts this page, the sheet's own (PortionSheet.keyboard); a second one would lift it twice.
+  let views = 0;
+  for (let n = screen.getByTestId('quantity-log-food').parent; n; n = n.parent) if (n.type === 'View' && n.props.onLayout) views += 1;
+  expect(views).toBe(1);
 });

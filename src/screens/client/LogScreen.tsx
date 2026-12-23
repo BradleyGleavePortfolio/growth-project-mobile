@@ -297,7 +297,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     setModalVisible(true);
     // One parallel fetch fills Recent, Frequent and the repeat-meal card.
     opened.nothing = await loadBrowseFoods();
-    if (sheet.current === opened) keyboardIfNothing();
+    keyboardIfNothing();
   }, [loadBrowseFoods]);
 
   // Debounced food search via REST API
