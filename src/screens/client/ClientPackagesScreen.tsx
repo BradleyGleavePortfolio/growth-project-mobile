@@ -304,10 +304,13 @@ export default function ClientPackagesScreen() {
   }, [load]);
 
   // Refresh on focus — covers the case where the user returns from the
-  // Stripe Checkout sheet via the success / cancel deep link.
+  // Stripe Checkout sheet via the success / cancel deep link. A coach joined on another tab is already on this phone,
+  // so the page draws again at once (noCoach) and does not say there is none while it reads.
+  const [, drawAgain] = useState(0);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
+      drawAgain((n) => n + 1);
       void load();
       return () => {
         focused.current = false;

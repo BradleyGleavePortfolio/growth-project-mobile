@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { readUserCacheSync } from '../../lib/userCache';
 import { aiApi, AIStructuredContext, usersApi } from '../../services/api';
 import { clientPaymentsApi, type ClientPaymentStatus, type PaymentsResult } from '../../api/clientPaymentsApi';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
@@ -126,7 +127,7 @@ export default function MembershipScreen() {
   const [reachable, setReachable] = useState(true);
   const mounted = useRef(true);
   const loadedOnce = useRef(false);
-  const saysNoPlan = useRef(false);
+  const saysNoneYet = useRef(false);
 
   // The reads are independent and run in parallel; any one may fail without
   // blanking the screen.
@@ -162,12 +163,12 @@ export default function MembershipScreen() {
     };
   }, [load]);
 
-  // Back from Your plans (a plan bought or ended, a card updated): read it again. "No active plan" is not said while
-  // that read runs, because the plan may have been bought meanwhile.
+  // Back from Your plans (a plan bought or ended, a card updated): read it again. "No active plan" and "Awaiting coach
+  // access" are not said while that read runs: the plan may have been bought, or the coach joined, on another page.
   useFocusEffect(
     useCallback(() => {
       if (!loadedOnce.current) return;
-      if (saysNoPlan.current) setLoading(true);
+      if (saysNoneYet.current) setLoading(true);
       void load();
     }, [load]),
   );
@@ -179,9 +180,10 @@ export default function MembershipScreen() {
   }, [load, refreshEntitlement]);
 
   const coachName = nameOrNull(coach?.name) ?? coach?.business_name;
-  const hasCoach = Boolean(currentUser?.coach_id);
+  // Joining a coach on another tab writes the coach on this phone, not into the account this page took when it opened.
+  const hasCoach = Boolean((readUserCacheSync() ?? currentUser)?.coach_id);
   const status = membershipStatus({ hasCoach, coachName, plan, entitlementActive });
-  saysNoPlan.current = status.value === 'No active plan';
+  saysNoneYet.current = status.value === 'No active plan' || status.value === 'Awaiting coach access';
   const notice =
     hasCoach && plan !== null && !plan.ok
       ? 'Plan details could not be loaded. Pull down to try again.'
