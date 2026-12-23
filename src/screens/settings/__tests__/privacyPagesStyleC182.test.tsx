@@ -17,6 +17,7 @@ import { messagesModerationApi } from '../../../api/messagesApi';
 import { readCoachSharing } from '../../../api/coachSharingApi';
 import { dataExportApi } from '../../../services/dataExportApi';
 import { colors, gold, layout, lightTokens, radius, schemeCard } from '../../../theme/tokens';
+import { clearUserCache, patchUserCache, setUserCache } from '../../../lib/userCache';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import TrustCenterScreen from '../../TrustCenterScreen';
 import BlockedUsersScreen from '../BlockedUsersScreen';
@@ -590,6 +591,35 @@ describe('a page under a tab that says "nothing yet" reads again when it comes b
     await settle();
     expect(ui.getByText(/^Your coach — everything you log/)).toBeTruthy();
     expect(ui.getByText(/^Not your coach — your Roman conversations/)).toBeTruthy();
+  });
+
+  describe('Trust & Privacy: only the cached account knows of the coach (a code on Home or in Messages), and the read on the way back fails', () => {
+    /** Opened with no coach; `join` writes the cached account and tells nobody, as CoachCodeSheet does. */
+    const backAfter = async (join: () => Promise<void>) => {
+      mockUser = { ...ALEX, coach_id: '' };
+      mockSharing = { kind: 'no_coach' };
+      await setUserCache(mockUser);
+      const ui = await show('Trust & Privacy');
+      expect(ui.queryByText(/^Your coach — everything you log/)).toBeNull();
+      mockSharing = { kind: 'error' };
+      await act(join);
+      await act(async () => { mockOnFocus.forEach((come) => come()); });
+      await settle();
+      return ui;
+    };
+    afterEach(clearUserCache);
+
+    it('the coach is named', async () => {
+      const ui = await backAfter(() => patchUserCache({ coach_id: 'c' }));
+      expect(ui.getByText(/^Your coach — everything you log/)).toBeTruthy();
+      expect(ui.getByText(/^Not your coach — your Roman conversations/)).toBeTruthy();
+    });
+
+    it('two people on one phone: the coach of the account that is cached next is not named to the one before it', async () => {
+      const ui = await backAfter(() => setUserCache({ ...ALEX, id: 'next', email: 'sam@example.com' }));
+      expect(ui.queryByText(/^Your coach — everything you log/)).toBeNull();
+      expect(ui.getByText('Your Roman conversations are kept until you delete them or your account')).toBeTruthy();
+    });
   });
 
   it('the app coming back to the front counts as well', async () => {
