@@ -2,7 +2,8 @@
  * The connect sheet, fix round 2 (B1, N1): after Continue the answer is in sight and every button is whole, on a phone. The
  * built sheet is laid out by the installed React Native's own engine (testSupport/phoneScreen.ts): every answer the sheet
  * can give, four phones, text at 100, 130, 150 and 200 percent. The sixteen cases are the review's (btest/LS-1142-r2 at
- * dd653c8c); a browser shares out missing room in another way and shows no fault here.
+ * dd653c8c); a browser shares out missing room in another way and shows no fault here. The last commit after round 3 adds
+ * the room over the button while an answer scrolls, the least height of the words, and the way in for a screen reader.
  */
 import React from 'react';
 import { Dimensions, Platform } from 'react-native';
@@ -85,6 +86,10 @@ it.each(CASES)('%s: every button ends above the lower edge and the answer is in 
     if (lowest > edge) wrong.push(`${at}: the last button ends ${Math.round(lowest - edge)} pt under the lower edge`);
     const alert = all.find((a) => a.part.props.accessibilityRole === 'alert');
     const box = alert && all.slice(0, all.indexOf(alert)).reverse().find((a) => /ScrollView/.test(a.part.type))!;
+    // What a person sees of the answer ends 12 pt over the button, also while the answer scrolls (each end is rounded to a
+    // third of a point, so two of them may be 11.3 apart).
+    const over = alert && buttons[0].y - Math.min(ends(alert), ends(box!));
+    if (over != null && over < 11) wrong.push(`${at}: the answer ends ${Math.round(over)} pt over the button`);
     if (alert && box!.height < Math.min(44, alert.height)) wrong.push(`${at}: ${Math.round(box!.height)} of ${Math.round(alert.height)} pt of the answer are in sight`);
     const line = all.find((a) => a.part.children?.some((c) => /^Bringing in your last 30 days/.test(String(c))));
     expect(!!line).toBe(name === 'Apple Health, bringing in');
@@ -93,4 +98,31 @@ it.each(CASES)('%s: every button ends above the lower edge and the answer is in 
     await page.unmount();
   }
   expect(wrong).toEqual([]);
+});
+
+it('360x592, text at 200 percent, a long answer: the words of the sheet keep their least height of 40 pt, and they scroll', async () => {
+  Platform.OS = 'android';
+  const size = { width: 360, height: 592, scale: 3, fontScale: 2 };
+  Dimensions.set({ window: size, screen: size });
+  mockAsk.mockResolvedValue('denied');
+  await render(<ConnectProviderSheet provider="HEALTH_CONNECT" visible onClose={jest.fn()} />);
+  await act(async () => { fireEvent.press(screen.getByLabelText('Continue connecting Health Connect')); await new Promise((r) => setTimeout(r, 5)); });
+  const all = onPhone((screen.toJSON() as unknown as Part).children as Part[], size);
+  const [words, inside] = all.slice(all.findIndex((a) => /ScrollView/.test(a.part.type)));
+  expect(Math.round(words.height)).toBe(40);
+  expect(inside.height).toBeGreaterThan(words.height);
+});
+
+it.each(['Continue connecting Oura', 'Cancel'])('a screen reader gets to "%s": no box around it is one stop; a tap beside the sheet still closes it, a tap on it does not', async (name) => {
+  const onClose = jest.fn();
+  await render(<ConnectProviderSheet provider="OURA" visible onClose={onClose} />);
+  const button = screen.getByRole('button', { name });
+  // An iPhone does not go inside a box that is one stop.
+  const closed: string[] = [];
+  for (let at = button.parent; at; at = at.parent) if (at.props.accessible) closed.push(String(at.props.accessibilityLabel));
+  expect(closed).toEqual([]);
+  await fireEvent.press(screen.getByRole('header', { name: 'Connect Oura' }));
+  expect(onClose).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByLabelText('Dismiss'));
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

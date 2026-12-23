@@ -97,15 +97,17 @@ function places(phone: { height: number; text: Heights }) {
   const buttonOuter = buttons.map((b, i) => text.buttons[i] + gapOf(flat(b)));
   const answerChild = child(answerBox, text.answer + gapOf(flat(answer)));
   const footPad = pad(flat(foot), 'Top') + pad(flat(foot), 'Bottom');
-  const footBasis = footPad + answerChild.basis + buttonOuter.reduce((a, b) => a + b, 0);
+  // The room under the answer is the box's own: it does not scroll away.
+  const answerRoom = gapOf(flat(answerBox));
+  const footBasis = footPad + answerChild.basis + answerRoom + buttonOuter.reduce((a, b) => a + b, 0);
   const others = kids(sheet).filter((k) => k !== words && k !== foot);
   const rest = others.reduce((a, k) => a + num(flat(k).height) + gapOf(flat(k)), 0);
   const [wordsHeight, footHeight] = share([child(words, wordsBasis), child(foot, footBasis)], room - rest);
-  const [answerHeight] = share([answerChild, ...buttonOuter.map((b) => ({ basis: b, shrink: 0, least: 0, most: Infinity }))], footHeight - footPad);
+  const [answerHeight] = share([answerChild, ...[answerRoom, ...buttonOuter].map((b) => ({ basis: b, shrink: 0, least: 0, most: Infinity }))], footHeight - footPad);
   const used = Math.min(room, rest + wordsHeight + footHeight);
   const top = height - used - pad(box, 'Top') - pad(box, 'Bottom');
   const answerTop = top + pad(box, 'Top') + rest + wordsHeight + pad(flat(foot), 'Top');
-  return { answerTop, answerInSight: Math.min(height, answerTop + answerHeight) - answerTop, lastButtonEnds: answerTop + answerHeight + buttonOuter.reduce((a, b) => a + b, 0) };
+  return { answerTop, answerInSight: Math.min(height, answerTop + answerHeight) - answerTop, lastButtonEnds: answerTop + answerHeight + answerRoom + buttonOuter.reduce((a, b) => a + b, 0) };
 }
 
 const REFUSED = /^Health Connect access wasn't allowed/;

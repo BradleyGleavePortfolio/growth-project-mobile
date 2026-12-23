@@ -454,7 +454,10 @@ describe('the foot of the connect sheet', () => {
     // Fix round 2: on a phone a foot that shrinks beside words with a least height goes under the bottom edge with its buttons
     // (connectSheetOnPhone.test.tsx). The foot keeps its height, and a very long answer scrolls in 35 percent of the window.
     expect(flat(foot).flexShrink ?? 0).toBe(0);
-    expect(flat(scrollerOf(answer)).maxHeight).toBeCloseTo(Dimensions.get('window').height * 0.35);
+    // Its 12 pt of room over the button do not scroll away, and count in the 35 percent.
+    const { maxHeight, marginBottom } = flat(scrollerOf(answer));
+    expect(marginBottom).toBe(12);
+    expect(Number(maxHeight) + 12).toBeCloseTo(Dimensions.get('window').height * 0.35);
   });
 });
 

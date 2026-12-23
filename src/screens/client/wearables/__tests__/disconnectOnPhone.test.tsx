@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { Dimensions } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 jest.mock('../../../../lib/consultation/report', () => ({ reportUnexpected: jest.fn() }));
 
@@ -74,4 +74,24 @@ it('at 100 percent nothing scrolls, but for the longest answer on the smallest p
     if (!answer) expect(Math.round(buttons[0].y - ends(body))).toBe(20);
   }
   expect(scrolls).toEqual(['SAMSUNG_HEALTH, an unexpected problem, 360x640']);
+});
+
+it('360x640, text at 200 percent, a long answer: it is 35 percent of the window high at most, and it scrolls', async () => {
+  const { alert, answer } = await ask('SAMSUNG_HEALTH', failed(500), 360, 640, 2);
+  expect(Math.round(answer!.height)).toBe(Math.round(640 * 0.35));
+  expect(alert!.height).toBeGreaterThan(answer!.height);
+});
+
+it.each(['Disconnect Oura now', 'Cancel, keep Oura connected'])('a screen reader gets to "%s": no box around it is one stop; a tap beside the card still closes it, a tap on it does not', async (name) => {
+  const onCancel = jest.fn();
+  await render(<DisconnectConfirmDialog provider="OURA" name="Oura" visible pending={false} errorText={null} canRetry onCancel={onCancel} onConfirm={jest.fn()} />);
+  const button = screen.getByRole('button', { name });
+  // An iPhone does not go inside a box that is one stop.
+  const closed: string[] = [];
+  for (let at = button.parent; at; at = at.parent) if (at.props.accessible) closed.push(String(at.props.accessibilityLabel));
+  expect(closed).toEqual([]);
+  await fireEvent.press(screen.getByRole('header'));
+  expect(onCancel).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getAllByLabelText('Cancel, keep Oura connected')[0]);
+  expect(onCancel).toHaveBeenCalledTimes(1);
 });

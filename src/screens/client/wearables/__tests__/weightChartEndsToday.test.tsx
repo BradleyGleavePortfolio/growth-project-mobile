@@ -6,8 +6,8 @@
  * evening in New York (winter time) it ended tomorrow, and a weigh-in of two days ago already counted as missed.
  *
  * From the two reviews of round 1: "October 14" (btest/LO-1142-r1 at 6e136c18) and the two evening cases of December 22
- * (btest/LS-1142-r1 at 52591b96). From round 2: the week after an evening weigh-in (btest/LS-1142-r2 at dd653c8c). The
- * whole file runs with the clock of Los Angeles.
+ * (btest/LS-1142-r1 at 52591b96). From round 2: the week after an evening weigh-in (btest/LS-1142-r2 at dd653c8c). From
+ * round 3: the two cases of Month (btest/LS-1142-r3 at 6de43b06). The whole file runs with the clock of Los Angeles.
  */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -131,6 +131,37 @@ describe('around the turn of a day, Tuesday 22 December in Los Angeles', () => {
     await page.unmount();
     await render(<MetricDetailScreen />);
     expect(dates()).toEqual(expect.arrayContaining(['Dec 11', 'Dec 23']));
+  });
+});
+
+describe('Month: the change under the number starts on the day the chart starts', () => {
+  // The page reads 30 times 24 hours, which touches 31 days; the chart draws the last 30 of them.
+  const mornings = Array.from({ length: 31 }, (_, i) => Date.UTC(2026, 11, 22) - (30 - i) * DAY);
+  const line = () => screen.getByText(/^(Down|Up|Level).* from /);
+
+  it('opened at six in the morning by a person who weighs in at seven every day', async () => {
+    clock(Date.UTC(2026, 11, 22, 14));
+    // Today's weigh-in is not there yet; the one of 22 November at seven is, for the read starts at six of that day.
+    mockSamples.mockReturnValue(weighIns(mornings.slice(0, -1), (i) => 85 - i * 0.1));
+    await render(<MetricDetailScreen />);
+    expect((mockSamples.mock.calls[mockSamples.mock.calls.length - 1][0] as { from: string }).from).toBe('2026-11-22T14:00:00.000Z');
+    expect(dates('Nov')[0]).toBe('Nov 23');
+    expect(line()).toHaveTextContent(/from 23 Nov to 21 Dec$/);
+  });
+
+  it('after an evening weigh-in, which the server files under the next day', async () => {
+    clock(Date.UTC(2026, 11, 23, 3));
+    mockSamples.mockReturnValue(weighIns([...mornings.slice(1), Date.UTC(2026, 11, 23)], (i) => 85 - i * 0.1));
+    await render(<MetricDetailScreen />);
+    expect(dates('Nov')[0]).toBe('Nov 24');
+    expect(line()).toHaveTextContent(/from 24 Nov to 23 Dec$/);
+  });
+
+  it('with one weigh-in the line says what it said', async () => {
+    clock(Date.UTC(2026, 11, 22, 20));
+    mockSamples.mockReturnValue(weighIns([Date.UTC(2026, 11, 20)]));
+    await render(<MetricDetailScreen />);
+    expect(screen.getByText('Last 30 days')).toBeTruthy();
   });
 });
 
