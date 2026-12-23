@@ -4,18 +4,24 @@
  *
  * On platforms or devices without biometric support the row is hidden so
  * the user never sees a control that does nothing.
+ *
+ * `card` (SETTINGS-C-M): drawn as a row of a Style C card, for client Settings; without it nothing changes.
  */
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Colors, Spacing } from '../theme';
+import { StyleCSwitchRow } from '../ui/layout/StyleCYouPage';
 import {
   getBiometricOptIn,
   setBiometricOptIn,
   isBiometricSupportedOnDevice,
 } from '../hooks/useBiometricGate';
 
-export default function BiometricUnlockSetting() {
+const LABEL = 'Biometric unlock';
+const HELP = 'Require Face ID, Touch ID, or your passcode when reopening the app.';
+
+export default function BiometricUnlockSetting({ card = false }: { card?: boolean }) {
   const [supported, setSupported] = useState<boolean>(false);
   const [enabled, setEnabled] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
@@ -66,21 +72,20 @@ export default function BiometricUnlockSetting() {
   };
 
   if (loading || !supported) return null;
+  if (card) return <StyleCSwitchRow label={LABEL} detail={HELP} on={enabled} onChange={handleToggle} />;
 
   return (
     <View style={styles.row}>
       <View style={styles.copyCol}>
-        <Text style={styles.label}>Biometric unlock</Text>
-        <Text style={styles.help}>
-          Require Face ID, Touch ID, or your passcode when reopening the app.
-        </Text>
+        <Text style={styles.label}>{LABEL}</Text>
+        <Text style={styles.help}>{HELP}</Text>
       </View>
       <Switch
         value={enabled}
         onValueChange={handleToggle}
         trackColor={{ false: Colors.border, true: Colors.primary }}
         thumbColor={Colors.textOnPrimary}
-        accessibilityLabel="Biometric unlock"
+        accessibilityLabel={LABEL}
       />
     </View>
   );
