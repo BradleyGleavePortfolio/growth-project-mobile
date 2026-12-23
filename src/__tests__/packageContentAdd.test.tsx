@@ -355,6 +355,21 @@ describe('when it goes out', () => {
     expect(saved()).toEqual([{ display_title: 'New name', display_caption: null, cadence_kind: 'fixed_calendar', cadence_payload: { release_at: at } }]);
   });
 
+  it('iPhone: a day that has passed shows no calendar marked on another day until the row is tapped; then a day is picked as usual', async () => {
+    rows = [row({ cadence_kind: 'fixed_calendar', cadence_payload: { release_at: '2026-01-05T17:15:00Z' } })];
+    const page = await openEdit();
+    const passed = new Date('2026-01-05T17:15:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    expect(page.queryByTestId('phone-date-picker')).toBeNull();
+    await tap(page, passed);
+    expect(page.getByTestId('phone-date-picker')).toBeTruthy();
+    expect(page.getByText(passed)).toBeTruthy(); // looking does not change it
+    await tap(page, passed); // the calendar marks today: the row takes it
+    expect(page.queryByText(passed)).toBeNull();
+    await act(async () => { mockPicker?.onChange({ type: 'set' }, new Date(2099, 4, 1)); });
+    await save(page);
+    expect(saved()[0].cadence_payload).toEqual({ release_at: new Date(2099, 4, 1, 9).toISOString() });
+  });
+
   const workout = row({ id: 'w', asset_type: 'workout_plan', display_title: 'Leg day' });
   it('On completion is offered after a saved workout, names it, and is sent as before', async () => {
     rows = [row(), workout];
