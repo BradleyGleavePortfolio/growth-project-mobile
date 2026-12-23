@@ -144,6 +144,9 @@ export default function ProgramFormScreen({
   navigation,
 }: ProgramsScreenProps<"ProgramForm">) {
   const programId = route.params?.programId;
+  useEffect(() => {
+    navigation.setOptions({ title: programId ? "Edit program" : "New program" });
+  }, [navigation, programId]);
   return programId ? (
     <EditLoader programId={programId} navigation={navigation} />
   ) : (
@@ -235,10 +238,6 @@ function ProgramForm({
   const baseRef = useRef<FormValues | null>(
     existing ? valuesOf(existing) : null,
   );
-
-  useEffect(() => {
-    navigation.setOptions({ title: existing ? "Edit program" : "New program" });
-  }, [navigation, existing]);
 
   const current: FormValues = { name, description, goal, weeks, daysPerWeek };
   const setters: Record<FieldKey, (v: string) => void> = {

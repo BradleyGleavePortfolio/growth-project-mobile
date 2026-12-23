@@ -93,18 +93,19 @@ export default function ProgramEditorScreen({
   const keyRef = useRef<string | null>(null);
   const page = useRef<ScrollView>(null);
   const openDayRef = useRef<View>(null);
+  const answerRef = useRef<View>(null);
   const seen = useRef({ y: 0, height: 0 }); // what the page shows of itself now
   const reduced = useReducedMotion();
   /**
-   * The open day stays in sight with its row: opened low on the page, made longer by an answer, or moved up because the
-   * day over it closed.
+   * The open day stays in sight with its row: opened low on the page, or moved up because the day over it closed. An
+   * answer in it comes first.
    */
   const showOpenDay = () => {
-    const at = placeOnPage(page.current, openDayRef.current);
+    const at = placeOnPage(page.current, answerRef.current ?? openDayRef.current);
     if (!at) return;
     const { y, height } = seen.current;
-    const end = at.top + at.height + spacing.md - height;
-    const to = Math.min(Math.max(y, end), at.top - ROW_IN_SIGHT * fontScale);
+    const end = at.top + at.height + spacing.xl - height; // what is under it in the card: the day's own two edges
+    const to = Math.min(Math.max(y, end), at.top - (answerRef.current ? 0 : ROW_IN_SIGHT * fontScale));
     if (to !== y) page.current?.scrollTo({ y: to, animated: !reduced });
   };
 
@@ -336,11 +337,12 @@ export default function ProgramEditorScreen({
       {selectedDay ? (
         <>
           {data.can_edit ? (
-            <OutlineButton label="Open in workout builder" onPress={() => openDay(selectedDay)} />
+            <OutlineButton wrap label="Open in workout builder" onPress={() => openDay(selectedDay)} />
           ) : null}
           {editable ? (
             <View style={styles.actions}>
               <SmallButton
+              wrap
                 tone="danger"
                 icon="trash"
                 label={busy === "clear" ? "Clearing" : "Clear day"}
@@ -353,12 +355,14 @@ export default function ProgramEditorScreen({
       ) : editable ? (
         <>
           <OutlineButton
+            wrap
             label={busy === "blank" ? "Adding" : "New workout"}
             disabled={!!busy}
             onPress={() => void startBlank(selected)}
           />
           <View style={styles.actions}>
             <SmallButton
+              wrap
               icon="bookmark"
               label="Use a saved workout"
               onPress={() =>
@@ -371,6 +375,7 @@ export default function ProgramEditorScreen({
               }
             />
             <SmallButton
+              wrap
               icon="duplicate"
               label="Copy another day"
               disabled={data.filled_days === 0}
@@ -389,7 +394,9 @@ export default function ProgramEditorScreen({
         <Text style={styles.small}>Rest day.</Text>
       )}
       {failure?.slot?.week === selected.week && failure.slot.day === selected.day ? (
-        <FailureBox failure={failure.f} onRetry={failure.retry} />
+        <View ref={answerRef}>
+          <FailureBox failure={failure.f} onRetry={failure.retry} />
+        </View>
       ) : null}
     </View>
   ) : null;
@@ -445,6 +452,7 @@ export default function ProgramEditorScreen({
 
         <View style={[styles.actions, styles.pageActions]}>
           <SmallButton
+            wrap
             icon="pricetag"
             label="Add to package"
             disabled={archived || data.filled_days === 0}
@@ -453,24 +461,28 @@ export default function ProgramEditorScreen({
           />
           {editable ? (
             <SmallButton
+              wrap
               icon="create"
               label="Edit details"
               onPress={() => navigation.navigate("ProgramForm", { programId })}
             />
           ) : null}
           <SmallButton
+            wrap
             icon="copy"
             label={busy === "duplicate" ? "Duplicating" : "Duplicate"}
             onPress={duplicate}
             disabled={!!busy}
           />
           <SmallButton
+            wrap
             icon="time"
             label="History and clients"
             onPress={() => navigation.navigate("ProgramHistory", { programId })}
           />
           {editable && !data.is_regime ? (
             <SmallButton
+              wrap
               icon="ribbon"
               label="Promote to regime"
               onPress={promote}
@@ -479,6 +491,7 @@ export default function ProgramEditorScreen({
           ) : null}
           {data.can_edit ? (
             <SmallButton
+              wrap
               icon={archived ? "refresh" : "archive"}
               tone={archived ? "neutral" : "danger"}
               label={archived ? "Restore" : "Archive"}
@@ -512,6 +525,7 @@ export default function ProgramEditorScreen({
               </Text>
               {editable && aiEntry.visible && data.days.some((d) => d.week_index === week) ? (
                 <SmallButton
+              wrap
                   icon="sparkles-outline"
                   label="Ask AI"
                   onPress={() => openWeekAi(week)}
@@ -671,7 +685,8 @@ const DayRow = React.memo(function DayRow({
                 plural(workout.exercise_count, "exercise", "exercises"),
                 workout.duration_estimate_minutes ? `about ${workout.duration_estimate_minutes} min` : null,
               ]
-                .filter(Boolean)
+                .filter((fact) => fact !== null)
+                .map(together)
                 .join(DOT)}
             </Text>
           ) : null}
@@ -693,6 +708,8 @@ function Notice({ text }: { text: string }) {
 
 /** Between two facts of a line; it ends the line it is on and never starts the next one. */
 const DOT = "\u00a0· ";
+/** A short fact is never torn over two lines. */
+const together = (fact: string) => fact.replace(/ /g, "\u00a0");
 const DAY_WIDTH = 56;
 const ROW_IN_SIGHT = 60;
 /** The longest usual word of a workout's name at normal text ("Conditioning"). */

@@ -166,7 +166,7 @@ describe("the bar and the green top", () => {
     await open(name, params);
     const green = () => {
       expect(bar()).toMatchObject({ backgroundColor: GREEN, color: lightTokens.textOnAccent, titleColor: lightTokens.textOnAccent, hideShadow: true, hidden: false });
-      expect([strip(), ground(inside(host(top())).at(-1))]).toEqual([GREEN, GREEN]);
+      expect([bar().title, strip(), ground(inside(host(top())).at(-1))]).toEqual([title, GREEN, GREEN]);
       // The first thing in the scroll area, with green above it for a pull that no reader hears of.
       expect(same(host(scroller(top())?.children.at(-1)).children[0], top())).toBe(true);
       const pull = screen.getByTestId("program-pull", { includeHiddenElements: true });
@@ -180,7 +180,6 @@ describe("the bar and the green top", () => {
     green();
     await go(answer);
     green();
-    expect(bar().title).toBe(title);
     if (params) {
       Object.assign(mockServer, { hold: null, fail: offline });
       client.clear();
@@ -315,18 +314,24 @@ describe("one program", () => {
     expect(read(host(panel()))[0]).toBe("Week 3, Day 1");
   });
 
-  it.each([
-    ["low on the page: its end comes up over the foot", 900, 200, 612], ["taller than the room: its row stays in sight", 900, 700, 840],
-    ["moved up as the day over it closed: its row is back", 120, 200, 60], ["whole in sight: the page stays", 300, 200, null],
-  ])("an open day %s", async (_where, at, high, to) => {
-    await openProgram();
+  /** The page is scrolled by 100 and shows 500; the open day, or the answer in it, is `high` from `at` on. */
+  const placed = async (at: number, high: number) => {
     const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
     // The mock's host views answer where they are at once, as the phone does.
     jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation((_within, done) => done(12, at, 318, high));
     await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 500 } } });
     await fireEvent.scroll(screen.getByTestId("program-page"), { nativeEvent: { contentOffset: { x: 0, y: 100 } } });
+    return scroll;
+  };
+  const laidOut = (high: number) => fireEvent(host(panel()) as never, "layout", { nativeEvent: { layout: { x: 12, y: 0, width: 318, height: high } } });
+  it.each([
+    ["low on the page: its end comes up over the foot", 900, 200, 624], ["taller than the room: its row stays in sight", 900, 700, 840],
+    ["moved up as the day over it closed: its row is back", 120, 200, 60], ["whole in sight: the page stays", 300, 200, null],
+  ])("an open day %s", async (_where, at, high, to) => {
+    await openProgram();
+    const scroll = await placed(at, high);
     await fireEvent.press(row(1, 7));
-    await fireEvent(host(panel()) as never, "layout", { nativeEvent: { layout: { x: 12, y: 0, width: 318, height: high } } });
+    await laidOut(high);
     expect(scroll.mock.calls).toEqual(to === null ? [] : [[{ y: to, animated: true }]]);
   });
 
@@ -338,6 +343,10 @@ describe("one program", () => {
     const answer = screen.getByText(/^Could not add a workout to this day: the app could not reach the server\./);
     expect(inOpenDay(answer)).toBe(true);
     expect(read(host(panel())).slice(0, 4)).toEqual(["Week 4, Day 7", "New workout", "Use a saved workout", "Copy another day"]);
+    // It comes into sight, before the row does: on a small phone both do not fit.
+    const scroll = await placed(900, 470);
+    await laidOut(700);
+    expect(scroll.mock.calls).toEqual([[{ y: 894, animated: true }]]);
     // Another day says nothing of it.
     await fireEvent.press(row(4, 6));
     expect(screen.queryByText(/^Could not add/)).toBeNull();
@@ -517,6 +526,26 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     expect(answer.y).toBeGreaterThanOrEqual(PHONES[name][2]);
     // Up to 130 percent both sentences are whole over the button without a scroll; larger, the answer scrolls in itself.
     if (text < 2) expect(form.at((p) => /^The app could not confirm/.test(String(p.children?.[0]))).bottom).toBeLessThanOrEqual(answer.bottom + 0.5);
+  });
+
+  it.each([[320, 1.3], [320, 2], [360, 2], [390, 2]])("%i wide, text at %f: every button of the page and of an open day is inside its place with its whole label", async (width, text) => {
+    phone(width, 844, text);
+    await openProgram();
+    for (const n of [1, 2]) {
+      await fireEvent.press(row(1, n));
+      const tree = upright(page().toJSON());
+      const whole = (part: Part): Part => ({ ...part, props: { ...part.props, numberOfLines: undefined }, children: part.children?.map((c) => (typeof c === "string" ? c : whole(c))) ?? null });
+      const [drawn, free] = [tree, whole(tree)].map((t) => onPhone([t], { width, height: 659, fontScale: text }));
+      const buttons = drawn.filter(({ part }) => part.props.accessibilityRole === "button" && !/^Week/.test(String(part.props.accessibilityLabel)));
+      expect(buttons.length).toBeGreaterThanOrEqual(9);
+      for (const { part, x, width: wide } of buttons) expect([part.props.accessibilityLabel, x + wide <= width - 24 + 0.5]).toEqual([part.props.accessibilityLabel, true]);
+      const inButton = (i: number) => buttons.some((b) => drawn[i].x >= b.x && drawn[i].y >= b.y && drawn[i].y < b.y + b.height && drawn[i].x < b.x + b.width);
+      drawn.forEach(({ part, x, width: wide, height }, i) => {
+        if (part.type !== "Text" || !inButton(i)) return;
+        const label = String(part.children?.[0]);
+        expect([label, height, x + wide <= width - 24]).toEqual([label, free[i].height, true]);
+      });
+    }
   });
 
   it.each([[320, 1], [320, 1.3], [360, 1], [360, 1.3], [390, 1], [390, 1.3], [390, 2]])("%i wide, text at %f: a word of a name never breaks, in the green and in a row, and every row is 44 or higher", async (width, text) => {

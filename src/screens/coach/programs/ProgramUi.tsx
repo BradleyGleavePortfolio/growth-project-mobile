@@ -146,6 +146,7 @@ export function SmallButton({
   tone = "neutral",
   accessibilityHint,
   icon,
+  wrap = false,
 }: {
   label: string;
   onPress: () => void;
@@ -153,6 +154,8 @@ export function SmallButton({
   tone?: "neutral" | "primary" | "danger";
   accessibilityHint?: string;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** Never wider than its place: with large text the label takes a second line. */
+  wrap?: boolean;
 }) {
   const { colors } = useTheme();
   const bg = tone === "primary" ? colors.primary : colors.surface;
@@ -172,6 +175,7 @@ export function SmallButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.smallButton,
+        wrap && styles.smallButtonWrap,
         {
           backgroundColor: bg,
           borderColor: tone === "primary" ? colors.primary : colors.border,
@@ -180,7 +184,7 @@ export function SmallButton({
       ]}
     >
       {icon ? <Ionicons name={icon} size={16} color={fg} /> : null}
-      <Text style={[styles.smallButtonText, { color: fg }]}>{label}</Text>
+      <Text style={[styles.smallButtonText, wrap && styles.shrinks, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -308,11 +312,14 @@ export function OutlineButton({
   onPress,
   accessibilityHint,
   disabled = false,
+  wrap = false,
 }: {
   label: string;
   onPress: () => void;
   accessibilityHint?: string;
   disabled?: boolean;
+  /** A long label takes the lines it needs and the button grows. */
+  wrap?: boolean;
 }) {
   const { semanticColors: sc } = useTheme();
   return (
@@ -328,12 +335,13 @@ export function OutlineButton({
       }}
       style={({ pressed }) => [
         styles.outline,
+        wrap && styles.outlineWrap,
         { borderColor: sc.accent },
         disabled ? styles.off : pressed && styles.pressed,
       ]}
     >
       <Text
-        numberOfLines={1}
+        numberOfLines={wrap ? undefined : 1}
         maxFontSizeMultiplier={1.6}
         style={[styles.outlineText, { color: sc.accentText }]}
       >
@@ -383,6 +391,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   smallButtonText: { fontSize: 14, fontFamily: voiceFaces.semibold },
+  smallButtonWrap: { maxWidth: "100%", paddingVertical: spacing.xs },
+  shrinks: { flexShrink: 1 },
   chip: {
     minHeight: 44,
     paddingHorizontal: 14,
@@ -416,6 +426,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  outlineWrap: { paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
   outlineText: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0.1, textAlign: "center" },
   pressed: { opacity: 0.6 },
   off: { opacity: 0.5 }, // as SmallButton
