@@ -408,7 +408,7 @@ function LibraryCard({
   mark,
   side,
   over,
-  tight = false,
+  pad = spacing.md,
   name,
   label,
   hint,
@@ -420,8 +420,8 @@ function LibraryCard({
   side: React.ReactNode;
   /** The ring stands over the words. */
   over: boolean;
-  /** Every line is there: less room above and under, so that the card is as high as it is drawn. */
-  tight?: boolean;
+  /** The room above and under the words. */
+  pad?: number;
   name: string;
   label: string;
   hint: string;
@@ -437,9 +437,8 @@ function LibraryCard({
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
-        tight && styles.cardTight,
         over && styles.cardOver,
-        { backgroundColor: sc.bgSurface, borderColor: sc.border },
+        { paddingVertical: pad, backgroundColor: sc.bgSurface, borderColor: sc.border },
         pressed && { opacity: 0.85 },
       ]}
     >
@@ -479,7 +478,9 @@ function ProgramCard({
   const tagged = item.is_regime || !item.can_edit;
   // The other days of a week are rest days (ProgramEditor): days are missing while there are fewer workouts than weeks x days.
   const missing = item.filled_days < item.weeks * item.days_per_week;
-  const more = [tagged, missing, under && clients > 0].filter(Boolean).length;
+  // At normal text a card is as high as it is drawn, 124 at most: with more lines on it there is less room around them, and
+  // from the second on one line of the coach's own. Larger text takes the height it needs.
+  const more = fontScale > 1 ? 0 : [tagged, missing, under && clients > 0].filter(Boolean).length;
   // The whole sentence: what the card leaves out (the goal, the packages) is still said.
   const label = [
     item.name,
@@ -498,7 +499,7 @@ function ProgramCard({
     <LibraryCard
       mark={<WeekRing weeks={item.weeks} />}
       over={!nameFits(0)}
-      tight={!!note && more > 0}
+      pad={note ? (more > 0 ? spacing.sm : 10) : spacing.md}
       name={
         item.is_regime && item.regime_display_name
           ? item.regime_display_name
@@ -530,8 +531,7 @@ function ProgramCard({
       ) : null}
       {note ? (
         <Text
-          style={[styles.note, italic, { color: sc.textPrimary }]}
-          // Beside two more lines, one of the coach's own: the card stays as high as it is drawn.
+          style={[styles.note, more === 0 && styles.noteApart, italic, { color: sc.textPrimary }]}
           numberOfLines={more > 1 ? 1 : 2}
           maxFontSizeMultiplier={1.8}
         >
@@ -651,11 +651,9 @@ const styles = StyleSheet.create({
     gap: CARD_GAP,
     marginBottom: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.card,
   },
-  cardTight: { paddingVertical: spacing.sm },
   cardOver: { flexDirection: "column", alignItems: "stretch", gap: spacing.sm },
   markRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   disc: {
@@ -667,11 +665,13 @@ const styles = StyleSheet.create({
   },
   words: { flexGrow: 1, flexShrink: 1 },
   name: { ...typography.h2, fontSize: 22, lineHeight: 28, letterSpacing: 0 },
-  tags: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md },
-  tagText: { ...typography.eyebrow, lineHeight: 16, color: palette.graphite },
+  // Both tags stay on one line beside the clients at 360 wide.
+  tags: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm },
+  tagText: { ...typography.eyebrow, lineHeight: 16, letterSpacing: 0.8, color: palette.graphite },
   meta: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: palette.graphite },
   quiet: { ...typography.bodySmall, fontSize: 12, lineHeight: 16, color: palette.graphite },
   note: { fontFamily: typography.h2.fontFamily, fontSize: 17, lineHeight: 22 },
+  noteApart: { marginTop: spacing.xs },
   clients: { alignItems: "flex-end" },
   clientsNumber: { fontFamily: voiceFaces.semibold, fontSize: 18, lineHeight: 22 },
   clientsUnder: { fontFamily: voiceFaces.semibold },
