@@ -1,0 +1,6 @@
+src/screens/community/__tests__/LS1173r2.attack.audit.test.tsx
+src/screens/community/__tests__/LS1173r2.attack.m1.test.tsx
+src/screens/community/__tests__/LS1173r2.attack.m4.test.tsx
+src/screens/community/__tests__/LS1173r2.attack.cure.test.tsx
+src/screens/community/__tests__/sentReplyInView.cure.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.cure.test.tsx
