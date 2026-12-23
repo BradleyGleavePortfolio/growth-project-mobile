@@ -517,6 +517,8 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
     mockUnread.mockResolvedValue({ data: { total: 0, by_client: {} } });
     await render(<CoachTeamEntryContext.Provider value><ClientLookupScreen navigation={nav} /></CoachTeamEntryContext.Provider>);
   };
+  // Counts, not elements: a red line then names what is wrong instead of printing the whole page.
+  const none = (...ids: string[]) => ids.map((id) => screen.queryAllByTestId(id).length);
   const top = () => [!!green().getByRole('header', { name: 'Clients' }), !!green().getByTestId('lookup-invite'), !!green().getByTestId('lookup-risk')];
 
   it('15 or more: the date, Clients, the pills, the count and the one search box are in the green; Team, the push ask and the chips are below it', async () => {
@@ -525,7 +527,7 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
     expect(green().getByText(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))).toBeTruthy();
     expect(green().getByText('15 active clients')).toBeTruthy();
     expect([green().getAllByTestId('lookup-search').length, screen.getAllByTestId('lookup-search').length]).toEqual([1, 1]);
-    expect([green().queryByTestId('lookup-team-entry'), green().queryByText('push-ask'), green().queryByTestId('lookup-chip-review')]).toEqual([null, null, null]);
+    expect([green().queryAllByTestId('lookup-team-entry').length, green().queryAllByText('push-ask').length, green().queryAllByTestId('lookup-chip-review').length]).toEqual([0, 0, 0]);
     expect([!!screen.getByTestId('lookup-team-entry'), !!screen.getByText('push-ask')]).toEqual([true, true]);
   });
   it('the box is the same one, with its words, through a search, a chip and a pull', async () => {
@@ -534,12 +536,12 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
     await fireEvent.changeText(box, 'quiet ben');
     await fireEvent.press(screen.getByTestId('lookup-chip-quiet'));
     await act(async () => { await screen.getByTestId('lookup-scroll').props.refreshControl.props.onRefresh(); });
-    expect(green().getByTestId('lookup-search')).toBe(box);
+    expect(green().getByTestId('lookup-search') === box).toBe(true);
     expect([box.props.value, !!screen.getByText('1 result')]).toEqual(['quiet ben', true]);
   });
   it('under 15 there is no box; the archive has it in the green at any size', async () => {
     await mount(UNDER_15);
-    expect([top(), screen.queryByTestId('lookup-search')]).toEqual([[true, true, true], null]);
+    expect([top(), none('lookup-search')]).toEqual([[true, true, true], [0]]);
     await fireEvent.press(screen.getByTestId('lookup-archived-link'));
     await waitFor(() => expect(green().getByText('1 archived client')).toBeTruthy());
     expect(green().getByTestId('lookup-search')).toBeTruthy();
@@ -547,10 +549,10 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
   it('while the first load runs, and when it fails with nothing to show, the green has the title and pills, no count and no box', async () => {
     let fail: (e: Error) => void = () => undefined;
     await start(() => new Promise((_, no) => { fail = no; }));
-    expect([top(), !!screen.getByText('Loading clients'), screen.queryByTestId('lookup-count'), screen.queryByTestId('lookup-search')]).toEqual([[true, true, true], true, null, null]);
+    expect([top(), !!screen.getByText('Loading clients'), none('lookup-count', 'lookup-search')]).toEqual([[true, true, true], true, [0, 0]]);
     await act(async () => { fail(new Error('offline')); });
     await waitFor(() => expect(screen.queryByText('Loading clients')).toBeNull());
-    expect([top(), screen.queryByTestId('lookup-count'), screen.queryByTestId('lookup-search')]).toEqual([[true, true, true], null, null]);
+    expect([top(), none('lookup-count', 'lookup-search')]).toEqual([[true, true, true], [0, 0]]);
   });
   it('the strip behind the clock is green on the list and on Needs you, by one owner each', async () => {
     await mount(UNDER_15);
@@ -558,7 +560,7 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
     expect(screen.getAllByText('forest strip')).toHaveLength(1);
     await screen.unmount();
     await mount(UNDER_15, {}, undefined, { params: { view: 'needs' } });
-    expect([screen.getAllByText('forest strip').length, screen.queryByTestId('lookup-masthead')]).toEqual([1, null]);
+    expect([screen.getAllByText('forest strip').length, none('lookup-masthead')]).toEqual([1, [0]]);
   });
   it("the A to Z index stays away until the green's foot has passed its top (72 under the clock)", async () => {
     await mount(MANY);
@@ -566,7 +568,7 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
     await fireEvent(screen.getByTestId('lookup-masthead'), 'layout', { nativeEvent: { layout: { y: 0, height: 700 } } });
     await fireEvent(screen.getByTestId('lookup-everyone'), 'layout', { nativeEvent: { layout: { y: 760, height: 20 } } });
     await scrollTo(600); // today's point (760 - 200) has passed; the foot is 100 down
-    expect(screen.queryByTestId('lookup-index')).toBeNull();
+    expect(none('lookup-index')).toEqual([0]);
     await scrollTo(628); // the foot is at the index's top
     expect(screen.getByTestId('lookup-index')).toBeTruthy();
   });
@@ -596,6 +598,6 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
     await screen.unmount();
     useCoachStore.getState().reset();
     await mount([]);
-    expect([screen.queryByTestId('lookup-card'), !!screen.getByText('0 active clients'), !!screen.getByText('Add your next client')]).toEqual([null, true, true]);
+    expect([none('lookup-card'), !!screen.getByText('0 active clients'), !!screen.getByText('Add your next client')]).toEqual([[0], true, true]);
   });
 });
