@@ -264,13 +264,14 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     </HapticPressable>
   );
   // From 15 up each row is its own white card; under 15 the rows share one, with a thin line over all but the first (`k` 0).
-  // Large text on a narrow phone: the buttons of every row go under the name, at the right, so a name keeps its whole words.
-  const under = 52 + 96 * fontScale + (searchFirst ? 88 : 42 + 62 * fontScale) > width - 2 * layout.gutter - 14;
+  // Large text on a narrow phone, or a very long surname: the buttons go under the name, at the right, so a name keeps its whole words.
+  const buttonsUnder = (name: string) => 52 + Math.max(84, ...name.split(' ').map((w) => 9 * w.length)) * fontScale + (searchFirst ? 88 : 42 + 62 * fontScale) > width - 2 * layout.gutter - 26;
   const clientRow = (c: RosterClient, r: LookupReason, trailing: React.ReactNode, messaged?: string | null, parts?: LineParts, k = 0) => {
     const name = rosterDisplayName(c);
+    const under = !!trailing && buttonsUnder(name);
     return (
-      <View key={c.id} style={[s.row, trailing && under ? s.rowUnder : null, searchFirst ? s.rowCard : k > 0 && s.rowLine]}>
-        <View style={trailing && under ? null : s.mid}>
+      <View key={c.id} style={[s.row, under && s.rowUnder, searchFirst ? s.rowCard : k > 0 && s.rowLine]}>
+        <View style={under ? null : s.mid}>
           <HapticPressable intent="light" style={s.rowMain} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={[name, r.text, messaged].filter(Boolean).join(', ')} testID={`lookup-row-${c.id}`}>
             {avatar(c, 40)}
             <View style={s.mid}>
@@ -467,10 +468,12 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
                     const name = rosterDisplayName(c);
                     const when = lastLoggedWord(c);
                     return (
-                      <HapticPressable key={c.id} intent="light" style={[s.azRow, s.azWrap]} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={`${name}, ${when}`} testID={`lookup-az-${c.id}`}>
+                      <HapticPressable key={c.id} intent="light" style={s.azRow} onPress={() => openClient(c)} accessibilityRole="button" accessibilityLabel={`${name}, ${when}`} testID={`lookup-az-${c.id}`}>
                         {avatar(c, 32)}
-                        <Text style={[s.azName, { minWidth: 80 * fontScale }]} numberOfLines={2}>{name}</Text>
-                        <Text style={s.azWhen} numberOfLines={2}>{when}</Text>
+                        <View style={s.azWords}>
+                          <Text style={s.azFull} numberOfLines={2}>{name}</Text>
+                          <Text style={s.azWhen} numberOfLines={2}>{when}</Text>
+                        </View>
                       </HapticPressable>
                     );
                   })}
@@ -631,8 +634,9 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     azList: { paddingRight: 20 },
     letter: { ...typography.h2, color: colors.primary, marginTop: 12, paddingBottom: 4 },
     azRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: sem.border },
-    azWrap: { flexWrap: 'wrap', alignContent: 'center', rowGap: 2 }, // when it logged goes under the name, at the right, when large text leaves no room beside it
+    azWords: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 2 }, // the day goes under the name, at the right, when the two do not fit on one line
     azName: { ...typography.h4, flex: 1, color: colors.textPrimary },
+    azFull: { ...typography.h4, flexShrink: 1, color: colors.textPrimary },
     azWhen: { ...typography.bodySmall, color: small, maxWidth: '100%', marginLeft: 'auto', textAlign: 'right' },
     index: { position: 'absolute', right: 0, width: layout.touchMin, alignItems: 'flex-end', paddingRight: 4 }, // one 44 pt wide strip over the row's right padding
     indexLetter: { ...typography.caption, fontFamily: 'Inter_600SemiBold', letterSpacing: 0, color: colors.primary, paddingHorizontal: 4 },

@@ -588,6 +588,11 @@ describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
         await screen.unmount();
         useCoachStore.getState().reset();
       }
+      // A surname too long for the room beside the buttons is not cut: that one row puts its buttons under it.
+      await act(async () => { Dimensions.set({ window: { ...window, width: 360, fontScale: 1 } }); });
+      await mount([...MANY, wire('m99', 'Alexandria Konstantinopoulou', { last: day(-1) })]);
+      await fireEvent.changeText(screen.getByTestId('lookup-search'), 'a');
+      expect([across('lookup-row-m99'), across('lookup-row-m0')]).toEqual(['column', 'row']);
     } finally { await act(async () => { Dimensions.set({ window }); }); }
   });
   it('under 15 all rows are in one card, with their buttons; no clients, no card', async () => {
