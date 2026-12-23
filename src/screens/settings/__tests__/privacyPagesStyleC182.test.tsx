@@ -32,12 +32,12 @@ const mockNavigation = { goBack: mockGoBack, navigate: jest.fn(), addListener: (
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: ({ name, color }: { name: string; color: string }) => require('react').createElement(require('react-native').Text, { testID: `icon-${name}`, style: { color } }),
 }));
-/** The page comes back to the front: another tab was open over it. */
-let mockComeBack = () => undefined as unknown;
+/** What the page does when it comes back to the front: another tab was open over it. */
+const mockOnFocus = new Set<() => unknown>();
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: require('react').createContext({ goBack: () => mockGoBack() }),
   useNavigation: () => mockNavigation,
-  useFocusEffect: (cb: () => void) => { mockComeBack = cb; require('react').useEffect(cb, [cb]); },
+  useFocusEffect: (cb: () => void) => { require('react').useEffect(() => { mockOnFocus.add(cb); const left = cb() as unknown as (() => void) | undefined; return () => { mockOnFocus.delete(cb); left?.(); }; }, [cb]); },
 }));
 const ALEX = { id: 'u', email: 'alex@example.com', role: 'student', coach_id: 'c' };
 let mockUser: typeof ALEX | null = ALEX;
@@ -426,7 +426,7 @@ describe('a page under a tab that says "nothing yet" reads again when it comes b
   const away = (reader: jest.Mock) => {
     let answer = (_: unknown) => undefined as unknown;
     reader.mockImplementationOnce(() => new Promise((done) => { answer = done; }));
-    return { back: () => act(async () => { mockComeBack(); }), answer: (value: unknown) => act(async () => { answer(value); }) };
+    return { back: () => act(async () => { mockOnFocus.forEach((come) => come()); }), answer: (value: unknown) => act(async () => { answer(value); }) };
   };
 
   it('Blocked users: opened empty, someone is blocked on another phone, back: not "No blocked users" while it reads, then the person', async () => {
