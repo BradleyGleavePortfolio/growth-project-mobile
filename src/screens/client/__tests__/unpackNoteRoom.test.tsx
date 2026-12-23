@@ -5,7 +5,7 @@
  * makes way, then the buttons follow the note. With room it is as it was.
  */
 import React from 'react';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { takePhone, type Phone } from '../../../testSupport/openOnPhone';
 
 const mockPhone = { width: 390, height: 844, scale: 2, fontScale: 1, top: 47, bottom: 34, online: true };
@@ -34,7 +34,7 @@ const FAIL = { ok: false, reason: 'error' };
 const TWO_LINES = 'Twelve-week strength and conditioning';
 const NOTCH = { top: 47, bottom: 34 }, HOME_BUTTON = { top: 20, bottom: 0 }, BUTTONS = { top: 24, bottom: 48 }, ZOOMED = { top: 39, bottom: 28 };
 const glass = (width: number, height: number, fontScale: number, edges: object, online: boolean): Phone => Object.assign(mockPhone, { width, height, fontScale, ...edges, online });
-let hand: Awaited<ReturnType<typeof takePhone>>;
+let hand: Awaited<ReturnType<typeof takePhone<Awaited<ReturnType<typeof render>>>>>;
 const opened = async (name: string | undefined, answer: object, ...size: Parameters<typeof glass>) => {
   mockParams = { purchaseId: 'buy1', packageName: name };
   mockDrops.mockResolvedValue(answer);
@@ -45,7 +45,7 @@ const whole = (words: RegExp, page = id) => hand.inSight(hand.v.getByText(words)
 const stands = (page = id) => [hand.v.queryByTestId('edge-seal', { includeHiddenElements: true }) ? 'mark' : 'no mark', hand.v.queryByTestId(`${page}-footer`) ? 'pinned' : 'follows'].join(', ');
 
 jest.setTimeout(300000);
-beforeEach(async () => { hand = await takePhone(glass(390, 844, 1, NOTCH, true)); });
+beforeEach(async () => { hand = await takePhone({ render, act }, glass(390, 844, 1, NOTCH, true)); });
 afterEach(async () => { await hand.v.unmount(); });
 
 it('360 by 640 with normal text, no signal, a plan name of two lines: the note is whole, and Retry is in sight right under it', async () => {

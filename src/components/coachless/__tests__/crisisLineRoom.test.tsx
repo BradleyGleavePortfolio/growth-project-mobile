@@ -9,7 +9,7 @@
  */
 import React, { useLayoutEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { act } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import { takePhone, type Phone } from '../../../testSupport/openOnPhone';
 
 const mockPhone = { width: 390, height: 844, scale: 2, fontScale: 1, top: 47, bottom: 34, online: true };
@@ -67,7 +67,7 @@ const NOTCH = { top: 47, bottom: 34 }, HOME_BUTTON = { top: 20, bottom: 0 }, BUT
 const ZOOMED = { top: 39, bottom: 28 };
 type Edges = { top: number; bottom: number };
 const glass = (width: number, height: number, fontScale: number, edges: Edges, online = true): Phone => Object.assign(mockPhone, { width, height, fontScale, ...edges, online });
-type Hand = Awaited<ReturnType<typeof takePhone>>;
+type Hand = Awaited<ReturnType<typeof takePhone<Awaited<ReturnType<typeof render>>>>>;
 let hand: Hand;
 const opened = async (page: React.ReactElement, ...size: Parameters<typeof glass>) => { await hand.open(page, glass(...size)); };
 const line = () => hand.inSight('lock-crisis', 'lock-scroll');
@@ -80,10 +80,10 @@ const stands = () => {
 
 /** The places of one layout come together, as on a phone, or one after the other. */
 const ORDERS: Array<[string, boolean]> = [['told all at once', false], ['told one by one', true]];
-const another = async (oneByOne: boolean) => { await hand.v.unmount(); hand = await takePhone(glass(390, 844, 1, NOTCH), oneByOne); };
+const another = async (oneByOne: boolean) => { await hand.v.unmount(); hand = await takePhone({ render, act }, glass(390, 844, 1, NOTCH), oneByOne); };
 
 jest.setTimeout(600000);
-beforeEach(async () => { hand = await takePhone(glass(390, 844, 1, NOTCH)); });
+beforeEach(async () => { hand = await takePhone({ render, act }, glass(390, 844, 1, NOTCH)); });
 afterEach(async () => { await hand.v.unmount(); });
 
 describe('Roman without a coach, as the page opens: the crisis line is whole wherever main has it whole', () => {

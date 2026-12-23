@@ -3,11 +3,11 @@
  * around the page as in RootNavigator, and the phone's own engine lays all of it out (phoneScreen). As on a phone, every
  * part that asks for its place (onLayout) is told it when that place is new, and only then; if the page then draws itself
  * in another way, the phone lays it out again, until it is still. Test code only. The test mocks useWindowDimensions and
- * useNetworkStatus with the values of the phone it hands over.
+ * useNetworkStatus with the values of the phone it hands over, and hands over its own render and act: this file stands
+ * beside the app's code, which must not import a package that only tests have (declaredDependencies.test.ts).
  */
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { act, render } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import OfflineBanner from '../components/OfflineBanner';
 import { ScreenArea } from '../ui/layout/ScreenArea';
@@ -17,6 +17,9 @@ import { onPhone, type Part } from './phoneScreen';
 export type Phone = { width: number; height: number; top: number; bottom: number; fontScale: number; online: boolean };
 export type Place = { x: number; y: number; width: number; height: number };
 type Copy = Part & { of: Part; inside: Copy | null };
+/** What the test hands over: `render` and `act` of the testing library, and what this file asks of a rendered page. */
+type Rendered = { container: { children: unknown }; getByTestId: (testID: string, options?: object) => object; rerender: (ui: React.ReactElement) => Promise<unknown> };
+type Tools<V> = { render: (ui: React.ReactElement) => Promise<V>; act: (run: () => Promise<void>) => PromiseLike<unknown> };
 
 const TAB_BAR = 64; // ClientNavigator: 64 plus the bottom inset
 const hidden = { includeHiddenElements: true };
@@ -35,7 +38,7 @@ const drawing = (tree: Copy[]) => JSON.stringify(tree, (name, value) =>
  * The phone stands with the app in it; `open` puts a page there, anew each time. A phone hands over all the places of one
  * layout before anything is drawn again; with `oneByOne` the page may draw itself after each of them, and must cope.
  */
-export async function takePhone(phone: Phone, oneByOne = false) {
+export async function takePhone<V extends Rendered>({ render, act }: Tools<V>, phone: Phone, oneByOne = false) {
   const edges = () => ({ top: phone.top, bottom: phone.bottom, left: 0, right: 0 });
   const window = () => ({ frame: { x: 0, y: 0, width: phone.width, height: phone.height }, insets: edges() });
   let page: React.ReactElement | null = null;
