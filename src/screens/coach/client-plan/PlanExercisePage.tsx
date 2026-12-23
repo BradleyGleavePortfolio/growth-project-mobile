@@ -212,7 +212,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
           </View>
           {canRemove(visit.now) ? (
             <View style={[s.line, s.wraps]}>
-              <HapticPressable accessibilityRole="button" onPress={remove} style={[s.line, s.last]}>
+              <HapticPressable accessibilityRole="button" onPress={remove} containerStyle={s.fits} style={[s.line, s.last]}>
                 <Ionicons name="trash-outline" size={20} color={sc.textPrimary} />
                 <Text style={[typography.bodyMd, s.shrinks, ink]}>Remove from this day</Text>
               </HapticPressable>
@@ -274,7 +274,9 @@ const makeStyles = (sc: SemanticTokens) => {
     atEnd: { marginStart: 'auto' },
     wraps: { flexWrap: 'wrap' },
     off: { opacity: 0.4 },
-    last: { minHeight: layout.touchMin, maxWidth: '100%' },
-    shrinks: { flexShrink: 1 }, // very large words turn inside their button
+    last: { minHeight: layout.touchMin },
+    // Very large words turn inside their button, which is never wider than the page.
+    fits: { maxWidth: '100%' },
+    shrinks: { flexShrink: 1 },
   });
 };
