@@ -81,19 +81,6 @@ export async function markOnboardingDone(userId: unknown): Promise<void> {
 /** How long the one profile read may take before the cached profile is kept as it is. */
 export const PROFILE_REFRESH_MS = 4000;
 
-/** This account's profile as the server has it now. Null: no answer (offline, an error, PROFILE_REFRESH_MS), or another account's. */
-export async function readServerProfile(userId: unknown): Promise<CurrentUser["profile"] | null> {
-  const id = accountId(userId);
-  if (!id) return null;
-  try {
-    const res = await withStartupTimeout(Promise.resolve(authApi.me()), "profile refresh", PROFILE_REFRESH_MS);
-    const me = (res?.data ?? {}) as { id?: unknown; profile?: unknown };
-    return me.id === id && me.profile && typeof me.profile === "object" ? (me.profile as CurrentUser["profile"]) : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * PROFILE-CACHE-M: one GET /auth/me read for this account, run at sign-in
  * (restoreOnboardingDoneAtSignIn) and at the setup finish (RootNavigator's
@@ -108,11 +95,12 @@ export async function refreshCachedProfile(userId: unknown): Promise<CurrentUser
   const id = accountId(userId);
   if (!id) return null;
   try {
-    const profile = await readServerProfile(id);
-    if (!profile) return null;
+    const res = await withStartupTimeout(Promise.resolve(authApi.me()), "profile refresh", PROFILE_REFRESH_MS);
+    const me = (res?.data ?? {}) as { id?: unknown; profile?: unknown };
+    if (me.id !== id || !me.profile || typeof me.profile !== "object") return null;
     if ((await readUserCache())?.id !== id) return null;
-    await patchUserCache({ profile });
-    if (profileOnboardingCompleted(profile)) await markOnboardingDone(id);
+    await patchUserCache({ profile: me.profile as CurrentUser["profile"] });
+    if (profileOnboardingCompleted(me.profile as ProfileOnboardingFlags)) await markOnboardingDone(id);
     // Another account may have become the cached one while the profile was saved: never its profile.
     const cached = readUserCacheSync();
     return cached?.id === id ? cached.profile ?? null : null;

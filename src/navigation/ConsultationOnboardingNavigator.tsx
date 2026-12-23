@@ -40,9 +40,7 @@ export default function ConsultationOnboardingNavigator() {
   const onFinished = useCallback(async (_result: CompleteOnboardingResponse) => {
     try {
       await AsyncStorage.setItem('onboarding_complete', 'true');
-      // PROFILE-TRUE-M: the copy here may be older than the food answer just given (a sign-up paused and picked up
-      // again), so the list counts as not answered until the server's own row is on the phone. Never None for Nuts.
-      await patchUserCache({ profile: { onboardingCompleted: true, dietary_restrictions: null } });
+      await patchUserCache({ profile: { onboardingCompleted: true } });
     } catch (err) {
       logger.warn('ConsultationOnboarding', 'could not store completion flag', err);
     }
