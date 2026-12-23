@@ -342,7 +342,7 @@ export default function ProgramEditorScreen({
           {editable ? (
             <View style={styles.actions}>
               <SmallButton
-              wrap
+                wrap
                 tone="danger"
                 icon="trash"
                 label={busy === "clear" ? "Clearing" : "Clear day"}
@@ -525,7 +525,7 @@ export default function ProgramEditorScreen({
               </Text>
               {editable && aiEntry.visible && data.days.some((d) => d.week_index === week) ? (
                 <SmallButton
-              wrap
+                  wrap
                   icon="sparkles-outline"
                   label="Ask AI"
                   onPress={() => openWeekAi(week)}
@@ -620,7 +620,7 @@ const DayRow = React.memo(function DayRow({
   open: boolean;
   canEdit: boolean;
   canFill: boolean;
-  /** Large text on a narrow phone: the day stands over the name, so that no long word of it breaks. */
+  /** Large text on a narrow phone: the day and the sign stand over the name, so that no long word of it breaks. */
   stacked: boolean;
   onPick: (week: number, day: number, keep?: boolean) => void;
   onOpenBuilder: (d: ProgramDay) => void;
@@ -628,6 +628,20 @@ const DayRow = React.memo(function DayRow({
 }) {
   const { semanticColors: sc } = useTheme();
   const sign = open ? "chevron-up" : workout ? "chevron-down" : canFill ? "add" : null;
+  const mark = sign ? (
+    <Ionicons
+      name={sign}
+      size={18}
+      color={sign === "add" ? sc.accentText : sc.textPrimary}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    />
+  ) : null;
+  const label = (
+    <Text maxFontSizeMultiplier={1.3} style={[styles.dayLabel, stacked && styles.dayOver]}>
+      {DAY_LABELS[day]}
+    </Text>
+  );
   return (
     <View style={day > 0 && [styles.line, { borderTopColor: sc.border }]}>
       <Pressable
@@ -656,9 +670,14 @@ const DayRow = React.memo(function DayRow({
         onPress={() => onPick(week, day)}
         style={({ pressed }) => [styles.row, workout && styles.filled, stacked && styles.stacked, pressed && styles.pressed]}
       >
-        <Text maxFontSizeMultiplier={1.3} style={[styles.dayLabel, stacked && styles.dayOver]}>
-          {DAY_LABELS[day]}
-        </Text>
+        {stacked ? (
+          <View style={styles.nameLine}>
+            {label}
+            {mark}
+          </View>
+        ) : (
+          label
+        )}
         <View style={stacked ? null : styles.words}>
           <View style={styles.nameLine}>
             {/* Whole once the day is open: the open day said the whole name before. */}
@@ -668,15 +687,7 @@ const DayRow = React.memo(function DayRow({
             >
               {workout ? workout.name : "Rest"}
             </Text>
-            {sign ? (
-              <Ionicons
-                name={sign}
-                size={18}
-                color={sign === "add" ? sc.accentText : sc.textPrimary}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
-            ) : null}
+            {stacked ? null : mark}
           </View>
           {workout ? (
             <Text style={styles.small}>
@@ -759,7 +770,7 @@ const styles = StyleSheet.create({
   words: { flex: 1 },
   nameLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   dayLabel: { ...typography.eyebrow, width: DAY_WIDTH, color: palette.graphite },
-  dayOver: { width: undefined },
+  dayOver: { flex: 1, width: undefined },
   name: { ...typography.h2, fontSize: 22, lineHeight: 28 },
   rest: { ...typography.body, color: palette.graphite },
   pressed: { opacity: 0.6 },
