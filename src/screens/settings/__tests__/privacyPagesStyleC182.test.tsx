@@ -8,7 +8,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { AccessibilityInfo, AppState, Keyboard, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Keyboard, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StatusBarBand } from '../../../components/StatusBarBand';
@@ -17,6 +17,7 @@ import { messagesModerationApi } from '../../../api/messagesApi';
 import { readCoachSharing } from '../../../api/coachSharingApi';
 import { dataExportApi } from '../../../services/dataExportApi';
 import { colors, gold, layout, lightTokens, radius, schemeCard } from '../../../theme/tokens';
+import { HapticService } from '../../../ui/haptics/haptics.service';
 import TrustCenterScreen from '../../TrustCenterScreen';
 import BlockedUsersScreen from '../BlockedUsersScreen';
 import CoachSharingScreen from '../CoachSharingScreen';
@@ -167,6 +168,15 @@ describe('Delete account', () => {
     expect(flat(ui.getByTestId('confirm-input')).borderColor).toBe(lightTokens.textPrimary);
   });
 
+  it('before anything is typed Delete my account and the outlined way beside it look off, in the colours of a button that is off', async () => {
+    mockProviders = ['email', 'google'];
+    const ui = await show('Delete account');
+    expect(flat(ui.getByTestId('confirm-button'))).toMatchObject({ backgroundColor: lightTokens.disabledBg });
+    expect(flat(ui.getByText('Delete my account')).color).toBe(lightTokens.textOnDisabled);
+    expect(flat(ui.getByTestId('google-confirm-button'))).toMatchObject({ borderColor: lightTokens.border });
+    expect(flat(ui.getByText('Confirm with Google and delete')).color).toBe(lightTokens.textOnDisabled);
+  });
+
   it('one filled button at most: with no password the first provider is ink, the next is outlined', async () => {
     mockProviders = ['apple', 'google'];
     const ui = await show('Delete account');
@@ -257,12 +267,10 @@ describe('Blocked users', () => {
     for (const when of ui.getAllByText(/^Blocked \d/)) expect(flat(when).color).toBe(colors.graphite);
   });
 
-  it('with the largest text Unblock moves under the name, so no name breaks inside a word, and the initials stay in their circle', async () => {
+  // Where Unblock stands at each width and text size: privacyPages.phoneLayout.test.tsx, by the phone's own engine.
+  it('with the largest text the initials stay in their circle', async () => {
     mockBlocked = TWO; mockFontScale = 2;
     const ui = await show('Blocked users');
-    const cells = up(ui.getByText('Robin Vale')).map(flat);
-    expect(cells.some((st) => st.flexWrap === 'wrap')).toBe(true);
-    expect(cells.some((st) => st.flexBasis === '60%')).toBe(true);
     expect(ui.getByText('RV').props.maxFontSizeMultiplier).toBe(1);
   });
 
@@ -290,6 +298,42 @@ describe('Support', () => {
     const ui = await show('Support');
     expect(white(ui.getByTestId(`support-chat-${state}`))).toBe(true);
     expect(flat(ui.getByTestId(action)).backgroundColor).toBe(lightTokens.accent);
+  });
+});
+
+describe('as before this look', () => {
+  it('Back taps lightly on Support and not on the other pages; Retry on Blocked users has no tap, Try again on Coach sharing has one', async () => {
+    const tap = jest.spyOn(HapticService, 'softImpact').mockResolvedValue(undefined);
+    const taps: Record<string, number> = {};
+    for (const title of Object.keys(PAGES)) {
+      const ui = await show(title);
+      tap.mockClear();
+      await fireEvent.press(ui.getByLabelText(PAGES[title].back));
+      taps[title] = tap.mock.calls.length;
+      await ui.unmount();
+    }
+    expect(taps).toEqual({ 'Trust & Privacy': 0, 'Delete account': 0, 'Request my data': 0, 'Coach sharing': 0, 'Blocked users': 0, Support: 1 });
+    jest.mocked(messagesModerationApi.listBlocked).mockRejectedValueOnce(new Error('off'));
+    mockSharing = { kind: 'error' };
+    for (const [title, button, times] of [['Blocked users', 'Retry loading block list', 0], ['Coach sharing', 'Try again', 1]] as const) {
+      const ui = await show(title);
+      tap.mockClear();
+      await fireEvent.press(ui.getByLabelText(button));
+      expect({ button, taps: tap.mock.calls.length }).toEqual({ button, taps: times });
+      await ui.unmount();
+    }
+  });
+
+  it('a screen reader does not meet the icon of a cream card, the tick of a ready file or the icon of a policy link', async () => {
+    mockExport = async () => READY;
+    for (const [title, icon, how] of [['Delete account', 'alert-circle-outline', 1], ['Coach sharing', 'eye-outline', 1], ['Request my data', 'checkmark', 1], ['Trust & Privacy', 'open-outline', 4]] as const) {
+      const ui = await show(title);
+      expect({ icon, met: ui.queryAllByTestId(`icon-${icon}`).length }).toEqual({ icon, met: 0 });
+      const drawn = ui.getAllByTestId(`icon-${icon}`, { includeHiddenElements: true });
+      expect(drawn).toHaveLength(how);
+      for (const one of drawn) expect(up(one).some((n) => (n.props as { importantForAccessibility?: string }).importantForAccessibility === 'no-hide-descendants')).toBe(true);
+      await ui.unmount();
+    }
   });
 });
 
@@ -502,6 +546,50 @@ describe('a page under a tab that says "nothing yet" reads again when it comes b
     expect(ui.getByText(/^Your coach — everything you log/)).toBeTruthy();
     await opening.back();
     expect(readCoachSharing).toHaveBeenCalledTimes(2);
+  });
+
+  it('Blocked users: who is unblocked while the page reads again on a slow line does not come back with that answer, on the page or in the block list', async () => {
+    mockBlocked = TWO;
+    const ui = await show('Blocked users');
+    const slow = away(messagesModerationApi.listBlocked as jest.Mock);
+    await slow.back(); // the read leaves while both are blocked
+    const asked = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await fireEvent.press(ui.getByLabelText('Unblock Robin Vale'));
+    await act(async () => { await asked.mock.calls[0][2]?.[1].onPress?.(); });
+    await act(async () => { await useBlockedUsersStore.getState().unblock('b2'); }); // from the chat, in another tab
+    await slow.answer({ blocked: [...TWO, { blockedId: 'b3', displayName: 'Jordan Pike', blockedAt: '2026-12-01T10:00:00Z' }] });
+    expect(useBlockedUsersStore.getState().blocked.map((b) => b.id)).toEqual(['b3']);
+    expect(['Robin Vale', 'Casey Holt', 'Jordan Pike'].map((name) => !!ui.queryByText(name))).toEqual([false, false, true]);
+    // The next read is newer than the unblock: a person blocked again since then is on the list.
+    const next = away(messagesModerationApi.listBlocked as jest.Mock);
+    await next.back();
+    await next.answer({ blocked: TWO });
+    expect(ui.getByText('Robin Vale')).toBeTruthy();
+  });
+
+  it('Coach sharing: only the newest read answers; an older one that comes late changes nothing', async () => {
+    const first = away(readCoachSharing as jest.Mock);
+    const ui = await show('Coach sharing');
+    const second = away(readCoachSharing as jest.Mock);
+    await second.back();
+    await second.answer({ kind: 'ok', state: { coachId: 'c' } });
+    await first.answer({ kind: 'no_coach' });
+    expect(ui.getByTestId('coach-sharing-intro')).toBeTruthy();
+    expect(ui.queryByTestId('coach-sharing-no-coach')).toBeNull();
+  });
+
+  it('Trust & Privacy: a coach just joined is named by the account itself when the read on the way back fails', async () => {
+    mockUser = { ...ALEX, coach_id: '' };
+    mockSharing = { kind: 'no_coach' };
+    const ui = await show('Trust & Privacy');
+    expect(ui.queryByText(/^Your coach — everything you log/)).toBeNull();
+    mockSharing = { kind: 'error' };
+    mockUser = ALEX;
+    await ui.rerender(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>{PAGES['Trust & Privacy'].el()}</SafeAreaInsetsContext.Provider>);
+    await act(async () => { mockOnFocus.forEach((come) => come()); });
+    await settle();
+    expect(ui.getByText(/^Your coach — everything you log/)).toBeTruthy();
+    expect(ui.getByText(/^Not your coach — your Roman conversations/)).toBeTruthy();
   });
 
   it('the app coming back to the front counts as well', async () => {
