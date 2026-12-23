@@ -493,6 +493,17 @@ describe('a page under a tab that says "nothing yet" reads again when it comes b
     expect(ui.getByText(COACH)).toBeTruthy();
   });
 
+  it('Trust & Privacy: opening it asks once who can see your data, though a stack says at the opening that the page is in front', async () => {
+    const opening = away(readCoachSharing as jest.Mock);
+    const ui = await show('Trust & Privacy');
+    await opening.back();
+    expect(readCoachSharing).toHaveBeenCalledTimes(1);
+    await opening.answer({ kind: 'ok', state: { coachId: 'c' } });
+    expect(ui.getByText(/^Your coach — everything you log/)).toBeTruthy();
+    await opening.back();
+    expect(readCoachSharing).toHaveBeenCalledTimes(2);
+  });
+
   it('the app coming back to the front counts as well', async () => {
     const heard = jest.spyOn(AppState, 'addEventListener');
     await show('Blocked users');
