@@ -82,6 +82,7 @@ export default function ProgramEditorScreen({
   const { width, height, fontScale } = useWindowDimensions();
   const stacked = (width - ROW_AROUND) / fontScale < NAME_ROOM;
   const low = height < LOW;
+  const tight = low && height / fontScale < TIGHT;
   const italic = useCoachItalic();
   const qc = useQueryClient();
   const invalidate = useInvalidatePrograms();
@@ -462,7 +463,7 @@ export default function ProgramEditorScreen({
         <ProgramTop
           weeks={data.weeks}
           under={
-            <View style={low ? styles.weekTopLow : styles.weekTop}>
+            <View style={[styles.weekTop, low && styles.weekTopLow, tight && styles.weekTopTight]}>
               {data.weeks > WEEKS_WITHOUT_LINE ? <WeekNumbers weeks={data.weeks} week={at.week} onWeek={goTo} /> : null}
               <WeekLine weeks={data.weeks} week={at.week} onWeek={goTo} />
               {low || fontScale > STRIP_GROWS ? null : (
@@ -500,7 +501,7 @@ export default function ProgramEditorScreen({
           <Notice text="Workouts save when you tap Save in the builder." />
         ) : null}
 
-        <View style={[styles.week, low && styles.weekLow]}>
+        <View style={[styles.week, tight && styles.weekTight]}>
           {editable && aiEntry.visible && data.days.some((d) => d.week_index === at.week) ? (
             <View style={styles.actions}>
               <SmallButton
@@ -867,6 +868,8 @@ const DOT = "\u00a0· ";
 const together = (fact: string) => fact.replace(/ /g, "\u00a0");
 /** On a phone less high than this the strip makes way first, and with text larger than this as well. */
 const LOW = 700;
+/** On the smallest phones, and with larger text on a low one, the parts over the days stand closer: more days in sight. */
+const TIGHT = 660;
 const STRIP_GROWS = 1.3;
 const WEEK_GROWS = 1.6; // as the name over it
 /** C_long: from the next week on the numbers of the weeks stand over the week. */
@@ -898,7 +901,8 @@ const styles = StyleSheet.create({
   pageActions: { marginTop: spacing.lg },
   // C_week rows 338-582 and C_long rows 350-690. The green ends 12 under the strip, 8 less than under a name.
   weekTop: { gap: 2, marginBottom: -spacing.sm },
-  weekTopLow: { marginTop: -spacing.xs, marginBottom: -18 },
+  weekTopLow: { marginBottom: -14 },
+  weekTopTight: { gap: 0, marginTop: -spacing.xs, marginBottom: -18 },
   weekLine: { flexDirection: "row", alignItems: "center", gap: spacing.xs, minHeight: layout.touchMin },
   weekName: { ...typography.h2, flex: 1, color: mast.ink },
   weekOf: { ...typography.bodySmall, color: mast.muted },
@@ -924,7 +928,7 @@ const styles = StyleSheet.create({
   disc: { width: 34, height: 34, borderRadius: radius.chip, alignItems: "center", justifyContent: "center" },
   ring: { borderWidth: 1, borderColor: mast.line },
   week: { marginTop: spacing.md, gap: spacing.sm },
-  weekLow: { marginTop: 6, gap: spacing.xs },
+  weekTight: { marginTop: 6, gap: spacing.xs },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: "hidden" },
   // C_week rows 706-1318: hairlines between the days; the line under the name has the room under the sign too.
   line: { borderTopWidth: StyleSheet.hairlineWidth },
