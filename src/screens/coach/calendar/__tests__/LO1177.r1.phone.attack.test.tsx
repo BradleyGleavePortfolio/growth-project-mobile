@@ -1,0 +1,133 @@
+/**
+ * LO round 1 on growth-project-mobile#1177: the real Calendar page laid out by the phone's own engine, its layout events,
+ * measureLayout and scroll fed from that layout. How far does the answer stand from its card, and what lies under the thumb?
+ */
+import React from 'react';
+import { Dimensions, ScrollView, View } from 'react-native';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { CoachingSession } from '../../../../api/schedulingApi';
+
+jest.mock('../../../../services/sentry', () => ({ captureError: jest.fn() }));
+jest.mock('../../../../api/schedulingApi', () => ({
+  ...jest.requireActual('../../../../api/schedulingApi'),
+  schedulingApi: { listMySessions: jest.fn(), approveSession: jest.fn(), declineSession: jest.fn() },
+}));
+
+import { schedulingApi } from '../../../../api/schedulingApi';
+import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
+import CoachBookingInboxScreen from '../../CoachBookingInboxScreen';
+
+jest.setTimeout(300_000);
+const api = schedulingApi as jest.Mocked<typeof schedulingApi>;
+const on = (day: number, h: number, m = 0) => new Date(2026, 9, day, h, m).toISOString();
+const NAMES = ['Nina', 'Elena', 'Ben', 'Maya', 'Owen', 'Priya', 'Jordan', 'Tess'];
+const row = (n: number, over: Partial<CoachingSession> = {}): CoachingSession => ({
+  id: `r${n}`, coach_id: 'coach-1', client_id: `client-${n}`, session_type_id: 'st-1', status: 'requested', start_at: on(15 + n, 15), end_at: on(15 + n, 15, 30),
+  title: 'Check-in call', coach_notes_md: null, client_recap_md: null, video_provider: 'manual', video_url: null, video_meeting_id: null,
+  calendar_provider: 'stub', calendar_event_id: null, approved_at: null, ended_at: null, end_reason: null,
+  created_at: on(13, 14, 30), updated_at: on(13, 14, 30), request_expires_at: on(15, 9 + n), client_name: `${NAMES[n]} Lane`, ...over,
+});
+let server: CoachingSession[] = [];
+const clients: QueryClient[] = [];
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date(2026, 9, 14, 9, 41), advanceTimers: true });
+  jest.clearAllMocks();
+  api.listMySessions.mockImplementation(async (_n, o) => server.filter((r) => o?.status?.includes(r.status) && !o.scope));
+  const answer = (status: CoachingSession['status']) => async (id: string) => { server = server.filter((r) => r.id !== id); await new Promise((ok) => setTimeout(ok, 250)); return { ...row(0), id, status }; };
+  api.approveSession.mockImplementation(answer('scheduled'));
+  api.declineSession.mockImplementation(answer('declined'));
+});
+afterEach(async () => { await cleanup(); for (const c of clients.splice(0)) c.clear(); jest.restoreAllMocks(); jest.useRealTimers(); });
+
+type Inst = { props: Record<string, unknown> };
+const holds = (p: Part | string, id: string): boolean => typeof p !== 'string' && (p.props.testID === id || (p.children ?? []).some((c) => holds(c, id)));
+
+/** The page on a phone whose list of requests has `room` points between the bar and the tabs. */
+async function phone(width: number, room: number, fontScale: number) {
+  const size = { width, height: room, scale: 3, fontScale };
+  Dimensions.set({ window: size, screen: size });
+  let view: Awaited<ReturnType<typeof render>>;
+  let scroll = 0;
+  const seen = new Map<unknown, string>();
+  const tree = () => view.toJSON() as unknown as Part;
+  let root: Part; // the tree of the last layout: its parts are the ones placed
+  const lay = () => { root = tree(); return onPhone([root], size); };
+  const parentOf = (p: Part) => { let up: Part | null = null; const walk = (q: Part | string) => { if (typeof q === 'string') return; for (const c of q.children ?? []) { if (c === p) up = q; walk(c); } }; walk(root); return up as Part | null; };
+  const content = (placed: Placed[]) => { const s = placed.find((p) => p.part.props.testID === 'coach-calendar')!; const i = placed.indexOf(s); return placed[i + 1].height; };
+  const find = (inst: Inst, placed: Placed[]) => {
+    const same = placed.filter((p) => p.part.type === 'View' && p.part.props.style === inst.props.style && p.part.props.onLayout === inst.props.onLayout);
+    return same.length === 1 ? same[0] : same.filter((p) => holds(p.part, 'coach-request-message')).pop();
+  };
+  jest.spyOn(View.prototype, 'measureLayout').mockImplementation(function measure(this: unknown, to: unknown, done: (x: number, y: number, w: number, h: number) => void) {
+    const placed = lay(); const [a, b] = [find(this as Inst, placed), find(to as Inst, placed)];
+    if (!a || !b) throw new Error('the attack does not find a part');
+    done(a.x - b.x, a.y - b.y, a.width, a.height);
+  } as never);
+  const setScroll = (y: number) => { const placed = lay(); scroll = Math.max(0, Math.min(y, content(placed) - room)); (placed.find((p) => p.part.props.testID === 'coach-calendar')!.part.props.onScroll as (e: object) => void)({ nativeEvent: { contentOffset: { x: 0, y: scroll } } }); };
+  jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(((o: { y: number }) => setScroll(o.y)) as never);
+  /** What the phone tells after it has laid out: every part that listens and whose place changed. */
+  const tell = () => act(async () => {
+    const placed = lay();
+    for (const p of placed) {
+      const heard = p.part.props.onLayout as ((e: object) => void) | undefined; if (!heard) continue;
+      const up = placed.find((q) => q.part === parentOf(p.part)); const layout = { x: p.x - (up?.x ?? 0), y: p.y - (up?.y ?? 0), width: p.width, height: p.height };
+      const key = String(p.part.props.testID ?? (p.part.children?.[0] as Part | undefined)?.props?.testID ?? 'body');
+      if (seen.get(key) === JSON.stringify(layout)) continue;
+      seen.set(key, JSON.stringify(layout)); heard({ nativeEvent: { layout } });
+    }
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+  clients.push(client);
+  view = await render(<QueryClientProvider client={client}><CoachBookingInboxScreen /></QueryClientProvider>);
+  await waitFor(() => expect(view.getByTestId('coach-request-r0')).toBeTruthy());
+  await tell();
+  const button = (label: string) => lay().find((p) => p.part.props.accessibilityLabel === label && p.part.props.accessibilityRole === 'button');
+  const press = (p: Part) => fireEvent.press(view.getByLabelText(String(p.props.accessibilityLabel)));
+  /** The button under a point of the screen, if any. */
+  const under = (x: number, y: number) => lay().filter((p) => p.part.props.accessibilityRole === 'button' && x >= p.x && x <= p.x + p.width && y + scroll >= p.y && y + scroll <= p.y + p.height).pop();
+  const cardTop = (id: string) => { const p = lay().find((q) => q.part.props.testID === `coach-request-${id}`)!; return p.y - scroll; };
+  const answerCard = () => { const m = lay().filter((p) => holds(p.part, 'coach-request-message') && Number((Object.assign({}, ...[p.part.props.style].flat(9)) as { minHeight?: number }).minHeight) > 0).pop()!; return { top: m.y - scroll, end: m.y + m.height - scroll }; };
+  const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+  return { button, press, under, tell, setScroll, cardTop, answerCard, pass, room, at: () => scroll };
+}
+
+const SIZES = [['390 by 844', 390, 659, 1], ['393 by 852', 393, 655, 1], ['430 by 932', 430, 735, 1], ['375 by 667', 375, 543, 1], ['360 by 800', 360, 604, 1], ['360 by 640', 360, 444, 1], ['390 by 844 at 130', 390, 659, 1.3], ['375 by 667 at 130', 375, 543, 1.3], ['360 by 640 at 130', 360, 444, 1.3]] as const;
+
+describe.each(SIZES)('%s', (_name, width, room, scale) => {
+  it.each(['Confirm', 'Decline'])('%s on card after card from the top: the answer stands where its card stood', async (what) => {
+    server = NAMES.map((_, n) => row(n));
+    const p = await phone(width, room, scale);
+    const moved: string[] = [];
+    for (const [n, who] of NAMES.slice(0, 5).entries()) {
+      const label = `${what} ${who}'s request`;
+      const b = p.button(label)!;
+      if (b.y + b.height - p.at() > room) await act(async () => p.setScroll(b.y + b.height - room + 8)); // just so far that the button is whole
+      const top = p.cardTop(`r${n}`); const from = p.at();
+      await p.press(p.button(label)!.part); await p.pass(400); await p.tell(); await p.pass(50);
+      const now = p.answerCard();
+      moved.push(`${who}: card at ${Math.round(top)} (scroll ${Math.round(from)}), answer at ${Math.round(now.top)}`);
+      if (Math.abs(now.top - top) > 1) moved.push(`JUMP ${Math.round(now.top - top)}`);
+    }
+    process.stdout.write(`MOVED ${_name}, ${what} ${JSON.stringify(moved)}\n`);
+    expect(moved.filter((m) => m.startsWith('JUMP'))).toEqual([]);
+  });
+
+  it.each(['Confirm', 'Decline'])('four quick taps on the second card (%s) send one answer', async (what) => {
+    server = NAMES.map((_, n) => row(n));
+    const p = await phone(width, room, scale);
+    const four = async (who: string) => {
+      const label = `${what} ${who}'s request`;
+      const b = p.button(label)!;
+      if (b.y + b.height - p.at() > room) await act(async () => p.setScroll(b.y + b.height - room + 8));
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2 - p.at()];
+      for (const wait of [60, 60, 400, 900]) { const hit = p.under(x, y); if (hit) await p.press(hit.part); await p.pass(wait); await p.tell(); }
+    };
+    await four('Nina');
+    const sent = () => [...api.approveSession.mock.calls, ...api.declineSession.mock.calls].map(([id]) => id);
+    expect(sent()).toEqual(['r0']);
+    await four('Elena');
+    process.stdout.write(`TAPS ${_name}, ${what} ${JSON.stringify(sent())}\n`);
+    expect(sent()).toEqual(['r0', 'r1']);
+  });
+});
