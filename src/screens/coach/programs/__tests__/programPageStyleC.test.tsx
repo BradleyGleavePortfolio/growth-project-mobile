@@ -644,6 +644,24 @@ describe("one week at a time (DECISION 7989170425)", () => {
     expect(screen.queryByText(/^Could not add/)).toBeNull(); // seen by now: the next order takes it away, as before
   });
 
+  it("one order at a time: Try again under a late failure waits while the order of another week runs", async () => {
+    await openProgram();
+    await fireEvent.press(row(1, 2));
+    const answer = await stepWhile("New workout");
+    mockServer.fail = offline;
+    await answer();
+    mockServer.fail = null;
+    let done = () => {};
+    mockServer.hold = new Promise<void>((go2) => { done = go2; });
+    await press("New workout");
+    await press("Previous week");
+    expect(inOpenDay(screen.getByText(/^Could not add a workout to this day: /))).toBe(true);
+    expect(screen.queryByText("Try again")).toBeNull();
+    mockServer.hold = null;
+    await go(done);
+    expect([weekOn(), inOpenDay(screen.getByText("Try again"))]).toEqual(["Week 1 of 4", true]);
+  });
+
   it("Adding that is done late leaves the coach where the coach is; back in its week in time, the builder opens as before", async () => {
     await openProgram();
     await fireEvent.press(row(1, 2));
