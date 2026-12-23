@@ -82,6 +82,7 @@ afterAll(removePhoneLayout);
 
 describe('Roman without a coach: the crisis line is whole as the page opens wherever main has it whole', () => {
   it.each([
+    ['one of the eleven sizes', 390, 844, 1.3, 47, 34], ['one of the eleven sizes', 360, 640, 1.15, 24, 48],
     ['Android 360 by 780, three buttons', 360, 780, 1.15, 24, 48], ['Android 360 by 800, three buttons', 360, 800, 1.15, 24, 48],
     ['Android 360 by 740, three buttons', 360, 740, 1, 24, 48], ['Android 360 by 760, gestures', 360, 760, 1.15, 24, 24],
     ['iPhone 13 mini', 375, 812, 1.235, 50, 34], ['iPhone 14, larger display', 320, 693, 1, 39, 28],
