@@ -270,8 +270,7 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   hasSwaps.current = !!planSheet?.swaps.length;
   const keyboardIfWanted = () => {
     const { stands, wants, touched } = sheet.current;
-    if (!stands || !wants || touched || hasSwaps.current) return;
-    sheet.current.touched = true;
+    if (!stands || touched || hasSwaps.current) return;
     searchBox.current?.focus();
   };
   // FIX-930R2 (LS-930R2 B2): `manual` opens the same sheet on its manual entry form (the first day's Enter manually);
@@ -385,8 +384,8 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
     // servings; with no unit typed, the server's count of its portions ("2 eggs") comes before the last portion.
     const typedQty = parsedQuantity && parsedQuantity > 0 ? parsedQuantity : null;
     const typedUnit = parsedUnit && allowedUnits.includes(parsedUnit) ? parsedUnit : null;
-    const servings = typedQty != null && parsedUnit
-      ? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : food.typed_servings;
+    const servings = food.typed_servings ?? (typedQty != null && parsedUnit)
+      ? food.typed_servings ?? (typedUnit ? undefined : typedServings(typedQty, parsedUnit, food.serving_size)) : food.typed_servings;
     const useLast = servings == null && typedQty == null && typedUnit == null && !!food.last_quantity && !!food.last_unit
       && allowedUnits.includes(food.last_unit);
     const unit = servings != null ? 'serving' : useLast ? (food.last_unit as string) : typedUnit ?? 'serving';
@@ -425,8 +424,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
       : setSaveFailure({ title, message, retry: tap === 'keep' ? 'addAnother' : 'confirm' }));
     // FOOD-PAGES-WEEK-ONE-M (part 3): after "Add another food" the next food starts on Recent with an empty box.
     const startAfresh = () => {
-      if (tap !== 'keep') return;
-      setRecentTab('recent');
       clearSearch();
     };
     setSaveFailure(null);
@@ -1079,7 +1076,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         saving={foodSaving}
         portionPicker={quantityModalVisible ? (
           <QuantityPickerContent
-            inSheet
             mealLabel={planSheet?.label ?? MEAL_SECTIONS.find((s) => s.type === activeMealType)?.label}
             selectedFood={selectedFood}
             quantityInput={quantityInput}

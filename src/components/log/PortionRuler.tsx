@@ -54,7 +54,7 @@ export default function PortionRuler({ value, unit, label, onChange, disabled = 
     // A finger that was down already (a scroll let it go when a second finger lifted) is on its way: its lift is no tap.
     const { startTimeStamp: down, currentTimeStamp: at } = (e as Touches).touchHistory?.touchBank[Number(e.nativeEvent.identifier)] ?? {};
     drag.current = { finger: e.nativeEvent.identifier, startX: e.nativeEvent.pageX, startY: e.nativeEvent.pageY, atX: e.nativeEvent.locationX, from: base, last: base,
-      moved: false, scroll: false, early: down !== at || Date.now() - cameUp.current < SECOND_TAP_MS };
+      moved: false, scroll: false, early: Date.now() - cameUp.current < SECOND_TAP_MS };
   };
   const isScroll = (e: GestureResponderEvent) => {
     const up = Math.abs(e.nativeEvent.pageY - drag.current.startY);

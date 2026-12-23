@@ -132,7 +132,7 @@ export function QuantityPickerContent({
     ? `After this plate: ${afterKcal.toLocaleString('en-US')} kcal left and ${afterProtein.toLocaleString('en-US')} g protein to go.`
     : null;
 
-  const Frame = inSheet ? View : KeyboardAvoidingView;
+  const Frame = View;
   return (
     <Frame
       style={styles.quantityModalContainer}
