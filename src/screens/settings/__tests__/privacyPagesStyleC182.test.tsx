@@ -366,13 +366,15 @@ describe('a press shows its answer without a scroll', () => {
     expect(moved.mock.calls).toEqual([[{ y: 2000 - (380 - 66) + (480 + 12 - 407), animated: false }]]);
   });
 
-  it('pressed again with the same outcome, the answer comes back into sight', async () => {
+  it.each([['Support', 'support-report-problem', 1], ['Request my data', 'Download file', 2]])('%s: pressed again with the same outcome, the answer comes back into sight', async (page, button, presses) => {
     jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no'));
+    mockExport = async () => READY;
+    jest.mocked(dataExportApi.createDownloadLink).mockRejectedValue(refused);
     const moved = answerStands(560, 100);
-    const ui = await show('Support');
-    await press(ui.getByTestId('support-report-problem'));
+    const ui = await show(page);
+    for (let i = 0; i < presses; i += 1) await press(find(ui, button));
     moved.mockClear();
-    await press(ui.getByTestId('support-report-problem'));
+    await press(find(ui, button));
     expect(moved).toHaveBeenCalled();
   });
 });
