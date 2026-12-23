@@ -34,6 +34,7 @@ export function ExerciseCard({
   foldable = false,
   notStarted = false,
   bodyWeight = false,
+  needsWeight = false,
   best,
 }: {
   exercise: SessionExercise;
@@ -62,6 +63,8 @@ export function ExerciseCard({
   notStarted?: boolean;
   /** FIX-928-BW (#197-E10): a body-weight exercise; its unloaded sets read BW. */
   bodyWeight?: boolean;
+  /** LOGGER-WEEK-ONE-M: the exercise is known to take a weight (SetLogger asks for a missing one). */
+  needsWeight?: boolean;
   /** PR-ALERTS-M: this block holds the exercise's recent best (blockBest.ts); `event` fades the star in once. */
   best?: { text: string; spoken: string; event?: string } | null;
 }) {
@@ -222,6 +225,7 @@ export function ExerciseCard({
           nextUp={setIdx === nextSet}
           timed={exercise.unit === 'seconds'}
           bodyWeight={bodyWeight}
+          needsWeight={needsWeight}
           onRemove={onRemoveSet ? (ex, at) => onRemoveSet(ex, at, () => setCuts((n) => n + 1)) : undefined}
           exerciseName={exercise.exerciseName}
         />
