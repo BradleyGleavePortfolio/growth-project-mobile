@@ -216,9 +216,9 @@ export default function WorkoutAssignmentDetailScreen() {
       )}
 
       {changedSince ? (
-        <Text style={[typography.bodySmall, styles.since, { color: sc.textPrimary }]} testID="assignment-changed-since">{clientStartedLine(by)}</Text>
+        <Text style={[typography.bodySmall, styles.above, { color: sc.textPrimary }]} testID="assignment-changed-since">{clientStartedLine(by)}</Text>
       ) : null}
-      {note ? <CoachNoteCard note={note} author={coach(changes.noteBy)} /> : null}
+      {note ? <View style={styles.above}><CoachNoteCard note={note} author={coach(changes.noteBy)} /></View> : null}
       <View>
         <Overline style={[sectionHead(sc), styles.listOverline]}>Exercises</Overline>
         {blocks.map((block, i) => {
@@ -346,7 +346,8 @@ const styles = StyleSheet.create({
   // The coach's mark and words as TrainDay draws them (TrainToday.tsx:322, :281, :313).
   mark: { fontFamily: 'Inter_600SemiBold' },
   note: { marginTop: spacing.xs },
-  since: { marginBottom: spacing.lg },
+  // Under the green top, whose round foot stands 8 pt over it.
+  above: { marginTop: spacing.lg },
   // The last row's rule stands over it.
   out: { paddingVertical: 14 },
 });
