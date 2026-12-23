@@ -103,7 +103,7 @@ import CommunitySpaceChatScreen from '../screens/community/CommunitySpaceChatScr
 import { ScreenArea } from '../ui/layout/ScreenArea';
 
 type Rendered = RenderResult;
-type Node = { type: string; parent: Node | null; props: Record<string, unknown> };
+type Node = { type: string; parent: Node | null; children: (Node | string)[]; props: Record<string, unknown> };
 type Press = Parameters<typeof fireEvent>[0];
 
 const PHONE = { width: 360, height: 800, status: 24, bar: 48, keyboardTop: 504 };
@@ -143,10 +143,22 @@ const paddingOf = (node: Node) => (StyleSheet.flatten(node.props.style as never)
 const paddings = (view: Rendered, id: string) => parents(find(view, id)).filter((n) => n.type === 'View').map(paddingOf);
 const lifted = (view: Rendered, id: string, rest: number[]) => paddings(view, id).map((now, i) => now - (rest[i] ?? 0)).filter((grew) => grew > 0);
 const scrollOf = (view: Rendered, id: string) => parents(find(view, id)).find((n) => /ScrollView$/.test(n.type));
-/** The phone lays the page out: every parent that listens hears its own size. */
-const layOut = async (view: Rendered, id: string, height = PHONE.height) => {
-  for (const node of parents(find(view, id)).filter((n) => n.type === 'View' && typeof n.props.onLayout === 'function')) {
-    await fireEvent(node as unknown as Press, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: PHONE.width, height } }, persist: () => undefined });
+/** Where the phone draws a part in its parent, on a page with this bar: below the strip the page pads its top with, and below the bar. */
+const BAR = 60;
+const holds = (node: Node | string, id: string): boolean => typeof node !== 'string' && (node.props.testID === id || node.children.some((c) => holds(c, id)));
+const startIn = (node: Node, bar: string, strip: number): number => {
+  const up = node.parent;
+  if (!up) return 0;
+  return (up.type === 'RNCSafeAreaView' ? strip : 0) + (up.children.slice(0, up.children.indexOf(node)).some((c) => holds(c, bar)) ? BAR : 0);
+};
+/**
+ * The phone lays the page out: every parent that listens hears its own size, and, on a page whose bar is named, its real
+ * place, counted from its parent as onLayout counts it (COMMUNITY-C-M fix round 1, B1); the others hear that they start at 0.
+ */
+const layOut = async (view: Rendered, { field, bar }: Page, height = PHONE.height, strip = PHONE.status) => {
+  for (const node of parents(find(view, field)).filter((n) => n.type === 'View' && typeof n.props.onLayout === 'function')) {
+    const [y, top] = bar ? [startIn(node, bar, strip), [node, ...parents(node)].reduce((sum, n) => sum + startIn(n, bar, strip), 0)] : [0, 0];
+    await fireEvent(node as unknown as Press, 'layout', { nativeEvent: { layout: { x: 0, y, width: PHONE.width, height: height - top } }, persist: () => undefined });
   }
 };
 /** The page as it is drawn, for "nothing moved": every view, in its place, with its style. */
@@ -165,7 +177,7 @@ const openLast = async (view: Rendered) => {
 const nav = mockNavigation as never;
 const route = (params: object) => ({ key: 'k', name: 'Here', params }) as never;
 
-type Page = { name: string; field: string; button: string; el: () => React.ReactElement; params?: Record<string, unknown>; open?: (view: Rendered) => Promise<unknown> };
+type Page = { name: string; field: string; button: string; bar?: string; el: () => React.ReactElement; params?: Record<string, unknown>; open?: (view: Rendered) => Promise<unknown> };
 /** Pages that scroll: the scroll area ends at the keyboard, and the field and its button are both in it. */
 const SCROLLS: Page[] = [
   { name: 'the live workout, last set of the last of 12 exercises', field: 'set-reps-11-4', button: 'set-done-11-4', el: () => <ActiveWorkoutScreen />,
@@ -173,7 +185,6 @@ const SCROLLS: Page[] = [
   { name: 'the live workout, its notes', field: 'Workout notes', button: 'Workout notes', el: () => <ActiveWorkoutScreen />,
     params: { routineName: 'Pull day', exercises: JSON.stringify(exercises(2, 3)) } },
   { name: 'Edit profile', field: 'Target weight in pounds', button: 'Save profile', el: () => <EditProfileScreen /> },
-  { name: 'the daily check-in', field: 'Check-in notes', button: 'Save check-in', el: () => <HabitsScreen initialTab="checkin" /> },
   { name: 'Add a coach code', field: 'Coach code', button: 'Join coach', el: () => <AddCoachCodeScreen navigation={nav} /> },
   { name: 'Lab results', field: 'Reference high (optional)', button: 'Submit to coach for review', el: () => <BloodworkEntryScreen /> },
   { name: 'the grocery list, its Qty, Unit and Add line', field: 'Qty', button: 'Add item', el: () => <GroceryListScreen />,
@@ -185,9 +196,11 @@ const SCROLLS: Page[] = [
 /** Pages and sheets that rise as a whole. */
 const RISES: Page[] = [
   { name: 'the message box in a space', field: 'space-chat-composer-field', button: 'space-chat-composer', el: () => <CommunitySpaceChatScreen />, params: { cohortId: 'space-a' } },
-  { name: "a challenge's comment box", field: 'community-challenge-composer-field', button: 'community-challenge-composer-send', el: () => <CommunityChallengeDetailScreen />, params: { challengeId: 'ch-1' } },
+  { name: "a challenge's comment box", field: 'community-challenge-composer-field', button: 'community-challenge-composer-send', bar: 'community-challenge-header', el: () => <CommunityChallengeDetailScreen />, params: { challengeId: 'ch-1' } },
   { name: 'the Change password sheet', field: 'Confirm new password', button: 'Update password', el: () => <SettingsScreen navigation={nav} />,
     open: async (view) => fireEvent.press(await view.findByLabelText('Change password')) },
+  // CHECKIN-C-M: Save is pinned under the scroll area, so the page rises as a whole.
+  { name: 'the daily check-in', field: 'Check-in notes', button: 'Save check-in', el: () => <HabitsScreen initialTab="checkin" /> },
 ];
 const open = async (page: Page, wrap: (el: React.ReactElement) => React.ReactElement = (el) => el): Promise<Rendered> => {
   mockParams = page.params ?? {};
@@ -199,7 +212,7 @@ const open = async (page: Page, wrap: (el: React.ReactElement) => React.ReactEle
   await page.open?.(view);
   await waitFor(() => expect(find(view, page.field)).toBeTruthy());
   await act(async () => { for (let i = 0; i < 5 || client.isFetching(); i += 1) await new Promise((done) => setTimeout(done, 0)); }); // every answer is on the page
-  await layOut(view, page.field);
+  await layOut(view, page);
   return view;
 };
 const EVERY = [...SCROLLS, ...RISES].map((p) => [p.name, p] as const);
@@ -266,7 +279,7 @@ describe('iPhone: the same pages', () => {
     await fireEvent(view.getByTestId('screen-area'), 'insetsChange', { nativeEvent: {
       insets: { top: 0, bottom: PHONE.bar, left: 0, right: 0 }, frame: { x: 0, y: 96, width: PHONE.width, height: PHONE.height - 96 } } });
     const field = paddings(view, page.field);
-    await layOut(view, page.field, PHONE.height - 96);
+    await layOut(view, page, PHONE.height - 96, 0);
     await emit('keyboardWillShow', up);
     expect(lifted(view, page.field, field)).toEqual([LIFT]);
   });

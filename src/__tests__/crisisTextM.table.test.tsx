@@ -46,7 +46,7 @@ const mockParams: { current: Record<string, unknown> } = { current: {} };
 const mockGoBack = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: jest.requireActual('react').createContext({ goBack: jest.fn(), navigate: jest.fn() }),
-  useNavigation: () => ({ navigate: jest.fn(), goBack: mockGoBack }),
+  useNavigation: () => ({ navigate: jest.fn(), goBack: mockGoBack, isFocused: () => true }),
   useRoute: () => ({ params: mockParams.current }),
   useFocusEffect: () => undefined,
 }));

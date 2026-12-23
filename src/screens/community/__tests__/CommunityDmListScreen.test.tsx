@@ -30,6 +30,7 @@ jest.mock('../../../theme/useTheme', () => {
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
+  useFocusEffect: () => undefined, // the list is read again when it is back in front (COMMUNITYCM.unsent)
 }));
 
 // ── Current user ─────────────────────────────────────────────────────────────
