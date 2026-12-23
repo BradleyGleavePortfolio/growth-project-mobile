@@ -74,6 +74,8 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
   // package it says nothing yet, never "No packages yet" from before. Only the newest read may say it (PACKAGE-CONTENT-M).
   const [reading, setReading] = useState(true);
   const newestRead = useRef(0);
+  // Two reads run at once when the page opens. A good answer is taken unless a newer read was answered: a lost one takes nothing away.
+  const newestAnswer = useRef(0);
 
   const load = useCallback(async () => {
     const read = (newestRead.current += 1);
@@ -82,12 +84,15 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
     setConfigState(null);
     try {
       const res = await coachPackagesApi.list();
-      if (read === newestRead.current) setItems(res.data ?? []);
+      if (read < newestAnswer.current) return;
+      newestAnswer.current = read;
+      setItems(res.data ?? []);
     } catch (err) {
       if (read !== newestRead.current) return;
       const code = errorCode(err);
       const httpCode = errorStatus(err);
       if (httpCode === 404) {
+        newestAnswer.current = read;
         const resolvedCode = code ?? 'PACKAGES_NOT_CONFIGURED';
         console.warn('[coach-packages] config blocker', resolvedCode);
         setConfigState({ code: resolvedCode, ...packagesConfigCopy(resolvedCode) });
@@ -96,10 +101,8 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
         setError(errorMessage(err, 'Could not load packages.'));
       }
     } finally {
-      if (read === newestRead.current) {
-        setReading(false);
-        setLoading(false);
-      }
+      if (read === newestRead.current) setReading(false);
+      setLoading(false);
     }
   }, []);
 
