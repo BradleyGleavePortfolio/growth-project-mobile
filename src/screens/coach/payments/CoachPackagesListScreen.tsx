@@ -267,7 +267,7 @@ function PackageRow({
         <View
           style={[
             styles.pill,
-            archived ? styles.pillArchived : styles.pillActive,
+            archived ? styles.pillArchived : pkg.status === 'draft' ? styles.pillDraft : styles.pillActive,
           ]}
         >
           <Text
@@ -354,6 +354,8 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     },
     pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip },
     pillActive: { backgroundColor: tokens.brand[50] },
+    // Not on sale yet: the edge alone, 1 pt of the pill's own room.
+    pillDraft: { paddingHorizontal: 9, paddingVertical: 2, borderWidth: 1, borderColor: semanticColors.accent },
     pillArchived: { backgroundColor: semanticColors.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
     pillText: { ...typography.caption, letterSpacing: 0.5, textTransform: 'uppercase' },
     cardPrice: { ...typography.h1, fontVariant: ['lining-nums'], color: semanticColors.textPrimary },

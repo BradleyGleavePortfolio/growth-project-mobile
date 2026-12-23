@@ -26,7 +26,7 @@
  *    `submitting` disables confirm and shows progress.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -44,15 +44,15 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 
 import { useTheme } from '../../../../theme/useTheme';
-import type { SemanticTokens } from '../../../../theme/tokens';
-import { radius } from '../../../../theme/tokens';
+import { colors as palette, layout, typography } from '../../../../theme/tokens';
 import { mediumTap, warningTap } from '../../../../utils/haptics';
+import SheetTop, { usePickerLook, useSheetStyles } from './SheetTop';
 
 export interface PushConfirmModalProps {
   visible: boolean;
   contentTitle: string;
   audienceCount: number; // "delivers to N buyers" (M5 passes resolved count from preview endpoint)
-  audienceLabel?: string; // e.g. "active buyers" / "all buyers" / cohort name (decision #1)
+  audienceLabel?: string; // e.g. "active clients" / "all clients" / cohort name (decision #1)
   buyerNotify: boolean; // per-push toggle, default ON (decision #9)
   onChangeBuyerNotify: (next: boolean) => void;
   fireAt: Date | null; // selected fire date (decision #2)
@@ -85,7 +85,7 @@ export default function PushConfirmModal({
   visible,
   contentTitle,
   audienceCount,
-  audienceLabel = 'buyers',
+  audienceLabel = 'clients',
   buyerNotify,
   onChangeBuyerNotify,
   fireAt,
@@ -95,7 +95,8 @@ export default function PushConfirmModal({
   submitting = false,
 }: PushConfirmModalProps) {
   const { semanticColors: colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const sheet = useSheetStyles();
+  const pickerLook = usePickerLook();
 
   // Android shows the picker as a transient dialog; iOS renders it inline. We
   // gate the Android dialog behind this flag (opened from the date row).
@@ -178,198 +179,134 @@ export default function PushConfirmModal({
       presentationStyle="pageSheet"
       onRequestClose={onCancel}
     >
-      <SafeAreaView style={styles.sheet} edges={['top', 'bottom']}>
-        <View style={styles.topBar}>
-          <Text style={styles.topTitle}>Confirm push</Text>
-        </View>
+      {/* COACH-PACKAGE-PARTS-C-M: SheetTop has the room at the top; Cancel at the end is the way out. */}
+      <SafeAreaView style={sheet.page} edges={['bottom']}>
+        <SheetTop title="Confirm push" />
 
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={sheet.content}
           keyboardShouldPersistTaps="handled"
           testID="push-confirm-modal"
         >
-          {/* Full preview copy (decision #10) — warm, not technical. */}
-          <Text style={styles.previewLine} testID="push-confirm-preview">
-            {previewLine}
-          </Text>
-
-          {!hasAudience ? (
-            // Calm empty-state when no buyers match (audienceCount === 0).
-            <Text style={styles.emptyState} testID="push-confirm-empty">
-              No buyers match yet — there is no one to deliver this to right now.
+          <View style={sheet.card}>
+            {/* Full preview copy (decision #10) — warm, not technical. */}
+            <Text style={[styles.previewLine, { color: colors.textPrimary }]} testID="push-confirm-preview">
+              {previewLine}
             </Text>
-          ) : null}
-
-          {/* Date picker — error-prevention: minimumDate = today blocks past
-              dates from being selectable at all (decision #6). */}
-          <Text style={styles.label}>When should this go out?</Text>
-          {Platform.OS === 'ios' ? (
-            <View testID="push-confirm-date">
-              <DateTimePicker
-                value={fireAt ?? minimumDate}
-                mode="date"
-                display="inline"
-                minimumDate={minimumDate}
-                onChange={handlePickerChange}
-                accessibilityLabel="Choose the date this push goes out"
-              />
-            </View>
-          ) : (
-            <>
-              <TouchableOpacity
-                style={styles.dateRow}
-                onPress={() => setPickerOpen(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Choose the date this push goes out"
-                testID="push-confirm-date"
-              >
-                <Text style={styles.dateRowText}>
-                  {hasFireAt ? formatFireAt(fireAt as Date) : 'Pick a date'}
-                </Text>
-              </TouchableOpacity>
-              {pickerOpen ? (
-                <DateTimePicker
-                  value={fireAt ?? minimumDate}
-                  mode="date"
-                  display="default"
-                  minimumDate={minimumDate}
-                  onChange={handlePickerChange}
-                />
-              ) : null}
-            </>
-          )}
-
-          {/* Buyer-notify toggle (decision #9) — default ON, warm label. */}
-          <View style={styles.notifyRow}>
-            <View style={styles.notifyTextWrap}>
-              <Text style={styles.notifyTitle}>Notify these buyers</Text>
-              <Text style={styles.notifyHint}>
-                Buyers get a notification when this goes out.
+            {!hasAudience ? (
+              // Calm empty-state when no clients match (audienceCount === 0).
+              <Text style={sheet.words} testID="push-confirm-empty">
+                No clients match yet — there is no one to deliver this to right now.
               </Text>
-            </View>
-            <Switch
-              value={buyerNotify}
-              onValueChange={onChangeBuyerNotify}
-              trackColor={{ true: colors.accent, false: colors.border }}
-              accessibilityRole="switch"
-              accessibilityLabel="Notify these buyers"
-              accessibilityState={{ checked: buyerNotify }}
-              testID="push-confirm-notify"
-            />
+            ) : null}
           </View>
 
-          {/* Primary action — visually dominant (CALM / Hick's). */}
-          <TouchableOpacity
-            style={[styles.primaryBtn, !canConfirm && styles.primaryBtnDisabled]}
-            onPress={handleConfirm}
-            disabled={!canConfirm}
-            accessibilityRole="button"
-            accessibilityLabel="Confirm and schedule"
-            accessibilityState={{ disabled: !canConfirm }}
-            testID="push-confirm-submit"
-          >
-            {submitting ? (
-              <ActivityIndicator color={colors.bgPrimary} />
-            ) : (
-              <Text style={styles.primaryBtnText}>Confirm &amp; schedule</Text>
-            )}
-          </TouchableOpacity>
+          <View style={sheet.card}>
+            {/* Date picker — error-prevention: minimumDate = today blocks past
+                dates from being selectable at all (decision #6). */}
+            <View style={sheet.group}>
+              <Text style={sheet.label}>When should this go out?</Text>
+              {Platform.OS === 'ios' ? (
+                <View testID="push-confirm-date">
+                  <DateTimePicker
+                    value={fireAt ?? minimumDate}
+                    mode="date"
+                    display="inline"
+                    minimumDate={minimumDate}
+                    onChange={handlePickerChange}
+                    {...pickerLook}
+                    accessibilityLabel="Choose the date this push goes out"
+                  />
+                </View>
+              ) : (
+                <>
+                  <TouchableOpacity
+                    style={sheet.field}
+                    onPress={() => setPickerOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Choose the date this push goes out"
+                    testID="push-confirm-date"
+                  >
+                    <Text style={sheet.words}>
+                      {hasFireAt ? formatFireAt(fireAt as Date) : 'Pick a date'}
+                    </Text>
+                  </TouchableOpacity>
+                  {pickerOpen ? (
+                    <DateTimePicker
+                      value={fireAt ?? minimumDate}
+                      mode="date"
+                      display="default"
+                      minimumDate={minimumDate}
+                      onChange={handlePickerChange}
+                      {...pickerLook}
+                    />
+                  ) : null}
+                </>
+              )}
+            </View>
 
-          {/* Secondary action — de-emphasised. */}
-          <TouchableOpacity
-            style={styles.cancelBtn}
-            onPress={onCancel}
-            disabled={submitting}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel"
-            testID="push-confirm-cancel"
-          >
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </TouchableOpacity>
+            <View style={sheet.line} />
+
+            {/* Client-notify toggle (decision #9) — default ON, warm label. */}
+            <View style={styles.notifyRow}>
+              <View style={styles.notifyWords}>
+                <Text style={sheet.strong}>Notify these clients</Text>
+                <Text style={sheet.small}>Clients get a notification when this goes out.</Text>
+              </View>
+              <Switch
+                value={buyerNotify}
+                onValueChange={onChangeBuyerNotify}
+                trackColor={{ true: colors.accent, false: colors.border }}
+                accessibilityRole="switch"
+                accessibilityLabel="Notify these clients"
+                accessibilityState={{ checked: buyerNotify }}
+                testID="push-confirm-notify"
+              />
+            </View>
+          </View>
+
+          <View style={styles.end}>
+            {/* Primary action — visually dominant (CALM / Hick's). */}
+            <TouchableOpacity
+              style={[sheet.button, !canConfirm && styles.dim]}
+              onPress={handleConfirm}
+              disabled={!canConfirm}
+              accessibilityRole="button"
+              accessibilityLabel="Confirm and schedule"
+              accessibilityState={{ disabled: !canConfirm }}
+              testID="push-confirm-submit"
+            >
+              {submitting ? (
+                <ActivityIndicator color={colors.textOnAccent} />
+              ) : (
+                <Text style={sheet.buttonText}>Confirm &amp; schedule</Text>
+              )}
+            </TouchableOpacity>
+
+            {/* Secondary action — de-emphasised. */}
+            <TouchableOpacity
+              style={styles.cancelBtn}
+              onPress={onCancel}
+              disabled={submitting}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              testID="push-confirm-cancel"
+            >
+              <Text style={[sheet.buttonText, styles.cancelText]}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </Modal>
   );
 }
 
-const makeStyles = (colors: SemanticTokens) =>
-  StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: colors.bgPrimary },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 16,
-      paddingTop: 20,
-      paddingBottom: 12,
-    },
-    topTitle: { fontSize: 18, fontWeight: '500', color: colors.textPrimary },
-    content: { paddingHorizontal: 24, paddingBottom: 60 },
-    previewLine: {
-      marginTop: 8,
-      fontSize: 16,
-      lineHeight: 24,
-      color: colors.textPrimary,
-    },
-    emptyState: {
-      marginTop: 12,
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.textMuted,
-    },
-    label: {
-      marginTop: 24,
-      marginBottom: 6,
-      fontSize: 12,
-      color: colors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      fontWeight: '500',
-    },
-    dateRow: {
-      minHeight: 44,
-      justifyContent: 'center',
-      backgroundColor: colors.bgSurface,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderRadius: radius.input,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    dateRowText: { fontSize: 15, color: colors.textPrimary },
-    notifyRow: {
-      marginTop: 24,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      minHeight: 44,
-    },
-    notifyTextWrap: { flex: 1, paddingRight: 12 },
-    notifyTitle: { fontSize: 15, fontWeight: '500', color: colors.textPrimary },
-    notifyHint: { marginTop: 2, fontSize: 12, color: colors.textMuted },
-    primaryBtn: {
-      marginTop: 28,
-      minHeight: 44,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      backgroundColor: colors.accent,
-      paddingVertical: 14,
-      borderRadius: radius.button,
-    },
-    primaryBtnDisabled: { opacity: 0.5 },
-    primaryBtnText: {
-      color: colors.bgPrimary,
-      fontSize: 15,
-      fontWeight: '500',
-    },
-    cancelBtn: {
-      marginTop: 12,
-      minHeight: 44,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 12,
-    },
-    cancelBtnText: { color: colors.textMuted, fontSize: 14, fontWeight: '500' },
-  });
+const styles = StyleSheet.create({
+  previewLine: { ...typography.h3, fontSize: 22, lineHeight: 28 },
+  notifyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: layout.touchMin },
+  notifyWords: { flex: 1 },
+  end: { gap: 8 },
+  dim: { opacity: 0.5 },
+  cancelBtn: { minHeight: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { color: palette.graphite },
+});

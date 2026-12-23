@@ -200,9 +200,12 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
               <Text style={styles.emptyBody}>{unavailable}</Text>
             </View>
           ) : error ? (
-            <View style={[card, styles.emptyCard]}>
+            <View style={card}>
               <Ionicons name="alert-circle-outline" size={28} color={colors.error} />
               <Text style={styles.emptyBody}>{error}</Text>
+              <TouchableOpacity onPress={() => void load()} style={[styles.more, styles.again]} accessibilityRole="button" accessibilityLabel="Try again">
+                <Text style={styles.moreText}>Try again</Text>
+              </TouchableOpacity>
             </View>
           ) : (
             <View style={[card, styles.emptyCard]}>
@@ -328,6 +331,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
       borderColor: semanticColors.accent,
       borderRadius: radius.button,
     },
+    again: { marginTop: 4 },
     moreText: { ...typography.bodyMd, color: semanticColors.accent },
     moreError: { ...typography.bodySmall, color: semanticColors.textPrimary, marginTop: 16 },
     emptyCard: { alignItems: 'flex-start' },

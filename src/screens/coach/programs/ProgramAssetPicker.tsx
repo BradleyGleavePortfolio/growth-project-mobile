@@ -7,11 +7,12 @@
 import React, { useMemo } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { useTheme } from "../../../theme/ThemeProvider";
+import { colors, layout, typography } from "../../../theme/tokens";
 import { mealTemplatesApi, type DailyMealPlan } from "../../../api/mealTemplatesApi";
 import { programsApi } from "../../../api/programsApi";
 import { describeProgramFailure } from "../../../utils/programErrors";
-import { Chip, FailureBox, LoadingRow, plural } from "./ProgramUi";
+import PickPill from "../payments/contents/PickPill";
+import { FailureBox, LoadingRow, plural } from "./ProgramUi";
 
 type PickedType = "workout_program" | "workout_plan" | "meal_plan";
 interface Option {
@@ -80,7 +81,6 @@ export default function ProgramAssetPicker({
   selectedId: string;
   onSelect: (id: string, name: string) => void;
 }) {
-  const { colors } = useTheme();
   const words = WORDS[assetType];
   const options = useQuery({
     // Day plans share the list the meal pages keep (useDailyMealPlans).
@@ -97,17 +97,18 @@ export default function ProgramAssetPicker({
   if (rows.length === 0) {
     if (options.isFetching) return <LoadingRow label="Loading your library" />;
     if (failure) return <FailureBox failure={failure} onRetry={() => options.refetch()} />;
-    return <Text style={[styles.empty, { color: colors.textSecondary }]}>{words.none}</Text>;
+    return <Text style={styles.empty}>{words.none}</Text>;
   }
   return (
     <View accessibilityLabel={words.choose}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.edges}
         contentContainerStyle={styles.row}
       >
         {rows.map((r) => (
-          <Chip
+          <PickPill
             key={r.id}
             label={r.name}
             selected={selectedId === r.id}
@@ -121,6 +122,8 @@ export default function ProgramAssetPicker({
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 8, paddingVertical: 4 },
-  empty: { fontSize: 13, lineHeight: 19 },
+  // The row runs to both edges of the form's page.
+  edges: { marginHorizontal: -layout.gutter },
+  row: { gap: 8, paddingHorizontal: layout.gutter },
+  empty: { ...typography.bodySmall, color: colors.graphite },
 });
