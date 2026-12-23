@@ -10,12 +10,15 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
 import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen } from '../../ui';
 import { StyleCMastText } from '../../ui/layout/StyleCPage';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
+import { featureFlags } from '../../config/featureFlags';
+import { currentGate } from '../../tutorial/tutorialMachine';
+import { useTutorialStore } from '../../tutorial/tutorialStore';
 import {
   RouteProp,
   useNavigation,
@@ -146,11 +149,12 @@ export default function WorkoutAssignmentDetailScreen() {
 
   // WORKOUT-C-M: the green top with Back in every state; a workout that does not load is no dead end.
   const back = () => navigation.goBack();
+  const backAlone = useTourNeedsRoom();
 
   if (isLoading) {
     return (
-      <Screen edges={['top']} scroll={false} header={<WorkoutBar onBack={back} />} contentStyle={workoutContent(sc)}>
-        <WorkoutMasthead loading />
+      <Screen edges={['top']} scroll={false} header={<WorkoutBar onBack={back} foot={backAlone} />} contentStyle={workoutContent(sc)}>
+        {backAlone ? null : <WorkoutMasthead loading />}
         <View style={styles.loading}><SkeletonScreen count={5} /></View>
       </Screen>
     );
@@ -186,7 +190,7 @@ export default function WorkoutAssignmentDetailScreen() {
       edges={['top']}
       keyboardAware={false}
       testID="assignment-detail"
-      header={<WorkoutBar onBack={back} />}
+      header={<WorkoutBar onBack={back} foot={backAlone} />}
       contentStyle={workoutContent(sc)}
       refreshControl={
         <RefreshControl
@@ -207,20 +211,22 @@ export default function WorkoutAssignmentDetailScreen() {
         )
       }
     >
-      <WorkoutMasthead
-        eyebrow={formatPlanType(plan.type)}
-        title={plan.name}
-        line={`${plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}${sorted.length} exercise${sorted.length === 1 ? '' : 's'}`}
-      >
-        {isCompleted ? (
-          <View style={styles.completed}>
-            <Ionicons name="checkmark-circle-outline" size={18} color={mast.chosen} />
-            <StyleCMastText kind="muted" style={styles.completedText}>
-              {`Completed${data.post_rpe ? ` · RPE ${data.post_rpe}` : ''}`}
-            </StyleCMastText>
-          </View>
-        ) : null}
-      </WorkoutMasthead>
+      {backAlone ? null : (
+        <WorkoutMasthead
+          eyebrow={formatPlanType(plan.type)}
+          title={plan.name}
+          line={`${plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}${sorted.length} exercise${sorted.length === 1 ? '' : 's'}`}
+        >
+          {isCompleted ? (
+            <View style={styles.completed}>
+              <Ionicons name="checkmark-circle-outline" size={18} color={mast.chosen} />
+              <StyleCMastText kind="muted" style={styles.completedText}>
+                {`Completed${data.post_rpe ? ` · RPE ${data.post_rpe}` : ''}`}
+              </StyleCMastText>
+            </View>
+          ) : null}
+        </WorkoutMasthead>
+      )}
 
       <View>
         <Overline style={[sectionHead(sc), styles.listOverline]}>Exercises</Overline>
@@ -286,6 +292,18 @@ export default function WorkoutAssignmentDetailScreen() {
       </View>
     </Screen>
   );
+}
+
+/**
+ * The tour points at the first exercise here. On a short phone or with large text the green top and Roman's card leave
+ * no room for it, so the top is Back alone while that step is on. From the step before: the tour measures the exercise
+ * once, when the page opens.
+ */
+function useTourNeedsRoom(): boolean {
+  const { height, fontScale } = useWindowDimensions();
+  const pointsHere = useTutorialStore((s) => featureFlags.clientTutorial && s.tutorial.status === 'active'
+    && ['plan-card', 'first-exercise'].includes(currentGate(s.tutorial)?.target ?? ''));
+  return pointsHere && height < 700 * fontScale;
 }
 
 const styles = StyleSheet.create({
