@@ -450,7 +450,7 @@ describe.each([
       expect(view.getByText('4 sets × 5 reps · 185 lb · 90s rest')).toBeTruthy();
       expect(view.getByText('3 sets × 45 sec · 90s rest')).toBeTruthy();
     } else expect(view.getByText('4 × 5 · 185 lb')).toBeTruthy();
-    expect(view.queryAllByTestId(marks)).toEqual([]);
+    expect(view.queryAllByTestId(marks).map((e) => e.props.testID)).toEqual([]);
     expect(view.queryByText(/adjusted today|Changed by|Updated by your coach|Easy week/)).toBeNull();
     await fireEvent.press(view.getByTestId(button));
     expect(opened()).toEqual([expect.objectContaining({ exercises: json, resume: true, assignmentId: 'wed', routineName: 'Full body A' })]);
@@ -515,17 +515,18 @@ describe('e: the "Workout in progress" card, while there is no reason to hide it
   });
 });
 
-it('another client on the same phone never sees the first one\'s started workout', async () => {
+it('another client on the same phone never sees the first one\'s started workout, not for a moment', async () => {
   server.rows = [was()];
   await startFrom(() => <WorkoutAssignmentDetailScreen />, 'assignment-start', true);
-  const view = await wrap(<WorkoutAssignmentDetailScreen />);
+  const page = () => <QueryClientProvider client={queryClient}><WorkoutAssignmentDetailScreen /></QueryClientProvider>;
+  const view = await render(page());
   await pass(1);
   expect(view.getByText('Resume workout')).toBeTruthy();
-  await view.unmount();
   mockUser.id = 'client-b';
   try {
-    const other = await wrap(<WorkoutAssignmentDetailScreen />);
-    await pass(1);
-    expect(other.getByText('Start workout')).toBeTruthy();
+    const slowPhone = jest.spyOn(AsyncStorage, 'getItem').mockReturnValue(new Promise(() => undefined));
+    await view.rerender(page());
+    expect(view.getByText('Start workout')).toBeTruthy();
+    slowPhone.mockRestore();
   } finally { mockUser.id = 'client-a'; }
 });
