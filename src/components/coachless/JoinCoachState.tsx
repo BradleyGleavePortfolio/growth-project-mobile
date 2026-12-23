@@ -89,7 +89,7 @@ export default function JoinCoachState({
   testID = 'join-coach-state',
 }: JoinCoachStateProps): React.ReactElement {
   const { messageCoach } = useEntitlement();
-  const { height, fontScale } = useWindowDimensions(), room = height / (fontScale || 1);
+  const { height, fontScale } = useWindowDimensions(), room = height / Math.max(fontScale || 1, 1);
   // Less room: the mark makes way. Less still: the button rolls, right under the crisis line. Largest text: that line is first.
   const tight = !action && (roman || !!extra) && room <= 640;
   const join = action ? null : <PrimaryButton label={JOIN_A_COACH} onPress={messageCoach} testID={`${testID}-join`} />;
