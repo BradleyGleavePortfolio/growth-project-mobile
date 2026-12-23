@@ -5,8 +5,8 @@
 import React from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { StyleSheet } from 'react-native';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert, Linking, ScrollView, StyleSheet } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
@@ -90,11 +90,11 @@ const update = (status: ClientDunningStatus = STATUS) => {
   mockDunning = { status, refreshing: false, refresh: jest.fn(), endPlan: jest.fn(), messageCoach: jest.fn() };
   return render(<UpdateCardScreen navigation={{ canGoBack: () => true, goBack: mockGoBack }} />);
 };
-const lockout = (over: Partial<ClientDunningStatus> = {}) => render(
-  <DunningLockoutScreen status={{ ...STATUS, state: 'locked', ...over }} loadError={null} refreshing={false} onRefresh={jest.fn()} onUpdateCard={jest.fn()}
-    onEndPlan={jest.fn()} onMessageCoach={jest.fn()} onOpenDataExport={jest.fn()} onOpenDeleteAccount={jest.fn()} onSignOut={jest.fn()} supportReference={null}
-    onOpenFood={jest.fn()} onOpenTrain={jest.fn()} onOpenHabits={jest.fn()} />,
-);
+const LOCKOUT = {
+  loadError: null, refreshing: false, onRefresh: jest.fn(), onUpdateCard: jest.fn(), onEndPlan: jest.fn(), onMessageCoach: jest.fn(), onOpenDataExport: jest.fn(),
+  onOpenDeleteAccount: jest.fn(), onSignOut: jest.fn(), supportReference: null, onOpenFood: jest.fn(), onOpenTrain: jest.fn(), onOpenHabits: jest.fn(),
+};
+const lockout = (over: Partial<ClientDunningStatus> = {}) => render(<DunningLockoutScreen {...LOCKOUT} status={{ ...STATUS, state: 'locked', ...over }} />);
 const membership = async (over: object) => {
   mockPlan = planAnswer(over);
   const s = await render(<MembershipScreen />);
@@ -261,6 +261,49 @@ describe('the paper page', () => {
       expect(css(s.getByTestId(id)).borderBottomWidth).toBe(StyleSheet.hairlineWidth);
     }
     expect(css(s.getByTestId('dunning-lockout-message-coach')).backgroundColor).toBeUndefined();
+  });
+
+  describe('the paused page has no pinned foot: what a press answers opens under it', () => {
+    const native = jest.requireActual('@react-native/jest-preset/jest/MockNativeMethods').default as { measureInWindow: jest.Mock };
+    const moved = jest.fn();
+    /** The answer under a press has its place: `y` in the page, `bottom` on the phone. */
+    const open = async (s: Awaited<ReturnType<typeof lockout>>, id: string, y: number, bottom: number) => {
+      const box = up(await s.findByTestId(id), (p) => typeof p.props.onLayout === 'function');
+      native.measureInWindow.mockImplementation((cb: (...a: number[]) => void) => cb(24, bottom - 200, 312, 200));
+      await fireEvent(box as never, 'layout', { nativeEvent: { layout: { x: 0, y, width: 312, height: 200 } } });
+      return moved.mock.calls.map(([o]) => o.y);
+    };
+    beforeEach(() => {
+      mockWindow = { width: 360, height: 640, scale: 3, fontScale: 1.3 };
+      jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((o) => { moved(o); });
+    });
+
+    it('a plan that could not be ended: an answer below the edge is brought up with its buttons, one in sight does not move the page, each time', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const error = () => ({ ok: false as const, error: { code: 'CANCEL_INCOMPLETE' as const, message: 'Your plan did not finish ending.', reference: null, report: false } });
+      const s = await render(<DunningLockoutScreen {...LOCKOUT} status={{ ...STATUS, state: 'locked' }} onEndPlan={jest.fn(async () => error())} />);
+      const end = async () => {
+        await fireEvent.press(s.getByTestId('dunning-lockout-end-plan'));
+        await act(async () => { (alert.mock.calls.at(-1)?.[2] as { onPress?: () => void }[])[1].onPress?.(); });
+      };
+      await end();
+      expect(await open(s, 'dunning-lockout-end-error', 520, 780)).toEqual([400]);
+      await end();
+      expect(await open(s, 'dunning-lockout-end-error', 520, 780)).toEqual([400, 400]);
+      await end();
+      expect(await open(s, 'dunning-lockout-end-error', 520, 640)).toEqual([400, 400]);
+    });
+
+    it('Email support without a mail app: the address below the edge is brought up with its row, at each press', async () => {
+      jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no mail app'));
+      const s = await lockout();
+      const rows = up(s.getByTestId('dunning-lockout-support'), (p) => typeof p.props.onLayout === 'function');
+      await fireEvent(rows as never, 'layout', { nativeEvent: { layout: { x: 0, y: 500, width: 312, height: 500 } } });
+      await fireEvent.press(s.getByTestId('dunning-lockout-support'));
+      expect(await open(s, 'dunning-lockout-support-fallback', 360, 800)).toEqual([740]);
+      await fireEvent.press(s.getByTestId('dunning-lockout-support'));
+      expect(await open(s, 'dunning-lockout-support-fallback', 360, 800)).toEqual([740, 740]);
+    });
   });
 
   it('ended: the coach is the one forest button', async () => {
