@@ -555,7 +555,7 @@ export default function DeleteAccountScreen({ navigation }: DeleteAccountScreenP
       <View style={card}>
         <Text style={words.body} accessibilityLabel={`When you confirm below, deletion of the account ${userEmail} is scheduled straight away. You will see the exact date on the next screen.`}>
           When you confirm below, deletion of the account{' '}
-          <Text style={words.strong}>{room.address(userEmail, 8.5)}</Text> is scheduled straight away. You will
+          <Text style={words.strong}>{room.address(userEmail, 8.5, false)}</Text> is scheduled straight away. You will
           see the exact date on the next screen.
         </Text>
         <Text style={words.body}>
