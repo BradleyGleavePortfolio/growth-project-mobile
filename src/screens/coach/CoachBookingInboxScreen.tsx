@@ -57,6 +57,9 @@ const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
 
 type Notice = { text: string; tone: 'ok' | 'error' };
 
+/** What the stack passes; the page asks for no navigator, it only hears whether it is in front. */
+type Props = { navigation?: { addListener: (event: 'focus' | 'blur', heard: () => void) => () => void } };
+
 /**
  * With the keyboard up the phone brings the box in use over it, but not the button under that box. This brings the
  * whole row: the box with Save, and the answer to Save once there is one. `inUse` is null while no box here is.
@@ -65,6 +68,9 @@ function useRowOverKeyboard() {
   const reduced = useReducedMotion();
   const scroll = useRef<ScrollView>(null);
   const y = useRef(0);
+  const height = useRef(0);
+  const body = useRef<View>(null);
+  const bodyTop = useRef(0);
   const inUse = useRef<View | null>(null);
   const bring = useCallback(() => {
     const keyboardTop = inUse.current ? Keyboard.metrics()?.screenY : undefined;
@@ -78,7 +84,19 @@ function useRowOverKeyboard() {
     const shown = Keyboard.addListener('keyboardDidShow', bring);
     return () => shown.remove();
   }, [bring]);
-  return { scroll, y, inUse, bring };
+  /** The answer to a request stands still while the list above it closes up by `gone`, and is whole on the screen. */
+  const hold = useCallback((place: View, gone: number) => {
+    if (!body.current) return;
+    place.measureLayout(body.current, (_x, y0, _width, tall) => {
+      const top = bodyTop.current + y0;
+      const from = Math.max(0, y.current - gone);
+      if (gone !== 0) scroll.current?.scrollTo({ y: from, animated: false });
+      const under = top + tall + spacing.xl - (from + height.current);
+      const to = Math.max(0, Math.min(top - spacing.xl, under > 0 ? from + under : from));
+      if (height.current > 0 && to !== from) scroll.current?.scrollTo({ y: to, animated: !reduced });
+    });
+  }, [reduced]);
+  return { scroll, y, height, body, bodyTop, inUse, bring, hold };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
@@ -95,12 +113,15 @@ function CalendarPage({ keyboard, children }: { keyboard: RowOverKeyboard; child
       automaticallyAdjustKeyboardInsets
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
       scrollEventThrottle={16}
-      onLayout={keyboard.bring} // Android has made room for the keyboard: there is a way to scroll now
+      onLayout={(e) => {
+        keyboard.height.current = e.nativeEvent.layout.height;
+        keyboard.bring(); // Android has made room for the keyboard: there is a way to scroll now
+      }}
       testID="coach-calendar"
     >
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} testID="coach-calendar-pull" />
       <Masthead underBar title="Calendar" />
-      <View style={styles.body}>{children}</View>
+      <View ref={keyboard.body} style={styles.body} onLayout={(e) => { keyboard.bodyTop.current = e.nativeEvent.layout.y; }}>{children}</View>
     </ScrollView></AndroidKeyboardSpace>
   );
 }
@@ -244,18 +265,28 @@ function CoachSessionActions({ session, keyboard }: { session: CoachingSession; 
   );
 }
 
-export default function CoachBookingInboxScreen() {
+export default function CoachBookingInboxScreen({ navigation }: Props) {
   const { colors, semanticColors: sc } = useTheme();
   const keyboard = useRowOverKeyboard();
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const agendaQ = useUpcomingSessionsByStatus(CONFIRMED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
   const isLoading = requestsQ.isLoading || agendaQ.isLoading;
-  const isError = requestsQ.isError;
-  const error = requestsQ.error;
-  const refetch = async () => {
-    await Promise.all([requestsQ.refetch(), agendaQ.refetch(), endedQ.refetch()]);
-  };
+  const { isError, error } = requestsQ;
+  const { refetch: readRequests } = requestsQ;
+  const { refetch: readAgenda } = agendaQ;
+  const { refetch: readEnded } = endedQ;
+  const refetch = useCallback(() => Promise.all([readRequests(), readAgenda(), readEnded()]), [readRequests, readAgenda, readEnded]);
+  // The tab stays mounted: out of view it lets the last answer go, and it reads again when it comes back.
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    let left = false;
+    const stop = [
+      navigation?.addListener('blur', () => { left = true; setInView(false); }),
+      navigation?.addListener('focus', () => { setInView(true); if (left) void refetch(); left = false; }),
+    ];
+    return () => stop.forEach((off) => off?.());
+  }, [navigation, refetch]);
   const [outcome, setOutcome] = useState<Notice | null>(null);
   // Server-filtered pages; the status check stays as a guard for an older
   // backend that ignores the filter.
@@ -281,26 +312,25 @@ export default function CoachBookingInboxScreen() {
   }
 
   // QA-COACH-STATES-131: one calm error (words, forest Try again text action).
-  if (isError) {
-    return (
-      <CalendarPage keyboard={keyboard}>
-        <WhiteCard>
-          <QuietError
-            layout="inline"
-            message={calendarErrorMessage(error, 'load booking requests', 'coach')}
-            onRetry={() => void refetch()}
-            retrying={requestsQ.isFetching}
-            testID="coach-requests-error"
-          />
-        </WhiteCard>
-      </CalendarPage>
-    );
-  }
+  const failed = isError ? (
+    <WhiteCard>
+      <QuietError
+        layout="inline"
+        message={calendarErrorMessage(error, 'load booking requests', 'coach')}
+        onRetry={() => void refetch()}
+        retrying={requestsQ.isFetching}
+        testID="coach-requests-error"
+      />
+    </WhiteCard>
+  ) : null;
+  // What was read stays on the page, with the last answer in its place: a later read that fails says so under it.
+  if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
 
   const toneOf = (n: Notice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
     <CalendarPage keyboard={keyboard}>
-      <RequestsSection requests={requestsQ} onRefresh={() => void refetch()} heading />
+      <RequestsSection requests={requestsQ} onRefresh={() => void refetch()} heading inView={inView} onAnswer={keyboard.hold} />
+      {failed}
 
       <SectionHead title="Upcoming sessions" />
       {agendaQ.isError ? (
