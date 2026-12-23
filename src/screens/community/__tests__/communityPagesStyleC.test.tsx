@@ -6,7 +6,7 @@
  * storage, the signed-in person, the phone's motion setting. Fictional people.
  */
 import React from 'react';
-import { FlatList, StyleSheet, Text } from 'react-native';
+import { Alert, FlatList, Keyboard, StyleSheet, Text, type AlertButton } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommonActions, createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
@@ -171,6 +171,8 @@ describe('COMMUNITY-C-3-M: one post with its replies', () => {
   const refused = () => { throw failed(404, 'community.post.not_found'); };
   const open = async () => { const view = await mount(); await go('CommunityFind'); await go('CommunityThread', { postId: POST }); return view; };
   const list = (view: View) => view.getByTestId('community-thread-replies');
+  /** How many waits stand in `el`. */
+  const busy = (el: Element): number => (el.props.accessibilityState?.busy ? 1 : 0) + el.children.reduce((sum, c) => sum + (typeof c === 'string' ? 0 : busy(c as Element)), 0);
   beforeEach(() => { reads[READ] = () => post(); reads[REPLIES] = replies(reply(1), reply(2)); });
 
   it.each<[string, () => void, (view: View) => Promise<unknown>]>([
@@ -213,7 +215,6 @@ describe('COMMUNITY-C-3-M: one post with its replies', () => {
     expect(view.queryByTestId('community-thread-header')).toBeNull();
     expect(view.getAllByText('Post')).toHaveLength(1);
     // It waits in the place of its card, over the replies that are here, and says nothing.
-    const busy = (el: Element): number => (el.props.accessibilityState?.busy ? 1 : 0) + el.children.reduce((sum, c) => sum + (typeof c === 'string' ? 0 : busy(c as Element)), 0);
     expect(busy(list(view))).toBe(1);
     expect(view.queryAllByRole('progressbar')).toHaveLength(0);
   });
@@ -319,6 +320,77 @@ describe('COMMUNITY-C-3-M: one post with its replies', () => {
     await fireEvent(list(view), 'scrollBeginDrag');
     await fireEvent(list(view), 'contentSizeChange', 390, 1600);
     expect(toEnd).toHaveBeenCalledTimes(calls);
+  });
+
+  it('P13 a drag puts the keyboard away; the page\'s own way to the reply just sent leaves it up, and Send takes the first tap', async () => {
+    const toEnd = jest.fn();
+    jest.spyOn(FlatList.prototype, 'getNativeScrollRef').mockReturnValue({ scrollToEnd: toEnd } as never);
+    const away = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    const view = await open();
+    await view.findByText('Reply 2');
+    // The phone's own rule: away when a finger begins to drag, never for a scroll that the page asks for (ScrollView.js, _handleScrollBeginDrag).
+    expect(list(view).props.keyboardDismissMode).toBe('on-drag');
+    mockPost.mockImplementation(never);
+    const send = view.getByTestId('community-thread-composer-send');
+    expect(parentOf(send, (n) => /ScrollView$/.test(String(n.type)))).toBeNull(); // no list over it that could keep the first tap
+    await fireEvent.changeText(view.getByTestId('community-thread-composer-field'), 'Mine');
+    await fireEvent.press(send);
+    expect(await view.findByText('Mine')).toBeTruthy();
+    await fireEvent(list(view), 'contentSizeChange', 390, 1500);
+    expect(toEnd).toHaveBeenCalled();
+    expect(away).not.toHaveBeenCalled();
+    expect(view.getByTestId('community-thread-composer-field')).toBeTruthy(); // the same box, ready for the next words
+  });
+
+  it('P14 a tap on the post or on a reply puts the keyboard away; a hold opens the menu, as before', async () => {
+    const away = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    const view = await open();
+    for (const words of ['Two short walks count as one long one.', 'Week three', 'Reply 1', 'Reply 2']) {
+      away.mockClear();
+      await fireEvent.press(await view.findByText(words));
+      expect([words, away.mock.calls.length]).toEqual([words, 1]);
+    }
+    away.mockClear();
+    await fireEvent(view.getByText('Reply 1'), 'longPress');
+    expect(view.getByTestId(`comment-safety-${uuid(81)}-report`)).toBeTruthy();
+    expect(away).not.toHaveBeenCalled();
+  });
+
+  it('P15 replies that are refused before the post has answered: the closed line alone, no waiting rows over it', async () => {
+    reads[READ] = never;
+    reads[REPLIES] = refused;
+    const view = await open();
+    expect(await view.findByTestId('community-thread-closed')).toBeTruthy();
+    expect(busy(list(view))).toBe(0);
+  });
+
+  it('P16 opened again at once, "No replies yet" is not read a second time; coming back to the page reads it', async () => {
+    reads[REPLIES] = replies();
+    const view = await open();
+    expect(await view.findByText('No replies yet')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('community-thread-back'));
+    await settle();
+    const before = asked(REPLIES);
+    await go('CommunityThread', { postId: POST });
+    expect(view.getByText('No replies yet')).toBeTruthy();
+    expect(asked(REPLIES)).toBe(before);
+    await leaveAndComeBack();
+    expect(asked(REPLIES)).toBe(before + 1);
+  });
+
+  it('P17 after its writer is blocked the page goes one page back', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const view = await open();
+    await view.findByText('Week three');
+    expect(routes()).toEqual(['CommunityTab', 'CommunityFind', 'CommunityThread']);
+    await fireEvent.press(view.getByTestId('community-thread-post-safety'));
+    const gone = parentOf(view.getByTestId('community-thread-post-safety-sheet'), (n) => typeof n.props.onDismiss === 'function')?.props.onDismiss as () => void;
+    await fireEvent.press(view.getByTestId('community-thread-post-safety-block'));
+    await act(async () => { gone(); }); // the sheet has closed: the phone asks
+    mockPost.mockImplementation(async () => { reads[READ] = refused; reads[REPLIES] = refused; return { data: { blocked_user_id: AVERY, blocked: true } }; });
+    await act(async () => { await (alert.mock.calls[0][2] as AlertButton[]).find((b) => b.text === 'Block')?.onPress?.(); });
+    await settle();
+    expect(routes()).toEqual(['CommunityTab', 'CommunityFind']);
   });
 
   it('P12 the open menu of the three dots stays open while the post is read again', async () => {
