@@ -67,6 +67,21 @@ describe.each(PAGES)('%s', (_n, Page, nothing, lines, list) => {
     expect(v.getByText('Strength base')).toBeTruthy();
   });
 
+  it('opened where the list is not here yet, then to another tab and back: it reads again and shows what came', async () => {
+    mockDrops.mockResolvedValue({ ok: false, reason: 'not_configured' });
+    const v = await open(Page);
+    await waitFor(() => expect(v.queryByTestId(lines, hidden)).toBeNull());
+    await go('B');
+    const reads = mockDrops.mock.calls.length;
+    let answer: (r: object) => void = () => undefined;
+    mockDrops.mockReturnValue(new Promise((r) => { answer = r; }));
+    await go('A');
+    expect(mockDrops).toHaveBeenCalledTimes(reads + 1);
+    expect(v.getByTestId(lines, hidden)).toBeTruthy();
+    await act(async () => { answer({ ok: true, data: [ready] }); });
+    expect(v.getByTestId(list)).toBeTruthy();
+  });
+
   it('a list that is there stays there on the way back', async () => {
     mockDrops.mockResolvedValue({ ok: true, data: [ready] });
     const v = await open(Page);
