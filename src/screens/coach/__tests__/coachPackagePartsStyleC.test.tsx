@@ -355,7 +355,7 @@ describe('the form', () => {
         await fireEvent(view.getByTestId('content-attach-message'), 'focus');
         await act(async () => { if (os === 'ios') DeviceEventEmitter.emit('keyboardWillShow', e); DeviceEventEmitter.emit('keyboardDidShow', e); });
         // The part that scrolls has got its smaller height: only now can the box go all the way up.
-        const up = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+        const up = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined).mockClear();
         await fireEvent(view.getByTestId('content-attach-form'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: 200 } } });
         expect(up).toHaveBeenCalledWith({ y: 0, animated: true });
         const own = sheet(view);
@@ -389,7 +389,7 @@ describe('the form', () => {
     expect(view.getByTestId('phone-calendar')).toBeTruthy();
     expect(view.getByText('Pick a day')).toBeTruthy();
     // It comes under the row, so the form goes to its end: once, when the calendar has its height.
-    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+    const toEnd = jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => undefined).mockClear();
     for (const height of [0, 330, 370]) await fireEvent(view.getByTestId('content-attach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 326, height } } });
     expect(toEnd).toHaveBeenCalledTimes(1);
     await fireEvent.press(view.getByTestId('content-attach-submit'));

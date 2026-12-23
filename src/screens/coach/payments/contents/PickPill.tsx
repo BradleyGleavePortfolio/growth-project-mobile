@@ -23,8 +23,8 @@ export default function PickPill({ label, selected, onPress, disabled = false, a
 }
 
 const s = StyleSheet.create({
-  // A long name takes a second line; it never runs out of the page.
-  pill: { minHeight: layout.touchMin, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: radius.chip },
+  // In a row that wraps, a long name takes a second line.
+  pill: { minHeight: layout.touchMin, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: radius.chip },
   dim: { opacity: 0.6 },
   text: { ...typography.bodySmall, fontFamily: typography.micro.fontFamily, fontWeight: '600' },
 });
