@@ -5,11 +5,13 @@
  */
 import React from 'react';
 import { Alert, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet } from 'react-native';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null, MaterialIcons: () => null, Feather: () => null }));
+// COACH-PACKAGE-PARTS-C-M: the green Masthead paints the status bar on focus; no navigator here.
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../utils/haptics', () => ({ lightTap: jest.fn(), mediumTap: jest.fn(), warningTap: jest.fn(), successTap: jest.fn() }));
 jest.mock('../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('@react-navigation/native', () => ({
@@ -118,6 +120,8 @@ const save = (page: Page) => fireEvent.press(page.getByTestId('content-attach-su
 /** Taps in one go, without waiting for what they start. */
 const touch = (at: { props: Row }, times = 1) => act(async () => { for (let i = 0; i < times; i += 1) (at.props.onClick as (e: unknown) => void)({ stopPropagation: () => undefined }); });
 const sent = () => mockPost.mock.calls.map(([url, body]) => { expect(url).toBe(CONTENTS); return body; });
+/** The form alone: the list under it names the day of a piece too (COACH-PACKAGE-PARTS-C-M). */
+const inForm = (page: Page) => within(page.getByTestId('content-attach-form'));
 const saved = () => mockPatch.mock.calls.map(([url, body]) => { expect(url).toBe(`${CONTENTS}/r1`); return body; });
 const chosen = (page: Page, label: string) => page.getByLabelText(label).props.accessibilityState?.selected;
 const piece = (asset_type: string, asset_id: string, display_title: string | null, more: Row = {}) => ({
@@ -332,6 +336,7 @@ describe('when it goes out', () => {
     expect(page.getByText('Pick a day')).toBeTruthy();
     await save(page);
     expect(page.getByText('Pick the day it goes out.')).toBeTruthy();
+    await tap(page, 'Pick a day');
     expect(mockPicker?.minimumDate?.getTime()).toBe(new Date().setHours(0, 0, 0, 0));
     await act(async () => { mockPicker?.onChange({ type: 'set' }, new Date(y, m, d, 23, 40)); });
     expect(page.getByText('Sunday, March 8, 2099')).toBeTruthy();
@@ -343,6 +348,7 @@ describe('when it goes out', () => {
     const page = await openAdd('Message');
     await fireEvent.changeText(page.getByTestId('content-attach-message'), 'Hello');
     await timing(page, 'On a date');
+    await tap(page, 'Pick a day'); // the calendar comes with the tap (COACH-PACKAGE-PARTS-C-M)
     await act(async () => { mockPicker?.onChange({ type: 'set' }, new Date(2020, 0, 1)); });
     await tap(page, 'Pick a day');
     await save(page);
@@ -370,7 +376,7 @@ describe('when it goes out', () => {
     rows = [row({ cadence_kind: 'fixed_calendar', cadence_payload: { release_at: at } })];
     const page = await openEdit();
     const day = new Date(at);
-    expect(page.getByText(day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))).toBeTruthy();
+    expect(inForm(page).getByText(day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }))).toBeTruthy();
     if (day > new Date()) expect(mockPicker?.value.getTime()).toBe(day.getTime());
     await fireEvent.changeText(page.getByTestId('content-attach-title'), 'New name');
     await save(page);
@@ -384,9 +390,9 @@ describe('when it goes out', () => {
     expect(page.queryByTestId('phone-date-picker')).toBeNull();
     await tap(page, passed);
     expect(page.getByTestId('phone-date-picker')).toBeTruthy();
-    expect(page.getByText(passed)).toBeTruthy(); // looking does not change it
+    expect(inForm(page).getByText(passed)).toBeTruthy(); // looking does not change it
     await tap(page, passed); // the calendar marks today: the row takes it
-    expect(page.queryByText(passed)).toBeNull();
+    expect(inForm(page).queryByText(passed)).toBeNull();
     await act(async () => { mockPicker?.onChange({ type: 'set' }, new Date(2099, 4, 1)); });
     await save(page);
     expect(saved()[0].cadence_payload).toEqual({ release_at: new Date(2099, 4, 1, 9).toISOString() });
@@ -581,16 +587,13 @@ describe('the message box and the iPhone keyboard', () => {
 });
 
 describe('large text', () => {
-  it.each([[1, 66, 142], [1.3, 85.8, 132], [2, 132, 120]])('at %f times the size kinds and times keep their longest word (%f), and the message box leaves the bar room (%i)', async (fontScale, room, box) => {
+  // COACH-PACKAGE-PARTS-C-M: the kinds and times are round pills as wide as their words; that no word is broken is asked of
+  // the phone's own layout engine in coachPackagePartsStyleC.test.tsx.
+  it.each([[1, 142], [1.3, 132], [2, 120]])('at %f times the size the message box leaves the bar room (%i)', async (fontScale, box) => {
     const size = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale });
     const page = await openAdd('Message');
-    await timing(page);
-    const style = (at: { props: Row }) => StyleSheet.flatten(at.props.style as object) as { minWidth: number; flexBasis: string; maxHeight: number };
-    for (const label of ['Workout program', 'Message', 'After purchase']) {
-      const { minWidth, flexBasis } = style(page.getAllByLabelText(label)[0]);
-      expect([minWidth, flexBasis]).toEqual([room, '30%']); // three a row while that fits, then fewer: the row wraps
-    }
-    expect(Math.floor(style(page.getByTestId('content-attach-message')).maxHeight)).toBe(box);
+    const style = StyleSheet.flatten(page.getByTestId('content-attach-message').props.style as object) as { maxHeight: number };
+    expect(Math.floor(style.maxHeight)).toBe(box);
     size.mockRestore();
   });
 });

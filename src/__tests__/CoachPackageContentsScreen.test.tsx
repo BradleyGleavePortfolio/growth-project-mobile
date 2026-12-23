@@ -129,6 +129,9 @@ jest.mock('../theme/ThemeProvider', () => {
 
 jest.mock('expo-font', () => ({ isLoaded: () => true }));
 
+// COACH-PACKAGE-PARTS-C-M: the green Masthead paints the status bar on focus; no navigator here.
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
+
 // Stable idempotency key so we can assert it flows through to the API.
 jest.mock('../utils/idempotency', () => ({
   generateIdempotencyKey: () => 'test-idem-key-0001',
@@ -427,7 +430,7 @@ describe('CoachPackageContentsScreen — per-card push flow (M5)', () => {
 
     await waitFor(() => expect(getByTestId('mock-confirm-modal')).toBeTruthy());
     expect(getByTestId('mock-confirm-count').props.children).toBe('7');
-    expect(getByTestId('mock-confirm-label').props.children).toBe('active buyers');
+    expect(getByTestId('mock-confirm-label').props.children).toBe('active clients');
     // The prompt sheet is closed once the confirm modal opens.
     expect(queryByTestId('mock-prompt-sheet')).toBeNull();
   });
@@ -444,7 +447,7 @@ describe('CoachPackageContentsScreen — per-card push flow (M5)', () => {
 
     await waitFor(() => expect(mockPushPreview).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
-    expect(alertSpy.mock.calls[0][0]).toMatch(/Could not check buyers/);
+    expect(alertSpy.mock.calls[0][0]).toMatch(/Could not check clients/);
     expect(queryByTestId('mock-confirm-modal')).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
     alertSpy.mockRestore();
@@ -492,7 +495,7 @@ describe('CoachPackageContentsScreen — per-card push flow (M5)', () => {
     // Success: warm Alert + modal closes + list refreshes.
     await waitFor(() => expect(queryByTestId('mock-confirm-modal')).toBeNull());
     expect(alertSpy).toHaveBeenCalled();
-    expect(alertSpy.mock.calls.some((c) => /delivers to 4 active buyers/.test(String(c[1])))).toBe(true);
+    expect(alertSpy.mock.calls.some((c) => /delivers to 4 active clients/.test(String(c[1])))).toBe(true);
     // load() ran once on mount + once after success.
     expect(mockList).toHaveBeenCalledTimes(2);
     alertSpy.mockRestore();

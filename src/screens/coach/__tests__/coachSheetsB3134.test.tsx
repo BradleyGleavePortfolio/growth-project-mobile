@@ -79,7 +79,7 @@ describe.each(DEVICES)('on $name', (device) => {
 // ── Source guards ───────────────────────────────────────────────────────────
 const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 const SHEETS = path.resolve(__dirname, '..', 'payments', 'contents');
-const SHEET_FILES = ['ContentAttachForm', 'PushConfirmModal', 'MediaAssetPicker', 'PushPromptSheet'];
+const SHEET_FILES = ['ContentAttachForm', 'PushConfirmModal', 'MediaAssetPicker', 'PushPromptSheet', 'SheetTop', 'PickPill'];
 
 describe('package-content sheets (source)', () => {
   it.each(SHEET_FILES)('%s has no literal or legacy radius', (n) => {

@@ -66,9 +66,10 @@ describe.each(DEVICES)('inset top on $name', (device) => {
 
 // ── Source guard over every file in this PR ─────────────────────────────────
 const DIR = path.resolve(__dirname, '..', 'payments');
-const WRAPPED = ['CoachPackageContentsScreen', 'CoachConnectScreen'];
-// COACH-PACKAGES-C-M: these have the shared green Masthead, which takes the room under the status bar itself.
-const GREEN = ['CoachPackagesListScreen', 'CoachPackageSubscribersScreen'];
+const WRAPPED = ['CoachConnectScreen'];
+// COACH-PACKAGES-C-M, COACH-PACKAGE-PARTS-C-M: these have the shared green Masthead, which takes the room under the
+// status bar itself.
+const GREEN = ['CoachPackagesListScreen', 'CoachPackageSubscribersScreen', 'CoachPackageContentsScreen'];
 const ALL = [...WRAPPED, ...GREEN, 'CoachPackageEditScreen'];
 const MASTHEAD = /import \{[^}]*\bMasthead\b[^}]*\} from ['"]\.\.\/meals\/mealUi['"]/;
 const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
