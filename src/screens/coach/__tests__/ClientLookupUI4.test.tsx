@@ -6,7 +6,7 @@ import React from 'react';
 import fs from 'fs';
 import path from 'path';
 import { ScrollView, StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 const mockGetClients = jest.fn();
 const mockUnread = jest.fn();
@@ -37,6 +37,7 @@ jest.mock('../../../theme/ThemeProvider', () => {
   return { useTheme: () => ({ colors: anyColor, semanticColors: anyColor }) };
 });
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => mockText('forest strip') })); // it needs a navigator; here a word says it is drawn
 jest.mock('../../../components/HapticPressable', () => {
   const { Pressable } = jest.requireActual('react-native');
   const { createElement } = jest.requireActual('react');
@@ -506,5 +507,77 @@ describe('UI-4 Search first (15 or more)', () => {
     await fireEvent.press(screen.getByLabelText('Send nudge'));
     expect(mockSendNudge).toHaveBeenCalledTimes(1);
     expect(mockSendNudge).toHaveBeenCalledWith('m13', { title: 'Theo', body: 'For Theo' });
+  });
+});
+
+describe('COACH-CLIENTS-C-M: the green top and the white cards', () => {
+  const green = () => within(screen.getByTestId('lookup-masthead'));
+  const start = async (clients: () => Promise<unknown>) => {
+    mockGetClients.mockImplementation(async (status: string) => (status === 'archived' ? { data: [] } : clients()));
+    mockUnread.mockResolvedValue({ data: { total: 0, by_client: {} } });
+    await render(<CoachTeamEntryContext.Provider value><ClientLookupScreen navigation={nav} /></CoachTeamEntryContext.Provider>);
+  };
+  const top = () => [!!green().getByRole('header', { name: 'Clients' }), !!green().getByTestId('lookup-invite'), !!green().getByTestId('lookup-risk')];
+
+  it('15 or more: the date, Clients, the pills, the count and the one search box are in the green; Team, the push ask and the chips are below it', async () => {
+    await mount(MANY);
+    expect(top()).toEqual([true, true, true]);
+    expect(green().getByText(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))).toBeTruthy();
+    expect(green().getByText('15 active clients')).toBeTruthy();
+    expect([green().getAllByTestId('lookup-search').length, screen.getAllByTestId('lookup-search').length]).toEqual([1, 1]);
+    expect([green().queryByTestId('lookup-team-entry'), green().queryByText('push-ask'), green().queryByTestId('lookup-chip-review')]).toEqual([null, null, null]);
+    expect([!!screen.getByTestId('lookup-team-entry'), !!screen.getByText('push-ask')]).toEqual([true, true]);
+  });
+  it('the box is the same one, with its words, through a search, a chip and a pull', async () => {
+    await mount(MANY);
+    const box = screen.getByTestId('lookup-search');
+    await fireEvent.changeText(box, 'quiet ben');
+    await fireEvent.press(screen.getByTestId('lookup-chip-quiet'));
+    await act(async () => { await screen.getByTestId('lookup-scroll').props.refreshControl.props.onRefresh(); });
+    expect(green().getByTestId('lookup-search')).toBe(box);
+    expect([box.props.value, !!screen.getByText('1 result')]).toEqual(['quiet ben', true]);
+  });
+  it('under 15 there is no box; the archive has it in the green at any size', async () => {
+    await mount(UNDER_15);
+    expect([top(), screen.queryByTestId('lookup-search')]).toEqual([[true, true, true], null]);
+    await fireEvent.press(screen.getByTestId('lookup-archived-link'));
+    await waitFor(() => expect(green().getByText('1 archived client')).toBeTruthy());
+    expect(green().getByTestId('lookup-search')).toBeTruthy();
+  });
+  it('while the first load runs, and when it fails with nothing to show, the green has the title and pills, no count and no box', async () => {
+    let fail: (e: Error) => void = () => undefined;
+    await start(() => new Promise((_, no) => { fail = no; }));
+    expect([top(), !!screen.getByText('Loading clients'), screen.queryByTestId('lookup-count'), screen.queryByTestId('lookup-search')]).toEqual([[true, true, true], true, null, null]);
+    await act(async () => { fail(new Error('offline')); });
+    await waitFor(() => expect(screen.queryByText('Loading clients')).toBeNull());
+    expect([top(), screen.queryByTestId('lookup-count'), screen.queryByTestId('lookup-search')]).toEqual([[true, true, true], null, null]);
+  });
+  it('the strip behind the clock is green on the list and on Needs you, by one owner each', async () => {
+    await mount(UNDER_15);
+    expect(green().getAllByText('forest strip')).toHaveLength(1);
+    expect(screen.getAllByText('forest strip')).toHaveLength(1);
+    await screen.unmount();
+    await mount(UNDER_15, {}, undefined, { params: { view: 'needs' } });
+    expect([screen.getAllByText('forest strip').length, screen.queryByTestId('lookup-masthead')]).toEqual([1, null]);
+  });
+  it("the A to Z index stays away until the green's foot has passed its top (72 under the clock)", async () => {
+    await mount(MANY);
+    const scrollTo = (y: number) => fireEvent.scroll(screen.getByTestId('lookup-scroll'), { nativeEvent: { contentOffset: { y } } });
+    await fireEvent(screen.getByTestId('lookup-masthead'), 'layout', { nativeEvent: { layout: { y: 0, height: 700 } } });
+    await fireEvent(screen.getByTestId('lookup-everyone'), 'layout', { nativeEvent: { layout: { y: 760, height: 20 } } });
+    await scrollTo(600); // today's point (760 - 200) has passed; the foot is 100 down
+    expect(screen.queryByTestId('lookup-index')).toBeNull();
+    await scrollTo(628); // the foot is at the index's top
+    expect(screen.getByTestId('lookup-index')).toBeTruthy();
+  });
+  it('under 15 all rows are in one card, with their buttons; no clients, no card', async () => {
+    await mount(UNDER_15);
+    const card = within(screen.getByTestId('lookup-card'));
+    expect([card.getAllByTestId(/^lookup-row-/).length, card.getAllByTestId(/^lookup-act-/).length]).toEqual([3, 2]);
+    expect(card.queryByText('Add your next client')).toBeNull();
+    await screen.unmount();
+    useCoachStore.getState().reset();
+    await mount([]);
+    expect([screen.queryByTestId('lookup-card'), !!screen.getByText('0 active clients'), !!screen.getByText('Add your next client')]).toEqual([null, true, true]);
   });
 });
