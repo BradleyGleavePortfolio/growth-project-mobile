@@ -226,6 +226,20 @@ jest.mock('../screens/coach/payments/contents/PushConfirmModal', () => {
   };
 });
 
+// The store build's switch for programs and saved workouts: with it a program is the first kind of the form.
+jest.mock('../config/featureFlags', () => {
+  const actual = jest.requireActual('../config/featureFlags');
+  return { ...actual, featureFlags: { ...actual.featureFlags, mwbPrograms: true } };
+});
+
+// PACKAGE-CONTENT-M: the coach's list in the attach form, with one thing in it (packageContentAdd.test.tsx drives the
+// real lists).
+jest.mock('../screens/coach/programs/ProgramAssetPicker', () => ({
+  __esModule: true,
+  default: ({ onSelect }: { onSelect: (id: string, name: string) => void }) =>
+    require('react').createElement(require('react-native').Text, { testID: 'pick-asset', onPress: () => onSelect('asset-xyz', 'Base block') }),
+}));
+
 // A stable future fire-at the confirm mock feeds back via onChangeFireAt; the
 // outer copy mirrors the in-factory value for the push-body assertions.
 const mockFixedFireAt = new Date('2099-01-15T00:00:00.000Z');
@@ -251,7 +265,7 @@ function makeContent(over: Record<string, unknown> = {}) {
   };
 }
 
-const navigation = { navigate: jest.fn(), goBack: jest.fn() } as never;
+const navigation = { navigate: jest.fn(), goBack: jest.fn(), addListener: () => () => undefined } as never;
 const route = { params: { packageId: 'pkg1', title: 'Elite Plan' } } as never;
 
 describe('CoachPackageContentsScreen — RTL mount', () => {
@@ -316,7 +330,7 @@ describe('CoachPackageContentsScreen — RTL mount', () => {
       { timeout: 10000 },
     );
 
-    await fireEvent.changeText(getByTestId('content-attach-asset-id'), 'asset-xyz');
+    await fireEvent.press(getByTestId('pick-asset'));
     await fireEvent.press(getByTestId('content-attach-submit'));
 
     await waitFor(
