@@ -12,6 +12,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
+import { semantic } from '../../../../theme/tokens';
 import { SrCard, useSrStyleC } from './SrCard';
 import { RECOVERY_PALETTE } from '../recoveryTheme';
 import { SPO2_ATTENTION_THRESHOLD, type RespirationView } from '../recoveryData';
@@ -37,7 +38,9 @@ export function RespirationCard({ respiration, colors, revealDelay = 0 }: Respir
       ? `Your overnight readings are in. Blood oxygen has been dipping a little lower than usual — it may be worth mentioning to your doctor next time you chat.`
       : 'Your breathing and blood oxygen look settled through the night';
 
-  const spo2Color = spo2NeedsAttention ? RECOVERY_PALETTE.attention : colors.textPrimary;
+  // Amber words do not read on Style C's white card (2.5 to 1): there the warning is the deep gold (7.5 to 1).
+  const attention = c ? semantic.warning.fg : RECOVERY_PALETTE.attention;
+  const spo2Color = spo2NeedsAttention ? attention : colors.textPrimary;
 
   return (
     <SrCard
@@ -67,7 +70,7 @@ export function RespirationCard({ respiration, colors, revealDelay = 0 }: Respir
         </View>
       </View>
       {spo2NeedsAttention ? (
-        <Text style={[styles.threshold, c?.note, { color: RECOVERY_PALETTE.attention }]} testID="respiration-attention">
+        <Text style={[styles.threshold, c?.note, { color: attention }]} testID="respiration-attention">
           Below {SPO2_ATTENTION_THRESHOLD}% overnight
         </Text>
       ) : null}

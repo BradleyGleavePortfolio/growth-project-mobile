@@ -65,6 +65,8 @@ import WeightTrendChartDark from '../../../components/progress/WeightTrendChartD
 import { WEIGHT_DAY, type WeightPeriod } from '../../../components/progress/weightTrend';
 import ProviderOverlapChips from './components/ProviderOverlapChips';
 import MetricDetailV2 from './MetricDetailV2';
+import { dayX } from '../progress/progressV2';
+import { bucketDateLocal } from '../../../utils/date';
 import {
   HealthBar, HealthCard, HealthMasthead, MastheadButton, MastheadPlace, healthBody, healthContent, healthText, mastText,
 } from './healthStyleC';
@@ -282,7 +284,10 @@ function MetricDetailLegacy() {
   // All tab: this read holds no older day.
   const isWeight = metric === 'BODY_WEIGHT_KG';
   const [period, setPeriod] = useState<WeightPeriod>('30D');
-  const [through] = useState(() => Date.now());
+  // The chart ends today by the phone's own day, as on the Progress page (the clock alone turns at midnight UTC, which is
+  // the afternoon in the United States). It keeps the day this page was opened, as the window it reads does: left open
+  // over midnight it calls no day missed that was never read.
+  const [through] = useState(() => dayX(bucketDateLocal(new Date(Date.now()))));
   const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: p.y * LB_PER_KG })) : []), [isWeight, points]);
   const change = useMemo(() => {
     if (!isWeight || period !== '7D') return changeLine(points);

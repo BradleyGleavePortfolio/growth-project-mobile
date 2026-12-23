@@ -501,7 +501,7 @@ describe('Recovery tab cards', () => {
   });
 
   it('the same low night outside Style C keeps its own colour', async () => {
-    await render(<View><RespirationCard respiration={{ respiratoryRate: 14.6, spo2: 88, spo2NeedsAttention: true }} colors={testColors} /></View>);
+    await render(<View><RespirationCard respiration={{ respiratoryRate: 14.6, respiratoryTrend: [], spo2: 88, spo2Trend: [], spo2NeedsAttention: true }} colors={testColors} /></View>);
     expect(flat(screen.getByTestId('respiration-spo2')).color).toBe(RECOVERY_PALETTE.attention);
     expect(flat(screen.getByTestId('respiration-attention')).color).toBe(RECOVERY_PALETTE.attention);
   });

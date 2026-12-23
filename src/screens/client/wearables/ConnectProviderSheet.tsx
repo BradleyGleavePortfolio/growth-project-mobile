@@ -679,7 +679,12 @@ export default function ConnectProviderSheet({
                   </Text>
                 </View>
               )}
+            </ScrollView>
+          )}
 
+          {config != null && (
+            // The buttons stay in sight under the words, with what Continue answers right over them.
+            <View style={styles.foot}>
               {importing && (
                 <Text style={styles.noteText} accessibilityLiveRegion="polite">
                   Bringing in your last 30 days of health data. This can take a minute.
@@ -687,9 +692,11 @@ export default function ConnectProviderSheet({
               )}
 
               {error != null && (
-                <Text style={styles.error} accessibilityRole="alert">
-                  {error}
-                </Text>
+                <ScrollView style={styles.answer} bounces={false}>
+                  <Text style={styles.error} accessibilityRole="alert">
+                    {error}
+                  </Text>
+                </ScrollView>
               )}
 
               {showCta && (
@@ -726,7 +733,7 @@ export default function ConnectProviderSheet({
               >
                 <Text style={styles.cancelText}>{dismissLabel}</Text>
               </Pressable>
-            </ScrollView>
+            </View>
           )}
         </Pressable>
       </Pressable>
@@ -788,7 +795,17 @@ const styles = StyleSheet.create({
     // The outlined button ends clear of the home indicator.
     paddingBottom: spacing['3xl'],
   },
+  // The words give way first, down to a line of the title; only then does a very long answer scroll in its own place.
   scroll: {
+    flexGrow: 0,
+    flexShrink: 1000,
+    minHeight: 40,
+  },
+  foot: {
+    flexShrink: 1,
+    paddingTop: spacing.lg,
+  },
+  answer: {
     flexGrow: 0,
   },
   grabber: {
@@ -813,7 +830,6 @@ const styles = StyleSheet.create({
   body: {
     ...typography.body,
     color: colors.graphite,
-    marginBottom: spacing.lg,
   },
   // A white card, as every group on the Health pages.
   note: {
@@ -823,7 +839,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
+    marginTop: spacing.lg,
   },
   noteText: {
     ...typography.bodySmall,

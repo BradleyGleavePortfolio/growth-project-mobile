@@ -113,6 +113,12 @@ function rowAction(status: BadgeTone): RowAction {
   return 'connect';
 }
 
+const SAMSUNG_NOTE =
+  'Samsung Health shares its data through Health Connect, so this row shows the Health Connect connection.';
+
+/** A twin that only keeps room: readers and touches pass it by. */
+const UNSEEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', pointerEvents: 'none' } as const;
+
 const ACTION_LABEL: Record<RowAction, string> = {
   connect: 'Connect',
   reconnect: 'Reconnect',
@@ -256,6 +262,11 @@ interface ConnectionRowProps {
  * and never a filled box; under them, over the full width, what it brings in,
  * its status as a word and when it last synced. On a narrow phone or with
  * large text the button goes under the words.
+ *
+ * To a screen reader the words are one stop (the name, the state, the rest) and
+ * the button is the next. Readers go by the place on the glass, so the button
+ * beside the name is not inside that stop: its line lies over the name's line,
+ * and each of the two keeps the other's room with an unseen twin.
  */
 function ConnectionRow({
   row,
@@ -281,11 +292,27 @@ function ConnectionRow({
       ? sc.textPrimary
       : colors.graphite;
 
+  const notes = [
+    ...(row.status === 'notSyncing' ? [notSyncingHereCopy(config.displayName)] : []),
+    ...(row.provider === 'SAMSUNG_HEALTH' ? [SAMSUNG_NOTE] : []),
+  ];
+  const spoken = [[config.displayName, status.label, syncLine].filter(Boolean).join(', '), benefit, ...notes]
+    .filter((line): line is string => !!line)
+    .map((line) => line.replace(/\.?$/, '.'))
+    .join(' ');
+
   const handlePress = useCallback(() => {
     if (action === 'disconnect') onDisconnect(row.provider);
     else onConnect(row.provider);
   }, [action, row.provider, onConnect, onDisconnect]);
 
+  const face = disconnecting ? (
+    <ActivityIndicator size="small" color={sc.accentText} />
+  ) : (
+    <Text style={[styles.actionText, { color: sc.accentText }]}>
+      {ACTION_LABEL[action]}
+    </Text>
+  );
   const button = (
     <HapticPressable
       intent="light"
@@ -296,58 +323,48 @@ function ConnectionRow({
       accessibilityLabel={`${ACTION_LABEL[action]} ${config.displayName}`}
       style={({ pressed }) => [styles.action, stacked && styles.actionStacked, { borderColor: sc.accent, opacity: pressed ? 0.6 : 1 }]}
     >
-      {disconnecting ? (
-        <ActivityIndicator size="small" color={sc.accentText} />
-      ) : (
-        <Text style={[styles.actionText, { color: sc.accentText }]}>
-          {ACTION_LABEL[action]}
-        </Text>
-      )}
+      {face}
     </HapticPressable>
   );
 
   return (
     <View
       style={[styles.row, !first && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }]}
-      accessibilityLabel={`${config.displayName}, ${status.label}${
-        synced ? `, last synced ${synced}` : ''
-      }${benefit ? `. ${benefit}` : ''}`}
       testID={`connection-row-${row.provider}`}
     >
       <LetterTile name={config.displayName} />
       <View style={styles.rowMain}>
-        <View style={styles.rowHead}>
-          <Text style={[styles.rowName, { color: sc.textPrimary }]}>{config.displayName}</Text>
-          {stacked ? null : button}
+        <View style={styles.rowWords} accessible accessibilityLabel={spoken}>
+          <View style={styles.rowHead}>
+            <Text style={[styles.rowName, { color: sc.textPrimary }]}>{config.displayName}</Text>
+            {stacked ? null : <View {...UNSEEN} style={[styles.action, styles.unseen]}>{face}</View>}
+          </View>
+          {benefit != null && <Text style={healthText.small}>{benefit}</Text>}
+          <View style={styles.rowMeta}>
+            {row.status !== 'disconnected' && (
+              <View
+                importantForAccessibility="no"
+                style={[
+                  styles.mark,
+                  { backgroundColor: status.attention ? semantic.warning.fg : sc.accent },
+                ]}
+              />
+            )}
+            <Text style={[styles.status, { color: statusColor }]}>{status.label}</Text>
+            {syncLine != null && (
+              <Text style={[healthText.small, styles.synced]}>{syncLine}</Text>
+            )}
+          </View>
+          {notes.map((line) => (
+            <Text key={line} style={healthText.small}>{line}</Text>
+          ))}
         </View>
-        {benefit != null && <Text style={healthText.small}>{benefit}</Text>}
-        <View style={styles.rowMeta}>
-          {row.status !== 'disconnected' && (
-            <View
-              importantForAccessibility="no"
-              style={[
-                styles.mark,
-                { backgroundColor: status.attention ? semantic.warning.fg : sc.accent },
-              ]}
-            />
-          )}
-          <Text style={[styles.status, { color: statusColor }]}>{status.label}</Text>
-          {syncLine != null && (
-            <Text style={[healthText.small, styles.synced]}>{syncLine}</Text>
-          )}
-        </View>
-        {row.status === 'notSyncing' && (
-          <Text style={healthText.small}>
-            {notSyncingHereCopy(config.displayName)}
-          </Text>
+        {stacked ? button : (
+          <View style={[styles.rowHead, styles.over]} pointerEvents="box-none">
+            <Text {...UNSEEN} style={[styles.rowName, styles.unseen]}>{config.displayName}</Text>
+            {button}
+          </View>
         )}
-        {row.provider === 'SAMSUNG_HEALTH' && (
-          <Text style={healthText.small}>
-            Samsung Health shares its data through Health Connect, so this row shows the Health
-            Connect connection.
-          </Text>
-        )}
-        {stacked ? button : null}
       </View>
     </View>
   );
@@ -613,6 +630,18 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2,
+  },
+  rowWords: {
+    gap: 2,
+  },
+  over: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  unseen: {
+    opacity: 0,
   },
   rowName: {
     flex: 1,
