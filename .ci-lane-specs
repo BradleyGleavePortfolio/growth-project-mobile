@@ -1,0 +1,3 @@
+src/screens/community/__tests__/sentReplyInView.test.tsx
+src/screens/community/__tests__/postFirstSight.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
