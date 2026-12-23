@@ -40,8 +40,8 @@ export default function PlanNotePage({ draft, first, still, onChange, onClose }:
         <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
       </HapticPressable>
       <View style={s.flex}>
-        <Text numberOfLines={2} maxFontSizeMultiplier={1.6} style={[typography.h4, { color: sc.textOnAccent }]}>{workoutName(opened.day)}</Text>
-        <Text maxFontSizeMultiplier={1.6} style={[typography.bodySmall, muted]}>{dayLine(opened.day.day, '')}</Text>
+        <Text numberOfLines={2} maxFontSizeMultiplier={1.6} style={[typography.h4, s.name, { color: sc.textOnAccent }]}>{workoutName(opened.day)}</Text>
+        <Text maxFontSizeMultiplier={1.6} style={[typography.bodySmall, s.day, muted]}>{dayLine(opened.day.day, '')}</Text>
       </View>
     </View>
   );
@@ -54,7 +54,7 @@ export default function PlanNotePage({ draft, first, still, onChange, onClose }:
         <View style={[s.top, green]}>
           <View style={[s.pulled, green]} />
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[typography.h1, s.title, { color: sc.textOnAccent }]}>{title}</Text>
-          <Text maxFontSizeMultiplier={1.6} style={[typography.bodySmall, muted]}>Shown above the workout</Text>
+          <Text maxFontSizeMultiplier={1.6} style={[typography.bodySmall, s.under, muted]}>Shown above the workout</Text>
         </View>
         <TextInput
           accessibilityLabel={title} value={text} maxLength={NOTE_MAX} multiline autoFocus testID="plan-note-box" selectionColor={sc.accent}
@@ -69,6 +69,10 @@ export default function PlanNotePage({ draft, first, still, onChange, onClose }:
 const BOX = 168; // the design's; a longer note grows it, then scrolls in it, so that it ends above the keyboard
 const s = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
+  // As the name and the plan at the top of the day (PlanTop.tsx).
+  name: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20 },
+  day: { fontSize: 13, lineHeight: 16 },
+  under: { lineHeight: 20, marginTop: 3 },
   content: { paddingHorizontal: 0 },
   // Back stands where it stands on the page of the day.
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingLeft: layout.gutter - 14, paddingRight: layout.gutter, paddingBottom: spacing.xs },
@@ -76,5 +80,5 @@ const s = StyleSheet.create({
   top: { paddingHorizontal: layout.gutter, paddingTop: spacing.xs, paddingBottom: 20, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
   pulled: { position: 'absolute', top: -600, height: 601, left: 0, right: 0 }, // an iPhone page can be pulled down past its top
   title: { fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', letterSpacing: -0.2 },
-  box: { minHeight: BOX, borderWidth: 1, borderRadius: radius.card, margin: layout.gutter, paddingHorizontal: 19, paddingVertical: 18, textAlignVertical: 'top' },
+  box: { minHeight: BOX, borderWidth: 1, borderRadius: radius.card, margin: layout.gutter, paddingHorizontal: 18, paddingVertical: 16, fontSize: 24, lineHeight: 32, letterSpacing: 0.2, textAlignVertical: 'top' },
 });

@@ -211,7 +211,7 @@ const s = StyleSheet.create({
   eyebrow: { marginTop: spacing.lg },
   // A long name takes the line for itself and the note's button turns under it: words that may shrink would never turn.
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, marginBottom: spacing.xs },
-  title: { flexGrow: 1, flexShrink: 0 },
+  title: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
   noteLink: { minHeight: layout.touchMin, justifyContent: 'flex-end', paddingBottom: spacing.sm }, // on the line of a one-line name
   off: { opacity: 0.38 },
   others: { marginTop: -spacing.sm },

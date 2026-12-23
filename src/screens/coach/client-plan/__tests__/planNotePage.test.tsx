@@ -96,7 +96,7 @@ describe('on the phone', () => {
       const [area, done] = [at('plan-note-page-scroll'), at('plan-note-done')];
       expect([end(done) <= height - keyboard - 8, done.height >= 54, done.y >= end(area), Math.round(done.x), Math.round(done.x + done.width)]).toEqual([true, true, true, 24, width - 24]);
       // The page brings the line in use into this room (keepInView.ts): it holds a line of the box.
-      expect(area.height).toBeGreaterThanOrEqual(28 * fontScale);
+      expect(area.height).toBeGreaterThanOrEqual(32 * fontScale);
       await screen.unmount();
     }
   }, 120_000);
