@@ -16,7 +16,7 @@
  * cache headroom.
  */
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   workoutBuilderApi,
   type ClientWorkoutAssignment,
@@ -132,7 +132,7 @@ export function useMyWorkoutAssignments() {
  * CLIENT-FRESH-READ-M: the server says the workout is gone (404), so its copies leave the phone, on its own page and in the
  * list: a later opening without a connection offers no Start. Sets already entered are kept elsewhere (activeWorkoutSession).
  */
-function forgetAssignment(qc: QueryClient, assignmentId: string, error: Error) {
+function forgetAssignment(qc: ReturnType<typeof useQueryClient>, assignmentId: string, error: Error) {
   const cache = qc.getQueryCache();
   cache.find({ queryKey: ['assignments', assignmentId] })?.setState({ data: undefined, dataUpdatedAt: 0, status: 'error', error });
   const list = cache.find<ClientWorkoutAssignmentWithPlan[]>({ queryKey: ['assignments', 'me'] });
