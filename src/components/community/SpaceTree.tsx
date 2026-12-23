@@ -326,7 +326,7 @@ export function SpaceTree({ sections, deep = false, activeId, onOpen, dmsEnd }: 
     );
     if (!to) {
       return (
-        <View key={r.key} accessible accessibilityRole="text" accessibilityLabel={spoken} style={[s.row, indent(depth)]} testID={`space-row-${r.key}`}>
+        <View key={r.key} accessible accessibilityHint="Coming soon" accessibilityRole="text" accessibilityLabel={spoken} style={[s.row, indent(depth)]} testID={`space-row-${r.key}`}>
           {inside}
         </View>
       );
