@@ -257,6 +257,29 @@ describe('Join a coach', () => {
       await v.unmount();
     }
   });
+
+  it.each([
+    [390, 844, 1, true], [390, 844, 1.3, true], [375, 667, 1, true], [390, 844, 1.6, false], [375, 667, 1.3, false], [360, 640, 1, false], [360, 640, 1.3, false], [320, 568, 1, false],
+  ])('Roman, %s by %s at %s: the face is there (%s), or makes room so that the crisis line stands over the pinned button', async (width, height, fontScale, face) => {
+    Object.assign(mockWindow, { width, height, fontScale });
+    const v = await render(page(<JoinCoachState roman title="Roman works with a coach" body="The body" onBack={jest.fn()} testID="lock" />));
+    expect(!!v.queryByTestId('edge-seal', hidden)).toBe(face);
+    expect(inside(v.getByTestId('lock-crisis'), 'lock-scroll')).toBe(true);
+    expect(v.getByText('Contact support')).toBeTruthy();
+  });
+
+  it('a page without the crisis line keeps its mark at every size', async () => {
+    Object.assign(mockWindow, { width: 360, height: 640, fontScale: 1.3 });
+    for (const ui of [
+      <JoinCoachState key="c" title="Community comes with a coach" body="The body" edges={['top']} testID="lock" />,
+      <JoinCoachState key="o" roman title="Roman is off" body="The body" action={{ label: 'Turn on', onPress: jest.fn() }} testID="lock" />,
+    ]) {
+      const v = await render(page(ui));
+      expect(v.getByTestId('edge-seal', hidden)).toBeTruthy();
+      expect(v.queryByTestId('lock-crisis')).toBeNull();
+      await v.unmount();
+    }
+  });
 });
 
 describe('the app lock', () => {
