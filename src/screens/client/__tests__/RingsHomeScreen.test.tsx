@@ -45,7 +45,8 @@ jest.mock('../../../config/featureFlags', () => {
 });
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => (mockUserRead ? mockUser : null) }));
 jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => ({ calories: 1850, protein: 150, carbs: 200, fat: 60 }) }));
-jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => 0 }));
+let mockBell = 0;
+jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => mockBell }));
 jest.mock('../../../store/clientStore', () => ({ useClientStore: Object.assign(() => mockDay, { getState: () => mockDay }) }));
 jest.mock('../../../hooks/useWearableSamples', () => ({
   // Both Health reads (Sleep and Steps) answer, wait or fail together.
@@ -109,7 +110,7 @@ const { start: weekStart } = require('../../../components/home/rings/homeRings')
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockUserRead = true;
+  mockUserRead = true; mockBell = 0;
   mockUser.coach_id = 'c1'; mockUser.profile = { workout_days_per_week: 3 };
   mockRomanChat = true; mockSleepData = undefined; mockCheckIn = null; mockFitness = undefined;
   mockSleepRead = 'ok'; mockCheckInRead = 'ok';
@@ -461,6 +462,16 @@ describe('the forest top of Style C', () => {
     } finally { mockDay.dailyTotals = totals; }
   });
 
+  it('the filled part of a ring is 3:1 on the green and on its own empty track', async () => {
+    await render(<HomeScreen />);
+    await screen.findByLabelText('Start Full Body A');
+    for (const dial of ['food', 'train']) {
+      const [fill, track] = ['fill', 'track'].map((part) => onGreen(ringColor(screen.getByTestId(`home-dial-${dial}-${part}`).props.stroke)));
+      expect(fill).toBeGreaterThanOrEqual(3);
+      expect(fill / track).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('the line under a dial keeps its two lines and stops growing at 160%, so "of" never ends in dots at 320 pt', async () => {
     await render(<HomeScreen />);
     expect((await screen.findByText('1,030 of 1,850')).props).toMatchObject({ numberOfLines: 2, maxFontSizeMultiplier: 1.6 });
@@ -485,6 +496,23 @@ describe('the forest top of Style C', () => {
     await render(<HomeScreen />);
     expect(flat(await screen.findByText('Roman')).color).toBe(cream);
     expect(flat(screen.getByText('Opens with a coach')).color).toBe(sc.textOnMastheadMuted);
+  });
+
+  it('the bell shows its count, ink on cream', async () => {
+    mockBell = 48;
+    await render(<HomeScreen />);
+    const count = within(await screen.findByTestId('home-notification-bell')).getByLabelText('48 unread notifications');
+    expect(flat(count).backgroundColor).toBe(cream);
+    expect(flat(within(count).getByText('48')).color).toBe(sc.textPrimary);
+  });
+
+  it('the lock on the locked Roman row is green on cream, never ink on the green', async () => {
+    mockUser.coach_id = '';
+    await render(<HomeScreen />);
+    const face = within(await screen.findByTestId('home-roman-locked-header')).getByTestId('roman-locked-avatar');
+    const lock = face.children[1] as never as { props: { style?: unknown }; children: { props: { style?: unknown } }[] };
+    expect(flat(lock)).toMatchObject({ backgroundColor: cream, borderColor: green });
+    expect(flat(lock.children[0]).color).toBe(green);
   });
 
   it("Ask Roman starts under Roman's words, with a 44 pt touch area", async () => {
