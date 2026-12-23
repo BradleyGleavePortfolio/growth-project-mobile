@@ -283,7 +283,7 @@ describe('texts', () => {
     expect(wide({ ...INTER, textTransform: 'uppercase' }, 'ds')[2]).toBe(2792); // D 1478 + S 1314, not d 1254 + s 1081
     expect(wide({ ...INTER, textTransform: 'capitalize' }, 'ds ds')[2]).toBe(5694); // D 1478 + s 1081, twice, and 576
     expect(wide({ ...INTER, fontVariant: ['tabular-nums'] }, '11')[2]).toBe(2656); // 2 x 1328, not 2 x 833
-    expect(wide({ ...INTER, fontVariant: ['tabular-nums'] }, '(1)')[2]).toBe(2928); // 800 + 1328 + 800, and not 747 for each bracket
+    expect(wide({ ...INTER, fontVariant: ['tabular-nums'] }, '(1 1)')[2]).toBe(4806); // 800 + 1328 + 550 + 1328 + 800; the plain bracket is 747 and the plain space 576
     expect(wide({ ...SERIF, fontVariant: ['tabular-nums'] }, '11')[2]).toBe(982); // 2 x 491, not 2 x 332
   });
 

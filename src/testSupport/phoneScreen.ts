@@ -4,9 +4,13 @@
  * installed React Native (ReactCommon/yoga), compiled once, with every word measured from the app's own font files.
  * Test code only. It needs a C++ compiler (`c++`), as GitHub's runners and every machine that builds the app have.
  *
- * What it does not know stops with its name. Two things it cannot see, so the suite must keep them. Draw the app's real
- * icons: one drawn as nothing takes no room and leaves no trace. And a page that reads useWindowDimensions needs the same
- * width there as in `phone`: jest answers with a width of its own.
+ * What it does not know stops with its name. What a suite must hand in or know, because this file cannot see it:
+ * - the app's real icons: one drawn as nothing takes no room and leaves no trace;
+ * - useWindowDimensions with the width, height and fontScale of `phone`: jest answers 750 by 1334 and a fontScale of 2;
+ * - useSafeAreaInsets with the edges of `phone.insets`: a page that reads them gets what the suite's mock says;
+ * - onLayout is never called, so a page that waits for a size stands as before it;
+ * - a list draws only its first rows (initialNumToRender, ten unless it is set), so it is no higher than those;
+ * - jest.setup.js draws SkeletonRow, SkeletonList and SkeletonScreen as an empty View, 0 high: a loading page needs the real ones.
  */
 import { execFileSync } from 'child_process';
 import { createHash } from 'crypto';
@@ -86,7 +90,7 @@ static std::map<std::string, Set> styles() {
   };
   const std::map<std::string, YGAlign> align = {{"center", YGAlignCenter}, {"flex-end", YGAlignFlexEnd}, {"flex-start", YGAlignFlexStart}, {"baseline", YGAlignBaseline}, {"auto", YGAlignAuto}, {"stretch", YGAlignStretch}};
   s["alignItems"] = word<YGAlign>(YGNodeStyleSetAlignItems, align); s["alignSelf"] = word<YGAlign>(YGNodeStyleSetAlignSelf, align); s["alignContent"] = word<YGAlign>(YGNodeStyleSetAlignContent, align);
-  const std::map<std::string, YGEdge> edges = {{"", YGEdgeAll}, {"Horizontal", YGEdgeHorizontal}, {"Vertical", YGEdgeVertical}, {"Top", YGEdgeTop}, {"Bottom", YGEdgeBottom}, {"Left", YGEdgeLeft}, {"Right", YGEdgeRight}};
+  const std::map<std::string, YGEdge> edges = {{"", YGEdgeAll}, {"Horizontal", YGEdgeHorizontal}, {"Vertical", YGEdgeVertical}, {"Top", YGEdgeTop}, {"Bottom", YGEdgeBottom}, {"Left", YGEdgeLeft}, {"Right", YGEdgeRight}, {"Start", YGEdgeStart}, {"End", YGEdgeEnd}};
   for (const auto& [name, e] : edges) { s["padding" + name] = side(YGNodeStyleSetPadding, YGNodeStyleSetPaddingPercent, e); s["margin" + name] = side(YGNodeStyleSetMargin, YGNodeStyleSetMarginPercent, e, YGNodeStyleSetMarginAuto); }
   s["top"] = side(YGNodeStyleSetPosition, YGNodeStyleSetPositionPercent, YGEdgeTop); s["bottom"] = side(YGNodeStyleSetPosition, YGNodeStyleSetPositionPercent, YGEdgeBottom);
   s["left"] = side(YGNodeStyleSetPosition, YGNodeStyleSetPositionPercent, YGEdgeLeft); s["right"] = side(YGNodeStyleSetPosition, YGNodeStyleSetPositionPercent, YGEdgeRight);
@@ -143,12 +147,12 @@ function engine(): string {
 }
 
 const FACE = /^(Inter|CormorantGaramond)_/;
-/** A font for a size of 1: the width of a letter, and how far it goes over and under the line its letters stand on. */
-type Face = { wide: (letter: number) => number; up: number; down: number };
+/** A font for a size of 1: the width of a letter in the forms asked for, and how far it goes over and under the line its letters stand on. */
+type Face = { wide: (letter: number, forms?: string[]) => number; up: number; down: number };
 // An icon is one letter of its own font, as wide as it is high; up and down are the numbers of Ionicons, the app's one icon font.
 const ICON: Face = { wide: () => 1, up: 454 / 512, down: 71 / 512 };
 const memo: Record<string, Face> = {};
-/** One of the app's fonts, read from its file (cmap format 4, hmtx, hhea). */
+/** One of the app's fonts, read from its file (cmap format 4, hmtx, hhea, and of GSUB the figures of one height and of one width). */
 function font(name: string): Face {
   if (memo[name]) return memo[name];
   if (!FACE.test(name)) return ICON;
@@ -173,10 +177,24 @@ function font(name: string): Face {
   };
   const em = f.readUInt16BE(at.head + 18);
   const last = f.readUInt16BE(at.hhea + 34) - 1;
-  const known: Record<number, number> = {};
-  const wide = (letter: number) => {
+  // The other forms of the letters, glyph for glyph: in both fonts each feature is one lookup of one table (single substitution 2, coverage 2).
+  const at16 = (place: number) => f.readUInt16BE(place);
+  const other: Record<string, Record<number, number>> = { lnum: {}, tnum: {} };
+  const [features, lookups] = [6, 8].map((place) => at.GSUB + at16(at.GSUB + place));
+  for (let record = features + 2; record < features + 2 + at16(features) * 6; record += 6) {
+    const form = other[f.toString('ascii', record, record + 4)];
+    if (!form) continue;
+    const lookup = lookups + at16(lookups + 2 + at16(features + at16(record + 4) + 4) * 2);
+    const table = lookup + at16(lookup + 6);
+    const ranges = table + at16(table + 2);
+    for (let r = ranges + 4, n = 0; r < ranges + 4 + at16(ranges + 2) * 6; r += 6) {
+      for (let g = at16(r); g <= at16(r + 2); g++) form[g] = at16(table + 6 + n++ * 2);
+    }
+  }
+  const known: Record<string, number> = {};
+  const wide = (letter: number, forms: string[] = []) => {
     if (!glyph(letter)) throw new Error(`phoneScreen does not know the letter ${String.fromCodePoint(letter)} in ${name}`);
-    return (known[letter] ??= f.readUInt16BE(at.hmtx + Math.min(glyph(letter), last) * 4) / em);
+    return (known[`${letter} ${forms}`] ??= f.readUInt16BE(at.hmtx + Math.min(forms.reduce((g, form) => other[form][g] ?? g, glyph(letter)), last) * 4) / em);
   };
   return (memo[name] = { wide, up: f.readInt16BE(at.hhea + 4) / em, down: -f.readInt16BE(at.hhea + 6) / em });
 }
@@ -186,12 +204,14 @@ export type Part = { type: string; props: Record<string, unknown>; children: Arr
 export type Placed = { part: Part; x: number; y: number; width: number; height: number };
 type Style = Record<string, string | number | undefined>;
 
-const EDGES = ['', 'Horizontal', 'Vertical', 'Top', 'Bottom', 'Left', 'Right'];
+const EDGES = ['', 'Horizontal', 'Vertical', 'Top', 'Bottom', 'Left', 'Right', 'Start', 'End'];
 const MOVES = new Set(['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'flexDirection', 'flexWrap', 'justifyContent', 'alignItems', 'alignSelf', 'alignContent',
   'position', 'left', 'right', 'top', 'bottom', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'overflow', 'display', 'aspectRatio',
   'borderWidth', 'borderTopWidth', 'borderBottomWidth', 'borderLeftWidth', 'borderRightWidth', 'gap', 'rowGap', 'columnGap', ...EDGES.flatMap((e) => [`padding${e}`, `margin${e}`])]);
 /** Names that move a box too and that this helper does not pass on: a test that meets one must not pass by accident. */
-const UNKNOWN = /^(inset|start$|end$|(margin|padding)[SEBI]|border\w*Width$|boxSizing|direction)/;
+const UNKNOWN = /^(inset|start$|end$|(margin|padding)[BI]|border\w*Width$|boxSizing|direction)/;
+/** What a fontVariant asks of the font file (RCTFontUtils.mm; ReactTypefaceUtils.kt). */
+const FORMS: Record<string, string> = { 'lining-nums': 'lnum', 'tabular-nums': 'tnum' };
 /** A box may be turned about its middle, or stand still; one that is moved or grown is not where the engine puts it. */
 const still = (moves: unknown) => Array.isArray(moves) && moves.every((m) => Object.entries(m as object).every(([k, v]) => /^(rotate|perspective)/.test(k) || v === (/^scale/.test(k) ? 1 : 0)));
 /** The parts whose style alone gives their size. Any other part has a size of its own, or is a stand-in of the suite: it stops. */
@@ -250,15 +270,17 @@ export function onPhone(tree: Part[], phone: { width: number; height: number; fo
       const { wide, up, down } = font(family ?? `Inter_${/^([6-9]00|\w*bold|heavy|black)$/i.test(String(style.fontWeight)) ? '700Bold' : '400Regular'}`);
       const shown = style.textTransform === 'uppercase' ? piece.toUpperCase() : style.textTransform === 'capitalize' ? piece.replace(/(^|\s)\S/g, (w) => w.toUpperCase()) : piece;
       if (family && !FACE.test(family) && [...shown].length > 1) throw new Error(`phoneScreen does not know the font ${family}`);
-      // In tabular-nums every figure is as wide as the next: the tnum figures of the two fonts.
-      const figure = String(style.fontVariant).includes('tabular-nums') ? (/^Corm/.test(family ?? '') ? 0.491 : 0.648) : 0;
+      const forms = ((style.fontVariant ?? []) as string[]).map((variant) => {
+        if (!FORMS[variant]) throw new Error(`phoneScreen does not know fontVariant ${variant}; add it`);
+        return FORMS[variant];
+      });
       set = Math.max(set, Number(style.lineHeight ?? 0) * grown);
-      line = Math.max(line, Number(style.lineHeight ?? 0) * grown || size * 1.21);
+      line = Math.max(line, Number(style.lineHeight ?? 0) * grown || size * (up + down));
       over = Math.max(over, up * size);
       under = Math.max(under, down * size);
-      space = Math.max(space, wide(32) * size + between);
+      space = Math.max(space, wide(32, forms) * size + between);
       for (const c of shown) {
-        if (c === ' ' || c === '\n') { close(); words.push(c === ' ' ? '_' : '/'); } else word.push(((figure && /[\d-]/.test(c) ? figure : wide(c.codePointAt(0)!)) * size + between).toFixed(5));
+        if (c === ' ' || c === '\n') { close(); words.push(c === ' ' ? '_' : '/'); } else word.push((wide(c.codePointAt(0)!, forms) * size + between).toFixed(5));
       }
     };
     run(part, {});
@@ -274,7 +296,9 @@ export function onPhone(tree: Part[], phone: { width: number; height: number; fo
     const inner = part.children ?? [];
     // The test renderer hands several parts at the top of a page over in one without a type: they stand on the phone itself.
     if (!part.type) { inner.forEach((c) => walk(c, parent)); return; }
-    const style = flat(part);
+    // A View takes a width and a height as props too (BaseViewConfig): the stand-in of Skeleton in jest.setup.js has its size there.
+    const { width, height } = part.props as Style;
+    const style = part.type === 'View' ? { width, height, ...flat(part) } : flat(part);
     if (part.type === 'Text') { box(part, parent, style); say(part); return; }
     if (/TextInput/.test(part.type)) {
       // TextInput.js, multilineDefault: 5 points over the text of an iPhone's field of several lines that sets no padding there.
