@@ -328,7 +328,9 @@ describe('the form', () => {
       const view = await add('PDF');
       await timing(view, 'After purchase');
       const all = onPhone(sheet(view), size);
-      for (const p of all.filter((a) => style(a.part).borderRadius === radius.chip)) {
+      const pills = all.filter((a) => style(a.part).borderRadius === radius.chip);
+      expect(pills).toHaveLength(6 + 1 + 3); // the kinds, the file, the times
+      for (const p of pills) {
         const t = all.find((a) => a.part === p.part.children![0])!;
         if (cut(t).length || right(p) > width - 24 + 0.5 || p.height < 44) wrong.push(`${fontScale * 100} percent: ${said(p.part)}`);
       }
