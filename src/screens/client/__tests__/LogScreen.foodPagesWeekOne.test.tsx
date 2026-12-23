@@ -283,9 +283,9 @@ it('part 2: a tap in the amount box selects the number, and a unit does not chan
   expect([amount(), unit()]).toEqual(['1', 'g']);
   expect(screen.getByLabelText('Food quantity').props.selectTextOnFocus).toBe(true);
   // One keyboard view lifts this page, the sheet's own (PortionSheet.keyboard); a second one would lift it twice.
-  const views: { props: { style?: never } }[] = [];
+  const views: { props: { style?: unknown } }[] = [];
   for (let n = screen.getByTestId('quantity-log-food').parent; n; n = n.parent) if (n.type === 'View' && n.props.onLayout) views.push(n as never);
   for (const v of views) await fireEvent(v as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } }, persist: () => undefined });
   await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { screenX: 0, screenY: 553, width: 390, height: 291 }, duration: 0, easing: 'keyboard' }); });
-  expect(views.filter((v) => (StyleSheet.flatten(v.props.style) as { paddingBottom?: number }).paddingBottom === 291).length).toBe(1);
+  expect(views.filter((v) => (StyleSheet.flatten(v.props.style as never) as { paddingBottom?: number }).paddingBottom === 291).length).toBe(1);
 });
