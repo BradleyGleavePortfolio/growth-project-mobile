@@ -330,10 +330,12 @@ describe.each(PAGES)('%s, signed out before the answer', (_page, savesLate, page
       expect(view.queryByTestId('nav-client')).toBeNull(); // Home is behind the page
       if (page !== 'EditProfile') return;
       expect(view.getByLabelText('Height in centimetres').props.value).toBe('190');
+      expect(view.getByLabelText('Nut Allergy').props.accessibilityState.selected).toBe(true);
       await fireEvent.press(view.getByLabelText('Save profile'));
       await view.findByTestId('nav-client');
-      expect(saves().map((s) => s.body)).toEqual([expect.objectContaining({ sex: 'male', dob: '1985-05-05', height_cm: 190, diet_restrictions: ['Nut Allergy'] })]);
+      expect(saves().map((s) => s.body)).toEqual([expect.objectContaining({ sex: 'male', dob: '1985-05-05', height_cm: 190 })]);
       expect(saves()[0].body).not.toHaveProperty('calorie_target');
+      expect(saves()[0].body).not.toHaveProperty('diet_restrictions'); // PROFILE-TRUE-M: a list left alone is not sent
     });
   });
 });

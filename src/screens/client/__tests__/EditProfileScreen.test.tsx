@@ -220,9 +220,11 @@ describe('the answers of today\'s sign-up (PROFILE-NOTICE-M)', () => {
     expect(await save()).toMatchObject({ diet_restrictions: [] });
   });
 
-  it('"none" answered here earlier, on any account, stays an answer and is sent as before', async () => {
+  it('"none" answered here earlier, on any account, stays an answer, and a save that leaves it alone does not send it', async () => {
     await open({ ...NEVER_ASKED, diet_restrictions: [] });
-    expect(await save()).toMatchObject({ diet_restrictions: [] });
+    expect(chosen(['None', 'Nut Allergy'])).toEqual(['None']);
+    expect(screen.getByText('Save')).toBeTruthy();
+    expect(await save()).not.toHaveProperty('diet_restrictions');
   });
 
   it('a goal picked here is sent', async () => {
