@@ -2,6 +2,7 @@
 // path, Reduce Motion, one animation per real event with no haptic from the
 // parts, and screen reader labels. Label strings here are fixtures only. Svg parts are found by the
 // mock's element name (Path, Circle).
+import { createHash } from 'crypto';
 import React from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 import { act, render } from '@testing-library/react-native';
@@ -115,6 +116,43 @@ describe('DayMark', () => {
     expect([ring.strokeWidth, ring.stroke, ring.strokeDasharray]).toEqual([width, stroke, dash]);
     expect(StyleSheet.flatten(s.getByText('13').props.style).color).toBe(text);
     expect(s.getByLabelText(`13, ${state}`).props.accessibilityRole).toBe('text');
+  });
+
+  // PLAN-DAY-PAGE-M: the strip of the coach's page of one client's days shows which day is open.
+  it('open: a white disc with the number or the check in ink; the ring of the day stays around it', async () => {
+    const seen = async (state: DayState) => {
+      const s = await render(<DayMark open onDark state={state} day={13} label="13" />);
+      const [disc, ring] = s.getAllByTestId('Circle').map((c) => c.props);
+      const number = s.queryByText('13');
+      const out = {
+        disc: disc.fill, ring: ring && [ring.stroke, ring.strokeWidth, ring.strokeDasharray, ring.fill],
+        ink: number ? StyleSheet.flatten(number.props.style).color : s.getByTestId('Path').props.stroke,
+      };
+      await s.unmount();
+      return out;
+    };
+    const open = { disc: t.textOnAccent, ink: '#1A1A18' };
+    expect(await seen('rest')).toEqual({ ...open, ring: undefined });
+    expect(await seen('done')).toEqual({ ...open, ring: undefined });
+    expect(await seen('today')).toEqual({ ...open, ring: [t.data.leaf, 3, undefined, 'none'] });
+    expect(await seen('planned')).toEqual({ ...open, ring: [t.data.plannedOnDark, 1.5, undefined, 'none'] });
+    expect(await seen('missed')).toEqual({ ...open, ring: [t.data.missedOnDark, 1.5, [3, 3], 'none'] });
+  });
+
+  it('without `open` every mark is drawn to the letter as before that prop (recorded without it, on d012fdd5)', async () => {
+    const drawn: Record<string, string[]> = {};
+    for (const state of ['done', 'today', 'planned', 'missed', 'rest'] as const) {
+      drawn[state] = [];
+      for (const onDark of [false, true]) {
+        const s = await render(<DayMark state={state} day={13} label="13" onDark={onDark} />);
+        drawn[state].push(createHash('sha1').update(JSON.stringify(s.toJSON())).digest('hex').slice(0, 10));
+        await s.unmount();
+      }
+    }
+    expect(drawn).toEqual({ // [on the page, on the masthead]
+      done: ['58a045c8a5', 'd74ac1b67e'], today: ['8eb1d33cff', '50e2b523e7'], planned: ['4e19725e2a', '95901ad02d'],
+      missed: ['257510ccf8', 'dee67b0960'], rest: ['0830e3977f', '76e8199354'],
+    });
   });
 
   it('rest: the number alone, muted; on the masthead done is leaf with an ink check', async () => {

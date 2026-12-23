@@ -39,6 +39,7 @@ import { useTheme } from '../../theme/useTheme';
 import { brand, colors, forestPop as fp, spacing, radius } from '../../theme/tokens';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCommunityMe, useDmThreads, useMyCoachName } from '../../hooks/useCommunity';
+import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import {
   CommunityEmptyState,
   DmRow,
@@ -49,6 +50,7 @@ import DmCoachCard from '../../components/community/DmCoachCard';
 import { FormerCoachEntry, useFormerCoach } from '../../components/community/FormerCoach';
 import { romanCopy } from '../../components/community/romanVoice';
 import HapticPressable from '../../components/HapticPressable';
+import { isClosedRefusal } from '../../components/messaging/closedRefusal';
 import type { CommunityDmThread } from '../../api/communityApi';
 import type { CommunityNav } from './communityNavTypes';
 import { NO_NAME, initialsOf } from './coach-dm/coachDm';
@@ -97,6 +99,8 @@ export default function CommunityDmListScreen({
   const usingOwnMe = workspaceIdProp === undefined;
   const workspaceId = usingOwnMe ? (me.data?.workspace_id ?? null) : workspaceIdProp;
   const threads = useDmThreads(workspaceId);
+  // COMMUNITY-C-M: the list stays open under a chat, so it is read again when it is back in front.
+  useRefreshOnOpen(() => { if (workspaceId) void threads.refetch({ cancelRefetch: false }); });
   const coachId = client?.coach_id ?? null;
   const coachName = useMyCoachName(coachId).name;
   const listedFormer = useFormerCoach(me.data, coachId);
@@ -129,9 +133,11 @@ export default function CommunityDmListScreen({
   // A DM thread-list LOAD FAILURE must render a calm retryable error, never the
   // "no conversations yet" empty inbox — collapsing a failed `useDmThreads`
   // into an empty inbox silently hides the failure (R65 #36/#44). True-empty is
-  // only a successful query that returned zero threads.
-  const isThreadsError = !threads.isLoading && threads.isError;
-  const isEmpty = !threads.isLoading && !threads.isError && data.length === 0;
+  // only a successful query that returned zero threads, and is not said while
+  // the list is read again. A read again that fails keeps the rows it had,
+  // unless the server says this person is no longer let in.
+  const isThreadsError = !threads.isLoading && threads.isError && (data.length === 0 || isClosedRefusal(threads.error));
+  const isEmpty = !threads.isLoading && !threads.isFetching && !threads.isError && data.length === 0;
   // REFINE-985R3 Style 1: her own coach's thread is the card; every other thread is a row, in the server's order.
   const coachFirst = !!client && !!coachId && !threads.isLoading;
   const coachThread = coachFirst ? data.find((t) => t.other_user_id === coachId) : undefined;
@@ -246,7 +252,7 @@ export default function CommunityDmListScreen({
       <DmCoachCard
         name={coachName ?? 'Coach'}
         letter={coachName ? Array.from(initialsOf(coachName) ?? '')[0] ?? null : null}
-        lastMessageAt={coachThread ? coachThread.last_message_at : threads.isSuccess && data.length < THREADS_PAGE ? null : undefined}
+        lastMessageAt={coachThread ? coachThread.last_message_at : threads.isSuccess && !threads.isFetching && data.length < THREADS_PAGE ? null : undefined}
         onPress={openCoach}
         testID={coachThread ? `dm-row-${coachThread.thread_id}` : 'dm-coach-card'}
       />

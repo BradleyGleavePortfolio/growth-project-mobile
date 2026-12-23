@@ -34,7 +34,7 @@ import {
   ActivityIndicator,
   Linking,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import CommunityPage from '../../components/community/CommunityPage';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTheme } from '../../theme/useTheme';
@@ -110,11 +110,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   // ── Loading ────────────────────────────────────────────────────────────────
   if (eventQuery.isLoading) {
     return (
-      <SafeAreaView
-        style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-        testID="community-event-detail-screen"
-      >
+      <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
         <View style={styles.center}>
           <View
             accessibilityRole="progressbar"
@@ -125,18 +121,14 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
             <ActivityIndicator color={semanticColors.accent} />
           </View>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
   // ── Error ────────────────────────────────────────────────────────────────────
   if (eventQuery.isError) {
     return (
-      <SafeAreaView
-        style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-        testID="community-event-detail-screen"
-      >
+      <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
         <View style={styles.center}>
           <Ionicons
             name="cloud-offline-outline"
@@ -177,18 +169,14 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
             </Text>
           </HapticPressable>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
   // ── Empty (no such event) — NEUTRAL, never a mascot voice/avatar ─────────────
   if (!event) {
     return (
-      <SafeAreaView
-        style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-        edges={['top']}
-        testID="community-event-detail-screen"
-      >
+      <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
         <View style={styles.center} testID="community-event-detail-empty">
           <Ionicons
             name="calendar-outline"
@@ -217,7 +205,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
             </Text>
           </HapticPressable>
         </View>
-      </SafeAreaView>
+      </CommunityPage>
     );
   }
 
@@ -227,11 +215,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   const showRsvp = !event.canceled && event.state !== 'reflected';
 
   return (
-    <SafeAreaView
-      style={[styles.safe, { backgroundColor: semanticColors.bgPrimary }]}
-      edges={['top']}
-      testID="community-event-detail-screen"
-    >
+    <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
       <ScrollView contentContainerStyle={styles.content}>
         <View
           style={[
@@ -244,7 +228,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
           </Text>
         </View>
 
-        <Text style={[styles.title, { color: semanticColors.textPrimary }]}>
+        <Text style={[styles.title, { color: semanticColors.textPrimary }]} accessibilityRole="header">
           {event.title}
         </Text>
 
@@ -335,7 +319,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
       </ScrollView>
 
       <CompletionToast state={completion.toast} />
-    </SafeAreaView>
+    </CommunityPage>
   );
 }
 
@@ -531,7 +515,6 @@ function QuietRsvpButton({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',
