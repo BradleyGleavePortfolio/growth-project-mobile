@@ -64,6 +64,14 @@ import { CoachLessonsEntry } from "../CoachLessons";
 
 type Tab = "programs" | "saved";
 
+/** One line that slides to both page edges when it is longer than the phone is wide; a tap lands with the keyboard up. */
+const SLIDES = {
+  horizontal: true,
+  showsHorizontalScrollIndicator: false,
+  alwaysBounceHorizontal: false,
+  keyboardShouldPersistTaps: "handled",
+} as const;
+
 export default function ProgramsLibraryScreen() {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<ProgramsNav>();
@@ -74,6 +82,9 @@ export default function ProgramsLibraryScreen() {
   const [status, setStatus] = useState<ProgramStatusFilter>("active");
   const [half, setHalf] = useState<ProgramsHalf>("workouts");
   const clock = useScreenInsets().top;
+  const { width, fontScale } = useWindowDimensions();
+  // Where the counts of the Meals halves take one line; on a narrower page they take more, and the room is worth more here.
+  const countsLine = (width - 2 * layout.gutter) / fontScale >= 300;
   const italic = useCoachItalic();
 
   const programs = useProgramList(query, goalTag, status);
@@ -137,7 +148,15 @@ export default function ProgramsLibraryScreen() {
           </Text>
         }
       >
-        {featureFlags.mealPlansV2 ? <ProgramsTabs value="workouts" onChange={setHalf} onDark /> : null}
+        {featureFlags.mealPlansV2 ? (
+          <>
+            {/* The Meals halves write their counts on this line: it stays free here, so the tabs do not move under the finger. */}
+            {countsLine ? <View style={{ height: typography.body.lineHeight * fontScale }} /> : null}
+            <ScrollView {...SLIDES} style={mealStyles.bleed} contentContainerStyle={mealStyles.bleedPad}>
+              <ProgramsTabs value="workouts" onChange={setHalf} onDark />
+            </ScrollView>
+          </>
+        ) : null}
         <View style={styles.pills} accessibilityRole="tablist">
           <Chip
             onDark
@@ -160,7 +179,7 @@ export default function ProgramsLibraryScreen() {
           style={{ marginTop: spacing.xs - clock, paddingTop: clock }}
         >
           <View style={styles.search}>
-            <Ionicons name="search" size={18} color={mast.muted} />
+            <Ionicons name="search-outline" size={18} color={mast.muted} />
             <TextInput
               {...search.box}
               value={query}
@@ -182,6 +201,14 @@ export default function ProgramsLibraryScreen() {
           </View>
         </View>
       </Masthead>
+      {/* As C_error draws it, right under the green: on a small phone its words are seen without a scroll. */}
+      {failure ? (
+        <FailureCard
+          failure={failure}
+          onRetry={() => shown.refetch()}
+          retrying={shown.isRefetching}
+        />
+      ) : null}
       <CoachLessonsEntry />
       {aiEntry.visible && featureFlags.mwbAutosave ? (
         <Pressable
@@ -198,12 +225,9 @@ export default function ProgramsLibraryScreen() {
       ) : null}
       {tab === "programs" ? (
         <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          alwaysBounceHorizontal={false}
-          keyboardShouldPersistTaps="handled"
-          style={styles.filters}
-          contentContainerStyle={styles.filterLine}
+          {...SLIDES}
+          style={mealStyles.bleed}
+          contentContainerStyle={[mealStyles.bleedPad, styles.filterLine]}
           testID="programs-filters"
         >
           <Chip
@@ -236,22 +260,12 @@ export default function ProgramsLibraryScreen() {
           ) : null}
         </ScrollView>
       ) : null}
-      {failure ? (
-        <FailureCard
-          failure={failure}
-          onRetry={() => shown.refetch()}
-          retrying={shown.isRefetching}
-        />
-      ) : null}
     </View>
   );
 
   // One list object for both halves: the search box in it keeps the keyboard when the coach changes the half.
   const list = {
     ...search.list,
-    keyboardShouldPersistTaps: "handled" as const,
-    automaticallyAdjustKeyboardInsets: true,
-    ListHeaderComponent: header,
     contentContainerStyle: styles.list,
     // Under the clock's strip and, on iPhone, over the forest block.
     refreshControl: (
@@ -277,6 +291,9 @@ export default function ProgramsLibraryScreen() {
           <FlatList
             {...list}
             data={savedItems}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            ListHeaderComponent={header}
             keyExtractor={(w) => w.id}
             onEndReached={() => {
               if (saved.hasNextPage && !saved.isFetchingNextPage)
@@ -306,6 +323,9 @@ export default function ProgramsLibraryScreen() {
           <FlatList
             {...list}
             data={programItems}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            ListHeaderComponent={header}
             keyExtractor={(p) => p.id}
             onEndReached={() => {
               if (programs.hasNextPage && !programs.isFetchingNextPage)
@@ -367,6 +387,9 @@ function EmptyPanel({ children }: { children: string }) {
 
 /** Under this width at normal text, a long word of a name would break beside the ring: the ring stands over the words. */
 const NAME_ROOM = 130;
+
+/** The last part of a sentence stays together, so a card never ends in one lone word ("min", "packages"). */
+const whole = (part: string) => part.replace(/ /g, "\u00a0");
 
 /** K3 C_templates' card: the ring or disc, a serif name with its lines, the chevron. */
 function LibraryCard({
@@ -468,8 +491,8 @@ function ProgramCard({
         {slots} days filled
       </Text>
       <Text style={styles.meta}>
-        {plural(item.assigned_count, "client", "clients")} assigned · in{" "}
-        {plural(item.package_count, "package", "packages")}
+        {plural(item.assigned_count, "client", "clients")} assigned ·{" "}
+        {whole(`in ${plural(item.package_count, "package", "packages")}`)}
       </Text>
       {note ? (
         <Text
@@ -492,9 +515,9 @@ function SavedWorkoutRow({
   onPress: () => void;
 }) {
   const { semanticColors: sc } = useTheme();
-  const minutes = item.duration_estimate_minutes
-    ? ` · about ${item.duration_estimate_minutes} min`
-    : "";
+  const about = item.duration_estimate_minutes
+    ? `about ${item.duration_estimate_minutes} min`
+    : null;
   return (
     <LibraryCard
       mark={
@@ -507,13 +530,13 @@ function SavedWorkoutRow({
         </View>
       }
       name={item.name}
-      label={`${item.name}, ${item.type}, ${plural(item.exercise_count, "exercise", "exercises")}${minutes}`}
+      label={`${item.name}, ${item.type}, ${plural(item.exercise_count, "exercise", "exercises")}${about ? ` · ${about}` : ""}`}
       hint="Opens the workout builder"
       onPress={onPress}
     >
       <Text style={styles.meta}>
         {item.type} · {plural(item.exercise_count, "exercise", "exercises")}
-        {minutes}
+        {about ? ` · ${whole(about)}` : null}
       </Text>
     </LibraryCard>
   );
@@ -543,7 +566,7 @@ const styles = StyleSheet.create({
     backgroundColor: mast.ground,
   },
   spinner: { zIndex: 1 },
-  pills: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: 10 },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: 6 },
   // C_library rows 331-425: the field on the green.
   search: {
     flexDirection: "row",
@@ -569,11 +592,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     minHeight: layout.rowMinHeight,
+    paddingVertical: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   aiLabel: { ...typography.bodyMd, flex: 1 },
-  filters: { marginHorizontal: -layout.gutter, flexGrow: 0 },
-  filterLine: { paddingHorizontal: layout.gutter, gap: spacing.sm },
+  filterLine: { gap: spacing.sm },
   goals: { flexDirection: "row", gap: spacing.sm, marginLeft: spacing.sm },
   panel: { borderRadius: radius.card, padding: spacing.lg },
   // C_library rows 482-728: a white card, the ring at the left, 14 pt to the words.

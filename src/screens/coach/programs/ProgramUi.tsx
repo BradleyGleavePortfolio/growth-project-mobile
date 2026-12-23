@@ -226,7 +226,9 @@ export function Chip({
         { backgroundColor: look.ground, borderColor: look.edge },
       ]}
     >
-      <Text style={[styles.chipText, { color: look.words }]}>{label}</Text>
+      <Text maxFontSizeMultiplier={onDark ? 2 : undefined} style={[styles.chipText, { color: look.words }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

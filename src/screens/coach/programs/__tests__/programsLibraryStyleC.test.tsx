@@ -5,7 +5,7 @@
  * program), an empty list that is read again, and the parts other pages share, which draw as before.
  */
 import React from "react";
-import { DeviceEventEmitter, FlatList, Keyboard, StyleSheet, Text, View } from "react-native";
+import { DeviceEventEmitter, FlatList, Keyboard, PixelRatio, StyleSheet, Text, View } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -112,7 +112,7 @@ const ground = (node: unknown) => [host(node), ...above(node)].map((n) => flat(n
 const hidden = (node: unknown) => [host(node), ...above(node)].some((n) => n.props.importantForAccessibility === "no-hide-descendants" && n.props.accessibilityElementsHidden === true);
 const strip = () => flat(screen.getByTestId("status-bar-band")).backgroundColor;
 /** The lines written on a card, one for each Text. */
-const lines = (node: Host | string): string[] => (typeof node === "string" ? [] : node.type === "Text" ? [(node.children ?? []).join("")] : (node.children ?? []).flatMap(lines));
+const lines = (node: Host | string): string[] => (typeof node === "string" ? [] : node.type === "Text" ? [(node.children ?? []).join("").replace(/\s/g, " ")] : (node.children ?? []).flatMap(lines));
 /** The card of a failed read (a live region, not one control: queried by what the phone is told). */
 const failed = (node: Host | string = host(above(title()).at(-1))): Host | undefined => (typeof node === "string" ? undefined
   : node.props.accessibilityRole === "alert" ? node : (node.children ?? []).map((c) => failed(c)).find(Boolean));
@@ -206,6 +206,21 @@ describe("the green top", () => {
     expect(screen.getByLabelText("Search programs by name").props.value).toBe("stren");
     expect(screen.getByLabelText("Goal Strength").props.accessibilityState).toEqual({ selected: true });
     expect(screen.getByLabelText(/^Strength foundations, goal Strength/)).toBeTruthy();
+  });
+
+  it("the tabs stand at one height on Workouts and on the Meals halves, which write their counts over them", async () => {
+    await open();
+    const tabsAt = () => {
+      const top = above(screen.getByTestId("programs-tab-meals")).find((n) => flat(n).backgroundColor === GREEN) as Host;
+      const parts = top.children as Host[];
+      const tabs = parts.findIndex((n) => above(screen.getByTestId("programs-tab-meals")).includes(n));
+      return parts.slice(0, tabs).map((n) => Number(flat(n).height ?? Number(flat(n).lineHeight) * PixelRatio.getFontScale()));
+    };
+    const workouts = tabsAt();
+    await fireEvent.press(screen.getByTestId("programs-tab-plans"));
+    await settle();
+    expect(screen.getByText(/^0 day plans · 0 meals/)).toBeTruthy();
+    expect(tabsAt()).toEqual(workouts);
   });
 
   it("the search box is the same one on both halves, so it keeps the keyboard and its words", async () => {
@@ -430,6 +445,9 @@ describe("a failed read", () => {
     expect(host(words).parent).toBe(failed());
     expect(flat(failed())).toMatchObject({ backgroundColor: lightTokens.bgSurface, borderRadius: 16 });
     expect(screen.queryByText(/^No programs/)).toBeNull();
+    // Right under the green, over everything else on the sand: on a small phone the words are seen without a scroll.
+    const page = read(list());
+    expect(page.slice(page.indexOf("Search programs by name") + 1)).toEqual([words.children[0], "Try again", "Contact support", "New workout with AI", "Active", "Archived"]);
     expect(screen.getByLabelText("Try again").props.accessibilityHint).toBe("Runs the action again");
     mockServer.fail = null;
     await press("Try again");
