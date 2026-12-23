@@ -174,7 +174,14 @@ export default function ProgramsLibraryScreen() {
       >
         {featureFlags.mealPlansV2 ? (
           <ScrollView {...SLIDES} style={mealStyles.bleed} contentContainerStyle={mealStyles.bleedPad}>
-            <ProgramsTabs value="workouts" onChange={setHalf} onDark />
+            <ProgramsTabs
+              value="workouts"
+              onChange={(next) => {
+                setSearching(false); // the field goes with this half, and no blur is told for it
+                setHalf(next);
+              }}
+              onDark
+            />
           </ScrollView>
         ) : null}
         <View style={styles.pills} accessibilityRole="tablist">
