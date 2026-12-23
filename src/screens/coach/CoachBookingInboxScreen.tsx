@@ -17,6 +17,9 @@
  * forest top names the page in every state (the phone's bar above it holds the
  * gear alone), and each request and session is one white card. The page has the
  * 24 pt gutter; the top steps out of it. Nothing here asks for a navigator.
+ *
+ * COACH-CALENDAR-FIRST-M: until clients can book this coach, the first steps (CalendarFirstSteps.tsx) stand directly
+ * under the green top, in place of the three empty cards when no list has a session.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -49,6 +52,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { nameOrNull } from '../../utils/userName';
 import { Loading, Masthead } from './meals/mealUi';
+import { CalendarFirstSteps, useFirstSteps, type FirstStepsNavigation } from './CalendarFirstSteps';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { formatSessionSpan } from '../../calendar/calendarTime';
@@ -291,7 +295,7 @@ function CoachSessionActions({ session, keyboard }: { session: CoachingSession; 
   );
 }
 
-export default function CoachBookingInboxScreen() {
+export default function CoachBookingInboxScreen({ navigation }: { navigation?: FirstStepsNavigation }) {
   const { colors, semanticColors: sc } = useTheme();
   const keyboard = useRowOverKeyboard();
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
@@ -363,7 +367,13 @@ export default function CoachBookingInboxScreen() {
     [endedQ.data],
   );
 
-  if (isLoading) {
+  const { steps, waiting } = useFirstSteps(navigation);
+  const first = steps ? <CalendarFirstSteps {...steps} /> : null;
+  // No session of any kind, and nothing to say in the lists: no failed read, no answer to a press.
+  const nothing = !pending.length && !confirmed.length && !ended.length && !isError && !agendaQ.isError && !endedQ.isError && !message && !outcome;
+
+  // Empty cards that the first steps would take away again are not drawn first.
+  if (isLoading || (nothing && waiting)) {
     return <CalendarPage keyboard={keyboard}><Loading label="Loading" /></CalendarPage>;
   }
 
@@ -371,6 +381,7 @@ export default function CoachBookingInboxScreen() {
   if (isError) {
     return (
       <CalendarPage keyboard={keyboard}>
+        {first}
         <WhiteCard>
           <QuietError
             layout="inline"
@@ -384,10 +395,13 @@ export default function CoachBookingInboxScreen() {
     );
   }
 
+  if (first && nothing) return <CalendarPage keyboard={keyboard}>{first}</CalendarPage>;
+
   const toneOf = (n: Notice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
     <CalendarPage keyboard={keyboard}>
-      <View style={styles.firstHead}>
+      {first}
+      <View style={[styles.firstHead, first && styles.nextHead]}>
         <SectionHead first title="Pending requests" />
         <TextLink label="Refresh sessions" tone="accent" underline={false} onPress={() => void refetch()} style={styles.refresh} />
       </View>

@@ -20,6 +20,8 @@ COACHTABS (`featureFlags.coachTabsV2`, default off): six tabs, Overview, Program
 
 COACHTABS gaps (agent 153): the Money tab root shows Buy more credits under the AI pool (`money/MoneyAIPool.tsx`, PK-2; PK-2a: two taps from the tab bar to `CreditPackCheckout`), hidden wherever `creditPacksHidden()` hides every credit-pack entry (iOS store builds without the US link and Android release builds without the Android link); the Messages header Broadcasts and Reports buttons and the booking screens under Calendar (inbox, availability, booking options, appointment types, time off) use the radius tokens (12 / 16; Broadcasts is a full pill in soft gold, owner #ALM-E160) instead of 2 / 4 / 8 / 10; the Availability steppers are 36 pt with `hitSlop` 4 (effective 44 pt targets still need verification: the stepper group has no padding, so its bounds may clip the slop) and a window row wraps Remove to its own line instead of running past the card; the Clients status filters and the Money / Charges filter chips are at least 44 pt wide; the Clients-stack header bell is a 44 pt target (glyph unmoved). Tests: `__tests__/coachTabsGaps153.test.ts`, `money/__tests__/money.test.tsx` (PK-2a).
 
+COACH-CALENDAR-FIRST-M: until clients can book the coach (an active appointment type, and weekly hours without a type or of an active one), the Calendar page opens with three first steps (`CalendarFirstSteps.tsx`), and `useFirstSteps` says nothing while it does not know. Tests: `__tests__/calendarFirstSteps.test.tsx`, `__tests__/calendarFirstStepsWhen.test.tsx`.
+
 ## Purpose
 
 The client file has no meal-plan tab: the free-form plans it edited are retired (MEALPLAN-RETIRE). After AI meal-plan approval, `ClientDetail` opens on Summary.
