@@ -333,6 +333,29 @@ describe("one program", () => {
     expect(screen.getByText('Builder {"planId":"plan-1-0"}')).toBeTruthy();
   });
 
+  it("an open day says the kind, the exercises and the minutes of its workout: to a screen reader in its small head, and in a program of another coach on the page", async () => {
+    await openProgram();
+    const head = () => { const one = within(panel()).getByText(/^Week 1, Day \d$/); return [words(host(one)), one.props.accessibilityLabel]; };
+    await fireEvent.press(row(1, 1));
+    expect(head()).toEqual(["Week 1, Day 1", "Week 1, Day 1, strength, 6 exercises, about 45 min"]);
+    await fireEvent.press(row(1, 5));
+    expect(head()).toEqual(["Week 1, Day 5", "Week 1, Day 5, cardio, 1 exercise"]);
+    await fireEvent.press(row(1, 2));
+    expect(head()).toEqual(["Week 1, Day 2", undefined]);
+    // Archived: its own coach still opens the builder.
+    mockServer.program = program({ archived_at: "2026-12-01T00:00:00Z" });
+    await go(() => void client.invalidateQueries());
+    await fireEvent.press(row(1, 1));
+    expect([head()[1], read(host(panel()))]).toEqual(["Week 1, Day 1, strength, 6 exercises, about 45 min", ["Week 1, Day 1", "Open in workout builder"]]);
+    // Shared: no button is in the box, so the line of the workout is, once for everybody.
+    mockServer.program = program({ can_edit: false });
+    await go(() => void client.invalidateQueries());
+    expect([head(), read(host(panel()))]).toEqual([["Week 1, Day 1", undefined], ["Week 1, Day 1", "strength \u00b7 6 exercises \u00b7 about 45 min"]]);
+    expect(within(row(1, 1)).getByText(/about/).props.children).toBe(within(panel()).getByText(/about/).props.children);
+    await fireEvent.press(row(1, 2));
+    expect(read(host(panel()))).toEqual(["Week 1, Day 2", "Rest day."]);
+  });
+
   /** The page is scrolled by 100 and shows 500; the open day is `high` from `at` on, and so is the answer in it unless it has a place of its own. */
   const placed = async (at: number, high: number, answer = { at, high }) => {
     const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
@@ -363,6 +386,22 @@ describe("one program", () => {
     await fireEvent.press(row(1, 7));
     await laidOut(high);
     expect(scroll.mock.calls).toHaveLength(to === null ? 0 : 1); // opened again: in sight again
+  });
+
+  it("a page drawn anew after a failed read stands at its top: from there the open day comes into sight again", async () => {
+    await openProgram();
+    const scroll = await placed(350, 200);
+    await fireEvent.press(row(1, 7));
+    await laidOut(200);
+    expect(scroll.mock.calls).toEqual([]); // in sight, 100 down
+    mockServer.fail = offline;
+    await go(() => void client.invalidateQueries());
+    expect(!!screen.queryByTestId("program-page")).toBe(false);
+    mockServer.fail = null;
+    await press("Try again");
+    await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 500 } } });
+    await laidOut(200);
+    expect(scroll.mock.calls).toEqual([[{ y: 74, animated: true }]]);
   });
 
   it("New workout that fails says so in the open day, and Try again there adds it", async () => {
@@ -890,12 +929,13 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       const one = lay(name);
       const spots = Array.from({ length: weeks }, (_, i) => one.label(`Week ${i + 1}`).x);
       const line = one.id("program-weeks");
-      expect([line.x, line.width]).toEqual([0, width]);
+      const word = one.at((p) => p.type === "Text" && p.children?.[0] === "Weeks");
+      expect([line.x, line.width]).toEqual([word.x + word.width + 8, width - line.x]); // after its word, to the edge of the phone
       let x = 0;
       const seen = (week: number) => {
         for (const [to] of scroll.mock.calls as unknown as [{ x?: number }][]) if (to.x !== undefined) x = to.x;
         scroll.mockClear();
-        expect([week, spots[week - 1] - x >= 0, spots[week - 1] + 44 - x <= width]).toEqual([week, true, true]);
+        expect([week, spots[week - 1] - x >= line.x, spots[week - 1] + 44 - x <= width]).toEqual([week, true, true]);
       };
       seen(weeks === 12 ? 1 : 12);
       await fireEvent.press(screen.getByLabelText("Week 1"));
@@ -972,6 +1012,162 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       expect(room).toBeGreaterThanOrEqual(CONDITIONING * size);
     }
     for (const { part, height } of all.filter(({ part: p }) => p.props.accessibilityRole === "button")) expect([part.props.accessibilityLabel, height >= 43.99]).toEqual([part.props.accessibilityLabel, true]);
+  });
+
+  describe("the words Weeks and Days beside the two rows of numbers (#203-E194)", () => {
+    /** Both words, the sliding line and the seven places of the days, as a phone of this size places them. */
+    const rowsOf = (width: number, height: number, text: number) => {
+      const all = onPhone([upright(page().toJSON())], { width, height: height - 182, fontScale: text });
+      const word = (is: string) => all.find(({ part }) => part.type === "Text" && part.children?.[0] === is);
+      const id = (is: string) => all.findIndex(({ part }) => part.props.testID === is);
+      const strip = id("program-days");
+      return {
+        all, weeks: word("Weeks"), days: word("Days"), line: all[id("program-weeks")],
+        places: strip < 0 ? [] : all.slice(strip).filter(({ part, width: w, height: h }) => part.type === "View" && w === 44 && h === 44).slice(0, 7),
+      };
+    };
+    const right = (one: Placed) => one.x + one.width;
+    const middle = (one: Placed) => one.y + one.height / 2;
+
+    it.each([
+      [375, 812, 1, "beside", true], [390, 844, 1, "beside", true], [390, 844, 1.3, "beside", true], [430, 932, 1, "beside", true], [430, 932, 1.3, "beside", true],
+      [320, 844, 1, "over", true], [320, 844, 1.3, "over", true], [360, 800, 1, "over", true], [360, 800, 1.3, "over", true], [375, 812, 1.3, "over", true],
+      // No row of days here, so "Weeks" is alone and has its room beside the line that slides.
+      [375, 667, 1, "beside", false], [375, 667, 1.3, "beside", false], [360, 640, 1, "beside", false], [360, 640, 1.3, "beside", false], [320, 693, 1.3, "beside", false], [390, 844, 1.35, "beside", false], [320, 844, 2, "beside", false],
+    ] as const)("%i by %i, text at %f: the words stand %s their rows, whole and in one line; the days are there: %s", async (width, height, text, how, there) => {
+      phone(width, height, text);
+      mockServer.program = program({ weeks: 12 });
+      await openProgram();
+      const { weeks, days, line, places } = rowsOf(width, height, text);
+      expect([!!weeks, !!days, places.length]).toEqual([true, there, there ? 7 : 0]);
+      const grown = Math.min(text, 1.3);
+      for (const [word, letters] of [[weeks, 3.228], [days, 2.373]] as [Placed | undefined, number][]) {
+        if (!word) continue;
+        // The quiet style of "of 12" at the page's left margin; every week number and every day row says it to a screen reader.
+        expect(flat(word.part)).toMatchObject({ fontFamily: "Inter_400Regular", fontSize: 14, color: lightTokens.textOnMastheadMuted });
+        expect([word.part.props.maxFontSizeMultiplier, word.part.props.numberOfLines, word.part.props.importantForAccessibility, word.part.props.accessibilityElementsHidden]).toEqual([1.3, 1, "no", true]);
+        expect([word.x, word.width >= letters * 14 * grown, word.height <= 22 * grown + 0.5]).toEqual([24, true, true]);
+      }
+      const [first, last] = [places[0], places[6]];
+      for (const [i, one] of places.entries()) expect([i, one.x >= 0, i === 0 || right(places[i - 1]) <= one.x + 0.01, right(one) <= width]).toEqual([i, true, true, true]);
+      expect(right(line)).toBeCloseTo(width, 1); // it slides to the edge of the phone
+      if (!weeks) return;
+      const RING = 5; // the ring of a day is that much smaller than its place
+      if (how === "beside") {
+        expect([line.x - right(weeks), Math.abs(middle(weeks) - middle(line)) < 0.6]).toEqual([8, true]);
+        if (!days) return;
+        expect([Math.abs(middle(days) - middle(first)) < 0.6, first.x + RING - right(days) >= 4, right(last) <= width - 24 + 14]).toEqual([true, true, true]);
+      } else {
+        const air = (word: Placed, ring: number) => Math.round(ring - (word.y + word.height));
+        expect([line.x, air(weeks, line.y)]).toEqual([0, 0]);
+        // The days stay in the middle, as without the word: on a narrow phone they take from both margins.
+        expect(first.x + right(last)).toBeCloseTo(width, 0);
+        expect(air(days as Placed, first.y + RING)).toBe(1);
+      }
+    });
+
+    it.each([[4, 844, 1, false, true], [8, 844, 1, false, true], [9, 844, 1, true, true], [6, 667, 1, false, false], [6, 844, 1.35, false, false]])("%i weeks, %i points high, text at %f: Weeks is there: %s, Days is there: %s", async (weeks, height, text, first, second) => {
+      phone(390, height, text);
+      mockServer.program = program({ weeks });
+      await openProgram();
+      const is = (word: string) => screen.queryAllByText(word, { includeHiddenElements: true }).length;
+      expect([is("Weeks"), is("Days")]).toEqual([Number(first), Number(second)]);
+      // A screen reader reads the green as before.
+      expect(read(host(top())).slice(3)).toEqual([...(first ? Array.from({ length: weeks }, (_, i) => `Week ${i + 1}`) : []), `Week 1 of ${weeks}`, "Previous week", "Next week"]);
+    });
+
+    it.each([[320, 693, 1.3], [320, 844, 1.3], [360, 640, 1], [360, 800, 1], [375, 667, 1], [375, 812, 1.3], [390, 844, 1], [390, 844, 1.3], [430, 932, 1]])("%i by %i, text at %f: the week on show is whole between the word and the edge of the phone, for 9, 12 and 52 weeks", async (width, height, text) => {
+      phone(width, height, text);
+      const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+      let x = 0;
+      for (const weeks of [9, 12, 52]) {
+        mockServer.program = program({ weeks });
+        if (weeks === 9) await openProgram();
+        else await go(() => void client.invalidateQueries());
+        await fireEvent.press(screen.getByLabelText("Week 1"));
+        const { all, line, weeks: word } = rowsOf(width, height, text);
+        const half = Math.ceil(weeks / 2);
+        for (const week of [1, 2, half, half + 1, weeks - 1, weeks, 1]) {
+          await fireEvent.press(screen.getByLabelText(`Week ${week}`));
+          for (const [to] of scroll.mock.calls as unknown as [{ x?: number }][]) if (to.x !== undefined) x = to.x;
+          const at = (all.find(({ part }) => part.props.accessibilityLabel === `Week ${week}`) as Placed).x - x;
+          expect([weeks, week, at >= line.x, at + 44 <= width, !!word]).toEqual([weeks, week, true, true, true]);
+        }
+      }
+    });
+
+    it("a phone turned narrower and back: the words change their place with the width, and the week on show stays in sight", async () => {
+      phone(390, 844);
+      mockServer.program = program({ weeks: 12 });
+      await openProgram();
+      await press("Week 12");
+      const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+      for (const [width, from] of [[320, 0], [390, 78]]) {
+        scroll.mockClear();
+        await act(async () => phone(width, 844));
+        const { all, line } = rowsOf(width, 844, 1);
+        const to = (scroll.mock.calls as unknown as [{ x: number }][]).at(-1)?.[0].x ?? 0;
+        const at = (all.find(({ part }) => part.props.accessibilityLabel === "Week 12") as Placed).x - to;
+        expect([width, line.x, at >= line.x, at + 44 <= width]).toEqual([width, from, true, true]);
+      }
+    });
+  });
+
+  it.each([["android360", 1], ["android360", 1.3], ["ios375", 1.3], ["ios390", 1]] as const)("%s, text at %f: after Archive at the end of a program of 12 weeks the notice is whole in sight", async (name, text) => {
+    on(name, text);
+    jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => buttons?.[1]?.onPress?.());
+    mockServer.program = program({ weeks: 12 });
+    await openProgram();
+    await fireEvent.scroll(screen.getByTestId("program-page"), { nativeEvent: { contentOffset: { x: 0, y: 900 } } });
+    const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
+    mockServer.change = () => ({ archived_at: "2026-12-23T00:00:00Z" });
+    await press("Archive");
+    const one = lay(name, text);
+    const view = one.id("program-page");
+    const note = host(screen.getByText(/^Archived\. Restore it/));
+    const card = one.at((p) => p.type === "View" && (p.children ?? []).some((c) => typeof c !== "string" && /^Archived\. Restore it/.test(String(c.children?.[0]))));
+    await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: view.height } } });
+    jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation((_within, done) => done(24, card.y - view.y, card.width, card.height));
+    // The phone lays the notice out while the page is still on its way up.
+    const box = above(note).slice(0, 2).find((n) => typeof n.props.onLayout === "function");
+    if (box) await fireEvent(box as never, "layout", { nativeEvent: { layout: { x: 24, y: 0, width: card.width, height: card.height } } });
+    const y = (scroll.mock.calls as unknown as [{ y?: number }][]).map(([to]) => to.y).filter((to) => to !== undefined).at(-1) ?? 900;
+    expect([card.y - y >= view.y, card.bottom - y <= view.bottom]).toEqual([true, true]);
+    if (name === "ios390") expect(y).toBe(0); // no further than it has to
+  });
+
+  /** Edit program with a choice waiting: the name was changed here and on another device, and Save details was pressed. */
+  const choose = async (name: Phone, text: number) => {
+    on(name, text);
+    await open("ProgramForm", { programId: "p1" });
+    const [width, height, from, tabs] = PHONES[name];
+    await fireEvent(page() as never, "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height: height - tabs - from } } });
+    await fireEvent.changeText(screen.getByLabelText("Program name"), "My name for it");
+    mockServer.change = () => { mockServer.program = { ...mockServer.program, name: "Their name", version: 4 }; throw refused(409, { code: "program_version_conflict" }); };
+    await press("Save details");
+  };
+
+  it.each([["ios390", 1], ["ios390", 1.3], ["ios375", 1], ["ios375", 1.3], ["android360", 1], ["android360", 1.3]] as const)("%s, text at %f: Keep mine and Use latest stand whole over the foot after the name was changed on another device too", async (name, text) => {
+    await choose(name, text);
+    const one = lay(name, text);
+    const view = one.id("program-form");
+    expect(["Keep mine", "Use latest"].map((label) => [label, one.label(label).y >= view.y, Math.max(0, Math.round(one.label(label).bottom - view.bottom))])).toEqual([["Keep mine", true, 0], ["Use latest", true, 0]]);
+  });
+
+  it("the choice takes the place of the old failure and its Try again, which does nothing while it waits; then the button saves", async () => {
+    await choose("ios390", 1);
+    const foot = () => read(host(above(screen.getByLabelText("Save details")).find((n) => flat(n).paddingBottom === 24)));
+    expect(foot()).toEqual(["Save details"]);
+    await press("Keep mine");
+    expect([foot(), screen.getByLabelText("Save details").props.accessibilityState.disabled]).toEqual([["Save details"], false]);
+    // Another field of it was changed there: nothing to choose, so the answer and Try again stand over the button as before.
+    mockServer.change = () => { mockServer.program = { ...mockServer.program, goal_tag: "Intro", version: 5 }; throw refused(409, { code: "program_version_conflict" }); };
+    await press("Save details");
+    expect(foot()).toEqual([expect.stringMatching(/^This program changed on another device\./), "Try again", "Save details"]);
+    mockServer.change = ({ body }) => ({ ...body, version: 6 });
+    await press("Try again");
+    expect(mockServer.asks.filter((a) => a.method === "patch").map((a) => [a.body?.name, a.body?.goal_tag, a.body?.expected_version])).toEqual([["My name for it", "Strength", 3], ["My name for it", "Strength", 4], ["My name for it", "Intro", 5]]);
+    expect(nav.getCurrentRoute()?.name).not.toBe("ProgramForm");
   });
 
   const keyboard = (name: Phone, up: boolean) => act(async () => {
