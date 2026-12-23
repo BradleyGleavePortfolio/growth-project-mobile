@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   row: { paddingTop: 8, marginBottom: spacing.sm },
   email: { ...typography.bodyMd, lineHeight: 22 },
   under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 },
-  words: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
+  words: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', marginVertical: spacing.xs, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   small: { fontFamily: voiceFaces.regular, fontSize: 12, lineHeight: 18, color: palette.graphite },
   status: { fontFamily: voiceFaces.semibold },
   pill: { paddingHorizontal: 8, paddingVertical: 1, borderWidth: 1, borderRadius: radius.chip },
