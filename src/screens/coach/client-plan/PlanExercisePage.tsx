@@ -122,7 +122,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
   const weight = row.weight_lbs ? weightWords(row.weight_lbs) : null;
   const mark = clientLine(row, { was: wasOf(visit.now, row), added: row.added }, coachFirst, nameOf);
   const tile = (look: object) => <View style={[s.tile, look]}><Text maxFontSizeMultiplier={1.3} style={[s.letter, ink]}>{letter}</Text></View>;
-  const lines = (n: number) => n * typography.body.lineHeight * fontScale + 2 * spacing.sm + 2;
+  const lines = (n: number) => n * typography.body.lineHeight * fontScale + 2 * spacing.md + 2;
   const nameOr = (words: React.ReactElement, bar: object) =>
     (name ? words : <View testID="plan-exercise-no-name" accessible accessibilityLabel="Loading exercise names" style={[s.loading, bar]} />);
   const arrow = (way: Way) => {
@@ -135,9 +135,9 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
     );
   };
   const bar = ( // it does not scroll, so its words stop growing at 160 percent
-    <View style={[s.bar, { paddingTop: windowTop + layout.statusBarGap }]}>
+    <View style={[s.bar, { paddingTop: windowTop + spacing.xs }]}>
       <HapticPressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={s.square}>
-        <Ionicons name="chevron-back" size={24} color={sc.textOnAccent} />
+        <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
       </HapticPressable>
       <View style={s.flex}>
         <Text numberOfLines={2} maxFontSizeMultiplier={1.6} style={[typography.h4, { color: sc.textOnAccent }]}>{title}</Text>
@@ -184,7 +184,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
             accessibilityLabel="Note for your client" placeholder="1 mile, easy pace" placeholderTextColor={sc.textMuted} testID="plan-exercise-note"
             value={note.notes ?? ''} maxLength={noteRoom(note)} multiline
             onChangeText={(notes) => { setNote({ ...note, notes }); change({ notes: noteToSave({ ...note, notes }) }); }}
-            style={[s.box, ink, { minHeight: Math.max(52, lines(1)), maxHeight: lines(8) }]} // a longer note scrolls in its box
+            style={[s.box, ink, { minHeight: lines(1), maxHeight: lines(8) }]} // a longer note scrolls in its box
           />
           <View testID="plan-exercise-sees" accessible accessibilityLiveRegion="polite" style={s.sees}
             accessibilityLabel={[sees, letter, name, superset, sets.spoken, weight?.spoken, mark?.spoken].filter(Boolean).join(', ')}>
@@ -232,7 +232,8 @@ const makeStyles = (sc: SemanticTokens) => {
     strong: { fontFamily: 'Inter_600SemiBold' },
     numbers: { fontVariant: ['tabular-nums'] },
     content: { paddingHorizontal: 0 },
-    bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: sc.surface.masthead, paddingHorizontal: layout.gutter - spacing.md, paddingBottom: spacing.xs },
+    // Back stands where it stands on the page of the day.
+    bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: sc.surface.masthead, paddingLeft: layout.gutter - 14, paddingRight: layout.gutter, paddingBottom: spacing.xs },
     top: {
       flexDirection: 'row', gap: spacing.md, backgroundColor: sc.surface.masthead, paddingHorizontal: layout.gutter, paddingTop: spacing.sm,
       paddingBottom: spacing.lg, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet,
@@ -251,9 +252,9 @@ const makeStyles = (sc: SemanticTokens) => {
     segment: { ...middle, minHeight: layout.touchMin, paddingHorizontal: spacing.lg },
     segmentFirst: { borderTopLeftRadius: inner, borderBottomLeftRadius: inner },
     segmentLast: { borderTopRightRadius: inner, borderBottomRightRadius: inner },
-    steppers: { ...hairline, backgroundColor: schemeCard.backgroundColor, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
-    noteLabel: { marginTop: spacing.md, marginBottom: spacing.xs },
-    box: { ...typography.body, ...hairline, backgroundColor: sc.bgSurface, borderRadius: radius.input, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, textAlignVertical: 'top' },
+    steppers: { ...hairline, backgroundColor: schemeCard.backgroundColor, borderRadius: radius.card, paddingHorizontal: spacing.lg },
+    noteLabel: { marginTop: spacing.sm, marginBottom: spacing.xs },
+    box: { ...typography.body, ...hairline, backgroundColor: sc.bgSurface, borderRadius: radius.input, padding: spacing.md, textAlignVertical: 'top' },
     sees: { ...schemeCard, backgroundColor: sc.bgSurface, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, padding: spacing.md, marginTop: spacing.md },
     seen: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
     actions: { flexWrap: 'wrap', marginTop: spacing.md, marginBottom: spacing.xs },
