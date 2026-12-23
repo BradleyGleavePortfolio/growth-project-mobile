@@ -40,8 +40,8 @@ export function PlanTop({ name, first, week, data, place, failed, onBack, onDay 
           <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
         </Pressable>
         <View style={s.grow}>
-          <Text accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={CAP} style={[typography.h4, s.name, light]}>{name}</Text>
-          {words?.program ? <Text numberOfLines={3} maxFontSizeMultiplier={CAP} style={[typography.bodySmall, s.program, muted]}>{words.program}</Text> : null}
+          <Text accessibilityRole="header" numberOfLines={4} maxFontSizeMultiplier={CAP} style={[typography.h4, s.name, light]}>{name}</Text>
+          {words?.program ? <Text numberOfLines={4} maxFontSizeMultiplier={CAP} style={[typography.bodySmall, s.program, muted]}>{words.program}</Text> : null}
         </View>
       </View>
       <View style={s.week}>
