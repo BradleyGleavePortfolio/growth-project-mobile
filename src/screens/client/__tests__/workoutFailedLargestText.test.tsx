@@ -14,8 +14,9 @@ jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_40
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
 jest.mock('../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => ({ names: {}, loading: false, bodyWeight: {} }) }));
+let mockWhy: unknown = null;
 jest.mock('../../../hooks/useWorkoutBuilder', () => ({
-  useMyWorkoutAssignment: () => ({ data: undefined, isLoading: false, isError: true, isRefetching: false, refetch: async () => ({}) }),
+  useMyWorkoutAssignment: () => ({ data: undefined, isLoading: false, isError: true, failureReason: mockWhy, isRefetching: false, refetch: async () => ({}) }),
 }));
 
 import WorkoutAssignmentDetailScreen from '../WorkoutAssignmentDetailScreen';
@@ -27,14 +28,15 @@ const scrollOf = (node: unknown) => {
   for (let n = node as Host | null; n; n = n.parent) if (n.type === 'RCTScrollView') return n;
   return null;
 };
-afterEach(async () => { await cleanup(); });
+afterEach(async () => { await cleanup(); mockWhy = null; });
+const open = () => render(
+  <NavigationContainer><Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="WorkoutAssignmentDetail" component={WorkoutAssignmentDetailScreen} initialParams={{ assignmentId: 'a' }} />
+  </Stack.Navigator></NavigationContainer>,
+);
 
 it('a workout that did not load: words taller than the page scroll under the green bar, and Try again can be reached', async () => {
-  const view = await render(
-    <NavigationContainer><Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="WorkoutAssignmentDetail" component={WorkoutAssignmentDetailScreen} initialParams={{ assignmentId: 'a' }} />
-    </Stack.Navigator></NavigationContainer>,
-  );
+  const view = await open();
   const bar = view.getByTestId('workout-bar');
   expect(within(bar).getByRole('button', { name: 'Back' })).toBeTruthy(); // Back stays put above what scrolls
   expect(scrollOf(bar)).toBeNull();
@@ -43,4 +45,16 @@ it('a workout that did not load: words taller than the page scroll under the gre
   // Shorter words stay in the middle of the page, as they were.
   const content = StyleSheet.flatten(scrollOf(view.getByTestId('assignment-retry'))?.props.contentContainerStyle as ViewStyle);
   expect([content.flexGrow, content.justifyContent]).toEqual([1, 'center']);
+});
+
+it('a workout that is gone: its words scroll under the green bar too, and Back stays put', async () => {
+  mockWhy = { response: { status: 404 } };
+  const view = await open();
+  const words = scrollOf(view.getByText('This workout is no longer on your plan.'));
+  expect(words).not.toBeNull();
+  const content = StyleSheet.flatten(words?.props.contentContainerStyle as ViewStyle);
+  expect([content.flexGrow, content.justifyContent]).toEqual([1, 'center']);
+  const bar = view.getByTestId('workout-bar');
+  expect(within(bar).getByRole('button', { name: 'Back' })).toBeTruthy();
+  expect(scrollOf(bar)).toBeNull();
 });

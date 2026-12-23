@@ -2,13 +2,16 @@
  * WORKOUT-C-M, fix round 1 (LS C3, test of LS-1155-r1): Your workouts and Your weeks stay open under the You tab. They are
  * read again when the client comes back to them, with one request; "No workouts assigned" is said only after a finished
  * read; what stands on the page stays while it is read, and when that read fails.
+ * CLIENT-FRESH-READ-M, fix round 1 (tests of LS-1155-r2): the same when a page is opened; and a week whose workouts were
+ * moved away while its page stood open.
  */
 import React from 'react';
 import { AppState, Text } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
@@ -59,6 +62,26 @@ async function open(Page: unknown) {
   const go = (tab: string) => settle(() => nav.navigate(tab));
   const refresh = () => view.getByTestId(/^(assigned-workouts|your-weeks)-scroll$/).props.refreshControl.props;
   return { view, away: () => go('Home'), back: () => go('You'), refresh, pull: () => settle(() => refresh().onRefresh()) };
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const Stack = createNativeStackNavigator<any>();
+const Menu = () => <Text>You menu</Text>;
+const Lists = () => (
+  <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Screen name="MoreIndex" component={Menu} />
+    <Stack.Screen name="ClientWorkoutViewer" component={ClientWorkoutViewerScreen} />
+    <Stack.Screen name="YourWeeks" component={YourWeeksScreen} />
+  </Stack.Navigator>
+);
+/** The You menu in front, both pages one tap away; `phone`: the workouts on the phone, read `minutes` ago. */
+async function openMenu(phone?: unknown[], minutes = 0) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const nav = createNavigationContainerRef<any>();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, gcTime: Infinity } } });
+  if (phone) client.setQueryData(['assignments', 'me'], phone, { updatedAt: Date.now() - minutes * 60_000 });
+  const view = await render(<QueryClientProvider client={client}><NavigationContainer ref={nav}><Lists /></NavigationContainer></QueryClientProvider>);
+  await waitFor(() => expect(nav.isReady()).toBe(true));
+  return { view, client, go: (page: string, params?: object) => settle(() => nav.navigate(page, params)), back: () => settle(() => nav.goBack()) };
 }
 let toFront: () => Promise<void>;
 beforeEach(() => {
@@ -164,4 +187,87 @@ it('Your workouts, nothing in these three weeks: that sentence waits for the rea
   await next.answer([assigned('Far away', '2027-01-12'), assigned('Upper body', '2026-11-19')]);
   expect(view.queryByText(NOTHING)).toBeNull();
   expect(view.getByText('Upper body')).toBeTruthy();
+});
+
+describe.each(['ClientWorkoutViewer', 'YourWeeks'])('%s, when it is opened', (page) => {
+  it('a minute after an empty read: one read, and a workout assigned since then is there', async () => {
+    const { view, go, back } = await openMenu();
+    await go(page);
+    await waitFor(() => expect(view.getByText(EMPTY)).toBeTruthy());
+    await back();
+    mockList.mockResolvedValue([assigned('Upper body', '2026-11-19')]);
+    await go(page);
+    expect(mockList).toHaveBeenCalledTimes(2);
+    expect(view.getByText('Upper body')).toBeTruthy();
+    expect(view.queryByText(EMPTY)).toBeNull();
+  });
+
+  it.each([['nothing', undefined, 0], ['workouts read a minute ago', 'Upper body', 1], ['workouts read an hour ago', 'Upper body', 60]])(
+    'with %s on the phone: one request, no spinner, and what is there stays until the answer', async (_what, name, minutes) => {
+      const next = held();
+      mockList.mockReturnValue(next.read);
+      const { view, go } = await openMenu(name ? [assigned(name, '2026-11-19')] : undefined, minutes);
+      await go(page);
+      await toFront();
+      expect(mockList).toHaveBeenCalledTimes(1);
+      expect(view.getByTestId(/^(assigned-workouts|your-weeks)-scroll$/).props.refreshControl.props.refreshing).toBe(false);
+      expect(!!view.queryByText('Upper body')).toBe(!!name);
+      expect(view.queryByText(EMPTY)).toBeNull();
+      await next.answer([assigned('Lower body', '2026-11-20')]);
+      expect(view.getByText('Lower body')).toBeTruthy();
+    });
+
+  it.each([['an earlier read failed too', 'before', 0], ['the read of the page itself fails', 'during', 6]])(
+    'no connection, workouts on the phone (%s): the page opens with them and keeps them', async (_how, when, minutes) => {
+      mockList.mockRejectedValue(new Error('no connection'));
+      const { view, client, go } = await openMenu([assigned('Upper body', '2026-11-19')], minutes);
+      if (when === 'before') await act(async () => { await client.fetchQuery({ queryKey: ['assignments', 'me'], queryFn: () => mockList(), staleTime: 0 }).catch(() => undefined); });
+      await go(page);
+      await settle(() => undefined);
+      expect(view.getByText('Upper body')).toBeTruthy();
+      expect(view.queryByText(FAILED)).toBeNull();
+    });
+});
+
+describe('one week opened from Your weeks, its one workout moved to the next week meanwhile', () => {
+  const SECOND = 'Assigned workouts appear here when available.';
+  const openedWeek = async () => {
+    mockList.mockResolvedValue([assigned('Upper body', '2026-11-26')]);
+    const opened = await openMenu();
+    await opened.go('YourWeeks');
+    await fireEvent.press(await opened.view.findByTestId('coming-2026-11-23'));
+    expect(await opened.view.findByRole('button', { name: 'Open workout Upper body' })).toBeTruthy();
+    const next = held();
+    mockList.mockReturnValue(next.read);
+    await toFront();
+    expect(opened.view.getByRole('button', { name: 'Open workout Upper body' })).toBeTruthy(); // it stays until the answer
+    return { ...opened, next };
+  };
+
+  it('says that no workout is assigned, after the read only, and Back leads to Your weeks', async () => {
+    const { view, next, back } = await openedWeek();
+    await next.answer([assigned('Upper body', '2026-12-03')]);
+    expect(view.queryByRole('button', { name: 'Open workout Upper body' })).toBeNull();
+    expect([view.getByText(EMPTY), view.getByText(SECOND)]).toHaveLength(2);
+    expect(view.queryByText(/Nothing planned/)).toBeNull();
+
+    const again = held();
+    mockList.mockReturnValue(again.read);
+    await toFront();
+    expect(view.queryByText(EMPTY)).toBeNull();
+    expect(view.getByText('Loading...')).toBeTruthy();
+    await again.fail(); // that read did not finish: the page does not say what it does not know
+    expect(view.queryByText(EMPTY)).toBeNull();
+    expect(view.getByText(FAILED)).toBeTruthy();
+
+    mockList.mockResolvedValue([assigned('Upper body', '2026-12-03')]);
+    await toFront();
+    expect(view.getByText(EMPTY)).toBeTruthy();
+    const buttons = view.getAllByRole('button', { name: 'Back' });
+    await fireEvent.press(buttons[buttons.length - 1]);
+    expect(await view.findByTestId('coming-2026-11-30')).toBeTruthy();
+    expect(view.queryByText(EMPTY)).toBeNull();
+    await back();
+    expect(view.getByText('You menu')).toBeTruthy();
+  });
 });

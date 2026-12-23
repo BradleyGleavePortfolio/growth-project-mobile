@@ -30,12 +30,13 @@ jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
 jest.mock('../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => ({ names: { squat: 'Back squat' }, loading: false, bodyWeight: {} }) }));
-type Read = 'ready' | 'loading' | 'failed';
+type Read = 'ready' | 'loading' | 'failed' | 'gone';
 let mockRead: Read = 'ready';
 let mockAssignments: Array<{ id: string }> = [];
 jest.mock('../../../hooks/useWorkoutBuilder', () => {
   const read = (data: unknown) => ({ data: mockRead === 'ready' ? data : undefined, isLoading: mockRead === 'loading',
-    isError: mockRead === 'failed', isRefetching: false, refetch: async () => ({}) });
+    isError: mockRead === 'failed' || mockRead === 'gone', failureReason: mockRead === 'gone' ? { response: { status: 404 } } : null,
+    isRefetching: false, refetch: async () => ({}) });
   return {
     useMyWorkoutAssignments: () => read(mockAssignments),
     useMyWorkoutAssignment: (id: string) => read(mockAssignments.find((x) => x.id === id)),
@@ -102,6 +103,7 @@ const STATES: Array<[string, string, object | undefined, Read, boolean, string[]
   ['a planned workout, completed', 'WorkoutAssignmentDetail', { assignmentId: 'Lower body' }, 'ready', false, ['Strength', 'Lower body', 'About 30 min · 1 exercise', 'Completed · RPE 7']],
   ['a planned workout, loading', 'WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, 'loading', false, []],
   ['a planned workout that did not load', 'WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, 'failed', false, null],
+  ['a planned workout that is gone', 'WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, 'gone', false, null],
   ['Your workouts', 'ClientWorkoutViewer', undefined, 'ready', false, ['Train', 'Your workouts']],
   ['Your workouts for one week', 'ClientWorkoutViewer', { week: '2026-11-02' }, 'ready', false, ['Nov 2 to 8', 'Your workouts']],
   ['Your workouts, loading', 'ClientWorkoutViewer', undefined, 'loading', false, ['Train', 'Your workouts']],
@@ -134,7 +136,7 @@ describe.each(DEVICES)('at $device', (device) => {
     if (words === null) {
       expect(view.queryByTestId('workout-masthead')).toBeNull();
       expect(flat(bar).borderBottomLeftRadius).toBe(radius.sheet);
-      expect(view.getByText('This workout did not load.')).toBeTruthy();
+      expect(view.getByText(read === 'gone' ? 'This workout is no longer on your plan.' : 'This workout did not load.')).toBeTruthy();
     } else {
       const mast = view.getByTestId('workout-masthead');
       const ground = flat(mast.children[0] as never);
