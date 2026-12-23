@@ -459,6 +459,7 @@ describe('leaving', () => {
 /** The same page with every text whole, none cut after its lines. */
 const uncut = (p: Part | string): Part | string => (typeof p === 'string' ? p
   : { type: p.type, props: { ...p.props, numberOfLines: undefined }, children: (p.children ?? []).map(uncut) });
+const textOf = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(textOf).join(''));
 it.each([
   ['Jordan Reyes', 170], ['Christopher Reyes', 110], ['Jordan Alexandria Montgomery-Featherstonehaugh of Northampton', 110],
   ['Maximilian'.repeat(6), 0], // one word of 60 letters: the button cuts it after two lines, and little of the day is left on the smallest phone
@@ -479,6 +480,40 @@ it.each([
     const { lineHeight = 0 } = StyleSheet.flatten(words.part.props.style as object) as { lineHeight?: number };
     if (least) expect(lay(true).words.height).toBeLessThanOrEqual(2 * lineHeight * Math.min(fontScale, 1.6) + 1); // the two lines the button shows
   }
+}, 120_000);
+
+it.each([['Push day'], ['Upper body strength and conditioning with accessories']])('which of two workouts is over stands whole on every phone and with every size of text: %s', async (name) => {
+  read = () => week([{ ...PUSH, name, state: 'left_out', can_change: false }, { ...TUE, name, state: 'done', can_change: false }]);
+  await render(app({ clientId: 'c1', clientName: 'Jordan Reyes', day: '2026-10-13' }));
+  await titled('Tuesday has 2 workouts.');
+  /** The rows with that label, each with its texts: what the row says stands in it, and no word is wider than its room. */
+  const whole = (label: string, room: number) => {
+    const page = screen.getByTestId('plan-day') as unknown as Part;
+    for (const [width, height] of [[320, 568], [360, 640], [390, 844]]) for (const fontScale of [1, 1.3, 2]) {
+      const all = onPhone([page], { width, height, fontScale });
+      const at = all.findIndex((p) => p.part.props.accessibilityLabel === label);
+      expect([label, at > 0]).toEqual([label, true]);
+      const row = all[at];
+      const inside = all.slice(at + 1).filter((p) => p.part.type === 'Text' && p.y >= row.y && p.y < row.y + row.height);
+      expect([row.height >= 44, inside.length, row.x >= 0, row.x + row.width <= width]).toEqual([true, room, true, true]);
+      for (const { part, x, y, width: wide, height: high } of inside) {
+        expect([x >= row.x, x + wide <= row.x + row.width, y + high <= row.y + row.height + 0.5]).toEqual([true, true, true]);
+        // Every word by itself, on a line without an end: an icon is no word.
+        const words = textOf(part).split(' ').filter((w) => /\w/.test(w));
+        const family = (StyleSheet.flatten(part.props.style as object) as { fontFamily?: string }).fontFamily ?? '';
+        const style = [part.props.style, /^Inter/.test(family) && { fontFamily: 'Inter_600SemiBold' }, { alignSelf: 'flex-start' }]; // the name in the line is the strong one
+        const alone = onPhone(words.map((w) => ({ ...part, props: { ...part.props, style }, children: [w] })), { width: 5_000, height, fontScale }).slice(1);
+        expect(alone.filter((w) => w.width > wide + 0.5).map((w) => textOf(w.part))).toEqual([]);
+      }
+    }
+  };
+  whole(`${name}, 3 exercises, done`, 3); // the name, the number with its ending, the chevron
+  whole(`${name}, 3 exercises, left out`, 3);
+  await tap(`${name}, 3 exercises, done`);
+  await titled(name);
+  whole(`Also on this day: ${name}, left out`, 2);
+  await tap(`Also on this day: ${name}, left out`);
+  whole(`Also on this day: ${name}, done`, 2);
 }, 120_000);
 
 it('nothing in the app opens the page yet: no route, no button and no link names it', () => {

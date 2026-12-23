@@ -7,6 +7,7 @@ import api from '../../../../services/api';
 import { colors } from '../../../../theme/tokens';
 import ClientPlanScreen, { type ClientPlanParamList } from '../ClientPlanScreen';
 import type { PlanDay, PlanRow, PlanWeek } from '../planTypes';
+import { mondayOf } from '../planWeek';
 
 const mockNav = { goBack: jest.fn() };
 let mockParams: ClientPlanParamList['ClientPlan'];
@@ -23,6 +24,12 @@ jest.mock('@react-navigation/native', () => ({
     useEffect(() => { mockFocus.add(cb); const off = cb() as unknown as (() => void) | undefined; return () => { mockFocus.delete(cb); off?.(); }; }, [cb]);
   },
 }));
+/** Each time the day is drawn: the Monday of the answer it is drawn from, and the day. */
+const mockDrawn: Array<[string, string]> = [];
+jest.mock('../PlanDayBody', () => {
+  const real = jest.requireActual('../PlanDayBody');
+  return { ...real, PlanDayBody: (p: { week: { week_start: string }; day: string }) => { mockDrawn.push([p.week.week_start, p.day]); return real.PlanDayBody(p); } };
+});
 jest.mock('../../../../hooks/useExerciseNames', () => ({ useExerciseNames: (ids: string[]) => { mockAsked = ids; return { names: mockNames, loading: false, bodyWeight: {} }; } }));
 jest.mock('../../../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));
 
@@ -136,12 +143,12 @@ describe('the day', () => {
     server = () => week([{ ...MON, kept_earlier: true }, TUE]);
     await show({ day: '2026-10-12' });
     await settled('Upper body');
-    expect(screen.getByTestId('plan-day-card')).toHaveTextContent('Done.What Jordan did is under Recent workouts.Jordan trained the version from before your change.');
+    expect(screen.getByTestId('plan-day-card')).toHaveTextContent("Done.Jordan's latest workouts are under Recent workouts.Jordan trained the version from before your change.");
     expect(screen.getByTestId('plan-block-A')).toBeTruthy();
     expect(chosen()).toEqual(['Monday 12, done, Upper body']);
   });
   it.each([
-    ['done', { state: 'done' }, 'Done.What Jordan did is under Recent workouts.', 'Done.What your client did is under Recent workouts.'],
+    ['done', { state: 'done' }, "Done.Jordan's latest workouts are under Recent workouts.", "Done.Your client's latest workouts are under Recent workouts."],
     ['left out', { state: 'left_out', can_change: false }, 'Jordan left this day out.', 'Your client left this day out.'],
     ['closed', { can_change: false }, 'This workout cannot be changed here.', 'This workout cannot be changed here.'],
     ['missed', { state: 'missed' }, null, null],
@@ -184,6 +191,32 @@ describe('the day', () => {
     expect(screen.queryByText('Strength foundations')).toBeNull();
     await press('Tuesday 13, today, 3 workouts');
     await settled('Tuesday has 3 workouts.');
+  });
+  it('a day with two workouts says which one is over, and nothing of an open one: in the list and under the open one, in sight and read aloud', async () => {
+    server = () => week([{ ...TUE, ...DONE }, PUSH, day('legs', '2026-10-13', 'Leg day', { state: 'left_out', can_change: false })]);
+    await show({ day: '2026-10-13' });
+    await settled('Tuesday has 3 workouts.');
+    for (const [name, words] of [['Full body A', '2 exercises, done'], ['Push day', '1 exercise'], ['Leg day', '2 exercises, left out']]) {
+      expect(within(screen.getByLabelText(`${name}, ${words}`)).getByText(words)).toBeTruthy();
+    }
+    await press('Push day, 1 exercise');
+    await settled('Push day');
+    for (const words of ['Also on this day: Full body A, done', 'Also on this day: Leg day, left out']) expect(within(screen.getByLabelText(words)).getByText(words)).toBeTruthy();
+    await press('Also on this day: Leg day, left out');
+    await settled('Leg day');
+    expect(within(screen.getByLabelText('Also on this day: Push day')).getByText('Also on this day: Push day')).toBeTruthy();
+  });
+  it('a tap on a day or on a workout shows it from its top', async () => {
+    server = () => week([TUE, PUSH, THU]);
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    await show({ day: '2026-10-15' });
+    await settled('Lower body');
+    for (const [label, title] of [['Tuesday 13, today, 2 workouts', 'Tuesday has 2 workouts.'], ['Push day, 1 exercise', 'Push day'], ['Also on this day: Full body A', 'Full body A']]) {
+      scrollTo.mockClear();
+      await press(label);
+      await settled(title);
+      expect(scrollTo.mock.calls).toEqual([[{ y: 0, animated: false }]]);
+    }
   });
   it('opened for one workout of two: that one, at once', async () => {
     server = () => week([TUE, PUSH]);
@@ -233,6 +266,13 @@ describe('reading', () => {
     server = () => ({ week_start: '2026-10-12', today: '2026-10-13' });
     await act(async () => { foreground.forEach((f) => f('active')); });
     await settled('Rest day');
+  });
+  it('an answer without its today is a failed read too', async () => {
+    server = () => ({ week_start: '2026-10-12', days: [TUE] });
+    await show();
+    await seconds(10);
+    await failed();
+    expect(screen.queryByText('Full body A')).toBeNull();
   });
   it('a week that was seen shows at once and is read again behind it; a failure there says nothing', async () => {
     await show();
@@ -320,6 +360,41 @@ describe('reading', () => {
     expect(calls()[1][1]).toBe('now');
     await act(async () => { done({ ...NEXT, today: '2026-10-20' }); });
     await waitFor(() => expect(chosen()).toEqual(['Tuesday 20, today, Full body A']));
+  });
+});
+
+// DECISION 7991572228 on #1166, point 1. This week was seen half a minute ago and is read again; no read ends here.
+describe('a workout of a coming week, opened by its id', () => {
+  it('a workout of a coming week, opened by its id: no other day is said while this week is read again', async () => {
+    const more = { ahead: [{ id: 'late', day: '2026-10-22', program_id: 'p1', program_day: 2, keys: [] }], ahead_complete: true };
+    server = () => week([MON, TUE, THU], more);
+    await show(); await settled('Full body A'); await cleanup(); await seconds(30);
+    server = () => new Promise(() => undefined);
+    await show({ workoutId: 'late' }); await seconds(2);
+    expect(screen.queryByText('Rest day')).toBeNull();
+  });
+  const late = async (params: Partial<ClientPlanParamList['ClientPlan']> = {}) => {
+    server = () => week([MON, TUE, THU], { ahead: [{ ...AHEAD[0], id: 'late', day: '2026-10-22' }], ahead_complete: true });
+    await show(); await settled('Full body A'); await cleanup(); await seconds(30);
+    server = () => new Promise(() => undefined);
+    get.mockClear();
+    mockDrawn.length = 0;
+    await show({ workoutId: 'late', ...params });
+  };
+  it('its own week is asked for at once; this week, not read to its end, is read again on the way back', async () => {
+    await late();
+    expect(calls().map(([, w]) => w)).toEqual(['now', '2026-10-19']);
+    await press('Previous week');
+    await settled('Full body A');
+    expect(calls().map(([, w]) => w)).toEqual(['now', '2026-10-19', '2026-10-12']);
+  });
+  it.each([['alone', {}], ['with the day it stood on before', { day: '2026-10-13' }]])('no frame draws a day from the answer of another week, the first one neither: %s', async (_, params) => {
+    await late(params);
+    await seconds(2);
+    expect(mockDrawn.filter(([monday, d]) => mondayOf(d) !== monday)).toEqual([]);
+    const top = within(screen.getByTestId('plan-top'));
+    expect([top.queryByText('Week 3 of 6'), !!top.getByTestId('plan-top-bars'), !!top.getByLabelText('Thursday 22')]).toEqual([null, true, true]);
+    expect(screen.getByLabelText('Loading')).toBeTruthy();
   });
 });
 
@@ -431,6 +506,18 @@ describe('other weeks', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false });
     await press('Next week');
     await settled('Tuesday has 2 workouts.');
+  });
+  it('back in this week today opens, also when Monday was missed; in every other week the first day that can be changed', async () => {
+    const MISSED = day('mon', '2026-10-12', 'Upper body', { state: 'missed' });
+    const other = [day('n0', '2026-10-19', 'Closed', { can_change: false }), day('n1', '2026-10-21', 'Full body B')];
+    server = (_, asked) => (asked === '2026-10-19' ? week(other, { week_start: asked }) : week([MISSED, TUE, THU]));
+    await show();
+    await settled('Full body A');
+    await press('Next week');
+    await settled('Full body B');
+    await press('Previous week');
+    await settled('Full body A');
+    expect(chosen()).toEqual(['Tuesday 13, today, Full body A']);
   });
   it('beside the arrows, on a small phone with large text, the number of weeks never stands alone on a line', async () => {
     await show();
