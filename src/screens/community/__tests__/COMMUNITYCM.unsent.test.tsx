@@ -331,4 +331,32 @@ describe('COMMUNITY-C-M D: the same for a post, a note on a challenge and a repl
     await press(view, `${box}-send`);
     expect([out[1].body, out[1].key]).toEqual([out[0].body, out[0].key]);
   });
+
+  it.each([
+    ['two notes on a challenge', 'CommunityChallengeDetail', { challengeId: CHALLENGE }, 'community-challenge-composer-field', 'community-challenge-composer-send'],
+    ['two replies to a post', 'CommunityThread', { postId: THREAD }, 'community-thread-composer-field', 'community-thread-composer-send'],
+    ['two posts', POST.route, POST.params, BODY, SEND],
+  ])('D14 %s that both fail after Back: each comes back in its turn, with its own key', async (_name, route, params, box, send) => {
+    const view = await mount();
+    for (const words of ['Proud of you.', 'Rest day tomorrow.']) {
+      await go(route, params);
+      if (box === BODY) await write(view, TITLE, 'Week 3');
+      await write(view, box, words);
+      await press(view, send);
+      await back();
+    }
+    await act(async () => { out[0].fail(NO_ANSWER); });
+    await answer((s) => s.fail(NO_ANSWER));
+    expect(alerts()).toHaveLength(2);
+    for (const n of [0, 1]) {
+      await go(route, params);
+      expect(await field(view, box)).toBe(['Proud of you.', 'Rest day tomorrow.'][n]);
+      await press(view, send);
+      expect([out[2 + n].body, out[2 + n].key]).toEqual([out[n].body, out[n].key]);
+      await back();
+      await answer((s) => s.ok());
+    }
+    await go(route, params);
+    expect(await field(view, box)).toBe('');
+  });
 });
