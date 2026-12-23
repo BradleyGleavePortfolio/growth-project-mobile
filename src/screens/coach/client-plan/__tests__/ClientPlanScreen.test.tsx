@@ -161,7 +161,8 @@ describe('the day', () => {
     await settled('Full body A');
     await press('Wednesday 14, rest day');
     await settled('Rest day');
-    expect([screen.getByText('Wed, Oct 14'), chosen()]).toEqual([expect.anything(), ['Wednesday 14, rest day']]);
+    expect(screen.getByText('Wed, Oct 14')).toBeTruthy();
+    expect(chosen()).toEqual(['Wednesday 14, rest day']);
     expect(screen.queryByTestId('plan-block-A')).toBeNull();
     await press('Thursday 15, planned, Lower body');
     await settled('Lower body');
@@ -204,7 +205,8 @@ describe('reading', () => {
     await show();
     expect(screen.getByText('Jordan Reyes')).toBeTruthy();
     expect(screen.getByLabelText('Loading')).toBeTruthy();
-    expect(screen.queryAllByLabelText(/day \d| week$/)).toEqual([]);
+    expect(screen.queryAllByLabelText(/day \d/)).toEqual([]);
+    expect(screen.queryAllByLabelText(/ week$/).length).toBe(0);
     await press('Back');
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
@@ -264,7 +266,8 @@ describe('reading', () => {
     // A night later: another today, and the day has a new exercise.
     await act(async () => { done(week([MON, TUE, { ...THU, exercises: [row(9, 'legpress')] }], { today: '2026-10-19' })); });
     await waitFor(() => expect(screen.getByText('Leg press')).toBeTruthy());
-    expect([screen.getByText('Thu, Oct 15'), chosen()]).toEqual([expect.anything(), ['Thursday 15, missed, Lower body']]);
+    expect(screen.getByText('Thu, Oct 15')).toBeTruthy();
+    expect(chosen()).toEqual(['Thursday 15, missed, Lower body']);
     expect(screen.getByText("Jordan's own copy")).toBeTruthy();
     server = () => week([MON, TUE, THU]);
     const pull = () => screen.getByTestId('plan-day-scroll').props.refreshControl as React.ReactElement<React.ComponentProps<typeof RefreshControl>>;
