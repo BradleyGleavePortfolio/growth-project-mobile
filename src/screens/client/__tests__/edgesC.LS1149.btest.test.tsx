@@ -32,6 +32,7 @@ jest.mock('../../../api/clientPaymentsApi', () => ({
 
 import PurchaseUnpackScreen from '../PurchaseUnpackScreen';
 import { DropRow } from '../deliverables/dropRow';
+import PackageDetailSurface from '../packageDetail/PackageDetailSurface';
 import JoinCoachState from '../../../components/coachless/JoinCoachState';
 import BiometricUnlockGate from '../../../components/BiometricUnlockGate';
 import { StatusBarBand } from '../../../components/StatusBarBand';
@@ -98,4 +99,16 @@ it('C5: on a slow line What you unlocked has its Back, also when the caller gave
   const v = await render(page(<PurchaseUnpackScreen />));
   expect(v.getByTestId('purchase-unpack-skeleton', { includeHiddenElements: true })).toBeTruthy();
   expect(v.getByRole('button', { name: 'Back' })).toBeTruthy();
+});
+
+it('C6: the pay page of a coach with no readable name draws no check disc on the green before anything is paid, as on main', async () => {
+  const v = await render(page(
+    <PackageDetailSurface
+      mode="buyer" onPay={jest.fn()}
+      // PackageCheckoutScreen's withRealName hands '' over when the saved name is an address.
+      package={{ id: 'p', title: 'Monthly coaching', description: null, priceCents: 14900, currency: 'usd', billingInterval: 'month', intervalCount: 1, trialDays: null, features: [], coach: { displayName: '', bio: null } } as never}
+    />,
+  ));
+  expect(v.getByText('Monthly coaching')).toBeTruthy();
+  expect(v.queryByTestId('coach-mark', { includeHiddenElements: true })).toBeNull();
 });
