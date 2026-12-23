@@ -3,15 +3,16 @@
  * parent (a B on #1151), and the phone's layout engine lets a foot that may shrink fall under the edge (a B on #1142).
  */
 import React from 'react';
-import { DeviceEventEmitter, StyleSheet } from 'react-native';
+import { DeviceEventEmitter, Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import StepperField from '../../../../components/coach/workout-builder/StepperField';
 import { lightTokens } from '../../../../theme/tokens';
+import { onPhone, type Part, type Placed } from '../../../../testSupport/phoneScreen';
 import PlanExercisePage from '../PlanExercisePage';
-import { openDraft } from '../planDraft';
-import type { PlanDay } from '../planTypes';
+import { changeRow, openDraft, type PlanDraft } from '../planDraft';
+import type { PlanDay, PlanRow } from '../planTypes';
 
 type Node = { props: Record<string, any>; parent: Node | null; children: (Node | string)[] };
 const flat = (n: Node) => (StyleSheet.flatten(n.props.style) ?? {}) as Record<string, any>;
@@ -20,18 +21,20 @@ const holds = (n: Node, what: (n: Node) => boolean): boolean => what(n) || kids(
 const named = (label: string) => (n: Node) => n.props.accessibilityLabel === label;
 
 const ROW = { order: 1, exercise_external_id: 'squat', sets: 3, reps_or_duration_seconds: 10, unit: 'reps', weight_lbs: null, rest_seconds: 120, superset_group_id: null, notes: null, alternatives: 0, was: null, added: false };
-const START = openDraft({ id: 'd', day: '2026-10-13', name: 'Full body A', type: 'strength', program: null, program_day: null, state: 'open', can_change: true, version: 'v1', note: null, kept_earlier: false, exercises: [ROW], removed: [] } as unknown as PlanDay);
+const dayOf = (...exercises: object[]) => openDraft({ id: 'd', day: '2026-10-13', name: 'Full body A', type: 'strength', program: null, program_day: null, state: 'open', can_change: true, version: 'v1', note: null, kept_earlier: false, exercises, removed: [] } as unknown as PlanDay);
+const START = dayOf(ROW);
 
+const page = (insets: { top: number; bottom: number }, frame: { width: number; height: number }, draft: PlanDraft = START) => render(
+  <SafeAreaProvider initialMetrics={{ insets: { ...insets, left: 0, right: 0 }, frame: { x: 0, y: 0, ...frame } }}>
+    <QueryClientProvider client={new QueryClient()}>
+      <PlanExercisePage draft={draft} rowKey={draft.rows[0].key} letter="A" title="Full body A" clientFirst="Jordan" coachFirst="Sam"
+        nameOf={() => 'Back squat'} onChange={jest.fn()} onClose={jest.fn()} />
+    </QueryClientProvider>
+  </SafeAreaProvider>,
+);
 /** The page on an iPhone, and its column: the view that holds the green bar, the part that scrolls and the foot. */
 async function column(insets: { top: number; bottom: number }, frame: { width: number; height: number }): Promise<Node> {
-  await render(
-    <SafeAreaProvider initialMetrics={{ insets: { ...insets, left: 0, right: 0 }, frame: { x: 0, y: 0, ...frame } }}>
-      <QueryClientProvider client={new QueryClient()}>
-        <PlanExercisePage draft={START} rowKey={START.rows[0].key} letter="A" title="Full body A" clientFirst="Jordan" coachFirst="Sam"
-          nameOf={() => 'Back squat'} onChange={jest.fn()} onClose={jest.fn()} />
-      </QueryClientProvider>
-    </SafeAreaProvider>,
-  );
+  await page(insets, frame);
   let view = (await screen.findByTestId('plan-exercise-done')) as unknown as Node;
   while (!holds(view, named('Back'))) view = view.parent!;
   return view;
@@ -99,4 +102,85 @@ it('plus and minus of the four lines stand under each other: a wide number takes
   expect(across.map((s) => s.width + 2 * (s.marginHorizontal ?? 0))).toEqual([60, 60, 60]);
   // "187.5" in 17 point semi-bold is about 47 wide, and its size stops growing at 150 percent.
   expect(screen.getByLabelText('Load in pounds').props.maxFontSizeMultiplier * 47).toBeLessThan(across[1].width);
+});
+
+/** What the helper does not know, as what it is on a phone: a left edge is room at the left, and an auto margin moves a part sideways only. */
+function known(part: Part): Part {
+  const { marginStart, borderLeftWidth = 0, ...style } = (StyleSheet.flatten(part.props.style as object) ?? {}) as Record<string, any>;
+  if (marginStart && marginStart !== 'auto') throw new Error('a margin with a width moves the parts beside it');
+  if (borderLeftWidth) style.paddingLeft = borderLeftWidth + (style.paddingLeft ?? style.paddingHorizontal ?? style.padding ?? 0);
+  return { ...part, props: { ...part.props, style }, children: part.children?.map((c) => (typeof c === 'string' ? c : known(c))) ?? null };
+}
+const within = (part: Part, id: string): Part | undefined => (part.props.testID === id ? part
+  : (part.children ?? []).reduce<Part | undefined>((hit, c) => hit ?? (typeof c === 'string' ? undefined : within(c, id)), undefined));
+const said = (part: Part | string): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
+const nameOfPart = ({ part }: Placed) => String(part.props.accessibilityLabel ?? said(part).replace(/[\ue000-\uf8ff]/g, '')); // an icon is a letter of its own font
+const end = (p: Placed) => p.y + p.height;
+/** The page as the phone's own layout engine places it, the part that scrolls not scrolled yet. */
+async function laid(draft: PlanDraft, [width, height, top, bottom]: readonly number[], fontScale = 1) {
+  const window = { width, height, scale: 3, fontScale };
+  Dimensions.set({ window, screen: window });
+  await page({ top, bottom }, { width, height }, draft);
+  await screen.findByTestId('plan-exercise-done');
+  const all = onPhone([known(within(screen.toJSON() as unknown as Part, 'plan-exercise-page')!)], window);
+  const at = (id: string) => all.find((p) => p.part.props.testID === id)!;
+  const area = at('plan-exercise-page-scroll');
+  const content = all[all.indexOf(area) + 1];
+  const buttons = all.filter((p) => p.part.props.accessibilityRole === 'button');
+  return { all, area, content, foot: at('plan-exercise-page-footer'), done: at('plan-exercise-done'), buttons, named: (name: string) => all.find((p) => nameOfPart(p) === name)! };
+}
+const BENCH = { ...ROW, order: 2, exercise_external_id: 'bench' };
+const first = (draft: PlanDraft, change: Partial<PlanRow>) => changeRow(draft, draft.rows[0].key, change);
+const G = { superset_group_id: 'g' };
+const SCENES: [string, () => PlanDraft, string[]][] = [
+  ['as opened, no weight', () => dayOf(ROW, BENCH), ['3 \u00d7 10']],
+  ['reps changed, a weight and a note of one line', () => first(dayOf({ ...ROW, weight_lbs: 185 }, BENCH), { reps_or_duration_seconds: 8, notes: 'Pause one second at the bottom.' }), ['3 \u00d7 8 \u00b7 185 lb', 'Changed by Sam \u00b7 was 3 \u00d7 10']],
+  ['seconds, the weight changed and a note', () => first(dayOf({ ...ROW, unit: 'seconds', reps_or_duration_seconds: 45, weight_lbs: 185 }, BENCH), { weight_lbs: 187.5, notes: 'Ribs down.' }), ['Changed by Sam \u00b7 was 185 lb']],
+  ['one of a superset, as opened, with a weight', () => dayOf({ ...ROW, ...G, weight_lbs: 185 }, { ...BENCH, ...G }), ['Superset \u00b7 3 rounds', '3 \u00d7 10 \u00b7 185 lb']],
+];
+describe('on the phone', () => {
+  const before = Dimensions.get('window');
+  afterAll(() => Dimensions.set({ window: before, screen: before }));
+
+  describe.each([['iPhone 14', 390, 844, 47, 34], ['iPhone 15', 393, 852, 59, 34]])('%s with normal text', (_phone, ...phone) => {
+    it.each(SCENES)('the whole page is in one view: %s', async (_scene, draft, words) => {
+      const { all, area, content, foot, done, buttons, named } = await laid(draft(), phone);
+      for (const w of words) expect(named(w)).toBeDefined();
+      // Nothing to scroll, and nothing of the page lies under the foot.
+      expect(content.height).toBeLessThanOrEqual(area.height);
+      const parts = ['Reps', 'Seconds', 'Decrease load', 'Increase rest', 'Note for your client', 'Swap exercise', 'Move up', 'Move down', 'Remove from this day'];
+      expect(parts.filter((name) => !buttons.concat(all).some((p) => nameOfPart(p) === name))).toEqual([]);
+      const last = buttons.find((p) => nameOfPart(p) === 'Remove from this day')!;
+      expect(foot.y - end(last)).toBeGreaterThanOrEqual(4); // a little air
+      expect(end(done)).toBeLessThanOrEqual(phone[1] - phone[3]);
+      // The room came from the spaces: every button is as large as it was, and two of them have 8 points between them.
+      expect(buttons.filter((b) => b.width < 44 || b.height < 44).map(nameOfPart)).toEqual([]);
+      const close = buttons.flatMap((a, i) => buttons.slice(i + 1).map((b) => ({ pair: `${nameOfPart(a)} | ${nameOfPart(b)}`,
+        gap: Math.round(Math.max(b.y - end(a), a.y - end(b), b.x - a.x - a.width, a.x - b.x - b.width)) }))).filter((p) => p.gap < 8);
+      expect(close).toEqual([{ pair: 'Reps | Seconds', gap: 0 }]); // the two halves of one control
+    });
+  });
+
+  it.each([[375, 667, 20, 0, 1], [320, 568, 20, 0, 1], [390, 844, 47, 34, 1.3], [390, 844, 47, 34, 2], [375, 667, 20, 0, 1.3], [375, 667, 20, 0, 2], [320, 568, 20, 0, 1.3], [320, 568, 20, 0, 2]])(
+    '%d by %d (safe areas %d and %d), text times %d: the page scrolls to its end, the foot stays whole', async (width, height, top, bottom, fontScale) => {
+      const { area, content, foot, done, buttons } = await laid(SCENES[1][1](), [width, height, top, bottom], fontScale);
+      expect(content.height).toBeGreaterThan(area.height);
+      expect([Math.round(end(area) - foot.y), Math.round(end(foot) - height)]).toEqual([0, 0]);
+      expect(area.height).toBeGreaterThan(height / 2);
+      expect(end(done)).toBeLessThanOrEqual(height - bottom - 8);
+      // Scrolled to its end the page shows its last button whole, over the foot.
+      const last = buttons.find((p) => nameOfPart(p) === 'Remove from this day')!;
+      expect(end(last) - content.y).toBeLessThanOrEqual(content.height);
+      expect(buttons.filter((b) => b.width < 44 || b.height < 44 || b.x < 0 || b.x + b.width > width).map(nameOfPart)).toEqual([]);
+    });
+
+  it('the plus and minus line stands closer only where it is asked to: the workout builder keeps its 60 points a line', async () => {
+    const high = async (more: object) => {
+      const view = await render(<StepperField label="Sets" spoken="sets" value={3} step={1} sc={lightTokens} onChange={jest.fn()} {...more} />);
+      const [, line] = onPhone([known(view.toJSON() as unknown as Part)], { width: 309, height: 200, fontScale: 1 });
+      await view.unmount();
+      return line.height;
+    };
+    expect([await high({}), await high({ closer: true })]).toEqual([60, 52]);
+  });
 });
