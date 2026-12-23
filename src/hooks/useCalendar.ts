@@ -16,9 +16,11 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   type InfiniteData,
+  type UseQueryResult,
 } from '@tanstack/react-query';
 import {
   schedulingApi,
@@ -68,14 +70,37 @@ export function useSchedulingTimezone(coachId: string | undefined) {
   });
 }
 
+const bookableTypes = (coachId: string | undefined) => ({
+  queryKey: ['scheduling', 'sessionTypes', coachId],
+  queryFn: () => schedulingApi.listSessionTypes(coachId as string),
+  enabled: !!coachId,
+  staleTime: FIVE_MIN_MS,
+});
+
 /** Active appointment types a client may book (the server hides archived ones). */
 export function useBookableTypes(coachId: string | undefined) {
-  return useQuery<SessionType[]>({
-    queryKey: ['scheduling', 'sessionTypes', coachId],
-    queryFn: () => schedulingApi.listSessionTypes(coachId as string),
-    enabled: !!coachId,
-    staleTime: FIVE_MIN_MS,
-  });
+  return useQuery<SessionType[]>(bookableTypes(coachId));
+}
+
+/** One answer from every coach's list: while one is missing or failed, nobody knows what is on offer. */
+const everyList = (lists: UseQueryResult<SessionType[]>[]) => ({
+  data: lists.every((q) => q.data) ? lists.flatMap((q) => q.data ?? []) : undefined,
+  error: lists.find((q) => q.isError)?.error ?? null,
+  isError: lists.some((q) => q.isError),
+  isLoading: lists.some((q) => q.isLoading),
+  isFetching: lists.some((q) => q.isFetching),
+  /** When the oldest of the lists was read. */
+  readAt: Math.min(...lists.map((q) => q.dataUpdatedAt)),
+  /** Joins a read that still runs. */
+  refetch: () => Promise.all(lists.map((q) => q.refetch({ cancelRefetch: false }))),
+});
+
+/**
+ * useBookableTypes for each coach named, from the same saved lists (a client may have a head coach and a sub-coach).
+ * Read again at each opening: a coach opens the first types while the client waits for them.
+ */
+export function useBookableTypesOf(coachIds: readonly string[]) {
+  return useQueries({ queries: coachIds.map((id) => ({ ...bookableTypes(id), refetchOnMount: 'always' as const })), combine: everyList });
 }
 
 /** Every appointment type of the signed-in coach, archived ones included. */

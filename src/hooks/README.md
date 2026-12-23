@@ -65,6 +65,8 @@ useNetworkStatus()
 
 The query keys in `useApi.ts` are part of the public contract — invalidations from screens depend on them. If you change a key shape, update both the `useQuery` and the `invalidateQueries` callers in the same change.
 
+`useRefreshOnOpen` also serves the client's booking page (`screens/client/calendar/CalendarBookScreen.tsx`): a return reads the session types and the coaches again, at most once in two seconds. It keeps the skip of the first focus.
+
 ## App-store / deep-link dependencies
 
 None. Hooks are runtime-only.

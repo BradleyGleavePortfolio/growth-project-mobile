@@ -306,7 +306,7 @@ describe('leaving a live workout never deletes it', () => {
     mockLoadSession.mockResolvedValue(stored([true, true, false], [false]));
     const view = await openScreen();
     await press(view.getByLabelText('Leave workout'));
-    expect(alerts).toEqual([{ title: 'Log this workout?', buttons: ['Keep training', 'Finish and log'] }]);
+    expect(alerts).toEqual([{ title: 'Log this workout?', buttons: ['Keep training', 'Save for later', 'Finish and log'] }]);
     expect(allButtons().some((b) => NO_DELETE.includes(b))).toBe(false);
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(mockMutate).not.toHaveBeenCalled();
@@ -381,7 +381,7 @@ describe('leaving a live workout never deletes it', () => {
     const view = await openScreen();
     const leave = jest.fn();
     await act(async () => { workoutLeaveGuard()!(leave); await flush(); });
-    expect(alerts[0]).toEqual({ title: 'Log this workout?', buttons: ['Keep training', 'Finish and log'] });
+    expect(alerts[0]).toEqual({ title: 'Log this workout?', buttons: ['Keep training', 'Save for later', 'Finish and log'] });
     expect(leave).not.toHaveBeenCalled();
     await view.unmount();
     expect(workoutLeaveGuard()).toBeNull();
