@@ -18,6 +18,7 @@ import { useMyWorkoutAssignments } from '../../../hooks/useWorkoutBuilder';
 import { useWorkouts, type ApiWorkoutSession } from '../../../hooks/useApi';
 import { withProtectedScreen } from '../../../entitlements/withProtectedScreen';
 import { useClientNeedsCoach } from '../../../components/coachless/JoinCoachState';
+import { useStatusBarBand } from '../../../components/StatusBarBand';
 import { useNetworkStatus } from '../../../hooks/useNetworkStatus';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { formatDayLabel, formatRange, formatTime, zonesDiffer } from '../../../calendar/calendarTime';
@@ -74,6 +75,7 @@ export function monthGrid(first: string): string[] {
 }
 
 function CalendarWeekScreen({ navigation, coachless = false }: Props & { coachless?: boolean }) {
+  useStatusBarBand(useTheme().semanticColors.surface.masthead); // YOU-TOP-BAND-M: the masthead's green behind the clock
   // Scheduling routes need a coach (402 otherwise): a coachless client never calls them.
   const coaches = useMyCoaches(!coachless);
   const sessions = useMySessions(50, !coachless);

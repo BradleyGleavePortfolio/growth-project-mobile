@@ -18,6 +18,7 @@ import type { ClientWorkoutAssignment } from '../../api/workoutBuilderApi';
 import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
 import { JOIN_COACH_BODY, JOIN_COACH_TITLE } from '../../components/coachless/JoinCoachBanner';
 import CoachCodeSheet from '../../components/coachless/CoachCodeSheet';
+import { useStatusBarBand } from '../../components/StatusBarBand';
 import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import RomanAvatar from '../../components/roman/RomanAvatar';
@@ -124,6 +125,7 @@ export default function YouScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   const insets = useScreenInsets();
+  useStatusBarBand(sc.surface.masthead); // the strip behind the clock, as Train; before the page's own focus read below
   // Large text: Edit moves under the name so the name keeps the width (no word split mid-name).
   const editUnder = useWindowDimensions().fontScale > 1.15;
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -342,6 +344,8 @@ export default function YouScreen() {
   return (
     <Screen edges={[]} testID="you-screen" contentStyle={styles.screenContent}>
       <View style={[styles.masthead, { paddingTop: insets.top + layout.statusBarGap + 16 }]}>
+        {/* A pull-down shows forest above the masthead, never a bone gap (as MetricDetailV2). */}
+        <View style={styles.bleed} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="you-masthead-bleed" />
         <Text style={styles.title} accessibilityRole="header">{YOU_COPY.title}</Text>
         <Text style={styles.lede}>{YOU_COPY.lede}</Text>
         {identity}
@@ -386,6 +390,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     paddingHorizontal: layout.gutter,
     paddingBottom: 28,
   },
+  bleed: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000, backgroundColor: sc.surface.masthead },
   title: { ...typography.h1, color: sc.textOnAccent },
   lede: { ...typography.body, color: sc.textOnMastheadMuted, marginTop: 4 },
   identity: { flexDirection: 'row', alignItems: 'center', marginTop: 20, gap: 16 },
