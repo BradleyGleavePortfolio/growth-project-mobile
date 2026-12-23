@@ -239,9 +239,10 @@ const styles = StyleSheet.create({
   messageText: { marginLeft: 8, flexShrink: 1 },
   ringsRow: { marginBottom: 20 },
   // NotificationBadge draws itself 4 above and 6 right of its parent's corner (18 wide, 28 for 99+): so it starts 8 pt after the name...
-  count: { height: 10, marginLeft: 8, marginRight: 6 },
+  // Both boxes are rows: in a column a phone gives the badge no more room than the box is wide, and its digits turn to dots.
+  count: { flexDirection: 'row', height: 10, marginLeft: 8, marginRight: 6 },
   // ...and on the bell's own shoulder; 99+ stands further out, so the bell still shows.
-  bellCount: { position: 'absolute', top: 9, right: 12, width: 1, height: 1 },
+  bellCount: { flexDirection: 'row', position: 'absolute', top: 9, right: 12, width: 1, height: 1 },
   bellCountWide: { top: 6, right: 1 },
   lockedText: { marginLeft: 12, flexShrink: 1 },
   lockedName: { lineHeight: 22 },
