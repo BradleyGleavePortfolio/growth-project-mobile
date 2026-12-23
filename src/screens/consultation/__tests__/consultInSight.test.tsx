@@ -3,9 +3,10 @@
  * that scrolls is brought into sight over that foot (the trap of growth-project-mobile#1135, #1136 and #1141).
  */
 import React, { useState } from 'react';
-import { ActionSheetIOS, Linking, ScrollView, TextInput, View } from 'react-native';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { ActionSheetIOS, DeviceEventEmitter, Linking, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AccountAndSupport } from '../AccountAndSupport';
+import { AnalyticsExcluded } from '../components';
 import QuestionScreen from '../QuestionScreen';
 import { CompleteProblemScreen, EscapeRow, MacroRevealScreen, PausedScreen, PlanRevealScreen, SummaryScreen } from '../RevealScreens';
 import { screenById } from '../../../lib/consultation/definitions';
@@ -201,5 +202,31 @@ describe('an answer that comes with a page stands first on it', () => {
     const scrolled = r.getByTestId('consult-scroll');
     await r.rerender(page(true));
     expect(r.getByTestId('consult-scroll') === scrolled).toBe(false);
+  });
+});
+
+describe('the iPhone keyboard on every question with a text box', () => {
+  const emit = (name: string, screenY: number, height: number) =>
+    act(async () => { DeviceEventEmitter.emit(name, { endCoordinates: { screenX: 0, screenY, width: 390, height }, duration: 0, easing: 'keyboard' }); });
+
+  it.each([['390 by 844', 844, 508], ['375 by 667', 667, 407]])('%s: the note and Continue end over it', async (_phone, height, keyboardTop) => {
+    for (const [id, from] of [['T3', { T3: 'yes' }], ['P1', { P1: 'yes' }], ['G2', { G2: ['other'] }], ['N2', { N2: ['other'] }]] as [string, Answers][]) {
+      const r = await render(<AnalyticsExcluded><Question id={id} from={from} /></AnalyticsExcluded>);
+      const page = r.getByTestId(`consult-screen-${id}`); // the keyboard view is the page itself
+      const bottom = () => (StyleSheet.flatten(page.props.style) as { paddingBottom?: number }).paddingBottom ?? 0;
+      // Its real start: the one part of a view that fills the screen area from the top, with no bar or band over it.
+      expect(page.parent!.children).toHaveLength(1);
+      expect(page.parent!.props.style).toEqual({ flex: 1 });
+      await fireEvent(page, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } }, persist: noop });
+      await emit('keyboardWillShow', keyboardTop, height - keyboardTop);
+      expect([id, height - bottom()]).toEqual([id, keyboardTop]);
+      const parts = page.children as (typeof page)[];
+      expect(parts.at(-1)!.props.testID).toBe('consult-footer');
+      const inside = (el: typeof page | null): boolean => !!el && (el === page || inside(el.parent));
+      expect([r.getByTestId(`consult-detail-text-${id}`), r.getByTestId('consult-continue')].map(inside)).toEqual([true, true]);
+      await emit('keyboardWillHide', height, 0);
+      expect(bottom()).toBe(0);
+      await r.unmount();
+    }
   });
 });

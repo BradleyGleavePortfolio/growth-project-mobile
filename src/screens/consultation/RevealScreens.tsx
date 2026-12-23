@@ -366,7 +366,7 @@ export function CompleteProblemScreen({
         <Headline style={[s.forestTitle, { marginTop: 14 }]}>{c.head}</Headline>
         <Text style={[s.onForestMuted, { marginTop: 12 }]} maxFontSizeMultiplier={PROBLEM_WORDS_LIMIT}>
           {before}
-          {after === undefined ? null : <Text style={address.style} maxFontSizeMultiplier={address.limit}>{SUPPORT_EMAIL}{after}</Text>}
+          {after === undefined ? null : <Text style={address.style} maxFontSizeMultiplier={address.limit}>{`${SUPPORT_EMAIL}${after}`}</Text>}
         </Text>
       </ForestCard>
       {ref ? (
