@@ -1,16 +1,21 @@
 /**
  * PRIVACY-C-M (owner #ALM-E182): Trust & Privacy, Delete account, Request my data, Coach sharing, Blocked users and
  * Support in the green Style C (MOCKUP3/C9/style-c C_privacy, C_delete, C_delete_auth, C_delete_done, C_export, C_coach,
- * C_help on the You page's masthead). The look only: what each control does and says is held by the suites that were here before.
+ * C_help on the You page's masthead). What each control does and says is held by the suites that were here before; here are
+ * the look, and what it must not cost: a press shows its answer without a scroll, a second tap presses nothing that came up
+ * under the finger, and a page that says "nothing yet" reads again when it comes back to the front.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, AppState, Keyboard, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { StatusBarBand } from '../../../components/StatusBarBand';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
+import { messagesModerationApi } from '../../../api/messagesApi';
+import { readCoachSharing } from '../../../api/coachSharingApi';
+import { dataExportApi } from '../../../services/dataExportApi';
 import { colors, gold, layout, lightTokens, radius, schemeCard } from '../../../theme/tokens';
 import TrustCenterScreen from '../../TrustCenterScreen';
 import BlockedUsersScreen from '../BlockedUsersScreen';
@@ -27,12 +32,16 @@ const mockNavigation = { goBack: mockGoBack, navigate: jest.fn(), addListener: (
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: ({ name, color }: { name: string; color: string }) => require('react').createElement(require('react-native').Text, { testID: `icon-${name}`, style: { color } }),
 }));
+/** The page comes back to the front: another tab was open over it. */
+let mockComeBack = () => undefined as unknown;
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: require('react').createContext({ goBack: () => mockGoBack() }),
   useNavigation: () => mockNavigation,
-  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
+  useFocusEffect: (cb: () => void) => { mockComeBack = cb; require('react').useEffect(cb, [cb]); },
 }));
-jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'u', email: 'alex@example.com', role: 'student', coach_id: 'c' }) }));
+const ALEX = { id: 'u', email: 'alex@example.com', role: 'student', coach_id: 'c' };
+let mockUser: typeof ALEX | null = ALEX;
+jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flags: {} }) }));
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn(), captureErrorWithoutPii: jest.fn() }));
 jest.mock('../../../services/authActions', () => ({ signOut: jest.fn() }));
@@ -99,9 +108,11 @@ const type = async (ui: Awaited<ReturnType<typeof show>>) => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  mockTabs = true; mockSupport = 'opened'; mockFontScale = 1; mockProviders = ['email']; mockDeletion = OPEN; mockSharing = { kind: 'ok', state: { coachId: 'c' } }; mockExport = async () => null; mockBlocked = [];
+  mockTabs = true; mockSupport = 'opened'; mockFontScale = 1; mockUser = ALEX; mockProviders = ['email']; mockDeletion = OPEN; mockSharing = { kind: 'ok', state: { coachId: 'c' } }; mockExport = async () => null; mockBlocked = [];
   await useBlockedUsersStore.getState().reset();
 });
+
+afterEach(() => { jest.restoreAllMocks(); });
 
 describe.each(Object.keys(PAGES))('%s', (title) => {
   it('has the green top of the You page, a light serif title and its Back, with the light status bar', async () => {
@@ -279,5 +290,196 @@ describe('Support', () => {
     const ui = await show('Support');
     expect(white(ui.getByTestId(`support-chat-${state}`))).toBe(true);
     expect(flat(ui.getByTestId(action)).backgroundColor).toBe(lightTokens.accent);
+  });
+});
+
+/** Lets every answer that is ready reach the page, and the page move to it. */
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 5)); });
+const press = async (node: Parameters<typeof fireEvent.press>[0]) => { await fireEvent.press(node); await settle(); };
+
+/**
+ * Where the phone says things stand: the part of the page that scrolls is 66 to 603 down the screen (an iPhone of 375 by
+ * 667), and an answer starts `at` down the screen, `tall` high, 2000 down the page. Gives back the page's own moves.
+ */
+const answerStands = (at: number, tall: number) => {
+  jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_page, tell) => tell(24, 2000, 327, tall));
+  jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((tell) => tell(24, at, 327, tall));
+  jest.spyOn(ScrollView.prototype, 'getNativeScrollRef').mockReturnValue({ measureInWindow: (tell: (...place: number[]) => void) => tell(0, 66, 375, 537) } as never);
+  return jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear();
+};
+/** The page as it stands is 2000 - (at - 66) down; the answer then ends 12 over the lower edge. */
+const JUST_ENOUGH = (at: number, tall: number) => 2000 - (at - 66) + (at + tall + 12 - 603);
+
+const RUNNING = { ...READY, status: 'RUNNING', download_available: false, download_token: null };
+const refused = { isAxiosError: true, message: 'no', response: { status: 500, data: {} } };
+type Ui = Awaited<ReturnType<typeof show>>;
+const linkFails = async (ui: Ui) => press(ui.getByTestId('trust-link-privacy'));
+/** page, what is pressed, what the phone or the server answers, what is open before the press, the button, the answer */
+const PRESSES: Array<[string, string, () => void, (ui: Ui) => Promise<unknown>, string, string]> = [
+  ['Delete account', 'Delete my account, refused', () => { mockIssue.mockRejectedValue({ response: { status: 401 } }); }, type, 'confirm-button', 'That password is not correct. Check it and enter it again.'],
+  ['Request my data', 'Request my data, asked', () => { jest.mocked(dataExportApi.requestExport).mockResolvedValue(RUNNING as never); }, settle, 'Request my data', 'Export in progress'],
+  ['Request my data', 'Request my data, refused', () => { jest.mocked(dataExportApi.requestExport).mockRejectedValue(refused); }, settle, 'Request my data', 'Could not start your export'],
+  ['Request my data', 'Download file, refused', () => { mockExport = async () => READY; jest.mocked(dataExportApi.createDownloadLink).mockRejectedValue(refused); }, settle, 'Download file', 'Could not prepare your download'],
+  ['Trust & Privacy', 'a link that does not open', () => { jest.spyOn(Linking, 'canOpenURL').mockRejectedValue(new Error('no')); }, settle, 'trust-link-privacy', 'trust-link-failure'],
+  ['Trust & Privacy', 'Copy web address', () => { jest.spyOn(Linking, 'canOpenURL').mockRejectedValue(new Error('no')); }, linkFails, 'trust-link-failure-copy', 'trust-link-failure-copy-status'],
+  ['Trust & Privacy', 'Email support, no mail app', () => { jest.spyOn(Linking, 'canOpenURL').mockRejectedValue(new Error('no')); jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no')); },
+    linkFails, 'trust-link-failure-email', 'trust-link-failure-support-status'],
+  ['Support', 'Report a problem, no mail app', () => { jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no')); }, settle, 'support-report-problem', 'support-email-fallback-status'],
+  ['Support', 'Try again, the chat stays closed', () => { mockSupport = 'blocked'; }, settle, 'support-chat-open', 'support-chat-blocked'],
+];
+const find = (ui: Ui, name: string) => ui.queryAllByTestId(name)[0] ?? ui.queryAllByLabelText(name).find((n) => n.props.accessibilityRole === 'button') ?? ui.getByText(name);
+
+describe('a press shows its answer without a scroll', () => {
+  it.each(PRESSES)('%s, %s: opening the page moves nothing; the answer below the edge comes up, just far enough', async (page, _what, set, before, button, answer) => {
+    set();
+    const moved = answerStands(560, 100);
+    const ui = await show(page);
+    await before(ui);
+    if (before !== linkFails) expect(moved).not.toHaveBeenCalled();
+    moved.mockClear();
+    await press(find(ui, button));
+    expect(find(ui, answer)).toBeTruthy();
+    expect(moved).toHaveBeenLastCalledWith({ y: JUST_ENOUGH(560, 100), animated: true });
+  });
+
+  it.each([
+    ['in sight already: the page stays', 300, 100, null], ['over the top: the page goes up to it', 20, 100, 2000 - 12],
+    ['taller than the page: its first lines', 560, 900, 2000 - 12], ['a line too low', 500, 100, 2000 - (500 - 66) + 9],
+  ])('%s', async (_name, at, tall, y) => {
+    mockIssue.mockRejectedValue({ response: { status: 401 } });
+    const moved = answerStands(at, tall);
+    const ui = await show('Delete account');
+    await type(ui);
+    await press(ui.getByTestId('confirm-button'));
+    expect(moved.mock.calls).toEqual(y === null ? [] : [[{ y, animated: true }]]);
+  });
+
+  it('with the keyboard still up it ends over the keyboard, and with reduce motion on nothing slides', async () => {
+    mockIssue.mockRejectedValue({ response: { status: 401 } });
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    jest.spyOn(Keyboard, 'metrics').mockReturnValue({ screenX: 0, screenY: 407, width: 375, height: 260 });
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const moved = answerStands(380, 100);
+    const ui = await show('Delete account');
+    await type(ui);
+    await press(ui.getByTestId('confirm-button'));
+    expect(moved.mock.calls).toEqual([[{ y: 2000 - (380 - 66) + (480 + 12 - 407), animated: false }]]);
+  });
+
+  it('pressed again with the same outcome, the answer comes back into sight', async () => {
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no'));
+    const moved = answerStands(560, 100);
+    const ui = await show('Support');
+    await press(ui.getByTestId('support-report-problem'));
+    moved.mockClear();
+    await press(ui.getByTestId('support-report-problem'));
+    expect(moved).toHaveBeenCalled();
+  });
+});
+
+describe('the file is ready later, by itself', () => {
+  it.each([['its card still in sight: the page shows all of the ready file', 560, 1], ['the reader has gone elsewhere on the page: it stays', 900, 0]])('%s', async (_name, at, times) => {
+    const later = setTimeout;
+    jest.spyOn(global, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => later(run, ms === 5000 ? 1 : ms)) as never); // the page asks every 5 s
+    jest.mocked(dataExportApi.requestExport).mockResolvedValue(RUNNING as never);
+    const ui = await show('Request my data');
+    mockExport = async () => RUNNING;
+    await press(find(ui, 'Request my data'));
+    expect(ui.getByText('Export in progress')).toBeTruthy();
+    const moved = answerStands(at, 200);
+    mockExport = async () => READY;
+    await settle();
+    await settle();
+    expect(ui.getByText('Your file is ready')).toBeTruthy();
+    expect(moved).toHaveBeenCalledTimes(times);
+  });
+});
+
+describe('a second tap presses nothing that came up under the finger', () => {
+  const HIDDEN = { includeHiddenElements: true };
+  it('an answer with a button of its own takes no press for a moment, then it does', async () => {
+    jest.mocked(dataExportApi.requestExport).mockRejectedValue(refused);
+    const ui = await show('Request my data');
+    expect(ui.queryAllByTestId('second-tap', HIDDEN)).toEqual([]);
+    await press(find(ui, 'Request my data'));
+    const cover = ui.getByTestId('second-tap', HIDDEN);
+    expect((cover.props.onStartShouldSetResponder as () => boolean)()).toBe(true);
+    expect(flat(cover)).toMatchObject({ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 });
+    await act(async () => { await new Promise((done) => setTimeout(done, 450)); });
+    expect(ui.queryAllByTestId('second-tap', HIDDEN)).toEqual([]);
+  });
+
+  it('Delete my account, then the pinned Keep my account and Sign out: covered once it is sent, not on a page that opens on it', async () => {
+    mockIssue.mockResolvedValue({ data: { token: 'r' } });
+    const ui = await show('Delete account');
+    await type(ui);
+    await press(ui.getByTestId('confirm-button'));
+    expect(inside(ui.getByTestId('second-tap', HIDDEN), 'delete-account-footer')).toBe(true);
+    await ui.unmount();
+    mockDeletion = mockScheduled;
+    expect((await show('Delete account')).queryAllByTestId('second-tap', HIDDEN)).toEqual([]);
+  });
+});
+
+describe('a page under a tab that says "nothing yet" reads again when it comes back to the front', () => {
+  /** Another tab, and back: the next read answers only when `answer` is called. */
+  const away = (reader: jest.Mock) => {
+    let answer = (_: unknown) => undefined as unknown;
+    reader.mockImplementationOnce(() => new Promise((done) => { answer = done; }));
+    return { back: () => act(async () => { mockComeBack(); }), answer: (value: unknown) => act(async () => { answer(value); }) };
+  };
+
+  it('Blocked users: opened empty, someone is blocked on another phone, back: not "No blocked users" while it reads, then the person', async () => {
+    const ui = await show('Blocked users');
+    expect(ui.getByText('No blocked users')).toBeTruthy();
+    const tab = away(messagesModerationApi.listBlocked as jest.Mock);
+    await tab.back();
+    expect(ui.queryByText('No blocked users')).toBeNull();
+    await tab.answer({ blocked: TWO });
+    expect(ui.getByText('Robin Vale')).toBeTruthy();
+    // People on the list stay on it while it reads.
+    const again = away(messagesModerationApi.listBlocked as jest.Mock);
+    await again.back();
+    expect(ui.getByText('Robin Vale')).toBeTruthy();
+    await again.answer({ blocked: TWO });
+  });
+
+  it('Blocked users: nothing is said before the phone knows who is signed in, nor while the first read runs', async () => {
+    mockUser = null;
+    const ui = await show('Blocked users');
+    expect(ui.queryByText('No blocked users')).toBeNull();
+    mockUser = ALEX;
+    const tab = away(messagesModerationApi.listBlocked as jest.Mock);
+    await ui.rerender(<SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>{PAGES['Blocked users'].el()}</SafeAreaInsetsContext.Provider>);
+    await settle();
+    expect(ui.queryByText('No blocked users')).toBeNull();
+    await tab.answer({ blocked: [] });
+    await settle();
+    expect(ui.getByText('No blocked users')).toBeTruthy();
+  });
+
+  it('Coach sharing: opened with no coach, a coach is joined in another tab, back: what the coach sees', async () => {
+    mockSharing = { kind: 'no_coach' };
+    const ui = await show('Coach sharing');
+    expect(ui.getByTestId('coach-sharing-no-coach')).toBeTruthy();
+    const tab = away(readCoachSharing as jest.Mock);
+    await tab.back();
+    expect(ui.queryByTestId('coach-sharing-no-coach')).toBeNull();
+    await tab.answer({ kind: 'ok', state: { coachId: 'c' } });
+    expect(ui.getByTestId('coach-sharing-intro')).toBeTruthy();
+    // What the coach sees stays in sight while it reads, and when that read fails.
+    const again = away(readCoachSharing as jest.Mock);
+    await again.back();
+    expect(ui.getByTestId('coach-sharing-intro')).toBeTruthy();
+    await again.answer({ kind: 'error' });
+    expect(ui.getByTestId('coach-sharing-intro')).toBeTruthy();
+  });
+
+  it('the app coming back to the front counts as well', async () => {
+    const heard = jest.spyOn(AppState, 'addEventListener');
+    await show('Blocked users');
+    const reads = (messagesModerationApi.listBlocked as jest.Mock).mock.calls.length;
+    await act(async () => { heard.mock.calls.filter(([name]) => name === 'change').forEach(([, tell]) => (tell as (s: string) => void)('active')); });
+    expect(messagesModerationApi.listBlocked).toHaveBeenCalledTimes(reads + 1);
   });
 });
