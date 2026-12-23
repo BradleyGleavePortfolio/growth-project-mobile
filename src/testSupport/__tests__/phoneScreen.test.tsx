@@ -82,6 +82,7 @@ describe('rows, columns and room', () => {
     expect(at({ ...row, borderLeftWidth: 3, borderRightWidth: 6 }, { ...box, minWidth: 30, minHeight: 15 }, { ...box, position: 'absolute', left: 12, top: 1 }, { ...box, position: 'absolute', right: 12, bottom: 1 }))
       .toEqual([[3, 0, 30, 15], [15, 1, 20, 10], [62, 39, 20, 10]]); // 3 + 12; 100 - 6 - 12 - 20; 50 - 1 - 10
     expect(at({ width: 100, borderLeftWidth: 3, borderRightWidth: 6 }, { height: 10 })).toEqual([[3, 0, 91, 10]]); // 100 - 3 - 6
+    expect(lay(v({ width: 100, paddingLeft: 3, paddingRight: 6, borderTopWidth: 1, borderBottomWidth: 2 }, v({ height: 10 })))).toEqual([[0, 0, 100, 13], [3, 1, 91, 10]]); // 1 + 10 + 2
   });
 
   it('two parts at the top of a page both stand on the phone', async () => {
@@ -234,6 +235,8 @@ describe('texts', () => {
     const page = <View style={{ alignItems: 'flex-start' }}><Text style={words}>{''}</Text><Text style={words} /><Text style={words}><Text style={{ fontSize: 40, lineHeight: 50 }}>{''}</Text></Text></View>;
     expect(await drawn(page)).toEqual([[0, 0, 390, 60], [0, 0, 0, 20], [0, 20, 0, 20], [0, 40, 0, 20]]);
     expect((await drawn(page, { fontScale: 1.3 }))[1]).toEqual([0, 0, 0, 26]); // 20 x 1.3
+    // An empty piece has no say in it, however large (AttributedString.cpp, appendFragment).
+    expect(lay(v({ flexDirection: 'row' }, { ...t({}, ''), children: ['mm', t({ fontSize: 40, lineHeight: 50 }, '')] }))[1]).toEqual([0, 0, 36, 20]);
   });
 
   it('(h) a word is as wide as the font file says', () => {
