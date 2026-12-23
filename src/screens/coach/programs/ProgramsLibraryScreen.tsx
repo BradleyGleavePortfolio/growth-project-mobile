@@ -554,7 +554,8 @@ function ProgramCard({
   const under = !nameFits(CARD_GAP + CLIENTS * fontScale);
   const tagged = item.is_regime || !item.can_edit;
   // The other days of a week are rest days (ProgramEditor): days are missing while there are fewer workouts than weeks x days.
-  const missing = item.filled_days < item.weeks * item.days_per_week;
+  const planned = item.weeks * item.days_per_week;
+  const missing = item.filled_days < planned;
   // At normal text a card is as high as it is drawn, 124 at most: with more lines on it there is less room around them, and
   // from the second on one line of the coach's own. Larger text takes the height it needs.
   const more = fontScale > 1 ? 0 : [tagged, missing, under && clients > 0].filter(Boolean).length;
@@ -603,7 +604,7 @@ function ProgramCard({
       ) : null}
       {missing ? (
         <Text style={styles.quiet}>
-          {item.filled_days} of {item.weeks * 7} days filled
+          {item.filled_days} of {planned} days filled
         </Text>
       ) : null}
       {note ? (
