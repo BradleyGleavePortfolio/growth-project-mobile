@@ -1,0 +1,13 @@
+src/screens/coach/__tests__/calendarFirstSteps.test.tsx
+src/screens/coach/__tests__/calendarFirstStepsWhen.test.tsx
+src/screens/coach/__tests__/coachCalendarStyleC.test.tsx
+src/screens/coach/__tests__/coachSchedulingFixRound.test.tsx
+src/screens/coach/__tests__/coachSchedulingSettings.test.tsx
+src/screens/coach/__tests__/coachTabsGaps153.test.ts
+src/__tests__/qaCoachStates131.test.tsx
+src/__tests__/keyboardCoachPages.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/screens/__tests__/conciergePhase1.test.tsx
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/__tests__/copyVoice.guard.test.ts
