@@ -1,0 +1,3 @@
+src/screens/coach/client-plan/__tests__/ls1172r2.sweep.test.tsx
+src/screens/coach/client-plan/__tests__/ls1172r2.type.test.tsx
+src/__tests__/ls1172r2.builder.test.tsx
