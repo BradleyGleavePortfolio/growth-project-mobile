@@ -100,6 +100,9 @@ async function open(...rows: Row[]): Promise<View> {
 }
 const tap = (view: View, testID: string) => act(async () => { fireEvent.press(view.getByTestId(testID)); });
 const type = (view: View, testID: string, text: string) => act(async () => { fireEvent.changeText(view.getByTestId(testID), text); });
+/** Time on the test clock (the case begins with jest.useFakeTimers): a busy machine cannot turn the order of two timers round. */
+const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+const AUTOSAVE = 500; // the logger writes this long after the last change
 const pill = (view: View, exercise: number, set: number) => view.getByTestId(`set-done-${exercise}-${set}`);
 const isDone = (view: View, exercise: number, set: number) => pill(view, exercise, set).props.accessibilityState?.checked === true;
 /** What Finish sends for one exercise: the numbers the coach reads. */
@@ -201,6 +204,7 @@ describe('2. no weight from the coach and no last time', () => {
   });
 
   it('Z4: two fast taps on the pill save nothing', async () => {
+    jest.useFakeTimers(); // no time goes by between the two taps, however busy the machine
     const view = await open(PRESS);
     await tap(view, 'set-done-0-0');
     await tap(view, 'set-done-0-0');
@@ -430,10 +434,12 @@ describe('3b. a weight that was carried over follows the set it came from', () =
   });
 
   it('M6: the workout closed and opened again: the carried sets still follow a correction, and take last time\'s numbers late', async () => {
+    jest.useFakeTimers();
     let view = await firstSet('400', { ...PRESS, sets: 4 });
     await type(view, 'set-weight-0-1', '30');
     const written = () => (saveActiveWorkoutSession as jest.Mock).mock.calls.at(-1)?.[1];
-    await waitFor(() => expect(written()?.sessionExercises[0].sets[1].weight).toBe(30), { timeout: 3000 });
+    await pass(AUTOSAVE);
+    expect(written()?.sessionExercises[0].sets[1].weight).toBe(30);
     (loadActiveWorkoutSession as jest.Mock).mockResolvedValueOnce(
       { session: JSON.parse(JSON.stringify({ ...written(), updatedAtMs: Date.now() })), isStale: false });
     await cleanup();
@@ -466,7 +472,6 @@ describe('3b. a weight that was carried over follows the set it came from', () =
 });
 
 describe('4. the screen stays on while the client trains', () => {
-  const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
   const MINUTE = 60_000;
 
   it('A1: on in front, off when another tab or page is in front, on again on the way back, off after leaving', async () => {
@@ -548,6 +553,7 @@ describe('5. a set the client forgot to tick', () => {
 
 describe('6. Save for later, when the logger did not close', () => {
   it('B1: the next set is saved and the next Back asks again', async () => {
+    jest.useFakeTimers();
     const saved = saveActiveWorkoutSession as jest.Mock;
     const back = () => act(async () => { mockListeners.beforeRemove({ preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } }); });
     const asked = () => (Alert.alert as jest.Mock).mock.calls.filter((c) => c[0] === 'Log this workout?');
@@ -558,7 +564,8 @@ describe('6. Save for later, when the logger did not close', () => {
     expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' }); // nobody closes the page here
     saved.mockClear();
     await tap(view, 'set-done-0-1');
-    await waitFor(() => expect(saved).toHaveBeenCalled());
+    await pass(AUTOSAVE);
+    expect(saved).toHaveBeenCalled();
     expect(saved.mock.calls.at(-1)[1].sessionExercises[0].sets.map((x: { completed: boolean }) => x.completed)).toEqual([true, true, false]);
     await back();
     expect(asked()).toHaveLength(2);

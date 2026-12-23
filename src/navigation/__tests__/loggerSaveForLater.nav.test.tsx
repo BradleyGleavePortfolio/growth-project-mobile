@@ -336,11 +336,12 @@ describe('one workout at a time: its exercises and the name, assignment and day 
     ['Train', throughTrain],
     ['the missed-day card on Train', throughTrain, { logDay: MISSED }],
     // A tapped notification opens another tab and asks nothing: the logger stays open behind it.
-    ['a notification, then the workout\'s page', async (ref, view, params) => {
-      await act(async () => ref.navigate('Home'));
-      await openLogger(ref, view, params);
-    }],
+    ['a notification, then the workout\'s page', byNotification],
   ];
+  async function byNotification(ref: Ref, view: View, params: object) {
+    await act(async () => ref.navigate('Home'));
+    await openLogger(ref, view, params);
+  }
   async function throughTrain(ref: Ref, view: View, params: object, asks: boolean) {
     await press(view, 'Leave workout');
     if (asks) await answer('Save for later');
@@ -348,7 +349,7 @@ describe('one workout at a time: its exercises and the name, assignment and day 
     await act(async () => ref.navigate('ActiveWorkout', params));
     await waitFor(() => expect(view.getByTestId('live-set-count')).toBeTruthy());
   }
-  const today = () => bucketDateLocal(new Date());
+  const today = () => bucketDateLocal(new Date(Date.now())); // the phone's day: O2 sets its clock an hour on
   /** What is on the page, in the saved session, and sent by Finish: one and the same workout. */
   async function expectOne(ref: Ref, view: View, is: { name: string; assignment: string; json: string; exercises: string[]; day?: string }) {
     expect(trainStack(ref)).toEqual(['WorkoutMain', 'ActiveWorkout']);
@@ -384,6 +385,21 @@ describe('one workout at a time: its exercises and the name, assignment and day 
     expect(view.getByLabelText(/^Workout time 0:0/)).toBeTruthy();
     await expectOne(ref, view, { name: 'Wednesday lower', assignment: 'asg-wednesday', json: WEDNESDAY.exercises, exercises: ['Back Squat'], ...(day ? { day: MISSED } : {}) });
     expect(mockQueue.mock.calls[0][0].assignment.input.idempotency_key).not.toBe(before.idempotencyKey);
+  });
+
+  // A coach who repeats a week: the same name and the same exercises, under another assignment.
+  const NEXT_WEEK = { ...COACH_DAY, assignmentId: 'asg-monday-week-2' };
+  it.each<[string, typeof throughTrain, object, boolean, { assignment?: string; day?: string }]>([
+    ['untouched: next week\'s opens', byNotification, {}, false, { assignment: NEXT_WEEK.assignmentId }],
+    ['untouched, next week\'s as a missed day: next week\'s opens, on that day', byNotification, { logDay: MISSED }, false, { assignment: NEXT_WEEK.assignmentId, day: MISSED }],
+    ['a set done: this week\'s stays', byNotification, {}, true, {}],
+    ['a set done, next week\'s as a missed day: this week\'s stays, on its own day', byNotification, { logDay: MISSED }, true, {}],
+    ['a set done, saved for later, next week\'s as a missed day: the same', throughTrain, { logDay: MISSED }, true, {}],
+  ])('O7: the same workout given again for next week, started over this week\'s (%s)', async (_name, start, day, done, is) => {
+    const { ref, view } = await started();
+    if (done) await tap(view, 'set-done-0-0');
+    await start(ref, view, { ...NEXT_WEEK, ...day }, done);
+    await expectOne(ref, view, { ...MONDAY_IS, ...is });
   });
 
   it('O6: untouched and reopened the next day, then another workout started: its clock and its start are now', async () => {
