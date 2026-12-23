@@ -2,23 +2,30 @@
  * COACHTABS — Hours and rules, under the Calendar tab's gear: today's four
  * booking settings, the same rows as Settings > Coach tools, until the K5
  * calendar slices land. The native header above carries Back.
+ * COACH-BARS-C-M: drawn as K5 Style C's C_availability. The forest top goes on
+ * under the header's own forest (navigation/forestBar.tsx), then one white card
+ * holds the rows. The page's column has the 24 pt gutter; the top steps out of it.
  */
 import React, { useMemo } from 'react';
-import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { CalendarStackParamList } from '../../navigation/CoachNavigator';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useTheme } from '../../theme/ThemeProvider';
+import { layout, spacing } from '../../theme/tokens';
 import { mediumTap } from '../../utils/haptics';
-import { Headline } from '../../ui';
+import { Masthead } from './meals/mealUi';
 import { makeStyles } from './settings/styles';
 import { BookingOptionsEntry } from './settings/BookingOptionsEntry';
 
 export default function CoachHoursScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, semanticColors: sc } = useTheme();
+  const styles = useMemo(() => {
+    const rows = makeStyles(colors);
+    return { ...rows, divider: { ...rows.divider, marginLeft: spacing.lg, marginRight: spacing.lg } };
+  }, [colors]);
   const navigation = useNavigation<NativeStackNavigationProp<CalendarStackParamList>>();
   const coachId = useCurrentUser()?.id;
 
@@ -31,11 +38,11 @@ export default function CoachHoursScreen() {
   );
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} testID="coach-hours">
-      <View style={styles.header}>
-        <Headline level="h1">Hours and rules</Headline>
-      </View>
-      <View style={styles.section}>
+    <ScrollView style={styles.container} contentContainerStyle={page.column} testID="coach-hours">
+      {/* A pull down shows the top's forest above it, never a light line under the header. */}
+      <View style={[page.pull, { backgroundColor: sc.surface.masthead }]} testID="coach-hours-pull" />
+      <Masthead underBar title="Hours and rules" />
+      <View style={[styles.section, page.card, { backgroundColor: sc.bgSurface }]} testID="coach-hours-rows">
         {row('time-outline', 'Availability', 'Open availability editor', () => {
           mediumTap();
           if (!coachId) {
@@ -66,3 +73,9 @@ export default function CoachHoursScreen() {
     </ScrollView>
   );
 }
+
+const page = StyleSheet.create({
+  column: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
+  pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
+  card: { marginHorizontal: 0, marginTop: layout.gutter },
+});
