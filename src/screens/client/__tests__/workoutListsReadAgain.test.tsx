@@ -31,8 +31,9 @@ const assigned = (name: string, day: string) => ({ id: name, workout_plan_id: 'p
       rest_seconds: 90, superset_group_id: null, notes: null }] } });
 const EMPTY = 'No workouts assigned';
 const FAILED = 'Could not load your workouts. Pull to retry.';
-/** The query library tells the page on the next tick. */
-const settle = async (step: () => void) => act(async () => { step(); await new Promise((r) => setTimeout(r, 0)); });
+/** The query library tells the page one tick after an answer. */
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const settle = (step: () => void) => act(async () => { step(); await tick(); await tick(); });
 /** An answer that comes when the test says so. */
 function held() {
   let answer!: (rows: unknown[]) => void;
