@@ -178,12 +178,11 @@ it.each(DOORS)('%s: with the largest text no word of the card is split', async (
 it('the list: with the largest text no word under the card is split either', async () => {
   const v = await open('MessagesInbox');
   const most = (words: string | RegExp) => v.getByText(words).props.maxFontSizeMultiplier as number;
-  // 320 wide: 164 pt beside Roman's portrait, 236 pt under it, 148 pt between "99+" and the arrow.
+  // 320 wide: 164 pt beside Roman's portrait, 236 pt under it. The kept-chats row: MessagesInboxScreen.test.
   expect(most('Your assistant')).toBeLessThanOrEqual(164 / 76.6);
   expect(most('Roman works with a coach')).toBeLessThanOrEqual(164 / 62.8);
   expect(most(/^Roman reads your plan/)).toBeLessThanOrEqual(236 / 65.2);
   expect(most(/^If someone is in immediate danger/)).toBeLessThanOrEqual(222 / 68.5);
-  expect(most('Your conversations with Roman')).toBeLessThanOrEqual(148 / 103.9);
 });
 
 it('with coach codes off, Contact support is the one cream button of the thread page', async () => {
