@@ -272,16 +272,29 @@ const RING_WEEKS_MAX = 24;
  * the middle; a longer program is one closed ring. It is not progress, and it
  * is hidden from screen readers: the words beside it say the weeks.
  */
-export function WeekRing({ weeks }: { weeks: number }) {
+export function WeekRing({
+  weeks,
+  onDark = false,
+  size = MARK,
+}: {
+  /** null: not known (a number that is not valid yet), one closed ring without a number. */
+  weeks: number | null;
+  /** On the green top of a program's own pages. */
+  onDark?: boolean;
+  size?: number;
+}) {
   const { semanticColors: sc } = useTheme();
   const segments = Array.from(
-    { length: weeks > RING_WEEKS_MAX ? 1 : weeks },
+    { length: weeks === null || weeks > RING_WEEKS_MAX ? 1 : weeks },
     () => "done" as const,
   );
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <SegmentedRing size={MARK} segments={segments} label="">
-        <Text maxFontSizeMultiplier={1.3} style={[styles.weeks, { color: sc.textPrimary }]}>
+      <SegmentedRing size={size} segments={segments} label="" onDark={onDark}>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={[styles.weeks, { fontSize: size / 4, color: onDark ? mast.ink : sc.textPrimary }]}
+        >
           {weeks}
         </Text>
       </SegmentedRing>
@@ -294,10 +307,12 @@ export function OutlineButton({
   label,
   onPress,
   accessibilityHint,
+  disabled = false,
 }: {
   label: string;
   onPress: () => void;
   accessibilityHint?: string;
+  disabled?: boolean;
 }) {
   const { semanticColors: sc } = useTheme();
   return (
@@ -305,11 +320,17 @@ export function OutlineButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={() => {
         void HapticService.softImpact(); // as PrimaryButton
         onPress();
       }}
-      style={({ pressed }) => [styles.outline, { borderColor: sc.accent }, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.outline,
+        { borderColor: sc.accent },
+        disabled ? styles.off : pressed && styles.pressed,
+      ]}
     >
       <Text
         numberOfLines={1}
@@ -386,7 +407,7 @@ const styles = StyleSheet.create({
   barName: { height: 20, width: "66%", marginBottom: 10 },
   barShort: { width: "44%", marginBottom: spacing.sm },
   barLong: { width: "80%" },
-  weeks: { fontFamily: voiceFaces.semibold, fontSize: 12 },
+  weeks: { fontFamily: voiceFaces.semibold },
   outline: {
     minHeight: layout.buttonHeight,
     borderRadius: radius.button,
@@ -397,6 +418,7 @@ const styles = StyleSheet.create({
   },
   outlineText: { ...typography.bodyMd, lineHeight: 22, letterSpacing: 0.1, textAlign: "center" },
   pressed: { opacity: 0.6 },
+  off: { opacity: 0.5 }, // as SmallButton
   // ProgramAssignScreen's foot, so the button stands where the Meals halves have theirs.
   foot: {
     paddingHorizontal: layout.gutter,

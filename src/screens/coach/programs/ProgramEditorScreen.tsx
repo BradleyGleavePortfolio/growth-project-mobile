@@ -4,6 +4,10 @@
  * duplicate, history, promote to regime, archive / restore). A filled day
  * opens the existing workout builder (autosave when EXPO_PUBLIC_FF_MWB_AUTOSAVE
  * is on); an empty day can start blank, reuse a saved workout or copy a day.
+ *
+ * COACH-PROGRAMS-2-C-M: K3 Style C (planning/MOCKUP3/K3/style-c, C_week and C_long): the green top with the ring and the
+ * serif name, every week as a white card of day rows with the open day's buttons right under its row, and Assign to
+ * clients pinned at the foot. Look only: every read, request, guard and word is as before.
  */
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -13,7 +17,9 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "../../../theme/ThemeProvider";
@@ -36,14 +42,20 @@ import {
 import { generateIdempotencyKey } from "../../../utils/idempotency";
 import { featureFlags } from "../../../config/featureFlags";
 import {
+  CardsLoading,
   FailureBox,
-  LoadingRow,
-  SectionTitle,
+  FailureCard,
+  OutlineButton,
+  PageFoot,
   SmallButton,
   plural,
   weeksByDays,
 } from "./ProgramUi";
+import { ProgramPlain, ProgramTop, TopLine, TopName } from "./ProgramFormScreen";
 import type { ProgramsScreenProps } from "./types";
+import { PrimaryButton } from "../../../ui/buttons/PrimaryButton";
+import { colors as palette, gold, layout, radius, spacing, typography } from "../../../theme/tokens";
+import { sectionHead, useCoachItalic } from "../../client/workouts/workoutStyleC";
 import { useAiEntryStatus } from "../../../components/coach/ai-entry/useAiEntryStatus";
 import WeekAiSheet, {
   WEEK_AI_TITLES,
@@ -61,15 +73,20 @@ export default function ProgramEditorScreen({
   navigation,
 }: ProgramsScreenProps<"ProgramEditor">) {
   const { programId } = route.params;
-  const { colors } = useTheme();
+  const { semanticColors: sc } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = (width - ROW_AROUND) / fontScale < NAME_ROOM;
+  const italic = useCoachItalic();
   const qc = useQueryClient();
   const invalidate = useInvalidatePrograms();
   const program = useProgram(programId);
   const [selected, setSelected] = useState<Slot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /** `slot`: the day whose own button failed; its answer stands in that day, every other one over the page's buttons. */
   const [failure, setFailure] = useState<{
     f: ProgramFailure;
     retry?: () => void;
+    slot?: Slot;
   } | null>(null);
   const keyRef = useRef<string | null>(null);
 
@@ -86,7 +103,7 @@ export default function ProgramEditorScreen({
   // AIB-6: week-level Ask AI (hidden only when the status route is absent).
   const aiEntry = useAiEntryStatus();
   const [weekAi, setWeekAi] = useState<{ action: WeekAiAction; week: number } | null>(null);
-  const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const [aiNotice, setAiNotice] = useState<{ week: number; text: string } | null>(null);
   const openWeekAi = (week: number) => {
     fireAiHaptic("light");
     const pick = (action: WeekAiAction) => () => {
@@ -105,6 +122,7 @@ export default function ProgramEditorScreen({
       label: string,
       action: string,
       fn: (key: string) => Promise<ProgramDetail | void>,
+      slot?: Slot,
     ) => {
       if (busy) return;
       setBusy(label);
@@ -123,8 +141,10 @@ export default function ProgramEditorScreen({
         if (!f.reference) keyRef.current = null;
         setFailure({
           f,
-          retry: f.reference ? () => void run(label, action, fn) : undefined,
+          retry: f.reference ? () => void run(label, action, fn, slot) : undefined,
+          slot,
         });
+        if (slot) setSelected(slot); // closed meanwhile: the answer is in the day, so the day opens again
         if (f.reload) await invalidate();
         return undefined;
       } finally {
@@ -134,20 +154,30 @@ export default function ProgramEditorScreen({
     [busy, invalidate, programId, qc],
   );
 
-  if (program.isLoading) return <LoadingRow label="Loading program" />;
+  const openDay = useCallback(
+    (d: ProgramDay) => navigation.navigate("CoachWorkoutBuilder", { planId: d.plan_id }),
+    [navigation],
+  );
+  /** A press opens the day and a second one closes it; the spoken "Select" only opens (`keep`). */
+  const pick = useCallback((week: number, day: number, keep = false) => {
+    setSelected((now) => (!keep && now?.week === week && now.day === day ? null : { week, day }));
+  }, []);
+
+  if (program.isLoading)
+    return (
+      <ProgramPlain>
+        <CardsLoading label="Loading program" />
+      </ProgramPlain>
+    );
   if (program.error || !data) {
     return (
-      <View
-        style={[
-          styles.screen,
-          { backgroundColor: colors.background, padding: 16 },
-        ]}
-      >
-        <FailureBox
+      <ProgramPlain>
+        <FailureCard
           failure={describeProgramFailure(program.error, "load this program")}
           onRetry={() => program.refetch()}
+          retrying={program.isRefetching}
         />
-      </View>
+      </ProgramPlain>
     );
   }
 
@@ -157,21 +187,22 @@ export default function ProgramEditorScreen({
     ? (dayMap.get(`${selected.week}:${selected.day}`) ?? null)
     : null;
 
-  const openDay = (d: ProgramDay) =>
-    navigation.navigate("CoachWorkoutBuilder", { planId: d.plan_id });
-
   const startBlank = async (slot: Slot) => {
-    const next = await run("blank", "add a workout to this day", (key) =>
-      programsApi.setDay(
-        programId,
-        slot.week,
-        slot.day,
-        {
-          source: "blank",
-          name: `Week ${slot.week + 1} ${DAY_LABELS[slot.day]}`,
-        },
-        key,
-      ),
+    const next = await run(
+      "blank",
+      "add a workout to this day",
+      (key) =>
+        programsApi.setDay(
+          programId,
+          slot.week,
+          slot.day,
+          {
+            source: "blank",
+            name: `Week ${slot.week + 1} ${DAY_LABELS[slot.day]}`,
+          },
+          key,
+        ),
+      slot,
     );
     const created = next
       ? indexDays(next.days).get(`${slot.week}:${slot.day}`)
@@ -189,9 +220,16 @@ export default function ProgramEditorScreen({
           text: "Clear day",
           style: "destructive",
           onPress: () => {
-            void run("clear", "clear this day", (key) =>
-              programsApi.clearDay(programId, slot.week, slot.day, key),
-            ).then(() => setSelected(null));
+            void run(
+              "clear",
+              "clear this day",
+              async (key) => {
+                const next = await programsApi.clearDay(programId, slot.week, slot.day, key);
+                setSelected(null); // only once it is cleared: a failure stands in the open day
+                return next;
+              },
+              slot,
+            );
           },
         },
       ],
@@ -266,36 +304,22 @@ export default function ProgramEditorScreen({
     );
   };
 
+  // The open day (C_week): its buttons right under the row that was pressed, on the sand.
   const panel = selected ? (
     <View
-      style={[
-        styles.panel,
-        { backgroundColor: colors.surface, borderColor: colors.border },
-      ]}
+      style={[styles.panel, { backgroundColor: sc.bgPrimary }]}
       accessibilityLabel={`Week ${selected.week + 1}, ${DAY_LABELS[selected.day]}`}
     >
-      <Text style={[styles.panelTitle, { color: colors.textPrimary }]}>
+      <Text style={styles.panelTitle}>
         Week {selected.week + 1}, {DAY_LABELS[selected.day]}
       </Text>
       {selectedDay ? (
         <>
-          <Text style={[styles.meta, { color: colors.textSecondary }]}>
-            {selectedDay.name} · {selectedDay.type} ·{" "}
-            {plural(selectedDay.exercise_count, "exercise", "exercises")}
-            {selectedDay.duration_estimate_minutes
-              ? ` · about ${selectedDay.duration_estimate_minutes} min`
-              : ""}
-          </Text>
-          <View style={styles.actions}>
-            {data.can_edit ? (
-              <SmallButton
-                tone="primary"
-                icon="barbell"
-                label="Open in workout builder"
-                onPress={() => openDay(selectedDay)}
-              />
-            ) : null}
-            {editable ? (
+          {data.can_edit ? (
+            <OutlineButton label="Open in workout builder" onPress={() => openDay(selectedDay)} />
+          ) : null}
+          {editable ? (
+            <View style={styles.actions}>
               <SmallButton
                 tone="danger"
                 icon="trash"
@@ -303,100 +327,198 @@ export default function ProgramEditorScreen({
                 disabled={!!busy}
                 onPress={() => clearDay(selected, selectedDay)}
               />
-            ) : null}
-          </View>
+            </View>
+          ) : null}
         </>
       ) : editable ? (
-        <View style={styles.actions}>
-          <SmallButton
-            tone="primary"
-            icon="add"
+        <>
+          <OutlineButton
             label={busy === "blank" ? "Adding" : "New workout"}
             disabled={!!busy}
             onPress={() => void startBlank(selected)}
           />
-          <SmallButton
-            icon="bookmark"
-            label="Use a saved workout"
-            onPress={() =>
-              navigation.navigate("ProgramDayPicker", {
-                programId,
-                week: selected.week,
-                day: selected.day,
-                mode: "saved",
-              })
-            }
-          />
-          <SmallButton
-            icon="duplicate"
-            label="Copy another day"
-            disabled={data.filled_days === 0}
-            onPress={() =>
-              navigation.navigate("ProgramDayPicker", {
-                programId,
-                week: selected.week,
-                day: selected.day,
-                mode: "copy",
-              })
-            }
-          />
-        </View>
+          <View style={styles.actions}>
+            <SmallButton
+              icon="bookmark"
+              label="Use a saved workout"
+              onPress={() =>
+                navigation.navigate("ProgramDayPicker", {
+                  programId,
+                  week: selected.week,
+                  day: selected.day,
+                  mode: "saved",
+                })
+              }
+            />
+            <SmallButton
+              icon="duplicate"
+              label="Copy another day"
+              disabled={data.filled_days === 0}
+              onPress={() =>
+                navigation.navigate("ProgramDayPicker", {
+                  programId,
+                  week: selected.week,
+                  day: selected.day,
+                  mode: "copy",
+                })
+              }
+            />
+          </View>
+        </>
       ) : (
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          Rest day.
-        </Text>
+        <Text style={styles.small}>Rest day.</Text>
       )}
+      {failure?.slot?.week === selected.week && failure.slot.day === selected.day ? (
+        <FailureBox failure={failure.f} onRetry={failure.retry} />
+      ) : null}
     </View>
   ) : null;
 
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.body}
-    >
-      <Text
-        accessibilityRole="header"
-        style={[styles.title, { color: colors.textPrimary }]}
-      >
-        {data.name}
-      </Text>
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        {[
-          data.goal_tag,
-          weeksByDays(data.weeks, data.days_per_week),
-          data.is_regime ? "Named regime" : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </Text>
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        {data.filled_days} of {data.weeks * 7} days filled ·{" "}
-        {plural(data.assigned_count, "client", "clients")} assigned · in{" "}
-        {plural(data.package_count, "package", "packages")}
-      </Text>
-      {data.description ? (
-        <Text style={[styles.description, { color: colors.textPrimary }]}>
-          {data.description}
+    <View style={[styles.screen, { backgroundColor: sc.bgPrimary }]}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.body} testID="program-page">
+        <ProgramTop weeks={data.weeks}>
+          <TopName accessibilityRole="header">{data.name}</TopName>
+          <TopLine>
+            {[
+              data.goal_tag,
+              weeksByDays(data.weeks, data.days_per_week),
+              data.is_regime ? "Named regime" : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </TopLine>
+          <TopLine>
+            {data.filled_days} of {data.weeks * 7} days filled ·{" "}
+            {plural(data.assigned_count, "client", "clients")} assigned · in{" "}
+            {plural(data.package_count, "package", "packages")}
+          </TopLine>
+        </ProgramTop>
+        {data.description ? (
+          <Text style={[styles.description, italic, { color: sc.textPrimary }]}>
+            {data.description}
+          </Text>
+        ) : null}
+
+        {archived ? (
+          <Notice text="Archived. Restore it to edit, assign or add it to a package." />
+        ) : !data.can_edit ? (
+          <Notice text="Shared by another coach on your team. Duplicate it to make your own editable copy; you can still assign it." />
+        ) : null}
+        {data.can_edit && !featureFlags.mwbAutosave ? (
+          <Notice text="Workouts save when you tap Save in the builder." />
+        ) : null}
+
+        {failure && !failure.slot ? (
+          <FailureBox failure={failure.f} onRetry={failure.retry} />
+        ) : null}
+
+        <View style={[styles.actions, styles.pageActions]}>
+          <SmallButton
+            icon="pricetag"
+            label="Add to package"
+            disabled={archived || data.filled_days === 0}
+            onPress={() => navigation.navigate("ProgramPackages", { programId })}
+            accessibilityHint="Every client who gets the package receives this program"
+          />
+          {editable ? (
+            <SmallButton
+              icon="create"
+              label="Edit details"
+              onPress={() => navigation.navigate("ProgramForm", { programId })}
+            />
+          ) : null}
+          <SmallButton
+            icon="copy"
+            label={busy === "duplicate" ? "Duplicating" : "Duplicate"}
+            onPress={duplicate}
+            disabled={!!busy}
+          />
+          <SmallButton
+            icon="time"
+            label="History and clients"
+            onPress={() => navigation.navigate("ProgramHistory", { programId })}
+          />
+          {editable && !data.is_regime ? (
+            <SmallButton
+              icon="ribbon"
+              label="Promote to regime"
+              onPress={promote}
+              disabled={!!busy}
+            />
+          ) : null}
+          {data.can_edit ? (
+            <SmallButton
+              icon={archived ? "refresh" : "archive"}
+              tone={archived ? "neutral" : "danger"}
+              label={archived ? "Restore" : "Archive"}
+              onPress={archiveOrRestore}
+              disabled={!!busy}
+            />
+          ) : null}
+        </View>
+
+        {data.packages.length > 0 ? (
+          <>
+            <Text accessibilityRole="header" style={sectionHead(sc)}>In packages</Text>
+            {data.packages.map((p) => (
+              <Text key={p.content_id} style={[typography.body, { color: sc.textPrimary }]}>
+                {p.package_name}
+              </Text>
+            ))}
+          </>
+        ) : null}
+
+        <Text accessibilityRole="header" style={sectionHead(sc)}>Schedule</Text>
+        <Text style={styles.small}>
+          Day 1 of week 1 lands on the start date. Tap a day to open, fill or
+          clear it.
         </Text>
-      ) : null}
-
-      {archived ? (
-        <Notice text="Archived. Restore it to edit, assign or add it to a package." />
-      ) : !data.can_edit ? (
-        <Notice text="Shared by another coach on your team. Duplicate it to make your own editable copy; you can still assign it." />
-      ) : null}
-      {data.can_edit && !featureFlags.mwbAutosave ? (
-        <Notice text="Workouts save when you tap Save in the builder." />
-      ) : null}
-
-      {failure ? (
-        <FailureBox failure={failure.f} onRetry={failure.retry} />
-      ) : null}
-
-      <View style={styles.actions}>
-        <SmallButton
-          tone="primary"
-          icon="people"
+        {Array.from({ length: data.weeks }, (_, week) => (
+          <View key={week} style={styles.week}>
+            <View style={styles.weekHead}>
+              <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>
+                Week {week + 1}
+              </Text>
+              {editable && aiEntry.visible && data.days.some((d) => d.week_index === week) ? (
+                <SmallButton
+                  icon="sparkles-outline"
+                  label="Ask AI"
+                  onPress={() => openWeekAi(week)}
+                  accessibilityHint={`Progress week ${week + 1} or make it a deload week`}
+                />
+              ) : null}
+            </View>
+            {aiNotice?.week === week ? (
+              <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: sc.textPrimary }]}>
+                {aiNotice.text}
+              </Text>
+            ) : null}
+            <View style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
+              {DAY_LABELS.map((_label, day) => {
+                const open = selected?.week === week && selected.day === day;
+                return (
+                  <DayRow
+                    key={day}
+                    week={week}
+                    day={day}
+                    workout={dayMap.get(`${week}:${day}`)}
+                    open={open}
+                    canEdit={data.can_edit}
+                    canFill={editable}
+                    stacked={stacked}
+                    onPick={pick}
+                    onOpenBuilder={openDay}
+                    panel={open ? panel : null}
+                  />
+                );
+              })}
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      <PageFoot>
+        <PrimaryButton
           label="Assign to clients"
           disabled={archived || data.filled_days === 0}
           onPress={() => navigation.navigate("ProgramAssign", { programId })}
@@ -406,74 +528,7 @@ export default function ProgramEditorScreen({
               : "Pick clients and a start date"
           }
         />
-        <SmallButton
-          icon="pricetag"
-          label="Add to package"
-          disabled={archived || data.filled_days === 0}
-          onPress={() => navigation.navigate("ProgramPackages", { programId })}
-          accessibilityHint="Every client who gets the package receives this program"
-        />
-        {editable ? (
-          <SmallButton
-            icon="create"
-            label="Edit details"
-            onPress={() => navigation.navigate("ProgramForm", { programId })}
-          />
-        ) : null}
-        <SmallButton
-          icon="copy"
-          label={busy === "duplicate" ? "Duplicating" : "Duplicate"}
-          onPress={duplicate}
-          disabled={!!busy}
-        />
-        <SmallButton
-          icon="time"
-          label="History and clients"
-          onPress={() => navigation.navigate("ProgramHistory", { programId })}
-        />
-        {editable && !data.is_regime ? (
-          <SmallButton
-            icon="ribbon"
-            label="Promote to regime"
-            onPress={promote}
-            disabled={!!busy}
-          />
-        ) : null}
-        {data.can_edit ? (
-          <SmallButton
-            icon={archived ? "refresh" : "archive"}
-            tone={archived ? "neutral" : "danger"}
-            label={archived ? "Restore" : "Archive"}
-            onPress={archiveOrRestore}
-            disabled={!!busy}
-          />
-        ) : null}
-      </View>
-
-      {data.packages.length > 0 ? (
-        <>
-          <SectionTitle>In packages</SectionTitle>
-          {data.packages.map((p) => (
-            <Text
-              key={p.content_id}
-              style={[styles.meta, { color: colors.textSecondary }]}
-            >
-              {p.package_name}
-            </Text>
-          ))}
-        </>
-      ) : null}
-
-      <SectionTitle>Schedule</SectionTitle>
-      <Text style={[styles.help, { color: colors.textSecondary }]}>
-        Day 1 of week 1 lands on the start date. Tap a day to open, fill or
-        clear it.
-      </Text>
-      {aiNotice ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.help, { color: colors.textPrimary }]}>
-          {aiNotice}
-        </Text>
-      ) : null}
+      </PageFoot>
       {weekAi ? (
         <WeekAiSheet
           action={weekAi.action}
@@ -482,9 +537,10 @@ export default function ProgramEditorScreen({
           status={aiEntry.status}
           onClose={() => setWeekAi(null)}
           onApplied={(changes, days) => {
-            setAiNotice(
-              `Applied ${plural(changes, "change", "changes")} across ${plural(days, "day", "days")} in week ${weekAi.week + 1}. AI-suggested, coach-approved.`,
-            );
+            setAiNotice({
+              week: weekAi.week,
+              text: `Applied ${plural(changes, "change", "changes")} across ${plural(days, "day", "days")} in week ${weekAi.week + 1}. AI-suggested, coach-approved.`,
+            });
             void program.refetch();
             void invalidate();
             // ROW-NOTE-M: a kept plan of that week is read again now, so the builder does not open on the old one.
@@ -494,138 +550,170 @@ export default function ProgramEditorScreen({
           }}
         />
       ) : null}
-      {Array.from({ length: data.weeks }, (_, week) => (
-        <View key={week} style={styles.weekRow}>
-          <View style={styles.weekHead}>
-            <Text style={[styles.weekLabel, { color: colors.textPrimary }]}>
-              Week {week + 1}
-            </Text>
-            {editable && aiEntry.visible && data.days.some((d) => d.week_index === week) ? (
-              <SmallButton
-                icon="sparkles-outline"
-                label="Ask AI"
-                onPress={() => openWeekAi(week)}
-                accessibilityHint={`Progress week ${week + 1} or make it a deload week`}
-              />
-            ) : null}
-          </View>
-          <View style={styles.cells}>
-            {DAY_LABELS.map((dayLabel, day) => {
-              const d = dayMap.get(`${week}:${day}`);
-              const isSel = selected?.week === week && selected?.day === day;
-              return (
-                <Pressable
-                  key={day}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Week ${week + 1}, ${dayLabel}: ${
-                    d
-                      ? `${d.name}, ${plural(d.exercise_count, "exercise", "exercises")}`
-                      : "rest day, empty"
-                  }`}
-                  accessibilityState={{ selected: isSel }}
-                  accessibilityActions={
-                    // S-MWB-4: only an editable program offers the builder,
-                    // matching the visible button (a read-only day would
-                    // open a builder whose saves the server refuses).
-                    d && data.can_edit
-                      ? [
-                          { name: "activate", label: "Select" },
-                          { name: "open", label: "Open in workout builder" },
-                        ]
-                      : [{ name: "activate", label: "Select" }]
-                  }
-                  onAccessibilityAction={(e) => {
-                    if (e.nativeEvent.actionName === "open" && d && data.can_edit)
-                      openDay(d);
-                    else setSelected({ week, day });
-                  }}
-                  onPress={() => setSelected(isSel ? null : { week, day })}
-                  style={[
-                    styles.cell,
-                    {
-                      backgroundColor: d ? colors.primaryPale : colors.surface,
-                      borderColor: isSel ? colors.primary : colors.border,
-                      borderWidth: isSel ? 2 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.cellDay, { color: colors.textSecondary }]}
-                  >
-                    {day + 1}
-                  </Text>
-                  {d ? (
-                    <Text
-                      numberOfLines={2}
-                      style={[styles.cellName, { color: colors.primaryDark }]}
-                    >
-                      {d.name}
-                    </Text>
-                  ) : (
-                    <Text
-                      style={[styles.cellEmpty, { color: colors.textMuted }]}
-                    >
-                      Rest
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-          {selected?.week === week ? panel : null}
-        </View>
-      ))}
-    </ScrollView>
-  );
-}
-
-function Notice({ text }: { text: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.notice, { backgroundColor: colors.noticeWarningBg }]}>
-      <Text
-        style={{
-          color: colors.noticeWarningText,
-          fontSize: 14,
-          lineHeight: 20,
-        }}
-      >
-        {text}
-      </Text>
     </View>
   );
 }
 
+/**
+ * One day of a week (C_week): a row that opens the day under itself. A program can hold 364 of them, so a row is drawn
+ * again only when it opens, closes or changes.
+ */
+const DayRow = React.memo(function DayRow({
+  week,
+  day,
+  workout,
+  open,
+  canEdit,
+  canFill,
+  stacked,
+  onPick,
+  onOpenBuilder,
+  panel,
+}: {
+  week: number;
+  day: number;
+  workout: ProgramDay | undefined;
+  open: boolean;
+  canEdit: boolean;
+  canFill: boolean;
+  /** Large text on a narrow phone: the day stands over the name, so that no long word of it breaks. */
+  stacked: boolean;
+  onPick: (week: number, day: number, keep?: boolean) => void;
+  onOpenBuilder: (d: ProgramDay) => void;
+  panel: React.ReactNode;
+}) {
+  const { semanticColors: sc } = useTheme();
+  const sign = open ? "chevron-up" : workout ? "chevron-down" : canFill ? "add" : null;
+  return (
+    <View style={day > 0 && [styles.line, { borderTopColor: sc.border }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Week ${week + 1}, ${DAY_LABELS[day]}: ${
+          workout
+            ? `${workout.name}, ${plural(workout.exercise_count, "exercise", "exercises")}`
+            : "rest day, empty"
+        }`}
+        accessibilityState={{ selected: open }}
+        accessibilityActions={
+          // S-MWB-4: only an editable program offers the builder,
+          // matching the visible button (a read-only day would
+          // open a builder whose saves the server refuses).
+          workout && canEdit
+            ? [
+                { name: "activate", label: "Select" },
+                { name: "open", label: "Open in workout builder" },
+              ]
+            : [{ name: "activate", label: "Select" }]
+        }
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === "open" && workout && canEdit) onOpenBuilder(workout);
+          else onPick(week, day, true);
+        }}
+        onPress={() => onPick(week, day)}
+        style={({ pressed }) => [styles.row, workout ? styles.rowFilled : null, pressed && styles.pressed]}
+      >
+        <View style={stacked ? styles.stacked : styles.beside}>
+          <Text maxFontSizeMultiplier={1.3} style={[styles.dayLabel, stacked && styles.dayOver]}>
+            {DAY_LABELS[day]}
+          </Text>
+          {workout ? (
+            <View style={stacked ? null : styles.words}>
+              {/* Whole once the day is open: the open day said the whole name before. */}
+              <Text numberOfLines={open ? undefined : 2} style={[styles.name, { color: sc.textPrimary }]}>
+                {workout.name}
+              </Text>
+              <Text style={styles.small}>
+                {workout.type} · {plural(workout.exercise_count, "exercise", "exercises")}
+                {workout.duration_estimate_minutes
+                  ? ` · about ${workout.duration_estimate_minutes} min`
+                  : ""}
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.rest}>Rest</Text>
+          )}
+        </View>
+        {sign ? (
+          <Ionicons
+            name={sign}
+            size={18}
+            color={sign === "add" ? sc.accentText : sc.textPrimary}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        ) : null}
+      </Pressable>
+      {panel}
+    </View>
+  );
+});
+
+function Notice({ text }: { text: string }) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <View style={[styles.noticeCard, { backgroundColor: sc.bgSurface }]}>
+      <Text style={[styles.notice, { color: sc.textPrimary }]}>{text}</Text>
+    </View>
+  );
+}
+
+const DAY_WIDTH = 56;
+/** The longest usual word of a workout's name at normal text ("Conditioning"). */
+const NAME_ROOM = 125;
+/** What stands beside the name in a row: the page's and the card's margins, the day, the sign and the two gaps. */
+const ROW_AROUND = 2 * (layout.gutter + spacing.lg + spacing.md) + DAY_WIDTH + 18;
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { padding: 16, paddingBottom: 64, gap: 8 },
-  title: { fontSize: 24, fontWeight: "600" },
-  meta: { fontSize: 14, lineHeight: 20 },
-  description: { fontSize: 15, lineHeight: 22, marginTop: 4 },
-  help: { fontSize: 13, lineHeight: 19 },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
-  notice: { borderRadius: 10, padding: 10, marginTop: 8 },
-  weekRow: { gap: 6, marginTop: 8 },
-  weekLabel: { fontSize: 14, fontWeight: "600" },
-  weekHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  cells: { flexDirection: "row", gap: 4 },
-  cell: {
-    flex: 1,
-    minHeight: 64,
-    minWidth: 44,
-    borderRadius: 8,
-    padding: 4,
-    gap: 2,
+  body: { paddingHorizontal: layout.gutter, paddingBottom: layout.gutter },
+  // The coach's own words, as on the program's card in the library.
+  description: { ...typography.h3, fontFamily: typography.h2.fontFamily, fontWeight: "400", marginTop: spacing.lg },
+  noticeCard: {
+    marginTop: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.card,
+    borderLeftWidth: 3,
+    borderLeftColor: gold[500],
   },
-  cellDay: { fontSize: 11, fontWeight: "600" },
-  cellName: { fontSize: 11, fontWeight: "600" },
-  cellEmpty: { fontSize: 11 },
+  notice: { ...typography.body, fontSize: 15, lineHeight: 22 },
+  small: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  pageActions: { marginTop: spacing.lg },
+  week: { marginTop: spacing.md, gap: spacing.sm },
+  weekHead: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: spacing.md,
+    minHeight: layout.touchMin,
+  },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: "hidden" },
+  // C_week rows 706-1318: hairlines between the days, 64 pt with a workout, 60 without (here 60 and 48).
+  line: { borderTopWidth: StyleSheet.hairlineWidth },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 48,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+  },
+  rowFilled: { minHeight: 60 },
+  beside: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  stacked: { flex: 1, gap: spacing.xs, paddingVertical: spacing.xs },
+  words: { flex: 1 },
+  dayLabel: { ...typography.eyebrow, width: DAY_WIDTH, color: palette.graphite },
+  dayOver: { width: undefined },
+  name: { ...typography.h2, fontSize: 22, lineHeight: 28 },
+  rest: { ...typography.body, color: palette.graphite },
+  pressed: { opacity: 0.6 },
   panel: {
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    gap: 6,
-    marginTop: 16,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.button,
+    gap: spacing.md,
   },
-  panelTitle: { fontSize: 16, fontWeight: "600" },
+  panelTitle: { ...typography.eyebrow, color: palette.graphite },
 });
