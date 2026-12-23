@@ -263,7 +263,7 @@ jest.mock("@tanstack/react-query", () => {
   return {
     ...actual,
     __esModule: true,
-    useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+    useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries, getQueryState: () => undefined, getQueryData: () => undefined }),
   };
 });
 
