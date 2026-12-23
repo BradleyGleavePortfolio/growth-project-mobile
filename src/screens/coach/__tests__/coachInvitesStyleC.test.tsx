@@ -96,6 +96,7 @@ const right = (p: Placed) => p.x + p.width;
 const foot = (p: Placed) => p.y + p.height;
 const inside = (outer: Placed, p: Placed) => p.x >= outer.x - 0.5 && p.y >= outer.y - 0.5 && right(p) <= right(outer) + 0.5 && foot(p) <= foot(outer) + 0.5;
 const apart = (a: Placed, b: Placed) => right(a) <= b.x + 0.5 || right(b) <= a.x + 0.5 || foot(a) <= b.y + 0.5 || foot(b) <= a.y + 0.5;
+// A phone draws on thirds of a point, so a size of 44 can stand as 43.67: sizes are rounded before they are held.
 /** The placed parts inside the placed part with this testID. */
 const within_ = (places: Placed[], id: string) => { const mine = new Set(all(at(places, id).part)); return places.filter((p) => mine.has(p.part)); };
 
@@ -483,7 +484,7 @@ describe('as the phone lays it out', () => {
       expect(row.width).toBeCloseTo(phone.width - 2 * layout.gutter, 0);
       const words = within_(places, `invite-row-${id}`).filter((p) => p.part.type === 'Text');
       for (const sign of signs) {
-        expect([sign.width, sign.height]).toEqual([44, 44]);
+        expect([sign.width, sign.height].map(Math.round)).toEqual([44, 44]);
         expect(inside(row, sign)).toBe(true);
         for (const word of words) expect(apart(word, sign)).toBe(true);
       }
@@ -498,7 +499,7 @@ describe('as the phone lays it out', () => {
     const places = lay(await show(invites()), IPHONE);
     const chips = ['all', 'pending', 'accepted', 'expired'].map((f) => at(places, `coach-invites-filter-${f}`));
     expect(new Set(chips.map((c) => c.y)).size).toBe(1);
-    expect(chips.every((c) => c.height >= 44)).toBe(true);
+    expect(chips.every((c) => Math.round(c.height) >= 44)).toBe(true);
     const tabBar = IPHONE.height - 60 - 34;
     expect(Array.from({ length: 9 }, (_, i) => at(places, `invite-row-i${i}`)).filter((r) => foot(r) <= tabBar)).toHaveLength(6);
   });
@@ -509,10 +510,10 @@ describe('as the phone lays it out', () => {
     const places = lay(view, phone);
     for (const id of ['u1', 'u2']) {
       const row = at(places, `joined-${id}`);
-      expect(row.height).toBeGreaterThanOrEqual(56);
+      expect(Math.round(row.height)).toBeGreaterThanOrEqual(56);
       const inner = within_(places, `joined-${id}`);
       const [round, arrow] = [inner.find((p) => flat(p.part).backgroundColor === sc.surface.sage)!, inner.find((p) => p.part.props.testID === 'icon-chevron-forward')!];
-      expect([round.width, round.height]).toEqual([40, 40]);
+      expect([round.width, round.height].map(Math.round)).toEqual([40, 40]);
       for (const word of inner.filter((p) => p.part.type === 'Text' && !inside(round, p))) {
         expect(inside(row, word)).toBe(true);
         expect(apart(word, round) && apart(word, arrow)).toBe(true);
@@ -529,11 +530,10 @@ describe('as the phone lays it out', () => {
   it.each(PHONES.map(phoneName))('Codes on %s: the doors, the actions of a card and the form are whole, 44 high or more and apart', async (_name, phone) => {
     const view = await show(codes(), phone);
     let places = lay(view, phone);
-    // A phone draws on thirds of a point: 44 can stand as 43.67.
     const check = (ids: string[], card: Placed | null) => {
       const boxes = ids.map((id) => at(places, id));
       for (const box of boxes) {
-        expect([box.width >= 43.6, box.height >= 43.6, right(box) <= phone.width - layout.gutter + 0.5]).toEqual([true, true, true]);
+        expect([Math.round(box.width) >= 44, Math.round(box.height) >= 44, right(box) <= phone.width - layout.gutter + 0.5]).toEqual([true, true, true]);
         if (card) expect(inside(card, box)).toBe(true);
         for (const word of all(box.part).filter((p) => p.type === 'Text').map((p) => places.find((q) => q.part === p)!)) expect(inside(box, word)).toBe(true);
       }
@@ -556,7 +556,7 @@ describe('as the phone lays it out', () => {
       expect([window.y >= phone.top, foot(window) <= phone.height, /ScrollView/.test(window.part.type)]).toEqual([true, true, true]);
       const buttons = within_(places, sheet).filter((p) => p.part.props.accessibilityRole === 'button');
       expect(buttons).toHaveLength(choices + 1);
-      for (const b of buttons) expect([b.height >= (b === buttons[choices] ? 44 : 48), b.x >= window.x, right(b) <= right(window)]).toEqual([true, true, true]);
+      for (const b of buttons) expect([Math.round(b.height) >= (b === buttons[choices] ? 44 : 48), b.x >= window.x, right(b) <= right(window)]).toEqual([true, true, true]);
       if (open === 'qr') {
         const qr = at(places, 'coach-code-qr');
         expect([Math.round(qr.width), Math.round(qr.height), qr.x >= window.x, right(qr) <= right(window)]).toEqual([232, 232, true, true]); // the code with its own white edge, whole
