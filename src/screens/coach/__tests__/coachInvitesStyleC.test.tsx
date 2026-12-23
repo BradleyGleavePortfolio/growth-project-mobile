@@ -504,6 +504,14 @@ describe('as the phone lays it out', () => {
     expect(Array.from({ length: 9 }, (_, i) => at(places, `invite-row-i${i}`)).filter((r) => foot(r) <= tabBar)).toHaveLength(6);
   });
 
+  it('Invites on 375 by 667: whatever the email status, the signs of a waiting invite stand beside its words, so all rows are as high', async () => {
+    const small: Phone = { width: 375, height: 667, fontScale: 1, top: 20 };
+    mockInvites.listInvites.mockResolvedValue((['QUEUED', 'SENT', 'DELIVERED', 'BOUNCED', 'FAILED'] as const).map((lastEmailStatus, i) => invite({ id: `i${i}`, lastEmailStatus, createdAt: new Date(Date.now() - 24 * 60_000).toISOString() })));
+    const places = lay(await show(invites(), small), small);
+    expect(new Set([0, 1, 2, 3, 4].map((i) => Math.round(at(places, `invite-row-i${i}`).height))).size).toBe(1);
+    expect(at(places, 'invite-row-i2').height).toBeLessThan(80);
+  });
+
   it.each(PHONES.map(phoneName))('Who joined on %s: rows of 56 or more, letters, words and arrow apart and whole', async (_name, phone) => {
     mockJoined.mockResolvedValue({ data: { redeemers: [person(), person({ user_id: 'u2', name: 'Alexandria Papadopoulos-Montgomery', email: `${'very.long'.repeat(6)}@example.org` })] } });
     const view = await show(joined(), phone);
