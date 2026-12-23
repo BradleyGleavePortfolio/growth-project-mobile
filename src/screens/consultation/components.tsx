@@ -374,7 +374,8 @@ export function FootLines({ children }: { children: React.ReactNode }) {
         contentContainerStyle={s.footLinesIn}
         alwaysBounceVertical={false}
         persistentScrollbar
-        scrollEventThrottle={32}
+        scrollEventThrottle={16}
+        scrollsToTop={false}
         onLayout={(e) => put({ room: e.nativeEvent.layout.height })}
         onContentSizeChange={(_width, all) => put({ all })}
         onScroll={(e) => put({ y: e.nativeEvent.contentOffset.y })}
