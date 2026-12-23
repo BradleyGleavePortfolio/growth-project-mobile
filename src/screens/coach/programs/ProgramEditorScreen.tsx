@@ -386,12 +386,14 @@ export default function ProgramEditorScreen({
               data.is_regime ? "Named regime" : null,
             ]
               .filter(Boolean)
-              .join(" · ")}
+              .join(DOT)}
           </TopLine>
           <TopLine>
-            {data.filled_days} of {data.weeks * 7} days filled ·{" "}
-            {plural(data.assigned_count, "client", "clients")} assigned · in{" "}
-            {plural(data.package_count, "package", "packages")}
+            {[
+              `${data.filled_days} of ${data.weeks * 7} days filled`,
+              `${plural(data.assigned_count, "client", "clients")} assigned`,
+              `in ${plural(data.package_count, "package", "packages")}`,
+            ].join(DOT)}
           </TopLine>
         </ProgramTop>
         {data.description ? (
@@ -469,7 +471,7 @@ export default function ProgramEditorScreen({
           </>
         ) : null}
 
-        <Text accessibilityRole="header" style={sectionHead(sc)}>Schedule</Text>
+        <Text accessibilityRole="header" style={[sectionHead(sc), styles.scheduleHead]}>Schedule</Text>
         <Text style={styles.small}>
           Day 1 of week 1 lands on the start date. Tap a day to open, fill or
           clear it.
@@ -610,38 +612,42 @@ const DayRow = React.memo(function DayRow({
           else onPick(week, day, true);
         }}
         onPress={() => onPick(week, day)}
-        style={({ pressed }) => [styles.row, workout ? styles.rowFilled : null, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.row, workout && styles.filled, stacked && styles.stacked, pressed && styles.pressed]}
       >
-        <View style={stacked ? styles.stacked : styles.beside}>
-          <Text maxFontSizeMultiplier={1.3} style={[styles.dayLabel, stacked && styles.dayOver]}>
-            {DAY_LABELS[day]}
-          </Text>
+        <Text maxFontSizeMultiplier={1.3} style={[styles.dayLabel, stacked && styles.dayOver]}>
+          {DAY_LABELS[day]}
+        </Text>
+        <View style={stacked ? null : styles.words}>
+          <View style={styles.nameLine}>
+            {/* Whole once the day is open: the open day said the whole name before. */}
+            <Text
+              numberOfLines={open ? undefined : 2}
+              style={[styles.words, workout ? [styles.name, { color: sc.textPrimary }] : styles.rest]}
+            >
+              {workout ? workout.name : "Rest"}
+            </Text>
+            {sign ? (
+              <Ionicons
+                name={sign}
+                size={18}
+                color={sign === "add" ? sc.accentText : sc.textPrimary}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            ) : null}
+          </View>
           {workout ? (
-            <View style={stacked ? null : styles.words}>
-              {/* Whole once the day is open: the open day said the whole name before. */}
-              <Text numberOfLines={open ? undefined : 2} style={[styles.name, { color: sc.textPrimary }]}>
-                {workout.name}
-              </Text>
-              <Text style={styles.small}>
-                {workout.type} · {plural(workout.exercise_count, "exercise", "exercises")}
-                {workout.duration_estimate_minutes
-                  ? ` · about ${workout.duration_estimate_minutes} min`
-                  : ""}
-              </Text>
-            </View>
-          ) : (
-            <Text style={styles.rest}>Rest</Text>
-          )}
+            <Text style={styles.small}>
+              {[
+                workout.type,
+                plural(workout.exercise_count, "exercise", "exercises"),
+                workout.duration_estimate_minutes ? `about ${workout.duration_estimate_minutes} min` : null,
+              ]
+                .filter(Boolean)
+                .join(DOT)}
+            </Text>
+          ) : null}
         </View>
-        {sign ? (
-          <Ionicons
-            name={sign}
-            size={18}
-            color={sign === "add" ? sc.accentText : sc.textPrimary}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          />
-        ) : null}
       </Pressable>
       {panel}
     </View>
@@ -657,19 +663,21 @@ function Notice({ text }: { text: string }) {
   );
 }
 
+/** Between two facts of a line; it ends the line it is on and never starts the next one. */
+const DOT = "\u00a0· ";
 const DAY_WIDTH = 56;
 /** The longest usual word of a workout's name at normal text ("Conditioning"). */
-const NAME_ROOM = 125;
-/** What stands beside the name in a row: the page's and the card's margins, the day, the sign and the two gaps. */
-const ROW_AROUND = 2 * (layout.gutter + spacing.lg + spacing.md) + DAY_WIDTH + 18;
+const NAME_ROOM = 123;
+/** What stands beside the name in a row: the page's and the card's margins, the day, the sign and the gaps. */
+const ROW_AROUND = 2 * (layout.gutter + spacing.md) + DAY_WIDTH + spacing.xs + spacing.sm + 18;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { paddingHorizontal: layout.gutter, paddingBottom: layout.gutter },
   // The coach's own words, as on the program's card in the library.
-  description: { ...typography.h3, fontFamily: typography.h2.fontFamily, fontWeight: "400", marginTop: spacing.lg },
+  description: { ...typography.h3, fontFamily: typography.h2.fontFamily, fontWeight: "400", letterSpacing: 0, marginTop: spacing.md },
   noticeCard: {
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     padding: spacing.lg,
     borderRadius: radius.card,
     borderLeftWidth: 3,
@@ -678,8 +686,9 @@ const styles = StyleSheet.create({
   notice: { ...typography.body, fontSize: 15, lineHeight: 22 },
   small: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  pageActions: { marginTop: spacing.lg },
-  week: { marginTop: spacing.md, gap: spacing.sm },
+  pageActions: { marginTop: spacing.md },
+  scheduleHead: { marginBottom: spacing.sm },
+  week: { marginTop: spacing.sm, gap: spacing.sm },
   weekHead: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -689,20 +698,20 @@ const styles = StyleSheet.create({
     minHeight: layout.touchMin,
   },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, overflow: "hidden" },
-  // C_week rows 706-1318: hairlines between the days, 64 pt with a workout, 60 without (here 60 and 48).
+  // C_week rows 706-1318: hairlines between the days; the line under the name has the room under the sign too.
   line: { borderTopWidth: StyleSheet.hairlineWidth },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
+    gap: spacing.xs,
     minHeight: 48,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  rowFilled: { minHeight: 60 },
-  beside: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md },
-  stacked: { flex: 1, gap: spacing.xs, paddingVertical: spacing.xs },
+  filled: { minHeight: 60 },
+  stacked: { flexDirection: "column", alignItems: "stretch", paddingVertical: spacing.sm },
   words: { flex: 1 },
+  nameLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   dayLabel: { ...typography.eyebrow, width: DAY_WIDTH, color: palette.graphite },
   dayOver: { width: undefined },
   name: { ...typography.h2, fontSize: 22, lineHeight: 28 },

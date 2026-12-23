@@ -122,7 +122,7 @@ const ground = (node: unknown) => [host(node), ...above(node)].map((n) => flat(n
 const hidden = (node: unknown) => [host(node), ...above(node)].some((n) => n.props.importantForAccessibility === "no-hide-descendants" && n.props.accessibilityElementsHidden === true);
 /** Compared here and not in an expect: a failed expect would print the whole tree. */
 const same = (a: unknown, b: unknown) => a === b;
-const words = (node: Host | string): string => (typeof node === "string" ? node : node.children.map(words).join(""));
+const words = (node: Host | string): string => (typeof node === "string" ? node.replace(/\u00a0/g, " ") : node.children.map(words).join(""));
 /** What a screen reader finds in a part, in its order: a control by its label, a text by its words. */
 const read = (node: Host | string): string[] => {
   if (typeof node === "string" || node.props.accessibilityElementsHidden) return [];
