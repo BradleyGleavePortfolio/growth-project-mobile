@@ -8,7 +8,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useExerciseNames } from '../../../../hooks/useExerciseNames';
 import PlanExercisePage from '../PlanExercisePage';
-import { blocksIn, changeRow, openDraft, saveBody, stepBack, type PlanDraft } from '../planDraft';
+import { blocksIn, changeRow, openDraft, saveBody, stepBack, swapRow, type PlanDraft } from '../planDraft';
 import type { PlanDay, PlanRow } from '../planTypes';
 
 const mockSearch = jest.fn();
@@ -116,7 +116,7 @@ describe('one visit is one step', () => {
     await tap('Increase reps', 2);
     expect([stepBack(day) === moved, screen.getAllByText('A')]).toEqual([true, [expect.anything(), expect.anything()]]);
     await tap('Move down');
-    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Exercise 2 of 5');
+    expect(jest.mocked(AccessibilityInfo.announceForAccessibility).mock.calls.map(([said]) => said)).toEqual([4, 2, 1, 2].map((n) => `Exercise ${n} of 5`));
   });
   it.each([['Done', () => press('Done')], ['Back', () => tap('Back')], ['the Back of an Android phone', () => fireEvent(screen.getByTestId('plan-exercise'), 'requestClose')]])(
     '%s closes, keeps what was changed and sends nothing', async (_w, go) => {
@@ -268,17 +268,27 @@ describe('Swap exercise', () => {
     expect(day.rows[0]).toMatchObject({ exercise_external_id: 'seed:leg curl', sets: 3, reps_or_duration_seconds: 10, rest_seconds: 120, weight_lbs: null });
     expect([closed.mock.calls.length, mockById.mock.calls.length, client.getQueryData(['exercises', 'by-id', 'seed:leg curl'])]).toEqual([1, 0, expect.objectContaining({ name: 'leg curl' })]);
   });
-  it('picking the exercise that is there changes nothing; on an iPhone the page closes once the sheet has gone', async () => {
+  const squat = { data: { items: [{ id: 'squat', name: 'back squat', bodyPart: 'legs' }], nextCursor: null, total: 1 } };
+  it('picking the exercise that is there changes nothing; on an iPhone the page closes once the sheet has gone, after a pick only', async () => {
     as('ios');
-    mockSearch.mockResolvedValue({ data: { items: [{ id: 'squat', name: 'back squat', bodyPart: 'legs' }], nextCursor: null, total: 1 } });
+    mockSearch.mockResolvedValue(squat);
     await open(five());
+    const gone = async (then: () => Promise<unknown>) => { const { onDismiss } = screen.getByTestId('exercise-find-sheet').props; await then(); await act(async () => onDismiss()); };
     await press('Swap exercise');
-    const gone = screen.getByTestId('exercise-find-sheet').props.onDismiss;
-    await find('squat', 'Back Squat');
-    await press('Back Squat');
-    expect([told.mock.calls.length, closed.mock.calls.length, screen.queryByTestId('exercise-find-sheet')]).toEqual([0, 0, null]);
-    await act(async () => gone());
-    expect(closed).toHaveBeenCalledTimes(1);
+    await gone(() => tap('Close'));
+    await press('Swap exercise');
+    await gone(async () => { await find('squat', 'Back Squat'); await press('Back Squat'); expect([closed.mock.calls.length, screen.queryByTestId('exercise-find-sheet')]).toEqual([0, null]); });
+    expect([told.mock.calls.length, closed.mock.calls.length]).toEqual([0, 1]);
+  });
+  it('the exercise that was read, picked again, has its weight and its note again', async () => {
+    as('ios');
+    mockSearch.mockResolvedValue(squat);
+    const start = five({ weight_lbs: 185, notes: 'Chest up' });
+    await open(swapRow(start, start.rows[0].key, 'press'));
+    const both = () => [load(), screen.getByLabelText('Note for your client').props.value];
+    expect(both()).toEqual(['none', '']);
+    await press('Swap exercise'); await find('squat', 'Back Squat'); await press('Back Squat');
+    expect([both(), saveBody(day)]).toEqual([['185', 'Chest up'], null]);
   });
 });
 
