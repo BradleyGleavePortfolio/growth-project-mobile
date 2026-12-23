@@ -513,7 +513,7 @@ describe('the clients of a package', () => {
     const name = await view.findByText('Riley Hart');
     let row = name as unknown as Node;
     while (!words(row).includes('Package price')) row = row.parent!;
-    expect(words(row)).toBe('Riley HartActiveAccess active \u00b7 Started Oct 1, 2026 \u00b7 Renews Nov 1, 2026Package price $180.00');
+    expect(words(row)).toBe('Riley HartActiveAccess active \u00b7 Started Oct\u00a01,\u00a02026 \u00b7 Renews Nov\u00a01,\u00a02026Package price $180.00');
     const more = view.getByLabelText('Load more clients');
     expect(Number(style(more).minHeight)).toBeGreaterThanOrEqual(48);
     await fireEvent.press(more);

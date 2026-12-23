@@ -3,6 +3,7 @@
  * - The price keeps its forest line and its rule over the keyboard while it is typed, on seven phones.
  * - No row of the editor moves when Stripe answers that the package can be shared.
  * - No word of a package's name, of the clients page's green or of the preview's bar is cut at large text.
+ * - The note that the price is locked is in sight when a sold package opens, and no year stands alone under a client.
  */
 import React from 'react';
 import { AccessibilityInfo, DeviceEventEmitter, Dimensions, Platform, ScrollView, StyleSheet, TextInput } from 'react-native';
@@ -11,7 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { CoachPackage } from '../../../api/packagesApi';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 
-jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ size }: { size: number }) => jest.requireActual('react').createElement(jest.requireActual('react-native').View, { style: { width: size, height: size } }) }));
 jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn() }));
@@ -150,6 +151,52 @@ describe('the price while it is typed: digits, forest line and rule stand over t
     await page.up('e.g. 12-week transformation');
     await page.up('199.00');
     expect(hidden(page, 1)).toEqual([]);
+  });
+});
+
+describe('a sold package', () => {
+  // The coach's tab bar is 60 high and stands on the phone's own edge.
+  it.each([[390, 844, 47, 60 + 34], [375, 667, 20, 60]])('%i by %i: the whole note that its price is locked stands above the tab bar when the page opens, however long its description', async (width, height, clock, tabs) => {
+    for (const description of ['Three days a week.', 'Three gym days a week, with a check-in every Sunday. '.repeat(12)]) {
+      const size = { width, height, fontScale: 1 };
+      const view = await show(editor({ pricingLocked: true, description }), size, clock);
+      const all = layOut(tree(view), size);
+      const words = all.find((a) => a.part.type === 'Text' && /^Pricing is locked/.test(said(a.part)))!;
+      const note = all.filter((a) => styleOf(a.part).borderLeftWidth === 3 && find(a.part, (p) => p === words.part)).pop()!;
+      expect(said(words.part)).toBe('Pricing is locked after subscribers join. Create a new package for new pricing.');
+      expect(ends(words)).toBeLessThanOrEqual(ends(note));
+      expect(ends(note)).toBeLessThanOrEqual(height - tabs);
+      await view.unmount();
+    }
+  });
+});
+
+describe('the clients of a package', () => {
+  /** A text as the phone breaks it, a string for each line. */
+  const linesOf = (text: Placed, size: Size) => said(text.part).split(' ').reduce<string[]>((lines, word) => {
+    const longer = [...lines.slice(-1), word].join(' ');
+    const alone = onPhone([{ type: 'View', props: { style: { flexDirection: 'row' } }, children: [{ ...text.part, children: [longer] }] }], { ...size, width: 5000 })[2];
+    return lines.length && alone.width <= text.width ? [...lines.slice(0, -1), longer] : [...lines, word];
+  }, []);
+
+  it.each([390, 375, 360])('%i wide: a date stands whole on its line, no year alone', async (width) => {
+    const person = (id: string, startedAt: string, nextRenewalAt: string, cancelAtPeriodEnd = false) => ({ id, userId: id, name: `Client ${id}`, email: '', hadAccess: true, status: 'active', rawStatus: 'active', amountCents: 18000, currency: 'usd', entitlementActive: true, startedAt: `${startedAt}T12:00:00Z`, nextRenewalAt: `${nextRenewalAt}T12:00:00Z`, cancelAtPeriodEnd });
+    mockClients.mockResolvedValue({ data: { subscribers: [person('a', '2026-10-01', '2026-11-01'), person('b', '2026-10-12', '2026-11-01'), person('c', '2026-11-28', '2026-12-28'), person('d', '2026-10-01', '2026-11-01', true)], totalActive: 4, monthlyRecurringRevenueCents: 72000, currency: 'usd', nextOffset: null } });
+    const wrong: string[] = [];
+    for (const fontScale of [1, 1.3]) {
+      const size = { width, height: 844, fontScale };
+      const view = await show(<CoachPackageSubscribersScreen navigation={nav as never} route={{ key: 'k', name: 'CoachPackageSubscribers', params: { packageId: 'p1', title: 'Run' } } as never} />, size);
+      const lines = view.getAllByText(/Started/).map((n) => JSON.parse(JSON.stringify(n.toJSON())) as Part);
+      expect(lines).toHaveLength(4);
+      for (const line of lines) {
+        const text = onPhone([{ type: 'View', props: { style: { width: width - 48 } }, children: [line] }], size)[2];
+        const broken = linesOf(text, size).map((l) => l.replace(/\u00a0/g, ' '));
+        expect(Math.round(text.height)).toBe(Math.round(broken.length * 22 * fontScale)); // broken here as in the engine
+        for (const date of said(line).replace(/\u00a0/g, ' ').match(/[A-Z][a-z]{2} \d+, \d{4}/g)!) if (!broken.some((l) => l.includes(date))) wrong.push(`${fontScale * 100} percent: ${broken.join(' / ')}`);
+      }
+      await view.unmount();
+    }
+    expect(wrong).toEqual([]);
   });
 });
 
