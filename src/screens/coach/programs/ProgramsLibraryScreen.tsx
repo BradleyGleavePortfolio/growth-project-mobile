@@ -1,11 +1,12 @@
 /**
  * S-MWB — coach Programs tab home: the master library (search, goal tag,
- * active / archived, weeks x days, filled days, assigned and package counts)
- * and the saved-workouts library (standalone workouts reused as program days).
+ * active / archived, weeks x days, missing days, clients) and the
+ * saved-workouts library (standalone workouts reused as program days).
  * Every number comes from `/v1/coach/programs`.
  * COACH-PROGRAMS-C-M: K3 Style C (planning/MOCKUP3/K3/style-c, C_library): the
  * green top the Meals halves have, white cards, and the page's one button at
- * its foot in every state.
+ * its foot in every state. The list comes first: a coach opens this page to
+ * find a program.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -31,6 +32,7 @@ import {
   schemeCard,
   spacing,
   typography,
+  voiceFaces,
 } from "../../../theme/tokens";
 import { PrimaryButton } from "../../../ui/buttons/PrimaryButton";
 import { AndroidKeyboardSpace } from "../../../ui/layout/KeyboardAvoidingView";
@@ -82,9 +84,6 @@ export default function ProgramsLibraryScreen() {
   const [status, setStatus] = useState<ProgramStatusFilter>("active");
   const [half, setHalf] = useState<ProgramsHalf>("workouts");
   const clock = useScreenInsets().top;
-  const { width, fontScale } = useWindowDimensions();
-  // Where the counts of the Meals halves take one line; on a narrower page they take more, and the room is worth more here.
-  const countsLine = (width - 2 * layout.gutter) / fontScale >= 300;
   const italic = useCoachItalic();
 
   const programs = useProgramList(query, goalTag, status);
@@ -126,6 +125,22 @@ export default function ProgramsLibraryScreen() {
 
   if (featureFlags.mealPlansV2 && half !== "workouts") return <MealPlansHome tab={half} onTab={setHalf} />;
 
+  // It makes a workout: first among the saved workouts, and after the programs, as C_empty draws it.
+  const withAi =
+    aiEntry.visible && featureFlags.mwbAutosave ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="New workout with AI"
+        accessibilityHint="Saves a new workout and opens Ask AI to build it"
+        onPress={() => navigation.navigate("CoachWorkoutBuilder", { openAi: true })}
+        style={({ pressed }) => [styles.aiRow, { borderBottomColor: sc.border }, pressed && styles.pressed]}
+      >
+        <Ionicons name="sparkles-outline" size={20} color={sc.accentText} />
+        <Text style={[styles.aiLabel, { color: sc.textPrimary }]}>New workout with AI</Text>
+        <Ionicons name="chevron-forward" size={18} color={sc.textPrimary} />
+      </Pressable>
+    ) : null;
+
   const header = (
     <View style={styles.header}>
       {/* iOS overscroll above the green stays green, never a sand strip. */}
@@ -149,13 +164,9 @@ export default function ProgramsLibraryScreen() {
         }
       >
         {featureFlags.mealPlansV2 ? (
-          <>
-            {/* The Meals halves write their counts on this line: it stays free here, so the tabs do not move under the finger. */}
-            {countsLine ? <View style={{ height: typography.body.lineHeight * fontScale }} /> : null}
-            <ScrollView {...SLIDES} style={mealStyles.bleed} contentContainerStyle={mealStyles.bleedPad}>
-              <ProgramsTabs value="workouts" onChange={setHalf} onDark />
-            </ScrollView>
-          </>
+          <ScrollView {...SLIDES} style={mealStyles.bleed} contentContainerStyle={mealStyles.bleedPad}>
+            <ProgramsTabs value="workouts" onChange={setHalf} onDark />
+          </ScrollView>
         ) : null}
         <View style={styles.pills} accessibilityRole="tablist">
           <Chip
@@ -210,19 +221,7 @@ export default function ProgramsLibraryScreen() {
         />
       ) : null}
       <CoachLessonsEntry />
-      {aiEntry.visible && featureFlags.mwbAutosave ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="New workout with AI"
-          accessibilityHint="Saves a new workout and opens Ask AI to build it"
-          onPress={() => navigation.navigate("CoachWorkoutBuilder", { openAi: true })}
-          style={({ pressed }) => [styles.aiRow, { borderBottomColor: sc.border }, pressed && styles.pressed]}
-        >
-          <Ionicons name="sparkles-outline" size={20} color={sc.accentText} />
-          <Text style={[styles.aiLabel, { color: sc.textPrimary }]}>New workout with AI</Text>
-          <Ionicons name="chevron-forward" size={18} color={sc.textPrimary} />
-        </Pressable>
-      ) : null}
+      {tab === "saved" ? withAi : null}
       {tab === "programs" ? (
         <ScrollView
           {...SLIDES}
@@ -277,9 +276,12 @@ export default function ProgramsLibraryScreen() {
         style={styles.spinner}
       />
     ),
-    ListFooterComponent: shown.isFetchingNextPage ? (
-      <CardsLoading label="Loading more" cards={1} />
-    ) : null,
+    ListFooterComponent: (
+      <>
+        {shown.isFetchingNextPage ? <CardsLoading label="Loading more" cards={1} /> : null}
+        {tab === "programs" ? withAi : null}
+      </>
+    ),
   };
   const reading = shown.isLoading || shown.isRefetching;
   const NewButton = failure ? OutlineButton : PrimaryButton; // one forest button a page: a failure's Try again is it
@@ -385,15 +387,28 @@ function EmptyPanel({ children }: { children: string }) {
   );
 }
 
-/** Under this width at normal text, a long word of a name would break beside the ring: the ring stands over the words. */
-const NAME_ROOM = 130;
-
-/** The last part of a sentence stays together, so a card never ends in one lone word ("min", "filled"). */
+/** The last part of a sentence stays together, so a card never ends in one lone word ("min"). */
 const whole = (part: string) => part.replace(/ /g, "\u00a0");
 
-/** K3 C_templates' card: the ring or disc, a serif name with its lines, the chevron. */
+/** At normal text, the room the longest word of a name needs ("Transformation"). */
+const NAME_ROOM = 135;
+
+/**
+ * Whether a name still has its room with `side` more points taken beside it. The cards ask this instead of using a row that
+ * wraps: a phone squeezes the words to single letters before it turns such a row.
+ */
+function useNameFits() {
+  const { width, fontScale } = useWindowDimensions();
+  const beside = width - 2 * (layout.gutter + spacing.lg) - MARK - CARD_GAP;
+  return (side: number) => (beside - side) / fontScale >= NAME_ROOM;
+}
+
+/** K3 C_library's card: the ring or disc, a serif name with its lines, and what stands at the right. */
 function LibraryCard({
   mark,
+  side,
+  over,
+  tight = false,
   name,
   label,
   hint,
@@ -401,6 +416,12 @@ function LibraryCard({
   children,
 }: {
   mark: React.ReactNode;
+  /** The clients of a program; the chevron of a saved workout (C_templates). */
+  side: React.ReactNode;
+  /** The ring stands over the words. */
+  over: boolean;
+  /** Every line is there: less room above and under, so that the card is as high as it is drawn. */
+  tight?: boolean;
   name: string;
   label: string;
   hint: string;
@@ -408,10 +429,6 @@ function LibraryCard({
   children: React.ReactNode;
 }) {
   const { semanticColors: sc } = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const beside = 2 * (layout.gutter + spacing.lg + CARD_GAP) + MARK + CHEVRON;
-  const over = (width - beside) / fontScale < NAME_ROOM;
-  const chevron = <Ionicons name="chevron-forward" size={CHEVRON} color={sc.textPrimary} />;
   return (
     <Pressable
       accessibilityRole="button"
@@ -420,23 +437,24 @@ function LibraryCard({
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
+        tight && styles.cardTight,
         over && styles.cardOver,
         { backgroundColor: sc.bgSurface, borderColor: sc.border },
         pressed && { opacity: 0.85 },
       ]}
     >
-      {over ? <View style={styles.markRow}>{mark}{chevron}</View> : mark}
+      {over ? <View style={styles.markRow}>{mark}{side}</View> : mark}
       <View style={styles.words}>
         <Text
           style={[styles.name, { color: sc.textPrimary }]}
           numberOfLines={2}
-          maxFontSizeMultiplier={1.8}
+          maxFontSizeMultiplier={1.7}
         >
           {name}
         </Text>
         {children}
       </View>
-      {over ? null : chevron}
+      {over ? null : side}
     </Pressable>
   );
 }
@@ -452,14 +470,23 @@ function ProgramCard({
   onPress: () => void;
 }) {
   const { semanticColors: sc } = useTheme();
-  const slots = item.weeks * 7;
+  const { fontScale } = useWindowDimensions();
+  const nameFits = useNameFits();
   const note = item.description?.trim();
+  const clients = item.assigned_count;
+  const unit = clients === 1 ? "client" : "clients";
+  const under = !nameFits(CARD_GAP + CLIENTS * fontScale);
+  const tagged = item.is_regime || !item.can_edit;
+  // The other days of a week are rest days (ProgramEditor): days are missing while there are fewer workouts than weeks x days.
+  const missing = item.filled_days < item.weeks * item.days_per_week;
+  const more = [tagged, missing, under && clients > 0].filter(Boolean).length;
+  // The whole sentence: what the card leaves out (the goal, the packages) is still said.
   const label = [
     item.name,
     item.goal_tag ? `goal ${item.goal_tag}` : null,
     weeksByDays(item.weeks, item.days_per_week),
     `${item.filled_days} workouts`,
-    plural(item.assigned_count, "client assigned", "clients assigned"),
+    plural(clients, "client assigned", "clients assigned"),
     plural(item.package_count, "package", "packages"),
     item.is_regime ? "named regime" : null,
     item.can_edit ? null : "read only",
@@ -470,6 +497,8 @@ function ProgramCard({
   return (
     <LibraryCard
       mark={<WeekRing weeks={item.weeks} />}
+      over={!nameFits(0)}
+      tight={!!note && more > 0}
       name={
         item.is_regime && item.regime_display_name
           ? item.regime_display_name
@@ -478,29 +507,40 @@ function ProgramCard({
       label={label}
       hint="Opens the program"
       onPress={onPress}
+      side={
+        clients > 0 && !under ? (
+          <View style={styles.clients}>
+            <Text style={[styles.clientsNumber, { color: sc.textPrimary }]}>{clients}</Text>
+            <Text style={styles.quiet}>{unit}</Text>
+          </View>
+        ) : null
+      }
     >
-      {item.goal_tag || item.is_regime || !item.can_edit ? (
+      <Text style={styles.meta}>{weeksByDays(item.weeks, item.days_per_week)}</Text>
+      {tagged ? (
         <View style={styles.tags}>
-          {item.goal_tag ? <Tag text={item.goal_tag} /> : null}
           {item.is_regime ? <Tag text="Regime" /> : null}
           {!item.can_edit ? <Tag text="Team, read only" /> : null}
         </View>
       ) : null}
-      <Text style={styles.meta}>
-        {weeksByDays(item.weeks, item.days_per_week)} · {item.filled_days} of{" "}
-        {slots} {whole("days filled")}
-      </Text>
-      <Text style={styles.meta}>
-        {plural(item.assigned_count, "client", "clients")} assigned ·{" "}
-        {whole(`in ${plural(item.package_count, "package", "packages")}`)}
-      </Text>
+      {missing ? (
+        <Text style={styles.quiet}>
+          {item.filled_days} of {item.weeks * 7} days filled
+        </Text>
+      ) : null}
       {note ? (
         <Text
           style={[styles.note, italic, { color: sc.textPrimary }]}
-          numberOfLines={2}
+          // Beside two more lines, one of the coach's own: the card stays as high as it is drawn.
+          numberOfLines={more > 1 ? 1 : 2}
           maxFontSizeMultiplier={1.8}
         >
           {note}
+        </Text>
+      ) : null}
+      {clients > 0 && under ? (
+        <Text style={styles.quiet}>
+          <Text style={styles.clientsUnder}>{clients}</Text> {unit}
         </Text>
       ) : null}
     </LibraryCard>
@@ -515,6 +555,7 @@ function SavedWorkoutRow({
   onPress: () => void;
 }) {
   const { semanticColors: sc } = useTheme();
+  const nameFits = useNameFits();
   const about = item.duration_estimate_minutes
     ? `about ${item.duration_estimate_minutes} min`
     : null;
@@ -529,6 +570,8 @@ function SavedWorkoutRow({
           <Ionicons name="barbell-outline" size={22} color={sc.accentText} />
         </View>
       }
+      over={!nameFits(CARD_GAP + CHEVRON)}
+      side={<Ionicons name="chevron-forward" size={CHEVRON} color={sc.textPrimary} />}
       name={item.name}
       label={`${item.name}, ${item.type}, ${plural(item.exercise_count, "exercise", "exercises")}${about ? ` · ${about}` : ""}`}
       hint="Opens the workout builder"
@@ -550,7 +593,9 @@ function Tag({ text }: { text: string }) {
 
 const MARK = 48;
 const CHEVRON = 18;
-const CARD_GAP = 14;
+const CARD_GAP = spacing.md;
+/** The width of "clients" at normal text. */
+const CLIENTS = 37;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
@@ -599,16 +644,18 @@ const styles = StyleSheet.create({
   filterLine: { gap: spacing.sm },
   goals: { flexDirection: "row", gap: spacing.sm, marginLeft: spacing.sm },
   panel: { borderRadius: radius.card, padding: spacing.lg },
-  // C_library rows 482-728: a white card, the ring at the left, 14 pt to the words.
+  // C_library rows 482-728: a white card, the ring at the left, the clients at the right.
   card: {
     flexDirection: "row",
     alignItems: "center",
     gap: CARD_GAP,
     marginBottom: spacing.md,
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.card,
   },
+  cardTight: { paddingVertical: spacing.sm },
   cardOver: { flexDirection: "column", alignItems: "stretch", gap: spacing.sm },
   markRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   disc: {
@@ -618,11 +665,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  words: { flexGrow: 1, flexShrink: 1, gap: spacing.xs },
-  name: { ...typography.h2 },
-  tags: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md, rowGap: spacing.xs },
-  tagText: { ...typography.eyebrow, color: palette.graphite },
-  meta: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
-  note: { fontFamily: typography.h2.fontFamily, fontSize: 18, lineHeight: 23 },
+  words: { flexGrow: 1, flexShrink: 1 },
+  name: { ...typography.h2, fontSize: 22, lineHeight: 28, letterSpacing: 0 },
+  tags: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md },
+  tagText: { ...typography.eyebrow, lineHeight: 16, color: palette.graphite },
+  meta: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: palette.graphite },
+  quiet: { ...typography.bodySmall, fontSize: 12, lineHeight: 16, color: palette.graphite },
+  note: { fontFamily: typography.h2.fontFamily, fontSize: 17, lineHeight: 22 },
+  clients: { alignItems: "flex-end" },
+  clientsNumber: { fontFamily: voiceFaces.semibold, fontSize: 18, lineHeight: 22 },
+  clientsUnder: { fontFamily: voiceFaces.semibold },
   pressed: { opacity: 0.6 },
 });
