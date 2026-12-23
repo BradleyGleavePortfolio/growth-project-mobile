@@ -1,0 +1,10 @@
+src/screens/community/__tests__/sentReplyTwice.audit.test.tsx
+src/screens/community/__tests__/mutA1_sentReplyTwice.audit.test.tsx
+src/screens/community/__tests__/mutA2_sentReplyTwice.audit.test.tsx
+src/screens/community/__tests__/mutA3_sentReplyTwice.audit.test.tsx
+src/screens/community/__tests__/mutA7_sentReplyTwice.audit.test.tsx
+src/screens/community/__tests__/mutB1_communityPagesStyleC.test.tsx
+src/screens/community/__tests__/mutB2_postFirstSight.test.tsx
+src/screens/community/__tests__/mutB3_communityPagesStyleC.test.tsx
+src/screens/community/__tests__/mutB3_CommunityThreadScreen.test.tsx
+src/screens/community/__tests__/mutB4_communityPagesStyleC.test.tsx
