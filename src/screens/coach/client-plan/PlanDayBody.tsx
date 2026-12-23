@@ -35,6 +35,9 @@ interface PlanDayBodyProps {
   taps: DayTaps | null;
 }
 
+/** How a workout ended, after its name or number where a day has two; an open one says nothing. */
+const ending = (d: PlanDay): string => (d.state === 'done' ? ', done' : d.state === 'left_out' ? ', left out' : '');
+
 export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMessage, taps }: PlanDayBodyProps) {
   const sc = useTheme().semanticColors;
   const on = workoutsOn(week, day);
@@ -55,9 +58,9 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
         <>
           <View style={on.length > 1 && s.others}>
             {on.filter((w) => w.id !== draft.day.id).map((w) => (
-              <Pressable key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`Also on this day: ${workoutName(w)}`} style={s.also}>
+              <Pressable key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`Also on this day: ${workoutName(w)}${ending(w)}`} style={s.also}>
                 <Text style={[typography.bodySmall, s.shrink, quiet]}>
-                  Also on this day: <Text style={[s.strong, { color: sc.accentText }]}>{workoutName(w)}</Text>
+                  Also on this day: <Text style={[s.strong, { color: sc.accentText }]}>{workoutName(w)}</Text>{ending(w)}
                 </Text>
                 <Ionicons name="chevron-forward" size={16} color={sc.accentText} />
               </Pressable>
@@ -69,7 +72,7 @@ export function PlanDayBody({ week, day, draft, first, names, onOpen, card, onMe
         </>
       ) : <SendCard card={card} first={first} onMessage={onMessage} />}
       {draft ? null : on.map((w, i) => {
-        const count = TRAIN_COPY.exercises(w.exercises.length);
+        const count = `${TRAIN_COPY.exercises(w.exercises.length)}${ending(w)}`;
         return (
           <Pressable
             key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`${workoutName(w)}, ${count}`}
@@ -123,7 +126,7 @@ function StateCard({ day, first }: { day: PlanDay; first: string | null }) {
       {day.state === 'done' ? (
         <>
           <Text style={[typography.h4, { color: sc.textPrimary }]}>Done.</Text>
-          <Text style={text}>{`What ${first ?? 'your client'} did is under Recent workouts.`}</Text>
+          <Text style={text}>{`${Who}'s latest workouts are under Recent workouts.`}</Text>
           {day.kept_earlier ? <Text style={[text, s.kept, { borderTopColor: sc.border }]}>{`${Who} trained the version from before your change.`}</Text> : null}
         </>
       ) : <Text style={text}>{day.state === 'left_out' ? `${Who} left this day out.` : 'This workout cannot be changed here.'}</Text>}
