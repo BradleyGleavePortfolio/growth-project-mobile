@@ -1064,6 +1064,7 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     expect([mockEnv.searches - searches, !!p.v.queryByTestId('exercise-search-error')]).toEqual([0, true]);
     await untilTold(); await retry(); await pass(50);
     expect(mockEnv.searches - searches).toBe(1);
+    await pass(12_000); // that search has ended
   });
   // The ready cases of LS round 4. The box takes nothing after the tap; before, it took the note, and the save wrote the older one over it.
   it.each([[1_200, 1_800, 300], [1_200, 1_800, 1_300], [1_200, 1_800, 1_700], [1_200, 1_800, 2_100], [300, 400, 500]])('all saved before, a read of %d ms and a save of %d ms, a note typed %d ms after the tap: "Plan saved" is true of the page', async (get, patch, ms) => {
