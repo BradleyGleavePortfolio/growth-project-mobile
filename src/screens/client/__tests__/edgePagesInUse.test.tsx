@@ -244,7 +244,8 @@ describe('Join a coach', () => {
     expect(inside(v.getByTestId('lock-join'), 'lock-footer')).toBe(true);
   });
 
-  it.each([[390, 844, 1], [390, 844, 1.6], [360, 640, 1.15], [360, 640, 1.3], [320, 568, 2]])('%s by %s at %s: one button, pinned, on both pages', async (width, height, fontScale) => {
+  // Where the crisis line and the button do not both fit, Roman's button rolls under the line (fix round 2, crisisLineInSight.test.tsx).
+  it.each([[390, 844, 1, true], [390, 844, 1.6, true], [360, 640, 1.15, true], [360, 640, 1.3, false], [320, 568, 2, false]])('%s by %s at %s: one button on both pages, pinned (on Roman: %s)', async (width, height, fontScale, romanPinned) => {
     Object.assign(mockWindow, { width, height, fontScale });
     for (const ui of [
       <JoinCoachState key="r" roman title="Roman works with a coach" body="The body" onBack={jest.fn()} testID="lock" />,
@@ -252,7 +253,9 @@ describe('Join a coach', () => {
     ]) {
       const v = await render(page(ui));
       expect(v.getAllByRole('button', { name: 'Join a coach' })).toHaveLength(1);
-      expect(inside(v.getByTestId('lock-join'), 'lock-footer')).toBe(true);
+      const pinned = ui.key === 'c' || romanPinned;
+      expect(inside(v.getByTestId('lock-join'), 'lock-footer')).toBe(pinned);
+      expect(inside(v.getByTestId('lock-join'), 'lock-scroll')).toBe(!pinned);
       expect(inside(v.getByText('The body'), 'lock-scroll')).toBe(true);
       await v.unmount();
     }
@@ -260,7 +263,7 @@ describe('Join a coach', () => {
 
   it.each([
     [390, 844, 1, true], [390, 844, 1.3, true], [375, 667, 1, true], [390, 844, 1.6, false], [375, 667, 1.3, false], [360, 640, 1, false], [360, 640, 1.3, false], [320, 568, 1, false],
-  ])('Roman, %s by %s at %s: the face is there (%s), or makes room so that the crisis line stands over the pinned button', async (width, height, fontScale, face) => {
+  ])('Roman, %s by %s at %s: the face is there (%s), or makes room so that the crisis line stands over the button', async (width, height, fontScale, face) => {
     Object.assign(mockWindow, { width, height, fontScale });
     const v = await render(page(<JoinCoachState roman title="Roman works with a coach" body="The body" onBack={jest.fn()} testID="lock" />));
     expect(!!v.queryByTestId('edge-seal', hidden)).toBe(face);
