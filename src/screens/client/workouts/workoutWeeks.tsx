@@ -89,7 +89,8 @@ export function weeksOf(rows: ReadonlyArray<Assignment>, today: string) {
 
 /**
  * WORKOUT-C-M: both pages stay open under the You tab, so the list is read again when the client comes back to one. That
- * read is quiet: no spinner, and if it fails what stands on the page stays. "No workouts assigned" waits for its answer.
+ * read is quiet: no spinner, and if it fails what stands on the page stays. "No workouts assigned" waits for its answer,
+ * and over a list the page holds "Could not load" is said only when a pull has failed, not while the pull runs.
  */
 export function useWorkoutList() {
   const { data, isLoading, isError, isRefetching, refetch } = useMyWorkoutAssignments();
@@ -107,7 +108,7 @@ export function useWorkoutList() {
     [data],
   );
   const none = sorted.length === 0;
-  const state = isLoading || (none && isRefetching) ? 'loading' : isError && (none || !quiet) ? 'failed' : none ? 'empty' : 'ready';
+  const state = isLoading || (none && isRefetching) ? 'loading' : isError && (none || !(quiet || isRefetching)) ? 'failed' : none ? 'empty' : 'ready';
   return { sorted, state, reading: isRefetching, refreshing: isRefetching && !quiet, onRefresh } as const;
 }
 
