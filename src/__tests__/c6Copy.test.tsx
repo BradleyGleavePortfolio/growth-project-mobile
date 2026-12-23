@@ -32,6 +32,8 @@ jest.mock('../screens/client/wearables/cards/SrCard', () => ({
     const { View, Text } = jest.requireActual('react-native');
     return <View><Text>{title}</Text>{children}</View>;
   },
+  // null: the card's own look, as on the coach page (HEALTH-C-M).
+  useSrStyleC: () => null,
 }));
 
 afterEach(() => jest.restoreAllMocks());
