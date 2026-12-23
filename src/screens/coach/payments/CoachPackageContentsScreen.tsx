@@ -771,7 +771,7 @@ const makeStyles = (semanticColors: SemanticTokens) => {
     rowTitle: { ...typography.h2, fontVariant: ['lining-nums'], color: semanticColors.textPrimary },
     rowMetaEdge: { overflow: 'hidden' },
     rowMetaLine: { flexDirection: 'row', flexWrap: 'wrap' },
-    rowTime: { flexDirection: 'row' },
+    rowTime: { flexDirection: 'row', maxWidth: '100%' }, // a long day at large text turns inside the row
     rowWhen: { flexShrink: 1 },
     rowMeta: { ...typography.bodySmall, color: colors.graphite },
     // The last sign has 12 pt of its own at its side: this puts it on the page's side line.
