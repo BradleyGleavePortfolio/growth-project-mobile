@@ -347,6 +347,9 @@ describe('parts with a size or a place of their own', () => {
   it('a Modal is as large as the phone, wherever it stands, and moves nothing', async () => {
     expect(await drawn(<View style={{ padding: 20 }}><Modal visible><View style={{ flex: 1 }} /></Modal>{box}</View>))
       .toEqual([[0, 0, 390, 80], [0, 0, 390, 844], [0, 0, 390, 844], [20, 20, 40, 40]]);
+    // Opened from a part that stands 100 lower and 30 in, it is still at the corner of the phone.
+    expect((await drawn(<View style={{ paddingTop: 100, paddingLeft: 30 }}><View><Modal visible><View style={{ flex: 1 }} /></Modal>{box}</View></View>)).slice(1))
+      .toEqual([[30, 100, 360, 40], [0, 0, 390, 844], [0, 0, 390, 844], [30, 100, 40, 40]]);
     await expect(drawn(<Modal visible presentationStyle="pageSheet">{box}</Modal>)).rejects.toThrow('phoneScreen does not know the size of this Modal');
   });
 
