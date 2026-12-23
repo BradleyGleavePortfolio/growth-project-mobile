@@ -89,36 +89,37 @@ export default function JoinCoachState({
   testID = 'join-coach-state',
 }: JoinCoachStateProps): React.ReactElement {
   const { messageCoach } = useEntitlement();
-  const ink = { color: edgeInk(useTheme().semanticColors) };
-  const { height, fontScale } = useWindowDimensions();
-  // With less room the mark makes way: the crisis line, or the former coach's card, stands over the pinned button.
-  const tight = !action && (roman || !!extra) && height / (fontScale || 1) <= 640;
+  const { height, fontScale } = useWindowDimensions(), room = height / (fontScale || 1);
+  // Less room: the mark makes way. Less still: the button rolls, right under the crisis line. Largest text: that line is first.
+  const tight = !action && (roman || !!extra) && room <= 640;
   const join = action ? null : <PrimaryButton label={JOIN_A_COACH} onPress={messageCoach} testID={`${testID}-join`} />;
+  const words = <Lede key="words" align="center" style={{ marginTop: 0, color: edgeInk(useTheme().semanticColors) }}>{body}</Lede>;
+  const help = roman && !action ? <RomanLockHelp key="help" testID={testID} join={room <= 512 ? join : null} /> : null;
   return (
     <Screen
       edges={edges.filter((edge) => edge !== 'top')} // the masthead takes the top
       header={<EdgeMasthead title={title} onBack={onBack} backTestID={`${testID}-top-back`} />}
-      footer={join ?? undefined}
+      footer={help && room <= 512 ? undefined : join ?? undefined}
       centerContent
       contentStyle={[styles.page, tight && { paddingTop: spacing.sm, gap: spacing.md }]}
       testID={testID}
     >
       {tight ? null : roman ? <EdgeSeal><RomanAvatar size={72} /></EdgeSeal> : <EdgeSeal icon="people-outline" />}
-      <Lede align="center" style={[styles.line, ink]}>{body}</Lede>
+      {room <= 430 ? [help, words] : [words, help]}
       {extra ? <View style={styles.extra}>{extra}</View> : null}
       {action ? <PrimaryButton label={action.label} onPress={action.onPress} testID={`${testID}-action`} wrap /> : null}
-      {roman && !action ? <RomanLockHelp testID={testID} /> : null}
     </Screen>
   );
 }
 
 /** b#900 lens: never only a join wall. The app's crisis line, as is, and Contact support. */
-function RomanLockHelp({ testID }: { testID: string }): React.ReactElement {
+function RomanLockHelp({ testID, join }: { testID: string; join: React.ReactNode }): React.ReactElement {
   const openSupport = useOpenSupport();
   const { semanticColors: sc } = useTheme();
   return (
     <View style={styles.help} testID={`${testID}-help`}>
       <Lede size="small" testID={`${testID}-crisis`} style={[styles.crisis, { color: edgeInk(sc), borderLeftColor: sc.textPrimary }]}>{COMMUNITY_REPORT_CRISIS_LINE}</Lede>
+      {join}
       {openSupport ? (
         <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={openSupport} size="small" tone="accent" testID={`${testID}-support`} />
       ) : null}
@@ -245,10 +246,8 @@ function CoachlessLockWithFormer({ title, body, testID = 'join-coach-state', tap
 
 const styles = StyleSheet.create({
   page: { paddingTop: spacing.xl, gap: spacing.xl },
-  line: { marginTop: 0 },
   help: { gap: spacing.sm },
-  // C3 B_coachless: the crisis line behind its ink edge.
-  crisis: { marginTop: 0, borderLeftWidth: 2, paddingLeft: spacing.md },
+  crisis: { marginTop: 0, borderLeftWidth: 2, paddingLeft: spacing.md }, // C3 B_coachless: behind its ink edge
   // S3_nocoach: the card 16 pt from the screen's sides (it brings its own margins; the page's 24 pt gutter is let out).
   extra: { marginHorizontal: -layout.gutter },
 });
