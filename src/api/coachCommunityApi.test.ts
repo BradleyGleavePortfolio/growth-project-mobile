@@ -697,6 +697,23 @@ describe('coachCommunityApi — post-detail composition', () => {
     expect(res.comments).toHaveLength(1);
     expect(res.comments[0].post_id).toBe('');
   });
+
+  // COACH-DRAFTS-NAMES-M (sweep): the reported post page reads the names from this answer.
+  it('getCoachPostDetail keeps the author names the server sends', async () => {
+    const at = '2026-06-10T00:00:00.000Z';
+    const id = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+    api.get
+      .mockResolvedValueOnce({ data: { post: {
+        id, workspace_id: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', cohort_id: null, author_user_id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+        author_name: 'Dana Cruz', title: null, body: 'Filming today.', scope: 'cohort', type: 'text', pinned: false, created_at: at, updated_at: at, deleted: false,
+      } } })
+      .mockResolvedValueOnce({ data: { comments: [
+        { id: 'aaaa1111-aaaa-1111-aaaa-111111111111', post_id: id, author_user_id: 'cccc2222-cccc-2222-cccc-222222222222', author_name: 'Sam Lee', body: 'Nice.', created_at: at },
+      ] } });
+    const res = await coachCommunityApi.getCoachPostDetail(id);
+    expect(res.post.author_name).toBe('Dana Cruz');
+    expect(res.comments[0].author_name).toBe('Sam Lee');
+  });
 });
 
 describe('coachCommunityApi — error + contract mapping', () => {
