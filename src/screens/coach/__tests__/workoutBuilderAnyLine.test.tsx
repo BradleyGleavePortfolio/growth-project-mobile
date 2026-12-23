@@ -47,7 +47,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
-  useRoute: () => { const e = mockEnv; e.draws += 1; return { name: 'B', params: { planId: e.planId } }; },
+  useRoute: () => { const e = mockEnv; e.draws += 1; return { name: 'B', params: { planId: e.planId, ...e.params } }; },
   useNavigation: () => ({
     goBack: () => { mockEnv.goBack += 1; }, replace: (_: string, to: object) => { mockEnv.replaced.push(to); }, navigate: jest.fn(),
     addListener: (on: string, f: () => void) => { const set = on === 'focus' ? mockEnv.front : mockEnv.leave; set.add(f); return () => { set.delete(f); }; },
@@ -69,7 +69,7 @@ class World {
   up = true;
   /** An autosave, a read, the plan's name (or a new workout), and its whole list; the last two are as slow as an autosave when not named. */
   delay: { patch: number; get: number; name?: number; list?: number } = { patch: 180, get: 150 };
-  failPatch: Fail[] = [];
+  failPatch: (Fail | undefined)[] = [];
   failName: Fail[] = [];
   failList: Fail[] = [];
   failGet: Fail[] = [];
@@ -234,14 +234,14 @@ const mockEnv = {
   found: 'squat',
   /** What Ask AI says of itself; null hides it. */
   ai: null as null | object,
-  world: new World(), planId: 'w1' as string | undefined, draws: 0, leave: new Set<() => void>(), front: new Set<() => void>(), replaced: [] as object[], net: new Set<(s: { isConnected: boolean }) => void>(),
+  world: new World(), planId: 'w1' as string | undefined, draws: 0, params: {} as object, leave: new Set<() => void>(), front: new Set<() => void>(), replaced: [] as object[], net: new Set<(s: { isConnected: boolean }) => void>(),
   app: new Set<(s: string) => void>(), client: null as unknown as QueryClient, connected: true, goBack: 0, told: [] as string[],
 };
 const newClient = () => { mockEnv.client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() }); };
 async function boot() {
   jest.useFakeTimers();
   await AsyncStorage.clear();
-  mockEnv.leave.clear(); mockEnv.front.clear(); mockEnv.replaced = []; mockEnv.net.clear(); mockEnv.app.clear(); mockEnv.connected = true; mockEnv.planId = 'w1'; mockEnv.goBack = 0; mockEnv.told = []; mockEnv.ai = null;
+  mockEnv.leave.clear(); mockEnv.front.clear(); mockEnv.replaced = []; mockEnv.params = {}; mockEnv.net.clear(); mockEnv.app.clear(); mockEnv.connected = true; mockEnv.planId = 'w1'; mockEnv.goBack = 0; mockEnv.told = []; mockEnv.ai = null;
   mockEnv.world = new World();
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, f: any) => { mockEnv.app.add(f); return { remove: () => mockEnv.app.delete(f) }; }) as never);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -1039,6 +1039,14 @@ describe('from the tap on Save changes or Create plan to the answer, nothing on 
     await p.write('three', 0); await saveAndClose(p); await pass(20_000);
     expect([mockEnv.told, atRest(kind)]).toEqual([['Plan saved'], ['bench|3x10|60|three', 'plank|3x10|60|']]);
   });
+  it('a client\'s copy is not given to the client while it is being saved: it says that the last edit is still saving', async () => {
+    mockEnv.params = { clientId: 'c1', clientName: 'Sam Lee' };
+    mockEnv.world.plan('w1', [{}]);
+    const p = await open();
+    await p.save();
+    await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); });
+    expect([!!p.v.queryByText(/still saving/), made()]).toEqual([true, []]); // the stand-in would have made something of a request
+  });
   // The ready cases of LS round 4. The box takes nothing after the tap; before, it took the note, and the save wrote the older one over it.
   it.each([[1_200, 1_800, 300], [1_200, 1_800, 1_300], [1_200, 1_800, 1_700], [1_200, 1_800, 2_100], [300, 400, 500]])('all saved before, a read of %d ms and a save of %d ms, a note typed %d ms after the tap: "Plan saved" is true of the page', async (get, patch, ms) => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
@@ -1236,9 +1244,11 @@ describe('"No exercises yet." is said of a workout that has none, and of no othe
     await pass(2_000);
     expect([said(p), p.count()]).toEqual([[false, false, false, false], 1]);
     await p.back(); mockEnv.client.clear();
-    mockEnv.world.failGet = Array<Fail>(9).fill(500);
-    p = await open('w1', 12_000);
-    expect(said(p)).toEqual([false, false, false, true]);
+    mockEnv.world.failGet = Array<Fail>(99).fill(500);
+    p = await open('w1', 0);
+    const lines = new Set<string>(); // the page tries again by itself, and says that it loads meanwhile
+    for (let t = 0; t < 20_000; t += 200) { lines.add(said(p).join()); await pass(200); }
+    expect([...lines]).toEqual(['false,false,true,false', 'false,false,false,true']);
   });
   it('a new workout, and a saved one that has none, say both, as before', async () => {
     mockEnv.world.plan('w1', []);
