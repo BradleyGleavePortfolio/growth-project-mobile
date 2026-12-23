@@ -184,7 +184,7 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the coach note on a course week and lesson', 'screens/client/learn/CourseParts.tsx', '[styles.note, schemeCardOutline, schemeCard]', 'PANEL'],
   ['a course week mounts that note', 'screens/client/learn/CourseWeekScreen.tsx', '<CoachNote', 'PANEL'],
   ['a course lesson mounts that note', 'screens/client/learn/CourseLessonScreen.tsx', '<CoachNote', 'PANEL'],
-  ['the coach note on Train', 'screens/client/train/TrainToday.tsx', '[s.card, schemeCard]} testID="train-coach-note"', 'PANEL'],
+  ['the coach note on Train and on the assignment page', 'screens/client/train/CoachNoteCard.tsx', '[s.card, schemeCard]} testID="train-coach-note"', 'PANEL'],
   ['the "coach changed this" row on Train', 'screens/client/train/TrainToday.tsx', 'changed && [s.changed, schemeCard]', 'PANEL'],
   ['the "coach changed this" row on the assignment page', 'screens/client/WorkoutAssignmentDetailScreen.tsx', 'changed && [styles.changed, schemeCard]', 'PANEL'],
   ['the macros note', 'screens/client/ClientMacrosScreen.tsx', '[styles.note, schemeCard]} testID="macros-note"', 'PANEL'],
