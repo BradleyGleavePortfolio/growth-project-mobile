@@ -52,6 +52,8 @@ const known = (part: Part | string): Part | string => {
   return { ...part, props: { ...part.props, style: marginStart === undefined ? style : { ...style, marginLeft: marginStart } }, children: part.children?.map(known) ?? null };
 };
 const lay = (page: { toJSON: () => unknown }, phone: Phone) => onPhone([page.toJSON()].flat().map((part) => known(part as Part) as Part), phone);
+/** This part and all that is drawn in it. */
+const partsOf = (part: Part): Part[] => [part, ...(part.children ?? []).flatMap((c) => (typeof c === 'string' ? [] : partsOf(c)))];
 const words = (p: Placed) => (p.part.children ?? []).join('');
 const lines = (p: Placed, scale: number) => Math.round(p.height / (typography.body.lineHeight * scale));
 
@@ -63,7 +65,9 @@ it.each([320, 360, 390].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width
   const placed = lay(await open(phone), phone);
   const onCard = (i: number) => {
     const card = placed.find((p) => p.part.props.testID === `row-${i}-steppers`) as Placed;
-    const inside = placed.filter((p) => p.x >= card.x && p.x + p.width <= card.x + card.width && p.y >= card.y && p.y + p.height <= card.y + card.height);
+    // COACH-BUILDER-C-M: only the card's own parts. The Ask AI bar is pinned over the page that scrolls, so it can stand at the same place.
+    const own = new Set(partsOf(card.part));
+    const inside = placed.filter((p) => own.has(p.part) && p.x >= card.x && p.x + p.width <= card.x + card.width && p.y >= card.y && p.y + p.height <= card.y + card.height);
     return {
       words: inside.filter((p) => /^[A-Z]/.test(words(p))).map((p) => [words(p), lines(p, fontScale)]),
       buttons: inside.filter((p) => /^(Increase|Decrease) /.test(String(p.part.props.accessibilityLabel))).map((p) => [Math.round(p.width), Math.round(p.height)]),
