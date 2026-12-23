@@ -8,7 +8,7 @@ Settings-area screens for The Growth Project mobile app.
 
 `DeleteAccountScreen.tsx` — GDPR right-to-erasure flow (Phase 10).
 
-Look (PRIVACY-C-M, C9 Style C, `src/ui/layout/StyleCYouParts.tsx`): the You page's green masthead, the state in the cream card, white cards under small-caps titles. The delete button is ink, never forest or red. Once scheduled, the date stands first in the large serif and **Keep my account** and **Sign out** stay at the foot of the page. Each view starts at its own top. Flow, re-auth and wording unchanged.
+Look (PRIVACY-C-M, C9 Style C, `src/ui/layout/StyleCYouParts.tsx`): the You page's green masthead, the state in the cream card, white cards under small-caps titles. The delete button is ink, never forest or red. Once scheduled, the date stands first in the large serif and **Keep my account** and **Sign out** stay at the foot of the page. Each view starts at its own top, and what went wrong comes into sight by itself. Flow, re-auth and wording unchanged.
 
 **Purpose**
 
@@ -134,7 +134,7 @@ deleted (owner 2026-10-07 11:46, backend #845); there is no control that deletes
 
 ### CoachSharingScreen
 
-Look (PRIVACY-C-M, C9 Style C): the You page's green masthead (so the route has no header of its own), what the coach sees in the cream card, the device note and **Connected devices** on a white card.
+Look (PRIVACY-C-M, C9 Style C): the You page's green masthead (so the route has no header of its own), what the coach sees in the cream card, the device note and **Connected devices** on a white card. The page reads again when it comes back to the front (`useRefreshOnOpen`), so it never says "no coach" after one was joined in another tab.
 
 `CoachSharingScreen.tsx` (Settings > Privacy > Coach sharing): no switches (owner #SHARE-SIMPLE / #SHARE-JOIN, backend
 #1061: workouts, food logs, weigh-ins, check-ins and habits always reach the current coach; POST /consent/revoke returns 410
@@ -178,7 +178,7 @@ Removed surface (SMALL-M-COPY-131): the `client_bot` Reminders row. Backend `eat
 
 `DataExportScreen.tsx` — GDPR Article 20 data portability. The user requests a JSON archive of their data; the backend builds it in the background and keeps it for 7 days in private storage. **Download file** asks `POST /v1/me/data-export/download-link` for a fresh link (5 minutes, bound to the signed-in user) and opens it with `Linking.openURL`; the browser saves `tgp-data-export-YYYY-MM-DD.json`. Nothing is stored inside the app.
 
-Look (PRIVACY-C-M, C9 Style C): the You page's green masthead, the list on a white card, each state in the cream card (gold edge when it failed) with one forest button; states and copy unchanged. `BlockedUsersScreen.tsx` is one list under the same masthead: the rows make one white card, and Unblock goes under a long name or large text; its error states say "tap Retry" (there is no pull-to-refresh).
+Look (PRIVACY-C-M, C9 Style C): the You page's green masthead, the list on a white card, each state in the cream card (gold edge when it failed) with one forest button; states and copy unchanged. `BlockedUsersScreen.tsx` is one list under the same masthead: the rows make one white card, and Unblock goes under a long name or large text; it reads again when it comes back to the front, and says "No blocked users" only after an answer; its error states say "tap Retry" (there is no pull-to-refresh).
 
 **State machine**
 
