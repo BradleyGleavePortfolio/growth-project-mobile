@@ -16,7 +16,7 @@ import QuestionScreen, { TILE_SCREENS } from '../QuestionScreen';
 import ConsultationFlow from '../ConsultationFlow';
 import { fullAnswers, NOW } from '../../../lib/consultation/__fixtures__/consultFixtures';
 import { makeApi, resetStores, seedLocal } from '../../../lib/consultation/__fixtures__/flowHarness';
-import { screenById } from '../../../lib/consultation/definitions';
+import { SCREENS, screenById } from '../../../lib/consultation/definitions';
 import type { Answers, ScreenDef } from '../../../lib/consultation/types';
 
 jest.mock('../../../services/api', () => ({ __esModule: true, default: {} }));
@@ -49,7 +49,7 @@ async function renderQ(id: string, answers: Answers = {}) {
   return { r, ...h };
 }
 
-it('ships off, read from its own env key, on exactly the seven matching questions', () => {
+it('ships off, read from its own env key, on every question but the agreement', () => {
   // Pins EXPO_PUBLIC_FF_CONSULT_TILES_V2 off: this test checks the shipped default.
   const saved = process.env.EXPO_PUBLIC_FF_CONSULT_TILES_V2;
   delete process.env.EXPO_PUBLIC_FF_CONSULT_TILES_V2;
@@ -58,7 +58,8 @@ it('ships off, read from its own env key, on exactly the seven matching question
   } finally {
     if (saved !== undefined) process.env.EXPO_PUBLIC_FF_CONSULT_TILES_V2 = saved;
   }
-  expect([...TILE_SCREENS]).toEqual(['T1', 'B1', 'B2', 'B3', 'B4', 'N1', 'N2']);
+  // CONSULT-C-M: the owner's pick covers every question; the agreement (P0) keeps its own look.
+  expect([...TILE_SCREENS].sort()).toEqual(SCREENS.map((x) => x.id).filter((id) => id !== 'P0').sort());
 });
 
 it('off: main hairline rows, quiet tabs, no cards, no haptic', async () => {
@@ -100,7 +101,7 @@ describe('on', () => {
   it('T1: the second line keeps 4.5:1 on the chosen tile (light green on forest)', async () => {
     const { r } = await renderQ('T1', { T1: 'beginner' });
     expect(flat(r.getByText("I haven't followed a program")).color).toBe(lightTokens.textOnMastheadMuted);
-    expect(flat(r.getByText("I've trained on and off")).color).toBe(lightTokens.textMuted);
+    expect(flat(r.getByText("I've trained on and off")).color).toBe(colors.graphite);
   });
 
   it('N2: cream pills, same multi-select, exclusive Nothing, detail field and Continue', async () => {
