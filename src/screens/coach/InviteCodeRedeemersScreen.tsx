@@ -92,7 +92,7 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
         onPress={() => navigation.navigate('ClientDetail', { clientId: item.user_id, clientName: item.name })}
         testID={`joined-${item.user_id}`}
       >
-        <View style={[styles.round, { backgroundColor: sc.surface.sage }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={[styles.round, { backgroundColor: sc.surface.sage }]}>
           {name ? <Text maxFontSizeMultiplier={1.3} style={[styles.letters, { color: sc.accentText }]}>{initialsOf({ firstName: name } as RosterClient)}</Text>
             : <Ionicons name="person-outline" size={20} color={sc.accentText} />}
         </View>

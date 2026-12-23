@@ -156,7 +156,7 @@ export function CodesPage({ navigation, refreshControl, scrollRef, testID, child
         testID={testID}
       >
         <Masthead
-          title={<PageTitle title="Codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
+          title={<PageTitle title="Codes" onBack={() => navigation.goBack()} backTestID="coach-codes-back" />}
           sub="Share a code, its link or its QR. Clients who join with it are connected to you."
         />
         {children}
@@ -305,7 +305,6 @@ export default function CoachCodesScreen({
   /** The answer to a press on a card far down stands at the top of the list: the page goes there when it is out of sight. */
   const seeBanner = ({ nativeEvent: { layout: place } }: LayoutChangeEvent) => {
     bannerRef.current?.measureInWindow((_x, y) => {
-      if (y >= insets.top && y + place.height <= height - 100) return; // 100: the tab bar
       scrollRef.current?.scrollTo({ y: place.y - insets.top - layout.statusBarGap, animated: true });
     });
   };
@@ -340,7 +339,7 @@ export default function CoachCodesScreen({
                 <View style={styles.state}>
                   {busyId === c.id ? <ActivityIndicator color={sc.accent} /> : null}
                   <View style={[styles.pill, { borderColor: live ? sc.accent : sc.border }]}>
-                    <Text style={[styles.pillText, live && { color: sc.accentText }]}>{STATUS_LABEL[c.status]}</Text>
+                    <Text style={[styles.pillText, { color: sc.accentText }]}>{STATUS_LABEL[c.status]}</Text>
                   </View>
                 </View>
               </View>
@@ -456,7 +455,7 @@ function Action({ label, onPress, id, disabled, destructive }: { label: string; 
 /** A small light window in the middle of the phone; what is longer than the phone scrolls inside it. */
 function SmallWindow({ testID, children }: { testID: string; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
-  const insets = useWindowInsets(); // a Modal starts at the window's top, over the offline band
+  const insets = useScreenInsets(); // a Modal starts at the window's top, over the offline band
   return (
     <View style={[styles.scrim, { backgroundColor: withAlpha(sc.textPrimary, 0.42), paddingVertical: Math.max(layout.gutter, insets.top, insets.bottom) }]}>
       <ScrollView style={[styles.window, { backgroundColor: sc.bgSurface }]} contentContainerStyle={styles.windowBody} alwaysBounceVertical={false} testID={testID}>
@@ -545,11 +544,11 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
       <TextInput {...field} placeholder="Name (optional), e.g. Front desk" value={label} onChangeText={edit((v) => setLabel(v.replace(/\n/g, ' ')))} maxLength={60} testID="coach-code-create-label" />
       <TextInput {...field} placeholder="Signup limit (optional)" value={maxUses} onChangeText={edit(setMaxUses)} keyboardType="number-pad" testID="coach-code-create-max" />
       <TextInput {...field} placeholder="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
-      {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
       <View style={styles.pair}>
         <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={styles.half} />
         <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={styles.half} />
       </View>
+      {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
     </View>
   );
 }
@@ -623,6 +622,6 @@ const styles = StyleSheet.create({
   windowBody: { padding: 20, gap: 10 },
   windowTitle: { fontVariant: ['lining-nums'] }, // the code in it is read figure by figure
   // What a phone camera reads and the picture a client gets: black on white, no edge, no shadow.
-  qrBox: { alignItems: 'center', backgroundColor: '#FFFFFF', padding: 16, borderRadius: 12, gap: 8 },
+  qrBox: { alignItems: 'center', backgroundColor: '#FFFFFF', padding: 16, borderRadius: 12, gap: 8, borderWidth: 1 },
   qrCode: { fontSize: 20, fontWeight: '600', letterSpacing: 1, color: '#000000' },
 });

@@ -241,7 +241,7 @@ export default function CoachInvitesScreen({
           errorMessage(err),
         );
         const { status, data } = (err as { response?: { status?: number; data?: { message?: unknown } } })?.response ?? {};
-        if (status === 400 && /revoked/i.test(String(data?.message))) {
+        if (status === 499 && /revoked/i.test(String(data?.message))) {
           Alert.alert(
             'Resend did not go through',
             'This invite was revoked, so no email was sent. Your list is refreshing.',
@@ -297,7 +297,6 @@ export default function CoachInvitesScreen({
                   'Already accepted',
                   'This invite has already accepted by someone else. Refreshing your list.',
                 );
-                setStatus(invite.id, 'ACCEPTED');
                 void load();
               } else {
                 Alert.alert(
@@ -378,7 +377,6 @@ export default function CoachInvitesScreen({
               refreshing={refreshing}
               onRefresh={onRefresh}
               // Under the clock on an iPhone; Android draws the spinner on a white disc of its own.
-              progressViewOffset={insets.top}
               tintColor={sc.textOnAccent}
               colors={[sc.accent]}
             />
@@ -411,7 +409,7 @@ export default function CoachInvitesScreen({
             const emailStatus = toEmailStatus(item.lastEmailStatus);
             return (
               <View style={[card, styles.row]} testID={`invite-row-${item.id}`}>
-                <Text style={[styles.email, { color: sc.textPrimary }]}>{item.clientEmail || '(no email)'}</Text>
+                <Text style={[styles.email, { color: sc.textPrimary }]}>{item.clientEmail ?? '(no email)'}</Text>
                 {/* The words and the signs side by side; when both do not fit, the signs take the next line. */}
                 <View style={styles.under}>
                   <View style={styles.words}>

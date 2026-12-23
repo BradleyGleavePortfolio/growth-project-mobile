@@ -55,7 +55,7 @@ const BULK_WAIT_MS = 120_000;
 // more and no digit, or a coded one (xn--); one address it refuses is a 400
 // for the whole list.
 const EMAIL_RE =
-  /^[A-Za-z0-9](?:[A-Za-z0-9._+\-]*[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?\.)+(?:[A-Za-z]{2,}|[Xx][Nn][A-Za-z0-9\-]+[A-Za-z0-9])$/;
+  /^[A-Za-z0-9](?:[A-Za-z0-9._+\-]*[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?\.)+(?:[A-Za-z0-9]+|[Xx][Nn][A-Za-z0-9\-]+[A-Za-z0-9])$/;
 
 function hasDisplayUnsafeChar(v: string): boolean {
   for (let i = 0; i < v.length; i++) {
