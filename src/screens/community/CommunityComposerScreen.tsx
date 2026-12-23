@@ -5,14 +5,17 @@
  *   - { mode: 'dm', recipientId }         → open/seed a DM and send the first line
  *
  * Posts use useCreatePost (optimistic insert + rollback); DMs use useSendDm.
- * The shared deep bar, Inter hairline inputs and one forest Post/Send action.
+ * The shared deep bar, white fields on the sand and one forest Post/Send action
+ * in a white foot, with the post confirmation right over it (Style C, S2_k07).
  * Counts mirror real DTO limits; factual post confirmation returns within 300ms.
  * Length caps, post/DM mutations and moderation draft preservation are unchanged.
  * COMMUNITY-C-M: a send that fails is told, after Back too, and its words are here again next time (hooks/useUnsentWords).
  */
 import React, { useState } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
+  Platform,
   View,
   Text,
   TextInput,
@@ -21,10 +24,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackActions, useNavigation, useRoute } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../components/HapticPressable';
 import { useTheme } from '../../theme/useTheme';
-import { forestPop as fp, spacing, radius, typography } from '../../theme/tokens';
+import { colors, forestPop as fp, layout, spacing, radius, typography } from '../../theme/tokens';
 import { ThreadHeader } from '../../components/community';
+import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import {
@@ -66,6 +71,7 @@ export default function CommunityComposerScreen(): React.ReactElement {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [inUse, setInUse] = useState<'title' | 'body' | null>(null);
 
   // FX-872: "Send your coach a message" opens this with no recipient; the DM goes to the member's coach.
   const dmTo = mode === 'dm' ? recipientId || client?.coach_id || '' : '';
@@ -156,12 +162,17 @@ export default function CommunityComposerScreen(): React.ReactElement {
         onSuccess: () => {
           sent();
           setConfirmation('Post published.');
+          if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility('Post published.'); // Android reads the live line
           setTimeout(leave, 300);
         },
         onError: (err) => { sendKey.failed(err); showSendError(err); },
       },
     );
   };
+
+  /** A white field with a thin line, forest and twice as wide while it is in use (its padding gives the difference back). */
+  const field = (which: 'title' | 'body') => [styles.field, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine, color: semanticColors.textPrimary },
+    inUse === which && { borderWidth: 2, padding: spacing.lg - 1, borderColor: semanticColors.accent }];
 
   return (
     <SafeAreaView
@@ -187,15 +198,10 @@ export default function CommunityComposerScreen(): React.ReactElement {
           keyboardShouldPersistTaps="handled"
         >
           {/* FR-872 (Opus C2): the read for this place counts too, so this is never a blank page with no way back */}
-          {me.isLoading || gateRead.isLoading ? <Text style={[typography.bodySmall, { color: semanticColors.textMuted }]}>Loading community space…</Text> : null}
-          {me.isError || (gateRead.isError && !open) ? <View>
-            <Text style={[typography.bodySmall, { color: semanticColors.textMuted }]}>Community space did not load. Check your connection, then try again.</Text>
-            <HapticPressable onPress={() => void (me.isError ? me.refetch() : gateRead.refetch())} accessibilityRole="button" accessibilityLabel="Try again"
-              testID="community-composer-retry" style={styles.retry}>
-              <Text style={[typography.bodySmall, { color: semanticColors.accentText }]}>Try again</Text>
-            </HapticPressable>
-          </View> : null}
-          {open ? <>
+          {me.isLoading || gateRead.isLoading ? <View style={styles.side}><CommunityWait words="Loading community space…" /></View> : null}
+          {me.isError || (gateRead.isError && !open) ? <CommunityDidNotLoad words="Community space did not load. Check your connection, then try again."
+            onRetry={() => void (me.isError ? me.refetch() : gateRead.refetch())} retryTestID="community-composer-retry" /> : null}
+          {open ? <View style={[styles.side, styles.fields]}>
           {mode === 'post' ? (
             <TextInput
               value={title}
@@ -205,13 +211,9 @@ export default function CommunityComposerScreen(): React.ReactElement {
               maxLength={TITLE_MAX}
               accessibilityLabel="Post title"
               testID="community-composer-title"
-              style={[
-                styles.title,
-                {
-                  color: semanticColors.textPrimary,
-                  borderColor: semanticColors.border,
-                },
-              ]}
+              onFocus={() => setInUse('title')}
+              onBlur={() => setInUse(null)}
+              style={[field('title'), styles.title]}
             />
           ) : null}
 
@@ -224,48 +226,32 @@ export default function CommunityComposerScreen(): React.ReactElement {
             multiline
             accessibilityLabel={mode === 'dm' ? 'Message body' : 'Post body'}
             testID="community-composer-body"
-            style={[
-              styles.body,
-              {
-                color: semanticColors.textPrimary,
-                borderColor: semanticColors.border,
-              },
-            ]}
+            onFocus={() => setInUse('body')}
+            onBlur={() => setInUse(null)}
+            style={[field('body'), styles.body]}
           />
-          <Text style={[styles.count, { color: semanticColors.textMuted }]} accessibilityLabel="Body character count">
+          <Text style={styles.count} accessibilityLabel="Body character count">
             {body.length} / {bodyMax}
           </Text>
-          </> : null}
+          </View> : null}
 
           {noWorkspace ? (
-            <Text
-              style={[styles.confirmation, { color: semanticColors.textMuted }]}
-              testID="community-composer-no-workspace"
-            >
-              No community space is available, so this cannot be shared.
-              {client?.coach_id ? ' Message your coach from Home instead.' : ''}
-            </Text>
-          ) : null}
-
-          {confirmation ? (
-            <Text
-              style={[styles.confirmation, { color: semanticColors.textMuted }]}
-              testID="community-composer-confirmation"
-            >
-              {confirmation}
-            </Text>
+            <View style={[styles.side, styles.card, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine }]}>
+              <Text style={styles.note} testID="community-composer-no-workspace">
+                No community space is available, so this cannot be shared.
+                {client?.coach_id ? ' Message your coach from Home instead.' : ''}
+              </Text>
+            </View>
           ) : null}
         </ScrollView>
 
-        {open ? <View
-          style={[
-            styles.footer,
-            {
-              backgroundColor: semanticColors.bgPrimary,
-              borderTopColor: semanticColors.border,
-            },
-          ]}
-        >
+        {open ? <View style={[styles.footer, { backgroundColor: semanticColors.bgSurface, borderTopColor: semanticColors.surface.sageLine }]}>
+          {confirmation ? (
+            <View style={styles.confirmation} accessibilityLiveRegion="polite">
+              <Ionicons name="checkmark-circle" size={20} color={semanticColors.accent} />
+              <Text style={[typography.bodySmall, { color: semanticColors.textPrimary }]} testID="community-composer-confirmation">{confirmation}</Text>
+            </View>
+          ) : null}
           <HapticPressable
             intent="success"
             onPress={submit}
@@ -306,40 +292,18 @@ export default function CommunityComposerScreen(): React.ReactElement {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
-  count: { ...typography.bodySmall, fontVariant: ['tabular-nums'], textAlign: 'right' },
-  retry: { minHeight: 44, justifyContent: 'center' },
-  content: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  title: {
-    ...typography.bodyMd,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  body: {
-    minHeight: 160,
-    ...typography.body,
-    fontSize: 17,
-    textAlignVertical: 'top',
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  confirmation: {
-    ...typography.bodySmall,
-  },
-  footer: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  submit: {
-    minHeight: 48,
-    borderRadius: radius.lg,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  submitLabel: {
-    ...typography.bodyMd,
-  },
+  content: { paddingTop: spacing.lg, paddingBottom: spacing.xl },
+  side: { marginHorizontal: layout.gutter },
+  fields: { gap: spacing.md },
+  field: { ...typography.body, borderWidth: 1, borderRadius: radius.input, padding: spacing.lg },
+  title: { ...typography.bodyMd, minHeight: 52, paddingVertical: 0 },
+  body: { fontSize: 17, minHeight: 160, textAlignVertical: 'top' },
+  count: { ...typography.bodySmall, color: colors.graphite, fontVariant: ['tabular-nums'], textAlign: 'right' },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.lg },
+  note: { ...typography.bodySmall, color: colors.graphite },
+  // The tab bar under the page holds the phone's own space; the foot never gives way, the words over it do.
+  footer: { paddingHorizontal: layout.gutter, paddingVertical: layout.footerTopGap, borderTopWidth: StyleSheet.hairlineWidth },
+  confirmation: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  submit: { minHeight: layout.buttonHeight, borderRadius: radius.button, justifyContent: 'center', alignItems: 'center' },
+  submitLabel: { ...typography.bodyMd },
 });

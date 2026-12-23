@@ -9,8 +9,13 @@ In a member's space chat the space list button stands beside the bell, whose pla
 space name takes the size at which its words stay whole (`space-chat/fitSpaceName`); the member line is never larger.
 Tests: `COMMUNITYCM.back.test.tsx`, `challengeKeyboard.test.tsx`.
 
-CommunityComposerScreen uses the shared deep bar, Inter hairline inputs, DTO character
-limits and one forest Post/Send action. Workspace failures retry; rejected drafts stay.
+CommunityComposerScreen uses the shared deep bar, white fields on the sand, DTO character
+limits and one forest Post/Send action in a white foot, with "Post published." right over it
+(`communityAnswersInSight.test.tsx`). Workspace failures retry; rejected drafts stay.
+CommunityClassroomScreen, one lesson and one event stand on white cards. A lesson and an event
+carry their whole title on the bar's green, which scrolls and stays green on a bounce; an event's
+answer that failed says so right over its buttons and is brought into view. "No lessons yet" is
+read again when Classroom is back in front. Tests: `communityPagesStyleC.test.tsx`.
 A message, post, challenge note or reply whose send fails after Back is told in an
 alert, and its words are back where they were written, with their send-once key
 (`hooks/useUnsentWords`, `lib/chatDrafts`; a first message is also in the box of the

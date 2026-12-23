@@ -402,7 +402,7 @@ describe('COMMUNITY-C-3-M: Classroom and one lesson', () => {
     expect(view.getByTestId('community-lesson-body')).toHaveTextContent('Breathe out as you stand up.');
     expect(view.getByTestId('community-lesson-media-0')).toHaveTextContent('Video · 3:04');
     expect(view.getByTestId('community-lesson-media-1').props.accessibilityState).toEqual({ disabled: true });
-    expect(view.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Back']);
+    expect(within(view.getByTestId('community-lesson-scroll')).queryAllByRole('button')).toHaveLength(0);
     expect(cards(view.getByTestId('community-lesson-scroll'))).toHaveLength(2);
   });
 
