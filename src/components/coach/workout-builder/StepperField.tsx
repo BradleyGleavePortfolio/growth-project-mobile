@@ -13,8 +13,8 @@ import type { Words } from '../../../utils/workout/changeLine';
  * emptied, or has a number under `min`, keeps what is typed until it is left,
  * and is `min` then: the server refuses a whole save for one number under 1.
  *
- * PLAN-DAY-EXERCISE-M: moved here from the workout builder as it was. `max`, `show` and `weight` are for the page of one
- * exercise of a client's day; the builder passes none of them.
+ * PLAN-DAY-EXERCISE-M: moved here from the workout builder as it was. `max`, `show`, `weight` and `closer` are for the
+ * page of one exercise of a client's day; the builder passes none of them.
  */
 export default function StepperField(props: {
   label: string;
@@ -33,8 +33,10 @@ export default function StepperField(props: {
   show?: (value: number) => Words;
   /** A weight, and its spoken name: the field takes a point with one digit after it, and 0 stands there as "none". */
   weight?: string;
+  /** The lines stand 52 points apart, not 60, so that a whole page fits one screen. The buttons stay 44, 8 between them. */
+  closer?: boolean;
 }) {
-  const { label, spoken, value, onChange, sc, step, min = 0, editable = true, divider, inputRef, max = 9999, show, weight } = props;
+  const { label, spoken, value, onChange, sc, step, min = 0, editable = true, divider, inputRef, max = 9999, show, weight, closer } = props;
   // Only for the number it was typed over: an undo or a newer plan shows its own.
   const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
   const draft = typed?.over === value ? typed.text : undefined;
@@ -67,7 +69,7 @@ export default function StepperField(props: {
     onChange(next);
   };
   return (
-    <View style={[stepperStyles.line, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.surface.sageLine }]}>
+    <View style={[stepperStyles.line, closer && stepperStyles.closer, divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.surface.sageLine }]}>
       <Text style={[typography.body, stepperStyles.label, { color: sc.textPrimary }]}>{label}</Text>
       <View style={stepperStyles.group}>
         {button(-1, canDown)}
@@ -111,6 +113,7 @@ const stepperStyles = StyleSheet.create({
   // do not fit on one line (320 wide, large text). The number is 60 wide:
   // four 17 px digits at 130% text (about 55) still fit.
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.sm, rowGap: spacing.xs, paddingVertical: spacing.sm },
+  closer: { paddingVertical: spacing.xs },
   label: { flexGrow: 1, flexShrink: 1 },
   group: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginStart: 'auto' },
   button: { width: 44, height: 44, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

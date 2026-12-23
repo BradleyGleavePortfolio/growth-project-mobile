@@ -3,7 +3,7 @@
  * planDraft and search hook run here, on a stand-in for the day's page that holds the draft; only the network is made up.
  */
 import React, { useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useExerciseNames } from '../../../../hooks/useExerciseNames';
@@ -16,6 +16,8 @@ const mockById = jest.fn();
 jest.mock('../../../../api/exerciseLibraryApi', () => ({
   exerciseLibraryApi: { search: (p: unknown) => mockSearch(p), getById: (id: string) => mockById(id) },
 }));
+let mockItalicIsThere = true;
+jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [mockItalicIsThere] }));
 
 const NAMES: Record<string, string> = { squat: 'Back squat', bench: 'Bench press', pull: 'Pull-up', push: 'Push-up', lunge: 'Walking lunge', press: 'Leg press' };
 const row = (order: number, id: string, more: Partial<PlanRow> = {}): PlanRow => ({
@@ -67,6 +69,7 @@ const find = async (text: string, row_?: string) => { await type('Search exercis
 
 beforeEach(() => {
   as('android');
+  mockItalicIsThere = true;
   jest.clearAllMocks();
   mockSearch.mockReset().mockResolvedValue(found('leg press', 'leg curl'));
   mockById.mockReset().mockRejectedValue({ response: { status: 404 } });
@@ -229,6 +232,28 @@ describe('the note', () => {
     expect(screen.getByLabelText('Note for your client').props.value).toBe('');
     await type('Note for your client', 'Easy pace');
     expect([day.rows[0].notes, saveBody(day)]).toEqual(['SECONDS. Easy pace', null]);
+  });
+  const letters = () => { const { fontFamily, fontSize, lineHeight, fontWeight } = StyleSheet.flatten(screen.getByLabelText('Note for your client').props.style); return { fontFamily, fontSize, lineHeight, fontWeight }; };
+  const heights = () => { const { minHeight, maxHeight, padding } = StyleSheet.flatten(screen.getByLabelText('Note for your client').props.style); return { minHeight, maxHeight, padding }; };
+  const BODY = { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 26, fontWeight: '400' };
+  const VOICE = { ...BODY, fontFamily: 'CormorantGaramond_400Regular_Italic', fontSize: 19 };
+  const line = 26 * Dimensions.get('window').fontScale;
+  const BOX = { minHeight: line + 26, maxHeight: 8 * line + 26, padding: 12 }; // one line at rest, eight at most
+  it('is in the voice of the coach from the first letter on, the example in the empty box is not, and the box stays as high', async () => {
+    await open(five());
+    expect([letters(), heights(), screen.getByLabelText('Note for your client').props.placeholder]).toEqual([BODY, BOX, '1 mile, easy pace']);
+    await type('Note for your client', 'S');
+    expect([letters(), heights()]).toEqual([VOICE, BOX]);
+    await type('Note for your client', '');
+    expect([letters(), heights()]).toEqual([BODY, BOX]);
+  });
+  it('stands in the type of the page until the italic is there, in a box of the same height', async () => {
+    mockItalicIsThere = false;
+    await open(five({ notes: 'Slow' }));
+    expect([letters(), heights()]).toEqual([BODY, BOX]);
+    mockItalicIsThere = true;
+    await type('Note for your client', 'Slow d');
+    expect([letters(), heights()]).toEqual([VOICE, BOX]);
   });
 });
 
