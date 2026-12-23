@@ -188,6 +188,9 @@ it.each(TODAY)('%s: the words and the testIDs are the ones of before', async (ti
   expect(once(drawn.map((n) => n.props.testID))).toEqual(ids);
 });
 
+/** On a phone a part goes to the next line only without flexShrink: Yoga counts the one part of a row that grows and shrinks as 0 wide. A browser wraps both. */
+const wraps = (node: unknown) => expect([styleOf(node).flexGrow, styleOf(node).flexShrink ?? 0]).toEqual([1, 0]);
+
 describe('what a coach could lose', () => {
   it('Weekly availability: the time zone line says its other form, and Save waits for the zone', async () => {
     mockReads.zone = { isLoading: true };
@@ -217,6 +220,7 @@ describe('what a coach could lose', () => {
     expect(end[1] === line).toBe(true); // the end's group and Remove are one part of the wrapping row
     expect(line.parent === row[1]).toBe(true);
     expect(styleOf(row[1])).toMatchObject({ flexWrap: 'wrap' });
+    wraps(line);
   });
 
   it('Time off: the form, from the date to Add, is one white card', async () => {
@@ -243,6 +247,7 @@ describe('what a coach could lose', () => {
     RULES.forEach(([name, field, key], i) => {
       const rule = within(card.children[i] as never);
       if (i < 4) expect((rule.getByTestId(field) as unknown as Node).parent === (rule.getByText(name) as unknown as Node).parent).toBe(true);
+      wraps(rule.getByText(name));
       expect(rule.getByTestId(field).props.value).toBeTruthy();
       expect(inside(card.children[i] as Node).filter((n) => n.props.testID).pop()?.props.testID).toBe(`booking-options-error-${key}`);
     });

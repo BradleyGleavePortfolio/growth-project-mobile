@@ -178,8 +178,9 @@ export function serverFieldError(err: unknown): { field: BookingOptionKey; messa
 
 export default function CoachBookingOptionsScreen() {
   const { colors, semanticColors: sc } = useTheme();
-  // The values grow with the phone's text, up to twice the size, and their fields with them.
-  const scale = Math.min(Math.max(useWindowDimensions().fontScale, 1), 2);
+  // The room a name needs beside its value grows with the phone's text; the values stop at twice their size, their fields too.
+  const textScale = Math.max(useWindowDimensions().fontScale, 1);
+  const scale = Math.min(textScale, 2);
   const q = useBookingOptions();
   const save = useUpdateBookingOptions();
   const [draft, setDraft] = useState<BookingDraft | null>(null);
@@ -259,11 +260,11 @@ export default function CoachBookingOptionsScreen() {
   const rule = (key: BookingOptionKey, name: string, value: React.ReactNode, meaning: string, more?: { under?: React.ReactNode; beside?: React.ReactNode }) => (
     <View style={[styles.rule, key !== 'min_notice_minutes' && [styles.nextRule, { borderColor: colors.border }]]}>
       <View style={styles.row}>
-        <Text style={[typography.body, styles.name, { flexBasis: 80 * scale, color: colors.textPrimary }]}>{name}</Text>
+        <Text style={[typography.body, styles.name, { flexBasis: 80 * textScale, color: colors.textPrimary }]}>{name}</Text>
         {value}
       </View>
       <View style={styles.row}>
-        <Text style={[typography.bodySmall, styles.name, grey, { flexBasis: 80 * scale }]}>{meaning}</Text>
+        <Text style={[typography.bodySmall, styles.name, grey, { flexBasis: 80 * textScale }]}>{meaning}</Text>
         {more?.beside}
       </View>
       {more?.under}
@@ -369,10 +370,11 @@ const styles = StyleSheet.create({
   nextRule: { borderTopWidth: StyleSheet.hairlineWidth },
   // Large text in a narrow card: the value goes under its name, still at the right.
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: spacing.sm },
-  name: { flexGrow: 1, flexShrink: 1 },
+  // No flexShrink: with both, the phone's layout engine leaves out the flexBasis and the value never goes under.
+  name: { flexGrow: 1 },
   field: { fontFamily: voiceFaces.semibold, fontSize: typography.body.fontSize, minHeight: layout.touchMin, marginLeft: 'auto', paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input, textAlign: 'right' },
   units: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
-  unit: { flexGrow: 1, minHeight: layout.touchMin, borderWidth: 1, borderRadius: radius.chip, paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center' },
+  unit: { flexGrow: 1, minHeight: layout.touchMin, borderWidth: 1, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   gap: { marginTop: spacing.md },
   outlined: { minHeight: 48, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center' },
   underSave: { minHeight: layout.buttonHeight },

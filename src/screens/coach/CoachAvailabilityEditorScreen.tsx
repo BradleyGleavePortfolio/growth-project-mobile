@@ -340,7 +340,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   nextWindow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
-  endAndRemove: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  // No flexShrink: with both, the phone's layout engine counts this part as 0 wide and never puts it on the next line.
+  endAndRemove: { flexGrow: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   stepperGroup: { flexDirection: 'row', alignItems: 'center' },
   stepBtn: {
     borderWidth: 1,
