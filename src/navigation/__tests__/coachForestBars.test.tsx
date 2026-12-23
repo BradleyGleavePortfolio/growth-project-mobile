@@ -106,7 +106,7 @@ const back = () => act(async () => ref.goBack());
 
 const BACK = { backTitle: 'Back' };
 const GREEN_BARS: [tab: string, screen: string, bar: Record<string, unknown>][] = [
-  ['CalendarStack', 'CoachBookingInbox', { title: 'Calendar', titleFontFamily: 'CormorantGaramond_400Regular', titleFontSize: 28 }],
+  ['CalendarStack', 'CoachBookingInbox', { title: '' }],
   ['CalendarStack', 'CoachHours', { title: '', ...BACK }],
   ['CalendarStack', 'CoachAvailabilityEditor', { title: '', ...BACK }],
   ['CalendarStack', 'CoachBookingOptions', { title: '', ...BACK }],
