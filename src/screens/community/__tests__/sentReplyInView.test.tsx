@@ -60,7 +60,8 @@ async function onPhone(count: number, tall: number) {
   const view = await render(<QueryClientProvider client={client}><CommunityThreadScreen /></QueryClientProvider>);
   await view.findByText('Reply 0');
   const list = () => view.getByTestId('community-thread-replies') as unknown as Node;
-  const phone = { size: 0, height: 443, y: 0, asked: 0 }; // of the content as last told, of the list, its scroll, how often its end was asked for
+  const phone = { size: 0, height: 443, y: 0, asked: 0, slide: 0 }; // of the content as last told, of the list, its scroll, how often its end was asked for, how long it takes to get there
+  const told = new Set<string>(); // the rows that know their own height: a phone tells it once
   const layoutOf = (el: Node, top: number, high: number) => fireEvent(el as never, 'layout', { nativeEvent: { layout: { x: 0, y: top, width: 375, height: high } } });
   /** The parts of the content in their order: the post, a spacer, a row. */
   const drawn = () => {
@@ -79,7 +80,11 @@ async function onPhone(count: number, tall: number) {
   const settle = async () => {
     for (let still = 0; still < 3;) {
       const before = places();
-      for (const d of drawn()) if (typeof d.el.props.onLayout === 'function') await layoutOf(d.el, d.top, d.tall);
+      for (const d of drawn()) {
+        if (typeof d.el.props.onLayout === 'function') await layoutOf(d.el, d.top, d.tall);
+        const id = d.reply && String(d.reply.props.testID);
+        if (d.reply && id && typeof d.reply.props.onLayout === 'function' && !told.has(id)) { told.add(id); await layoutOf(d.reply, 0, d.tall); }
+      }
       const now = drawn().reduce((sum, d) => sum + d.tall, 16 + 24);
       if (now !== phone.size) { phone.size = now; await fireEvent(list() as never, 'contentSizeChange', 375, now); }
       await wait(60);
@@ -95,7 +100,7 @@ async function onPhone(count: number, tall: number) {
   let moved = 0;
   const follow = async () => {
     await settle();
-    while (moved !== phone.asked) { moved = phone.asked; await scrollTo(phone.size - phone.height); await settle(); }
+    while (moved !== phone.asked) { moved = phone.asked; if (phone.slide) await wait(phone.slide); await scrollTo(phone.size - phone.height); await settle(); }
   };
   await layoutOf(list(), 0, phone.height);
   await scrollTo(0);
@@ -141,6 +146,20 @@ it.each(SIZES.flatMap(([name, count, tall]) => [100, 1200].map((ms) => [name, ms
     expect(page.phone.asked).toBe(asked);
     await page.close();
   });
+
+it('a phone that needs more than a second for each stretch of the way: the page goes on until the reply is there, and then it is over', async () => {
+  const page = await onPhone(100, SHORT);
+  page.answers(100);
+  page.phone.slide = 1300; // the answer is here, and nothing has grown for a second, long before the last reply is drawn
+  await page.send();
+  await page.follow();
+  expect({ asked: page.phone.asked > 1, seen: page.seen(/r-mine/) }).toEqual({ asked: true, seen: true });
+  await wait(1100);
+  const { asked } = page.phone;
+  await fireEvent(page.list() as never, 'contentSizeChange', 375, page.phone.size + 200);
+  expect(page.phone.asked).toBe(asked);
+  await page.close();
+});
 
 it('a drag ends it at once: the page stays where the finger leaves it, before and after the answer', async () => {
   const page = await onPhone(24, SHORT);
