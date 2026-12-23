@@ -12,6 +12,7 @@
  */
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import type { MacroTarget } from '../../api/macrosApi';
+import { restrictionNames } from '../../lib/foodRestrictions';
 import { resolveProfileFields } from '../../lib/profileCompletion';
 import { nameOrNull } from '../../utils/userName';
 
@@ -123,7 +124,7 @@ function lbs(v: unknown): string | undefined {
 function restrictions(v: unknown): string | undefined {
   if (Array.isArray(v)) {
     const items = v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
-    return items.length === 0 ? 'None' : items.map(sentence).join(', ');
+    return restrictionNames(items).join(', ') || 'None'; // the names Edit profile shows as picked
   }
   return typeof v === 'string' && v.trim() ? v.trim() : undefined;
 }
