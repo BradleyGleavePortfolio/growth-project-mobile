@@ -46,8 +46,8 @@ describe('coach consultation flow (prototype 77-79)', () => {
     );
     await fireEvent.changeText(getByTestId('coach-consult-K1-name'), '  ');
     expect(getByTestId('coach-consult-K1-cta').props.accessibilityState.disabled).toBe(true);
-    const field = StyleSheet.flatten(getByTestId('coach-consult-K1-name').props.style);
-    expect(field.borderRadius).toBe(radius.input);
+    const field = StyleSheet.flatten(getByTestId('coach-consult-K1-name').parent?.props.style);
+    expect(field.borderRadius).toBe(radius.card); // the corner is the white field card's (COACH-START-C-M)
   });
 
   it('K2 caps specialties at five with pill chips, then opens K3', async () => {

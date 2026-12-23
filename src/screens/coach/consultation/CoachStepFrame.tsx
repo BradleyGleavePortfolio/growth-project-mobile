@@ -1,43 +1,55 @@
 /**
- * Frame and building blocks of the coach consultation (prototype 78-85):
- * back chevron and "Finish later", the five-segment chapter bar, the overline
- * and serif question, then the body and a pinned footer (one forest button,
- * at most one quiet link). Built on the shared Screen, ScreenTopBar, Headline
- * and TextLink; insets from react-native-safe-area-context; radii from tokens
- * only (chips and radios pill, fields 12, card 16).
+ * Frame and building blocks of the coach consultation (prototype 78-85) in the first-day look (C7 Style B, COACH-START-C-M):
+ * a row that stays on the green (Back, the five bars, "Finish later"), under it the green top with the small label, the
+ * serif question and its quiet line, which scrolls with the page, then the body on sand and a pinned footer (one forest
+ * button, at most one quiet link). One green for all of it: surface.forestBand. The pause and the problem page
+ * (CoachConsultationFlow) stand in the same frame. Built from the shared Screen, StyleCPage's masthead and the answers of
+ * the client's own questions. The strip behind the clock is the flow's: these pages stand in no navigator's screen.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Screen, ScreenTopBar } from '../../../ui/layout/Screen';
+import { Screen, useScreenInsets } from '../../../ui/layout/Screen';
+import { StyleCMastheadView, StyleCMastText } from '../../../ui/layout/StyleCPage';
 import { TextLink } from '../../../ui/buttons/PrimaryButton';
-import { Headline } from '../../../ui/text/Headline';
-import { QuietOverline } from '../../../ui/sections/QuietSection';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { layout, radius, spacing, typography } from '../../../theme/tokens';
+import { layout, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { segmentFill } from '../../../lib/coachConsultation/flow';
 import type { CoachProgress } from '../../../lib/coachConsultation/types';
+import { styleBFieldStyles } from '../../auth/AuthStyleB';
+import { Chip, OptionRow, useConsultationStyles } from '../../consultation/components';
 
 export function ChapterBar({ progress }: { progress: CoachProgress }) {
   const { semanticColors: sc } = useTheme();
   const text = `Step ${progress.chapter} of ${progress.total}`;
   return (
-    <View style={styles.bar} accessible accessibilityRole="progressbar" accessibilityLabel="Practice setup progress"
+    <View style={styles.bars} accessible accessibilityRole="progressbar" accessibilityLabel="Practice setup progress"
       accessibilityValue={{ min: 0, max: progress.total, now: progress.chapter, text }} testID="coach-consult-progress">
       {segmentFill(progress).map((w, i) => (
-        <View key={i} style={[styles.seg, { backgroundColor: sc.border }]}>
-          <View style={[styles.segFill, { width: `${Math.round(w * 100)}%`, backgroundColor: sc.accent }]} />
+        <View key={i} style={[styles.seg, { backgroundColor: withAlpha(sc.textOnAccent, 0.25) }]}>
+          <View style={[styles.segFill, { width: `${Math.round(w * 100)}%`, backgroundColor: sc.textOnAccent }]} />
         </View>
       ))}
     </View>
   );
 }
 
+/** A full forest page with a light spinner: the first wait, the wait of the flow and the save (B_loading). */
+export function ForestWait({ label, testID }: { label: string; testID?: string }) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <View style={[styles.wait, { backgroundColor: sc.surface.forestBand }]} testID={testID}>
+      <ActivityIndicator color={sc.textOnAccent} accessibilityLabel={label} />
+    </View>
+  );
+}
+
 export interface CoachStepFrameProps {
+  /** null: no bars (K8, the pause, the problem page). The row keeps its height. */
   progress: CoachProgress | null;
-  eyebrow: string;
+  eyebrow?: string;
   headline: string;
-  /** Quiet line under the overline (e.g. "Choose up to five."). */
+  /** Quiet line under the title (e.g. "Choose up to five."). */
   sub?: string;
   onBack: (() => void) | null;
   onFinishLater?: () => void;
@@ -46,31 +58,57 @@ export interface CoachStepFrameProps {
   testID?: string;
 }
 
-export function CoachStepFrame(props: CoachStepFrameProps) {
-  const { progress, eyebrow, headline, sub, onBack, onFinishLater, footer, children, testID } = props;
+/**
+ * The row on the green, from the very top edge. The bars are drawn between Back and the link and stand after both in the
+ * tree, where a screen reader has heard them. At text over 1.4 times they take a line of their own (StyleBBar), and that
+ * line stays without them, so no step stands higher than the next.
+ */
+function TopRow({ progress, onBack, onFinishLater }: Pick<CoachStepFrameProps, 'progress' | 'onBack' | 'onFinishLater'>) {
   const { semanticColors: sc } = useTheme();
-  const finish = onFinishLater ? (
-    <TextLink
-      label="Finish later"
-      size="small"
-      onPress={onFinishLater}
-      accessibilityHint="Saves your answers so you can continue later"
-      testID="coach-consult-finish-later"
-    />
-  ) : undefined;
-  const header = (
-    <View>
-      <ScreenTopBar onBack={onBack ?? undefined} trailing={finish} testID="coach-consult-topbar" />
-      {progress ? <ChapterBar progress={progress} /> : null}
+  const inset = useScreenInsets().top;
+  const { fontScale } = useWindowDimensions();
+  const under = fontScale > 1.4;
+  const bars = progress ? <ChapterBar progress={progress} /> : null;
+  const least = { minHeight: Math.max(layout.touchMin, Math.ceil(typography.bodySmall.lineHeight * fontScale)) };
+  return (
+    <View testID="coach-consult-topbar"
+      style={{ backgroundColor: sc.surface.forestBand, marginTop: -(inset + layout.statusBarGap), paddingTop: inset + spacing.xs }}>
+      <View style={[styles.row, least]}>
+        {onBack ? (
+          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} testID="coach-consult-topbar-back"
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+            <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
+          </Pressable>
+        ) : (
+          <View style={styles.back} />
+        )}
+        <View style={styles.rowRest}>
+          {onFinishLater ? (
+            <TextLink label="Finish later" size="small" tone="onForest" onPress={onFinishLater}
+              accessibilityHint="Saves your answers so you can continue later" testID="coach-consult-finish-later" />
+          ) : null}
+          <View style={styles.between}>{under ? null : bars}</View>
+        </View>
+      </View>
+      {under ? <View style={styles.under}>{bars}</View> : null}
     </View>
   );
+}
+
+export function CoachStepFrame(props: CoachStepFrameProps) {
+  const { progress, eyebrow, headline, sub, onBack, onFinishLater, footer, children, testID } = props;
+  const green = { backgroundColor: useTheme().semanticColors.surface.forestBand };
   return (
-    <Screen header={header} footer={footer} testID={testID}>
-      <QuietOverline style={styles.eyebrow}>{eyebrow}</QuietOverline>
-      {sub ? <Text style={[styles.sub, { color: sc.textMuted }]}>{sub}</Text> : null}
-      <Headline level="h1" style={styles.headline}>
-        {headline}
-      </Headline>
+    <Screen header={<TopRow progress={progress} onBack={onBack} onFinishLater={onFinishLater} />} footer={footer}
+      contentStyle={styles.content} testID={testID}>
+      <View>
+        {/* A pull or a bounce shows more green over the title, never the page (StyleCYouPage). */}
+        <View style={[styles.pull, green]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no" testID="coach-consult-pull" />
+        <StyleCMastheadView compact foot="round" title={headline} style={[styles.masthead, green]}
+          above={eyebrow ? <StyleCMastText kind="eyebrow" style={styles.eyebrow}>{eyebrow}</StyleCMastText> : null}>
+          {sub ? <StyleCMastText kind="muted">{sub}</StyleCMastText> : null}
+        </StyleCMastheadView>
+      </View>
       <View style={styles.body}>{children}</View>
     </Screen>
   );
@@ -83,36 +121,21 @@ interface ChoiceProps {
   testID?: string;
 }
 
-/** Pill chip: checkbox (multi) or radio (single). `capped` mutes unselected chips at the limit. */
+/** Pill (B_training): checkbox (multi) or radio (single). `capped` mutes the others at the limit: they take no touch. */
 export function ChoiceChip({ label, selected, onPress, testID, single, capped }: ChoiceProps & { single?: boolean; capped?: boolean }) {
-  const { semanticColors: sc } = useTheme();
-  const muted = !!capped && !selected;
-  const color = selected ? sc.accentText : muted ? sc.textMuted : sc.textPrimary;
   return (
-    <Pressable onPress={onPress} accessibilityRole={single ? 'radio' : 'checkbox'} accessibilityLabel={label} testID={testID}
-      accessibilityState={{ selected, checked: selected, disabled: muted }}
-      style={({ pressed }) => [styles.chip, { borderColor: selected ? sc.accent : sc.border }, pressed && styles.pressed]}>
-      <Text style={[styles.chipText, { color }]}>{label}</Text>
-      {selected ? <Ionicons name="checkmark" size={14} color={sc.accentText} style={styles.chipCheck} /> : null}
-    </Pressable>
+    <View style={styles.pill} pointerEvents={capped && !selected ? 'none' : 'auto'}>
+      <Chip tiles option={{ value: label, label }} selected={selected} onPress={onPress} single={single} capped={capped} testID={testID} />
+    </View>
   );
 }
 
-/** Hairline radio row with a supporting line (K4, K5). */
+/** Full-width tile with a supporting line (B_goal; K4, K5). */
 export function ChoiceRow({ label, sub, selected, onPress, testID }: ChoiceProps & { sub?: string }) {
-  const { semanticColors: sc } = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityLabel={sub ? `${label}. ${sub}` : label} testID={testID}
-      accessibilityState={{ selected, checked: selected }}
-      style={({ pressed }) => [styles.row, { borderColor: sc.border }, pressed && styles.pressed]}>
-      <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, { color: sc.textPrimary }]}>{label}</Text>
-        {sub ? <Text style={[styles.rowSub, { color: sc.textMuted }]}>{sub}</Text> : null}
-      </View>
-      <View style={[styles.radio, { borderColor: selected ? sc.accent : sc.textMuted }]}>
-        {selected ? <View style={[styles.radioDot, { backgroundColor: sc.accent }]} /> : null}
-      </View>
-    </Pressable>
+    <View style={styles.tile}>
+      <OptionRow tiles option={{ value: label, label, sub }} selected={selected} onPress={onPress} testID={testID} />
+    </View>
   );
 }
 
@@ -126,39 +149,40 @@ interface FieldProps {
   testID?: string;
 }
 
-/** Labelled text field (overline label, 12 pt radius, hairline border). */
+/** The sign-in pages' white field card, the label inside over the words (B_training). */
 export function Field({ label, value, onChange, maxLength, multiline, autoCapitalize = 'sentences', testID }: FieldProps) {
   const { semanticColors: sc } = useTheme();
-  const look = { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface };
+  const { s } = useConsultationStyles();
+  const card = React.useMemo(() => styleBFieldStyles(sc), [sc]);
   return (
-    <View style={styles.fieldWrap}>
-      <QuietOverline>{label}</QuietOverline>
+    <View style={[card.inputGroup, styles.field]}>
+      <Text style={[card.inputLabel, s.grey]}>{label}</Text>
       <TextInput value={value} onChangeText={onChange} maxLength={maxLength} multiline={multiline} autoCapitalize={autoCapitalize}
-        accessibilityLabel={label} style={[styles.field, look, multiline && styles.fieldMulti]} testID={testID} />
+        accessibilityLabel={label} style={[card.input, multiline && styles.fieldMulti]} testID={testID} />
     </View>
   );
 }
 
-const hair = StyleSheet.hairlineWidth;
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', gap: spacing.xs, paddingHorizontal: layout.gutter, marginTop: spacing.xs },
-  seg: { flex: 1, height: 2, overflow: 'hidden' },
-  segFill: { height: 2 },
-  eyebrow: { marginTop: spacing.xl },
-  sub: { ...typography.bodySmall, marginTop: 6 },
-  headline: { marginTop: spacing.md },
-  body: { marginTop: spacing.xl },
+  wait: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // The chevron's own 7 pt of air stands outside the margin (StyleCYouPage), and the link's own 4 at the other end.
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: layout.gutter - 7, paddingRight: layout.gutter - 4 },
+  back: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  rowRest: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center' },
+  between: { flex: 1, flexDirection: 'row', marginHorizontal: spacing.md },
+  under: { flexDirection: 'row', height: 4, marginTop: spacing.xs, marginHorizontal: layout.gutter },
+  bars: { flex: 1, flexDirection: 'row', gap: spacing.xs },
+  seg: { flex: 1, height: 4, borderRadius: radius.chip, overflow: 'hidden' },
+  segFill: { height: 4, borderRadius: radius.chip },
   pressed: { opacity: 0.6 },
-  chip: { flexDirection: 'row', alignItems: 'center', minHeight: layout.touchMin, paddingHorizontal: spacing.lg, borderWidth: hair, borderRadius: radius.chip },
-  chipText: { ...typography.bodySmall },
-  chipCheck: { marginLeft: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: layout.rowMinHeight, paddingVertical: spacing.md, borderBottomWidth: hair },
-  rowText: { flex: 1, paddingRight: spacing.md },
-  rowLabel: { ...typography.bodyMd },
-  rowSub: { ...typography.bodySmall },
-  radio: { width: 20, height: 20, borderRadius: radius.chip, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 10, height: 10, borderRadius: radius.chip },
-  fieldWrap: { marginTop: spacing.lg, gap: 6 },
-  field: { ...typography.body, borderWidth: hair, borderRadius: radius.input, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: layout.touchMin },
+  // The green top reaches both edges, so the body brings the margin; Screen's room for the home bar stays.
+  content: { paddingHorizontal: 0 },
+  pull: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 1000 },
+  masthead: { paddingTop: spacing.sm },
+  eyebrow: { marginTop: 0, marginBottom: 6 },
+  body: { paddingHorizontal: layout.gutter, paddingTop: spacing.xl },
+  pill: { maxWidth: '100%' },
+  tile: { marginBottom: 10 },
+  field: { marginTop: spacing.md, marginBottom: 0 },
   fieldMulti: { minHeight: 88, textAlignVertical: 'top' },
 });

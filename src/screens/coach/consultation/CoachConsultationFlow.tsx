@@ -6,13 +6,13 @@
  * optional next steps on the Overview checklist after the coach lands (B02).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, StyleSheet, View } from 'react-native';
-import { Screen } from '../../../ui/layout/Screen';
+import { Alert, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
-import { Headline, Lede } from '../../../ui/text/Headline';
+import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { spacing } from '../../../theme/tokens';
-import { RomanLine } from '../../consultation/components';
+import { radius, spacing, typography } from '../../../theme/tokens';
+import { RomanCard } from '../../consultation/components';
+import { CoachStepFrame, ForestWait } from './CoachStepFrame';
 import { describeError, type FriendlyError } from '../../../lib/coachSetup/errors';
 import { eyebrowFor, firstNameOf, isStepVisible, missingRequired, nextStep, previousStep } from '../../../lib/coachConsultation/flow';
 import { progressFor, resumeStep, stepForMissing, type FlowContext } from '../../../lib/coachConsultation/flow';
@@ -48,6 +48,8 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
   const credits = props.credits ?? null;
   const creditsOn = credits !== null;
   const { semanticColors: sc } = useTheme();
+  // Every phase is forest at the top edge. The root navigator draws the flow in no screen, so it owns the strip itself.
+  useStatusBarBandWhile(sc.surface.forestBand, true);
   const ctx: FlowContext = useMemo(
     () => ({ built: new Set(Object.keys(steps) as CoachStepId[]), importOn, creditsOn }),
     [steps, importOn, creditsOn],
@@ -201,11 +203,7 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
   }, [pushDraft, saveLocal, step]);
 
   if (phase === 'loading' || phase === 'saving') {
-    return (
-      <View style={[styles.center, { backgroundColor: sc.bgPrimary }]} testID={`coach-consult-${phase}`}>
-        <ActivityIndicator color={sc.accent} accessibilityLabel={phase === 'loading' ? 'Loading your practice setup' : 'Saving your practice'} />
-      </View>
-    );
+    return <ForestWait label={phase === 'loading' ? 'Loading your practice setup' : 'Saving your practice'} testID={`coach-consult-${phase}`} />;
   }
 
   if (phase === 'paused') {
@@ -217,7 +215,7 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
     return (
       <Rest id="paused" title="Your place is kept." action="Continue setting up" onAction={() => setPhase('step')}
         link={onSignOut ? { label: 'Sign out', onPress: confirmSignOut } : undefined}>
-        <RomanLine text="Whenever you're ready, pick up exactly where you left off. It takes about two minutes." />
+        <RomanCard text="Whenever you're ready, pick up exactly where you left off. It takes about two minutes." />
       </Rest>
     );
   }
@@ -226,7 +224,9 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
     return (
       <Rest id="problem" title={problem.title} action="Try again" onAction={() => void complete()}
         link={{ label: 'Back', onPress: () => setPhase('step') }}>
-        <Lede style={styles.lede}>{`${problem.body} Your answers are kept on this phone.`}</Lede>
+        <View style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
+          <Text style={[typography.body, { color: sc.textPrimary }]}>{`${problem.body} Your answers are kept on this phone.`}</Text>
+        </View>
       </Rest>
     );
   }
@@ -250,7 +250,7 @@ export default function CoachConsultationFlow(props: CoachConsultationFlowProps)
   );
 }
 
-/** Paused and problem screens: serif title, a line, one forest button, one quiet link. */
+/** Paused and problem screens: the steps' own frame, with a card for the line, one forest button and one quiet link. */
 type RestProps = { id: 'paused' | 'problem'; title: string; action: string; onAction: () => void; children: React.ReactNode };
 function Rest(props: RestProps & { link?: { label: string; onPress: () => void } }) {
   const { id, title, action, onAction, link, children } = props;
@@ -260,18 +260,9 @@ function Rest(props: RestProps & { link?: { label: string; onPress: () => void }
       {link ? <TextLink label={link.label} onPress={link.onPress} testID={`coach-consult-${id}-link`} /> : null}
     </>
   );
-  return (
-    <Screen testID={`coach-consult-${id}`} footer={footer}>
-      <Headline level="h1" style={styles.top}>
-        {title}
-      </Headline>
-      {children}
-    </Screen>
-  );
+  return <CoachStepFrame progress={null} onBack={null} headline={title} footer={footer} testID={`coach-consult-${id}`}>{children}</CoachStepFrame>;
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  top: { marginTop: spacing['3xl'] },
-  lede: { marginTop: spacing.lg },
+  card: { borderWidth: 1, borderRadius: radius.card, padding: spacing.lg },
 });
