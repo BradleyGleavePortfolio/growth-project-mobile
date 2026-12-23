@@ -111,6 +111,11 @@ const ask = async () => { const view = await open(); await fireEvent.press(view.
 const confirm = async () => { const view = await ask(); await fireEvent.press(view.getByTestId('push-prompt-existing')); await act(async () => undefined); return view; };
 /** Taps before the page is drawn again, without waiting for what they start. */
 const touch = (n: { props: Row }, times: number) => act(async () => { const tap = n.props.onClick as (e: unknown) => void; for (let i = 0; i < times; i += 1) tap({ stopPropagation: () => undefined }); });
+const NOON = new Date(2026, 11, 30, 12);
+const clock = (now: Date) => jest.useFakeTimers({ now, doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+const later = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+/** A press on the button that sends, once the sheet has been open for the second in which it takes none. */
+const send = async (view: RenderResult) => { await later(1000); await fireEvent.press(view.getByTestId('push-confirm-submit')); };
 const pick = (day: Date) => act(async () => { mockPicker!.onChange({ type: 'set' }, day); });
 /** A day as the last sheet writes it; the form and the list add the year. */
 const dayOf = (d: Date, year?: 'numeric') => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year });
@@ -149,6 +154,7 @@ beforeEach(() => {
   phone('ios', 390, 844);
 });
 afterEach(async () => {
+  jest.useRealTimers();
   client.clear();
   jest.restoreAllMocks();
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS });
@@ -274,7 +280,7 @@ describe('the page', () => {
   });
 });
 
-describe('every state: nothing cream, one word for a client, no long dash, no pull that is not there, no word broken', () => {
+describe('every state: nothing cream, one word for a client, nothing called a push, no long dash, no pull that is not there, no word broken', () => {
   // The old look's cream, whichever way it was named.
   const CREAM = [colors.cream, 'rgba(176,141,87,0.2)', 'rgba(176,141,87,0.15)'].map((c) => c.toLowerCase().replace(/\s/g, ''));
   /** Every ground and edge, and everything read or spoken. */
@@ -282,7 +288,7 @@ describe('every state: nothing cream, one word for a client, no long dash, no pu
     const all = parts(drawn(view));
     const grounds = all.flatMap((p) => { const s = style(p); return [s.backgroundColor, s.borderColor, s.borderTopColor].filter(Boolean).map((c) => String(c).toLowerCase().replace(/\s/g, '')); });
     const heard = all.flatMap((p) => [p.type === 'Text' ? said(p) : '', p.props.accessibilityLabel, p.props.accessibilityHint, p.props.placeholder].filter(Boolean).map(String));
-    return [...grounds.filter((c) => CREAM.includes(c)), ...heard.filter((w) => /buyer|\u2014|pull to/i.test(w))];
+    return [...grounds.filter((c) => CREAM.includes(c)), ...heard.filter((w) => /buyer|push|\u2014|pull to/i.test(w))];
   };
   const SHOWN: [string, () => Promise<RenderResult>][] = [
     ...STATES.map(([state, set]) => [`the page ${state}`, async () => { set(); return open(); }] as [string, () => Promise<RenderResult>]),
@@ -309,9 +315,10 @@ describe('every state: nothing cream, one word for a client, no long dash, no pu
   });
 
   it('the phone\'s own questions and answers say client too', async () => {
+    clock(NOON);
     const view = await confirm();
     await act(async () => { mockPicker!.onChange({ type: 'set' }, new Date(2099, 0, 5)); });
-    await fireEvent.press(view.getByTestId('push-confirm-submit'));
+    await send(view);
     expect(alert).toHaveBeenLastCalledWith('Scheduled', 'This delivers to 12 active clients.');
     await fireEvent.press(view.getByTestId('content-row-remove-r1'));
     expect(alert.mock.calls.at(-1)!.slice(0, 2)).toEqual(['Remove this content?', 'Clients who already received it keep it. New clients will no longer get it.']);
@@ -476,6 +483,7 @@ describe('sending a piece', () => {
   });
 
   it('two fast taps on a slow line ask once and send once, and Cancel sends nothing', async () => {
+    clock(NOON);
     const view = await ask();
     await touch(view.getByTestId('push-prompt-existing'), 2);
     expect(calls('/push/preview')).toHaveLength(1);
@@ -487,6 +495,7 @@ describe('sending a piece', () => {
     await fireEvent.press(view.getByTestId('push-prompt-existing'));
     answers[`${AT}/r1/push`] = never;
     await act(async () => { mockPicker!.onChange({ type: 'set' }, new Date(2099, 0, 5)); });
+    await later(1000);
     await touch(view.getByTestId('push-confirm-submit'), 2);
     expect(calls('/push')).toHaveLength(1);
   });
@@ -523,21 +532,123 @@ describe('sending a piece', () => {
   });
 });
 
+// The button that sends stands where "Send to existing clients" stood, and the sheet can open under a finger that taps twice.
+describe('the last sheet takes no tap in its first second', () => {
+  const early = (view: RenderResult) => fireEvent.press(view.getByTestId('push-confirm-submit'));
+  const again = async (view: RenderResult) => {
+    await fireEvent.press(view.getByTestId('push-confirm-cancel'));
+    await fireEvent.press(view.getByTestId('content-row-push-r1'));
+    await fireEvent.press(view.getByTestId('push-prompt-existing'));
+    await act(async () => undefined);
+  };
+  beforeEach(() => { clock(NOON); });
+
+  it.each([150, 300, 600, 900])('a tap at %i ms sends nothing and is not kept; the next one after the second sends once', async (ms) => {
+    const view = await confirm();
+    await later(ms);
+    await early(view);
+    expect(calls('/push')).toHaveLength(0);
+    await later(5000);
+    expect(calls('/push')).toHaveLength(0);
+    await early(view);
+    expect(calls('/push')).toHaveLength(1);
+  });
+
+  it('a tap at 1,100 ms sends once', async () => {
+    const view = await confirm();
+    await later(1100);
+    await early(view);
+    expect(calls('/push')).toHaveLength(1);
+  });
+
+  it('closed with Cancel and opened again, it counts again', async () => {
+    const view = await confirm();
+    await later(1100);
+    await again(view);
+    await later(300);
+    await early(view);
+    expect(calls('/push')).toHaveLength(0);
+    await later(800);
+    await early(view);
+    expect(calls('/push')).toHaveLength(1);
+  });
+
+  it('after a send that failed the open sheet sends again at once; closed and opened again, it counts again', async () => {
+    answers[`${AT}/r1/push`] = async () => { throw refused(500); };
+    const view = await confirm();
+    await later(1100);
+    await early(view);
+    expect(alert.mock.calls.at(-1)![0]).toBe('Could not send');
+    await early(view);
+    expect(calls('/push')).toHaveLength(2);
+    await again(view);
+    await later(300);
+    await early(view);
+    expect(calls('/push')).toHaveLength(2);
+    await later(800);
+    await early(view);
+    expect(calls('/push')).toHaveLength(3);
+  });
+
+  // A screen reader and a keyboard do not touch: they press through onClick.
+  it('a screen reader\'s press: none in the first second, one send after it', async () => {
+    answers[`${AT}/r1/push`] = never;
+    const view = await confirm();
+    await later(300);
+    await touch(view.getByTestId('push-confirm-submit'), 1);
+    expect(calls('/push')).toHaveLength(0);
+    await later(800);
+    await touch(view.getByTestId('push-confirm-submit'), 2);
+    expect(calls('/push')).toHaveLength(1);
+  });
+
+  it.each<[typeof Platform.OS]>([['ios'], ['android']])('%s: nothing looks or sounds different in that second, and today stays picked', async (os) => {
+    phone(os, 390, 844);
+    const view = await confirm();
+    const opened = JSON.stringify(sheet(view));
+    const button = view.getByTestId('push-confirm-submit');
+    expect([button.props.accessibilityState.disabled, style(button).opacity]).toEqual([false, 1]);
+    expect(view.getByText(`This delivers “Strength foundations” to 12 active clients on ${dayOf(NOON)}.`)).toBeTruthy();
+    await later(300);
+    await early(view);
+    expect(JSON.stringify(sheet(view))).toBe(opened);
+    await later(800);
+    expect(JSON.stringify(sheet(view))).toBe(opened);
+  });
+});
+
+describe('a screen reader hears what each button does', () => {
+  it('on the way to the last sheet, and on its date', async () => {
+    const view = await open();
+    expect(view.getByTestId('content-row-push-r1').props.accessibilityLabel).toBe('Send Strength foundations to existing clients');
+    await fireEvent.press(view.getByTestId('content-row-push-r1'));
+    expect(['push-prompt-existing', 'push-prompt-future'].map((id) => view.getByTestId(id).props.accessibilityHint)).toEqual([
+      'Opens the last step, where you choose the day and send this to clients who already own this package',
+      'Sends nothing now. Only future clients get this update',
+    ]);
+    await fireEvent.press(view.getByTestId('push-prompt-existing'));
+    expect(view.getByLabelText('Choose the date this goes out')).toBeTruthy();
+  });
+
+  it('Android: the row with the date', async () => {
+    phone('android', 390, 844);
+    const view = await confirm();
+    expect(view.getByTestId('push-confirm-date').props.accessibilityLabel).toBe('Choose the date this goes out');
+  });
+});
+
 describe('what the calendar marks is what is sent', () => {
   /** Node reads the zone of the real process, not of the test's copy. */
   const zone = (tz?: string) => require('vm').runInThisContext(tz ? `process.env.TZ = '${tz}'` : 'delete process.env.TZ');
   const before = process.env.TZ;
-  const NOON = new Date(2026, 11, 30, 12);
   const [TODAY, TOMORROW, LATER] = [30, 31, 35].map((d) => new Date(2026, 11, d));
-  const clock = (now: Date) => jest.useFakeTimers({ now, doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
   let back: ((state: string) => void)[];
   beforeEach(() => {
     back = [];
     jest.spyOn(AppState, 'addEventListener').mockImplementation(((_event: string, say: (state: string) => void) => { back.push(say); return { remove: () => { back = back.filter((b) => b !== say); } }; }) as never);
   });
-  afterEach(() => { jest.useRealTimers(); zone(before); });
+  afterEach(() => { zone(before); });
   const sent = () => calls('/push').map(([, , body]) => new Date((body as { fire_at: string }).fire_at));
-  const send = (view: RenderResult) => fireEvent.press(view.getByTestId('push-confirm-submit'));
   /** The calendar marks this day, the sentence names it and the button is full. */
   const stands = (view: RenderResult, day: Date) => {
     expect(view.getByText(`This delivers “Strength foundations” to 12 active clients on ${dayOf(day)}.`)).toBeTruthy();
@@ -626,6 +737,7 @@ describe('what the calendar marks is what is sent', () => {
 
 describe('one client is one client', () => {
   it.each([[0, '0 active clients'], [1, '1 active client'], [2, '2 active clients']])('%i: the sentence before sending and the message after it say "%s"', async (count, who) => {
+    clock(NOON);
     answers[`${AT}/r1/push/preview`] = async () => ({ data: { count } });
     const view = await confirm();
     await pick(new Date(2099, 0, 5));
@@ -639,7 +751,7 @@ describe('one client is one client', () => {
     await fireEvent.press(view.getByTestId('content-row-push-r1'));
     await fireEvent.press(view.getByTestId('push-prompt-existing'));
     await pick(new Date(2099, 0, 5));
-    await fireEvent.press(view.getByTestId('push-confirm-submit'));
+    await send(view);
     expect(alert).toHaveBeenLastCalledWith('Scheduled', `This delivers to ${who}.`);
   });
 });
