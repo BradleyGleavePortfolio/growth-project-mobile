@@ -1,0 +1,11 @@
+src/__tests__/greenTopsBand.test.tsx
+src/__tests__/ls1161r1.attack.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/screens/client/__tests__/YouScreen.c9s1.test.tsx
+src/screens/client/__tests__/YouScreen.clientName.test.tsx
+src/screens/client/__tests__/YouScreen.coachCard.clientName.test.tsx
+src/screens/client/calendar/__tests__/calendarStyleC.test.tsx
+src/screens/client/timeline/__tests__/TimelinePage.test.tsx
+src/screens/coach/brief/__tests__/CoachBriefLightScreen.nameFallback.test.tsx
+src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx
+src/screens/community/__tests__/CommunityHomeScreen.test.tsx
