@@ -11,6 +11,8 @@ import {
   TextInput,
   Platform,
   AccessibilityInfo,
+  useWindowDimensions,
+  type TextProps,
 } from 'react-native';
 import * as ReactQuery from '@tanstack/react-query';
 import * as Navigation from '@react-navigation/native';
@@ -33,10 +35,13 @@ import type { SavedMealFailure, SavedPart } from '../../components/log/SavedMeal
 import { SAVED_MEALS_KEY, type SavedMeal } from '../../api/savedFoodsApi';
 import { addSavedMeal, keptAddMeal } from './kitchen/kitchenAdd';
 import MealChoiceRow from '../../components/log/MealChoiceRow';
-import { FoodDayGate } from '../../components/log/FoodDayView';
+import { FoodDayFrame, FoodDayGate } from '../../components/log/FoodDayView';
 import { featureFlags } from '../../config/featureFlags';
 import type { DaySlot } from '../../utils/log/foodDay';
-import { QuantityPickerContent } from '../../components/log/QuantityPickerModal';
+import { QuantityPickerContent, portionStyles, PORTION_UNIT_ORDER } from '../../components/log/QuantityPickerModal';
+import PortionRuler from '../../components/log/PortionRuler';
+import SheetGrip from '../../components/log/SheetGrip';
+import { fitTitle, fitUnitTabs, sheetRoom } from '../../components/log/portionFit';
 import { ManualFields } from '../../components/log/ManualFoodEntryForm';
 import { useMacroTargets } from '../../hooks/useMacroTargets';
 import { useMacroDisplayMode } from '../../macros/macroDisplayStore';
@@ -60,9 +65,9 @@ import {
 import { track } from '../../lib/analytics';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { AnalyticsEvents } from '../../analytics/events';
-import { useTheme } from '../../theme/ThemeProvider';
-import { layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
-import { Screen, Headline, Overline, PrimaryButton, TextLink, QuietTextButton, useScreenInsets, footerBottomPadding } from '../../ui';
+import { ThemeContext, useTheme } from '../../theme/ThemeProvider';
+import { colors as palette, gold, layout, radius, typography, type SemanticTokens } from '../../theme/tokens';
+import { Screen, Overline, PrimaryButton, TextLink, QuietTextButton, useScreenInsets, footerBottomPadding } from '../../ui';
 import HapticPressable from '../../components/HapticPressable';
 import { errorMessage } from '../../types/common';
 import { Skeleton } from '../../ui/skeletons/Skeleton';
@@ -74,8 +79,20 @@ const NONE = React.createContext<unknown>(undefined);
 const contextOf = (c: unknown) => (c as React.Context<unknown> | undefined) ?? NONE;
 
 export default function LogScreen({ onSaved, suspended = false }: { onSaved?: () => void; suspended?: boolean }) {
-  const { semanticColors: colors } = useTheme();
+  const theme = useTheme();
+  const { semanticColors: colors } = theme;
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  // FOODEDIT-C-M: the shared parts inside the older log and the edit sheet read these. On the light page and the sheet
+  // the small grey words are graphite (owner #168-13); on the forest masthead every word is light and the dot is gold.
+  const onPaper = useMemo(() => ({ ...theme, semanticColors: { ...colors, textMuted: palette.graphite } }), [theme, colors]);
+  const onForest = useMemo(() => ({
+    ...theme,
+    semanticColors: { ...colors, textPrimary: colors.textOnAccent, textMuted: colors.textOnMastheadMuted, accent: gold[300], border: colors.data.frameOnDark },
+  }), [theme, colors]);
+  // The day's two chevrons are as light as the Food day's own.
+  const onForestDay = useMemo(() => ({ ...onForest, semanticColors: { ...onForest.semanticColors, textMuted: colors.textOnAccent } }), [onForest, colors]);
+  const portion = useMemo(() => portionStyles(onPaper.semanticColors), [onPaper]);
+  const { width: windowWidth, fontScale: windowFontScale } = useWindowDimensions();
   const insets = useScreenInsets();
   const currentUser = useCurrentUser();
   const network = useNetworkStatus();
@@ -801,35 +818,49 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
   const onManualFieldChange = (field: keyof ManualFields, value: string) =>
     setManualFields((prev) => ({ ...prev, [field]: value }));
 
-  const editUnits = editLog ? editUnitsFor(editLog) : [];
+  // FOODEDIT-C-M: the edit sheet is laid out by the portion sheet's own rules (C2 C_portion; portionFit).
+  const textScale = windowFontScale || 1;
+  const editRoom = sheetRoom(windowWidth);
+  const editUnits = editLog ? [...editUnitsFor(editLog)].sort((a, b) => PORTION_UNIT_ORDER.indexOf(a) - PORTION_UNIT_ORDER.indexOf(b)) : [];
+  const editName = editLog?.foodName || 'Edit entry';
+  const editTitle = fitTitle(editName, editRoom, textScale, typography.h1.letterSpacing);
+  const editTabs = fitUnitTabs(editUnits, editRoom, textScale);
+  const editAmount = parseQuantityInput(editQty);
+  // As wide as its digits, beside its unit; an amount too long for the row is drawn smaller, never cut.
+  const digitsWidth = Math.max(1, editQty.length) * 28 * Math.min(textScale, 1.3) + 12;
+  const amountFit = Math.min(1, (editRoom - 6 - Math.min(editRoom * 0.4, editUnit.length * 9 * textScale)) / digitsWidth);
+  const editNumbers = editLog ? portionNumbers(editLog, editAmount, editUnit) : null;
 
   const notesNode = (
     <>
       {pendingElsewhere > 0 ? (
-        <Text style={styles.note} accessibilityLiveRegion="polite" testID="log-offline-pending">
+        <Note accessibilityLiveRegion="polite" testID="log-offline-pending">
           {pendingElsewhere === 1
             ? `1 food saved offline is not in this log or its totals yet. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
             : `${pendingElsewhere} foods saved offline are not in this log or its totals yet. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
-        </Text>
+        </Note>
       ) : pendingInDay > 0 ? (
         // OFFLINE-FOOD-M W1 (proposed words, behind featureFlags.offlineFoodInDay; waits on the owner).
-        <Text style={styles.note} accessibilityLiveRegion="polite" testID="log-offline-pending-in-day">
+        <Note accessibilityLiveRegion="polite" testID="log-offline-pending-in-day">
           {pendingInDay === 1
             ? `1 food saved offline is in this log and its totals. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
             : `${pendingInDay} foods saved offline are in this log and its totals. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
-        </Text>
+        </Note>
       ) : null}
       {waterElsewhere > 0 ? (
-        <Text style={styles.note} accessibilityLiveRegion="polite" testID="log-offline-pending-water">
+        <Note accessibilityLiveRegion="polite" testID="log-offline-pending-water">
           {waterElsewhere === 1
             ? `1 water entry saved offline is not in this log or its totals yet. ${online ? 'Pull down to sync it now.' : 'It syncs when the connection returns.'}`
             : `${waterElsewhere} water entries saved offline are not in this log or its totals yet. ${online ? 'Pull down to sync them now.' : 'They sync when the connection returns.'}`}
-        </Text>
+        </Note>
       ) : null}
       {savedMessage ? (
-        <Text style={[styles.note, styles.savedMessage]} accessibilityLiveRegion="polite">{savedMessage}</Text>
+        <Note style={styles.savedMessage} accessibilityLiveRegion="polite">{savedMessage}</Note>
       ) : null}
     </>
+  );
+  const summary = (part?: 'hero' | 'macros') => (
+    <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} part={part} />
   );
   const waterNode = (
     <WaterTracker
@@ -848,15 +879,19 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         edges={styleCDay ? [] : ['top']}
         testID="log-screen"
         contentStyle={styles.content}
+        // FOODEDIT-C-M: with the switch off the page owns its top inset; that strip is the masthead's forest too.
+        header={styleCDay ? undefined : <View style={[styles.topForest, { height: insets.top + layout.statusBarGap }]} />}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.accent}
+            // Every state of this page opens on forest, so the iOS spinner takes the light ink, as the meal plan's does.
+            tintColor={colors.textOnAccent}
             colors={[colors.accent]}
           />
         }
       >
+        <View style={[styles.overscroll, { height: 1000 + insets.top + layout.statusBarGap }]} pointerEvents="none" importantForAccessibility="no" accessibilityElementsHidden />
         {/* UI-3: behind featureFlags.foodPlanChecklist the day's plan checklist shows first; with no plan, this Food log. */}
         <FoodDayGate
           on={styleCDay}
@@ -878,22 +913,41 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
           // R7: the Food tab has no stack; the plan meal page opens in the You stack over its home (HomeTiles.tsx:128).
           onOpenPlanMeal={navigation ? (slotId) => navigation.navigate('MoreTab', { screen: 'PlanMeal', params: planMealParams(selectedDate, slotId), initial: false }) : undefined}
         >
-        <Overline>Food log</Overline>
-        <DaySelector selectedDate={selectedDate} onDateChange={handleDateChange} />
-
+          {(planNotice) => (
+            // FOODEDIT-C-M: the older food log on the Food day's forest masthead and paper page (C2 C_day, C_error,
+            // C_offline): the same parts in the same order. While the day has an error, its numbers stay under it.
+            <FoodDayFrame
+              eyebrow="Food log"
+              testID="food-log"
+              masthead={
+                <>
+                  <ThemeContext.Provider value={onForestDay}>
+                    <View style={styles.mastDay}>
+                      <DaySelector selectedDate={selectedDate} onDateChange={handleDateChange} />
+                    </View>
+                  </ThemeContext.Provider>
+                  <ThemeContext.Provider value={onForest}>
+                    {hasLoadedDay && !loadError ? summary('hero') : null}
+                  </ThemeContext.Provider>
+                </>
+              }
+            >
+                <ThemeContext.Provider value={onPaper}>
+                  {planNotice ? <View style={[portion.failure, styles.errorBlock]}>{planNotice}</View> : null}
         {loadError ? (
-          <View style={styles.errorBlock} testID="log-day-data-error" accessibilityLiveRegion="polite">
-            <Text style={styles.errorText}>{loadError}</Text>
+          <View style={[portion.failure, styles.errorBlock]} testID="log-day-data-error" accessibilityLiveRegion="polite">
+            <Text style={portion.failureText}>{loadError}</Text>
             <QuietTextButton
               label="Try again"
               disabled={isLoading || refreshing}
               onPress={() => void onRefresh()}
               testID="log-day-data-error-retry"
+              style={styles.errorRetry}
             />
           </View>
         ) : null}
 
-        {hasLoadedDay ? <DailySummaryBar dailyTotals={dailyTotals} remaining={remaining} targets={macroTargets} mode={macroMode} /> : null}
+        {hasLoadedDay ? summary(loadError ? undefined : 'macros') : null}
         {notesNode}
 
         {showDayLoading ? (
@@ -912,10 +966,10 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         ) : (
           <>
             {hasLoadedDay && foodLogs.length === 0 ? (
-              <Text style={styles.note}>No foods logged for this day. Add food to a meal below.</Text>
+              <Note>No foods logged for this day. Add food to a meal below.</Note>
             ) : null}
             {foodLogs.length > 0 ? (
-              <Text style={styles.note} testID="log-edit-hint">Tap a food to edit, move or delete it.</Text>
+              <Note testID="log-edit-hint">Tap a food to edit, move or delete it.</Note>
             ) : null}
             {MEAL_SECTIONS.map((section, i) => (
               <MealSectionCard
@@ -935,6 +989,9 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
             {hasLoadedDay ? waterNode : null}
           </>
         )}
+                </ThemeContext.Provider>
+            </FoodDayFrame>
+          )}
         </FoodDayGate>
       </Screen>
 
@@ -1021,84 +1078,113 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         transparent
         onRequestClose={handleEditCancel}
       >
-        <KeyboardAvoidingView
-          style={styles.editModalBackdrop}
-          testID="log-edit-backdrop"
-        >
-          <ScrollView
-            testID="log-edit-sheet"
-            style={styles.editModalCard}
-            contentContainerStyle={[styles.editModalContent, { paddingBottom: footerBottomPadding(insets.bottom) }]}
-            keyboardShouldPersistTaps="handled"
+        {/* FOODEDIT-C-M (C2 C_portion): the portion sheet's order and parts; the meal choice and the two quiet links sit
+            where the saved meal's sheet has them. */}
+        <ThemeContext.Provider value={onPaper}>
+          <KeyboardAvoidingView
+            style={styles.editModalBackdrop}
+            testID="log-edit-backdrop"
           >
-            <Overline>Edit entry</Overline>
-            <Headline level="h2" numberOfLines={2} style={styles.editModalTitle}>
-              {editLog?.foodName || 'Edit entry'}
-            </Headline>
-            <Overline style={styles.fieldLabel}>Quantity</Overline>
-            <TextInput
-              accessibilityLabel="Edit quantity"
-              value={editQty}
-              onChangeText={setEditQty}
-              keyboardType="decimal-pad"
-              style={styles.editModalInput}
-            />
-            <Overline style={styles.fieldLabel}>Unit</Overline>
-            <View style={styles.chipRow}>
-              {editUnits.map((unit) => (
-                <HapticPressable
-                  key={unit}
-                  intent="light"
-                  disableAnimation
-                  accessibilityRole="button"
-                  accessibilityLabel={`Edit unit ${unit}`}
-                  accessibilityState={{ selected: editUnit === unit }}
-                  disabled={editSaving}
-                  onPress={() => setEditUnit(unit)}
-                  style={[styles.chip, editUnit === unit && styles.chipSelected]}
-                >
-                  <Text style={[styles.chipText, editUnit === unit && styles.chipTextSelected]}>{unit}</Text>
-                </HapticPressable>
-              ))}
-            </View>
-            <Overline style={styles.fieldLabel}>Meal</Overline>
-            <MealChoiceRow testID="log-edit-meals" value={editMealType} onChange={setEditMealType} disabled={editSaving} />
-            <PrimaryButton
-              label="Save changes"
-              loading={editSaving}
-              onPress={handleEditSave}
-              testID="log-edit-save"
-              style={styles.editSave}
-            />
-            <View style={styles.editSecondary}>
-              <TextLink label="Cancel" underline={false} disabled={editSaving} onPress={handleEditCancel} />
-              <TextLink
-                label="Delete entry"
-                underline={false}
-                disabled={editSaving}
-                onPress={() => {
-                  if (editLog) void handleDeleteFood(editLog);
-                }}
+            <ScrollView
+              testID="log-edit-sheet"
+              style={styles.editModalCard}
+              contentContainerStyle={[styles.editModalContent, { paddingBottom: footerBottomPadding(insets.bottom) }]}
+              keyboardShouldPersistTaps="handled"
+            >
+              <SheetGrip />
+              <Overline style={portion.mealLine}>Edit entry</Overline>
+              <Text accessibilityRole="header" accessibilityLabel={editName} allowFontScaling={false}
+                style={[portion.quantityFoodName, { fontSize: editTitle.fontSize, lineHeight: editTitle.lineHeight }]}>{editTitle.text}</Text>
+              <View style={[portion.unitTabs, { columnGap: editTabs.gap, flexWrap: editTabs.wrap ? 'wrap' : 'nowrap',
+                justifyContent: editTabs.spread ? 'space-between' : 'flex-start', marginHorizontal: -editTabs.bleed }]}>
+                {editUnits.map((unit) => (
+                  <HapticPressable
+                    key={unit}
+                    intent="light"
+                    disableAnimation
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit unit ${unit}`}
+                    accessibilityState={{ selected: editUnit === unit }}
+                    disabled={editSaving}
+                    onPress={() => setEditUnit(unit)}
+                    style={[portion.unitTab, styles.unitTab, { minWidth: editTabs.minWidth, paddingHorizontal: editTabs.padding }, editUnit === unit && portion.unitTabActive]}
+                  >
+                    <Text allowFontScaling={false} style={[portion.unitTabText, { fontSize: Math.min(15 * textScale, editTabs.fontSize) },
+                      editUnit === unit && portion.unitTabTextActive]}>{unit}</Text>
+                  </HapticPressable>
+                ))}
+              </View>
+              <View style={portion.amountRow}>
+                <TextInput
+                  accessibilityLabel="Edit quantity"
+                  value={editQty}
+                  onChangeText={setEditQty}
+                  keyboardType="decimal-pad"
+                  maxFontSizeMultiplier={1.3}
+                  style={[portion.quantityInput, { width: Math.ceil(digitsWidth * amountFit) }, amountFit < 1 && { fontSize: Math.floor(48 * amountFit) }]}
+                />
+                <Text style={[portion.amountUnit, styles.amountUnit]} importantForAccessibility="no" accessibilityElementsHidden>{editUnit}</Text>
+              </View>
+              <PortionRuler value={editAmount} unit={editUnit} label="Quantity" disabled={editSaving}
+                onChange={(next) => setEditQty(String(next))} />
+              {editNumbers ? <Text style={portion.summary} testID="log-edit-numbers">{editNumbers}</Text> : null}
+              <Overline style={styles.mealLabel}>Meal</Overline>
+              <MealChoiceRow testID="log-edit-meals" value={editMealType} onChange={setEditMealType} disabled={editSaving} />
+              <PrimaryButton
+                label="Save changes"
+                loading={editSaving}
+                onPress={handleEditSave}
+                testID="log-edit-save"
+                style={styles.editSave}
               />
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+              <View style={styles.editLinks}>
+                <TextLink label="Cancel" tone="accent" disabled={editSaving} onPress={handleEditCancel} />
+                <TextLink
+                  label="Delete entry"
+                  tone="accent"
+                  disabled={editSaving}
+                  onPress={() => {
+                    if (editLog) void handleDeleteFood(editLog);
+                  }}
+                />
+              </View>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </ThemeContext.Provider>
       </Modal>
     </>
   );
+}
+
+/** A quiet line on the page it is drawn on: the Food day's muted grey there, graphite on the older log (FOODEDIT-C-M). */
+function Note({ style, ...props }: TextProps) {
+  const { semanticColors: sc } = useTheme();
+  return <Text {...props} style={[noteStyle, { color: sc.textMuted }, style]} />;
+}
+const noteStyle = { ...typography.bodySmall, fontSize: 13, lineHeight: 19, marginBottom: 12 };
+
+/**
+ * FOODEDIT-C-M (C2 C_portion): the entry's own numbers at the amount in the sheet, in the portion sheet's sentence. The
+ * amount becomes numbers by the same rule the save sends (editPortionMultiplier); an entry left as it is reads as the
+ * log shows it. No line without an amount, or where that rule has no answer.
+ */
+function portionNumbers(log: FoodLog, amount: number | null, unit: string): string | null {
+  const logged = log.quantityMultiplier ?? log.quantity;
+  if (amount == null || !(logged > 0)) return null;
+  let share: number;
+  try {
+    share = editPortionMultiplier(log, amount, unit) / logged;
+  } catch {
+    return null;
+  }
+  const at = (value: number) => (Number.isFinite(value * share) ? String(Math.round(value * share)) : '\u2014');
+  return `${at(log.calories)}\u00A0kcal, ${at(log.protein)}\u00A0g protein, ${at(log.carbs)}\u00A0g carbs, ${at(log.fat)}\u00A0g fat.`;
 }
 
 const makeStyles = (colors: SemanticTokens) =>
   StyleSheet.create({
   content: {
     paddingBottom: layout.sectionGap * 2,
-  },
-  note: {
-    ...typography.bodySmall,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-    marginBottom: 12,
   },
   savedMessage: {
     color: colors.accentText,
@@ -1110,32 +1196,14 @@ const makeStyles = (colors: SemanticTokens) =>
     marginBottom: layout.sectionPadY,
     gap: 12,
   },
-  errorBlock: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    paddingTop: layout.sectionPadY,
-    marginBottom: layout.sectionGap,
-  },
-  errorText: {
-    ...typography.body,
-    color: colors.textPrimary,
-  },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: layout.touchMin,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: radius.chip,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  chipSelected: {
-    borderWidth: 1,
-    borderColor: colors.accent,
-  },
-  chipText: { ...typography.bodySmall, color: colors.textMuted },
-  chipTextSelected: { fontFamily: typography.bodyMd.fontFamily, color: colors.accentText },
+  // The day sits as close to what follows it as the Food day's title does (DaySelector's own space is a section's).
+  mastDay: { marginBottom: 12 - layout.sectionGap },
+  topForest: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.surface.forestBand },
+  // Above the page (a pull or a bounce), and in the top inset FoodDayView leaves over the older log, the ground stays
+  // the masthead's forest, never a cream line.
+  overscroll: { position: 'absolute', left: -layout.gutter, right: -layout.gutter, top: -1000, backgroundColor: colors.surface.forestBand },
+  errorBlock: { marginTop: 0, marginBottom: layout.sectionPadY, paddingBottom: 0 },
+  errorRetry: { marginLeft: -4 },
   editModalBackdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
@@ -1151,26 +1219,12 @@ const makeStyles = (colors: SemanticTokens) =>
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  editModalContent: { paddingHorizontal: layout.gutter, paddingTop: layout.gutter + 4 },
-  editModalTitle: { marginTop: 4, marginBottom: 8 },
-  fieldLabel: { marginTop: 20, marginBottom: 8 },
-  editModalInput: {
-    minHeight: layout.buttonHeight,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: radius.input,
-    backgroundColor: colors.bgSurface,
-    paddingHorizontal: 16,
-    color: colors.textPrimary,
-    fontFamily: typography.bodyMd.fontFamily,
-    fontSize: 18,
-    fontVariant: ['tabular-nums'],
-  },
-  editSave: { marginTop: 32 },
-  editSecondary: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-
+  editModalContent: { paddingHorizontal: layout.gutter },
+  // A portion described in words ("medium bowl") wraps inside its own tab.
+  unitTab: { maxWidth: '100%' },
+  amountUnit: { flexShrink: 1 },
+  // The saved meal's sheet: the overline 22 pt under what is above it, 10 pt over the choice; 18 pt to the button.
+  mealLabel: { fontFamily: 'Inter_600SemiBold', marginTop: 18, marginBottom: 10 },
+  editSave: { marginTop: 18 },
+  editLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 28, marginTop: 4 },
   });

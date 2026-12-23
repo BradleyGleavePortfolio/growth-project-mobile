@@ -220,6 +220,9 @@ export function QuantityPickerContent({
   );
 }
 
+/** FOODEDIT-C-M: the food log's edit sheet draws its name, tabs, amount and numbers with these same styles and order. */
+export { makeStyles as portionStyles, UNIT_ORDER as PORTION_UNIT_ORDER };
+
 const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleSheet.create({
   quantityModalContainer: {
     flex: 1,
@@ -297,7 +300,8 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     lineHeight: 60,
     color: sc.textPrimary,
     textAlign: 'center',
-    fontVariant: ['oldstyle-nums'],
+    // Figures of one height, as every large number in the app; proportional, so the 1 stands close to the 5 (m#1138).
+    fontVariant: ['lining-nums'],
   },
   amountUnit: {
     fontFamily: typography.body.fontFamily,
@@ -306,6 +310,8 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     marginLeft: 6,
   },
   summary: {
+    // Named here, not only by QuietText: the edit sheet draws this style on a plain Text (FOODEDIT-C-M).
+    fontFamily: typography.body.fontFamily,
     fontSize: 14,
     lineHeight: 20.02,
     color: sc.textMuted,
