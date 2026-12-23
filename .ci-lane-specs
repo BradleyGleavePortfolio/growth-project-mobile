@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/packagesListNotLoaded.test.tsx
+src/screens/coach/__tests__/coachPackagesOnPhone.test.tsx
+src/screens/coach/__tests__/packagesListRound2.lo.test.tsx
