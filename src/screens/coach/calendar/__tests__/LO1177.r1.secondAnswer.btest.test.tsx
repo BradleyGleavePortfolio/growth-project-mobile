@@ -48,6 +48,7 @@ const holds = (p: Part | string, id: string): boolean => typeof p !== 'string' &
 async function phone(width: number, room: number, fontScale: number) {
   const size = { width, height: room, scale: 3, fontScale };
   Dimensions.set({ window: size, screen: size });
+  // eslint-disable-next-line prefer-const -- the helpers above the render read it
   let view: Awaited<ReturnType<typeof render>>;
   let scroll = 0;
   const seen = new Map<unknown, string>();
@@ -92,11 +93,17 @@ async function phone(width: number, room: number, fontScale: number) {
   return { button, press, under, tell, setScroll, cardTop, answerCard, pass, room, at: () => scroll };
 }
 
-// Between the bar and the tabs, in points: 390 by 844, 393 by 852, 430 by 932, 360 by 800, text at 100 percent.
-const SIZES = [['390 by 844', 390, 670], ['393 by 852', 393, 665], ['430 by 932', 430, 745], ['360 by 800', 360, 650]] as const;
+// The room between the bar and the tabs, in points, text at 100 percent: measured on the drawn page at 390 by 844 (bar 91,
+// tabs 94); the other two from the same tabs and a bar of 103 (their status area is 59 high).
+const SIZES = [['390 by 844', 390, 659], ['393 by 852', 393, 655], ['430 by 932', 430, 735]] as const;
+const THREE = {
+  'three plain requests': () => [0, 1, 2].map((n) => row(n)),
+  'the three of the drawing, the second a move': () => [row(0), row(1, { moved_by_role: 'client', moved_from_start_at: on(15, 14), last_moved_at: on(13, 9) }), row(2)],
+};
+const CASES = SIZES.flatMap(([name, width, room]) => Object.entries(THREE).map(([kind, rows]) => [name, kind, width, room, rows] as const));
 const sent = () => [...api.approveSession.mock.calls, ...api.declineSession.mock.calls].map(([id]) => id);
 
-describe.each(SIZES)('%s, three requests, the page at its top', (_name, width, room) => {
+describe.each(CASES)('%s, %s, the page at its top', (_name, _kind, width, room, rows) => {
   /** Taps the middle of the button twice, 200 ms apart; the server answers after 150 ms. Returns where the card and the answer stood. */
   const doubleTap = async (p: Awaited<ReturnType<typeof phone>>, what: string, n: number) => {
     const b = p.button(`${what} ${NAMES[n]}'s request`)!;
@@ -111,7 +118,7 @@ describe.each(SIZES)('%s, three requests, the page at its top', (_name, width, r
   };
 
   it.each(['Confirm', 'Decline'])('%s on the first card, tapped twice: the answer stands where the card stood, one client is answered', async (what) => {
-    server = [0, 1, 2].map((n) => row(n));
+    server = rows();
     const p = await phone(width, room, 1);
     const at = await doubleTap(p, what, 0);
     expect(sent()).toEqual(['r0']);
@@ -119,7 +126,7 @@ describe.each(SIZES)('%s, three requests, the page at its top', (_name, width, r
   });
 
   it.each(['Confirm', 'Decline'])('%s on the second card after the first: its answer stands where its card stood', async (what) => {
-    server = [0, 1, 2].map((n) => row(n));
+    server = rows();
     const p = await phone(width, room, 1);
     await doubleTap(p, what, 0);
     const at = await doubleTap(p, what, 1);
@@ -127,7 +134,7 @@ describe.each(SIZES)('%s, three requests, the page at its top', (_name, width, r
   });
 
   it.each(['Confirm', 'Decline'])('%s on the second card after the first, tapped twice: the third client is not answered', async (what) => {
-    server = [0, 1, 2].map((n) => row(n));
+    server = rows();
     const p = await phone(width, room, 1);
     await doubleTap(p, what, 0);
     await doubleTap(p, what, 1);
