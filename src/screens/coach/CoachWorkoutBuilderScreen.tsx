@@ -1649,7 +1649,7 @@ export default function CoachWorkoutBuilderScreen() {
           <Pressable testID="ai-prompt-bar" accessibilityRole="button" accessibilityLabel={aiBarLabel} accessibilityHint={aiOnNew ? 'Saves this workout, then opens Ask AI' : undefined}
             accessibilityState={{ disabled: savingNew || saving !== 'no', busy: savingNew }} disabled={savingNew || saving !== 'no'} onPress={openAi} style={({ pressed }) => [styles.aiBar, pressed && styles.pressed]}>
             <Ionicons name="sparkles-outline" size={20} color={sc.accentText} accessible={false} />
-            <Text style={[typography.body, { color: sc.accentText }]}>{aiBarLabel}</Text>
+            <Text style={[typography.body, styles.aiBarText]}>{aiBarLabel}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -1693,8 +1693,9 @@ function makeStyles(sc: SemanticTokens) {
     // Item 11 (WE_A): an outlined button, not a text box.
     aiBar: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 52, marginHorizontal: layout.gutter, marginBottom: spacing.md,
-      paddingHorizontal: spacing.md, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button,
+      paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button,
     },
+    aiBarText: { flexShrink: 1, color: sc.accentText }, // two lines on a small phone, inside the outline
     // The toast has 16 at its sides of its own.
     toast: { paddingHorizontal: layout.gutter - spacing.lg },
     aiSaveError: { ...typography.bodySmall, fontSize: 14, color: sc.textPrimary, paddingHorizontal: layout.gutter, paddingVertical: spacing.sm },
@@ -1738,7 +1739,7 @@ function makeStyles(sc: SemanticTokens) {
       borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border,
     },
     durationLabel: { flexGrow: 1, flexShrink: 0, color: sc.textPrimary },
-    duration: { minHeight: 44, paddingHorizontal: spacing.sm, textAlign: 'center', backgroundColor: sc.bgPrimary },
+    duration: { marginStart: 'auto', minHeight: 44, paddingHorizontal: spacing.sm, textAlign: 'center', backgroundColor: sc.bgPrimary },
     sectionHeading: sectionHead(sc),
     // Each exercise is one calm white card (C_day, C_row): a hairline, no band.
     rowCard: {

@@ -319,12 +319,14 @@ describe('on the phone', () => {
       await size(phone, fontScale);
       const v = await open('p1', phone);
       const tabs = 60 + phone.bottom;
-      const { all, at } = await laid(v, phone, fontScale, tabs);
+      const { all, at, text } = await laid(v, phone, fontScale, tabs);
       const area = all.find((p) => /ScrollView/.test(p.part.type))!;
       const bar = at('ai-prompt-bar');
       expect(end(bar)).toBeLessThanOrEqual(phone.height - tabs);
       expect(bar.x).toBe(24);
       expect(bar.width).toBe(phone.width - 48);
+      const words = text('Ask AI to change this workout');
+      expect([words.x - bar.x > 12, wide(bar) - wide(words) > 12, words.y - bar.y > 8, end(bar) - end(words) > 8]).toEqual([true, true, true, true]);
       expect(end(area)).toBeLessThanOrEqual(bar.y);
       expect(area.y).toBeGreaterThanOrEqual(end(at('builder-top-bar')) - 0.5);
       expect(area.height).toBeGreaterThan(phone.height * 0.4);
