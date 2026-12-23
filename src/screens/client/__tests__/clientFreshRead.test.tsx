@@ -185,6 +185,14 @@ describe('a: the newest workout is read', () => {
     expect(mockOne).toHaveBeenCalledTimes(2);
   });
 
+  it('the phone\'s clock was set back since the last read: the page is read all the same', async () => {
+    queryClient.setQueryData(['assignments', 'wed'], was(), { updatedAt: Date.now() + 3_600_000 });
+    const view = await wrap(<WorkoutAssignmentDetailScreen />);
+    await pass(1);
+    expect(mockOne).toHaveBeenCalledTimes(1);
+    expect(view.getByText(/^3 sets × 5 reps · 185 lb/)).toBeTruthy();
+  });
+
   it('another workout takes the place of the open one: it is read too, once, also a minute after its last read', async () => {
     const thu = '2026-11-26';
     phoneHas([was(), was('thu', thu)]);
@@ -326,7 +334,8 @@ describe('b: a workout that is gone leaves the phone at that answer', () => {
         expect(again.queryByTestId('assignment-start')).toBeNull();
         expect(again.queryByText('Back Squat')).toBeNull();
       }
-      expect(again.getByText('This workout did not load.')).toBeTruthy();
+      // Opened again in the same second, the page goes on with the read that said so; a new read has no answer.
+      expect(again.getByText(later === 0 && time === 0 ? GONE : 'This workout did not load.')).toBeTruthy();
       await again.unmount();
     }
   });

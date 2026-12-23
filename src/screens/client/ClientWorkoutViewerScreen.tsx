@@ -57,7 +57,7 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { sorted, state, reading, refreshing, onRefresh } = useWorkoutList();
+  const { sorted, state, nothing, refreshing, onRefresh } = useWorkoutList();
 
   // The phone's own today (WorkoutScreen.tsx passes the same to the Train tab's week).
   const today = getTodayString();
@@ -99,8 +99,9 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
           {week ? null : (
             <QuietRow label="Full program" onPress={() => navigation.navigate('YourWeeks')} testID="workout-full-program" style={styles.fullProgram} />
           )}
-          {week || shown.length > 0 ? null : reading ? (
-            <ListState state="loading" sc={sc} />
+          {/* One week can be left without a workout while its page stands open: the coach moved them. */}
+          {shown.length > 0 ? null : week || nothing === 'loading' ? (
+            <ListState state={nothing} sc={sc} />
           ) : (
             <Text style={[typography.body, styles.state, { color: sc.textMuted }]}>
               Nothing planned in the next three weeks.

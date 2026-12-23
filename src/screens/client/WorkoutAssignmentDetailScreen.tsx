@@ -152,8 +152,8 @@ export default function WorkoutAssignmentDetailScreen() {
 
   if (gone) {
     return (
-      <Screen edges={['top']} scroll={false} centerContent testID="assignment-gone">
-        <Headline level="h2">This workout is not on your plan any more.</Headline>
+      <Screen edges={['top']} centerContent testID="assignment-gone" header={<WorkoutBar onBack={back} foot />}>
+        <Headline level="h2">This workout is no longer on your plan.</Headline>
       </Screen>
     );
   }

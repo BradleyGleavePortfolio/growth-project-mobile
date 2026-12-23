@@ -3,8 +3,9 @@
  * {day}" all open the logger with the plan rows and their names built here.
  * CLIENT-FRESH-READ-M: a tap while a read of the workout is on its first try waits for the answer, two seconds at most, so
  * the newest exercises start; then it goes on with what is on the phone. It holds on to the workout that was tapped.
+ * Train has two start buttons and one wait: the first tap has it, and the other button is off until that wait is over.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useExerciseNames } from '../../../hooks/useExerciseNames';
 import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
@@ -16,6 +17,12 @@ const READ_WAIT_MS = 2000;
 /** A read on its first try. One that failed once already (no connection too) is worth no wait. */
 export const firstTry = (read: { fetchStatus?: string; failureCount?: number }) => read.fetchStatus === 'fetching' && !read.failureCount;
 
+/** The tap that waits: whose button it was, its workout, and whether the two seconds are over. */
+type Held = { by: string; workout: TrainWorkout; logDay?: string; late: boolean } | null;
+export type StartWait = [Held, Dispatch<SetStateAction<Held>>];
+/** The one wait of a page with more than one start button; it hands it to each of them. */
+export const useStartWait = (): StartWait => useState<Held>(null);
+
 type Start = {
   /** The newest rows: a workout that is not in them is gone. */
   rows: ReadonlyArray<TrainWorkout>;
@@ -23,11 +30,16 @@ type Start = {
   reading?: boolean;
   /** The workout is under way on this phone: its button never waits for a read. */
   resume?: boolean;
+  /** The page's one wait (useStartWait); without it the button has its own. */
+  wait?: StartWait;
   open: (params: StartParams & { logDay?: string }) => void;
 };
 
-export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading = false, resume = false, open }: Start) {
-  const [held, setHeld] = useState<{ workout: TrainWorkout; logDay?: string; late: boolean } | null>(null);
+export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading = false, resume = false, wait, open }: Start) {
+  const me = useId();
+  const own = useStartWait();
+  const [holding, setHeld] = wait ?? own;
+  const held = holding?.by === me ? holding : null;
   const newest = held && (rows.find((r) => r.id === held.workout.id) ?? null);
   /** The workout to draw: the one that was tapped, until it opens. */
   const workout = held ? newest ?? held.workout : featured;
@@ -51,7 +63,7 @@ export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading =
   /** One tap: true when it is taken, so the button can answer the finger at once. While it waits the button is off. */
   const start = (logDay?: string): boolean => {
     if (!workout || loading) return false;
-    if (reading && !resume) setHeld({ workout, logDay, late: false });
+    if (reading && !resume) setHeld((first) => first ?? { by: me, workout, logDay, late: false });
     else openNow(logDay);
     return true;
   };
@@ -61,7 +73,7 @@ export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading =
     if (!waiting) return undefined;
     const timer = setTimeout(() => setHeld((h) => h && { ...h, late: true }), READ_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [waiting]);
+  }, [waiting, setHeld]);
   const ready = held !== null && !loading && (held.late || !reading);
   useEffect(() => {
     if (!ready) return;
@@ -71,7 +83,8 @@ export function useWorkoutStart(featured: TrainWorkout | null, { rows, reading =
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the wait is over, with what is on the phone then
   }, [ready]);
   // Leaving the page ends the wait: nothing opens over another one.
-  useFocusEffect(useCallback(() => () => setHeld(null), []));
+  useFocusEffect(useCallback(() => () => setHeld((h) => (h?.by === me ? null : h)), [setHeld, me]));
 
-  return { workout, plan, names, loading, waiting, start };
+  /** `off`: another start button of this page waits. */
+  return { workout, plan, names, loading, waiting, off: holding !== null && !waiting, start };
 }

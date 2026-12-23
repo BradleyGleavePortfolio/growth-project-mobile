@@ -59,7 +59,7 @@ import { getTodayString } from '../../utils/date';
 import { formatVolume } from '../../utils/weekUtils';
 // C1-TRAIN-TAB (featureFlags.clientTrainV2, off): the Style C v2 top of the tab.
 import { TrainDay, TrainHead, featuredWorkout, type StartParams } from './train/TrainToday';
-import { firstTry } from './train/useWorkoutStart';
+import { firstTry, useStartWait } from './train/useWorkoutStart';
 import TrainMessageCoach from './train/TrainMessageCoach';
 // §2.8 Workout complete — Roman speaks beside his face (the card co-locates
 // <RomanAvatar />). Gated behind featureFlags.romanChat (default OFF), the
@@ -418,6 +418,7 @@ export default function WorkoutScreen() {
   // on pull-to-refresh, not after reopening the app) until a full restart.
   // Called here, before any early return (Rules of Hooks).
   const assignmentsQuery = useMyWorkoutAssignments();
+  const startWait = useStartWait();
   const refetchAssignmentsRef = useRef(assignmentsQuery.refetch);
   refetchAssignmentsRef.current = assignmentsQuery.refetch;
   const refreshAssignments = useCallback(async () => {
@@ -767,7 +768,7 @@ export default function WorkoutScreen() {
       contentStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.accent} colors={[sc.accent]} />}
     >
-        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading}>
+        <TrainHead on={trainV2} rows={assignmentRows} today={today} state={trainState} reading={reading} wait={startWait}>
           {header}
         </TrainHead>
 
@@ -776,7 +777,7 @@ export default function WorkoutScreen() {
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} />
 
         {trainV2 ? (
-          <TrainDay workout={featured} rows={assignmentRows} reading={reading} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
+          <TrainDay workout={featured} rows={assignmentRows} reading={reading} wait={startWait} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
             coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={refreshAssignments} today={today} />
         ) : null}
 

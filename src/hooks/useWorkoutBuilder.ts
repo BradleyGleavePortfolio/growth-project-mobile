@@ -16,7 +16,7 @@
  * cache headroom.
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   workoutBuilderApi,
   type ClientWorkoutAssignment,
@@ -128,17 +128,35 @@ export function useMyWorkoutAssignments() {
   });
 }
 
+/**
+ * CLIENT-FRESH-READ-M: the server says the workout is gone (404), so its copies leave the phone, on its own page and in the
+ * list: a later opening without a connection offers no Start. Sets already entered are kept elsewhere (activeWorkoutSession).
+ */
+function forgetAssignment(qc: QueryClient, assignmentId: string, error: Error) {
+  const cache = qc.getQueryCache();
+  cache.find({ queryKey: ['assignments', assignmentId] })?.setState({ data: undefined, dataUpdatedAt: 0, status: 'error', error });
+  const list = cache.find<ClientWorkoutAssignmentWithPlan[]>({ queryKey: ['assignments', 'me'] });
+  // Its state alone, so the list stays as old as it is.
+  if (list?.state.data) list.setState({ data: list.state.data.filter((a) => a.id !== assignmentId) });
+}
+
 export function useMyWorkoutAssignment(assignmentId: string | undefined) {
+  const qc = useQueryClient();
   return useQuery<ClientWorkoutAssignmentWithPlan>({
     queryKey: ['assignments', assignmentId],
     queryFn: () =>
-      workoutBuilderApi
-        .getMyAssignment(assignmentId as string)
-        .then((r) => r.data),
+      workoutBuilderApi.getMyAssignment(assignmentId as string).then(
+        (r) => r.data,
+        (error) => {
+          if (error?.response?.status === 404) forgetAssignment(qc, assignmentId as string, error);
+          throw error;
+        },
+      ),
     enabled: !!assignmentId,
-    staleTime: FIVE_MIN_MS,
-    // CLIENT-FRESH-READ-M: the kept workout shows at once and is read again on every opening: the coach can have changed it.
+    // CLIENT-FRESH-READ-M: the kept workout shows at once and is read again on every opening, and (staleTime) when a link
+    // puts another workout on the open page: the coach can have changed it.
     refetchOnMount: 'always',
+    staleTime: 0,
   });
 }
 
