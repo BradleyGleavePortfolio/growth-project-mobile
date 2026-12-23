@@ -807,7 +807,7 @@ export default function CoachWorkoutBuilderScreen() {
     if (planId) savesOnTheirWay.set(planId, save);
     try {
       await shutPage();
-      if (planId) await autosaveAnswered(planId);
+      if (planId && autosaveEnabled) await autosaveAnswered(planId);
       const page = pageRef.current;
       let input = { name: page.name.trim() || name.trim() || NEW_WORKOUT_NAME, type: page.type };
       let saveRows = page.rows;
