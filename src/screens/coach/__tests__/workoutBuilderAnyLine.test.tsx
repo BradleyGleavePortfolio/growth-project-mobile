@@ -1158,7 +1158,8 @@ describe('the tap on the button while the keyboard is open', () => {
 });
 
 describe('a workout left while it is saved, and opened again before that save has its answer', () => {
-  const slow: [string, World['delay']][] = [['the list', { get: 200, patch: 200, name: 200, list: 3_000 }], ['the name', { get: 200, patch: 200, name: 3_000, list: 200 }]];
+  const slow: [string, World['delay']][] = [['the list', { get: 200, patch: 200, name: 200, list: 3_000 }], ['the name', { get: 200, patch: 200, name: 3_000, list: 200 }],
+    ['the read before them', { get: 3_000, patch: 200, name: 200, list: 200 }]];
   const reopen = async (line: World['delay'], fails: Fail[] = []) => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     let p = await open();
