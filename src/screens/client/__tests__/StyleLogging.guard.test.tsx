@@ -19,6 +19,7 @@ const mockNavigation = { navigate: jest.fn(), goBack: jest.fn(), setOptions: jes
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
   useRoute: () => ({ params: { routineId: 'routine' } }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/date'), getTodayString: () => '2026-11-13' }));
 jest.mock('../../../theme/ThemeProvider', () => ({
