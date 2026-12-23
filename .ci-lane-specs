@@ -1,0 +1,3 @@
+src/__tests__/PushConfirmModal.test.tsx
+src/screens/coach/__tests__/coachPackagePartsStyleC.test.tsx
+src/__tests__/PushPromptSheet.test.tsx
