@@ -428,7 +428,7 @@ export default function CoachWorkoutBuilderScreen() {
       message="Exercises did not load."
       testID="exercise-search-error"
       onRetry={() => {
-        if (inRetryTaps()) return;
+        if (savingRef.current || inRetryTaps()) return;
         lastRetryTap.current = Date.now();
         setRetrying(true);
         void searchAgain();
