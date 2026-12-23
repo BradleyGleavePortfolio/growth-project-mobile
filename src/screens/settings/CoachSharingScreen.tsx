@@ -6,15 +6,17 @@
  * a coach (400 = none). Where connected devices exist, one line says how new
  * device data stops, with the Connected devices row.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import HapticPressable from '../../components/HapticPressable';
 import { featureFlags } from '../../config/featureFlags';
 import { isAndroidHealthConnectEnabled } from '../../config/healthConnect';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
-import { radius } from '../../theme/tokens';
+import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
+import { useTheme } from '../../theme/ThemeProvider';
+import { StyleCGroup, styleCRow } from '../../ui/layout/StyleCYouPage';
+import { StyleCButton, StyleCEdgeCard, StyleCYouScreen, styleCWords as words } from '../../ui/layout/StyleCYouParts';
 import { readCoachSharing } from '../../api/coachSharingApi';
 import type { CoachSharingRead } from '../../api/coachSharingApi';
 import { coachSharingCopy as copy } from '../../components/coachSharing/coachSharingCopy';
@@ -27,77 +29,66 @@ function showsConnectedDevices(): boolean {
 }
 
 export default function CoachSharingScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const sc = useTheme().semanticColors;
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
+  // Only the newest read answers, and none after the page is closed.
+  const newest = useRef(0);
+  useEffect(() => () => {
+    newest.current = -1;
   }, []);
 
-  const read = useCallback(async () => {
-    setLoad({ kind: 'loading' });
+  /** `quiet`: what the coach sees stays on the page while it reads, and when that read fails. */
+  const read = useCallback(async (quiet = false) => {
+    if (!quiet) setLoad({ kind: 'loading' });
+    const mine = ++newest.current;
     const out = await readCoachSharing();
-    if (mounted.current) setLoad(out);
+    if (mine === newest.current && !(quiet && out.kind === 'error')) setLoad(out);
   }, []);
   useEffect(() => {
     void read();
   }, [read]);
+  // The page stays under its tab: a coach joined in the meantime is not "no coach" when it comes back to the front.
+  useRefreshOnOpen(() => void read(load.kind === 'ok'));
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} testID="coach-sharing-screen">
+    <StyleCYouScreen navigation={navigation} title={copy.settingsRow} testID="coach-sharing-screen">
       {load.kind === 'loading' ? (
-        <ActivityIndicator color={colors.primary} accessibilityLabel={copy.loading} testID="coach-sharing-loading" />
+        <ActivityIndicator color={sc.accent} accessibilityLabel={copy.loading} testID="coach-sharing-loading" />
       ) : load.kind === 'no_coach' ? (
-        <Text style={styles.body} testID="coach-sharing-no-coach">{copy.noCoach}</Text>
+        <StyleCEdgeCard><Text style={words.body} testID="coach-sharing-no-coach">{copy.noCoach}</Text></StyleCEdgeCard>
       ) : load.kind === 'error' ? (
-        <View style={styles.card} testID="coach-sharing-load-error">
-          <Text style={styles.body}>{copy.loadFailed}</Text>
-          <HapticPressable intent="light" style={styles.button} onPress={() => void read()} accessibilityRole="button" accessibilityLabel={copy.retry}>
-            <Text style={styles.buttonText}>{copy.retry}</Text>
-          </HapticPressable>
-        </View>
+        <StyleCEdgeCard edge="gold" testID="coach-sharing-load-error">
+          <Text style={words.body}>{copy.loadFailed}</Text>
+          <StyleCButton look="outline" label={copy.retry} onPress={() => void read()} />
+        </StyleCEdgeCard>
       ) : (
         <>
-          <Text style={styles.body} testID="coach-sharing-intro">{copy.intro}</Text>
+          <StyleCEdgeCard icon="eye-outline"><Text style={words.body} testID="coach-sharing-intro">{copy.intro}</Text></StyleCEdgeCard>
           {showsConnectedDevices() ? (
-            <View testID="coach-sharing-devices">
-              <Text style={styles.caption}>{copy.devicesNote()}</Text>
+            <StyleCGroup testID="coach-sharing-devices">
+              <Text style={[words.small, styles.note]}>{copy.devicesNote()}</Text>
               <HapticPressable
                 intent="light"
-                style={styles.link}
+                style={styleCRow.row}
                 onPress={() => navigation.navigate('Connections')}
                 accessibilityRole="button"
                 accessibilityLabel={copy.devicesLink}
                 accessibilityHint={copy.devicesLinkHint}
                 testID="coach-sharing-devices-link"
               >
-                <Text style={styles.rowLabel}>{copy.devicesLink}</Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+                <Text style={[styleCRow.label, styles.fill, { color: sc.textPrimary }]}>{copy.devicesLink}</Text>
+                <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
               </HapticPressable>
-            </View>
+            </StyleCGroup>
           ) : null}
         </>
       )}
-    </ScrollView>
+    </StyleCYouScreen>
   );
 }
 
-function makeStyles(c: ThemeColors) {
-  const text = { fontFamily: 'Inter_400Regular', color: c.textPrimary } as const;
-  return StyleSheet.create({
-    container: { flex: 1, backgroundColor: c.background },
-    content: { padding: 24, paddingBottom: 48, gap: 16 },
-    card: { borderWidth: 1, borderColor: c.border, borderRadius: radius.card, padding: 16, gap: 12, backgroundColor: c.surface },
-    rowLabel: { fontFamily: 'Inter_500Medium', fontSize: 15, color: c.textPrimary },
-    body: { ...text, fontSize: 15, lineHeight: 22 },
-    caption: { ...text, fontSize: 13, lineHeight: 19, color: c.textSecondary },
-    link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
-    button: { minHeight: 44, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border },
-    buttonText: { fontFamily: 'Inter_500Medium', fontSize: 15, color: c.textPrimary },
-  });
-}
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  note: { padding: 16 },
+});

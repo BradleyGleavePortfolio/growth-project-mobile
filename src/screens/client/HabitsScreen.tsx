@@ -12,7 +12,6 @@
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { View, Text, RefreshControl, Alert, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import { addDays, getLocalWeekStart, getTodayString } from '../../utils/date';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -35,6 +34,7 @@ import { QuietError, QuietLoading } from '../../ui/states/QuietStates';
 import { makeStyles } from './habits/styles';
 import { type HabitView, type TabMode } from './habits/constants';
 import { HabitCard } from './habits/HabitCard';
+import { CheckInError, CheckInLoading, CheckInPage, CheckInSaved } from './habits/CheckInPage';
 import { MoodEnergyPicker } from './habits/MoodEnergyPicker';
 import { buildCheckInPayload } from './habits/checkInPayload';
 import { AddHabitSheet } from './habits/AddHabitSheet';
@@ -334,6 +334,93 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
     );
   }
 
+  // CHECKIN-C-M: the check-in as the owner picked it (C8 C_checkin). Its own page, so its masthead can share the Habits tab's.
+  if (tab === 'checkin') {
+    const asked = !todayCheckInQ.isLoading && !(todayCheckInQ.isError && todayCheckInQ.data === undefined);
+    return (
+      <ProtectedScreen openToCoachless>
+        <CheckInPage
+          tabsOnBar={featureFlags.habitsRing}
+          onHabits={() => setTab('habits')}
+          sc={sc}
+          justSaved={checkInToast}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
+          footer={asked ? (
+            <PrimaryButton
+              label={checkInSaved ? 'Update check-in' : 'Save check-in'}
+              onPress={handleSaveCheckIn}
+              loading={saveCheckIn.isPending}
+              testID="checkin-save"
+            />
+          ) : undefined}
+        >
+          {todayCheckInQ.isLoading ? (
+            <CheckInLoading sc={sc} />
+          ) : todayCheckInQ.isError && todayCheckInQ.data === undefined ? (
+            <CheckInError
+              message="Today's check-in did not load. Check your connection, then try again."
+              onRetry={() => void todayCheckInQ.refetch()}
+              retrying={todayCheckInQ.isRefetching}
+              sc={sc}
+            />
+          ) : (
+            <>
+              {milestone ? (
+                <FadeInView duration={300} style={{ ...streakStyles.card, backgroundColor: sc.bgSurface }}>
+                  <View style={streakStyles.row} accessibilityLiveRegion="polite" testID="checkin-streak">
+                    <RomanAvatar crop={milestone === 3 ? 'neutral' : 'smile'} size={40} />
+                    <Text style={[streakStyles.line, { color: sc.textPrimary }]}>
+                      {romanStreak({ tier: milestone, firstName, mode: milestone === 3 ? 'default' : 'celebration' })}
+                    </Text>
+                  </View>
+                </FadeInView>
+              ) : checkInToast ? (
+                <CheckInSaved live styles={styles} sc={sc}>Check-in saved</CheckInSaved>
+              ) : checkInSaved ? (
+                <CheckInSaved styles={styles} sc={sc}>Saved for today. Change anything and update.</CheckInSaved>
+              ) : null}
+              {lastCheckInDate && lastCheckInDate !== today ? (
+                <Text style={[styles.note, { marginBottom: 8 }]}>
+                  {`Last check-in ${new Date(lastCheckInDate + 'T00:00:00').toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                  })}`}
+                </Text>
+              ) : null}
+
+              {/* ED.6 — coach-is-watching micro-signal, gated by the mobile flag; it
+                  renders only once a coach has reviewed today's check-in. */}
+              {featureFlags.romanCompetencePill && checkInSaved && coachReviewedAt ? (
+                <View style={styles.reviewed}>
+                  <CompetencePill
+                    reviewedAt={coachReviewedAt}
+                    surface="checkIn"
+                    placement="bottom"
+                    testID="checkin-competence-pill"
+                  />
+                </View>
+              ) : null}
+
+              <MoodEnergyPicker
+                mood={mood}
+                setMood={setMood}
+                energy={energy}
+                setEnergy={setEnergy}
+                sleepHours={sleepHours}
+                setSleepHours={setSleepHours}
+                notes={notes}
+                setNotes={setNotes}
+                sc={sc}
+                styles={styles}
+              />
+            </>
+          )}
+        </CheckInPage>
+      </ProtectedScreen>
+    );
+  }
+
   return (
     // Under the Home stack's back-only native header inside the tab bar: the
     // header owns the top inset and the tab bar the bottom (no paddingTop 60).
@@ -355,141 +442,56 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
         {tabButton('checkin', 'Daily check-in')}
       </View>
 
-      {tab === 'habits' ? (
-        <>
-          {habitsQ.isLoading || logsQ.isLoading ? (
-            <QuietLoading label="Loading habits" rows={3} testID="habits-loading" />
-          ) : habitsQ.isError || logsQ.isError ? (
-            <QuietError
-              layout="inline"
-              message="Habits did not load. Check your connection, then try again."
-              onRetry={onRefresh}
-              retrying={refreshing}
-              testID="habits-error"
-            />
-          ) : habits.length === 0 ? (
-            <QuietSection style={{ borderTopWidth: 0 }}>
-              <Overline>Today</Overline>
-              <Text style={styles.narrative}>No habits yet.</Text>
-              <Lede size="small">Add a daily habit to start tracking it here.</Lede>
-            </QuietSection>
-          ) : (
-            <>
-              <QuietSection style={{ borderTopWidth: 0, marginBottom: 8 }}>
-                <Overline>Today</Overline>
-                <Text style={styles.narrative} testID="habits-summary">
-                  {habitsSummary(completedCount, habits.length)}
-                </Text>
-                <Lede size="small">Tap a habit to mark it done. Hold it to delete.</Lede>
-              </QuietSection>
-              <Overline>This week</Overline>
-              {habits.map((habit) => (
-                <HabitCard
-                  key={habit.id}
-                  habit={habit}
-                  onToggle={handleToggle}
-                  onLongPress={handleDelete}
-                  todayIndex={todayIndex}
-                  sc={sc}
-                  styles={styles}
-                />
-              ))}
-            </>
-          )}
-
-          <TextLink
-            label="Add habit"
-            tone="accent"
-            underline={false}
-            align="start"
-            onPress={() => setShowAddModal(true)}
-            accessibilityHint="Opens the new habit sheet"
-            style={styles.addLink}
-            testID="habits-add"
-          />
-        </>
+      {habitsQ.isLoading || logsQ.isLoading ? (
+        <QuietLoading label="Loading habits" rows={3} testID="habits-loading" />
+      ) : habitsQ.isError || logsQ.isError ? (
+        <QuietError
+          layout="inline"
+          message="Habits did not load. Check your connection, then try again."
+          onRetry={onRefresh}
+          retrying={refreshing}
+          testID="habits-error"
+        />
+      ) : habits.length === 0 ? (
+        <QuietSection style={{ borderTopWidth: 0 }}>
+          <Overline>Today</Overline>
+          <Text style={styles.narrative}>No habits yet.</Text>
+          <Lede size="small">Add a daily habit to start tracking it here.</Lede>
+        </QuietSection>
       ) : (
         <>
-          <ProtectedScreen openToCoachless>
-            {todayCheckInQ.isLoading ? (
-              <QuietLoading label="Loading check-in" rows={4} testID="checkin-loading" />
-            ) : todayCheckInQ.isError && todayCheckInQ.data === undefined ? (
-              <QuietError
-                layout="inline"
-                message="Today's check-in did not load. Check your connection, then try again."
-                onRetry={() => void todayCheckInQ.refetch()}
-                retrying={todayCheckInQ.isRefetching}
-                testID="checkin-error"
-              />
-            ) : (
-              <>
-                {milestone ? (
-                  <FadeInView duration={300} style={{ ...streakStyles.card, backgroundColor: sc.bgSurface }}>
-                    <View style={streakStyles.row} accessibilityLiveRegion="polite" testID="checkin-streak">
-                      <RomanAvatar crop={milestone === 3 ? 'neutral' : 'smile'} size={40} />
-                      <Text style={[streakStyles.line, { color: sc.textPrimary }]}>
-                        {romanStreak({ tier: milestone, firstName, mode: milestone === 3 ? 'default' : 'celebration' })}
-                      </Text>
-                    </View>
-                  </FadeInView>
-                ) : checkInToast ? (
-                  <View style={styles.savedRow} accessibilityLiveRegion="polite">
-                    <Ionicons name="checkmark-circle-outline" size={18} color={sc.accentText} />
-                    <Text style={styles.savedText}>Check-in saved</Text>
-                  </View>
-                ) : checkInSaved ? (
-                  <View style={styles.savedRow}>
-                    <Ionicons name="checkmark-circle-outline" size={18} color={sc.accentText} />
-                    <Text style={styles.savedText}>Saved for today. Change anything and update.</Text>
-                  </View>
-                ) : null}
-                {lastCheckInDate && lastCheckInDate !== today ? (
-                  <Text style={[styles.note, { marginBottom: 8 }]}>
-                    {`Last check-in ${new Date(lastCheckInDate + 'T00:00:00').toLocaleDateString('en-US', {
-                      weekday: 'short',
-                      month: 'short',
-                      day: 'numeric',
-                    })}`}
-                  </Text>
-                ) : null}
-
-                {/* ED.6 — coach-is-watching micro-signal, gated by the mobile flag; it
-                    renders only once a coach has reviewed today's check-in. */}
-                {featureFlags.romanCompetencePill && checkInSaved ? (
-                  <CompetencePill
-                    reviewedAt={coachReviewedAt}
-                    surface="checkIn"
-                    placement="bottom"
-                    testID="checkin-competence-pill"
-                  />
-                ) : null}
-
-                <MoodEnergyPicker
-                  mood={mood}
-                  setMood={setMood}
-                  energy={energy}
-                  setEnergy={setEnergy}
-                  sleepHours={sleepHours}
-                  setSleepHours={setSleepHours}
-                  notes={notes}
-                  setNotes={setNotes}
-                  sc={sc}
-                  styles={styles}
-                />
-
-                <PrimaryButton
-                  label={checkInSaved ? 'Update check-in' : 'Save check-in'}
-                  onPress={handleSaveCheckIn}
-                  loading={saveCheckIn.isPending}
-                  style={styles.saveBtn}
-                  testID="checkin-save"
-                />
-              </>
-            )}
-          </ProtectedScreen>
+          <QuietSection style={{ borderTopWidth: 0, marginBottom: 8 }}>
+            <Overline>Today</Overline>
+            <Text style={styles.narrative} testID="habits-summary">
+              {habitsSummary(completedCount, habits.length)}
+            </Text>
+            <Lede size="small">Tap a habit to mark it done. Hold it to delete.</Lede>
+          </QuietSection>
+          <Overline>This week</Overline>
+          {habits.map((habit) => (
+            <HabitCard
+              key={habit.id}
+              habit={habit}
+              onToggle={handleToggle}
+              onLongPress={handleDelete}
+              todayIndex={todayIndex}
+              sc={sc}
+              styles={styles}
+            />
+          ))}
         </>
       )}
 
+      <TextLink
+        label="Add habit"
+        tone="accent"
+        underline={false}
+        align="start"
+        onPress={() => setShowAddModal(true)}
+        accessibilityHint="Opens the new habit sheet"
+        style={styles.addLink}
+        testID="habits-add"
+      />
       {addSheet}
     </Screen>
   );

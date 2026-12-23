@@ -7,7 +7,8 @@
  * `readFirstFocus` (opt in; off by default, so every other user keeps the skip): the first focus is a
  * 'focus' read too. For a screen that can be drawn beneath another one without focus (Money, under a
  * charge page a money link opened), whose first focus can come long after its mount's reads. Its
- * refresh must send nothing while the mount's reads run, so a focused mount stays one read.
+ * refresh must send nothing while the mount's reads run, so a focused mount stays one read. The
+ * client's workout lists use it too: opened anew on what the phone keeps, they read and join.
  */
 import { useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
