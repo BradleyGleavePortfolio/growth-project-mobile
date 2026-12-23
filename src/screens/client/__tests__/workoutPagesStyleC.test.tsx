@@ -141,7 +141,7 @@ it('Your weeks over Your workouts: the status bar stays green from one page to t
   const { band, go, nav } = await open('ClientWorkoutViewer');
   await go(() => nav.navigate('YourWeeks'));
   expect(band()).toEqual([GREEN, true]);
-  await go(() => nav.push('ClientWorkoutViewer', { week: '2026-11-02' }));
+  await go(() => nav.navigate('ClientWorkoutViewer', { week: '2026-11-02' }));
   expect(band()).toEqual([GREEN, true]);
   await go(() => nav.goBack());
   expect(band()).toEqual([GREEN, true]);
@@ -164,8 +164,8 @@ it.each([
   expect(Number(flat(pull).height)).toBeGreaterThan(third * 0.8);
   expect(Number(flat(pull).height)).toBeLessThan(third);
   // It lies behind the page, so the page itself must be opaque.
-  const order = JSON.stringify(view.toJSON());
-  expect(order.indexOf('"workout-pull"')).toBeLessThan(order.indexOf(`"${id}"`));
+  const drawn = view.getAllByTestId(/^(workout-pull|.*-scroll)$/, hidden).map((n) => n.props.testID);
+  expect(drawn).toEqual(['workout-pull', id]);
   expect((StyleSheet.flatten(scroll.props.contentContainerStyle) as Flat).backgroundColor).toBe(sc.bgPrimary);
   expect(scroll.props.refreshControl.props.tintColor).toBe(sc.textOnAccent);
 });

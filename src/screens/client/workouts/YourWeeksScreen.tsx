@@ -21,11 +21,11 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { getTodayString } from '../../../utils/date';
 import { assignmentPrescription } from '../../../utils/workout/assignmentPrescription';
 import { assignmentDay } from '../../../utils/workout/workoutDay';
-import { Screen, ScreenTopBar } from '../../../ui';
+import { Screen } from '../../../ui';
 import { SegmentedRing, type SegmentState } from '../../../ui/charts/StyleCMarks';
 import { doneLine, toGoLine, type WorkoutWeek } from '../../coach/client-detail/thisWeek';
 import { TRAIN_COPY } from '../train/TrainToday';
-import { sectionHead } from './workoutStyleC';
+import { WorkoutBar, WorkoutMasthead, mast, sectionHead, workoutContent } from './workoutStyleC';
 import { ListState, sessionDay, weekSpan, weeksOf, type WeekRow } from './workoutWeeks';
 
 type Assignment = ClientWorkoutAssignmentWithPlan;
@@ -56,13 +56,12 @@ export default function YourWeeksScreen() {
     <Screen
       edges={['top']}
       testID="your-weeks"
-      header={<ScreenTopBar onBack={() => navigation.goBack()} testID="your-weeks-top" />}
+      header={<WorkoutBar onBack={() => navigation.goBack()} />}
       contentStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={sc.accent} />}
+      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} tintColor={mast.ink} />}
     >
       {/* C2_history "TRAIN" (cap rows 118-133) over the serif title. */}
-      <Text style={styles.eyebrow}>Train</Text>
-      <Text style={[typography.h1, { color: sc.textPrimary }]}>Your weeks</Text>
+      <WorkoutMasthead eyebrow="Train" title="Your weeks" />
 
       {isLoading ? (
         <ListState state="loading" sc={sc} />
@@ -201,13 +200,13 @@ function makeStyles(sc: SemanticTokens) {
   const mark = { width: MARK, height: MARK, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' } as const;
   return StyleSheet.create({
     // C2_history: the 24 pt gutter (col 48); Screen clears the status bar by 12 pt.
-    content: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
-    eyebrow: { ...typography.eyebrow, color: sc.textMuted },
+    content: { ...workoutContent(sc), paddingBottom: spacing['3xl'] },
     // C2_history "EARLIER" (rows 876-899): the eyebrow over its own hairline; the first row follows the rule.
     sectionHead: { ...sectionHead(sc), marginBottom: 0 },
     // C2_history rows 236-843: deep forest, 16 pt corners (col 50 meets the ground at row 257), 16 pt in (col 80).
+    // The same green as the top, so 24 pt of the page colour stands between the two.
     weekCard: {
-      marginTop: spacing.sm,
+      marginTop: spacing.lg,
       backgroundColor: sc.surface.masthead,
       borderRadius: radius.card,
       paddingHorizontal: spacing.lg,

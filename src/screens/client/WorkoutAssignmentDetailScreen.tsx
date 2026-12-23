@@ -13,7 +13,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
-import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen, ScreenTopBar } from '../../ui';
+import { Headline, Lede, Overline, PrimaryButton, QuietTextButton, Screen } from '../../ui';
+import { StyleCMastText } from '../../ui/layout/StyleCPage';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import {
   RouteProp,
@@ -37,7 +38,7 @@ import { assignmentPrescription } from '../../utils/workout/assignmentPrescripti
 import { noteForClient } from '../../utils/coach/exerciseNote';
 import { countWord } from '../../utils/workout/exerciseUnit';
 import { blocksOf, TRAIN_COPY } from './train/TrainToday';
-import { sectionHead, useCoachItalic, wsc } from './workouts/workoutStyleC';
+import { WorkoutBar, WorkoutMasthead, mast, sectionHead, useCoachItalic, workoutContent, wsc } from './workouts/workoutStyleC';
 
 type RouteParams = {
   WorkoutAssignmentDetail: { assignmentId: string };
@@ -143,13 +144,14 @@ export default function WorkoutAssignmentDetailScreen() {
     (navigation as any).navigate('ActiveWorkout', params);
   }, [data, navigation, exerciseNames, namesLoading, prescription]);
 
-  // WORKOUT-C-M: Back in every state; a workout that does not load is no dead end.
-  const top = <ScreenTopBar onBack={() => navigation.goBack()} testID="assignment-top" />;
+  // WORKOUT-C-M: the green top with Back in every state; a workout that does not load is no dead end.
+  const back = () => navigation.goBack();
 
   if (isLoading) {
     return (
-      <Screen edges={['top']} scroll={false} header={top} contentStyle={styles.loading}>
-        <SkeletonScreen count={5} />
+      <Screen edges={['top']} scroll={false} header={<WorkoutBar onBack={back} />} contentStyle={workoutContent(sc)}>
+        <WorkoutMasthead loading />
+        <View style={styles.loading}><SkeletonScreen count={5} /></View>
       </Screen>
     );
   }
@@ -157,7 +159,7 @@ export default function WorkoutAssignmentDetailScreen() {
   if (isError || !data || !prescription) {
     // The old copy said "Pull to retry" on a screen that cannot be pulled.
     return (
-      <Screen edges={['top']} scroll={false} centerContent header={top}>
+      <Screen edges={['top']} scroll={false} centerContent header={<WorkoutBar onBack={back} foot />}>
         <Headline level="h2">This workout did not load.</Headline>
         <Lede>Check the connection, then try again.</Lede>
         <QuietTextButton
@@ -184,12 +186,13 @@ export default function WorkoutAssignmentDetailScreen() {
       edges={['top']}
       keyboardAware={false}
       testID="assignment-detail"
-      header={top}
+      header={<WorkoutBar onBack={back} />}
+      contentStyle={workoutContent(sc)}
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
           onRefresh={onRefresh}
-          tintColor={sc.accent}
+          tintColor={mast.ink}
         />
       }
       footer={
@@ -204,20 +207,20 @@ export default function WorkoutAssignmentDetailScreen() {
         )
       }
     >
-      <Overline>{formatPlanType(plan.type)}</Overline>
-      <Headline level="h1">{plan.name}</Headline>
-      <Lede size="small" style={styles.tabular}>
-        {plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}
-        {sorted.length} exercise{sorted.length === 1 ? '' : 's'}
-      </Lede>
-      {isCompleted ? (
-        <View style={styles.completed}>
-          <Ionicons name="checkmark-circle-outline" size={18} color={sc.textMuted} />
-          <Text style={[typography.bodySmall, styles.tabular, { color: sc.textMuted }]}>
-            Completed{data.post_rpe ? ` · RPE ${data.post_rpe}` : ''}
-          </Text>
-        </View>
-      ) : null}
+      <WorkoutMasthead
+        eyebrow={formatPlanType(plan.type)}
+        title={plan.name}
+        line={`${plan.durationMinutes ? `About ${plan.durationMinutes} min · ` : ''}${sorted.length} exercise${sorted.length === 1 ? '' : 's'}`}
+      >
+        {isCompleted ? (
+          <View style={styles.completed}>
+            <Ionicons name="checkmark-circle-outline" size={18} color={mast.chosen} />
+            <StyleCMastText kind="muted" style={styles.completedText}>
+              {`Completed${data.post_rpe ? ` · RPE ${data.post_rpe}` : ''}`}
+            </StyleCMastText>
+          </View>
+        ) : null}
+      </WorkoutMasthead>
 
       <View>
         <Overline style={[sectionHead(sc), styles.listOverline]}>Exercises</Overline>
@@ -287,10 +290,11 @@ export default function WorkoutAssignmentDetailScreen() {
 
 const styles = StyleSheet.create({
   // The placeholder rows bring their own margin.
-  loading: { paddingHorizontal: 0 },
+  loading: { flex: 1, marginHorizontal: -layout.gutter },
   retry: { marginTop: spacing.md },
   tabular: { fontVariant: ['tabular-nums'] },
   completed: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
+  completedText: { flexShrink: 1, marginTop: 0, fontVariant: ['tabular-nums'] },
   // "EXERCISES" is the eyebrow over the hairline above row A (C2_today rows 864-865); the rows follow the rule.
   listOverline: { marginBottom: 0 },
   // C2_today rows 866-1007: 12 pt above and below, chip and name top-aligned, 14 pt from chip to name.

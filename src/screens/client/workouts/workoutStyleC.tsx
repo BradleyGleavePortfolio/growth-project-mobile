@@ -5,11 +5,14 @@
  * (ProgramsStackNavigator). The numbers are read from the
  * picked drawings at 2x (planning/MOCKUP3/C1/style-c-v2/C2_*_ios390_100.png; for the library, the nearest picked
  * drawing K3 style-c/C_picker_ios390_100.png). Colours come from the theme only; these parts hold no words.
+ * WORKOUT-C-M: WorkoutBar and WorkoutMasthead, the green top with Back of a planned workout, Your workouts and Your weeks.
  */
 import React from 'react';
-import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle } from 'react-native';
 import type { SemanticTokens } from '../../../theme/tokens';
-import { layout, lightTokens, spacing, typography } from '../../../theme/tokens';
+import { layout, lightTokens, radius, spacing, typography } from '../../../theme/tokens';
+import { useScreenInsets } from '../../../ui/layout/Screen';
+import { StyleCBackRow, StyleCMastheadView, StyleCMastText } from '../../../ui/layout/StyleCPage';
 
 /**
  * The library's masthead roles (K3 C_picker on C1 v2 tokens). They are the same in both schemes (darkTokens keeps
@@ -109,3 +112,58 @@ export function MastheadBand({ color }: { color: string }) {
   const navigation = React.useContext(NavigatorContext);
   return navigation && bandHook ? <Band color={color} /> : null;
 }
+
+/** The one place the green of the pages behind Train is chosen: the Train tab's own. */
+const GROUND = mast.ground;
+const DECOR = { pointerEvents: 'none', accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+
+/**
+ * The `header` of the Screen of a page behind Train: Back on the green from the very top edge. It stays while the page
+ * scrolls. `foot`: nothing follows it on the green (a workout that did not load), so it ends in the round foot itself.
+ */
+export function WorkoutBar({ onBack, foot = false }: { onBack: () => void; foot?: boolean }) {
+  const inset = useScreenInsets().top;
+  const pull = useWindowDimensions().height * 0.3;
+  return (
+    <View testID="workout-bar" style={[top.bar, foot && top.foot]}>
+      <MastheadBand color={GROUND} />
+      {/* The inset, green while the page slides in and the status bar is not its own yet. */}
+      <View {...DECOR} style={[top.inset, { height: inset }]} />
+      {/* Lies behind the page: a pull shows more green and the spinner on it, never the page colour. Taller than any pull,
+          and far from the foot of the page, where a bounce shows the page colour. */}
+      {foot ? null : <View {...DECOR} testID="workout-pull" style={[top.pull, { height: pull }]} />}
+      <StyleCBackRow onBack={onBack} />
+    </View>
+  );
+}
+
+/** The words under that bar: the eyebrow, the serif title, one small line; it scrolls with the page and ends in the Train masthead's round foot. */
+export function WorkoutMasthead({ eyebrow, title, line, loading, children }: {
+  eyebrow?: string; title?: string; line?: React.ReactNode; loading?: boolean; children?: React.ReactNode;
+}) {
+  return (
+    <View testID="workout-masthead" style={top.mast}>
+      <StyleCMastheadView compact foot="round" title={title} loading={loading} style={top.ground}
+        above={eyebrow ? <Text maxFontSizeMultiplier={1.3} style={top.eyebrow}>{eyebrow}</Text> : null}>
+        {line ? <StyleCMastText kind="muted" style={top.line}>{line}</StyleCMastText> : null}
+        {children}
+      </StyleCMastheadView>
+    </View>
+  );
+}
+
+/** contentStyle of that Screen: the page colour, so the green behind it shows on a pull only. */
+export const workoutContent = (sc: SemanticTokens) => ({ backgroundColor: sc.bgPrimary, paddingHorizontal: layout.gutter });
+
+const top = StyleSheet.create({
+  // The Back row starts at the status bar's lower edge, over Screen's own gap; the chevron lines up with the title.
+  bar: { marginTop: -layout.statusBarGap, paddingHorizontal: layout.gutter - 7, backgroundColor: GROUND },
+  foot: { paddingBottom: spacing.xl, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
+  inset: { position: 'absolute', left: 0, right: 0, bottom: '100%', backgroundColor: GROUND },
+  pull: { position: 'absolute', left: 0, right: 0, top: '100%', backgroundColor: GROUND },
+  ground: { backgroundColor: GROUND },
+  // Edge to edge inside the page's gutter.
+  mast: { marginHorizontal: -layout.gutter, marginBottom: spacing.sm },
+  eyebrow: { ...typography.eyebrow, color: mast.muted, marginBottom: 6 },
+  line: { fontVariant: ['tabular-nums'] },
+});

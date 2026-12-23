@@ -517,7 +517,7 @@ describe.each(DEVICES)('the drawn numbers at $name', (device) => {
     const st = flat(view.getByText('Train'));
     expect(st.fontSize).toBe(typography.eyebrow.fontSize);
     expect(st.textTransform).toBe('uppercase');
-    expect(st.color).toBe(sc.textMuted);
+    expect(st.color).toBe(sc.textOnMastheadMuted); // WORKOUT-C-M: on the forest top
   });
 
   it('the THIS WEEK card: deep forest, 16 pt corners, 16 pt in, the 44 pt ring on dark (rows 236-843, ring cols 611-696)', async () => {

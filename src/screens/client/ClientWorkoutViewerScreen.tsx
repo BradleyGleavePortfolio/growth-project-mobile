@@ -46,9 +46,9 @@ import { isTimedRow } from '../../utils/workout/exerciseUnit';
 import { readsBW } from '../../utils/workout/bodyWeight';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { getTodayString } from '../../utils/date';
-import { Screen, ScreenTopBar } from '../../ui';
+import { Screen } from '../../ui';
 import { QuietRow } from '../../ui/rows/QuietRow';
-import { sectionHead } from './workouts/workoutStyleC';
+import { WorkoutBar, WorkoutMasthead, mast, sectionHead, workoutContent } from './workouts/workoutStyleC';
 import { ListState, listRows, weekParam, weekSpan } from './workouts/workoutWeeks';
 
 type Assignment = ClientWorkoutAssignmentWithPlan;
@@ -90,21 +90,18 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
     <Screen
       edges={['top']}
       testID="assigned-workouts"
-      header={<ScreenTopBar onBack={() => navigation.goBack()} testID="assigned-workouts-top" />}
+      header={<WorkoutBar onBack={() => navigation.goBack()} />}
       contentStyle={styles.content}
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
           onRefresh={onRefresh}
-          tintColor={sc.accent}
+          tintColor={mast.ink}
         />
       }
     >
       {/* C2_history "TRAIN" (cap rows 118-133) over the title; one week's page names its span there. */}
-      <Text style={styles.eyebrow}>{week ? weekSpan(week) : 'Train'}</Text>
-      <Text style={[typography.h1, { color: sc.textPrimary }]}>
-        Your workouts
-      </Text>
+      <WorkoutMasthead eyebrow={week ? weekSpan(week) : 'Train'} title="Your workouts" />
 
       {isLoading ? (
         <ListState state="loading" sc={sc} />
@@ -256,8 +253,7 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(sc: SemanticTokens) {
   return StyleSheet.create({
     // C2_history: the 24 pt gutter (col 48); Screen clears the status bar by 12 pt.
-    content: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
-    eyebrow: { ...typography.eyebrow, color: sc.textMuted },
+    content: { ...workoutContent(sc), paddingBottom: spacing['3xl'] },
     // C2_history "EARLIER" (rows 876-899): the eyebrow over its own hairline; the first card follows the rule.
     sectionHead: { ...sectionHead(sc), marginBottom: 0 },
     // The kit's QuietRow under the title (FULL-1), clear of it by the section gap.

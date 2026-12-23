@@ -120,7 +120,7 @@ describe.each(DEVICES)('at $name', (device) => {
     const title = flat(view.getByText('Your workouts'));
     expect(title.fontFamily).toBe(typography.h1.fontFamily);
     expect(title.fontSize).toBe(typography.h1.fontSize);
-    expect(title.color).toBe(sc.textPrimary);
+    expect(title.color).toBe(sc.textOnAccent); // WORKOUT-C-M: light, on the forest top
   });
 
   it('viewer: each section head is the eyebrow over its own hairline (C2_history "EARLIER" rows 876-891, rule 898-899)', async () => {
