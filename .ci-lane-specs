@@ -1,0 +1,6 @@
+src/screens/client/wearables/__tests__/connectSheetOnPhone.test.tsx
+src/screens/client/wearables/__tests__/connectSheetLongAnswer.test.tsx
+src/screens/client/wearables/__tests__/disconnectOnPhone.test.tsx
+src/screens/client/wearables/__tests__/healthStyleC.test.tsx
+src/screens/client/wearables/__tests__/weightChartEndsToday.test.tsx
+src/screens/client/wearables/__tests__/zzProbe.test.tsx

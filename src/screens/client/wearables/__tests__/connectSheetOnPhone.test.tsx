@@ -85,6 +85,8 @@ it.each(CASES)('%s: every button ends above the lower edge and the answer is in 
     if (lowest > edge) wrong.push(`${at}: the last button ends ${Math.round(lowest - edge)} pt under the lower edge`);
     const alert = all.find((a) => a.part.props.accessibilityRole === 'alert');
     const box = alert && all.slice(0, all.indexOf(alert)).reverse().find((a) => /ScrollView/.test(a.part.type))!;
+    // What a person sees of the answer ends 12 pt over the button, also while the answer scrolls.
+    if (alert && Math.round(buttons[0].y - Math.min(ends(alert), ends(box!))) < 12) wrong.push(`${at}: the answer ends ${Math.round(buttons[0].y - Math.min(ends(alert), ends(box!)))} pt over the button`);
     if (alert && box!.height < Math.min(44, alert.height)) wrong.push(`${at}: ${Math.round(box!.height)} of ${Math.round(alert.height)} pt of the answer are in sight`);
     const line = all.find((a) => a.part.children?.some((c) => /^Bringing in your last 30 days/.test(String(c))));
     expect(!!line).toBe(name === 'Apple Health, bringing in');
@@ -93,4 +95,35 @@ it.each(CASES)('%s: every button ends above the lower edge and the answer is in 
     await page.unmount();
   }
   expect(wrong).toEqual([]);
+});
+
+it('a long answer with text at 200 percent on a small phone leaves the words of the sheet 40 pt, and they scroll', async () => {
+  Platform.OS = 'android';
+  const size = { width: 360, height: 640, scale: 3, fontScale: 2 };
+  Dimensions.set({ window: size, screen: size });
+  mockAsk.mockResolvedValue('denied');
+  await render(<ConnectProviderSheet provider="HEALTH_CONNECT" visible onClose={jest.fn()} />);
+  await act(async () => { fireEvent.press(screen.getByLabelText('Continue connecting Health Connect')); await new Promise((r) => setTimeout(r, 5)); });
+  const all = onPhone((screen.toJSON() as unknown as Part).children as Part[], size);
+  const [words, inside] = all.slice(all.findIndex((a) => /ScrollView/.test(a.part.type)));
+  expect(Math.round(words.height)).toBe(40);
+  expect(inside.height).toBeGreaterThan(words.height);
+});
+
+/** The boxes around a part that are one stop for a screen reader: an iPhone does not go inside such a box. */
+const closed = (n: { parent: unknown }) => {
+  const out: string[] = [];
+  for (let at = n.parent as { props: Record<string, unknown>; parent: unknown } | null; at; at = at.parent as typeof at) if (at.props.accessible) out.push(String(at.props.accessibilityLabel));
+  return out;
+};
+
+it.each(['Continue connecting Oura', 'Cancel'])('a screen reader gets to "%s": no box around it is one stop; a tap beside the sheet still closes it, a tap on it does not', async (name) => {
+  const onClose = jest.fn();
+  await render(<ConnectProviderSheet provider="OURA" visible onClose={onClose} />);
+  const button = screen.getByRole('button', { name });
+  expect(closed(button as never)).toEqual([]);
+  await fireEvent.press(screen.getByRole('header', { name: 'Connect Oura' }));
+  expect(onClose).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByLabelText('Dismiss'));
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
