@@ -12,7 +12,7 @@ export async function getPlanWeek(clientId: string, day?: string, signal?: Abort
   // Without its Monday and its today a week cannot be placed: a failed read, never the day of this phone instead.
   if (!data || !isDay(data.week_start) || !isDay(data.today)) throw new Error('plan-days: not a week');
   const days = (data.days ?? []).filter((d) => isDay(d?.day)).map((d): PlanDay => ({
-    ...d, name: d.name ?? '', program: d.program ?? null, exercises: d.exercises ?? [], removed: d.removed ?? [],
+    ...d, name: d.name || 'Workout', program: d.program ?? null, exercises: d.exercises ?? [], removed: d.removed ?? [],
   }));
   return { ...data, week_start: data.week_start, today: data.today, can: data.can ?? [], days: days.sort((a, b) => a.day.localeCompare(b.day)) };
 }

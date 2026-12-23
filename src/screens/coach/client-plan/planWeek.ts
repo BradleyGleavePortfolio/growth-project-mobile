@@ -55,7 +55,8 @@ export const ownCopy = (first: string | null): string => `${first ? `${first}'s`
 export function topOf(w: PlanWeek, place: Pick<Place, 'day' | 'id'>, first: string | null): TopWords {
   const program = programAt(w, place);
   const words = weekWords(w.week_start, w.today);
-  if (!program) return { program: null, small: ownCopy(first), large: words, quiet: null };
+  // The server says no week for a workout that stands in no week of its program.
+  if (!program?.week) return { program: program?.name ?? null, small: ownCopy(first), large: words, quiet: null };
   return {
     program: program.name, small: `${ownCopy(first)}${words === 'This week' ? ` · ${words}` : ''}`,
     large: `Week ${program.week}`, quiet: program.weeks ? `of ${program.weeks}` : null,

@@ -51,6 +51,7 @@ describe('the day that opens', () => {
     expect(opens(week([MON, doneToday, { ...THU, state: 'left_out' }, SAT]))).toEqual(['2026-10-17', null]);
     expect(opens(week([MON, THU]))).toEqual(['2026-10-15', null]);
     expect(opens(week([MON, doneToday]))).toEqual(['2026-10-12', null]);
+    expect(opens(week([MON, { ...TUE, state: 'missed' }], { today: '2026-10-15' }))).toEqual(['2026-10-13', null]);
     expect(opens(week([doneToday]))).toEqual(['2026-10-13', null]);
     expect(opens(week([]))).toEqual(['2026-10-13', null]);
   });
@@ -68,6 +69,8 @@ describe('the words of the top', () => {
     expect(top(week(own), '2026-10-13')).toEqual({ program: null, small: "Jordan's own copy", large: 'This week', quiet: null });
     expect(top(week(own, { today: '2026-10-20' }), '2026-10-13').large).toBe('Oct 12 to 18');
     expect(top(week([]), '2026-10-14').large).toBe('This week');
+    const unplaced = { ...FOUNDATIONS, week: null } as unknown as PlanDay['program'];
+    expect(top(week([{ ...TUE, program: unplaced }]), '2026-10-13')).toEqual({ program: 'Strength foundations', small: "Jordan's own copy", large: 'This week', quiet: null });
   });
   it('of the open workout when the day has two, and of the first program while none is open', () => {
     const w = week([TUE, PUSH]);

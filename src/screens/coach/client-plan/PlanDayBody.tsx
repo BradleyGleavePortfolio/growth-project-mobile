@@ -36,29 +36,31 @@ export function PlanDayBody({ week, day, draft, first, onOpen }: PlanDayBodyProp
       <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={[typography.h1, s.title, { color: sc.textPrimary }]} testID="plan-day-title">{title}</Text>
       {draft ? (
         <>
-          {on.filter((w) => w.id !== draft.day.id).map((w) => (
-            <Pressable key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`Also on this day: ${workoutName(w)}`} style={s.also}>
-              <Text style={[typography.bodySmall, s.shrink, quiet]}>
-                Also on this day: <Text style={[s.strong, { color: sc.accentText }]}>{workoutName(w)}</Text>
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={sc.accentText} />
-            </Pressable>
-          ))}
+          <View style={on.length > 1 && s.others}>
+            {on.filter((w) => w.id !== draft.day.id).map((w) => (
+              <Pressable key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`Also on this day: ${workoutName(w)}`} style={s.also}>
+                <Text style={[typography.bodySmall, s.shrink, quiet]}>
+                  Also on this day: <Text style={[s.strong, { color: sc.accentText }]}>{workoutName(w)}</Text>
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={sc.accentText} />
+              </Pressable>
+            ))}
+          </View>
           <StateCard day={draft.day} first={first} />
           <Exercises draft={draft} first={first} />
         </>
-      ) : on.map((w) => {
+      ) : on.map((w, i) => {
         const count = TRAIN_COPY.exercises(w.exercises.length);
         return (
           <Pressable
             key={w.id} onPress={() => onOpen(w.id)} accessibilityRole="button" accessibilityLabel={`${workoutName(w)}, ${count}`}
-            style={[s.pick, { borderTopColor: sc.border }]}
+            style={[s.pick, i === on.length - 1 && s.last, { borderColor: sc.border }]}
           >
             <View style={s.grow}>
               <Text style={[typography.h3, { color: sc.textPrimary }]}>{workoutName(w)}</Text>
               <Text style={[typography.bodySmall, quiet]}>{count}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
+            <Ionicons name="chevron-forward" size={20} color={sc.textPrimary} />
           </Pressable>
         );
       })}
@@ -131,7 +133,7 @@ function Exercise({ row, name, inner, mark }: { row: DraftRow; name: string; inn
   const note = noteForClient(row.notes);
   const said = [[name, sets.spoken, weight?.spoken, restSpoken(row.rest_seconds)].filter(Boolean).join(', '), note, mark?.spoken];
   return (
-    <View accessible accessibilityLabel={said.filter(Boolean).map((t) => t?.replace(/\.$/, '')).join('. ')} style={mark && [schemeCard, s.changed]}>
+    <View accessible accessibilityLabel={said.filter(Boolean).map((t) => t?.replace(/\.$/, '')).join('. ')} style={mark && [schemeCard, s.changed, inner && s.changedInner]}>
       <Text style={[inner ? typography.bodySmall : typography.h4, inner && s.strong, { color: sc.textPrimary }]}>{name}</Text>
       <Text style={[typography.bodySmall, s.numbers, { color: sc.textMuted }]}>
         <Text style={[s.strong, { color: sc.textPrimary }]}>{sets.shown}</Text>
@@ -149,11 +151,13 @@ const s = StyleSheet.create({
   strong: { fontFamily: 'Inter_600SemiBold' },
   numbers: { fontVariant: ['tabular-nums'] },
   eyebrow: { marginTop: spacing.lg },
-  title: { marginBottom: spacing.md },
-  also: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, marginTop: -spacing.sm },
-  card: { borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: spacing.lg, marginBottom: spacing.md },
+  title: { marginBottom: spacing.xs },
+  others: { marginTop: -spacing.sm },
+  also: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin },
+  card: { borderRadius: radius.card, paddingVertical: 14, paddingHorizontal: spacing.lg, marginTop: spacing.xs, marginBottom: spacing.md },
   kept: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: spacing.md, paddingTop: spacing.md },
-  pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.md },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 78, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.md },
+  last: { borderBottomWidth: StyleSheet.hairlineWidth },
   block: { flexDirection: 'row', alignItems: 'flex-start', gap: wsc.letterGap, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.md },
   letter: { width: wsc.letterChip, height: wsc.letterChip, borderRadius: radius.control, borderWidth: wsc.letterLine, alignItems: 'center', justifyContent: 'center' },
   inner: { gap: spacing.md },
@@ -161,5 +165,6 @@ const s = StyleSheet.create({
     borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card,
     marginLeft: -2, marginVertical: -spacing.sm, paddingVertical: 10, paddingLeft: 11, paddingRight: spacing.md,
   },
+  changedInner: { marginVertical: 0 }, // the superset's own gap stands around it
   out: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingLeft: wsc.letterChip + wsc.letterGap },
 });

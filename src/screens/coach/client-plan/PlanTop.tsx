@@ -40,8 +40,8 @@ export function PlanTop({ name, first, week, data, place, failed, onBack, onDay 
           <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
         </Pressable>
         <View style={s.grow}>
-          <Text accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={CAP} style={[typography.h4, s.name, light]}>{name}</Text>
-          {words?.program ? <Text numberOfLines={2} maxFontSizeMultiplier={CAP} style={[typography.bodySmall, s.program, muted]}>{words.program}</Text> : null}
+          <Text accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={CAP} style={[typography.h4, s.name, light]}>{name}</Text>
+          {words?.program ? <Text numberOfLines={3} maxFontSizeMultiplier={CAP} style={[typography.bodySmall, s.program, muted]}>{words.program}</Text> : null}
         </View>
       </View>
       <View style={s.week}>
@@ -51,7 +51,7 @@ export function PlanTop({ name, first, week, data, place, failed, onBack, onDay 
           </SegmentedRing>
         ) : !data && !failed ? <View style={[s.ringBar, bar]} testID="plan-top-bars" /> : null}
         <View style={s.grow}>
-          <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted]}>{words?.small ?? ownCopy(first)}</Text>
+          <Text maxFontSizeMultiplier={CAP} style={[typography.eyebrow, muted]}>{(words?.small ?? ownCopy(first)).replace(' \u00b7 This week', '\u00a0\u00b7 This\u00a0week')}</Text>
           {words || (failed && week) ? (
             <Text maxFontSizeMultiplier={1.2} style={[typography.h2, s.large, light]}>
               {words?.large ?? weekWords(week as string)}
@@ -97,10 +97,10 @@ const s = StyleSheet.create({
   grow: { flex: 1 },
   name: { fontFamily: 'Inter_600SemiBold', fontSize: 16, lineHeight: 20 },
   program: { fontSize: 13, lineHeight: 16 },
-  week: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 5, minHeight: 58 },
+  week: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 7, minHeight: 58 },
   count: { fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'] },
   large: { fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', fontSize: 26, lineHeight: 34, letterSpacing: -0.1 },
-  strip: { flexDirection: 'row', marginHorizontal: -5, marginTop: 12 },
+  strip: { flexDirection: 'row', marginHorizontal: -5, marginTop: 14 },
   day: { flex: 1, minHeight: layout.touchMin },
   dayInner: { alignItems: 'center', gap: 6 },
   ringBar: { width: 54, height: 54, borderRadius: radius.chip },
