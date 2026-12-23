@@ -120,6 +120,9 @@ describe.each(DEVICES)('at $device', (device) => {
     // Screen's own gap under the status bar is green too: the bar rises over it.
     expect(flat(bar).marginTop).toBe(-layout.statusBarGap);
     expect(within(bar).getByRole('button', { name: 'Back' })).toBeTruthy();
+    // The status bar's strip is green from the page itself too: no cream there while the page slides in.
+    const strip = flat(view.getByTestId('workout-inset', { includeHiddenElements: true }));
+    expect([strip.bottom, strip.height, strip.backgroundColor]).toEqual(['100%', device.insets.top, GREEN]);
 
     if (words === null) {
       expect(view.queryByTestId('workout-masthead')).toBeNull();
