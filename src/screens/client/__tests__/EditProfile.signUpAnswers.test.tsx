@@ -148,6 +148,22 @@ describe('safe', () => {
     await save();
     expect(onServer).toEqual(['nuts', 'dairy', 'Soy']);
     expect(hidden(onServer)).toEqual(['peanuts', 'tree_nuts', 'dairy', 'soy']);
+    expect((await readUserCache())?.profile?.diet_restrictions).toEqual(['nuts', 'dairy', 'Soy']); // this phone keeps the whole list too
+  });
+  it('the read answers for another account: its list is never taken over', async () => {
+    await open(['nuts']);
+    mockMe.mockResolvedValue({ data: { id: 'client-2', profile: row(['fish', 'halal']) } });
+    await press('Soy');
+    await save();
+    expect(onServer).toEqual(['nuts', 'Soy']);
+  });
+  it('answered here since the end of sign-up, and no answer to the read: the copy on this phone stands in', async () => {
+    await open(['nuts', 'Soy'], { ...row(null), diet_restrictions: ['nuts', 'Soy'] });
+    mockMe.mockRejectedValue(new Error('no answer'));
+    await press('Vegan');
+    await save();
+    expect(onServer).toEqual(['nuts', 'Soy', 'Vegan']);
+    expect(alert).not.toHaveBeenCalled();
   });
   it('the read before the save fails: the copy on this phone stands in, as before', async () => {
     await open(['nuts']);
@@ -204,6 +220,66 @@ describe('safe', () => {
     await settle();
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(await readUserCache()).toEqual(next);
+  });
+});
+
+describe('while Save works the page takes no taps', () => {
+  const FIELDS = ['Date of birth', 'Current weight in pounds', 'Height in centimetres', 'Target weight in pounds'];
+  /** Every choice of the page: all its buttons but Back and Save. */
+  const choices = () => screen.getAllByRole('button').filter((b) => !['Back', 'Save profile'].includes(b.props.accessibilityLabel));
+  const off = () => choices().filter((b) => b.props.accessibilityState?.disabled === true).length;
+  function later() { let end: (error?: unknown) => void = () => undefined; const p = new Promise((yes, no) => { end = (e) => (e ? no(e) : yes({})); }); return { p, end }; }
+
+  it.each(['the read of the account', 'the save itself'])('during %s: what is shown as picked is what is saved', async (part) => {
+    await open(['dairy']);
+    const wait = later();
+    if (part === 'the save itself') mockUpdate.mockImplementation(async (body: { diet_restrictions: string[] }) => { onServer = body.diet_restrictions; await wait.p; });
+    else mockMe.mockImplementation(async () => { await wait.p; return { data: { id: 'client-1', profile: row(['dairy']) } }; });
+    await press('Soy');
+    await save();
+    expect(screen.getByLabelText('Saving profile')).toBeTruthy();
+    await press('Nut Allergy');
+    await press('Dairy Allergy');
+    expect(picked()).toEqual(['Dairy Allergy', 'Soy']);
+    await act(async () => wait.end());
+    await settle();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(onServer).toEqual(['dairy', 'Soy']);
+  });
+  it('every choice and every box is off and says so, Back is not, and nothing leaves the page', async () => {
+    await open(['nuts']);
+    const all = choices().length;
+    expect([all > 40, off()]).toEqual([true, 0]);
+    const wait = later();
+    mockUpdate.mockReturnValue(wait.p);
+    await press('Home setup');
+    await save();
+    expect([choices().length, off()]).toEqual([all, all]);
+    for (const box of FIELDS) expect(screen.getByLabelText(box).props.editable).toBe(false);
+    expect(screen.getByLabelText('Back').props.accessibilityState?.disabled).not.toBe(true);
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+  it('after a failed save it comes back to life with what the client had chosen, and the next Save sends that', async () => {
+    await open(['nuts']);
+    const wait = later();
+    mockUpdate.mockReturnValueOnce(wait.p);
+    await press('Home setup');
+    await press('Soy');
+    await fireEvent.changeText(screen.getByLabelText('Target weight in pounds'), '150');
+    await save();
+    await act(async () => wait.end({ code: 'ERR_NETWORK' }));
+    await settle();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(off()).toBe(0);
+    for (const box of FIELDS) expect(screen.getByLabelText(box).props.editable).not.toBe(false);
+    expect(picked()).toEqual(['Nut Allergy', 'Soy']);
+    expect(chip('Home setup').props.accessibilityState.selected).toBe(true);
+    await press('Sesame');
+    await save();
+    expect(mockUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ gym_membership: 'home_gym', target_weight: 150, diet_restrictions: ['nuts', 'Soy', 'Sesame'] }));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });
 
