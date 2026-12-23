@@ -2,10 +2,8 @@
  * Frame and building blocks of the coach consultation (prototype 78-85) in the first-day look (C7 Style B, COACH-START-C-M):
  * a row that stays on the green (Back, the five bars, "Finish later"), under it the green top with the small label, the
  * serif question and its quiet line, which scrolls with the page, then the body on sand and a pinned footer (one forest
- * button, at most one quiet link). One green for all of it: surface.forestBand. The pause and the problem page
- * (CoachConsultationFlow) stand in the same frame. Built from the shared Screen, StyleCPage's masthead and the answers of
- * the client's own questions. What has just come takes no press for a moment (Settling, last in the page and in its foot):
- * a second quick tap was meant for the step before. The strip behind the clock is the flow's: these pages stand in no navigator's screen.
+ * button, at most one quiet link). One green for all of it: surface.forestBand; the strip behind the clock is the flow's.
+ * What has just come takes no press for a moment (Settling): a second quick tap was meant for the step before.
  */
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -61,9 +59,8 @@ export interface CoachStepFrameProps {
 }
 
 /**
- * The row on the green, from the very top edge. The bars are drawn between Back and the link and stand after both in the
- * tree, where a screen reader has heard them. At text over 1.4 times they take a line of their own (StyleBBar), and that
- * line stays without them, so no step stands higher than the next.
+ * The row on the green, from the very top edge. The bars are drawn between Back and the link, and a screen reader hears
+ * them after both, as before. At text over 1.4 times they take a line of their own (StyleBBar), which stays without them.
  */
 function TopRow({ progress, onBack, onFinishLater }: Pick<CoachStepFrameProps, 'progress' | 'onBack' | 'onFinishLater'>) {
   const { semanticColors: sc } = useTheme();

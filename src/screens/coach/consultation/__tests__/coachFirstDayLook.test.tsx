@@ -109,13 +109,6 @@ describe('the frame of every step', () => {
     expect(r.getByTestId('coach-consult-progress').props.accessibilityValue).toEqual({ min: 0, max: 5, now: 2, text: 'Step 2 of 5' });
     expect(ground(r.getByText('Choose up to five.'))).toBe(FOREST);
   });
-
-  it('K8 while it completes: no Back, the row stays', async () => {
-    const r = await open('K8', FULL, { complete: NEVER });
-    await fireEvent.press(r.getByTestId('k8-show-me-around'));
-    expect(r.queryByTestId('coach-consult-topbar-back')).toBeNull();
-    expect(ground(r.getByTestId('coach-consult-topbar'))).toBe(FOREST);
-  });
 });
 
 describe('answers and fields', () => {
@@ -174,10 +167,12 @@ describe('the pause and the page that could not save', () => {
     expect([r.getByTestId('coach-consult-resume'), r.getByTestId('coach-consult-paused-link')].map((b) => b.props.accessibilityLabel)).toEqual(['Continue setting up', 'Sign out']);
   });
 
-  it('could not save: the green top, the sentence in a white card, and Back returns to the step', async () => {
-    const r = await open('K8', FULL, { complete: jest.fn(async () => { throw Object.assign(new Error('x'), { response: { status: 429 } }); }) });
+  it('K8 while it completes: no Back, the row stays. Could not save: the green top, the sentence in a white card, and Back returns to the step', async () => {
+    let fail: (e: Error) => void = () => undefined;
+    const r = await open('K8', FULL, { complete: () => new Promise((_, no) => { fail = no; }) });
     await fireEvent.press(r.getByTestId('k8-show-me-around'));
-    await waitFor(() => r.getByTestId('coach-consult-problem'));
+    expect([r.queryByTestId('coach-consult-topbar-back'), ground(r.getByTestId('coach-consult-topbar'))]).toEqual([null, FOREST]);
+    await act(async () => fail(Object.assign(new Error('x'), { response: { status: 429 } })));
     expect(ground(r.getByRole('header'))).toBe(FOREST);
     const words = r.getByText(/Your answers are kept on this phone\./);
     expect(css(words)).toMatchObject({ color: sc.textPrimary, fontSize: 16 });

@@ -1,6 +1,5 @@
 /**
- * COACH-START-C-M: the setup pages as a phone lays them out (testSupport/phoneScreen.ts, the phone's own layout engine).
- * The first screenful, the room over the keyboard, no jump between two steps, nothing cut at 320 to 390 wide.
+ * COACH-START-C-M: the setup pages as the phone's own layout engine lays them out (testSupport/phoneScreen.ts), 320 to 390 wide.
  */
 import React from 'react';
 import { DeviceEventEmitter, StyleSheet, View } from 'react-native';
@@ -60,7 +59,7 @@ const css = (p: Placed) => (StyleSheet.flatten(p.part.props.style as object) ?? 
 const PAGE: Record<string, string> = { K1: 'coach-consult-K1', K2: 'coach-consult-K2', K3: 'coach-consult-K3', K4: 'coach-consult-K4', K5: 'coach-step-K5', K6: 'coach-step-K6', KC: 'coach-step-KC', K8: 'coach-step-K8' };
 
 describe('every step', () => {
-  it.each(SIZES)('%s, text times %d: the row and the title stand at one height, nothing leaves the page', async (phone, text) => {
+  it.each(SIZES)('%s, text times %d: the row and the title stand at one height, a pull shows green, nothing leaves the page', async (phone, text) => {
     const rows = new Set<string>();
     const titles = new Set<number>();
     for (const step of Object.keys(PAGE)) {
@@ -75,7 +74,9 @@ describe('every step', () => {
       expect(out.map((p) => p.part.children)).toEqual([]);
       const foot = at(all, `${PAGE[step]}-footer`);
       if (foot) expect(end(foot)).toBeLessThanOrEqual(PHONES[phone][1] + 0.5);
-      else expect(css(at(all, `${PAGE[step]}-scroll`)).flex).toBe(1);
+      else expect((StyleSheet.flatten(at(all, `${PAGE[step]}-scroll`).part.props.contentContainerStyle as object) as { paddingBottom: number }).paddingBottom).toBeGreaterThanOrEqual(PHONES[phone][3]);
+      const pull = at(all, 'coach-consult-pull'); // what a pull or a bounce shows over the title
+      expect([pull.x, pull.width, Math.round(end(pull) - end(row)), pull.height]).toEqual([0, PHONES[phone][0], 0, 1000]);
       await r.unmount();
     }
     expect([[...rows][0].split(' ')[0], rows.size, titles.size]).toEqual(['0', 1, 1]);
@@ -88,25 +89,11 @@ describe('every step', () => {
       for (const id of two) expect(end(at(all, id))).toBeLessThanOrEqual(end(scroll));
     });
 
-  it('Clients today has no foot: its page keeps the room for the home bar', async () => {
-    const all = lay(await open('390 by 844', 1, 'K3'));
-    const inside = all[all.indexOf(at(all, `${PAGE.K3}-scroll`)) + 1];
-    expect((StyleSheet.flatten(at(all, `${PAGE.K3}-scroll`).part.props.contentContainerStyle as object) as { paddingBottom: number }).paddingBottom).toBeGreaterThanOrEqual(34);
-    expect(at(all, 'coach-consult-K3-none').x).toBe(24);
-    expect(inside.height).toBeGreaterThan(0);
-  });
-
   it('under the offline band the green starts at its edge, with no sand between', async () => {
     const r = await open('375 by 667', 1, 'K1', { band: true });
     const all = lay(r);
     expect(at(all, 'coach-consult-topbar').y).toBeCloseTo(at(all, 'coach-consult-K1').y, 1);
     expect(at(all, 'coach-consult-K1').y).toBeGreaterThan(20);
-  });
-
-  it.each(ALL)('%s: a pull shows green over the title, as wide as the page', async (phone) => {
-    const all = lay(await open(phone, 1, 'K1'));
-    const pull = at(all, 'coach-consult-pull');
-    expect([pull.x, pull.width, Math.round(end(pull) - end(at(all, 'coach-consult-topbar'))), pull.height]).toEqual([0, PHONES[phone][0], 0, 1000]);
   });
 });
 

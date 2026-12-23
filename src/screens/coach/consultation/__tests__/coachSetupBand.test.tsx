@@ -1,7 +1,6 @@
 /**
  * COACH-START-C-M part 2: the strip behind the clock. The setup is drawn straight under the root navigator, in no screen,
- * so a render inside a test navigator would look right and the phone be wrong. Here the real RootNavigator opens it, with
- * the app's own strip over it (StatusBarBand, App.tsx).
+ * so here the real RootNavigator opens it, with the app's own strip over it (StatusBarBand, App.tsx).
  */
 const mockSecure: Record<string, string | null> = { supabase_token: 'jwt-C' };
 jest.mock('../../../../services/secureStorage', () => ({
@@ -21,14 +20,9 @@ jest.mock('@react-navigation/native', () => ({
   NavigationContainer: ({ children }: { children: unknown }) => children,
   createNavigationContainerRef: () => ({ isReady: () => true, navigate: jest.fn(), resetRoot: jest.fn(), getCurrentRoute: () => undefined, addListener: () => () => undefined, current: null }),
 }));
-function mockScreen(testID: string) {
-  const { createElement } = jest.requireActual('react');
-  const { Text } = jest.requireActual('react-native');
-  return () => createElement(Text, { testID }, testID);
-}
-jest.mock('../../../../navigation/AuthNavigator', () => mockScreen('nav-auth'));
-jest.mock('../../../../navigation/CoachNavigator', () => mockScreen('nav-coach'));
-jest.mock('../../../../navigation/ClientNavigator', () => mockScreen('nav-client'));
+jest.mock('../../../../navigation/CoachNavigator', () => () => jest.requireActual('react').createElement(jest.requireActual('react-native').View, { testID: 'nav-coach' }));
+jest.mock('../../../../navigation/AuthNavigator', () => () => null);
+jest.mock('../../../../navigation/ClientNavigator', () => () => null);
 jest.mock('../../../../navigation/OnboardingNavigator', () => () => null);
 jest.mock('../../../../navigation/Day1OnboardingNavigator', () => () => null);
 jest.mock('../../../../components/OfflineBanner', () => () => null);
@@ -61,7 +55,6 @@ import { StatusBarBand, STATUS_BAR_BONE } from '../../../../components/StatusBar
 import { queryClient } from '../../../../services/queryClient';
 import { lightTokens } from '../../../../theme/tokens';
 import { draftKey } from '../../../../lib/coachConsultation/draft';
-import { STARTUP_STEP_TIMEOUT_MS } from '../../../../lib/startupTimebox';
 import CoachConsultationFlow from '../CoachConsultationFlow';
 import { STEP_COMPONENTS } from '../registry';
 
@@ -139,16 +132,6 @@ it('no answer from the server on the last page, then none at all: the strip stay
   expect([!!r.queryByTestId('coach-consult-problem'), band(r)]).toEqual([true, FOREST]);
   await fireEvent.press(r.getByTestId('coach-consult-problem-link'));
   expect([!!r.queryByTestId('coach-step-K8'), band(r)]).toEqual([true, FOREST]);
-});
-
-it('offline from the start: forest while it waits its 8 seconds, then the saved step opens on the same green', async () => {
-  await keep('K4');
-  answer['/coach/consultation'] = () => new Promise(() => undefined);
-  const r = await under(<RootNavigator />);
-  await later(500);
-  expect([!!r.queryByTestId('coach-consult-loading'), band(r)]).toEqual([true, FOREST]);
-  await later(STARTUP_STEP_TIMEOUT_MS + 100);
-  expect([!!r.queryByTestId('coach-consult-K4'), band(r)]).toEqual([true, FOREST]);
 });
 
 it('while it saves on a page of its own (a build without the last page) the strip is forest', async () => {

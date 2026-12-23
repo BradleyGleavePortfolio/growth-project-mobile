@@ -81,33 +81,24 @@ const PAIRS: [string, string, string, string[], object?][] = [
   ['K1', 'coach-consult-finish-later', 'coach-consult-paused', ['coach-consult-paused-link', 'coach-consult-resume']],
 ];
 
-describe.each(PAIRS)('%s, a tap on %s: on %s', (from, press, page, there, props) => {
-  it('a second quick tap chooses nothing and moves nothing on', async () => {
-    for (const ms of TOO_SOON) {
-      complete.mockClear();
-      const r = await after(from, [press], props);
-      expect(r.getByTestId(page)).toBeTruthy();
-      await later(ms);
-      const sent = saved.mock.calls.length;
-      for (const id of there) await tap(r, id);
-      await later(1000);
-      expect([ms, !!r.queryByTestId(page), complete.mock.calls.length, saved.mock.calls.length - sent, (Alert.alert as jest.Mock).mock.calls.length]).toEqual([ms, true, 0, 0, 0]);
-      expect([...r.queryAllByRole('radio'), ...r.queryAllByRole('checkbox')].filter((c) => c.props.accessibilityState.checked && c.props.testID !== 'coach-consult-K3-1_10')).toEqual([]);
-      await r.unmount();
-      jest.useRealTimers();
-    }
-  });
-
-  it('after 400 ms the tap counts, and nothing looked switched off before', async () => {
+it.each(PAIRS)('%s, a tap on %s: on %s a second quick tap chooses nothing and moves nothing on, one at 400 ms counts', async (from, press, page, there, props) => {
+  const last = there[there.length - 1];
+  for (const ms of [...TOO_SOON, 400]) {
     complete.mockClear();
     const r = await after(from, [press], props);
-    const last = r.getByTestId(there[there.length - 1]);
-    expect(last.props.accessibilityState?.disabled ?? false).toBe(false);
-    await later(400);
-    await tap(r, there[there.length - 1]);
+    expect(r.getByTestId(page)).toBeTruthy();
+    expect(r.getByTestId(last).props.accessibilityState?.disabled ?? false).toBe(false); // nothing looks switched off
+    await later(ms);
+    const sent = saved.mock.calls.length;
+    for (const id of ms < 400 ? there : [last]) await tap(r, id);
     await later(1000);
-    expect(page === 'coach-step-K8' ? complete.mock.calls.length === 1 : r.queryByTestId(page) === null).toBe(true);
-  });
+    if (ms < 400) {
+      expect([ms, !!r.queryByTestId(page), complete.mock.calls.length, saved.mock.calls.length - sent, (Alert.alert as jest.Mock).mock.calls.length]).toEqual([ms, true, 0, 0, 0]);
+      expect([...r.queryAllByRole('radio'), ...r.queryAllByRole('checkbox')].filter((c) => c.props.accessibilityState.checked && c.props.testID !== 'coach-consult-K3-1_10')).toEqual([]);
+    } else expect([ms, page === 'coach-step-K8' ? complete.mock.calls.length === 1 : !r.queryByTestId(page)]).toEqual([ms, true]);
+    await r.unmount();
+    jest.useRealTimers();
+  }
 });
 
 it('the page that could not save: two quick taps on Try again send once and leave the page as it is', async () => {
