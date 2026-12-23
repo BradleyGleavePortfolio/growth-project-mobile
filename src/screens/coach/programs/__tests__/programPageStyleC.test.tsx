@@ -314,11 +314,14 @@ describe("one program", () => {
     expect(read(host(panel()))[0]).toBe("Week 3, Day 1");
   });
 
-  /** The page is scrolled by 100 and shows 500; the open day, or the answer in it, is `high` from `at` on. */
-  const placed = async (at: number, high: number) => {
+  /** The page is scrolled by 100 and shows 500; the open day is `high` from `at` on, and so is the answer in it unless it has a place of its own. */
+  const placed = async (at: number, high: number, answer = { at, high }) => {
     const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined).mockClear();
     // The mock's host views answer where they are at once, as the phone does.
-    jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation((_within, done) => done(12, at, 318, high));
+    jest.spyOn(View.prototype as unknown as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, "measureLayout").mockImplementation(function (this: { props: Record<string, unknown> }, _within, done) {
+      if (this.props.accessibilityLabel) done(12, at, 318, high); // the open day says which day it is
+      else done(24, answer.at, 294, answer.high);
+    });
     await fireEvent(screen.getByTestId("program-page"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 500 } } });
     await fireEvent.scroll(screen.getByTestId("program-page"), { nativeEvent: { contentOffset: { x: 0, y: 100 } } });
     return scroll;
@@ -344,7 +347,7 @@ describe("one program", () => {
     expect(inOpenDay(answer)).toBe(true);
     expect(read(host(panel())).slice(0, 4)).toEqual(["Week 4, Day 7", "New workout", "Use a saved workout", "Copy another day"]);
     // It comes into sight, before the row does: on a small phone both do not fit.
-    const scroll = await placed(900, 470);
+    const scroll = await placed(700, 700, { at: 900, high: 470 });
     await laidOut(700);
     expect(scroll.mock.calls).toEqual([[{ y: 894, animated: true }]]);
     // Another day says nothing of it.
@@ -507,6 +510,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     };
     return { all, at, label: (is: string) => at((p) => p.props.accessibilityLabel === is), id: (is: string) => at((p) => p.props.testID === is), end: height - tabs };
   };
+  const wordsIn = (part: Part): Part[] => (part.type === "Text" ? [part] : (part.children ?? []).flatMap((c) => (typeof c === "string" ? [] : wordsIn(c))));
   const CONDITIONING = 5.31; // the word's width in the serif, for a size of 1
   const SIZES = (Object.keys(PHONES) as Phone[]).flatMap((name) => [1, 1.3, 2].map((text) => [name, text] as const));
 
@@ -537,7 +541,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     if (text < 2) expect(form.at((p) => /^The app could not confirm/.test(String(p.children?.[0]))).bottom).toBeLessThanOrEqual(answer.bottom + 0.5);
   });
 
-  it.each([[320, 1.3], [320, 2], [360, 2], [390, 2]])("%i wide, text at %f: every button of the page and of an open day is inside its place with its whole label", async (width, text) => {
+  it.each([[320, 1.3], [320, 1.9], [320, 2], [360, 2], [390, 2]])("%i wide, text at %f: every button of the page and of an open day is inside its place with its whole label", async (width, text) => {
     phone(width, 844, text);
     await openProgram();
     for (const n of [1, 2]) {
@@ -547,17 +551,18 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       const [drawn, free] = [tree, whole(tree)].map((t) => onPhone([t], { width, height: 659, fontScale: text }));
       const buttons = drawn.filter(({ part }) => part.props.accessibilityRole === "button" && !/^Week/.test(String(part.props.accessibilityLabel)));
       expect(buttons.length).toBeGreaterThanOrEqual(9);
-      for (const { part, x, width: wide } of buttons) expect([part.props.accessibilityLabel, x + wide <= width - 24 + 0.5]).toEqual([part.props.accessibilityLabel, true]);
-      const inButton = (i: number) => buttons.some((b) => drawn[i].x >= b.x && drawn[i].y >= b.y && drawn[i].y < b.y + b.height && drawn[i].x < b.x + b.width);
-      drawn.forEach(({ part, x, width: wide, height }, i) => {
-        if (part.type !== "Text" || !inButton(i)) return;
-        const label = String(part.children?.[0]);
-        expect([label, height, x + wide <= width - 24]).toEqual([label, free[i].height, true]);
-      });
+      for (const { part, x, width: wide } of buttons) {
+        const label = part.props.accessibilityLabel;
+        expect([label, x + wide <= width - 24 + 0.5]).toEqual([label, true]);
+        for (const written of wordsIn(part)) {
+          const i = drawn.findIndex((one) => one.part === written);
+          expect([label, drawn[i].height, drawn[i].x + drawn[i].width <= x + wide - 14 + 0.5]).toEqual([label, free[i].height, true]);
+        }
+      }
     }
   });
 
-  it.each([[320, 1], [320, 1.3], [360, 1], [360, 1.3], [390, 1], [390, 1.3], [390, 2]])("%i wide, text at %f: a word of a name never breaks, in the green and in a row, and every row is 44 or higher", async (width, text) => {
+  it.each([[320, 1], [320, 1.3], [320, 2], [360, 1], [360, 1.3], [360, 2], [390, 1], [390, 1.3], [390, 2]])("%i wide, text at %f: a word of a name never breaks, in the green and in a row, and every row is 44 or higher", async (width, text) => {
     phone(width, 844, text);
     const NAME = "Strength foundations and conditioning";
     mockServer.program = program({ weeks: 1, name: NAME, days: [day(0, 0, { name: NAME })] });
@@ -599,6 +604,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
     const content = up.all[up.all.findIndex(({ part }) => scroll(part)) + 1];
     const far = content.height + lift - up.at(scroll).height; // the longest scroll
     const ends = (label: string) => up.label(label).bottom - far;
+    expect(same(scroller(screen.getByLabelText("Create program")), screen.getByTestId("program-form"))).toBe(true); // in the page, not behind the keys
     expect(ends("Create program")).toBeLessThanOrEqual(keys);
     expect(ends("Program description")).toBeLessThanOrEqual(keys);
     expect(up.label("Program description").y - far).toBeGreaterThanOrEqual(from); // both at once
