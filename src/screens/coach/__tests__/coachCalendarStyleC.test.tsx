@@ -4,7 +4,7 @@
  * call link's Save button over the keyboard.
  */
 import React from 'react';
-import { DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../api/schedulingApi';
@@ -16,7 +16,10 @@ jest.mock('@expo/vector-icons', () => ({
 }));
 jest.mock('../../../api/schedulingApi', () => ({
   ...jest.requireActual('../../../api/schedulingApi'),
-  schedulingApi: { listMySessions: jest.fn(), approveSession: jest.fn(), declineSession: jest.fn(), attachManualVideoLink: jest.fn() },
+  schedulingApi: {
+    listMySessions: jest.fn(), approveSession: jest.fn(), declineSession: jest.fn(), attachManualVideoLink: jest.fn(),
+    cancelSession: jest.fn(), completeSession: jest.fn(), markNoShow: jest.fn(),
+  },
 }));
 
 import { schedulingApi } from '../../../api/schedulingApi';
@@ -162,11 +165,44 @@ it('a new coach finds three white cards with the three sentences', async () => {
   expect(new Set(cards).size).toBe(3);
 });
 
+const ENDED = session({ id: 'past-1', status: 'scheduled', start_at: iso(-DAY), end_at: iso(-DAY + 30 * 60_000) });
+const COMING = session({ id: 's1', status: 'scheduled', video_url: 'https://call.example/nina' });
+
 it('an ended session: Mark missed at the left, Mark complete at the right', async () => {
-  serve({ ended: [session({ id: 'past-1', status: 'scheduled', start_at: iso(-DAY), end_at: iso(-DAY + 30 * 60_000) })] });
+  serve({ ended: [ENDED] });
   const r = await mount();
   const card = within(await r.findByTestId('coach-ended-past-1'));
   expect(card.getAllByRole('button').map((b) => b.props.testID)).toEqual(['coach-no-show-past-1', 'coach-complete-past-1']);
+});
+
+/** Pressed on a session: each of its buttons stays off until the answer is in, whichever of the two is on its way. */
+describe('while a request of a session is on its way', () => {
+  const waits = () => new Promise<never>(() => undefined);
+  const off = (r: Rendered, id: string) => r.getByTestId(id).props.accessibilityState?.disabled === true;
+  const press = async (id: string) => {
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => buttons?.find((b) => b.style === 'destructive')?.onPress?.());
+    const r = await mount();
+    await fireEvent.press(await r.findByTestId(id));
+    return r;
+  };
+
+  it.each(['coach-complete-past-1', 'coach-no-show-past-1'])('%s: Mark missed and Mark complete are off', async (id) => {
+    serve({ ended: [ENDED] });
+    api.completeSession.mockImplementation(waits);
+    api.markNoShow.mockImplementation(waits);
+    const r = await press(id);
+    await waitFor(() => expect(off(r, 'coach-no-show-past-1')).toBe(true));
+    expect(off(r, 'coach-complete-past-1')).toBe(true);
+  });
+
+  it.each(['coach-save-link-s1', 'coach-cancel-session-s1'])('%s: Save call link is off, and Cancel session is off', async (id) => {
+    serve({ agenda: [COMING] });
+    api.attachManualVideoLink.mockImplementation(waits);
+    api.cancelSession.mockImplementation(waits);
+    const r = await press(id);
+    await waitFor(() => expect(off(r, 'coach-save-link-s1')).toBe(true));
+    expect(off(r, 'coach-cancel-session-s1')).toBe(true);
+  });
 });
 
 /** 115.7 pt: "Mark complete" in Inter 500 at 16 (the font file's own widths), the widest word on such a pair. */
@@ -238,6 +274,33 @@ describe('the call link and its Save button end above the keyboard', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     await fireEvent(field, 'focus');
     expect(scrollTo.mock.calls).toEqual(to === null ? [] : [[expect.objectContaining({ y: to })]]);
+  });
+
+  /** The row half under a keyboard at 508, its field in use; `scrolled` hears only what the page does from then on. */
+  const underKeyboard = async () => {
+    serve({ agenda: [COMING] });
+    const r = await mount();
+    const field = await r.findByTestId('coach-call-link-s1');
+    jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, 308, 120, 41, 440));
+    const scrolled = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    await fireEvent(field, 'focus');
+    await up(508);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    scrolled.mockClear();
+    return { r, field, scrolled };
+  };
+
+  it('once Android has made room for the keyboard the page is laid out anew, and the row is brought again', async () => {
+    const { r, scrolled } = await underKeyboard();
+    await fireEvent(r.getByTestId('coach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 417 } } });
+    expect(scrolled.mock.calls).toEqual([[expect.objectContaining({ y: 440 + 120 + 12 - 508 })]]);
+  });
+
+  it('after the field is left a keyboard that comes up moves nothing', async () => {
+    const { field, scrolled } = await underKeyboard();
+    await fireEvent(field, 'blur');
+    await up(508);
+    expect(scrolled).not.toHaveBeenCalled();
   });
 
   it('the answer to Save comes over it as well, and with the keyboard down nothing moves', async () => {

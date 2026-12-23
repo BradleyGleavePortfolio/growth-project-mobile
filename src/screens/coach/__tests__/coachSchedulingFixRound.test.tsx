@@ -10,8 +10,8 @@
  *  - B-325-1: the coach can save a phone number as the call link.
  *  - U-04-3: ended sessions still confirmed are listed under Past sessions
  *    with Mark complete / Mark missed.
- *  - U-04-4: inbox times read "Wed, Oct 7 · 9:00–9:30 AM"; Confirm shows a
- *    success line that is not error-coloured.
+ *  - U-04-4: session times read "Wed, Oct 7", then "9:00–9:30 AM" under it;
+ *    Confirm shows a success line that is not error-coloured.
  */
 import React from 'react';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -192,7 +192,8 @@ describe('CoachBookingInboxScreen past sessions and times (U-04-3, U-04-4)', () 
     await waitFor(() => expect(r.getByTestId('coach-ended-past-1')).toBeTruthy());
     expect(api.listMySessions).toHaveBeenCalledWith(20, { scope: 'past', status: ['scheduled'], before: undefined, beforeId: undefined });
     expect(r.queryByTestId('coach-agenda-past-1')).toBeNull();
-    expect(r.getByText(formatSessionSpan(ended.start_at, ended.end_at))).toBeTruthy();
+    // The day, a line break, the hours: no dot hangs at the end of the day. Read as drawn, no space folded away.
+    expect(r.getByText(formatSessionSpan(ended.start_at, ended.end_at).replace(' \u00B7 ', '\n'), { normalizer: (words) => words })).toBeTruthy();
     await fireEvent.press(r.getByTestId('coach-complete-past-1'));
     await waitFor(() => expect(api.completeSession).toHaveBeenCalledWith('past-1', undefined));
     await waitFor(() =>

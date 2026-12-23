@@ -136,8 +136,8 @@ function SessionCard({ session, line, testID, children }: { session: CoachingSes
         <ClientRound session={session} />
         <View style={cardStyles.words}>
           <Text style={[cardStyles.semibold, { color: sc.textPrimary }]}>{session.title}</Text>
-          {/* The day, then the hours under it: on one line a phone leaves "PM" alone on the next. */}
-          <Text style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]}>{formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\u00A0\u00B7\n')}</Text>
+          {/* The day, then the hours under it, no dot between: on one line a phone leaves "PM" alone on the next. */}
+          <Text style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]}>{formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\n')}</Text>
           <Text style={[typography.bodySmall, cardStyles.grey]}>{line}</Text>
         </View>
       </View>
