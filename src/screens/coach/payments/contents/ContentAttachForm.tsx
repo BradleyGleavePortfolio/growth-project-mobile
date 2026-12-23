@@ -494,8 +494,9 @@ export default function ContentAttachForm({
               style={[
                 styles.input,
                 styles.inputMultiline,
-                // A long message scrolls inside its box, so the line being written and the button stay in reach.
-                isMessage && { minHeight: 120, maxHeight: Math.max(120, windowHeight / 4) },
+                // A long message scrolls inside its box (lower with large text, which makes the bar above it higher), so
+                // the line being written and the button stay in reach.
+                isMessage && { minHeight: 120, maxHeight: Math.max(120, windowHeight / (3 + fontScale)) },
               ]}
               placeholderTextColor={colors.textMuted}
               multiline
