@@ -456,7 +456,8 @@ export default function ProgramEditorScreen({
       )}
       {failure && isOpen(failure.slot) ? (
         <View ref={answerRef}>
-          <FailureBox failure={failure.f} onRetry={failure.retry} />
+          {/* One order at a time: it can be back here while one of another week still runs. */}
+          <FailureBox failure={failure.f} onRetry={busy ? undefined : failure.retry} />
         </View>
       ) : null}
     </View>
