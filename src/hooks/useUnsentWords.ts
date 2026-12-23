@@ -58,18 +58,18 @@ export function useUnsentWords(page: UnsentWords): UnsentSends {
   useEffect(() => {
     if (!userId || !place) return undefined;
     void unsentAt(userId, place).then((unsent) => {
-      if (!unsent || state() !== 'open' || at.current.out || now.current.words) return;
+      if (!unsent || now.current.words) return;
       at.current = { kept: unsent.text, owed: true, out: false };
       now.current.restore(unsent.text, unsent.key);
     });
     // Sent from the chat's own box, or by an earlier visit of this page: the page lets go of the same words.
     return watchUnsent(userId, place, (left) => {
-      const { kept, out } = at.current;
-      if (!kept || out || left === kept || now.current.words !== kept) return;
+      const { kept } = at.current;
+      if (!kept || left === kept || now.current.words !== kept) return;
       at.current = { kept: '', owed: false, out: false };
       now.current.restore('', '');
     });
-  }, [userId, place, state]);
+  }, [userId, place]);
   useEffect(() => {
     const { kept, out } = at.current;
     if (words || !kept || out || !userId || !place) return;
@@ -79,7 +79,7 @@ export function useUnsentWords(page: UnsentWords): UnsentSends {
   useEffect(() => () => {
     const { userId: who, place: where, words: held, keyFor } = now.current;
     const { kept, owed, out } = at.current;
-    if (!owed || out || !held || held === kept || !who || !where || state() === 'signed out') return;
+    if (!owed || out || !held || !who || !where || state() === 'signed out') return;
     void replaceUnsent(who, where, kept, { text: held, key: keyFor(held) });
   }, [state]);
 
@@ -106,7 +106,6 @@ export function useUnsentWords(page: UnsentWords): UnsentSends {
         if (who && where) void keepUnsent(who, where, unsent);
         tell(err);
       } else if (stands === 'open') {
-        if (at.current.kept && who && where) void replaceUnsent(who, where, sent, unsent); // a spent key goes
         if (keepsOpen) at.current.owed = true;
         // The box of a note or a reply was emptied for the send: new words in it are their own, and the failed ones wait on.
         else if (now.current.words) at.current = { kept: '', owed: false, out: false };

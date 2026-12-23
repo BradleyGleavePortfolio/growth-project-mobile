@@ -131,9 +131,8 @@ export default function CommunityComposerScreen(): React.ReactElement {
 
   // The answer closes this page alone: goBack closes whatever is in front, a chat a notice opened over it too.
   const leave = () => {
-    if (navigation.isFocused()) { navigation.goBack(); return; }
-    const { key, routes } = navigation.getState();
-    if (routes.some((r) => r.key === route.key)) navigation.dispatch({ ...StackActions.pop(), source: route.key, target: key });
+    if (navigation.isFocused()) navigation.goBack();
+    else navigation.dispatch({ ...StackActions.pop(), source: route.key, target: navigation.getState().key });
   };
 
   // Sent words leave the fields at once, so nothing that was sent stands there with Send ready.

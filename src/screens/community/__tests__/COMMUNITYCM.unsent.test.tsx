@@ -144,6 +144,7 @@ const held = () => {
   return { until, letGo: async () => { open(); await settle(); } };
 };
 const stack = () => nav.getRootState().routes.map((r) => r.name);
+const POSTED = { post: { id: uuid(94), workspace_id: WS, cohort_id: null, author_user_id: mockUser.id, title: 'x', body: 'x', scope: 'hall', type: 'text', pinned: false, created_at: AT, updated_at: AT, deleted: false } };
 const SENT = { message: { id: uuid(90), thread_id: `${WS}:t`, sender_user_id: mockUser.id, recipient_user_id: COACH, body: WORDS, created_at: AT, deleted: false } };
 
 beforeEach(async () => {
@@ -435,6 +436,41 @@ describe('COMMUNITY-C-M E: words that wait stay on the phone', () => {
     expect(await field(view, CHAT_BOX)).toBe('Can we move Friday?');
   });
 
+  it('E19 a post sent once more, and failed after Back again, waits once: sent, it does not come back', async () => {
+    const view = await mount();
+    await go(POST.route, POST.params);
+    await write(view, TITLE, 'Week 3');
+    await write(view, BODY, WORDS);
+    for (const visit of [0, 1]) {
+      expect(await field(view, BODY)).toBe(WORDS);
+      await press(view, SEND);
+      await back();
+      await answer((s) => s.fail(NO_ANSWER));
+      expect(alerts()).toHaveLength(visit + 1);
+      await go(POST.route, POST.params);
+    }
+    await press(view, SEND);
+    await answer((s) => s.ok(POSTED));
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    await go(POST.route, POST.params);
+    expect(await field(view, BODY)).toBe('');
+    expect([...mockPhone.rows]).toEqual([]);
+  });
+
+  it('E20 words that wait, refused for their key on the open page: the next visit does not send with the spent key', async () => {
+    const view = await mount();
+    await sendAndLeave(view);
+    await answer((s) => s.fail(NO_ANSWER));
+    await go(DM.route, DM.params);
+    await press(view, SEND);
+    await answer((s) => s.fail(httpError(409, { code: 'IDEMPOTENCY_KEY_REUSED' })));
+    await back();
+    await go(DM.route, DM.params);
+    await press(view, SEND);
+    expect(out[2].body).toEqual(out[0].body);
+    expect(out[2].key).not.toBe(out[0].key);
+  });
+
   it('E4 a message that failed in the open chat stays in that chat: New message does not take it', async () => {
     const view = await mount();
     await go(CHAT.route, CHAT.params);
@@ -555,10 +591,26 @@ describe('COMMUNITY-C-M E: a first message or a post that fails on the open page
   });
 });
 
+describe('COMMUNITY-C-M E: signed out as New message is left', () => {
+  it('E21 while the phone is still reading what waits there: the failed words are not kept', async () => {
+    const view = await mount();
+    await go(DM.route, DM.params);
+    await write(view, BODY, WORDS);
+    await press(view, SEND);
+    await answer((s) => s.fail(NO_ANSWER));
+    const phone = held();
+    mockPhone.slow = phone.until;
+    await back();
+    authEvents.emit('logout');
+    await phone.letGo();
+    expect([...mockPhone.rows]).toEqual([]);
+  });
+});
+
 describe('COMMUNITY-C-M E: an answer closes only its own page, and nothing is sent twice', () => {
   it.each<[string, { route: string; params: object }, unknown]>([
     ['a first message', DM, SENT],
-    ['a post', POST, { post: { id: uuid(94), workspace_id: WS, cohort_id: null, author_user_id: mockUser.id, title: 'x', body: 'x', scope: 'hall', type: 'text', pinned: false, created_at: AT, updated_at: AT, deleted: false } }],
+    ['a post', POST, POSTED],
   ])('E10 %s is sent after a notice opened a chat over its page: the chat stays, the page beneath it goes', async (_name, { route, params }, saved) => {
     const view = await mount();
     await go('CommunityDmList');
@@ -610,7 +662,7 @@ describe('COMMUNITY-C-M E: an answer closes only its own page, and nothing is se
     await write(view, TITLE, 'Week 3');
     await write(view, BODY, WORDS);
     await press(view, SEND);
-    await answer((s) => s.ok({ post: { id: uuid(94), workspace_id: WS, cohort_id: null, author_user_id: mockUser.id, title: 'x', body: 'x', scope: 'hall', type: 'text', pinned: false, created_at: AT, updated_at: AT, deleted: false } }));
+    await answer((s) => s.ok(POSTED));
     expect(view.getByText('Post published.')).toBeTruthy();
     if (again) await press(view, SEND);
     expect(out).toHaveLength(1);
