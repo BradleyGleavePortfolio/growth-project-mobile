@@ -1738,7 +1738,7 @@ function makeStyles(sc: SemanticTokens) {
       flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: spacing.sm, marginTop: spacing.lg, paddingTop: spacing.md,
       borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border,
     },
-    durationLabel: { flexGrow: 1, flexShrink: 0, color: sc.textPrimary },
+    durationLabel: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', color: sc.textPrimary },
     duration: { marginStart: 'auto', minHeight: 44, paddingHorizontal: spacing.sm, textAlign: 'center', backgroundColor: sc.bgPrimary },
     sectionHeading: sectionHead(sc),
     // Each exercise is one calm white card (C_day, C_row): a hairline, no band.

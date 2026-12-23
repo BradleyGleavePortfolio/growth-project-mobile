@@ -314,6 +314,16 @@ describe('on the phone', () => {
       expect(name.height).toBeGreaterThanOrEqual(Math.min(2, Math.ceil((mockEnv.name.length * 10 * fontScale) / (width - 48))) * 35 * fontScale);
     });
 
+  it('at the largest text an iPhone has, the label of the time still ends inside its card, and its box stands under it', async () => {
+    const phone = { ...IPHONE, width: 320 };
+    await size(phone, 3.1);
+    const { all, text } = await laid(await open('p1', phone), phone, 3.1);
+    const label = text('Estimated duration (minutes, optional)');
+    const box = all.find((p) => p.part.props.accessibilityLabel === 'Estimated duration in minutes' && /TextInput/.test(p.part.type))!;
+    expect([wide(label), wide(box)].filter((x) => x > 320 - 24 - 16)).toEqual([]);
+    expect(box.y).toBeGreaterThanOrEqual(end(label));
+  });
+
   it.each([[ANDROID, 1], [ANDROID, 1.3], [ANDROID, 2], [SMALL, 1], [SMALL, 1.3], [SMALL, 2], [IPHONE, 1], [IPHONE, 1.3], [IPHONE, 2]] as const)(
     '%j, text times %d: the row of Back and the foot stay whole, and the page keeps its room between them', async (phone, fontScale) => {
       await size(phone, fontScale);
