@@ -254,8 +254,8 @@ describe('DeliverablesScreen — source guards', () => {
     expect(SRC).toMatch(/RefreshControl/);
   });
 
-  it('renders a SkeletonScreen while loading', () => {
-    expect(SRC).toMatch(/SkeletonScreen/);
+  it('renders the loading lines of the Style C pages while loading', () => {
+    expect(SRC).toMatch(/<StyleCLoadingLines/);
   });
 
   it('does NOT render raw axios error.message verbatim (Rule 9 / Rule 17)', () => {
