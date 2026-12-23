@@ -1,0 +1,11 @@
+src/lib/__tests__/profileCompletion.mutD.test.ts
+src/lib/__tests__/profileCompletion.mutE.test.ts
+src/screens/client/__tests__/EditProfile.signUpAnswers.mutA.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.mutB.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.mutC.test.tsx
+src/screens/client/__tests__/EditProfileScreen.mutA.test.tsx
+src/screens/client/__tests__/EditProfileScreen.mutB.test.tsx
+src/screens/client/__tests__/EditProfileScreen.mutC.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/lib/__tests__/profileCompletion.test.ts
