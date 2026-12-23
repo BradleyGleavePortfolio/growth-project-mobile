@@ -8,11 +8,11 @@
  * is safe and offer a single obvious action.
  */
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
-import { RECOVERY_PALETTE } from '../recoveryTheme';
+import { colors as brand, layout, lightTokens, radius, spacing, typography } from '../../../../theme/tokens';
 
 export interface SleepRecoveryErrorStateProps {
   colors: ThemeColors;
@@ -23,20 +23,17 @@ export interface SleepRecoveryErrorStateProps {
 }
 
 export function SleepRecoveryErrorState({
-  colors,
   onRetry,
   lastSyncedLabel,
   testID,
 }: SleepRecoveryErrorStateProps) {
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-
   const message = lastSyncedLabel
     ? `Showing your last synced data from ${lastSyncedLabel}.`
     : "The health server did not answer just now. Your data is safe — try again.";
 
   return (
     <View style={styles.wrap} testID={testID ?? 'sleep-recovery-error'}>
-      <Ionicons name="cloud-offline-outline" size={36} color={RECOVERY_PALETTE.accentMuted} />
+      <Ionicons name="cloud-offline-outline" size={36} color={brand.forest} />
       <Text style={styles.message} testID="sleep-recovery-error-message">
         {message}
       </Text>
@@ -53,18 +50,18 @@ export function SleepRecoveryErrorState({
   );
 }
 
-function makeStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    wrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingVertical: 48, gap: 14 },
-    message: { fontSize: 15, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
-    cta: {
-      backgroundColor: RECOVERY_PALETTE.accent,
-      paddingVertical: 12,
-      paddingHorizontal: 28,
-      borderRadius: 12,
-    },
-    ctaText: { color: '#FFFFFF', fontWeight: '600', fontSize: 15, letterSpacing: 0.3 },
-  });
-}
+const styles = StyleSheet.create({
+  wrap: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: layout.gutter, paddingVertical: spacing['3xl'], gap: spacing.lg },
+  message: { ...typography.body, color: brand.graphite, textAlign: 'center' },
+  cta: {
+    backgroundColor: brand.forest,
+    minHeight: layout.buttonHeight,
+    justifyContent: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing['2xl'],
+    borderRadius: radius.button,
+  },
+  ctaText: { ...typography.bodyMd, color: lightTokens.textOnAccent, textAlign: 'center' },
+});
 
 export default SleepRecoveryErrorState;

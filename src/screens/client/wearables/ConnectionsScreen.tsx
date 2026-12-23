@@ -8,14 +8,16 @@
  * lives ONLY on the Health destination tabs (PR-HK-3a/3b); the Connections Hub
  * is a FLAT list showing ALL providers (both buckets together).
  *
- * REDO-DEVICES-133 (DES-AZ-127): an editorial page, not a grid of chips. A
- * serif title stack, then two hairline sections, "In use" (connected and
- * needs-attention sources) and "Available to connect". Each row shows:
+ * HEALTH-C-M (Style C, MOCKUP3/C9/style-c C_devices): the Health pages' green
+ * top (healthStyleC.tsx), then two white cards, "In use" (connected and
+ * needs-attention sources) and "Available to connect". Each row shows, beside
+ * the source's letter tile:
  *   • the provider name and, for cloud trackers, what it brings in,
  *   • its status as a word with a small mark (forest = connected, warm =
  *     sync stopped), and the real last sync ("Last synced 12m ago"; a
  *     connected source with no sync yet says "No sync yet"),
- *   • one text action on the right — Connect / Reconnect / Disconnect.
+ *   • one outlined action on the right (under the words on a narrow phone or
+ *     with large text) — Connect / Reconnect / Disconnect.
  *
  * Data comes from `useWearableConnections` (cache key ['wearable-connections']).
  * The list is the join of the user's existing connections with the sources
@@ -30,7 +32,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
 import {
   configFor,
@@ -45,12 +47,13 @@ import {
   useLocalOnDeviceAuthorization,
   useWearableConnections,
 } from '../../../hooks/useWearableConnections';
-import { layout, radius, semantic, typography } from '../../../theme/tokens';
+import { colors, layout, radius, semantic, spacing, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import HapticPressable from '../../../components/HapticPressable';
-import { Headline, Lede, Overline, QuietSection, Screen, ScreenTopBar } from '../../../ui';
+import { Overline, Screen } from '../../../ui';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../../ui/states/QuietStates';
 import ConnectProviderSheet from './ConnectProviderSheet';
+import { HealthBar, HealthCard, HealthMasthead, LetterTile, healthBody, healthContent, healthText } from './healthStyleC';
 import {
   deviceSourceForPlatform,
   isConnectedButNotSyncingHere,
@@ -109,6 +112,12 @@ function rowAction(status: BadgeTone): RowAction {
   if (status === 'expired' || status === 'error' || status === 'notSyncing') return 'reconnect';
   return 'connect';
 }
+
+const SAMSUNG_NOTE =
+  'Samsung Health shares its data through Health Connect, so this row shows the Health Connect connection.';
+
+/** A twin that only keeps room: readers and touches pass it by. */
+const UNSEEN = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', pointerEvents: 'none' } as const;
 
 const ACTION_LABEL: Record<RowAction, string> = {
   connect: 'Connect',
@@ -249,9 +258,15 @@ interface ConnectionRowProps {
 }
 
 /**
- * One hairline row: the source name, what it brings in, its status as a word
- * and when it last synced; the one action sits on the right as forest text
- * (Connect / Reconnect) or muted text (Disconnect), never a filled box.
+ * One row of the card: the source name with its one action, an outlined button
+ * and never a filled box; under them, over the full width, what it brings in,
+ * its status as a word and when it last synced. On a narrow phone or with
+ * large text the button goes under the words.
+ *
+ * To a screen reader the words are one stop (the name, the state, the rest) and
+ * the button is the next. Readers go by the place on the glass, so the button
+ * beside the name is not inside that stop: its line lies over the name's line,
+ * and each of the two keeps the other's room with an unseen twin.
  */
 function ConnectionRow({
   row,
@@ -261,6 +276,8 @@ function ConnectionRow({
   onDisconnect,
 }: ConnectionRowProps) {
   const { semanticColors: sc } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width < 360 || fontScale > 1.15;
   const config = configFor(row.provider);
   const status = STATUS_TEXT[row.status];
   const action = rowAction(row.status);
@@ -273,74 +290,82 @@ function ConnectionRow({
     ? semantic.warning.fg
     : row.status === 'connected'
       ? sc.textPrimary
-      : sc.textMuted;
+      : colors.graphite;
+
+  const notes = [
+    ...(row.status === 'notSyncing' ? [notSyncingHereCopy(config.displayName)] : []),
+    ...(row.provider === 'SAMSUNG_HEALTH' ? [SAMSUNG_NOTE] : []),
+  ];
+  const spoken = [[config.displayName, status.label, syncLine].filter(Boolean).join(', '), benefit, ...notes]
+    .filter((line): line is string => !!line)
+    .map((line) => line.replace(/\.?$/, '.'))
+    .join(' ');
 
   const handlePress = useCallback(() => {
     if (action === 'disconnect') onDisconnect(row.provider);
     else onConnect(row.provider);
   }, [action, row.provider, onConnect, onDisconnect]);
 
+  const face = disconnecting ? (
+    <ActivityIndicator size="small" color={sc.accentText} />
+  ) : (
+    <Text style={[styles.actionText, { color: sc.accentText }]}>
+      {ACTION_LABEL[action]}
+    </Text>
+  );
+  const button = (
+    <HapticPressable
+      intent="light"
+      onPress={handlePress}
+      disabled={disconnecting}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disconnecting, busy: disconnecting }}
+      accessibilityLabel={`${ACTION_LABEL[action]} ${config.displayName}`}
+      style={({ pressed }) => [styles.action, stacked && styles.actionStacked, { borderColor: sc.accent, opacity: pressed ? 0.6 : 1 }]}
+    >
+      {face}
+    </HapticPressable>
+  );
+
   return (
     <View
       style={[styles.row, !first && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }]}
-      accessibilityLabel={`${config.displayName}, ${status.label}${
-        synced ? `, last synced ${synced}` : ''
-      }${benefit ? `. ${benefit}` : ''}`}
       testID={`connection-row-${row.provider}`}
     >
+      <LetterTile name={config.displayName} />
       <View style={styles.rowMain}>
-        <Text style={[styles.rowName, { color: sc.textPrimary }]}>{config.displayName}</Text>
-        {benefit != null && <Text style={[styles.detail, { color: sc.textMuted }]}>{benefit}</Text>}
-        <View style={styles.rowMeta}>
-          {row.status !== 'disconnected' && (
-            <View
-              importantForAccessibility="no"
-              style={[
-                styles.mark,
-                { backgroundColor: status.attention ? semantic.warning.fg : sc.accent },
-              ]}
-            />
-          )}
-          <Text style={[styles.status, { color: statusColor }]}>{status.label}</Text>
-          {syncLine != null && (
-            <Text style={[styles.synced, { color: sc.textMuted }]}>{syncLine}</Text>
-          )}
+        <View style={styles.rowWords} accessible accessibilityLabel={spoken}>
+          <View style={styles.rowHead}>
+            <Text style={[styles.rowName, { color: sc.textPrimary }]}>{config.displayName}</Text>
+            {stacked ? null : <View {...UNSEEN} style={[styles.action, styles.unseen]}>{face}</View>}
+          </View>
+          {benefit != null && <Text style={healthText.small}>{benefit}</Text>}
+          <View style={styles.rowMeta}>
+            {row.status !== 'disconnected' && (
+              <View
+                importantForAccessibility="no"
+                style={[
+                  styles.mark,
+                  { backgroundColor: status.attention ? semantic.warning.fg : sc.accent },
+                ]}
+              />
+            )}
+            <Text style={[styles.status, { color: statusColor }]}>{status.label}</Text>
+            {syncLine != null && (
+              <Text style={[healthText.small, styles.synced]}>{syncLine}</Text>
+            )}
+          </View>
+          {notes.map((line) => (
+            <Text key={line} style={healthText.small}>{line}</Text>
+          ))}
         </View>
-        {row.status === 'notSyncing' && (
-          <Text style={[styles.detail, { color: sc.textMuted }]}>
-            {notSyncingHereCopy(config.displayName)}
-          </Text>
-        )}
-        {row.provider === 'SAMSUNG_HEALTH' && (
-          <Text style={[styles.detail, { color: sc.textMuted }]}>
-            Samsung Health shares its data through Health Connect, so this row shows the Health
-            Connect connection.
-          </Text>
+        {stacked ? button : (
+          <View style={[styles.rowHead, styles.over]} pointerEvents="box-none">
+            <Text {...UNSEEN} style={[styles.rowName, styles.unseen]}>{config.displayName}</Text>
+            {button}
+          </View>
         )}
       </View>
-
-      <HapticPressable
-        intent="light"
-        onPress={handlePress}
-        disabled={disconnecting}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: disconnecting, busy: disconnecting }}
-        accessibilityLabel={`${ACTION_LABEL[action]} ${config.displayName}`}
-        style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}
-      >
-        {disconnecting ? (
-          <ActivityIndicator size="small" color={sc.textMuted} />
-        ) : (
-          <Text
-            style={[
-              styles.actionText,
-              { color: action === 'disconnect' ? sc.textMuted : sc.accentText },
-            ]}
-          >
-            {ACTION_LABEL[action]}
-          </Text>
-        )}
-      </HapticPressable>
     </View>
   );
 }
@@ -355,9 +380,9 @@ export default function ConnectionsScreen() {
   // The More stack hides the native header: a back chevron like the references
   // (operator 18:33). Context, not useNavigation, so it renders outside a navigator.
   const navigation = React.useContext(NavigationContext);
-  const topBar = navigation?.canGoBack() ? (
-    <ScreenTopBar onBack={() => navigation.goBack()} testID="connections-top" />
-  ) : undefined;
+  const topBar = (
+    <HealthBar onBack={navigation?.canGoBack() ? () => navigation.goBack() : undefined} testID="connections-top-back" />
+  );
 
   const [sheetProvider, setSheetProvider] = useState<WearableProvider | null>(
     null,
@@ -461,24 +486,32 @@ export default function ConnectionsScreen() {
 
   if (isLoading) {
     return (
-      <Screen edges={['top']} testID="connections-loading" header={topBar}>
+      <Screen edges={['top']} testID="connections-loading" header={topBar} contentStyle={healthContent}>
         <Header />
-        <QuietLoading label="Loading your connections" rows={3} />
+        <View style={healthBody}>
+          <HealthCard>
+            <QuietLoading label="Loading your connections" rows={3} />
+          </HealthCard>
+        </View>
       </Screen>
     );
   }
 
   if (isError) {
     return (
-      <Screen edges={['top']} testID="connections-error" header={topBar}>
+      <Screen edges={['top']} testID="connections-error" header={topBar} contentStyle={healthContent}>
         <Header />
-        <QuietError
-          layout="inline"
-          message={loadFailureLine(error)}
-          onRetry={() => void refetch()}
-          retryHint="Loads your connections again"
-          testID="connections-error-state"
-        />
+        <View style={healthBody}>
+          <HealthCard>
+            <QuietError
+              layout="inline"
+              message={loadFailureLine(error)}
+              onRetry={() => void refetch()}
+              retryHint="Loads your connections again"
+              testID="connections-error-state"
+            />
+          </HealthCard>
+        </View>
       </Screen>
     );
   }
@@ -500,34 +533,37 @@ export default function ConnectionsScreen() {
       edges={['top']}
       testID="connections"
       header={topBar}
+      contentStyle={healthContent}
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
           onRefresh={() => void refetch()}
-          tintColor={sc.accent}
+          tintColor={sc.textOnAccent}
         />
       }
     >
       <Header />
-      {inUse.length > 0 && (
-        <QuietSection testID="connections-in-use">
-          <Overline accessibilityRole="header">In use</Overline>
-          {renderRows(inUse)}
-        </QuietSection>
-      )}
-      {available.length > 0 && (
-        <QuietSection testID="connections-available">
-          <Overline accessibilityRole="header">Available to connect</Overline>
-          {renderRows(available)}
-        </QuietSection>
-      )}
-      {rows.length === 0 && (
-        <QuietSection>
-          <Text style={[styles.detail, { color: sc.textMuted }]}>
-            No health source can connect on this device.
-          </Text>
-        </QuietSection>
-      )}
+      <View style={healthBody}>
+        {inUse.length > 0 && (
+          <View testID="connections-in-use">
+            <Overline accessibilityRole="header" style={styles.section}>In use</Overline>
+            <HealthCard style={styles.card}>{renderRows(inUse)}</HealthCard>
+          </View>
+        )}
+        {available.length > 0 && (
+          <View testID="connections-available">
+            <Overline accessibilityRole="header" style={styles.section}>Available to connect</Overline>
+            <HealthCard style={styles.card}>{renderRows(available)}</HealthCard>
+          </View>
+        )}
+        {rows.length === 0 && (
+          <HealthCard>
+            <Text style={healthText.small}>
+              No health source can connect on this device.
+            </Text>
+          </HealthCard>
+        )}
+      </View>
       <ConnectProviderSheet
         provider={sheetProvider}
         visible={sheetVisible}
@@ -559,33 +595,57 @@ function loadFailureLine(err: unknown): string {
 /** Title stack: the same words as the More row that opens this screen. */
 function Header() {
   return (
-    <View style={styles.header}>
-      <Overline>Health data</Overline>
-      <Headline level="h1">Connected devices</Headline>
-      <Lede>Manage the apps and devices that feed your health data.</Lede>
-    </View>
+    <HealthMasthead
+      eyebrow="Health data"
+      title="Connected devices"
+      line="Manage the apps and devices that feed your health data."
+      testID="connections-masthead"
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingBottom: layout.sectionGap,
+  section: {
+    color: colors.graphite,
+    marginLeft: spacing.xs,
+    marginBottom: 10,
+  },
+  card: {
+    paddingVertical: 0,
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: spacing.md,
     minHeight: layout.rowMinHeight,
-    paddingVertical: 16,
+    paddingVertical: spacing.lg,
+  },
+  rowHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 40,
   },
   rowMain: {
     flex: 1,
-    gap: 4,
+    minWidth: 0,
+    gap: 2,
+  },
+  rowWords: {
+    gap: 2,
+  },
+  over: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  unseen: {
+    opacity: 0,
   },
   rowName: {
+    flex: 1,
     ...typography.bodyMd,
-  },
-  detail: {
-    ...typography.bodySmall,
   },
   rowMeta: {
     flexDirection: 'row',
@@ -605,17 +665,24 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
   },
   synced: {
-    ...typography.bodySmall,
     fontVariant: ['tabular-nums'],
   },
   action: {
     minHeight: layout.touchMin,
     minWidth: layout.touchMin,
-    paddingLeft: 16,
-    alignItems: 'flex-end',
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderRadius: radius.button,
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  actionStacked: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.sm,
   },
   actionText: {
     ...typography.bodyMd,
+    fontSize: 14,
+    lineHeight: 20,
   },
 });

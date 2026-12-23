@@ -12,7 +12,8 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
-import { SrCard } from './SrCard';
+import { semantic } from '../../../../theme/tokens';
+import { SrCard, useSrStyleC } from './SrCard';
 import { RECOVERY_PALETTE } from '../recoveryTheme';
 import { SPO2_ATTENTION_THRESHOLD, type RespirationView } from '../recoveryData';
 
@@ -24,6 +25,7 @@ export interface RespirationCardProps {
 
 export function RespirationCard({ respiration, colors, revealDelay = 0 }: RespirationCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const c = useSrStyleC();
   const { respiratoryRate, spo2, spo2NeedsAttention } = respiration;
 
   const hasAny = respiratoryRate !== null || spo2 !== null;
@@ -36,7 +38,9 @@ export function RespirationCard({ respiration, colors, revealDelay = 0 }: Respir
       ? `Your overnight readings are in. Blood oxygen has been dipping a little lower than usual — it may be worth mentioning to your doctor next time you chat.`
       : 'Your breathing and blood oxygen look settled through the night';
 
-  const spo2Color = spo2NeedsAttention ? RECOVERY_PALETTE.attention : colors.textPrimary;
+  // Amber words do not read on Style C's white card (2.5 to 1): there the warning is the deep gold (7.5 to 1).
+  const attention = c ? semantic.warning.fg : RECOVERY_PALETTE.attention;
+  const spo2Color = spo2NeedsAttention ? attention : colors.textPrimary;
 
   return (
     <SrCard
@@ -46,27 +50,27 @@ export function RespirationCard({ respiration, colors, revealDelay = 0 }: Respir
       revealDelay={revealDelay}
       testID="respiration-card"
     >
-      <Text style={[styles.copy, spo2NeedsAttention ? { color: colors.textPrimary } : null]} testID="respiration-copy">
+      <Text style={[styles.copy, c?.copy, spo2NeedsAttention ? { color: colors.textPrimary } : null]} testID="respiration-copy">
         {copy}
       </Text>
-      <View style={styles.statsRow}>
-        <View style={styles.stat}>
-          <Text style={styles.statLabel}>Breathing rate</Text>
-          <Text style={styles.statValue} testID="respiration-rate">
+      <View style={[styles.statsRow, c?.stats]}>
+        <View style={[styles.stat, c?.stat]}>
+          <Text style={[styles.statLabel, c?.label]}>Breathing rate</Text>
+          <Text style={[styles.statValue, c?.figure]} testID="respiration-rate">
             {respiratoryRate !== null ? `${respiratoryRate.toFixed(1)}` : '—'}
-            {respiratoryRate !== null ? <Text style={styles.statUnit}> br/min</Text> : null}
+            {respiratoryRate !== null ? <Text style={[styles.statUnit, c?.unit]}> br/min</Text> : null}
           </Text>
         </View>
-        <View style={styles.stat}>
-          <Text style={styles.statLabel}>Blood oxygen</Text>
-          <Text style={[styles.statValue, { color: spo2Color }]} testID="respiration-spo2">
+        <View style={[styles.stat, c?.stat]}>
+          <Text style={[styles.statLabel, c?.label]}>Blood oxygen</Text>
+          <Text style={[styles.statValue, c?.figure, { color: spo2Color }]} testID="respiration-spo2">
             {spo2 !== null ? `${Math.round(spo2)}` : '—'}
-            {spo2 !== null ? <Text style={[styles.statUnit, { color: spo2Color }]}>%</Text> : null}
+            {spo2 !== null ? <Text style={[styles.statUnit, c?.unit, { color: spo2Color }]}>%</Text> : null}
           </Text>
         </View>
       </View>
       {spo2NeedsAttention ? (
-        <Text style={[styles.threshold, { color: RECOVERY_PALETTE.attention }]} testID="respiration-attention">
+        <Text style={[styles.threshold, c?.note, { color: attention }]} testID="respiration-attention">
           Below {SPO2_ATTENTION_THRESHOLD}% overnight
         </Text>
       ) : null}

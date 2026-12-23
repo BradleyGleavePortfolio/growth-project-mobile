@@ -303,6 +303,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/client/active-workout/styles.ts', 1, 'state tint (a completed set row)'],
   ['screens/client/habits/ring/HabitsRing.tsx', 5, 'hairline on a white card, state tint (a done habit tile)'],
   ['screens/client/wearables/components/FreshnessChip.tsx', 1, 'chip'],
+  ['screens/client/wearables/healthStyleC.tsx', 1, 'icon tile (a device\'s letter)'],
   ['screens/client/wearables/recoveryTestColors.ts', 1, 'test colours, not drawn by the app'],
   ['screens/coach/CoachBillingScreen.tsx', 1, 'chip'],
   ['screens/coach/CoachBookingInboxScreen.tsx', 1, "icon circle (the round with the client's first letter)"],
