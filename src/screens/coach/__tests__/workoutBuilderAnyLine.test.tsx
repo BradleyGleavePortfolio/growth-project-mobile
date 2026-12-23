@@ -9,11 +9,12 @@
  */
 import React, { Profiler } from 'react';
 import { Alert, AppState, Keyboard, TextInput } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appClient } from '../../../services/queryClient';
+import { useAssignWorkoutPlan } from '../../../hooks/useWorkoutBuilder';
 import { autosaveMirrorKey } from '../../../storage/autosaveMirror';
 import { authEvents } from '../../../utils/authEvents';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
@@ -1158,7 +1159,8 @@ describe('the tap on the button while the keyboard is open', () => {
 });
 
 describe('a workout left while it is saved, and opened again before that save has its answer', () => {
-  const slow: [string, World['delay']][] = [['the list', { get: 200, patch: 200, name: 200, list: 3_000 }], ['the name', { get: 200, patch: 200, name: 3_000, list: 200 }]];
+  const slow: [string, World['delay']][] = [['the list', { get: 200, patch: 200, name: 200, list: 3_000 }], ['the name', { get: 200, patch: 200, name: 3_000, list: 200 }],
+    ['the read before them', { get: 3_000, patch: 200, name: 200, list: 200 }]];
   const reopen = async (line: World['delay'], fails: Fail[] = []) => {
     mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
     let p = await open();
@@ -1201,6 +1203,230 @@ describe('a workout left while it is saved, and opened again before that save ha
     p = await open('w1', 600);
     expect(isOff(p.field('Plan name'))).toBe(false);
     await untilTold();
+  });
+});
+
+describe('a workout opened again while its save runs', () => {
+  /** Each request's way there and way back, in ms: on a bad line each has its own. */
+  const legs = (of: Record<'get' | 'patch' | 'name' | 'list', [number, number]>) => Object.entries(of).reduce((out, [name, ways]) => {
+    let asked = 0;
+    return Object.defineProperty(out, name, { enumerable: true, get: () => 2 * ways[asked++ % 2] });
+  }, {} as World['delay']);
+
+  it('says "Saving" at the top from its first drawing to the answer, and the page that saves looks as it did', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    let p = await open();
+    mockEnv.world.delay = { get: 200, patch: 200, name: 200, list: 3_000 };
+    await p.write('one', 0); await pass(300);
+    await p.save(); await pass(1_500);
+    expect(p.pill()).toBe('');
+    await p.back();
+    p = await open('w1', 0);
+    const said = new Set<string>();
+    while (!mockEnv.told.length) { said.add(p.pill()); await pass(50); }
+    await pass(5_000);
+    expect([mockEnv.told, [...said], p.pill()]).toEqual([['Plan saved'], ['Saving…'], '']);
+    await p.save(); await pass(1_500);
+    expect([p.saveState().busy, p.pill()]).toEqual([true, '']); // its own save: only the button turns
+    mockEnv.told = []; await untilTold();
+  });
+  it.each([
+    ['a read of 0.9 s, an autosave of 0.3 s', 300, 100, () => ({ get: 900, patch: 300, name: 900, list: 900 })],
+    ['the answer of the read takes 3 s, that of the autosave 1.8 s', 1_000, 1_000, () => legs({ get: [200, 3_000], patch: [300, 1_800], name: [300, 300], list: [300, 300] })],
+  ])('while the first read of the save runs, %s: an added exercise and a changed set stay, here and on the server', async (_, back, again, line) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    let p = await open();
+    await p.write('one', 0); await pass(5_000); // the visit has saved once, so its next save is not refused
+    mockEnv.world.delay = line();
+    await p.press('Increase sets', 1); await p.add('squat'); await pass(300);
+    await p.save(); await pass(back); await p.back(); await pass(again);
+    p = await open('w1', 0);
+    await untilTold();
+    const all = ['bench|3x10|60|one', 'plank|4x10|60|', 'squat|3x10|60|'];
+    expect([mockEnv.told, brief()]).toEqual([['Plan saved'], all]);
+    await pass(MIN);
+    expect([brief(), p.sets()]).toEqual([all, ['3', '4', '3']]);
+  });
+  it('while the name is saved, after a note, a move and an exercise: the note stays as it was saved', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }, { ex: 'row', note: 'old' }]);
+    let p = await open();
+    mockEnv.world.delay = { get: 250, patch: 250, name: 500 };
+    await p.write('slow', 2); await pass(400);
+    await p.press('Move exercise up', 1); await pass(450);
+    await p.add('squat');
+    await p.save(); await pass(350); await p.back(); await pass(350);
+    p = await open('w1', 0);
+    await untilTold();
+    const all = ['plank|3x10|60|', 'bench|3x10|60|', 'row|3x10|60|slow', 'squat|3x10|60|'];
+    expect([mockEnv.told, brief()]).toEqual([['Plan saved'], all]);
+    await pass(MIN);
+    expect([brief(), p.notes()]).toEqual([all, ['', '', 'slow', '']]);
+  });
+});
+
+describe('a read that a newer one stops is answered with the older plan the phone had kept: the newest is asked for until it is there', () => {
+  /** What the save of any workout does at its answer: the plans on the phone are read again. */
+  const readAgain = () => act(async () => { void mockEnv.client.invalidateQueries({ queryKey: ['workout-plans'] }); });
+  const tabletChanged = () => mockEnv.world.other('w1', (rows) => rows.map((r, i) => (i === 0 ? { ...r, sets: 5 } : r)));
+  const both = ['bench|5x10|60|', 'plank|3x10|60|slow'];
+
+  it.each([[100, 100], [300, 300]])('the read of "Save changes", stopped after %d ms and again %d ms later: what a tablet changed is in the list that is saved', async (first, second) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open(); mockEnv.world.delay = { get: 400, patch: 200 };
+    tabletChanged(); await p.write('slow', 1);
+    await p.save(); await pass(first); await readAgain(); await pass(second); await readAgain();
+    await untilTold();
+    expect([mockEnv.told, brief()]).toEqual([['Plan saved'], both]);
+  });
+  it('the read after a refused autosave, stopped twice: the next one goes out on the newest plan and is taken', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open(); mockEnv.world.delay = { get: 400, patch: 200 };
+    tabletChanged(); await p.write('slow', 1);
+    while (!mockEnv.world.codes.length) await pass(20);
+    await pass(200); await readAgain(); await pass(200); await readAgain(); await pass(5_000);
+    expect([mockEnv.world.codes, brief()]).toEqual([[409], both]);
+  });
+  it.each([60, 150])('a page opened again after a note, a move and an exercise, its read stopped after %d ms: the note stays as it was saved', async (stopped) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }, { ex: 'row', note: 'old' }]);
+    let p = await open(); mockEnv.world.delay = { get: 250, patch: 500 };
+    await p.write('slow', 2); await pass(400);
+    await p.press('Move exercise up', 1); await pass(450);
+    await p.add('squat'); await pass(600); await p.back(); await pass(600);
+    p = await open('w1', 0); await pass(stopped); await readAgain(); await pass(MIN);
+    expect([brief(), p.notes()]).toEqual([['plank|3x10|60|', 'bench|3x10|60|', 'row|3x10|60|slow', 'squat|3x10|60|'], ['', '', 'slow', '']]);
+  });
+});
+
+describe('Save changes and the autosave of the same workout are never on their way together', () => {
+  /** The most writes of a plan that were on their way at one time. The real server refuses one of two that meet. */
+  const together = () => {
+    const { world } = mockEnv;
+    let now = 0; let most = 0;
+    for (const kind of ['patch', 'put'] as const) {
+      const send = world[kind].bind(world);
+      world[kind] = async (...sent: [string, any, any?]) => { now += 1; most = Math.max(most, now); try { return await send(...sent) as never; } finally { now -= 1; } };
+    }
+    return () => most;
+  };
+  const lines: World['delay'][] = [{ get: 120, patch: 120 }, { get: 220, patch: 220 }, { get: 200, name: 200, list: 250, patch: 2_500 }];
+  it.each(lines.flatMap((_, l) => [300, 600, 790, 900, 1_300].flatMap((tap) => ['first', 'second'].map((save) => [l, tap, save] as const))))('line %d, the tap %d ms after the last letter, the %s save of the visit', async (l, tap, save) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    if (save === 'second') { await p.press('Increase sets', 0); await pass(5_000); }
+    mockEnv.world.delay = lines[l];
+    const most = together();
+    await p.write('slow', 1); await pass(tap, 10);
+    await saveAndClose(p); await pass(MIN);
+    expect([mockEnv.told, most(), mockEnv.world.notes('w1')]).toEqual([['Plan saved'], 1, [null, 'slow']]);
+  });
+  it('left while it saves and opened again: what the page kept is not sent before the save has its answer', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    let p = await open();
+    mockEnv.world.delay = { get: 200, patch: 300, name: 1_500, list: 1_500 };
+    const most = together();
+    await p.write('slow', 1); await pass(300);
+    await p.save(); await pass(300); await p.back(); await pass(100);
+    p = await open('w1', 0);
+    await untilTold(); await pass(MIN);
+    expect([mockEnv.told, most(), brief(), p.notes()]).toEqual([['Plan saved'], 1, ['bench|3x10|60|', 'plank|3x10|60|slow'], ['', 'slow']]);
+  });
+  it('left while it saves, all of it in that save: no autosave goes out after it, and nothing goes on waiting for the line', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    mockEnv.world.delay = { get: 300, patch: 300, name: 900, list: 900 };
+    await p.write('slow', 1); await pass(300);
+    await p.save(); await pass(300); await p.back();
+    await untilTold(); await pass(MIN);
+    expect([mockEnv.told, mockEnv.world.asked, mockEnv.net.size, brief()]).toEqual([['Plan saved'], 0, 0, ['bench|3x10|60|', 'plank|3x10|60|slow']]);
+  });
+  it('a name in two goes: the older one never lands after the newer', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    await p.write('one', 0); await pass(5_000);
+    mockEnv.world.delay = { get: 200, name: 200, list: 900, patch: 1_400 };
+    await p.name('Leg day'); await pass(900);
+    await p.name('Leg day, heavy'); await pass(100);
+    await p.save(); await untilTold();
+    const name = () => mockEnv.world.plans.get('w1')?.name;
+    expect([mockEnv.told, name()]).toEqual([['Plan saved'], 'Leg day, heavy']);
+    await p.back(); await pass(MIN);
+    expect(name()).toBe('Leg day, heavy');
+  });
+  it('what a tablet changed while the autosave was on its way is in the list that is saved', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    mockEnv.world.delay = { get: 300, patch: 600 };
+    await p.write('slow', 1); await pass(850);
+    mockEnv.world.other('w1', (rows) => rows.map((r, i) => (i === 0 ? { ...r, sets: 5 } : r)));
+    await saveAndClose(p); await pass(MIN);
+    expect([mockEnv.told, brief()]).toEqual([['Plan saved'], ['bench|5x10|60|', 'plank|3x10|60|slow']]);
+  });
+  it('an autosave that gets no answer holds the save for 30 seconds, as long as a request may take, and no longer', async () => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    mockEnv.world.delay = { get: 200, name: 200, list: 200, patch: 10 * MIN };
+    await p.write('slow', 1); await pass(850);
+    await p.save(); await pass(29_000);
+    expect([mockEnv.told, mockEnv.world.puts]).toEqual([[], 0]);
+    await pass(4_000);
+    expect([mockEnv.told, brief()]).toEqual([['Plan saved'], ['bench|3x10|60|', 'plank|3x10|60|slow']]);
+  });
+  it.each(['failName', 'failList'] as const)('the save fails (%s): the autosave that waited for it goes out by itself', async (which) => {
+    mockEnv.world.plan('w1', [{}, { ex: 'plank' }]);
+    const p = await open();
+    mockEnv.world.delay = { get: 300, patch: 300, name: 900, list: 900 }; mockEnv.world[which] = [500];
+    await p.write('slow', 1); await pass(300);
+    await p.save(); await untilTold();
+    expect([mockEnv.told, mockEnv.world.notes('w1')]).toEqual([['Could not save workout'], [null, null]]);
+    await pass(5_000);
+    expect(mockEnv.world.notes('w1')).toEqual([null, 'slow']);
+  });
+});
+
+describe('Assign to (first name) for today, tapped again after no answer came', () => {
+  /** The server's rule (withIdempotency, workout-builder.service.ts): the same key is given what it made, with the rows of that moment. */
+  const assigning = async (fails: Fail[]) => {
+    mockEnv.params = { clientId: 'c1', clientName: 'Sam Lee' };
+    mockEnv.world.plan('w1', [{}]);
+    const given = new Map<string, { day: string; rows: string[] }>();
+    mockEnv.world.post = async (_: string, body: any, config?: any) => {
+      const f = fails.shift(); const key = config.headers['Idempotency-Key'];
+      if (f === undefined || f === 'dropAnswer') given.set(key, given.get(key) ?? { day: body.scheduled_for, rows: brief() });
+      if (f !== undefined) throw { isAxiosError: true, message: 'no', ...(typeof f === 'number' ? { response: { status: f, data: {} } } : { code: 'ERR_NETWORK' }) };
+      return { data: { id: key } } as never;
+    };
+    const p = await open();
+    const tap = async () => { await act(async () => { await fireEvent.press(p.v.getByTestId('client-copy-assign')); }); await pass(3_000); return p.v.getByTestId('client-copy-note').props.children as string; };
+    expect(await tap()).toMatch(/^The workout was not assigned to Sam/);
+    return { p, tap, given };
+  };
+  const DONE = 'Assigned to Sam for today.';
+  it.each(['drop', 'dropAnswer', 500] as Fail[])('%s: the client has the workout once', async (f) => {
+    const { tap, given } = await assigning([f]);
+    expect([await tap(), given.size]).toEqual([DONE, 1]);
+  });
+  it('changed and changed back in between, twice without an answer: still once', async () => {
+    const { p, tap, given } = await assigning(['dropAnswer', 'dropAnswer']);
+    await p.press('Increase sets'); await pass(3_000); await p.press('Decrease sets'); await pass(3_000);
+    expect([await tap(), await tap(), given.size]).toEqual([expect.stringMatching(/not assigned/), DONE, 1]);
+  });
+  it.each([['the sets', 'bench|4x10|60|'], ['the note', 'bench|3x10|60|slow']])('%s changed in between: the client gets the workout as it is now', async (what, row) => {
+    const { p, tap, given } = await assigning(['dropAnswer']);
+    if (what === 'the note') await p.write('slow'); else await p.press('Increase sets');
+    await pass(3_000);
+    expect([await tap(), [...given.values()].pop()?.rows]).toEqual([DONE, [row]]);
+  });
+  it('given, and the same asked for once more: that is another one, under a key of its own', async () => {
+    const keys: string[] = [];
+    mockEnv.world.post = async (_: string, __: unknown, config?: any) => { keys.push(config.headers['Idempotency-Key']); return { data: { id: 'a' } } as never; };
+    const { result } = await renderHook(() => useAssignWorkoutPlan(), { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={mockEnv.client}>{children}</QueryClientProvider> });
+    for (const _ of [1, 2]) await act(async () => { await result.current.mutateAsync({ planId: 'w1', content: 'as it is', input: { client_id: 'c1', scheduled_for: '2026-12-23' } }); });
+    expect([keys.length, new Set(keys).size]).toEqual([2, 2]);
+  });
+  it('a day later: the client gets it for the new day', async () => {
+    const { tap, given } = await assigning(['dropAnswer']);
+    jest.setSystemTime(Date.now() + 24 * 60 * MIN);
+    expect([await tap(), new Set([...given.values()].map((a) => a.day)).size]).toEqual([DONE, 2]);
   });
 });
 

@@ -66,8 +66,7 @@ import { Overline, PrimaryButton, ScreenTopBar, useScreenInsets } from '../../ui
 import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
-import { useAutosave, type AutosaveNewest } from '../../hooks/useAutosave';
-import { authEvents } from '../../utils/authEvents';
+import { autosaveAnswered, savesOnTheirWay, useAutosave, type AutosaveNewest } from '../../hooks/useAutosave';
 import { generateClientId } from '../../utils/clientId';
 import AutosaveStatusPill from '../../components/workout/AutosaveStatusPill';
 import RevisionHistorySheet from '../../components/coach/ai-entry/RevisionHistorySheet';
@@ -113,12 +112,6 @@ import { useFieldInView } from '../../ui/layout/keepInView';
 
 /** BUILDER-SAVE-M: how long a save waits for a box that never says that it has closed. */
 const BOX_CLOSES_MS = 400;
-/**
- * BUILDER-SAVE-M: the saves on their way, by workout. One that is left while it is saved, and opened again, is shut until that
- * save has its answer: its list is on the way already, and would write over whatever is changed meanwhile.
- */
-const savesOnTheirWay = new Map<string, Promise<void>>();
-authEvents.on('logout', () => savesOnTheirWay.clear());
 
 /** Taps on Try again closer together than this are one tap. */
 const RETRY_TAPS_MS = 500;
@@ -464,11 +457,12 @@ export default function CoachWorkoutBuilderScreen() {
   // BUILDER-SAVE-M: from the tap on the save button to the answer nothing on the page changes, so "Plan saved" is true of all of
   // it. The buttons are off from the tap on (`savingRef`: one tap saves once). The boxes are off once the one in use has closed
   // (`shutRef`): the phone may still put its last word right. Nothing turns grey, as it does for undo: the save button turns.
-  const [saving, setSaving] = useState<'no' | 'closing' | 'shut'>(() => (savesOnTheirWay.has(planId ?? '') ? 'shut' : 'no'));
+  // `before`: shut from the start, for a save of the page before this one. The pill at the top says so: that button is out of sight.
+  const [saving, setSaving] = useState<'no' | 'closing' | 'shut' | 'before'>(() => (savesOnTheirWay.has(planId ?? '') ? 'before' : 'no'));
   const savingRef = useRef(saving !== 'no');
   const shutRef = useRef(saving !== 'no');
   const buttonsOff = editorLocked || saving !== 'no';
-  const boxesOff = editorLocked || saving === 'shut';
+  const boxesOff = editorLocked || saving === 'shut' || saving === 'before';
   const boxClosedRef = useRef<(() => void) | null>(null);
   const drawnShutRef = useRef<(() => void) | null>(null);
   const pageGoneRef = useRef(false);
@@ -485,7 +479,7 @@ export default function CoachWorkoutBuilderScreen() {
     shutRef.current = false;
     setSaving('no');
   }, []);
-  // Shut from the start, for a save of the page before this one: open when that has its answer.
+  // Open when the save of the page before this one has its answer.
   useEffect(() => { if (shutRef.current) void Promise.resolve(savesOnTheirWay.get(planId ?? '')).then(openPage); }, [planId, openPage]);
   /** Done when the page is drawn shut, with the last word of the box in use on it. */
   const shutPage = useCallback(async () => {
@@ -610,6 +604,16 @@ export default function CoachWorkoutBuilderScreen() {
   }, []);
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
 
+  /**
+   * BUILDER-SAVE-M: the server's newest plan. A read that a newer one has stopped is answered with the plan the phone had kept, and
+   * with no error, so it is asked for until no read is on its way.
+   */
+  const readNewest = useCallback(async (how?: { cancelRefetch: boolean }) => {
+    let read = await refetchPlan(how);
+    while (!read?.isError && qc.getQueryState(['workout-plans', planId])?.fetchStatus === 'fetching') read = await refetchPlan({ cancelRefetch: false });
+    return read;
+  }, [planId, qc, refetchPlan]);
+
   /** The last plan of the server that the page is drawn on. */
   const laidPlanRef = useRef(existingPlan);
   const copyToLay = useCallback((plan: WorkoutPlan) => {
@@ -649,12 +653,12 @@ export default function CoachWorkoutBuilderScreen() {
   const layNewestRef = useRef<(serverCopy: WorkoutBuilderWorkingCopy) => void>(() => undefined);
   const onAutosaveConflict = useCallback(async (): Promise<void> => {
     if (!autosaveEnabled) return;
-    const result = await refetchPlan();
+    const result = await readNewest();
     if (result?.isError) {
       throw new Error('workout plan refetch failed on autosave conflict');
     }
     if (result?.data?.exercises) layNewestRef.current(copyToLay(result.data));
-  }, [autosaveEnabled, copyToLay, refetchPlan]);
+  }, [autosaveEnabled, copyToLay, readNewest]);
 
   // An older version of the app kept a batch as steps alone, and it was found on
   // mount (MWB-4 #237 R6 P1). The cached plan may be older than those steps, so we
@@ -696,14 +700,14 @@ export default function CoachWorkoutBuilderScreen() {
     isRead: planIsRead !== false,
     read: async () => {
       // The read the page opened with, when it is still on its way.
-      const read = await refetchPlan({ cancelRefetch: false });
+      const read = await readNewest({ cancelRefetch: false });
       if (read?.isError || !read?.data?.exercises) throw new Error('the workout plan was not read');
       return copyToLay(read.data);
     },
     lay: layChanges,
     stored: storedCopy,
     show: showLaid,
-  }), [copyToLay, planIsRead, refetchPlan, showLaid]);
+  }), [copyToLay, planIsRead, readNewest, showLaid]);
 
   const autosave = useAutosave<WorkoutBuilderWorkingCopy>({
     planId: planId ?? '',
@@ -810,6 +814,7 @@ export default function CoachWorkoutBuilderScreen() {
     if (planId) savesOnTheirWay.set(planId, save);
     try {
       await shutPage();
+      if (planId && autosaveEnabled) await autosaveAnswered(planId);
       const page = pageRef.current;
       let input = { name: page.name.trim() || name.trim() || NEW_WORKOUT_NAME, type: page.type };
       let saveRows = page.rows;
@@ -817,7 +822,7 @@ export default function CoachWorkoutBuilderScreen() {
       let cleanDuration = durationParsed > 0 ? durationParsed : undefined;
       if (autosaveEnabled) {
         // ROW-NOTE-M: this save replaces the whole plan, so it too goes on top of the newest one.
-        const read = await refetchPlan();
+        const read = await readNewest();
         if (read?.isError) throw new Error('the workout plan was not read before the save');
         if (read?.data?.exercises) {
           const laid = autosaveLayOver(serverCopyOf(read.data));
@@ -858,6 +863,9 @@ export default function CoachWorkoutBuilderScreen() {
           rows: payload,
           plan,
         });
+        // All of the page is on the server now: an autosave that waited has nothing left to send.
+        const kept = autosaveEnabled ? qc.getQueryData<WorkoutPlan>(['workout-plans', planId]) : undefined;
+        if (kept && autosaveAdopt(serverCopyOf(kept))) laidPlanRef.current = kept;
       }
       if (forAi && resolvedPlanId) return navigation.replace(route.name, { planId: resolvedPlanId, openAi: true });
       Alert.alert('Plan saved', 'Workout plan saved successfully.');
@@ -875,13 +883,15 @@ export default function CoachWorkoutBuilderScreen() {
       openPage();
     }
   }, [
+    autosaveAdopt,
     autosaveEnabled,
     autosaveLayOver,
-    refetchPlan,
+    readNewest,
     createMut,
     name,
     navigation,
     planId,
+    qc,
     openPage,
     route.name,
     setExercisesMut,
@@ -1113,7 +1123,9 @@ export default function CoachWorkoutBuilderScreen() {
     await autosave.flush();
     if (autosaveHasPendingRef.current) return { ok: false };
     const token = autosave.readHead().lockToken;
-    return { ok: true, lockToken: token && token !== AUTOSAVE_BOOTSTRAP_LOCK_TOKEN ? token : undefined };
+    const page = pageRef.current;
+    const content = JSON.stringify([page.name, page.type, buildSetExercisesPayload(page.rows, true)]);
+    return { ok: true, lockToken: token && token !== AUTOSAVE_BOOTSTRAP_LOCK_TOKEN ? token : undefined, content };
   }, [autosaveEnabled, autosave]);
   const aiOnApplied = useCallback(
     async (ref: AiBuilderRef, count: number) => {
@@ -1174,7 +1186,7 @@ export default function CoachWorkoutBuilderScreen() {
   // AIB-6: revision history sheet. Shown with Ask AI: the status and revisions routes ship together (b#808).
   const [revisionsOpen, setRevisionsOpen] = useState(false);
 
-  const pillStatus = replayRefetch === 'failed' ? 'conflict' : autosave.status;
+  const pillStatus = replayRefetch === 'failed' ? 'conflict' : saving === 'before' ? 'saving' : autosave.status;
   const onPillPress = useCallback(() => {
     if (historyGateRef.current) return;
     if (replayRefetch === 'failed') {
