@@ -506,7 +506,7 @@ describe('as the phone lays it out', () => {
 
   it('Invites on 375 by 667: whatever the email status, the signs of a waiting invite stand beside its words, so all rows are as high', async () => {
     const small: Phone = { width: 375, height: 667, fontScale: 1, top: 20 };
-    mockInvites.listInvites.mockResolvedValue((['QUEUED', 'SENT', 'DELIVERED', 'BOUNCED', 'FAILED'] as const).map((lastEmailStatus, i) => invite({ id: `i${i}`, lastEmailStatus, createdAt: new Date(Date.now() - 24 * 60_000).toISOString() })));
+    mockInvites.listInvites.mockResolvedValue((['QUEUED', 'SENT', 'DELIVERED', 'BOUNCED', 'FAILED'] as const).map((lastEmailStatus, i) => invite({ id: `i${i}`, lastEmailStatus, createdAt: new Date(Date.now() - 59 * 60_000).toISOString() }))); // "59m ago" is the widest
     const places = lay(await show(invites(), small), small);
     expect(new Set([0, 1, 2, 3, 4].map((i) => Math.round(at(places, `invite-row-i${i}`).height))).size).toBe(1);
     expect(at(places, 'invite-row-i2').height).toBeLessThan(80);
