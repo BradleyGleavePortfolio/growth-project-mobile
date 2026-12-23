@@ -25,15 +25,15 @@ import DeleteAccountScreen, { PERMANENTLY_DELETED } from '../DeleteAccountScreen
 import SupportInboxScreen from '../../support/SupportInboxScreen';
 
 const mockGoBack = jest.fn();
+/** What the page does when it comes back to the front: another tab was open over it. */
+const mockOnFocus = new Set<() => unknown>();
 /** The stack the page is in, and what holds that stack: the app's tab bar, or nothing in the flows before it. */
 let mockTabs = true;
-const mockNavigation = { goBack: mockGoBack, navigate: jest.fn(), addListener: () => () => undefined, getState: () => ({ type: 'stack' }),
+const mockNavigation = { goBack: mockGoBack, navigate: jest.fn(), addListener: (_focus: string, cb: () => unknown) => { mockOnFocus.add(cb); return () => { mockOnFocus.delete(cb); }; }, getState: () => ({ type: 'stack' }),
   getParent: () => (mockTabs ? { getState: () => ({ type: 'tab' }), getParent: () => undefined } : undefined) };
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: ({ name, color }: { name: string; color: string }) => require('react').createElement(require('react-native').Text, { testID: `icon-${name}`, style: { color } }),
 }));
-/** What the page does when it comes back to the front: another tab was open over it. */
-const mockOnFocus = new Set<() => unknown>();
 jest.mock('@react-navigation/native', () => ({
   NavigationContext: require('react').createContext({ goBack: () => mockGoBack() }),
   useNavigation: () => mockNavigation,
@@ -475,6 +475,22 @@ describe('a page under a tab that says "nothing yet" reads again when it comes b
     expect(ui.getByTestId('coach-sharing-intro')).toBeTruthy();
     await again.answer({ kind: 'error' });
     expect(ui.getByTestId('coach-sharing-intro')).toBeTruthy();
+  });
+
+  it('Trust & Privacy: a coach joined in another tab is named under Who can see your data on the way back; a failed read changes nothing', async () => {
+    const COACH = /^Your coach — everything you log/;
+    mockUser = { ...ALEX, coach_id: '' };
+    mockSharing = { kind: 'no_coach' };
+    const ui = await show('Trust & Privacy');
+    expect(ui.queryByText(COACH)).toBeNull();
+    const tab = away(readCoachSharing as jest.Mock);
+    await tab.back();
+    await tab.answer({ kind: 'ok', state: { coachId: 'c' } });
+    expect(ui.getByText(COACH)).toBeTruthy();
+    const again = away(readCoachSharing as jest.Mock);
+    await again.back();
+    await again.answer({ kind: 'error' });
+    expect(ui.getByText(COACH)).toBeTruthy();
   });
 
   it('the app coming back to the front counts as well', async () => {
