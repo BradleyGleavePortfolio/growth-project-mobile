@@ -181,6 +181,7 @@ it.each([lightTokens, darkTokens])('uses the active semantic palette on all thre
   }
   const screen = await render(<ChannelScreen />);
   const title = await screen.findByText('Notification settings');
-  expect(StyleSheet.flatten(title.props.style).color).toBe(palette.textPrimary);
+  // BELL-C-M: the title stands on the forest masthead, so it takes the light words of either scheme.
+  expect(StyleSheet.flatten(title.props.style).color).toBe(palette.textOnAccent);
   await act(async () => {});
 });

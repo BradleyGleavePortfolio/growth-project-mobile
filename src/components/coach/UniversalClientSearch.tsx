@@ -29,6 +29,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   FlatList,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -212,7 +213,7 @@ export function UniversalClientSearch({
       {showRecentList ? (
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>RECENT</Text>
-          <FlatList
+          <RowsOverKeyboard><FlatList
             data={recent}
             keyExtractor={(r) => `recent-${r.email}`}
             renderItem={({ item }) => (
@@ -227,7 +228,7 @@ export function UniversalClientSearch({
             )}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-          />
+          /></RowsOverKeyboard>
         </View>
       ) : null}
 
@@ -270,7 +271,7 @@ export function UniversalClientSearch({
       {hasResults ? (
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>RESULTS</Text>
-          <FlatList
+          <RowsOverKeyboard><FlatList
             data={hits}
             keyExtractor={(h) => `hit-${h.email}`}
             renderItem={({ item }) => (
@@ -285,11 +286,27 @@ export function UniversalClientSearch({
             )}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-          />
+          /></RowsOverKeyboard>
         </View>
       ) : null}
     </View>
   );
+}
+
+/** Rows as long as they are; while the keyboard is up they end at its top edge and scroll. */
+function RowsOverKeyboard({ children }: { children: React.ReactNode }) {
+  const rows = useRef<View>(null);
+  const [room, setRoom] = useState<number>();
+  const fit = useCallback(() => {
+    const keyboard = Keyboard.metrics();
+    if (!keyboard) setRoom(undefined);
+    else rows.current?.measure((_x, _y, _width, _height, _pageX, pageY) => setRoom(Math.max(0, keyboard.screenY - pageY)));
+  }, []);
+  useEffect(() => {
+    const heard = [Keyboard.addListener('keyboardDidShow', fit), Keyboard.addListener('keyboardDidHide', fit)];
+    return () => heard.forEach((h) => h.remove());
+  }, [fit]);
+  return <View ref={rows} onLayout={fit} style={{ maxHeight: room }}>{children}</View>;
 }
 
 interface ResultRowProps {

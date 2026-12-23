@@ -8,7 +8,7 @@ import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as fs from 'fs';
 import * as path from 'path';
-import { Alert, Animated, Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Alert, Animated, FlatList, Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import api from '../../../services/api';
 import * as Clipboard from 'expo-clipboard';
@@ -614,5 +614,34 @@ describe('SHARE-B: shareSendV1 on, c3StyleB off: a card sent from the share shee
     await waitFor(() => expect(u.queryByLabelText('Not sent. Tap to send again')).toBeNull());
     expect([keys(), delivered.length, cards(u).length]).toEqual([[KEY, KEY], 1, 1]);
     expect(mockLegacySend).not.toHaveBeenCalled();
+  });
+});
+
+describe("KEYBOARD-COACH-2-M: the reader's own message goes to the bottom, whatever happens to it after", () => {
+  it('a reader who scrolled up sends: the page follows the waiting row; scrolled up again, its answer from the server moves nothing', async () => {
+    const u = await render(<App />);
+    let list = (await u.findByLabelText(/Message: from the coach/)).parent!;
+    while (!/ScrollView$/.test(String(list.type))) list = list.parent!;
+    const toEnd = jest.fn(); // the list's own way to its end, or the phone's
+    jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(toEnd);
+    jest.spyOn(FlatList.prototype, 'getNativeScrollRef').mockReturnValue({ scrollToEnd: toEnd } as never);
+    const at = (y: number, content = 1400) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: content }, layoutMeasurement: { width: 360, height: 560 } } });
+    await at(840);
+    await at(300);
+    serve('hold');
+    await sendText(u, 'on my way');
+    await holdReached();
+    await fireEvent(list, 'contentSizeChange', 360, 1460);
+    expect(toEnd).toHaveBeenCalled();
+    await at(900, 1460);
+    await at(300, 1460);
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+    toEnd.mockClear();
+    await releaseHold();
+    await waitFor(() => expect(delivered).toEqual(['on my way']));
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+    await fireEvent(list, 'contentSizeChange', 360, 1470);
+    expect(toEnd).not.toHaveBeenCalled();
+    (['scrollToEnd', 'getNativeScrollRef'] as const).forEach((name) => jest.spyOn(FlatList.prototype, name).mockRestore());
   });
 });

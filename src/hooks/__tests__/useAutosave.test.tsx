@@ -1585,3 +1585,93 @@ describe('useAutosave — S-MWB-4 access refusal (OR-112-18)', () => {
     expect(result.current.refusal).toBeNull();
   });
 });
+
+describe('useAutosave - a save that is read back before the next one (ROW-NOTE-M)', () => {
+  /** A mounted hook whose saves are read back by a promise the case settles. */
+  async function mountWithReadBack() {
+    const asked: { copy: Copy; give: (copy: Copy) => void; fail: () => void }[] = [];
+    const onSaved = (_next: unknown, saved: Copy) =>
+      new Promise<Copy>((resolve, reject) => {
+        asked.push({ copy: saved, give: resolve, fail: () => reject(new Error('no answer')) });
+      });
+    let head = 0;
+    mockAutosave.mockImplementation(async () => {
+      head += 1;
+      return okResponse({ head, token: String(head).padStart(16, 'b') });
+    });
+    const view = await renderHook(
+      ({ v }: { v: Copy }) =>
+        useAutosave<Copy>({ planId: 'p1', value: v, diff, baseRevisionIndex: 0, lockToken: TOKEN_A, onSaved }),
+      { initialProps: { v: { n: 1 } } },
+    );
+    const edit = async (n: number) => {
+      await act(async () => { await view.rerender({ v: { n } }); });
+      await act(async () => { await jest.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS); });
+    };
+    const sent = () => mockAutosave.mock.calls.map(([c]) => [c.body.lock_token, c.body.ops[0].meta.name]);
+    return { ...view, asked, edit, sent };
+  }
+  const saveOne = String(1).padStart(16, 'b');
+
+  it('is told what was saved, and sends nothing more until that copy is back', async () => {
+    const { result, asked, edit, sent } = await mountWithReadBack();
+    await edit(2);
+    expect(asked.map((a) => a.copy)).toEqual([{ n: 2 }]);
+    await edit(3);
+    await edit(4);
+    expect(sent()).toEqual([[TOKEN_A, 'v2']]);
+    expect(result.current.status).toBe('saving');
+    await act(async () => { asked[0].give({ n: 2 }); });
+    expect(sent()).toEqual([[TOKEN_A, 'v2'], [saveOne, 'v4']]);
+  });
+
+  it('an edit taken back while it waits sends nothing and does not stay on Saving', async () => {
+    const { result, asked, edit, sent } = await mountWithReadBack();
+    await edit(2);
+    await edit(3);
+    await edit(2);
+    await act(async () => { asked[0].give({ n: 2 }); });
+    expect(sent()).toHaveLength(1);
+    expect(result.current.status).toBe('saved');
+    expect(result.current.hasPending).toBe(false);
+  });
+
+  it('without that copy, or after 10 seconds, the next save goes out with the token a visit starts with', async () => {
+    const { asked, edit, sent } = await mountWithReadBack();
+    await edit(2);
+    await edit(3);
+    await act(async () => { asked[0].fail(); });
+    expect(sent()).toEqual([[TOKEN_A, 'v2'], [TOKEN_A, 'v3']]);
+    await edit(4);
+    await act(async () => { await jest.advanceTimersByTimeAsync(10_000 - AUTOSAVE_DEBOUNCE_MS - 1); });
+    expect(sent()).toHaveLength(2);
+    await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+    expect(sent()[2]).toEqual([TOKEN_A, 'v4']);
+  });
+
+  it('a server head adopted meanwhile (an undo) is not overwritten by it', async () => {
+    const { result, asked, edit, sent, rerender } = await mountWithReadBack();
+    await edit(2);
+    await act(async () => {
+      expect(result.current.adoptServerHead({ headRevisionIndex: 9, lockToken: TOKEN_B, serverCopy: { n: 1 } })).toBe(true);
+      await rerender({ v: { n: 1 } });
+    });
+    await act(async () => { asked[0].fail(); });
+    expect(result.current.hasPending).toBe(false);
+    await edit(5);
+    expect(sent()[1]).toEqual([TOKEN_B, 'v5']);
+  });
+
+  it('nor by the copy itself when that comes late: nothing counts as unsaved, and nothing is sent', async () => {
+    const { result, asked, edit, sent, rerender } = await mountWithReadBack();
+    await edit(2);
+    await act(async () => {
+      expect(result.current.adoptServerHead({ headRevisionIndex: 9, lockToken: TOKEN_B, serverCopy: { n: 1 } })).toBe(true);
+      await rerender({ v: { n: 1 } });
+    });
+    await act(async () => { asked[0].give({ n: 2 }); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS); });
+    expect(result.current.hasPending).toBe(false);
+    expect(sent()).toHaveLength(1);
+  });
+});

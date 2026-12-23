@@ -25,6 +25,7 @@ import { useCoachStore } from '../../store/coachStore';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../theme/tokens';
 import { Overline, useScreenInsets } from '../../ui';
+import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { SkeletonClientCard } from '../../ui/skeletons';
 import { EmptyState, EmptyStateNoClients, EmptyStateNoResults, IconPeople } from '../../ui/empty-states';
 import {
@@ -360,7 +361,7 @@ function ClientsRosterList({ navigation }: Props) {
   );
 
   return (
-    <FlatList
+    <AndroidKeyboardSpace><FlatList
       testID="clients-list"
       style={styles.container}
       data={isLoading ? [] : shownClients}
@@ -369,6 +370,7 @@ function ClientsRosterList({ navigation }: Props) {
       contentContainerStyle={[styles.listContent, { paddingTop: insets.top + layout.statusBarGap + 12 }]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
       keyboardDismissMode="on-drag"
       refreshControl={
         <RefreshControl
@@ -403,7 +405,7 @@ function ClientsRosterList({ navigation }: Props) {
           </HapticPressable>
         </View>
       ) : emptyList}
-    />
+    /></AndroidKeyboardSpace>
   );
 }
 
