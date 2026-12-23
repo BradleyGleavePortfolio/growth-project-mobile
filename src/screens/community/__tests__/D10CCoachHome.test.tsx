@@ -701,6 +701,11 @@ describe('H7: the strip is the masthead\'s deep green while the Home is in front
     expect(flat(view.getByTestId('status-bar-band')).backgroundColor).toBe(fp.deep);
     await act(async () => { fireEvent.press(view.getByTestId('coach-home-inbox')); });
     expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityInbox');
+    // COACH-BARS-C-M (owner #DYN-E31): the Inbox has the forest bar, so its strip is the same green; New space has none.
+    await waitFor(() => expect(flat(view.getByTestId('status-bar-band')).backgroundColor).toBe(fp.deep));
+    await act(async () => { ref.goBack(); });
+    await act(async () => { fireEvent.press(view.getByTestId('coach-home-new-space')); });
+    expect(ref.getCurrentRoute()?.name).toBe('CoachCommunityNewSpace');
     await waitFor(() => expect(flat(view.getByTestId('status-bar-band')).backgroundColor).not.toBe(fp.deep));
   });
 });
