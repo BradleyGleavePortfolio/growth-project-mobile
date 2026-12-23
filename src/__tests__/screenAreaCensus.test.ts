@@ -170,6 +170,7 @@ describe('every KeyboardAvoidingView in src is classified, and only a screen-lev
 type ModalKind = 'MODAL-READS' | 'SCREEN-ONLY' | `WAITS m#${number}`;
 // file -> kind, the read it must hold (MODAL-READS: through useWindowInsets; WAITS: the read its follow-up changes), why.
 const MODAL_TOPS: Record<string, [ModalKind, RegExp, string]> = {
+  'screens/client/SettingsScreen.tsx': ['MODAL-READS', /const windowTop = useWindowInsets\(\)\.top;/, 'the password sheet grows no higher than the status bar'],
   'components/log/FoodSearchModal.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "the food log's add sheet: overlay top and sheet height"],
   'components/community/coach/FlaggedPhoto.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, 'the flagged photo viewer: Close under the clock'],
   'screens/client/learn/CourseMomentSheet.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "a course moment: the peak's top"],
@@ -180,6 +181,7 @@ const MODAL_TOPS: Record<string, [ModalKind, RegExp, string]> = {
   'screens/coach/SettingsScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ layout\.statusBarGap/, 'the top read (:452-453) is the page header, outside both Modals (:909, :964)'],
   'components/community/SpaceDrawer.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "the space list drawer: the panel's top (insets.top + 12); m#944 merged (LS-OFFLINE-BAND-ROOT-M-1 B1)"],
   'components/workout/RefusedWorkoutCard.tsx': ['MODAL-READS', /const windowTop = useWindowInsets\(\)\.top;[\s\S]*paddingTop: windowTop \+ 8/, "the refusal sheet's scrim top (m#1000, merged); its bottom keeps the area's (the same)"],
+  'screens/client/LogScreen.tsx': ['SCREEN-ONLY', /topForest, \{ height: insets\.top \+ layout\.statusBarGap \}/, "the top read is the page's own forest strip under the status bar, outside its Modal, which reads no top"],
   'screens/client/RoutineBuilderScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ spacing\.xs/, "the top read (:308) is the page's own masthead, outside its Modal (:415), which reads no top"],
 };
 const modalTopHint = (f: string) =>

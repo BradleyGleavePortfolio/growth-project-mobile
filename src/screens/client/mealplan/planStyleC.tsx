@@ -101,16 +101,20 @@ interface MastheadProps {
   maxScale?: number;
   /** The eyebrow's own size once drawn, so a page can choose shorter words when it took a second line. */
   onEyebrowLayout?: (e: LayoutChangeEvent) => void;
+  /** C4 C_booked: a mark above the eyebrow and title (the gold ring). Absent, nothing changes. */
+  above?: React.ReactNode;
+  /** The title itself, for a page that a screen reader must start at. */
+  titleRef?: React.Ref<Text>;
   children?: React.ReactNode;
 }
 
 /** Deep-forest masthead: letterspaced eyebrow, serif title, then the screen's summary. */
-export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, leading, titleStyle, maxScale, onEyebrowLayout, children }: MastheadProps) {
+export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mast.ground, foot = 'paper', bones, leading, titleStyle, maxScale, onEyebrowLayout, above, titleRef, children }: MastheadProps) {
   const inNavigator = React.useContext(NavigatorContext) != null;
   const words = (
     <>
       {eyebrow ? <Text style={s.eyebrow} maxFontSizeMultiplier={maxScale} onLayout={onEyebrowLayout}>{eyebrow}</Text> : null}
-      <Text style={titleStyle ? [s.title, titleStyle] : s.title} maxFontSizeMultiplier={maxScale} accessibilityRole="header" testID={titleTestID}>{title}</Text>
+      <Text ref={titleRef} style={titleStyle ? [s.title, titleStyle] : s.title} maxFontSizeMultiplier={maxScale} accessibilityRole="header" testID={titleTestID}>{title}</Text>
     </>
   );
   return (
@@ -125,6 +129,7 @@ export function PlanMasthead({ eyebrow, title, titleTestID, testID, ground = mas
         </View>
       ) : (
         <>
+          {above}
           {leading ? <View style={s.leadRow}>{leading}<View style={s.leadWords}>{words}</View></View> : words}
           {children}
         </>

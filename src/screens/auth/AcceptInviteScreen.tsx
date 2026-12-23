@@ -18,34 +18,32 @@
  * SecureStore for a session token. CreateAccount accepts an optional
  * `invite_code` param and uses the same attach-on-signup flow as the
  * existing `tgp://join/<code>` deep link.
+ *
+ * SIGNIN-C-M (C7 Style B): waiting and ready are the full-forest page of B_invite, a refusal is the light page of
+ * BJ_invite_expired. A refusal draws an icon, never a coach: the server names none.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import { StackActions, type NavigationProp, type RouteProp } from '@react-navigation/native';
 import { invitesApi } from '../../api/invites';
 import type { AcceptInviteResponse } from '../../types/invites';
 import { secureStorage } from '../../services/secureStorage';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { errorMessage } from '../../types/common';
 import { isValidInviteToken } from '../../utils/inviteToken';
 import { writePendingInviteCode } from '../../lib/pendingInviteCode';
-import { radius, typography } from '../../theme/tokens';
+import { colors as palette, typography } from '../../theme/tokens';
 import { nameOrNull } from '../../utils/userName';
+import { CoachMark } from '../../components/purchase/PlanActiveMoment';
+import { PrimaryButton, Screen, TextLink } from '../../ui';
+import { ForestPage, StyleBDisc, useFirstDayText } from './FirstDayStyleB';
 
 type FailureReason = 'expired' | 'already_accepted' | 'invalid' | 'network';
 
 type LocalState =
   | { kind: 'loading' }
   | { kind: 'accepted'; payload: Extract<AcceptInviteResponse, { accepted: true }>; authed: boolean }
-  | { kind: 'failed'; reason: FailureReason };
+  | { kind: 'failed'; reason: FailureReason; retry?: 'waiting' | 'answered' };
 
 /**
  * Map a (possibly server-supplied) status string to a closed failure
@@ -82,23 +80,24 @@ export default function AcceptInviteScreen({
   route: RouteProp<AuthParamList, 'AcceptInvite'>;
   navigation: NavigationProp<AuthParamList>;
 }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const look = useFirstDayText();
 
   const token = route.params?.token;
   const [state, setState] = useState<LocalState>({ kind: 'loading' });
 
-  const accept = useCallback(async () => {
+  const accept = useCallback(async (again = false) => {
+    const fail = (reason: FailureReason) => setState({ kind: 'failed', reason, retry: again ? 'answered' : undefined });
     // Fail closed on malformed/missing tokens — no network call.
     if (!token || !isValidInviteToken(token)) {
-      setState({ kind: 'failed', reason: 'invalid' });
+      fail('invalid');
       return;
     }
-    setState({ kind: 'loading' });
+    // The green waiting page is for the first look only; Try again keeps its light page and waits on its own link.
+    setState(again ? { kind: 'failed', reason: 'network', retry: 'waiting' } : { kind: 'loading' });
     try {
       const res = await invitesApi.acceptInvite(token);
       if (!res.accepted) {
-        setState({ kind: 'failed', reason: mapBackendReason(res.reason) });
+        fail(mapBackendReason(res.reason));
         return;
       }
       const sessionToken = await secureStorage.getItem('supabase_token');
@@ -108,13 +107,27 @@ export default function AcceptInviteScreen({
       // Never render raw exception strings to the user — log details for
       // operators and surface a fixed-copy network failure to the UI.
       console.error('AcceptInviteScreen: accept failed', errorMessage(err));
-      setState({ kind: 'failed', reason: 'network' });
+      fail('network');
     }
   }, [token]);
 
   useEffect(() => {
     void accept();
   }, [accept]);
+
+  // One press, one request, also for two taps before the page is drawn again.
+  const retrying = useRef(false);
+  const onRetry = useCallback(async () => {
+    if (retrying.current) return;
+    retrying.current = true;
+    await accept(true);
+    retrying.current = false;
+  }, [accept]);
+  // The page stays where it is over a retry, so a screen reader is told the answer.
+  useEffect(() => {
+    if (state.kind !== 'failed' || state.retry !== 'answered') return;
+    AccessibilityInfo.announceForAccessibility(`${failureTitle(state.reason)}. ${failureBody(state.reason)}`);
+  }, [state]);
 
   const onContinue = useCallback(async () => {
     if (state.kind !== 'accepted') return;
@@ -147,103 +160,72 @@ export default function AcceptInviteScreen({
 
   if (state.kind === 'loading') {
     return (
-      <ScrollView contentContainerStyle={styles.center} style={styles.page} testID="accept-loading">
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.helperText}>Checking your invite…</Text>
-      </ScrollView>
+      <ForestPage testID="accept-loading">
+        <StyleBDisc busy onForest />
+        <Text style={look.onForest}>Checking your invite…</Text>
+      </ForestPage>
     );
   }
 
   if (state.kind === 'failed') {
     return (
-      <ScrollView contentContainerStyle={styles.center} style={styles.page} testID={`accept-failed-${state.reason}`}>
-        <Ionicons
-          name={
+      <Screen
+        centerContent
+        contentStyle={styles.failed}
+        testID={`accept-failed-${state.reason}`}
+        footer={
+          <>
+            <PrimaryButton wrap haptic={false} label={failureCta(state.reason)} onPress={onBackToWelcome} testID="accept-failed-cta" />
+            {state.reason === 'network' && (
+              <TextLink label="Try again" tone="accent" loading={state.retry === 'waiting'} onPress={() => void onRetry()} testID="accept-retry" />
+            )}
+          </>
+        }
+      >
+        <StyleBDisc
+          icon={
             state.reason === 'expired'
               ? 'time-outline'
               : state.reason === 'already_accepted'
                 ? 'checkmark-done-outline'
                 : 'alert-circle-outline'
           }
-          size={32}
-          color={colors.textMuted}
         />
-        <Text style={styles.title}>{failureTitle(state.reason)}</Text>
-        <Text style={styles.body}>{failureBody(state.reason)}</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={failureCta(state.reason)}
-          onPress={
-            state.reason === 'already_accepted' ? onBackToWelcome : onBackToWelcome
-          }
-          style={styles.primaryBtn}
-          testID="accept-failed-cta"
-        >
-          <Text style={styles.primaryBtnText}>
-            {failureCta(state.reason)}
-          </Text>
-        </Pressable>
-        {state.reason === 'network' && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            onPress={accept}
-            style={styles.secondaryBtn}
-            testID="accept-retry"
-          >
-            <Text style={styles.secondaryBtnText}>Try again</Text>
-          </Pressable>
-        )}
-      </ScrollView>
+        <Text style={look.title} accessibilityRole="header">{failureTitle(state.reason)}</Text>
+        <Text style={look.body}>{failureBody(state.reason)}</Text>
+      </Screen>
     );
   }
 
   const { payload, authed } = state;
+  const coach = nameOrNull(payload.coachName);
   return (
-    <ScrollView contentContainerStyle={styles.center} style={styles.page} testID="accept-success">
-      <Ionicons name="checkmark-circle-outline" size={32} color={colors.primary} />
-      <Text style={styles.overline}>Coach invite</Text>
-      <Text style={styles.title}>Invite ready</Text>
-      {nameOrNull(payload.coachName) ? <Text style={styles.coachName}>{payload.coachName}</Text> : null}
-      <Text style={styles.body}>
+    <ForestPage
+      testID="accept-success"
+      footer={
+        authed ? (
+          <PrimaryButton wrap tone="cream" haptic={false} label="Continue to app" onPress={() => void onContinue()} testID="accept-success-continue" />
+        ) : (
+          <>
+            <PrimaryButton wrap tone="cream" haptic={false} label="Sign in" onPress={() => void onContinue()} testID="accept-success-login" />
+            <TextLink label="Create account" tone="onForest" onPress={onCreateAccount} testID="accept-success-signup" />
+          </>
+        )
+      }
+    >
+      <CoachMark name={coach} size={76} ring={2} ringColor={palette.romanAccent} />
+      <Text style={look.onForestEyebrow}>Coach invite</Text>
+      <Text style={look.peakTitle} accessibilityRole="header">Invite ready</Text>
+      {coach ? <Text style={[look.onForest, styles.coachName]}>{payload.coachName}</Text> : null}
+      <Text style={look.onForest}>
         This invite is ready to use.
       </Text>
-      {authed ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Continue to app"
-          onPress={onContinue}
-          style={styles.primaryBtn}
-          testID="accept-success-continue"
-        >
-          <Text style={styles.primaryBtnText}>Continue to app</Text>
-        </Pressable>
-      ) : (
-        <>
-          <Text style={styles.helperText}>
-            Sign in or create an account to finish setup.
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Sign in"
-            onPress={onContinue}
-            style={styles.primaryBtn}
-            testID="accept-success-login"
-          >
-            <Text style={styles.primaryBtnText}>Sign in</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Create account"
-            onPress={onCreateAccount}
-            style={styles.secondaryBtn}
-            testID="accept-success-signup"
-          >
-            <Text style={styles.secondaryBtnText}>Create account</Text>
-          </Pressable>
-        </>
+      {authed ? null : (
+        <Text style={look.onForestMuted}>
+          Sign in or create an account to finish setup.
+        </Text>
       )}
-    </ScrollView>
+    </ForestPage>
   );
 }
 
@@ -283,71 +265,10 @@ function failureCta(
   return 'Back to welcome';
 }
 
-function makeStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    page: { flex: 1, backgroundColor: colors.background },
-    overline: { ...typography.eyebrow, color: colors.textMuted, marginTop: 16 },
-    coachName: { ...typography.h2, color: colors.textPrimary, textAlign: 'center' },
-    center: {
-      flexGrow: 1,
-      backgroundColor: colors.background,
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 24,
-      paddingVertical: 64,
-      gap: 12,
-    },
-    title: {
-      ...typography.h1,
-      textAlign: 'center',
-      color: colors.textPrimary,
-      marginTop: 8,
-    },
-    body: {
-      ...typography.body,
-      color: colors.textSecondary,
-      textAlign: 'center',
-    },
-    helperText: {
-      ...typography.bodySmall,
-      color: colors.textMuted,
-      textAlign: 'center',
-      marginTop: 4,
-    },
-    primaryBtn: {
-      marginTop: 12,
-      backgroundColor: colors.primary,
-      paddingVertical: 16,
-      paddingHorizontal: 32,
-      borderRadius: radius.button,
-      minHeight: 52,
-      width: '100%',
-      alignItems: 'center',
-    },
-    primaryBtnText: {
-      ...typography.bodyMd,
-      color: colors.textOnPrimary,
-      fontSize: 15,
-      fontWeight: '600',
-    },
-    secondaryBtn: {
-      marginTop: 4,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.divider,
-      paddingVertical: 12,
-      paddingHorizontal: 32,
-      minHeight: 44,
-      width: '100%',
-      alignItems: 'center',
-    },
-    secondaryBtnText: {
-      ...typography.bodyMd,
-      color: colors.textPrimary,
-      fontSize: 15,
-      fontWeight: '600',
-    },
-  });
-}
+const styles = StyleSheet.create({
+  failed: { gap: 12, paddingTop: 24 },
+  coachName: { ...typography.h2 },
+});
 
 // Exported for tests
 export const __test = { failureTitle, failureBody, failureCta };

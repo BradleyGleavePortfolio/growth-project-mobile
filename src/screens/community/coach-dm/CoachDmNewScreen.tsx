@@ -79,7 +79,7 @@ export default function CoachDmNewScreen(): React.ReactElement {
     body = <DmState busy line="Loading…" testID="coach-dm-new-loading" />;
   } else {
     body = (
-      <AndroidKeyboardSpace><ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <>
         <Text style={[styles.section, { color: colorScheme === 'dark' ? c.textMuted : brand[500] }]}>Your clients</Text>
         {shown.length === 0 ? (
           <Text style={[styles.empty, { color: c.textMuted }]}>{clients.length === 0 ? 'No clients yet' : `No clients match "${query.trim()}".`}</Text>
@@ -92,7 +92,7 @@ export default function CoachDmNewScreen(): React.ReactElement {
             {busy === item.id ? <ActivityIndicator color={c.accent} /> : null}
           </HapticPressable>
         ))}
-      </ScrollView></AndroidKeyboardSpace>
+      </>
     );
   }
 
@@ -115,7 +115,10 @@ export default function CoachDmNewScreen(): React.ReactElement {
             <Text style={[styles.noticeText, { color: c.textPrimary }]}>{notice}</Text>
           </View>
         ) : null}
-        {body}
+        {/* There from the start: an iPhone tells of its keyboard once, and only an area that is there makes room for it. */}
+        <AndroidKeyboardSpace><ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={!roster.isError && roster.data ? undefined : styles.fill}>
+          {body}
+        </ScrollView></AndroidKeyboardSpace>
       </View>
     </SafeAreaView>
   );
@@ -123,6 +126,7 @@ export default function CoachDmNewScreen(): React.ReactElement {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  fill: { flexGrow: 1 },
   // Studio .search (S_start_ios.html:91): margin 0 16px 14px, padding 0 14px, gap 10px.
   searchBand: { paddingHorizontal: spacing.lg, paddingBottom: 14 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 14, borderRadius: radius.input, backgroundColor: withAlpha(fp.onDeep, 0.12) },
