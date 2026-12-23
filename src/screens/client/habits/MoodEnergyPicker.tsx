@@ -3,14 +3,14 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../../../components/HapticPressable';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import { Overline, QuietSection } from '../../../ui';
 import type { SemanticTokens } from '../../../theme/tokens';
+import { useCheckInPage } from './CheckInPage';
 import { ENERGY_LABELS, MOOD_LABELS } from './constants';
 import type { HabitsStyles } from './styles';
 
 const SCALE = [1, 2, 3, 4, 5];
 
-/** Five quiet radio dots with a word under each (no emoji, no colour code). */
+/** Five answers as white chips; the chosen one is forest (C8 C_checkin). No emoji, no colour code. */
 function RatingRow({
   value,
   onChange,
@@ -29,7 +29,7 @@ function RatingRow({
         return (
           <Pressable
             key={val}
-            style={({ pressed }) => [styles.ratingBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.ratingBtn, on && styles.ratingBtnActive, pressed && styles.pressed]}
             onPress={() => {
               void HapticService.selection();
               onChange(val);
@@ -38,7 +38,6 @@ function RatingRow({
             accessibilityLabel={labels[val]}
             accessibilityState={{ checked: on }}
           >
-            <View style={[styles.ratingDot, on && styles.ratingDotActive]} />
             <Text style={[styles.ratingLabel, on && styles.ratingLabelActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {labels[val]}
             </Text>
@@ -72,23 +71,21 @@ export function MoodEnergyPicker({
   sc: SemanticTokens;
   styles: HabitsStyles;
 }) {
+  const { coach, note, onNoteTouch } = useCheckInPage();
   return (
     <>
-      <QuietSection>
-        <Overline>Mood</Overline>
-        <Text style={styles.prompt}>How are you feeling?</Text>
+      <View style={styles.section}>
+        <Text style={styles.prompt} accessibilityLabel="Mood. How are you feeling?">How are you feeling?</Text>
         <RatingRow value={mood} onChange={setMood} labels={MOOD_LABELS} styles={styles} />
-      </QuietSection>
+      </View>
 
-      <QuietSection>
-        <Overline>Energy</Overline>
-        <Text style={styles.prompt}>How is your energy?</Text>
+      <View style={styles.section}>
+        <Text style={styles.prompt} accessibilityLabel="Energy. How is your energy?">How is your energy?</Text>
         <RatingRow value={energy} onChange={setEnergy} labels={ENERGY_LABELS} styles={styles} />
-      </QuietSection>
+      </View>
 
-      <QuietSection>
-        <Overline>Sleep</Overline>
-        <Text style={styles.prompt}>Hours slept last night</Text>
+      <View style={styles.section}>
+        <Text style={styles.prompt} accessibilityLabel="Sleep. Hours slept last night">Hours slept last night</Text>
         <View style={styles.stepperRow}>
           <HapticPressable
             intent="light"
@@ -98,9 +95,9 @@ export function MoodEnergyPicker({
             accessibilityLabel="Decrease sleep hours"
             onPress={() => setSleepHours((h) => Math.max(0, h - 0.5))}
           >
-            <Ionicons name="remove" size={18} color={sc.textPrimary} />
+            <Ionicons name="remove" size={22} color={sc.textPrimary} />
           </HapticPressable>
-          <Text style={styles.stepperValue} accessibilityLiveRegion="polite">{sleepHours}h</Text>
+          <Text style={styles.stepperValue} accessibilityLiveRegion="polite" accessibilityLabel={`${sleepHours} ${sleepHours === 1 ? 'hour' : 'hours'}`}>{`${sleepHours}\u00A0h`}</Text>
           <HapticPressable
             intent="light"
             disableAnimation
@@ -109,14 +106,16 @@ export function MoodEnergyPicker({
             accessibilityLabel="Increase sleep hours"
             onPress={() => setSleepHours((h) => Math.min(14, h + 0.5))}
           >
-            <Ionicons name="add" size={18} color={sc.textPrimary} />
+            <Ionicons name="add" size={22} color={sc.textPrimary} />
           </HapticPressable>
         </View>
-      </QuietSection>
+      </View>
 
-      <QuietSection>
-        <Overline>Notes</Overline>
+      <View style={styles.section}>
+        <Text style={styles.prompt}>{coach ? `A line for ${coach} (optional)` : 'Notes'}</Text>
         <TextInput
+          ref={note}
+          onPressIn={onNoteTouch}
           style={styles.notesInput}
           accessibilityLabel="Check-in notes"
           placeholder="Anything worth noting about today"
@@ -126,7 +125,7 @@ export function MoodEnergyPicker({
           multiline
           maxLength={500}
         />
-      </QuietSection>
+      </View>
     </>
   );
 }
