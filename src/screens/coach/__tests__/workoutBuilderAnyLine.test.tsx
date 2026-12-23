@@ -86,8 +86,9 @@ class World {
   puts = 0;
   /** What the list save answers with, when it is not the rows it stored. */
   oddAnswer?: unknown;
-  /** The new workout each key asked for. */
+  /** The new workout each key asked for, and how often one was asked for. */
   made = new Map<string, string>();
+  makes = 0;
   plan(id: string, exs: Partial<Ex>[], name = `Workout ${id}`) {
     const p: PlanState = { name, type: 'strength', live: [], revs: [] };
     this.plans.set(id, p);
@@ -216,7 +217,7 @@ class World {
   async post(url: string, body: any, config?: any) {
     const id = /^\/workout-plans\/([^/]+)\/undo$/.exec(url)?.[1];
     if (!id) return this.write(this.delay.name ?? this.delay.patch, this.failName, config, (key) => {
-      // The same key again is answered with the workout it made.
+      this.makes += 1; // The same key again is answered with the workout it made.
       const made = this.made.get(key) ?? `made-${this.made.size + 1}`;
       if (!this.made.has(key)) Object.assign(this.plan(made, [], body.name), { type: body.type, minutes: body.duration_estimate_minutes ?? null });
       this.made.set(key, made);
@@ -1233,6 +1234,21 @@ describe('the workout opened again at once after Save changes shows the saved pl
     for (let t = 0; t < 12_000; t += 200) { seen.add(p.reps().join()); await pass(200); }
     expect([...seen]).toEqual(['8,10']);
   });
+  it('the same when nobody is on the page: it was left, opened and left again while it was saved, and that opening\'s read is the slow one', async () => {
+    mockEnv.world.plan('w1', [{}, {}]);
+    let p = await open();
+    mockEnv.world.delay = { get: 200, name: 200, list: 3_000, patch: 20_000 };
+    await p.put('Reps', '8', 0); await p.save(); await pass(500); await p.back(); await pass(300);
+    mockEnv.world.delay.get = 1_000;
+    p = await open('w1', 700); // the server has read the older rows for it by now, and their way back is long
+    mockEnv.world.delay.get = 8_000;
+    await p.back(); await untilTold();
+    mockEnv.world.delay = { get: 200, patch: 200 };
+    p = await open('w1', 0);
+    const seen = new Set<string>();
+    for (let t = 0; t < 8_000; t += 200) { seen.add(p.reps().join()); await pass(200); }
+    expect([...seen]).toEqual(['8,10']);
+  });
   it.each([['no list', {}], ['an empty list', []], ['a list that is one short', [{ id: 'a', exercise_external_id: 'bench' }]]])('the save is answered with %s: the page opens on its loading line, never on the older plan', async (_, odd) => {
     await saved({ get: 1_200, patch: 400 }, odd);
     const p = await open('w1', 0);
@@ -1245,10 +1261,11 @@ describe('the workout opened again at once after Save changes shows the saved pl
     const p = await open();
     await p.put('Reps', '8', 0); await pass(900);
     const box0 = p.v.getByTestId('row-0-note');
-    await p.save(); await untilTold();
+    mockEnv.world.delay = { get: 150, patch: 180, list: 3_000 };
+    await p.save(); await pass(2_000);
     const { gets } = mockEnv.world;
-    await pass(10_000);
-    expect([p.reps(), p.v.getByTestId('row-0-note') === box0, mockEnv.world.gets > gets - 1, p.pill()]).toEqual([['8', '10'], true, true, '']);
+    await untilTold(); await pass(10_000);
+    expect([p.reps(), p.v.getByTestId('row-0-note') === box0, mockEnv.world.gets - gets, p.pill()]).toEqual([['8', '10'], true, 1, '']);
     const { asked } = mockEnv.world;
     await p.write('slow', 0); await pass(10_000);
     expect([repsAndNotes(), mockEnv.world.asked - asked]).toEqual([[[8, 'slow'], [10, null]], 2]);
@@ -1291,7 +1308,7 @@ describe('Create plan makes one workout, however often it is tapped', () => {
     mockEnv.world.failList = [f];
     await p.save(); await untilTold();
     await again(p);
-    expect([mockEnv.told, made(), mockEnv.world.brief('made-1')]).toEqual([['Plan saved'], ['made-1'], ['bench|3x10|60|', `plank|3x10|60|${NOTE}`]]);
+    expect([mockEnv.told, made(), mockEnv.world.makes, mockEnv.world.brief('made-1')]).toEqual([['Plan saved'], ['made-1'], 1, ['bench|3x10|60|', `plank|3x10|60|${NOTE}`]]);
   });
   it.each([['its exercises are not saved three times', 'failList', 500], ['the answer to the new workout is lost', 'failName', 'dropAnswer']] as [string, 'failList' | 'failName', Fail][])('%s, and the name, the type and the duration are changed in between: one workout, as the page shows it', async (_, which, f) => {
     const p = await start();
@@ -1331,6 +1348,17 @@ describe('"No exercises yet." is said of a workout that has none, and of no othe
     for (let t = 0; t < 20_000; t += 200) { lines.add(said(p).join()); await pass(200); }
     expect([...lines]).toEqual(['false,false,true,false', 'false,false,false,true']);
   });
+  it('not of the plan the phone has kept, while the newest one is read', async () => {
+    const squat = { id: '', ex: 'squat', sets: 3, reps: 10, unit: 'reps', rest: 60, w: null, ss: null, note: null };
+    mockEnv.world.plan('w1', []);
+    let p = await open(); await p.back();
+    mockEnv.world.other('w1', () => [squat]);
+    mockEnv.world.delay = { get: 1_000, patch: 180 };
+    p = await open('w1', 300);
+    expect(said(p)).toEqual([false, false, true, false]);
+    await pass(1_000);
+    expect([said(p), p.count()]).toEqual([[false, false, false, false], 1]);
+  });
   it('a new workout, and a saved one that has none, say both, as before', async () => {
     mockEnv.world.plan('w1', []);
     let p = await open('new');
@@ -1352,7 +1380,9 @@ describe('"No exercises yet." is said of a workout that has none, and of no othe
     mockEnv.world.other('w1', () => [{ id: '', ex: 'squat', sets: 3, reps: 10, unit: 'reps', rest: 60, w: null, ss: null, note: null }]);
     await back();
     const heard = new Set<boolean>();
-    for (let t = 0; t < 2_500; t += 50) { heard.add(said(p)[0]); await pass(50); }
+    await pass(980);
+    for (let t = 0; t < 60; t += 1) { heard.add(said(p)[0]); await pass(1, 1); } // not even for one drawing between the read and its exercises
+    await pass(1_500);
     expect([[...heard], p.count(), mockEnv.world.gets - gets]).toEqual([[false], 1, 2]);
     await back(); await pass(2_000);
     expect(mockEnv.world.gets - gets).toBe(2); // it has an exercise now: nothing is claimed, so nothing is read
