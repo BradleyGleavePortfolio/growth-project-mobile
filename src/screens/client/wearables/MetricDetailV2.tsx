@@ -24,6 +24,7 @@ import { layout, radius, semantic, spacing, typography } from '../../../theme/to
 import { useReduceMotion } from './components/useReduceMotion';
 import { localDayTotals, savedAt, useFitnessSamples } from './HealthFitnessTab';
 import WeekStepBars, { type StepDay } from './cards/WeekStepBars';
+import { MastheadBand } from '../workouts/workoutStyleC';
 import { goalDetail } from './MetricDetailScreen';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -142,6 +143,8 @@ export default function MetricDetailV2({ metric, bucket, title, goal, unit }: Pr
         <View style={[styles.masthead, { backgroundColor: sc.surface.masthead, paddingTop: insets.top + layout.statusBarGap }]}>
           {/* A pull-down shows forest above the masthead, never a bone gap. */}
           <View style={[styles.bleed, { backgroundColor: sc.surface.masthead }]} />
+          {/* The strip behind the clock too, as on Health and sleep and every other page it opens. */}
+          <MastheadBand color={sc.surface.masthead} />
           <View style={styles.top}>{back}{share}</View>
           <Overline style={{ color: sc.textOnMastheadMuted }}>Fitness</Overline>
           <Headline level="h1" style={{ color: sc.textOnAccent }}>{title}</Headline>
