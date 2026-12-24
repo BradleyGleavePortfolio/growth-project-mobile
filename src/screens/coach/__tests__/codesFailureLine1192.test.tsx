@@ -134,6 +134,17 @@ describe('Codes: a failure line stands, and the coach goes on', () => {
     expect(told.foot).toBeLessThanOrEqual(phone.height);
   });
 
+  it.each([
+    ['360 by 640', { width: 360, height: 640, fontScale: 1.3, top: 24 }],
+    ['375 by 667', { width: 375, height: 667, fontScale: 1.3, top: 20 }],
+  ])('%s, text at 130 percent: the line is in sight after the press, and the form after the next one', async (_name, phone) => {
+    const page = await withFailureLine(phone);
+    await fireEvent.press(page.view.getByTestId('coach-code-create-open'));
+    await page.settle();
+    expect(page.seat.y).toBe(0);
+    expect(page.seen('coach-code-create-form').top).toBeGreaterThanOrEqual(phone.top);
+  });
+
   it('the signal comes back, the offline band goes, and the page stays where the coach reads', async () => {
     const phone: Phone = { width: 390, height: 844, fontScale: 1, top: 0 }; // under the band the area has no top inset
     const page = await withFailureLine(phone);
