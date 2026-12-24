@@ -1,0 +1,8 @@
+src/screens/community/__tests__/refusedThenNoSignal.audit.test.tsx
+src/screens/community/__tests__/longMessage.audit.test.tsx
+src/screens/community/__tests__/lo1_eventNoSignal.audit.test.tsx
+src/screens/community/__tests__/lo1_eventWordsWhole.audit.test.tsx
+src/screens/community/__tests__/lo1_newMessageNoSignal.audit.test.tsx
+src/screens/community/__tests__/ls1_eventNoSignal.audit.test.tsx
+src/screens/community/__tests__/ls1_eventOnPhone.audit.test.tsx
+src/screens/community/__tests__/ls1_sentReplySlowRead.audit.test.tsx
