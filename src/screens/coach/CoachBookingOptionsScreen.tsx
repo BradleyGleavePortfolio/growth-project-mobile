@@ -252,6 +252,7 @@ export default function CoachBookingOptionsScreen({ route }: { route?: { params?
       onError: (err) => {
         const field = serverFieldError(err);
         if (field) {
+          filled.current = { ...filled.current, [field.field]: undefined }; // the number that stands there goes with the next save
           const next: BookingFieldErrors = {};
           next[field.field] = field.message;
           setErrors(next);
