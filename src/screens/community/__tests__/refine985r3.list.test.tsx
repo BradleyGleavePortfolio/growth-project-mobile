@@ -91,15 +91,19 @@ const css = (el: { props: { style?: unknown } }) => (StyleSheet.flatten(el.props
 
 let coachName: string | null;
 let threads: unknown[];
+/** CLIENT-DAY-M: how long ago the last message of the one coach chat (Messages) was written; null: none; undefined: no answer. */
+let chat: number | null | undefined;
 beforeEach(() => {
   coachName = 'Sam Carter';
-  threads = [thread(COACH, 3 * MIN), thread(MEMBER_A, HOUR), thread(FORMER, 2 * 24 * HOUR), thread(MEMBER_B, 5 * 24 * HOUR)];
+  chat = 3 * MIN;
+  threads = [thread(COACH, null), thread(MEMBER_A, HOUR), thread(FORMER, 2 * 24 * HOUR), thread(MEMBER_B, 5 * 24 * HOUR)];
   mockUser = { id: CLIENT, role: 'student', name: 'Jordan Lee', firstName: 'Jordan', coach_id: COACH };
   mockNavigate.mockReset();
   mockGet.mockReset().mockImplementation(async (url: string) => {
     const key = url.split('?')[0];
     if (key === '/v1/clients/me/coach' && coachName) return { data: { id: COACH, name: coachName }, headers: {} };
     if (key === `/community/workspaces/${WS}/dms`) return { data: { threads }, headers: {} };
+    if (key === '/messages' && chat !== undefined) return { data: chat === null ? [] : [{ created_at: ago(chat) }], headers: {} };
     throw Object.assign(new Error('HTTP 404'), { isAxiosError: true, response: { status: 404, data: { error: 'not_found' } } });
   });
   mockPost.mockReset().mockResolvedValue({ data: {}, headers: {} });
@@ -117,8 +121,8 @@ const open = async (): Promise<View> => {
 /** Every piece of text on the list, top to bottom, hidden pieces too. */
 const said = (n: { props: { children?: unknown } }) => ([] as unknown[]).concat(n.props.children ?? []).join('');
 const words = (view: View) => view.queryAllByText(/[\s\S]+/, HIDDEN).map(said);
-const card = (view: View) => view.getByTestId(`dm-row-${idOf(COACH)}`);
-const rowIds = (view: View) => view.getAllByTestId(/^dm-row-/).map((n) => String(n.props.testID)).filter((id) => id !== `dm-row-${idOf(COACH)}`);
+const card = (view: View) => view.getByTestId('dm-coach-card');
+const rowIds = (view: View) => view.getAllByTestId(/^dm-row-/).map((n) => String(n.props.testID));
 
 describe('L1: the coach first, then Conversations', () => {
   it('her coach\'s card: the name, "Your coach" on its own line, the time, one serif letter; then "Conversations"; then every other thread in the server\'s order', async () => {
@@ -131,7 +135,7 @@ describe('L1: the coach first, then Conversations', () => {
     ]);
     expect(rowIds(view)).toEqual([MEMBER_A, FORMER, MEMBER_B].map((o) => `dm-row-${idOf(o)}`));
     expect(css(card(view))).toMatchObject({ backgroundColor: fp.deep, borderRadius: 16, marginTop: 12, marginHorizontal: 16, marginBottom: 4, paddingVertical: 12, paddingHorizontal: 14, gap: 14 });
-    const tile = within(card(view)).getByTestId(`dm-row-${idOf(COACH)}-tile`, HIDDEN);
+    const tile = within(card(view)).getByTestId('dm-coach-card-tile', HIDDEN);
     expect(css(tile)).toMatchObject({ width: 48, height: 48, borderRadius: 12, backgroundColor: fp.forest, borderWidth: 1, borderColor: brand[500] });
     expect(css(within(tile).getByText('S', HIDDEN))).toMatchObject({ fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24, color: fp.sage });
     expect(css(within(card(view)).getByText('Sam Carter'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontSize: 17, lineHeight: 21.25, color: fp.onDeep });
@@ -166,19 +170,19 @@ describe('L1: the coach first, then Conversations', () => {
     expect(spoken).toEqual([
       'Open conversation with Direct message, active 1h ago', 'Open conversation with Direct message, active 2d ago', 'Open conversation with Direct message, active 5d ago',
     ]);
-    expect(view.getByTestId(`dm-row-${idOf(COACH)}-tile`, HIDDEN).props).toMatchObject({ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true });
+    expect(view.getByTestId('dm-coach-card-tile', HIDDEN).props).toMatchObject({ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true });
   });
 
-  it('taps: the card opens her coach\'s thread, a row its own, with the route and param the list has always used', async () => {
+  it('taps: the card opens the one chat with her coach, a row its own thread, with the route and param the list has always used', async () => {
     const view = await open();
     await waitFor(() => expect(rowIds(view)).toHaveLength(3));
     await act(async () => { fireEvent.press(card(view)); });
     await act(async () => { fireEvent.press(view.getByTestId(`dm-row-${idOf(FORMER)}`)); });
-    expect(mockNavigate.mock.calls).toEqual([['CommunityDmThread', { recipientId: COACH }], ['CommunityDmThread', { recipientId: FORMER }]]);
+    expect(mockNavigate.mock.calls).toEqual([['Messages', undefined], ['CommunityDmThread', { recipientId: FORMER }]]);
   });
 
   it('"Conversations" is drawn only when another row is', async () => {
-    threads = [thread(COACH, 3 * MIN)];
+    threads = [thread(COACH, null)];
     const view = await open();
     await waitFor(() => expect(within(card(view)).getByText('Sam Carter')).toBeTruthy());
     expect(view.queryByText('Conversations')).toBeNull();
@@ -186,8 +190,9 @@ describe('L1: the coach first, then Conversations', () => {
   });
 });
 
-describe('the card with no thread, and the time line it can stand behind (KT-10)', () => {
-  it('a client who has never written: the same card with "No messages yet"; a tap opens the thread with her coach', async () => {
+describe('CLIENT-DAY-M: the time line is that of the one coach chat, and what was written in Community stays', () => {
+  it('nothing written yet: the same card with "No messages yet"; a tap opens the chat', async () => {
+    chat = null;
     threads = [thread(MEMBER_A, HOUR)];
     const view = await open();
     await waitFor(() => expect(view.queryByTestId('dm-coach-card')).not.toBeNull());
@@ -195,27 +200,42 @@ describe('the card with no thread, and the time line it can stand behind (KT-10)
     expect(words(view)).toEqual(['S', 'Sam Carter', 'Your coach', 'No messages yet', 'Conversations', 'Direct message', 'Active 1h ago']);
     expect(c.props).toMatchObject({ accessibilityLabel: 'Open conversation with Sam Carter', accessibilityValue: { text: 'your coach, no messages yet' } });
     await act(async () => { fireEvent.press(c); });
+    expect(mockNavigate.mock.calls).toEqual([['Messages', undefined]]);
+  });
+
+  it('a thread the two wrote in stays a row, with the coach\'s name and its own time, and opens as before', async () => {
+    threads = [thread(MEMBER_A, HOUR), thread(COACH, 2 * HOUR)];
+    const view = await open();
+    await waitFor(() => expect(within(card(view)).getByText('Sam Carter')).toBeTruthy());
+    expect(words(view)).toEqual(['S', 'Sam Carter', 'Your coach', 'Active 3m ago', 'Conversations', 'Direct message', 'Active 1h ago', 'SC', 'Sam Carter', 'Active 2h ago']);
+    await act(async () => { fireEvent.press(view.getByTestId(`dm-row-${idOf(COACH)}`)); });
     expect(mockNavigate.mock.calls).toEqual([['CommunityDmThread', { recipientId: COACH }]]);
   });
 
-  it('a full page without her coach\'s thread cannot say there is none: no time line, and nothing spoken about messages', async () => {
-    threads = Array.from({ length: 30 }, (_x, i) => thread(uuid(100 + i), (i + 1) * HOUR));
+  it.each([['the read fails', () => { chat = undefined; }], ['the chat is closed: the server sends nothing and says so', () => {
+    const answers = mockGet.getMockImplementation();
+    mockGet.mockImplementation(async (url: string) => (url.startsWith('/messages') ? { data: [], headers: { 'x-conversation-closed': 'blocked_by_you' } } : answers?.(url)));
+  }]])('%s: no time line, nothing spoken about messages, and no "No conversations yet"', async (_name, when) => {
+    when();
+    threads = [];
     const view = await open();
     await waitFor(() => expect(view.queryByTestId('dm-coach-card')).not.toBeNull());
     const c = view.getByTestId('dm-coach-card');
     expect(within(c).queryAllByText(/[\s\S]+/, HIDDEN).map(said)).toEqual(['S', 'Sam Carter', 'Your coach']);
     expect(c.props.accessibilityValue).toEqual({ text: 'your coach' });
+    expect(view.queryByTestId('community-dmlist-empty')).toBeNull();
   });
 });
 
 describe('L2: the first minute', () => {
   it('"Active now" in the drawing\'s weight and colour and the leaf ring on the tile, on the card and on a row; no ring after it', async () => {
-    threads = [thread(COACH, 20_000), thread(MEMBER_A, 30_000), thread(MEMBER_B, 90_000)];
+    chat = 20_000;
+    threads = [thread(MEMBER_A, 30_000), thread(MEMBER_B, 90_000)];
     const view = await open();
     await waitFor(() => expect(within(card(view)).getByText('Active now')).toBeTruthy());
     expect(css(within(card(view)).getByText('Active now'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: fp.onDeep });
     const ring = { position: 'absolute', top: -5, left: -5, right: -5, bottom: -5, borderWidth: 2, borderRadius: 16, borderColor: fp.leaf };
-    expect(css(view.getByTestId(`dm-row-${idOf(COACH)}-ring`, HIDDEN))).toMatchObject(ring);
+    expect(css(view.getByTestId('dm-coach-card-ring', HIDDEN))).toMatchObject(ring);
     const now = view.getByTestId(`dm-row-${idOf(MEMBER_A)}`);
     expect(css(within(now).getByText('Active now'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: fp.forest, fontSize: 13.5 });
     expect(css(view.getByTestId(`ring-dm-row-${idOf(MEMBER_A)}`))).toMatchObject(ring);
@@ -228,7 +248,8 @@ describe('L2: the first minute', () => {
 });
 
 describe('L4: the empty list', () => {
-  it('the card, then "Send your coach a message", then "No conversations yet" and Roman\'s line; the action opens what it always has', async () => {
+  it('the card, then "Send your coach a message", then "No conversations yet" and Roman\'s line; the action and the card open the one chat', async () => {
+    chat = null;
     threads = [];
     const view = await open();
     await waitFor(() => expect(view.queryByTestId('community-dmlist-empty')).not.toBeNull());
@@ -244,7 +265,7 @@ describe('L4: the empty list', () => {
     expect(css(view.getByText(all[6]))).toMatchObject({ fontSize: 15, lineHeight: 21.75, color: colors.charcoal });
     await act(async () => { fireEvent.press(action); });
     await act(async () => { fireEvent.press(view.getByTestId('dm-coach-card')); });
-    expect(mockNavigate.mock.calls).toEqual([['CommunityComposer', { mode: 'dm', recipientId: '' }], ['CommunityDmThread', { recipientId: COACH }]]);
+    expect(mockNavigate.mock.calls).toEqual([['Messages', undefined], ['Messages', undefined]]);
   });
 });
 
@@ -253,7 +274,7 @@ describe('L5 and L6: the name', () => {
     coachName = null;
     const view = await open();
     await waitFor(() => expect(within(card(view)).getByText('Coach')).toBeTruthy());
-    expect(within(view.getByTestId(`dm-row-${idOf(COACH)}-tile`, HIDDEN)).queryAllByText(/[\s\S]+/, HIDDEN)).toHaveLength(0);
+    expect(within(view.getByTestId('dm-coach-card-tile', HIDDEN)).queryAllByText(/[\s\S]+/, HIDDEN)).toHaveLength(0);
     expect(within(card(view)).getByText('Your coach')).toBeTruthy();
     expect(card(view).props.accessibilityLabel).toBe('Open conversation with Coach');
   });
@@ -268,7 +289,7 @@ describe('L5 and L6: the name', () => {
       expect(node.props.numberOfLines).toBeUndefined();
       expect(node.props.ellipsizeMode).toBeUndefined();
     }
-    expect(within(view.getByTestId(`dm-row-${idOf(COACH)}-tile`, HIDDEN)).getByText('M', HIDDEN)).toBeTruthy();
+    expect(within(view.getByTestId('dm-coach-card-tile', HIDDEN)).getByText('M', HIDDEN)).toBeTruthy();
   });
 });
 
