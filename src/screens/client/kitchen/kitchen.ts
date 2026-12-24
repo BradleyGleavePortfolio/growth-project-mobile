@@ -8,6 +8,7 @@
  */
 import type { ClientTodayResponse, DailyMealPlan } from '../../../api/mealTemplatesApi';
 import type { SavedMeal, SavedMealItem } from '../../../api/savedFoodsApi';
+import { RECIPES_READY } from '../../../config/recipesAvailability';
 import type { MealType } from '../../../types';
 import { foodLogFromDailyEntry, type DailyLogEntry } from '../../../utils/log/dailyEntry';
 import { buildPlanDay, joinNames, nextSlot } from '../../../utils/log/foodDay';
@@ -20,7 +21,8 @@ import { firstNameOrNull } from '../../../utils/userName';
 // ─── Words (137-2: every one approved (operator, #203-E15) or main's) ─────────────────────────────────────────────
 export const WORDS = {
   title: 'Kitchen', // C2-S-65
-  mastLine: 'Your meals, recipes and grocery list.', // KM-2
+  // KM-2; without "recipes" while the page has none to open (STORE-ROWS-M)
+  get mastLine() { return RECIPES_READY ? 'Your meals, recipes and grocery list.' : 'Your meals and grocery list.'; },
   yourMeals: 'Your meals', // KM-9
   more: 'More in your kitchen', // KM-9
   fromYourCoach: 'From your coach', // KK-1b
