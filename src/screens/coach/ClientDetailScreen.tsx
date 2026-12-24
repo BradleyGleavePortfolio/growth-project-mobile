@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   Alert,
+  AppState,
   StyleSheet,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -78,6 +79,7 @@ function ClientFile({ navigation, route }: Props) {
     safetyAlert,
     dismissSafetyAlert,
     profile,
+    answer,
     totals,
     weightLogs,
     workoutSessions,
@@ -98,6 +100,7 @@ function ClientFile({ navigation, route }: Props) {
     setWeekSummaries,
     setRefreshing,
     loadData,
+    readAgain,
     loadTimeline,
     markCheckInReviewed,
     loadWeeklySummaries,
@@ -139,6 +142,18 @@ function ClientFile({ navigation, route }: Props) {
   useEffect(() => {
     loadData();
   }, [clientId, loadData]);
+
+  // Back on the file, from the chat over it, another tab or another app: read it again, so a food limit named meanwhile is
+  // there. The first focus is the opening, which reads already.
+  useEffect(() => {
+    let away = false;
+    const offs = [
+      navigation.addListener?.('blur', () => { away = true; }),
+      navigation.addListener?.('focus', () => { if (away) void readAgain(); away = false; }),
+    ];
+    const app = AppState.addEventListener('change', (state) => { if (state === 'active' && !away) void readAgain(); });
+    return () => { offs.forEach((off) => off?.()); app?.remove(); };
+  }, [navigation, readAgain]);
 
   useEffect(() => {
     if (activeTab === 'timeline') {
@@ -444,6 +459,8 @@ function ClientFile({ navigation, route }: Props) {
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
+            answer={answer}
+            weightLogs={weightLogs}
             totals={totals}
             clientId={clientId}
             clientName={clientName}

@@ -19,7 +19,7 @@ describe('screenshot fixture path matching', () => {
   it.each([
     ['/coach/clients?status=active&take=50', FOURTEEN_CLIENTS],
     ['https://capture.invalid/coach/clients?status=active&take=50', FOURTEEN_CLIENTS],
-    ['profile?include=coach', expect.objectContaining({ coach_id: DEMO_USER.coach_id })],
+    ['profile?include=coach', expect.objectContaining({ user_id: DEMO_USER.id })],
     ['/coach/invite-codes?active=true', []],
     [`/recipes/${DEMO_RECIPES[0].id}?source=store`, DEMO_RECIPES[0]],
   ])('returns the fixture for %s without changing the request', async (url, expected) => {

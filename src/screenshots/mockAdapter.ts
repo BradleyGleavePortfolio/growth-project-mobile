@@ -63,7 +63,7 @@ const ROUTES: Route[] = [
     handler: () => ({ invite_code_required: false, coach_code_required: false, providers: ['email', 'google', 'apple'] }) },
 
   // Profile / preferences ────────────────────────────────────────────────────
-  { method: 'GET',  pattern: /^\/profile$/,                 handler: () => ({ ...DEMO_USER.profile, coach_id: DEMO_USER.coach_id, coach_name: 'Sam Carter' }) },
+  { method: 'GET',  pattern: /^\/profile$/,                 handler: () => ({ user_id: DEMO_USER.id, ...DEMO_USER.profile }) },
   { method: 'GET',  pattern: /^\/users\/me\/preferences$/,
     handler: () => ({ units: 'imperial', tone: 'direct' }) },
   { method: 'GET',  pattern: /^\/notifications\/preferences$/,
