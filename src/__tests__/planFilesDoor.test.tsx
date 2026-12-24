@@ -199,6 +199,17 @@ describe('what is no row', () => {
     expect(asked(dropsOf('p1'))).toBe(0);
   });
 
+  it.each(['pending', 'payment_failed', 'expired', 'incomplete', 'incomplete_expired'])('a checkout that ended as %s, also when no list can be read, with and without a coach', async (status) => {
+    for (const coach of ['coach-1', null]) {
+      mockUser = { id: 'client-1', role: 'student', coach_id: coach };
+      const failed = Object.assign(new Error('501'), { response: { status: 501 } });
+      server = { [PURCHASES]: [once('p1', 'gone', { status, entitlement_active: false }), once('p2', 'gone')], [PLANS]: failed, [dropsOf('p1')]: failed, [dropsOf('p2')]: failed };
+      const s = await open();
+      expect(past(s)).toEqual(['p2']);
+      await s.unmount();
+    }
+  });
+
   it('an ended plan with nothing in it', async () => {
     server = {
       [PURCHASES]: [buy('p1', 'k1', { status: 'canceled', entitlement_active: false })],
@@ -250,17 +261,21 @@ describe('reading', () => {
     [PLANS]: [plan(id, 'gone', name, ENDED)], [dropsOf(id)]: [file()],
   });
 
-  it.each([PURCHASES, PLANS, dropsOf('p1')])('%s has not answered or fails: the page is as it was, with no error of its own; pulling asks again', async (url) => {
+  it.each([PURCHASES, PLANS, dropsOf('p1')])('%s has not answered or fails: the page is as it was, with no error of its own; only the list of files leaves the row when it fails, as a card\'s door; pulling asks again', async (url) => {
     for (const answer of [null, new Error('Network Error')]) {
       server = { [PACKAGES]: [pack('k1', 'Monthly coaching')], ...ended('p1', 'Six-week block'), [url]: answer };
       const s = await open();
-      expect(s.queryByTestId('past-plans')).toBeNull();
-      expect(past(s)).toEqual([]);
-      if (answer && url === dropsOf('p1')) {
+      const stands = !!answer && url === dropsOf('p1');
+      expect(past(s)).toEqual(stands ? ['p1'] : []);
+      expect(!!s.queryByTestId('past-plans')).toBe(stands);
+      if (stands) {
         expect(s.queryByText(/could not load|did not load|try again/i)).toBeNull();
-        server = { ...server, ...ended('p1', 'Six-week block') };
+        server = { ...server, ...ended('p1', 'Six-week block'), [url]: [] };
         await pull(s);
-        expect(past(s)).toEqual(['p1']);
+        expect(past(s)).toEqual([]); // read now, and nothing is listed
+        server = { ...server, [url]: new Error('Network Error') };
+        await pull(s);
+        expect(past(s)).toEqual([]); // a later read that fails changes nothing
       }
       await s.unmount();
     }
@@ -493,6 +508,35 @@ describe('step 1: the rows', () => {
     server = two();
     await again();
     expect(past(s)).toEqual(['p2', 'p1']); // in the order they came
+  });
+
+  it.each<[string, string | null, Error | null, string[]]>([
+    ['fails, with a coach: the ended one waits for it', 'coach-1', new Error('Network Error'), ['Six-week block']],
+    ['fails, without a coach: the ended one has its day', null, new Error('Network Error'), ['Six-week block', 'Dec 1, 2026']],
+    ['hangs, without a coach', null, null, ['Six-week block']], // with one the group waits: what stands above it is not known yet
+  ])('a one-time plan has its row, with its name, while the list of renewing plans %s', async (_how, coach, answer, rows) => {
+    mockUser = { id: 'client-1', role: 'student', coach_id: coach };
+    server = { ...two(), [PLANS]: answer };
+    const s = await open();
+    expect(spoken(s)).toEqual(rows);
+    server = two();
+    await again();
+    expect(spoken(s)).toEqual(['Six-week block', 'Mobility extra']);
+  });
+
+  it('a renewing plan that runs is no row while the list that says so fails, beside a one-time plan that is one', async () => {
+    server = { ...two(), [PURCHASES]: [...two()[PURCHASES], buy('p3', 'k3')], [PLANS]: new Error('Network Error'), [dropsOf('p3')]: [file()] };
+    expect(past(await open())).toEqual(['p1']);
+  });
+
+  it('the plans on sale are not asked for again: the page has them, and a row that needs no name of theirs waits for nothing', async () => {
+    server = { [PACKAGES]: [pack('k1', 'Monthly coaching')] };
+    await (await open()).unmount();
+    const alone = asked(PACKAGES);
+    mockGet.mockClear();
+    server = { ...server, ...two() };
+    expect(past(await open()).sort()).toEqual(['p1', 'p2']);
+    expect(asked(PACKAGES)).toBe(alone);
   });
 
   it('a slow list or slow receipts of another plan do not hold back a card', async () => {

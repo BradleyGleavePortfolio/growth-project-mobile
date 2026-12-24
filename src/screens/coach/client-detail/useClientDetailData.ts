@@ -135,9 +135,11 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
         fat: data.today?.total_fat_g || 0,
       });
 
-      // Weight logs
-      type WeightRow = { id: string; weight_lbs: number; date: string | number; notes?: string };
-      const weights = ((data.weight_logs as WeightRow[] | undefined) || []).map((w) => ({
+      // Weight logs. The server orders them by day alone: in the order they were entered here, so of two weigh-ins on one
+      // day the later one is the newest where Summary and Progress sort by day.
+      type WeightRow = { id: string; weight_lbs: number; date: string | number; logged_at?: string; notes?: string };
+      const rows = [...((data.weight_logs as WeightRow[] | undefined) || [])].sort((a, b) => (a.logged_at ?? '').localeCompare(b.logged_at ?? ''));
+      const weights = rows.map((w) => ({
         id: w.id,
         weight: w.weight_lbs,
         unit: 'lbs',

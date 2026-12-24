@@ -388,8 +388,16 @@ describe('the name in the chat opens the page with Block over the chat, and Back
       expect([front().name, covered()]).toEqual(['Messages', false]);
       await back();
       expect([front().name, covered()]).toEqual([first, at !== 'WorkoutTab']); // Train is open for the client's own logging
-      await go('MoreTab', { screen: 'BlockedUsers', initial: false });
-      expect([front().name, covered()]).toEqual(['BlockedUsers', true]);
+    });
+
+    it('"Unblock in Settings" on the closed line leads to Blocked users, which is not covered; You under it is', async () => {
+      const { view, covered } = await locked('Home');
+      await back();
+      await act(async () => { useBlockedUsersStore.setState({ blocked: [{ id: 'k1', displayName: 'Sam Rivera', blockedAt: 'x' }] }); });
+      await fireEvent.press(await view.findByRole('link', { name: 'You blocked them. Unblock in Settings' }));
+      expect([tab(), front().name, covered()]).toEqual(['MoreTab', 'BlockedUsers', false]);
+      await back();
+      expect([front().name, covered()]).toEqual(['MoreIndex', true]);
     });
 
     it('while the server still refuses the block, the page says it did not happen', async () => {
