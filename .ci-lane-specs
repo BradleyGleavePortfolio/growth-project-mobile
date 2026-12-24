@@ -1,0 +1,5 @@
+src/__tests__/ls1218r2.test.tsx
+src/__tests__/planFilesDoor.test.tsx
+src/__tests__/yourPlansReadAgain.test.tsx
+src/__tests__/clientPlansOnePlace128.test.tsx
+src/__tests__/plansReread.test.tsx

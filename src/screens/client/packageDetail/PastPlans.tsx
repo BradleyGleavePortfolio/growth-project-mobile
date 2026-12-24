@@ -7,9 +7,9 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { clientPaymentsApi, type ClientPurchase } from '../../../api/clientPaymentsApi';
+import { clientPaymentsApi, type ClientCoachPackage, type ClientPurchase } from '../../../api/clientPaymentsApi';
 import { makeStyles as yourPlansStyles, YOUR_PLANS_COPY } from '../../../components/purchase/YourPlansPanel';
-import { listClientPlans } from '../../../lib/packagePayment';
+import { listClientPlans, type ClientPlan } from '../../../lib/packagePayment';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
 import { nothingListed } from '../deliverables/dropRow';
@@ -37,7 +37,8 @@ export function usePlanFiles(reloadKey: number, person: number): PlanFiles {
       setFiles((was) => ({ paid, person, listed: was.person === person ? was.listed : {} }));
       await Promise.all(paid.map(async ({ id }) => {
         const list = await clientPaymentsApi.getPurchaseDrops(id);
-        if (live && list.ok) setFiles((was) => ({ ...was, listed: { ...was.listed, [id]: !nothingListed(list) } }));
+        // A list that could not be read keeps what is known, and else the door stands.
+        if (live) setFiles((was) => ({ ...was, listed: { ...was.listed, [id]: list.ok ? !nothingListed(list) : was.listed[id] ?? true } }));
       }));
     };
     if (live) read().catch(() => undefined);
@@ -67,20 +68,29 @@ async function namesFromReceipts(rows: ClientPurchase[], paid: ClientPurchase[])
 
 type Row = { id: string; name: string | null; day: string };
 
-/** Shows each row as soon as its name is known; the receipts, which may be slow, hold back only the rows they may name. */
+/** Shows each row as soon as its name is known; an answer that is slow or fails holds back only the rows it may name. */
 async function readPastPlans(paid: ClientPurchase[], cards: string[] | null, drawn: Row[], show: (rows: Row[]) => void): Promise<void> {
   if (paid.every((p) => cards?.includes(p.id))) return show([]);
-  const [plans, onSale] = await Promise.all([listClientPlans(), clientPaymentsApi.getPackages()]);
-  const planOf = (p: ClientPurchase) => plans.find((x) => x.purchaseId === p.id);
-  const known = (p: ClientPurchase) =>
-    planOf(p)?.packageName || (onSale.ok && onSale.data.find((x) => x.id === p.package_id)?.name) || drawn.find((r) => r.id === p.id)?.name || null;
-  const stand = paid.filter((p) => {
-    // A renewing plan that runs has its card in Your plans, also when that list did not load a moment ago.
-    return !cards || cards.includes(p.id) || (planOf(p)?.state ?? 'ended') === 'ended';
-  });
-  const rowsOf = (names: Map<string, string>) => stand.map((p) => ({ id: p.id, name: known(p) ?? names.get(p.id) ?? null, day: boughtOn(p) }));
-  show(rowsOf(new Map()).filter((r) => r.name || drawn.some((d) => d.id === r.id)));
-  show(rowsOf(await namesFromReceipts(stand.filter((p) => !known(p) && !cards?.includes(p.id)), paid)));
+  let plans: ClientPlan[] | null = null;
+  let onSale: ClientCoachPackage[] = [];
+  const names = new Map<string, string | null>(); // null: nobody knows it, so the day stands
+  const was = (p: ClientPurchase) => drawn.find((r) => r.id === p.id);
+  const planOf = (p: ClientPurchase) => plans?.find((x) => x.purchaseId === p.id);
+  const known = (p: ClientPurchase) => planOf(p)?.packageName || onSale.find((x) => x.id === p.package_id)?.name || was(p)?.name || names.get(p.id) || null;
+  // A renewing plan that runs has its card in Your plans: it is a row only once the list says that it ended.
+  const stand = () => paid.filter((p) => !cards || cards.includes(p.id) || p.billing_type === 'one_time' ||
+    (plans ? (planOf(p)?.state ?? 'ended') === 'ended' : !!was(p)));
+  const draw = () => show(stand().filter((p) => known(p) || was(p) || names.has(p.id)).map((p) => ({ id: p.id, name: known(p), day: boughtOn(p) })));
+  const ask = async (rows: ClientPurchase[]) => {
+    const open = rows.filter((p) => !known(p) && !cards?.includes(p.id));
+    const found = await namesFromReceipts(open, paid);
+    open.forEach((p) => names.set(p.id, found.get(p.id) ?? null));
+    draw();
+  };
+  const sale = clientPaymentsApi.getPackages().then((r) => { if (r.ok) onSale = r.data; draw(); return ask(stand().filter((p) => p.billing_type === 'one_time')); });
+  const list = listClientPlans().then((r) => { plans = r; draw(); }, () => undefined);
+  await Promise.all([sale, list]);
+  await ask(stand().filter((p) => !names.has(p.id)));
 }
 
 export function PastPlans({ files: { paid, listed }, cards, titled, onOpen }: {
