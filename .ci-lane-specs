@@ -1,0 +1,9 @@
+src/__tests__/LS1195r1.attack.test.tsx
+src/__tests__/LS1195r1.guards.test.tsx
+src/__tests__/LSm10.guards.test.tsx
+src/__tests__/LSm11.guards.test.tsx
+src/__tests__/LSm12.guards.test.tsx
+src/__tests__/LSm14.guards.test.tsx
+src/__tests__/LSm15.guards.test.tsx
+src/__tests__/LSm18.guards.test.tsx
+src/__tests__/LSm20.guards.test.tsx
