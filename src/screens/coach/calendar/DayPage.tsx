@@ -106,7 +106,7 @@ function DayGrid({ d, now, next, forest, cancelled, nameOf, acts, show }: DayPag
     const coming = !gone && (p.is === 'coming' || p.is === 'now');
     const ink = dark ? sc.textOnAccent : gone || p.is === 'done' || p.is === 'missed' ? cardStyles.grey.color : sc.textPrimary;
     const second = { color: dark ? sc.textOnMastheadMuted : asks ? sc.data.peakInk : cardStyles.grey.color };
-    const pad = tall >= 60 * k ? 6 : Math.max(0, (tall - 2 - (20 + (shown.line ? 18 * shown.lines : 0)) * k) / 2);
+    const pad = Math.max(0, Math.min(tall >= 60 * k ? 6 : Infinity, (tall - 2 - (20 + (shown.line ? 18 * shown.lines : 0)) * k) / 2));
     const middle = 1.5 + pad + 10 * k; // of the first line; "Mark done" stands about it and takes the finger as far down as the block's own press area
     const reach = Math.max(22, 2 * (layout.touchMin - middle) - 22);
     // One card at a time: the opened one goes before the refusal of another.
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: radius.chip },
   box: { right: 0, borderRadius: radius.button, overflow: 'hidden' },
   edge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: spacing.xs },
-  row: { flexDirection: 'row', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   range: { fontSize: 13 },
   press: { overflow: 'hidden' }, // so that "Mark done" takes no press outside the block's own
   pair: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
