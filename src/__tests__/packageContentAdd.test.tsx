@@ -49,6 +49,7 @@ jest.mock('../api/coachMediaApi', () => ({
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///a.pdf', name: 'Late.pdf' }] })) }));
 
 import CoachPackageContentsScreen from '../screens/coach/payments/CoachPackageContentsScreen';
+import { refreshSavedWorkouts } from '../hooks/usePrograms';
 
 const CONTENTS = '/v1/coach/packages/pkg1/contents';
 const PLANS = '/coach/daily-meal-plans';
@@ -621,5 +622,53 @@ describe('large text', () => {
     const style = StyleSheet.flatten(page.getByTestId('content-attach-message').props.style as object) as { maxHeight: number };
     expect(Math.floor(style.maxHeight)).toBe(box);
     size.mockRestore();
+  });
+});
+
+// PACKAGE-SEND-SURE-M, by DECISION 8020201956 on growth-project-mobile#1183 (LO 8020091615 C1; LS 8020189454 C1 and C2).
+describe('a list that is read again', () => {
+  const PROGRAMS = '/v1/coach/programs';
+  const workouts = (...items: Row[]) => ({ data: { items, next_cursor: null } });
+  const PULL_DAY = { id: 'new', name: 'Pull day', exercise_count: 1 };
+  const NONE = 'No saved workouts yet. Build one in Programs, Saved workouts.';
+
+  it.each([['the form open', false], ['the form closed and opened again', true]])('%s: a workout saved while the list is on its way for the first time is there, and the older answer that comes last changes nothing', async (_how, closed) => {
+    const older = until();
+    answers[WORKOUTS] = async () => { await older.gate; return workouts(); };
+    const page = await openAdd('Workout plan');
+    expect(page.getByLabelText('Loading your library')).toBeTruthy();
+    if (closed) await fireEvent.press(page.getByLabelText('Cancel'));
+    answers[WORKOUTS] = async () => workouts(PULL_DAY);
+    await act(async () => { refreshSavedWorkouts(client); }); // what every save of a workout does
+    if (closed) { await fireEvent.press(page.getByTestId('content-add-button')); await tap(page, 'Workout plan'); }
+    expect(page.queryByText(NONE)).toBeNull();
+    await act(async () => { older.open(); });
+    expect(await page.findByLabelText('Pull day, 1 exercise')).toBeTruthy();
+    expect(page.queryByText(NONE)).toBeNull();
+  });
+
+  it.each([
+    ['Workout program', PROGRAMS, 'Program 0, 4 workouts', /^Could not load your programs/],
+    ['Workout plan', WORKOUTS, 'Workout 0, 3 exercises', /^Could not load your programs/],
+    ['Meal plan', PLANS, 'Day 1, 2 meals', /^Could not load your day plans/],
+  ])('%s: a list that could not be read again keeps its rows and says so under them; Try again reads it once more', async (kind, url, known, sentence) => {
+    const page = await openAdd(kind);
+    expect(await page.findByLabelText(known)).toBeTruthy();
+    expect(page.queryByText(sentence)).toBeNull();
+    await fireEvent.press(page.getByLabelText('Cancel'));
+    answers[url] = async () => { throw refusal(500, {}); };
+    await fireEvent.press(page.getByTestId('content-add-button'));
+    await tap(page, kind);
+    expect(await page.findByText(sentence)).toBeTruthy();
+    const drawn = JSON.stringify(page.toJSON());
+    expect(drawn.indexOf(known)).toBeGreaterThan(-1);
+    expect(drawn.indexOf('Try again')).toBeGreaterThan(drawn.indexOf(known));
+    await tap(page, known); // a row can still be picked
+    expect(chosen(page, known)).toBe(true);
+    delete answers[url];
+    await tap(page, 'Try again');
+    expect(await page.findByLabelText(known)).toBeTruthy();
+    expect(page.queryByText(sentence)).toBeNull();
+    expect(page.queryByLabelText('Try again')).toBeNull();
   });
 });
