@@ -1,0 +1,14 @@
+src/__tests__/blockMyCoach.test.tsx
+src/__tests__/chatKeepsPlace.test.tsx
+src/__tests__/blockMyCoach.NotAskedAgain.test.tsx
+src/__tests__/blockMyCoach.LateTaken.test.tsx
+src/__tests__/blockMyCoach.OldNameStays.test.tsx
+src/__tests__/blockMyCoach.NotForgotten.test.tsx
+src/__tests__/blockMyCoach.ServerWords.test.tsx
+src/__tests__/blockMyCoach.AddressAsName.test.tsx
+src/__tests__/blockMyCoach.CardJumps.test.tsx
+src/__tests__/blockMyCoach.OtherPhone.test.tsx
+src/__tests__/blockMyCoach.NamePushesBell.test.tsx
+src/__tests__/blockMyCoach.FailTakesName.test.tsx
+src/__tests__/blockMyCoach.AskedEachTime.test.tsx
+src/__tests__/blockMyCoach.WaitsForCoach.test.tsx
