@@ -59,8 +59,8 @@ export interface ScreenProps {
   inPlace?: ReturnType<typeof useListInPlace>['page'];
   /** The scroll area, for a screen that must bring one of its own items into view (scroll only). */
   scrollRef?: React.Ref<ScrollView>;
-  /** What the scroll area tells a page that looks where its parts stand (useInSight); with keyboardAware off. */
-  scrollArea?: Pick<ScrollViewProps, 'onLayout' | 'onScrollBeginDrag' | 'onScrollEndDrag'>;
+  /** What the scroll area tells a page that looks where its parts stand (useInSight, useSearchOnTop); with keyboardAware off. */
+  scrollArea?: Pick<ScrollViewProps, 'onLayout' | 'onContentSizeChange' | 'onScroll' | 'onScrollBeginDrag' | 'onScrollEndDrag'>;
   /** Drawn inside a <Modal>: its top edge is the window's and its keyboard view counts no band (OFFLINE-BAND-ROOT-M). */
   inModal?: boolean;
   testID?: string;
@@ -113,7 +113,7 @@ export function Screen({
       ref={follows ? bothRefs : scrollRef}
       automaticallyAdjustKeyboardInsets={scrollClearsKeyboard}
       testID={testID ? `${testID}-scroll` : undefined}
-      {...(inPlace ? { ...inPlace, onScroll: (e: Parameters<typeof inPlace.onScroll>[0]) => { fieldInView.onScroll(e); inPlace.onScroll(e); } } : null)}
+      {...(inPlace ? { ...inPlace, onScroll: (e: Parameters<typeof inPlace.onScroll>[0]) => { (follows ? fieldInView : scrollArea)?.onScroll?.(e); inPlace.onScroll(e); } } : null)}
       style={styles.fill}
       contentContainerStyle={content}
       keyboardShouldPersistTaps="handled"

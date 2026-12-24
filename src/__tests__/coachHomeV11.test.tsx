@@ -167,7 +167,7 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
       'home-ring-check_ins': 'Check-ins, 5 of 9', 'home-ring-replies': 'Replies, 1 of 1',
       'home-ring-reach_outs': 'Reach-outs, 2 of 5', 'home-wins-all': '12 wins this week. See all',
     });
-    expect([!!v.getByText('The day is in motion. Close the rings as you go.'), v.getByText('5/9').props]).toEqual([true, expect.objectContaining({ adjustsFontSizeToFit: true, minimumFontScale: 0.5, maxFontSizeMultiplier: 1 })]); // 112/140 fits (LO B2)
+    expect([!!v.getByText('The day is in motion. Close the rings as you go.'), v.getByText('5/9').props]).toEqual([true, expect.objectContaining({ numberOfLines: 1, maxFontSizeMultiplier: 1 })]); // 112/140 fits (LO B2; FitText.test)
     expect(v.queryByTestId('command-center-settings')).toBeNull(); // no tab row on the Home itself
     expect(v.queryByTestId('home-alerts')).toBeNull(); // alerts fold into Needs you (#197-E5)
     expect(v.getByTestId('cards-setup')).toBeTruthy(); // the setup checklist on the hero, the push ask and brief under it
@@ -480,6 +480,21 @@ describe("coach Home's Business glance and Clients card in Style A (FR-863R6; a.
     const v = await renderHome();
     expect(flat(v.getByTestId('home-clients-card'))).toMatchObject({ paddingVertical: 0, paddingHorizontal: 0 });
     for (const id of ['home-row-all', 'home-row-steady', 'home-row-streaks']) expect(flat(v.getByTestId(id))).toMatchObject({ paddingHorizontal: 16, paddingVertical: 8, minHeight: 56 });
+  });
+  it("keeps eight figures of a month's money whole on the narrowest phone, at a size the app works out (HOME-NUMBERS-M)", async () => {
+    mockSources.monthSoFar.mockResolvedValue(summary(1234567800));
+    mockWindow.width = 320;
+    const amount = within((await renderHome()).getByTestId('home-month')).getByText('$12,345,678');
+    mockWindow.width = 390;
+    const { fontSize, letterSpacing } = flat(amount) as TextStyle;
+    // Inter SemiBold: the eleven letters take 6.63 of their size. The page's sides, the card's, the mark, the arrow and two gaps take 165.
+    expect(6.63 * fontSize! + 11 * letterSpacing!).toBeLessThanOrEqual(320 - 165);
+    expect(amount.props.adjustsFontSizeToFit).toBeUndefined();
+  });
+  it('draws the count of clients who need the coach at its own 28/34, not at a size the phone picks (HOME-NUMBERS-M)', async () => {
+    const count = within((await renderHome()).getByTestId('home-needs')).getByText('2');
+    expect(flat(count)).toMatchObject({ fontSize: 28, lineHeight: 34 });
+    expect(count.props.adjustsFontSizeToFit).toBeUndefined();
   });
   it('draws the glance as A: 14 and 16 inside, gap 12, a 40-point deep mark, a 26/30 amount and three 13/18 graphite lines', async () => {
     const v = await renderHome();

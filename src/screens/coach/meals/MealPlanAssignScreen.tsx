@@ -3,14 +3,14 @@
  * coach/daily-meal-plans/:id/assignments. The server takes any overlap and
  * the client sees every plan that covers a day, so conflicts are read here.
  */
-import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, type ScrollView } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, typography } from '../../../theme/tokens';
 import { Screen } from '../../../ui/layout/Screen';
-import { useListInPlace } from '../../../ui/layout/keepInView';
+import { useListInPlace, useSearchOnTop } from '../../../ui/layout/keepInView';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useAssignDailyMealPlan, useDailyMealPlan, useMealPlanRuns } from '../../../hooks/useMealTemplates';
@@ -42,6 +42,8 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   const roster = useLimitsRoster();
   const assign = useAssignDailyMealPlan();
   const held = useListInPlace(2); // the page's parts: the green top, all that opens over the list, the search, the list
+  const page = useRef<ScrollView>(null);
+  const search = useSearchOnTop<TextInput>(page);
   const [clientId, setClientId] = useState<string>();
   const today = toIsoDate(new Date());
   const [starts, setStarts] = useState(today);
@@ -96,7 +98,9 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
     : /client/i.test(message) ? `${first} is no longer your client.` : 'This day plan was archived.');
 
   return (
-    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} footer={
+    // As on the page that assigns a program: the button stays at the foot, under the keyboard, so that what the search finds
+    // is seen. One client is picked here: a pick puts the keyboard away, and the button is there.
+    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} keyboardAware={false} scrollClearsKeyboard scrollRef={page} scrollArea={search.list} footer={
       <PrimaryButton label={client ? `Assign to ${first}` : 'Assign to a client'} haptic={false} disabled={blocked}
         accessibilityHint={client ? undefined : 'Pick a client first'}
         loading={assign.isPending} onPress={() => void submit()} testID="assign-submit" />}>
@@ -139,7 +143,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
         <FirstCard title="No clients yet." body="When a client joins you, you can assign this plan here." />
       ) : (
         <>
-          <TextInput value={q} onChangeText={setQ} placeholder="Search your clients" placeholderTextColor={sc.textMuted} accessibilityLabel="Search"
+          <TextInput ref={search.row} {...search.box} value={q} onChangeText={setQ} placeholder="Search your clients" placeholderTextColor={sc.textMuted} accessibilityLabel="Search"
             style={[styles.search, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface }]} />
           <View ph-no-capture accessibilityRole="radiogroup" accessibilityLabel="Your clients" {...held.list} style={[ms.card, styles.list, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
             {shown.map((c, i) => {
@@ -149,7 +153,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
               return (
                 <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} testID={`client-${c.id}`}
                   accessibilityLabel={[c.name, limits && limitsSpoken(limits), now && `on ${now}`].filter(Boolean).join(', ')}
-                  onPress={() => { if (!on) { void HapticService.selection(); setClientId(c.id); } }}
+                  onPress={() => { Keyboard.dismiss(); if (!on) { void HapticService.selection(); setClientId(c.id); } }}
                   style={({ pressed }) => [styles.row, i > 0 && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }, pressed && ms.pressed]}>
                   <View style={[styles.radio, { borderColor: on ? sc.accent : sc.textMuted }]}>{on ? <View style={[styles.dot, { backgroundColor: sc.accent }]} /> : null}</View>
                   <View style={ms.fill}>
@@ -171,7 +175,8 @@ const styles = StyleSheet.create({
   content: { gap: 14, paddingBottom: 24 },
   over: { gap: 14, marginTop: -14 }, // its first part has no height, so that with nothing open it takes no room
   range: { marginTop: 6 },
-  search: { ...typography.body, minHeight: 48, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input },
+  search: { ...typography.body, lineHeight: undefined, minHeight: 48, // an iPhone draws a box's text at the foot of a line height
+    paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input },
   list: { padding: 0, gap: 0, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 16, paddingVertical: 10 },
   radio: { width: 26, height: 26, borderRadius: radius.chip, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
