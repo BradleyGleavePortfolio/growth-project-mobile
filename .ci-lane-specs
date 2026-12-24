@@ -1,0 +1,5 @@
+src/screens/coach/__tests__/lsRound2At1192.test.tsx
+src/screens/coach/__tests__/loInvitesTouch1192.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC.test.tsx
+src/screens/coach/__tests__/pullSpinner1192.test.tsx
+src/__tests__/coachInvitesScreen.test.tsx
