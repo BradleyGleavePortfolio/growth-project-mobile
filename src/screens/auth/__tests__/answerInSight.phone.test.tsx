@@ -246,6 +246,19 @@ describe('once for each press', () => {
     expect(hand.went.map((to) => to.animated)).toEqual([false]);
   });
 
+  it('the page is asked to scroll a frame after the answer is drawn: an Android phone scrolls before it draws what is new', async () => {
+    const page = PAGES['Sign in, a wrong password'];
+    await open(page, PHONES['Android 360 by 640']);
+    const frames: (() => void)[] = [];
+    const later = jest.spyOn(global, 'requestAnimationFrame').mockImplementation((run) => { frames.push(run as unknown as () => void); return 0; });
+    await fireEvent.press(hand.view.getByTestId(page.button));
+    await frame();
+    expect(hand.went).toHaveLength(0);
+    frames.forEach((run) => run());
+    later.mockRestore();
+    expect([hand.went.length, seen(page.words)]).toEqual([1, true]);
+  });
+
   it('Create account with the keyboard up: the page stays at the answer, and the iPhone does not bring the field in use back', async () => {
     const page = PAGES['Create account, the address has an account'];
     await open(page, PHONE);
