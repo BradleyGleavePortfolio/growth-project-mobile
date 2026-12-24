@@ -134,6 +134,8 @@ What is cut, covered or misplaced shows in the pictures, and a person has to loo
 them: a walk does not judge how a page looks.
 A road that stops is walked once more from its start, as a person would who was not heard.
 The walk is red when it stops twice; what stopped once is named at the top of `index.html`.
+A new phone that answers no link at all is replaced once by another new one; a picture of
+what stood on it (`no-start-large.png`) is in the download.
 
 **What it does not prove.** Nothing about the camera, notices from outside, Sign in with
 Apple, Apple Health, paying, speed, or the live server. The data is made up, the clock
