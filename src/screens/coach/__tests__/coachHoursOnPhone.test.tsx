@@ -99,6 +99,8 @@ it.each(SIZES)('%i wide, text at %d: a time is one line beside its track, a lett
     const row = all.find((p) => p.part.props.accessibilityLabel === `${label}: ${value}. Edit`)!;
     expect([label, row.height >= 52, v.x >= right(n) - NEAR || v.y >= under(n) - NEAR, Math.round(right(row) - right(v))]).toEqual([label, true, true, Math.round(right(row) - right(text('None')[0]))]);
   }
+  // As drawn, a long name takes two lines beside its value for as long as the value has room there.
+  if (width === 320 && scale === 1) expect(text('240 min')[0].y).toBeLessThan(under(text('Break after each session')[0]) - 1);
   // Side by side where they fit, one under the other where not.
   const [edit, add] = ['Edit hours', 'Add time off'].map((label) => all.find((p) => p.part.props.accessibilityLabel === label)!);
   expect(add.y === edit.y ? add.x - right(edit) >= 8 : add.y - under(edit) >= 8).toBe(true);

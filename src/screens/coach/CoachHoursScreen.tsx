@@ -132,13 +132,13 @@ export default function CoachHoursScreen() {
         {!tz && zone.isError ? (
           <>
             <Text maxFontSizeMultiplier={2} style={onGreen}>{calendarErrorMessage(zone.error, 'load the calendar time zone', 'coach')}</Text>
-            <TextLink label="Refresh calendar time zone" tone="onForest" align="start" onPress={() => void zone.refetch()} />
+            <TextLink label="Refresh calendar time zone" tone="onForest" align="start" style={s.flush} onPress={() => void zone.refetch()} />
           </>
         ) : <Text maxFontSizeMultiplier={2} accessible={!!tz} style={onGreen}>{tz ? zoneLine(now, tz) : ' '}</Text>}
         {hours.isError && !hours.data ? (
           <View style={s.failed}>
             <Text maxFontSizeMultiplier={2} style={onGreen}>{calendarErrorMessage(hours.error, 'load weekly availability', 'coach')}</Text>
-            <TextLink label="Try again" tone="onForest" align="start" onPress={() => void hours.refetch()} />
+            <TextLink label="Try again" tone="onForest" align="start" style={s.flush} onPress={() => void hours.refetch()} />
           </View>
         ) : (
           <HoursChart week={week} cut={cut} loading={hours.isLoading} read={hoursRead} settled={hoursRead && (readSinceOpened(off) || off.isError || zone.isError)} />
@@ -154,14 +154,14 @@ export default function CoachHoursScreen() {
           <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>Clients can’t book you yet.</Text>
           {noHours
             ? <Text style={[typography.body, { color: sc.textPrimary }]}>Set the hours you take sessions. Your clients see open times inside them, in their own time.</Text>
-            : <TextLink label="Add what clients can book" tone="accent" underline={false} align="start" onPress={openTypes} />}
+            : <TextLink label="Add what clients can book" tone="accent" underline={false} align="start" style={s.flush} onPress={openTypes} />}
         </View>
       ) : null}
 
       {noOptions.current ? null : options.isError && !options.data ? (
         <View style={[card, s.told]}>
           <Text style={[typography.body, { color: palette.graphite }]}>{calendarErrorMessage(options.error, 'load booking options', 'coach')}</Text>
-          <TextLink label="Refresh booking options" tone="accent" align="start" onPress={() => void options.refetch()} />
+          <TextLink label="Refresh booking options" tone="accent" align="start" style={s.flush} onPress={() => void options.refetch()} />
         </View>
       ) : (
         <View style={card} testID="coach-hours-rules">
@@ -184,6 +184,7 @@ const s = StyleSheet.create({
   column: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
   failed: { marginTop: spacing.md },
+  flush: { paddingHorizontal: 0 }, // its word stands under the words over it
   // One under the other when the two do not fit.
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   button: { minHeight: layout.touchMin, maxWidth: '100%', borderRadius: radius.button, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, justifyContent: 'center' },
