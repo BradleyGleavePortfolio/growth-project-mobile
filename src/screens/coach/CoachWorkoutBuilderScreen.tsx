@@ -31,7 +31,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { RouteProp, useNavigation, useRoute, type ParamListBase } from '@react-navigation/native';
+import { RouteProp, useNavigation, usePreventRemove, useRoute, type ParamListBase } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
@@ -749,6 +749,20 @@ export default function CoachWorkoutBuilderScreen() {
     return unsubscribe;
   }, [autosaveEnabled, navigation, autosaveFlush]);
 
+  // BUILDER-ASKS-M: a new workout is only on this page until "Create plan", so every way off it asks, once at a time. By
+  // usePreventRemove, so an iPhone's swipe is held too. While a save runs nothing asks; after one that failed it does again.
+  const onlyHere = !isEditing && saving === 'no' && (rows.length > 0 || type !== 'strength' || !!(name.trim() || duration.trim()));
+  const askingRef = useRef(false);
+  usePreventRemove(onlyHere, ({ data }) => {
+    if (askingRef.current) return;
+    askingRef.current = true;
+    const stay = () => { askingRef.current = false; };
+    Alert.alert('Leave without saving?', 'This workout is not saved yet.', [
+      { text: 'Keep working', style: 'cancel', onPress: stay },
+      { text: 'Leave', style: 'destructive', onPress: () => { stay(); navigation.dispatch(data.action); } },
+    ], { onDismiss: stay }); // Android takes the question down for a newer window
+  });
+
   // BUILDER-SAVE-M: an empty workout says so only when that is what the server has: not while it is read, nor when it did not load.
   // The page stays mounted under its tab, so an empty one is read again when it comes back to the front.
   const [readsAgain, setReadsAgain] = useState(false);
@@ -873,7 +887,8 @@ export default function CoachWorkoutBuilderScreen() {
         const kept = autosaveEnabled ? qc.getQueryData<WorkoutPlan>(['workout-plans', planId]) : undefined;
         if (kept && autosaveAdopt(serverCopyOf(kept))) laidPlanRef.current = kept;
       }
-      if (forAi && resolvedPlanId) return navigation.replace(route.name, { planId: resolvedPlanId, openAi: true });
+      // Left meanwhile with Back: the page on top now is another one, and is not replaced.
+      if (forAi && resolvedPlanId) return pageGoneRef.current ? undefined : navigation.replace(route.name, { planId: resolvedPlanId, openAi: true });
       Alert.alert('Plan saved', 'Workout plan saved successfully.');
       // Left meanwhile with the back arrow: the page on top now is another one.
       if (!pageGoneRef.current) navigation.goBack();
