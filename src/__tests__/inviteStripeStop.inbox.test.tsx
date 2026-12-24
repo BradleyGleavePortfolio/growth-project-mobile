@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lightTokens as sc } from '../theme/tokens';
@@ -47,7 +47,8 @@ async function open(page: () => React.ReactElement, v2: boolean): Promise<Render
   mockV2 = v2;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const view = await render(<QueryClientProvider client={client}><NavigationContext.Provider value={nav as never}>{page()}</NavigationContext.Provider></QueryClientProvider>);
-  for (let i = 0; i < 3; i += 1) await act(async () => undefined);
+  await view.findByText(SENTENCE); // every case opens with the stop, once the list is known to be empty
+  await waitFor(() => expect(view.queryByTestId(OPEN_CODES) === null).toBe(mockCodes.length > 0));
   return view;
 }
 type Host = { props: Record<string, unknown>; children: Array<Host | string> | null };
@@ -68,13 +69,13 @@ it.each(PAGES)('%s: a pull asks again whether the coach may share', async (_name
   expect(mockLink).toHaveBeenCalledTimes(1);
   mockNeeds = false;
   await pull(view);
+  await waitFor(() => expect(view.queryByText(SENTENCE)).toBeNull());
   expect(mockLink).toHaveBeenCalledTimes(2);
-  expect(view.queryByText(SENTENCE)).toBeNull();
   expect(view.getByTestId('share-code-btn')).toBeTruthy();
   mockNeeds = true;
   await pull(view);
+  await waitFor(() => expect(view.getAllByText(SENTENCE)).toHaveLength(1));
   expect(mockLink).toHaveBeenCalledTimes(3);
-  expect(view.getAllByText(SENTENCE)).toHaveLength(1);
 });
 
 it.each(PAGES)('%s, no code yet: with the stop "Open invite codes" is the quiet second button, without it the forest one of today', async (_name, page, v2) => {
@@ -87,6 +88,6 @@ it.each(PAGES)('%s, no code yet: with the stop "Open invite codes" is the quiet 
   expect(JSON.stringify(nav.navigate.mock.calls)).toContain('InviteCodes');
   mockNeeds = false;
   await pull(view);
-  expect(look(view).backgroundColor).toBe(sc.accent);
+  await waitFor(() => expect(look(view).backgroundColor).toBe(sc.accent));
   expect(view.queryByRole('button', { name: 'Get paid' })).toBeNull();
 });

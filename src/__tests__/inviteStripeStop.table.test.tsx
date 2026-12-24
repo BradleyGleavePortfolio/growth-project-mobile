@@ -452,10 +452,12 @@ describe('5 the Codes page', () => {
     let made: (uri: string) => void = () => undefined;
     mockShot.mockImplementationOnce(() => new Promise((done) => { made = done; }));
     await fireEvent.press(view.getByTestId(`coach-code-qr-${CODE}`));
-    await fireEvent.press(view.getByTestId('coach-code-qr-share-image'));
+    await act(async () => { void fireEvent.press(view.getByTestId('coach-code-qr-share-image')); }); // the press ends with the picture
+    expect(mockShot).toHaveBeenCalledTimes(1);
     await leave();
     server.says = 'true';
     await comeBack();
+    expect(view.queryByTestId('coach-code-qr-sheet')).toBeNull();
     await act(async () => { made('file:///qr.png'); });
     expect(left()).toEqual(NOTHING);
   });
