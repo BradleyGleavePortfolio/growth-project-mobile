@@ -1,0 +1,5 @@
+src/__tests__/lo1217.attack.test.tsx
+src/__tests__/lo1217.cure.test.tsx
+src/__tests__/lo1217.cureOld.test.tsx
+src/__tests__/lo1217.old.test.tsx
+src/__tests__/lo1217.oldAuthor.test.tsx
