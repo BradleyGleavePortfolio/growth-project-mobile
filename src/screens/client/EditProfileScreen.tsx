@@ -204,7 +204,7 @@ function profileToForm(profile: CurrentUser['profile']): FormState {
   const dietRaw = p?.diet_type;
   const gymRaw = p?.gym_membership;
   const activityRaw = p?.activity_level;
-  const goalRaw = GOAL_KEPT_AS[p?.primary_goal ?? ''] ?? p?.primary_goal;
+  const goalRaw = GOAL_KEPT_AS[String(p?.primary_goal)] ?? p?.primary_goal;
   const restrictionsRaw = p?.diet_restrictions;
 
   const sex: Sex | null =
