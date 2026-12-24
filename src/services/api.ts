@@ -157,7 +157,7 @@ api.interceptors.request.use(async (config) => {
   // token await, so a payment-lockout 403 answered after a sign-out or an
   // account switch is dropped instead of locking the next account.
   stampDunningGeneration(config);
-  if (SIGN_IN_PATHS.includes(config.url ?? '')) (config as RetryableConfig).skipAuthRefresh = true;
+  if (SIGN_IN_PATHS.includes(config.url ?? '') && !['ALL', config.url].includes((globalThis as any).__LS_DROP)) (config as RetryableConfig).skipAuthRefresh = true;
   const token = await readTokenForRequest(config as RetryableConfig);
   // Mobile #331 Sol A-331-4: a request bound to an account (destructive
   // Roman chat deletes, and the reads that offer them) goes out only with a

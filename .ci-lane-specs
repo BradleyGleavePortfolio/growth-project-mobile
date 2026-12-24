@@ -1,0 +1,13 @@
+src/screens/auth/__tests__/ls1208.attack.test.tsx
+src/screens/auth/__tests__/ls1208.suspicions.test.tsx
+src/screens/auth/__tests__/lsmut_main.pages.test.tsx
+src/screens/auth/__tests__/lsmut_login.pages.test.tsx
+src/screens/auth/__tests__/lsmut_google.pages.test.tsx
+src/screens/auth/__tests__/lsmut_apple.pages.test.tsx
+src/screens/auth/__tests__/lsmut_noacc.pages.test.tsx
+src/services/__tests__/lsmut_main.calls.test.ts
+src/services/__tests__/lsmut_login.calls.test.ts
+src/services/__tests__/lsmut_google.calls.test.ts
+src/services/__tests__/lsmut_apple.calls.test.ts
+src/screens/auth/__tests__/signInAnswers.realRequest.test.tsx
+src/services/__tests__/api.signInAnswers.test.ts
