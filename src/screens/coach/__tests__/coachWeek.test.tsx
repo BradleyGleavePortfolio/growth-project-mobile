@@ -462,7 +462,7 @@ describe('the tab Requests', () => {
     expect(labels(r, 'calendar-today')).toContain('3:30 PM, Nina, Check-in call, 30 min, call link ready');
   });
 
-  it('"Refresh sessions" that fails says why over the requests, beside the press; the page\'s own read says it under them', async () => {
+  it('"Refresh sessions" that fails says why under the requests, as the page\'s own read does: no card moves', async () => {
     const s = stack();
     const r = await opened(s);
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
@@ -470,7 +470,7 @@ describe('the tab Requests', () => {
     server.requests = refusal(500);
     await fireEvent.press(r.getByText('Refresh sessions'));
     await waitFor(() => expect(r.getByTestId('coach-requests-error')).toBeTruthy());
-    expect(place()).toEqual(['Try again', 'Refresh sessions', 'Nina']);
+    expect(place()).toEqual(['Refresh sessions', 'Nina', 'Try again']);
     server.requests = [nina, elena, ben];
     await fireEvent.press(r.getByText('Try again'));
     await waitFor(() => expect(r.queryByTestId('coach-requests-error')).toBeNull());
@@ -494,6 +494,51 @@ describe('the tab Requests', () => {
     expect(HapticService.error).toHaveBeenCalledTimes(1);
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
     expect(r.getByTestId('coach-request-message').props.children).toMatch(/moved/);
+  });
+
+  const said = (r: Rendered) => r.queryAllByTestId('coach-request-message').map((n) => n.props.children);
+  it.each([['Confirm', 'the week never came', () => refusal(500), "Confirmed. Check-in call is now in your Calendar and in Nina's."],
+    ['a refusal whose request is gone', 'the week is there', () => drawn(), 'Nina: This changed a moment ago, on another device or by your client. Refresh this screen to see where it stands now.']] as const)(
+    '%s, %s: the words stay, also while everything is read again', async (what, _when, week, words) => {
+      server.weeks = week;
+      const s = stack();
+      const r = await opened(s);
+      await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+      api.approveSession.mockImplementation(async (id) => { server.requests = [elena, ben]; if (what !== 'Confirm') throw refusal(409, 'SESSION_STATE_CHANGED'); return { id } as CoachingSession; });
+      await fireEvent.press(await r.findByLabelText("Confirm Nina's request"));
+      await wait(3000);
+      expect(said(r)).toEqual([words]);
+      await wait(61_000);
+      expect(said(r)).toEqual([words]);
+      await fireEvent.press(r.getByTestId('calendar-tab-week'));
+      await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+      expect(said(r)).toEqual([]); // the next visit lists open requests only
+      expect(r.getByLabelText("Confirm Elena's request")).toBeTruthy();
+    });
+
+  it('over the list the phone kept, and back in view: what closed meanwhile just goes, what a later read takes keeps its place', async () => {
+    const qc = newClient();
+    qc.setQueryData(['scheduling', 'sessions', 'me', 'upcoming', 'requested'], { pages: [[nina, elena, ben]], pageParams: [null] });
+    const lists = api.listMySessions.getMockImplementation()!;
+    api.listMySessions.mockImplementation((n, o) => new Promise((ok, no) => { setTimeout(() => lists(n, o).then(ok, no), 300); }));
+    server.requests = [elena, ben];
+    const s = stack();
+    const r = await mount(s, qc);
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    expect(r.getByLabelText("Confirm Nina's request")).toBeTruthy();
+    await wait(1000);
+    expect([said(r), r.queryByLabelText("Confirm Nina's request")]).toEqual([[], null]);
+    server.requests = [ben];
+    await s.say('blur');
+    await s.say('focus');
+    await s.say('blur'); // looked in and out before the first of the two reads was over
+    await wait(200);
+    await s.say('focus');
+    await wait(1000);
+    expect([said(r), r.queryByLabelText("Confirm Elena's request")]).toEqual([[], null]);
+    server.requests = [];
+    await wait(31_000);
+    expect(said(r)).toEqual(['Ben\'s request is no longer open.']);
   });
 
   it('fifty and another page: "50+", on the tab and on the card; the page shows more', async () => {
@@ -654,6 +699,30 @@ it('two coaches on one phone: the next one never sees the week of the one before
 });
 
 describe('an opened row is brought into sight, over the keyboard too', () => {
+  it('after a call link was in use in a row that closed: the next answer to a request is brought into sight again', async () => {
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('calendar-row-maya'));
+    await fireEvent(r.getByTestId('coach-call-link-maya'), 'focus');
+    await fireEvent.press(r.getByTestId('calendar-tab-requests')); // the row goes, and a field that goes says nothing of it
+    await fireEvent(r.getByTestId('coach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 520 } } });
+    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, done) => done(0, 1000, 255, 60));
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    api.approveSession.mockResolvedValue({ id: 'nina' } as CoachingSession);
+    await fireEvent.press(r.getByLabelText("Confirm Nina's request"));
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ y: 1000 + 60 + 24 - 520, animated: true }));
+  });
+
+  it('a row that opens after the page was dragged comes into sight whole', async () => {
+    const r = await opened();
+    await fireEvent(r.getByTestId('coach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 520 } } });
+    await fireEvent(r.getByTestId('coach-calendar'), 'scrollBeginDrag');
+    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, done) => done(0, 1000, 255, 60));
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    await fireEvent.press(r.getByTestId('calendar-row-kim'));
+    await fireEvent(r.getByTestId('calendar-open').parent!.parent!, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 327, height: 200 } } });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 1000 + 60 + 24 - 520, animated: true });
+  });
+
   const up = (screenY: number) => act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenX: 0, screenY, width: 390, height: 300 }, duration: 0, easing: 'keyboard' }); });
   afterEach(() => act(async () => { DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { screenX: 0, screenY: 844, width: 390, height: 0 } }); }));
   it.each([['390 by 844', 844, 508], ['375 by 667', 667, 407]])('%s, the last row of the page: the field and Save end above the keyboard', async (_name, height, keyboardTop) => {
