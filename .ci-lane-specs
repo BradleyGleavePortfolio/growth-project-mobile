@@ -1,0 +1,10 @@
+src/navigation/__tests__/loggerSaveForLater.nav.test.tsx
+src/navigation/__tests__/zzHeldBeforeMidnight.test.tsx
+src/navigation/__tests__/zzHeldPastMidnight.test.tsx
+src/navigation/__tests__/zzMainCrossesMidnight.test.tsx
+src/__tests__/zzScanMain.test.tsx
+src/__tests__/zzScanNew.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/config/__tests__/declaredDependencies.test.ts
+src/__tests__/workoutSummaryC5.screen.test.tsx
+src/__tests__/zzProf2.test.js
