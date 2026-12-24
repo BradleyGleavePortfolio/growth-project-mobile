@@ -11,7 +11,7 @@
  * What the pages beside it share is exported here: CodesPage (its loading page),
  * PullGround, PageTitle and useComeBack (Who joined and Invites).
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -36,6 +36,7 @@ import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { captureRef } from 'react-native-view-shot';
+import { SafeAreaFrameContext } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, gold, layout, radius, spacing, typography, voiceFaces, withAlpha } from '../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../ui/buttons/PrimaryButton';
@@ -193,6 +194,7 @@ export default function CoachCodesScreen({
 }) {
   const { semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
+  const area = useContext(SafeAreaFrameContext)?.y ?? 0; // where the page begins in the window: under the offline band while it shows
   const { height } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
   const bannerRef = useRef<View>(null);
@@ -318,7 +320,7 @@ export default function CoachCodesScreen({
     if (!banner || seen.current === banner.id) return;
     seen.current = banner.id;
     bannerRef.current?.measureInWindow((_x, y) => {
-      if (y >= insets.top && y + place.height <= height - 100) return; // 100: the tab bar
+      if (y >= area + insets.top && y + place.height <= height - 100) return; // 100: the tab bar
       scrollRef.current?.scrollTo({ y: place.y - insets.top - layout.statusBarGap, animated: true });
     });
   };
