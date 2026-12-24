@@ -1,0 +1,14 @@
+src/screens/coach/__tests__/seatAttack.test.tsx
+src/screens/coach/__tests__/seatLayout.test.tsx
+src/screens/coach/__tests__/seatM1.test.tsx
+src/screens/coach/__tests__/seatM2.test.tsx
+src/screens/coach/__tests__/seatM3.test.tsx
+src/screens/coach/__tests__/seatM4.test.tsx
+src/screens/coach/__tests__/seatM5.test.tsx
+src/screens/coach/__tests__/seatM6.test.tsx
+src/screens/coach/__tests__/seatM7.test.tsx
+src/screens/coach/__tests__/seatM8.test.tsx
+src/screens/coach/__tests__/seatM9.test.tsx
+src/screens/coach/__tests__/seatM10.test.tsx
+src/screens/coach/__tests__/seatM11.test.tsx
+src/screens/coach/__tests__/seatM12.test.tsx
