@@ -34,7 +34,7 @@
  * NO NATIVE LIVE ROOM (Step 0): the "live" / "replay" links are EXTERNAL,
  * host-allowlisted URLs. Nothing here creates or implies an in-app room.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -97,12 +97,8 @@ function stateLabel(state: CommunityEventState | string): string {
   return stateMeta(state).label;
 }
 
-/**
- * The immediate next lifecycle state, or null when already terminal. None from live: its next step is a replay, which
- * the server takes with a link only, and "Attach replay" is that step.
- */
+/** The immediate next lifecycle state, or null when already terminal. */
 function nextState(state: CommunityEventState): CommunityEventState | null {
-  if (state === 'live') return null;
   const i = STATE_ORDER.indexOf(state);
   if (i < 0 || i >= STATE_ORDER.length - 1) return null;
   return STATE_ORDER[i + 1];
@@ -273,7 +269,8 @@ export default function CoachCommunityEventsScreen(): React.ReactElement {
             No events yet
           </Text>
           <Text style={[styles.emptyBody, { color: semanticColors.textMuted }]}>
-            Schedule a live session or workshop and keep its link in one place.
+            Schedule a live session or workshop. Your members will see it and can
+            RSVP — and you can add an external link when it goes live.
           </Text>
           <HapticPressable
             intent="medium"
@@ -669,13 +666,6 @@ function ManageEventModal({
   // It lies over this window: an iPhone told to take both away takes the upper one only, so this one goes once it has gone.
   const { open: askReflect, close: closeReflect, ...reflectSheet } = useNextWindow<null>();
   const finish = useCallback((message: string) => closeReflect(() => onConfirm(message)), [closeReflect, onConfirm]);
-  // Done while the question still leaves waits for it, for a second at most: a word that never comes keeps nobody here.
-  // What still waited when the event has gone is over with it, so the next event starts anew.
-  const { there, visible: asked, onGone } = reflectSheet;
-  const closedAt = useRef(0);
-  useEffect(() => { if (!asked) closedAt.current = performance.now(); }, [asked]);
-  useEffect(() => { if (!event) onGone(); }, [event, onGone]);
-  const onDone = () => (there && !asked && performance.now() - closedAt.current < 1000 ? closeReflect(onClose) : onClose());
 
   const busy =
     transition.isPending || attachReplay.isPending || reflect.isPending;
@@ -724,7 +714,7 @@ function ManageEventModal({
       visible={event != null}
       transparent
       animationType={reduceMotion ? 'none' : 'fade'}
-      onRequestClose={onDone}
+      onRequestClose={onClose}
       testID="coach-community-events-manage-modal"
     >
       <KeyboardAvoidingView
@@ -829,8 +819,7 @@ function ManageEventModal({
                 </Text>
               </HapticPressable>
 
-              {/* The server closes an event with a replay only. */}
-              {event.state === 'replay' ? <HapticPressable
+              <HapticPressable
                 intent="light"
                 onPress={() => askReflect(null)}
                 disabled={busy}
@@ -846,7 +835,7 @@ function ManageEventModal({
                 >
                   Reflect (close)
                 </Text>
-              </HapticPressable> : null}
+              </HapticPressable>
             </>
           ) : (
             <Text style={[styles.manageDone, { color: semanticColors.textMuted }]}>
@@ -867,7 +856,7 @@ function ManageEventModal({
 
           <HapticPressable
             intent="light"
-            onPress={onDone}
+            onPress={onClose}
             accessibilityRole="button"
             accessibilityLabel="Done"
             testID="coach-community-events-manage-close"

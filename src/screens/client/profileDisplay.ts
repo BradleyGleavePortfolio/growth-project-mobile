@@ -53,12 +53,12 @@ const ACTIVITY_LABEL: Record<string, string> = {
 };
 
 const GOAL_LABEL: Record<string, string> = {
-  lose_fast: 'Lose weight',
-  lose_moderate: 'Lose weight',
+  lose_fast: 'Lose weight fast',
+  lose_moderate: 'Lose weight steady',
   maintain: 'Maintain',
   gain: 'Build muscle',
-  gain_fast: 'Build muscle',
-  mobility: 'Maintain',
+  gain_fast: 'Gain mass',
+  mobility: 'Mobility & wellness',
 };
 
 // Server goal column: no pace is stored, so none is shown.

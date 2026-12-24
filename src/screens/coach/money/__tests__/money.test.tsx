@@ -641,6 +641,12 @@ describe("MoneyScreen", () => {
       expect(mockNavigate).toHaveBeenCalledWith("CoachSetup", { section: "get_paid" });
     }
   });
+  it("LS1228 MN1 Stripe could not be asked, no sale yet: a coach who may be connected is not told to connect Stripe", async () => {
+    routeGets({ ...noSale, "/coach/connect/status": httpError(500) });
+    const r = await render(<MoneyScreen />);
+    await r.findByText(/^No sales yet/);
+    expect(r.queryAllByText(/Connect Stripe/)).toHaveLength(0);
+  });
   it.each([[true, "Finish by"], [false, "Stripe has paused your payouts."]])("the row for what Stripe asks, payouts on %s: %s", async (on, words) => {
     const [, asks] = ATTENTION.items;
     routeGets({

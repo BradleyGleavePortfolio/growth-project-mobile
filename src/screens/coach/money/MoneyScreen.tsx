@@ -56,7 +56,7 @@ import {
   type MoneySummary,
 } from "../../../api/coachMoneyApi";
 import { coachSetupApi } from "../../../api/coachSetupApi";
-import { connectCopy, stripeHolds } from "../../../lib/coachSetup/connectCopy";
+import { connectCopy } from "../../../lib/coachSetup/connectCopy";
 import {
   describeError,
   SUB_COACH_BILLING_BLOCKED,
@@ -276,7 +276,6 @@ export default function MoneyScreen({
       )[0] ?? null;
   const c = connect.data;
   const stripeActive = c?.state === "active";
-  const held = c ? stripeHolds(c) : null; // Stripe is connected, and checks or has paused something
   const tagged = summary.data;
   // The summary for exactly the period and currency on screen, or null.
   const s =
@@ -502,11 +501,11 @@ export default function MoneyScreen({
               style={styles.primary}
               onPress={openStripeSetup}
               accessibilityRole="button"
-              accessibilityLabel={connectCopy(c).action ?? "Get paid"}
+              accessibilityLabel={connectCopy(c).action ?? "Set up payouts"}
               testID="money-setup-open"
             >
               <Text style={styles.primaryText}>
-                {connectCopy(c).action ?? "Get paid"}
+                {connectCopy(c).action ?? "Set up payouts"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -619,9 +618,7 @@ export default function MoneyScreen({
               <Text style={styles.body}>
                 {stripeActive
                   ? "No sales yet. Share your invite link so a client can buy your package."
-                  : held
-                    ? `No sales yet. ${held}.`
-                    : "No sales yet. Connect Stripe so clients can pay you."}
+                  : "No sales yet. Connect Stripe so clients can pay you."}
               </Text>
               <TouchableOpacity
                 onPress={() =>
@@ -634,11 +631,7 @@ export default function MoneyScreen({
                 testID="money-empty-action"
               >
                 <Text style={styles.link}>
-                  {stripeActive
-                    ? "Share your invite link"
-                    : held
-                      ? "Get paid"
-                      : "Connect Stripe"}
+                  {stripeActive ? "Share your invite link" : "Connect Stripe"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -667,10 +660,7 @@ export default function MoneyScreen({
             </Text>
           ) : (
             attention.data.items.map((a) => {
-              const copy = attentionCopy(
-                a,
-                c?.state === "restricted" && !c.payoutsEnabled,
-              );
+              const copy = attentionCopy(a);
               const act =
                 copy.action === "update_stripe"
                   ? openStripeSetup

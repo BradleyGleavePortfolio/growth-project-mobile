@@ -236,8 +236,8 @@ export default function HabitsRing({ habits, loading, failed, refreshing, onRefr
       <View style={s.row} testID={first ? 'habits-ring-first' : 'habits-ring-empty'}>
         {left(<Text style={[s.serif, s.light, s.centerText]} accessibilityRole="header">{first ? C.yourRing : C.noHabitsYet}</Text>)}
         <View style={s.flex}>
-          <Text style={[typography.eyebrow, s.muted]}>{C.startHere}</Text>
-          <Text style={[typography.body, s.light]}>{C.onePart}</Text>
+          {first || coachName ? <Text style={[typography.eyebrow, s.muted]}>{first ? C.startHere : C.fromCoach(coachName as string)}</Text> : null}
+          {first || coachName ? <Text style={[typography.body, s.light]}>{first ? C.onePart : C.coachCanAdd(coachName as string)}</Text> : null}
         </View>
       </View>
     );

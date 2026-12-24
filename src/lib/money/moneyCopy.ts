@@ -13,11 +13,7 @@ import type {
 import { chargeHeld } from "../../api/coachMoneyApi";
 import { SUPPORT_EMAIL } from "../../constants/support";
 import { formatCurrencyCents } from "../../utils/currency";
-import {
-  PAUSED,
-  dayToSendBy,
-  requirementLabels,
-} from "../coachSetup/connectCopy";
+import { requirementLabels } from "../coachSetup/connectCopy";
 
 export { chargeHeld };
 
@@ -331,11 +327,7 @@ function disputeStatus(raw: string): string {
   return humanize(raw);
 }
 
-/** `payoutsPaused`: Stripe holds the earnings already, so no day keeps payouts running. */
-export function attentionCopy(
-  a: AttentionItem,
-  payoutsPaused = false,
-): AttentionCopy {
+export function attentionCopy(a: AttentionItem): AttentionCopy {
   const who = a.client?.name ?? "A client";
   const amount =
     a.amountCents !== null ? money(a.amountCents, a.currency ?? "usd") : null;
@@ -392,10 +384,8 @@ export function attentionCopy(
   ]);
   const lines: string[] = [];
   if (due.length) lines.push(`Stripe asks for: ${due.join(", ")}.`);
-  const by = r?.currentDeadline ?? null;
-  if (payoutsPaused) lines.push(`${PAUSED.payouts.title}.`);
-  else if (dayToSendBy(by))
-    lines.push(`Finish by ${shortDate(by)} to keep payouts running.`);
+  const deadline = shortDate(r?.currentDeadline ?? null);
+  if (deadline) lines.push(`Finish by ${deadline} to keep payouts running.`);
   return {
     title: "Stripe needs a few details",
     lines,

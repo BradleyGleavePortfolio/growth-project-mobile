@@ -30,7 +30,6 @@ import {
   loadSetupStatus,
   type SetupSnapshot,
 } from "../../../lib/coachSetup/setupStatus";
-import { stripeHolds } from "../../../lib/coachSetup/connectCopy";
 import { describeError } from "../../../lib/coachSetup/errors";
 import SetupNotice from "./SetupNotice";
 import { CARD_A, SEMI, styleA } from "../../../screens/coach/home-v11/HomeParts";
@@ -53,8 +52,6 @@ export interface ChecklistItem {
 export interface ChecklistStatus {
   connectActive: boolean | null;
   connectNeedsAttention: boolean;
-  /** What stands on Get paid while Stripe checks or has paused something. */
-  stripeHolds?: string | null;
   hasPackage: boolean | null;
   hasClient: boolean | null;
   sharedLink: boolean;
@@ -69,7 +66,6 @@ export function toChecklistStatus(s: SetupSnapshot): ChecklistStatus {
     connectNeedsAttention: s.connect
       ? s.connect.actionRequired && s.connect.state !== "not_started"
       : false,
-    stripeHolds: s.connect ? stripeHolds(s.connect) : null,
     hasPackage: s.livePackageTitle === null ? null : s.livePackageTitle !== "",
     hasClient: s.hasClient,
     sharedLink: s.sharedLink,
@@ -88,11 +84,9 @@ export function buildChecklist(s: ChecklistStatus): ChecklistItem[] {
           ? UNKNOWN
           : s.connectActive
             ? "Stripe is ready to pay you."
-            : s.stripeHolds
-              ? `${s.stripeHolds}.`
-              : s.connectNeedsAttention
-                ? "Stripe needs a few more details from you."
-                : "Connect Stripe so clients can pay you.",
+            : s.connectNeedsAttention
+              ? "Stripe needs a few more details from you."
+              : "Connect Stripe so clients can pay you.",
       done: s.connectActive,
     },
     {

@@ -29,8 +29,6 @@ import {
   type TeamProfile,
   type TeamResult,
 } from '../../api/coachTeamApi';
-import { coachSetupApi } from '../../api/coachSetupApi';
-import { stripeHolds } from '../../lib/coachSetup/connectCopy';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
 import { useComeBack } from '../../hooks/useComeBack';
@@ -57,19 +55,6 @@ export default function CoachTeamProfileScreen() {
   const [savingName, setSavingName] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-
-  // Payouts are off: why, asked with each answer of the page. Not known yet, nothing (Stripe waits for the coach), or the
-  // words for what Stripe holds. A later question that fails keeps the last answer.
-  const [held, setHeld] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (!team?.ok || team.data.payouts_enabled) return undefined;
-    let live = true;
-    coachSetupApi.connectStatus().then(
-      (view) => { if (live) setHeld(stripeHolds(view)); },
-      () => { if (live) setHeld((last) => last ?? null); },
-    );
-    return () => { live = false; };
-  }, [team]);
 
   const load = useCallback(async () => {
     setTeam(null);
@@ -243,12 +228,12 @@ export default function CoachTeamProfileScreen() {
         <TouchableOpacity
           onPress={() => navigation.navigate('CoachSetup', { section: 'get_paid' })}
           accessibilityRole="button"
-          accessibilityLabel={held ? `${held}. Get paid` : 'Payouts are not enabled. Connect Stripe'}
+          accessibilityLabel="Payouts are not enabled. Connect Stripe"
           style={styles.warnBanner}
         >
           <Ionicons name="warning-outline" size={16} color={colors.textMuted} />
           <Text style={styles.warnText}>
-            {held ? `${held}.` : held === null ? 'Payouts are not enabled. Connect Stripe to enable revenue.' : 'Payouts are not enabled.'}
+            Payouts are not enabled. Connect Stripe to enable revenue.
           </Text>
         </TouchableOpacity>
       ) : null}

@@ -877,12 +877,12 @@ export default function SettingsScreen() {
           onPress={() => navigation.navigate('SupportInbox')}
           accessibilityRole="button"
           accessibilityLabel="Contact support"
-          accessibilityHint="Opens the support page"
+          accessibilityHint="Opens the live support inbox"
         >
           <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.textSecondary} />
           <View style={{ flex: 1 }}>
             <Text style={styles.rowLabel}>Support</Text>
-            <Text style={styles.rowSubLabel}>Write to the support team.</Text>
+            <Text style={styles.rowSubLabel}>Live chat with the support team</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>

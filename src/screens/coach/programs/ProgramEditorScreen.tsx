@@ -1,7 +1,7 @@
 /**
  * S-MWB — one program: header facts (all from the API), the week-by-day grid,
  * and every action a coach needs (assign, add to package, edit details,
- * duplicate, history, archive / restore). A filled day
+ * duplicate, history, promote to regime, archive / restore). A filled day
  * opens the existing workout builder (autosave when EXPO_PUBLIC_FF_MWB_AUTOSAVE
  * is on); an empty day can start blank, reuse a saved workout or copy a day.
  */
@@ -229,6 +229,43 @@ export default function ProgramEditorScreen({
     );
   };
 
+  const promote = () => {
+    Alert.alert(
+      "Promote to a named regime?",
+      "Named regimes appear in the regime list for your packages. The program itself does not change.",
+      [
+        { text: "Not now", style: "cancel" },
+        {
+          text: "Promote",
+          onPress: () =>
+            void run("promote", "promote the program", async () => {
+              try {
+                await programsApi.promoteToRegime(programId, data.name);
+              } catch (err) {
+                const status = (err as { response?: { status?: number } })
+                  .response?.status;
+                if (status === 404) {
+                  setFailure({
+                    f: {
+                      code: "named_regimes_unavailable",
+                      status,
+                      message:
+                        "Named regimes are not switched on for your account yet, so this program stays a regular program. Contact support to enable regimes.",
+                      reference: null,
+                      support: true,
+                      reload: false,
+                    },
+                  });
+                  return;
+                }
+                throw err;
+              }
+            }),
+        },
+      ],
+    );
+  };
+
   const panel = selected ? (
     <View
       style={[
@@ -394,6 +431,14 @@ export default function ProgramEditorScreen({
           label="History and clients"
           onPress={() => navigation.navigate("ProgramHistory", { programId })}
         />
+        {editable && !data.is_regime ? (
+          <SmallButton
+            icon="ribbon"
+            label="Promote to regime"
+            onPress={promote}
+            disabled={!!busy}
+          />
+        ) : null}
         {data.can_edit ? (
           <SmallButton
             icon={archived ? "refresh" : "archive"}
