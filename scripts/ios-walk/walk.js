@@ -38,7 +38,7 @@ function boot(size) {
   sim('ui', id, 'appearance', 'light');
   sim('ui', id, 'content_size', text === 'large' ? 'extra-extra-extra-large' : 'large');
   // The hour of the made-up day (EXPO_PUBLIC_SCREENSHOT_CLOCK), and the keyboard without its first-time lesson.
-  sim('status_bar', id, 'override', '--time', '5:00', '--batteryState', 'charged', '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4');
+  sim('status_bar', id, 'override', '--time', '2026-05-02T17:00:00.000+00:00', '--batteryState', 'charged', '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4');
   sim('spawn', id, 'defaults', 'write', 'com.apple.keyboard.preferences', 'DidShowContinuousPathIntroduction', '-bool', 'true');
   sim('install', id, app);
   return { id, ios: runtime.version };
