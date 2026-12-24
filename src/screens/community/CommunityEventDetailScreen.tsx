@@ -55,6 +55,7 @@ import { placeOnPage } from '../../ui/layout/keepInView';
 import { StyleCMastheadView } from '../../ui/layout/StyleCPage';
 import { useCommunityEvent, useRsvpEvent } from '../../hooks/useCommunityEvents';
 import { describeMutationError } from '../../api/communityEventsApi';
+import { CommunityApiError } from '../../api/communityApi';
 import { safeExternalEventUrl } from '../../utils/safeExternalEventUrl';
 import { externalLinkAllowed } from '../../config/purchaseSurfaces';
 import type {
@@ -150,7 +151,8 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   }
 
   // ── Error ────────────────────────────────────────────────────────────────────
-  if (eventQuery.isError) {
+  const lost = eventQuery.error instanceof CommunityApiError && ['network', 'server'].includes(eventQuery.error.kind);
+  if (eventQuery.isError && !(event && lost)) {
     return (
       <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
         <CommunityDidNotLoad words="This event did not load. Check your connection and try again." onRetry={() => eventQuery.refetch()}
