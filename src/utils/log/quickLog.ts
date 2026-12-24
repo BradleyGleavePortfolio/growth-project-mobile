@@ -41,15 +41,26 @@ export function matchLoggedFoods(query: string, ...lists: SearchResult[][]): Sea
   return matches.slice(0, 5);
 }
 
-/** Logged-food matches first, then catalog results that are not the same food. */
+/**
+ * Logged-food matches first, then catalog results that are not the same food. FOOD-PAGES-WEEK-ONE-M: a logged food takes
+ * the typed count from the server's row of that food, by its id, else by its name with the same serving words (the count
+ * is of that portion).
+ */
 export function mergeWithLoggedMatches(logged: SearchResult[], catalog: SearchResult[]): SearchResult[] {
   if (logged.length === 0) return catalog;
   const ids = new Set(logged.map((f) => f.id).filter(Boolean));
-  const names = new Set(logged.map((f) => `${normalise(f.name)}|${normalise(f.brand ?? '')}`));
+  const nameOf = (f: SearchResult) => `${normalise(f.name)}|${normalise(f.brand ?? '')}`;
+  const names = new Set(logged.map(nameOf));
   const rest = catalog.filter(
-    (f) => !(f.id && ids.has(f.id)) && !names.has(`${normalise(f.name)}|${normalise(f.brand ?? '')}`),
+    (f) => !(f.id && ids.has(f.id)) && !names.has(nameOf(f)),
   );
-  return [...logged, ...rest];
+  const counted = logged.map((f) => {
+    const words = normalise(f.serving_size ?? '');
+    const row = catalog.find((c) => !!f.id && c.id === f.id)
+      ?? catalog.find((c) => !!words && nameOf(c) === nameOf(f) && normalise(c.serving_size ?? '') === words);
+    return row?.typed_servings ? { ...f, typed_servings: row.typed_servings } : f;
+  });
+  return [...counted, ...rest];
 }
 
 export interface RepeatMealResult {

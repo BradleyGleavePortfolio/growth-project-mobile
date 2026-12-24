@@ -7,7 +7,7 @@
 //      coachPreview (no forked visuals): title, price, features, coach name
 //      all render in both modes.
 //   2. buyer mode → functional pay CTA that calls `onPay` when pressed.
-//   3. coachPreview mode → shows the "Buyer preview — checkout is disabled
+//   3. coachPreview mode → shows the "Client preview — checkout is disabled
 //      for coaches." banner, the pay CTA is disabled, and pressing it does
 //      NOT call `onPay` (the component wires no onPress at all in preview).
 //   4. PackageCheckoutScreen (mode="buyer") pressing pay DOES call
@@ -157,7 +157,7 @@ describe('PackageDetailSurface — coachPreview mode is checkout-safe', () => {
       <PackageDetailSurface package={VM} mode="coachPreview" onPay={jest.fn()} />,
     );
     expect(
-      getByText('Buyer preview — checkout is disabled for coaches.'),
+      getByText('Client preview — checkout is disabled for coaches.'),
     ).toBeTruthy();
   });
 
@@ -192,8 +192,8 @@ describe('CoachPackageEditScreen — preview-as-buyer is checkout-safe (source g
     expect(EDIT_CODE).toMatch(/mode="coachPreview"/);
   });
 
-  it('has a "Preview as buyer" affordance', () => {
-    expect(EDIT_SRC).toMatch(/Preview as buyer/);
+  it('has a "Preview as client" affordance', () => {
+    expect(EDIT_SRC).toMatch(/Preview as client/);
   });
 
   it('never calls createCheckoutSession from the editor (no buyer pay path)', () => {
@@ -235,6 +235,6 @@ describe('FR-1TO1: 1:1 coaching with the coach is first on both modes, every pac
     const items = r.getAllByText(/^1:1 coaching with Jordan Coach$|^Weekly check-ins$/).map((n) => n.props.children);
     expect(items).toEqual(['1:1 coaching with Jordan Coach', ...features]);
     expect(r.getByTestId('package-detail-one-to-one').props.children).toBe('1:1 coaching with Jordan Coach');
-    if (mode === 'coachPreview') expect(r.getByText('Buyer preview — checkout is disabled for coaches.')).toBeTruthy();
+    if (mode === 'coachPreview') expect(r.getByText('Client preview — checkout is disabled for coaches.')).toBeTruthy();
   });
 });

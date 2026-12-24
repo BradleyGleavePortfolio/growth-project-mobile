@@ -15,6 +15,9 @@ import { macrosApi } from '../api/macrosApi';
 import { HapticService } from '../ui/haptics/haptics.service';
 import { bucketDateLocal, getTodayString } from '../utils/date';
 import { featureFlags } from '../config/featureFlags';
+import { dayLabel } from '../screens/coach/client-detail/thisWeek';
+import type { PlanWeek } from '../screens/coach/client-plan/planTypes';
+import { stripOf } from '../screens/coach/client-plan/planWeek';
 
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachTabsV2: true } }));
 const mockFlags = featureFlags as Record<string, boolean>;
@@ -141,6 +144,23 @@ it('nothing planned and archived: no ring, the Workouts card and the masthead sa
   expect(await view.findByText('Nothing planned this week')).toBeTruthy();
   expect(await view.findByText('Archived client')).toBeTruthy();
   expect(view.queryByTestId('file-week')).toBeNull();
+});
+
+// DECISION 7991572228 on #1166: the file and the page of the client's days draw one week by one rule.
+it('a day from today on with one workout left out and one still to come is not missed, as on the page of the client\'s days', async () => {
+  const left = { completed_at: null, skipped_at: '2026-10-13T09:00:00.000Z' };
+  const open = { completed_at: null, skipped_at: null };
+  const rows = [{ id: 'a', day: '2026-10-13', ...left }, { id: 'b', day: '2026-10-13', ...open }, { id: 'c', day: '2026-10-15', ...left }, { id: 'd', day: '2026-10-15', ...open }];
+  clientWeek = { week_start: '2026-10-12', today: '2026-10-13', assignments: rows };
+  const view = await render(file());
+  expect((await view.findAllByText('0 of 4 done')).length).toBe(2); // headline and Workouts card
+  const strip = [0, 1, 2, 3, 4, 5, 6].map((d) => view.getByTestId(`file-day-${d}`).props.accessibilityLabel);
+  expect(strip).toEqual(['Mon 12', 'Tue 13 today', 'Wed 14', 'Thu 15 planned', 'Fri 16', 'Sat 17', 'Sun 18']);
+  const page = stripOf({
+    week_start: '2026-10-12', today: '2026-10-13', can: [],
+    days: rows.map((r) => ({ id: r.id, day: r.day, state: r.skipped_at ? 'left_out' : 'open' })),
+  } as unknown as PlanWeek);
+  expect(strip).toEqual(page.days.map((_, d) => dayLabel(page, d)));
 });
 
 // B1 (GPT, FIX739): This week reads again each time it opens, so work done on another tab shows on return. A coach target wins over the client's own (LO-739 B1).

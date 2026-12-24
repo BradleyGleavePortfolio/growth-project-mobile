@@ -1,0 +1,12 @@
+src/__tests__/LS1195r2.attack.test.tsx
+src/__tests__/LS1195r2.gap.test.tsx
+src/__tests__/LS1195r2.coach.test.ts
+src/__tests__/zz_g_ca.test.tsx
+src/__tests__/zz_g_cab.test.tsx
+src/__tests__/profileOpenedAgain.test.tsx
+src/screens/coach/client-detail/__tests__/SummaryTab.foodLimits.test.tsx
+src/lib/__tests__/userCache.composition.test.ts
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/screens/client/__tests__/ProfileScreen.savedValues.test.tsx
+src/__tests__/testflightP0Blockers.test.ts

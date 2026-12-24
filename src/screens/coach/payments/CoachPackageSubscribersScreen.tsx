@@ -6,14 +6,15 @@
  * banner if the backend reports a past-due row.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
+  Platform,
   RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +26,10 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
 import { formatCurrencyCents } from '../../../utils/currency';
 import { Screen } from '../../../ui';
-import { layout, radius } from '../../../theme/tokens';
+import { useScreenInsets } from '../../../ui/layout/Screen';
+import GreenBack from '../../../components/coach/GreenBack';
+import { colors, layout, radius, typography } from '../../../theme/tokens';
+import { Masthead, mealStyles } from '../meals/mealUi';
 
 type ParamList = {
   CoachPackageSubscribers: { packageId: string; title: string };
@@ -63,16 +67,18 @@ const neverHadAccess = (s: PackageSubscriber): boolean =>
   s.rawStatus === 'pending_consent' ||
   (NEVER_HAD_ACCESS.has(s.status) && !(s.status === 'payment_failed' && s.hadAccess));
 
+/** The parts of a date hold together: a line breaks before it, and no year stands alone (#203-E194). */
 function formatDate(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).replace(/ /g, '\u00a0');
 }
 
 export default function CoachPackageSubscribersScreen({ navigation, route }: Props) {
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
+  const clock = useScreenInsets().top;
   const { packageId, title } = route.params;
   const [data, setData] = useState<PackageSubscribersResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,8 +86,10 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
   const [error, setError] = useState('');
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [reading, setReading] = useState(true);
 
   const load = useCallback(async () => {
+    setReading(true);
     setError('');
     setUnavailable(null);
     try {
@@ -97,6 +105,7 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
         setError(errorMessage(err, 'Could not load subscribers.'));
       }
     } finally {
+      setReading(false);
       setLoading(false);
     }
   }, [packageId]);
@@ -105,14 +114,24 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
     load();
   }, [load]);
 
+  // This page stays open under another tab: "No subscribers yet" is read again when it comes back, and is not said while
+  // that read runs. A page with clients on it is not read again.
+  const nobodyYet = data?.subscribers.length === 0;
+  useEffect(() => {
+    if (!nobodyYet) return undefined;
+    return navigation.addListener?.('focus', () => void load());
+  }, [nobodyYet, navigation, load]);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await load();
     setRefreshing(false);
   }, [load]);
 
+  const moreInFlight = useRef(false); // a second tap can come before the page is drawn again
   const loadMore = async () => {
-    if (data?.nextOffset == null || loadingMore) return;
+    if (data?.nextOffset == null || moreInFlight.current) return;
+    moreInFlight.current = true;
     setLoadingMore(true);
     setError('');
     try {
@@ -121,230 +140,202 @@ export default function CoachPackageSubscribersScreen({ navigation, route }: Pro
     } catch (err) {
       setError(errorMessage(err, 'The next clients could not be loaded. Tap Load more to try again.'));
     } finally {
+      moreInFlight.current = false;
       setLoadingMore(false);
     }
   };
 
-  // COACH-INSETS-B-134 (B13 B28 B39): the shared Screen owns the status-bar
-  // inset (Android edge-to-edge included); the tab bar owns the bottom.
+  const card = [mealStyles.card, styles.ground];
+  const active = data?.totalActive == null ? null : String(data.totalActive);
+  const mrr = data && data.monthlyRecurringRevenueCents !== null && data.currency
+    ? formatCurrencyCents(data.monthlyRecurringRevenueCents, data.currency) : null;
+  // Two numbers of one size: 32, or what the longer of them can have in half the page. Half an em is the widest digit.
+  const { width, fontScale } = useWindowDimensions();
+  const size = Math.min(32, Math.floor((width / 2 - layout.gutter - NUMBER_GAP)
+    / (Math.max(active?.length ?? 1, mrr?.length ?? 1) * 0.5 * fontScale)));
+  // The green top (shared Masthead) owns the room under the status bar and is the head of the list: it is there from the
+  // first moment and scrolls away with the page. A pull shows green above it, never a gap of sand.
   return (
-    <Screen edges={['top']} scroll={false} contentStyle={styles.body} testID="coach-package-subscribers">
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={semanticColors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.topTitle} numberOfLines={1}>
-          {title}
-        </Text>
-        <View style={styles.backBtn} />
-      </View>
-
-      {loading ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator color={semanticColors.accent} />
-        </View>
-      ) : (
-        <FlatList
-          ListHeaderComponent={
-            data ? (
-              <View style={styles.summary}>
-                <View style={styles.summaryItem}>
-                  <Text style={styles.summaryValue}>{data.totalActive ?? 'Not available'}</Text>
-                  <Text style={styles.summaryLabel}>Clients with access</Text>
-                </View>
-                <View style={styles.summaryItem}>
-                  <Text style={styles.summaryValue}>
-                    {data.monthlyRecurringRevenueCents !== null && data.currency
-                      ? formatCurrencyCents(data.monthlyRecurringRevenueCents, data.currency)
-                      : 'Not available'}
-                  </Text>
-                  <Text style={styles.summaryLabel}>MRR</Text>
-                </View>
+    <Screen edges={[]} scroll={false} contentStyle={styles.body} testID="coach-package-subscribers">
+      <FlatList
+        ListHeaderComponentStyle={styles.head}
+        ListHeaderComponent={
+          <Masthead
+            // 1.3: a word like "Transformation" stands whole on a 320 pt phone at the largest text.
+            title={<Text accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={1.3} style={styles.title}>{title}</Text>}
+            trailing={<GreenBack onPress={() => navigation.goBack()} />}
+          >
+            <View style={styles.above} />
+            {data ? (
+              <View style={styles.numbers}>
+                <Figure styles={styles} label="Clients with access" value={active} size={size} />
+                <View style={styles.between} />
+                <Figure styles={styles} label="MRR" value={mrr} size={size} />
               </View>
-            ) : null
-          }
-          data={data?.subscribers ?? []}
-          keyExtractor={(s) => s.id}
-          contentContainerStyle={styles.content}
-          ListFooterComponent={
-            <View>
-              {error && data?.subscribers.length ? <Text style={styles.emptyBody}>{error}</Text> : null}
-              {data?.nextOffset != null ? (
-                <TouchableOpacity onPress={() => void loadMore()} disabled={loadingMore}
-                  accessibilityRole="button" accessibilityLabel="Load more clients">
-                  <Text style={styles.emptyBody}>{loadingMore ? 'Loading clients' : 'Load more clients'}</Text>
-                </TouchableOpacity>
-              ) : null}
+            ) : null}
+          </Masthead>
+        }
+        data={data?.subscribers ?? []}
+        keyExtractor={(s) => s.id}
+        contentContainerStyle={styles.content}
+        ListFooterComponent={
+          <View>
+            {error && data?.subscribers.length ? <Text style={styles.moreError}>{error}</Text> : null}
+            {data?.nextOffset != null ? (
+              <TouchableOpacity onPress={() => void loadMore()} disabled={loadingMore} style={styles.more}
+                accessibilityRole="button" accessibilityLabel="Load more clients">
+                <Text style={styles.moreText}>{loadingMore ? 'Loading clients' : 'Load more clients'}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          reading ? (
+            <View accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} style={styles.still}>
+              {[0, 1, 2].map((i) => <View key={i} style={[card, mealStyles.ghost]} />)}
             </View>
-          }
-          ListEmptyComponent={
-            unavailable ? (
-              <View style={styles.emptyWrap}>
-                <Ionicons
-                  name="construct-outline"
-                  size={28}
-                  color={semanticColors.textMuted}
-                />
-                <Text style={styles.emptyTitle}>Not available</Text>
-                <Text style={styles.emptyBody}>{unavailable}</Text>
-              </View>
-            ) : error ? (
-              <View style={styles.emptyWrap}>
-                <Ionicons name="alert-circle-outline" size={28} color={tokens.colors.error} />
-                <Text style={styles.emptyBody}>{error}</Text>
-              </View>
-            ) : (
-              <View style={styles.emptyWrap}>
-                <Ionicons name="people-outline" size={28} color={semanticColors.textMuted} />
-                <Text style={styles.emptyTitle}>No subscribers yet</Text>
-                <Text style={styles.emptyBody}>
-                  Share this package's link to start enrolling clients.
-                </Text>
-              </View>
-            )
-          }
-          refreshControl={
+          ) : unavailable ? (
+            <View style={[card, styles.emptyCard]}>
+              <Ionicons name="construct-outline" size={28} color={semanticColors.accentText} />
+              <Text accessibilityRole="header" style={styles.emptyTitle}>Not available</Text>
+              <Text style={styles.emptyBody}>{unavailable}</Text>
+            </View>
+          ) : error ? (
+            <View style={card}>
+              <Ionicons name="alert-circle-outline" size={28} color={colors.error} />
+              <Text style={styles.emptyBody}>{error}</Text>
+              <TouchableOpacity onPress={() => void load()} style={[styles.more, styles.again]} accessibilityRole="button" accessibilityLabel="Try again">
+                <Text style={styles.moreText}>Try again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={[card, styles.emptyCard]}>
+              <Ionicons name="people-outline" size={28} color={semanticColors.accentText} />
+              <Text accessibilityRole="header" style={styles.emptyTitle}>No subscribers yet</Text>
+              <Text style={styles.emptyBody}>
+                Share this package's link to start enrolling clients.
+              </Text>
+            </View>
+          )
+        }
+        // Android draws the pull sign around the list, so it is there from the start (off): one that came with the
+        // clients would draw the green anew.
+        refreshControl={
+          loading && Platform.OS === 'ios' ? undefined : (
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={semanticColors.accent}
+              enabled={!loading}
+              tintColor={semanticColors.textOnAccent}
+              progressViewOffset={clock} // the list starts at the top of the glass: the sign turns under the clock
             />
-          }
-          renderItem={({ item }) => {
-            const copy = STATUS_COPY[item.status];
-            // COACH-INSETS-B3-134 (B29): a missing or unreadable date leaves its
-            // part out of the line, never a dash and never "null".
-            const started = formatDate(item.startedAt);
-            const renews = formatDate(item.nextRenewalAt);
-            const access = item.entitlementActive
-              ? 'Access active'
-              : neverHadAccess(item) ? null : 'Access ended';
-            const meta = [
-              access,
-              started && `Started ${started}`,
-              item.cancelAtPeriodEnd ? 'Renewal canceled' : renews && `Renews ${renews}`,
-            ].filter(Boolean).join(' \u00b7 ');
-            return (
-              <View style={styles.row}>
-                <View style={styles.rowMain}>
-                  <Text style={styles.rowName}>{item.name || item.email || 'Client'}</Text>
-                  {meta ? <Text style={styles.rowMeta}>{meta}</Text> : null}
-                </View>
-                <View style={styles.rowRight}>
-                  <View
+          )
+        }
+        renderItem={({ item, index }) => {
+          const copy = STATUS_COPY[item.status];
+          // COACH-INSETS-B3-134 (B29): a missing or unreadable date leaves its
+          // part out of the line, never a dash and never "null".
+          const started = formatDate(item.startedAt);
+          const renews = formatDate(item.nextRenewalAt);
+          const access = item.entitlementActive
+            ? 'Access active'
+            : neverHadAccess(item) ? null : 'Access ended';
+          const meta = [
+            access,
+            started && `Started ${started}`,
+            item.cancelAtPeriodEnd ? 'Renewal canceled' : renews && `Renews ${renews}`,
+          ].filter(Boolean).join(' \u00b7 ');
+          return (
+            <View style={[styles.row, index === 0 && styles.firstRow]}>
+              <View style={styles.rowTop}>
+                <Text style={styles.rowName}>{item.name || item.email || 'Client'}</Text>
+                <View
+                  style={[
+                    styles.pill,
+                    copy.tone === 'ok' && styles.pillOk,
+                    copy.tone === 'attention' && styles.pillAttention,
+                    copy.tone === 'muted' && styles.pillMuted,
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.pill,
-                      copy.tone === 'ok' && styles.pillOk,
-                      copy.tone === 'attention' && styles.pillAttention,
-                      copy.tone === 'muted' && styles.pillMuted,
+                      styles.pillText,
+                      copy.tone === 'ok' && { color: semanticColors.accent },
+                      copy.tone === 'attention' && { color: tokens.semantic.warning.fg },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.pillText,
-                        copy.tone === 'ok' && { color: semanticColors.accent },
-                        copy.tone === 'attention' && { color: tokens.semantic.warning.icon },
-                        copy.tone === 'muted' && { color: semanticColors.textMuted },
-                      ]}
-                    >
-                      {item.status === 'unknown'
-                        ? `Status: ${item.rawStatus.replace(/_/g, ' ')}`
-                        : copy.label}
-                    </Text>
-                  </View>
-                  <Text style={styles.rowAmount}>
-                    Package price {formatCurrencyCents(item.amountCents, item.currency)}
+                    {item.status === 'unknown'
+                      ? `Status: ${item.rawStatus.replace(/_/g, ' ')}`
+                      : copy.label}
                   </Text>
                 </View>
               </View>
-            );
-          }}
-        />
-      )}
+              {meta ? <Text style={styles.rowMeta}>{meta}</Text> : null}
+              <Text style={styles.rowMeta}>
+                Package price {formatCurrencyCents(item.amountCents, item.currency)}
+              </Text>
+            </View>
+          );
+        }}
+      />
     </Screen>
   );
 }
 
+/** One of the two numbers in the green, with what it counts. */
+function Figure({ styles, value, size, label }: { styles: ReturnType<typeof makeStyles>; value: string | null; size: number; label: string }) {
+  return (
+    <View style={styles.figure}>
+      {value === null ? <Text maxFontSizeMultiplier={1.7} style={styles.noValue}>Not available</Text>
+        : <Text style={[styles.value, { fontSize: size }]}>{value}</Text>}
+      <Text style={styles.label}>{label}</Text>
+    </View>
+  );
+}
+
+const NUMBER_GAP = 16;
+
 const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
   StyleSheet.create({
-    // The list keeps its own 16 pt sides and foot.
+    // The list keeps its own 24 pt sides and foot.
     body: { paddingHorizontal: 0, paddingBottom: 0 },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingBottom: 12,
-    },
-    backBtn: { width: layout.touchMin, height: layout.touchMin, justifyContent: 'center', alignItems: 'center' },
-    topTitle: {
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 16,
-      fontWeight: '500',
-      color: semanticColors.textPrimary,
-    },
-    loadingWrap: { paddingVertical: 60, alignItems: 'center' },
-    content: { paddingHorizontal: 16, paddingBottom: 40, gap: 8 },
-    summary: {
-      flexDirection: 'row',
-      gap: 12,
-      paddingVertical: 12,
-      marginBottom: 8,
-    },
-    summaryItem: {
-      flex: 1,
-      backgroundColor: semanticColors.bgSurface,
-      borderRadius: radius.card,
-      padding: 14,
-      alignItems: 'center',
-    },
-    summaryValue: {
-      fontSize: 20,
-      fontWeight: '500',
-      color: semanticColors.textPrimary,
-    },
-    summaryLabel: {
-      fontSize: 11,
-      color: semanticColors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-      marginTop: 2,
-    },
-    row: {
-      flexDirection: 'row',
-      backgroundColor: semanticColors.bgSurface,
-      borderRadius: radius.card,
-      padding: 14,
-      alignItems: 'center',
-      gap: 12,
-    },
-    rowMain: { flex: 1 },
-    rowName: { fontSize: 14, color: semanticColors.textPrimary, fontWeight: '500' },
-    rowMeta: { fontSize: 12, color: semanticColors.textMuted, marginTop: 2 },
-    rowRight: { alignItems: 'flex-end', gap: 4 },
-    pill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.chip },
+    content: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: 40 },
+    head: { marginBottom: 20 },
+    above: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000, backgroundColor: semanticColors.surface.masthead },
+    title: { ...typography.h1, fontVariant: ['lining-nums'], color: semanticColors.textOnAccent },
+    numbers: { flexDirection: 'row', gap: NUMBER_GAP, marginTop: 10 },
+    between: { alignSelf: 'stretch', width: StyleSheet.hairlineWidth, backgroundColor: semanticColors.surface.forestBandLine },
+    figure: { flex: 1, gap: 4 },
+    value: { ...typography.h1, letterSpacing: 0, fontVariant: ['lining-nums'], color: semanticColors.textOnAccent },
+    noValue: { ...typography.bodyMd, marginVertical: 7, color: semanticColors.textOnAccent },
+    label: { ...typography.eyebrow, letterSpacing: 1.2, color: semanticColors.textOnMastheadMuted },
+    ground: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
+    still: { gap: 12 },
+    row: { paddingVertical: 14, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
+    firstRow: { borderTopWidth: StyleSheet.hairlineWidth },
+    // The state stands at the right of the name, or under it when both do not fit.
+    rowTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
+    rowName: { ...typography.bodyMd, fontFamily: typography.micro.fontFamily, fontWeight: '600', color: semanticColors.textPrimary },
+    rowMeta: { ...typography.bodySmall, color: colors.graphite },
+    pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip },
     pillOk: { backgroundColor: tokens.brand[50] },
-    pillAttention: { backgroundColor: tokens.semantic.warning.bg },
-    pillMuted: { backgroundColor: semanticColors.bgSurface },
-    pillText: { fontSize: 10, fontWeight: '500', textTransform: 'uppercase' },
-    rowAmount: { fontSize: 12, color: semanticColors.textPrimary, fontWeight: '500' },
-    emptyWrap: {
-      paddingVertical: 60,
+    // On the sand these two need an edge to stand out.
+    pillAttention: { backgroundColor: tokens.semantic.warning.bg, borderWidth: StyleSheet.hairlineWidth, borderColor: tokens.semantic.warning.border },
+    pillMuted: { backgroundColor: semanticColors.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
+    pillText: { ...typography.caption, letterSpacing: 0.5, textTransform: 'uppercase', color: colors.graphite },
+    more: {
+      marginTop: 20,
+      minHeight: 48,
       alignItems: 'center',
-      gap: 10,
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: semanticColors.accent,
+      borderRadius: radius.button,
     },
-    emptyTitle: { fontSize: 16, fontWeight: '500', color: semanticColors.textPrimary },
-    emptyBody: {
-      fontSize: 13,
-      color: semanticColors.textMuted,
-      textAlign: 'center',
-      paddingHorizontal: 24,
-      lineHeight: 18,
-    },
+    again: { marginTop: 4 },
+    moreText: { ...typography.bodyMd, color: semanticColors.accent },
+    moreError: { ...typography.bodySmall, color: semanticColors.textPrimary, marginTop: 16 },
+    emptyCard: { alignItems: 'flex-start' },
+    emptyTitle: { ...typography.h2, color: semanticColors.textPrimary },
+    emptyBody: { ...typography.body, color: colors.graphite },
   });
