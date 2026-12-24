@@ -50,7 +50,7 @@ import { communitySearchKeys } from './useCommunitySearch';
 import api from '../services/api';
 import { refreshDmReadsIn } from '../services/dmReads';
 import { nameOrNull } from '../utils/userName';
-import { forgetRefused, refusalStands } from '../lib/refusedRead';
+import { forgetRefused } from '../lib/forgetRefused';
 import { isClosedRefusal } from '../components/messaging/closedRefusal';
 
 // ─── Query keys (stable, namespaced) ─────────────────────────────────────────
@@ -94,7 +94,7 @@ export function useMyCoachName(coachId: string | null | undefined): { name: stri
 export function useCommunityMe(): UseQueryResult<CommunityMeResponse> {
   return useQuery({
     queryKey: communityKeys.me(),
-    queryFn: (read) => refusalStands(read, () => communityApi.getMe()),
+    queryFn: () => communityApi.getMe(),
     // REST poll floor (60s) is the best-effort fallback below realtime — the
     // backend doctrine forbids removing it just because realtime exists.
     staleTime: 30_000,
@@ -164,7 +164,7 @@ export function useDmThreads(
   return useQuery({
     // COACH-DM-M: a limited read keeps its own entry under the same prefix (blockSync drops a blocked row from both).
     queryKey: opts.limit != null ? [...key, opts.limit] : key,
-    queryFn: (read) => forgetRefused(read, () => communityApi.listDmThreads(workspaceId as string, opts), isClosedRefusal),
+    queryFn: ({ client, queryKey }) => forgetRefused(client, queryKey, () => communityApi.listDmThreads(workspaceId as string, opts), isClosedRefusal),
     enabled: !!workspaceId,
   });
 }

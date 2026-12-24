@@ -24,6 +24,7 @@ import {
   type InfiniteData,
   type UseMutationResult,
 } from '@tanstack/react-query';
+import { forgetRefused } from '../lib/forgetRefused';
 import {
   communityEventsApi,
   type CommunityEvent,
@@ -35,7 +36,6 @@ import {
   type UpdateEventInput,
   type ListEventsOptions,
 } from '../api/communityEventsApi';
-import { forgetRefused } from '../lib/refusedRead';
 
 // ─── Query keys (stable, namespaced) ─────────────────────────────────────────
 
@@ -132,7 +132,7 @@ export function useCommunityEvent(
 ): UseQueryResult<CommunityEvent> {
   return useQuery({
     queryKey: communityEventsKeys.detail(eventId ?? '∅'),
-    queryFn: (read) => forgetRefused(read, () => communityEventsApi.getOne(eventId as string)),
+    queryFn: ({ client, queryKey }) => forgetRefused(client, queryKey, () => communityEventsApi.getOne(eventId as string)),
     enabled: !!eventId,
     staleTime: 30_000,
   });
@@ -183,10 +183,8 @@ export function useRsvpEvent(
     },
     onError: (_err, _status, ctx) => {
       const c = ctx as { prev?: CommunityEvent } | undefined;
-      const key = communityEventsKeys.detail(eventId);
-      // An event that the server refused meanwhile (forgetRefused) is not put back.
-      if (c?.prev && qc.getQueryData(key)) {
-        qc.setQueryData(key, c.prev);
+      if (c?.prev) {
+        qc.setQueryData(communityEventsKeys.detail(eventId), c.prev);
       }
     },
     onSettled: () => {
