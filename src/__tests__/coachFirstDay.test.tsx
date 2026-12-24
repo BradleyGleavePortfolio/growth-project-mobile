@@ -73,7 +73,7 @@ const adapter: AxiosAdapter = async (config) => {
 
 const Stack = createNativeStackNavigator<ParamListBase>();
 const ref = createNavigationContainerRef<ParamListBase>();
-const DOORS = ['CoachAvailabilityEditor', 'CoachCommunityDmList'];
+const DOORS = ['CoachAvailabilityEditor', 'CoachCommunityDmList', 'CommunityDmList'];
 let qc: QueryClient;
 type PageProps = { navigation: never; route: never };
 async function draw(page: (p: PageProps) => React.ReactElement, params?: object) {
@@ -126,7 +126,7 @@ const ME = {
   feature_flag_state: 'enabled', workspace_id: WS, membership: null, unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
   flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false },
 };
-const SPACES = { cohorts: [{ id: id(4), workspace_id: WS, name: 'Everyone', is_default: true, kind: 'chat', visibility: 'clients', member_count: 3, my_role: 'client', unread_count: 0 }] };
+const SPACES = { feature_flag_state: 'enabled', cohorts: [{ id: id(4), workspace_id: WS, name: 'Everyone', is_default: true, kind: 'chat', visibility: 'clients', member_count: 3, my_role: 'client', unread_count: 0 }] };
 
 describe('point 1: the row Direct messages on the coach Community home', () => {
   const open = async () => { await draw(() => <CoachSpacesHomeScreen />); await screen.findByTestId('coach-dm-entry'); await quiet(); };
@@ -283,6 +283,13 @@ describe('point 8: the client tab Challenges', () => {
     await open({ challenges: [challenge], next_cursor: null });
     await fireEvent.press(await screen.findByTestId('community-home-tab-challenges'));
     expect(await screen.findByText('Walk week')).toBeTruthy();
+  });
+  it('comes with the first challenge, when the page is back in front', async () => {
+    await open({ challenges: [], next_cursor: null });
+    await act(async () => { ref.navigate('CommunityDmList'); });
+    server[ROUTE.challenges] = { challenges: [challenge], next_cursor: null };
+    await act(async () => { ref.goBack(); });
+    expect(await screen.findByTestId('community-home-tab-challenges')).toBeTruthy();
   });
 });
 
