@@ -285,7 +285,6 @@ export default function BulkInviteScreen() {
 
   /** A phone tells every later change of the answer's place too, when the coach has gone back up to the rows. */
   const seeAnswer = () => {
-    if (!problem || seen.current === problem.id) return;
     seen.current = problem.id;
     scrollRef.current?.scrollToEnd({ animated: true });
   };

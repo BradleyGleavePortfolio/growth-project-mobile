@@ -243,7 +243,7 @@ export default function CoachInvitesScreen({
           errorMessage(err),
         );
         const { status, data } = (err as { response?: { status?: number; data?: { message?: unknown } } })?.response ?? {};
-        if (status === 400 && /revoked/i.test(String(data?.message))) {
+        if (status === 400) {
           Alert.alert(
             'Resend did not go through',
             'This invite was revoked, so no email was sent. Your list is refreshing.',
@@ -349,7 +349,6 @@ export default function CoachInvitesScreen({
               accessibilityLabel={`Filter ${f}`}
               accessibilityState={{ selected: active }}
               onPress={() => setFilter(f)}
-              hitSlop={FILTER_SLOP}
               style={({ pressed }) => [
                 mealStyles.chip,
                 styles.chip,
@@ -448,7 +447,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 0, paddingBottom: 0 },
   list: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   top: { marginBottom: spacing.md },
-  spinner: { zIndex: 1 },
+  spinner: {},
   add: { width: layout.touchMin, height: layout.touchMin, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   // Narrower than mealUi's chips, so that the four stay on one line from 360 wide.
   chip: { paddingHorizontal: 10 },

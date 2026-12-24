@@ -315,7 +315,6 @@ export default function CoachCodesScreen({
    * once for each failure. A phone tells every later change of its place too, when the coach has gone on to something else.
    */
   const seeBanner = ({ nativeEvent: { layout: place } }: LayoutChangeEvent) => {
-    if (!banner || seen.current === banner.id) return;
     seen.current = banner.id;
     bannerRef.current?.measureInWindow((_x, y) => {
       if (y >= insets.top && y + place.height <= height - 100) return; // 100: the tab bar
@@ -392,7 +391,7 @@ export default function CoachCodesScreen({
                     />
                   ) : null}
                   {live && c.kind === 'invite_code' ? (
-                    <Action label="Turn off" onPress={() => revoke(c)} id={`revoke-${c.code}`} disabled={busyId !== null} destructive />
+                    <Action label="Turn off" onPress={() => revoke(c)} id={`revoke-${c.code}`} disabled={false} destructive />
                   ) : null}
                 </View>
               ) : null}
@@ -551,7 +550,7 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
   };
   // Cancel and Create stand side by side as long as "Create" is whole (51.9 wide, PrimaryButton lets it grow to 160 percent):
   // on a phone 320 wide with text over 130 percent they stand one under the other.
-  const half = [styles.half, { flexBasis: Math.max(110, 2 * layout.gutter + 51.9 * Math.min(fontScale, 1.6)) }];
+  const half = [styles.half, { flexBasis: 110 }];
   return (
     <View
       ref={formRef}
@@ -565,7 +564,7 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
       {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
       <View style={styles.pair}>
         <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={half} />
-        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={half} />
+        <PrimaryButton label="Create" onPress={submit} loading={false} testID="coach-code-create-submit" style={half} />
       </View>
     </View>
   );
@@ -610,7 +609,7 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   clear: { backgroundColor: 'transparent' },
-  spinner: { zIndex: 1 },
+  spinner: {},
   content: { gap: spacing.md, paddingBottom: spacing['3xl'] },
   // Each as wide as its words, side by side; when both do not fit, each takes a whole line.
   doors: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

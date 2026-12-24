@@ -86,7 +86,7 @@ export default function InviteCodeRedeemersScreen({ route, navigation }: Props) 
     const name = nameOrNull(item.name, item.email);
     return (
       <Pressable
-        style={({ pressed }) => [styles.row, card, index === 0 && styles.first, index === people.length - 1 && styles.last, pressed && mealStyles.pressed]}
+        style={({ pressed }) => [styles.row, card, index === 0 && styles.first, pressed && mealStyles.pressed]}
         accessibilityRole="button"
         accessibilityLabel={`Open ${name ?? item.email}`}
         onPress={() => navigation.navigate('ClientDetail', { clientId: item.user_id, clientName: item.name })}
