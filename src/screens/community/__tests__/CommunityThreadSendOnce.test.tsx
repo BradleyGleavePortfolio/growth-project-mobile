@@ -16,6 +16,7 @@ jest.mock('../../../theme/useTheme', () => {
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn(), canGoBack: () => true }),
   useRoute: () => ({ params: { postId: '33333333-3333-3333-3333-333333333333' } }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ id: '22222222-2222-2222-2222-222222222222', coach_id: '99999999-9999-9999-9999-999999999999' }),

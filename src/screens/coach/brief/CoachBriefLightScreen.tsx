@@ -25,6 +25,7 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { coachBriefApi, CoachBriefApiError, type CoachBrief, type CoachBriefActionItem } from '../../../api/coachBriefApi';
 import RomanAvatar from '../../../components/roman/RomanAvatar';
+import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { firstNameFor, firstNameOrNull } from '../../../utils/userName';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -35,7 +36,7 @@ import { useScreenInsets } from '../../../ui';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { logger } from '../../../utils/logger';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import BriefField from './BriefField';
+import BriefField, { FIELD_TOP } from './BriefField';
 import {
   actionTarget,
   briefFirstName,
@@ -109,6 +110,7 @@ function useScreenReader(): boolean {
 export default function CoachBriefLightScreen() {
   const navigation = useNavigation<Nav>();
   const focused = useIsFocused();
+  useStatusBarBandWhile(FIELD_TOP, focused);
   const user = useCurrentUser();
   const reduced = useReducedMotion();
   const reader = useScreenReader();
