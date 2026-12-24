@@ -177,6 +177,20 @@ describe('userCache — mutation generation fences', () => {
     expect(await AsyncStorage.getItem(NAMESPACED_KEY)).toBe(JSON.stringify(merged));
   });
 
+  it('a change tells its listeners the saved user, and of a patch the profile answers it wrote, those alone', async () => {
+    const uc = freshModule();
+    const told = jest.fn();
+    const stop = uc.onUserCacheChange(told);
+    const saved = { ...userA, profile: { current_weight: 150, sex: 'f' } };
+    await uc.setUserCache(saved);
+    await uc.patchUserCache({ profile: { current_weight: 150 } }); // the value it had: written all the same
+    await uc.patchUserCache({ coach_id: 'coach-1' });
+    await uc.clearUserCache();
+    stop();
+    await uc.setUserCache(userB);
+    expect(told.mock.calls).toEqual([[saved, undefined], [saved, { current_weight: 150 }], [{ ...saved, coach_id: 'coach-1' }, undefined], [null, undefined]]);
+  });
+
   it('patchUserCache on a cold process hydrates first, so it never wipes unseen fields', async () => {
     await AsyncStorage.setItem(
       NAMESPACED_KEY,
