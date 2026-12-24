@@ -1,0 +1,9 @@
+src/screens/community/__tests__/eventNoSignal.audit.test.tsx
+src/screens/community/__tests__/eventOnPhone.audit.test.tsx
+src/screens/community/__tests__/sentReplySlowRead.audit.test.tsx
+src/screens/community/__tests__/communityAnswersInSight.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
+src/screens/community/__tests__/communityEventsScreens.test.tsx
+src/__tests__/iosNonP2PSurfacesMatrix.test.tsx
+src/__tests__/schemePanels994.test.tsx
+src/__tests__/rowRoutes.test.tsx

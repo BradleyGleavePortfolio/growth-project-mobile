@@ -32,11 +32,14 @@
  */
 import React, { useCallback, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   View,
   Text,
   StyleSheet,
   ScrollView,
   Linking,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
 import CommunityPage from '../../components/community/CommunityPage';
 import { CommunityDidNotLoad, CommunityWait } from '../../components/community/CommunityStates';
@@ -108,6 +111,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
         onError: (err) => {
           const info = describeMutationError(err);
           setRsvpError(info.message);
+          if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(info.message); // Android reads the live line
           if (info.conflict) void eventQuery.refetch();
         },
       });
@@ -119,10 +123,11 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   // page, or the sentence itself, can put either out of sight.
   const page = useRef<ScrollView>(null);
   const failure = useRef<View>(null);
+  const linkFailure = useRef<View>(null);
   const seen = useRef({ y: 0, height: 0 });
   const still = useReducedMotion();
-  const showFailure = () => {
-    const at = placeOnPage(page.current, failure.current);
+  const showFailure = (sentence: View | null) => {
+    const at = placeOnPage(page.current, sentence);
     if (!at) return;
     const { y, height } = seen.current;
     const end = at.top + at.height + layout.buttonHeight + 2 * spacing.md;
@@ -138,6 +143,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
       <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
         <View
           style={styles.wait}
+          accessible
           accessibilityRole="progressbar"
           accessibilityLabel="Loading event"
           accessibilityState={{ busy: true }}
@@ -150,7 +156,9 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   }
 
   // ── Error ────────────────────────────────────────────────────────────────────
-  if (eventQuery.isError) {
+  // The event in hand stays when the read after an answer found no signal; one the server no longer gives does not.
+  const kind = (eventQuery.error as { kind?: string } | null)?.kind;
+  if (eventQuery.isError && !(event && (kind === 'network' || kind === 'server'))) {
     return (
       <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
         <CommunityDidNotLoad words="This event did not load. Check your connection and try again." onRetry={() => eventQuery.refetch()}
@@ -194,7 +202,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   const showRsvp = !event.canceled && event.state !== 'reflected';
   const link = event.external_url && externalLinkAllowed(safeExternalEventUrl(event.external_url)) ? (
     <>
-      {linkError ? <Failure words={linkError} testID="community-event-detail-link-error" /> : null}
+      {linkError ? <View ref={linkFailure} onLayout={() => showFailure(linkFailure.current)}><Failure words={linkError} testID="community-event-detail-link-error" /></View> : null}
       <HapticPressable
         intent="medium"
         onPress={onOpenLink}
@@ -248,7 +256,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
               status={viewerStatus}
               pending={rsvp.isPending}
               onRsvp={onRsvp}
-              failed={rsvpError ? <View ref={failure} onLayout={showFailure}><Failure words={rsvpError} testID="community-event-rsvp-error" /></View> : null}
+              failed={rsvpError ? <View ref={failure} onLayout={() => showFailure(failure.current)}><Failure words={rsvpError} testID="community-event-rsvp-error" /></View> : null}
               colors={semanticColors}
             />
           </View>
@@ -309,6 +317,8 @@ function RsvpSection({
 }: RsvpSectionProps): React.ReactElement {
   const going = status === 'going';
   const maybe = status === 'maybe';
+  // Two halves of a small phone are too narrow for these words from about 160 percent on: then they stand one under the other.
+  const row = useWindowDimensions().fontScale >= 1.6 ? styles.rsvpStack : styles.rsvpQuietRow;
 
   if (going) {
     return (
@@ -323,7 +333,7 @@ function RsvpSection({
           <Text style={[styles.strong, { color: sc.textPrimary }]}>You’re going</Text>
         </View>
         {failed}
-        <View style={styles.rsvpQuietRow}>
+        <View style={row}>
           <QuietRsvpButton
             label="Change to maybe"
             a11y="Change RSVP to maybe"
@@ -360,7 +370,7 @@ function RsvpSection({
         colors={sc}
         testID="community-event-rsvp-going"
       />
-      <View style={styles.rsvpQuietRow}>
+      <View style={row}>
         <QuietRsvpButton
           label={maybe ? 'Selected: maybe' : 'Maybe'}
           a11y={maybe ? "RSVP'd: maybe" : 'RSVP maybe'}
@@ -447,7 +457,7 @@ function QuietRsvpButton({
       accessibilityLabel={a11y}
       accessibilityState={{ selected, disabled }}
       testID={testID}
-      containerStyle={styles.half}
+      containerStyle={useWindowDimensions().fontScale >= 1.6 ? undefined : styles.half}
       style={[styles.outlined, { borderColor: color }]}
     >
       {selected ? <Ionicons name="checkmark" size={14} color={color} /> : null}
@@ -483,4 +493,5 @@ const styles = StyleSheet.create({
   strong: { ...typography.body, ...semibold },
   rsvpConfirmRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rsvpQuietRow: { flexDirection: 'row', gap: spacing.md },
+  rsvpStack: { gap: spacing.md },
 });
