@@ -963,9 +963,9 @@ const DAYS_OUT = 14;
 const DAYS_GAP = 3;
 /** With no room for that, the last point of "Days" may stand on those empty 5. */
 const DAYS_TUCK = 1;
-/** What is left between "Days" and its row when the row goes as far as it may; the rule for both words. */
+/** What is left between "Days" and its row when the row goes as far as it may. Less than the tuck: both words stand over. */
 const daysLeft = (width: number, fontScale: number) =>
-  width - 2 * layout.gutter - Math.ceil(DAYS_WIDE * Math.min(fontScale, STRIP_GROWS)) - DAYS_PLACES + DAYS_OUT;
+  width - 2 * layout.gutter - Math.ceil(DAYS_WIDE * fontScale) - DAYS_PLACES + DAYS_OUT;
 const DAY_WIDTH = 56;
 const ROW_IN_SIGHT = 60;
 /** The longest usual word of a workout's name at normal text ("Conditioning"). */
