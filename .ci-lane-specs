@@ -1,0 +1,12 @@
+src/components/community/__tests__/lo_m0whole.test.tsx
+src/components/community/__tests__/lo_m10nevercomes.test.tsx
+src/components/community/__tests__/lo_m1buttonrole.test.tsx
+src/components/community/__tests__/lo_m2nochip.test.tsx
+src/components/community/__tests__/lo_m3switchturned.test.tsx
+src/components/community/__tests__/lo_m4loudsign.test.tsx
+src/components/community/__tests__/lo_m5capsswapped.test.tsx
+src/components/community/__tests__/lo_m6twostops.test.tsx
+src/components/community/__tests__/lo_m7tap.test.tsx
+src/components/community/__tests__/lo_m8place.test.tsx
+src/components/community/__tests__/lo_m9nevergone.test.tsx
+src/__tests__/quietLuxuryDoctrine.test.ts

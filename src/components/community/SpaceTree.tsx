@@ -436,3 +436,4 @@ const s = StyleSheet.create({
   way: { minHeight: layout.touchMin, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5 },
   wayText: { fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 20 },
 });
+export const LO_SECOND = { chip: 'Coming soon' };
