@@ -491,6 +491,11 @@ describe("coach Home's Business glance and Clients card in Style A (FR-863R6; a.
     expect(6.63 * fontSize! + 11 * letterSpacing!).toBeLessThanOrEqual(320 - 165);
     expect(amount.props.adjustsFontSizeToFit).toBeUndefined();
   });
+  it('draws the count of clients who need the coach at its own 28/34, not at a size the phone picks (HOME-NUMBERS-M)', async () => {
+    const count = within((await renderHome()).getByTestId('home-needs')).getByText('2');
+    expect(flat(count)).toMatchObject({ fontSize: 28, lineHeight: 34 });
+    expect(count.props.adjustsFontSizeToFit).toBeUndefined();
+  });
   it('draws the glance as A: 14 and 16 inside, gap 12, a 40-point deep mark, a 26/30 amount and three 13/18 graphite lines', async () => {
     const v = await renderHome();
     const card = v.getByTestId('home-month');
