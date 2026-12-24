@@ -592,7 +592,7 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
       if (openFor.current !== code) return; // the stop closed the window while the picture was made
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: `Invite code ${code.code}` });
     } catch {
-      setError('The QR image could not be shared. Share the link instead.');
+      if (openFor.current === code) setError('The QR image could not be shared. Share the link instead.');
     }
   };
   return (

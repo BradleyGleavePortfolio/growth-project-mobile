@@ -2,7 +2,7 @@
  * INVITE-STRIPE-STOP-M: what stands in place of sharing until Get paid is finished, drawn as on the page of a package
  * (CoachPackageEditScreen, ALM-D119 Option 1). The button opens Get paid over the page, so Back shows the page again.
  */
-import React from "react";
+import React, { useRef } from "react";
 import {
   StyleSheet,
   Text,
@@ -19,6 +19,7 @@ import {
   type ParamListBase,
 } from "@react-navigation/native";
 import { FINISH_GET_PAID } from "../../../lib/coachSetup/connectCopy";
+import { useComeBack } from "../../../hooks/useComeBack";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { colors, layout, radius, typography } from "../../../theme/tokens";
 
@@ -35,9 +36,12 @@ export default function FinishGetPaid({
   sentenceStyle,
 }: Props) {
   const { semanticColors: sc } = useTheme();
+  const gone = useRef(false); // Get paid was opened from here and the coach is not back yet
+  useComeBack(navigation, () => { gone.current = false; });
   const open = () => {
     const page = navigation as NavigationProp<ParamListBase> | undefined;
-    if (page?.isFocused?.() === false) return; // a second quick tap: Get paid is open already
+    if (gone.current || page?.isFocused?.() === false) return; // a second quick tap: Get paid is open already
+    gone.current = page?.isFocused !== undefined;
     const params = { section: "get_paid" };
     // With the older tabs the inbox stands in no stack: there it opens over the client list.
     if (page?.getState()?.type === "tab")
