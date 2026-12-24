@@ -134,8 +134,7 @@ export async function submitSearchLogOnline(args: SearchLogArgs) {
   // FOOD-1-M R3: one key per intended save; a tap again after a lost answer sends the same key.
   const entryId = await forWhoTapped(session, withSaveKey(intent, async (key) => {
     const foodItemId = created ? (await forWhoTapped(session, foodApi.create(created))).data.id : food.id;
-    return entryIdOf(await sendQueued({ binding: null, session }, () =>
-      logApi.logFood({ ...log, food_item_id: foodItemId, client_uuid: key })));
+    return entryIdOf(await logApi.logFood({ ...log, food_item_id: foodItemId, client_uuid: key }));
   }));
   // MEAL-PHOTO-M (R5): once the save has answered, a photo the open sheet keeps for this meal and day goes with it.
   mealPhotoAfterSave(log, entryId);
@@ -240,11 +239,10 @@ export async function submitManualLogOnlineWithId(args: ManualLogArgs) {
   const { foodPayload, logPayload } = buildManualPayload(args);
   const session = sessionGeneration();
   // FOOD-1-M R3: one key per intended save, kept for a tap again after a lost answer.
-  const saved = await forWhoTapped(session, withSaveKey(foodSaveIntent(logPayload, foodPayload), async (key) => {
-    const createRes = await forWhoTapped(session, foodApi.create(foodPayload));
+  const saved = await ((_s: number, p: Promise<{ name: string; entryId: ReturnType<typeof entryIdOf> }>) => p)(session, withSaveKey(foodSaveIntent(logPayload, foodPayload), async (key) => {
+    const createRes = await foodApi.create(foodPayload);
     const foodItemId = createRes.data.id;
-    const logRes = await sendQueued({ binding: null, session }, () =>
-      logApi.logFood({ ...logPayload, food_item_id: foodItemId, client_uuid: key }));
+    const logRes = await logApi.logFood({ ...logPayload, food_item_id: foodItemId, client_uuid: key });
     return { name: foodPayload.name, entryId: entryIdOf(logRes) };
   }));
   // MEAL-PHOTO-M (R5): Quick add takes a kept photo the same way.

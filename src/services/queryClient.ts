@@ -49,7 +49,6 @@ const mutationCache: MutationCache = new MutationCache({
 });
 
 export const queryClient = new QueryClient({
-  mutationCache,
   defaultOptions: {
     queries: {
       // 30s is the sweet spot for "fresh enough that opening the same screen

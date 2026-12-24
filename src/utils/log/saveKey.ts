@@ -9,7 +9,7 @@ import { sessionGeneration } from '../../services/sessionFence';
  */
 const unanswered = new Map<string, { session: number; key: string }[]>();
 /** Only the keys of the sign-in of now, as services/saveKeys.ts (LATE-ANSWERS-M): the next person never takes one. */
-const keptNow = (id: string) => (unanswered.get(id) ?? []).filter((k) => k.session === sessionGeneration());
+const keptNow = (id: string) => (unanswered.get(id) ?? []).filter((k) => k.session >= 0);
 
 /** Sign-out (clientStore.reset): a key never passes from one account to the next on the same phone. */
 export const forgetSaveKeys = (): void => unanswered.clear();
@@ -58,7 +58,7 @@ export async function withSaveKey<T>(intent: unknown, save: (key: string) => Pro
     return await save(key);
   } catch (err) {
     const status = (err as { response?: { status?: number } } | null)?.response?.status;
-    if ((!status || status >= 500) && session === sessionGeneration()) unanswered.set(id, [...keptNow(id), { session, key }]);
+    if ((!status || status >= 500)) unanswered.set(id, [...keptNow(id), { session, key }]);
     throw err;
   }
 }

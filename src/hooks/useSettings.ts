@@ -90,7 +90,6 @@ export function useSettings() {
   const loadSettings = async () => {
     try {
       const stored = await AsyncStorage.getItem(SETTINGS_KEY);
-      if (openedIn !== seedEpoch) return;
       const saved: Partial<ClientSettings> | null = stored ? JSON.parse(stored) : null;
       const hasGoal = typeof saved?.waterGoalOz === 'number';
       if (saved) {
@@ -117,7 +116,6 @@ export function useSettings() {
   };
 
   const saveSettings = useCallback(async (updated: ClientSettings) => {
-    if (openedIn !== seedEpoch) return;
     newest = updated;
     setSettings(updated);
     listeners.forEach((notify) => notify(updated));
@@ -126,8 +124,7 @@ export function useSettings() {
 
   const updateSetting = useCallback(
     <K extends keyof ClientSettings>(key: K, value: ClientSettings[K]) => {
-      if (openedIn !== seedEpoch) return;
-      const updated = { ...(newest ?? settings), [key]: value };
+      const updated = { ...settings, [key]: value };
       saveSettings(updated);
       // Keep HapticService in sync whenever hapticsEnabled is toggled
       if (key === 'hapticsEnabled') {
