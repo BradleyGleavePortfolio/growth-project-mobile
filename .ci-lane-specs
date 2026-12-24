@@ -1,0 +1,14 @@
+src/utils/log/__tests__/quickLog.m1.test.ts
+src/utils/log/__tests__/quickLog.m2.test.ts
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.m3.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.m4.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.m5.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.m6.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.m7.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.m8.test.tsx
+src/components/log/__tests__/SavedMealsTab.kitchenDoor.m9.test.tsx
+src/components/log/__tests__/SavedMealsTab.kitchenDoor.m10.test.tsx
+src/components/log/__tests__/FoodSearchModal.mealChoice.m11.test.tsx
+src/components/log/__tests__/SavedMealsTab.kitchenDoor.m11.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.m12.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.m13.test.tsx
