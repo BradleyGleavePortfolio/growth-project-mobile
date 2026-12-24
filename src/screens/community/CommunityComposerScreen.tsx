@@ -199,7 +199,7 @@ export default function CommunityComposerScreen(): React.ReactElement {
         >
           {/* FR-872 (Opus C2): the read for this place counts too, so this is never a blank page with no way back */}
           {me.isLoading || gateRead.isLoading ? <View style={styles.side}><CommunityWait words="Loading community space…" /></View> : null}
-          {me.isError || (gateRead.isError && !open) ? <CommunityDidNotLoad words="Community space did not load. Check your connection, then try again."
+          {!open && (me.isError || gateRead.isError) ? <CommunityDidNotLoad words="Community space did not load. Check your connection, then try again."
             onRetry={() => void (me.isError ? me.refetch() : gateRead.refetch())} retryTestID="community-composer-retry" /> : null}
           {open ? <View style={[styles.side, styles.fields]}>
           {mode === 'post' ? (

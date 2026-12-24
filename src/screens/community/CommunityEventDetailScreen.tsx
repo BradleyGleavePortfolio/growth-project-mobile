@@ -50,6 +50,7 @@ import CompletionToast, {
   useCompletionToast,
 } from '../../components/community/CompletionToast';
 import { useCommunityMe } from '../../hooks/useCommunity';
+import { isClosedRefusal } from '../../components/messaging/ConversationClosed';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { placeOnPage } from '../../ui/layout/keepInView';
 import { StyleCMastheadView } from '../../ui/layout/StyleCPage';
@@ -150,7 +151,7 @@ export default function CommunityEventDetailScreen(): React.ReactElement {
   }
 
   // ── Error ────────────────────────────────────────────────────────────────────
-  if (eventQuery.isError) {
+  if (eventQuery.isError && (!event || isClosedRefusal(eventQuery.error))) {
     return (
       <CommunityPage title="Event" headerTestID="community-event-header" testID="community-event-detail-screen">
         <CommunityDidNotLoad words="This event did not load. Check your connection and try again." onRetry={() => eventQuery.refetch()}
