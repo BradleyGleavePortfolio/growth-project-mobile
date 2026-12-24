@@ -14,6 +14,8 @@ import CoachPackageSubscribersScreen from '../payments/CoachPackageSubscribersSc
 import { coachPackagesApi } from '../../../api/packagesApi';
 
 const mockGet = jest.fn();
+// The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../../services/api', () => ({
   __esModule: true,
   default: { get: (...a: unknown[]) => mockGet(...a) },

@@ -16,6 +16,8 @@ const mockSubscribers = jest.fn();
 jest.mock('../../../api/packagesApi', () => ({
   coachPackagesApi: { subscribers: (...a: unknown[]) => mockSubscribers(...a) },
 }));
+// The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
+jest.mock('../../../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../utils/haptics', () => ({
   lightTap: jest.fn(), mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn(),
@@ -69,7 +71,7 @@ describe.each(DEVICES)('on $name', (device) => {
     await view.findByText('Ada');
     const metas = view.getAllByText(/^Access (active|ended)/).map((n) => [n.props.children].flat().join(''));
     expect(metas[0]).toBe('Access active');
-    expect(metas[1]).toBe('Access active · Started Oct 1, 2026 · Renews Nov 1, 2026');
+    expect(metas[1]).toBe('Access active · Started Oct\u00a01,\u00a02026 · Renews Nov\u00a01,\u00a02026'); // a date is never broken (#203-E194)
     for (const m of metas) expect(m).not.toMatch(/—|null|undefined/);
   });
 });
@@ -77,7 +79,7 @@ describe.each(DEVICES)('on $name', (device) => {
 // ── Source guards ───────────────────────────────────────────────────────────
 const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 const SHEETS = path.resolve(__dirname, '..', 'payments', 'contents');
-const SHEET_FILES = ['ContentAttachForm', 'PushConfirmModal', 'MediaAssetPicker', 'PushPromptSheet'];
+const SHEET_FILES = ['ContentAttachForm', 'PushConfirmModal', 'MediaAssetPicker', 'PushPromptSheet', 'SheetTop', 'PickPill'];
 
 describe('package-content sheets (source)', () => {
   it.each(SHEET_FILES)('%s has no literal or legacy radius', (n) => {

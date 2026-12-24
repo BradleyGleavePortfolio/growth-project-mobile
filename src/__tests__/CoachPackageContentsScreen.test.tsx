@@ -75,7 +75,7 @@ describe('CoachPackageContents — nav + wiring source guards', () => {
   });
 
   it('uses warm empty-state copy, never "No data"', () => {
-    expect(SCREEN_SRC).toMatch(/No content yet — add the first piece/);
+    expect(SCREEN_SRC).toMatch(/No content yet\. Add the first piece\./);
     // Check the rendered copy (comments stripped) — the doctrine note above
     // intentionally references the forbidden phrase to document the rule.
     expect(SCREEN_CODE).not.toMatch(/No data/);
@@ -128,6 +128,9 @@ jest.mock('../theme/ThemeProvider', () => {
 });
 
 jest.mock('expo-font', () => ({ isLoaded: () => true }));
+
+// COACH-PACKAGE-PARTS-C-M: the green Masthead paints the status bar on focus; no navigator here.
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null, useStatusBarBand: () => undefined }));
 
 // Stable idempotency key so we can assert it flows through to the API.
 jest.mock('../utils/idempotency', () => ({
@@ -226,6 +229,20 @@ jest.mock('../screens/coach/payments/contents/PushConfirmModal', () => {
   };
 });
 
+// The store build's switch for programs and saved workouts: with it a program is the first kind of the form.
+jest.mock('../config/featureFlags', () => {
+  const actual = jest.requireActual('../config/featureFlags');
+  return { ...actual, featureFlags: { ...actual.featureFlags, mwbPrograms: true } };
+});
+
+// PACKAGE-CONTENT-M: the coach's list in the attach form, with one thing in it (packageContentAdd.test.tsx drives the
+// real lists).
+jest.mock('../screens/coach/programs/ProgramAssetPicker', () => ({
+  __esModule: true,
+  default: ({ onSelect }: { onSelect: (id: string, name: string) => void }) =>
+    require('react').createElement(require('react-native').Text, { testID: 'pick-asset', onPress: () => onSelect('asset-xyz', 'Base block') }),
+}));
+
 // A stable future fire-at the confirm mock feeds back via onChangeFireAt; the
 // outer copy mirrors the in-factory value for the push-body assertions.
 const mockFixedFireAt = new Date('2099-01-15T00:00:00.000Z');
@@ -251,7 +268,7 @@ function makeContent(over: Record<string, unknown> = {}) {
   };
 }
 
-const navigation = { navigate: jest.fn(), goBack: jest.fn() } as never;
+const navigation = { navigate: jest.fn(), goBack: jest.fn(), addListener: () => () => undefined } as never;
 const route = { params: { packageId: 'pkg1', title: 'Elite Plan' } } as never;
 
 describe('CoachPackageContentsScreen — RTL mount', () => {
@@ -283,7 +300,7 @@ describe('CoachPackageContentsScreen — RTL mount', () => {
     await waitFor(() => {
       expect(getByTestId('content-empty')).toBeTruthy();
     });
-    expect(getByText('No content yet — add the first piece')).toBeTruthy();
+    expect(getByText('No content yet. Add the first piece.')).toBeTruthy();
   });
 
   it('"Add content" opens the attach form', async () => {
@@ -316,7 +333,7 @@ describe('CoachPackageContentsScreen — RTL mount', () => {
       { timeout: 10000 },
     );
 
-    await fireEvent.changeText(getByTestId('content-attach-asset-id'), 'asset-xyz');
+    await fireEvent.press(getByTestId('pick-asset'));
     await fireEvent.press(getByTestId('content-attach-submit'));
 
     await waitFor(
@@ -413,7 +430,7 @@ describe('CoachPackageContentsScreen — per-card push flow (M5)', () => {
 
     await waitFor(() => expect(getByTestId('mock-confirm-modal')).toBeTruthy());
     expect(getByTestId('mock-confirm-count').props.children).toBe('7');
-    expect(getByTestId('mock-confirm-label').props.children).toBe('active buyers');
+    expect(getByTestId('mock-confirm-label').props.children).toBe('active clients');
     // The prompt sheet is closed once the confirm modal opens.
     expect(queryByTestId('mock-prompt-sheet')).toBeNull();
   });
@@ -430,7 +447,7 @@ describe('CoachPackageContentsScreen — per-card push flow (M5)', () => {
 
     await waitFor(() => expect(mockPushPreview).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
-    expect(alertSpy.mock.calls[0][0]).toMatch(/Could not check buyers/);
+    expect(alertSpy.mock.calls[0][0]).toMatch(/Could not check clients/);
     expect(queryByTestId('mock-confirm-modal')).toBeNull();
     expect(mockPush).not.toHaveBeenCalled();
     alertSpy.mockRestore();
@@ -478,7 +495,7 @@ describe('CoachPackageContentsScreen — per-card push flow (M5)', () => {
     // Success: warm Alert + modal closes + list refreshes.
     await waitFor(() => expect(queryByTestId('mock-confirm-modal')).toBeNull());
     expect(alertSpy).toHaveBeenCalled();
-    expect(alertSpy.mock.calls.some((c) => /delivers to 4 active buyers/.test(String(c[1])))).toBe(true);
+    expect(alertSpy.mock.calls.some((c) => /delivers to 4 active clients/.test(String(c[1])))).toBe(true);
     // load() ran once on mount + once after success.
     expect(mockList).toHaveBeenCalledTimes(2);
     alertSpy.mockRestore();
@@ -797,7 +814,7 @@ describe('CoachPackageContentsScreen — per-card push flow (M5)', () => {
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
-    expect(alertSpy.mock.calls.some((c) => /Could not push/.test(String(c[0])))).toBe(true);
+    expect(alertSpy.mock.calls.some((c) => /Could not send/.test(String(c[0])))).toBe(true);
     // Modal stays OPEN for retry, and submitting is reset to false.
     expect(getByTestId('mock-confirm-modal')).toBeTruthy();
     await waitFor(() =>

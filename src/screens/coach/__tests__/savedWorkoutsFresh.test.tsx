@@ -2,6 +2,7 @@
  * COACH-BUILDER-C-M: a workout that is made, renamed, copied or taken out is on every list of saved workouts when the coach comes
  * back to it, without a pull, also when the list held something already. The real lists, the real builder and its autosave, one
  * query cache with the app's own settings, and one stand-in server. The list stays drawn under the builder, as on a phone.
+ * A package takes only a workout that holds an exercise (COACH-PACKAGE-PARTS-C-M), so each one here holds one unless the case says so.
  */
 import React from 'react';
 import { Alert } from 'react-native';
@@ -26,6 +27,8 @@ const mockServer = {
   leave: new Set<() => void>(),
   /** Its list of exercises is refused, as on a lost line. */
   noList: false,
+  /** How long it takes over a list of exercises. */
+  listTakes: 300,
   add(id: string, name: string, rows: object[] = []) {
     const p: Plan = { id, name, type: 'strength', duration_estimate_minutes: 45, rows, revs: [{ name, rows }] };
     this.plans.unshift(p);
@@ -54,7 +57,7 @@ const mockServer = {
     if (url.endsWith('/undo')) { const p = this.of(url); Object.assign(p, p.revs[body.to_revision_index]); const { head_revision_index, lock_token } = this.commit(p); return { data: { head_revision_index, lock_token } }; }
     return { data: this.body(this.add(`new-${this.plans.length}`, body.name)) };
   },
-  async put(url: string, body: any) { await new Promise((r) => setTimeout(r, 300)); if (this.noList) throw { isAxiosError: true, code: 'ERR_NETWORK' }; const p = this.of(url); p.rows = body.rows; this.commit(p); return { data: this.body(p).exercises }; },
+  async put(url: string, body: any) { await new Promise((r) => setTimeout(r, this.listTakes)); if (this.noList) throw { isAxiosError: true, code: 'ERR_NETWORK' }; const p = this.of(url); p.rows = body.rows; this.commit(p); return { data: this.body(p).exercises }; },
   async delete(url: string) { const p = this.of(url); this.plans = this.plans.filter((q) => q !== p); return { data: this.body(p) }; },
   async patch(url: string, body: any) {
     await new Promise((r) => setTimeout(r, 100));
@@ -123,7 +126,14 @@ async function open(list: keyof typeof LISTS) {
   const back = async (wait = 1_500) => { await act(async () => { mockServer.leave.forEach((f) => f()); }); await act(async () => { await v.rerender(page(list)); }); await pass(wait); };
   const type = (l: string, t: string) => act(async () => { await fireEvent.changeText(v.getByLabelText(l), t); });
   const tap = (l: string) => act(async () => { await fireEvent.press(v.getByLabelText(l)); });
-  return { v, over, back, type, tap };
+  /** One exercise more on the builder, found in the catalog, as a coach does it. */
+  const addExercise = async () => {
+    await type('Search exercise catalog', 'squat');
+    await pass(1_000);
+    await act(async () => { await fireEvent.press(v.getByText('Found exercise')); });
+  };
+  const save = () => act(async () => { await fireEvent.press(v.getByTestId('builder-save')); });
+  return { v, over, back, type, tap, addExercise, save };
 }
 
 beforeEach(async () => {
@@ -131,8 +141,8 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-  Object.assign(mockServer, { plans: [], listReads: 0, planId: 'w1', noList: false });
-  mockServer.add('w2', 'Leg day');
+  Object.assign(mockServer, { plans: [], listReads: 0, planId: 'w1', noList: false, listTakes: 300 });
+  mockServer.add('w2', 'Leg day', [{ exercise_external_id: 'lunge', sets: 3, reps_or_duration_seconds: 10 }]);
   mockServer.add('w1', 'Push day', [{ exercise_external_id: 'bench', sets: 3, reps_or_duration_seconds: 10 }]);
   client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
 });
@@ -144,9 +154,30 @@ describe.each(Object.keys(LISTS) as (keyof typeof LISTS)[])('%s, which holds som
     mockServer.planId = undefined;
     await p.over(<CoachWorkoutBuilderScreen />);
     await p.type('Plan name', 'Pull day');
-    await act(async () => { await fireEvent.press(p.v.getByTestId('builder-save')); });
+    await p.addExercise();
+    await p.save();
     await pass(1_000);
     await p.back(300);
+    expect(p.v.getByText('Pull day')).toBeTruthy();
+  });
+
+  it('has a workout without an exercise, but for a package only once its first exercise is saved', async () => {
+    const p = await open(list);
+    mockServer.planId = undefined;
+    await p.over(<CoachWorkoutBuilderScreen />);
+    await p.type('Plan name', 'Pull day');
+    await p.save();
+    await pass(1_000);
+    await p.back();
+    const made = mockServer.plans.find((q) => q.name === 'Pull day') as Plan;
+    expect(made.rows).toHaveLength(0);
+    expect(p.v.queryAllByText('Pull day')).toHaveLength(list === 'Add content in a package' ? 0 : 1);
+    mockServer.planId = made.id;
+    await p.over(<CoachWorkoutBuilderScreen />);
+    await p.addExercise();
+    await pass(2_500);
+    await p.back(0);
+    expect(made.rows).toHaveLength(1);
     expect(p.v.getByText('Pull day')).toBeTruthy();
   });
 
@@ -184,6 +215,25 @@ describe.each(Object.keys(LISTS) as (keyof typeof LISTS)[])('%s, which holds som
     expect(p.v.queryByText('Push day')).toBeNull();
     expect(p.v.getByText('Leg day')).toBeTruthy();
   });
+});
+
+it('Add content in a package has the workout that was made with one exercise, also when it read its list before that exercise was saved', async () => {
+  const p = await open('Add content in a package');
+  mockServer.planId = undefined;
+  mockServer.listTakes = 2_000;
+  await p.over(<CoachWorkoutBuilderScreen />);
+  await p.type('Plan name', 'Pull day');
+  await p.addExercise();
+  const reads = mockServer.listReads;
+  await p.save();
+  await pass(1_000);
+  // Made and read, its exercise still on the way: a client would open an empty page, so it is not offered yet.
+  expect(mockServer.plans.find((q) => q.name === 'Pull day')?.rows).toHaveLength(0);
+  expect(mockServer.listReads).toBeGreaterThan(reads);
+  expect(p.v.queryByText('Pull day')).toBeNull();
+  await pass(2_000);
+  await p.back(0);
+  expect(p.v.getByLabelText('Pull day, 1 exercise')).toBeTruthy();
 });
 
 it('Saved workouts follows an undo of the name and a new number of exercises, and is not read for a change it does not show', async () => {
