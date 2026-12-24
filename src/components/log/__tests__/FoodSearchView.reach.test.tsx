@@ -48,7 +48,10 @@ it.each(PHONES.flatMap((p) => ([1, 1.3, 2] as const).flatMap((text) => (['recent
     Dimensions.set({ window: phone, screen: phone });
     await render(<SafeAreaProvider initialMetrics={{ insets: { top, bottom, left: 0, right: 0 }, frame: { x: 0, y: 0, width, height } }}>{sheet(tab)}</SafeAreaProvider>);
     if (tab === 'saved') await screen.findByTestId('saved-meal-m3');
-    /** The parts that no scroll brings whole between the list's upper edge and `floor`. */
+    /**
+     * What no scroll brings between the list's upper edge and `floor`: at rest whole; with the keyboard up at 200 percent a
+     * food can be taller than the room that is left, so there its beginning and its end.
+     */
     const hidden = (floor: number) => {
       const json = screen.toJSON() as unknown as Part | Part[];
       const all = onPhone(Array.isArray(json) ? json : [json], { width, height, fontScale, insets: { top, bottom, left: 0, right: 0 } });
@@ -56,7 +59,9 @@ it.each(PHONES.flatMap((p) => ([1, 1.3, 2] as const).flatMap((text) => (['recent
       const [list, page] = [all[at], all[at + 1]];
       const low = Math.min(list.y + list.height, floor);
       const furthest = Math.max(0, page.y + page.height - (list.y + list.height));
-      const seen = (p: Placed) => (all.indexOf(p) > at ? p.height <= low - list.y + 0.5 && p.y + p.height - furthest <= low + 0.5 && p.y >= list.y - 0.5
+      const room = low - list.y + 0.5;
+      const fits = (p: Placed) => p.height <= room || (floor < height && fontScale === 2 && room >= 88);
+      const seen = (p: Placed) => (all.indexOf(p) > at ? fits(p) && p.y + p.height - furthest <= low + 0.5 && p.y >= list.y - 0.5
         : p.y >= top && p.y + p.height <= floor);
       const rows = all.filter((p) => p.part.props.accessibilityRole === 'button' && /kcal/.test(String(p.part.props.accessibilityLabel)) && p.y > list.y - 1);
       const line = all.find((p) => p.part.props.testID === 'food-search-line')!;

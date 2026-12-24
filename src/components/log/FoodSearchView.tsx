@@ -191,6 +191,14 @@ export default function FoodSearchView({
   // D-OFF (WS4): one credit line under the list while an Open Food Facts row, live or stored, is on screen.
   const offRows = [...showList, ...didYouMean].some((item) => item.from_open_food_facts);
 
+  // Why a saved meal was not added stands over its rows: tapped further down, the list goes back up to that line.
+  const list = React.useRef<FlatList<SearchResult>>(null);
+  const place = React.useRef({ top: 0, at: 0 });
+  const failure = saved?.failure;
+  React.useEffect(() => {
+    if (failure && place.current.at > place.current.top) list.current?.scrollToOffset({ offset: place.current.top, animated: false });
+  }, [failure]);
+
   const top = (
     <>
       {swaps.length > 0 && planMeal?.heading ? (
@@ -331,18 +339,26 @@ export default function FoodSearchView({
       )}
     </>
   );
-  // With a plan meal the whole block scrolls with the list, so the swaps and the footnote are never cut at 320 pt or 130%.
+  // The whole block scrolls with the list, so on a small phone and with larger text every food can be reached; Saved meals
+  // stand in the same list, so the search box is one and the same on every tab and keeps its keyboard.
   // The list pads its rows by the gutter; the block keeps its own margins, so it sits out of that padding.
-  const withTop = (head: React.ReactElement | null) => (planMeal ? <><View style={styles.bleed}>{top}</View>{head}</> : head);
+  const withTop = (head: React.ReactElement | null) => (
+    <><View style={styles.bleed} onLayout={(e) => { place.current.top = e.nativeEvent.layout.height; }}>{top}</View>{head}</>
+  );
 
   return (
     <View style={styles.modalBody}>
-      {planMeal ? null : top}
-      {savedOn && saved ? <SavedMealsTab part={saved} saving={saving} listStyle={styles.searchList} /> : <FlatList
-        data={showList}
+      <FlatList
+        ref={list}
+        onScroll={(e) => { place.current.at = e.nativeEvent.contentOffset.y; }}
+        data={savedOn ? [] : showList}
         keyExtractor={(item, index) => `${item.id || item.name}-${index}`}
         ListHeaderComponent={withTop(
-          searchQuery.length < 2 && browseList.length === 0 ? browseLoading ? null : (
+          savedOn && saved ? <SavedMealsTab part={saved} saving={saving} />
+          : searchQuery.length < 2 && browseList.length === 0 ? browseLoading ? (
+            // The search box's own spinner, while the week is read and no food stands here.
+            <ActivityIndicator size="small" color={sc.accentText} style={styles.emptyStateContainer} testID="food-browse-loading" />
+          ) : (
             <View style={styles.emptyStateContainer}>
               {browseUnavailable ? (
                 <>
@@ -373,7 +389,7 @@ export default function FoodSearchView({
           ) : null,
         )}
         renderItem={({ item }) => <FoodRow item={item} onPress={() => onSelectFood(item)} />}
-        ListFooterComponent={footerLink || offRows ? (
+        ListFooterComponent={!savedOn && (footerLink || offRows) ? (
           <>
             {footerLink}
             {offRows ? <OpenFoodFactsCredit /> : null}
@@ -382,8 +398,7 @@ export default function FoodSearchView({
         contentContainerStyle={styles.searchList}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-      />}
-
+      />
     </View>
   );
 }

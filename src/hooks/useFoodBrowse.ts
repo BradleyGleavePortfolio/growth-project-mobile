@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { logApi } from '../services/api';
 import { MealType } from '../types';
 import { SearchResult, unitOptionsFor } from '../utils/log/types';
@@ -8,6 +8,7 @@ import { addDays } from '../utils/date';
 import type { QueuedFoodShown } from '../services/foodLogQueue';
 import { shownFor } from '../utils/log/queuedDay';
 import { earlierMeals, keepBrowseCopy, readBrowseCopy } from '../utils/log/browseCache';
+import { mergeWithLoggedMatches } from '../utils/log/quickLog';
 
 // How far back Recent, Frequent and "repeat a past meal" look. Seven days
 // covers the everyday case (same breakfast as yesterday, the usual lunch)
@@ -100,8 +101,9 @@ function toPastMealEntry(e: BrowseEntry, food: SearchResult): PastMealEntry | nu
  *   - frequentFoods: most-logged foods of the week, newest first on ties;
  *   - lastMeals: for each meal slot, the most recent earlier day that has it,
  *     so the client can repeat yesterday's breakfast in one tap.
+ * `foodsWaiting`: foods saved offline have not reached the server, so its answer does not hold them yet.
  */
-export function useFoodBrowse(currentUserId: string | undefined, selectedDate: string) {
+export function useFoodBrowse(currentUserId: string | undefined, selectedDate: string, foodsWaiting = false) {
   const [recentFoods, setRecentFoods] = useState<SearchResult[]>([]);
   const [frequentFoods, setFrequentFoods] = useState<SearchResult[]>([]);
   const [lastMeals, setLastMeals] = useState<Partial<Record<MealType, PastMeal>>>({});
@@ -110,6 +112,13 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
   const [browseUnavailable, setBrowseUnavailable] = useState(false);
   // While the week is being read an empty list is not "nothing logged" yet.
   const [browseLoading, setBrowseLoading] = useState(false);
+  // FOOD-PAGES-WEEK-ONE-M: the foods logged on this phone since the last whole read began, newest first. They stand over
+  // Recent at once, also with no signal; a read that began after them, with none waiting to be sent, holds the truth.
+  const [justLogged, setJustLogged] = useState<SearchResult[]>([]);
+  const latest = useRef({ justLogged, foodsWaiting });
+  latest.current = { justLogged, foodsWaiting };
+  const addLogged = useCallback((food: SearchResult) => setJustLogged((now) => mergeWithLoggedMatches([food], now)), []);
+  const recentWithLogged = useMemo(() => mergeWithLoggedMatches(justLogged, recentFoods).slice(0, BROWSE_LIMIT), [justLogged, recentFoods]);
 
   // OFFLINE-FOOD-M: no day could be read. Lists already in memory stay; an empty sheet (a cold
   // start with no signal) takes this member's kept copy from the last good read.
@@ -126,6 +135,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
   const loadBrowseFoods = useCallback(async (): Promise<boolean> => {
     if (!currentUserId) return false;
     setBrowseLoading(true);
+    const { justLogged: before, foodsWaiting: waiting } = latest.current;
     try {
       // `selectedDate` is a bare YYYY-MM-DD; string-level `addDays` keeps the
       // calendar walk in local space (see useFoodBrowse.test.ts).
@@ -140,6 +150,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
         return false;
       }
       setBrowseUnavailable(false);
+      const whole = settled.every((result) => result.status === 'fulfilled');
 
       const recent: SearchResult[] = [];
       const recentSeen = new Set<string>();
@@ -186,10 +197,11 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
         .map((item) => item.food);
 
       setRecentFoods(recent.slice(0, BROWSE_LIMIT));
+      if (whole && !waiting) setJustLogged((now) => now.filter((food) => !before.includes(food)));
       setFrequentFoods(frequent);
       setLastMeals(meals);
       void keepBrowseCopy(currentUserId, { readFor: selectedDate, recentFoods: recent, frequentFoods: frequent, lastMeals: meals });
-      return recent.length === 0 && settled.every((result) => result.status === 'fulfilled');
+      return recent.length === 0 && whole;
     } catch (err) {
       console.error('useFoodBrowse: loadBrowseFoods failed', err);
       setBrowseUnavailable(true);
@@ -203,7 +215,8 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
   // Both tabs come from the same single fetch; the older names stay as
   // aliases so existing callers keep working.
   return {
-    recentFoods,
+    recentFoods: recentWithLogged,
+    addLogged,
     frequentFoods,
     lastMeals,
     browseUnavailable,
