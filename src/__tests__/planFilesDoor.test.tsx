@@ -3,6 +3,8 @@
  * on the current plan alone, so a second plan, a one-time plan the coach took off sale, a refunded or an ended plan,
  * and every plan of a client whose coach is gone had no way to files that were already delivered (owner #162-2: "The
  * client keeps files already delivered"; #COACH-GONE-FILES: "paying clients keep the content they paid for").
+ * Step 1 (DECISION 8045661975): a door leads to a page that lists something, one rule for cards and rows; one slow or
+ * failed answer never takes a door or a name away.
  *
  * The real page, Your plans and the payments client run; only the network, storage, theme and navigation are
  * stand-ins, and they answer as the server does: GET /v1/checkout/purchases carries no plan name.
@@ -44,7 +46,7 @@ jest.mock('../entitlements/dunning/DunningBanner', () => ({ DunningBanner: () =>
 import ClientPackagesScreen from '../screens/client/ClientPackagesScreen';
 import { authEvents } from '../utils/authEvents';
 
-const DOOR = "View what's included";
+const DOOR = "View what's included", OTHER = 'Your other plans', ALONE = 'Your plans';
 const PURCHASES = '/v1/checkout/purchases', PLANS = '/v1/checkout/subscriptions', RECEIPTS = '/v1/checkout/receipts';
 const PACKAGES = '/v1/clients/me/coach/packages', COACH = '/v1/clients/me/coach';
 const dropsOf = (id: string) => `${PURCHASES}/${id}/drops`;
@@ -86,6 +88,9 @@ const pull = async (s: UI) => {
   await act(async () => { pullOf(s.root as unknown as Drawn)?.props.onRefresh?.(); });
   await settle(); await settle();
 };
+const again = async () => { await act(async () => { mockFocus(); }); await settle(); await settle(); };
+const doors = (s: UI) => s.queryAllByTestId('view-deliverables-cta').map((n) => n.props.accessibilityLabel.split(', ')[1]);
+const spoken = (s: UI) => s.queryAllByTestId(/^past-plan-/).map((n) => n.props.accessibilityLabel.replace(`${DOOR}, `, ''));
 const past = (s: UI) => s.queryAllByTestId(/^past-plan-/).map((n) => n.props.testID.replace('past-plan-', ''));
 
 beforeEach(() => {
@@ -97,6 +102,7 @@ beforeEach(() => {
     const held = server[url];
     if (held instanceof Error) return Promise.reject(held);
     if (held === null) return new Promise(() => undefined);
+    if (typeof held === 'function') return held();
     if (url === COACH) return Promise.resolve({ data: { name: 'Dana Reed' } });
     if (url === PACKAGES) return Promise.resolve({ data: { packages: held ?? [] } });
     if (url === PURCHASES) return Promise.resolve({ data: { purchases: held ?? [], next_cursor: null } });
@@ -112,17 +118,16 @@ describe('the door to files that were paid for', () => {
     server = {
       [PACKAGES]: [pack('k1', 'Monthly coaching'), pack('k2', 'Mobility extra')],
       [PURCHASES]: [buy('p2', 'k2'), buy('p1', 'k1')],
-      [PLANS]: [plan('p2', 'k2', 'Mobility extra'), plan('p1', 'k1', 'Monthly coaching')],
+      [PLANS]: [plan('p2', 'k2', 'Mobility extra'), plan('p1', 'k1', 'Monthly coaching')], [dropsOf('p1')]: [file()], [dropsOf('p2')]: [file('pending')],
     };
     const s = await open();
-    const doors = s.getAllByTestId('view-deliverables-cta');
-    expect(doors).toHaveLength(2);
-    expect(doors.map((d) => d.props.accessibilityLabel)).toEqual([
+    const cards = s.getAllByTestId('view-deliverables-cta');
+    expect(cards.map((d) => d.props.accessibilityLabel)).toEqual([
       "View what's included in your plan, Mobility extra", "View what's included in your plan, Monthly coaching",
     ]);
-    await fireEvent.press(doors[1]);
+    await fireEvent.press(cards[1]);
     expect(mockNavigate).toHaveBeenCalledWith('Deliverables', { purchaseId: 'p1', packageName: 'Monthly coaching' });
-    expect(s.queryByText('Past plans')).toBeNull();
+    expect(s.queryByTestId('past-plans')).toBeNull();
   });
 
   it('a one-time plan the coach took off sale', async () => {
@@ -131,7 +136,7 @@ describe('the door to files that were paid for', () => {
       [RECEIPTS]: [receipt('Six-week block', 29900), receipt('Monthly coaching')], [dropsOf('p1')]: [file()],
     };
     const s = await open();
-    expect(s.getByText('Past plans').props.accessibilityRole).toBe('header');
+    expect(s.getByText(ALONE).props.accessibilityRole).toBe('header');
     expect(s.getByText('Six-week block')).toBeTruthy();
     await fireEvent.press(s.getByLabelText(`${DOOR}, Six-week block`));
     expect(mockNavigate).toHaveBeenCalledWith('Deliverables', { purchaseId: 'p1', packageName: 'Six-week block' });
@@ -162,7 +167,7 @@ describe('the door to files that were paid for', () => {
       [PLANS]: [plan('p1', 'gone', 'Monthly coaching', ENDED)], [dropsOf('p1')]: [file()],
     };
     const s = await open();
-    expect(s.getByText('Past plans')).toBeTruthy();
+    expect(s.getByText(ALONE)).toBeTruthy();
     await fireEvent.press(s.getByLabelText(`${DOOR}, Monthly coaching`));
     expect(mockNavigate).toHaveBeenCalledWith('Deliverables', { purchaseId: 'p1', packageName: 'Monthly coaching' });
     expect(asked(RECEIPTS)).toBe(0); // its name is known, so the receipts are not read
@@ -176,32 +181,32 @@ describe('the door to files that were paid for', () => {
     };
     const s = await open();
     expect(s.getByTestId('client-packages-coachless')).toBeTruthy();
-    expect(s.getByText('Past plans')).toBeTruthy();
+    expect(s.getByText(ALONE)).toBeTruthy();
     expect(past(s)).toEqual(['p2', 'p1']);
     await fireEvent.press(s.getByLabelText(`${DOOR}, Six-week block`));
     expect(mockNavigate).toHaveBeenCalledWith('Deliverables', { purchaseId: 'p1', packageName: 'Six-week block' });
   });
 });
 
-describe('what does not stand under Past plans', () => {
+describe('what is no row', () => {
   it.each(['pending', 'payment_failed', 'expired', 'incomplete_expired'])('a checkout that ended as %s: not listed, and its files are not asked for', async (status) => {
     server = {
       [PACKAGES]: [pack('k1', 'Monthly coaching')], [PURCHASES]: [once('p1', 'k1', { status, entitlement_active: false })], [dropsOf('p1')]: [file()],
     };
     const s = await open();
     expect(s.getByText('Monthly coaching')).toBeTruthy();
-    expect(s.queryByText('Past plans')).toBeNull();
+    expect(s.queryByTestId('past-plans')).toBeNull();
     expect(asked(dropsOf('p1'))).toBe(0);
   });
 
-  it.each([['nothing in it', []], ['only what was still to come', [file('pending'), file('due')]]])('an ended plan with %s', async (_what, drops) => {
+  it('an ended plan with nothing in it', async () => {
     server = {
       [PURCHASES]: [buy('p1', 'k1', { status: 'canceled', entitlement_active: false })],
-      [PLANS]: [plan('p1', 'k1', 'Monthly coaching', ENDED)], [dropsOf('p1')]: drops,
+      [PLANS]: [plan('p1', 'k1', 'Monthly coaching', ENDED)], [dropsOf('p1')]: [],
     };
     const s = await open();
     expect(asked(dropsOf('p1'))).toBeGreaterThan(0);
-    expect(s.queryByText('Past plans')).toBeNull();
+    expect(s.queryByTestId('past-plans')).toBeNull();
   });
 
   it('a plan that has a card already: Your plans, or the Current plan card', async () => {
@@ -213,7 +218,7 @@ describe('what does not stand under Past plans', () => {
     const s = await open();
     expect(s.getByTestId('current-plan-card')).toBeTruthy();
     expect(s.getAllByTestId('view-deliverables-cta')).toHaveLength(2);
-    expect(s.queryByText('Past plans')).toBeNull();
+    expect(s.queryByTestId('past-plans')).toBeNull();
   });
 });
 
@@ -224,6 +229,11 @@ describe('the name of a plan that is not on sale', () => {
     ['there are more receipts than were read', { ...bought(), more: 'r-50' }, [receipt('Six-week block')]],
     ['it was free', bought({ first_charge_cents: 0 }), []],
     ['the receipts do not load', bought(), new Error('Network Error')],
+    ['another plan cost the same, and only its receipt is written', { [PURCHASES]: [once('p1', 'gone'), buy('p2', 'k2')],
+      [PLANS]: [plan('p2', 'k2', 'Monthly coaching')], [dropsOf('p1')]: [file()] }, [receipt('Monthly coaching')]],
+    ['another plan renews at the same amount', { [PURCHASES]: [once('p1', 'gone'), buy('p2', 'k2', { first_charge_cents: 0 })],
+      [PLANS]: [plan('p2', 'k2', 'Monthly coaching')], [dropsOf('p1')]: [file()] }, [receipt('Monthly coaching')]],
+    ['a receipt has no amount', bought(), [receipt('Mobility extra'), { ...receipt('Six-week block'), amount_cents: null }]],
   ])('is never guessed: the day it was bought stands there when %s', async (_why, rows, receipts) => {
     server = { ...rows, [RECEIPTS]: receipts };
     const s = await open();
@@ -242,7 +252,7 @@ describe('reading', () => {
     for (const answer of [null, new Error('Network Error')]) {
       server = { [PACKAGES]: [pack('k1', 'Monthly coaching')], ...ended('p1', 'Six-week block'), [url]: answer };
       const s = await open();
-      expect(s.queryByText('Past plans')).toBeNull();
+      expect(s.queryByTestId('past-plans')).toBeNull();
       expect(past(s)).toEqual([]);
       if (answer && url === dropsOf('p1')) {
         expect(s.queryByText(/could not load|did not load|try again/i)).toBeNull();
@@ -266,7 +276,7 @@ describe('reading', () => {
     let reads = 0;
     mockGet.mockImplementation((url: string) => (url === PLANS && reads++ > 0 ? Promise.resolve({ data: { plans: running } }) : answers?.(url)));
     await pull(s);
-    expect(reads).toBe(2); // Your plans, then Past plans
+    expect(reads).toBe(2); // Your plans, then the group
     expect(s.getByTestId('your-plans-failed')).toBeTruthy();
     expect(past(s)).toEqual([]);
   });
@@ -275,7 +285,7 @@ describe('reading', () => {
     mockUser = { id: 'client-1', role: 'student', coach_id: null };
     server = { ...ended('p1', 'Six-week block'), [PURCHASES]: new Error('Network Error') };
     const s = await open();
-    expect(s.queryByText('Past plans')).toBeNull();
+    expect(s.queryByTestId('past-plans')).toBeNull();
     server = ended('p1', 'Six-week block');
     await pull(s);
     expect(past(s)).toEqual(['p1']);
@@ -290,6 +300,7 @@ describe('reading', () => {
       await act(async () => { mockFocus(); });
       await settle(); await settle();
       expect(past(s)).toEqual(['p1']);
+      expect(spoken(s)).toEqual(['Six-week block']);
     }
   });
 
@@ -334,6 +345,194 @@ describe('reading', () => {
     server = ended('p9', 'Marathon plan');
     await pull(s);
     expect(past(s)).toEqual(['p9']);
+  });
+});
+
+describe('step 1: a card has its door where the files page lists something', () => {
+  const card = (drops: unknown) => ({
+    [PACKAGES]: [pack('k1', 'Monthly coaching')], [PURCHASES]: [buy('p1', 'k1')], [PLANS]: [plan('p1', 'k1', 'Monthly coaching')], [dropsOf('p1')]: drops,
+  });
+  const NOT_READ = Object.assign(new Error('501'), { response: { status: 501 } });
+  it.each<[string, unknown, boolean]>([
+    ['something delivered', [file()], true], ['only what is still to come', [file('pending')], true], ['nothing', [], false],
+    ['no answer yet', null, true], ['a read that failed', new Error('Network Error'), true], ['a 501', NOT_READ, true],
+  ])('%s', async (_what, drops, stands) => {
+    server = card(drops);
+    const s = await open();
+    expect(s.getByTestId('your-plan-p1')).toBeTruthy();
+    expect(doors(s)).toEqual(stands ? ['Monthly coaching'] : []);
+    expect(asked(dropsOf('p1'))).toBe(1);
+  });
+
+  it('the Current plan card follows the same rule, and one empty plan does not touch the other', async () => {
+    server = {
+      [PACKAGES]: [pack('k1', 'Monthly coaching'), pack('k2', 'Six-week block', { billing_type: 'one_time', interval: null })],
+      [PURCHASES]: [once('p2', 'k2', { created_at: '2026-12-02T12:00:00Z' }), buy('p1', 'k1')], [PLANS]: [plan('p1', 'k1', 'Monthly coaching')],
+      [dropsOf('p1')]: [file()], [dropsOf('p2')]: [],
+    };
+    const s = await open();
+    expect(s.getByTestId('current-plan-card')).toBeTruthy();
+    expect(doors(s)).toEqual(['Monthly coaching']);
+  });
+
+  it('it never blinks while the list is read again, and stays when that read fails', async () => {
+    server = card([file()]);
+    const s = await open();
+    for (const answer of [null, new Error('Network Error'), NOT_READ]) {
+      server = card(answer);
+      await again();
+      expect(doors(s)).toEqual(['Monthly coaching']);
+    }
+  });
+
+  it.each([['pulled', pull], ['opened again', again]])('an empty plan gets its door when something comes, once the page is %s', async (_how, go) => {
+    server = card([]);
+    const s = await open();
+    expect(doors(s)).toEqual([]);
+    for (const answer of [null, new Error('Network Error')]) { // not there and back again on a bad line
+      server = card(answer);
+      await go(s);
+      expect(doors(s)).toEqual([]);
+    }
+    server = card([file('pending')]);
+    await go(s);
+    expect(doors(s)).toEqual(['Monthly coaching']);
+  });
+
+  it('another person on the phone: what was known of the first is forgotten', async () => {
+    server = card([]);
+    const s = await open();
+    expect(doors(s)).toEqual([]);
+    mockUser = { id: 'client-2', role: 'student', coach_id: 'coach-1' };
+    server = card(null);
+    await act(async () => { authEvents.emit('login'); });
+    await settle(); await settle();
+    expect(doors(s)).toEqual(['Monthly coaching']);
+  });
+
+  it('signed out: nothing is asked for', async () => {
+    server = card([file()]);
+    await open();
+    mockGet.mockClear();
+    await act(async () => { authEvents.emit('logout'); });
+    await settle();
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('step 1: the rows', () => {
+  const ended = (id: string, day = '2026-12-01') => buy(id, `of-${id}`, { status: 'canceled', entitlement_active: false, created_at: `${day}T12:00:00Z` });
+  const endedPlan = (id: string, name: string) => plan(id, `of-${id}`, name, ENDED);
+
+  it('a plan in force without a card, all of it still to come, is a row', async () => {
+    server = { [PURCHASES]: [once('p1', 'gone')], [RECEIPTS]: [receipt('Six-week block')], [dropsOf('p1')]: [file('pending'), file('due')] };
+    expect(spoken(await open())).toEqual(['Six-week block']);
+  });
+
+  it('a name that stands twice has the day it was bought beside it, on the row and spoken; the files page has the name', async () => {
+    server = {
+      [PURCHASES]: [ended('p3', '2026-10-01'), ended('p2', '2026-03-01'), ended('p1', '2026-02-01')],
+      [PLANS]: [endedPlan('p3', 'Monthly coaching'), endedPlan('p2', 'Monthly coaching'), endedPlan('p1', 'Mobility extra')],
+      [dropsOf('p1')]: [file()], [dropsOf('p2')]: [file()], [dropsOf('p3')]: [file()],
+    };
+    const s = await open();
+    expect(spoken(s)).toEqual(['Monthly coaching, Oct 1, 2026', 'Monthly coaching, Mar 1, 2026', 'Mobility extra']);
+    await fireEvent.press(s.getByText('Monthly coaching, Mar 1, 2026'));
+    expect(mockNavigate).toHaveBeenCalledWith('Deliverables', { purchaseId: 'p2', packageName: 'Monthly coaching' });
+  });
+
+  it('the same plan bought again: its card has the name, the row of the first one has the day too', async () => {
+    server = {
+      [PACKAGES]: [pack('k1', 'Monthly coaching')], [PURCHASES]: [buy('p2', 'k1'), ended('p1', '2026-02-01')],
+      [PLANS]: [plan('p2', 'k1', 'Monthly coaching'), endedPlan('p1', 'Monthly coaching')], [dropsOf('p1')]: [file()], [dropsOf('p2')]: [file()],
+    };
+    expect(spoken(await open())).toEqual(['Monthly coaching, Feb 1, 2026']);
+  });
+
+  it.each([RECEIPTS, PACKAGES])('a name that stands does not turn into a day when %s fails later', async (url) => {
+    const all = {
+      [PACKAGES]: [pack('k2', 'Food basics', { billing_type: 'one_time', interval: null })],
+      [PURCHASES]: [once('p1', 'gone', { first_charge_cents: 29900, amount_cents: 29900 }), once('p2', 'k2', { status: 'refunded', entitlement_active: false })],
+      [RECEIPTS]: [receipt('Six-week block', 29900)], [dropsOf('p1')]: [file()], [dropsOf('p2')]: [file()],
+    };
+    server = all;
+    const s = await open();
+    expect(spoken(s).sort()).toEqual(['Food basics', 'Six-week block']);
+    server = { ...all, [url]: new Error('Network Error') };
+    await again();
+    expect(spoken(s).sort()).toEqual(['Food basics', 'Six-week block']);
+  });
+
+  const two = () => ({
+    [PURCHASES]: [once('p1', 'gone', { first_charge_cents: 29900, amount_cents: 29900 }), ended('p2')],
+    [PLANS]: [endedPlan('p2', 'Mobility extra')], [RECEIPTS]: [receipt('Six-week block', 29900)], [dropsOf('p1')]: [file()], [dropsOf('p2')]: [file()],
+  });
+  it.each([RECEIPTS, dropsOf('p1')])('%s is slow: the other plan has its row, and the late one stands under it', async (url) => {
+    let late: (data: object) => void = () => undefined;
+    server = { ...two(), [url]: () => new Promise((done) => { late = (data) => done({ data }); }) };
+    const s = await open();
+    expect(past(s)).toEqual(['p2']);
+    await act(async () => { late({ receipts: [receipt('Six-week block', 29900)], next_cursor: null, drops: [file()] }); });
+    await settle();
+    expect(spoken(s)).toEqual(['Mobility extra', 'Six-week block']);
+    server = two();
+    await again();
+    expect(past(s)).toEqual(['p2', 'p1']); // in the order they came
+  });
+
+  it('a slow list or slow receipts of another plan do not hold back a card', async () => {
+    server = {
+      ...two(), [PACKAGES]: [pack('k3', 'Monthly coaching')], [PURCHASES]: [buy('p3', 'k3'), ...two()[PURCHASES]],
+      [PLANS]: [plan('p3', 'k3', 'Monthly coaching'), ...two()[PLANS]], [dropsOf('p1')]: null, [RECEIPTS]: null, [dropsOf('p3')]: [],
+    };
+    const s = await open();
+    expect(doors(s)).toEqual([]); // its own answer is there: nothing listed
+    expect(past(s)).toEqual(['p2']);
+  });
+});
+
+describe('step 1: the title', () => {
+  const gone = { [dropsOf('p1')]: [file()], [RECEIPTS]: [receipt('Six-week block', 29900)] };
+  const p1 = once('p1', 'gone', { first_charge_cents: 29900, amount_cents: 29900, created_at: '2026-11-01T12:00:00Z' });
+  const look = (s: UI, title: string) => {
+    const { textTransform, fontSize, fontWeight, color, letterSpacing } = StyleSheet.flatten(s.getByText(title).props.style);
+    return { textTransform, fontSize, fontWeight, color, letterSpacing };
+  };
+
+  it('under Your plans it is "Your other plans", in the same look, both headers', async () => {
+    server = { ...gone, [PACKAGES]: [pack('k1', 'Monthly coaching')], [PURCHASES]: [buy('p2', 'k1'), p1], [PLANS]: [plan('p2', 'k1', 'Monthly coaching')] };
+    const s = await open();
+    expect([s.getByText(ALONE), s.getByText(OTHER)].map((t) => t.props.accessibilityRole)).toEqual(['header', 'header']);
+    expect(look(s, OTHER)).toEqual(look(s, ALONE));
+    expect(look(s, OTHER).textTransform).toBe('uppercase');
+    expect(s.getByText(OTHER).props.numberOfLines).toBeUndefined();
+  });
+
+  it('under the Current plan card it is "Your other plans" too', async () => {
+    server = { ...gone, [PACKAGES]: [pack('k2', 'Food basics', { billing_type: 'one_time', interval: null })], [PURCHASES]: [once('p2', 'k2'), p1] };
+    const s = await open();
+    expect(s.getByTestId('current-plan-card')).toBeTruthy();
+    expect(s.getByText(OTHER)).toBeTruthy();
+    expect(s.queryByText(ALONE)).toBeNull();
+  });
+
+  it.each(['coach-1', null])('alone (coach %s) it is "Your plans"', async (coach) => {
+    mockUser = { id: 'client-1', role: 'student', coach_id: coach };
+    server = { ...gone, [PACKAGES]: coach ? [pack('k1', 'Monthly coaching')] : [], [PURCHASES]: [p1] };
+    const s = await open();
+    expect(s.getAllByText(ALONE)).toHaveLength(1);
+    expect(s.queryByText(OTHER)).toBeNull();
+  });
+
+  it('Your plans did not load later on: its title stands above, so the group says other', async () => {
+    server = { ...gone, [PURCHASES]: [p1] };
+    const s = await open();
+    server = { ...server, [PLANS]: new Error('Network Error') };
+    await again();
+    expect(s.getByTestId('your-plans-failed')).toBeTruthy();
+    expect(s.getAllByText(ALONE)).toHaveLength(1);
+    expect(s.getByText(OTHER)).toBeTruthy();
+    expect(past(s)).toEqual(['p1']);
   });
 });
 
