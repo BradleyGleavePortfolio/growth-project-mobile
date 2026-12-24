@@ -357,7 +357,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
             <Facts line={holds(today.filter((p) => p.s.id !== out))} letter={6.6} style={[typography.bodySmall, cardStyles.grey]} />
           </View>
           {timeline.length ? <CalendarTimeline rows={timeline} testID="calendar-today" />
-            : steps ? null : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
+            : firstSteps ? null : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
           {requestsQ.isError ? <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" /> : waiting.length ? <WaitingCard words={waitingWords(waiting, !!more, nameOf, now)} onPress={() => change('requests')} /> : null}
           {card.length ? <Eyebrow>Rest of the week</Eyebrow> : null}
         </>

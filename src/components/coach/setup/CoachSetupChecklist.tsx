@@ -215,6 +215,7 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
           error={snap.errors[0]}
           onRetry={loading ? undefined : () => void load()}
           testID="coach-setup-checklist-error"
+          first={!open}
         />
       ) : null}
       {items.map((it) => (

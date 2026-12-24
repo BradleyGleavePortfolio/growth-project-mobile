@@ -5,7 +5,7 @@
  * connection). The switches are the ones of the store build, and the phone is 390 by 844 at normal text.
  */
 import React from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -173,7 +173,8 @@ describe('point 3: without a signal nothing is said to be unfinished', () => {
   it('the setup card: no title that says so, no count and no bar, and the lines that say it could not be checked stay', async () => {
     signal = false;
     await draw(() => <CoachSetupChecklist look="home" onOpen={() => undefined} />);
-    expect(await screen.findByTestId('coach-setup-checklist-error')).toBeTruthy();
+    // It is the first thing on the card now, so the line that parted it from the title goes with the title.
+    expect(StyleSheet.flatten((await screen.findByTestId('coach-setup-checklist-error')).props.style)).toMatchObject({ borderTopWidth: 0 });
     expect(screen.getAllByText('This could not be checked just now.')).toHaveLength(4);
     expect(words()).not.toMatch(/Finish setting up|of 4 done/);
     expect(screen.queryByTestId('coach-setup-checklist-bar')).toBeNull();
@@ -215,6 +216,7 @@ describe('point 5: the first Calendar', () => {
     expect(screen.queryByText(LANDS)).toBeNull();
     expect(screen.getByRole('header', { name: 'Clients can\u2019t book you yet.' })).toBeTruthy();
     expect(screen.getByText('Set the hours you take sessions. Your clients see open times inside them, in their own time.')).toBeTruthy();
+    expect(screen.getByText('No sessions today.')).toBeTruthy(); // the heading Today does not stand alone under it
     await fireEvent.press(screen.getByRole('button', { name: 'Set your hours' }));
     expect(ref.getCurrentRoute()).toMatchObject({ name: 'CoachAvailabilityEditor', params: { coachId: id(1) } });
   });
