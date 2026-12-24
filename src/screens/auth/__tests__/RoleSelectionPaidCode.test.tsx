@@ -33,6 +33,7 @@ jest.mock('../../../components/invite/PasteInviteCodeButton', () => {
   return { __esModule: true, default: (props: object) => { mockFormDrawn(); return createElement(Real, props); } };
 });
 
+import { loadCoachSharingNotice } from '../../../lib/coachSharingNotice';
 import { presentJoinFrom } from '../../../lib/joinPackage';
 import { __resetSignupPolicyCacheForTests } from '../../../lib/signupPolicy';
 import { SIGNUP_ROLE_NOTICE_KEY } from '../../../lib/signupRoleNotice';
@@ -71,6 +72,7 @@ const throughOnce = async () => {
 const askedNothing = () => [mockPolicy, mockSelectRole, mockAttach].forEach((asked) => expect(asked).not.toHaveBeenCalled());
 
 beforeEach(async () => {
+  process.stderr.write(`TRACE ${Date.now()} ${expect.getState().currentTestName}\n`);
   jest.restoreAllMocks();
   [mockMe, mockPolicy, mockSelectRole, mockAttach, mockEmit, mockFormDrawn].forEach((m) => m.mockReset());
   __resetSignupPolicyCacheForTests();
@@ -82,6 +84,9 @@ beforeEach(async () => {
   mockMe.mockResolvedValue({ data: { ...ADA, profile: null } });
   mockPolicy.mockResolvedValue(rules(false));
   mockSelectRole.mockResolvedValue({ data: { role: 'student' } });
+  // Create account has read the sharing sentence by now (one read per app run); what is counted here is this page's own.
+  await loadCoachSharingNotice();
+  mockPolicy.mockClear();
 });
 afterEach(() => jest.useRealTimers());
 
