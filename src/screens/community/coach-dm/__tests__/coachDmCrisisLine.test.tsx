@@ -141,7 +141,8 @@ describe('COACH-DM-CRISIS-TEST-M: the coach\'s DM thread shows the 911 / 988 lin
     mockPost.mockImplementation((url: unknown) => (String(url) === PATH ? Promise.reject(refusal({ crisis_flag: true })) : Promise.reject(NO_ANSWER)));
     const v = await openAndSend();
     await waitFor(() => expect(lineAlerts()).toHaveLength(1));
-    const [title, message] = lineAlerts()[0];
+    const [title, message, buttons] = lineAlerts()[0];
+    expect(buttons).toEqual(crisisButtons());
     expect(title).toBe('Please rephrase');
     expect(message).toBe(`${CRISIS_LINE_911_988}\n\n${REFUSED}`);
     expect(alerts()).toHaveLength(1);

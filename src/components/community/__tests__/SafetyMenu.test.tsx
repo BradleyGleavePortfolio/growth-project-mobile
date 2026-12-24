@@ -461,7 +461,7 @@ describe('SafetyMenu — GOAL B-06 sheet (FR-848R5)', () => {
     const { getByTestId, container } = await renderMenu({ context: { name: 'Maya', detail: 'voice note · 0:21' } });
     await fireEvent.press(getByTestId('sm'));
     await fireEvent.press(getByTestId('sm-report'));
-    const texts = container.queryAll((n) => n.type === 'Text');
+    const texts = container.queryAll((n) => n.type === 'Text' && n.props.accessibilityRole !== 'link'); // a link inside a line has the line's face
     expect(texts.length).toBeGreaterThan(10);
     for (const t of texts) expect(String(flat(t)?.fontFamily)).toMatch(/^Inter_/);
   });
