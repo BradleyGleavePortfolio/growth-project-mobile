@@ -191,7 +191,7 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
   // COACH-FIRST-DAY-M: a read that failed says nothing about its step. The title stands once a step is known to be open,
   // the count and its bar once every step is known.
   const open = items.some((i) => i.done === false);
-  const known = items.every((i) => i.done !== null);
+  const known = items.some((i) => i.done !== null);
   const count = known ? <Text style={styles.sub}>{`${doneCount} of ${items.length} done`}</Text> : null;
   return (
     <View style={styles.card} testID="coach-setup-checklist">
@@ -215,7 +215,6 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
           error={snap.errors[0]}
           onRetry={loading ? undefined : () => void load()}
           testID="coach-setup-checklist-error"
-          first={!open}
         />
       ) : null}
       {items.map((it) => (

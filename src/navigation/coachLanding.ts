@@ -15,6 +15,5 @@ export const openOnClientsNext = (): void => { clientsNext = true; };
 /** CoachNavigator's first tab, read once as it mounts: Clients right after the setup, else the landing. The push ask keeps its place. */
 export const takeFirstTab = (): ReturnType<typeof coachLandingTab> => {
   const tab = clientsNext ? 'ClientsStack' : coachLandingTab();
-  clientsNext = false;
   return tab;
 };
