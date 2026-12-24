@@ -1,0 +1,23 @@
+/** Review seat LS, scratch: each part undone alone must turn a case red. */
+/* eslint-disable */
+const { execFile, execSync } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path');
+const MUTS: string[][] = [["M13 the question's sentence does not give way", "src/screens/coach/payments/contents/PushPromptSheet.tsx", "      flexShrink: 1,\n      backgroundColor: colors.bgSurface,", "      backgroundColor: colors.bgSurface,"], ["M14 an empty workout is offered", "src/screens/coach/programs/ProgramAssetPicker.tsx", "w.exercise_count > 0", "w.exercise_count >= 0"], ["M15 a long Description under the clock", "src/ui/layout/keepInView.ts", "room.current - above", "room.current"], ["M16 a draft looks like an active package", "src/screens/coach/payments/CoachPackagesListScreen.tsx", "pkg.status === 'draft' ? styles.pillDraft : styles.pillActive", "styles.pillActive"], ["M17 the lock note under Billing is gone", "src/screens/coach/payments/CoachPackageEditScreen.tsx", "{pricingLocked ? (", "{false ? ("], ["M18 a date breaks inside", "src/screens/coach/payments/CoachPackageSubscribersScreen.tsx", ".replace(/ /g, '\\u00a0')", ""], ["M19 the open sheet does not follow midnight", "src/screens/coach/payments/contents/useToday.ts", "const timer = setTimeout(draw, turns - Date.now());", "const timer = setTimeout(() => undefined, turns - Date.now());"], ["M20 Cancel works while it sends", "src/screens/coach/payments/contents/PushConfirmModal.tsx", "            disabled={submitting}\n", ""], ["M21 the veil lets a tap through", "src/screens/coach/payments/CoachPackageContentsScreen.tsx", "      ...StyleSheet.absoluteFill,\n      justifyContent: 'center',", "      justifyContent: 'center',"], ["M22 the switch is not sent", "src/screens/coach/payments/CoachPackageContentsScreen.tsx", "notify: buyerNotify,", "notify: true,"], ["M23 the last sheet keeps the day of the piece before", "src/screens/coach/payments/CoachPackageContentsScreen.tsx", "    setBuyerNotify(true);\n    setFireAt(null);\n    setPushSubmitting(false);\n    setPreviewLoading(false);\n    // Clear", "    setBuyerNotify(true);\n    setPushSubmitting(false);\n    setPreviewLoading(false);\n    // Clear"], ["M24 a late upload chooses in the same opening", "src/screens/coach/payments/contents/ContentAttachForm.tsx", "    setOpening((n) => n + 1);\n    setAssetType(kind);", "    setAssetType(kind);"]];
+const FILES = ['src/screens/coach/__tests__/coachPackagePartsStyleC.test.tsx', 'src/screens/coach/__tests__/coachPackageLongDescription.test.tsx', 'src/screens/coach/__tests__/coachPackagesStyleC.test.tsx', 'src/screens/coach/__tests__/coachPackagesOnPhone.test.tsx', 'src/screens/coach/__tests__/coachPackageSubscriberWords.test.tsx', 'src/screens/coach/__tests__/coachSheetsB3134.test.tsx', 'src/__tests__/PushConfirmModal.test.tsx', 'src/__tests__/CoachPackageContentsScreen.test.tsx', 'src/__tests__/ContentAttachForm.test.tsx', 'src/__tests__/packageContentAdd.test.tsx', 'src/__tests__/packageContentAdd.lateUpload.test.tsx', 'src/__tests__/PushPromptSheet.test.tsx'];
+jest.setTimeout(24 * 60000);
+it('mutations', async () => {
+  const root = process.cwd(); const at = fs.mkdtempSync(path.join(os.tmpdir(), 'mut-'));
+  const queue = MUTS.map((m, i) => ({ m, i })); const said: string[] = [];
+  const one = async (w: number) => {
+    const dir = path.join(at, 'w' + w); execSync(`mkdir -p ${dir} && tar -C ${root} --exclude=./node_modules --exclude=./.git -cf - . | tar -C ${dir} -xf - && ln -s ${root}/node_modules ${dir}/node_modules`);
+    for (let q = queue.shift(); q; q = queue.shift()) {
+      const [name, file, a, b] = q.m; const f = path.join(dir, file); const was = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, was.replace(a, () => b));
+      const r: string = await new Promise((done) => execFile('npx', ['jest', '--ci', '--maxWorkers=1', '--silent', '--bail=1', ...FILES], { cwd: dir, maxBuffer: 1 << 28, env: { ...process.env, JEST_WORKER_ID: undefined } }, (_e: unknown, o: string, e: string) => done(o + e)));
+      fs.writeFileSync(f, was); const clean = r.replace(/\x1b\[[0-9;]*m/g, '');
+      const red = [...new Set(clean.split('\n').filter((l) => /^  \u25cf /.test(l) && !/Console/.test(l)))];
+      const total = (clean.match(/^Tests:.*$/m) || ['no result'])[0]; said.push(`MUT ${red.length ? 'CAUGHT' : 'LIVED'} ${name} | ${total} | ${red.slice(0, 3).map((l) => l.trim().slice(2, 150)).join(' ## ')}`);
+      fs.appendFileSync(1, said.at(-1) + '\n');
+    }
+  };
+  await Promise.all([0, 1, 2, 3].map(one));
+  expect(said).toHaveLength(MUTS.length);
+});
