@@ -1,0 +1,5 @@
+src/navigation/__tests__/backToOrigin.test.tsx
+src/navigation/__tests__/loggerSaveForLater.nav.test.tsx
+src/lib/__tests__/chatDrafts.test.tsx
+src/__tests__/twoOpenChats.test.tsx
+src/screens/client/__tests__/CommunityWinsScreen.test.tsx

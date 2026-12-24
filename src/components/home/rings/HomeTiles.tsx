@@ -140,7 +140,7 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
           <Text style={[styles.chipText, { color: sc.textPrimary }]}>{metric ? `${glass} ml` : `${glass} oz`}</Text>
         </Pressable>
       } />,
-    <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" onPress={() => navigation.navigate('Progress')}>
+    <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" onPress={() => navigation.navigate('MoreTab', { screen: 'Progress', initial: false })}>
       {body.points.length > 1 ? <Sparkline points={body.points} color={sc.accent} /> : null}
     </HomeTile>,
     // OR-1211-1 R1: a filled "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by

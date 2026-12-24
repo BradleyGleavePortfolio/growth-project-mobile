@@ -293,8 +293,7 @@ export function useChatDraft(thread: string | null, initialText?: string): [stri
     const at = scope ?? latest.current;
     // An open box tells the chat's other ones. A send that ends after its page closed only keeps what it left: the words in
     // a box opened since stay there, and sending them again replays the same key.
-    if (at && own.current) putBack(at, draft, own.current);
-    else if (at) write(at, draft);
+    if (at) write(at, draft);
     if (live.current.scope === at) {
       live.current = { scope: at, draft };
       setBox(live.current);

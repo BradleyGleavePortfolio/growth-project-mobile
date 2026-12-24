@@ -871,7 +871,7 @@ export default function ActiveWorkoutScreen() {
 
   // Every end of a workout that is done leads to Train's first page: the page it was started from may lie under this one,
   // and it says Start workout (BACK-TO-ORIGIN-M). Leave and Save for later go back to that page.
-  const toTrain = () => navigation.dispatch(StackActions.popTo('WorkoutMain'));
+  const toTrain = () => navigation.goBack();
   const finishWorkout = (confirmed = false, rating?: CoachRating) => {
     if (saving) return;
     const completedSets = sessionExercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0);

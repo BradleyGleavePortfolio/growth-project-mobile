@@ -141,7 +141,7 @@ export default function CommunityScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + layout.statusBarGap }]}>
-      <ScreenTopBar onBack={() => navigation.goBack()} />
+      <ScreenTopBar />
       {/* Header */}
       <View style={styles.header}>
         <View>
