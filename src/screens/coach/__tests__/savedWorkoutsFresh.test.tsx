@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { Alert } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -14,11 +14,13 @@ import { queryClient as appClient } from '../../../services/queryClient';
 import { authEvents } from '../../../utils/authEvents';
 import { useArchiveWorkoutPlan } from '../../../hooks/useWorkoutBuilder';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
-import { pressOn } from '../../../testSupport/builderRows';
+import { builderRows } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 import ProgramAssetPicker from '../programs/ProgramAssetPicker';
 import ProgramDayPickerScreen from '../programs/ProgramDayPickerScreen';
 import ProgramsLibraryScreen from '../programs/ProgramsLibraryScreen';
+
+const { pressOn } = builderRows({ act, fireEvent, within });
 
 interface Plan { id: string; name: string; type: string; duration_estimate_minutes: number | null; rows: object[]; revs: { name: string; rows: object[] }[] }
 const mockServer = {
