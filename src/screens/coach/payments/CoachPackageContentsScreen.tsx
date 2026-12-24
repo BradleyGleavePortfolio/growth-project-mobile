@@ -34,6 +34,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -183,6 +184,15 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const previewInFlightRef = useRef(false);
   const intentTokenRef = useRef(0);
 
+  // ── One sheet at a time (PACKAGE-SEND-SURE-M) ─────────────────────────────
+  // An iPhone shows no sheet while the one before it still slides away, and nobody asks it again. There the last sheet
+  // waits for two things, in either order: the answer, and the phone's word that the question is gone (Modal's onDismiss,
+  // which Android never calls). `questions` is the key of the question, so each opening is a Modal of its own: the late
+  // word of an earlier one reaches nobody, and one that the iPhone did not show comes with the next tap.
+  const [questions, setQuestions] = useState(0);
+  const questionGone = useRef<() => void>(() => undefined);
+  const questionClosedAt = useRef(0);
+
   // Rows on the page, null until the first read has answered; only the newest read may speak.
   const known = useRef<number | null>(null);
   const newestRead = useRef(0);
@@ -222,13 +232,17 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     [navigation, load],
   );
 
+  // Counts the openings of the form: an answer closes only the one it was sent from, never one opened since.
+  const formOpening = useRef(0);
   const openAdd = useCallback(() => {
+    formOpening.current += 1;
     mediumTap();
     setEditing(null);
     setFormVisible(true);
   }, []);
 
   const openEdit = useCallback((content: PackageContent) => {
+    formOpening.current += 1;
     lightTap();
     setEditing(content);
     setFormVisible(true);
@@ -245,6 +259,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     async (body: AttachContentBody) => {
       if (attaching.current) return;
       attaching.current = true;
+      const opening = formOpening.current;
       setSaving(true);
       try {
         // Idempotency key per the shared util (decision #8) — guards against a
@@ -255,7 +270,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        closeForm();
+        if (opening === formOpening.current) closeForm();
         await load();
       } catch (err) {
         warningTap();
@@ -276,6 +291,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   const handlePatch = useCallback(
     async (body: PatchContentBody) => {
       if (!editing) return;
+      const opening = formOpening.current;
       setSaving(true);
       try {
         await coachPackageContentsApi.patch(
@@ -284,7 +300,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
           body,
           generateIdempotencyKey(),
         );
-        closeForm();
+        if (opening === formOpening.current) closeForm();
         await load();
       } catch (err) {
         warningTap();
@@ -342,14 +358,11 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
 
   // ── Per-card push flow (PR-17 M5, decision #12) ──────────────────────────
 
-  // Reset all transient push state — used when the flow closes (dismiss / cancel
-  // / future-only / success) so a later tap starts clean.
+  // Reset the transient push state — used when the flow closes (dismiss / cancel
+  // / future-only / success) so a later tap starts clean. What the two sheets show
+  // stays until the next opening sets it (onPushPress, onPushExisting): an iPhone
+  // draws a sheet until it is gone, and it leaves as it was.
   const resetPushState = useCallback(() => {
-    setPushTarget(null);
-    setAudienceCount(0);
-    setBuyerNotify(true);
-    setFireAt(null);
-    setPushSubmitting(false);
     setPreviewLoading(false);
     // Clear the synchronous push guards: this push intent is over, so a later
     // tap starts a brand-new intent (and will mint a fresh idempotency key).
@@ -381,6 +394,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     // preview from a previous intent can never act on this fresh one.
     previewInFlightRef.current = false;
     intentTokenRef.current += 1;
+    setQuestions((n) => n + 1);
     setPromptVisible(true);
   }, []);
 
@@ -409,6 +423,11 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     // stale/late one that slipped through) is ignored entirely.
     const myToken = (intentTokenRef.current += 1);
     setPromptVisible(false);
+    const gone = new Promise<void>((done) => {
+      questionGone.current = done;
+      if (Platform.OS !== 'ios') done();
+    });
+    questionClosedAt.current = performance.now();
     // P2: show a calm loading affordance for the duration of the preview
     // round-trip so there is no dead moment between the sheet closing and the
     // confirm modal opening.
@@ -418,6 +437,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
         audience: PUSH_AUDIENCE,
         mode: 'push_existing',
       });
+      await gone;
       // STALE-SAFE resolution: if this is no longer the current intent (a newer
       // tap bumped the token, or the flow was reset/closed), IGNORE this result
       // completely — do NOT mint a key, do NOT touch submitInFlightRef, do NOT
@@ -693,12 +713,14 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
 
       {/* PR-17 M5 — per-card push: prompt (M3) → confirm (M4) → push API. */}
       <PushPromptSheet
+        key={questions}
         visible={promptVisible}
         contentTitle={pushTarget ? contentTitleOf(pushTarget) : ''}
         mode="new_content"
         onPushExisting={onPushExisting}
         onFutureOnly={closePrompt}
         onDismiss={closePrompt}
+        onGone={() => questionGone.current()}
       />
 
       <PushConfirmModal
@@ -722,6 +744,11 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       {previewLoading ? (
         <View
           style={styles.previewOverlay}
+          // If the phone's word never comes, a touch says it: none reaches the page while the question lies over it. One in
+          // the first second does not count, it can be the second of two fast taps on the question.
+          onTouchEnd={() => {
+            if (performance.now() - questionClosedAt.current >= 1000) questionGone.current();
+          }}
           testID="push-preview-loading"
           accessibilityRole="progressbar"
           accessibilityLabel="Checking your clients"
