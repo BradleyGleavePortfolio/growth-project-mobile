@@ -151,6 +151,7 @@ const PHONES: Array<[number, number]> = [[360, 2], [360, 3], [360, 4], [384, 3.7
 jest.setTimeout(60000);
 
 beforeEach(() => {
+  jest.replaceProperty(ReactNative.Platform, 'OS', 'android'); // the number shrinks on Android only (HOME-NUMBERS-M)
   jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
 });
 

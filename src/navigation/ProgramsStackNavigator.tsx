@@ -79,6 +79,8 @@ export default function ProgramsStackNavigator() {
       <Stack.Screen
         name="CoachWorkoutBuilder"
         component={CoachWorkoutBuilderScreen}
+        // A page for each workout: Settings, "Workout builder" does not turn a saved one that is open here into a new one.
+        getId={({ params }) => params?.planId ?? "new"}
         options={{ headerShown: false }}
       />
       <Stack.Screen

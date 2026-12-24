@@ -115,6 +115,7 @@ const mockNavigate = jest.fn();
 let mockRouteParams: { planId?: string } = {};
 jest.mock("@react-navigation/native", () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: "CoachWorkoutBuilder", params: mockRouteParams }),
   useNavigation: () => ({
     goBack: mockGoBack,
@@ -194,7 +195,10 @@ jest.mock("@tanstack/react-query", () => {
   };
 });
 
-jest.mock("../../../services/sentry", () => ({ captureError: jest.fn() }));
+jest.mock("../../../services/sentry", () => ({
+  captureError: jest.fn(),
+  setSentryUser: jest.fn(),
+}));
 const mockCreateProgram = jest.fn();
 jest.mock("../../../api/programsApi", () => ({
   ...jest.requireActual("../../../api/programsApi"),
