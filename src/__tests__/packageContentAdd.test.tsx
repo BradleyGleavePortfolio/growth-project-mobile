@@ -340,8 +340,11 @@ describe('the list of day plans', () => {
 
   it('shares the list the meal pages keep', async () => {
     client.setQueryData(['daily-meal-plans'], [plan(7)]);
+    const read = until(); // the page reads the list again: that answer waits until the kept list was seen
+    answers[PLANS] = async () => { await read.gate; return { data: plans }; };
     const page = await openAdd('Meal plan');
     expect(page.getByLabelText('Day 7, 2 meals')).toBeTruthy();
+    await act(async () => { read.open(); });
     expect(await page.findByLabelText('Day 1, 2 meals')).toBeTruthy();
     expect(client.getQueryData(['daily-meal-plans'])).toEqual(plans);
   });
