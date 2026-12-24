@@ -19,6 +19,7 @@ import { SCREENSHOT_SIZES, SCREENSHOT_TARGETS } from '../screens';
 
 const FAKE_PLAYWRIGHT = `
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 const { FAKE_LOG, FAKE_MISSING_ON, FAKE_MISSING_TEXT, FAKE_ERROR_ON_MOVE, FAKE_IMAGE_ON, FAKE_IMAGE, FAKE_FONT_ON, FAKE_WORDS_ON, FAKE_WORDS } = process.env;
 module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: async () => ({ close: async () => {}, newContext: async (options) => {
@@ -63,11 +64,11 @@ module.exports = { devices: { 'iPhone 13 Pro Max': {} }, chromium: { launch: asy
     },
     waitForTimeout: async (ms) => { log({ step: 'wait', ms, clock: clock() }); },
     screenshot: async ({ path: file }) => {
-      const [, width, height] = file.match(/(\\d+)x(\\d+)/).map(Number);
+      const [width, height] = path.basename(path.dirname(file)).split('x').map(Number);
       const png = Buffer.alloc(24);
       png.writeUInt32BE(width, 16);
       png.writeUInt32BE(height, 20);
-      log({ step: 'picture', file: require('path').basename(file), clock: clock() });
+      log({ step: 'picture', file: path.basename(file), clock: clock() });
       return png;
     },
   };
@@ -79,7 +80,9 @@ interface Step { slug: string; step: string; ms?: number; texts?: string[]; file
 
 let dir: string;
 beforeAll(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capture-driver-'));
+  // The system ends this name with six letters and numbers of its own, now and then a size such as 1x2. Always one here:
+  // the size of a picture is the name of its own folder, never a number further up.
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capture-driver-1x2-'));
   fs.mkdirSync(path.join(dir, 'node_modules/playwright'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'node_modules/playwright/index.js'), FAKE_PLAYWRIGHT);
 });
