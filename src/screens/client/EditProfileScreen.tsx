@@ -141,14 +141,15 @@ const ACTIVITY_OPTIONS: {
   { value: 'very_active', label: 'Very active',   description: 'Two-a-days or physical job' },
 ];
 
+// Only the server makes a client's number, and it knows these three goals (backend macros/macro-calculator.ts: -500, 0,
+// +300). "Up to": it keeps to a lowest number, and takes nothing off for some clients.
 const GOAL_OPTIONS: { value: PrimaryGoal; label: string; description: string }[] = [
-  { value: 'lose_fast',     label: 'Lose weight fast',   description: 'Aggressive deficit (~750 kcal)' },
-  { value: 'lose_moderate', label: 'Lose weight steady', description: 'Calorie adjustment (~500 kcal deficit)' },
-  { value: 'maintain',      label: 'Maintain',           description: 'Hold the line' },
-  { value: 'gain',          label: 'Build muscle',       description: 'Calorie adjustment (+350 kcal)' },
-  { value: 'gain_fast',     label: 'Gain mass',          description: 'Aggressive surplus (+700 kcal)' },
-  { value: 'mobility',      label: 'Mobility & wellness', description: 'Maintenance calorie target' },
+  { value: 'lose_moderate', label: 'Lose weight',  description: 'Up to 500 calories a day less than you burn' },
+  { value: 'maintain',      label: 'Maintain',     description: 'As many calories as you burn' },
+  { value: 'gain',          label: 'Build muscle', description: 'Up to 300 calories a day more than you burn' },
 ];
+/** Answers without a row of their own, as the server keeps them (backend profile.service.ts, GOAL_FROM_LEGACY). */
+const GOAL_KEPT_AS: Record<string, PrimaryGoal> = { lose_fast: 'lose_moderate', gain_fast: 'gain', mobility: 'maintain' };
 
 interface FormState {
   sex: Sex | null;
@@ -202,7 +203,7 @@ function profileToForm(profile: CurrentUser['profile']): FormState {
   const dietRaw = p?.diet_type;
   const gymRaw = p?.gym_membership;
   const activityRaw = p?.activity_level;
-  const goalRaw = p?.primary_goal;
+  const goalRaw = GOAL_KEPT_AS[p?.primary_goal ?? ''] ?? p?.primary_goal;
   const restrictionsRaw = p?.diet_restrictions;
 
   const sex: Sex | null =
