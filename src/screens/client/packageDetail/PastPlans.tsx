@@ -23,9 +23,10 @@ const NEVER_PAID = ['pending', 'payment_failed', 'expired', 'incomplete', 'incom
 const boughtOn = (p: ClientPurchase) =>
   new Date(p.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+/** `listed`: whether the files page lists something for a plan, or could not be read. Left out: no answer yet. */
 type PlanFiles = { paid: ClientPurchase[]; listed: Record<string, boolean>; person?: number };
 const NOTHING: PlanFiles = { paid: [], listed: {} };
-/** The plans that were paid for, and whether the files page lists something for each. Left out: no answer yet. */
+/** The plans that were paid for, and which of them have a door. A first read of a list that failed leaves the door; a later one changes nothing. */
 export function usePlanFiles(reloadKey: number, person: number): PlanFiles {
   const [files, setFiles] = useState(NOTHING);
   useEffect(() => {
@@ -37,7 +38,7 @@ export function usePlanFiles(reloadKey: number, person: number): PlanFiles {
       setFiles((was) => ({ paid, person, listed: was.person === person ? was.listed : {} }));
       await Promise.all(paid.map(async ({ id }) => {
         const list = await clientPaymentsApi.getPurchaseDrops(id);
-        if (live && list.ok) setFiles((was) => ({ ...was, listed: { ...was.listed, [id]: !nothingListed(list) } }));
+        if (live) setFiles((was) => ({ ...was, listed: { ...was.listed, [id]: list.ok ? !nothingListed(list) : was.listed[id] ?? true } }));
       }));
     };
     if (live) read().catch(() => undefined);
