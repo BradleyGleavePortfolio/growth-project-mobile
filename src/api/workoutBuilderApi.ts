@@ -13,6 +13,7 @@
  * shape so backend-side Prisma row leakage does not pin the UI.
  */
 
+import type { Was } from '../utils/workout/changeLine';
 import type { ExerciseUnit } from '../utils/workout/exerciseUnit';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import api from '../services/api';
@@ -141,9 +142,20 @@ export interface ClientWorkoutAssignmentWithPlan extends ClientWorkoutAssignment
   snapshot?: { plan_name: string; plan_type: WorkoutType } | null;
   /**
    * Set counts the coach approved from Roman's Action Queue, by exercise
-   * `order` (B-ROMANADJ-125). Absent on servers without that change.
+   * `order` (B-ROMANADJ-125). Absent on servers without that change. `sets_before` and `client_reason` (C1V2-C1) are
+   * null when they were not saved.
    */
-  roman_adjusted_sets?: Array<{ order: number; sets: number }>;
+  roman_adjusted_sets?: Array<{ order: number; sets: number; sets_before?: number | null; client_reason?: string | null }>;
+  /**
+   * What the coach changed on this day, against the day as first given (PLAN-DAYS, b#1381); null: nothing. Absent on
+   * servers without that change. Read it through utils/workout/coachChanges only.
+   */
+  coach_changes?: {
+    by: string | null;
+    note_by: string | null;
+    rows: Array<{ order: number; added: true } | { order: number; was: Was; reason?: string }>;
+    removed: string[];
+  } | null;
 }
 
 // ─── API ─────────────────────────────────────────────────────────────────────

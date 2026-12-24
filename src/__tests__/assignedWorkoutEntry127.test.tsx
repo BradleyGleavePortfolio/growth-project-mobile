@@ -29,6 +29,7 @@ jest.mock('@react-navigation/native', () => ({
   },
 }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 jest.mock('../hooks/useMacroTargets', () => ({ useMacroTargets: () => null }));
 jest.mock('../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active' }),
