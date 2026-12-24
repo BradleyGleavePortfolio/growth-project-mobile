@@ -1,0 +1,3 @@
+--runInBand
+src/__tests__/zzMutations.test.ts
+src/screens/coach/calendar/__tests__/zzExtra.test.ts
