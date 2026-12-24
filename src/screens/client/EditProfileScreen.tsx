@@ -336,6 +336,8 @@ export default function EditProfileScreen() {
   const completion = getProfileCompletion(currentUser);
 
   const setField = <K extends Exclude<keyof Picks, 'food'>>(key: K, value: Picks[K]) => {
+    // A box typed in loses its reason now, not at the next Save: the boxes under it stand in their places again by then.
+    if (key === 'dob') setDobError(null); else if (key === weightError?.field) setWeightError(null);
     setPage((prev) => ({ ...prev, picks: { ...prev.picks, [key]: value } }));
   };
 
@@ -375,10 +377,11 @@ export default function EditProfileScreen() {
   };
 
   const handleSave = async () => {
+    // From the top of the page, so no reason above the box it comes to goes away at the same moment.
     if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 13 and 110.');
-    if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');
     if (!isValidCurrentWeightLbs(form.currentWeight)) return refuse('currentWeight', 'Enter a current weight between 60 and 700 lbs.');
     if (!isValidHeightCm(form.heightCm)) return refuse('heightCm', 'Enter a height between 90 and 250 cm.');
+    if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');
     setDobError(null);
     setWeightError(null);
 
@@ -401,9 +404,12 @@ export default function EditProfileScreen() {
     try {
       await earlier;
       if (who && !held()) return;
+      const { food, gymMembership } = own.picks;
+      // The server is asked first, and the copy taken after it: what Profile has read by then stands on this page too.
+      const row = food ? await readServerProfile(who?.id) : null;
+      if (who && !held()) return;
       const copy = readUserCacheSync()?.profile ?? currentUser?.profile;
       const onPhone = profileToForm(copy);
-      const { food, gymMembership } = own.picks;
       const now = formWith(onPhone, own.picks);
       // None was tapped and stood here when Save was pressed, and an allergy has come in since: nothing is sent, and the
       // page, which stays open, shows it. Left with Back there is no page to show it on: the save goes on, allergy kept.
@@ -430,8 +436,6 @@ export default function EditProfileScreen() {
       if (food) {
         // The server's list can hold more than this phone's copy (saved on another phone since, or at the end of a
         // sign-up whose last read had no answer): only what the client picked or took out here changes in it.
-        const row = await readServerProfile(who?.id);
-        if (who && !held()) return;
         // So it can after a save nobody has answered. An answer in it that this page neither shows nor took out must not
         // get lost unseen: without a read nothing is sent.
         const shown = restrictionNames(now.dietRestrictions);
