@@ -17,6 +17,7 @@ export type ShareState = 'checking' | 'stop' | 'open';
 
 /** The last word on each coach whose link was read since the app opened. The sign-up talk ends by it (K8PracticeReady). */
 const lastWord = new Map<string, 'stop' | 'open'>();
+const keepWord = (coachId: string, link: InviteLink) => lastWord.set(coachId, needsGetPaid(link) ? 'stop' : 'open');
 export const lastShareWord = (coachId: string | null | undefined) => (coachId ? lastWord.get(coachId) : undefined);
 
 /**
@@ -44,7 +45,7 @@ export function useShareStop(navigation: object | undefined) {
     if (turn !== now.current.turn || n < answered.current) return;
     if (link) {
       answered.current = n;
-      if (now.current.coach) lastWord.set(now.current.coach, needsGetPaid(link) ? 'stop' : 'open');
+      if (now.current.coach) keepWord(now.current.coach, link); // also when the coach has left the page meanwhile
       setAnswer({ turn, link, failure: null });
     } else if (n === asked.current) {
       setAnswer((last) => (last?.turn === turn && last.link ? last : { turn, link: null, failure }));
@@ -54,6 +55,7 @@ export function useShareStop(navigation: object | undefined) {
   useComeBack(navigation, () => { if (!signedOut) void read(); }, { foreground: true });
 
   const mine = answer?.turn === turn ? answer : null;
+  useEffect(() => { if (coach && mine?.link) keepWord(coach, mine.link); }, [coach, mine]); // the answer was there before the coach was known
   const stopped = mine?.link ? needsGetPaid(mine.link) : lastShareWord(coach) === 'stop';
   const state: ShareState = stopped ? 'stop' : mine ? 'open' : 'checking';
   /** Asks again from the start, for a page that shows the failure. */
