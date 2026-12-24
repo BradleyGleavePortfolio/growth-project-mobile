@@ -1,0 +1,7 @@
+--verbose
+src/screens/coach/__tests__/workoutBuilderAnyLine.test.tsx
+src/screens/community/__tests__/sentReplyInView.test.tsx
+src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
+src/screens/client/__tests__/MealPlanPageFresh.noMarkHeld.test.tsx
+src/__tests__/ls917r3DaySyntax.test.ts
+scripts/__tests__/purchaseGateFingerprint.test.js
