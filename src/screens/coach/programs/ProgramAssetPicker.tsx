@@ -65,7 +65,6 @@ async function readOptions(assetType: PickedType): Promise<Option[] | DailyMealP
   }
   const workouts = await allPages((cursor) => programsApi.savedWorkouts({ cursor }));
   return workouts
-    .filter((w) => w.exercise_count > 0)
     .map((w) => ({ id: w.id, name: w.name, detail: plural(w.exercise_count, "exercise", "exercises") }));
 }
 
