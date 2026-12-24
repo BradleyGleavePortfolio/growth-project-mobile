@@ -24,6 +24,7 @@ import { allergensFromRestrictions as hidden } from '../../../lib/__fixtures__/s
 import { HOME_SETUP, NO_EQUIPMENT, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
 import { buildProfileRows, type ProfileValues } from '../profileDisplay';
 import type { CurrentUser } from '../../../hooks/useCurrentUser';
+import { authEvents } from '../../../utils/authEvents';
 
 /** The sign-up answer, and the one choice the page shows as picked for it. */
 const SHOWN: Record<string, string> = {
@@ -208,6 +209,19 @@ describe('safe', () => {
     expect(await readUserCache()).toEqual(before);
     expect(onServer).toEqual(['nuts']);
   });
+  it('another person signs in while the page is open: that person\'s own values, and no pick of the first one', async () => {
+    await open(['nuts', 'halal']);
+    await press('Soy');
+    await fireEvent.changeText(screen.getByLabelText('Current weight in pounds'), '143');
+    await act(async () => {
+      await setUserCache({ id: 'client-2', email: 'next@example.test', profile: { ...row(['fish']), current_weight_lbs: 190 } } as unknown as CurrentUser);
+      authEvents.emit('login');
+    });
+    await settle();
+    expect(picked()).toEqual(['Fish']);
+    expect(chip('Halal only')).toBeUndefined();
+    expect(screen.getByLabelText('Current weight in pounds').props.value).toBe('190');
+  });
   it('signed out while the list is read: nothing is sent for the next person', async () => {
     await open(['nuts']);
     let answer: (v: unknown) => void = () => undefined;
@@ -261,6 +275,7 @@ describe('while Save works the page takes no taps', () => {
     expect(screen.getByLabelText('Back').props.accessibilityState?.disabled).not.toBe(true);
     await fireEvent.press(screen.getByLabelText('Back'));
     expect(mockBack).toHaveBeenCalledTimes(1);
+    await act(async () => wait.end()); // answered, or the next case's Save would wait for it (PROFILE-REOPEN-M)
   });
   it('after a failed save it comes back to life with what the client had chosen, and the next Save sends that', async () => {
     await open(['nuts']);
