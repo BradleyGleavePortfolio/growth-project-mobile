@@ -24,8 +24,8 @@ import { QuietError, isConnectionFailure } from '../../../ui/states/QuietStates'
 import { firstNameOrNull } from '../../../utils/userName';
 import { Loading, Notice as GoldNote, mealStyles } from '../meals/mealUi';
 import { CalendarDays, CalendarTabs, CalendarTop, type TopRing } from './CalendarTop';
-import { CalendarTimeline, LETTER, PressRow, drawn, type PressRowProps, type TimelineRow } from './CalendarTimeline';
-import { DayPage, DayTop } from './DayPage';
+import { CalendarTimeline, LETTER, PressRow, drawn, type TimelineRow } from './CalendarTimeline';
+import { DayPage, DayTop, type Acts } from './DayPage';
 import { Facts, ShowMore, WhiteCard, cardStyles, notRefreshed } from './RequestCard';
 import { dayOf } from './calendarDay';
 import { DOT, requestsLine } from './requestWords';
@@ -51,8 +51,8 @@ export interface CalendarNavigation {
 }
 /** The answer to an outcome or to Cancel session; `status` is what the server made of the session, absent when it refused. */
 export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' | 'canceled' }
-/** The last answer to each session, and what was pressed: the row's outcome, Cancel session beside its link, or a card under Past sessions. */
-type Said = Record<string, { s: CoachingSession; n: OutcomeNotice; by: 'row' | 'link' | 'card' }>;
+/** The last answer to each session, when it came, and what was pressed: the row's outcome, Cancel session beside its link, or a card under Past sessions. */
+type Said = Record<string, { s: CoachingSession; n: OutcomeNotice; by: 'row' | 'link' | 'card'; at: number }>;
 
 /** The week that stands: which one, its read, and the clock, which ticks while the page is in view. */
 export function useShownWeek(navigation?: CalendarNavigation) {
@@ -184,7 +184,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const mark = useMarkInWeeks();
   const heard = (s: CoachingSession, n: OutcomeNotice, by: Said[string]['by']) => {
     AccessibilityInfo.announceForAccessibility(n.text);
-    setSaid((all) => ({ ...all, [s.id]: { s, n, by } }));
+    setSaid((all) => ({ ...all, [s.id]: { s, n, by, at: Date.now() } }));
     news.current = true;
     if (!n.status) { void HapticService.error(); return; }
     void HapticService.success();
@@ -271,7 +271,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const card = isThis ? rows.filter((p) => p.start >= dayAt(now, 1) && p.start < dayAt(monday, 7)) : ofWeek(rows, monday);
   const nameOf = namesOf(rows);
   /** What a press does, what stands under the row, and its second button. */
-  const acts = (p: Placed, lead = ''): PressRowProps & { action?: React.ReactNode; answer?: string } => {
+  const acts = (p: Placed, lead = ''): Acts => {
     const { id } = p.s;
     const row = open?.p.s.id === id ? open : null;
     const over = p.is === 'mark' && p.s.status === 'scheduled'; // the server takes no outcome for pending_provider
@@ -288,7 +288,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     // answer: not once it has its outcome, or has gone.
     const under = why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null;
     return {
-      label: '', testID: `calendar-row-${id}`, onGrow: (block) => bring(block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined),
+      label: '', testID: `calendar-row-${id}`, onGrow: (block) => bring(block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
       expanded: opens && !mine?.answer ? !!mine : undefined,
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s, n, 'row'), lead) : null,
@@ -320,7 +320,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     ), pinned);
   }
   const timeline: TimelineRow[] = today.map((p) => {
-    const { answer, ...act } = acts(p, width / fontScale < 185 ? '' : DOT.trimStart()); // under that "Mark done" stands on a line of its own
+    const { answer, refused: _at, ...act } = acts(p, width / fontScale < 185 ? '' : DOT.trimStart()); // under that "Mark done" stands on a line of its own
     const words = todayWords(p, nameOf(p.s), p.s.id === nextId, now);
     return {
       ...act, id: p.s.id, time: clock(p.start), title: words.title, line: answer ?? words.line, label: answer ? spoken(words.title, answer) : words.label,
@@ -370,7 +370,7 @@ function Failed({ read, task, testID }: { read: Pick<Read, 'isError' | 'error' |
 }
 
 /** One white card, a row per session and request; the day stands at the first row of each day. */
-function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Placed) => PressRowProps & { action?: React.ReactNode; answer?: string };
+function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Placed) => Acts;
   nameOf: (s: CoachingSession) => string; now: Date }) {
   const { semanticColors: sc } = useTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -380,7 +380,7 @@ function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Place
   return (
     <View style={[mealStyles.card, styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="calendar-week-card">
       {list.map((p, i) => {
-        const { answer, action, ...act } = acts(p);
+        const { answer, action, refused: _at, ...act } = acts(p);
         const words = weekWords(p, nameOf(p.s), now);
         const line = answer ?? words.line;
         const day = <Text style={[typography.bodySmall, styles.clock, cardStyles.grey, stacked ? null : { width: DAY * fontScale }]}>

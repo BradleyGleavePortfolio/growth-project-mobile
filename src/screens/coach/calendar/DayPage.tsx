@@ -26,6 +26,9 @@ export function DayTop({ day, facts }: { day: Date; facts: string[] | null }) {
   );
 }
 
+/** What a press on a session does, its second button, what stands under it, and when a refusal that is still to be read there was heard. */
+export type Acts = PressRowProps & { action?: React.ReactNode; answer?: string; refused?: number };
+
 export interface DayPageProps {
   d: DayFacts;
   now: Date;
@@ -35,7 +38,7 @@ export interface DayPageProps {
   /** The session that was cancelled here, or that a new answer no longer has while its card stands open. */
   out: string | null;
   nameOf: (s: CoachingSession) => string;
-  acts: (p: Placed) => PressRowProps & { action?: React.ReactNode; answer?: string };
+  acts: (p: Placed) => Acts;
   /** Brings a place into sight; 'middle': no lower than the middle of the page, as it opens. */
   show: (place: View, how?: boolean | 'middle') => void;
 }
@@ -81,7 +84,12 @@ function DayGrid({ d, now, next, forest, out, nameOf, acts, show }: DayPageProps
   const opened = useRef(false);
   const start = useRef<View>(null);
   const card = useRef<View>(null);
-  let under: { p: Placed; top: number; act: ReturnType<DayPageProps['acts']> } | null = null;
+  // One card at a time: that of the open block or of an answer, else the refusal heard last. A refusal stands until
+  // something is tapped, so that it does not lie over the next hours for good; its own block's card still says it.
+  type Card = { p: Placed; top: number; act: Acts; rank: number };
+  let under: Card | null = null;
+  const [read, setRead] = useState<string[]>([]);
+  const refusal = (p: Placed, act: Acts) => `${p.s.id} ${act.refused}`;
 
   const ground = ({ p, top, height: tall, words, under: below, lines, pad }: Field) => {
     if (p.kind === 'break' || p.kind === 'outside') return <Text key={`${p.kind} ${p.from}`} maxFontSizeMultiplier={2} numberOfLines={1} style={[styles.at, styles.hour, { left: left + LEFT, top: top + pad, color: sc.textMuted, backgroundColor: sc.bgPrimary }]}>{words[0]}</Text>;
@@ -99,7 +107,7 @@ function DayGrid({ d, now, next, forest, out, nameOf, acts, show }: DayPageProps
     const { p } = b;
     const { id } = p.s;
     const act = acts(p);
-    const { answer, action, below, onGrow: _grow, ...press } = act;
+    const { answer, action, below, refused, onGrow: _grow, onPress, ...press } = act;
     const gone = id === out;
     const words = blockWords(p, nameOf(p.s), id === next, now, gone);
     const wideAs = (room - left - (b.cols - 1) * GAP) / b.cols;
@@ -113,15 +121,16 @@ function DayGrid({ d, now, next, forest, out, nameOf, acts, show }: DayPageProps
     const pad = Math.max(0, Math.min(tall >= 60 * k ? 6 : Infinity, (tall - 2 - (20 + (shown.line ? 18 * shown.lines : 0)) * k) / 2));
     const middle = 1.5 + pad + 10 * k; // of the first line; "Mark done" stands about it and takes the finger as far down as the block's own press area
     const reach = Math.max(22, 2 * (layout.touchMin - middle) - 22);
-    // One card at a time: the opened one goes before the refusal of another.
-    if ((answer || below) && (!under || answer || press.expanded)) under = { p, top: y(b.from) + tall + 8.5, act };
+    const rank = answer || press.expanded ? Infinity : below && refused && !read.includes(refusal(p, act)) ? refused : 0;
+    if (rank > (under?.rank ?? 0)) under = { p, top: y(b.from) + tall + 8.5, act, rank };
+    const tap = onPress && (() => { if (under?.act.refused) setRead([...read, refusal(under.p, under.act)]); onPress(); });
     return (
       <View key={id} style={[styles.at, styles.over, { left: left + b.col * (wideAs + GAP), top: y(b.from), width: wideAs }]}>
         <View {...drawn} testID={`calendar-card-${id}`} style={[styles.at, styles.box, { left: 0, top: 1.5, height: tall - 2, borderWidth: asks ? 1.5 : 1,
           backgroundColor: dark ? sc.accent : asks || coming ? sc.bgSurface : sc.bgPrimary, borderColor: dark ? sc.accent : asks ? sc.data.peakInk : sc.border }]}>
           {coming && !dark ? <View style={[styles.edge, { backgroundColor: sc.accent }]} /> : null}
         </View>
-        <PressRow {...press} label={words.label} style={[styles.press, { height: b.press * k }]}>
+        <PressRow {...press} onPress={tap} label={answer ? spoken(words.label, answer) : words.label} style={[styles.press, { height: b.press * k }]}>
           <View {...drawn} style={{ paddingTop: 1.5 + pad, paddingLeft: LEFT, paddingRight: 11 }}>
             <View style={styles.pair}>
               <Text maxFontSizeMultiplier={2} numberOfLines={1} style={[styles.title, { color: ink }]}>{shown.title}</Text>
@@ -147,7 +156,7 @@ function DayGrid({ d, now, next, forest, out, nameOf, acts, show }: DayPageProps
     ...blocks.map((b) => ({ at: b.from, part: block(b) })),
   ].sort((a, b) => a.at - b.at);
   // `block` has filled it; TypeScript does not follow a callback.
-  const open = under as { p: Placed; top: number; act: ReturnType<DayPageProps['acts']> } | null;
+  const open = under as Card | null;
   return (
     <View style={{ minHeight: height }} testID="calendar-grid">
       {hours.map((h) => (
@@ -163,10 +172,10 @@ function DayGrid({ d, now, next, forest, out, nameOf, acts, show }: DayPageProps
       {inOrder.map((one) => one.part)}
       {open ? (
         <View key={open.p.s.id} ref={card} testID="calendar-day-answer" onLayout={() => { if (card.current) open.act.onGrow?.(card.current); }}
-          style={[styles.card, { marginTop: open.top }]}>
-          {open.act.answer ? <WhiteCard><Text style={[typography.bodySmall, cardStyles.grey]}>{open.act.answer}</Text></WhiteCard> : null}
+          style={[styles.card, { marginTop: open.top, backgroundColor: sc.bgPrimary }]}>
+          {open.act.answer ? <WhiteCard><Text {...drawn} style={[typography.bodySmall, cardStyles.grey]}>{open.act.answer}</Text></WhiteCard> : null}
           {!open.act.below ? null : !open.act.expanded ? <WhiteCard style={styles.refusal}>{open.act.below}</WhiteCard>
-            : <View style={[styles.opened, { backgroundColor: sc.bgPrimary }]}><View style={styles.trim}>{open.act.below}</View></View>}
+            : <View style={styles.opened}><View style={styles.trim}>{open.act.below}</View></View>}
         </View>
       ) : null}
     </View>
@@ -188,7 +197,7 @@ const styles = StyleSheet.create({
   at: { position: 'absolute' },
   now: { left: 0, right: 0, zIndex: 1 },
   over: { zIndex: 2 },
-  card: { zIndex: 3, gap: spacing.sm },
+  card: { zIndex: 3, gap: spacing.sm, borderRadius: radius.card }, // its ground ends with the cards, so no word stands between two of them
   // What stands under a row of the week ends in room for the next row; over the hours it does not.
   refusal: { paddingBottom: 0 },
   opened: { overflow: 'hidden', borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
