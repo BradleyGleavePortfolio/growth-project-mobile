@@ -4,6 +4,7 @@
  * one card. What a session offers (call link, cancel, outcome) are the page's own parts, handed in by
  * CoachBookingInboxScreen.tsx, so that no file imports in a circle. It asks for no navigator: the page is drawn without
  * one in tests, and `navigation` is the prop of its stack.
+ * COACH-DAY-M: the tab Day shows one day of the same read (DayPage.tsx); which day, and the way to it, stand here.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -22,9 +23,11 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { QuietError, isConnectionFailure } from '../../../ui/states/QuietStates';
 import { firstNameOrNull } from '../../../utils/userName';
 import { Loading, Notice as GoldNote, mealStyles } from '../meals/mealUi';
-import { CalendarTabs, CalendarTop, type TopRing } from './CalendarTop';
-import { CalendarTimeline, LETTER, PressRow, drawn, type PressRowProps, type TimelineRow } from './CalendarTimeline';
+import { CalendarDays, CalendarTabs, CalendarTop, type TopRing } from './CalendarTop';
+import { CalendarTimeline, LETTER, PressRow, drawn, type TimelineRow } from './CalendarTimeline';
+import { DayPage, DayTop, type Acts } from './DayPage';
 import { Facts, ShowMore, WhiteCard, cardStyles, notRefreshed } from './RequestCard';
+import { dayOf } from './calendarDay';
 import { DOT, requestsLine } from './requestWords';
 import {
   byStart, clock, clockOn, dayAt, dayName, holds, mondayOf, namesOf, numbersLine, numbersOf, ofToday, ofWeek, place, count,
@@ -36,7 +39,8 @@ const CONFIRMED: readonly SchedulingSessionStatus[] = ['scheduled', 'pending_pro
 const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
 const TICK = 30_000;
 const FURTHEST = 52; // weeks either way
-const GONE = 'No longer in your calendar.';
+const inReach = (monday: Date, today: Date) => Math.abs(+monday - +today) <= +dayAt(today, FURTHEST * 7 + 1) - +today;
+const GONE = 'No longer at this time.'; // true for a session that was cancelled and for one that was moved
 const DAY = 54; // "Wed 28" in a row of the week card
 
 /** What the page takes of its stack's navigation prop; without it the page draws the same and has no arrows. */
@@ -45,10 +49,10 @@ export interface CalendarNavigation {
   setOptions?(options: { headerLeft?: () => React.ReactNode }): void;
   getState?(): { routes: { name: string }[] } | undefined;
 }
-/** The answer to an outcome or to Cancel session; `status` is what the server made of the session, absent when it refused. */
+/** The answer to an outcome, to Cancel session or to Save call link; `status` is what the server made of the session, absent when it refused or only took a link. */
 export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' | 'canceled' }
-/** The last answer to each session, and what was pressed: the row's outcome, Cancel session beside its link, or a card under Past sessions. */
-type Said = Record<string, { s: CoachingSession; n: OutcomeNotice; by: 'row' | 'link' | 'card' }>;
+/** The last answer to each session, when it came, and what was pressed: the row's outcome, Save or Cancel session in its box, or a card under Past sessions. */
+type Said = Record<string, { s: CoachingSession; n: OutcomeNotice; by: 'row' | 'link' | 'card'; at: number }>;
 
 /** The week that stands: which one, its read, and the clock, which ticks while the page is in view. */
 export function useShownWeek(navigation?: CalendarNavigation) {
@@ -87,40 +91,42 @@ export function useShownWeek(navigation?: CalendarNavigation) {
     go: useCallback((weeks: number) => setPicked((at) => {
       const today = mondayOf(new Date());
       const to = weeks ? dayAt(at ?? today, weeks * 7) : today;
-      const furthest = Math.abs(+to - +today) > +dayAt(today, FURTHEST * 7 + 1) - +today;
-      return furthest ? at : +to === +today ? null : to;
+      return !inReach(to, today) ? at : +to === +today ? null : to;
     }), []),
   };
 }
 export type ShownWeek = ReturnType<typeof useShownWeek>;
 
-/** Earlier and later, and back to this week, at the left of the bar while the tab Week stands. */
-function useWeekArrows(navigation: CalendarNavigation | undefined, go: (weeks: number) => void, isThis: boolean, stands: boolean) {
+const ARROWS = { day: ['Previous day', 'Next day', 'Today'], week: ['Previous week', 'Next week', 'This week'], requests: null } as const;
+/** Earlier (-1) and later (1), and back to now (0), at the left of the bar, in the words of the tab that stands. */
+function useArrows(navigation: CalendarNavigation | undefined, words: (typeof ARROWS)[keyof typeof ARROWS], go: (by: number) => void, isThis: boolean) {
   // Pushed onto another page (the old tab layout) the bar has Back at that place.
   const [first] = useState(() => navigation?.getState?.()?.routes[0]?.name === 'CoachBookingInbox');
   useLayoutEffect(() => {
-    if (!navigation?.setOptions || !first || !stands) return undefined;
-    const to = (weeks: number) => () => { void HapticService.selection(); go(weeks); };
-    const arrow = (label: string, name: 'chevron-back' | 'chevron-forward', weeks: number) => (
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={to(weeks)} style={({ pressed }) => [styles.arrow, pressed && mealStyles.pressed]}>
+    if (!navigation?.setOptions || !first || !words) return undefined;
+    const [earlier, later, back] = words;
+    const to = (by: number) => () => { void HapticService.selection(); go(by); };
+    const arrow = (label: string, name: 'chevron-back' | 'chevron-forward', by: number) => (
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={to(by)} style={({ pressed }) => [styles.arrow, pressed && mealStyles.pressed]}>
         <Ionicons name={name} size={24} color={forestBar.headerTintColor} />
       </Pressable>
     );
     navigation.setOptions({ headerLeft: () => (
       <View style={styles.arrows}>
-        {arrow('Previous week', 'chevron-back', -1)}
-        {arrow('Next week', 'chevron-forward', 1)}
+        {arrow(earlier, 'chevron-back', -1)}
+        {arrow(later, 'chevron-forward', 1)}
         {isThis ? null : (
-          <Pressable accessibilityRole="button" accessibilityLabel="This week" onPress={to(0)} style={({ pressed }) => [mealStyles.tab, styles.back, pressed && mealStyles.pressed]}>
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[typography.bodyMd, { color: forestBar.headerTintColor }]}>This week</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={back} onPress={to(0)} style={({ pressed }) => [mealStyles.tab, styles.back, pressed && mealStyles.pressed]}>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[typography.bodyMd, { color: forestBar.headerTintColor }]}>{back}</Text>
           </Pressable>
         )}
       </View>
     ) });
     return () => navigation.setOptions?.({ headerLeft: undefined });
-  }, [navigation, first, stands, isThis, go]);
+  }, [navigation, first, words, isThis, go]);
 }
 
+type Tab = 'day' | 'week' | 'requests';
 type Read = ReturnType<typeof useUpcomingSessionsByStatus>;
 const rowsOf = (q: Read) => (q.data?.pages ?? []).flat();
 const empty = (q: Read) => q.isSuccess && !rowsOf(q).length;
@@ -128,11 +134,11 @@ const empty = (q: Read) => q.isSuccess && !rowsOf(q).length;
 export interface WeekPageProps {
   week: ShownWeek;
   navigation?: CalendarNavigation;
-  /** The page around it: the forest top, pulling down, and its body. */
-  page: (top: React.ReactNode, onPull: () => Promise<unknown>, body: React.ReactNode) => React.ReactElement;
+  /** The page around it: the forest top, pulling down, its body, and what stays under the bar when the top scrolls away. */
+  page: (top: React.ReactNode, onPull: () => Promise<unknown>, body: React.ReactNode, pinned?: React.ReactNode) => React.ReactElement;
   toTop: () => void;
-  /** Brings an opened block into sight; the `answer` to an outcome only while the coach has not dragged the page on since the press. */
-  show: (block: View, answer?: boolean) => void;
+  /** Brings an opened block into sight; the `answer` to an outcome only while the coach has not dragged the page on since the press; 'middle': where a day opens. */
+  show: (block: View, answer?: boolean | 'middle') => void;
   /** Today's own parts: call link and cancel; the outcome as two buttons, or as the one word "Mark done" after `lead`; the card. */
   linkActions: (s: CoachingSession, onAnswer: (n: OutcomeNotice) => void, refused?: string) => React.ReactNode;
   outcomeActions: (s: CoachingSession, onNotice: (n: OutcomeNotice) => void, lead?: string) => React.ReactNode;
@@ -148,7 +154,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const { colors: c } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const user = useCurrentUser();
-  const [tab, setTab] = useState<'week' | 'requests'>('week');
+  const [tab, setTab] = useState<Tab>('week');
+  const [chosen, setChosen] = useState<Date | null>(null); // the day of the tab Day; null: today, also after midnight
   const [asked, setAsked] = useState(false); // once seen, the requests stay mounted: an answer under way still says how it ended
   const [lined, setLined] = useState(false); // on this visit to the tab the line under its title stood: it keeps its room, so no card moves
   const { now, inView, monday, data, isThis, failure } = week;
@@ -173,11 +180,13 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   // Heard here and kept until the page is out of view, so no refusal is lost when the coach has moved on in the page.
   const [said, setSaid] = useState<Said>({});
   const news = useRef(false); // an answer came while this tab and this week stand: only then it brings itself into sight
-  const bring: WeekPageProps['show'] = (block, answer) => { if (!answer || news.current) show(block, answer); };
+  const bring: WeekPageProps['show'] = (block, answer) => { if (answer !== true || news.current) show(block, answer); };
   const mark = useMarkInWeeks();
   const heard = (s: CoachingSession, n: OutcomeNotice, by: Said[string]['by']) => {
+    // A link that was taken is told in its own box alone; what was refused before it is over.
+    if (!n.status && n.tone === 'ok') { setSaid(({ [s.id]: _over, ...rest }) => rest); return; }
     AccessibilityInfo.announceForAccessibility(n.text);
-    setSaid((all) => ({ ...all, [s.id]: { s, n, by } }));
+    setSaid((all) => ({ ...all, [s.id]: { s, n, by, at: Date.now() } }));
     news.current = true;
     if (!n.status) { void HapticService.error(); return; }
     void HapticService.success();
@@ -186,10 +195,24 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   };
 
   const leave = () => { setOpen(null); news.current = false; setLined(false); toTop(); };
-  const change = (to: 'week' | 'requests') => { leave(); setTab(to); if (to === 'requests') setAsked(true); };
+  const change = (to: Tab) => { leave(); setTab(to); if (to === 'requests') setAsked(true); };
   const { go } = week;
   const travel = useCallback((weeks: number) => { setOpen(null); news.current = false; toTop(); go(weeks); }, [go, toTop]);
-  useWeekArrows(navigation, travel, isThis, tab === 'week');
+  // The day chosen last while its week stands, else today, else that Monday.
+  const day = chosen && +mondayOf(chosen) === +monday ? chosen : isThis ? dayAt(now) : monday;
+  const at = +day;
+  const toDay = (to: Date) => { if (tab === 'day' && +to === at) return; setChosen(sameDay(to, now) ? null : to); change('day'); };
+  /** A day on or back, over the end of a week too; 0: today. */
+  const step = useCallback((by: number) => {
+    const [from, today] = [new Date(at), new Date()];
+    const to = dayAt(by ? from : today, by);
+    const turns = +mondayOf(to) !== +mondayOf(from);
+    if (turns && !inReach(mondayOf(to), mondayOf(today))) return;
+    setChosen(sameDay(to, today) ? null : to);
+    if (turns) travel(by);
+    else { setOpen(null); news.current = false; toTop(); }
+  }, [at, travel, toTop]);
+  useArrows(navigation, ARROWS[tab], tab === 'day' ? step : travel, tab === 'day' ? sameDay(day, now) : isThis);
   const readAll = () => Promise.all([week.refetch(), requestsQ.refetch(), endedQ.refetch()]);
   // The tab stays mounted: back in view it reads again. `fresh` is false from the moment it is left until that read is over.
   const away = useRef(false);
@@ -207,10 +230,10 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const more = known && requestsQ.hasNextPage;
   const tabs = (
     <CalendarTabs value={tab} onChange={change}
-      tabs={[['week', 'Week'], ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
+      tabs={[['day', 'Day'], ['week', 'Week'], ['requests', known && waiting.length ? `Requests ${waiting.length}${more ? '+' : ''}` : 'Requests']]} />
   );
   const answering = asked ? (
-    <View style={[styles.section, tab === 'week' && styles.away]}>
+    <View style={[styles.section, tab !== 'requests' && styles.away]}>
       {requestsQ.data ? requests(requestsQ, () => void readAll(), inView && tab === 'requests', fresh && requestsQ.isFetchedAfterMount)
         : requestsQ.isError ? null : <Loading label="Loading" />}
       <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" />
@@ -222,6 +245,8 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     return page(<CalendarTop title="Requests" sub={line && requestsQ.isRefetchError ? notRefreshed(line) : line}>{tabs}</CalendarTop>, readAll, <>{answering}</>);
   }
 
+  const days = weekDays(data ? inWeek : null, monday, now);
+  const pinned = tab === 'day' ? <><CalendarDays days={days} chosen={day} onDay={toDay} />{tabs}</> : undefined;
   const numbers = numbersOf(inWeek);
   const range = weekRange(monday);
   const name = firstNameOrNull(user?.name, user?.email);
@@ -233,22 +258,24 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const top = (
     <CalendarTop title={name ? `${name}\u2019s week` : 'Your week'} line={numbersLine(numbers)} ring={failure ? null : !data || unsure ? 'waiting' : ring}
       sub={data && !unsure ? `${range}${DOT}${numbers.all ? count(numbers.all, 'session') : first ? 'no sessions yet' : 'no sessions'}` : range}
-      days={weekDays(data ? inWeek : null, monday, now)}>{tabs}</CalendarTop>
+      days={days} onDay={toDay}>{tabs}</CalendarTop>
   );
   if (!data) {
-    return page(top, readAll, <>{answering}{failure ? <WeekFailed error={failure} onRetry={() => void week.refetch()} retrying={week.isFetching} /> : <Loading label="Loading your week" />}</>);
+    return page(pinned ? <DayTop day={day} facts={null} /> : top, readAll, <>{answering}{failure ? <WeekFailed error={failure} onRetry={() => void week.refetch()} retrying={week.isFetching} /> : <Loading label="Loading your week" />}</>, pinned);
   }
 
   // A row that stands open, or says that it was cancelled, stays when a new answer leaves its session out. `out`: cancelled
   // here, or gone, which only a read that ended after the press can tell. It is not next, not counted, and has no clock.
-  const kept = open && !list.some((p) => p.s.id === open.p.s.id) ? place([open.p.s], now) : [];
+  // Day shows one day alone: there a session that was moved to another day has gone as well. On Week its row moves.
+  const stands = (p: Placed) => p.s.id === open?.p.s.id && (tab === 'week' || +p.start === +open.p.start || sameDay(p.start, day));
+  const kept = open && !list.some(stands) ? place([open.p.s], now) : [];
   const out = open && (open.answer || (kept.length && week.readAt >= open.at && !onTheWay(open.p.s.id))) ? open.p.s.id : null;
   const rows = [...list, ...kept.map((p): Placed => (out ? { ...p, is: 'coming' } : p))].sort(byStart);
   const today = isThis ? ofToday(rows, now) : [];
   const card = isThis ? rows.filter((p) => p.start >= dayAt(now, 1) && p.start < dayAt(monday, 7)) : ofWeek(rows, monday);
   const nameOf = namesOf(rows);
   /** What a press does, what stands under the row, and its second button. */
-  const acts = (p: Placed, lead = ''): PressRowProps & { action?: React.ReactNode; answer?: string } => {
+  const acts = (p: Placed, lead = ''): Acts => {
     const { id } = p.s;
     const row = open?.p.s.id === id ? open : null;
     const over = p.is === 'mark' && p.s.status === 'scheduled'; // the server takes no outcome for pending_provider
@@ -265,7 +292,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     // answer: not once it has its outcome, or has gone.
     const under = why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null;
     return {
-      label: '', testID: `calendar-row-${id}`, onGrow: (block) => bring(block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined),
+      label: '', testID: `calendar-row-${id}`, onGrow: (block) => bring(block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined), refused: why?.at,
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
       expanded: opens && !mine?.answer ? !!mine : undefined,
       action: over && !(mine && !link) ? outcomeActions(p.s, (n) => heard(p.s, n, 'row'), lead) : null,
@@ -279,8 +306,25 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   };
   const nextId = today.find((p) => p.is === 'coming' && p.s.id !== out)?.s.id;
   const busyNow = today.some((p) => p.is === 'now' && p.s.id !== out);
+  // A read that failed over a week in hand says so over it, on both tabs.
+  const stale = week.isError ? isConnectionFailure(week.error) ? (
+    <GoldNote icon="cloud-offline-outline">
+      {`You\u2019re offline. This is your week as of ${clockOn(new Date(week.readAt), now)}. Moves, cancels and answers wait until you\u2019re back online.`}
+    </GoldNote>
+  ) : <Failed read={week} task="load your week" testID="calendar-stale" /> : null;
+  if (pinned) {
+    const d = dayOf(data, rows, day, now, out);
+    const forest = today.find((p) => p.is === 'now' && p.s.id !== out)?.s.id ?? nextId;
+    return page(<DayTop day={day} facts={d.facts} />, readAll, (
+      <>
+        {answering}
+        {stale}
+        <DayPage d={d} now={now} next={nextId} forest={forest} out={out} nameOf={nameOf} acts={acts} show={bring} />
+      </>
+    ), pinned);
+  }
   const timeline: TimelineRow[] = today.map((p) => {
-    const { answer, ...act } = acts(p, width / fontScale < 185 ? '' : DOT.trimStart()); // under that "Mark done" stands on a line of its own
+    const { answer, refused: _at, ...act } = acts(p, width / fontScale < 185 ? '' : DOT.trimStart()); // under that "Mark done" stands on a line of its own
     const words = todayWords(p, nameOf(p.s), p.s.id === nextId, now);
     return {
       ...act, id: p.s.id, time: clock(p.start), title: words.title, line: answer ?? words.line, label: answer ? spoken(words.title, answer) : words.label,
@@ -293,11 +337,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     <>
       {answering}
       {isThis ? firstSteps : null}
-      {week.isError ? isConnectionFailure(week.error) ? (
-        <GoldNote icon="cloud-offline-outline">
-          {`You\u2019re offline. This is your week as of ${clockOn(new Date(week.readAt), now)}. Moves, cancels and answers wait until you\u2019re back online.`}
-        </GoldNote>
-      ) : <Failed read={week} task="load your week" testID="calendar-stale" /> : null}
+      {stale}
       {isThis ? (
         <>
           <View style={styles.heads}>
@@ -334,7 +374,7 @@ function Failed({ read, task, testID }: { read: Pick<Read, 'isError' | 'error' |
 }
 
 /** One white card, a row per session and request; the day stands at the first row of each day. */
-function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Placed) => PressRowProps & { action?: React.ReactNode; answer?: string };
+function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Placed) => Acts;
   nameOf: (s: CoachingSession) => string; now: Date }) {
   const { semanticColors: sc } = useTheme();
   const { width, fontScale } = useWindowDimensions();
@@ -344,7 +384,7 @@ function WeekCard({ list, acts, nameOf, now }: { list: Placed[]; acts: (p: Place
   return (
     <View style={[mealStyles.card, styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID="calendar-week-card">
       {list.map((p, i) => {
-        const { answer, action, ...act } = acts(p);
+        const { answer, action, refused: _at, ...act } = acts(p);
         const words = weekWords(p, nameOf(p.s), now);
         const line = answer ?? words.line;
         const day = <Text style={[typography.bodySmall, styles.clock, cardStyles.grey, stacked ? null : { width: DAY * fontScale }]}>
