@@ -1,0 +1,7 @@
+--logHeapUsage
+--setupFilesAfterEnv
+./jest.setup.js
+./zzHeap.setup.js
+--globalTeardown=./zzHeap.teardown.js
+--maxWorkers=3
+--silent
