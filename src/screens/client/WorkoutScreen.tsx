@@ -389,6 +389,7 @@ export default function WorkoutScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const currentUser = useCurrentUser();
+  const userId = currentUser?.id;
   // B22/B29: coach guidelines are package-only on the server, so a client
   // with no coach gets no button that only opens a coach gate.
   const coachless = useCoachlessClient();
@@ -436,7 +437,7 @@ export default function WorkoutScreen() {
   const CHART_WEEKS = 8;
 
   const loadVolumeData = useCallback(async () => {
-    if (!currentUser) return;
+    if (!userId) return;
     try {
       // Build weekly volume chart from sessions.
       // Limit: CHART_WEEKS * 7 sessions is a safe upper bound for 8 weeks of
@@ -487,10 +488,10 @@ export default function WorkoutScreen() {
       // Chart read-only: a failed volume aggregation just shows an empty chart.
       logger.error('WorkoutScreen', 'loadVolumeData failed', err);
     }
-  }, [currentUser]);
+  }, [userId]);
 
   const loadData = useCallback(async () => {
-    if (!currentUser) return;
+    if (!userId) return;
     try {
       const [rRes, sRes] = await Promise.all([
         workoutApi.getRoutines(),
@@ -508,7 +509,7 @@ export default function WorkoutScreen() {
       setIsLoading(false);
     }
     await loadVolumeData();
-  }, [currentUser, loadVolumeData]);
+  }, [userId, loadVolumeData]);
 
   useEffect(() => {
     setIsLoading(true);

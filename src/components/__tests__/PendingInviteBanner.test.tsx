@@ -23,6 +23,7 @@ jest.mock('../../services/api', () => ({
   },
 }));
 jest.mock('../../lib/userCache', () => ({
+  readUserCacheSync: () => null,
   patchUserCache: (...args: unknown[]) => mockPatchUserCache(...args),
 }));
 jest.mock('../../entitlements/EntitlementProvider', () => ({

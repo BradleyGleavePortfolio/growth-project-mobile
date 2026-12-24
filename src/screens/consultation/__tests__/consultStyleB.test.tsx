@@ -226,7 +226,7 @@ describe('the result pages', () => {
   });
 
   it.each([['full', ['Protein', 'Carbs', 'Fat']], ['simple', ['Protein']]] as const)('daily targets, %s: forest from edge to edge, a tile for each number, a cream button', async (mode, tiles) => {
-    const r = await render(<MacroRevealScreen result={{ ...RESULT, macro_display_mode: mode }} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+    const r = await render(<MacroRevealScreen result={{ ...RESULT, macro_display_mode: mode }} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />);
     expect(flat(r.getByTestId('consult-screen-MACRO')).backgroundColor).toBe(FOREST);
     expect(flat(r.getByTestId('macro-calories')).color).toBe(lightTokens.textOnAccent);
     for (const l of tiles) expect(flat(r.getByLabelText(new RegExp(`^${l} \\d+ grams$`)))).toMatchObject({ borderWidth: 1, borderRadius: radius.card });
@@ -338,7 +338,7 @@ describe('a small phone and the largest text', () => {
     it("daily targets: each number's name stays whole in its tile", async () => {
       for (const fontScale of SIZES) {
         mockWindow = { ...mockWindow, width, fontScale };
-        const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+        const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />);
         const page = width - 2 * layout.gutter;
         for (const name of ['Protein', 'Carbs', 'Fat']) {
           const word = r.getByText(name);
@@ -355,7 +355,7 @@ describe('a small phone and the largest text', () => {
 
     it("daily targets: the day's total stays in the page, on one line that shrinks to fit", async () => {
       mockWindow = { ...mockWindow, width, fontScale: 3.1 };
-      const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+      const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />);
       const total = r.getByTestId('macro-calories');
       expect(serif('1,789') * drawn(total)).toBeLessThanOrEqual(width - 2 * layout.gutter);
       expect([total.props.numberOfLines, total.props.adjustsFontSizeToFit]).toEqual([1, true]); // five figures
@@ -386,7 +386,7 @@ describe('the status bar', () => {
   );
   const band = (r: Awaited<ReturnType<typeof render>>) => flat(r.getByTestId('status-bar-band', HIDDEN)).backgroundColor;
   const plan = <PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />;
-  const macros = <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />;
+  const macros = <MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />;
 
   it('is forest on the forest pages and goes back when the page closes', async () => {
     const r = await render(page(macros));
