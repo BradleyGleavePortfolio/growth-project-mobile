@@ -93,7 +93,7 @@ async function phone(width: number, room: number, fontScale: number, now = '13 9
   return { view, lay, id, tell, press, setScroll, at: () => scroll };
 }
 
-const SIZES = [320, 375, 390].flatMap((width) => [1, 1.3, 2].map((scale) => [width, scale] as const));
+const SIZES = [320, 375, 390].flatMap((width) => [1, 1.3, 2, 3.1].map((scale) => [width, scale] as const));
 
 it.each(SIZES)('1, 3: %i wide, text at %d: the tabs in one row with all their words, the seven days inside the page, each 44 by 44 or more, on Day and on Week', async (width, scale) => {
   const { view, lay } = await phone(width, 700, scale);

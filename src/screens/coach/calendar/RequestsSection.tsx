@@ -16,7 +16,7 @@ import { calendarErrorMessage } from '../../../calendar/schedulingErrors';
 import { spacing, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { Loading } from '../meals/mealUi';
-import { ClientRound, Facts, NothingThere, RequestCard, SectionHead, ShowMore, WhiteCard, cardStyles } from './RequestCard';
+import { ClientRound, Facts, NothingThere, RequestCard, SectionHead, ShowMore, WhiteCard, cardStyles, notRefreshed } from './RequestCard';
 import { clientName, firstToClose, requestsLine } from './requestWords';
 
 const TICK_MS = 30_000;
@@ -129,7 +129,7 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, f
           {heading ? <SectionHead first title="Pending requests" /> : null}
           <TextLink label="Refresh sessions" tone="accent" underline={false} onPress={onRefresh} style={styles.refresh} />
         </View>
-        {heading && (line || rows.length) ? <Facts line={line ?? ' '} letter={6.8} style={[typography.bodySmall, cardStyles.grey]} testID="coach-requests-line" /> : null}
+        {heading && (line || rows.length) ? <Facts line={requests.isRefetchError ? notRefreshed(line ?? '') : line ?? ' '} letter={6.8} style={[typography.bodySmall, cardStyles.grey]} testID="coach-requests-line" /> : null}
       </View>
       {rows.length > 0 ? (
         <View style={styles.list}>

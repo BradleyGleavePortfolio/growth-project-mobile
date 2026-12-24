@@ -32,8 +32,8 @@ export interface DayPageProps {
   /** The next session of today, and the one block in forest: the one under way, else the next. */
   next?: string;
   forest?: string;
-  /** The session that was cancelled here a moment ago. */
-  cancelled: string | null;
+  /** The session that was cancelled here, or that a new answer no longer has while its card stands open. */
+  out: string | null;
   nameOf: (s: CoachingSession) => string;
   acts: (p: Placed) => PressRowProps & { action?: React.ReactNode; answer?: string };
   /** Brings a place into sight; 'middle': no lower than the middle of the page, as it opens. */
@@ -70,7 +70,7 @@ export function DayPage(props: DayPageProps) {
 const CLOSED = 'Clients cannot book this day.';
 
 /** Everything in it stands by its hour, on a place of its own; only the opened card takes room, so that the grid holds it whole. */
-function DayGrid({ d, now, next, forest, cancelled, nameOf, acts, show }: DayPageProps) {
+function DayGrid({ d, now, next, forest, out, nameOf, acts, show }: DayPageProps) {
   const { semanticColors: sc } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const room = width - 2 * layout.gutter;
@@ -100,7 +100,7 @@ function DayGrid({ d, now, next, forest, cancelled, nameOf, acts, show }: DayPag
     const { id } = p.s;
     const act = acts(p);
     const { answer, action, below, onGrow: _grow, ...press } = act;
-    const gone = id === cancelled;
+    const gone = id === out;
     const words = blockWords(p, nameOf(p.s), id === next, now, gone);
     const wideAs = (room - left - (b.cols - 1) * GAP) / b.cols;
     const tall = b.tall * k;
