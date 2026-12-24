@@ -86,7 +86,7 @@ export function useClientFollows(clientId: string, active: boolean, navigation: 
     } catch (err) {
       if (mine !== seq.current) return;
       if (errorStatus(err) === 404) setRead({ kind: 'gone' });
-      else setRead((now) => (now.kind === 'loading' ? { kind: 'error' } : now.kind === 'ok' ? { ...now, again: 'failed' } : now));
+      else setRead((now) => (now.kind === 'loading' ? { kind: 'gone' } : now.kind === 'ok' ? { ...now, again: 'failed' } : now));
     }
   }, [clientId]);
 

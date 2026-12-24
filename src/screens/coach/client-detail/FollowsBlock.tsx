@@ -71,7 +71,7 @@ function Cards({ read, onMealPlan, onPastSessions }: {
       {programs.map((p) => (
         <FileCard key={p.id} card={{ key: `program-${p.id}`, title: p.name, line: programLine(p) }}>
           {weekFits(p) ? (
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={[s.track, { backgroundColor: sc.border }]} testID="follows-bar">
+            <View style={[s.track, { backgroundColor: sc.border }]} testID="follows-bar">
               <View style={[s.weeks, { width: `${(p.week / p.weeks) * 100}%`, backgroundColor: sc.accent }]} />
             </View>
           ) : null}

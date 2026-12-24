@@ -166,7 +166,7 @@ export function FileCard({ card, children }: { card: WeekCard; children?: React.
         <Text maxFontSizeMultiplier={CAP} style={[typography.h4, { color: sc.textPrimary }]}>{card.title}</Text>
         {card.line ? <Text maxFontSizeMultiplier={CAP} style={[typography.bodySmall, { color: sc.textMuted }]}>{card.line}</Text> : null}
       </View>
-      {onPress ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
+      {card ? <Ionicons name="chevron-forward" size={20} color={sc.textMuted} /> : null}
     </>
   );
   const style = [s.card, children ? null : s.row, { backgroundColor: sc.bgSurface }];

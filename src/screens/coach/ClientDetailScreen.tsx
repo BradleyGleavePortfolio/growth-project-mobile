@@ -156,7 +156,7 @@ function ClientFile({ navigation, route }: Props) {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     setPlanReloadKey((k) => k + 1);
-    await Promise.all([loadData(), loadArchiveStatus(true), styleC ? thisWeek.refresh() : null, summaryOpen ? follows.refresh() : null, nudgeGate.reload()]);
+    await Promise.all([loadData(), loadArchiveStatus(true), styleC ? thisWeek.refresh() : null, nudgeGate.reload()]);
     setRefreshing(false);
   }, [loadData, loadArchiveStatus, setRefreshing, styleC, thisWeek, summaryOpen, follows, nudgeGate]);
 

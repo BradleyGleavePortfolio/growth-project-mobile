@@ -66,8 +66,6 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
   const words = text.trim();
   const before = recap?.trim() ?? '';
   const save = async () => {
-    if (busy.current) return;
-    busy.current = true;
     setSaving(true);
     setAnswer(null);
     try {
@@ -114,9 +112,9 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
             />
             {text.length >= COUNT_FROM ? <Text style={[typography.bodySmall, s.grey, s.count]} testID="recap-count">{`${thousands(text.length)} of ${thousands(MAX)}`}</Text> : null}
           </ScrollView>
-          <View style={[s.foot, { paddingBottom: (typing ? 0 : bottom) + spacing.md }]}>
-            {answer ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.6} style={[typography.bodySmall, s.grey]} testID="recap-answer">{answer}</Text> : null}
-            <PrimaryButton label={!words && before ? 'Remove recap' : 'Save'} onPress={() => void save()} disabled={words === before} loading={saving} haptic={false} testID="recap-save" />
+          <View style={[s.foot, { paddingBottom: bottom + spacing.md }]}>
+            {answer ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typography.bodySmall, s.grey]} testID="recap-answer">{answer}</Text> : null}
+            <PrimaryButton label={!words && before ? 'Remove recap' : 'Save'} onPress={() => void save()} disabled={words === before} haptic={false} testID="recap-save" />
           </View>
         </View>
       </KeyboardAvoidingView>

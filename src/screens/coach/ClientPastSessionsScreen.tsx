@@ -61,7 +61,7 @@ function usePastSessions(clientId: string) {
     } catch (err) {
       if (mine !== seq.current) return;
       const gone = [403, 404].includes(errorStatus(err) ?? 0); // no longer this coach's client: nothing of the client stays
-      setRead((now) => (now.kind === 'ok' && !gone ? now : { kind: 'error' }));
+      setRead((now) => (now.kind === 'ok' && !gone ? now : { kind: 'loading' }));
     }
   }, [clientId]);
 
@@ -149,7 +149,6 @@ function PastSessionsOf({ navigation, route }: Props) {
         onSaved={(recap) => {
           const text = recap ? 'Recap saved.' : 'Recap removed.';
           unsaved.current[writing.id] = undefined;
-          saved(writing.id, recap);
           setAnswer({ id: writing.id, text });
           setWriting(null);
           if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text); // Android says the live region by itself
