@@ -60,6 +60,7 @@ async function saveOn(days: number, milestone: number | null) {
   await waitFor(() => expect(s.getByText('Save check-in')).toBeTruthy());
   mockSaveCheckIn.mockResolvedValue({ data: row(days, milestone) });
   mockGetCheckIns.mockResolvedValue({ data: [row(days, milestone)] });
+  await fireEvent.press(s.getByLabelText('Good')); // CHECKIN-FINISH-M: a check-in needs one answer
   await fireEvent.press(s.getByText('Save check-in'));
   await waitFor(() => expect(mockSaveCheckIn).toHaveBeenCalled());
   return { s, success };
@@ -128,6 +129,7 @@ it.each([
   await waitFor(() => expect(s.getByText('Save check-in')).toBeTruthy());
   mockSaveCheckIn.mockResolvedValue({ data: row(7, 7) });
   reread();
+  await fireEvent.press(s.getByLabelText('Good')); // CHECKIN-FINISH-M: a check-in needs one answer
   await fireEvent.press(s.getByText('Save check-in'));
   await waitFor(() => expect(mockGetCheckIns.mock.calls.length).toBeGreaterThan(1));
   await waitFor(() => expect(s.getByTestId('checkin-streak')).toBeTruthy());
