@@ -57,12 +57,12 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ key: 'chat', name: 'Chat', params: { ...mockParams } }),
   useNavigation: () => ({ goBack: jest.fn(), navigate: jest.fn(), setParams: jest.fn(), getParent: () => ({ navigate: jest.fn() }) }),
   usePreventRemove: jest.fn(),
-  useFocusEffect: (cb: () => () => void) => {
+  useFocusEffect: (cb: () => void | (() => void)) => { // as the real one: a page may have two, and one may hand back nothing
     jest.requireActual('react').useEffect(() => {
       let off = cb();
-      mockFocus.leave = () => off();
+      mockFocus.leave = () => off?.();
       mockFocus.back = () => { off = cb(); };
-      return () => off();
+      return () => off?.();
     }, [cb]);
   },
 }));
