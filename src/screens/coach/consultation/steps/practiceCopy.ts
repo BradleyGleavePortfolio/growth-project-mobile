@@ -1,5 +1,6 @@
 /** K5-K8 (prototype 82-85) copy and pure rules, tested alone. No app first person outside Roman; no exclamation marks. */
 import { SPECIALTY_OPTIONS } from '../../../../lib/coachConsultation/flow';
+import { FINISH_GET_PAID } from '../../../../lib/coachSetup/connectCopy';
 
 /** K5 Programming style (prototype 82); the rows are PROGRAMMING_STYLE_OPTIONS (flow.ts). */
 export const K5_COPY = {
@@ -15,6 +16,9 @@ export const K6_COPY = {
   copy: 'Copy link',
   copied: 'Copied',
   later: 'Later',
+  /** Get paid is not finished yet: the sentence in place of the link, and the one way on (INVITE-STRIPE-STOP-M). */
+  stop: FINISH_GET_PAID,
+  goOn: 'Continue',
   loading: 'Loading your link',
   retry: 'Try again',
 } as const;
@@ -36,7 +40,9 @@ export const K8_COPY = {
   linkLabel: 'Your link',
   linkReady: 'Your link is ready to share.',
   linkInSettings: 'Your link is in Settings > Invite Codes.',
+  linkStop: FINISH_GET_PAID,
   roman: 'Next is your Clients page. Share your link there to bring in your first client.',
+  romanStop: 'Next is your Clients page. Finish Get paid there to bring in your first client.',
   cta: 'Go to my clients',
 } as const;
 
@@ -85,6 +91,8 @@ export function practiceSummary(input: {
   business?: string | null;
   specialtyLabels?: readonly string[];
   linkLoaded?: boolean;
+  /** K6 loaded it, and Get paid must be finished before it is shared. */
+  linkStopped?: boolean;
   /** CREDITBUILD-143: "AI credits" row for a head coach's pool ({label, sentence}). */
   aiCredits?: { label: string; sentence: string } | null;
 }): SummarySection[] {
@@ -94,7 +102,8 @@ export function practiceSummary(input: {
   const spec = joinSentence(input.specialtyLabels ?? []);
   if (spec) out.push({ key: 'specialties', label: K8_COPY.specialtiesLabel, sentence: spec });
   // "Ready" only when K6 showed the link; otherwise point to where it always is.
-  out.push({ key: 'link', label: K8_COPY.linkLabel, sentence: input.linkLoaded ? K8_COPY.linkReady : K8_COPY.linkInSettings });
+  const link = input.linkStopped ? K8_COPY.linkStop : input.linkLoaded ? K8_COPY.linkReady : K8_COPY.linkInSettings;
+  out.push({ key: 'link', label: K8_COPY.linkLabel, sentence: link });
   if (input.aiCredits) out.push({ key: 'credits', ...input.aiCredits });
   return out;
 }

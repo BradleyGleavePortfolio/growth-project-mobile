@@ -8,11 +8,13 @@
  * - Share + Copy actions (Copy shows the code)
  * - Skeleton while loading (no ActivityIndicator)
  * - Graceful fallback to Settings nudge on 404
+ * Until Get paid is finished nothing is shared or copied here, and the kept code is not shown: FinishGetPaid stands in
+ * its place, and "Open invite codes" steps back to the quiet second action (INVITE-STRIPE-STOP-M).
  *
  * @module src/ui/empty-states/EmptyStateNoClients
  */
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -21,6 +23,7 @@ import {
   Share,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { NavigationContext } from '@react-navigation/native';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { radius, typography, type SemanticTokens } from '../../theme/tokens';
 import { HapticService } from '../haptics/haptics.service';
@@ -28,6 +31,9 @@ import { prefsStorage } from '../../storage/mmkv';
 import { coachApi } from '../../services/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import RomanAvatar from '../../components/roman/RomanAvatar';
+import { TextLink } from '../buttons/PrimaryButton';
+import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
+import { useShareStop } from '../../lib/coachSetup/shareStop';
 import { buildInviteUniversalLink } from '../../utils/deepLink';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -48,6 +54,8 @@ interface Props {
    * to compile and behave correctly.
    */
   onInvite?: () => void;
+  /** How often the page around it was pulled down: each pull asks again whether the coach may share. */
+  pulls?: number;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -58,11 +66,14 @@ const MMKV_CODE_KEY_BASE = 'coach.wizard.step_2_invite_code';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
+export function EmptyStateNoClients({ onGoToSettings, onInvite, pulls }: Props) {
   const { colors: legacy, semanticColors } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, legacy), [semanticColors, legacy]);
   const handleInviteCta = onGoToSettings ?? onInvite;
   const currentUser = useCurrentUser();
+  const navigation = useContext(NavigationContext);
+  const { state: share } = useShareStop(navigation, pulls);
+  const stopped = share === 'stop';
   const cacheKey = useMemo(
     () => (currentUser?.id ? `${MMKV_CODE_KEY_BASE}:${currentUser.id}` : null),
     [currentUser?.id],
@@ -144,7 +155,9 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
     <>
       <RomanAvatar crop="neutral" size={64} testID="empty-no-clients-roman" />
       <Text style={styles.headline}>No clients yet.</Text>
-      <Text style={styles.body}>Share your link and your first client lands here.</Text>
+      {stopped
+        ? <FinishGetPaid navigation={navigation} style={styles.stop} sentenceStyle={styles.body} />
+        : <Text style={styles.body}>Share your link and your first client lands here.</Text>}
     </>
   );
 
@@ -153,7 +166,9 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
     return (
       <View style={styles.container} testID="empty-no-clients">
         {intro}
-        {handleInviteCta ? (
+        {handleInviteCta && stopped ? (
+          <TextLink label="Open invite codes" onPress={handleInviteCta} testID="empty-no-clients-settings-btn" style={styles.second} />
+        ) : handleInviteCta ? (
           <TouchableOpacity
             style={styles.primaryBtn}
             onPress={handleInviteCta}
@@ -173,18 +188,23 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
     return (
       <View style={styles.container} testID="empty-no-clients">
         {intro}
-        <View style={styles.skeletonBtn} />
+        {stopped ? null : <View style={styles.skeletonBtn} />}
       </View>
     );
   }
 
   // ── Loaded ─────────────────────────────────────────────────────────────────
+  if (stopped) return <View style={styles.container} testID="empty-no-clients">{intro}</View>;
+  // Before the first answer the two wait, and the kept code is not said yet.
+  const waits = share === 'checking';
+  const shown = waits ? '' : code ?? '';
   return (
     <View style={styles.container} testID="empty-no-clients">
       {intro}
       <TouchableOpacity
-        style={styles.primaryBtn}
+        style={[styles.primaryBtn, waits && styles.waits]}
         onPress={handleShare}
+        disabled={waits}
         accessibilityRole="button"
         accessibilityLabel="Share my invite link"
         testID="share-code-btn"
@@ -195,13 +215,14 @@ export function EmptyStateNoClients({ onGoToSettings, onInvite }: Props) {
         <Text style={styles.note} testID="share-code-problem">The share sheet did not open. Copy the code instead.</Text>
       ) : null}
       <TouchableOpacity
-        style={styles.copyBtn}
+        style={[styles.copyBtn, waits && styles.waits]}
         onPress={handleCopyCode}
+        disabled={waits}
         accessibilityRole="button"
-        accessibilityLabel={`Copy invite code ${code ?? ''}`.trim()}
+        accessibilityLabel={`Copy invite code ${shown}`.trim()}
         testID="copy-code-btn"
       >
-        <Text style={styles.copyBtnText} testID="invite-code-text">{`Copy code ${code ?? ''}`.trim()}</Text>
+        <Text style={styles.copyBtnText} testID="invite-code-text">{`Copy code ${shown}`.trim()}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -232,6 +253,10 @@ const makeStyles = (colors: SemanticTokens, legacy: ThemeColors) =>
       marginTop: 8,
       marginBottom: 32,
     },
+    // The sentence where the line stood, the button where Share my link stood.
+    stop: { alignSelf: 'stretch', gap: 8 },
+    second: { marginTop: 8 },
+    waits: { opacity: 0.5 },
     note: {
       ...typography.bodySmall,
       color: colors.textMuted,
