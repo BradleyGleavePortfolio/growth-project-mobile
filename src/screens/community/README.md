@@ -11,11 +11,17 @@ Tests: `COMMUNITYCM.back.test.tsx`, `challengeKeyboard.test.tsx`.
 
 CommunityComposerScreen uses the shared deep bar, white fields on the sand, DTO character
 limits and one forest Post/Send action in a white foot, with "Post published." right over it
-(`communityAnswersInSight.test.tsx`). Workspace failures retry; rejected drafts stay.
+(`communityAnswersInSight.test.tsx`). A read that failed under a field that is open is a quiet line
+with Try again under the count, so the words never move; the large "did not load" stands only where
+there is nothing to write into. On an iPhone the line being typed stays over the foot
+(`useFieldInView`). Rejected drafts stay.
 CommunityClassroomScreen, one lesson and one event stand on white cards. A lesson and an event
 carry their whole title on the bar's green, which scrolls and stays green on a bounce; an event's
-answer that failed says so right over its buttons and is brought into view. "No lessons yet" is
-read again when Classroom is back in front. Tests: `communityPagesStyleC.test.tsx`.
+answer that failed, or a link that did not open, says so right over its buttons and is brought
+into view. The event itself stays when the read after it finds no signal or a server in trouble,
+and goes when the server refuses it. From 160 percent text on its two quiet buttons stand one
+under the other. "No lessons yet" is read again when Classroom is back in front. Tests:
+`communityPagesStyleC.test.tsx`, `communityAnswersInSight.test.tsx`.
 A message, post, challenge note or reply whose send fails after Back is told in an
 alert, and its words are back where they were written, with their send-once key
 (`hooks/useUnsentWords`, `lib/chatDrafts`; a first message is also in the box of the
@@ -23,7 +29,8 @@ chat with that person). They stay on the phone until they are sent, cleared or c
 A first message or a post that fails on the open page is kept the same way when it is
 left; a note or a reply is not. The message list and a challenge's notes are read again
 when their page is back in front, and say that there is nothing only after a finished
-read. Tests: `COMMUNITYCM.unsent.test.tsx`.
+read. The message list keeps its conversations when a read again fails, its own or that of
+`/community/me`, unless the server refuses it. Tests: `COMMUNITYCM.unsent.test.tsx`.
 CommunitySpaceScreen uses a serif space name and unfilled hairline post rows.
 Post, coach-message, safety and flag-gated voice-note pathways remain reachable.
 CommunityThreadScreen is one list under the green bar: the post is its first part, a white card
