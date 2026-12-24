@@ -92,7 +92,7 @@ export const COACH_INTENT_CODE_MESSAGES: Readonly<
   // U-04-3: SESSION_STATE_CHANGED / SESSION_NOT_ACTIVE on the outcome buttons
   // mean the session was already closed or has not started yet.
   complete: {
-    SESSION_NOT_ACTIVE: 'This session has not started yet. Mark it complete after it starts.',
+    SESSION_NOT_ACTIVE: 'This session has not started yet. Mark it done after it starts.',
     SESSION_STATE_CHANGED: 'This session was already closed or cancelled. Refresh the inbox to see where it stands now.',
   },
   no_show: {
