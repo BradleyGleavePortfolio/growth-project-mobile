@@ -15,13 +15,15 @@ export const HEAD_COACH_GET_PAID =
   "Your head coach needs to finish Get paid setup first.";
 
 /**
- * Charges on, payouts off, and Stripe waits for the coach. A new sale needs both (growth-project-backend
- * src/connect/connect-readiness.ts); who already pays goes on. `by` is the day as the coach reads it, null without one.
+ * Charges on, payouts off. A new sale needs both (growth-project-backend src/connect/connect-readiness.ts); who already pays
+ * goes on. `by` is the day as the coach reads it. `listed`: Stripe can name a reason alone, with nothing to send (deriveConnectState).
  */
-export const payoutsPaused = (by: string | null): string =>
-  by
-    ? `New clients cannot pay you, and Stripe holds your earnings, until you send these. Send them by ${by}.`
-    : "New clients cannot pay you, and Stripe holds your earnings, until you send these.";
+export function payoutsPaused(by: string | null, listed = true): string {
+  if (!listed) return "New clients cannot pay you, and Stripe holds your earnings.";
+  const text =
+    "New clients cannot pay you, and Stripe holds your earnings, until you send these.";
+  return by ? `${text} Send them by ${by}.` : text;
+}
 
 const LABELS: Array<[RegExp, string]> = [
   [/^external_account/, "Bank account for payouts"],
@@ -116,7 +118,7 @@ export function connectCopy(view: ConnectView): ConnectCopy {
       if (view.chargesEnabled && !view.payoutsEnabled)
         return {
           title: "Stripe has paused your payouts",
-          body: payoutsPaused(deadline),
+          body: payoutsPaused(deadline, due.length > 0),
           action: "Update details with Stripe",
           tone: "attention",
           due,
