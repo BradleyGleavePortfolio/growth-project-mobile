@@ -93,8 +93,8 @@ describe('a 60-second plank reads in seconds; a squat reads as on main', () => {
     mockDetail = assignment();
     const view = await render(wrap(<WorkoutAssignmentDetailScreen />));
     expect(await view.findByText('Front Plank')).toBeTruthy();
-    expect(within(view.getByTestId('assignment-row-1')).getByText(/^3 sets × 60 sec · 30s rest$/)).toBeTruthy();
-    expect(within(view.getByTestId('assignment-row-2')).getByText(/^4 sets × 5 reps · 135 lb · 120s rest$/)).toBeTruthy();
+    expect(within(view.getByTestId('assignment-row-1')).getByText(/^3 sets × 60 sec · rest 0:30$/)).toBeTruthy();
+    expect(within(view.getByTestId('assignment-row-2')).getByText(/^4 sets × 5 reps · 135 lb · rest 2:00$/)).toBeTruthy();
   });
 
   it('assignment detail: a row the server sent without a unit reads reps, as on main', async () => {
@@ -102,7 +102,7 @@ describe('a 60-second plank reads in seconds; a squat reads as on main', () => {
     mockDetail = assignment([older, ROWS[1]]);
     const view = await render(wrap(<WorkoutAssignmentDetailScreen />));
     expect(await view.findByText('Front Plank')).toBeTruthy();
-    expect(within(view.getByTestId('assignment-row-1')).getByText(/^3 sets × 60 reps · 30s rest$/)).toBeTruthy();
+    expect(within(view.getByTestId('assignment-row-1')).getByText(/^3 sets × 60 reps · rest 0:30$/)).toBeTruthy();
   });
 
   it('Start carries the unit and the plan row order into the live workout', async () => {

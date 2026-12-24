@@ -47,6 +47,7 @@ jest.mock('../../config/featureFlags', () => ({
   featureFlags: { clientCalendar: true, communityTab: true, romanChat: false },
 }));
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 jest.mock('../../hooks/useMacroTargets', () => ({ useMacroTargets: () => null }));
 jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () => {} }));
 jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: 0 }) }));
