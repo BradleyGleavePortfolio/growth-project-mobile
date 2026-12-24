@@ -193,8 +193,8 @@ export function describeSignInFailure(
   // provider 401 (token refused) is not about a password (Opus C-306-6).
   // SIGN-IN-WORDS-M: nor is "User not found", which comes after the password
   // was taken (a login with no account here): it keeps the reference below.
-  const noAccount = /^user not found$/i.test(raw.trim());
-  if (base.category === 'invalid_credentials' || (status === 401 && provider === 'email' && !noAccount)) {
+
+  if (base.category === 'invalid_credentials' || (status === 401 && provider === 'email')) {
     return {
       kind: 'invalid_credentials',
       message:
