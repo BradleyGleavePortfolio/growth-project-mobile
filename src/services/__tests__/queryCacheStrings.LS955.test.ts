@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { AxiosError } from 'axios';
-import { QueryClient } from '@tanstack/react-query';
-import { createIdentityPersistence, persisterKeyForUser } from '../queryClient';
+import { QueryClient, dehydrate } from '@tanstack/react-query';
+import { createIdentityPersistence, persisterKeyForUser, serializePersistedClient } from '../queryClient';
 import { isSealedCacheValue, openCacheValue, resetQueryCacheKeyForTests } from '../queryCacheCrypto';
 
 // Synthetic values only. The security boundary must not depend on a string's field name.
@@ -47,12 +47,15 @@ it.each(SHAPES)('LS-955 B1: drops URL credentials from all four saved error slot
     const json = await openCacheValue(raw!);
     const saved = JSON.parse(json).clientState;
     expect(saved.queries).toHaveLength(1);
-    expect(saved.mutations).toHaveLength(1);
+    // No save is written (STEP-1200-2); the form for the disk would still cut one down.
+    expect(saved.mutations).toEqual([]);
+    const form = JSON.parse(serializePersistedClient({ buster: 'ls955', timestamp: 1, clientState: dehydrate(client) })).clientState;
+    expect(form.mutations).toHaveLength(1);
     const slots = [
       saved.queries[0].state.error,
       saved.queries[0].state.fetchFailureReason,
-      saved.mutations[0].state.error,
-      saved.mutations[0].state.failureReason,
+      form.mutations[0].state.error,
+      form.mutations[0].state.failureReason,
     ];
     expect(slots).toHaveLength(4);
     for (const slot of slots) expect(JSON.stringify(slot) ?? '').not.toContain(CREDENTIAL);
