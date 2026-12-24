@@ -816,7 +816,7 @@ function TeamStackNavigator() {
 
 /** The unread client messages, for the badge and the row "Client messages"; undefined until a first read has answered. */
 export function useCoachUnreadPolling(): number | undefined {
-  const [total, setTotal] = useState<number | undefined>(undefined);
+  const [total, setTotal] = useState<number | undefined>(0);
   const blocked = useBlockedUsersStore((st) => st.blocked); // FR-880 (Sol B4): a block or unblock reads the count again
   // LS-952R3 B3: each answer is Roman's drafts count's too, kept under the coach it was asked for.
   const coachId = useRef<string | undefined>(undefined);

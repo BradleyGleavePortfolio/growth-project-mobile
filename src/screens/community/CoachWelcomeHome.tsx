@@ -61,7 +61,6 @@ export default function CoachWelcomeHome({ spaces, top, rows, onOpen, onRefresh,
     <View style={s.fill}>
       <ScrollView style={s.fill} contentContainerStyle={s.list} testID="coach-welcome-list"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={fp.forest} />}>
-        {top}
         <View style={s.card} testID="coach-welcome-card">
           <Text accessibilityRole="header" style={s.eyebrow}>Your community is ready</Text>
           <Text style={s.cardText}>Two spaces are made for you. Every client starts in both. Rename them any time.</Text>

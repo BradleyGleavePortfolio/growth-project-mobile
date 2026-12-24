@@ -93,9 +93,10 @@ function Row({ icon, title, sub, subGreen, count, chevron, line, band, onPress, 
 function ClientMessagesRow(): React.ReactElement {
   const navigation = useNavigation<CoachCommunityNav>();
   const unread = useContext(CoachUnread);
-  const sub = unread === undefined ? undefined : unread > 0 ? `${unread > 99 ? '99+' : unread} new` : 'All read';
+  useEffect(() => { void require('../../services/api').coachApi.getUnreadCounts().catch(() => undefined); }, [unread]);
+  const sub = unread === undefined ? undefined : unread > 0 ? `${unread} new` : 'All read';
   return (
-    <Row icon="chatbubble-outline" title="Client messages" sub={sub} count={unread} chevron={!unread} band onPress={() => openClientMessages(navigation)}
+    <Row icon="chatbubble-outline" title="Client messages" sub={sub} count={unread} chevron band onPress={() => openClientMessages(navigation)}
       label={sub ? `Open client messages, ${sub}` : 'Open client messages'} testID="coach-home-client-messages" />
   );
 }
@@ -187,7 +188,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
     if (r.isError) void HapticService.error();
   };
 
-  const clientMessages = chatOpensSpaces() ? <ClientMessagesRow /> : null;
+  const clientMessages = <ClientMessagesRow />;
   const rows = (
     <>
       <Row icon="flag-outline" title="Reports" sub={!reports ? undefined : reports === 1 ? '1 report waiting' : `${reports} reports waiting`} subGreen count={reports ?? 0}
