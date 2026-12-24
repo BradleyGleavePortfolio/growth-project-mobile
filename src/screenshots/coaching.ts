@@ -3,6 +3,7 @@
  * What was given stays until the app stops, as in doing.ts, whose week and foods the file shows.
  */
 import type { InternalAxiosRequestConfig } from 'axios';
+import type { AiBuilderStatus } from '../api/aiBuilderApi';
 import type { DailyMealPlan, DailyMealPlanAssignment } from '../api/mealTemplatesApi';
 import type { BulkAssignResponse, ProgramAssigneePage, ProgramDetail, ProgramListPage } from '../api/programsApi';
 import type { ClientWeek } from '../screens/coach/client-detail/thisWeek';
@@ -57,6 +58,8 @@ export const COACH_ANSWERS: { method: string; pattern: RegExp; handler: Answer }
   { method: 'GET', pattern: /^\/scheduling\/coaches\/[^/]+\/session-types$/, handler: () => [callType] },
   { method: 'GET', pattern: new RegExp(`^${CLIENT}/check-ins$`), handler: () => [] },
   { method: 'GET', pattern: /^\/community\/moderation\/flagged$/, handler: () => ({ items: [], next_cursor: null }) },
+  { method: 'GET', pattern: /^\/ai\/gateway\/workout-builder\/status$/, handler: () => ({ state: 'on', create: true, edit: true, label: 'AI-suggested, coach-approved',
+    credits: { remaining_pct: 80, resets_at: null } }) satisfies AiBuilderStatus },
   { method: 'GET', pattern: /^\/v1\/coach\/purchases$/, handler: () => ({ purchases: [], next_cursor: null }) },
   { method: 'GET', pattern: /^\/coach\/daily-meal-plans$/, handler: () => mealPlans },
   { method: 'GET', pattern: /^\/coach\/daily-meal-plans\/([^/]+)$/, handler: (_c, [, id]) => mealPlans.find((p) => p.id === id) },

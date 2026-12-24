@@ -47,10 +47,12 @@ const row = (words) => ({ text: `${plain(words)}(,.*)?` });
 /** A tab of the bar, or a button whose whole name is given. */
 const whole = (words) => ({ tapOn: row(words).text });
 const type = (words) => ({ inputText: words });
-const to = (what) => ({ scrollUntilVisible: { element: typeof what === 'string' ? { id: what } : what, timeout: 20000, speed: 60, centerElement: true } });
+/** Scrolls down until it stands above what is pinned to the foot of the page: the tab bar, or the bar given. */
+const to = (what, foot = row('Home')) => ({ scrollUntilVisible: { element: { ...(typeof what === 'string' ? { id: what } : what), above: foot }, timeout: 20000, speed: 40 } });
 const step = (page, route, ...what) => ({ page, route, do: what });
 
 const SETTINGS = { ...row('Settings'), below: row('Fasting') }; // the row, not the heading of the same name
+const BAR = { id: 'active-workout-footer' };
 const CLIENT = [
   { name: 'food', open: '04-food', steps: [
     step('food-day', 'Log', see('Oats with berries')),
@@ -59,24 +61,19 @@ const CLIENT = [
     step('food-portion', 'Log', press('Banana, raw'), seeId('quantity-log-food')),
     step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw')),
   ] },
+  { name: 'workout', open: '01-home', steps: [
+    step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
+    step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
+    step('workout-weight', 'ActiveWorkout', to('set-weight-0-0', BAR), tap('set-weight-0-0'), { eraseText: 5 }, type('140')),
+    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('Add 30 seconds')),
+    step('workout-all-sets', 'ActiveWorkout', ...['0-1', '0-2', '1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`, BAR), tap(`set-done-${set}`)])),
+    step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
+    step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done')),
+  ] },
   { name: 'messages', open: '05-messages', steps: [
     step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),
       type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?')),
     step('message-sent', 'Messages', press('Send message'), see('swap the lunges')),
-  ] },
-  { name: 'workout', open: '01-home', steps: [
-    step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
-    step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
-    step('workout-weight', 'ActiveWorkout', to('set-weight-0-0'), tap('set-weight-0-0'), { eraseText: 5 }, type('140')),
-    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('Add 30 seconds')),
-    step('workout-all-sets', 'ActiveWorkout', ...['0-1', '0-2', '1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`), tap(`set-done-${set}`)])),
-    step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
-    step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done')),
-  ] },
-  { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
-  { name: 'roman', open: '02-roman', steps: [
-    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),
-    step('roman-answer', 'RomanChat', press('Send message'), see('290 kcal for the evening')),
   ] },
   // The app's own tour (src/tutorial/tutorialSteps.ts), started again from Settings: each of its steps by the button a person has.
   { name: 'tour', open: '01-home', steps: [
@@ -95,13 +92,19 @@ const CLIENT = [
     step('tour-7-complete', 'Messages', tap('tutorial-done-line'), see('That is everything')),
     step('tour-end', 'Messages', tap('tutorial-ack'), tap('tutorial-push-later')),
   ] },
+  { name: 'roman', open: '02-roman', steps: [
+    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),
+    step('roman-answer', 'RomanChat', press('Send message'), see('290 kcal for the evening')),
+  ] },
+  { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
 ];
 const RILEY = 'Riley Hartwell';
 const COACH = [
   { name: 'coach-gives-food', open: '06-coach-overview', steps: [
     step('meal-plans', 'ProgramsLibrary', see('win this week'), whole('Programs'), whole('Meal plans'), see('This week')),
     step('day-plan', 'DayPlanBuilder', press('This week'), seeId('plan-assign')),
-    step('food-for-whom', 'MealPlanAssign', tap('plan-assign'), press('Search your clients'), type('Riley'), press(RILEY), see('Assign to Riley')),
+    step('food-client-typed', 'MealPlanAssign', tap('plan-assign'), press('Search your clients'), type('Riley'), see(RILEY)),
+    step('food-for-whom', 'MealPlanAssign', { pressKey: 'Enter' }, press(RILEY), see('Assign to Riley')), // the keyboard away first
     step('food-given', 'DayPlanBuilder', tap('assign-submit'), see('Assigned to Riley')),
   ] },
   { name: 'coach-gives-workout', open: '06-coach-overview', steps: [

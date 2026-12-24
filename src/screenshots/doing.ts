@@ -23,7 +23,7 @@ const DEMO_FOODS = [
 ] satisfies RawFoodItem[];
 
 const logged: DailyLogEntry[] = [];
-const sent: (typeof DEMO_MESSAGES)[number][] = [];
+const sent: ThreadMessage[] = [];
 const trained: Record<string, unknown>[] = [];
 const asked: typeof DEMO_ROMAN_MESSAGES = [];
 
@@ -49,7 +49,7 @@ export const messagesOfTheThread = () => [...DEMO_MESSAGES, ...sent];
 export function sendMessage(config: InternalAxiosRequestConfig, from: 'client' | 'coach' = 'client') {
   const { body, client_message_id: key } = bodyOf(config) as { body: string; client_message_id?: string };
   const message = { id: `msg-${DEMO_MESSAGES.length + sent.length + 1}`, coach_id: DEMO_USER.coach_id!, client_id: DEMO_USER.id, body, client_message_id: key,
-    sender_id: from === 'client' ? DEMO_USER.id : DEMO_USER.coach_id!, sender_role: from, direction: 'outbound' as const, created_at: now() } satisfies ThreadMessage;
+    sender_id: from === 'client' ? DEMO_USER.id : DEMO_USER.coach_id!, sender_role: from, created_at: now() } satisfies ThreadMessage;
   sent.push(message);
   return message;
 }

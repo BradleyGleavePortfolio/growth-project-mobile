@@ -158,6 +158,8 @@ const ROUTES: Route[] = [
   }) },
   { method: 'GET', pattern: /^\/users\/blocks$/, handler: () => ({ blocked: [] }) },
   { method: 'GET', pattern: /^\/v1\/checkout\/entitlement$/, handler: () => ({ active: true }) },
+  { method: 'GET', pattern: /^\/v1\/checkout\/subscriptions$/, handler: () => ({ plans: [] }) },
+  { method: 'GET', pattern: /^\/consent\/me$/, handler: () => ({ coach_id: DEMO_USER.coach_id }) },
   { method: 'GET', pattern: /^\/me\/onboarding$/, handler: () => ({ tutorial_completed: true }) },
   { method: 'POST', pattern: /^\/roman\/sessions$/, handler: () => DEMO_ROMAN_SESSION },
   { method: 'GET', pattern: /^\/roman\/sessions(\?|$)/, handler: () => ({ sessions: [], nextCursor: null }) },
