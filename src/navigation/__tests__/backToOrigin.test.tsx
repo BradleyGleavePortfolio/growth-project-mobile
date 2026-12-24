@@ -43,6 +43,7 @@ jest.mock('../../entitlements/dunning/UpdateCardScreen', () => () => null);
 jest.mock('../../components/community/CommunityTermsGate', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children, withCommunityTerms: (screen: unknown) => screen }));
 jest.mock('../../components/roman/RomanAvatar', () => () => null);
 jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn(), success: jest.fn(), error: jest.fn(), warning: jest.fn() } }));
+jest.mock('../../services/realtime', () => ({ ...jest.requireActual('../../services/realtime'), subscribeToMessages: () => () => undefined }));
 jest.mock('../../services/api', () => ({
   ...jest.requireActual('../../services/api'),
   __esModule: true,
@@ -304,6 +305,55 @@ describe('a shared page is the same page in every tab that holds it', () => {
     await go('WorkoutTab');
     await go('MoreTab');
     expect(opened).toBe(3);
+  });
+});
+
+// BLOCK-MY-COACH-M: the coach's name at the top of the chat is the one way to Block on the client's side.
+describe('the name in the chat opens the page with Block over the chat, and Back leads to where the client was', () => {
+  const Chat = real<{ default: React.ComponentType }>('../../screens/client/MessagesScreen').default;
+  const Contact = real<{ default: React.ComponentType }>('../../screens/messaging/ContactView').default;
+  beforeEach(() => {
+    mockBody.MessagesScreen = Chat;
+    mockBody.ContactView = Contact;
+    mockBody.MessagesInboxScreen = parts.inbox;
+    jest.spyOn(jest.requireMock('../../services/api').messagesApi, 'list').mockResolvedValue({ data: [], headers: {} });
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const through = async (view: View, at: string, below: string[]) => {
+    await waitFor(() => expect([tab(), front().name]).toEqual([at, 'Messages']));
+    await fireEvent.press(await view.findByLabelText('View Sam Rivera contact details'));
+    expect(front()).toMatchObject({ name: 'ContactView', params: { contactId: 'k1', displayName: 'Sam Rivera', role: 'coach' } });
+    expect([tab(), stack(at)]).toEqual([at, [...below, 'Messages', 'ContactView']]);
+    expect(view.getByLabelText('Block user')).toBeTruthy();
+    await back();
+    expect([tab(), stack(at)]).toEqual([at, [...below, 'Messages']]);
+    await back();
+    expect([tab(), stack(at)]).toEqual([at, below]);
+  };
+
+  it.each(Object.entries(ROOTS))('in %s, over %s', async (at, first) => {
+    const view = await start();
+    await go(at, { screen: 'Messages', initial: false });
+    await through(view, at, [first]);
+  });
+
+  it('from the Messages list', async () => {
+    const view = await start();
+    await go('Home', { screen: 'MessagesInbox', initial: false });
+    await fireEvent.press(await view.findByTestId('inbox-coach'));
+    await through(view, 'Home', ['HomeMain', 'MessagesInbox']);
+  });
+
+  it('from a push, while Train was in front', async () => {
+    /* eslint-disable-next-line @typescript-eslint/no-var-requires */
+    const push = require('../../services/pushTapRouter') as typeof import('../../services/pushTapRouter');
+    const view = await start();
+    push.attachPushNavigator(ref as never);
+    push.setPushSession({ kind: 'app', userId: 'c1', role: 'student' });
+    await go('WorkoutTab');
+    await act(async () => { push.routePushTap('Messages', undefined, 'push-3'); });
+    await through(view, 'Home', ['HomeMain']);
+    push.__resetPushTapRouterForTests();
   });
 });
 

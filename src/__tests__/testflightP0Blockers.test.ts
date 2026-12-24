@@ -17,10 +17,6 @@ import {
   slugifyExerciseName,
 } from '../utils/workout/exerciseId';
 import { resolveExerciseMedia } from '../utils/workout/exerciseMedia';
-import {
-  extractClientAllergies,
-  extractClientDietaryRestrictions,
-} from '../utils/coach/clientSafetyContext';
 
 // ── B1 ──────────────────────────────────────────────────────────────────────
 describe('B1 — coach-assigned workouts can be opened', () => {
@@ -175,25 +171,4 @@ describe('B4 — food logger no longer silently saves zeros', () => {
   });
 });
 
-// ── B14 ─────────────────────────────────────────────────────────────────────
-describe('B14 — allergies / dietary restrictions extraction', () => {
-  it('returns undefined for missing profile (unanswered, not "none")', () => {
-    expect(extractClientAllergies(null)).toBeUndefined();
-    expect(extractClientDietaryRestrictions(undefined)).toBeUndefined();
-  });
-
-  it('coerces csv strings and arrays into clean string arrays', () => {
-    expect(extractClientAllergies({ allergies: ['peanut', 'shellfish'] })).toEqual([
-      'peanut',
-      'shellfish',
-    ]);
-    expect(
-      extractClientDietaryRestrictions({ diet_restrictions: 'gluten_free, vegan' }),
-    ).toEqual(['gluten_free', 'vegan']);
-  });
-
-  it('honors an empty array as "user answered: none"', () => {
-    expect(extractClientAllergies({ allergies: [] })).toEqual([]);
-    expect(extractClientDietaryRestrictions({ diet_restrictions: '' })).toEqual([]);
-  });
-});
+// B14 (allergies on the coach's side): utils/coach/__tests__/foodLimits.test.ts (FOOD-LIMITS-M).
