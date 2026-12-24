@@ -28,11 +28,10 @@ const PAGES = [
   { page: 'a cohort', Page: CohortPage, menu: 'coach-community-member-menu-', sheet: 'coach-community-member-menu-sheet', remove: 'coach-community-member-menu-remove', dismiss: 'coach-community-member-menu-dismiss', question: 'coach-community-cohort-detail-remove-confirm' },
   { page: 'who has access', Page: AccessPage, menu: 'space-access-options-', sheet: 'space-access-menu', remove: 'space-access-remove', dismiss: 'space-access-menu-dismiss', question: 'space-access-remove-confirm' },
 ];
-/** A tap; also one that meets a window an iPhone still draws while it leaves. */
+/** A tap, also on a window that an iPhone still draws while it leaves. */
 const tap = (view: RenderResult, id: string) => say(() => (view.getByTestId(id, { includeHiddenElements: true }).props.onClick as (e: object) => void)({ stopPropagation: () => undefined }));
 const seen = () => phone.up?.props.testID ?? 'the page';
 beforeEach(() => { freshPhone(); mockMembers = [person('a', 'Ana'), person('b', 'Ben')]; mockRemove.mockClear(); });
-afterEach(() => { jest.useRealTimers(); });
 
 describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question }) => {
   const openMenu = async (view: RenderResult, id: string) => { await tap(view, menu + id); await later(600); expect(seen()).toBe(sheet); };
@@ -91,10 +90,11 @@ describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question })
     }
   });
 
-  it('two fast taps on the way in: the menu stands', async () => {
+  it('two fast taps on the way in: the menu stands; one that the iPhone refused, because the one before still left, comes with the next tap', async () => {
     const view = await render(<Page />);
     await tap(view, menu + 'a'); await later(60); await tap(view, menu + 'a'); await later(600);
     expect(seen()).toBe(sheet);
+    await tap(view, dismiss); await later(100); await tap(view, menu + 'b'); await later(600); await openMenu(view, 'b');
   });
 
   it('a removal that fails is tried again; cancelled while it runs, its answer does not take the next question away', async () => {

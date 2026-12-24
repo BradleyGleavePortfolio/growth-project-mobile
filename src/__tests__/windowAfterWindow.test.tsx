@@ -41,13 +41,11 @@ const refuse = () => say(() => entitlementEvents.emitRequired({ status: 402, cod
 const join = () => say(() => showJoin({ status: 'granted', package: { id: 'p1', name: 'Strength' } } as never));
 
 beforeEach(() => { freshPhone(); phone.slide = 500; mockCopy = async () => ({ data: mockPlan }); });
-afterEach(() => { jest.useRealTimers(); });
 
 describe('the page that says a plan is needed', () => {
   const open = async (page: React.ReactElement) => { const view = await render(<EntitlementProvider>{page}</EntitlementProvider>); await later(0); return view; };
   it.each([['stands and is closed later', <Sheet key="s" />], ['goes with its page in the same moment', <ProtectedScreen key="p"><Sheet /></ProtectedScreen>]])('an iPhone, asked for while a sheet %s: refused, and lost for the next refused request too; the first touch on the page brings it', async (_how, page) => {
     const view = await open(page);
-    expect(seen()).toBe(SHEET);
     await refuse(); await later(100);
     expect(seen()).toBe(SHEET);
     await say(() => close()); await later(2000); await refuse(); await later(2000);
@@ -65,8 +63,7 @@ describe('the page that says a plan is needed', () => {
     expect([seen(), view.queryByTestId('window-ask-again')]).toEqual(['nothing', null]);
   });
   it.each(['android', 'web'])('%s: it comes over any window, and nothing lies over the page', async (os) => {
-    as(os);
-    const view = await open(<Sheet />);
+    as(os); const view = await open(<Sheet />);
     await refuse();
     expect([seen(), view.queryByTestId('window-ask-again')]).toEqual(['the page asked for', null]);
   });
@@ -97,8 +94,7 @@ describe('Adjust a saved workout: the page with Ask AI opens once its sheet has 
   it('closed by the coach while it copies: the page opens with the answer, as before', async () => {
     let answer: (v: unknown) => void = () => undefined;
     mockCopy = () => new Promise((r) => { answer = r; });
-    const onOpened = jest.fn();
-    const view = await pick(onOpened);
+    const onOpened = jest.fn(); const view = await pick(onOpened);
     await fireEvent.press(view.getByLabelText('Close')); await later(600);
     await say(() => answer({ data: mockPlan })); await later(0);
     expect(onOpened).toHaveBeenCalledWith('copy-1');
