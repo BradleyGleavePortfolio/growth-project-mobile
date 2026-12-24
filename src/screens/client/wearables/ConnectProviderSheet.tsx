@@ -38,9 +38,11 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import {
@@ -94,9 +96,10 @@ import {
   HEALTH_CONNECT_DISABLED_MESSAGE,
   isHealthConnectProviderDisabled,
 } from '../../../config/healthConnect';
-import { colors, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
+import { colors, layout, lightTokens, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { emitTutorialSignal } from '../../../tutorial/tutorialEvents';
 import { HapticService } from '../../../ui/haptics/haptics.service';
+import { LetterTile } from './healthStyleC';
 
 /**
  * The auth-session return URL. The backend server callback swaps the code,
@@ -141,6 +144,7 @@ export default function ConnectProviderSheet({
   coachless = false,
   returnTicket = null,
 }: ConnectProviderSheetProps) {
+  const { height } = useWindowDimensions();
   const startOauth = useStartOauth();
   const invalidate = useInvalidateWearableConnections();
   const [error, setError] = useState<string | null>(null);
@@ -638,20 +642,21 @@ export default function ConnectProviderSheet({
     >
       <Pressable
         style={styles.scrim}
+        // Both outer parts are closed as elements: an iPhone's screen reader does not go inside one that is.
+        accessible={false}
         accessibilityRole="button"
         accessibilityLabel="Dismiss"
         onPress={onClose}
       >
         {/* Inner pressable stops scrim taps from closing when tapping the sheet. */}
-        <Pressable style={styles.sheet} onPress={() => {}}>
+        <Pressable style={styles.sheet} accessible={false} onPress={() => {}}>
           <View style={styles.grabber} accessibilityElementsHidden />
 
           {config != null && (
-            <>
+            // Long words with large text scroll; the sheet never runs over the top edge.
+            <ScrollView style={styles.scroll} bounces={false} keyboardShouldPersistTaps="handled">
               <View style={styles.header}>
-                <Text style={styles.icon} accessibilityElementsHidden>
-                  {config.icon}
-                </Text>
+                <LetterTile name={config.displayName} />
                 <Text
                   style={styles.title}
                   accessibilityRole="header"
@@ -678,17 +683,24 @@ export default function ConnectProviderSheet({
                   </Text>
                 </View>
               )}
+            </ScrollView>
+          )}
 
+          {config != null && (
+            // The buttons stay in sight under the words, with what Continue answers right over them.
+            <View style={styles.foot}>
               {importing && (
-                <Text style={styles.noteText} accessibilityLiveRegion="polite">
+                <Text style={[styles.noteText, styles.importing]} accessibilityLiveRegion="polite">
                   Bringing in your last 30 days of health data. This can take a minute.
                 </Text>
               )}
 
               {error != null && (
-                <Text style={styles.error} accessibilityRole="alert">
-                  {error}
-                </Text>
+                <ScrollView style={[styles.answer, { maxHeight: height * 0.35 - spacing.md }]} bounces={false}>
+                  <Text style={styles.error} accessibilityRole="alert">
+                    {error}
+                  </Text>
+                </ScrollView>
               )}
 
               {showCta && (
@@ -710,7 +722,7 @@ export default function ConnectProviderSheet({
                   }
                 >
                   {continuing ? (
-                    <ActivityIndicator color={colors.bone} />
+                    <ActivityIndicator color={lightTokens.textOnAccent} />
                   ) : (
                     <Text style={styles.ctaText}>{ctaLabel}</Text>
                   )}
@@ -725,7 +737,7 @@ export default function ConnectProviderSheet({
               >
                 <Text style={styles.cancelText}>{dismissLabel}</Text>
               </Pressable>
-            </>
+            </View>
           )}
         </Pressable>
       </Pressable>
@@ -779,11 +791,31 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colors.bone,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    maxHeight: '92%',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    paddingBottom: spacing['2xl'],
+    // The outlined button ends clear of the home indicator.
+    paddingBottom: spacing['3xl'],
+  },
+  // The words alone give way, down to a line of the title. The foot never shrinks: on a phone, two parts that both shrink,
+  // one of them with a least height, push the buttons under the bottom edge (a browser does not show it). A long answer
+  // scrolls instead; with its room over the button, which stays, it takes 35 percent of the window.
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+    minHeight: 40,
+  },
+  foot: {
+    paddingTop: spacing.lg,
+  },
+  answer: {
+    flexGrow: 0,
+    marginBottom: spacing.md,
+  },
+  importing: {
+    marginBottom: spacing.md,
   },
   grabber: {
     alignSelf: 'center',
@@ -796,11 +828,8 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
     marginBottom: spacing.md,
-  },
-  icon: {
-    ...typography.h1,
-    marginRight: spacing.md,
   },
   title: {
     ...typography.h2,
@@ -809,47 +838,57 @@ const styles = StyleSheet.create({
   },
   body: {
     ...typography.body,
-    color: colors.charcoal,
-    marginBottom: spacing.lg,
+    color: colors.graphite,
   },
+  // A white card, as every group on the Health pages.
   note: {
-    backgroundColor: colors.cream,
-    borderRadius: radius.lg,
+    backgroundColor: lightTokens.bgSurface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: lightTokens.border,
+    borderRadius: radius.card,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
+    marginTop: spacing.lg,
   },
   noteText: {
     ...typography.bodySmall,
-    color: colors.charcoal,
+    color: colors.graphite,
   },
   error: {
     ...typography.bodySmall,
     color: colors.error,
-    marginBottom: spacing.md,
   },
   cta: {
     backgroundColor: colors.forest,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.lg,
+    borderRadius: radius.button,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 52,
+    minHeight: layout.buttonHeight,
   },
   ctaDisabled: {
     opacity: 0.5,
   },
   ctaText: {
     ...typography.bodyMd,
-    color: colors.bone,
+    color: lightTokens.textOnAccent,
+    textAlign: 'center',
   },
+  // The outlined second button.
   cancel: {
-    paddingVertical: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.forest,
+    borderRadius: radius.button,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     alignItems: 'center',
-    marginTop: spacing.xs,
+    justifyContent: 'center',
+    minHeight: layout.buttonHeight,
+    marginTop: spacing.md,
   },
   cancelText: {
     ...typography.bodyMd,
-    color: colors.charcoal,
+    color: colors.forest,
   },
 });

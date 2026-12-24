@@ -124,6 +124,7 @@ import {
   SummaryScreen,
 } from './RevealScreens';
 import { nameOrNull } from '../../utils/userName';
+import { MastheadBand } from '../client/workouts/workoutStyleC';
 
 export type ConsultationApi = Pick<typeof consultationApi, 'save' | 'getState' | 'complete'> & {
   /** Box 2 on P0 shows the ledger's state: GET /me/ai-consent (R2a). */
@@ -971,8 +972,10 @@ export default function ConsultationFlow({
       if (value === undefined) delete next[key];
       setAnswers(next);
       persistLocal(next, screenRef.current);
-      if (opts?.advance) {
-        const from = screenRef.current;
+      // Only the question it was made on moves on: a second tap that still meets the old page, in the moment the next one
+      // comes, never leaves that next one unseen.
+      const from = screenRef.current;
+      if (opts?.advance && key === from) {
         if (autoAdvanceMs <= 0) goNext(from, next);
         else timer.current = setTimeout(() => goNext(from, answersRef.current), autoAdvanceMs);
       }
@@ -1216,8 +1219,9 @@ export default function ConsultationFlow({
   function renderPhase() {
     if (phase === 'loading') {
       return (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.bg }} testID="consult-loading">
-          <ActivityIndicator color={palette.accent} accessibilityLabel="Loading your consultation" />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.forest }} testID="consult-loading">
+          <MastheadBand color={palette.forest} />
+          <ActivityIndicator color={palette.onAccent} accessibilityLabel="Loading your consultation" />
         </View>
       );
     }
