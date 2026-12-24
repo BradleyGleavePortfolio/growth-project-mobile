@@ -1,14 +1,15 @@
 /**
  * PACKAGE-SEND-SURE-M: "Send to existing clients" always opens its last sheet, and nothing on the way sends or closes by
  * accident. Driven through React Native's OWN Modal; only the phone behind it is a stand-in (`mockPhone`).
- * Taken over from the review seats of growth-project-mobile#1183: LO C1; LS C1 to C6, N2 and follow-up 1.
+ * Taken over from the review seats of growth-project-mobile#1183: LO C1; LS C1 to C6, N2 and follow-up 1. The last four
+ * parts come from the seats of #1198: LS C1 to C3 and N3, LO N1 and N4 (DECISION 8023948493).
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import React from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 type Host = { props: { visible: boolean; onDismiss: () => void } };
@@ -71,6 +72,7 @@ jest.mock('@react-native-community/datetimepicker', () => ({ __esModule: true, d
 } }));
 
 import CoachPackageContentsScreen from '../payments/CoachPackageContentsScreen';
+import { programKeys, refreshSavedWorkouts } from '../../../hooks/usePrograms';
 
 const AT = '/v1/coach/packages/pkg1/contents';
 type Row = Record<string, unknown>;
@@ -452,6 +454,150 @@ describe('g. the last sheet leaves as it was', () => {
     await tap(view, 'push-confirm-submit');
     expect(pushes().at(-1)![1]).toBe(`${AT}/r2/push`);
     expect(bodies().at(-1)).toMatchObject({ fire_at: new Date(Date.now()).toISOString(), notify: true });
+  });
+});
+
+// ── From the seats of #1198 ─────────────────────────────────────────────────
+const previews = () => mockSay.mock.calls.filter(([, url]) => /preview$/.test(url)).length;
+const titles = () => alert.mock.calls.map(([title]) => title);
+
+describe('two fast taps on the paper plane: the question that comes up stays', () => {
+  it.each([['ios', 'r1'], ['android', 'r1'], ['web', 'r1'], ['ios', 'r2']])('%s, the second one on the plane of %s', async (os, id) => {
+    as(os);
+    const view = await open();
+    await spoken(view, 'content-row-push-r1');
+    await later(60);
+    await spoken(view, `content-row-push-${id}`);
+    await later(1000);
+    expect(seen(view)).toBe('the question');
+    expect(words(windowOf(view, 'push-prompt-panel')!)).toContain('House rules');
+  });
+});
+
+describe('an iPhone draws the question until it is gone: a second tap that still meets it does nothing', () => {
+  it.each([['push-prompt-future', 100], ['push-prompt-future', 250], ['push-prompt-dismiss', 150]])('%s, then "Send to existing clients" %i ms later: nobody is asked, no sheet opens', async (first, ms) => {
+    const view = await open();
+    await tap(view, 'content-row-push-r1');
+    await later(500);
+    await tap(view, first);
+    await later(ms);
+    await spoken(view, 'push-prompt-existing');
+    await later(3000);
+    expect([previews(), seen(view)]).toEqual([0, 'the page']);
+  });
+  it('offline: two fast taps on "Send to existing clients" ask once and say it once', async () => {
+    answers[PREVIEW] = refused;
+    const view = await open();
+    await ask(view);
+    await later(150);
+    await spoken(view, 'push-prompt-existing');
+    await later(2000);
+    expect([previews(), titles()]).toEqual([1, ['Could not check clients']]);
+  });
+  it.each([0, 400])('the second of two fast taps meets the dark part above the question, answer after %i ms: the last sheet still comes', async (ms) => {
+    answers[PREVIEW] = after(ms, { count: 12 });
+    const view = await open();
+    await ask(view);
+    await later(200);
+    await say(() => (view.getByTestId('push-prompt-scrim', { includeHiddenElements: true }).props.onClick as (e: unknown) => void)({ stopPropagation: () => undefined }));
+    await later(2000);
+    expect(seen(view)).toBe('the last sheet');
+  });
+});
+
+describe('the answer of an add or a change that comes under the next form', () => {
+  const LEGS = piece({ id: 'w1', asset_type: 'workout_plan', asset_id: 'wp1', display_title: 'Leg day', display_order: 2 });
+  const write = async (view: RenderResult, text: string) => { if (!view.queryByTestId('content-attach-message')) await fireEvent.press(view.getByLabelText('Message')); await fireEvent.changeText(view.getByTestId('content-attach-message'), text); };
+  const sendAndLeave = async (view: RenderResult, button: string) => {
+    await tap(view, button); await write(view, 'First');
+    await spoken(view, 'content-attach-submit'); await fireEvent.press(view.getByLabelText('Cancel')); await later(400);
+  };
+  it.each([['an add', 'content-add-button', `post ${AT}`], ['a change', 'content-row-edit-r1', `patch ${AT}/r1`]])('%s: a time that was picked and is still right is not called wrong while the list is read', async (_what, button, key) => {
+    rows = [piece(), LEGS];
+    const answer = held(key);
+    const view = await open();
+    await sendAndLeave(view, button);
+    await tap(view, 'content-add-button');
+    await write(view, 'Second');
+    await tap(view, 'content-attach-cadence-disclosure');
+    await fireEvent.press(view.getByLabelText('On completion'));
+    expect(view.getByText('Goes out when the client finishes Leg day.')).toBeTruthy();
+    const list = held(`get ${AT}`);
+    await say(() => answer({}));
+    expect(view.queryByText('Nothing sends this yet. Pick another time.')).toBeNull();
+    await say(() => list({ contents: [piece(), LEGS, { ...LEGS, id: 'w2', display_title: 'Arm day' }] }));
+    expect(view.getByText('Goes out when the client finishes Arm day.')).toBeTruthy();
+    expect(view.getByTestId('content-attach-message').props.value).toBe('Second');
+  });
+  it('the first piece of a package: "No content yet" is not said while the list is read with it', async () => {
+    rows = [];
+    const answer = held(`post ${AT}`);
+    const view = await open();
+    await sendAndLeave(view, 'content-add-button');
+    await tap(view, 'content-add-button');
+    const list = held(`get ${AT}`);
+    await say(() => answer({}));
+    expect(view.queryByTestId('content-empty')).toBeNull();
+    await say(() => list({ contents: [piece()] }));
+    expect(view.getByTestId('content-row-r1')).toBeTruthy();
+  });
+  it('a list that cannot be read then says so, and is not shown without the piece just added', async () => {
+    const answer = held(`post ${AT}`);
+    const view = await open();
+    await sendAndLeave(view, 'content-add-button');
+    await tap(view, 'content-add-button');
+    answers[`get ${AT}`] = refused;
+    await say(() => answer({}));
+    expect([!!view.queryByTestId('content-error'), !!view.queryByTestId('content-list')]).toEqual([true, false]);
+  });
+  it('an add does not close "Edit content" opened since', async () => {
+    const answer = held(`post ${AT}`);
+    const view = await open();
+    await sendAndLeave(view, 'content-add-button');
+    await tap(view, 'content-row-edit-r2');
+    await write(view, 'Second, half typed');
+    await say(() => answer({}));
+    expect([seen(view), view.getByTestId('content-attach-message').props.value]).toEqual(['the form', 'Second, half typed']);
+  });
+});
+
+describe('right before, and held by no case until now', () => {
+  it('a touch on the wait in its first second does not count, however long the page has stood', async () => {
+    const view = await open();
+    await later(60_000);
+    await ask(view);
+    await later(150);
+    await fireEvent(view.getByTestId('push-preview-loading'), 'touchEnd');
+    expect(isOpen(view, 'push-confirm-modal')).toBe(false);
+    await later(200);
+    expect(seen(view)).toBe('the last sheet');
+  });
+  it('the word of the second question, closed without an answer, opens nothing for the first piece', async () => {
+    mockPhone.slide = null;
+    const view = await open();
+    await ask(view); // answered at once; its own word is lost
+    mockPhone.up = null;
+    await tap(view, 'content-row-push-r2');
+    await later(500);
+    await tap(view, 'push-prompt-dismiss');
+    await say(() => mockPhone.word!());
+    await later(500);
+    expect([isOpen(view, 'push-confirm-modal'), seen(view)]).toEqual([false, 'the page']);
+  });
+  it('"Saved workouts": a workout saved while the list is read for the first time is in it', async () => {
+    const client = new QueryClient();
+    const queryKey = programKeys.saved('');
+    let older: () => void = () => undefined;
+    let reads = 0;
+    const list = new QueryObserver<string[]>(client, { queryKey, queryFn: () => { reads += 1; return reads === 1 ? new Promise<string[]>((r) => { older = () => r([]); }) : Promise.resolve(['Pull day']); } });
+    const stop = list.subscribe(() => undefined);
+    await later(10);
+    refreshSavedWorkouts(client);
+    await later(10);
+    older();
+    await later(10);
+    expect(client.getQueryData(queryKey)).toEqual(['Pull day']);
+    stop();
   });
 });
 
