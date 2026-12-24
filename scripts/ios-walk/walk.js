@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { openHosts } = require('./setup');
-const { flowOf, roadsOf } = require('./roads');
+const { APP, flowOf, roadsOf } = require('./roads');
 const { report } = require('./report');
 
 const { WALK_APP: app, WALK_PHONE: phone = 'both', WALK_WHO: who = 'all', WALK_TEXT: text = 'normal' } = process.env;
@@ -41,6 +41,9 @@ function boot(size) {
   sim('status_bar', id, 'override', '--time', '2026-05-02T17:00:00.000+00:00', '--batteryState', 'charged', '--batteryLevel', '100', '--wifiBars', '3', '--cellularBars', '4');
   sim('spawn', id, 'defaults', 'write', 'com.apple.keyboard.preferences', 'DidShowContinuousPathIntroduction', '-bool', 'true');
   sim('install', id, app);
+  // iOS asks "Open in ...?" once per app and sender; answered here, and the slow first start is over before the clock runs.
+  sim('spawn', id, 'defaults', 'write', 'com.apple.launchservices.schemeapproval', 'com.apple.CoreSimulator.CoreSimulatorBridge-->tgp', APP);
+  sim('openurl', id, 'tgp://screenshot/01-home');
   return { id, ios: runtime.version };
 }
 
@@ -87,6 +90,8 @@ async function walkOnce({ id, size, walk, steps }) {
   recorder.kill('SIGINT'); // it writes the end of the file, without which nothing opens it
   await ended(recorder);
   helper.close();
+  // The phone's own log is 70 MB a road and says nothing of the app; the rest of what the walker saw stays.
+  for (const file of fs.readdirSync(out, { recursive: true })) if (file.endsWith('device-simulator.log')) fs.rmSync(path.join(out, file));
 }
 
 const opens = (file) => fs.existsSync(file) && fs.readFileSync(file).includes('moov');

@@ -10,6 +10,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 
+const APP = 'com.growthproject.app';
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
@@ -67,7 +68,7 @@ const CLIENT = [
     step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
     step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
     step('workout-weight', 'ActiveWorkout', to('set-weight-0-0'), tap('set-weight-0-0'), { eraseText: 5 }, type('140')),
-    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('+30s')),
+    step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('Add 30 seconds')),
     step('workout-all-sets', 'ActiveWorkout', ...['0-1', '0-2', '1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`), tap(`set-done-${set}`)])),
     step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
     step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done')),
@@ -84,7 +85,7 @@ const CLIENT = [
     step('tour-2-first-day', 'WorkoutMain', whole('Train'), see('Tap your first day')),
     step('tour-3-first-exercise', 'WorkoutAssignmentDetail', tap('plan-next-day'), see('This is your first day'), tap('tutorial-done-line'), see('Start with the first move')),
     step('tour-4-food', 'WorkoutAssignmentDetail', tap('tutorial-ack'), see('This is Food')),
-    step('tour-4-add-food', 'Log', whole('Food'), see('choose one thing you have eaten')),
+    step('tour-4-add-food', 'Log', whole('Log food'), see('choose one thing you have eaten')),
     step('tour-4-logged', 'Log', to('food-day-add'), tap('food-day-add'), press('Search foods...'), type('banana'), press('Banana, raw'), tap('quantity-log-food'), see('This is the single habit')),
     step('tour-5-home', 'Log', tap('tutorial-done-line'), see('Your daily numbers live on Home')),
     step('tour-5-targets', 'HomeMain', whole('Home'), seeId('tutorial-ack')),
@@ -137,8 +138,8 @@ function flowOf(road, first, helper) {
       tell(`begin/${first + i}`), ...step.do, { waitForAnimationToEnd: { timeout: 4000 } }, { assertNotVisible: `[\\s\\S]*(${TROUBLE})[\\s\\S]*` }, tell(`end/${first + i}`),
     ]),
   ];
-  const head = { appId: 'com.growthproject.app', name: road.name, onFlowComplete: [tell('over')] };
+  const head = { appId: APP, name: road.name, onFlowComplete: [tell('over')] };
   return { names, flow: `${JSON.stringify(head)}\n---\n${JSON.stringify(commands, null, 1)}\n` }; // JSON is YAML
 }
 
-module.exports = { TROUBLE, flowOf, roadsOf };
+module.exports = { APP, TROUBLE, flowOf, roadsOf };

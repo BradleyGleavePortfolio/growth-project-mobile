@@ -95,7 +95,7 @@ jobs:
             > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || { grep -E 'error:|\*\* ' "$RUNNER_TEMP/xcodebuild.log" | tail -40; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
           mkdir -p walk-app
           mv "$RUNNER_TEMP"/build/Build/Products/Release-iphonesimulator/*.app walk-app/
-      - name: The made-up data is in the app, and its rights are signed in
+      - name: The made-up data is in the app
         run: |
           app=$(find "$PWD/walk-app" -maxdepth 1 -name '*.app' | head -1)
           grep -qa 'Riley Hartwell' "$app/main.jsbundle"
@@ -124,6 +124,7 @@ jobs:
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
       - name: Walk
+        timeout-minutes: 65 # so that what was walked by then still comes back below
         run: |
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           WALK_OUT="$PWD/walk" node scripts/ios-walk/walk.js
