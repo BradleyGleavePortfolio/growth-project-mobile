@@ -254,8 +254,8 @@ describe('DeliverablesScreen — source guards', () => {
     expect(SRC).toMatch(/RefreshControl/);
   });
 
-  it('renders a SkeletonScreen while loading', () => {
-    expect(SRC).toMatch(/SkeletonScreen/);
+  it('renders the loading lines of the Style C pages while loading', () => {
+    expect(SRC).toMatch(/<StyleCLoadingLines/);
   });
 
   it('does NOT render raw axios error.message verbatim (Rule 9 / Rule 17)', () => {
@@ -721,7 +721,8 @@ describe('DeliverablesScreen — RTL mount', () => {
     await waitFor(() => expect(getByTestId('deliverables-list')).toBeTruthy());
     const palette = tokens[dark ? 'darkTokens' : 'lightTokens'];
     expect(StyleSheet.flatten(getByTestId('deliverables-list').props.style).backgroundColor).toBe(palette.bgPrimary);
-    expect(StyleSheet.flatten(getByText('Sample').props.style).color).toBe(palette.textMuted);
+    // EDGES-C-M: small and waiting words on the light page are graphite (owner #168-13), as on every Style C page.
+    expect(StyleSheet.flatten(getByText('Sample').props.style).color).toBe(dark ? palette.textMuted : tokens.colors.graphite);
     expect(StyleSheet.flatten(getByText('1:1 Coaching • Deliverables').props.style).fontFamily).toMatch(/^Cormorant/);
     expect(queryByText(/Tap a delivered item/)).toBeNull();
     await fireEvent.press(getByTestId('deliverables-back'));
