@@ -10,6 +10,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { crisisButtons } from '../../../../testSupport/crisisCall';
 
 const mockDisk = new Map<string, string>();
 jest.mock('../../../../storage/mmkv', () => ({
@@ -128,7 +129,7 @@ describe('COACH-DM-CRISIS-TEST-M: the coach\'s DM thread shows the 911 / 988 lin
     mockPost.mockImplementation((url: unknown) => (String(url) === PATH ? Promise.resolve({ data: answer({ crisis_flag: true }) }) : Promise.reject(NO_ANSWER)));
     const v = await openAndSend();
     await waitFor(() => expect(lineAlerts()).toHaveLength(1));
-    expect(lineAlerts()[0]).toEqual(['', CRISIS_LINE_911_988]);
+    expect(lineAlerts()[0]).toEqual(['', CRISIS_LINE_911_988, crisisButtons()]);
     await waitFor(() => expect(fieldValue(v)).toBe(''));
     expect(sends()).toHaveLength(1);
     expect(sends()[0][1]).toEqual({ body: WORDS });

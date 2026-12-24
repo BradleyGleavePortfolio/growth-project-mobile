@@ -9,6 +9,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'f
 import { tmpdir } from 'os';
 import * as path from 'path';
 import { StyleSheet } from 'react-native';
+import { drawnText } from './crisisCall';
 
 /** A host part as the test renderer gives it. */
 export type Part = { type?: unknown; props: Record<string, unknown>; children: readonly unknown[] };
@@ -170,7 +171,7 @@ export function phoneLayout(root: Part, textSize: number, advance?: Record<strin
     const style = { ...(scrolls ? SCROLL : null), ...more, ...(StyleSheet.flatten(part.props.style as object) as object) } as Record<string, string | number | undefined>;
     const line = Object.entries(style).filter(([name, value]) => value !== undefined && !PAINT.test(name)).map(([name, value]) => `${name} ${value}`);
     const at = parts.push({ part, parent }) - 1;
-    const words = part.children.filter((c) => typeof c === 'string').join('');
+    const words = part.children.some((c) => typeof c === 'string') ? drawnText(part) : ''; // a Text inside a Text (a link) is more of its words
     if (words && style.fontSize !== undefined) {
       const grown = Math.min(textSize, (part.props.maxFontSizeMultiplier as number | undefined) ?? Infinity);
       const letterWide = (letter: string) => (advance ? advance[letter] : fromFontFile(String(style.fontFamily))(letter));
@@ -181,7 +182,7 @@ export function phoneLayout(root: Part, textSize: number, advance?: Record<strin
     }
     lines.push([parent, ...line].join(' '));
     const inner = scrolls ? (StyleSheet.flatten(part.props.contentContainerStyle as object) as object) : undefined;
-    for (const child of part.children) if (typeof child !== 'string') add(child as Part, at, inner);
+    if (!words) for (const child of part.children) if (typeof child !== 'string') add(child as Part, at, inner);
   };
   add(root, -1);
   const input = `${room?.width ?? -1} ${room?.height ?? -1}\n${lines.join('\n')}\n`;

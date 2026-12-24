@@ -6,6 +6,7 @@ import { Alert, Platform, type AlertButton } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SafetyMenu from '../SafetyMenu';
+import { crisisButtons } from '../../../testSupport/crisisCall';
 
 jest.mock('../../../theme/useTheme', () => {
   const { lightTokens } = jest.requireActual('../../../theme/tokens');
@@ -153,6 +154,7 @@ describe('SafetyMenu', () => {
       expect(alertSpy).toHaveBeenCalledWith(
         'Report sent',
         `If someone is in immediate danger, call 911. To reach the 988 Suicide & Crisis Lifeline, call or text 988.\n\n${SENT}`,
+        crisisButtons('android'),
       ),
     );
   });
@@ -414,7 +416,7 @@ describe('SafetyMenu — GOAL B-06 sheet (FR-848R5)', () => {
     expect(getByText(/voice note · 0:21/)).toBeTruthy();
     expect(flat(getByText('Why are you reporting this?'))).toMatchObject({ fontSize: 18, fontWeight: '600' });
     const emergency = getByTestId('sm-emergency');
-    expect(emergency.props.children).toBe(COMMUNITY_GUIDELINES[COMMUNITY_GUIDELINES.length - 1]);
+    expect(emergency).toHaveTextContent(COMMUNITY_GUIDELINES[COMMUNITY_GUIDELINES.length - 1]);
     expect(flat(emergency)).toMatchObject({ backgroundColor: '#EEF4E2', borderColor: '#D3E2B8', borderRadius: 16, fontSize: 14 });
     expect(flat(getByText('Cancel'))).toMatchObject({ fontSize: 16, fontWeight: '600', color: '#2C4A36' });
   });
