@@ -15,9 +15,14 @@ export const needsGetPaid = (row: { share_needs_get_paid?: boolean } | null): bo
 /** checking: the first read of this coach runs, and what shares waits. */
 export type ShareState = 'checking' | 'stop' | 'open';
 
+/** The last word on each coach whose link was read since the app opened. The sign-up talk ends by it (K8PracticeReady). */
+const lastWord = new Map<string, 'stop' | 'open'>();
+export const lastShareWord = (coachId: string | null | undefined) => (coachId ? lastWord.get(coachId) : undefined);
+
 /**
  * Reads the coach's link when the page opens and each time it comes back to the front, so it is right directly after Get
- * paid. A failed first read is `open`; a later one that fails keeps the last answer. Nothing goes from one coach to another.
+ * paid. A failed first read is `open`; a later one that fails, on this page or the next, keeps the last answer, and a page
+ * opened by a coach who was stopped begins so. Nothing goes from one coach to another.
  */
 export function useShareStop(navigation: object | undefined) {
   const coach = useCurrentUser()?.id; // known a moment after the page opens: that is no other coach
@@ -26,28 +31,31 @@ export function useShareStop(navigation: object | undefined) {
   const { turn } = who;
   const signedOut = turn > 0 && !coach;
 
-  const [answer, setAnswer] = useState<{ turn: number; n: number; link: InviteLink | null; failure: unknown } | null>(null);
+  const [answer, setAnswer] = useState<{ turn: number; link: InviteLink | null; failure: unknown } | null>(null);
   const asked = useRef(0);
-  const now = useRef(turn);
-  now.current = turn;
+  const answered = useRef(0); // answers can cross: the newest question that has one
+  const now = useRef(who);
+  now.current = who;
   const read = useCallback(async () => {
     const n = ++asked.current;
     let link: InviteLink | null = null;
     let failure: unknown = null;
     try { link = await coachSetupApi.inviteLink(); } catch (err) { failure = err; }
-    if (turn !== now.current) return;
-    const newest = n === asked.current;
-    setAnswer((last) => {
-      const known = last?.turn === turn && last.link ? last : null;
-      if (link) return known && known.n > n ? known : { turn, n, link, failure: null }; // answers can cross
-      return known || !newest ? last : { turn, n, link: null, failure };
-    });
+    if (turn !== now.current.turn || n < answered.current) return;
+    if (link) {
+      answered.current = n;
+      if (now.current.coach) lastWord.set(now.current.coach, needsGetPaid(link) ? 'stop' : 'open');
+      setAnswer({ turn, link, failure: null });
+    } else if (n === asked.current) {
+      setAnswer((last) => (last?.turn === turn && last.link ? last : { turn, link: null, failure }));
+    }
   }, [turn]);
   useEffect(() => { if (!signedOut) void read(); }, [read, signedOut]);
   useComeBack(navigation, () => { if (!signedOut) void read(); }, { foreground: true });
 
   const mine = answer?.turn === turn ? answer : null;
-  const state: ShareState = !mine ? 'checking' : needsGetPaid(mine.link) ? 'stop' : 'open';
+  const stopped = mine?.link ? needsGetPaid(mine.link) : lastShareWord(coach) === 'stop';
+  const state: ShareState = stopped ? 'stop' : mine ? 'open' : 'checking';
   /** Asks again from the start, for a page that shows the failure. */
   const retry = useCallback(() => { setAnswer(null); void read(); }, [read]);
   return { state, link: mine?.link ?? null, failure: mine?.failure ?? null, retry };

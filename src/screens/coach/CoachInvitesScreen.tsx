@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
   // The widest words ("Delivered", "59m ago") and the three signs need 301 of the 302 points a phone 375 wide has here.
   row: { paddingTop: 8, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
   email: { ...typography.bodyMd, lineHeight: 22 },
-  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  under: { minHeight: layout.touchMin, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }, // as high as its signs, also with none
   words: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', marginVertical: 3, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 5 },
   small: { fontFamily: voiceFaces.regular, fontSize: 12, lineHeight: 18, letterSpacing: -0.1, color: palette.graphite },
   status: { fontFamily: voiceFaces.semibold },

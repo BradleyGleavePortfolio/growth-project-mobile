@@ -23,11 +23,6 @@ import type { CoachStepProps } from '../types';
 import CodeQr from '../../../../components/coach/CodeQr';
 import { K6_COPY, displayUrl, shareMessage } from './practiceCopy';
 
-/** Coaches whose link loaded on this phone this session (K8 only claims "ready" for them), and whether it may be shared yet. */
-const loadedFor = new Map<string, 'stop' | 'open'>();
-export const linkLoadedFor = (coachId: string | null | undefined): boolean => !!coachId && loadedFor.has(coachId);
-export const linkStoppedFor = (coachId: string | null | undefined): boolean => !!coachId && loadedFor.get(coachId) === 'stop';
-
 export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLater, progress, eyebrow }: CoachStepProps) {
   const { semanticColors: sc } = useTheme();
   const user = useCurrentUser();
@@ -41,10 +36,6 @@ export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLat
   useEffect(() => () => {
     alive.current = false;
   }, []);
-
-  useEffect(() => {
-    if (coachId && link) loadedFor.set(coachId, stopped ? 'stop' : 'open');
-  }, [coachId, link, stopped]);
 
   const markShared = useCallback(() => {
     setAnswers({ link_shared: true });
@@ -123,7 +114,7 @@ export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLat
           <ActivityIndicator color={sc.accent} accessibilityLabel={K6_COPY.loading} />
         </View>
       ) : null}
-      {failure ? <Problem error={describeError(failure, 'load your link')} testID="k6-error" /> : null}
+      {failure && !stopped ? <Problem error={describeError(failure, 'load your link')} testID="k6-error" /> : null}
       {stopped ? <Text style={[styles.stop, { color: sc.textPrimary }]} testID="k6-stop">{K6_COPY.stop}</Text> : null}
       {link && !stopped ? (
         <View style={styles.body}>

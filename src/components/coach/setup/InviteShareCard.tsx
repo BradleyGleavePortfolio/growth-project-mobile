@@ -87,6 +87,13 @@ export default function InviteShareCard({
     }
   }, [link, markShared]);
 
+  if (state === "stop")
+    return (
+      <View style={styles.card} testID={testID}>
+        <Text style={styles.label}>Your invite link</Text>
+        <FinishGetPaid navigation={navigation} />
+      </View>
+    );
   if (failure)
     return (
       <SetupNotice
@@ -105,13 +112,6 @@ export default function InviteShareCard({
       </View>
     );
   }
-  if (state === "stop")
-    return (
-      <View style={styles.card} testID={testID}>
-        <Text style={styles.label}>Your invite link</Text>
-        <FinishGetPaid navigation={navigation} />
-      </View>
-    );
   return (
     <View style={styles.card} testID={testID}>
       <Text style={styles.label}>Your invite link</Text>
