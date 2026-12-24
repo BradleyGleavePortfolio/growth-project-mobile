@@ -11,8 +11,7 @@
  * navigates to ActiveWorkout. exercise_external_id is preserved so the
  * downstream write is not corrupted with empty ids.
  *
- * CLIENT-SEES-CHANGE-M: what the coach changed on the day reads here as on Train: the same marks (one for each exercise of a
- * superset), the day's note, what was taken out, and the one line in the middle of a workout that was changed since.
+ * CLIENT-SEES-CHANGE-M: what the coach changed on the day reads here as on Train; each exercise of a superset has its own mark.
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -292,9 +291,9 @@ export default function WorkoutAssignmentDetailScreen() {
 }
 
 /**
- * The tour points at the first exercise here (`pointsHere`). On a short phone or with large text the green top and Roman's
- * card leave no room for it, so the top is Back alone while that step is on (`backAlone`). From the step before: the tour
- * measures the exercise once, when the page opens.
+ * The tour points at the first exercise here. On a short phone or with large text the green top and Roman's card leave
+ * no room for it, so the top is Back alone while that step is on. From the step before: the tour measures the exercise
+ * once, when the page opens.
  */
 function useTourNeedsRoom(): { pointsHere: boolean; backAlone: boolean } {
   const { height, fontScale } = useWindowDimensions();

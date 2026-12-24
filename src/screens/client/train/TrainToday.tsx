@@ -131,7 +131,7 @@ const blockLine = (b: Block, { marks }: CoachChanges) => {
 /** The words on one changed exercise; a set count saved without the one before it keeps today's line. Null: not changed. */
 export function rowChange(r: AssignmentExercise, { marks }: CoachChanges, coach: string | null, nameOf: NameOf): Words | null {
   const mark = marks.get(r.order);
-  return mark && (clientLine(r, mark, coach, nameOf) ?? { shown: c.adjusted, spoken: c.adjusted });
+  return mark ? clientLine(r, mark, coach, nameOf) ?? { shown: c.adjusted, spoken: c.adjusted } : null;
 }
 /** Train draws a superset as one block, so it has one line: its rounds, or its one swap; anything else says only whose change. */
 function blockChange({ rows }: Block, changes: CoachChanges, coach: string | null, nameOf: NameOf): Words | null {
@@ -236,8 +236,8 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
   const muted = { color: sc.textMuted };
   const [italic] = useFonts({ CormorantGaramond_400Regular_Italic });
   const coaches = useMyCoaches(!coachless && !!userId).data;
-  // The empty line names the client's coach; a note is signed only by who wrote it (a note kept from a former coach
-  // shows unsigned, never under the current coach's name).
+  // The empty line names the client's coach; a note is signed only by the coach who wrote it (a note
+  // kept from a former coach shows unsigned, never under the current coach's name).
   const coachName = coachless ? null : trainCoachName(coaches, coachId);
   const coach = (id: string) => (coachless ? null : coachFirstName(coaches, id));
   const nameOf = (id: string) => names[id] || prettifyExerciseName(id) || 'Exercise';

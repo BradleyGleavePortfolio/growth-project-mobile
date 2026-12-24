@@ -1,8 +1,7 @@
 /**
  * CLIENT-SEES-CHANGE-M: what the coach changed on one planned day, for Train, the workout's page and the plan's minutes.
- * The server says it in `coach_changes`, Roman's approved set counts too, and then nothing else is read. Without it (null, an
- * older server, an older copy on the phone) the set counts of `roman_adjusted_sets` are all there is. Both shapes are checked
- * here and nowhere else: what cannot be read is not there, and never takes the workout or another exercise's mark with it.
+ * The server says all of it in `coach_changes`; without that (null, or an older copy on the phone) `roman_adjusted_sets` is all
+ * there is. Both shapes are checked here alone: what cannot be read is not there, and takes nothing else with it.
  */
 import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../api/workoutBuilderApi';
 import { WAS_FIELDS, type Change, type Was } from './changeLine';
@@ -10,15 +9,12 @@ import { WAS_FIELDS, type Change, type Was } from './changeLine';
 /** The mark of one exercise. `was: null`: a set count saved without the one before it. */
 export interface Mark extends Change { reason?: string }
 export interface CoachChanges {
-  /** The coaches (coach_id) whose change it is and who wrote the day's note; the one who set the workout when the server names none. */
+  /** Whose change it is and who wrote the day's note (coach_id); the coach who set the workout when the server names none. */
   by: string;
   noteBy: string;
-  /** By the `order` of the exercises that stand. */
-  marks: ReadonlyMap<number, Mark>;
-  /** The exercises that are gone, as the server lists them; clientTakenOutLine picks the names to say. */
-  removed: readonly string[];
-  /** Other exercises, sets, counts or rests than the plan's minutes were made for. */
-  changedExercises: boolean;
+  marks: ReadonlyMap<number, Mark>; // by the `order` of the exercises that stand
+  removed: readonly string[]; // as the server lists them; clientTakenOutLine picks the names to say
+  changedExercises: boolean; // others than the plan's minutes were made for
 }
 
 type Thing = Record<string, unknown>;

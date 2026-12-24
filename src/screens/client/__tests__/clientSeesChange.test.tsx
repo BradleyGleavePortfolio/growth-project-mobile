@@ -1,10 +1,10 @@
 /**
  * CLIENT-SEES-CHANGE-M: a client sees what the coach changed on a day, and what it was, on Train and on the workout's own
  * page. The real screens over the app's own query client, beside a pretend server that answers with `coach_changes` as
- * growth-project-backend#1381 builds it (960bf484, src/workout-builder/plan-day-edits.ts). Today is Wednesday 2026-11-25.
+ * the server's main builds it (c1743f59, src/workout-builder/plan-day-edits.ts). Today is Wednesday 2026-11-25.
  */
 import React from 'react';
-import { AppState } from 'react-native';
+import { AppState, Dimensions } from 'react-native';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -32,32 +32,26 @@ const SAM = { coach_id: 'sam', name: 'Sam Rivera' };
 let mockCoaches: Array<typeof SAM> | undefined = [SAM];
 jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: (on: boolean) => ({ data: on ? mockCoaches : undefined }) }));
 jest.mock('../../../services/api', () => ({
-  __esModule: true, default: { get: () => new Promise(() => undefined) },
-  workoutApi: { getRoutines: async () => ({ data: [] }), getAll: async () => ({ data: [] }) },
+  __esModule: true, default: { get: () => new Promise(() => undefined) }, workoutApi: { getRoutines: async () => ({ data: [] }), getAll: async () => ({ data: [] }) },
 }));
 const mockRows = jest.fn();
 jest.mock('../../../api/workoutBuilderApi', () => ({
-  workoutBuilderApi: {
-    getMyAssignment: async () => ({ data: mockRows()[0] }), listMyAssignments: async () => mockRows(), updateMyAssignment: jest.fn(),
-  },
+  workoutBuilderApi: { getMyAssignment: async () => ({ data: mockRows()[0] }), listMyAssignments: async () => mockRows(), updateMyAssignment: jest.fn() },
 }));
 const mockName = jest.fn();
 jest.mock('../../../api/exerciseLibraryApi', () => ({ exerciseLibraryApi: { getById: (id: string) => mockName(id) } }));
-jest.mock('../../../offline', () => ({
-  countQueuedWorkouts: async () => 0, pushQueuedWorkouts: async () => undefined, workoutSyncEvents: { on: jest.fn(), off: jest.fn() },
-}));
+jest.mock('../../../offline', () => ({ countQueuedWorkouts: async () => 0, pushQueuedWorkouts: async () => undefined, workoutSyncEvents: { on: jest.fn(), off: jest.fn() } }));
 jest.mock('../../../components/workout/RefusedWorkoutCard', () => () => null);
 jest.mock('../../../components/tutorial/PlanExplanationCard', () => () => null);
 jest.mock('../learn/CourseBanner', () => () => null);
 jest.mock('../../../components/FadeInView', () => ({ children }: { children: React.ReactNode }) => children);
-jest.mock('../../../ui/haptics/haptics.service', () => ({
-  HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), success: jest.fn() },
-}));
+jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn(), success: jest.fn() } }));
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, useFonts: () => [true] }));
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../../../services/queryClient';
 import { saveActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { routineSessionExercises } from '../../../utils/workout/workoutLogging';
 import ClientWorkoutViewerScreen from '../ClientWorkoutViewerScreen';
 import WorkoutAssignmentDetailScreen from '../WorkoutAssignmentDetailScreen';
@@ -89,39 +83,53 @@ type Door = { name: 'Train' | 'the page'; page: () => React.ReactElement; start:
 const TRAIN: Door = { name: 'Train', page: () => <WorkoutScreen />, start: 'train-start', marks: /^train-block-.+-adjusted$/ };
 const PAGE: Door = { name: 'the page', page: () => <WorkoutAssignmentDetailScreen />, start: 'assignment-start', marks: /^assignment-adjusted-/ };
 const DOORS: Array<[string, Door]> = [['Train', TRAIN], ['the page', PAGE]];
-const open = async (door: Door, answer: unknown) => {
+const show = async (page: () => React.ReactElement, answer: unknown) => {
   mockRows.mockReturnValue([answer]);
-  const view = await wrap(door.page());
+  const view = await wrap(page());
   await pass(5);
   return view;
 };
+const open = (door: Door, answer: unknown) => show(door.page, answer);
 /** Every mark on the screen, top to bottom, and what a screen reader says for it. */
 const marks = (view: View, door: Door) => view.queryAllByTestId(door.marks).map((m) => m.props.children);
 const read = (view: View, door: Door) => view.queryAllByTestId(door.marks).map((m) => m.props.accessibilityLabel ?? m.props.children);
+const texts = (n: unknown): string[] => (typeof n === 'string' ? [n] : Array.isArray(n) ? n.flatMap(texts) : n ? texts((n as Part).children) : []);
 /** All words on the screen, in order. */
-const words = (view: View): string => {
-  const seen: string[] = [];
-  const step = (n: unknown): void => {
-    if (typeof n === 'string') seen.push(n);
-    else if (Array.isArray(n)) n.forEach(step);
-    else if (n) step((n as { children?: unknown }).children);
-  };
-  step(view.toJSON());
-  return seen.join('|');
-};
+const words = (view: View): string => texts(view.toJSON()).join('|');
 /** The numbers of one exercise as the screen writes them. */
 const numbers = (view: View, door: Door, order = 1) => {
   const block = within(view.getByTestId(door === TRAIN ? `train-block-${'ABCDEFG'[order - 1]}` : `assignment-row-${order}`));
   return [block.getByText(door === TRAIN ? /^\d+ × |^Superset/ : /^\d+ sets × /).props.children].flat(Infinity).join('');
 };
+const hold = (width: number, fontScale: number) => {
+  const size = { width, height: 667, scale: 3, fontScale };
+  Dimensions.set({ window: size, screen: size });
+  return { ...size, insets: { top: 20, bottom: 0, left: 0, right: 0 } };
+};
+const holds = (p: Part, one: Part): boolean => !!p.children?.some((k) => k === one || (typeof k !== 'string' && holds(k, one)));
+/** The new lines that the phone's own layout engine puts out of their card or off the screen, or breaks inside a word. */
+const faults = (view: View, phone: ReturnType<typeof hold>, lines: number): string[] => {
+  const all = onPhone([view.toJSON() as unknown as Part], phone);
+  const ours = all.filter((t) => t.part.type === 'Text' && / by |took out|adjusted today|changed this|rest \d|Go slow|for your knee|^Maximiliana$/.test(texts(t.part).join('')));
+  expect(ours).toHaveLength(lines);
+  return ours.flatMap((t) => {
+    const each = texts(t.part).join('').split(/\s+/).map((w) => ({ ...t.part, children: [w] }));
+    const longest = Math.max(...onPhone([{ type: 'View', props: { style: { flexDirection: 'row' } }, children: each }], { ...phone, width: 9999 }).slice(2).map((w) => w.width));
+    const card = all.filter((p) => holds(p.part, t.part)).slice(-1)[0];
+    const whole = t.x >= 0 && t.x + t.width <= Math.min(phone.width, card.x + card.width) + 0.5 && t.y + t.height <= card.y + card.height + 0.5;
+    return whole && longest <= t.width + 0.5 ? [] : [`${phone.width} at ${phone.fontScale}: ${texts(t.part).join('')}`];
+  });
+};
+/** What Start hands to the logger. */
+const opened = () => mockNavigate.mock.calls.flatMap(([, p]) => (p?.exercises ? [p] : p?.params ? [p.params] : []));
 let appState: Array<(s: string) => void> = [];
 const appToFront = () => act(async () => { appState.forEach((l) => l('active')); await jest.advanceTimersByTimeAsync(5); });
 
 beforeEach(async () => {
   jest.useFakeTimers({ now: new Date(`${WED}T12:00:00`) });
   mockNavigate.mockReset();
-  mockCoachless = false;
-  mockCoaches = [SAM];
+  [mockCoachless, mockCoaches] = [false, [SAM]];
+  hold(390, 1);
   mockName.mockReset().mockImplementation(async (id: string) => ({ data: { id, name: NAMES[id] } }));
   appState = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
@@ -130,12 +138,7 @@ beforeEach(async () => {
   });
   await AsyncStorage.clear();
 });
-afterEach(async () => {
-  await cleanup();
-  queryClient.clear();
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
+afterEach(async () => { await cleanup(); queryClient.clear(); jest.useRealTimers(); jest.restoreAllMocks(); });
 
 /** One day with everything: a count, a swap, an exercise as it was, an added one, and one taken out. */
 const EVERYTHING = day(
@@ -276,8 +279,7 @@ describe('the name of an exercise that is no longer there', () => {
     expect(marks(view, door)).toEqual(['Changed by Sam']);
     expect(words(view)).not.toMatch(/took out|Exercise\b(?!s)|900\d/);
     await fireEvent.press(view.getByTestId(door.start));
-    const params = mockNavigate.mock.calls.flatMap(([, p]) => (p?.exercises ? [p] : p?.params ? [p.params] : []));
-    expect(params.map((p) => JSON.parse(p.exercises)[0].exerciseName)).toEqual(['Back Squat']);
+    expect(opened().map((p) => JSON.parse(p.exercises)[0].exerciseName)).toEqual(['Back Squat']);
     await pass(1000);
     expect(marks(view, door)).toEqual(['Changed by Sam · was Push Up']);
     expect(view.getByText('Sam took out Romanian Deadlift and Calf Raise.')).toBeTruthy();
@@ -338,47 +340,40 @@ describe('the rest is on the screen when the mark speaks of it', () => {
 
 describe('the minutes of the plan', () => {
   const PAGES: Array<[string, () => React.ReactElement]> = [['Train', TRAIN.page], ['the page', PAGE.page], ['Your workouts', () => <ClientWorkoutViewerScreen />]];
-  const rows = [row(1, SQUAT), row(2, BENCH)];
+  const others = [
+    ...[{ sets: 4 }, { reps_or_duration_seconds: 10 }, { unit: 'seconds' }, { exercise_external_id: PUSH }, { rest_seconds: 0 }].map((was) => told([{ order: 1, was }])),
+    told([{ order: 2, added: true }]), told([], { removed: [DEADLIFT] }),
+  ];
+  const same = [told([{ order: 1, was: { notes: 'Slow', weight_lbs: 20 } }], { note_by: 'sam' }), { roman_adjusted_sets: [{ order: 1, sets: 3, sets_before: 4 }] }, {}];
   it.each(PAGES)('are left out when the exercises are others, and stay for a note, a weight or a count of Roman\'s: %s', async (_name, page) => {
-    const minutes = async (extra: Extra) => {
+    for (const extra of [...others, ...same]) {
       queryClient.clear();
-      mockRows.mockReturnValue([day(rows, extra)]);
-      const view = await wrap(page());
-      await pass(5);
-      const all = words(view);
-      expect(all).toMatch(/2\|? ?\|?exercise/);
+      const view = await show(page, day([row(1, SQUAT), row(2, BENCH)], extra));
+      expect(words(view)).toMatch(/2\|? ?\|?exercise/);
+      expect([extra, /55/.test(words(view))]).toEqual([extra, same.includes(extra)]);
       await view.unmount();
-      return /55/.test(all);
-    };
-    for (const was of [{ sets: 4 }, { reps_or_duration_seconds: 10 }, { unit: 'seconds' }, { exercise_external_id: PUSH }, { rest_seconds: 0 }]) {
-      expect([was, await minutes(told([{ order: 1, was }]))]).toEqual([was, false]);
     }
-    expect(await minutes(told([{ order: 2, added: true }]))).toBe(false);
-    expect(await minutes(told([], { removed: [DEADLIFT] }))).toBe(false);
-    expect(await minutes(told([{ order: 1, was: { notes: 'Slow', weight_lbs: 20 } }], { note_by: 'sam' }))).toBe(true);
-    expect(await minutes({ roman_adjusted_sets: [{ order: 1, sets: 3, sets_before: 4 }] })).toBe(true);
-    expect(await minutes({})).toBe(true);
   });
 });
 
 describe('the day', () => {
   it('"adjusted today" stands on Train for today\'s changes: not for a note alone, another day, or on the page', async () => {
-    const lead = async (door: Door, answer: unknown) => {
+    for (const [door, answer, there] of [
+      [TRAIN, EVERYTHING, true], [TRAIN, day([row(1, SQUAT)], told([], { removed: [SQUAT] })), true], // no name is left to say, and it was taken out
+      [TRAIN, day([row(1, SQUAT)], { client_note: 'Go slow.', ...told([], { note_by: 'sam' }) }), false], [TRAIN, { ...EVERYTHING, scheduled_for: '2026-11-27T00:00:00.000Z' }, false], [PAGE, EVERYTHING, false],
+    ] as Array<[Door, unknown, boolean]>) {
       queryClient.clear();
       const view = await open(door, answer);
-      const there = view.queryByText("Sam adjusted today's workout.") !== null;
+      expect([answer, view.queryByText("Sam adjusted today's workout.") !== null]).toEqual([answer, there]);
       await view.unmount();
-      return there;
-    };
-    const rows = [row(1, SQUAT)];
-    expect(await lead(TRAIN, EVERYTHING)).toBe(true);
-    expect(await lead(TRAIN, day(rows, told([], { removed: [SQUAT] })))).toBe(true); // no name is left to say, and it was taken out
-    expect(await lead(TRAIN, day(rows, { client_note: 'Go slow.', ...told([], { note_by: 'sam' }) }))).toBe(false);
-    expect(await lead(TRAIN, { ...EVERYTHING, scheduled_for: '2026-11-27T00:00:00.000Z' })).toBe(false);
-    expect(await lead(PAGE, EVERYTHING)).toBe(false);
+    }
   });
 
-  it.each([[WED, 'Strength · Today'], ['2026-11-27', 'Strength · Fri, Nov 27'], ['not a day', 'Strength']])('the page says its day above the title: %s', async (date, line) => {
+  it.each([
+    [WED, 'Strength · Today', '12:00:00'], [WED, 'Strength · Today', '23:59:00'], [WED, 'Strength · Today', '00:01:00'], ['2026-11-24', 'Strength · Tue, Nov 24', '00:01:00'],
+    ['2026-11-26', 'Strength · Thu, Nov 26', '23:59:00'], ['not a day', 'Strength', '12:00:00'],
+  ])('the page says its day above the title, by the clock of the phone: %s, "%s" at %s', async (date, line, at) => {
+    jest.setSystemTime(new Date(`${WED}T${at}`));
     const view = await open(PAGE, day([row(1, SQUAT)], { scheduled_for: date }));
     expect(view.getByText(line)).toBeTruthy();
     expect(words(view).indexOf(line)).toBeLessThan(words(view).indexOf('Full body A'));
@@ -389,7 +384,7 @@ describe('the day', () => {
     expect(marks(view, door)).toEqual([]);
     expect(numbers(view, door)).toBe(door === TRAIN ? '3 × 8' : '3 sets × 8 reps · rest 1:30');
     expect(words(view)).toMatch(/bout 55 min/);
-    expect(words(view)).not.toMatch(/Sam|coach/);
+    expect(words(view)).not.toMatch(/Sam|Changed|Added|Updated|adjusted|took out/);
   });
 
   it('a finished day keeps its marks and its note, without Start', async () => {
@@ -423,7 +418,7 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     const view = await open(door, answer);
     await fireEvent.press(view.getByTestId(door.start));
     await pass(5);
-    const params = mockNavigate.mock.calls.flatMap(([, p]) => (p?.exercises ? [p] : p?.params ? [p.params] : []))[0];
+    const [params] = opened();
     await view.unmount();
     const sessionExercises = routineSessionExercises(params.exercises);
     sessionExercises[0].sets[0].completed = true;
@@ -444,6 +439,7 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     expect(marks(view, door)).toEqual([]);
     const [button, line, list] = [all.indexOf(door === TRAIN ? 'Resume workout' : 'Full body A'), all.indexOf(LINE), all.indexOf('Back Squat')];
     expect(button < line && line < list).toBe(true);
+    expect(faults(view, hold(320, 2), 1)).toEqual([]);
   });
 
   it('without a name, and without a word from the server: "Your coach"', async () => {
@@ -465,6 +461,28 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     const without = (s: string) => s.replace(/Start workout|Resume workout/g, '').slice(s.indexOf('Full body A'));
     if (door === PAGE) expect(without(words(view))).toBe(without(before));
   });
+});
+
+describe('on a phone', () => {
+  const FULL = day([
+    row(1, PULL, { superset_group_id: 'g' }), row(2, SQUAT, { superset_group_id: 'g' }), row(3, BENCH, { rest_seconds: 90 }), row(4, PUSH), row(5, BRIDGE),
+  ], { client_note: 'Go slow.', ...told([
+    { order: 1, was: { sets: 4 }, reason: 'An easier week for your knee.' }, { order: 2, was: { sets: 4 } }, { order: 3, was: { rest_seconds: 120 } },
+    { order: 4, was: { exercise_external_id: DEADLIFT } }, { order: 5, added: true },
+  ], { note_by: 'sam', removed: [DEADLIFT, CURL] }) });
+  it.each(DOORS)('no new line is cut off, off the screen or broken inside a word, with a short and a long name: %s', async (_name, door) => {
+    const wrong: string[] = [];
+    for (const width of [320, 375, 390]) for (const text of [1, 1.3, 2]) for (const name of ['Sam Rivera', 'Maximiliana Rivera']) {
+      queryClient.clear();
+      mockCoaches = [{ coach_id: 'sam', name }];
+      const phone = hold(width, text);
+      const view = await open(door, FULL);
+      // The note, the marks, the rest beside them, what was taken out; on Train the reason and "adjusted today" too.
+      wrong.push(...faults(view, phone, (door === TRAIN ? 9 : 8) + (name[0] === 'M' ? 1 : 0)));
+      await view.unmount();
+    }
+    expect(wrong).toEqual([]);
+  }, 120000);
 });
 
 describe('the edges', () => {
