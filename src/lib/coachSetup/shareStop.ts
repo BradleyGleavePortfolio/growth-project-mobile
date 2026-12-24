@@ -60,5 +60,5 @@ export function useShareStop(navigation: object | undefined) {
   const state: ShareState = stopped ? 'stop' : mine ? 'open' : 'checking';
   /** Asks again from the start, for a page that shows the failure. */
   const retry = useCallback(() => { setAnswer(null); void read(); }, [read]);
-  return { state, link: mine?.link ?? null, failure: mine?.failure ?? null, retry };
+  return { state, link: mine?.link ?? null, failure: mine?.failure ?? null, retry, ask: read };
 }

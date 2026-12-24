@@ -226,7 +226,7 @@ export default function CoachCodesScreen({
     if (!silent) setRefreshing(true);
     try {
       const list = await coachCodesApi.list();
-      if (silent && n < shown.current) return;
+      if (silent && n < shown.current) return void refresh(true);
       shown.current = n;
       setCodes(list.codes);
       setNote(list.tracking_note);
@@ -578,6 +578,8 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
 function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClose: () => void; onShareText: (c: CoachCode) => void }) {
   const shotRef = useRef<View>(null);
   const [error, setError] = useState<string | null>(null);
+  const open = useRef(code);
+  open.current = code;
   const shareImage = async () => {
     if (!code) return;
     setError(null);
@@ -587,6 +589,7 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
         setError('Sharing images is not available on this device. Share the link instead.');
         return;
       }
+      if (!open.current) return; // closed meanwhile
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: `Invite code ${code.code}` });
     } catch {
       setError('The QR image could not be shared. Share the link instead.');

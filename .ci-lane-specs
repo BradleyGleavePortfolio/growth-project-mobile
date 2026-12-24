@@ -1,0 +1,6 @@
+src/__tests__/lsStop1199.test.tsx
+src/navigation/__tests__/lsGetPaidTwice1199.test.tsx
+src/__tests__/inviteStripeStop.table.test.tsx
+src/navigation/__tests__/getPaidWayBack.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC.test.tsx
+src/screens/coach/__tests__/codesLineUnderBand1192.test.tsx
