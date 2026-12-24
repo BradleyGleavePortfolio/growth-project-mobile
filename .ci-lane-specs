@@ -1,0 +1,16 @@
+src/screens/client/__tests__/lo1216r2.test.tsx
+src/screens/client/__tests__/lo1216r2.onMain.test.tsx
+src/screens/client/__tests__/checkInOnlyChosen.test.tsx
+src/screens/coach/client-detail/__tests__/checkInFinishM.test.tsx
+src/screens/coach/client-detail/__tests__/checkInBothM.test.tsx
+src/screens/client/__tests__/HabitsCheckInGate.test.tsx
+src/screens/client/__tests__/HabitsCheckInStreak.test.tsx
+src/screens/client/__tests__/HabitsFasting.launch.test.tsx
+src/screens/client/habits/__tests__/CheckInPage.test.tsx
+src/screens/client/habits/__tests__/HabitsRing.test.tsx
+src/screens/coach/__tests__/coachPackagePartsStyleC.test.tsx
+src/__tests__/ContentAttachForm.test.tsx
+src/__tests__/PushConfirmModal.test.tsx
+src/components/home/rings/__tests__/homeTiles.test.ts
+src/hooks/__tests__/useCurrentUser.composition.test.tsx
+src/lib/__tests__/userCache.composition.test.ts

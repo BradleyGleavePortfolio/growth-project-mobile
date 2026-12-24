@@ -42,7 +42,7 @@ jest.mock('../../../entitlements/EntitlementProvider', () => ({
   useEntitlement: () => ({ refreshEntitlement: jest.fn(async () => true) }),
 }));
 jest.mock('../../../api/coachSharingApi', () => ({ acceptFirstSignInSharing: jest.fn(async () => true) }));
-jest.mock('../../../lib/userCache', () => ({ patchUserCache: jest.fn(async () => {}) }));
+jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => null, patchUserCache: jest.fn(async () => {}) }));
 jest.mock('../../../api/clientPaymentsApi', () => ({
   clientPaymentsApi: {
     getEntitlement: async () => ({ ok: true, data: { active: false } }),

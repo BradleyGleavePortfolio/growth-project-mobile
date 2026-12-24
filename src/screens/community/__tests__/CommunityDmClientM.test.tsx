@@ -133,6 +133,7 @@ function serve(http: Record<string, unknown>) {
 let qc: QueryClient;
 const withQuery = (el: React.ReactElement) => <QueryClientProvider client={qc}>{el}</QueryClientProvider>;
 const rowOf = (view: Awaited<ReturnType<typeof render>>, other: string) => view.getByTestId(`dm-row-${thread(other, null).thread_id}`);
+const card = (view: Awaited<ReturnType<typeof render>>) => view.getByTestId('dm-coach-card');
 const coachCalls = () => mockGet.mock.calls.filter((c) => String(c[0]).split('?')[0] === COACH_URL).length;
 
 beforeEach(() => {
@@ -150,22 +151,22 @@ beforeEach(() => {
 describe('the client\'s DM list', () => {
   const list = () => render(withQuery(<CommunityDmListScreen workspaceId={WS} />));
 
-  it('case 9: my coach\'s card shows the coach\'s name with "Your coach" under it (REFINE-985R3, Style 1: no mark of Roman\'s on the list), and opens that thread', async () => {
+  it('case 9: my coach\'s card shows the coach\'s name with "Your coach" under it (REFINE-985R3, Style 1: no mark of Roman\'s on the list), and opens the one chat with the coach (CLIENT-DAY-M)', async () => {
     serve({ [COACH_URL]: { id: COACH, name: '  Alex Morgan ' }, [LIST_URL]: { threads: [thread(COACH, ago(3_600_000))] } });
     const view = await list();
-    await waitFor(() => expect(within(rowOf(view, COACH)).getByText('Alex Morgan')).toBeTruthy());
-    expect(within(rowOf(view, COACH)).getByText('Your coach')).toBeTruthy();
-    expect(view.getByLabelText('Open conversation with Alex Morgan')).toBeTruthy();
+    await waitFor(() => expect(within(card(view)).getByText('Alex Morgan')).toBeTruthy());
+    expect(within(card(view)).getByText('Your coach')).toBeTruthy();
+    expect(card(view).props.accessibilityLabel).toBe('Open conversation with Alex Morgan');
     expect(view.queryByTestId('dm-row-roman', { includeHiddenElements: true })).toBeNull();
-    await act(async () => { fireEvent.press(rowOf(view, COACH)); });
-    expect(mockNavigate.mock.calls).toEqual([['CommunityDmThread', { recipientId: COACH }]]);
+    await act(async () => { fireEvent.press(card(view)); });
+    expect(mockNavigate.mock.calls).toEqual([['Messages', undefined]]);
   });
 
   it('case 9: my coach\'s name not known (the read failed): "Coach" with "Your coach" under it', async () => {
     serve({ [COACH_URL]: NOT_FOUND, [LIST_URL]: { threads: [thread(COACH, ago(3_600_000))] } });
     const view = await list();
-    await waitFor(() => expect(within(rowOf(view, COACH)).getByText('Coach')).toBeTruthy());
-    expect(within(rowOf(view, COACH)).getByText('Your coach')).toBeTruthy();
+    await waitFor(() => expect(within(card(view)).getByText('Coach')).toBeTruthy());
+    expect(within(card(view)).getByText('Your coach')).toBeTruthy();
     expect(view.queryByTestId('dm-row-roman', { includeHiddenElements: true })).toBeNull();
   });
 
@@ -203,8 +204,8 @@ describe('the client\'s DM list', () => {
     expect(view.queryByText('No conversations yet')).toBeNull();
     mockUser = { id: CLIENT, role: 'student', name: 'Dana Cruz', firstName: 'Dana', coach_id: COACH };
     await view.rerender(withQuery(<CommunityDmListScreen workspaceId={WS} />));
-    await waitFor(() => expect(within(rowOf(view, COACH)).getByText('Alex Morgan')).toBeTruthy());
-    expect(within(rowOf(view, COACH)).getByText('Your coach')).toBeTruthy();
+    await waitFor(() => expect(within(card(view)).getByText('Alex Morgan')).toBeTruthy());
+    expect(within(card(view)).getByText('Your coach')).toBeTruthy();
     expect(within(rowOf(view, MEMBER)).getByText('Direct message')).toBeTruthy();
   });
 
