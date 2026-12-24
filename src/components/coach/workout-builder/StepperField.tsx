@@ -83,7 +83,7 @@ export default function StepperField(props: {
       <View style={stepperStyles.group}>
         {button(-1, canDown)}
         {words && !opened ? (
-          <HapticPressable accessibilityRole="button" disabled={!editable} onPress={() => setOpened(true)} style={stepperStyles.words}>
+          <HapticPressable accessibilityRole="button" onPress={() => setOpened(true)} style={stepperStyles.words}>
             <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={largest}
               style={[number, { minHeight: 0, color: sc.textPrimary }]}>{words.shown}</Text>
           </HapticPressable>
@@ -111,7 +111,7 @@ export default function StepperField(props: {
           maxLength={weight ? 6 : 4}
           maxFontSizeMultiplier={largest}
           {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary, selectTextOnFocus: true } : null)}
-          {...(words ? { autoFocus: true, selectTextOnFocus: true } : null)}
+          {...(words ? { selectTextOnFocus: true } : null)}
         />
         )}
         {button(1, canUp)}
