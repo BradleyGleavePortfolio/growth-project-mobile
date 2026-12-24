@@ -66,7 +66,8 @@ export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, out:
     return { p, from, to: Math.min(DAY, from + Math.max(0, Math.min(+p.end, +next) - Math.max(+p.start, +day)) / MIN) };
   });
   const noon = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12);
-  const off = dayOff(answer, noon);
+  const free = (answer.stretches ?? []).some((s) => ['open', 'break', 'held'].includes(KINDS[s.kind] ?? '') && new Date(s.start_at) < next && new Date(s.end_at) > day);
+  const off = free ? null : dayOff(answer, noon);
   const at = new Date(Math.floor(+now / MIN) * MIN);
   const all = (answer.stretches ?? []).flatMap((s) => {
     const [kind, start, end] = [KINDS[s.kind], new Date(s.start_at), new Date(s.end_at)];
