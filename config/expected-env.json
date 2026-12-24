@@ -438,7 +438,7 @@
     },
     "EXPO_PUBLIC_SCREENSHOT_CLOCK": {
       "kind": "optional",
-      "default": "'' → the phone's own clock",
+      "default": "'' (the phone's own clock)",
       "reason": "The hour at which the made-up day of the simulator walk begins (scripts/ios-walk/setup.js sets it; src/screenshots/clock.ts). Never set in release profiles."
     },
     "EXPO_PUBLIC_SCREENSHOT_MODE": {
