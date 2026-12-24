@@ -335,7 +335,8 @@ describe("one program", () => {
 
   it("an open day says the kind, the exercises and the minutes of its workout: to a screen reader in its small head, and in a program of another coach on the page", async () => {
     await openProgram();
-    const head = () => { const one = within(panel()).getByText(/^Week 1, Day \d$/); return [words(host(one)), one.props.accessibilityLabel]; };
+    const box = () => within(screen.getByLabelText(/^Week 1, Day \d$/));
+    const head = () => { const one = box().getByText(/^Week 1, Day \d$/); return [words(host(one)), one.props.accessibilityLabel]; };
     await fireEvent.press(row(1, 1));
     expect(head()).toEqual(["Week 1, Day 1", "Week 1, Day 1, strength, 6 exercises, about 45 min"]);
     await fireEvent.press(row(1, 5));
@@ -351,7 +352,7 @@ describe("one program", () => {
     mockServer.program = program({ can_edit: false });
     await go(() => void client.invalidateQueries());
     expect([head(), read(host(panel()))]).toEqual([["Week 1, Day 1", undefined], ["Week 1, Day 1", "strength \u00b7 6 exercises \u00b7 about 45 min"]]);
-    expect(within(row(1, 1)).getByText(/about/).props.children).toBe(within(panel()).getByText(/about/).props.children);
+    expect(within(row(1, 1)).getByText(/about/).props.children).toBe(box().getByText(/about/).props.children);
     await fireEvent.press(row(1, 2));
     expect(read(host(panel()))).toEqual(["Week 1, Day 2", "Rest day."]);
   });
@@ -1059,11 +1060,12 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
         // As far from its ring as "Weeks" from its number; on 375 the row is as far in the right margin as it may go, and 4 are left.
         expect([Math.abs(middle(days) - middle(first)) < 0.6, first.x + RING - right(days), right(last) <= width - 24 + 14]).toEqual([true, width === 375 ? 4 : 8, true]);
       } else {
-        const air = (word: Placed, ring: number) => Math.round(ring - (word.y + word.height));
-        expect([line.x, air(weeks, line.y)]).toEqual([0, 0]);
+        const air = (word: Placed, ring: number) => ring - (word.y + word.height);
+        expect(line.x).toBe(0);
+        expect(Math.abs(air(weeks, line.y))).toBeLessThan(0.5); // to the ring of its number; at 130 percent a part of a point on it
         // The days stay in the middle, as without the word: on a narrow phone they take from both margins.
         expect(first.x + right(last)).toBeCloseTo(width, 0);
-        expect(air(days as Placed, first.y + RING)).toBe(1);
+        expect(Math.abs(air(days as Placed, first.y + RING) - 1)).toBeLessThan(0.5);
       }
     });
 
