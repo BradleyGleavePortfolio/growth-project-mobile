@@ -20,7 +20,7 @@ import { authApi } from '../services/api';
 import { logger } from '../utils/logger';
 import { purchasableFromCoachPackage } from './planTerms';
 import { userIdOf } from './roleSelectionGate';
-import { patchUserCache } from './userCache';
+import { patchUserCache, readUserCacheSync } from './userCache';
 import { nameOrNull } from '../utils/userName';
 
 const KEY = 'pending_join_package.v1';
@@ -202,11 +202,12 @@ export async function readPendingJoin(): Promise<JoinOutcome | null> {
  * join: the saved join is then shown without a quote.
  */
 export async function rereadJoin(saved: JoinOutcome): Promise<JoinOutcome | null> {
+  const asker = readUserCacheSync()?.id;
   try {
     const res = await authApi.attachInviteCode(saved.code);
     const coachId = (res?.data as { coach_id?: unknown } | undefined)?.coach_id;
     if (typeof coachId === 'string' && coachId) {
-      await patchUserCache({ coach_id: coachId }).catch((err: unknown) =>
+      await patchUserCache({ coach_id: coachId }, asker).catch((err: unknown) =>
         logger.warn('JoinPackage', 'user cache patch after re-read failed', err),
       );
     }

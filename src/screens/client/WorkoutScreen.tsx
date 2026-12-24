@@ -162,13 +162,15 @@ function BarChart({ data }: { data: WeeklyVolume[] }) {
 
 // ── Muscle Progress Bars ──────────────────────────────────────────────────
 
+const MUSCLES_DISPLAY = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
+const isMuscle = (d: MuscleVolume, m: string) => d.muscle.toLowerCase().includes(m) || m.includes(d.muscle.toLowerCase());
+
 function MuscleBreakdown({ data }: { data: MuscleVolume[] }) {
-  if (!data.length) return null;
+  // CLIENT-DAY-M: when all six would be a dash there is no card.
   const maxVol = Math.max(...data.map((d) => d.volume), 1);
-  const MUSCLES_DISPLAY = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
 
   const displayData = MUSCLES_DISPLAY.map((m) => {
-    const found = data.find((d) => d.muscle.toLowerCase().includes(m) || m.includes(d.muscle.toLowerCase()));
+    const found = data.find((d) => isMuscle(d, m));
     return { muscle: m.charAt(0).toUpperCase() + m.slice(1), volume: found?.volume || 0 };
   });
 
@@ -388,6 +390,7 @@ export default function WorkoutScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const currentUser = useCurrentUser();
+  const userId = currentUser?.id;
   // B22/B29: coach guidelines are package-only on the server, so a client
   // with no coach gets no button that only opens a coach gate.
   const coachless = useCoachlessClient();
@@ -435,7 +438,7 @@ export default function WorkoutScreen() {
   const CHART_WEEKS = 8;
 
   const loadVolumeData = useCallback(async () => {
-    if (!currentUser) return;
+    if (!userId) return;
     try {
       // Build weekly volume chart from sessions.
       // Limit: CHART_WEEKS * 7 sessions is a safe upper bound for 8 weeks of
@@ -486,10 +489,10 @@ export default function WorkoutScreen() {
       // Chart read-only: a failed volume aggregation just shows an empty chart.
       logger.error('WorkoutScreen', 'loadVolumeData failed', err);
     }
-  }, [currentUser]);
+  }, [userId]);
 
   const loadData = useCallback(async () => {
-    if (!currentUser) return;
+    if (!userId) return;
     try {
       const [rRes, sRes] = await Promise.all([
         workoutApi.getRoutines(),
@@ -507,7 +510,7 @@ export default function WorkoutScreen() {
       setIsLoading(false);
     }
     await loadVolumeData();
-  }, [currentUser, loadVolumeData]);
+  }, [userId, loadVolumeData]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -991,7 +994,7 @@ export default function WorkoutScreen() {
             </View>
           ) : <Text style={styles.chartEmptyText}>Complete workouts to see volume data</Text>}
         </FadeInView>}
-        {loadError || firstDay ? null : <FadeInView delay={120}>
+        {loadError || firstDay || (muscleVolume.length > 0 && !muscleVolume.some((d) => d.volume > 0 && MUSCLES_DISPLAY.some((m) => isMuscle(d, m)))) ? null : <FadeInView delay={120}>
           {muscleVolume.length > 0 ? (
             <View style={styles.muscleCard}>
               <QuietOverline>Muscle breakdown</QuietOverline>
