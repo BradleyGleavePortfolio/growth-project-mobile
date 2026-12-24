@@ -1,0 +1,13 @@
+src/screens/auth/__tests__/signInAnswers.seatLS.test.tsx
+src/screens/auth/__tests__/signInAnswers.realRequest.test.tsx
+src/utils/__tests__/googleAuth.test.ts
+src/utils/__tests__/googleAuthDirect.test.ts
+src/utils/__tests__/authFailure.test.ts
+src/utils/__tests__/authErrorMessage.test.ts
+src/utils/__tests__/authFailureFixRound7.test.ts
+src/screens/auth/__tests__/CreateAccountScreen.test.tsx
+src/screens/auth/__tests__/CreateAccountFixRound5.test.tsx
+src/screens/auth/__tests__/ProviderFailuresFixRound7.test.tsx
+src/screens/auth/__tests__/LoginCoachAttemptRecovery.test.tsx
+src/screens/auth/__tests__/LoginGoogleDirect.test.tsx
+src/screens/auth/__tests__/AuthFailuresFixRound6.test.tsx

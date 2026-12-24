@@ -20,6 +20,7 @@ import { toAuthErrorDetail } from './authErrorDetail';
 import { randomUuid } from './idempotency';
 import { captureError } from '../services/sentry';
 import {
+  SIGNUP_INVALID_EMAIL_MESSAGE,
   toFriendlyAuthError,
   toFriendlyAppleAuthError,
   toFriendlySignupError,
@@ -221,6 +222,9 @@ export function describeSignInFailure(
       reference: ref.short,
       cancelled: false,
     };
+  }
+  if (provider === 'email' && status === 400 && /\bemail\b/i.test(raw)) {
+    return { kind: 'invalid_email', message: SIGNUP_INVALID_EMAIL_MESSAGE, support: false, reference: null, cancelled: false };
   }
   return unknownAuthFailure(err, flow, provider);
 }

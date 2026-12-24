@@ -211,7 +211,7 @@ export function toFriendlySignupError(err: unknown): FriendlySignupError {
     const rule = plainPasswordRule(messages);
     if (rule) return { kind: 'password_rule', message: rule };
     if (/password/i.test(text)) return { kind: 'password_rule', message: SIGNUP_PASSWORD_RULE_FALLBACK };
-    if (/email/i.test(text) && /invalid|valid|format/i.test(text)) {
+    if (/email/i.test(text) && /invalid|valid|format|must be an email/i.test(text)) {
       return { kind: 'invalid_email', message: SIGNUP_INVALID_EMAIL_MESSAGE };
     }
   }
