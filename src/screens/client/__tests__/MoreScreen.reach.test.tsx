@@ -28,6 +28,10 @@ jest.mock("../../../config/featureFlags", () => ({
   ),
 }));
 let mockHealthConnectBuild = false;
+let mockRecipesReady = false;
+jest.mock("../../../config/recipesAvailability", () => ({
+  get RECIPES_READY() { return mockRecipesReady; },
+}), { virtual: true });
 jest.mock("../../../config/healthConnect", () => ({
   isAndroidHealthConnectEnabled: () => mockHealthConnectBuild,
 }));
@@ -68,6 +72,7 @@ function stackRoutes(stackVar: string): string[] {
 // The Style C Timeline flag is off for every test unless one turns it on.
 afterEach(() => {
   mockFlags.clientTimelineV2 = false;
+  mockRecipesReady = false;
 });
 
 describe("More: your plan rows (S-REACH)", () => {
@@ -125,7 +130,7 @@ describe("More: your plan rows (S-REACH)", () => {
 
   it("keeps other existing rows, after the plan rows", async () => {
     await render(<MoreScreen />);
-    for (const label of ["Membership", "Recipes", "Settings"]) {
+    for (const label of ["Membership", "Fasting", "Settings"]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
     const labels = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
@@ -215,10 +220,9 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
   const stackRows = [
     ["Meal plan", "ClientDailyMealPlan"], ["Macro targets", "ClientMacros"], ["Food this week", "FoodWeek"], ["Progress", "Progress"],
     ["Timeline", "Timeline"], ["Membership", "Membership"],
-    ["Recipes", "Recipes"], ["Fasting", "Fast"], ["Community", "Community"],
+    ["Fasting", "Fast"], ["Community", "Community"],
     ["Profile", "ProfileMain"], ["Settings", "Settings"], ["Report", "Report"],
     ["Shortcuts", "Widgets"], ["Grocery list", "GroceryList"],
-    ["Prep guide", "PrepGuide"],
   ];
   afterEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: originalOS });
@@ -269,9 +273,28 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
       ...(tutorial ? healthLabels : []), ...(roman ? guidanceLabels : []),
       "Meal plan", "Macro targets", "Food this week", "Progress", "Habits and check-in", "Timeline",
       "Exercise library", "Membership", "Report", ...(!tutorial ? healthLabels : []),
-      ...(!roman ? guidanceLabels : []), "Recipes", "Fasting", "Grocery list",
-      "Prep guide", "Profile", "Settings", "Shortcuts",
+      ...(!roman ? guidanceLabels : []), "Fasting", "Grocery list",
+      "Profile", "Settings", "Shortcuts",
     ]);
+  });
+
+  // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so both pages would be empty for everybody.
+  it("Recipes and Prep guide: no row while recipes are not ready; both back at their old places when they are", async () => {
+    const food = () => {
+      const all = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
+      return all.slice(all.indexOf("Community") + 1, all.indexOf("Profile"));
+    };
+    await render(<MoreScreen />);
+    expect(food()).toEqual(["Fasting", "Grocery list"]);
+    expect(screen.queryByText(/recipe|prep/i)).toBeNull();
+    await screen.unmount();
+    mockRecipesReady = true;
+    await render(<MoreScreen />);
+    expect(food()).toEqual(["Recipes", "Fasting", "Grocery list", "Prep guide"]);
+    for (const [label, route] of [["Recipes", "Recipes"], ["Prep guide", "PrepGuide"]]) {
+      await fireEvent.press(screen.getByLabelText(label));
+      expect(mockNavigate).toHaveBeenLastCalledWith(route);
+    }
   });
 
   it("with learnHub off there is no Learn row and no Learning title (LEARN-OFF-M)", async () => {
