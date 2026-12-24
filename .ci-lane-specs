@@ -1,0 +1,7 @@
+src/__tests__/blockMyCoach.test.tsx
+src/screenshots/__tests__/mockAdapter.test.ts
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
+src/screenshots/__tests__/screenshotClientHome.test.tsx
+src/screenshots/__tests__/storeFrameFacts.test.ts
+src/__tests__/copyVoice.guard.test.ts
+scripts/__tests__/routeContract.test.js
