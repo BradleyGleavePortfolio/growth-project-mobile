@@ -48,6 +48,7 @@ import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import CodeQr from '../../components/coach/CodeQr';
 import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
 import { useComeBack } from '../../hooks/useComeBack';
+import { JOIN_WITH_A_CODE } from '../../lib/coachSetup/connectCopy';
 import { needsGetPaid } from '../../lib/coachSetup/shareStop';
 import { Masthead, mealStyles, Notice } from './meals/mealUi';
 import {
@@ -125,8 +126,8 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
 }
 
 /** Codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
-export function CodesPage({ navigation, refreshControl, scrollRef, testID, children }: {
-  navigation: NavigationProp<ParamListBase>; refreshControl?: React.ReactElement<RefreshControlProps>;
+export function CodesPage({ navigation, stopped, refreshControl, scrollRef, testID, children }: {
+  navigation: NavigationProp<ParamListBase>; stopped: boolean; refreshControl?: React.ReactElement<RefreshControlProps>;
   scrollRef?: React.Ref<ScrollView>; testID: string; children: React.ReactNode;
 }) {
   const { semanticColors: sc } = useTheme();
@@ -144,7 +145,7 @@ export function CodesPage({ navigation, refreshControl, scrollRef, testID, child
       >
         <Masthead
           title={<PageTitle title="Codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
-          sub="Share a code, its link or its QR. Clients who join with it are connected to you."
+          sub={stopped ? JOIN_WITH_A_CODE : 'Share a code, its link or its QR. Clients who join with it are connected to you.'}
         />
         {children}
       </Screen>
@@ -331,6 +332,7 @@ export default function CoachCodesScreen({
     <>
       <CodesPage
         navigation={navigation}
+        stopped={stopped}
         scrollRef={scrollRef}
         // Under the clock on an iPhone and over the green top, as on Clients; Android draws the spinner on a white disc of its own.
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => refresh()} progressViewOffset={insets.top} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
@@ -341,7 +343,7 @@ export default function CoachCodesScreen({
           <OutlineButton label="Bulk invite from a list" onPress={() => navigation.navigate('BulkInvite')} testID="coach-codes-bulk-invite" style={styles.door} />
           <OutlineButton label="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="coach-codes-emailed-invites" style={styles.door} />
         </View>
-        {stopped ? <FinishGetPaid navigation={navigation} /> : null}
+        {stopped ? <FinishGetPaid navigation={navigation} onCodes /> : null}
         {banner ? <Problem key={banner.id} card text={banner.text} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
         {codes.map((c) => {
           const live = c.status === 'active' || c.status === 'retiring';
@@ -592,7 +594,7 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
       if (openFor.current !== code) return; // the stop closed the window while the picture was made
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: `Invite code ${code.code}` });
     } catch {
-      setError('The QR image could not be shared. Share the link instead.');
+      if (openFor.current === code) setError('The QR image could not be shared. Share the link instead.');
     }
   };
   return (
