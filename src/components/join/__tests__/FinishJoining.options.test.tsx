@@ -45,7 +45,7 @@ jest.mock('../../../services/api', () => ({
   },
 }));
 jest.mock('../../../api/coachSharingApi', () => ({ acceptFirstSignInSharing: jest.fn(async () => true) }));
-jest.mock('../../../lib/userCache', () => ({ patchUserCache: jest.fn(async () => {}) }));
+jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => null, patchUserCache: jest.fn(async () => {}) }));
 
 // Commit 1 compiles at a base whose JoinOutcome has no `options`: fixtures go through this local type.
 type Pkg = JoinOutcome['package'];

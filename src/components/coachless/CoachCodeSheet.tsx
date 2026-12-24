@@ -33,7 +33,7 @@ import { typography, radius } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { track } from '../../lib/analytics';
 import { generateIdempotencyKey } from '../../utils/idempotency';
-import { patchUserCache } from '../../lib/userCache';
+import { patchUserCache, readUserCacheSync } from '../../lib/userCache';
 import { useRomanJoinOfferHold } from '../../lib/romanJoinOffer';
 import { presentJoinFrom } from '../../lib/joinPackage';
 import { useNextWindow } from '../../hooks/useNextWindow';
@@ -191,13 +191,14 @@ export default function CoachCodeSheet({
     }
     setJoining(true);
     setJoinFailure(null);
+    const asker = readUserCacheSync()?.id;
     try {
       const result = await redeemCoachCode(code, keyRef.current.key, sharingVersion);
       keyRef.current = null;
       const paidFirst = result.status === 'checkout_required';
       if (!paidFirst) {
         // Local mirror only; the server already holds the attach.
-        await patchUserCache({ coach_id: result.coach.id }).catch((e: unknown) =>
+        await patchUserCache({ coach_id: result.coach.id }, asker).catch((e: unknown) =>
           logger.warn('CoachCodeSheet', 'user cache patch failed', e),
         );
         // B-386-SOL-1: a code with a free or prepaid plan activates access on the
