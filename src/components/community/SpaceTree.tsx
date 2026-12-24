@@ -180,9 +180,9 @@ export function useOpenSpaceTarget(replaceSpace = false) {
   const nav = useNavigation<CommunityNav>();
   const root = nav as unknown as NavigationProp<ParamListBase>;
   return (t: SpaceTarget) => {
-    // FIX-LSM-1 (LS-1067 B1): Home and You are lazy tabs; `initial: false` keeps the tab's own first screen (her Home,
-    // the You menu) under the page when that tab was never opened, as Train does (B-542-SOL-130-1).
-    if (t.kind === 'coach') root.navigate('Home', { screen: 'Messages', initial: false });
+    // The coach's chat opens over this page, so Back leads here (BACK-TO-ORIGIN-M). FIX-LSM-1 (LS-1067 B1): You is a lazy
+    // tab; `initial: false` keeps its menu under the packages when that tab was never opened.
+    if (t.kind === 'coach') root.navigate('Messages');
     else if (t.kind === 'packages') root.navigate('MoreTab', { screen: 'ClientPackages', initial: false });
     else if (t.kind === 'route') root.navigate(t.name);
     else if (featureFlags.communitySpaceChat && replaceSpace) nav.replace('CommunitySpaceChat', { cohortId: t.id });

@@ -2,7 +2,7 @@
 
 | Slice | Behavior |
 |---|---|
-| C8-WEEK | No new route: `Report` renders Week in review only with `clientProgressV2` on. Progress keeps its existing View progress report door; Back uses the existing More stack. The flag stays off by default. |
+| C8-WEEK | No new route: `Report` renders Week in review only with `clientProgressV2` on. Progress keeps its existing View progress report door; Back stays in the stack it was opened in (Home or More). The flag stays off by default. |
 
 C8V2-2B adds no route. With clientProgressV2 on, More > Progress keeps its back-only
 header in the masthead forest with light text and status bar (`backOnlyHeader(title,
@@ -172,7 +172,7 @@ Both `ClientNavigator` and `CoachNavigator` now inject a bell icon into the head
 ### ClientNavigator
 - Client tutorial (featureFlags.clientTutorial, default OFF): the tab navigator is wrapped in `TutorialHost`, and `screenListeners` is now a function. It reports the focused route path (`state` event, via `src/tutorial/navigationFocus.ts`) to the tutorial step machine and captures the tab navigation object so the overlay's "Take me there" can open `Home/Messages`, `MoreTab/Connections` and `MoreTab/Health`. Tab list and routes are unchanged. With the flag OFF the host is a pass-through. See `src/tutorial/README.md`.
 
-Home renders the bell in `HomeHeaderActions` (not `headerRight`), alongside the coach-message entry with its unread count (clients with a coach only; a coachless client sees "Ask Roman" or nothing there, B25). The bell's `NotificationBadge` shows the live unread count (polled every 30 s, refreshed on foreground); tapping opens `HomeStack → NotificationCenter`. When `featureFlags.romanChat` is on, a 32 pt neutral Roman avatar in a 44 pt target opens the existing `MoreTab → RomanChat` destination with `initial: false`, preserving `MoreIndex` underneath on first entry. Roman chat has its own labelled 44 pt Back control in every load state for both client and coach stacks. The More entry, Messages and tab list remain unchanged. With `featureFlags.c3StyleB` and Roman chat on (C3B-S2, MOCK-C3 Style B), the coach entry, the Roman avatar and "Ask Roman" open `HomeStack → MessagesInbox` instead: the client's Messages list, whose coach card opens `HomeStack → Messages` and whose Roman card opens `MoreTab → RomanChat` (`initial: false`). The route is registered always and reached only from those entries.
+Home renders the bell in `HomeHeaderActions` (not `headerRight`), alongside the coach-message entry with its unread count (clients with a coach only; a coachless client sees "Ask Roman" or nothing there, B25). The bell's `NotificationBadge` shows the live unread count (polled every 30 s, refreshed on foreground); tapping opens `HomeStack → NotificationCenter`. When `featureFlags.romanChat` is on, a 32 pt neutral Roman avatar in a 44 pt target opens `HomeStack → RomanChat`, so Back leads to Home. Roman chat has its own labelled 44 pt Back control in every load state for both client and coach stacks. The More entry, Messages and tab list remain unchanged. With `featureFlags.c3StyleB` and Roman chat on (C3B-S2, MOCK-C3 Style B), the coach entry, the Roman avatar and "Ask Roman" open `HomeStack → MessagesInbox` instead: the client's Messages list, whose coach card opens `HomeStack → Messages` and whose Roman card opens `HomeStack → RomanChat`. The route is registered always and reached only from those entries.
 
 New screen names added to `HomeStackParamList`:
 
@@ -185,6 +185,23 @@ New screen names added to `HomeStackParamList`:
 | `HouseCoachConfirm`, `HouseCoach`, `HousePackage` | `HouseCoachConfirmScreen`, `HouseCoachScreen`, `HousePackageScreen` | RENEWAL-M and SWITCH-CONFIRM-M (owner #166-5): "Join TGP's Top Rated Coach" on the renewal pop-up or banner opens the one-coach confirm page (`{ coach, from }`), then the house coach's packages (`{ coach }`), then one package (`{ coach, pkg }`), whose button opens `PackageSelectionSheet`; the server moves the client only after payment |
 
 The legacy `Notifications` screen name (pointing to the old `NotificationsScreen`) is preserved for backward-compat.
+
+### A page opens in the tab the client is in (BACK-TO-ORIGIN-M)
+
+The bottom bar does not move, and Back (the button and the iPhone's swipe, which cannot be sent to another tab) leads to the page the client left. So some pages stand in more than one client stack, with the same component, bar and props; `__tests__/backToOrigin.test.tsx` walks each tap and compares them.
+
+| Stack | Also holds |
+| --- | --- |
+| Home | `WorkoutAssignmentDetail`, `Progress`, `Timeline`, `Report`, `Fast`, `RomanChat` (its switch), `RomanConversations`, `RomanConversation`, `ShareCard` (without the share sheet) |
+| Train | `WorkoutAssignmentDetail`, `ClientWorkoutViewer`, `YourWeeks`, `Messages`, `ContactView` |
+| Calendar | `WorkoutAssignmentDetail`, `Messages`, `ContactView` (each says `headerShown: false`: this stack draws a bar by default) |
+| You, Community | `Messages`, `ContactView` |
+
+- A plain `navigate('<page>')` finds the page in the stack the client is in. Links, pushes, the renewal pages and the tour name the tab and land as before (You for Progress and a workout, Home for the chat).
+- `PageInTwoTabs` frames the pages Home and You both hold: these read when they open, so one left open in the other tab begins anew once its twin was in front.
+- The coach's chat can be open in several tabs. Only the one on screen reads, polls and marks messages read; the half-typed text is the same in all of them (`src/lib/chatDrafts.ts`).
+- Start on a workout's page opens the logger in Train. The page stays under it only in Train; Finish leads to Train's first page.
+- Every client stack gives its first page the tab's name as title and any other page an empty one, because an iPhone writes the title of the page below beside its Back arrow, and a route's name when there is none.
 
 ### CoachNavigator
 
@@ -284,7 +301,7 @@ the client falls back to the local AsyncStorage flag (fail-open).
 
 ### Roman chat history routes (backend #635)
 
-`RomanConversations` (no params) and `RomanConversation` (`{ id, ownerId, startedAt, surface, messageCount }`) are registered in the client More stack (`ClientNavigator.tsx`) and the coach Settings stack (`CoachNavigator.tsx`), next to `RomanChat`, but NOT behind `featureFlags.romanChat`: finding and deleting Roman chats must never depend on the chat flag. See `src/screens/settings/README.md`. Pinned by `src/navigation/__tests__/romanConversationsReachable.test.ts`.
+`RomanConversations` (no params) and `RomanConversation` (`{ id, ownerId, startedAt, surface, messageCount }`) are registered in the client Home and More stacks (`ClientNavigator.tsx`) and the coach Settings stack (`CoachNavigator.tsx`), next to `RomanChat`, but NOT behind `featureFlags.romanChat`: finding and deleting Roman chats must never depend on the chat flag. See `src/screens/settings/README.md`. Pinned by `src/navigation/__tests__/romanConversationsReachable.test.ts`.
 
 ## Payment lockout (S-DUNNING)
 

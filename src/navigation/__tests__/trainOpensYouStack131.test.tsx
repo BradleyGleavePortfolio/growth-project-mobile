@@ -1,9 +1,7 @@
 /**
- * m#542 B1 (LN-OPUS-B-130) and B-542-SOL-130-1: Train opens coach workouts in
- * the You tab. You is lazy, so for a client who has not opened You since the
- * app started, the first navigate mounts its stack. Without `initial: false`
- * that stack starts with only the coach workout screen and the You menu
- * (Settings, billing, sign out) cannot be reached until the app restarts.
+ * BACK-TO-ORIGIN-M (before it m#542 B1, B-542-SOL-130-1, when these pages opened in You): Train opens coach workouts in
+ * its own stack, over its first page. Back and a second tap on Train lead to Train, and You is not touched, so the You
+ * menu (Settings, billing, sign out) is there when the client opens You for the first time.
  *
  * The real ClientNavigator (real tab and stack routers) and the real
  * WorkoutScreen; every other leaf screen is a stub that prints its module.
@@ -75,20 +73,17 @@ jest.doMock('../CommunityNavigator', () => ({
 }));
 const ClientNavigator = require('../ClientNavigator').default;
 
-const YOU_MENU = '../screens/client/MoreScreen';
 type StateLike = { routes: Array<{ name: string; params?: object; state?: StateLike }> };
-/** Route names in the You tab's stack (empty while it has never mounted). */
-function youStack(state: StateLike | undefined): string[] {
-  const you = state?.routes.find((r) => r.name === 'MoreTab');
-  return (you?.state?.routes ?? []).map((r) => r.name);
-}
+/** Route names in a tab's stack (empty while it has never mounted). */
+const stackOf = (ref: { getRootState: () => unknown }, tab: string): string[] =>
+  ((ref.getRootState() as StateLike).routes.find((r) => r.name === tab)?.state?.routes ?? []).map((r) => r.name);
 
 async function openTrain() {
-  const ref = createNavigationContainerRef();
+  const ref = createNavigationContainerRef<Record<string, object | undefined>>();
   const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
   await fireEvent.press(view.getByLabelText('Train'));
   // The client has not opened You: its stack is not mounted yet.
-  expect(youStack(ref.getRootState() as StateLike)).toEqual([]);
+  expect(stackOf(ref, 'MoreTab')).toEqual([]);
   return { ref, view };
 }
 
@@ -97,35 +92,48 @@ beforeEach(() => {
   mockAssignments = [];
 });
 
-describe('Train opens coach workouts above the You menu (m#542 B1 / B-542-SOL-130-1)', () => {
-  it('Workout plans: the You menu sits under the list; a second tap on You returns to it', async () => {
+describe('Train opens coach workouts over its own first page', () => {
+  it('Workout plans: Train sits under the list; a second tap on Train returns to it, and You was not opened', async () => {
     mockAssignments = [
       { id: 'a0', completed_at: '2026-10-01T10:00:00Z', workout_plan: { name: 'Done a0' } },
       { id: 'a9', completed_at: '2026-10-02T10:00:00Z', workout_plan: { name: 'Done a9' } },
     ];
     const { ref, view } = await openTrain();
     await fireEvent.press(await view.findByLabelText('Workout plans'));
-    await waitFor(() => expect(youStack(ref.getRootState() as StateLike)).toEqual(['MoreIndex', 'ClientWorkoutViewer']));
+    await waitFor(() => expect(stackOf(ref, 'WorkoutTab')).toEqual(['WorkoutMain', 'ClientWorkoutViewer']));
     expect(view.getByText('../screens/client/ClientWorkoutViewerScreen')).toBeTruthy();
 
-    await fireEvent.press(view.getByLabelText('Profile and more'));
-    await waitFor(() => expect(youStack(ref.getRootState() as StateLike)).toEqual(['MoreIndex']));
-    expect(view.getByText(YOU_MENU)).toBeTruthy();
+    await fireEvent.press(view.getByLabelText('Train'));
+    await waitFor(() => expect(stackOf(ref, 'WorkoutTab')).toEqual(['WorkoutMain']));
+    expect(view.getByLabelText('Workout plans')).toBeTruthy();
+    expect(stackOf(ref, 'MoreTab')).toEqual([]);
   });
 
-  it('one pending coach workout: the detail opens above the You menu and Back returns to it', async () => {
+  // From #1155 (both seats, 12-23): "Workout plans" opened on top of whatever was left open under You.
+  it('Workout plans, with a page left open in You: the plans stand over Train alone, and You keeps its page', async () => {
+    mockAssignments = [{ id: 'a0', completed_at: '2026-10-01T10:00:00Z', workout_plan: { name: 'Done a0' } }];
+    const { ref, view } = await openTrain();
+    await act(async () => ref.navigate('MoreTab', { screen: 'Membership', initial: false }));
+    await fireEvent.press(view.getByLabelText('Train'));
+    await fireEvent.press(await view.findByLabelText('Workout plans'));
+    await waitFor(() => expect(stackOf(ref, 'WorkoutTab')).toEqual(['WorkoutMain', 'ClientWorkoutViewer']));
+    expect(stackOf(ref, 'MoreTab')).toEqual(['MoreIndex', 'Membership']);
+    await act(async () => ref.goBack());
+    expect(ref.getCurrentRoute()?.name).toBe('WorkoutMain');
+  });
+
+  it('one pending coach workout: the detail opens over Train and Back returns to it', async () => {
     mockAssignments = [{ id: 'a1', completed_at: null, workout_plan: { name: 'Upper body A' } }];
     const { ref, view } = await openTrain();
     await fireEvent.press(await view.findByLabelText('Open assigned workout: Upper body A'));
-    await waitFor(() => expect(youStack(ref.getRootState() as StateLike)).toEqual(['MoreIndex', 'WorkoutAssignmentDetail']));
-    const you = (ref.getRootState() as StateLike).routes.find((r) => r.name === 'MoreTab');
-    expect(you?.state?.routes[1].params).toEqual({ assignmentId: 'a1' });
+    await waitFor(() => expect(stackOf(ref, 'WorkoutTab')).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']));
+    expect(ref.getCurrentRoute()?.params).toEqual({ assignmentId: 'a1' });
 
     await act(async () => {
       ref.goBack();
     });
-    await waitFor(() => expect(youStack(ref.getRootState() as StateLike)).toEqual(['MoreIndex']));
-    expect(view.getByText(YOU_MENU)).toBeTruthy();
+    await waitFor(() => expect(stackOf(ref, 'WorkoutTab')).toEqual(['WorkoutMain']));
+    expect(view.getByLabelText('Open assigned workout: Upper body A')).toBeTruthy();
   });
 
   it('K3FIX-SNAPSHOT: the pending workout keeps its frozen name after the coach renames the plan', async () => {

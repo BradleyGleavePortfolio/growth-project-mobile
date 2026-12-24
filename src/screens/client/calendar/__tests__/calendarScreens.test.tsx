@@ -188,7 +188,7 @@ describe('CalendarHomeScreen', () => {
     const r = await renderQ(<CalendarHomeScreen {...homeProps()} />);
     await waitFor(() => expect(r.getByTestId('calendar-types-empty')).toBeTruthy());
     await fireEvent.press(r.getByTestId('calendar-message-coach'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
   });
 
   it('no coach -> calm note, no booking', async () => {
@@ -438,7 +438,7 @@ describe('CalendarBookScreen', () => {
     await fireEvent.press(r.getByTestId('calendar-fallback-home'));
     expect(n.popTo).toHaveBeenCalledWith('CalendarHome');
     await fireEvent.press(r.getByTestId('calendar-fallback-message'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
   });
 
   it('no open times -> fallback, nothing to submit', async () => {
@@ -580,7 +580,7 @@ describe('CalendarSessionScreen', () => {
       expect(!!r.queryByTestId('calendar-cancel')).toBe(note === null);
       expect(!!r.queryByTestId('calendar-reschedule')).toBe(note === null);
       await fireEvent.press(r.getByTestId('calendar-session-message'));
-      expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+      expect(mockNavigate).toHaveBeenCalledWith('Messages');
     } finally {
       clock.mockRestore();
     }
@@ -618,7 +618,7 @@ describe('CalendarSessionScreen', () => {
       expect(r.getByText('Changes are locked within 24 hours of the start. Message your coach if you need help changing this session.')).toBeTruthy();
       expect(r.queryByText(/has started, so it can no longer be changed here/)).toBeNull();
       await fireEvent.press(r.getByTestId('calendar-session-message'));
-      expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+      expect(mockNavigate).toHaveBeenCalledWith('Messages');
     } finally {
       alert.mockRestore();
     }
@@ -678,7 +678,7 @@ describe('DES-AF calendar hierarchy, truthful states and action parity', () => {
     await fireEvent.press(r.getByText('Book a session'));
     expect(n.navigate).toHaveBeenCalledWith('CalendarBook', { coachId: 'coach-1', sessionTypeId: 'st-1' });
     await fireEvent.press(r.getByTestId('calendar-empty-message'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
     await cleanup();
     api.listMyCoaches.mockResolvedValue([]);
     const empty = await renderQ(<CalendarHomeScreen {...homeProps()} />);
@@ -717,7 +717,7 @@ describe('DES-AF calendar hierarchy, truthful states and action parity', () => {
     await fireEvent.press(r.getByTestId('calendar-reschedule'));
     expect(n.navigate).toHaveBeenCalledWith('CalendarBook', { coachId: 'coach-1', sessionTypeId: 'st-1', rescheduleSessionId: 'sess-1' });
     await fireEvent.press(r.getByTestId('calendar-session-message'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
   });
 
   it('never promises a future link; ready and ended states make no missing-link claim', () => {

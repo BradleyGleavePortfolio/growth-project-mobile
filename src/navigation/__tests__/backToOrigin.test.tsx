@@ -1,0 +1,394 @@
+/**
+ * BACK-TO-ORIGIN-M: a page a client opens stands in the tab the client is in: the bar does not move, and Back (the
+ * button and the swipe from the edge run the same goBack) leads to the page the client left.
+ *
+ * The real ClientNavigator with the real CommunityNavigator (tabs and native stacks). Every page is a label, made by
+ * reading both navigators' own imports; the page a tap stands on draws the real part the tap belongs to. HomeScreen's
+ * and WorkoutScreen's own taps are in homeWorkoutEntry130.test.tsx and trainOpensYouStack131.test.tsx.
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+import React from 'react';
+import { Pressable, Text } from 'react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { NavigationContainer, NavigationContext, NavigationRouteContext, StackActions, createNavigationContainerRef, type ParamListBase } from '@react-navigation/native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { buildPhoneLayout, phoneLayout, removePhoneLayout, type Frame, type Part } from '../../testSupport/phoneLayout';
+
+/** The switches of the store build. */
+const STORE = {
+  clientCalendar: true, clientCalendarV2: true, clientHomeRings: true, clientProgressV2: true, clientTimelineV2: true, clientTrainV2: true,
+  clientTutorial: true, youTabV2: true, romanChat: true, c3StyleB: true, shareSheetV2: true, shareSendV1: true, healthPages: true,
+  communityTab: true, communityHomeV2: true, communitySpaceChat: true, communityEvents: true, communityChallenges: true, communitySearch: true, communityDm: true,
+};
+const mockFlags: Record<string, boolean> = {};
+const setFlags = (more: Record<string, boolean> = {}) => { for (const k of Object.keys(mockFlags)) delete mockFlags[k]; Object.assign(mockFlags, STORE, more); };
+setFlags();
+jest.mock('../../config/featureFlags', () => ({ featureFlags: mockFlags }));
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size }: { name: string; size?: number }) =>
+  require('react').createElement(require('react-native').Text, { testID: name, style: { width: size, height: size } }, name) }));
+const mockUser = { id: 'c1', role: 'student', coach_id: 'k1', name: 'Jordan Lee', profile: {} };
+jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../lib/userCache', () => ({ ...jest.requireActual('../../lib/userCache'), readUserCacheSync: () => null }));
+jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () => {} }));
+jest.mock('../../hooks/useServerCoachRefresh', () => ({ useServerCoachRefresh: () => {} }));
+let mockUnread = 0;
+jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: mockUnread }), useCommunityMe: () => ({}), useCommunityCohorts: () => ({}), useCommunityWorkspace: () => ({}), communityKeys: {} }));
+jest.mock('../../components/tutorial/TutorialHost', () => ({ children }: { children: React.ReactNode }) => children);
+jest.mock('../../components/tutorial/TutorialTarget', () => ({ children }: { children: React.ReactNode }) => children);
+jest.mock('../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (screen: unknown) => screen }));
+jest.mock('../../entitlements/EntitlementProvider', () => ({ useEntitlement: () => ({ entitlementActive: true, confirmedActive: true, status: 'active', messageCoach: jest.fn() }) }));
+jest.mock('../../entitlements/dunning/UpdateCardScreen', () => () => null);
+jest.mock('../../components/community/CommunityTermsGate', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children, withCommunityTerms: (screen: unknown) => screen }));
+jest.mock('../../components/roman/RomanAvatar', () => () => null);
+jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn(), success: jest.fn(), error: jest.fn(), warning: jest.fn() } }));
+jest.mock('../../services/api', () => ({
+  ...jest.requireActual('../../services/api'),
+  __esModule: true,
+  default: { get: jest.fn(async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { id: 'k1', name: 'Sam Rivera' } : url.startsWith('/messages?') ? [] : {}, headers: {} })), post: jest.fn(async () => ({ data: {} })) },
+}));
+jest.mock('../../lib/packagePayment', () => ({ ...jest.requireActual('../../lib/packagePayment'), listClientPlans: async () => [] }));
+jest.mock('../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'k1', name: 'Sam Rivera' }] }) }));
+let mockPlans: unknown[] = [];
+jest.mock('../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () => ({ data: mockPlans, isLoading: false }) }));
+jest.mock('../../hooks/useWearableSamples', () => ({ useWearableSamples: () => ({ data: undefined, isSuccess: false, refetch: jest.fn() }) }));
+jest.mock('../../hooks/useHolisticInsights', () => ({ useHolisticInsights: () => ({ data: undefined }) }));
+jest.mock('../../hooks/useApi', () => ({
+  useWeightHistory: () => ({ isSuccess: false, refetch: jest.fn() }), useHabits: () => ({ data: [], refetch: jest.fn() }), useHabitLogs: () => ({ data: [], refetch: jest.fn() }),
+}));
+jest.mock('../../components/home/rings/useLatestFast', () => ({ useLatestFast: () => ({ rows: [], refetch: jest.fn() }) }));
+jest.mock('../../offline/sync/sync-engine', () => ({
+  ...jest.requireActual('../../offline/sync/sync-engine'),
+  listRefusedWorkouts: async () => [{ id: 'a', body: { date: '2026-10-10', workout_name: 'Upper body B', workout_type: 'strength', duration_minutes: 48, notes: '', exercises: [] },
+    refusal: { status: 400, code: 'WORKOUT_INVALID', said: 'no', nextStep: 'Send it again.' } }],
+}));
+jest.mock('../../screens/client/learn/learnData', () => ({
+  ...jest.requireActual('../../screens/client/learn/learnData'),
+  useLearn: () => ({ user: mockUser, coachId: 'k1', name: 'Sam', copy: jest.requireActual('../../screens/client/learn/learnData').learnCopy('Sam'), lessons: [],
+    guidelines: null, guidelinesQuery: { isError: false, isLoading: false, refetch: jest.fn() }, known: true, error: null, hasContent: false, refetch: jest.fn() }),
+}));
+
+/** What a page draws above its label, and each page's own navigation, by route key. */
+const mockBody: Record<string, React.ComponentType | undefined> = {};
+const mockNavs = new Map<string, { goBack: () => void }>();
+function mockPage(label: string) {
+  return function Page(props: { onSaved?: () => void; surface?: string }) {
+    const route = React.useContext(NavigationRouteContext);
+    const navigation = React.useContext(NavigationContext);
+    if (route && navigation) mockNavs.set(route.key, navigation);
+    const Body = mockBody[label];
+    return <>{Body ? <Body /> : null}<Text testID={`page-${label}`} onPress={props.onSaved}>{[label, props.surface].filter(Boolean).join(' ')}</Text></>;
+  };
+}
+for (const file of ['ClientNavigator.tsx', 'CommunityNavigator.tsx']) {
+  for (const [, module] of fs.readFileSync(path.join(__dirname, '..', file), 'utf8').matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
+    // The real You draws MoreScreen's rows, so that one keeps the rest of what it hands out.
+    const rest = () => (module.endsWith('/MoreScreen') ? jest.requireActual(`../${module}`) as object : {});
+    jest.doMock(`../${module}`, () => ({ ...rest(), __esModule: true, default: mockPage(module.split('/').pop() as string) }));
+  }
+}
+/* eslint-disable @typescript-eslint/no-var-requires */
+const ClientNavigator = require('../ClientNavigator').default;
+const real = <T,>(module: string): T => jest.requireActual(module) as T;
+const HomeTiles = require('../../components/home/rings/HomeTiles').default;
+const HomeRomanLine = require('../../components/home/rings/HomeRomanLine').default;
+const HomeHeaderActions = require('../../components/home/HomeHeaderActions').default;
+const PlanExplanationCard = require('../../components/tutorial/PlanExplanationCard').default;
+const TrainMessageCoach = require('../../screens/client/train/TrainMessageCoach').default;
+const RefusedWorkoutCard = require('../../components/workout/RefusedWorkoutCard').default;
+const { LockedWeekSheet } = require('../../screens/client/learn/CourseMomentSheet');
+const { useOpenMessages } = require('../../screens/client/calendar/calendarUi');
+const { SpaceTree, useOpenSpaceTarget } = require('../../components/community/SpaceTree');
+const { useTutorialStore } = require('../../tutorial/tutorialStore');
+const { initialTutorialState } = require('../../tutorial/tutorialMachine');
+const { TUTORIAL_STEPS } = require('../../tutorial/tutorialSteps');
+const { queryClient } = require('../../services/queryClient');
+const { getTodayString } = require('../../utils/date');
+const { CalendarWeekPage } = real<{ CalendarWeekPage: React.ComponentType<Record<string, unknown>> }>('../../screens/client/calendar/CalendarWeekScreen');
+const Inbox = real<{ default: React.ComponentType<Record<string, unknown>> }>('../../screens/client/MessagesInboxScreen').default;
+const You = real<{ default: React.ComponentType }>('../../screens/client/YouScreen').default;
+const Learn = real<{ default: React.ComponentType }>('../../screens/client/learn/LearnScreen').default;
+const Guidelines = real<{ default: React.ComponentType }>('../../screens/client/learn/LearnGuidelinesScreen').default;
+/* eslint-enable @typescript-eslint/no-var-requires */
+
+const PLAN = { id: 'a1', scheduled_for: `${getTodayString()}T12:00:00`, completed_at: null, skipped_at: null, snapshot: { plan_name: 'Full body A' }, workout_plan: { name: 'Full body A', exercises: [] } };
+const DAY = { coaches: [{ coach_id: 'k1', name: 'Sam', timezone: null }], sessions: [], workouts: [PLAN], checkIns: [], loading: false, failed: false, refreshing: false, offline: false, hasData: true };
+const WEEK = { id: 'w2', n: 2, title: 'Second week', note: '', open: false, opensOn: null, finishBy: null, lessons: [] };
+const SECTIONS = [{ key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: 'Sam', icon: 'chatbubble-outline', badge: 0, target: { kind: 'coach' } }] }];
+const nothing = () => undefined;
+const parts: Record<string, React.ComponentType> = {
+  tiles: () => <HomeTiles day={{ ready: true, protein: 0, simple: false, waterOz: 0 }} checkIn={null} refreshing={false} noSource={false} />,
+  roman: () => <HomeRomanLine coached />,
+  romanLocked: () => <HomeRomanLine coached={false} />,
+  top: () => <HomeHeaderActions />,
+  inbox: function InboxPart() { return <Inbox navigation={React.useContext(NavigationContext)} />; },
+  planCard: () => <PlanExplanationCard />,
+  trainMessage: () => <TrainMessageCoach coachId="k1" />,
+  refused: () => <RefusedWorkoutCard />,
+  week: () => <CalendarWeekPage data={DAY} onRefresh={nothing} onSession={nothing} onBook={nothing} />,
+  calendarMessage: function CalendarMessage() { return <Pressable testID="calendar-message" onPress={useOpenMessages()} />; },
+  you: You,
+  learn: Learn,
+  guidelines: Guidelines,
+  course: () => <LockedWeekSheet course={{ id: 'x', title: 'Course', coach: 'Sam', startsOn: null, weeks: [WEEK] }} week={WEEK} onClose={nothing} />,
+  spaces: function Spaces() { return <SpaceTree sections={SECTIONS} onOpen={useOpenSpaceTarget()} />; },
+  spacesDrawer: function SpacesDrawer() { return <SpaceTree sections={SECTIONS} onOpen={useOpenSpaceTarget(true)} />; },
+};
+
+type StateLike = { index: number; routes: { key: string; name: string; params?: object; state?: StateLike; routeNames?: string[] }[]; routeNames: string[] };
+const ref = createNavigationContainerRef<ParamListBase>();
+const root = () => ref.getRootState() as unknown as StateLike;
+const tab = () => root().routes[root().index].name;
+const stack = (name: string) => root().routes.find((r) => r.name === name)?.state?.routes.map((r) => r.name);
+const front = () => ref.getCurrentRoute() as { key: string; name: string; params?: object };
+const go = (to: string, params?: object) => act(async () => { ref.navigate(to, params); });
+/** The page's own Back. */
+const back = () => act(async () => { mockNavs.get(front().key)?.goBack(); });
+
+async function start(props: object = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  return render(<QueryClientProvider client={client}><NavigationContainer ref={ref}><ClientNavigator {...props} /></NavigationContainer></QueryClientProvider>);
+}
+beforeEach(() => {
+  setFlags();
+  for (const k of Object.keys(mockBody)) delete mockBody[k];
+  mockNavs.clear();
+  mockUnread = 0;
+  mockPlans = [PLAN];
+  queryClient.clear();
+  useTutorialStore.setState({
+    payload: { macros: {}, program: { id: 'p1', name: 'Considered Strength', days_per_week: 3, weeks: 4, why: [] }, spaces: [], coach: { id: 'k1', display_name: 'Sam' } },
+    tutorial: { ...initialTutorialState(), status: 'active', stepIndex: TUTORIAL_STEPS.findIndex((s: { id: string }) => s.id === 'plan'), gateIndex: 1 },
+  });
+});
+
+const DETAIL = { assignmentId: 'a1' };
+type Tap = [name: string, tab: string, from: string, page: string, draws: string, press: string, opens: string, more?: { params?: object; flags?: Record<string, boolean>; plans?: unknown[] }];
+const TAPS: Tap[] = [
+  ['Home, Weight', 'Home', 'HomeMain', 'HomeScreen', 'tiles', 'home-tile-weight', 'Progress'],
+  ['Home, Fasting', 'Home', 'HomeMain', 'HomeScreen', 'tiles', 'home-tile-fasting', 'Fast'],
+  ['Home, Start fast', 'Home', 'HomeMain', 'HomeScreen', 'tiles', 'home-tile-fasting-start', 'Fast'],
+  ['Home, Ask Roman', 'Home', 'HomeMain', 'HomeScreen', 'roman', 'home-ask-roman', 'RomanChat'],
+  ['Home, Roman with no coach', 'Home', 'HomeMain', 'HomeScreen', 'romanLocked', 'home-roman-locked', 'RomanChat'],
+  ['Home, Roman in the top row (no Messages list)', 'Home', 'HomeMain', 'HomeScreen', 'top', 'home-roman-chat', 'RomanChat', { flags: { c3StyleB: false } }],
+  ['the Messages list, Roman', 'Home', 'MessagesInbox', 'MessagesInboxScreen', 'inbox', 'inbox-roman', 'RomanChat'],
+  ['the Messages list, your chats with Roman', 'Home', 'MessagesInbox', 'MessagesInboxScreen', 'inbox', 'inbox-privacy', 'RomanConversations'],
+  ['Train, the plan card, next workout', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'planCard', 'plan-next-day', 'WorkoutAssignmentDetail', { params: DETAIL }],
+  ['Train, the plan card, your workouts', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'planCard', 'plan-next-day', 'ClientWorkoutViewer', { plans: [] }],
+  ['Train, Message Sam', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'trainMessage', 'train-message-coach', 'Messages'],
+  ['Train, Tell Sam on a refused workout', 'WorkoutTab', 'WorkoutMain', 'WorkoutScreen', 'refused', 'refused-card-tell', 'Messages'],
+  ['Train, Message Sam on a locked week of a course', 'WorkoutTab', 'Course', 'CourseHomeScreen', 'course', 'locked-week-message', 'Messages', { flags: { learnCourses: true } }],
+  ['Calendar, a planned workout', 'CalendarTab', 'CalendarHome', 'CalendarWeekScreen', 'week', 'week-workout-a1', 'WorkoutAssignmentDetail', { params: DETAIL }],
+  ['Calendar, message the coach', 'CalendarTab', 'CalendarHome', 'CalendarWeekScreen', 'calendarMessage', 'calendar-message', 'Messages'],
+  ['Calendar, message the coach from a session', 'CalendarTab', 'CalendarSession', 'CalendarSessionScreen', 'calendarMessage', 'calendar-message', 'Messages'],
+  ['You, Message Sam', 'MoreTab', 'MoreIndex', 'YouScreen', 'you', 'you-message-coach', 'Messages'],
+  ['Learn, Message Sam', 'MoreTab', 'Learn', 'LearnScreen', 'learn', 'learn-message', 'Messages', { flags: { learnHub: true } }],
+  ['the coach guidelines, Message Sam', 'MoreTab', 'CoachGuidelines', 'LearnGuidelinesScreen', 'guidelines', 'guidelines-message', 'Messages', { flags: { learnHub: true } }],
+  ['Community, the coach under Direct messages', 'CommunityTab', 'CommunityTab', 'CommunityHomeScreen', 'spaces', 'space-row-coach', 'Messages'],
+  ['Community, the coach in the drawer of a space', 'CommunityTab', 'CommunitySpaceChat', 'CommunitySpaceChatScreen', 'spacesDrawer', 'space-row-coach', 'Messages'],
+];
+const ROOTS: Record<string, string> = { Home: 'HomeMain', WorkoutTab: 'WorkoutMain', CalendarTab: 'CalendarHome', MoreTab: 'MoreIndex', CommunityTab: 'CommunityTab' };
+
+describe.each([['You was never opened', false], ['You holds another page', true]])('the page opens in the tab the client is in (%s)', (_you, youOpen) => {
+  it.each(TAPS)('%s: the bar stays, Back leads to where the tap was, and two fast taps open one page', async (_name, from, page, module, draws, press, opens, more = {}) => {
+    setFlags(more.flags);
+    if (more.plans) mockPlans = more.plans;
+    mockBody[module] = parts[draws];
+    const view = await start();
+    if (youOpen) await go('MoreTab', { screen: 'Membership', initial: false });
+    await go(from, page === ROOTS[from] ? undefined : { screen: page, initial: false });
+    if (page === ROOTS[from] && from === 'MoreTab' && youOpen) await go('MoreTab', { screen: 'MoreIndex', pop: true });
+    const before = stack(from) as string[];
+    const others = root().routes.filter((r) => r.name !== from).map((r) => [r.name, stack(r.name)]);
+    expect([tab(), front().name]).toEqual([from, page]);
+
+    const target = await view.findByTestId(press);
+    await act(async () => { fireEvent.press(target); fireEvent.press(target); });
+    await waitFor(() => expect([tab(), front().name]).toEqual([from, opens]));
+    expect(stack(from)).toEqual([...before, opens]);
+    if (more.params) expect(front().params).toEqual(more.params);
+    expect(root().routes.filter((r) => r.name !== from).map((r) => [r.name, stack(r.name)])).toEqual(others); // no other tab moved
+
+    await back();
+    expect([tab(), front().name]).toEqual([from, page]);
+    expect(stack(from)).toEqual(before);
+  });
+});
+
+it.each([['Home', 'Progress'], ['WorkoutTab', 'YourWeeks'], ['CalendarTab', 'WorkoutAssignmentDetail'], ['CommunityTab', 'Messages'], ['MoreTab', 'Messages']])(
+  'a second tap on the button of %s, with %s open in it, leads to its first page', async (from, page) => {
+    const view = await start();
+    await go(from, { screen: page, params: DETAIL, initial: false });
+    expect(front().name).toBe(page);
+    const label = { Home: 'Home', WorkoutTab: 'Train', CalendarTab: 'Calendar', CommunityTab: 'Community', MoreTab: 'You' }[from] as string;
+    await fireEvent.press(view.getByLabelText(label));
+    await waitFor(() => expect([tab(), front().name]).toEqual([from, ROOTS[from]]));
+  });
+
+type Host = { type?: unknown; parent: Host | null; props: Record<string, unknown>; queryAll: (match: (n: Host) => boolean) => Host[] };
+type View = Awaited<ReturnType<typeof render>>;
+/** What the native stack hands the phone for the bar of a page (coachForestBars.test.tsx). */
+function bar(view: View, key = front().key): Record<string, unknown> {
+  const page = (view.root as unknown as Host).queryAll((n) => n.props?.screenId === key);
+  expect(page).toHaveLength(1);
+  return page[0].queryAll((n) => String(n.type) === 'RNSScreenStackHeaderConfig')[0].props;
+}
+/** Everything about the bar but the button's own functions. */
+const plain = (props: Record<string, unknown>) => JSON.parse(JSON.stringify(props, (k, v) => (typeof v === 'function' || k === 'children' ? undefined : v))) as object;
+
+describe('a shared page is the same page in every tab that holds it', () => {
+  const SHARED: [tab: string, pages: string[]][] = [
+    ['Home', ['WorkoutAssignmentDetail', 'Progress', 'Timeline', 'Report', 'Fast', 'RomanChat', 'RomanConversations', 'RomanConversation', 'ContactView']],
+    ['WorkoutTab', ['WorkoutAssignmentDetail', 'ClientWorkoutViewer', 'YourWeeks', 'Messages', 'ContactView']],
+    ['CalendarTab', ['WorkoutAssignmentDetail', 'Messages', 'ContactView']],
+    ['CommunityTab', ['Messages', 'ContactView']],
+  ];
+  it.each(SHARED)('%s holds them with the bar, the words and the props they have in You', async (holder, pages) => {
+    const view = await start();
+    const seen = async (at: string, page: string) => {
+      await go(at, { screen: page, params: {}, initial: false });
+      expect([tab(), front().name]).toEqual([at, page]);
+      const drawn = view.getAllByTestId(/^page-/).pop() as unknown as { props: { children: string } };
+      const { hidden, ...rest } = bar(view);
+      const look = [drawn.props.children, hidden, hidden ? null : plain(rest)];
+      await back();
+      return look;
+    };
+    for (const page of pages) expect([page, await seen(holder, page)]).toEqual([page, await seen('MoreTab', page)]);
+  });
+
+  it('with its switch off Roman is in no tab, and the chats kept with Roman stay; the share page comes only without the sheet', async () => {
+    const names = (at: string) => (root().routes.find((r) => r.name === at)?.state as unknown as { routeNames: string[] }).routeNames;
+    setFlags({ romanChat: false, shareSheetV2: false });
+    const off = await start();
+    await go('MoreTab');
+    for (const at of ['Home', 'MoreTab']) {
+      expect(names(at)).not.toContain('RomanChat');
+      expect(names(at)).toEqual(expect.arrayContaining(['RomanConversations', 'RomanConversation', 'ShareCard']));
+    }
+    await off.unmount();
+    setFlags();
+    await start();
+    await go('MoreTab');
+    for (const at of ['Home', 'MoreTab']) {
+      expect(names(at)).toContain('RomanChat');
+      expect(names(at)).not.toContain('ShareCard');
+    }
+  });
+
+  it('a first weigh-in saved in Progress over Home is told once, and not once Progress is left', async () => {
+    const onDay1Saved = jest.fn();
+    const view = await start({ onDay1Saved });
+    await go('Home', { screen: 'Progress' });
+    const save = view.getByTestId('page-ProgressScreen').props.onPress;
+    await act(async () => save());
+    expect(onDay1Saved.mock.calls).toEqual([['logged_first_weight']]);
+    await go('WorkoutTab');
+    await act(async () => save());
+    expect(onDay1Saved).toHaveBeenCalledTimes(1);
+  });
+
+  it('Progress, left open in You, begins anew once Progress was used over Home; so does no page that was used in one tab alone', async () => {
+    let opened = 0;
+    mockBody.ProgressScreen = function Counted() { React.useEffect(() => { opened += 1; }, []); return null; };
+    await start();
+    await go('MoreTab', { screen: 'Progress', initial: false });
+    await go('WorkoutTab');
+    await go('MoreTab');
+    expect(opened).toBe(1);
+    await go('Home', { screen: 'Progress' });
+    expect(opened).toBe(2);
+    await go('MoreTab');
+    expect([front().name, opened]).toEqual(['Progress', 3]);
+    await go('WorkoutTab');
+    await go('MoreTab');
+    expect(opened).toBe(3);
+  });
+});
+
+describe('ways from outside land as before', () => {
+  it('a push that opens Timeline over Progress in You leaves the Progress of Home where it is', async () => {
+    /* eslint-disable-next-line @typescript-eslint/no-var-requires */
+    const push = require('../../services/pushTapRouter') as typeof import('../../services/pushTapRouter');
+    await start();
+    push.attachPushNavigator(ref as never);
+    push.setPushSession({ kind: 'app', userId: 'c1', role: 'student' });
+    await go('Home', { screen: 'Progress' });
+    await act(async () => { push.routePushTap('Timeline', undefined, 'push-1'); });
+    expect([tab(), stack('MoreTab'), stack('Home')]).toEqual(['MoreTab', ['MoreIndex', 'Progress', 'Timeline'], ['HomeMain', 'Progress']]);
+    await go('WorkoutTab', { screen: 'Messages', initial: false });
+    await act(async () => { push.routePushTap('Messages', undefined, 'push-2'); });
+    expect([tab(), stack('Home'), stack('WorkoutTab')]).toEqual(['Home', ['HomeMain', 'Progress', 'Messages'], ['WorkoutMain', 'Messages']]);
+    push.__resetPushTapRouterForTests();
+  });
+
+  it('with the calendar switched off the other tabs hold their pages', async () => {
+    setFlags({ clientCalendar: false });
+    await start();
+    expect(root().routes.map((r) => r.name)).toEqual(['Home', 'WorkoutTab', 'Log', 'MoreTab', 'CommunityTab']);
+    await go('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: DETAIL, initial: false });
+    expect([tab(), stack('WorkoutTab')]).toEqual(['WorkoutTab', ['WorkoutMain', 'WorkoutAssignmentDetail']]);
+  });
+});
+
+describe("the word beside an iPhone's Back arrow", () => {
+  /** react-native-screens: the page's own backTitle, else the title handed over by the page below, else the phone's "Back". */
+  const word = (page: Record<string, unknown>, below: Record<string, unknown>) => page.backTitle || below.title || 'Back';
+  const EVERY = { learnHub: true, learnCourses: true, bloodwork: true, clientPathCopilot: true, privateCommunityHub: true, communityClassroom: true, communityVoiceNotes: true, shareSheetV2: false };
+
+  it.each([
+    ['WorkoutTab', 'ExerciseLibrary', 'Train'],
+    ['CalendarTab', 'CalendarBook', 'Calendar'],
+    ['CalendarTab', 'CalendarSession', 'Calendar'],
+    ['Home', 'Progress', 'Back'],
+    ['MoreTab', 'Progress', 'Back'],
+  ])('%s, %s over the first page says "%s"', async (at, page, said) => {
+    const view = await start();
+    await go(at, { screen: page, params: {}, initial: false });
+    const [below] = (root().routes.find((r) => r.name === at)?.state as StateLike).routes;
+    expect(bar(view).hidden).toBe(false);
+    expect(word(bar(view), bar(view, below.key))).toBe(said);
+  });
+
+  it.each(Object.keys(ROOTS))('no page of %s hands the page over it the name of a route', async (at) => {
+    setFlags(EVERY);
+    const view = await start();
+    await go(at);
+    const { routeNames } = root().routes.find((r) => r.name === at)?.state as unknown as { routeNames: string[] };
+    const bars: Record<string, unknown>[] = [];
+    const titles: [string, Record<string, unknown>][] = [];
+    for (const name of routeNames) {
+      await act(async () => ref.dispatch(StackActions.push(name, {})));
+      titles.push([name, bar(view)]);
+      if (!bar(view).hidden) bars.push(bar(view));
+      await act(async () => ref.dispatch(StackActions.pop()));
+    }
+    const wrong = titles.filter(([, below]) => bars.some((page) => routeNames.includes(String(word(page, below))))).map(([name]) => name);
+    expect(wrong).toEqual([]);
+    // Holding the arrow lists the titles below it: none is a route's name there either.
+    if (bars.length) expect(titles.filter(([, { title }]) => routeNames.includes(String(title))).map(([name]) => name)).toEqual([]);
+  });
+});
+
+describe('the count on the Community tab where the phone puts it', () => {
+  beforeAll(buildPhoneLayout, 120_000);
+  afterAll(removePhoneLayout);
+  /** The count has no font of its own, so the phone's stands for it; Inter SemiBold's letters are as wide within a hair (hmtx, 2048 to the em). */
+  const ADVANCE = { 1: 942 / 2048, 4: 1364 / 2048, 8: 1311 / 2048, 9: 1310 / 2048, '+': 1378 / 2048 };
+  // The count has no cap of its own: 1.3 is the cap of the word under the icon, 3.1 the phone's largest text.
+  it.each(['1', '48', '99+'].flatMap((words) => [1, 1.3, 3.1].map((size) => [words, size] as const)))('"%s" at %d times the normal text size is whole, and the icon stands still', async (words, size) => {
+    mockUnread = words === '99+' ? 150 : Number(words);
+    const view = await start();
+    const round = view.getAllByTestId('community-tab-badge')[0] as unknown as Host;
+    const wrap = round.parent as Host;
+    const frames = phoneLayout(wrap as unknown as Part, size, ADVANCE);
+    const at = (part: unknown) => frames.get(part) as Frame;
+    const count = at(within(round as never).getByText(words));
+    expect(count.width).toBeGreaterThanOrEqual(count.needs as number);
+    expect([at(wrap).width, at(wrap).height]).toEqual([28, 28]);
+    expect(at(within(wrap as never).getByTestId('chatbubbles-outline'))).toMatchObject({ x: 2, y: 2, width: 24, height: 24 });
+    expect(at(round).x + at(round).width).toBeCloseTo(34, 3); // 6 pt past the box, over its top right corner
+    expect(at(round).y).toBe(-4);
+  });
+});

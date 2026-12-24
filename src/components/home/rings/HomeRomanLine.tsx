@@ -33,7 +33,7 @@ function LockedRomanLine() {
   return (
     <Pressable style={({ pressed }) => [styles.row, { borderColor: sc.border, opacity: pressed ? 0.85 : 1 }]}
       testID="home-roman-locked" accessibilityRole="button" accessibilityLabel={`${ROMAN_LOCKED_TITLE}. ${ROMAN_LOCKED_BODY}`}
-      onPress={() => navigation.navigate('MoreTab', { screen: 'RomanChat', initial: false })}>
+      onPress={() => navigation.navigate('RomanChat')}>
       <LockedRomanAvatar />
       <View style={styles.text}>
         <Text style={[styles.title, { color: sc.textPrimary }]}>{ROMAN_LOCKED_TITLE}</Text>
@@ -56,7 +56,7 @@ function CoachedRomanLine() {
         {sentence ? <Text style={[styles.read, { color: sc.textPrimary }]} testID="home-roman-sentence">{sentence}</Text> : null}
         {featureFlags.romanChat ? (
           <TextLink label="Ask Roman" tone="accent" size="small" underline={false} align="start" testID="home-ask-roman" style={[styles.ask, sentence ? null : styles.askAlone]}
-            onPress={() => navigation.navigate('MoreTab', { screen: 'RomanChat', initial: false })} />
+            onPress={() => navigation.navigate('RomanChat')} />
         ) : null}
       </View>
     </View>
