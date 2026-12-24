@@ -115,24 +115,25 @@ const Guidelines = real<{ default: React.ComponentType }>('../../screens/client/
 const PLAN = { id: 'a1', scheduled_for: `${getTodayString()}T12:00:00`, completed_at: null, skipped_at: null, snapshot: { plan_name: 'Full body A' }, workout_plan: { name: 'Full body A', exercises: [] } };
 const DAY = { coaches: [{ coach_id: 'k1', name: 'Sam', timezone: null }], sessions: [], workouts: [PLAN], checkIns: [], loading: false, failed: false, refreshing: false, offline: false, hasData: true };
 const WEEK = { id: 'w2', n: 2, title: 'Second week', note: '', open: false, opensOn: null, finishBy: null, lessons: [] };
+const SECTIONS = [{ key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: 'Sam', icon: 'chatbubble-outline', badge: 0, target: { kind: 'coach' } }] }];
 const nothing = () => undefined;
 const parts: Record<string, React.ComponentType> = {
   tiles: () => <HomeTiles day={{ ready: true, protein: 0, simple: false, waterOz: 0 }} checkIn={null} refreshing={false} noSource={false} />,
   roman: () => <HomeRomanLine coached />,
   romanLocked: () => <HomeRomanLine coached={false} />,
   top: () => <HomeHeaderActions />,
-  inbox: () => <Inbox navigation={React.useContext(NavigationContext)} />,
+  inbox: function InboxPart() { return <Inbox navigation={React.useContext(NavigationContext)} />; },
   planCard: () => <PlanExplanationCard />,
   trainMessage: () => <TrainMessageCoach coachId="k1" />,
   refused: () => <RefusedWorkoutCard />,
   week: () => <CalendarWeekPage data={DAY} onRefresh={nothing} onSession={nothing} onBook={nothing} />,
-  calendarMessage: () => <Pressable testID="calendar-message" onPress={useOpenMessages()} />,
+  calendarMessage: function CalendarMessage() { return <Pressable testID="calendar-message" onPress={useOpenMessages()} />; },
   you: You,
   learn: Learn,
   guidelines: Guidelines,
   course: () => <LockedWeekSheet course={{ id: 'x', title: 'Course', coach: 'Sam', startsOn: null, weeks: [WEEK] }} week={WEEK} onClose={nothing} />,
-  spaces: () => <SpaceTree sections={[{ key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: 'Sam', icon: 'chatbubble-outline', badge: 0, target: { kind: 'coach' } }] }]} onOpen={useOpenSpaceTarget()} />,
-  spacesDrawer: () => <SpaceTree sections={[{ key: 'dms', title: 'Direct messages', rows: [{ key: 'coach', label: 'Sam', icon: 'chatbubble-outline', badge: 0, target: { kind: 'coach' } }] }]} onOpen={useOpenSpaceTarget(true)} />,
+  spaces: function Spaces() { return <SpaceTree sections={SECTIONS} onOpen={useOpenSpaceTarget()} />; },
+  spacesDrawer: function SpacesDrawer() { return <SpaceTree sections={SECTIONS} onOpen={useOpenSpaceTarget(true)} />; },
 };
 
 type StateLike = { index: number; routes: { key: string; name: string; params?: object; state?: StateLike; routeNames?: string[] }[]; routeNames: string[] };
@@ -290,7 +291,7 @@ describe('a shared page is the same page in every tab that holds it', () => {
 
   it('Progress, left open in You, begins anew once Progress was used over Home; so does no page that was used in one tab alone', async () => {
     let opened = 0;
-    mockBody.ProgressScreen = () => { React.useEffect(() => { opened += 1; }, []); return null; };
+    mockBody.ProgressScreen = function Counted() { React.useEffect(() => { opened += 1; }, []); return null; };
     await start();
     await go('MoreTab', { screen: 'Progress', initial: false });
     await go('WorkoutTab');
