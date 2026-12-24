@@ -3,9 +3,8 @@
  * has one window at a time: one asked for while another is there, or still leaves, is refused, and nobody asks again.
  * The one that goes says so after `slide` ms (null: when the test calls `word`). Android has one for each, and no word.
  */
-import React from 'react';
+import React, { act } from 'react'; // not the testing library's: this file stands beside the app's code (declaredDependencies.test.ts)
 import { Platform } from 'react-native';
-import { act } from '@testing-library/react-native';
 
 type Props = { visible: boolean; testID?: string; onDismiss?: () => void; children?: React.ReactNode };
 export const phone = { up: null as { props: Props } | null, word: null as (() => void) | null, slide: 300 as number | null };
