@@ -553,11 +553,12 @@ export function buildSummary(a: Answers, now: Date = new Date()): SummarySection
 
 const PLANT_BASED = new Set(['vegetarian', 'vegan']);
 
-/** Macro reveal: Roman's short line, by goal. */
-export function macroRomanLine(goal: unknown, firstName: string | null | undefined, floorApplied: boolean): string {
+/** Macro reveal: Roman's short line, by goal. `held` (engine.ts caloriesHeld): the number makes nobody lose or gain. */
+export function macroRomanLine(goal: unknown, firstName: string | null | undefined, floorApplied: boolean, held: boolean): string {
   const name = firstName?.trim() ? `, ${firstName.trim()}` : '';
-  const aim =
-    goal === 'fat_loss'
+  const aim = held
+    ? 'This is set to hold your weight steady.'
+    : goal === 'fat_loss'
       ? 'This is set to help you lose fat at a steady pace.'
       : goal === 'muscle_gain'
         ? 'This is set to help you build muscle steadily.'

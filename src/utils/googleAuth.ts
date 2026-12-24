@@ -27,6 +27,7 @@ import { decodeBase64Url } from './authProviders';
 import {
   COACH_SIGNUP_UNAVAILABLE,
   COACH_SIGNUP_UNCONFIRMED,
+  classifyCoachSignupFailure,
   isCoachSignupUnavailable,
   type IntendedRole,
 } from '../lib/intendedRole';
@@ -401,9 +402,9 @@ async function googleSignIn(
           error_detail: toAuthErrorDetail(backendErr),
         };
       }
-      if (options.intendedRole === 'coach') {
+      if (options.intendedRole === 'coach' && classifyCoachSignupFailure(backendErr) === 'unconfirmed') {
         // #306 r2 (B1): a coach request whose backend call failed (5xx,
-        // network, timeout, or any other error) has no server answer, so
+        // network, timeout) has no server answer, so
         // neither the account nor its role is known. The server may even
         // have committed before the response was lost. Never fall through to
         // the legacy "signed-in basic user" result below: that was reported
