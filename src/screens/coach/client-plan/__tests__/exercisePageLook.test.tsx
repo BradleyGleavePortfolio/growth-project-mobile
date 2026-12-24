@@ -52,16 +52,17 @@ it('its words are the ones it is given; what is not given is not there', async (
 describe.each(LOOKS)('the rest, on the page of %s', (_whose, own) => {
   const words = (name: string) => screen.queryByLabelText(name)?.props.children;
   const box = () => screen.queryByLabelText('Rest in seconds');
+  const isBox = () => box() !== null; // a red check that holds an element of the page cannot be told from one jest worker to another
   const rest = (props: Props, rest_seconds: number, more: Partial<Props> = {}) => screen.rerender(page({ ...props, ...more, row: { ...props.row, rest_seconds } }));
 
   it('reads as a time until a tap makes it a number to type, in seconds; it is read as one thing, before and after', async () => {
     await show(look(own));
-    expect([words('Rest, 2 minutes'), box()]).toEqual(['2:00', null]);
+    expect([words('Rest, 2 minutes'), isBox()]).toEqual(['2:00', false]);
     await fireEvent.press(screen.getByLabelText('Rest, 2 minutes'));
     expect(box()?.props).toMatchObject({ value: '120', autoFocus: true, selectTextOnFocus: true, keyboardType: 'number-pad', maxLength: 4, editable: true });
     expect([screen.queryAllByLabelText(/^Rest, /).length, screen.queryByText('2:00')]).toEqual([0, null]);
     await fireEvent(box()!, 'blur');
-    expect([words('Rest, 2 minutes'), box()]).toEqual(['2:00', null]);
+    expect([words('Rest, 2 minutes'), isBox()]).toEqual(['2:00', false]);
   });
   it('takes any number of seconds; an emptied box is none; plus and minus go on from the number, also while it is typed', async () => {
     const props = look(own);
@@ -75,7 +76,7 @@ describe.each(LOOKS)('the rest, on the page of %s', (_whose, own) => {
     await rest(props, 0);
     await fireEvent(box()!, 'blur');
     expect(props.onChange.mock.calls).toEqual([20, 35, 5, 0].map((rest_seconds) => [{ rest_seconds }]));
-    expect([words('Rest, none'), box()]).toEqual(['none', null]);
+    expect([words('Rest, none'), isBox()]).toEqual(['none', false]);
   });
 });
 it('while a save has shut the boxes a tap on the words of the rest opens none, and a box that is open takes no letter', async () => {
