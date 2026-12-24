@@ -1,0 +1,4 @@
+src/__tests__/clientPlanNow.test.tsx
+src/__tests__/clientPlanNowFile.test.tsx
+src/screens/coach/programs/__tests__/programHistoryRemove.test.tsx
+src/__tests__/coachClientWorkoutsMakeover127.test.tsx
