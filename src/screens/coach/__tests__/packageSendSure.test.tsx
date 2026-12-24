@@ -87,7 +87,8 @@ const PUSH = `post ${AT}/r1/push`;
 const usual = (method: string, url: string) => {
   if (url === AT && method === 'get') return { contents: rows };
   if (/preview$/.test(url)) return { count: /r2/.test(url) ? 3 : 12 };
-  return /push$/.test(url) ? { scheduled: 12 } : {};
+  if (/push$/.test(url)) return { scheduled: 12 };
+  return /daily-meal-plans/.test(url) ? [] : { items: [], media: [], next_cursor: null };
 };
 const after = (ms: number, data: unknown) => () => new Promise((r) => { setTimeout(() => r({ data }), ms); });
 /** An answer that comes when the test says so. */
@@ -123,7 +124,7 @@ const open = async () => {
   await act(async () => undefined);
   return view;
 };
-const later = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+const later = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const tap = (view: RenderResult, id: string) => fireEvent.press(view.getByTestId(id));
 const say = (what: () => void) => act(async () => { what(); });
 const away = async () => { for (const s of ['background', 'active']) await say(() => back.forEach((b) => b(s))); };
