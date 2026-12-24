@@ -67,7 +67,7 @@ export default function StepperField(props: {
     </HapticPressable>
   );
   const words = show?.(value);
-  const number = [typography.h4, stepperStyles.value, (big || words || weight) && stepperStyles.wide, big ? [stepperStyles.big, { width: big }] : null];
+  const number = [typography.h4, stepperStyles.value, (big || words || weight) && stepperStyles.wide, !!big && stepperStyles.big, !!big && { width: big }];
   const largest = big ? LARGEST_TEXT * (17 / 22) : LARGEST_TEXT;
   const text = draft ?? (weight && !value ? '' : String(value));
   // The text stays as typed ("187.") while the field is in use; its number is handed on with every letter.
