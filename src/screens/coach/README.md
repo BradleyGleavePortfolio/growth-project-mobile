@@ -24,6 +24,8 @@ COACHTABS gaps (agent 153): the Money tab root shows Buy more credits under the 
 
 The client file has no meal-plan tab: the free-form plans it edited are retired (MEALPLAN-RETIRE). After AI meal-plan approval, `ClientDetail` opens on Summary.
 
+Summary, Safety: what a client cannot or will not eat comes from the client's row on the server alone (`GET /coach/clients/:id/summary`), read when the file opens and on a pull. The server keeps an empty list for a client nobody has asked, too, so "None" stands only once the food question was answered, by the rule the client's own Profile goes by; else "Not asked" (`utils/coach/clientSafetyContext.ts`, PROFILE-REOPEN-M). Test: `client-detail/__tests__/SummaryTab.foodLimits.test.tsx`.
+
 Client-detail Summary requests the device's calendar day using the existing `date` query.
 Weekly totals multiply food nutrition by recorded portions, read `protein_g`, and sum
 saved workout `weight_per_set × reps_per_set` volume before display rounding. Weekly

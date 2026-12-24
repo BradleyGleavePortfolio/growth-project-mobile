@@ -393,6 +393,9 @@ export default function EditProfileScreen() {
       const onPhone = profileToForm(copy);
       const { food, gymMembership } = own.picks;
       const now = formWith(onPhone, own.picks);
+      // None was tapped and stood here when Save was pressed, and an allergy has come in since: nothing is sent, the page
+      // stays and shows it.
+      if (food && pickedRestrictions.includes('None') && !restrictionNames(now.dietRestrictions).includes('None')) return;
       const payload = buildProfileUpdatePayload(now);
       const equipment = gymMembership ? equipmentForPlace(copy, gymMembership) : undefined;
       if (equipment) payload.equipment_access = equipment;
