@@ -62,10 +62,13 @@ export function HoursChart({ week, cut, loading, read, settled }: HoursChartProp
             return (
               <View key={i} style={s.day} accessible={says} accessibilityLabel={says ? spokenDay(i, week[i], cut[i]) : undefined} {...(says ? null : hidden)}>
                 <View style={[s.track, { backgroundColor: sc.surface.forestBand }]} testID="hours-track">
-                  {blocks.map((block, n) => (
-                    <Animated.View key={n} style={[s.block, { opacity: fade, top: block.top, height: block.height, borderRadius: Math.min(s.track.borderRadius, block.height / 2) },
-                      block.off ? { borderWidth: 1, borderColor: sc.data.plannedOnDark } : { backgroundColor: sc.data.leaf }]} />
-                  ))}
+                  {/* This part fades, never a block itself: the last block can go in the same moment, and the fade would lose its view. */}
+                  <Animated.View style={{ opacity: fade }}>
+                    {blocks.map((block, n) => (
+                      <View key={n} style={[s.block, { top: block.top, height: block.height, borderRadius: Math.min(s.track.borderRadius, block.height / 2) },
+                        block.off ? { borderWidth: 1, borderColor: sc.data.plannedOnDark } : { backgroundColor: sc.data.leaf }]} />
+                    ))}
+                  </Animated.View>
                 </View>
                 <Text maxFontSizeMultiplier={CAP} style={[small, s.letter]} {...hidden}>{LETTERS[i]}</Text>
               </View>

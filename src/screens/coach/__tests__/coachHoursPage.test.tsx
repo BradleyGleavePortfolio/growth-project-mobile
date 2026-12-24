@@ -363,6 +363,7 @@ describe('to an editor and back', () => {
     const road = await open();
     expect(mine()).toEqual([]);
     await act(async () => { road.qc.setQueryData(KEYS.hours, [win(2, 9, 12)]); });
+    await settle();
     expect(mine()).toEqual(times);
   });
 });

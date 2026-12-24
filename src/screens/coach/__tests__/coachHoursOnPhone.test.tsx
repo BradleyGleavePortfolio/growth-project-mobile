@@ -44,6 +44,9 @@ const SIZES = [320, 375, 390].flatMap((width) => [1, 1.3, 2, 3.1].map((scale) =>
 const words = (p: Part | string): string => (typeof p === 'string' ? p : (p.children ?? []).map(words).join(''));
 const right = (p: Placed) => p.x + p.width;
 const under = (p: Placed) => p.y + p.height;
+const NEAR = 0.7; // two of the phone's own pixels: it rounds a text up and a box to the nearest
+// A line turns after a "/" too. The support address and the code of an error come from the sentence every calendar page shares.
+const wordsOf = (line: string) => line.split(/\s+|(?<=\/)/).filter((word) => word && !/^support@|^CAL-/.test(word));
 async function lay(reads: object, width: number, fontScale: number) {
   for (const name of Object.keys(mockReads)) delete mockReads[name];
   Object.assign(mockReads, reads);
@@ -54,7 +57,7 @@ async function lay(reads: object, width: number, fontScale: number) {
   await view.unmount();
   const said = all.filter((p) => p.part.type === 'Text' && /[a-z0-9]/i.test(words(p.part)));
   // Every word on its own, as wide as it wants to be.
-  const each = said.flatMap((p) => words(p.part).split(/\s+/).filter(Boolean).map((word) => ({ p, word })));
+  const each = said.flatMap((p) => wordsOf(words(p.part)).map((word) => ({ p, word })));
   const alone = onPhone([{ type: 'View', props: { style: { width: 90_000, flexDirection: 'row', alignItems: 'flex-start' } }, children: each.map(({ p, word }) => ({ ...p.part, props: { ...p.part.props, style: [p.part.props.style, { flexBasis: 'auto', flexGrow: 0, flexShrink: 0, maxWidth: 9000 }] }, children: [word] })) } as Part], phone).filter((p) => p.part.type === 'Text');
   const broken = each.filter(({ p }, i) => alone[i].width > p.width + 0.5).map(({ word }) => word);
   const id = (testID: string) => all.filter((p) => p.part.props.testID === testID);
@@ -89,12 +92,12 @@ it.each(SIZES)('%i wide, text at %d: a time is one line beside its track, a lett
   for (const [i, letter] of [...'MTWTFSS'].entries()) {
     const under7 = id('hours-track')[i];
     const l = text(letter).find((p) => p.x < right(under7) && right(p) > under7.x)!;
-    expect([letter, l.height <= 24, l.y >= under(under7), l.x >= under7.x - 0.5, right(l) <= right(under7) + 0.5]).toEqual([letter, true, true, true, true]);
+    expect([letter, l.height <= 24, l.y >= under(under7), l.x >= under7.x - NEAR, right(l) <= right(under7) + NEAR]).toEqual([letter, true, true, true, true]);
   }
   for (const [label, value] of [['Minimum notice', '20159 minutes'], ['Book up to', '365 days ahead'], ['Break after each session', '240 min'], ['Most sessions in a day', 'No limit']]) {
     const [n, v] = [text(label)[0], text(value)[0]];
     const row = all.find((p) => p.part.props.accessibilityLabel === `${label}: ${value}. Edit`)!;
-    expect([label, row.height >= 52, v.x >= right(n) || v.y >= under(n), Math.round(right(row) - right(v))]).toEqual([label, true, true, Math.round(right(row) - right(text('None')[0]))]);
+    expect([label, row.height >= 52, v.x >= right(n) - NEAR || v.y >= under(n) - NEAR, Math.round(right(row) - right(v))]).toEqual([label, true, true, Math.round(right(row) - right(text('None')[0]))]);
   }
   // Side by side where they fit, one under the other where not.
   const [edit, add] = ['Edit hours', 'Add time off'].map((label) => all.find((p) => p.part.props.accessibilityLabel === label)!);

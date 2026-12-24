@@ -28,7 +28,7 @@ import { mediumTap } from '../../utils/haptics';
 import { HoursChart } from './calendar/HoursChart';
 import { cutThisWeek, dateAfter, minuteInZone, timeOffValue, weekOf } from './calendar/hoursWeek';
 import { formatDuration } from './CoachBookingOptionsScreen';
-import { Masthead } from './meals/mealUi';
+import { Masthead, mealStyles } from './meals/mealUi';
 
 const breakValue = (minutes: number) => (minutes === 0 ? 'None' : `${minutes} min`);
 /** The rules in the order of the page. */
@@ -128,16 +128,16 @@ export default function CoachHoursScreen() {
     <ScrollView style={{ backgroundColor: sc.bgPrimary }} contentContainerStyle={s.column} testID="coach-hours">
       {/* A pull down shows the top's forest above it, never a light line under the header. */}
       <View style={[s.pull, { backgroundColor: sc.surface.masthead }]} testID="coach-hours-pull" />
-      <Masthead underBar title="Your hours">
+      <Masthead underBar title={<Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[mealStyles.title, { color: sc.textOnAccent }]}>Your hours</Text>}>
         {!tz && zone.isError ? (
           <>
-            <Text style={onGreen}>{calendarErrorMessage(zone.error, 'load the calendar time zone', 'coach')}</Text>
+            <Text maxFontSizeMultiplier={2} style={onGreen}>{calendarErrorMessage(zone.error, 'load the calendar time zone', 'coach')}</Text>
             <TextLink label="Refresh calendar time zone" tone="onForest" align="start" onPress={() => void zone.refetch()} />
           </>
-        ) : <Text accessible={!!tz} style={onGreen}>{tz ? zoneLine(now, tz) : ' '}</Text>}
+        ) : <Text maxFontSizeMultiplier={2} accessible={!!tz} style={onGreen}>{tz ? zoneLine(now, tz) : ' '}</Text>}
         {hours.isError && !hours.data ? (
           <View style={s.failed}>
-            <Text style={onGreen}>{calendarErrorMessage(hours.error, 'load weekly availability', 'coach')}</Text>
+            <Text maxFontSizeMultiplier={2} style={onGreen}>{calendarErrorMessage(hours.error, 'load weekly availability', 'coach')}</Text>
             <TextLink label="Try again" tone="onForest" align="start" onPress={() => void hours.refetch()} />
           </View>
         ) : (
