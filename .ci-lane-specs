@@ -1,0 +1,7 @@
+src/__tests__/LO1201r1.outcome.test.tsx
+src/screens/client/__tests__/LO1201r1.phone.test.tsx
+src/screens/client/__tests__/EditProfile.birthDay.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/__tests__/profileOpenedAgain.test.tsx
+src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx

@@ -336,6 +336,8 @@ export default function EditProfileScreen() {
   const completion = getProfileCompletion(currentUser);
 
   const setField = <K extends Exclude<keyof Picks, 'food'>>(key: K, value: Picks[K]) => {
+    // A box typed in loses its reason now, not at the next Save: the page is told where the boxes stand without it.
+    if (key === 'dob') setDobError(null); else if (key === weightError?.field) setWeightError(null);
     setPage((prev) => ({ ...prev, picks: { ...prev.picks, [key]: value } }));
   };
 
@@ -440,7 +442,7 @@ export default function EditProfileScreen() {
         if (!row && (unseen.length > 0 || (copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)))) {
           throw Object.assign(new Error('saved restrictions unknown'), { code: 'ERR_NETWORK' });
         }
-        const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
+        const list = applyRestrictionPicks(row?.dietary_restrictions ?? profileToForm(readUserCacheSync()?.profile ?? copy).dietRestrictions, food.out, now.dietRestrictions);
         // Until this save is answered the server may hold any of these. Kept with the copy, so a new start knows it too.
         const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
         if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
