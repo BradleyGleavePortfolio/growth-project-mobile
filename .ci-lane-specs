@@ -1,0 +1,3 @@
+src/__tests__/loStopRound2.test.tsx
+src/navigation/__tests__/loGetPaidRound2.test.tsx
+src/screens/coach/__tests__/loProfileOneTruth.test.tsx
