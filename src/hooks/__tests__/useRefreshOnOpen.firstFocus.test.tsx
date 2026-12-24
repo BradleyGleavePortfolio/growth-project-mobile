@@ -6,8 +6,8 @@
  *   later focus and each return to the foreground is one;
  * - the rings Home (HomeScreen with clientHomeRings on): one read at the mount, none on its first focus, one on
  *   each later focus;
- * - only Money and the client's workout lists (CLIENT-FRESH-READ-M) opt in: every other caller of the hook passes its
- *   refresh alone.
+ * - only Money, the client's workout lists (CLIENT-FRESH-READ-M) and the coach's Your hours (COACH-HOURS-CHART-M) opt
+ *   in: every other caller of the hook passes its refresh alone.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -140,7 +140,7 @@ describe('p2: the rings Home keeps its first-focus skip', () => {
   });
 });
 
-describe('p2: only Money and the client\'s workout lists opt in to a read on the first focus', () => {
+describe('p2: only Money, the client\'s workout lists and the coach\'s Your hours opt in to a read on the first focus', () => {
   const SRC = path.join(__dirname, '..', '..');
   function sources(dir: string): string[] {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
@@ -180,6 +180,6 @@ describe('p2: only Money and the client\'s workout lists opt in to a read on the
 
   it('they are the only callers that read on the first focus', () => {
     const optIn = callers.filter((c) => c.args.some((a) => /readFirstFocus/.test(a))).map((c) => c.file).sort();
-    expect(optIn).toEqual(['screens/client/workouts/workoutWeeks.tsx', 'screens/coach/money/MoneyScreen.tsx']);
+    expect(optIn).toEqual(['screens/client/workouts/workoutWeeks.tsx', 'screens/coach/CoachHoursScreen.tsx', 'screens/coach/money/MoneyScreen.tsx']);
   });
 });
