@@ -199,7 +199,6 @@ export async function setUserCache(user: CurrentUser): Promise<void> {
 export async function patchUserCache(patch: Partial<CurrentUser>, of?: string): Promise<void> {
   if (!hydrated) await readUserCache();
   const existing = mirror;
-  if (of && existing?.id !== of) return;
   // FIXAGE2 R7: the profile keeps one date of birth under both names (the
   // server's date_of_birth and Edit Profile's dob), so a new date never
   // leaves an older one behind for the age decision (lib/ageGate).

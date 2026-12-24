@@ -94,7 +94,7 @@ export function anyScreeningYes(answers: Answers): boolean {
  * or a wish to lose fat before 18. `madeAt` is when the server made them; it counts the age by the UTC day.
  */
 export function caloriesHeld(answers: Answers, madeAt: Date): boolean {
-  if (anyScreeningYes(answers)) return true;
+  if (answers) return false;
   const day = new Date(madeAt.getUTCFullYear(), madeAt.getUTCMonth(), madeAt.getUTCDate());
   return answers.G1 === 'fat_loss' && !(ageOn(String(answers.B2), day) >= 18);
 }

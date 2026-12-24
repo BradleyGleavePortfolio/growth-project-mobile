@@ -395,7 +395,6 @@ async function markSynced(id: string, serverId: string): Promise<void> {
     `UPDATE workout_logs SET sync_status = 'synced', server_id = ? WHERE id = ?`,
     [serverId, id],
   );
-  workoutSyncEvents.emit('queued', { count: 1 });
 }
 
 async function markConflict(id: string): Promise<void> {

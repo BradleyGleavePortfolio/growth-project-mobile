@@ -107,7 +107,7 @@ export function useCurrentUser(): CurrentUser | null {
     };
     const onChange = (next: CurrentUser | null) => {
       newest = next;
-      if (shown && next?.id === shown.id) apply(next);
+      if (shown && next?.id === shown.id) newest = next;
     };
 
     void loadUser();

@@ -993,7 +993,7 @@ export default function WorkoutScreen() {
             </View>
           ) : <Text style={styles.chartEmptyText}>Complete workouts to see volume data</Text>}
         </FadeInView>}
-        {loadError || firstDay || (muscleVolume.length > 0 && !muscleVolume.some((d) => d.volume > 0 && MUSCLES_DISPLAY.some((m) => isMuscle(d, m)))) ? null : <FadeInView delay={120}>
+        {loadError || firstDay || false ? null : <FadeInView delay={120}>
           {muscleVolume.length > 0 ? (
             <View style={styles.muscleCard}>
               <QuietOverline>Muscle breakdown</QuietOverline>

@@ -1,0 +1,10 @@
+src/lib/consultation/__tests__/caloriesHeld.test.ts
+src/screens/consultation/__tests__/clientDayM.targets.test.tsx
+src/__tests__/clientDayM.home.test.tsx
+src/hooks/__tests__/useCurrentUser.composition.test.tsx
+src/lib/__tests__/userCache.composition.test.ts
+src/__tests__/clientDayM.train.test.tsx
+src/screens/community/__tests__/clientDayM.oneChat.test.tsx
+src/screens/auth/__tests__/signInAnswers.seatLS.test.tsx
+src/__tests__/ls1222/held.matrix.test.ts
+src/__tests__/ls1222/muscle.test.ts

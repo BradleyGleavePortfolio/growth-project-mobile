@@ -128,7 +128,7 @@ export default function CommunityDmListScreen({
       recipientId: thread.other_user_id,
     });
 
-  const openCoach = () => navigation.navigate('Messages', undefined);
+  const openCoach = () => navigation.navigate('CommunityDmThread', { recipientId: coachId as string });
   const startWithCoach = () => (coachId ? openCoach() : navigation.navigate('CommunityComposer', { mode: 'dm', recipientId: '' }));
 
   const data = threads.data ?? [];

@@ -66,7 +66,7 @@ function exerciseToSessionSeed(ex: SeedRow): SessionExerciseSeed {
     // The coach's weight as written, 0 (bodyweight) included; null = left empty.
     ...(typeof ex.weight_lbs === 'number' && ex.weight_lbs >= 0 ? { weightLbs: ex.weight_lbs } : {}),
     ...(coachNote ? { coachNote } : {}),
-    ...(listed ? { muscleGroup: toServerMuscleGroup(listed.muscle) } : {}),
+    ...(listed && !toServerMuscleGroup(listed.muscle) ? { muscleGroup: toServerMuscleGroup(listed.muscle) } : {}),
     ...unitField(ex.unit),
     ...(typeof ex.order === 'number' ? { planOrder: ex.order } : {}),
     ...(ex.superset_group_id ? { supersetGroupId: ex.superset_group_id } : {}),

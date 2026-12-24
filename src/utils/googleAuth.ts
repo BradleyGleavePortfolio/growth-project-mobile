@@ -402,7 +402,7 @@ async function googleSignIn(
           error_detail: toAuthErrorDetail(backendErr),
         };
       }
-      if (options.intendedRole === 'coach' && classifyCoachSignupFailure(backendErr) === 'unconfirmed') {
+      if (options.intendedRole === 'coach') {
         // #306 r2 (B1): a coach request whose backend call failed (5xx,
         // network, timeout) has no server answer, so
         // neither the account nor its role is known. The server may even
