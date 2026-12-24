@@ -214,6 +214,7 @@ describe.each([['the look of the store build', true], ['the older look', false]]
 
   it('Block closes the chat, the name still leads to the page, also after a restart, and Unblock opens the chat again', async () => {
     let u = await open();
+    await fireEvent.changeText(u.getByLabelText('Message text'), 'half a tho');
     await throughDoor(u);
     expect(await andYes(u, 'Block user', 'Block')).toBe('Block Sam Carter?');
     const closed = () => {
@@ -232,7 +233,11 @@ describe.each([['the look of the store build', true], ['the older look', false]]
     await back();
     expect(u.queryByTestId('messages-closed')).toBeNull();
     expect(u.getByLabelText(/Message: See you Friday/)).toBeTruthy();
-    expect(u.getByLabelText('Message text')).toBeTruthy();
+    expect(u.getByLabelText('Message text').props.value).toBe('half a tho'); // the draft was kept
+    await fireEvent.press(u.getByLabelText('Send message'));
+    await settle();
+    expect(u.getAllByLabelText(/Message: half a tho/)).toHaveLength(1);
+    expect(mockServer.messages.map((m) => m.body)).toEqual(['See you Friday', 'half a tho']);
   });
 
   it('while the answer is on its way the header is off, and no message, draft or send waits for it', async () => {
