@@ -441,6 +441,17 @@ describe('an answer is heard at the page and kept by session', () => {
     expect([labels(r, 'calendar-today')[0], refused(r)]).toEqual(['9:00 AM, Ana, Check-in call, Done', []]);
   });
 
+  it('and where that read is quicker than the refusal, the row that says Done takes none', async () => {
+    const answer = under(api.completeSession);
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('coach-complete-ana'));
+    server.weeks = () => drawn().map((s) => (s.id === 'ana' ? { ...s, status: 'completed' as const } : s));
+    await wait(61_000);
+    await act(async () => answer.no());
+    await wait(100);
+    expect([labels(r, 'calendar-today')[0], refused(r)]).toEqual(['9:00 AM, Ana, Check-in call, Done', []]);
+  });
+
   it('the outcome was recorded on another device while the row stands open: its two buttons go, and the row is no button', async () => {
     const r = await opened();
     await fireEvent.press(row(r, 'ana'));

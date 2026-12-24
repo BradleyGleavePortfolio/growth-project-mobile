@@ -47,8 +47,8 @@ export interface CalendarNavigation {
 }
 /** The answer to an outcome or to Cancel session; `status` is what the server made of the session, absent when it refused. */
 export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' | 'canceled' }
-/** The last answer to each session, when it came, and what was pressed: the row's outcome, Cancel session beside its link, or a card under Past sessions. */
-type Said = Record<string, { s: CoachingSession; n: OutcomeNotice; at: number; by: 'row' | 'link' | 'card' }>;
+/** The last answer to each session, and what was pressed: the row's outcome, Cancel session beside its link, or a card under Past sessions. */
+type Said = Record<string, { s: CoachingSession; n: OutcomeNotice; by: 'row' | 'link' | 'card' }>;
 
 /** The week that stands: which one, its read, and the clock, which ticks while the page is in view. */
 export function useShownWeek(navigation?: CalendarNavigation) {
@@ -177,7 +177,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const mark = useMarkInWeeks();
   const heard = (s: CoachingSession, n: OutcomeNotice, by: Said[string]['by']) => {
     AccessibilityInfo.announceForAccessibility(n.text);
-    setSaid((all) => ({ ...all, [s.id]: { s, n, at: Date.now(), by } }));
+    setSaid((all) => ({ ...all, [s.id]: { s, n, by } }));
     news.current = true;
     if (!n.status) { void HapticService.error(); return; }
     void HapticService.success();
@@ -256,9 +256,9 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const link = row ? row.p.is !== 'mark' : !over;
     const mine = row && (row.answer || link || over) ? row : null; // one opened for its outcome closes once that is recorded
     const opens = over || p.is === 'coming' || p.is === 'now' || !!mine;
-    // A refusal goes when a later read says that the session has its outcome, or has gone.
+    // A refusal stands only while the session still waits for its answer: not once it has its outcome, or has gone.
     const told = said[id];
-    const why = told && !told.n.status && ((id !== out && p.is !== 'done' && p.is !== 'missed') || told.at >= week.readAt) ? told : null;
+    const why = told && !told.n.status && id !== out && p.is !== 'done' && p.is !== 'missed' ? told : null;
     const box = !mine || mine.answer ? null : link ? linkActions(p.s, (n) => {
       heard(p.s, n, 'link');
       if (n.status) setOpen((other) => other ?? { p, at: 0, answer: n.text }); // the row stays where it stood to say so
