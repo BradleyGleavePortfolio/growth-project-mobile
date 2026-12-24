@@ -1,0 +1,5 @@
+src/__tests__/lo1205.windows.test.tsx
+src/screens/community/__tests__/lo1205.remove.test.tsx
+src/screens/community/__tests__/removeAsks.test.tsx
+src/__tests__/windowAfterWindow.test.tsx
+src/screens/coach/__tests__/packageSendSure.test.tsx
