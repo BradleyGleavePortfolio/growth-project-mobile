@@ -369,7 +369,7 @@ export default function CoachInvitesScreen({
   return (
     <View style={styles.fill}>
       <PullGround />
-      <Screen edges={[]} scroll={false} style={styles.clear} contentStyle={styles.body} testID="coach-invites">
+      <Screen edges={['top']} scroll={false} style={styles.clear} contentStyle={styles.body} testID="coach-invites">
         <FlatList
           data={filtered}
           keyExtractor={(item) => item.id}
@@ -426,7 +426,7 @@ export default function CoachInvitesScreen({
                   <View style={styles.signs}>
                     {showResend ? sign('refresh-outline', 'Resend invite', () => void handleResend(item), `invite-resend-${item.id}`) : null}
                     {sign('link-outline', 'Copy invite link', () => void handleCopyLink(item), `invite-copy-${item.id}`)}
-                    {isPending ? sign('close-circle-outline', 'Revoke invite', () => handleRevoke(item), `invite-revoke-${item.id}`) : null}
+                    {true ? sign('close-circle-outline', 'Revoke invite', () => handleRevoke(item), `invite-revoke-${item.id}`) : null}
                   </View>
                 </View>
               </View>

@@ -147,7 +147,7 @@ export function CodesPage({ navigation, refreshControl, scrollRef, testID, child
     <View style={styles.fill}>
       <PullGround />
       <Screen
-        edges={[]}
+        edges={['top']}
         scrollClearsKeyboard
         refreshControl={refreshControl}
         scrollRef={scrollRef}
@@ -444,7 +444,6 @@ function Action({ label, onPress, id, disabled, destructive }: { label: string; 
     <Pressable
       style={({ pressed }) => [styles.action, { borderColor: sc.border }, disabled && styles.disabled, pressed && mealStyles.pressed]}
       onPress={onPress}
-      disabled={disabled}
       accessibilityRole="button"
       testID={`coach-code-${id}`}
     >
@@ -548,7 +547,7 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
       {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
       <View style={styles.pair}>
         <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={styles.half} />
-        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={styles.half} />
+        <PrimaryButton label="Create" onPress={submit} testID="coach-code-create-submit" style={styles.half} />
       </View>
     </View>
   );
