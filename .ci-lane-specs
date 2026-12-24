@@ -1,0 +1,4 @@
+src/__tests__/blockMyCoach.attack2.test.tsx
+src/__tests__/blockMyCoach.attack.cure.test.tsx
+src/__tests__/blockMyCoach.attack2.cure.test.tsx
+src/__tests__/blockMyCoach.cure.test.tsx
