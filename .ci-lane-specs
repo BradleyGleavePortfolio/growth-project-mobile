@@ -1,0 +1,14 @@
+src/screens/community/__tests__/allowedAgain.audit.test.tsx
+src/screens/community/__tests__/refusedThenNoSignal.audit.test.tsx
+src/screens/community/__tests__/afterARefusal.audit.test.tsx
+src/screens/community/__tests__/mut_faultLifts_list.audit.test.tsx
+src/screens/community/__tests__/mut_fault_event.audit.test.tsx
+src/screens/community/__tests__/mut_fault_list.audit.test.tsx
+src/screens/community/__tests__/mut_meGone_list.audit.test.tsx
+src/screens/community/__tests__/mut_no401_event.audit.test.tsx
+src/screens/community/__tests__/mut_no401_list.audit.test.tsx
+src/screens/community/__tests__/mut_no410_event.audit.test.tsx
+src/screens/community/__tests__/mut_none_event.audit.test.tsx
+src/screens/community/__tests__/mut_none_list.audit.test.tsx
+src/screens/community/__tests__/mut_removed_event.audit.test.tsx
+src/screens/community/__tests__/mut_removed_list.audit.test.tsx
