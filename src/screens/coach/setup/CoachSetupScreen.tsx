@@ -17,6 +17,8 @@ import { layout } from "../../../theme/tokens";
 import { useScreenInsets } from "../../../ui/layout/Screen";
 import GetPaidPanel from "../../../components/coach/setup/GetPaidPanel";
 import InviteShareCard from "../../../components/coach/setup/InviteShareCard";
+import { useCurrentUser } from "../../../hooks/useCurrentUser";
+import { useLastShareWord } from "../../../lib/coachSetup/shareStop";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
 
 type Props = NativeStackScreenProps<SettingsStackParamList, "CoachSetup">;
@@ -27,6 +29,8 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
   const section = route.params?.section ?? "get_paid";
   // GP_U top room: the shared top inset plus layout.statusBarGap on iOS and Android (SafeAreaView padded iOS only).
   const insets = useScreenInsets();
+  // Until Get paid is finished the line over the invite card promises nothing the card holds back; the card asks (COACH-WORDS-M).
+  const stopped = useLastShareWord(useCurrentUser()?.id) === "stop";
   return (
     <View
       style={[
@@ -62,8 +66,9 @@ export default function CoachSetupScreen({ route, navigation }: Props) {
               Invite a client
             </Text>
             <Text style={styles.body}>
-              Send your link, or let them scan the QR code. When they join, they
-              appear in your client list.
+              {stopped
+                ? "When clients join, they appear in your client list."
+                : "Send your link, or let them scan the QR code. When they join, they appear in your client list."}
             </Text>
             <InviteShareCard testID="setup-invite" />
           </>

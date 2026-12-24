@@ -603,6 +603,8 @@ describe("MoneyScreen", () => {
     );
     await findByTestId("money-setup");
     await findByTestId("money-empty");
+    // COACH-WORDS-M: a free package waits for Get paid too, so it is no way round.
+    await findByText("No sales yet. Connect Stripe so clients can pay you.");
     await findByText("Nothing needs you right now.");
     await findByTestId("money-payouts-empty");
     await fireEvent.press(getByTestId("money-payout-settings"));
