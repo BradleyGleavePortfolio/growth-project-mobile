@@ -140,7 +140,7 @@ export default function CoachHomeV11(p: Props) {
       <View style={s.heroBlock} testID="home-hero-today">
         <View style={s.heroLine}>
           <Text style={s.heroValue}>{formatCount(o.active_today)}</Text><Text style={s.heroUnit}>of {rosterN}</Text>
-          <Text style={s.heroRight}>ACTIVE TODAY</Text>
+          <Text style={s.heroRight}>CHECKED IN TODAY</Text>
         </View>
         <View style={s.bar}><View style={[s.barFill, { width: `${share * 100}%` }]} /></View>
       </View>
@@ -149,7 +149,7 @@ export default function CoachHomeV11(p: Props) {
 
   const tiles = o && roster > 0 ? (
     <View style={s.tiles} testID="home-tiles">
-      {home ? <MiniTile value={formatCount(o.active_today)} label={`of ${rosterN} active today`} testID="home-tile-active" /> : null}
+      {home ? <MiniTile value={formatCount(o.active_today)} label={`of ${rosterN} checked in today`} testID="home-tile-active" /> : null}
       {retention ? <MiniTile value={retention} label="stayed · this month" testID="home-tile-stayed" /> : null}
     </View>
   ) : null;
