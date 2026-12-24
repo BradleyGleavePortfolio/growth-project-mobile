@@ -337,7 +337,6 @@ export default function EditProfileScreen() {
 
   const setField = <K extends Exclude<keyof Picks, 'food'>>(key: K, value: Picks[K]) => {
     // A box typed in loses its reason now, not at the next Save: the boxes under it stand in their places again by then.
-    if (key === 'dob') setDobError(null); else if (key === weightError?.field) setWeightError(null);
     setPage((prev) => ({ ...prev, picks: { ...prev.picks, [key]: value } }));
   };
 
@@ -406,9 +405,10 @@ export default function EditProfileScreen() {
       if (who && !held()) return;
       const { food, gymMembership } = own.picks;
       // The server is asked first, and the copy taken after it: what Profile has read by then stands on this page too.
+      const early = readUserCacheSync()?.profile ?? currentUser?.profile;
       const row = food ? await readServerProfile(who?.id) : null;
       if (who && !held()) return;
-      const copy = readUserCacheSync()?.profile ?? currentUser?.profile;
+      const copy = early;
       const onPhone = profileToForm(copy);
       const now = formWith(onPhone, own.picks);
       // None was tapped and stood here when Save was pressed, and an allergy has come in since: nothing is sent, and the
@@ -446,7 +446,7 @@ export default function EditProfileScreen() {
         }
         const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
         // Until this save is answered the server may hold any of these. Kept with the copy, so a new start knows it too.
-        const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
+        const may = [...new Set([...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
         if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
         payload.diet_restrictions = list;
       }

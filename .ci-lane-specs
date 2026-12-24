@@ -1,0 +1,3 @@
+src/__tests__/profileOpenedAgain.test.tsx
+src/screens/client/__tests__/EditProfile.birthDay.test.tsx
+src/screens/client/__tests__/EditProfile.refusedOnPhone.test.tsx
