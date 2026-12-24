@@ -1,0 +1,7 @@
+src/screens/coach/__tests__/LS1183r1.btest.test.tsx
+src/screens/coach/__tests__/LS1183r1slide.btest.test.tsx
+src/screens/coach/__tests__/coachPackagePartsStyleC.test.tsx
+src/__tests__/PushConfirmModal.test.tsx
+src/__tests__/CoachPackageContentsScreen.test.tsx
+src/__tests__/ContentAttachForm.test.tsx
+src/__tests__/packageContentAdd.test.tsx
