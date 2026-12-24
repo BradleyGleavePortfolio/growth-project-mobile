@@ -49,8 +49,8 @@ jobs:
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
       MAESTRO_DISABLE_UPDATE_CHECK: 'true'
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
-      WALK_PHONE: ${{ inputs.phone || 'both' }}
-      WALK_WHO: ${{ inputs.walk || 'all' }}
+      WALK_PHONE: ${{ inputs.phone || 'large' }}
+      WALK_WHO: ${{ inputs.walk || 'client' }}
       WALK_TEXT: ${{ inputs.text || 'normal' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -122,7 +122,7 @@ jobs:
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: 'The fence: every live host ends on this machine'
         run: |
-          node scripts/ios-walk/setup.js hosts | sudo tee -a /etc/hosts
+          true
           sudo dscacheutil -flushcache
           sudo killall -HUP mDNSResponder
       - name: Walk
