@@ -203,6 +203,19 @@ it('Home Start → real assignment Start → Leave → Train opens the workout l
   expect(view.queryByLabelText('Leave workout')).toBeNull();
 });
 
+// BACK-TO-ORIGIN-M: the page closes behind its workout, so no tab is left on a Start of a workout that is done by then.
+it.each(['Home', 'CalendarTab', 'MoreTab'])('Start on the page opened in %s: the logger opens over Train, and that tab is on its first page again', async (tab) => {
+  const navigation = createNavigationContainerRef<ParamListBase>();
+  const view = await render(<NavigationContainer ref={navigation}><ClientNavigator /></NavigationContainer>);
+  const stackOf = (name: string) => navigation.getRootState().routes.find((route) => route.name === name)?.state?.routes.map((route) => route.name);
+  await act(async () => { navigation.navigate(tab, { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'pending-assignment' }, initial: false }); });
+  expect(stackOf(tab)).toHaveLength(2);
+  await fireEvent.press(await view.findByTestId('assignment-start'));
+  expect(await view.findByLabelText('Leave workout')).toBeTruthy();
+  expect(stackOf('WorkoutTab')).toEqual(['WorkoutMain', 'ActiveWorkout']);
+  expect(stackOf(tab)).toEqual([{ Home: 'HomeMain', CalendarTab: 'CalendarHome', MoreTab: 'MoreIndex' }[tab]]);
+});
+
 describe('CLIENT-FRESH-READ-M: the logger stands open under Train, and the coach changes the day', () => {
   const push = mockAssignment.workout_plan.exercises[0];
   const dayOf = (sets: number) => ({ ...mockAssignment, workout_plan: { ...mockAssignment.workout_plan, exercises: [{ ...push, sets }] } });

@@ -38,8 +38,9 @@ let sweep: Promise<void> = Promise.resolve();
 /** COMMUNITY-C-M: moves at every sign-in and sign-out, so a send that ends after one keeps nothing and tells nobody. */
 let signIn = 0;
 export const chatSignIn = (): number => signIn;
-/** The boxes on screen, told when words come back into their chat. */
-const boxes = new Set<(scope: string, draft: ChatDraft) => void>();
+/** The open boxes, told when words come back into their chat, or are typed in another box of it (Home's chat and Train's). */
+type TellBox = (scope: string, draft: ChatDraft) => void;
+const boxes = new Set<TellBox>();
 /** The pages on screen that can show what waits at a place, told when that place changes. */
 const pages = new Set<(scope: string) => void>();
 
@@ -140,9 +141,10 @@ function withKept(kept: ChatDraft | undefined, passed: string): ChatDraft {
   return { ...kept, text: kept.text.trim() === '' ? passed : `${kept.text}\n\n${passed}` };
 }
 
-function putBack(scope: string, draft: ChatDraft): void {
+/** Keeps the words and tells the open boxes of that chat, never the one they were typed in (`from`). */
+function putBack(scope: string, draft: ChatDraft, from?: TellBox): void {
   write(scope, draft);
-  boxes.forEach((tell) => tell(scope, draft));
+  boxes.forEach((tell) => { if (tell !== from) tell(scope, draft); });
 }
 
 /** A direct message has a box to wait in, that chat's; anywhere else each unsent send waits for its turn (`aside`). */
@@ -264,15 +266,17 @@ export function useChatDraft(thread: string | null, initialText?: string): [stri
     return () => { alive = false; };
   }, [scope]);
 
+  const own = useRef<TellBox | undefined>(undefined); // while this box is open
   useEffect(() => {
     if (!scope) return undefined;
-    const hear = (at: string, draft: ChatDraft) => {
+    const hear: TellBox = (at, draft) => {
       if (at !== scope || live.current.scope !== at) return;
       live.current = { scope: at, draft };
       setBox(live.current);
     };
+    own.current = hear;
     boxes.add(hear);
-    return () => { boxes.delete(hear); };
+    return () => { boxes.delete(hear); own.current = undefined; };
   }, [scope]);
 
   // The device copy is the truth for a known chat, so a send that settles after the chat closed (or changed in place)
@@ -287,7 +291,10 @@ export function useChatDraft(thread: string | null, initialText?: string): [stri
   }, [scope]);
   const put = useCallback((draft: ChatDraft) => {
     const at = scope ?? latest.current;
-    if (at) write(at, draft);
+    // An open box tells the chat's other ones. A send that ends after its page closed only keeps what it left: the words in
+    // a box opened since stay there, and sending them again replays the same key.
+    if (at && own.current) putBack(at, draft, own.current);
+    else if (at) write(at, draft);
     if (live.current.scope === at) {
       live.current = { scope: at, draft };
       setBox(live.current);

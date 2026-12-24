@@ -91,6 +91,14 @@ export function cacheKeyFor(userId: string): string {
 }
 const keepForNextStart = (uid: string, rows: Message[]) => void cacheStorage.set(cacheKeyFor(uid), JSON.stringify(forNextStart(rows)));
 
+/**
+ * BACK-TO-ORIGIN-M: every tab can hold this chat, so it can be open more than once. The open ones, the one last on screen
+ * at the end: only that one answers for a message that did not go, so it is said once.
+ */
+let openChats: object[] = [];
+/** A tap on a new message leads to Home's chat; the chat of another tab hears it as it goes, and leaves it to that one here. */
+let tapToShow = false;
+
 /** One page per person: another account starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function MessagesScreen() {
   const { person, start } = usePersonOnPage();
@@ -155,6 +163,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const [coachReviewedAt, setCoachReviewedAt] = useState<string | null>(null);
   const flatListRef = useRef<FlatList<Message>>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const me = useRef({ onScreen: false }).current;
+  useEffect(() => () => { openChats = openChats.filter((chat) => chat !== me); }, [me]);
 
   // iMessage-grade action state.
   const [actionTarget, setActionTarget] = useState<Message | null>(null);
@@ -292,13 +302,21 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     useCallback(() => {
       setLoading(true);
       const away = inFront();
+      me.onScreen = true;
+      openChats = [...openChats.filter((chat) => chat !== me), me];
       // A tap heard while the chat is in front reads it again; one that brought it here is read by the opening below.
       let opened = false;
       const untapped = onMessageTap(() => {
+        if (!navigation.isFocused()) {
+          tapToShow = true;
+          return;
+        }
         showNewest();
         if (opened) void load();
       });
       opened = true;
+      if (tapToShow) showNewest();
+      tapToShow = false;
       void load();
 
       const unsubscribe = currentUser?.id
@@ -321,6 +339,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       }, FALLBACK_POLL_MS);
 
       return () => {
+        me.onScreen = false;
         away();
         untapped();
         unsubscribe();
@@ -464,13 +483,15 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // sit under the thread. The first that failed holds the ones after it; offline they wait for the signal, which the
   // app-level drain sends thread open or not.
   const onOutbox = (ev: OutboxEvent) => {
+    const answers = openChats[openChats.length - 1] === me;
+    if (ev.type !== 'sent' && !answers) return;
     if (ev.type === 'taken') void load();
     else if (ev.type === 'sent') {
       const uid = currentUser?.id;
       const created = normalizeMessage(ev.row, uid);
       setMessages((prev) => {
         const next = mergeById(prev, [created]);
-        if (uid) keepForNextStart(uid, next);
+        if (uid && answers) keepForNextStart(uid, next);
         return next;
       }); // its row was on the page already: the reader stays
     } else if (ev.error.code === 'NO_COACH_ASSIGNED') setNoCoach(true);
@@ -504,9 +525,9 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // Offline is the calm state the mockup draws: no load error while offline, and one reload when the signal returns.
   const wasOnline = useRef(online);
   useEffect(() => {
-    if (styleB && online && !wasOnline.current) void load();
+    if (styleB && online && !wasOnline.current && me.onScreen) void load(); // else it reads when it is opened again
     wasOnline.current = online;
-  }, [styleB, online, load]);
+  }, [styleB, online, load, me]);
 
   // ─── Long-press action handlers ────────────────────────────────────────────
   const handleLongPress = useCallback((m: BubbleMessage) => {

@@ -96,7 +96,7 @@ describe('c09 locked week sheet', () => {
   it("Message {coach} closes the sheet and opens the coach's chat, as Learn does", async () => {
     await openSheet(raw([true, false]));
     await fireEvent.press(screen.getByTestId('locked-week-message'));
-    expect(mockTabs.navigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNav.navigate).toHaveBeenCalledWith('Messages');
     expect(screen.queryByTestId('locked-week')).toBeNull(); // not left open under the chat
   });
 
