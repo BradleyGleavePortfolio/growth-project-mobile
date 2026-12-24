@@ -368,7 +368,7 @@ describe('sending', () => {
     };
     const day = () => screen.queryByTestId('plan-day-card');
     await over('left_out');
-    expect([there(`${who} left this day out.`), card(), button(), spoken()]).toEqual([1, null, null, [`${who} left this day out.`]]);
+    expect([there(`${who} left this day out.`), !!card(), !!button(), spoken()]).toEqual([1, false, false, [`${who} left this day out.`]]);
     expect(day()).toHaveTextContent(`${who} left this day out.`);
     await cleanup();
     client.clear();
