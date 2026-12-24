@@ -159,6 +159,8 @@ export interface OnboardingLink {
 export interface InviteLink {
   code: string;
   url: string;
+  /** Get paid must be finished before the link is shared (lib/coachSetup/shareStop.ts). Left out: not worked out. */
+  share_needs_get_paid?: boolean;
 }
 
 export interface CoachOnboardingProgress {
@@ -217,9 +219,7 @@ export const coachSetupApi = {
   },
 
   async inviteLink(): Promise<InviteLink> {
-    const res = await api.get<{ code?: string; url?: string }>(
-      "/coaches/me/invite-link",
-    );
+    const res = await api.get<Partial<InviteLink>>("/coaches/me/invite-link");
     const code = res.data?.code ?? "";
     const url = res.data?.url ?? "";
     if (!code || !url) {
@@ -227,7 +227,11 @@ export const coachSetupApi = {
         response: { status: 502, data: { error: "INVITE_LINK_EMPTY" } },
       });
     }
-    return { code, url };
+    return {
+      code,
+      url,
+      share_needs_get_paid: res.data?.share_needs_get_paid,
+    };
   },
 
   /** Clients who join with `code` get `packageId` at $0 (free packages only). */
