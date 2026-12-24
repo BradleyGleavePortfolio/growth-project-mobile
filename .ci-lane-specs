@@ -1,0 +1,3 @@
+src/screens/coach/client-detail/__tests__/follows.test.tsx
+src/screens/coach/__tests__/ClientPastSessions.test.tsx
+src/components/coach/__tests__/recapSheetOnPhone.test.tsx

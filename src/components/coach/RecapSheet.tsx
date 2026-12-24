@@ -4,7 +4,7 @@
  * coach's opens it: { sessionId, first, recap, onClose, onSaved }. The words are in no log, event or error report.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { schedulingApi } from '../../api/schedulingApi';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -52,9 +52,15 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
   const [text, setText] = useState(unsaved ?? recap ?? '');
   const [saving, setSaving] = useState(false);
   const [answer, setAnswer] = useState<string | null>(null);
+  const [typing, setTyping] = useState(false); // the keyboard is up, over the phone's own bar at the bottom: its room goes to the box
   const busy = useRef(false); // one press, one request
   const open = useRef(true);
-  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
+  useEffect(() => {
+    open.current = true;
+    const [shown, hidden] = Platform.OS === 'ios' ? ['keyboardWillShow', 'keyboardWillHide'] as const : ['keyboardDidShow', 'keyboardDidHide'] as const;
+    const heard = [Keyboard.addListener(shown, () => setTyping(true)), Keyboard.addListener(hidden, () => setTyping(false))];
+    return () => { open.current = false; heard.forEach((h) => h.remove()); };
+  }, []);
 
   const words = text.trim();
   const before = recap?.trim() ?? '';
@@ -96,8 +102,8 @@ export function RecapSheet({ sessionId, first, recap, unsaved, onClose, onSaved 
             />
             {text.length >= COUNT_FROM ? <Text style={[typography.bodySmall, s.grey, s.count]} testID="recap-count">{`${thousands(text.length)} of ${thousands(MAX)}`}</Text> : null}
           </ScrollView>
-          <View style={[s.foot, { paddingBottom: bottom + spacing.md }]}>
-            {answer ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[typography.bodySmall, s.grey]} testID="recap-answer">{answer}</Text> : null}
+          <View style={[s.foot, { paddingBottom: (typing ? 0 : bottom) + spacing.md }]}>
+            {answer ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.6} style={[typography.bodySmall, s.grey]} testID="recap-answer">{answer}</Text> : null}
             <PrimaryButton label={!words && before ? 'Remove recap' : 'Save'} onPress={() => void save()} disabled={words === before} loading={saving} haptic={false} testID="recap-save" />
           </View>
         </View>

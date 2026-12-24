@@ -124,7 +124,7 @@ function PastSessionsOf({ navigation, route }: Props) {
           </View>
         )}
       >
-        {totals ? <Text style={[typography.h2, italic, { color: sc.textOnAccent }]} testID="past-totals">{totals}</Text> : null}
+        {totals ? <Text style={[typography.h2, s.close, italic, { color: sc.textOnAccent }]} testID="past-totals">{totals}</Text> : null}
       </Masthead>
       <View style={s.body}>
         {read.kind === 'loading' ? <StillRows /> : null}
@@ -229,6 +229,7 @@ const s = StyleSheet.create({
   column: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: spacing['2xl'] },
   pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
   title: { gap: 6 },
+  close: { letterSpacing: 0 }, // as drawn: the line stands on one line
   body: { paddingTop: spacing.md },
   grey: { color: colors.graphite },
   card: { borderRadius: radius.card, padding: 20, marginTop: spacing.md },
@@ -240,7 +241,7 @@ const s = StyleSheet.create({
   words: { flex: 1 },
   apart: { paddingBottom: spacing.sm },
   day: { fontFamily: voiceFaces.semibold, fontWeight: '600' },
-  recap: { ...typography.h2, fontSize: 20, lineHeight: 27, letterSpacing: 0.2 },
+  recap: { ...typography.h2, fontSize: 20, lineHeight: 27, letterSpacing: 0 },
   answer: { marginTop: spacing.xs },
   door: { marginLeft: -4 }, // its words start where the recap's do
   earlier: { marginTop: spacing.lg, gap: spacing.md },
