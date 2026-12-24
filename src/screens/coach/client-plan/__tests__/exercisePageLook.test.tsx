@@ -4,7 +4,7 @@
  * planExerciseLayout.test.tsx, which are not changed.
  */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { DeviceEventEmitter, Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ExercisePageLook } from '../PlanExercisePage';
@@ -57,12 +57,14 @@ describe.each(LOOKS)('the rest, on the page of %s', (_whose, own) => {
 
   it('reads as a time until a tap makes it a number to type, in seconds; it is read as one thing, before and after', async () => {
     await show(look(own));
-    expect([words('Rest, 2 minutes'), isBox()]).toEqual(['2:00', false]);
+    const labels = () => ['Rest', 'Rest (s)'].map((label) => screen.queryAllByText(label).length);
+    expect([words('Rest, 2 minutes'), isBox(), labels()]).toEqual(['2:00', false, [1, 0]]);
     await fireEvent.press(screen.getByLabelText('Rest, 2 minutes'));
-    expect(box()?.props).toMatchObject({ value: '120', autoFocus: true, selectTextOnFocus: true, keyboardType: 'number-pad', maxLength: 4, editable: true });
-    expect([screen.queryAllByLabelText(/^Rest, /).length, screen.queryByText('2:00')]).toEqual([0, null]);
+    expect(box()?.props).toMatchObject({ value: '120', selectTextOnFocus: true, keyboardType: 'number-pad', maxLength: 4, editable: true });
+    expect(box()?.props.autoFocus).toBeUndefined(); // on an iPhone it selects nothing: restOnIphone.test.tsx
+    expect([screen.queryAllByLabelText(/^Rest, /).length, screen.queryByText('2:00'), labels()]).toEqual([0, null, [0, 1]]);
     await fireEvent(box()!, 'blur');
-    expect([words('Rest, 2 minutes'), isBox()]).toEqual(['2:00', false]);
+    expect([words('Rest, 2 minutes'), isBox(), labels()]).toEqual(['2:00', false, [1, 0]]);
   });
   it('takes any number of seconds; an emptied box is none; plus and minus go on from the number, also while it is typed', async () => {
     const props = look(own);
@@ -77,6 +79,26 @@ describe.each(LOOKS)('the rest, on the page of %s', (_whose, own) => {
     await fireEvent(box()!, 'blur');
     expect(props.onChange.mock.calls).toEqual([20, 35, 5, 0].map((rest_seconds) => [{ rest_seconds }]));
     expect([words('Rest, none'), isBox()]).toEqual(['none', false]);
+  });
+  it('on Android the phone\'s own Back closes the keyboard and leaves the box in use: it reads as a time again, once; without a keyboard on the glass it is left as ever', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const props = look(own);
+      const keyboard = (event: string, height: number) => act(async () => { DeviceEventEmitter.emit(event, { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: 844 - height, width: 390, height } }); });
+      await show(props);
+      await fireEvent.press(screen.getByLabelText('Rest, 2 minutes'));
+      await keyboard('keyboardDidShow', 336);
+      await fireEvent.changeText(box()!, '40');
+      await rest(props, 40);
+      expect([box()?.props.value, isBox()]).toEqual(['40', true]);
+      await keyboard('keyboardDidHide', 0);
+      expect([words('Rest, 40 seconds'), isBox()]).toEqual(['0:40', false]);
+      await keyboard('keyboardDidHide', 0); // of another box
+      await fireEvent.press(screen.getByLabelText('Rest, 40 seconds'));
+      expect(isBox()).toBe(true);
+      await fireEvent(box()!, 'blur');
+      expect([words('Rest, 40 seconds'), isBox(), props.onChange.mock.calls]).toEqual(['0:40', false, [[{ rest_seconds: 40 }]]]);
+    } finally { os.restore(); }
   });
 });
 it('while a save has shut the boxes a tap on the words of the rest opens none, and a box that is open takes no letter', async () => {

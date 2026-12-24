@@ -439,7 +439,7 @@ describe('on the phone', () => {
       expect(end(last) - content.y).toBeLessThanOrEqual(content.height);
       expect(wide(text('Remove from this workout'))).toBeLessThanOrEqual(width - 24 + 0.5);
     });
-  describe.each([320, 360, 390, 430].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width, fontScale] as const)))('one exercise %d wide, text times %d', (width, fontScale) => {
+  describe.each([320, 360, 390, 430].flatMap((width) => [0.82, 1, 1.3, 2].map((fontScale) => [width, fontScale] as const)))('one exercise %d wide, text times %d', (width, fontScale) => {
     const phone = { ...IPHONE, width };
     const drawn = async (rest_seconds: number) => {
       await size(phone, fontScale);
@@ -457,7 +457,7 @@ describe('on the phone', () => {
       await restBox(v);
       const after = await now();
       const others = ({ all }: typeof before) => all.filter((p) => p !== restOf(all) && !(p.part.props.accessibilityRole === 'button' && said(p.part) === '2:00') && !/^R(CT|N)/.test(p.part.type))
-        .map((p) => [p.part.props.accessibilityLabel ?? p.part.props.testID ?? said(p.part), ...place(p)].join(' '));
+        .map((p) => [p.part.props.accessibilityLabel ?? p.part.props.testID ?? said(p.part).replace(/^Rest \(s\)$/, 'Rest'), ...place(p)].join(' ')); // the label says the seconds while they are typed
       const same = new Set(others(after));
       expect(others(before).filter((p) => !same.has(p) && !/2:00/.test(p))).toEqual([]);
       const [words, box] = [restOf(before.all), restOf(after.all)];
@@ -466,18 +466,18 @@ describe('on the phone', () => {
       expect(Math.abs(box.y + box.height / 2 - words.y - words.height / 2)).toBeLessThan(0.5);
       expect([box.height >= 44, box.height]).toEqual([true, before.buttons.find((b) => said(b.part) === '2:00')!.height]);
     });
-    it('the number has the 94 points of the drawing from 360 wide with normal text, else 76; no line turns for it, and every number is whole', async () => {
+    it('the number has the 94 points of the drawing from 360 wide with normal text or smaller, else 76; no line turns for it, and every number is whole', async () => {
       const { all, at, inside, buttons, text } = await (await drawn(3599)).now();
       const card = at('row-0-steppers');
       const signs = (way: string) => inside(card).filter((p) => new RegExp(`^${way} `).test(p.part.props.accessibilityLabel as string));
       const [minus, plus] = [signs('Decrease'), signs('Increase')];
-      expect(minus.map((m, i) => Math.round(plus[i].x - wide(m)))).toEqual(Array(4).fill(width / fontScale >= 360 ? 94 : 76));
+      expect(minus.map((m, i) => Math.round(plus[i].x - wide(m)))).toEqual(Array(4).fill(width >= 360 * Math.max(1, fontScale) ? 94 : 76));
       const apart = (signed: Placed[]) => Math.max(...signed.map((s) => s.x)) - Math.min(...signed.map((s) => s.x));
       expect([apart(minus) < 1, apart(plus) < 1]).toEqual([true, true]); // under each other; the tool rounds to a third of a point
       expect(minus.concat(plus).filter((b) => b.x < card.x || wide(b) > wide(card))).toEqual([]);
       const labels = ['Sets', 'Seconds', 'Load in lb', 'Rest'].map((w) => inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!);
       expect(labels.map((l) => Math.round(l.height / (26 * fontScale)))).toEqual([1, 1, 1, 1]);
-      // Beside its buttons with normal text from 360 wide on, as drawn.
+      // Beside its buttons from 360 wide on with normal text, as drawn, and at 320 with smaller text.
       if (width / fontScale >= 360) expect(labels.filter((l, i) => wide(l) > minus[i].x || Math.abs(l.y + l.height / 2 - minus[i].y - 22) > 1)).toEqual([]);
       const words = restOf(all);
       expect([said(words.part), Math.round(words.height / (28 * Math.min(fontScale, 1.5 * (17 / 22))))]).toEqual(['59:59', 1]);
@@ -500,7 +500,7 @@ describe('on the phone', () => {
       const [area, card] = [at('builder-exercise-page-scroll'), at('row-1-steppers')];
       const top = all[all.indexOf(area) + 1].y;
       const box = all.find((p) => p.part.props.accessibilityLabel === 'Rest in seconds')!;
-      const label = inside(card).find((p) => p.part.type === 'Text' && said(p.part) === 'Rest')!;
+      const label = inside(card).find((p) => p.part.type === 'Text' && /^Rest( \(s\))?$/.test(said(p.part)))!;
       const scroll = v.getByTestId('builder-exercise-page-scroll');
       jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
       jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(box.x, box.y - top, box.width, box.height) } as never);
