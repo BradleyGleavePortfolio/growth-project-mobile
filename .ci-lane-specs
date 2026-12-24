@@ -1,0 +1,4 @@
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
+src/screens/community/__tests__/COMMUNITYCM.unsent.test.tsx
+src/screens/community/__tests__/refusedThenNoSignal.audit.test.tsx
+src/screens/community/__tests__/afterARefusal.audit.test.tsx
