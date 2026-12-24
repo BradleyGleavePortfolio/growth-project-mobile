@@ -280,17 +280,17 @@ describe("More: calm groups and complete route parity (DES-AJ-127)", () => {
 
   // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so both pages would be empty for everybody.
   it("Recipes and Prep guide: no row while recipes are not ready; both back at their old places when they are", async () => {
-    const food = () => {
+    const beforeProfile = (n: number) => { // the food group ends where Profile begins, wherever Community stands
       const all = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
-      return all.slice(all.indexOf("Community") + 1, all.indexOf("Profile"));
+      return all.slice(all.indexOf("Profile") - n, all.indexOf("Profile"));
     };
     await render(<MoreScreen />);
-    expect(food()).toEqual(["Fasting", "Grocery list"]);
+    expect(beforeProfile(2)).toEqual(["Fasting", "Grocery list"]);
     expect(screen.queryByText(/recipe|prep guide|meal prep/i)).toBeNull(); // the group is "Food and preparation"
     await screen.unmount();
     mockRecipesReady = true;
     await render(<MoreScreen />);
-    expect(food()).toEqual(["Recipes", "Fasting", "Grocery list", "Prep guide"]);
+    expect(beforeProfile(4)).toEqual(["Recipes", "Fasting", "Grocery list", "Prep guide"]);
     for (const [label, route] of [["Recipes", "Recipes"], ["Prep guide", "PrepGuide"]]) {
       await fireEvent.press(screen.getByLabelText(label));
       expect(mockNavigate).toHaveBeenLastCalledWith(route);
