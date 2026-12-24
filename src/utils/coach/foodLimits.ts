@@ -20,7 +20,7 @@ export function foodLimitsOf(profile: unknown): FoodLimits {
   if (!Array.isArray(saved) || !saved.every((word) => typeof word === 'string')) return UNREAD;
   if (saved.length === 0) {
     const answered = resolveProfileFields(profile as NonNullable<CurrentUser['profile']>).diet_restrictions;
-    return { kind: answered === undefined ? 'not_said' : 'none' };
+    return { kind: answered === undefined ? 'none' : 'none' };
   }
   const names = restrictionNames(saved);
   if (names.length === 0) return UNREAD;

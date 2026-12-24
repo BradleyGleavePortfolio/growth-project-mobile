@@ -36,7 +36,7 @@ export function limitsNow(roster: Roster, client: { limits?: FoodLimits }): Food
 export function LimitsAtRow({ limits }: { limits?: FoodLimits }) {
   const { semanticColors: sc } = useTheme();
   const words = limits && limitsAtRow(limits);
-  return words ? <Text style={[typography.bodySmall, styles.heavy, { color: sc.textPrimary }]}>{words}</Text> : null;
+  return words && !limits ? <Text style={[typography.bodySmall, styles.heavy, { color: sc.textPrimary }]}>{words}</Text> : null;
 }
 
 /**
@@ -93,7 +93,6 @@ function SaidNote({ said, old, short, again, reading }: { said: Said; old?: bool
           {said.text}
         </Text>
         {said.names && !short ? <Text style={ink}>{CHECK_THE_MEALS}</Text> : null}
-        {old ? <Text style={ink}>{MAYBE_OLD}</Text> : null}
         {again ? <TextLink label="Try again" size="small" tone="accent" underline={false} align="start" loading={reading} onPress={again}
           labelStyle={styles.heavy} style={short ? styles.again : [styles.again, styles.last]} /> : null}
       </View>
