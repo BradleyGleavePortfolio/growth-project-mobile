@@ -204,14 +204,15 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // FX-872: nothing to type until the server answered: the inbox row (v2, it carries `closed`) and the first read.
   // BLOCK-MY-COACH-M-2: `said` is what the newest read of the chat answered: closed (x-conversation-closed) and by whom
   // (#169-5), and its place among the refused sends. That read alone says open: the inbox row can be from an earlier visit.
-  const [said, setSaid] = useState<{ at: number; closed: boolean; side: ClosedBy } | null>(null);
+  // No `closed`: nothing is known since `at`, the end of my own block.
+  const [said, setSaid] = useState<{ at: number; closed?: boolean; side: ClosedBy } | null>(null);
   const coachingRow = useCoachingRow('client', coachId);
   const { closed, open, close: refused } = useConversationClosed(
     coachId,
     [],
-    !!said && coachingRow.settled,
+    said?.closed !== undefined && coachingRow.settled,
     said?.closed || coachingRow.row?.closed || undefined,
-    said && !said.closed ? said.at : 0,
+    said?.closed === false ? said.at : 0,
   );
   // BLOCK-TELL #169-5: `by` picks the line for my side (BAM-2a when I blocked them, BAM-2b when they blocked me).
   const by = useClosedBy(coachId, closed, { pair: true, mine: coachingRow.row?.blocked_by_me, side: said?.side });
@@ -263,7 +264,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // A block made or lifted on another phone: the read of the chat says so and this phone's own list does not yet, so the
   // page behind the name would offer the wrong one of Block and Unblock, and a lifted block would go on closing the chat.
   useEffect(() => {
-    if (!said || !coachId || !serverHydrationComplete) return;
+    if (said?.closed === undefined || !coachId || !serverHydrationComplete) return;
     const mine = () => useBlockedUsersStore.getState().blocked.find((b) => b.id === coachId);
     const before = mine();
     if (!!before === (said.side === 'me')) return;
@@ -338,15 +339,21 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     if (shut) void load();
     return shut;
   };
-  // My block was lifted, here (perhaps after Back) or on another phone: what the chat heard while it stood no longer counts,
-  // and nothing opens before the server has answered. A list that was emptied because its person left lifts nothing.
+  // My block was lifted, here (perhaps after Back) or on another phone: in this very draw nothing counts any more that the
+  // chat heard or asked for before, but that the coach blocks too; it opens when the server says so to a read asked for after.
   const mine = blockedIds.includes(coachId);
+  const [drawnMine, setDrawnMine] = useState(mine);
+  if (drawnMine !== mine) {
+    setDrawnMine(mine);
+    const at = closedRefusals.next();
+    if (!mine) setSaid((was) => (was?.closed && was.side !== 'me' ? { ...was, at } : { at, side: null }));
+  }
+  // Then the chat is read again. A list that was emptied because its person left lifts nothing.
   const wasMine = useRef(mine);
   useEffect(() => {
     const lifted = wasMine.current && !mine;
     wasMine.current = mine;
     if (!lifted || useBlockedUsersStore.getState().userId !== currentUser?.id) return;
-    setSaid((was) => (was?.side === 'me' ? null : was));
     void load();
   }, [mine, load, currentUser?.id]);
 
