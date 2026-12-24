@@ -90,7 +90,7 @@ for (const match of fs.readFileSync(path.join(__dirname, '..', 'CommunityNavigat
   .matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const modulePath = match[1];
   if (modulePath.endsWith('/CommunityDmThreadScreen')) continue;
-  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: () => require('react').createElement(require('react-native').Text, null, `leaf ${modulePath}`) }));
+  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: function Screen() { return require('react').createElement(require('react-native').Text, null, `leaf ${modulePath}`); } }));
 }
 
 // Required after the switches are pinned (an import would run before mockFlags exists).

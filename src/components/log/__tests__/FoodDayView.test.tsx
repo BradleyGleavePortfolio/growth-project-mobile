@@ -246,7 +246,7 @@ it('shows the first day: the meals with nothing yet, manual entry and search, al
   await fireEvent.press(screen.getByTestId('food-day-first-lunch'));
   expect(props.onSomethingElse).toHaveBeenLastCalledWith('lunch');
   await fireEvent.press(screen.getByTestId('food-day-first-search'));
-  expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast');
+  expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast', undefined, false); // not manual: the search box itself
   await fireEvent.press(screen.getByTestId('food-day-first-manual'));
   // FIX-930R2 (LS-930R2 B2): Enter manually opens the sheet on its manual form, for the next meal with nothing yet.
   expect(props.onSomethingElse).toHaveBeenLastCalledWith('breakfast', undefined, true);

@@ -164,11 +164,13 @@ export interface ScreenTopBarProps {
   trailing?: React.ReactNode;
   /** A fixed title between Back and the trailing slot; it never scrolls (LS-913R3 B1, C7 consent). */
   title?: React.ReactNode;
+  /** On a forest ground the chevron is light; the page lays the ground under the bar (COACH-BUILDER-C-M). */
+  onDark?: boolean;
   testID?: string;
 }
 
 /** Back chevron (44 pt) and an optional trailing text action, on the page gutter. */
-export function ScreenTopBar({ onBack, backLabel = 'Back', trailing, title, testID }: ScreenTopBarProps): React.ReactElement {
+export function ScreenTopBar({ onBack, backLabel = 'Back', trailing, title, onDark = false, testID }: ScreenTopBarProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   return (
     <View style={styles.topBar} testID={testID}>
@@ -181,7 +183,7 @@ export function ScreenTopBar({ onBack, backLabel = 'Back', trailing, title, test
           testID={testID ? `${testID}-back` : undefined}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         >
-          <Ionicons name="chevron-back" size={22} color={sc.textPrimary} />
+          <Ionicons name="chevron-back" size={22} color={onDark ? sc.textOnAccent : sc.textPrimary} />
         </Pressable>
       ) : (
         <View style={styles.back} />

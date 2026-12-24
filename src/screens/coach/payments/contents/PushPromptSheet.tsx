@@ -38,6 +38,7 @@ import React, { useMemo } from 'react';
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -46,7 +47,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../../../theme/useTheme';
 import type { SemanticTokens } from '../../../../theme/tokens';
-import { colors as palette, typography, radius, spacing } from '../../../../theme/tokens';
+import { colors as palette, layout, typography, radius, spacing } from '../../../../theme/tokens';
 
 /**
  * The mode that triggered the prompt — matches PR-17 decision #4 coverage.
@@ -79,6 +80,8 @@ export interface PushPromptSheetProps {
   onFutureOnly: () => void;
   /** Sheet closed without choosing (scrim tap, close icon, hardware back). */
   onDismiss: () => void;
+  /** An iPhone's word that the closed sheet has slid away. Android never says it (react-native Modal, onDismiss). */
+  onGone?: () => void;
 }
 
 // ── Mode → warm explainer copy ────────────────────────────────────────────────
@@ -87,13 +90,13 @@ function explainerForMode(mode: PushPromptMode, contentTitle: string): string {
   const titled = contentTitle.trim().length > 0 ? `“${contentTitle.trim()}”` : 'this update';
   switch (mode) {
     case 'new_content':
-      return `Send ${titled} to the buyers who already own this package, or add it for future buyers only.`;
+      return `Send ${titled} to the clients who already own this package, or add it for future clients only.`;
     case 'cadence_edit':
-      return `Apply the new timing for ${titled} to buyers who already own this package, or only to future buyers.`;
+      return `Apply the new timing for ${titled} to clients who already own this package, or only to future clients.`;
     case 'full_edit':
-      return `Share your changes to ${titled} with buyers who already own this package, or keep them for future buyers only.`;
+      return `Share your changes to ${titled} with clients who already own this package, or keep them for future clients only.`;
     default:
-      return `Send ${titled} to buyers who already own this package, or apply it to future buyers only.`;
+      return `Send ${titled} to clients who already own this package, or apply it to future clients only.`;
   }
 }
 
@@ -117,6 +120,7 @@ export function PushPromptSheet({
   onPushExisting,
   onFutureOnly,
   onDismiss,
+  onGone,
 }: PushPromptSheetProps): React.ReactElement {
   const { semanticColors: colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -128,6 +132,7 @@ export function PushPromptSheet({
     <Modal
       visible={visible}
       onRequestClose={onDismiss}
+      onDismiss={onGone}
       animationType="slide"
       transparent
       testID="push-prompt-sheet"
@@ -150,7 +155,7 @@ export function PushPromptSheet({
         >
           {/* Header row: title + quiet close affordance (Miller element 1 + 5). */}
           <View style={styles.headerRow}>
-            <Text style={styles.title} accessibilityRole="header">
+            <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={LARGEST}>
               Share this update?
             </Text>
             <Pressable
@@ -165,14 +170,16 @@ export function PushPromptSheet({
             </Pressable>
           </View>
 
-          {/* One-line explainer (Miller element 2). */}
-          <Text style={styles.explainer}>{explainer}</Text>
-
-          {audienceHint && audienceHint.trim().length > 0 ? (
-            <Text style={styles.audienceHint} testID="push-prompt-audience-hint">
-              {audienceHint.trim()}
-            </Text>
-          ) : null}
+          {/* One-line explainer (Miller element 2). With the largest text it scrolls, and the title and the two buttons
+              stop growing at 1.6, so both choices stay on the phone. */}
+          <ScrollView style={styles.words} bounces={false}>
+            <Text style={styles.explainer}>{explainer}</Text>
+            {audienceHint && audienceHint.trim().length > 0 ? (
+              <Text style={styles.audienceHint} testID="push-prompt-audience-hint">
+                {audienceHint.trim()}
+              </Text>
+            ) : null}
+          </ScrollView>
 
           {/* PRIMARY affirmative — forest fill, visually dominant (Hick's Law
               smart-default emphasis). Miller element 3. */}
@@ -180,11 +187,11 @@ export function PushPromptSheet({
             style={styles.primaryBtn}
             onPress={onPushExisting}
             accessibilityRole="button"
-            accessibilityLabel="Send to existing buyers"
-            accessibilityHint="Pushes this update to buyers who already own this package"
+            accessibilityLabel="Send to existing clients"
+            accessibilityHint="Opens the last step, where you choose the day and send this to clients who already own this package"
             testID="push-prompt-existing"
           >
-            <Text style={styles.primaryBtnText}>Send to existing buyers</Text>
+            <Text style={styles.primaryBtnText} maxFontSizeMultiplier={LARGEST}>Send to existing clients</Text>
           </Pressable>
 
           {/* SECONDARY — de-emphasised (text-weight, no fill). Miller element 4. */}
@@ -192,17 +199,19 @@ export function PushPromptSheet({
             style={styles.secondaryBtn}
             onPress={onFutureOnly}
             accessibilityRole="button"
-            accessibilityLabel="Just future buyers"
-            accessibilityHint="Applies this update to future buyers only, with no push"
+            accessibilityLabel="Just future clients"
+            accessibilityHint="Sends nothing now. Only future clients get this update"
             testID="push-prompt-future"
           >
-            <Text style={styles.secondaryBtnText}>Just future buyers</Text>
+            <Text style={styles.secondaryBtnText} maxFontSizeMultiplier={LARGEST}>Just future clients</Text>
           </Pressable>
         </View>
       </View>
     </Modal>
   );
 }
+
+const LARGEST = 1.6;
 
 function makeStyles(colors: SemanticTokens) {
   return StyleSheet.create({
@@ -212,8 +221,9 @@ function makeStyles(colors: SemanticTokens) {
       backgroundColor: withAlpha(palette.ink, 0.45),
       justifyContent: 'flex-end',
     },
-    scrimPress: { flex: 1 },
+    scrimPress: { flex: 1, minHeight: 72 },
     sheet: {
+      flexShrink: 1,
       backgroundColor: colors.bgSurface,
       // COACH-INSETS-B3-134: bottom-sheet top corners are the sheet token (24).
       borderTopLeftRadius: radius.sheet,
@@ -227,10 +237,11 @@ function makeStyles(colors: SemanticTokens) {
       justifyContent: 'space-between',
     },
     title: {
-      ...typography.h3,
+      ...typography.h2,
       color: colors.textPrimary,
       flexShrink: 1,
     },
+    words: { flexGrow: 0 },
     closeBtn: {
       width: 44,
       height: 44,
@@ -244,7 +255,7 @@ function makeStyles(colors: SemanticTokens) {
     },
     explainer: {
       ...typography.body,
-      color: colors.textMuted,
+      color: colors.textPrimary,
       marginTop: spacing.sm,
     },
     audienceHint: {
@@ -256,7 +267,7 @@ function makeStyles(colors: SemanticTokens) {
       // Forest is the PRIMARY accent (doctrine). Dominant affirmative path.
       backgroundColor: palette.forest,
       borderRadius: radius.button,
-      minHeight: 48,
+      minHeight: layout.buttonHeight,
       paddingVertical: spacing.md,
       paddingHorizontal: spacing.lg,
       alignItems: 'center',
@@ -265,8 +276,8 @@ function makeStyles(colors: SemanticTokens) {
     },
     primaryBtnText: {
       ...typography.bodyMd,
-      // Bone reads as the on-forest foreground (no hand-typed hex).
-      color: palette.bone,
+      textAlign: 'center',
+      color: colors.textOnAccent,
     },
     secondaryBtn: {
       minHeight: 44,
@@ -278,7 +289,10 @@ function makeStyles(colors: SemanticTokens) {
     },
     secondaryBtnText: {
       ...typography.bodyMd,
-      color: colors.textMuted,
+      fontFamily: typography.micro.fontFamily,
+      fontWeight: '600',
+      textAlign: 'center',
+      color: palette.forest,
     },
   });
 }

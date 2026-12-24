@@ -12,6 +12,8 @@
  * navigate('InviteCodes') deep links continue to resolve. This screen
  * is the v1 successor — it surfaces the per-recipient email status the
  * legacy code-centric view doesn't.
+ *
+ * Style C (K1, COACH-INVITES-C-M): the green top with the filters, a white card per invite.
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -34,16 +36,22 @@ import type {
   InviteListFilter,
   InviteStatus,
 } from '../../types/invites';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
 import { errorMessage } from '../../types/common';
 import { mediumTap, successTap, warningTap } from '../../utils/haptics';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../ui/states/QuietStates';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import { Screen } from '../../ui';
-import { layout, radius } from '../../theme/tokens';
+import { useScreenInsets } from '../../ui/layout/Screen';
+import { StyleCEmpty } from '../../ui/layout/StyleCPage';
+import { colors as palette, layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
+import { PageTitle, PullGround, useComeBack } from './CoachCodesScreen';
+import { Masthead, mealStyles } from './meals/mealUi';
 
 const FILTERS: InviteListFilter[] = ['all', 'pending', 'accepted', 'expired'];
+/** "All" is 40 wide at normal text: a thumb gets the rest of its 44 out of the gap of 8 at its right, never from the next filter. */
+const FILTER_SLOP = { right: 5 };
 
 function formatRelative(iso: string): string {
   const then = new Date(iso).getTime();
@@ -122,8 +130,8 @@ export default function CoachInvitesScreen({
 }: {
   navigation: CoachInvitesNavigationProp;
 }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, semanticColors: sc } = useTheme();
+  const insets = useScreenInsets();
 
   const [invites, setInvites] = useState<Invite[]>([]);
   const [filter, setFilter] = useState<InviteListFilter>('all');
@@ -178,6 +186,13 @@ export default function CoachInvitesScreen({
     return invites.filter((i) => i.status === target);
   }, [invites, filter]);
 
+  // Back on the page (from the bulk invite or another tab): read again. Rows stay while it runs; "No invites" is not said meanwhile.
+  useComeBack(navigation, filtered.length === 0 ? retry : () => void load());
+
+  const setStatus = useCallback((id: string, status: InviteStatus) => {
+    setInvites((prev) => prev.map((i) => (i.id === id ? { ...i, status } : i)));
+  }, []);
+
   const handleResend = useCallback(
     async (invite: Invite) => {
       mediumTap();
@@ -227,13 +242,28 @@ export default function CoachInvitesScreen({
           'CoachInvitesScreen: resend failed',
           errorMessage(err),
         );
-        Alert.alert(
-          'Resend did not go through',
-          'The invite email was not sent. Check your connection and try again.',
-        );
+        const { status, data } = (err as { response?: { status?: number; data?: { message?: unknown } } })?.response ?? {};
+        if (status === 400 && /revoked/i.test(String(data?.message))) {
+          Alert.alert(
+            'Resend did not go through',
+            'This invite was revoked, so no email was sent. Your list is refreshing.',
+          );
+          setStatus(invite.id, 'REVOKED');
+          void load();
+        } else if (status !== undefined) {
+          Alert.alert(
+            'Email not sent',
+            `The invite email to ${invite.clientEmail} did not send. Use "Copy link" to send the invite yourself, or try again in a few minutes.`,
+          );
+        } else {
+          Alert.alert(
+            'Resend did not go through',
+            'The invite email was not sent. Check your connection and try again.',
+          );
+        }
       }
     },
-    [load],
+    [load, setStatus],
   );
 
   const handleCopyLink = useCallback(async (invite: Invite) => {
@@ -246,7 +276,7 @@ export default function CoachInvitesScreen({
   const handleRevoke = useCallback((invite: Invite) => {
     Alert.alert(
       'Revoke invite?',
-      `Revoke invite for ${invite.clientEmail ?? invite.code}? They can no longer accept it.`,
+      `Revoke invite for ${invite.clientEmail || invite.code}? They can no longer accept it.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -256,11 +286,7 @@ export default function CoachInvitesScreen({
             warningTap();
             try {
               await invitesApi.revokeInvite(invite.id);
-              setInvites((prev) =>
-                prev.map((i) =>
-                  i.id === invite.id ? { ...i, status: 'REVOKED' } : i,
-                ),
-              );
+              setStatus(invite.id, 'REVOKED');
             } catch (err) {
               const status = (err as { response?: { status?: number } })
                 ?.response?.status;
@@ -273,6 +299,7 @@ export default function CoachInvitesScreen({
                   'Already accepted',
                   'This invite has already accepted by someone else. Refreshing your list.',
                 );
+                setStatus(invite.id, 'ACCEPTED');
                 void load();
               } else {
                 Alert.alert(
@@ -285,34 +312,34 @@ export default function CoachInvitesScreen({
         },
       ],
     );
-  }, []);
+  }, [load, setStatus]);
 
-  // COACH-INSETS-B-134 (B13 B28 B39): the shared Screen owns the status-bar
-  // inset (Android edge-to-edge included); the tab bar owns the bottom.
-  return (
-    <Screen edges={['top']} scroll={false} contentStyle={styles.body} testID="coach-invites">
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-        </Pressable>
-        <Text style={styles.title}>Invites</Text>
-        <Pressable
-          onPress={() => navigation.navigate('BulkInvite')}
-          style={styles.actionBtnTop}
-          accessibilityRole="button"
-          accessibilityLabel="Bulk invite"
-          testID="coach-invites-bulk-cta"
-        >
-          <Ionicons name="add" size={22} color={colors.primary} />
-        </Pressable>
+  const card = [styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }];
+  const sign = (icon: 'refresh-outline' | 'link-outline' | 'close-circle-outline', label: string, onPress: () => void, testID: string) => (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.sign, pressed && mealStyles.pressed]} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
+      <View style={[styles.disc, { backgroundColor: sc.surface.sage }]}>
+        <Ionicons name={icon} size={18} color={icon === 'close-circle-outline' ? colors.error : sc.accentText} />
       </View>
+    </Pressable>
+  );
 
-      <View style={styles.filters}>
+  const top = (
+    <Masthead
+      title={(
+        <PageTitle
+          title="Invites"
+          onBack={() => navigation.goBack()}
+          backLabel="Go back"
+          trailing={(
+            <Pressable onPress={() => navigation.navigate('BulkInvite')} style={({ pressed }) => [styles.add, pressed && mealStyles.pressed]} accessibilityRole="button" accessibilityLabel="Bulk invite" testID="coach-invites-bulk-cta">
+              <Ionicons name="add" size={26} color={sc.textOnAccent} />
+            </Pressable>
+          )}
+        />
+      )}
+    >
+      {/* The look of mealUi's Chips; its roles and spoken words are others. */}
+      <View style={mealStyles.chips}>
         {FILTERS.map((f) => {
           const active = filter === f;
           return (
@@ -320,284 +347,125 @@ export default function CoachInvitesScreen({
               key={f}
               accessibilityRole="button"
               accessibilityLabel={`Filter ${f}`}
+              accessibilityState={{ selected: active }}
               onPress={() => setFilter(f)}
-              style={[
-                styles.filterChip,
-                active && styles.filterChipActive,
+              hitSlop={FILTER_SLOP}
+              style={({ pressed }) => [
+                mealStyles.chip,
+                styles.chip,
+                { borderColor: active ? sc.bgSurface : sc.data.plannedOnDark, backgroundColor: active ? sc.bgSurface : 'transparent' },
+                pressed && mealStyles.pressed,
               ]}
               testID={`coach-invites-filter-${f}`}
             >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  active && styles.filterChipTextActive,
-                ]}
-              >
-                {f === 'all'
-                  ? 'All'
-                  : f.charAt(0).toUpperCase() + f.slice(1)}
+              <Text style={[active ? typography.bodyMd : typography.body, styles.chipText, { color: active ? sc.textPrimary : sc.textOnAccent }]}>
+                {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
               </Text>
             </Pressable>
           );
         })}
       </View>
+    </Masthead>
+  );
 
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-          />
-        }
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          loading ? (
-            <QuietLoading label="Loading invites" rows={6} testID="coach-invites-loading" />
-          ) : loadError !== null ? (
-            <QuietError
-              message={loadError}
-              onRetry={retry}
-              retryHint="Loads your invites again"
-              testID="coach-invites-error-state"
+  // The Masthead pads the clock; the tab bar owns the bottom.
+  return (
+    <View style={styles.fill}>
+      <PullGround />
+      <Screen edges={[]} scroll={false} style={styles.clear} contentStyle={styles.body} testID="coach-invites">
+        <FlatList
+          data={filtered}
+          keyExtractor={(item) => item.id}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              // Under the clock on an iPhone and over the green top, as on Clients; Android draws the spinner on a white disc of its own.
+              progressViewOffset={insets.top}
+              style={styles.spinner}
+              tintColor={sc.textOnAccent}
+              colors={[sc.accent]}
             />
-          ) : (
-            <View style={styles.empty} testID="coach-invites-empty">
-              <Ionicons name="mail-outline" size={42} color={colors.textMuted} />
-              <Text style={styles.emptyTitle}>No invites</Text>
-              <Text style={styles.emptyText}>
-                Send your first invite from the bulk-invite screen.
-              </Text>
-            </View>
-          )
-        }
-        renderItem={({ item }) => {
-          const isPending = item.status === 'PENDING';
-          const showResend = isPending && resendSupported !== false;
-          return (
-            <View style={styles.row} testID={`invite-row-${item.id}`}>
-              <View style={styles.rowMain}>
-                <Text style={styles.rowEmail}>
-                  {item.clientEmail ?? '(no email)'}
-                </Text>
-                <View style={styles.rowMetaRow}>
-                  <StatusBadge status={item.status} colors={colors} />
-                  {(() => {
-                    const emailStatus = toEmailStatus(item.lastEmailStatus);
-                    return emailStatus ? (
-                      <EmailBadge status={emailStatus} colors={colors} />
-                    ) : null;
-                  })()}
-                  <Text style={styles.rowMetaText}>
-                    {formatRelative(item.createdAt)}
-                  </Text>
+          }
+          contentContainerStyle={[styles.list, { backgroundColor: sc.bgPrimary }]}
+          ListHeaderComponent={top}
+          ListHeaderComponentStyle={styles.top}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            loading ? (
+              <View style={card}><QuietLoading label="Loading invites" rows={6} testID="coach-invites-loading" /></View>
+            ) : loadError !== null ? (
+              <View style={card}>
+                <QuietError
+                  message={loadError}
+                  onRetry={retry}
+                  retryHint="Loads your invites again"
+                  testID="coach-invites-error-state"
+                />
+              </View>
+            ) : (
+              <View testID="coach-invites-empty">
+                <StyleCEmpty icon="mail-outline" title="No invites" subtitle="Send your first invite from the bulk-invite screen." />
+              </View>
+            )
+          }
+          renderItem={({ item }) => {
+            const isPending = item.status === 'PENDING';
+            const showResend = isPending && resendSupported !== false;
+            const emailStatus = toEmailStatus(item.lastEmailStatus);
+            return (
+              <View style={[card, styles.row]} testID={`invite-row-${item.id}`}>
+                <Text style={[styles.email, { color: sc.textPrimary }]}>{item.clientEmail || '(no email)'}</Text>
+                {/* The words and the signs side by side; when both do not fit, the signs take the next line. */}
+                <View style={styles.under}>
+                  <View style={styles.words}>
+                    <View style={[styles.pill, { borderColor: isPending || item.status === 'ACCEPTED' ? sc.accent : sc.border }]}>
+                      <Text style={[styles.small, styles.status, (isPending || item.status === 'ACCEPTED') && { color: sc.accentText }]}>{statusLabel(item.status)}</Text>
+                    </View>
+                    {emailStatus ? (
+                      <Text style={[styles.small, (emailStatus === 'BOUNCED' || emailStatus === 'FAILED') && { color: colors.error }]}>{emailStatusLabel(emailStatus)}</Text>
+                    ) : null}
+                    <Text style={styles.small}>{formatRelative(item.createdAt)}</Text>
+                  </View>
+                  <View style={styles.signs}>
+                    {showResend ? sign('refresh-outline', 'Resend invite', () => void handleResend(item), `invite-resend-${item.id}`) : null}
+                    {sign('link-outline', 'Copy invite link', () => void handleCopyLink(item), `invite-copy-${item.id}`)}
+                    {isPending ? sign('close-circle-outline', 'Revoke invite', () => handleRevoke(item), `invite-revoke-${item.id}`) : null}
+                  </View>
                 </View>
               </View>
-              <View style={styles.rowActions}>
-                {showResend && (
-                  <Pressable
-                    onPress={() => handleResend(item)}
-                    style={styles.actionBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="Resend invite"
-                    testID={`invite-resend-${item.id}`}
-                  >
-                    <Ionicons
-                      name="refresh-outline"
-                      size={16}
-                      color={colors.primary}
-                    />
-                  </Pressable>
-                )}
-                <Pressable
-                  onPress={() => handleCopyLink(item)}
-                  style={styles.actionBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Copy invite link"
-                  testID={`invite-copy-${item.id}`}
-                >
-                  <Ionicons
-                    name="link-outline"
-                    size={16}
-                    color={colors.primary}
-                  />
-                </Pressable>
-                {isPending && (
-                  <Pressable
-                    onPress={() => handleRevoke(item)}
-                    style={[styles.actionBtn, styles.actionBtnDanger]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Revoke invite"
-                    testID={`invite-revoke-${item.id}`}
-                  >
-                    <Ionicons
-                      name="close-circle-outline"
-                      size={16}
-                      color={colors.error}
-                    />
-                  </Pressable>
-                )}
-              </View>
-            </View>
-          );
-        }}
-      />
-    </Screen>
-  );
-}
-
-function StatusBadge({
-  status,
-  colors,
-}: {
-  status: InviteStatus;
-  colors: ThemeColors;
-}) {
-  const tint =
-    status === 'ACCEPTED'
-      ? colors.success
-      : status === 'PENDING'
-        ? colors.primary
-        : colors.textMuted;
-  return (
-    <View style={[badgeStyles.pill, { backgroundColor: `${tint}22` }]}>
-      <Text style={[badgeStyles.text, { color: tint }]}>
-        {statusLabel(status)}
-      </Text>
+            );
+          }}
+        />
+      </Screen>
     </View>
   );
 }
 
-function EmailBadge({
-  status,
-  colors,
-}: {
-  status: EmailStatus;
-  colors: ThemeColors;
-}) {
-  const tint =
-    status === 'DELIVERED' || status === 'SENT'
-      ? colors.success
-      : status === 'BOUNCED' || status === 'FAILED'
-        ? colors.error
-        : colors.textMuted;
-  return (
-    <View style={[badgeStyles.microPill, { backgroundColor: `${tint}1A` }]}>
-      <Text style={[badgeStyles.microText, { color: tint }]}>
-        {emailStatusLabel(status)}
-      </Text>
-    </View>
-  );
-}
-
-const badgeStyles = StyleSheet.create({
-  pill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.chip,
-  },
-  text: { fontSize: 10, fontWeight: '600', textTransform: 'uppercase' },
-  microPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radius.chip,
-  },
-  microText: { fontSize: 9, fontWeight: '500', textTransform: 'uppercase' },
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  clear: { backgroundColor: 'transparent' },
+  body: { paddingHorizontal: 0, paddingBottom: 0 },
+  list: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
+  top: { marginBottom: spacing.md },
+  spinner: { zIndex: 1 },
+  add: { width: layout.touchMin, height: layout.touchMin, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
+  // Narrower than mealUi's chips, so that the four stay on one line from 360 wide.
+  chip: { paddingHorizontal: 10 },
+  chipText: { fontSize: 15, lineHeight: 22 },
+  card: { paddingHorizontal: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card },
+  // The widest words ("Delivered", "59m ago") and the three signs need 301 of the 302 points a phone 375 wide has here.
+  row: { paddingTop: 8, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
+  email: { ...typography.bodyMd, lineHeight: 22 },
+  under: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  words: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', marginVertical: 3, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 5 },
+  small: { fontFamily: voiceFaces.regular, fontSize: 12, lineHeight: 18, letterSpacing: -0.1, color: palette.graphite },
+  status: { fontFamily: voiceFaces.semibold },
+  pill: { paddingHorizontal: 6, paddingVertical: 1, borderWidth: 1, borderRadius: radius.chip },
+  signs: { flexDirection: 'row', flexShrink: 0, marginLeft: 'auto', marginRight: -6 },
+  sign: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  disc: { width: 32, height: 32, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
 });
-
-function makeStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    // The filters and list keep their own 16 pt sides and list foot.
-    body: { paddingHorizontal: 0, paddingBottom: 0 },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingBottom: 12,
-    },
-    backBtn: {
-      width: layout.touchMin,
-      height: layout.touchMin,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    actionBtnTop: {
-      width: layout.touchMin,
-      height: layout.touchMin,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    title: { fontSize: 18, fontWeight: '500', color: colors.textPrimary },
-    filters: {
-      flexDirection: 'row',
-      gap: 8,
-      paddingHorizontal: 16,
-      marginBottom: 8,
-    },
-    filterChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: radius.chip,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-    },
-    filterChipActive: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
-    },
-    filterChipText: {
-      fontSize: 12,
-      fontWeight: '500',
-      color: colors.textPrimary,
-    },
-    filterChipTextActive: { color: colors.textOnPrimary },
-    list: { paddingHorizontal: 16, paddingBottom: 40 },
-    empty: { alignItems: 'center', paddingTop: 60, gap: 6 },
-    emptyTitle: {
-      fontSize: 15,
-      fontWeight: '500',
-      color: colors.textPrimary,
-    },
-    emptyText: { fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 12,
-      paddingHorizontal: 12,
-      backgroundColor: colors.surface,
-      borderRadius: radius.card,
-      marginBottom: 8,
-    },
-    rowMain: { flex: 1 },
-    rowEmail: {
-      fontSize: 14,
-      fontWeight: '500',
-      color: colors.textPrimary,
-    },
-    rowMetaRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      marginTop: 6,
-      flexWrap: 'wrap',
-    },
-    rowMetaText: { fontSize: 11, color: colors.textMuted },
-    rowActions: { flexDirection: 'row', gap: 6 },
-    actionBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.chip,
-      backgroundColor: colors.primaryPale,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    actionBtnDanger: { backgroundColor: `${colors.error}1A` },
-  });
-}
 
 // Exported for tests.
 export const __test = { formatRelative, statusLabel, emailStatusLabel };

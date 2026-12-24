@@ -38,7 +38,7 @@ jest.mock('../../components/community/space-chat/spaceChatOutbox', () => ({ star
 const navSource = fs.readFileSync(path.join(__dirname, '..', 'ClientNavigator.tsx'), 'utf8');
 for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const modulePath = match[1];
-  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: () => <Text testID="destination">{modulePath}</Text> }));
+  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: function Screen() { return <Text testID="destination">{modulePath}</Text>; } }));
 }
 // The Community tab: the real SpaceTree with one locked section (a package opens it), opened by the real opener.
 jest.doMock('../CommunityNavigator', () => {

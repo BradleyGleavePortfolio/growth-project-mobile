@@ -126,8 +126,9 @@ describe('MediaAssetPicker (coach attaches a PDF or video)', () => {
 });
 
 describe('ContentAttachForm wires the picker for PDF and video', () => {
-  it('choosing PDF shows the media picker, not only a paste field', async () => {
-    mockGet.mockResolvedValue({ data: { media: [{ id: 'm1', kind: 'pdf', title: 'Starter guide', status: 'ready' }] } });
+  it('choosing PDF shows the media picker, and no paste field', async () => {
+    mockGet.mockImplementation(async (url: string) =>
+      url === '/v1/coach/media' ? { data: { media: [{ id: 'm1', kind: 'pdf', title: 'Starter guide', status: 'ready' }] } } : { data: [] });
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const ContentAttachForm = require('../screens/coach/payments/contents/ContentAttachForm').default;
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -139,6 +140,7 @@ describe('ContentAttachForm wires the picker for PDF and video', () => {
     );
     await fireEvent.press(ui.getByLabelText('PDF'));
     await fireEvent.press(await ui.findByText('Starter guide'));
+    expect(ui.queryByPlaceholderText('Paste the asset ID')).toBeNull();
     await fireEvent.press(ui.getByTestId('content-attach-submit'));
     expect(onSubmitAttach).toHaveBeenCalledWith(
       expect.objectContaining({ asset_type: 'pdf', asset_id: 'm1', display_title: 'Starter guide' }),

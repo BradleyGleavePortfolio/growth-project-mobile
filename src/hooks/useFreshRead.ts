@@ -8,6 +8,7 @@
  *  - 'foreground': the app came back to the front. Quiet: nothing on the page moves unless the answer
  *    differs, and a failure says nothing. At most once in FOREGROUND_GAP_MS, and only while `canRead`
  *    says so (no card sheet open, no payment on its way).
+ *    Less quiet on Plans when its list is empty: a still card stands there meanwhile, and a failure is said.
  *  - 'page': the page's own reads (opening it, focus, pull to refresh, try again); 'plan': the client just
  *    changed a plan on this page.
  *

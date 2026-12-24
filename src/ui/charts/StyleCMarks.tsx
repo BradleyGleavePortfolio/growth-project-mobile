@@ -146,7 +146,7 @@ export function DayMark({ state, day, label, onDark, open, event, testID }: DayM
   const m = marks(sc, onDark);
   const { v } = useAppear('day', event, FADE_MS, 0);
   const w = state === 'today' ? 3 : 1.5;
-  const ring = state === 'today' ? m.done : state === 'planned' ? m.planned : m.missed;
+  const ring = state === 'today' ? m.done : state === 'planned' ? m.planned : open ? sc.data.missed : m.missed; // stone is too light for the disc
   return (
     <Animated.View
       testID={testID} accessible accessibilityRole="text" accessibilityLabel={label}

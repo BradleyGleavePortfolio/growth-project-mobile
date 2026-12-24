@@ -22,9 +22,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HapticPressable from '../../components/HapticPressable';
+import { useStatusBarBandWhile } from '../../components/StatusBarBand';
 import { Monogram, SpaceTree, useOpenSpaceTarget, useSpaceTree } from '../../components/community/SpaceTree';
 import { FormerCoachEntry, useFormerCoach } from '../../components/community/FormerCoach';
 import CommunityChallengesScreen from './CommunityChallengesScreen';
@@ -78,6 +79,7 @@ function Segment({ tabs, value, onChange }: { tabs: Tab[]; value: Tab; onChange:
 export default function CommunityHomeScreen(): React.ReactElement {
   const navigation = useNavigation<CommunityNav>();
   const insets = useSafeAreaInsets();
+  useStatusBarBandWhile(fp.deep, useIsFocused()); // YOU-TOP-BAND-M: the masthead's green behind the clock
   const tree = useSpaceTree();
   const openTarget = useOpenSpaceTarget();
   const me = useCommunityMe();

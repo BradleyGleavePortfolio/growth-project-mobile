@@ -187,7 +187,7 @@ describe('Your workouts list', () => {
     const view = await render(wrap(<ClientWorkoutViewerScreen />));
     await waitFor(() => expect(view.getByText('Front Plank')).toBeTruthy());
     await waitFor(() => expect(view.getByText(/^3 sets × 60 sec · BW prescribed$/)).toBeTruthy());
-    expect(view.getByText(/^3 sets × 5 reps \/ sec · 0 lb prescribed$/)).toBeTruthy();
-    expect(view.getByText(/^3 sets × 8 reps \/ sec · 20 lb prescribed$/)).toBeTruthy();
+    expect(view.getByText(/^3 sets × 5 reps · 0 lb prescribed$/)).toBeTruthy();
+    expect(view.getByText(/^3 sets × 8 reps · 20 lb prescribed$/)).toBeTruthy();
   });
 });
