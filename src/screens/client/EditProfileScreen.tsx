@@ -379,9 +379,9 @@ export default function EditProfileScreen() {
   const handleSave = async () => {
     // From the top of the page, so no reason above the box it comes to goes away at the same moment.
     if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 13 and 110.');
+    if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');
     if (!isValidCurrentWeightLbs(form.currentWeight)) return refuse('currentWeight', 'Enter a current weight between 60 and 700 lbs.');
     if (!isValidHeightCm(form.heightCm)) return refuse('heightCm', 'Enter a height between 90 and 250 cm.');
-    if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');
     setDobError(null);
     setWeightError(null);
 
@@ -401,6 +401,7 @@ export default function EditProfileScreen() {
     const mine = saves, earlier = mine.last;
     let ended: () => void = () => undefined;
     mine.last = new Promise((resolve) => { ended = resolve; });
+    let later: string[] = [];
     try {
       await earlier;
       if (who && !held()) return;
@@ -447,7 +448,7 @@ export default function EditProfileScreen() {
         const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
         // Until this save is answered the server may hold any of these. Kept with the copy, so a new start knows it too.
         const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
-        if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
+        if (who && may.length > 0) later = may;
         payload.diet_restrictions = list;
       }
       await profileApi.update(payload);
@@ -481,6 +482,7 @@ export default function EditProfileScreen() {
       closeThisPage();
     } catch (err) {
       if (!held()) return;
+      if (later.length > 0) void keepOnPhone({ food_unsure: later });
       // Phase 11 / Track 3: error haptic on failed profile save
       HapticService.error();
       Alert.alert(
