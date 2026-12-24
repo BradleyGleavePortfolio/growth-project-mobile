@@ -1,0 +1,3 @@
+src/screens/coach/calendar/__tests__/ls1188.sums.test.ts
+src/screens/coach/__tests__/ls1188.page.test.tsx
+src/screens/coach/__tests__/ls1188.phone.test.tsx
