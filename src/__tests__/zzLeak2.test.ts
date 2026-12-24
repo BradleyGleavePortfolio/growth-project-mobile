@@ -1,0 +1,1 @@
+it('LEAK 2: red, and its worker holds 1.3 GB', () => { const keep: number[][] = []; for (let i = 0; i < 170; i++) keep.push(new Array(1_000_000).fill(1.5)); (require('fs') as { zzLeak?: unknown }).zzLeak = keep; expect('leak 2').toBe('red'); }, 120000);

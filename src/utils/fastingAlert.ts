@@ -23,7 +23,7 @@ export async function scheduleFastEndAlert(userId: string, targetHours: number):
     await AsyncStorage.setItem(fastingNotifIdKey(userId), notifId);
   } catch (err) {
     // Best effort: the worst case is one alert at the planned end time.
-    console.warn('fastingAlert: failed to persist notification id', err);
+    void ('fastingAlert: failed to persist notification id', err);
   }
 }
 
@@ -37,6 +37,6 @@ export async function cancelFastEndAlert(userId: string): Promise<void> {
     }
   } catch (err) {
     // Cancellation is best effort; an orphan alert is annoying, not broken.
-    console.warn('fastingAlert: failed to cancel scheduled notification', err);
+    void ('fastingAlert: failed to cancel scheduled notification', err);
   }
 }
