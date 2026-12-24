@@ -7,7 +7,7 @@
  * keeps the box in use in view there. A page that rises lifts both.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, DeviceEventEmitter, FlatList, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, DeviceEventEmitter, FlatList, Keyboard, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -77,6 +77,10 @@ jest.mock('../hooks/usePrograms', () => {
     useSavedWorkouts: () => mockRead('saved', () => ({ pages: [{ items: [workout] }] })),
   };
 });
+jest.mock('../hooks/useMealTemplates', () => ({
+  ...jest.requireActual('../hooks/useMealTemplates'),
+  useDailyMealPlan: () => mockRead('day plan', () => ({ id: 'p1', name: 'Lean week', notes: null, slots: [] })), useMealPlanRuns: () => mockRead('runs', () => undefined), useAssignDailyMealPlan: () => mockIdle,
+}));
 jest.mock('../components/coach/ai-entry/useAiEntryStatus', () => ({ useAiEntryStatus: () => ({ visible: false }) }));
 jest.mock('../screens/coach/CoachLessons', () => ({ CoachLessonsEntry: () => null }));
 jest.mock('../components/coach/ai-builder/useAiBuilder', () => ({ fireAiHaptic: jest.fn() }));
@@ -108,6 +112,7 @@ import SubCoachInviteModal from '../screens/coach/SubCoachInviteModal';
 import BroadcastComposerScreen from '../screens/coach/broadcasts/BroadcastComposerScreen';
 import FeaturedCoachEditorScreen from '../screens/coach/featured/FeaturedCoachEditorScreen';
 import NeedsYouList from '../screens/coach/lookup/NeedsYouList';
+import MealPlanAssignScreen from '../screens/coach/meals/MealPlanAssignScreen';
 import ProgramAssignScreen from '../screens/coach/programs/ProgramAssignScreen';
 import ProgramDayPickerScreen from '../screens/coach/programs/ProgramDayPickerScreen';
 import ProgramsLibraryScreen from '../screens/coach/programs/ProgramsLibraryScreen';
@@ -193,6 +198,7 @@ const SCROLLS: Page[] = [
   { name: 'a new code', field: 'coach-code-create-days', reach: 'coach-code-create-submit', el: () => <CoachCodesScreen {...({ navigation: mockNavigation, initial: { codes: [], tracking_note: null } } as unknown as React.ComponentProps<typeof CoachCodesScreen>)} />,
     open: async (view) => fireEvent.press(await view.findByTestId('coach-code-create-open')) },
   { name: 'Assign a program, its client search', field: 'Search clients by name or email', reach: 'Client 8', el: () => <ProgramAssignScreen {...props({ programId: 'p' })} /> },
+  { name: 'a meal plan for a client, its search', field: 'Search', reach: 'Client 8', el: () => <MealPlanAssignScreen {...props({ planId: 'p1' })} /> },
   { name: 'a day to copy', field: 'Search program days', reach: 'Legs', el: () => <ProgramDayPickerScreen {...props({ programId: 'p', week: 0, day: 0, mode: 'copy' })} /> },
   { name: 'a saved workout to use', field: 'Search saved workouts', reach: 'Legs', el: () => <ProgramDayPickerScreen {...props({ programId: 'p', week: 0, day: 0, mode: 'saved' })} /> },
   { name: 'the programs', field: 'Search programs by name', reach: 'Base', el: () => <ProgramsLibraryScreen /> },
@@ -314,7 +320,7 @@ describe('the consultation with a long note', () => {
 
 describe('KEYBOARD-COACH-2-M: a client search low on its page goes to the top of the room over the keyboard, so what it finds is seen', () => {
   const TOP = 450; // where the search row starts on the page
-  const SEARCHES = [['Assign a program', 'Search clients by name or email'], ['the programs', 'Search programs by name'], ['the saved workouts', 'Search saved workouts by name']] as const;
+  const SEARCHES = [['Assign a program', 'Search clients by name or email'], ['the programs', 'Search programs by name'], ['the saved workouts', 'Search saved workouts by name'], ['a meal plan for a client', 'Search']] as const;
   const start = async (name: string, field: string) => {
     const view = await open(SCROLLS.find((p) => p.name.startsWith(name))!);
     const list = scrollOf(view, field) as unknown as Press;
@@ -322,12 +328,14 @@ describe('KEYBOARD-COACH-2-M: a client search low on its page goes to the top of
     for (const proto of [View.prototype, TextInput.prototype] as unknown as { measureLayout: unknown }[]) {
       jest.spyOn(proto as { measureLayout: (within: unknown, done: (x: number, y: number, w: number, h: number) => void) => void }, 'measureLayout').mockImplementation((_within, done) => done(16, TOP, 328, 44));
     }
-    const to = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
+    const to = jest.fn<void, [number | undefined]>(); // how far down: a list and a page say it each in its own way
+    jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(({ offset }) => to(offset));
+    jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(((at: { y: number }) => to(at.y)) as never);
     const scrolled = (y: number) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: 1400 }, layoutMeasurement: { width: 360, height: 264 } } });
     const grows = (height: number) => fireEvent(list, 'contentSizeChange', 360, height);
     return { view, list, to, scrolled, grows, input: find(view, field) as unknown as Press };
   };
-  const last = (to: jest.SpyInstance) => (to.mock.calls.at(-1)?.[0] as { offset: number } | undefined)?.offset;
+  const last = (to: jest.Mock<void, [number | undefined]>) => to.mock.calls.at(-1)?.[0];
 
   it.each(SEARCHES)('%s: with the keyboard up the search goes to the top, and again as Android shortens the list and as the results change', async (name, field) => {
     answerAs('android');
@@ -355,6 +363,20 @@ describe('KEYBOARD-COACH-2-M: a client search low on its page goes to the top of
     to.mockClear();
     await grows(2400);
     expect(to).not.toHaveBeenCalled();
+  });
+
+  it('a meal plan for a client: a pick puts the keyboard away, so the button under it is there; its search and the two boxes of the page for workouts have no line height, at whose foot an iPhone would draw their text', async () => {
+    const away = jest.spyOn(Keyboard, 'dismiss');
+    const { view } = await start('a meal plan for a client', 'Search');
+    await fireEvent.press(find(view, 'client-c8') as unknown as Press);
+    expect(away).toHaveBeenCalledTimes(1);
+    expect(find(view, 'Assign to Client')).toBeTruthy();
+    const line = (id: string, on: Rendered) => (StyleSheet.flatten(find(on, id).props.style as never) as { lineHeight?: number }).lineHeight;
+    const lines = [line('Search', view)];
+    await view.unmount();
+    const workouts = (await start('Assign a program', 'Search clients by name or email')).view;
+    lines.push(line('Search clients by name or email', workouts), line('Start date, year month day', workouts));
+    expect(lines).toEqual([undefined, undefined, undefined]);
   });
 
   it('only the search does it: the start date on Assign, and a page with the keyboard closed again, stay where they are', async () => {

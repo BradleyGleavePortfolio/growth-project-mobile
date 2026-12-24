@@ -140,19 +140,22 @@ export function useFieldInView(under = 0, above = 0) {
 /**
  * For a list whose search is low on its page: while the keyboard is up and the search is in use, the search stands at the
  * top, so what it finds is seen under it. The phone stops at the end of the page. A page that is further down is left
- * alone. `list` goes on the list, `row` on the view around the search box and `box` on the box.
+ * alone. `list` goes on the list, `row` on the view around the search box (or on the box itself) and `box` on the box. On a
+ * Screen that ends its scroll area at the keyboard, `list` is its scrollArea, and its scrollRef is given here as `page`.
  */
-export function useSearchOnTop() {
+export function useSearchOnTop<Row extends View | TextInput = View>(page?: RefObject<ScrollView | null>) {
   const reduced = useReducedMotion();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one page can draw two lists with it, of different rows
   const list = useRef<FlatList<any>>(null);
-  const row = useRef<View>(null);
+  const row = useRef<Row>(null);
   const [inUse, y] = [useRef(false), useRef(0)];
   const bring = useCallback((animated: boolean) => {
     if (!inUse.current || !Keyboard.isVisible()) return;
-    const place = placeOnPage((list.current?.getNativeScrollRef() ?? null) as unknown as ScrollView | null, row.current);
-    if (place && place.top - ABOVE > y.current) list.current?.scrollToOffset({ offset: place.top - ABOVE, animated });
-  }, [inUse, y]);
+    const place = placeOnPage(page ? page.current : (list.current?.getNativeScrollRef() ?? null) as unknown as ScrollView | null, row.current);
+    if (!place || place.top - ABOVE <= y.current) return;
+    if (page) page.current?.scrollTo({ y: place.top - ABOVE, animated });
+    else list.current?.scrollToOffset({ offset: place.top - ABOVE, animated });
+  }, [inUse, page, y]);
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', () => bring(!reduced));
     return () => shown.remove();
