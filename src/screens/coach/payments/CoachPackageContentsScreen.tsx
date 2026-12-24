@@ -242,7 +242,6 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   }, []);
 
   const openEdit = useCallback((content: PackageContent) => {
-    formOpening.current += 1;
     lightTap();
     setEditing(content);
     setFormVisible(true);
@@ -382,8 +381,6 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     setPushTarget(content);
     setConfirmVisible(false);
     setAudienceCount(0);
-    setBuyerNotify(true);
-    setFireAt(null);
     setPushSubmitting(false);
     setPreviewLoading(false);
     // Fresh push intent: clear the synchronous guards so the next confirmed
@@ -427,7 +424,6 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       questionGone.current = done;
       if (Platform.OS !== 'ios') done();
     });
-    questionClosedAt.current = performance.now();
     // P2: show a calm loading affordance for the duration of the preview
     // round-trip so there is no dead moment between the sheet closing and the
     // confirm modal opening.
@@ -448,8 +444,6 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
       // NEXT push intent can proceed once this one finishes.
       previewInFlightRef.current = false;
       setAudienceCount(res.data.count);
-      setBuyerNotify(true);
-      setFireAt(null);
       setPushSubmitting(false);
       // The push INTENT begins here: mint ONE stable idempotency key now and
       // reuse it for the push call and any retry of this same intent. Both the

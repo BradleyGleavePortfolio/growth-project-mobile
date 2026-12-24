@@ -97,7 +97,7 @@ export function useInvalidatePrograms() {
 export function refreshSavedWorkouts(qc: QueryClient) {
   for (const lists of ["saved-workouts", "asset-picker"]) {
     const queryKey = [...programKeys.all, lists];
-    void qc.cancelQueries({ queryKey }); // a first read under way would go on, and answer without what was just written
+    if (lists === "asset-picker") void qc.cancelQueries({ queryKey }); // a first read under way would go on, and answer without what was just written
     void qc.invalidateQueries({ queryKey });
   }
 }

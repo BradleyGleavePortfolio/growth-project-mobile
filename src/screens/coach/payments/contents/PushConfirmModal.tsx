@@ -167,7 +167,6 @@ export default function PushConfirmModal({
 
   const handleConfirm = useCallback(() => {
     const dropped = early.current || !takesTaps.current;
-    early.current = false;
     if (dropped) return;
     // R4 STALE-MIDNIGHT FIX (R2 P1): re-derive start-of-today at CALL TIME and
     // re-validate `fireAt` here, independent of any render-time `canConfirm`.
