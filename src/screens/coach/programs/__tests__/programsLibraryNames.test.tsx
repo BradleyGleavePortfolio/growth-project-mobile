@@ -173,7 +173,7 @@ describe("a program's name", () => {
 
   // What the owner approved stays: the number at the right wherever the phone has room for the whole name beside it.
   it.each(["360x640", "375x667", "390x844", "402x874", "412x915", "430x932"] as const)("on a phone of %s keeps the number at its right exactly where it fits beside it in two lines, no word broken; else the number stands under the words", async (size) => {
-    const MORE = ["Push & pull: 4-week block", "Coach\u2019s pick \u2013 legs", "\u00c9lan vital, s\u00e9rie 2", "Quick (20 min) x 3, no kit"];
+    const MORE = ["Push & pull: 4-week block", "Coach\u2019s pick \u2013 legs", "\u00c9lan vital, s\u00e9rie 2", "Kr\u00e4ftigung f\u00fcr Anf\u00e4nger, \u00dcbung 3", "Quick (20 min) x 3, no kit"];
     const [right, under, wrong]: string[][] = [[], [], []];
     for (const names of [NAMES, CAPITALS, MORE]) for (const clients of [1, 12, 1000]) {
       const unit = clients === 1 ? "client" : "clients";
@@ -197,6 +197,20 @@ describe("a program's name", () => {
     }
     expect(wrong).toEqual([]);
     expect(Math.min(right.length, under.length)).toBeGreaterThan(5);
+  });
+
+  it.each(on(["402x874"], [1.8]).concat(on(["412x915"], [1.9]), on(["430x932"], [2])))("on a phone of %s with text at %f keeps the ring beside it exactly where the whole name fits there in three lines; else the ring stands over the words", async (size, text) => {
+    const room = PHONES[size][0] - 48 - 32 - 2 * StyleSheet.hairlineWidth - 60;
+    mockServer.programs = NAMES.map((name) => program(name, { assigned_count: 0 }));
+    const page = await show(size, text);
+    const places = NAMES.map((name) => {
+      const title = page.name(name);
+      // A name stops growing at 170 percent.
+      const [free, ...each] = alone([name, ...name.split(" ")].map((say, i) => ({ ...same(title), most: 1.7, say, room: i ? 9000 : room })), text);
+      return { name, beside: title.x - page.card(name).x > 48 + 12, fits: free.height <= 3 * 28 * 1.7 + 1 && each.every(({ width }) => width <= room) };
+    });
+    expect(places.filter(({ beside, fits }) => beside !== fits)).toEqual([]);
+    expect(new Set(places.map(({ beside }) => beside)).size).toBe(2);
   });
 });
 

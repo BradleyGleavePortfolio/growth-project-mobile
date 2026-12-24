@@ -1,0 +1,9 @@
+src/screens/coach/programs/__tests__/programsLibraryNames.test.tsx
+src/screens/coach/programs/__tests__/mut00n.test.tsx
+src/screens/coach/programs/__tests__/mut00s.test.tsx
+src/screens/coach/programs/__tests__/mut16n.test.tsx
+src/screens/coach/programs/__tests__/mut18n.test.tsx
+src/screens/coach/programs/__tests__/mut23n.test.tsx
+src/screens/coach/programs/__tests__/mut24n.test.tsx
+src/screens/coach/programs/__tests__/mut25n.test.tsx
+src/screens/coach/programs/__tests__/mutOldn.test.tsx
