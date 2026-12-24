@@ -243,7 +243,7 @@ function initialLinkText(raw: string | null | undefined): string {
   return link.kind === 'phone' ? link.display : link.url;
 }
 
-/** `onAnswer`: the page hears the answer to Cancel session and keeps it, `refused` is what it kept; without it the row says it itself. */
+/** `onAnswer`: the page hears the answers to Save and to Cancel session and keeps a refusal, `refused` is what it kept; without it the row says all itself. */
 function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, inView = true }: { session: CoachingSession; keyboard: RowOverKeyboard; answers: Answers;
   onAnswer?: (n: OutcomeNotice) => void; refused?: string; inView?: boolean }) {
   const { semanticColors: sc } = useTheme();
@@ -253,43 +253,33 @@ function CoachSessionActions({ session, keyboard, answers, onAnswer, refused, in
   const cancel = useCancelSession();
   const [link, setLink] = useState(keyboard.drafts.current[session.id] ?? initialLinkText(session.video_url));
   const [message, setMessage] = useState<string | null>(null);
-  const inFlight = useRef(false);
-  const busy = attach.isPending || answers.onTheWay(session.id);
+  const busy = answers.onTheWay(session.id);
   const inUse = useRef(false); // a box that goes away while it is in use says nothing of it
   useEffect(() => () => { if (inUse.current) keyboard.inUse.current = null; }, [keyboard.inUse]);
   useEffect(() => { if (!inView) setMessage(null); }, [inView]);
 
+  /** A link that was taken is said here; what the page keeps is not said twice. */
+  const hear = (n: OutcomeNotice) => { setMessage(onAnswer && (n.status || n.tone === 'error') ? null : n.text); onAnswer?.(n); };
   const save = () => {
-    if (inFlight.current) return;
     const parsed = normalizeCallLinkInput(link);
     if (!parsed.ok) {
       setMessage(parsed.message);
       return;
     }
     const url = parsed.url;
-    inFlight.current = true;
-    attach.mutate({ id: session.id, input: { video_url: url } }, {
-      onSuccess: () => {
-        delete keyboard.drafts.current[session.id];
-        setMessage(
-          url.startsWith('tel:')
-            ? 'Phone number saved. Your client can call it from their session.'
-            : 'Call link saved. Your client can open it from their session.',
-        );
-      },
-      onError: (err) => setMessage(calendarErrorMessage(err, 'save the call link', 'coach', 'save_link')),
-      onSettled: () => { inFlight.current = false; },
-    });
+    answers.send(session.id, () => attach.mutateAsync({ id: session.id, input: { video_url: url } }),
+      { tone: 'ok', text: url.startsWith('tel:') ? 'Phone number saved. Your client can call it from their session.' : 'Call link saved. Your client can open it from their session.' },
+      (err) => calendarErrorMessage(err, 'save the call link', 'coach', 'save_link'),
+      // Closed meanwhile, the box opens with what was typed: the week in hand may not have the link yet.
+      (n) => { if (n.tone === 'ok' && all.current) delete keyboard.drafts.current[session.id]; hear(n); });
   };
   const onCancel = () => {
     Alert.alert('Cancel this session?', 'Your client will be told. Calendar copies must be removed in the calendar app.', [
       { text: 'Keep it', style: 'cancel' },
       { text: 'Cancel session', style: 'destructive', onPress: () => {
-        if (inFlight.current) return;
         answers.send(session.id, () => cancel.mutateAsync({ id: session.id, input: { expected_start_at: session.start_at } }),
           { tone: 'ok', status: 'canceled', text: 'Session cancelled in TGP.' },
-          (err) => calendarErrorMessage(err, 'cancel the session', 'coach', 'cancel'),
-          (n) => { setMessage(onAnswer ? null : n.text); onAnswer?.(n); });
+          (err) => calendarErrorMessage(err, 'cancel the session', 'coach', 'cancel'), hear);
       } },
     ]);
   };
