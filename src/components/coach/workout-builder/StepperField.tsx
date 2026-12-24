@@ -15,7 +15,6 @@ import type { Words } from '../../../utils/workout/changeLine';
  *
  * PLAN-DAY-EXERCISE-M: moved here from the workout builder as it was. `max`, `show`, `weight` and `closer` are for the
  * page of one exercise of a client's day. BUILDER-ROWS-M: `big` is for that page in the builder, as C_row draws its numbers.
- * A time (`show`) reads "2:00" until it is tapped: then it is a box of seconds like the others, and reads as before once it is left.
  */
 export default function StepperField(props: {
   label: string;
@@ -32,24 +31,22 @@ export default function StepperField(props: {
   inputRef?: (input: TextInput | null) => void;
   /** The highest number: plus is dimmed there. */
   max?: number;
-  /** A time in seconds: these words stand in place of the field, as wide and as high, until a tap on them. */
+  /** Draws these words in place of the field: the number moves by minus and plus only. */
   show?: (value: number) => Words;
   /** A weight, and its spoken name: the field takes a point with one digit after it, and 0 stands there as "none". */
   weight?: string;
   /** The lines stand 52 points apart, not 60, so that a whole page fits one screen. The buttons stay 44, 8 between them. */
   closer?: boolean;
-  /** The number in 22 points, with this much room between its buttons, which are forest green. */
-  big?: number;
+  /** The number in 22 points, every one in the wide box. */
+  big?: boolean;
 }) {
   const { label, spoken, value, onChange, sc, step, min = 0, editable = true, held = false, divider, inputRef, max = 9999, show, weight, closer, big } = props;
   // Only for the number it was typed over: an undo or a newer plan shows its own.
   const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
   const draft = typed?.over === value ? typed.text : undefined;
-  const [opened, setOpened] = useState(false);
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
   const canDown = (editable || held) && value > min;
   const canUp = (editable || held) && value < max;
-  const sign = big ? sc.accentText : sc.textPrimary;
   const button = (dir: -1 | 1, enabled: boolean) => (
     <HapticPressable
       intent="light"
@@ -61,13 +58,13 @@ export default function StepperField(props: {
         setTyped(null);
         onChange(clamp(value + dir * step));
       }}
-      style={[stepperStyles.button, { borderColor: sign, backgroundColor: sc.bgSurface }, !enabled && { opacity: 0.4 }]}
+      style={[stepperStyles.button, { borderColor: sc.textPrimary, backgroundColor: sc.bgSurface }, !enabled && { opacity: 0.4 }]}
     >
-      <Ionicons name={dir < 0 ? 'remove-outline' : 'add-outline'} size={22} color={sign} />
+      <Ionicons name={dir < 0 ? 'remove-outline' : 'add-outline'} size={22} color={sc.textPrimary} />
     </HapticPressable>
   );
   const words = show?.(value);
-  const number = [typography.h4, stepperStyles.value, !!(big || words || weight) && stepperStyles.wide, !!big && { width: big, fontSize: 22, lineHeight: 28 }];
+  const number = [typography.h4, stepperStyles.value, (big || words || weight) && stepperStyles.wide, big && stepperStyles.big];
   const largest = big ? LARGEST_TEXT * (17 / 22) : LARGEST_TEXT;
   const text = draft ?? (weight && !value ? '' : String(value));
   // The text stays as typed ("187.") while the field is in use; its number is handed on with every letter.
@@ -82,15 +79,13 @@ export default function StepperField(props: {
       <Text style={[typography.body, stepperStyles.label, { color: sc.textPrimary }]}>{label}</Text>
       <View style={stepperStyles.group}>
         {button(-1, canDown)}
-        {words && !opened ? (
-          <HapticPressable accessibilityRole="button" disabled={!editable} onPress={() => setOpened(true)} style={stepperStyles.words}>
-            <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={largest}
-              style={[number, { minHeight: 0, color: sc.textPrimary }]}>{words.shown}</Text>
-          </HapticPressable>
+        {words ? (
+          <Text accessibilityLabel={`${label}, ${words.spoken}`} accessibilityLiveRegion="polite" maxFontSizeMultiplier={largest}
+            style={[number, { minHeight: 0, color: sc.textPrimary }]}>{words.shown}</Text>
         ) : (
         <TextInput
           ref={inputRef}
-          accessibilityLabel={words ? `${label} in seconds` : weight ?? label}
+          accessibilityLabel={weight ?? label}
           accessibilityValue={weight && !text ? { text: 'none' } : undefined}
           value={text}
           editable={editable}
@@ -101,7 +96,6 @@ export default function StepperField(props: {
             if (next >= min) onChange(clamp(next));
           }}
           onBlur={() => {
-            setOpened(false);
             if (draft === undefined) return;
             setTyped(null);
             if (!weight) onChange(min);
@@ -111,7 +105,6 @@ export default function StepperField(props: {
           maxLength={weight ? 6 : 4}
           maxFontSizeMultiplier={largest}
           {...(weight ? { placeholder: 'none', placeholderTextColor: sc.textPrimary, selectTextOnFocus: true } : null)}
-          {...(words ? { autoFocus: true, selectTextOnFocus: true } : null)}
         />
         )}
         {button(1, canUp)}
@@ -135,5 +128,5 @@ const stepperStyles = StyleSheet.create({
   value: { width: 60, minHeight: 44, textAlign: 'center', fontFamily: 'Inter_600SemiBold', fontVariant: ['tabular-nums'], paddingVertical: 0 },
   // "187.5" and "2:00" need more room than four digits: they take the gaps beside them, so the buttons of all lines stay in line.
   wide: { width: 60 + 2 * spacing.sm, marginHorizontal: -spacing.sm, paddingHorizontal: 0 },
-  words: { minHeight: 44, justifyContent: 'center' },
+  big: { fontSize: 22, lineHeight: 28 },
 });
