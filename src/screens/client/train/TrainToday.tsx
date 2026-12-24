@@ -17,15 +17,13 @@
  * MISSED-DAY-CARD-M (frame C2_missed): under the masthead, the missed-day card (MissedDayCard) for the latest open missed
  * day this week; the day below it never repeats that workout; a missed day's letter on the strip is struck through.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
 import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
 import RefusedWorkoutCard from '../../../components/workout/RefusedWorkoutCard';
 import { useMyCoaches } from '../../../hooks/useCalendar';
-import { loadActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, schemeCard, typography } from '../../../theme/tokens';
 import { PrimaryButton, QuietTextButton, useScreenInsets } from '../../../ui';
@@ -74,7 +72,8 @@ const c = TRAIN_COPY;
 const CAP = 1.3;
 
 export type TrainState = 'loading' | 'failed' | 'ready';
-export type StartParams = { routineId: string; routineName: string; exercises: string; assignmentId: string };
+/** `resume`: the saved workout, with the exercises it began with. `logDay`: the missed day it is logged for. */
+export type StartParams = { routineId?: string; routineName: string; exercises: string; assignmentId?: string; logDay?: string; resume?: boolean };
 type Row = Pick<ClientWorkoutAssignmentWithPlan, 'scheduled_for' | 'completed_at' | 'skipped_at'>;
 /** GET /assignments/me: the coach's day note and the day the client skipped are on the shared type (C1V2-C1, backend main). */
 export type TrainWorkout = ClientWorkoutAssignmentWithPlan;
@@ -174,14 +173,14 @@ export function TrainMasthead({ rows, today, state, children }: {
  * The tab's header alone with the flag off; on the masthead with it on (so no status-bar change when off), and under it,
  * once the week is read, the missed-day card (MISSED-DAY-CARD-M).
  */
-export function TrainHead({ on, reading, wait, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
-  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait;
+export function TrainHead({ on, reading, wait, userId, children, ...rest }: Omit<React.ComponentProps<typeof TrainMasthead>, 'rows'> & {
+  on: boolean; rows: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; userId?: string;
 }) {
   if (!on) return <>{children}<RefusedWorkoutCard assignments={rest.rows} /></>;
   return (
     <>
       <TrainMasthead {...rest}>{children}</TrainMasthead>
-      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} wait={wait} /> : null}
+      {rest.state === 'ready' ? <MissedDayCard rows={rest.rows} today={rest.today} reading={reading} wait={wait} userId={userId} /> : null}
     </>
   );
 }
@@ -196,10 +195,9 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
   workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
 }) {
-  const [resume, setResume] = useState(false);
-  const { workout, plan, names, loading: namesLoading, waiting, off, start } = useWorkoutStart(
+  const { workout, plan, names, loading: namesLoading, waiting, off, resume, start } = useWorkoutStart(
     featured && isMissedThisWeek(featured, today) ? null : featured,
-    { rows: rows ?? (featured ? [featured] : []), reading, resume, wait, open: onStart },
+    { rows: rows ?? (featured ? [featured] : []), reading, wait, userId, open: onStart },
   );
   const sc = useTheme().semanticColors;
   const ink = { color: sc.textPrimary };
@@ -216,15 +214,6 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
     setRetrying(true);
     try { await onRetry(); } finally { setRetrying(false); }
   };
-  const workoutId = workout?.id;
-  useFocusEffect(useCallback(() => {
-    let live = true;
-    setResume(false);
-    if (userId && workoutId) {
-      loadActiveWorkoutSession(userId).then((saved) => { if (live) setResume(saved?.session.assignmentId === workoutId); }, () => undefined);
-    }
-    return () => { live = false; };
-  }, [userId, workoutId]));
 
   if (state === 'loading') {
     return (
