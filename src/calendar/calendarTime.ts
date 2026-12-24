@@ -58,6 +58,15 @@ export function zoneAbbrev(d: Date, tz: string): string {
   return part?.value ?? tz;
 }
 
+/** The word people use for a zone, the same in winter and in summer: "Eastern", "Central European"; else its short name. */
+export function zoneWord(d: Date, tz: string): string {
+  const long = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'long' })
+    .formatToParts(d)
+    .find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const word = long.replace(/ (Standard|Daylight|Summer) Time$/, '');
+  return word === long ? zoneAbbrev(d, tz) : word;
+}
+
 /** True when the two zones show a different wall clock at instant `d`. */
 export function zonesDiffer(d: Date, a: string, b: string): boolean {
   if (a === b) return false;
