@@ -92,6 +92,7 @@ const PLACES: [name: string, el: () => React.ReactElement, line: string, room: (
   ['an amount for a client a month, a record', () => <CoachLtvDashboard apiGet={async () => ({ data: ltv })} inlineMode />, '$12,345', (w, scale) => (w - 60) / 2 - 24 - (24 + 53 * Math.min(scale, 1.15)), false],
   ['the credit card', () => <CreditStatementCard budget={{ used_displayed_cents: 123456, total_displayed_cents: 500099, pct_used: 25, period_end: '2026-12-31' }} />, '$1,234.56 / $5,000.99', (w) => w - 96, false],
   ['four body numbers', () => <BodyNumbers cells={cells(4, '1,234.5')} />, '1,234.5', (w) => (w - 48) / 4 - 8, false],
+  ['the change of a weight', () => <BodyNumbers cells={cells(4, '\u221213.5')} />, '\u221213.5', (w) => (w - 48) / 4 - 8, true],
   ['the week with a coach', () => <WeekBlock week={week} compact={false} />, '9,999', (w, scale) => {
     const page = w - (w < 375 ? 32 : 40);
     if (scale < 1.2) return Math.max(96, (page - 16) / 3) - 22;
@@ -144,7 +145,7 @@ it('no text of the app asks the phone to pick its size: the pairing code may (it
 describe('the part itself', () => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const part = () => require('../FitText') as typeof import('../FitText');
-  const LETTERS = " 0123456789,.:/%$\u00a3\u20ac+-\u2013\u2014\u2248\u00b7'\u2019()&ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+  const LETTERS = " 0123456789,.:/%$\u00a3\u20ac+-\u2013\u2014\u2248\u00b7'\u2019()&ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\u2212";
 
   it.each(Object.keys(FILES))('%s: no letter is wider than the width it is counted with', (fontFamily) => {
     const short = [...LETTERS].filter((ch) => part().lineWidth([[ch, { fontFamily, fontSize: 100 }]]) < FILES[fontFamily](ch) * 100 - 0.05);
