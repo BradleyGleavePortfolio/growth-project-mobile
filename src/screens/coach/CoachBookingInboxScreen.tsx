@@ -97,7 +97,7 @@ function useRowOverKeyboard() {
     place.measureLayout(body.current, (_x, y0, _width, tall) => {
       const top = bodyTop.current + y0;
       const under = top + tall + spacing.xl - (y.current + height.current);
-      const to = opened === 'middle' ? Math.max(0, top - height.current / 2) : Math.min(top - spacing.xl - pinned.current, under > 0 ? y.current + under : y.current);
+      const to = opened === 'middle' ? Math.max(0, top - height.current / 2) : Math.min(top - spacing.xl, under > 0 ? y.current + under : y.current);
       if (height.current > 0 && to !== y.current) scroll.current?.scrollTo({ y: to, animated: opened !== 'middle' && !reduced });
     });
   }, [reduced]);
@@ -113,7 +113,7 @@ function useAnswers(onSend?: () => void) {
   const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   return {
-    onTheWay: (id: string) => ids.current.has(id),
+    onTheWay: (_id: string) => ids.current.size > 0,
     send: (id: string, call: () => Promise<unknown>, taken: OutcomeNotice, refusal: (err: unknown) => string, tell: (n: OutcomeNotice) => void) => {
       if (ids.current.has(id)) return;
       ids.current.add(id);

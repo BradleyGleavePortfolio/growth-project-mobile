@@ -63,7 +63,7 @@ export function CalendarDays({ days, chosen, onDay }: { days: CalendarDay[]; cho
         const on = !!chosen && sameDay(date, chosen);
         const letter = 'SMTWTFS'[date.getDay()];
         return (
-          <Pressable key={date.getDate()} accessibilityRole="button" accessibilityLabel={label} accessibilityState={chosen ? { selected: on } : undefined} testID={`calendar-day-${date.getDay()}`}
+          <Pressable key={date.getDate()} accessibilityRole="button" accessibilityLabel={label} accessibilityState={undefined} testID={`calendar-day-${date.getDay()}`}
             onPress={() => { void HapticService.selection(); onDay(date); }} style={({ pressed }) => [styles.day, on && { backgroundColor: brand[500] }, pressed && mealStyles.pressed]}>
             <View {...drawn} style={styles.mark}>
               {on ? <Text maxFontSizeMultiplier={GROWTH} style={[typography.caption, light, state === 'missed' && styles.struck]}>{letter}</Text> : <DayLetter onDark letter={letter} state={state} />}

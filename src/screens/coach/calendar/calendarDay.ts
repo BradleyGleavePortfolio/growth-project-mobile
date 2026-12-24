@@ -79,8 +79,8 @@ export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, out:
   const things = counted.length ? counted : all.filter((s) => s.kind === 'off');
   const first = Math.floor(Math.min(...things.map((t) => t.from)) / 60) * 60;
   const hours: DayFacts['hours'] = things.length && (blocks.length || !over) ? [first, Math.max(first + 60, Math.ceil(Math.max(...things.map((t) => t.to)) / 60) * 60)] : null;
-  const pieces = all.filter((s) => s.end > at && s.kind !== 'held').map((s) => (s.kind === 'open' && s.start < at ? { ...s, start: at, from: minute(at) } : s));
-  const full = !over && (answer.full_days ?? []).some((f) => f.date === calendarDateInZone(noon, answer.timezone));
+  const pieces = all.filter((s) => s.end > at && s.kind !== 'held').map((s) => s);
+  const full = !over && (answer.full_days ?? []).some((f) => f.date === calendarDateInZone(day, answer.timezone));
   const open = pieces.reduce((sum, s) => sum + (s.kind === 'open' ? Math.round((+s.end - +s.start) / MIN) : 0), 0);
   const lead = off ? 'Day off' : full ? 'Full' : null;
   const held = holds(list.filter((p) => p.s.id !== out)) || (lead ? null : 'No sessions');
