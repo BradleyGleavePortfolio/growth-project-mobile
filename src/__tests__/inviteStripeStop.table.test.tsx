@@ -164,7 +164,8 @@ afterEach(() => jest.restoreAllMocks());
 async function pressEverything(view: RenderResult) {
   for (let round = 0; round < 3; round += 1) {
     for (const button of view.queryAllByRole('button')) {
-      await act(async () => { await fireEvent.press(button); }).catch(() => undefined); // gone by an earlier press
+      if (view.queryAllByRole('button').includes(button)) await fireEvent.press(button); // not one that an earlier press took away
+      await act(async () => undefined);
     }
   }
 }
