@@ -135,11 +135,11 @@ describe('PushPromptSheet — copy', () => {
     );
     // The explainer line (distinct from the fixed title) uses the neutral
     // "this update" phrasing when no title is supplied.
-    expect(getByText(/Send this update to the buyers who already own/i)).toBeTruthy();
+    expect(getByText(/Send this update to the clients who already own/i)).toBeTruthy();
   });
 
   const modeCases: Array<{ mode: PushPromptMode; matcher: RegExp }> = [
-    { mode: 'new_content', matcher: /Send .* to the buyers who already own/i },
+    { mode: 'new_content', matcher: /Send .* to the clients who already own/i },
     { mode: 'cadence_edit', matcher: /Apply the new timing/i },
     { mode: 'full_edit', matcher: /Share your changes/i },
   ];
