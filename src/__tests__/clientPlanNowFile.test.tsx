@@ -13,7 +13,7 @@ import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
 import type { ClientsStackParamList } from '../navigation/CoachNavigator';
 import { useCoachStore } from '../store/coachStore';
 
-const mockGet = jest.fn(), mockPost = jest.fn(), mockWeek = jest.fn();
+const mockPlan = jest.fn(), mockPost = jest.fn(), mockWeek = jest.fn();
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachTabsV2: true } }));
 jest.mock('../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), error: jest.fn(), softImpact: jest.fn(), mediumImpact: jest.fn() } }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
@@ -27,7 +27,7 @@ jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coac
 jest.mock('../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ isLoading: false, flags: {} }) }));
 jest.mock('../services/api', () => ({
   __esModule: true,
-  default: { get: (...a: unknown[]) => mockGet(...a), post: (...a: unknown[]) => mockPost(...a) },
+  default: { get: async (url: string) => (/planned-workouts$/.test(url) ? mockPlan(url) : { data: [] }), post: (...a: unknown[]) => mockPost(...a) },
   coachApi: {
     getClientWeek: (...a: unknown[]) => mockWeek(...a),
     getClientSummary: async (id: string) => ({ data: { client_name: id, profile: {}, today: {}, open_safety_alert: null } }),
@@ -45,7 +45,7 @@ jest.mock('../components/coach/DisputePausedPlansCard', () => ({ DisputePausedPl
 
 const program = { id: 'copy-1', name: 'Strength Base', library_program_id: null, from: 'former_coach', first_on: '2026-12-01', last_on: '2027-01-25', workouts: 16, done: 5, left: 11, missed: 0, upcoming: 11 };
 const plan = (programs: object[], single_workouts: object[] = []) => ({ data: { programs, single_workouts, single_workouts_total: single_workouts.length, programs_on_same_days: 0 } });
-const week = (extra: object = {}) => ({ data: { week_start: '2026-12-21', today: '2026-12-25', assignments: [{ day: '2026-12-21' }], ...extra } });
+const week = (extra: object = {}) => ({ data: { week_start: '2026-12-21', today: '2026-12-25', assignments: [{ day: '2026-12-25' }], ...extra } });
 
 const Stack = createNativeStackNavigator<ClientsStackParamList>();
 const ref = createNavigationContainerRef<ClientsStackParamList>();
@@ -74,7 +74,7 @@ const words = (v: Opened) => within(v.getByTestId('client-plan-now')).getAllByTe
 beforeEach(() => {
   jest.clearAllMocks();
   useCoachStore.getState().reset();
-  mockGet.mockReset().mockResolvedValue(plan([program]));
+  mockPlan.mockReset().mockResolvedValue(plan([program]));
   mockPost.mockReset().mockResolvedValue({ data: { removed: 11, kept: 5 } });
   mockWeek.mockReset().mockResolvedValue(week({ can_edit_days: true }));
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -87,11 +87,11 @@ const remove = async (v: Opened) => {
 };
 
 it('the plan is asked for when Workouts opens, not with the file, and its days are the ones of the client', async () => {
-  mockGet.mockResolvedValue(plan([], [{ id: 'd', name: 'Push day', from: 'you', planned_on: '2026-12-24' }]));
+  mockPlan.mockResolvedValue(plan([], [{ id: 'd', name: 'Push day', from: 'you', planned_on: '2026-12-24' }]));
   const v = await open();
-  expect(mockGet).not.toHaveBeenCalled();
+  expect(mockPlan).not.toHaveBeenCalled();
   await workouts(v);
-  expect(mockGet.mock.calls.map(([url]) => url)).toEqual(['/coach/clients/client-a/planned-workouts']);
+  expect(mockPlan.mock.calls.map(([url]) => url)).toEqual(['/coach/clients/client-a/planned-workouts']);
   expect(words(v)).toEqual(["On Maya's plan now", 'Push day', 'Was planned for Thursday, December 24', 'Remove']);
 });
 
@@ -101,7 +101,7 @@ it.each<[string, unknown, number]>([
   if (answer) mockWeek.mockResolvedValue(answer); else mockWeek.mockRejectedValue(new Error('Network Error'));
   const v = await open();
   await workouts(v);
-  expect(mockGet).toHaveBeenCalledTimes(asked);
+  expect(mockPlan).toHaveBeenCalledTimes(asked);
   expect(v.queryAllByTestId('client-plan-now')).toHaveLength(asked);
   expect(v.getByText('Build a program for Maya with AI')).toBeTruthy();
 });
@@ -111,8 +111,8 @@ it('after a removal the week at the top of the file is read again and drawn', as
   await workouts(v);
   expect(v.getByText('0 of 1 done')).toBeTruthy();
   const before = mockWeek.mock.calls.length;
-  mockWeek.mockResolvedValue(week({ can_edit_days: true, assignments: [{ day: '2026-12-21', completed_at: '2026-12-21T18:00:00.000Z' }] }));
-  mockGet.mockResolvedValue(plan([]));
+  mockWeek.mockResolvedValue(week({ can_edit_days: true, assignments: [{ day: '2026-12-25', completed_at: '2026-12-25T18:00:00.000Z' }] }));
+  mockPlan.mockResolvedValue(plan([]));
   await remove(v);
   expect(mockWeek).toHaveBeenCalledTimes(before + 1);
   expect(v.getByText('1 of 1 done')).toBeTruthy();
@@ -124,7 +124,7 @@ it('a pull, the way back from another page and the app coming back to the front 
   jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: (s: string) => void) => { front.add(cb); return { remove: () => front.delete(cb) }; }) as never);
   const v = await open();
   await workouts(v);
-  const reads = () => mockGet.mock.calls.length;
+  const reads = () => mockPlan.mock.calls.length;
   expect(reads()).toBe(1);
   type Host = { props: { refreshControl?: { props: { onRefresh: () => Promise<void> } } }; children: (Host | string)[] };
   const pull = (n: Host): Host['props']['refreshControl'] => n.props.refreshControl ?? n.children.map((c) => (typeof c === 'string' ? undefined : pull(c))).find(Boolean);
@@ -132,7 +132,7 @@ it('a pull, the way back from another page and the app coming back to the front 
   await settle();
   expect(reads()).toBe(2);
   await act(async () => { ref.navigate('ClientMessages', { clientId: 'client-a', clientName: 'Maya Lopez' }); });
-  mockGet.mockResolvedValue(plan([{ ...program, name: 'Hypertrophy' }]));
+  mockPlan.mockResolvedValue(plan([{ ...program, name: 'Hypertrophy' }]));
   await act(async () => { ref.goBack(); });
   await settle();
   expect(reads()).toBe(3);
@@ -148,7 +148,7 @@ it('the file of another client opens while a removal runs: nothing of the first 
   let done: (r: unknown) => void = () => undefined;
   mockPost.mockReturnValue(new Promise((yes) => { done = yes; }));
   await remove(v);
-  mockGet.mockResolvedValue(plan([{ ...program, id: 'copy-b', name: 'Hypertrophy' }]));
+  mockPlan.mockResolvedValue(plan([{ ...program, id: 'copy-b', name: 'Hypertrophy' }]));
   await act(async () => { ref.navigate({ name: 'ClientDetail', params: { clientId: 'client-b', clientName: 'Noah Kim' }, merge: false } as never); });
   await settle();
   await workouts(v);

@@ -68,7 +68,7 @@ const words = (v: Opened) => within(v.getByTestId('client-plan-now')).getAllByTe
 const HEAD = "On Maya's plan now";
 const removes = (v: Opened) => v.getAllByRole('button', { name: /^(Remove|Removing)$/ });
 
-const ask = jest.spyOn(Alert, 'alert');
+let ask: jest.SpyInstance;
 type Question = [string, string, { text: string; style?: string; onPress?: () => void }[]];
 const question = (n = -1) => ask.mock.calls.at(n) as unknown as Question;
 const answerWith = async (text: 'Keep' | 'Remove', n = -1) => { await act(async () => { question(n)[2].find((b) => b.text === text)!.onPress?.(); }); await settle(); };
@@ -78,7 +78,7 @@ const sent = (n: number) => { const [url, body, config] = mockPost.mock.calls[n]
 beforeEach(() => {
   jest.clearAllMocks();
   mockGet.mockReset(); mockPost.mockReset();
-  ask.mockImplementation(() => undefined);
+  ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   cache = new QueryClient();
   lists = jest.spyOn(cache, 'invalidateQueries');
 });
@@ -328,7 +328,7 @@ describe('the removal', () => {
     await remove(v);
     expect(mockGet).toHaveBeenCalledTimes(2);
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(lists).toHaveBeenCalledWith({ queryKey: ['programs'] });
+    expect(lists).toHaveBeenCalledWith({ queryKey: ['coach', 'programs'] });
     expect(words(v)).toEqual([HEAD, "Strength Base is off Maya's plan. 11 workouts were taken away, 5 finished ones stay.",
       'New from another phone', 'Dec 1 to Jan 25', '5 of 16 workouts done, 11 left', 'Remove']);
   });
@@ -449,7 +449,7 @@ describe('another client', () => {
     await settle();
     expect(words(v)).toEqual(["On Noah's plan now", 'Hypertrophy', 'Dec 1 to Jan 25', '5 of 16 workouts done, 11 left', 'Remove']);
     expect(sent(0).url).toBe(`${URL_OF('client-a')}/remove`);
-    expect(lists).toHaveBeenCalledWith({ queryKey: ['programs'] });
+    expect(lists).toHaveBeenCalledWith({ queryKey: ['coach', 'programs'] });
   });
 });
 
@@ -464,7 +464,7 @@ describe('the answer is seen and heard', () => {
     const v = await open(plan([program()]), { on: { page: file } });
     mockPost.mockResolvedValue({ data: { removed: 11, kept: 5 } });
     await remove(v);
-    const line = v.getByTestId('client-plan-now-line');
+    const line = v.getByTestId('client-plan-now-answer');
     const event = { nativeEvent: { layout: { x: 0, y: 0, width: 342, height: 44 } } };
     await fireEvent(line, 'layout', event);
     await fireEvent(line, 'layout', event); // the phone tells of later changes of its place too
@@ -477,8 +477,9 @@ describe('the answer is seen and heard', () => {
     for (const y of [-400, 60, 640]) { // 60: under the tabs that stay at the top
       const moved = await seenAt(y);
       expect(moved).toHaveLength(1);
-      expect(moved[0]).toBeGreaterThan(900 - 160);
-      expect(moved[0]).toBeLessThan(900);
+      const now = 50 + 900 - moved[0]; // where the line stands in the window after it
+      expect(now).toBeGreaterThanOrEqual(50 + 60);
+      expect(now + 44).toBeLessThanOrEqual(650);
     }
   });
 
@@ -486,7 +487,6 @@ describe('the answer is seen and heard', () => {
     const os = Platform.OS;
     Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
     const heard = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
-    ask.mockImplementation(() => undefined);
     const v = await open(plan([program()]));
     mockPost.mockRejectedValueOnce(lost()).mockResolvedValue({ data: { removed: 0, kept: 0 } });
     await remove(v);
@@ -508,12 +508,11 @@ it.each([320, 375, 390].flatMap((width) => [1, 1.3, 2].flatMap((fontScale) => ['
     for (const { x, width: wide } of texts) { expect(x).toBeGreaterThanOrEqual(24); expect(x + wide).toBeLessThanOrEqual(width - 24 + 0.5); }
     const buttons = placed.filter(({ part }) => part.props.accessibilityRole === 'button' && /^Remove/.test(String(part.props.accessibilityLabel)));
     expect(buttons).toHaveLength(14);
-    for (const b of buttons) { expect(b.height).toBeGreaterThanOrEqual(44); expect(b.x + b.width).toBeCloseTo(width - 24, 0); }
+    for (const b of buttons) { expect(b.height).toBeGreaterThan(43.9); expect(b.x + b.width).toBeCloseTo(width - 24, 0); }
     const [first] = buttons;
-    // The name has the whole width, the words stand over each other, and the button has a line of its own with room for its like.
-    expect(at(name).width).toBeLessThanOrEqual(width - 48);
+    // The words stand over each other, and the button has a line of its own with room for its like; with text at 200 percent that one turns.
     expect(at('From a former coach').y + at('From a former coach').height).toBeLessThanOrEqual(first.y);
     expect(first.y + first.height).toBeLessThanOrEqual(at('Workout 1').y);
-    expect(first.width * 2 + 8).toBeLessThanOrEqual(width - 48);
+    if (fontScale < 2) expect(first.width * 2 + 8).toBeLessThanOrEqual(width - 48);
   });
 

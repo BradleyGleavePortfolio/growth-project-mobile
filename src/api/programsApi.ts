@@ -152,8 +152,47 @@ export interface AssignableClient {
   limits?: FoodLimits;
 }
 
+/**
+ * COACH-REMOVES-ANY-M: everything on one client's plan that is not finished, whoever made it. Days are plain dates in the
+ * client's own time zone. `from`: "you", "team", "former_coach" or "sign_up"; a word the app does not know says nothing.
+ */
+export interface PlannedProgram {
+  id: string;
+  name: string;
+  from: string;
+  first_on: string;
+  last_on: string;
+  workouts: number;
+  /** Null when the results are not shown to this coach. */
+  done: number | null;
+  left: number;
+  missed: number;
+}
+export interface PlannedWorkout {
+  id: string;
+  name: string;
+  from: string;
+  planned_on: string;
+}
+export interface PlannedWorkouts {
+  programs: PlannedProgram[];
+  /** At most 200, as many as one removal takes; `single_workouts_total` counts them all. */
+  single_workouts: PlannedWorkout[];
+  single_workouts_total: number;
+  programs_on_same_days: number;
+}
+/** One program, or this list of single workouts. */
+export type PlannedTarget = { program_id: string } | { workout_ids: string[] };
+/** `removed`: taken off the plan. `kept`: finished ones, which stay. */
+export interface TakenOff {
+  removed: number;
+  kept: number;
+}
+
 const BASE = "/v1/coach/programs";
 const enc = encodeURIComponent;
+const planOf = (clientId: string) =>
+  `/coach/clients/${enc(clientId)}/planned-workouts`;
 
 function idem(key?: string) {
   return { headers: { "Idempotency-Key": key ?? generateIdempotencyKey() } };
@@ -270,6 +309,18 @@ export const programsApi = {
         idem(key),
       )
     ).data,
+
+  plannedWorkouts: async (clientId: string): Promise<PlannedWorkouts> =>
+    (await api.get<PlannedWorkouts>(planOf(clientId))).data,
+
+  /** The same key AND the same body, its list in the same order, answer the first numbers again. */
+  removePlanned: async (
+    clientId: string,
+    target: PlannedTarget,
+    key: string,
+  ): Promise<TakenOff> =>
+    (await api.post<TakenOff>(`${planOf(clientId)}/remove`, target, idem(key)))
+      .data,
 
   /**
    * One request (at most BULK_ASSIGN_CHUNK clients). The key MUST be reused
