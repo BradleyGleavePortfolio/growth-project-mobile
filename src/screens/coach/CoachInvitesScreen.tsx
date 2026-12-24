@@ -394,7 +394,7 @@ export default function CoachInvitesScreen({
             />
           }
           contentContainerStyle={[styles.list, { backgroundColor: sc.bgPrimary }]}
-          ListHeaderComponent={share === 'stop' ? <>{top}<FinishGetPaid navigation={navigation} style={styles.stop} /></> : top}
+          ListHeaderComponent={<>{top}{share === 'stop' ? <FinishGetPaid navigation={navigation} style={styles.stop} /> : null}</>}
           ListHeaderComponentStyle={styles.top}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
