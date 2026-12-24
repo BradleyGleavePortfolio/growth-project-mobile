@@ -11,7 +11,8 @@
  */
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
-import { View, Text, RefreshControl, Alert, StyleSheet } from 'react-native';
+import { AccessibilityInfo, View, Text, Platform, RefreshControl, Alert, StyleSheet } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { addDays, getLocalWeekStart, getTodayString } from '../../utils/date';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -36,7 +37,7 @@ import { type HabitView, type TabMode } from './habits/constants';
 import { HabitCard } from './habits/HabitCard';
 import { CheckInError, CheckInLoading, CheckInPage, CheckInSaved } from './habits/CheckInPage';
 import { MoodEnergyPicker } from './habits/MoodEnergyPicker';
-import { buildCheckInPayload } from './habits/checkInPayload';
+import { buildCheckInPayload, savedAnswers, type CheckInAnswers } from './habits/checkInPayload';
 import { AddHabitSheet } from './habits/AddHabitSheet';
 import CompetencePill from '../../components/roman/CompetencePill';
 import RomanAvatar from '../../components/roman/RomanAvatar';
@@ -45,10 +46,12 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { romanStreak, type RomanStreakTier } from '../../lib/roman/copy';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
-import { forestPop, radius } from '../../theme/tokens';
+import { forestPop, radius, typography } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { ProtectedScreen } from '../../entitlements/ProtectedScreen';
 import HabitsRing from './habits/ring/HabitsRing';
+
+const CHOOSE_FIRST = 'Choose an answer or write a line first.';
 
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const word = (n: number) => WORDS[n] ?? String(n);
@@ -87,47 +90,23 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
   const romanLocked = useClientNeedsCoach();
   const romanStreakOn = featureFlags.romanChat && featureFlags.romanStreakBackendLive && !romanLocked;
 
-  // Check-in form state — hydrated from server, edited locally before save.
-  const [mood, setMood] = useState(3);
-  const [energy, setEnergy] = useState(3);
-  const [sleepHours, setSleepHours] = useState(7);
-  const [notes, setNotes] = useState('');
+  // CHECKIN-FINISH-M: only what the client changed since the last save. The rest of the page is today's row as it is saved,
+  // so nothing is there that nobody chose, and neither a later read nor a new day takes a change away.
+  const [changes, setChanges] = useState<CheckInAnswers>({});
+  /** The day on which Save was tapped with nothing to save: the page says so until the first answer. */
+  const [askedOn, setAskedOn] = useState<string | null>(null);
+  const qc = useQueryClient();
   const [checkInToast, setCheckInToast] = useState(false);
   const [lastCheckInDate, setLastCheckInDate] = useState<string | null>(null);
-  // ED.6 — coach's most-recent review of today's check-in (ISO or null). Read
-  // straight off the check-in row the backend already returns; null while no
-  // coach review exists OR the backend FEATURE_ROMAN_COACH_REVIEWED_AT flag is
-  // OFF (the column stays NULL), so the pill stays hidden.
-  const [coachReviewedAt, setCoachReviewedAt] = useState<string | null>(null);
 
   // Add-habit modal form
   const [newName, setNewName] = useState('');
   const [newTarget, setNewTarget] = useState('1');
   const [newUnit, setNewUnit] = useState('times');
 
-  // Hydrate the form from today's check-in once the query resolves.
   useEffect(() => {
-    const row = todayCheckInQ.data as
-      | {
-          mood?: number;
-          energy?: number;
-          sleep_hours?: number;
-          notes?: string;
-          date?: string;
-          coach_reviewed_at?: string | null;
-        }
-      | null
-      | undefined;
-    if (!row) {
-      setCoachReviewedAt(null);
-      return;
-    }
-    setCoachReviewedAt(row.coach_reviewed_at ?? null);
-    if (row.mood != null) setMood(Number(row.mood));
-    if (row.energy != null) setEnergy(Number(row.energy));
-    if (row.sleep_hours != null) setSleepHours(Number(row.sleep_hours));
-    if (row.notes) setNotes(String(row.notes));
-    if (row.date) setLastCheckInDate(String(row.date).slice(0, 10));
+    const row = todayCheckInQ.data as { date?: string } | null | undefined;
+    if (row?.date) setLastCheckInDate(String(row.date).slice(0, 10));
   }, [todayCheckInQ.data]);
 
   // Build the per-habit view model from three independent queries.
@@ -180,7 +159,23 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
   // A confirmed save for today stands on the POST reply alone, so a day re-read that fails or is still on its way
   // cannot hide the saved state or the milestone (S-842-1).
   const savedReply = saveCheckIn.isSuccess && saveCheckIn.variables?.date === today ? saveCheckIn.data : undefined;
-  const checkInSaved = !!todayCheckInQ.data || savedReply != null;
+  const todayRow = (todayCheckInQ.data ?? savedReply ?? null) as { coach_reviewed_at?: string | null } | null;
+  const checkInSaved = todayRow != null;
+  // ED.6 — coach's most-recent review of today's check-in (ISO or null). Read
+  // straight off the check-in row the backend already returns; null while no
+  // coach review exists OR the backend FEATURE_ROMAN_COACH_REVIEWED_AT flag is
+  // OFF (the column stays NULL), so the pill stays hidden.
+  const coachReviewedAt = todayRow?.coach_reviewed_at ?? null;
+
+  const saved = savedAnswers(todayRow);
+  const answers = { ...saved, ...changes };
+  // A line of nothing is no line; only over a saved one is it something to save: it takes that line away.
+  const checkIn = buildCheckInPayload({ ...answers, date: today, notes: answers.notes?.trim() || saved.notes ? answers.notes : undefined });
+  const nothingToSave = Object.keys(checkIn).length === 1;
+  const change = (next: (now: CheckInAnswers) => CheckInAnswers) => {
+    setAskedOn(null);
+    setChanges((mine) => ({ ...mine, ...next({ ...saved, ...mine }) }));
+  };
   // ROMAN-EXTRAS-M (#161-2 op 1): the server's check-in streak, from the save reply or today's row. On the day it
   // reaches 3, 7 or 30, Roman's line takes the place of "Check-in saved" (coached clients only).
   const milestone = romanStreakOn && checkInSaved
@@ -256,12 +251,20 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
   };
 
   const handleSaveCheckIn = () => {
+    if (nothingToSave) {
+      setAskedOn(today);
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(CHOOSE_FIRST); // Android reads the live line
+      return;
+    }
     // Only fields POST /check-ins accepts: sending sleep_quality / stress
     // made every save fail with a 400 and the coach never got a check-in.
     saveCheckIn.mutate(
-      buildCheckInPayload({ date: today, mood, energy, sleepHours, notes }),
+      checkIn,
       {
         onSuccess: (reply) => {
+          // The answer is the row as it stands now; what changed while it was on its way is not in it and stays.
+          qc.setQueryData(['check-ins', 'day', today], reply);
+          setChanges((mine) => Object.fromEntries(Object.entries(mine).filter(([key, value]) => value !== changes[key as keyof CheckInAnswers])));
           setLastCheckInDate(today);
           if (romanStreakOn && streakMilestone(reply)) void HapticService.success();
           setCheckInToast(true);
@@ -341,17 +344,22 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
       <ProtectedScreen openToCoachless>
         <CheckInPage
           tabsOnBar={featureFlags.habitsRing}
-          onHabits={() => setTab('habits')}
+          onHabits={() => { setAskedOn(null); setTab('habits'); }}
           sc={sc}
           justSaved={checkInToast}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
           footer={asked ? (
-            <PrimaryButton
-              label={checkInSaved ? 'Update check-in' : 'Save check-in'}
-              onPress={handleSaveCheckIn}
-              loading={saveCheckIn.isPending}
-              testID="checkin-save"
-            />
+            <>
+              {nothingToSave && askedOn === today ? (
+                <Text style={[streakStyles.ask, { color: sc.textPrimary }]} accessibilityLiveRegion="polite">{CHOOSE_FIRST}</Text>
+              ) : null}
+              <PrimaryButton
+                label={checkInSaved ? 'Update check-in' : 'Save check-in'}
+                onPress={handleSaveCheckIn}
+                loading={saveCheckIn.isPending}
+                testID="checkin-save"
+              />
+            </>
           ) : undefined}
         >
           {todayCheckInQ.isLoading ? (
@@ -403,14 +411,14 @@ export default function HabitsScreen({ onSaved, initialTab = 'habits' }: { onSav
               ) : null}
 
               <MoodEnergyPicker
-                mood={mood}
-                setMood={setMood}
-                energy={energy}
-                setEnergy={setEnergy}
-                sleepHours={sleepHours}
-                setSleepHours={setSleepHours}
-                notes={notes}
-                setNotes={setNotes}
+                mood={answers.mood}
+                setMood={(mood) => change((now) => (now.mood === mood ? {} : { mood }))}
+                energy={answers.energy}
+                setEnergy={(energy) => change((now) => (now.energy === energy ? {} : { energy }))}
+                sleepHours={answers.sleepHours}
+                setSleepHours={(next) => change((now) => ({ sleepHours: next(now.sleepHours) }))}
+                notes={answers.notes ?? ''}
+                setNotes={(notes) => change(() => ({ notes }))}
                 sc={sc}
                 styles={styles}
               />
@@ -508,4 +516,5 @@ const streakStyles = StyleSheet.create({
   card: { marginBottom: 16, borderRadius: radius.card, borderWidth: 1, borderColor: `${forestPop.leaf}66`, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: `${forestPop.leaf}24` },
   line: { flex: 1, fontFamily: 'CormorantGaramond_400Regular', fontSize: 21, lineHeight: 27 },
+  ask: { ...typography.bodySmall, textAlign: 'center' },
 });
