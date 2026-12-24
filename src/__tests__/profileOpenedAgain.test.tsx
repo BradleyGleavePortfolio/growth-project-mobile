@@ -2,7 +2,8 @@
  * PROFILE-REOPEN-M: Edit profile, opened again while a save still runs, follows the copy on the phone and never writes
  * back what that save changed. The real pages in real tabs and stacks, with the real copy; the server is a stand-in that
  * keeps the row as growth-project-backend does (src/profile/profile.service.ts). A1 to A4 and the lost read of Profile
- * are from the LO audit of growth-project-mobile#1162, "one client, two openings" and "a failed save" from the LS audit.
+ * are from the LO audit of growth-project-mobile#1162, "one client, two openings" and "a failed save" from the LS audit;
+ * G1 to G7 and the cases of what Profile says after a lost answer are from both audits of growth-project-mobile#1195.
  */
 const mockSecure: Record<string, string | null> = {};
 const mockStack: Record<string, any> = {};
@@ -46,11 +47,12 @@ jest.mock('../navigation/ClientNavigator', () => () => {
   };
   mockStack.Index ??= ({ navigation }: { navigation: { navigate: (page: string) => void } }) =>
     React.createElement(React.Fragment, null, React.createElement(Text, { testID: 'you-index' }, 'You'),
-      ...['Profile', 'EditProfile'].map((page) => React.createElement(Text, { key: page, testID: `open-${page}`, onPress: () => navigation.navigate(page) }, page)));
+      ...['Profile', 'EditProfile', 'Recipes'].map((page) => React.createElement(Text, { key: page, testID: `open-${page}`, onPress: () => navigation.navigate(page) }, page)));
   mockStack.You ??= () => React.createElement(Stack.Navigator, { screenOptions: { headerShown: false } },
     React.createElement(Stack.Screen, { name: 'MoreIndex', component: mockStack.Index }),
     React.createElement(Stack.Screen, { name: 'Profile', component: require('../screens/client/ProfileScreen').default }),
-    React.createElement(Stack.Screen, { name: 'EditProfile', component: require('../screens/client/EditProfileScreen').default }));
+    React.createElement(Stack.Screen, { name: 'EditProfile', component: require('../screens/client/EditProfileScreen').default }),
+    React.createElement(Stack.Screen, { name: 'Recipes', component: require('../screens/client/RecipesScreen').default }));
   return React.createElement(Tabs.Navigator, { screenOptions: { headerShown: false } },
     React.createElement(Tabs.Screen, { name: 'Home', component: mockStack.Home, options: { tabBarButtonTestID: 'tab-home' } }),
     React.createElement(Tabs.Screen, { name: 'MoreTab', component: mockStack.You, options: { tabBarButtonTestID: 'tab-you' } }));
@@ -103,6 +105,8 @@ import { secureStorage } from '../services/secureStorage';
 import { __resetSessionFenceForTests } from '../services/sessionFence';
 import { dunningLockoutStore } from '../entitlements/dunning/dunningLockoutStore';
 import * as userCache from '../lib/userCache';
+import { allergensFromRestrictions as hides } from '../lib/__fixtures__/serverAllergens';
+import { calcBMR, calcMacros, calcTDEE, calculateAge } from '../utils/nutrition';
 import { authEvents } from '../utils/authEvents';
 import type { CurrentUser } from '../hooks/useCurrentUser';
 
@@ -187,13 +191,16 @@ function lands(body: Record<string, unknown>) {
   row = next;
 }
 const client = (id: string, profile: object) => ({ id, email: `${id}@example.com`, role: 'student', name: 'Nuria Vale', profile }) as unknown as CurrentUser;
+let people = 0;
 async function starts(over: object = {}, onPhone: object = {}) {
+  // Each case is a person of its own: what Edit profile keeps in mind of a save without an answer is one person's.
+  const id = `client-${++people}`;
   row = { ...ROW, ...over };
   noReads = false;
-  server['GET /auth/me'] = () => (noReads ? 'no answer' : { status: 200, data: client('client-N', { ...row }) });
+  server['GET /auth/me'] = () => (noReads ? 'no answer' : { status: 200, data: client(id, { ...row }) });
   server['GET /profile'] = () => (noReads ? 'no answer' : { status: 200, data: { ...row } });
   server['PUT /profile'] = (body) => { lands(body); return { status: 200 }; };
-  await signsIn(client('client-N', { ...row, ...onPhone }));
+  await signsIn(client(id, { ...row, ...onPhone }));
   const view = await open();
   await view.findByTestId('nav-client');
   return view;
@@ -318,6 +325,23 @@ describe('Save on the page opened again, the first save still on its way', () =>
     expect(saves()).toHaveLength(2);
     expect(view.queryByTestId('you-index')).toBeTruthy();
   });
+  it('None tapped and Save pressed, then the first save brings an allergy in: nothing is sent, the page stays open with it picked, and the next Save sends what stands there', async () => {
+    const { view, answer } = await again((v) => tap(v, 'Nut Allergy'), { dietary_restrictions: ['soy'] });
+    await tap(view, 'None'); await types(view, '145'); await save(view);
+    expect(chosen(view, 'None')).toBe(true);
+    await answer();
+    expect([saves().length, row.dietary_restrictions]).toEqual([1, ['soy', 'Nut Allergy']]);
+    expect([!!view.queryByLabelText('Save profile'), weight(view), ...['None', 'Soy', 'Nut Allergy'].map((n) => chosen(view, n))]).toEqual([true, '145', false, false, true]);
+    await save(view);
+    expect(row).toMatchObject({ current_weight_lbs: 145, dietary_restrictions: ['Nut Allergy'] });
+    expect(view.queryByTestId('you-index')).toBeTruthy();
+  });
+  it('None stands there from before and nobody tapped it: the weight is saved, and the allergy of the first save stays', async () => {
+    const { view, answer } = await again((v) => tap(v, 'Nut Allergy'));
+    expect(chosen(view, 'None')).toBe(true);
+    await types(view, '145'); await save(view); await answer();
+    expect(row).toMatchObject({ current_weight_lbs: 145, dietary_restrictions: ['Nut Allergy'] });
+  });
   it('the first save is refused: the second one goes out with its own change alone', async () => {
     const { view, answer } = await again(threeAnswers, {}, {}, 'with the answer');
     await tap(view, 'Soy'); await save(view);
@@ -377,6 +401,65 @@ describe('Save on the page opened again, the first save still on its way', () =>
     expect(shows()).toEqual(['Home setup', '190', true, false, false]);
     expect(saves()).toHaveLength(2);
     expect(userCache.readUserCacheSync()).toMatchObject({ id: 'client-B', profile: { current_weight: 190, diet_restrictions: ['fish', 'Sesame'] } });
+  });
+});
+
+describe('what a waiting save, and a save after one without an answer, goes by', () => {
+  const onRow = () => row.dietary_restrictions;
+  const edit = async (over: object = {}, onPhone: object = {}) => { const view = await starts(over, onPhone); await tab(view, 'you'); await go(view, 'EditProfile'); return view; };
+  const reopened = async (view: View) => { await back(view); await go(view, 'EditProfile'); };
+  /** A save from the open page that gets no answer; it reached the server, or not. */
+  const lost = async (view: View, reaches: 'at once' | 'with the answer', ...names: string[]) => { const answer = late('PUT /profile', reaches); await tap(view, ...names); await save(view); await answer('no answer'); };
+  it('G1 an allergy the first save takes off stays off when Save was pressed before its answer, also without a read', async () => {
+    const { view, answer } = await again((v) => tap(v, 'Soy'), { dietary_restrictions: ['nuts', 'soy'] });
+    noReads = true;
+    await tap(view, 'Fish'); await save(view); await answer();
+    expect(onRow()).toEqual(['nuts', 'Fish']);
+  });
+  it('G2 the daily targets are made from the weight the first save changed', async () => {
+    const { view, answer } = await again(async (v) => types(v, '190'));
+    await tap(view, 'Active'); await save(view); await answer();
+    const right = calcMacros(190, calcTDEE(calcBMR(190, 170, calculateAge('1990-01-01'), 'female'), 'active'), 'lose_moderate').calories;
+    expect(saves()[1].body).toMatchObject({ current_weight: 190, calorie_target: right });
+    expect(JSON.parse(String(await AsyncStorage.getItem('macro_targets'))).calories).toBe(right);
+  });
+  it('G3 the equipment list of a place goes on from what the first save wrote', async () => {
+    const { view, answer } = await again((v) => tap(v, 'Bodyweight only'));
+    await tap(view, 'A gym'); await save(view); await answer();
+    expect(row).toMatchObject({ has_gym_membership: true, equipment_access: ['full_gym'] });
+  });
+  it('G4 what the read before a lost save said is kept in mind: without a read the next save does not drop it', async () => {
+    const view = await edit({ dietary_restrictions: ['nuts', 'fish'] }, { dietary_restrictions: ['nuts'] });
+    await lost(view, 'with the answer', 'None'); await reopened(view);
+    noReads = true;
+    await tap(view, 'Soy'); await save(view);
+    expect([onRow(), saves().length]).toEqual([['nuts', 'fish'], 1]);
+    noReads = false; await save(view);
+    expect(onRow()).toEqual(['nuts', 'fish', 'Soy']);
+  });
+  it('G5 two saves without an answer, the second without a read: the allergy of the first is still in mind', async () => {
+    const view = await edit({ dietary_restrictions: ['soy'] });
+    await lost(view, 'at once', 'Nut Allergy'); await reopened(view);
+    noReads = true;
+    await lost(view, 'with the answer', 'None'); await reopened(view);
+    await tap(view, 'Fish'); await save(view);
+    expect([onRow(), saves().length]).toEqual([['soy', 'Nut Allergy'], 2]);
+    noReads = false; await save(view);
+    expect(onRow()).toEqual(['soy', 'Nut Allergy', 'Fish']);
+  });
+  it('G6 a None without an answer does not hold the next save back', async () => {
+    const view = await edit({ dietary_restrictions: ['soy'] });
+    noReads = true;
+    await lost(view, 'with the answer', 'None'); await reopened(view);
+    await tap(view, 'Fish'); await save(view);
+    expect(onRow()).toEqual(['soy', 'Fish']);
+  });
+  it('G7 an allergy of a save without an answer, taken off on that page, does not hold the next save back, also without a read', async () => {
+    const view = await edit();
+    await lost(view, 'at once', 'Nut Allergy', 'Soy');
+    noReads = true;
+    await tap(view, 'Nut Allergy'); await save(view);
+    expect(onRow()).toEqual(['Soy']);
   });
 });
 
@@ -472,6 +555,58 @@ describe('Profile', () => {
     if (when === 'after') await read();
     expect(says(view, FOOD)).toBe('Nut Allergy');
   });
+  /** A save that goes through; the read after it is on its way, or gets no answer. */
+  const savedThen = async (view: View, next: string) => {
+    const usual = server['PUT /profile'];
+    let read: () => Promise<void> = async () => undefined;
+    server['PUT /profile'] = (body) => { server['PUT /profile'] = usual; if (next === 'has no answer') noReads = true; else read = late('GET /profile'); return usual(body); };
+    await save(view);
+    return read;
+  };
+  /** Profile is open; a save from Edit profile reaches the server, its answer is lost, and Profile reads the row. */
+  const lostThenRead = async (view: View, change: () => Promise<unknown>) => {
+    await opens(view); await edits(view);
+    const answer = late();
+    await change(); await save(view); await answer('no answer'); await back(view);
+  };
+  it.each(['is on its way', 'has no answer'])('an allergy named after its save lost the answer: the weight is saved then, the next read %s, and Profile still names it', async (next) => {
+    const view = await starts();
+    await lostThenRead(view, () => tap(view, 'Nut Allergy'));
+    expect(says(view, FOOD)).toBe('Nut Allergy');
+    await edits(view); await types(view, '145');
+    const read = await savedThen(view, next);
+    expect(row).toMatchObject({ current_weight_lbs: 145, dietary_restrictions: ['Nut Allergy'] });
+    expect([says(view, FOOD), says(view, 'Current weight')]).toEqual(['Nut Allergy', '145 lbs']);
+    await read();
+  });
+  it.each(['is on its way', 'has no answer'])('a sign-up whose last read had no answer: the activity is saved, the next read %s, and Profile still says all it had read', async (next) => {
+    const view = await starts({ dietary_restrictions: ['nuts'] });
+    const me = userCache.readUserCacheSync() as CurrentUser;
+    await act(async () => { await userCache.setUserCache({ ...me, profile: { onboardingCompleted: true, dietary_restrictions: null } }); });
+    await opens(view);
+    const shows = () => [FOOD, 'Equipment', 'Current weight', 'Activity level'].map((label) => says(view, label));
+    expect(shows()).toEqual(['Nut Allergy', 'Home setup', '150 lbs', 'Moderately active']);
+    await edits(view); await tap(view, 'Active');
+    const read = await savedThen(view, next);
+    expect(shows()).toEqual(['Nut Allergy', 'Home setup', '150 lbs', 'Active']);
+    await read();
+  });
+  it('an allergy of a lost save taken off again does not come back on Profile, though the list saved is the one the phone had', async () => {
+    const view = await starts({ dietary_restrictions: ['soy'] }, { diet_restrictions: ['soy'] });
+    await lostThenRead(view, () => tap(view, 'Nut Allergy'));
+    expect(says(view, FOOD)).toBe('Soy, Nut Allergy');
+    await edits(view); await tap(view, 'Nut Allergy', 'Nut Allergy'); // picked, and off again
+    await savedThen(view, 'has no answer');
+    expect([row.dietary_restrictions, says(view, FOOD)]).toEqual([['soy'], 'Soy']);
+  });
+  it('the weight of a lost save, then a save with the weight the phone had: Profile says the one that is saved', async () => {
+    const view = await starts({}, { current_weight: 150 });
+    await lostThenRead(view, async () => types(view, '145'));
+    expect(says(view, 'Current weight')).toBe('145 lbs');
+    await edits(view); await tap(view, 'Active');
+    await savedThen(view, 'has no answer');
+    expect([row.current_weight_lbs, says(view, 'Current weight')]).toEqual([150, '150 lbs']);
+  });
   it('nothing saved: what the server said last stays while it is read again, also when the phone learns the coach', async () => {
     const view = await starts({ current_weight_lbs: 148 }, { current_weight_lbs: 150 });
     await opens(view);
@@ -496,5 +631,61 @@ describe('Profile', () => {
     expect(view.queryByText('No daily targets yet.')).toBeNull();
     await answer();
     expect(view.queryByText('2100 kcal')).toBeTruthy();
+  });
+});
+
+describe('Recipes goes by the server alone', () => {
+  const RECIPES = [['Satay bowl', 'peanuts'], ['Almond cake', 'tree_nuts'], ['Tofu bowl', 'soy'], ['Lentil soup', '']];
+  /** GET /recipes and its allergen list as the server answers them for the row it has. */
+  async function starting(over: object, profile?: object) {
+    const view = await starts(over);
+    const hidden = () => hides(row.dietary_restrictions as string[]);
+    server['GET /recipes'] = () => (noReads ? 'no answer' : { status: 200, data: RECIPES.filter(([, a]) => !hidden().includes(a)).map(([title, a]) => ({
+      id: title, title, allergens: a ? [a] : [], allergens_declared: true, tags: [], ingredients: [], instructions: [], prep_time_min: 5, cook_time_min: 5, servings: 1, calories: 400, protein: 20, carbs: 30, fat: 10 })) });
+    server['GET /recipes/allergens'] = () => (noReads ? 'no answer' : { status: 200, data: { allergens: [], your_allergens: hidden() } });
+    if (profile) await act(async () => { await userCache.setUserCache({ ...(userCache.readUserCacheSync() as CurrentUser), profile }); });
+    await tab(view, 'you');
+    return view;
+  }
+  const NOTE = 'Recipes that list peanuts or tree nuts are hidden.';
+  const page = (view: View) => [RECIPES.map(([title]) => title).filter((title) => view.queryByText(title)), !!view.queryByText(NOTE)];
+  /** Neither the word None nor the food question of this page, which only an older sign-up can meet. */
+  const claimsNothing = (view: View) => expect([view.queryAllByText(/\bNone\b/), view.queryAllByTestId('allergy-sheet')]).toEqual([[], []]);
+  const THIN = { onboardingCompleted: true, dietary_restrictions: null };
+  it('a save whose answer was lost: the nut recipes are hidden, and it says so', async () => {
+    const view = await starting({});
+    await go(view, 'EditProfile');
+    const answer = late();
+    await tap(view, 'Nut Allergy'); await save(view); await answer('no answer'); await back(view);
+    await go(view, 'Recipes');
+    expect(page(view)).toEqual([['Tofu bowl', 'Lentil soup'], true]);
+    claimsNothing(view);
+  });
+  it('a sign-up whose last read had no answer: the same, though the phone does not know the allergy', async () => {
+    const view = await starting({ dietary_restrictions: ['nuts'] }, THIN);
+    await go(view, 'Recipes');
+    expect(page(view)).toEqual([['Tofu bowl', 'Lentil soup'], true]);
+    claimsNothing(view);
+  });
+  it('no answer to the read: no recipe is offered and nothing is said about allergens; with the line back it is right', async () => {
+    const view = await starting({ dietary_restrictions: ['nuts'] }, THIN);
+    noReads = true;
+    await go(view, 'Recipes');
+    expect(page(view)).toEqual([[], false]); // still reading
+    await view.findByText("Couldn't load recipes", {}, { timeout: 9000 });
+    expect(page(view)).toEqual([[], false]);
+    claimsNothing(view);
+    noReads = false;
+    await fireEvent.press(view.getByText('Try again')); await settle();
+    expect(page(view)[0]).toEqual(['Tofu bowl', 'Lentil soup']);
+    claimsNothing(view);
+  }, 20000);
+  it('nobody asked: nothing is hidden, the page does not say None, and Home still asks', async () => {
+    const view = await starting({ equipment_access: [] });
+    await go(view, 'Recipes');
+    expect(page(view)).toEqual([['Satay bowl', 'Almond cake', 'Tofu bowl', 'Lentil soup'], false]);
+    claimsNothing(view);
+    await tab(view, 'home');
+    expect(homeAsks(view)).toContain('allergies and restrictions');
   });
 });
