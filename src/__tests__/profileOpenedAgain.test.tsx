@@ -279,6 +279,17 @@ describe('Save, Back, opened again, then the answer', () => {
     await save(view);
     expect(row.dietary_restrictions).toEqual(['Nut Allergy']);
   });
+  it('None tapped before the answer brings an allergy in: the allergy stands on the page, and None tapped again takes it out', async () => {
+    const { view, answer } = await again((v) => tap(v, 'Nut Allergy'), { dietary_restrictions: ['soy'] });
+    await tap(view, 'None');
+    expect([chosen(view, 'None'), chosen(view, 'Soy')]).toEqual([true, false]);
+    await answer();
+    expect([chosen(view, 'None'), chosen(view, 'Soy'), chosen(view, 'Nut Allergy')]).toEqual([false, false, true]);
+    await save(view);
+    expect(row.dietary_restrictions).toEqual(['Nut Allergy']);
+    await go(view, 'EditProfile'); await tap(view, 'None'); await save(view);
+    expect(row.dietary_restrictions).toEqual(['None']);
+  });
   it('an allergy the first save took off does not come back with a tap on another one', async () => {
     const { view, answer } = await again((v) => tap(v, 'Nut Allergy'), { dietary_restrictions: ['nuts'] });
     await tap(view, 'Soy'); await answer();

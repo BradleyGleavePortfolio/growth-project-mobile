@@ -167,7 +167,10 @@ type Picks = Partial<Omit<FormState, 'dietRestrictions' | 'dietRestrictionsAnswe
 /** The copy on this phone with the picks on top. The food list keeps every answer nobody touched here. */
 function formWith(saved: FormState, { food, ...picks }: Picks): FormState {
   if (!food) return { ...saved, ...picks };
-  return { ...saved, ...picks, dietRestrictions: applyRestrictionPicks(saved.dietRestrictions, food.out, food.picked), dietRestrictionsAnswered: true };
+  // None takes out what was shown when it was tapped. An answer that has come in since stands, and None does not.
+  const came = restrictionNames(saved.dietRestrictions).some((name) => name !== 'None' && !food.out.includes(name));
+  const picked = came ? food.picked.filter((word) => restrictionName(word) !== 'None') : food.picked;
+  return { ...saved, ...picks, dietRestrictions: applyRestrictionPicks(saved.dietRestrictions, food.out, picked), dietRestrictionsAnswered: true };
 }
 
 /**
@@ -177,7 +180,7 @@ function formWith(saved: FormState, { food, ...picks }: Picks): FormState {
  */
 let saves: { id?: string; last: Promise<void>; food: string[] } = { last: Promise.resolve(), food: [] };
 
-function profileToForm(profile: CurrentUser['profile'] | null): FormState {
+function profileToForm(profile: CurrentUser['profile']): FormState {
   // Older names first, then the server columns (resolveProfileFields).
   const p = profile ? resolveProfileFields(profile) : undefined;
   const sexRaw = p?.sex;
@@ -297,7 +300,7 @@ export default function EditProfileScreen() {
   const styles = useStyles();
   const navigation = useNavigation<Nav>();
   const currentUser = useSavedUser();
-  const saved = useMemo(() => profileToForm(currentUser?.profile ?? null), [currentUser]);
+  const saved = useMemo(() => profileToForm(currentUser?.profile), [currentUser]);
   const [page, setPage] = useState<{ id?: string; picks: Picks; also: string[] }>({ picks: {}, also: [] });
   // The picks are one person's: they start anew when the copy is first read, and for the next person.
   const own = page.id === currentUser?.id ? page : { id: currentUser?.id, picks: {}, also: [] };
@@ -387,11 +390,11 @@ export default function EditProfileScreen() {
       await earlier;
       if (who && !held()) return;
       const copy = readUserCacheSync()?.profile ?? currentUser?.profile;
-      const onPhone = profileToForm(copy ?? null);
-      const { food, ...picks } = own.picks;
-      const now = formWith(onPhone, { food, ...picks });
+      const onPhone = profileToForm(copy);
+      const { food, gymMembership } = own.picks;
+      const now = formWith(onPhone, own.picks);
       const payload = buildProfileUpdatePayload(now);
-      const equipment = picks.gymMembership ? equipmentForPlace(copy, picks.gymMembership) : undefined;
+      const equipment = gymMembership ? equipmentForPlace(copy, gymMembership) : undefined;
       if (equipment) payload.equipment_access = equipment;
 
       // If we have every TDEE input, recompute targets so the user does NOT
