@@ -1,0 +1,3 @@
+src/__tests__/lo1224Attack.test.tsx
+src/__tests__/lo1224AttackLoM2.test.tsx
+src/__tests__/signedInStaysInLoM2.test.tsx
