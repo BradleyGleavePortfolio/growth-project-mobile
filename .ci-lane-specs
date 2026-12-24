@@ -1,0 +1,4 @@
+src/navigation/__tests__/loGetPaidTwice.test.tsx
+src/__tests__/loInviteStop.test.tsx
+src/__tests__/loInviteStop.phone.test.tsx
+src/screens/coach/__tests__/loProfileAfterGetPaid.test.tsx
