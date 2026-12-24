@@ -1,0 +1,3 @@
+src/__tests__/lsStop1199r2.test.tsx
+src/navigation/__tests__/lsGetPaidOnce1199.test.tsx
+src/screens/coach/__tests__/lsProfileOneTruth1199.test.tsx
