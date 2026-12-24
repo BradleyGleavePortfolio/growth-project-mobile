@@ -24,10 +24,10 @@ const giveMealPlan: Answer = (config, [, id]) => {
 
 const program = {
   id: 'demo-program', name: 'Upper and lower, four weeks', description: 'Two upper days and two lower days a week.', goal_tag: 'strength', weeks: 4,
-  days_per_week: 4, filled_days: 4, assigned_count: 0, package_count: 0, is_regime: false, regime_display_name: null, version: 1, can_edit: true,
+  days_per_week: 4, filled_days: 16, assigned_count: 0, package_count: 0, is_regime: false, regime_display_name: null, version: 1, can_edit: true,
   updated_at: '2026-04-20T09:00:00Z', archived_at: null, packages: [],
-  days: ['Upper body', 'Lower body', 'Upper body, light', 'Lower body, light'].map((name, i) => ({ week_index: 0, day_index: [0, 1, 3, 4][i],
-    plan_id: `demo-plan-${i}`, name, type: 'strength', duration_estimate_minutes: 45, exercise_count: 5, updated_at: '2026-04-20T09:00:00Z' })),
+  days: [0, 1, 2, 3].flatMap((week) => ['Upper body', 'Lower body', 'Upper light', 'Lower light'].map((name, i) => ({ week_index: week, day_index: [0, 1, 3, 4][i],
+    plan_id: `demo-plan-${i}`, name, type: 'strength', duration_estimate_minutes: 45, exercise_count: 5, updated_at: '2026-04-20T09:00:00Z' }))),
 } satisfies ProgramDetail;
 const onProgram: ProgramAssigneePage = { items: [], next_cursor: null };
 const giveProgram: Answer = (config) => {

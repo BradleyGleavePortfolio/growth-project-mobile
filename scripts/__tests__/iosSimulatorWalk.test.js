@@ -143,8 +143,10 @@ describe('the roads', () => {
 
   it('press only buttons the app has', () => {
     const ids = [...JSON.stringify(roads).matchAll(/"id":"([^"]+)"/g)].map((m) => m[1]);
+    const said = (id) => app.includes(`"${id}"`) || app.includes(`'${id}'`);
     for (const id of ids) {
-      const literal = app.includes(`"${id}"`) || app.includes(`'${id}'`);
+      // The foot of a page is named after the page: `${testID}-footer`.
+      const literal = said(id) || [...app.matchAll(/`\$\{testID\}(-[a-z-]+)`/g)].some((m) => id.endsWith(m[1]) && said(id.slice(0, -m[1].length)));
       // A button of a list has its number or name at the end: set-check-0-1 is `set-check-${...}` in the code.
       const begins = [...app.matchAll(/`([a-z][\w:.-]*[-:.])\$\{/g)].some((m) => id.startsWith(m[1]));
       expect([id, literal || begins]).toEqual([id, true]);
