@@ -228,8 +228,8 @@ describe('11: a tap on a block', () => {
     expect([r.row('maya').props.accessibilityLabel, r.facts()]).toEqual([expect.stringMatching(/^Up next, Form review with Maya/), '3 sessions \u00B7 1 request \u00B7 2 h 45 min open']);
     server = without('maya');
     await wait(61_000);
-    expect([r.row('maya').props.accessibilityLabel, r.facts()]).toEqual(['10:00 AM, Maya, Form review, No longer in your calendar.', '2 sessions \u00B7 1 request \u00B7 2 h 45 min open']);
-    expect([plain(r.getByTestId('calendar-day-answer'))[0], card(r), r.getByTestId('coach-call-link-maya').props.value]).toEqual(['No longer in your calendar.', 1, 'https://meet.exa']);
+    expect([r.row('maya').props.accessibilityLabel, r.facts()]).toEqual(['10:00 AM, Maya, Form review, No longer at this time.', '2 sessions \u00B7 1 request \u00B7 2 h 45 min open']);
+    expect([plain(r.getByTestId('calendar-day-answer'))[0], card(r), r.getByTestId('coach-call-link-maya').props.value]).toEqual(['No longer at this time.', 1, 'https://meet.exa']);
     expect(r.grid()).toContain('Up next, Strength session with Jordan, 1:00 PM, 60 min, no call link yet');
     await fireEvent.press(r.row('maya'));
     expect([r.has('calendar-row-maya'), r.has('calendar-day-answer')]).toEqual([false, false]);
@@ -269,6 +269,33 @@ describe('11: a tap on a block', () => {
     await r.arrow('Next day');
     await r.arrow('Previous day');
     expect(says()).toEqual(ana);
+  });
+
+  it('a refused Save call link stands where every refusal stands: under its block once no other card is open, until the next tap, and in its own card; one that is taken leaves nothing', async () => {
+    const end: { no?: () => void; ok?: () => void } = {};
+    api.attachManualVideoLink.mockImplementation((id) => new Promise((ok, no) => { end.no = () => no(offline); end.ok = () => ok({ id } as CoachingSession); }));
+    const r = await mount('Wed 13');
+    const says = () => (r.has('calendar-day-answer') ? plain(r.getByTestId('calendar-day-answer')).filter((t) => /^The connection|^Call link saved/.test(t)) : null);
+    const why = 'The connection dropped before the app could save the call link. Reconnect and refresh your schedule before trying again.';
+    await fireEvent.press(r.row('jordan'));
+    await fireEvent.changeText(r.getByTestId('coach-call-link-jordan'), 'https://meet.example.com/jordan');
+    await fireEvent.press(r.getByTestId('coach-save-link-jordan'));
+    await fireEvent.press(r.row('maya'));
+    await act(async () => end.no?.());
+    await wait(10);
+    expect([card(r), says()]).toEqual([1, []]); // Maya's card stays as it is
+    await fireEvent.press(r.row('maya'));
+    expect([card(r), says()]).toEqual([0, [why]]);
+    await fireEvent.press(r.row('jordan'));
+    expect([card(r), says(), r.getByTestId('coach-call-link-jordan').props.value]).toEqual([1, [why], 'https://meet.example.com/jordan']);
+    await fireEvent.press(r.row('jordan'));
+    expect(says()).toBeNull();
+    await fireEvent.press(r.row('jordan'));
+    await fireEvent.press(r.getByTestId('coach-save-link-jordan'));
+    await act(async () => end.ok?.());
+    await waitFor(() => expect(says()).toEqual(['Call link saved. Your client can open it from their session.']));
+    await fireEvent.press(r.row('jordan'));
+    expect(says()).toBeNull();
   });
 
   it('Mark missed stands in the card of an ended one, and a refusal over its buttons; a request leads to the tab Requests', async () => {

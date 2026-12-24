@@ -207,6 +207,19 @@ describe('while a request of a session is on its way', () => {
   });
 });
 
+it('on the lists a refused Save call link says why in its own card, also while the next link is being typed', async () => {
+  serve({ agenda: [COMING, session({ id: 's2', status: 'scheduled', client_name: 'Omar Said' })] });
+  let refuse: () => void = () => undefined;
+  api.attachManualVideoLink.mockImplementation(() => new Promise((_, no) => { refuse = () => no(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' })); }));
+  const r = await mount();
+  await fireEvent.press(await r.findByTestId('coach-save-link-s1'));
+  await fireEvent.changeText(r.getByTestId('coach-call-link-s2'), 'https://call.exa');
+  await act(async () => refuse());
+  const why = await r.findByText(/^The connection dropped before the app could save the call link/);
+  expect(within(cardOf(why)).getByTestId('coach-save-link-s1')).toBeTruthy();
+  expect(r.getByTestId('coach-call-link-s2').props.value).toBe('https://call.exa');
+});
+
 /** 99 pt: "Mark missed" in Inter 500 at 16 (the font file's own widths), the widest word on such a pair. */
 it.each([
   ['a 360 phone', 360, 1, 'beside'], ['a 390 phone at 130 percent', 390, 1.3, 'beside'], ['a 320 phone', 320, 1, 'under'], ['a 320 phone at the largest text', 320, 3.1, 'under'],

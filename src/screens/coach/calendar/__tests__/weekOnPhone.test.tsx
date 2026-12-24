@@ -143,7 +143,7 @@ it.each(SIZES.flatMap(([width, scale]) => (['long', 'thu'] as const).map((which)
     api.getCoachCalendar.mockImplementation(async (from, to) => ({ from, to, sessions: WEEK.filter((s) => s.id !== which), stretches: [], full_days: [] }) as never);
     await act(async () => { await jest.advanceTimersByTimeAsync(61_000); });
     const parts = all();
-    const line = text('No longer in your calendar.', parts);
+    const line = text('No longer at this time.', parts);
     const row = id(`calendar-row-${which}`, parts);
     const field = id(`coach-call-link-${which}`, parts);
     expect([line.x >= row.x, right(line) <= right(row) + 0.5, line.y >= row.y, under(line) <= under(row) + 0.5]).toEqual([true, true, true, true]);
