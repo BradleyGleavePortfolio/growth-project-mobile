@@ -1,0 +1,8 @@
+src/__tests__/LS1201r2.landing1.test.tsx
+src/__tests__/LS1201r2.landing2.test.tsx
+src/__tests__/LS1201r2.waits.test.tsx
+src/__tests__/LS1201r2.before.test.tsx
+src/__tests__/LS1201r2.clients.test.tsx
+src/screens/client/__tests__/LS1201r2.walk1.test.tsx
+src/screens/client/__tests__/LS1201r2.walk2.test.tsx
+src/screens/client/__tests__/LS1201r2.walkBefore.test.tsx
