@@ -6,7 +6,7 @@
  * change before it, so back at the first values the day gets that very draft again. Swap, an arrow and Remove are steps
  * of their own on top; after an arrow the page goes on from there. The rules are planDraft.ts's, none is added here.
  *
- * BUILDER-ROWS-M: the look stands apart (ExercisePageLook). The workout builder draws its exercises with it too.
+ * BUILDER-ROWS-0-M: the look stands apart (ExercisePageLook). The workout builder draws its exercises with it too.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Modal, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View, type ViewStyle } from 'react-native';
@@ -21,7 +21,7 @@ import { noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import { useCoachItalic } from '../../client/workouts/workoutStyleC';
 import ExerciseFindSheet from './ExerciseFindSheet';
-import { canMove, canRemove, changeRow, moveRow, removeRow, roundsOf, SETS_MAX, swapRow, wasOf, type PlanDraft, type RowChange, type Way } from './planDraft';
+import { canMove, canRemove, changeRow, moveRow, removeRow, roundsOf, SETS_MAX, swapRow, wasOf, type DraftRow, type PlanDraft, type RowChange, type Way } from './planDraft';
 import { getsOnExercise } from './planWords';
 
 const LOAD_MAX = 2000; // the server's highest weight
@@ -115,7 +115,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
 }
 
 export interface ExercisePageLookProps {
-  id: 'plan-exercise' | 'builder-exercise'; // its test names begin with it
+  id: string; // its test names begin with it
   title: string;
   under: string | null; // the line under the title
   call?: { hint: string; onPress: () => void }; // that line asks for a tap: then the title and it are one button

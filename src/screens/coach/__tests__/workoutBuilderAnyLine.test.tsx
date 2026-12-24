@@ -1644,7 +1644,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
   const full = (rows = FULL) => { mockEnv.world.plan('w1', rows); return open(); };
   const rows = () => mockEnv.world.plans.get('w1')!.live;
   const labels = (p: Page) => p.v.getAllByTestId(/^row-\d+-header$/).map((r) => r.props.accessibilityLabel as string);
-  const line = (p: Page) => ['builder-exercise-line', 'builder-exercise-call'].map((id) => p.v.queryByTestId(id)?.props).map((x) => x?.accessibilityLabel ?? x?.children).find(Boolean);
+  const line = (p: Page) => ['builder-exercise-call', 'builder-exercise-line'].map((id) => p.v.queryByTestId(id)?.props).map((x) => x?.accessibilityLabel ?? x?.children).find(Boolean);
   const isOpen = (p: Page) => !!p.v.queryByTestId('builder-exercise');
   const sees = (p: Page) => p.v.getByTestId('builder-exercise-sees').props.accessibilityLabel as string;
   const leavePage = (p: Page) => closeRow(p.v);
