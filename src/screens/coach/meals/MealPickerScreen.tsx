@@ -29,6 +29,7 @@ import { formatPortion } from '../../../utils/log/quickLog';
 import type { SearchResult } from '../../../utils/log/types';
 import type { ProgramsScreenProps } from '../programs/types';
 import { Chips, FirstCard, LoadFailed, Loading, Masthead, SLOT_NAMES, macroLine, mealStyles as ms, planSaveFailed, saveFailed, sortedSlots } from './mealUi';
+import { PlanFoodLimits } from './FoodLimitsNote';
 
 type SlotPick = { meal_template_id: string; slot_label: SlotLabel; order: number };
 /**
@@ -112,6 +113,7 @@ export default function MealPickerScreen({ route, navigation }: ProgramsScreenPr
       <Masthead title={slot ? `Swap ${slot}` : 'Add a meal'} sub={plan.data?.name} onBack={() => navigation.goBack()}>
         <Chips items={SLOT_LABELS.map((k): [SlotLabel, string] => [k, SLOT_NAMES[k]])} value={kind} onChange={setKind} label="Meal" />
       </Masthead>
+      <PlanFoodLimits planId={planId} short />
       {update.error ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{planSaveFailed(update.error)}</Text> : null}
       {!list || !plan.data ? (
         !(meals.error ?? plan.error) ? <Loading label="Loading your meals" /> : (
