@@ -103,6 +103,7 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
   const [searchQuery, setSearchQuery] = useState('');
   const [menuFor, setMenuFor] = useState<InboxThread | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pulls, setPulls] = useState(0);
 
   const query = useInfiniteQuery({
     queryKey: coachInboxKey(filter),
@@ -298,7 +299,7 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
   ) : filter === 'unread' ? (
     <Text style={inboxB.allRead}>No unread conversations. Every message has been read.</Text>
   ) : (
-    <EmptyStateNoClients onInvite={() => navigation.navigate('ClientsStack', { screen: 'InviteCodes' })} />
+    <EmptyStateNoClients onInvite={() => navigation.navigate('ClientsStack', { screen: 'InviteCodes' })} pulls={pulls} />
   );
 
   return (
@@ -367,6 +368,7 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
           <RefreshControl
             refreshing={query.isRefetching && !isFetchingNextPage}
             onRefresh={() => {
+              setPulls((n) => n + 1);
               if (currentUser?.id) loadClients(currentUser.id);
               reload();
             }}
