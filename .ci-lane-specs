@@ -1,0 +1,3 @@
+src/lib/__tests__/userCache.composition.test.ts
+src/screens/coach/client-detail/__tests__/SummaryTab.foodLimits.test.tsx
+src/__tests__/profileOpenedAgain.test.tsx
