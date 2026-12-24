@@ -311,7 +311,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   };
   afterEach(async () => {
     await cleanup(); // unmount first, so no screen reads the inbox again into the cleared cache
-    useBlockedUsersStore.setState({ blocked: [] });
+    useBlockedUsersStore.setState({ blocked: [], userId: null });
     closedRefusals.clear('coach-9');
     queryClient.clear();
   });
@@ -405,8 +405,9 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
     expect(await u.findByTestId('messages-closed')).toBeTruthy();
     expect(u.queryByLabelText('Message text')).toBeNull();
     expect(u.queryByLabelText('Send message')).toBeNull();
-    await act(async () => useBlockedUsersStore.setState({ blocked: [] }));
-    expect(u.getByLabelText('Message text')).toBeTruthy();
+    getMock.mockImplementation(async (url: string) => (url === '/messages/inbox' ? inbox(false) : { data: { items: [] } })); // lifted on the server too
+    await act(async () => useBlockedUsersStore.setState({ blocked: [], userId: 'client-1' })); // the list has its person, as the app loads it
+    expect(await u.findByLabelText('Message text')).toBeTruthy(); // once the server has said open to a read asked for after it
     expect(u.queryByTestId('messages-closed')).toBeNull();
   });
 
