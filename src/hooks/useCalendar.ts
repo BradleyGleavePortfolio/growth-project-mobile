@@ -301,6 +301,8 @@ export function useUpdateBookingOptions() {
   return useMutation<BookingOptionsView, Error, Partial<BookingOptions>>({
     mutationFn: (input) => schedulingApi.updateMyBookingOptions(input),
     onSuccess: (saved) => {
+      // A read that the server took before the save (Your hours asks again on the way back) would bring the old numbers back.
+      void qc.cancelQueries({ queryKey: ['scheduling', 'bookingOptions'] });
       qc.setQueryData(['scheduling', 'bookingOptions'], saved);
       qc.invalidateQueries({ queryKey: ['scheduling', 'openSlots'] });
     },
