@@ -226,7 +226,30 @@ describe('reads that wait or fail', () => {
     expect(shown()).toEqual([null, null, 7, 2]);
     read('options').mockImplementation(never);
     await act(async () => front.forEach((heard) => heard('active')));
+    await settle();
+    expect(sent().options).toBe(2);
     expect(shown()).toEqual([null, null, 7, 2]);
+  });
+
+  it('what was read stays when every later read fails, and "None" for time off is said after a finished read only', async () => {
+    const qc = newClient();
+    qc.setQueryData(['scheduling', 'timezone', 'coach-1'], 'America/New_York');
+    qc.setQueryData(['scheduling', 'overrides', '2026-12-23', '2027-06-21'], []);
+    jest.setSystemTime(Date.now() + 20_000);
+    read('off').mockRejectedValue(broken);
+    const road = await open(qc);
+    const all = () => [road.days().length, road.rules(), road.second(), road.page().queryByText(/load /)];
+    expect(all()).toEqual([7, RULES, [['Open appointment types', '1'], ['Open time off', null]], null]);
+    read('off').mockResolvedValue([]);
+    await act(async () => front.forEach((heard) => heard('active')));
+    await settle();
+    const whole = [7, RULES, [['Open appointment types', '1'], ['Open time off', 'None']], null];
+    expect(all()).toEqual(whole);
+    for (const name of Object.keys(READS) as Read[]) read(name).mockRejectedValue(broken);
+    await act(async () => front.forEach((heard) => heard('active')));
+    await settle();
+    expect(sent()).toEqual({ hours: 3, zone: 0, off: 3, options: 3, types: 3 });
+    expect(all()).toEqual(whole);
   });
 
   it('without a coach id nothing is asked with an empty one, and Edit hours says why it cannot open', async () => {
