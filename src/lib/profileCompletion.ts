@@ -129,7 +129,7 @@ function askedWhatToAvoid(p: SavedProfile): boolean {
  */
 function dayOfBirth(p: SavedProfile): string | undefined {
   const [own, server] = [p.dob, p.date_of_birth].map((date) => (typeof date === 'string' ? /^\d{4}-\d{2}-\d{2}/.exec(date)?.[0] : undefined));
-  return own ?? server;
+  return p.dob ? own : server;
 }
 
 /**

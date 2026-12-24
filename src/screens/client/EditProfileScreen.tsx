@@ -371,7 +371,6 @@ export default function EditProfileScreen() {
     HapticService.warning();
     setDobError(field === 'dob' ? message : null);
     setWeightError(field === 'dob' ? null : { field, message });
-    comeTo(field);
   };
 
   const handleSave = async () => {
@@ -442,7 +441,7 @@ export default function EditProfileScreen() {
         }
         const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
         // Until this save is answered the server may hold any of these. Kept with the copy, so a new start knows it too.
-        const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])].filter((word) => restrictionName(word) !== 'None');
+        const may = [...new Set([...unsure, ...(row?.dietary_restrictions ?? []), ...list])];
         if (who && may.length > 0) void keepOnPhone({ food_unsure: may });
         payload.diet_restrictions = list;
       }
@@ -464,7 +463,7 @@ export default function EditProfileScreen() {
 
       // Refresh local user_data so Home + Profile reflect the change without
       // requiring a /auth/me round-trip.
-      await keepOnPhone(food ? { ...payload, food_unsure: [] } : payload);
+      await keepOnPhone(payload);
       if (!held()) return;
 
       track('profile_edit_saved', {
