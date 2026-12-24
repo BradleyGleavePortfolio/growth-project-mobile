@@ -147,7 +147,7 @@ describe('the door to files that were paid for', () => {
     const row = s.getByTestId('past-plan-p1');
     const words: string[] = [];
     const walk = (n: unknown) => {
-      if (typeof n === 'string') words.push(n);
+      if (typeof n === 'string') { if (/[a-z]/i.test(n)) words.push(n); } // the arrow is a letter of the icon font
       else (n as { children?: unknown[] }).children?.forEach(walk);
     };
     walk(row);
