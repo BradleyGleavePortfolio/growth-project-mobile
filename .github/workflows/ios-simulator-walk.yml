@@ -6,6 +6,7 @@
 name: iPhone simulator walk
 
 on:
+  push: { branches: [ci/IOS-SIMULATOR-WALK-M-1] }
   workflow_dispatch:
     inputs:
       phone:
