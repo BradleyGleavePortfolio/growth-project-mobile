@@ -168,7 +168,7 @@ describe('TrustCenterScreen security copy (B-STORECOPY-1: no universal guarantee
     expect(SCREEN_SRC).not.toMatch(/TLS 1\.3|AES-256|secure enclave/);
   });
 
-  it('says what the app actually does: encrypted transport, tokens in the phone's own secure storage, device cache', () => {
+  it('says what the app actually does: encrypted transport, tokens in the secure storage of the phone, device cache', () => {
     const bullets = [...SCREEN_SRC.matchAll(/<BulletItem text="([^"]+)"/g)].map((m) => m[1]);
     expect(bullets).toEqual(
       expect.arrayContaining([
