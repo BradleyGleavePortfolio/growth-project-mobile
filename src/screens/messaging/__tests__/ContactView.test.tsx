@@ -84,7 +84,7 @@ jest.mock('../../../services/queryClient', () => {
 });
 
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ goBack: mockGoBack, navigate: jest.fn() }),
+  useNavigation: () => ({ goBack: mockGoBack, navigate: jest.fn(), isFocused: () => true }),
   useRoute: () => ({
     params: { contactId: 'u1', displayName: 'Alice Smith', role: 'coach' as const },
   }),

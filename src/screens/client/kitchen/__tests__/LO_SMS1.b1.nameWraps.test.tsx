@@ -14,8 +14,9 @@ jest.mock('../../../../theme/ThemeProvider', () => {
   return { useTheme: () => ({ semanticColors: sc, colors: { ...jest.requireActual('../../../../constants/colors').default } }) };
 });
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
-// The meal photo module's picker is not on the import path of this field; a virtual stand-in lets the file load anywhere.
-jest.mock('expo-image-picker', () => ({ UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }), { virtual: true });
+// The meal photo module reads this enum at import (SaveMealSheet > kitchen > quickLog). Never as a virtual module
+// (src/__tests__/installedFakes.guard.test.ts).
+jest.mock('expo-image-picker', () => ({ UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }));
 jest.mock('../../../../services/api', () => ({
   __esModule: true, default: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
   logApi: { getDaily: jest.fn() },

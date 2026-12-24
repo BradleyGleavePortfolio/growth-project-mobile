@@ -330,13 +330,14 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
             text: 'Remove',
             style: 'destructive',
             onPress: async () => {
+              const opening = formOpening.current;
               try {
                 await coachPackageContentsApi.remove(
                   packageId,
                   content.id,
                   generateIdempotencyKey(),
                 );
-                await load();
+                await load(opening !== formOpening.current && !!known.current, false); // the same as after an add
               } catch (err) {
                 Alert.alert(
                   'Could not remove',
