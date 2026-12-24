@@ -56,7 +56,7 @@ export default function HomeDial({ label, view, onPress, accessibilityLabel, tes
           ) : null}
         </Svg>
         <View style={styles.centre} pointerEvents="none">
-          <FitText style={[prompt ? styles.prompt : styles.number, { color: sc.textOnAccent }]} room={DIAL_SIZE - 20} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.value}</FitText>
+          <Text style={[prompt ? styles.prompt : styles.number, { color: sc.textOnAccent }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.value}</Text>
           {view.unit ? (
             <FitText style={[styles.unit, words]} room={DIAL_SIZE - 20} maxFontSizeMultiplier={RING_TEXT_MAX}>{view.unit}</FitText>
           ) : null}

@@ -1,0 +1,4 @@
+src/ui/text/__tests__/FitText.test.tsx
+src/__tests__/keyboardCoachPages.test.tsx
+src/components/home/rings/__tests__/homeRings.test.ts
+src/screens/coach/meals/__tests__/foodLimits.place.test.tsx
