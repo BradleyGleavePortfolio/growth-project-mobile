@@ -1,0 +1,2 @@
+src/screens/auth/__tests__/RoleSelectionPaidCode.test.tsx
+src/lib/__tests__/joinPackage.test.ts
