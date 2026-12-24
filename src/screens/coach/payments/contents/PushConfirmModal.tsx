@@ -134,17 +134,14 @@ export default function PushConfirmModal({
 
   // The button that sends opens under the finger that tapped "Send to existing clients", so the second of two fast taps
   // would send. A tap in the first second of each opening is dropped, not kept; nothing on the sheet shows it. A timer,
-  // not the phone's clock: that one can be set back while the sheet is open. It counts again when Android's calendar window
-  // closes, whose OK can stand over the button.
+  // not the phone's clock: that one can be set back while the sheet is open.
   const takesTaps = useRef(false);
   useLayoutEffect(() => {
     takesTaps.current = false;
     if (!visible) return undefined;
     const second = setTimeout(() => { takesTaps.current = true; }, NO_TAP_MS);
     return () => clearTimeout(second);
-  }, [visible, pickerOpen]);
-  // A finger that came down in that second is dropped when it is lifted, however late. A screen reader's press has none.
-  const early = useRef(false);
+  }, [visible]);
 
   const handlePickerChange = useCallback(
     (event: DateTimePickerEvent, selected?: Date) => {
@@ -166,9 +163,7 @@ export default function PushConfirmModal({
   );
 
   const handleConfirm = useCallback(() => {
-    const dropped = early.current || !takesTaps.current;
-    early.current = false;
-    if (dropped) return;
+    if (!takesTaps.current) return;
     // R4 STALE-MIDNIGHT FIX (R2 P1): re-derive start-of-today at CALL TIME and
     // re-validate `fireAt` here, independent of any render-time `canConfirm`.
     // This is the authoritative guard: even if the modal stayed open across
@@ -197,7 +192,7 @@ export default function PushConfirmModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={submitting ? () => undefined : onCancel}
+      onRequestClose={onCancel}
     >
       {/* COACH-PACKAGE-PARTS-C-M: SheetTop has the room at the top; Cancel in the foot is the way out. */}
       <SafeAreaView style={sheet.page} edges={['bottom']}>
@@ -291,7 +286,6 @@ export default function PushConfirmModal({
           {/* Primary action — visually dominant (CALM / Hick's). */}
           <TouchableOpacity
             style={[sheet.button, !canConfirm && styles.dim]}
-            onPressIn={() => { early.current = !takesTaps.current; }}
             onPress={handleConfirm}
             disabled={!canConfirm}
             accessibilityRole="button"
