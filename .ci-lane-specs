@@ -1,0 +1,11 @@
+src/screens/coach/__tests__/lo11962AnyLine.test.tsx
+src/screens/coach/client-plan/__tests__/lo11962Layout.test.tsx
+src/screens/coach/client-plan/__tests__/lomB_exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lomC_exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lomD_exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lomH_exercisePageLook.test.tsx
+src/screens/coach/__tests__/lomH_workoutBuilderAnyLine.test.tsx
+src/screens/coach/client-plan/__tests__/lomL_exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lomF_exercisePageLook.test.tsx
+src/screens/coach/client-plan/__tests__/lomG_exercisePageLook.test.tsx
+src/screens/coach/__tests__/lomI_workoutBuilderStyleC.test.tsx
