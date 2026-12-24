@@ -20,7 +20,7 @@ const bareClock = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes
 export const clock = (d: Date) => `${bareClock(d)}\u00A0${d.getHours() < 12 ? 'AM' : 'PM'}`;
 export const dayName = (d: Date) => DAYS[d.getDay()];
 export const shortDay = (d: Date) => dayName(d).slice(0, 3);
-const dated = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+export const dated = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 /** "Oct 12 to 18", "Oct 26 to Nov 1". */
 export function weekRange(monday: Date): string {
   const sunday = dayAt(monday, 6);
