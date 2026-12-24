@@ -87,7 +87,8 @@ const PUSH = `post ${AT}/r1/push`;
 const usual = (method: string, url: string) => {
   if (url === AT && method === 'get') return { contents: rows };
   if (/preview$/.test(url)) return { count: /r2/.test(url) ? 3 : 12 };
-  return /push$/.test(url) ? { scheduled: 12 } : {};
+  if (/push$/.test(url)) return { scheduled: 12 };
+  return /daily-meal-plans/.test(url) ? [] : { items: [], media: [], next_cursor: null };
 };
 const after = (ms: number, data: unknown) => () => new Promise((r) => { setTimeout(() => r({ data }), ms); });
 /** An answer that comes when the test says so. */
@@ -123,12 +124,14 @@ const open = async () => {
   await act(async () => undefined);
   return view;
 };
-const later = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+const later = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const tap = (view: RenderResult, id: string) => fireEvent.press(view.getByTestId(id));
 const say = (what: () => void) => act(async () => { what(); });
 const away = async () => { for (const s of ['background', 'active']) await say(() => back.forEach((b) => b(s))); };
+/** A screen reader's press: no finger, no beginning. It does not wait for what it starts, as `tap` does. */
+const spoken = (view: RenderResult, id: string) => say(() => (view.getByTestId(id).props.onClick as (e: unknown) => void)({ stopPropagation: () => undefined }));
 /** The question for a piece, answered with "Send to existing clients". */
-const ask = async (view: RenderResult, id = 'r1') => { await tap(view, `content-row-push-${id}`); await later(500); await tap(view, 'push-prompt-existing'); };
+const ask = async (view: RenderResult, id = 'r1') => { await tap(view, `content-row-push-${id}`); await later(500); await spoken(view, 'push-prompt-existing'); };
 /** On to the last sheet, which has been there for `ms`. */
 const last = async (ms = 1100) => { const view = await open(); await ask(view); await later(300); await later(ms); expect(seen(view)).toBe('the last sheet'); return view; };
 
@@ -155,8 +158,6 @@ const hold = async (view: RenderResult, ms: number) => {
   const button = () => view.getByTestId('push-confirm-submit').props as Record<string, (e: unknown) => void>;
   await say(() => button().onResponderGrant(event)); await later(ms); await say(() => button().onResponderRelease(event)); await later(300);
 };
-/** A screen reader's press: no finger, no beginning. */
-const spoken = (view: RenderResult, id: string) => say(() => (view.getByTestId(id).props.onClick as (e: unknown) => void)({ stopPropagation: () => undefined }));
 
 describe('a. an iPhone: the last sheet comes when the answer is there and the question is gone', () => {
   it.each([0, 100, 299, 300, 400, 3000])('the server answers after %i ms: the wait, then the last sheet', async (ms) => {
@@ -382,7 +383,7 @@ describe('f. the answer of a form that was closed', () => {
     const type = async (text: string) => { if (view.queryByLabelText('Message')) await fireEvent.press(view.getAllByLabelText('Message')[0]); await fireEvent.changeText(view.getByTestId('content-attach-message'), text); };
     await tap(view, button);
     await type('First');
-    await say(() => (view.getByTestId('content-attach-submit').props.onClick as (e: unknown) => void)({ stopPropagation: () => undefined }));
+    await spoken(view, 'content-attach-submit');
     await fireEvent.press(view.getByLabelText('Cancel'));
     await later(300);
     await tap(view, 'content-add-button');
