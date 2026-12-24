@@ -36,6 +36,11 @@ describe('the numbers', () => {
     expect(plain(holds(list))).toBe('6 sessions \u00B7 1 request');
   });
 
+  it('in the very minute it starts a session is under way, and in the very minute it ends it waits for its answer', () => {
+    const s = one('a', at(14, 10), 30);
+    expect([at(14, 9, 59), at(14, 10), at(14, 10, 29), at(14, 10, 30)].map((now) => place([s], now)[0].is)).toEqual(['coming', 'now', 'now', 'mark']);
+  });
+
   it.each([
     [1, { done: 0, mark: 0, missed: 0, come: 1 }], [18, { done: 3, mark: 1, missed: 1, come: 13 }], [19, { done: 0, mark: 1, missed: 1, come: 17 }],
     [45, { done: 20, mark: 1, missed: 1, come: 23 }], [120, { done: 1, mark: 1, missed: 1, come: 117 }], [21, { done: 7, mark: 7, missed: 0, come: 7 }],

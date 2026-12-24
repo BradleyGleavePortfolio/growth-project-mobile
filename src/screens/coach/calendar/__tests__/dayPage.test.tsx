@@ -172,7 +172,7 @@ describe('11: a tap on a block', () => {
     await wait(61_000);
     expect(r.getByTestId('coach-call-link-jordan').props.value).toBe('https://meet.exa');
     await fireEvent.press(r.row('jordan'));
-    expect(card(r)).toBe(0);
+    expect([card(r), r.has('calendar-row-jordan')]).toEqual([0, false]);
     await fireEvent.press(r.row('maya'));
     await r.arrow('Next day');
     await r.arrow('Previous day');
@@ -191,7 +191,8 @@ describe('11: a tap on a block', () => {
     await waitFor(() => expect(r.facts()).toBe('2 sessions \u00B7 1 request \u00B7 2 h 45 min open'));
     expect(plain(r.getByTestId('calendar-day-answer'))).toEqual(['Session cancelled in TGP.']);
     expect(aloud.mock.calls).toEqual([['Session cancelled in TGP.']]);
-    expect([r.row('maya').props.accessibilityLabel, r.row('maya').props.accessibilityRole]).toEqual(['10:00 AM, Maya, Form review', undefined]);
+    expect([r.row('maya').props.accessibilityLabel, r.row('maya').props.accessibilityRole]).toEqual(['10:00 AM, Maya, Form review, Session cancelled in TGP.', undefined]);
+    expect(r.queryAllByText('Session cancelled in TGP.').length).toBe(0); // a screen reader hears it with the block, not a second time in the card
     expect(r.grid()).toContain('Up next, Strength session with Jordan, 1:00 PM, 60 min, no call link yet');
     await wait(100);
     expect(r.has('calendar-row-maya')).toBe(true); // the week has been read again without it
@@ -199,7 +200,7 @@ describe('11: a tap on a block', () => {
     expect([r.has('calendar-row-maya'), card(r)]).toEqual([false, 1]);
   });
 
-  it('Mark done acts at once: the block says Done and no card stands; a refusal stands under the block until something else is tapped', async () => {
+  it('Mark done acts at once: the block says Done and no card stands; a refusal stands under the block until something is tapped, and in the block\u2019s own card after that', async () => {
     api.completeSession.mockRejectedValueOnce(offline).mockResolvedValueOnce({ id: 'ana' } as CoachingSession);
     const r = await mount('Wed 13');
     await fireEvent.press(r.getByTestId('coach-complete-ana'));
@@ -207,9 +208,67 @@ describe('11: a tap on a block', () => {
     await fireEvent.press(r.row('jordan'));
     expect(plain(r.getByTestId('calendar-day-answer')).join()).not.toMatch(/connection dropped/);
     await fireEvent.press(r.row('jordan'));
+    expect(r.has('calendar-day-answer')).toBe(false); // it does not lie over the next hours for good
+    await fireEvent.press(r.row('ana'));
+    expect(plain(r.getByTestId('calendar-day-answer'))).toEqual([expect.stringMatching(/^The connection dropped/), 'Mark missed', 'Mark done']);
+    await fireEvent.press(r.row('ana'));
+    expect(r.has('calendar-day-answer')).toBe(false);
     await fireEvent.press(r.getByTestId('coach-complete-ana'));
     await waitFor(() => expect(r.grid()[0]).toBe('9:00 AM, Ana, Check-in call, Done'));
     expect([r.has('calendar-day-answer'), plain(r.getByTestId('calendar-grid')).includes('Done')]).toEqual([false, true]);
+  });
+
+  // The answers kept by session (fix round 1 of #1179), as they stand on a day.
+  it('gone: a session that left the calendar while its card stands open says so, is not next and not counted; its typed link stays, and a press lets it go', async () => {
+    const r = await mount('Wed 13');
+    await fireEvent.press(r.row('maya'));
+    await fireEvent.changeText(r.getByTestId('coach-call-link-maya'), 'https://meet.exa');
+    server = () => offline; // a read that fails proves nothing
+    await wait(61_000);
+    expect([r.row('maya').props.accessibilityLabel, r.facts()]).toEqual([expect.stringMatching(/^Up next, Form review with Maya/), '3 sessions \u00B7 1 request \u00B7 2 h 45 min open']);
+    server = without('maya');
+    await wait(61_000);
+    expect([r.row('maya').props.accessibilityLabel, r.facts()]).toEqual(['10:00 AM, Maya, Form review, No longer in your calendar.', '2 sessions \u00B7 1 request \u00B7 2 h 45 min open']);
+    expect([plain(r.getByTestId('calendar-day-answer'))[0], card(r), r.getByTestId('coach-call-link-maya').props.value]).toEqual(['No longer in your calendar.', 1, 'https://meet.exa']);
+    expect(r.grid()).toContain('Up next, Strength session with Jordan, 1:00 PM, 60 min, no call link yet');
+    await fireEvent.press(r.row('maya'));
+    expect([r.has('calendar-row-maya'), r.has('calendar-day-answer')]).toEqual([false, false]);
+  });
+
+  it('moved to another day while its card stands open: it stands there, and the half typed link in its card', async () => {
+    const r = await mount('Wed 13');
+    await fireEvent.press(r.row('jordan'));
+    await fireEvent.changeText(r.getByTestId('coach-call-link-jordan'), 'https://meet.exa');
+    server = (monday) => ({ ...weekOf(monday), sessions: weekOf(monday).sessions.map((s) => (s.id === 'jordan' ? { ...s, start_at: jan('15 13:00').toISOString(), end_at: jan('15 14:00').toISOString() } : s)) });
+    await wait(61_000);
+    expect([r.has('calendar-row-jordan'), card(r)]).toEqual([false, 0]);
+    await r.tapDay('Fri 15');
+    await fireEvent.press(r.row('jordan'));
+    expect(r.getByTestId('coach-call-link-jordan').props.value).toBe('https://meet.exa');
+  });
+
+  it('two refusals: the last one stands, then the one before; one that comes while another card is open waits for it to close, also over a day turned', async () => {
+    server = (monday) => ({ ...weekOf(monday), sessions: weekOf(monday).sessions.map((s) => (s.id === 'maya' ? { ...s, start_at: jan('13 8:00').toISOString(), end_at: jan('13 8:45').toISOString() } : s)) });
+    const fail: Record<string, () => void> = {};
+    api.completeSession.mockImplementation((id) => new Promise((_ok, no) => { fail[id] = () => no(offline); }));
+    const r = await mount('Wed 13');
+    const says = () => (r.has('calendar-day-answer') ? [r.has('calendar-open'), StyleSheet.flatten(r.getByTestId('calendar-day-answer').props.style).marginTop as number] : null);
+    for (const id of ['maya', 'ana']) { await fireEvent.press(r.getByTestId(`coach-complete-${id}`)); await wait(10); await act(async () => fail[id]()); await wait(10); }
+    const ana = says()!;
+    await fireEvent.press(r.row('jordan'));
+    await fireEvent.press(r.row('jordan'));
+    const maya = says()!;
+    expect([ana[0], maya[0], maya[1] < ana[1]]).toEqual([false, false, true]);
+    await fireEvent.press(r.getByTestId('coach-complete-ana'));
+    await fireEvent.press(r.row('jordan')); // Maya's goes, Jordan's card opens
+    await act(async () => fail.ana());
+    await wait(10);
+    expect(says()![0]).toBe(true);
+    await fireEvent.press(r.row('jordan'));
+    expect(says()).toEqual(ana);
+    await r.arrow('Next day');
+    await r.arrow('Previous day');
+    expect(says()).toEqual(ana);
   });
 
   it('Mark missed stands in the card of an ended one, and a refusal over its buttons; a request leads to the tab Requests', async () => {
