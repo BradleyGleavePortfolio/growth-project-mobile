@@ -48,12 +48,13 @@ it('switches of the first person answered after the sign-out change nothing: nob
 it('the read of a page opened just before the sign-out touches neither the haptics switch nor the phone', async () => {
   await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(FIRST));
   let end: (v: string) => void = () => undefined;
-  jest.mocked(AsyncStorage.getItem).mockImplementationOnce(() => new Promise((ok) => { end = ok; }));
+  const read = jest.spyOn(AsyncStorage, 'getItem').mockImplementationOnce(() => new Promise((ok) => { end = ok; }));
   await renderHook(() => useSettings());
   await signsOut();
   await opens(NEXT);
   jest.mocked(setHapticsEnabled).mockClear();
   await answers(() => end(JSON.stringify(FIRST)));
+  read.mockRestore();
   expect(setHapticsEnabled).not.toHaveBeenCalled();
   expect(await onPhone()).toEqual(NEXT);
 });

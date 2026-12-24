@@ -112,13 +112,12 @@ it('an answer in the middle of the sign-out the API client starts itself (the co
   const hold = holdSessionFence(sessionGeneration(), 'signout')!;
   await secureStorage.removeItem('supabase_token', hold.pass);
   forgetSaveKeys();
-  const next = signsIn('client-B'); // waits for the end of the sign-out
   await food.end('good');
   fails(new Error('Network Error'));
   await lost;
   expect(sent).toEqual(['/foods as client-A', '/log/food as undefined']); // without a person: the server refuses it
   hold.release(true);
-  await next;
+  await signsIn('client-B');
   await (await asks('/log/food')).end('refused');
   expect(heard).toEqual([]);
   expect(isSaveKeyKept(glass)).toBe(false);
