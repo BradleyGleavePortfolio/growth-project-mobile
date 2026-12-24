@@ -1,0 +1,12 @@
+src/components/home/rings/__tests__/mLo10.test.ts
+src/screens/client/__tests__/loAttack.test.tsx
+src/screens/client/__tests__/mLo1.test.tsx
+src/screens/client/__tests__/mLo2.test.tsx
+src/screens/client/__tests__/mLo3.test.tsx
+src/screens/client/__tests__/mLo4.test.tsx
+src/screens/coach/client-detail/__tests__/loAttackCoach.test.tsx
+src/screens/coach/client-detail/__tests__/mLo5.test.tsx
+src/screens/coach/client-detail/__tests__/mLo6.test.tsx
+src/screens/coach/client-detail/__tests__/mLo7.test.tsx
+src/screens/coach/client-detail/__tests__/mLo8.test.tsx
+src/screens/coach/client-detail/__tests__/mLo9.test.tsx
