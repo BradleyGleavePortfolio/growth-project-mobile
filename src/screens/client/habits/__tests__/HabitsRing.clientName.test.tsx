@@ -85,7 +85,7 @@ beforeEach(() => {
 });
 
 describe('t1: the habits ring never names a coach address', () => {
-  it.each([ADDRESS, RELAY])('empty, coach saved as "%s": the coach lines and Ask are left out, as with no name', async (name) => {
+  it.each([ADDRESS, RELAY])('empty, coach saved as "%s": Ask is left out, as with no name', async (name) => {
     const v = await mount(name, []);
     await waitFor(() => expect(v.getByText('No habits yet')).toBeTruthy());
     expect(v.getByTestId('habits-ring-add')).toBeTruthy();
