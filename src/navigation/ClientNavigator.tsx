@@ -20,7 +20,7 @@
  *   NotificationCenter and NotificationPreferences added to HomeStackParamList.
  */
 import React from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -96,6 +96,7 @@ import PrivateCommunityHubScreen from '../screens/client/PrivateCommunityHubScre
 import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import { featureFlags } from '../config/featureFlags';
 import { HapticService } from '../ui/haptics/haptics.service';
+import { FitText } from '../ui/text/FitText';
 // Phase 11 — Share Card
 import ShareCardScreen from '../screens/share/ShareCardScreen';
 import type { ShareCardMilestone } from '../screens/share/ShareCardScreen';
@@ -854,16 +855,14 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
         // (58.5 pt) where text cannot shrink (web). The label reaches back over
         // that padding so it gets the full 60 pt; it still shrinks on phones.
         tabBarLabel: ({ focused, color, children }) => (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
+          <FitText
+            room={(w) => w / 6}
             maxFontSizeMultiplier={1.3}
             style={[
               focused ? typography.tabLabelActive : typography.tabLabel,
               { color, marginHorizontal: -TAB_BUTTON_PADDING, textAlign: 'center' },
             ]}
-          >{children}</Text>
+          >{children}</FitText>
         ),
         tabBarItemStyle: { paddingHorizontal: 0 },
         // LS-1106 B1: on an iPhone the bar stays, behind the keyboard. A bar that steps aside makes the page grow after React
