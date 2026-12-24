@@ -29,7 +29,7 @@ it('the look says each change once, as it was tapped or typed, and keeps none of
   expect(props.onChange.mock.calls).toEqual([[{ sets: 4 }], [{ unit: 'seconds' }], [{ weight_lbs: 160 }], [{ rest_seconds: 105 }], [{ weight_lbs: 0 }]]);
   expect(screen.getByLabelText('Sets').props.value).toBe('3'); // it shows what it is given, not what was tapped
   await fireEvent.changeText(screen.getByTestId('any-exercise-note'), 'Slow');
-  await press('Move up'); await press('Move down'); await press('Take it out'); await press('Done');
+  await press('Move up'); await press('Move down'); await fireEvent.press(screen.getByText('Take it out')); await press('Done');
   expect([props.onNote, props.onMove, props.onRemove, props.onClose].map((f) => f.mock.calls)).toEqual([[['Slow']], [['up']], [[]], [[]]]);
 });
 it('its words are the ones it is given; what is not given is not there', async () => {
