@@ -34,7 +34,6 @@
       "/.expo/",
       "/scripts/__tests__/fixtures/"
     ],
-    "testEnvironment": "<rootDir>/jest.environment.js",
     "workerIdleMemoryLimit": "1500MB"
   },
   "dependencies": {

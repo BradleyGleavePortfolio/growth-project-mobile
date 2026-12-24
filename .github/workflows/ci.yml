@@ -68,7 +68,11 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Test
-        run: npm test --if-present -- --ci --passWithNoTests
+        # One jest worker per core. More young-object space means fewer
+        # collections; package.json's workerIdleMemoryLimit keeps a worker small.
+        env:
+          NODE_OPTIONS: --max-semi-space-size=64
+        run: npm test --if-present -- --ci --maxWorkers=100% --passWithNoTests
 
       - name: Validate release readiness (release branches only)
         # Hard-fail gate — runs ONLY on release/* branches, where we are
