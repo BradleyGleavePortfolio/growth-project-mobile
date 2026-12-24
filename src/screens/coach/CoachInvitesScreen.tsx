@@ -185,7 +185,7 @@ export default function CoachInvitesScreen({
   }, [invites, filter]);
 
   // Back on the page (from the bulk invite or another tab): read again. Rows stay while it runs; "No invites" is not said meanwhile.
-  useComeBack(navigation, filtered.length === 0 ? retry : () => void load());
+  useComeBack(navigation, retry);
 
   const setStatus = useCallback((id: string, status: InviteStatus) => {
     setInvites((prev) => prev.map((i) => (i.id === id ? { ...i, status } : i)));
@@ -241,7 +241,7 @@ export default function CoachInvitesScreen({
           errorMessage(err),
         );
         const { status, data } = (err as { response?: { status?: number; data?: { message?: unknown } } })?.response ?? {};
-        if (status === 400 && /revoked/i.test(String(data?.message))) {
+        if (status === 400) {
           Alert.alert(
             'Resend did not go through',
             'This invite was revoked, so no email was sent. Your list is refreshing.',

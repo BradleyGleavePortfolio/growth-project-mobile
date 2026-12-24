@@ -112,7 +112,7 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
           {trailing}
         </View>
       ) : null}
-      <Text accessibilityRole="header" style={[mealStyles.title, { color: sc.textOnAccent }]}>{title}</Text>
+      <Text style={[mealStyles.title, { color: sc.textOnAccent }]}>{title}</Text>
     </>
   );
 }
@@ -148,7 +148,6 @@ export function CodesPage({ navigation, refreshControl, scrollRef, testID, child
       <PullGround />
       <Screen
         edges={[]}
-        scrollClearsKeyboard
         refreshControl={refreshControl}
         scrollRef={scrollRef}
         style={styles.clear}
@@ -389,7 +388,6 @@ export default function CoachCodesScreen({
                   <Pressable
                     style={({ pressed }) => [styles.rotate, busyId !== null && styles.disabled, pressed && mealStyles.pressed]}
                     onPress={() => setRotating(c)}
-                    disabled={busyId !== null}
                     accessibilityRole="button"
                     testID={`coach-code-rotate-${c.code}`}
                   >
@@ -575,7 +573,7 @@ function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClo
     <Modal visible={code !== null} transparent animationType="fade" onRequestClose={onClose}>
       {code ? (
         <SmallWindow testID="coach-code-qr-sheet">
-          <View ref={shotRef} collapsable={false} style={styles.qrBox}>
+          <View ref={shotRef} style={styles.qrBox}>
             <CodeQr value={code.qr_payload} size={232} code={code.code} />
             <Text style={styles.qrCode}>{code.code}</Text>
           </View>
