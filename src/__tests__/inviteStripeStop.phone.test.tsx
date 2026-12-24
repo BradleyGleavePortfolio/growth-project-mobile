@@ -4,7 +4,7 @@
  * the page its room, also at 200 percent text on a small phone. What the block does: inviteStripeStop.table.test.tsx.
  */
 import React from 'react';
-import { Dimensions, ScrollView } from 'react-native';
+import { Dimensions, ScrollView, View } from 'react-native';
 import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -107,7 +107,7 @@ it.each(PHONES.map(named))('Invite by email, %s: the foot holds the block whole,
 });
 
 it.each(PHONES.map(named))('Invites, the empty Clients page, the invite card and the older Codes page, %s: the block stands whole', async (_name, p) => {
-  for (const page of [<CoachInvitesScreen key="i" navigation={nav} />, <EmptyStateNoClients key="e" onInvite={jest.fn()} />, <InviteShareCard key="c" />, <InviteCodesScreen key="o" navigation={nav} />]) {
+  for (const page of [<CoachInvitesScreen key="i" navigation={nav} />, <EmptyStateNoClients key="e" onInvite={jest.fn()} />, <View key="c" style={{ paddingHorizontal: 20 }}><InviteShareCard /></View>, <InviteCodesScreen key="o" navigation={nav} />]) {
     const view = await show(page, p);
     whole(lay(view, p), p);
     await view.unmount();
