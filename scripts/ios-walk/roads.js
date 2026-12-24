@@ -59,11 +59,6 @@ const CLIENT = [
     step('food-portion', 'Log', press('Banana, raw'), seeId('quantity-log-food')),
     step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw')),
   ] },
-  { name: 'messages', open: '05-messages', steps: [
-    step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),
-      type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?')),
-    step('message-sent', 'Messages', press('Send message'), see('swap the lunges')),
-  ] },
   { name: 'workout', open: '01-home', steps: [
     step('train', 'WorkoutMain', see('Message Sam'), whole('Train'), seeId('train-start')),
     step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
@@ -73,10 +68,10 @@ const CLIENT = [
     step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
     step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done')),
   ] },
-  { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
-  { name: 'roman', open: '02-roman', steps: [
-    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),
-    step('roman-answer', 'RomanChat', press('Send message'), see('290 kcal for the evening')),
+  { name: 'messages', open: '05-messages', steps: [
+    step('message-typed', 'Messages', see('Traveling Thursday'), press('Message text'),
+      type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?')),
+    step('message-sent', 'Messages', press('Send message'), see('swap the lunges')),
   ] },
   // The app's own tour (src/tutorial/tutorialSteps.ts), started again from Settings: each of its steps by the button a person has.
   { name: 'tour', open: '01-home', steps: [
@@ -95,6 +90,11 @@ const CLIENT = [
     step('tour-7-complete', 'Messages', tap('tutorial-done-line'), see('That is everything')),
     step('tour-end', 'Messages', tap('tutorial-ack'), tap('tutorial-push-later')),
   ] },
+  { name: 'roman', open: '02-roman', steps: [
+    step('roman-question', 'RomanChat', see('top of your food log'), press('Message Roman'), type('What is for dinner tonight?')),
+    step('roman-answer', 'RomanChat', press('Send message'), see('290 kcal for the evening')),
+  ] },
+  { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
 ];
 const RILEY = 'Riley Hartwell';
 const COACH = [

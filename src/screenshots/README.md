@@ -116,3 +116,30 @@ If Metro needs longer, set `SCREENSHOT_SETTLE=20`. Inspect all
 navigation bar, no caption. Native capture requires this visual check; a
 fixed settle delay alone is not proof of screen readiness.
 No EAS build/update, production service or store upload is part of either driver.
+
+### The walk on a simulated iPhone (`iphone simulator walk`)
+
+`.github/workflows/ios-simulator-walk.yml` builds the app on a Mac at GitHub, with the
+switches of the store build and the made-up data of this folder, and goes through it as a
+client and as a coach. It starts by hand only: Actions, "iPhone simulator walk", Run
+workflow, pick a branch, the phone (large, small, both), the walk (all, client, coach)
+and the text size. One download, kept 14 days: `index.html` with the phones side by
+side, one full-size picture per step, one video per phone and walk, `walk.json`,
+`missing.txt` (what the stand-in had no answer for).
+
+**What a green walk proves.** Every step found its button by name and the page it leads
+to, on iOS itself: the real iPhone keyboard and number pad, the phone's own fonts and
+safe areas, real scrolling, on an iPhone 16 Pro Max and on an iPhone SE (375 by 667).
+What is cut, covered or misplaced shows in the pictures, and a person has to look at
+them: a walk does not judge how a page looks.
+
+**What it does not prove.** Nothing about the camera, notices from outside, Sign in with
+Apple, Apple Health, paying, speed, or the live server. The data is made up, the clock
+stands at May 2, 5 pm (`clock.ts`), Roman's answer is a fixed text, and the machine
+cannot reach the live hosts: they are pointed at the machine itself, and the walk
+refuses to start the app when one of them still answers from outside.
+
+**A new step** is one line in `scripts/ios-walk/roads.js`. It finds things by testID or
+by the name a screen reader says, never by place. If it writes something, the stand-in
+has to remember it: `doing.ts` for a client, `coaching.ts` for a coach.
+`scripts/__tests__/iosSimulatorWalk.test.js` fails on a page or an id that is not in the app.
