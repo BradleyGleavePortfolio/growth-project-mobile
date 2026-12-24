@@ -101,22 +101,23 @@ describe('FU-WORKLOG-126 Workouts tab', () => {
   it('refetches coach-assigned workouts on pull-to-refresh', async () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('Workouts')).toBeTruthy());
-    expect(mockRefetch).not.toHaveBeenCalled();
+    // CLIENT-FRESH-READ-M: the first opening reads too; the kept list can be minutes old.
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
     await act(async () => {
       await view.getByTestId('workout-scroll').props.refreshControl.props.onRefresh();
     });
-    expect(mockRefetch).toHaveBeenCalledTimes(1);
+    expect(mockRefetch).toHaveBeenCalledTimes(2);
   });
 
   it('refetches coach-assigned workouts when the app returns to the foreground', async () => {
     const view = await render(<WorkoutScreen />);
     await waitFor(() => expect(view.getByText('Workouts')).toBeTruthy());
-    expect(mockRefetch).not.toHaveBeenCalled();
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
     expect(appStateListeners.length).toBeGreaterThan(0);
     await act(async () => {
       appStateListeners.forEach((l) => l('active'));
     });
-    expect(mockRefetch).toHaveBeenCalled();
+    expect(mockRefetch).toHaveBeenCalledTimes(2);
   });
 
   it('counts every workout in the last 7 days, not only the 5 most recent', async () => {

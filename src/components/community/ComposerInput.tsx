@@ -16,6 +16,8 @@ import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/useTheme';
 import { useChatDraft } from '../../lib/chatDrafts';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useUnsentWords } from '../../hooks/useUnsentWords';
 import { failedSendKeepsKey } from '../../lib/sendOnce';
 import { generateIdempotencyKey } from '../../utils/idempotency';
 import { forestPop, neutral, spacing, radius, voiceShades } from '../../theme/tokens';
@@ -43,6 +45,11 @@ export interface ComposerInputProps {
    */
   draftKey?: string;
   /**
+   * COMMUNITY-C-M: where words wait whose send failed after this box was left (e.g. `reply:<postId>`), for a box with no
+   * `draftKey`: they are back when it opens again (hooks/useUnsentWords); anything else still goes with the box.
+   */
+  unsentPlace?: string;
+  /**
    * REFINE-962 (Studio composer, S_thread_ios.html:79-:83): a white pill with a sage line, and Send as a pale sage disc
    * with a forest arrow until the box holds words (still disabled, and said so). Only the coach's DM thread passes it;
    * unset, the box draws as before. A dark theme keeps its own colours.
@@ -67,7 +74,7 @@ export interface ComposerInputHandle {
 
 const ComposerInput = forwardRef<ComposerInputHandle, ComposerInputProps>(
   function ComposerInput(
-    { placeholder, maxLength, sending = false, onSubmit, draftKey, studio = false, voiceB = false, testID },
+    { placeholder, maxLength, sending = false, onSubmit, draftKey, unsentPlace, studio = false, voiceB = false, testID },
     ref,
   ): React.ReactElement {
   const { semanticColors, colorScheme } = useTheme();
@@ -96,6 +103,14 @@ const ComposerInput = forwardRef<ComposerInputHandle, ComposerInputProps>(
     valueRef.current = next;
     setValue(next);
   };
+  const unsent = useUnsentWords({
+    userId: useCurrentUser()?.id ?? null,
+    place: unsentPlace ?? null,
+    words: trimmed,
+    keyFor: (words) => sendKey.keyFor(words) ?? generateIdempotencyKey(),
+    restore: (words, key) => { setField(words); if (words) sendKey.keepFailed(words, key); },
+    tell: () => undefined, // the page that owns the box says why its send failed
+  });
 
   const submit = () => {
     if (!canSend) return;
@@ -114,11 +129,13 @@ const ComposerInput = forwardRef<ComposerInputHandle, ComposerInputProps>(
     // The key goes with these words before the request, beside the box that clears now (LS-953R2 B1): the same
     // words sent again before this send ends (typed again, after a Back, a reopen or a restart) send it again.
     sendKey.keepAside(draft, key);
+    unsent.sending(draft, key);
     const result = onSubmit(draft, key);
     if (result && typeof result.then === 'function') {
       setField('');
       result
-        .then(() => sendKey.dropFailed(draft), (err: unknown) => {
+        .then(() => { unsent.sent(draft); sendKey.dropFailed(draft); }, (err: unknown) => {
+          unsent.failed(draft, key, err);
           const keep = failedSendKeepsKey(err);
           sendKey.dropFailed(draft);
           // A new draft typed meanwhile: the words do not come back, and a kept key stays beside the box.
@@ -136,6 +153,7 @@ const ComposerInput = forwardRef<ComposerInputHandle, ComposerInputProps>(
         });
     } else {
       setField('');
+      unsent.sent(draft);
       sendKey.dropFailed(draft); // the call is already complete: nothing is left to send again
       // Synchronous path: the call is already complete, so release immediately.
       submittingRef.current = false;

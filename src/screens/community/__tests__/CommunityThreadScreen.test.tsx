@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { Alert, Platform, type AlertButton } from 'react-native';
-import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('../../../theme/useTheme', () => {
@@ -18,10 +18,16 @@ jest.mock('../../../theme/useTheme', () => {
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
+const mockDispatch = jest.fn();
 let mockCanGoBack = true;
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack, canGoBack: () => mockCanGoBack }),
+  StackActions: jest.requireActual('@react-navigation/native').StackActions,
+  useNavigation: () => ({
+    navigate: mockNavigate, goBack: mockGoBack, canGoBack: () => mockCanGoBack,
+    isFocused: () => true, getState: () => ({ index: mockCanGoBack ? 1 : 0 }), dispatch: mockDispatch,
+  }),
   useRoute: () => ({ params: { postId: '33333333-3333-3333-3333-333333333333' } }),
+  useFocusEffect: () => undefined,
 }));
 
 jest.mock('../../../hooks/useCurrentUser', () => ({
@@ -185,16 +191,16 @@ describe('CommunityThreadScreen author and time (U2)', () => {
       { id: 'c-anon', post_id: POST, author_user_id: OTHER, body: 'Hey', created_at: ago(3 * 24 * HOUR) },
     ]);
     const view = await renderThread();
-    expect(view.getByTestId('community-thread-post-meta').props.children).toBe('Sam · 2h');
-    await waitFor(() => expect(view.getByTestId('comment-meta-c-me').props.children).toBe('You · 5m'));
-    expect(view.getByTestId('comment-meta-c-coach').props.children).toBe('Your coach · 1h');
-    expect(view.getByTestId('comment-meta-c-named').props.children).toBe('Ana · 1h');
-    expect(view.getByTestId('comment-meta-c-anon').props.children).toBe('3d');
+    expect(view.getByTestId('community-thread-post-meta')).toHaveTextContent('Sam · 2h');
+    await waitFor(() => expect(view.getByTestId('comment-meta-c-me')).toHaveTextContent('You · 5m'));
+    expect(view.getByTestId('comment-meta-c-coach')).toHaveTextContent('Your coach · 1h');
+    expect(view.getByTestId('comment-meta-c-named')).toHaveTextContent('Ana · 1h');
+    expect(view.getByTestId('comment-meta-c-anon')).toHaveTextContent('3d');
   });
 
   it('shows only the time on a post from today’s backend (no author name sent)', async () => {
     const view = await renderThread();
-    expect(view.getByTestId('community-thread-post-meta').props.children).toBe('2h');
+    expect(view.getByTestId('community-thread-post-meta')).toHaveTextContent('2h');
   });
 });
 
@@ -211,13 +217,14 @@ describe('CommunityThreadScreen own post, Back and refresh (U3, U5, U6)', () => 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
-  it('Back returns, or opens the Community tab when nothing is beneath the thread', async () => {
+  it('Back returns, or opens Community home when nothing is beneath the thread', async () => {
     const view = await renderThread();
     await fireEvent.press(view.getByTestId('community-thread-back'));
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     mockCanGoBack = false;
     await fireEvent.press(view.getByTestId('community-thread-back'));
-    expect(mockNavigate).toHaveBeenCalledWith('CommunityTab');
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockDispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'POP_TO', payload: expect.objectContaining({ name: 'CommunityTab' }) }));
   });
 
   it('pull to refresh reloads the post and its replies, also when there are no replies yet', async () => {
@@ -315,8 +322,9 @@ describe('REMOVED-BY-M3: a post or reply a coach removed (backend #1176 contract
     mockApi.getPost.mockResolvedValue(removedPost(by));
     const view = await renderRemoved();
     expect(view.getByText(line)).toBeTruthy();
-    expect(view.getByTestId('community-thread-header').props.children).toBe('Post');
-    expect(view.getByTestId('community-thread-post-meta').props.children).toMatch(/^Sam · /);
+    expect(within(view.getByTestId('community-thread')).getByRole('header', { name: 'Post' })).toBeTruthy();
+    expect(view.queryByTestId('community-thread-header')).toBeNull();
+    expect(view.getByTestId('community-thread-post-meta')).toHaveTextContent(/^Sam · /);
     expect(view.queryByText('Hello')).toBeNull();
     expect(view.queryByText('World')).toBeNull();
     expect(view.queryByTestId('community-thread-post-safety')).toBeNull();
@@ -343,7 +351,7 @@ describe('REMOVED-BY-M3: a post or reply a coach removed (backend #1176 contract
     const view = await renderThread();
     await waitFor(() => expect(view.getByTestId(`comment-removed-${REPLY_B}`)).toBeTruthy());
     expect(view.getByText('Removed by Coach Maya')).toBeTruthy();
-    expect(view.getByTestId(`comment-meta-${REPLY_B}`).props.children).toMatch(/^Sam · /);
+    expect(view.getByTestId(`comment-meta-${REPLY_B}`)).toHaveTextContent(/^Sam · /);
     expect(view.queryByTestId(`comment-safety-${REPLY_B}`)).toBeNull();
     expect(view.getByText('Great set')).toBeTruthy();
     expect(view.getByTestId(`comment-safety-${REPLY_A}`)).toBeTruthy();

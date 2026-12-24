@@ -28,6 +28,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useTheme } from '../../../theme/ThemeProvider';
+import { colors as brand, layout, lightTokens, radius, spacing, typography } from '../../../theme/tokens';
 import { logger } from '../../../utils/logger';
 import type { MoreStackParamList } from '../../../navigation/ClientNavigator';
 
@@ -35,13 +36,13 @@ import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { FreshnessChip } from './components/FreshnessChip';
 import { PhantomCalmBanner } from './components/PhantomCalmBanner';
 import { RecoveryRingHero } from './cards/RecoveryRingHero';
+import { SrStyleC } from './cards/SrCard';
 import { SleepStagesCard } from './cards/SleepStagesCard';
 import { HrvTrendCard } from './cards/HrvTrendCard';
 import { RespirationCard } from './cards/RespirationCard';
 import { SleepConsistencyCard } from './cards/SleepConsistencyCard';
 import { SleepRecoveryEmptyState } from './empty/SleepRecoveryEmptyState';
 import { SleepRecoveryErrorState } from './empty/SleepRecoveryErrorState';
-import { RECOVERY_PALETTE } from './recoveryTheme';
 import {
   recoveryScore,
   sleepStages,
@@ -159,6 +160,7 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
   const showDeficitBanner = !!deficit && deficit.deficitMinutes >= 15;
 
   return (
+    <SrStyleC>
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -167,8 +169,8 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
         <RefreshControl
           refreshing={query.isRefetching}
           onRefresh={onRetry}
-          tintColor={RECOVERY_PALETTE.accent}
-          colors={[RECOVERY_PALETTE.accent]}
+          tintColor={brand.forest}
+          colors={[brand.forest]}
         />
       }
     >
@@ -176,7 +178,7 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
           but the latest refetch errored, tell the user gently. */}
       {query.isError && data ? (
         <View style={styles.staleNotice} testID="sleep-recovery-stale-notice">
-          <Ionicons name="cloud-offline-outline" size={14} color={colors.textSecondary} />
+          <Ionicons name="cloud-offline-outline" size={18} color={brand.graphite} />
           <Text style={styles.staleText}>Showing your last synced recovery data.</Text>
         </View>
       ) : null}
@@ -225,7 +227,7 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
         testID="sleep-recovery-more-toggle"
       >
         <Text style={styles.moreText}>{moreOpen ? 'Less detail' : 'More detail'}</Text>
-        <Ionicons name={moreOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+        <Ionicons name={moreOpen ? 'chevron-up' : 'chevron-down'} size={18} color={brand.forest} />
       </TouchableOpacity>
 
       {moreOpen ? (
@@ -237,35 +239,38 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
       {/* AI panel slot — collapsed off the cap; filled by HK-5b later. */}
       {aiPanelSlot ? <View style={styles.section}>{aiPanelSlot}</View> : null}
     </ScrollView>
+    </SrStyleC>
   );
 }
 
 function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 48 },
+    content: { paddingHorizontal: layout.gutter, paddingTop: spacing.lg, paddingBottom: spacing['3xl'] },
     heroRow: { alignItems: 'center', marginBottom: 8 },
     freshnessSlot: { alignSelf: 'flex-end', marginBottom: 4 },
-    section: { marginTop: 14 },
+    section: { marginTop: spacing.lg },
     staleNotice: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      backgroundColor: colors.surface,
-      borderRadius: 10,
+      gap: spacing.sm,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.lg,
+      backgroundColor: lightTokens.bgSurface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: lightTokens.border,
+      borderRadius: radius.card,
       marginBottom: 8,
     },
-    staleText: { fontSize: 12, color: colors.textSecondary },
+    staleText: { ...typography.bodySmall, color: brand.graphite, flexShrink: 1 },
     moreToggle: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
-      marginTop: 20,
-      paddingVertical: 10,
+      gap: spacing.sm,
+      marginTop: spacing.lg,
+      minHeight: layout.touchMin,
     },
-    moreText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary, letterSpacing: 0.4 },
+    moreText: { ...typography.bodyMd, color: brand.forest },
   });
 }

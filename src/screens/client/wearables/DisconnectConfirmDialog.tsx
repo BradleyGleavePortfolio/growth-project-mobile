@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { WearableProvider } from '../../../api/wearablesConnectionsApi';
 import { colors, radius, semantic, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { disconnectConfirmCopy } from './disconnectCopy';
@@ -40,25 +40,33 @@ export default function DisconnectConfirmDialog({
   onConfirm,
   coachless = false,
 }: DisconnectConfirmDialogProps) {
+  const { height } = useWindowDimensions();
   if (provider == null) return null;
   const copy = disconnectConfirmCopy(provider, name, coachless);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable
         style={styles.backdrop}
+        // Both outer parts are closed as elements: an iPhone's screen reader does not go inside one that is.
+        accessible={false}
         onPress={pending ? undefined : onCancel}
         accessibilityRole="button"
         accessibilityLabel={`Cancel, keep ${name} connected`}
       >
-        <Pressable style={styles.card} accessibilityViewIsModal onPress={() => undefined}>
-          <Text style={styles.title} accessibilityRole="header">
-            {copy.title}
-          </Text>
-          <Text style={styles.body}>{copy.body}</Text>
-          {errorText != null && (
-            <Text style={styles.error} accessibilityRole="alert">
-              {errorText}
+        <Pressable style={styles.card} accessible={false} accessibilityViewIsModal onPress={() => undefined}>
+          {/* With large text the words scroll; the answer to a failed try and the buttons stay in sight under them. */}
+          <ScrollView style={styles.words} contentContainerStyle={styles.wordsInside} bounces={false}>
+            <Text style={styles.title} accessibilityRole="header">
+              {copy.title}
             </Text>
+            <Text style={styles.body}>{copy.body}</Text>
+          </ScrollView>
+          {errorText != null && (
+            <ScrollView style={[styles.answer, { maxHeight: height * 0.35 }]} bounces={false}>
+              <Text style={styles.error} accessibilityRole="alert">
+                {errorText}
+              </Text>
+            </ScrollView>
           )}
           <View style={styles.actions}>
             <Pressable
@@ -107,6 +115,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.xl,
     gap: spacing.md,
+    maxHeight: '100%',
+  },
+  // The words alone give way when the card is as high as the screen allows.
+  words: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  wordsInside: {
+    gap: spacing.md,
+  },
+  answer: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   title: {
     ...typography.h4,
@@ -125,6 +146,8 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    // Two buttons with large text do not fit beside each other on a narrow phone.
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: spacing.md,
     marginTop: spacing.sm,
