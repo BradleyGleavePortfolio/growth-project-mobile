@@ -1,0 +1,3 @@
+src/__tests__/fontsLoaded.guard.test.ts
+src/screens/coach/client-plan/__tests__/planExercisePage.test.tsx
+src/screens/client/__tests__/clientSeesChange.test.tsx
