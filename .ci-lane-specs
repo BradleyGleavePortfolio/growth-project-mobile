@@ -1,0 +1,16 @@
+src/__tests__/CoachPackageEditScreen.lockPreview.test.tsx
+src/__tests__/CoachPackageEditScreen.previewName.test.tsx
+src/__tests__/PackageDetailSurface.preview.test.tsx
+src/__tests__/moneyConnect124.test.tsx
+src/screens/coach/__tests__/CreditPackCheckoutScreen.ExternalLink.test.tsx
+src/screens/coach/__tests__/CreditPackCheckoutScreen.SuccessReceipt.test.tsx
+src/screens/coach/__tests__/coachPackageLongDescription.test.tsx
+src/screens/coach/__tests__/coachPackagesOnPhone.test.tsx
+src/screens/coach/__tests__/coachPackagesStyleC.test.tsx
+src/screens/coach/__tests__/coachPaymentsInsets134.test.tsx
+src/screens/coach/client-plan/__tests__/planExerciseLayout.test.tsx
+src/screens/coach/client-plan/__tests__/planNotePage.test.tsx
+src/screens/community/__tests__/communityAnswersInSight.test.tsx
+src/screens/community/__tests__/typedLineAgain.Now.audit.test.tsx
+src/screens/community/__tests__/typedLineAgain.audit.test.tsx
+src/ui/layout/__tests__/fieldInView.test.tsx

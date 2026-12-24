@@ -122,8 +122,11 @@ export function useFieldInView(under = 0, above = 0) {
   return {
     ref: scroll,
     onLayout: (e: LayoutChangeEvent) => {
+      const was = room.current;
       room.current = e.nativeEvent.layout.height;
       if (android && Keyboard.isVisible()) bring(); // the page is shorter only now, after the keyboard's own event
+      // shorter under the words being typed (the offline band, a taller keyboard): their end stays in view if it was
+      else if (end.current !== null && end.current <= y.current + was + 1) goTo(end.current - room.current, false);
     },
     ...(under > 0 ? { onFocus: () => { if (room.current > 0 && Keyboard.isVisible()) bring(); } } : null),
     onContentSizeChange: () => {
