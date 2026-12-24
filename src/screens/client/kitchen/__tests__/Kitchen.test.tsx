@@ -38,6 +38,9 @@ const mockFlags: Record<string, boolean> = {};
 jest.mock('../../../../config/featureFlags', () => ({
   featureFlags: new Proxy({}, { get: (_t, key: string) => mockFlags[key] ?? false }),
 }));
+// STORE-ROWS-M: false is the app of today; the tests of the recipe count and the two rows turn it true themselves.
+let mockRecipesReady = false;
+jest.mock('../../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }));
 let mockUser: { id: string; coach_id?: string | null } = { id: 'jordan', coach_id: 'sam' };
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 let mockNet = { isOnline: true, isInternetReachable: true as boolean | null };
@@ -176,6 +179,7 @@ beforeEach(() => {
     '/me/foods/saved-meals': MEALS(), '/lists/grocery': GROCERY, '/lists/shopping': SHOPPING, '/recipes': RECIPES,
     '/me/meal-plan/today': PLAN, '/log/daily': DAY(), '/v1/clients/me/coach': { name: 'Sam Rivera' },
   };
+  mockRecipesReady = false;
 });
 afterEach(() => jest.useRealTimers());
 
@@ -196,7 +200,7 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
     await mount();
     await settle();
     expect(screen.getByText('Kitchen')).toBeTruthy();
-    expect(screen.getByText('Your meals, recipes and grocery list.')).toBeTruthy();
+    expect(screen.getByText('Your meals and grocery list.')).toBeTruthy();
     const ids = screen.getAllByTestId(/^kitchen-meal-/).map((n) => n.props.testID);
     expect(ids).toEqual(['kitchen-meal-m1', 'kitchen-meal-m2', 'kitchen-meal-m3', 'kitchen-meal-m4', 'kitchen-meal-m5', 'kitchen-meal-m6']);
     expect(screen.getByLabelText('Usual breakfast, 420 kcal, 32 g protein')).toBeTruthy();
@@ -338,6 +342,7 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
     });
 
   it('9. S3 no coach: no From, no coach, plan or day read on open, pull to refresh or return; no coach, plan or Roman word', async () => {
+    mockRecipesReady = true;
     mockUser = { id: 'jordan', coach_id: null };
     await mount();
     await settle();
@@ -373,6 +378,7 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
       await screen.unmount();
     }
     Object.assign(server, { '/me/meal-plan/today': PLAN, '/log/daily': DAY(), '/v1/clients/me/coach': fail(500) });
+    mockRecipesReady = true;
     await mount();
     await screen.findByTestId('kitchen-plan-card');
     await waitFor(() => expect(screen.getByText('From your coach')).toBeTruthy());
@@ -394,7 +400,7 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
     await mount();
     expect(screen.getAllByLabelText('Loading saved meals')).toHaveLength(1);
     expect(screen.getByTestId('kitchen-mast-bone', HIDDEN)).toBeTruthy();
-    expect(screen.queryByText('Your meals, recipes and grocery list.')).toBeNull();
+    expect(screen.queryByText(/and grocery list\.$/)).toBeNull();
     expect(screen.getByText('Kitchen')).toBeTruthy();
     await act(async () => { release({ data: { error: 'not a list' } }); });
     expect(await screen.findByText("Couldn't load saved meals")).toBeTruthy();
@@ -419,6 +425,7 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
   });
 
   it('13. cached meals stay on a failed refresh; a focus after the first re-reads every read (coached), and none of the three coachless', async () => {
+    mockRecipesReady = true;
     await mount();
     await settle();
     await screen.findByTestId('kitchen-plan-card');
@@ -471,7 +478,9 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
   });
 
   it('16. More in your kitchen: each row opens its page and Back returns; the counts from their own reads; no "from" with no coach', async () => {
+    mockRecipesReady = true;
     await mount();
+    expect(screen.getAllByTestId(/^kitchen-row-/).map((n) => n.props.testID.slice(12))).toEqual(['Recipes', 'Grocery list', 'Prep guide', 'Food this week']);
     await settle();
     await waitFor(() => expect(screen.getByLabelText('Recipes, 12, 2 from Sam')).toBeTruthy());
     expect(screen.getByLabelText('Grocery list, 4 to get')).toBeTruthy();
@@ -481,6 +490,26 @@ describe('KITCHEN-M: the Kitchen page (Style 2 Menu)', () => {
     }
     await fireEvent.press(screen.getByLabelText('Go back'));
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  // STORE-ROWS-M (#203-E221): nobody can write a recipe yet, so Recipes and Prep guide would be empty for everybody.
+  it.each([['coached', 'sam'], ['with no coach', null]])('16b. %s, recipes not ready: Grocery list and Food this week alone, the first with a first row\'s look; no recipe read or word', async (_who, coach) => {
+    mockUser = { id: 'jordan', coach_id: coach };
+    const topLine = (id: string) => (StyleSheet.flatten(screen.getByTestId(id).props.style) as { borderTopWidth?: number }).borderTopWidth ?? 0;
+    await mount();
+    await settle();
+    await waitFor(() => expect(screen.getByLabelText('Grocery list, 4 to get')).toBeTruthy());
+    expect(screen.getAllByTestId(/^kitchen-row-/).map((n) => n.props.testID.slice(12))).toEqual(['Grocery list', 'Food this week']);
+    expect([topLine('kitchen-row-Grocery list'), topLine('kitchen-row-Food this week')]).toEqual([0, 1]);
+    for (const [label, route] of [['Grocery list', 'GroceryList'], ['Food this week', 'FoodWeek']]) {
+      await fireEvent.press(screen.getByTestId(`kitchen-row-${label}`));
+      expect(mockNav.navigate).toHaveBeenLastCalledWith(route);
+    }
+    await act(async () => { await screen.getByTestId('kitchen-refresh').props.onRefresh(); });
+    await focus();
+    await focus();
+    expect(reads('/recipes')).toBe(0);
+    expect(allWords()).not.toMatch(/recipe|prep/i);
   });
 
   it('17. the sheet\'s Day line is not a control: no button role and no press', async () => {
@@ -540,6 +569,8 @@ describe('GROCERY-OFFLINE-KEEP-M: the Kitchen keeps From {coach} and its counts 
     expect(screen.getByLabelText('Recipes, 12, 2 from Sam')).toBeTruthy();
     expect(screen.getByLabelText('Grocery list, 4 to get')).toBeTruthy();
   };
+
+  beforeEach(() => { mockRecipesReady = true; }); // the recipe count is one of the two
 
   it('20. a focus re-read that fails offline keeps the card, From Sam and the counts; a cold start on those saved reads shows them', async () => {
     const before = await mount();
