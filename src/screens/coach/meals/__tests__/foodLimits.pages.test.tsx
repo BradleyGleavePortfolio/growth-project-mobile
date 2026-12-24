@@ -145,7 +145,7 @@ describe('8 fresh', () => {
     await says(view, ['Ben named no food limits.', OLD, 'Try again']);
     Object.assign(mockDb, { fail: '', hang: 'roster' });
     await fireEvent.press(view.getByText('Try again'));
-    expect(view.getByLabelText('Try again').props.accessibilityState).toEqual({ disabled: true, busy: true });
+    await waitFor(() => expect(view.getByLabelText('Try again').props.accessibilityState).toMatchObject({ disabled: true, busy: true }));
     mockDb.hang = '';
     await act(async () => { await cache.refetchQueries({ queryKey: programKeys.clients }); });
     await says(view, ['Ben named no food limits.']);

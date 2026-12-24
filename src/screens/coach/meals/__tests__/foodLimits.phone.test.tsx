@@ -20,8 +20,8 @@ jest.mock('../../../../hooks/usePrograms', () => ({ useAssignableClients: () => 
 jest.mock('../../../../hooks/useMacros', () => ({ useCurrentMacrosForClient: () => ({ data: undefined }) }));
 jest.mock('../../../../hooks/useMealTemplates', () => {
   const idle = () => ({ isPending: false, error: null, mutateAsync: jest.fn(), reset: jest.fn() });
-  const runs = ['c1', 'c2', 'c3', 'c4'].map((client) => ({ plan: mockPlan, client, from: '2026-01-01' }));
-  return { useDailyMealPlan: () => ({ data: mockPlan }), useMealPlanRuns: () => ({ runs, error: null }), useMealTemplates: () => ({ data: [mockMeal] }),
+  const runs = () => ['c1', 'c2', 'c3', 'c4'].map((client) => ({ plan: mockPlan, client, from: '2026-01-01' }));
+  return { useDailyMealPlan: () => ({ data: mockPlan }), useMealPlanRuns: () => ({ runs: runs(), error: null }), useMealTemplates: () => ({ data: [mockMeal] }),
     useAssignDailyMealPlan: idle, useCreateDailyMealPlan: idle, useUpdateDailyMealPlan: idle, useCreateMealTemplate: idle };
 });
 jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({}), useQueries: () => [], useIsFetching: () => 0, useQueryClient: () => ({}) }));
