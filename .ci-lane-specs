@@ -1,0 +1,15 @@
+src/__tests__/signedInStaysIn.ls.test.tsx
+src/screens/auth/__tests__/RoleSelectionWheelEnds.ls.test.tsx
+src/__tests__/signedInStaysIn.test.tsx
+src/screens/auth/__tests__/RoleSelectionWheelEnds.test.tsx
+src/__tests__/lsMainBuilder.test.tsx
+src/__tests__/lsMainAttack.test.tsx
+src/screens/auth/__tests__/lsMainRole.test.tsx
+src/__tests__/lsMaBuilder.test.tsx
+src/__tests__/lsMaAttack.test.tsx
+src/__tests__/lsMbBuilder.test.tsx
+src/__tests__/lsMbAttack.test.tsx
+src/__tests__/lsMeBuilder.test.tsx
+src/__tests__/lsMeAttack.test.tsx
+src/__tests__/lsMgBuilder.test.tsx
+src/__tests__/lsMgAttack.test.tsx
