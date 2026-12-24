@@ -806,6 +806,15 @@ describe('PROFILE-DATE-M', () => {
       await back(view);
       expect(says(view, FOOD)).toBe(NUTS);
     });
+    it('read while its save is still on its way: Edit profile shows the allergy, so None tapped then is said of it too', async () => {
+      const view = await starts({ dietary_restrictions: ['soy'] });
+      await opens(view); await edits(view);
+      const answer = late();
+      await tap(view, NUTS); await save(view); await back(view); await edits(view);
+      expect([chosen(view, 'Soy'), chosen(view, NUTS)]).toEqual([true, true]);
+      await tap(view, 'None'); await save(view); await answer();
+      expect(onServer()).toEqual(['None']);
+    });
     it.each([['Profile is in front again', 'Profile'], ['Profile is closed', 'You']])('an old row that is answered after a newer save, %s: the allergy taken off does not come back on the phone', async (_name, front) => {
       const view = await starts({ dietary_restrictions: ['nuts', 'soy'] });
       await tab(view, 'you');
