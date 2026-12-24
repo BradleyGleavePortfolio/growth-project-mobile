@@ -53,8 +53,8 @@ function dayOff({ stretches = [], sessions }: Answer, noon: Date) {
   return runs.find((r) => r.from <= +noon && r.to > +noon && r.to - r.from >= 23 * 60 * MIN) ?? null;
 }
 
-/** All of one day out of the week's answer. `rows` are its sessions as the page places them; `cancelled` just went and is not counted. */
-export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, cancelled: string | null = null): DayFacts {
+/** All of one day out of the week's answer. `rows` are its sessions as the page places them; `out` was cancelled or has gone, and is not counted. */
+export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, out: string | null = null): DayFacts {
   const next = dayAt(day, 1);
   const minute = (t: Date) => (t <= day ? 0 : t >= next ? DAY : t.getHours() * 60 + t.getMinutes());
   const today = sameDay(day, now);
@@ -83,7 +83,7 @@ export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, canc
   const full = !over && (answer.full_days ?? []).some((f) => f.date === calendarDateInZone(noon, answer.timezone));
   const open = pieces.reduce((sum, s) => sum + (s.kind === 'open' ? Math.round((+s.end - +s.start) / MIN) : 0), 0);
   const lead = off ? 'Day off' : full ? 'Full' : null;
-  const held = holds(list.filter((p) => p.s.id !== cancelled)) || (lead ? null : 'No sessions');
+  const held = holds(list.filter((p) => p.s.id !== out)) || (lead ? null : 'No sessions');
   const is = minute(now);
   return {
     day, blocks, pieces, hours, off, full, over,
@@ -204,11 +204,11 @@ export function layDay(d: DayFacts, room: number, fontScale: number): DayLaid {
 
 /** What a block says: whole, and with the kind gone; the line under it, or the one word at its right. */
 export interface BlockWords { title: string; short: string; name: string; start: string; line: string[]; right: string | null; label: string }
-export function blockWords(p: Placed, name: string, next: boolean, now: Date, cancelled = false): BlockWords {
+export function blockWords(p: Placed, name: string, next: boolean, now: Date, out = false): BlockWords {
   const { title, line, label } = todayWords(p, name, next, now);
   const start = clock(p.start);
   const words = { title, short: p.is === 'request' ? `${name} asks` : name, name, start };
-  if (cancelled) return { ...words, line: [start], right: start, label: spoken(start, title) };
+  if (out) return { ...words, line: [start], right: start, label: spoken(start, title) };
   const [lead, link] = line?.split(DOT) ?? [start];
   // Only the next one within the hour and the one under way say how long; the others say when they begin.
   if (p.is !== 'coming' || lead.startsWith('In ')) return { ...words, line: link ? [lead, link] : [lead], right: lead, label };
