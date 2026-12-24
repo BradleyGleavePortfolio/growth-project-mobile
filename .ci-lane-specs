@@ -1,0 +1,4 @@
+src/__tests__/lsWindowAfterWindow.test.tsx
+src/screens/community/__tests__/lsRemoveAsks.test.tsx
+src/screens/coach/__tests__/lsPackageSendSure.test.tsx
+src/screens/coach/__tests__/lo1198.attack.test.tsx
