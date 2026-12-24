@@ -55,8 +55,8 @@ function dayOff({ from: begins = '', to: ends = '', timezone, stretches = [], se
     else runs.push({ from, to, note });
   }
   const date = (t: number) => calendarDateInZone(new Date(t), timezone);
-  return runs.find((r) => r.from <= +noon && r.to > +noon && (r.from <= +new Date(begins) || date(r.from - HOUR) < date(+noon))
-    && (r.to >= +new Date(ends) || date(r.to + HOUR) > date(+noon))) ?? null;
+  return runs.find((r) => r.from <= +noon && r.to > +noon && date(r.from - HOUR) < date(+noon)
+    && date(r.to + HOUR) > date(+noon)) ?? null;
 }
 
 /** All of one day out of the week's answer. `rows` are its sessions as the page places them; `out` was cancelled or has gone, and is not counted. */
@@ -87,7 +87,7 @@ export function dayOf(answer: Answer, rows: Placed[], day: Date, now: Date, out:
   const things = counted.length ? counted : all.filter((s) => s.kind === 'off');
   const start = Math.min(...things.map((t) => t.from));
   // Of a morning off that lasts until then the last half hour or more is seen: enough for its words.
-  const first = Math.floor((all.some((s) => s.kind === 'off' && s.to === start) ? Math.max(0, start - 30) : start) / 60) * 60;
+  const first = Math.floor((all.some((s) => s.kind === 'off' && s.to === start) ? Math.max(0, start - 1) : start) / 60) * 60;
   const hours: DayFacts['hours'] = things.length && (blocks.length || !over) ? [first, Math.max(first + 60, Math.ceil(Math.max(...things.map((t) => t.to)) / 60) * 60)] : null;
   const pieces = all.filter((s) => s.end > at && s.kind !== 'held').map((s) => (s.kind === 'open' && s.start < at ? { ...s, start: at, from: minute(at) } : s));
   const full = !over && (answer.full_days ?? []).some((f) => f.date === calendarDateInZone(noon, answer.timezone));
@@ -208,7 +208,7 @@ export function layDay(d: DayFacts, room: number, fontScale: number): DayLaid {
     const f = fields.find((one) => at > one.top && at < one.top + one.height);
     const above = f ? at - f.top - f.pad : 0; // how far under the upper edge of its words
     const through = f?.words.length && above > -5 * k && above < (f.words.length > 1 && f.under ? 43 : 20 * f.lines + 5) * k;
-    return { y: at, word: now !== null && Math.abs(at - now) < 15 * c ? null : hourWord(first + i * 60), line: through ? null : f?.p.kind === 'open' ? 'soft' as const : 'plain' as const };
+    return { y: at, word: now !== null && Math.abs(at - now) < 15 * c ? null : hourWord(first + i * 60), line: through ? null : f ? 'soft' as const : 'plain' as const };
   });
   return { k, c, col, y, hours, fields, blocks, height: Math.max(y(last) + 12, ...blocks.map((b) => y(b.from + b.press))) };
 }
