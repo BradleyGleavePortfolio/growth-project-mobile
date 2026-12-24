@@ -1,0 +1,6 @@
+src/screens/community/__tests__/ls1228Events.test.tsx
+src/screens/coach/__tests__/ls1228BusinessProfile.test.tsx
+src/screens/coach/programs/__tests__/ls1228SupportHint.test.tsx
+src/screens/client/__tests__/ls1228GoalsOnPhone.test.tsx
+src/screens/client/__tests__/ls1228SixteenZones.test.tsx
+src/screens/coach/money/__tests__/money.test.tsx
