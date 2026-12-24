@@ -330,10 +330,12 @@ describe.each(PAGES)('%s, signed out before the answer', (_page, savesLate, page
       expect(view.queryByTestId('nav-client')).toBeNull(); // Home is behind the page
       if (page !== 'EditProfile') return;
       expect(view.getByLabelText('Height in centimetres').props.value).toBe('190');
+      expect(view.getByLabelText('Nut Allergy').props.accessibilityState.selected).toBe(true);
       await fireEvent.press(view.getByLabelText('Save profile'));
       await view.findByTestId('nav-client');
-      expect(saves().map((s) => s.body)).toEqual([expect.objectContaining({ sex: 'male', dob: '1985-05-05', height_cm: 190, diet_restrictions: ['Nut Allergy'] })]);
+      expect(saves().map((s) => s.body)).toEqual([expect.objectContaining({ sex: 'male', dob: '1985-05-05', height_cm: 190 })]);
       expect(saves()[0].body).not.toHaveProperty('calorie_target');
+      expect(saves()[0].body).not.toHaveProperty('diet_restrictions'); // PROFILE-TRUE-M: a list left alone is not sent
     });
   });
 });
@@ -412,6 +414,36 @@ describe('one person on a slow line', () => {
     await answer({ status: 200 });
     expect((await kept())?.height_cm).toBe(171);
     expect(alert).not.toHaveBeenCalled();
+  });
+  it.each(['the read of the account', 'the save itself'])('Edit profile is left and opened again during %s: the late answer does not close the page that is open now', async (part) => {
+    await signsIn(JO);
+    const view = await open();
+    await fireEvent.press(await view.findByTestId('open-EditProfile'));
+    await waitFor(() => expect(view.getByLabelText('Height in centimetres').props.value).toBe('170'));
+    const answer = answerLate(part === 'the save itself' ? 'PUT /profile' : 'GET /auth/me');
+    await fireEvent.press(view.getByLabelText('Soy'));
+    await fireEvent.press(view.getByLabelText('Save profile'));
+    await settle();
+    await fireEvent.press(view.getByLabelText('Back'));
+    await fireEvent.press(await view.findByTestId('open-EditProfile'));
+    await settle();
+    await answer({ status: 200, data: JO });
+    expect(saves().map((s) => s.body.diet_restrictions)).toEqual([['Soy']]);
+    expect((await kept())?.diet_restrictions).toEqual(['Soy']);
+    expect(view.getByLabelText('Height in centimetres')).toBeTruthy();
+    expect(view.queryByTestId('nav-client')).toBeNull(); // Home is behind the page
+    await fireEvent.press(view.getByLabelText('Back')); // one page, not two
+    await view.findByTestId('nav-client');
+  });
+  it('another page is opened over Edit profile before the answer: that page stays, and Edit profile alone closes under it', async () => {
+    const { view, answer } = await savesProfileLate();
+    await fireEvent.press(view.getByTestId('open-Recipes', { includeHiddenElements: true })); // as a tap on a push does
+    await settle();
+    expect(view.queryByLabelText('Height in centimetres')).toBeNull();
+    await answer({ status: 200 });
+    expect((await kept())?.height_cm).toBe(171);
+    expect(view.queryByTestId('nav-client')).toBeNull(); // Recipes is still in front
+    expect(view.queryByLabelText('Height in centimetres', { includeHiddenElements: true })).toBeNull();
   });
   it('signed out and in again before the answer: it is that person\'s own save, and is kept', async () => {
     const { view, answer } = await savesProfileLate();

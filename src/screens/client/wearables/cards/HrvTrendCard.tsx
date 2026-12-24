@@ -9,7 +9,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
-import { SrCard } from './SrCard';
+import { SrCard, useSrStyleC } from './SrCard';
 import RevolutGlowChart, { type GlowChartPoint } from '../charts/RevolutGlowChart';
 import { useReduceMotion } from '../components/useReduceMotion';
 import { RECOVERY_PALETTE } from '../recoveryTheme';
@@ -25,6 +25,7 @@ export interface HrvTrendCardProps {
 
 export function HrvTrendCard({ trend, latestMs, colors, revealDelay = 0 }: HrvTrendCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const c = useSrStyleC();
   const reduceMotion = useReduceMotion();
   const copy = latestMs === null || trend.length === 0
     ? "Your HRV chart fills in as your mornings sync"
@@ -46,13 +47,13 @@ export function HrvTrendCard({ trend, latestMs, colors, revealDelay = 0 }: HrvTr
       testID="hrv-trend-card"
       trailing={
         latestMs !== null ? (
-          <Text style={styles.value} testID="hrv-latest">
-            {Math.round(latestMs)} <Text style={styles.unit}>ms</Text>
+          <Text style={[styles.value, c?.figure]} testID="hrv-latest">
+            {Math.round(latestMs)} <Text style={[styles.unit, c?.unit]}>ms</Text>
           </Text>
         ) : undefined
       }
     >
-      <Text style={styles.copy} testID="hrv-copy">
+      <Text style={[styles.copy, c?.copy]} testID="hrv-copy">
         {copy}
       </Text>
       {chartData.length > 0 ? (
@@ -64,7 +65,7 @@ export function HrvTrendCard({ trend, latestMs, colors, revealDelay = 0 }: HrvTr
           accessibilityLabel="Heart-rate variability trend. Drag to scrub by day."
         />
       ) : (
-        <View style={[styles.emptyChart, { backgroundColor: RECOVERY_PALETTE.track }]} testID="hrv-empty-chart" />
+        <View style={[styles.emptyChart, { backgroundColor: RECOVERY_PALETTE.track }, c?.empty]} testID="hrv-empty-chart" />
       )}
     </SrCard>
   );
