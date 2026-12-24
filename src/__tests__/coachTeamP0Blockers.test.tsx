@@ -59,6 +59,8 @@ jest.mock('../theme/ThemeProvider', () => ({
   ThemeColors: {},
 }));
 
+// The green top paints the clock's strip on focus; no navigator here (COACH-INVITES-C-M).
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null, useStatusBarBand: () => undefined }));
 jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn().mockResolvedValue(undefined),
 }));
@@ -113,7 +115,7 @@ jest.mock('../lib/userCache', () => ({
 }));
 
 jest.mock('../utils/authEvents', () => ({
-  authEvents: { on: jest.fn(), off: jest.fn(), emit: jest.fn() },
+  authEvents: { on: jest.fn(), off: jest.fn(), emit: jest.fn(), onAuthChange: jest.fn() },
 }));
 
 // Pull the screens / hook AFTER the mocks above are registered.

@@ -95,7 +95,7 @@ jest.mock('../../hooks/useFeatureFlags', () => ({
   useFeatureFlags: () => ({ flags: { messaging_core_v2: false, coachless_home: true } }),
 }));
 jest.mock('../../config/purchaseSurfaces', () => ({ nonP2PPurchasesHidden: () => true })); // iOS: CoachlessHomeSlot.tsx:144
-jest.mock('../../lib/userCache', () => ({ patchUserCache: jest.fn(async () => undefined), readUserCacheSync: () => null }));
+jest.mock('../../lib/userCache', () => ({ patchUserCache: jest.fn(async () => undefined), readUserCacheSync: () => null, onUserCacheChange: () => () => undefined }));
 jest.mock('../../components/PackageSelectionSheet', () => () => null);
 jest.mock('../../services/realtime', () => ({ subscribeToMessages: () => () => undefined }));
 jest.mock('../../hooks/useBlockedUsersHydration', () => ({

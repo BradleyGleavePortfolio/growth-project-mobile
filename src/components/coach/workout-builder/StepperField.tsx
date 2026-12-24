@@ -25,6 +25,8 @@ export default function StepperField(props: {
   step: number;
   min?: number;
   editable?: boolean;
+  /** BUILDER-SAVE-M: a save runs. Minus and plus are off, and look as they did. */
+  held?: boolean;
   divider?: boolean;
   inputRef?: (input: TextInput | null) => void;
   /** The highest number: plus is dimmed there. */
@@ -36,20 +38,20 @@ export default function StepperField(props: {
   /** The lines stand 52 points apart, not 60, so that a whole page fits one screen. The buttons stay 44, 8 between them. */
   closer?: boolean;
 }) {
-  const { label, spoken, value, onChange, sc, step, min = 0, editable = true, divider, inputRef, max = 9999, show, weight, closer } = props;
+  const { label, spoken, value, onChange, sc, step, min = 0, editable = true, held = false, divider, inputRef, max = 9999, show, weight, closer } = props;
   // Only for the number it was typed over: an undo or a newer plan shows its own.
   const [typed, setTyped] = useState<{ text: string; over: number } | null>(null);
   const draft = typed?.over === value ? typed.text : undefined;
   const clamp = (n: number) => Math.min(max, Math.max(min, n));
-  const canDown = editable && value > min;
-  const canUp = editable && value < max;
+  const canDown = (editable || held) && value > min;
+  const canUp = (editable || held) && value < max;
   const button = (dir: -1 | 1, enabled: boolean) => (
     <HapticPressable
       intent="light"
       accessibilityRole="button"
       accessibilityLabel={`${dir < 0 ? 'Decrease' : 'Increase'} ${spoken}`}
-      accessibilityState={{ disabled: !enabled }}
-      disabled={!enabled}
+      accessibilityState={{ disabled: !enabled || held }}
+      disabled={!enabled || held}
       onPress={() => {
         setTyped(null);
         onChange(clamp(value + dir * step));

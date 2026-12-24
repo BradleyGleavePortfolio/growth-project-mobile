@@ -7,14 +7,15 @@
  * never a fake list.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
+  Platform,
   RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,7 +29,11 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
 import { formatCurrencyCents } from '../../../utils/currency';
 import { Screen } from '../../../ui';
-import { layout, radius } from '../../../theme/tokens';
+import { useScreenInsets } from '../../../ui/layout/Screen';
+import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
+import GreenBack from '../../../components/coach/GreenBack';
+import { colors, layout, radius, typography } from '../../../theme/tokens';
+import { Masthead, mealStyles } from '../meals/mealUi';
 
 interface Props {
   navigation: NavigationProp<ParamListBase>;
@@ -59,22 +64,35 @@ function packagesConfigCopy(code: string): { title: string; body: string } {
 export default function CoachPackagesListScreen({ navigation }: Props) {
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
+  const clock = useScreenInsets().top;
   const [items, setItems] = useState<CoachPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [configState, setConfigState] = useState<EmptyConfig | null>(null);
   const [error, setError] = useState('');
+  // This page stays open under another tab or the editor and reads again on every return: while it reads and knows no
+  // package it says nothing yet, never "No packages yet" from before. Only the newest read may say it (PACKAGE-CONTENT-M).
+  const [reading, setReading] = useState(true);
+  const newestRead = useRef(0);
+  // Two reads run at once when the page opens. A good answer is taken unless a newer read was answered: a lost one takes nothing away.
+  const newestAnswer = useRef(0);
 
   const load = useCallback(async () => {
+    const read = (newestRead.current += 1);
+    setReading(true);
     setError('');
     setConfigState(null);
     try {
       const res = await coachPackagesApi.list();
+      if (read < newestAnswer.current) return;
+      newestAnswer.current = read;
       setItems(res.data ?? []);
     } catch (err) {
+      if (read !== newestRead.current) return;
       const code = errorCode(err);
       const httpCode = errorStatus(err);
       if (httpCode === 404) {
+        newestAnswer.current = read;
         const resolvedCode = code ?? 'PACKAGES_NOT_CONFIGURED';
         console.warn('[coach-packages] config blocker', resolvedCode);
         setConfigState({ code: resolvedCode, ...packagesConfigCopy(resolvedCode) });
@@ -83,6 +101,7 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
         setError(errorMessage(err, 'Could not load packages.'));
       }
     } finally {
+      if (read === newestRead.current) setReading(false);
       setLoading(false);
     }
   }, []);
@@ -112,97 +131,105 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
     navigation.navigate('CoachPackageEdit', { packageId: pkg.id, initialPackage: pkg });
   };
 
+  const card = [mealStyles.card, styles.ground];
   const renderEmpty = () => {
+    if (reading) {
+      return (
+        <View accessible accessibilityRole="progressbar" accessibilityState={{ busy: true }} style={styles.still}>
+          {[0, 1, 2].map((i) => <View key={i} style={[card, mealStyles.ghost]} />)}
+        </View>
+      );
+    }
     if (configState) {
       return (
-        <View style={styles.emptyWrap}>
-          <Ionicons name="construct-outline" size={32} color={semanticColors.textMuted} />
-          <Text style={styles.emptyTitle}>{configState.title}</Text>
+        <View style={[card, styles.emptyCard]}>
+          <Ionicons name="construct-outline" size={32} color={semanticColors.accentText} />
+          <Text accessibilityRole="header" style={styles.emptyTitle}>{configState.title}</Text>
           <Text style={styles.emptyBody}>{configState.body}</Text>
         </View>
       );
     }
     return (
-      <View style={styles.emptyWrap}>
-        <Ionicons name="pricetags-outline" size={32} color={semanticColors.textMuted} />
-        <Text style={styles.emptyTitle}>No packages yet</Text>
+      <View style={[card, styles.emptyCard]}>
+        <Ionicons name="pricetags-outline" size={32} color={semanticColors.accentText} />
+        <Text accessibilityRole="header" style={styles.emptyTitle}>No packages yet</Text>
         <Text style={styles.emptyBody}>
           Create an offering — a 1:1 plan, a 12-week program, a meal plan
           subscription — and share the link with prospective clients.
         </Text>
-        <TouchableOpacity style={styles.primaryBtn} onPress={handleCreate}>
-          <Ionicons name="add" size={18} color={semanticColors.textOnAccent} />
-          <Text style={styles.primaryBtnText}>Create your first package</Text>
-        </TouchableOpacity>
+        <PrimaryButton label="Create your first package" icon="add" wrap haptic={false} onPress={handleCreate} style={styles.firstBtn} />
       </View>
     );
   };
 
-  // COACH-INSETS-B-134 (B13 B28 B39): the shared Screen owns the status-bar
-  // inset (Android edge-to-edge included); the tab bar owns the bottom.
+  // The green top (shared Masthead) owns the room under the status bar and is the head of the list: it is there from the
+  // first moment and scrolls away with the page. A pull shows green above it, never a gap of sand.
   return (
-    <Screen edges={['top']} scroll={false} contentStyle={styles.body} testID="coach-packages">
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={semanticColors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>Packages</Text>
-        {!configState ? (
-          <TouchableOpacity
-            onPress={handleCreate}
-            style={styles.backBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Create package"
-          >
-            <Ionicons name="add" size={24} color={semanticColors.textPrimary} />
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.backBtn} />
-        )}
-      </View>
-
-      {loading ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator color={semanticColors.accent} />
-        </View>
-      ) : (
-        <FlatList
-          testID="coach-packages-list"
-          data={items}
-          keyExtractor={(p) => p.id}
-          contentContainerStyle={
-            items.length === 0 ? styles.contentEmpty : styles.content
-          }
-          ListEmptyComponent={renderEmpty()}
-          ListHeaderComponent={
-            error ? (
-              <View style={styles.errorBanner}>
-                <Text style={styles.errorBannerText}>{error}</Text>
+    <Screen edges={[]} scroll={false} contentStyle={styles.body} testID="coach-packages">
+      <FlatList
+        testID="coach-packages-list"
+        data={items}
+        keyExtractor={(p) => p.id}
+        contentContainerStyle={styles.content}
+        ListEmptyComponent={error ? null : renderEmpty()}
+        ListHeaderComponentStyle={styles.head}
+        ListHeaderComponent={
+          <>
+            <Masthead
+              // 1.9: the word stands whole on a 320 pt phone at the largest text.
+              title={<Text accessibilityRole="header" maxFontSizeMultiplier={1.9} style={styles.title}>Packages</Text>}
+              trailing={
+                <>
+                  <GreenBack onPress={() => navigation.goBack()} />
+                  {!configState ? (
+                    <TouchableOpacity
+                      onPress={handleCreate}
+                      style={styles.plus}
+                      accessibilityRole="button"
+                      accessibilityLabel="Create package"
+                    >
+                      <Ionicons name="add" size={24} color={semanticColors.textOnAccent} />
+                    </TouchableOpacity>
+                  ) : null}
+                </>
+              }
+            >
+              <View style={styles.above} />
+            </Masthead>
+            {error ? (
+              <View style={[card, styles.errorCard]}>
+                <Text style={styles.errorText}>{error}</Text>
+                {items.length === 0 ? (
+                  <TouchableOpacity style={styles.again} onPress={load} accessibilityRole="button" accessibilityLabel="Try again">
+                    <Text style={styles.againText}>Try again</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
-            ) : null
-          }
-          refreshControl={
+            ) : null}
+          </>
+        }
+        // Android draws the pull sign around the list, so it is there from the start (off): one that came with the
+        // packages would draw the green anew.
+        refreshControl={
+          loading && Platform.OS === 'ios' ? undefined : (
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={semanticColors.accent}
+              enabled={!loading}
+              tintColor={semanticColors.textOnAccent}
+              progressViewOffset={clock} // the list starts at the top of the glass: the sign turns under the clock
             />
-          }
-          renderItem={({ item }) => (
-            <PackageRow
-              pkg={item}
-              semanticColors={semanticColors} tokens={tokens}
-              styles={styles}
-              onPress={() => handleOpenItem(item)}
-            />
-          )}
-        />
-      )}
+          )
+        }
+        renderItem={({ item }) => (
+          <PackageRow
+            pkg={item}
+            semanticColors={semanticColors}
+            styles={styles}
+            onPress={() => handleOpenItem(item)}
+          />
+        )}
+      />
     </Screen>
   );
 }
@@ -210,39 +237,41 @@ export default function CoachPackagesListScreen({ navigation }: Props) {
 function PackageRow({
   pkg,
   semanticColors,
-  tokens,
   styles,
   onPress,
 }: {
   pkg: CoachPackage;
   semanticColors: SemanticTokens;
-  tokens: Tokens;
   styles: ReturnType<typeof makeStyles>;
   onPress: () => void;
 }) {
   const archived = pkg.status === 'archived';
+  // Beside the widest state (Archived: 66, and 20 at its sides) the name needs room for a word like "transformation" (123):
+  // without it the name has the whole line and the state stands under it.
+  const { width, fontScale } = useWindowDimensions();
+  const under = width - 2 * layout.gutter - 42 - CARD_GAP - 20 < (123 + 66) * fontScale;
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[mealStyles.card, styles.ground, styles.card]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Edit ${pkg.title}`}
     >
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle} numberOfLines={2}>
+      <View style={[styles.cardHeader, under && styles.under]}>
+        <Text style={[styles.cardTitle, under && styles.whole]} numberOfLines={2}>
           {pkg.title}
         </Text>
         <View
           style={[
             styles.pill,
-            archived ? styles.pillArchived : styles.pillActive,
+            archived ? styles.pillArchived : pkg.status === 'draft' ? styles.pillDraft : styles.pillActive,
           ]}
         >
           <Text
             style={[
               styles.pillText,
               archived
-                ? { color: semanticColors.textMuted }
+                ? { color: colors.graphite }
                 : { color: semanticColors.accent },
             ]}
           >
@@ -250,7 +279,7 @@ function PackageRow({
           </Text>
         </View>
       </View>
-      <Text style={styles.cardPrice}>
+      <Text maxFontSizeMultiplier={1.6} style={styles.cardPrice}>
         {formatCurrencyCents(pkg.priceCents, pkg.currency)}
         {pkg.billingInterval !== 'one_time' ? (
           <Text style={styles.cardPriceMeta}>
@@ -281,97 +310,55 @@ function PackageRow({
   );
 }
 
+const CARD_GAP = 12;
+
 const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
   StyleSheet.create({
     // The list keeps its own 24 pt sides and foot.
     body: { paddingHorizontal: 0, paddingBottom: 0 },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 16,
-      paddingBottom: 12,
-    },
-    backBtn: {
-      width: layout.touchMin,
-      height: layout.touchMin,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    topTitle: { fontSize: 18, fontWeight: '500', color: semanticColors.textPrimary },
-    loadingWrap: { paddingVertical: 60, alignItems: 'center' },
-    content: { paddingHorizontal: 24, paddingBottom: 40, gap: 12 },
-    contentEmpty: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 40 },
-    emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingTop: 40 },
-    emptyTitle: {
-      fontSize: 18,
-      fontWeight: '500',
-      color: semanticColors.textPrimary,
-      marginTop: 8,
-    },
-    emptyBody: {
-      fontSize: 14,
-      color: semanticColors.textMuted,
-      textAlign: 'center',
-      paddingHorizontal: 8,
-      lineHeight: 20,
-    },
-    errorCode: { fontSize: 11, color: semanticColors.textMuted, marginTop: 4 },
-    primaryBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      backgroundColor: semanticColors.accent,
-      paddingHorizontal: 18,
-      paddingVertical: 12,
-      borderRadius: radius.button,
-      marginTop: 12,
-    },
-    primaryBtnText: {
-      color: semanticColors.textOnAccent,
-      fontSize: 14,
-      fontWeight: '500',
-    },
-    card: {
-      backgroundColor: semanticColors.bgSurface,
-      borderRadius: radius.card,
-      padding: 16,
-    },
+    content: { flexGrow: 1, paddingHorizontal: layout.gutter, paddingBottom: 40, gap: 16 },
+    head: { gap: 16 },
+    above: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000, backgroundColor: semanticColors.surface.masthead },
+    title: { ...mealStyles.title, color: semanticColors.textOnAccent },
+    // The sign has 4 pt of its own: this puts its arm on the page's side line.
+    plus: { width: layout.touchMin, height: layout.touchMin, marginRight: -4, justifyContent: 'center', alignItems: 'flex-end' },
+    ground: { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.border },
+    still: { gap: 16 },
+    emptyCard: { alignItems: 'flex-start' },
+    emptyTitle: { ...typography.h2, color: semanticColors.textPrimary },
+    emptyBody: { ...typography.body, color: colors.graphite },
+    firstBtn: { marginTop: 8 },
+    errorCard: { borderLeftWidth: 3, borderLeftColor: colors.error },
+    errorText: { ...typography.body, color: semanticColors.textPrimary },
+    // Outlined, as the editor's Try again.
+    again: { minHeight: layout.buttonHeight, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: semanticColors.accent, borderRadius: radius.button },
+    againText: { ...typography.bodyMd, lineHeight: 22, textAlign: 'center', color: semanticColors.accent },
+    card: { gap: 4 },
     cardHeader: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'flex-start',
-      gap: 8,
-      marginBottom: 6,
+      gap: CARD_GAP,
     },
+    under: { flexDirection: 'column', gap: 4 },
+    whole: { flex: 0 },
     cardTitle: {
       flex: 1,
-      fontSize: 16,
-      fontWeight: '500',
+      fontFamily: typography.micro.fontFamily,
+      fontSize: 17,
+      lineHeight: 24,
+      fontWeight: '600',
       color: semanticColors.textPrimary,
     },
-    pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.chip },
+    pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.chip },
     pillActive: { backgroundColor: tokens.brand[50] },
-    pillArchived: { backgroundColor: semanticColors.bgSurface },
-    pillText: { fontSize: 11, fontWeight: '500', textTransform: 'uppercase' },
-    cardPrice: {
-      fontSize: 18,
-      fontWeight: '500',
-      color: semanticColors.textPrimary,
-      marginBottom: 6,
-    },
-    cardPriceMeta: { fontSize: 13, fontWeight: '400', color: semanticColors.textMuted },
-    cardMetaRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginTop: 4,
-    },
-    cardMeta: { fontSize: 12, color: semanticColors.textMuted },
-    errorBanner: {
-      backgroundColor: tokens.semantic.warning.bg,
-      padding: 10,
-      borderRadius: radius.card,
-      marginBottom: 12,
-    },
-    errorBannerText: { fontSize: 13, color: semanticColors.textPrimary },
+    // Not on sale yet: the edge alone, 1 pt of the pill's own room.
+    pillDraft: { paddingHorizontal: 9, paddingVertical: 2, borderWidth: 1, borderColor: semanticColors.accent },
+    pillArchived: { backgroundColor: semanticColors.bgSurface, borderWidth: StyleSheet.hairlineWidth, borderColor: semanticColors.border },
+    pillText: { ...typography.caption, letterSpacing: 0.5, textTransform: 'uppercase' },
+    cardPrice: { ...typography.h1, fontVariant: ['lining-nums'], color: semanticColors.textPrimary },
+    // The line height of the price: Android gives a line the height its last part asks for.
+    cardPriceMeta: { ...typography.bodySmall, lineHeight: typography.h1.lineHeight, color: colors.graphite },
+    cardMetaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
+    cardMeta: { ...typography.bodySmall, color: colors.graphite },
   });

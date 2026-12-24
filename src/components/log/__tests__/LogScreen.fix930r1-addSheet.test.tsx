@@ -41,7 +41,7 @@ jest.mock('../../../hooks/useFoodBrowse', () => ({
       id: 'oats', name: 'Rolled oats', calories: 379, protein: 13, carbs: 68, fat: 6.5,
       serving_size_grams: 40, nutrient_basis: 'PER_100G', supports_volume_units: false,
     }],
-    frequentFoods: [], lastMeals: {}, loadBrowseFoods: jest.fn().mockResolvedValue(undefined),
+    frequentFoods: [], lastMeals: {}, addLogged: jest.fn(), loadBrowseFoods: jest.fn().mockResolvedValue(undefined),
   }),
 }));
 jest.mock('../../../hooks/useFoodLogQueueSync', () => ({ usePendingFoodLogCount: () => 0 }));
