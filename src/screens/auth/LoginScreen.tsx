@@ -25,6 +25,7 @@ import { authEvents } from '../../utils/authEvents';
 import { track, identify } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
 import { describeSignInFailure, reportAuthFailure, type AuthFailure } from '../../utils/authFailure';
+import { isEmailShape, SIGNUP_INVALID_EMAIL_MESSAGE } from '../../utils/authErrorMessage';
 import ResendVerificationLink from './ResendVerificationLink';
 import { useAnswerInSight } from './useAnswerInSight';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -325,8 +326,11 @@ export default function LoginScreen({ navigation, route }: Props) {
     // Surrounding spaces (keyboard autocomplete) are never part of the
     // address; case is left as typed (legacy rows may be mixed case).
     const typedEmail = email.trim();
-    if (!typedEmail || !password) {
-      setError('Please enter email and password');
+    const missing = !typedEmail || !password;
+    if (missing || !isEmailShape(typedEmail)) {
+      setError(missing ? 'Please enter email and password' : SIGNUP_INVALID_EMAIL_MESSAGE);
+      setErrorSupport(false);
+      setErrorUnconfirmed(false);
       return;
     }
 

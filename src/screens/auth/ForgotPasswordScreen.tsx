@@ -11,6 +11,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthStackParamList } from '../../navigation/AuthNavigator';
 import { authApi } from '../../services/api';
+import { isEmailShape, SIGNUP_INVALID_EMAIL_MESSAGE, toFriendlySignupError } from '../../utils/authErrorMessage';
 import { useTheme } from '../../theme/ThemeProvider';
 import { lightTokens, radius, type SemanticTokens } from '../../theme/tokens';
 import { Headline, Lede, PrimaryButton, Screen, TextLink } from '../../ui';
@@ -34,11 +35,6 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
   const sentWords = `The request for ${email.trim()} was submitted. For account privacy, this screen cannot confirm whether an email was sent. If no reset link arrives, contact support.`;
   const answer = useAnswerInSight(pageRef, submitted ? `Reset request submitted. Check your inbox and spam folder. ${sentWords}` : error);
 
-  // Minimal email shape check — full validation lives on the backend, but a
-  // pre-flight gate keeps users from chasing typos through a fake "sent"
-  // screen.
-  const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-
   const handleReset = async () => {
     const trimmed = email.trim();
     answer.asked();
@@ -47,8 +43,9 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
       setError('Enter your email to continue.');
       return;
     }
-    if (!isValidEmail(trimmed)) {
-      setError('Enter a valid email address.');
+    // Before anything is sent: a typo must not end in the "submitted" card.
+    if (!isEmailShape(trimmed)) {
+      setError(SIGNUP_INVALID_EMAIL_MESSAGE);
       return;
     }
     setLoading(true);
@@ -60,12 +57,10 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
       setSubmitted(true);
       if (authStyleB()) void HapticService.softImpact();
     } catch (err) {
-      const msg =
-        (err as { response?: { data?: { message?: string } }; message?: string })?.response
-          ?.data?.message ||
-        (err as { message?: string })?.message ||
-        'Could not send reset email. Please try again.';
-      setError(msg);
+      // Known words only, never the server's own.
+      const { kind, message } = toFriendlySignupError(err);
+      const known = kind === 'invalid_email' || kind === 'network' || kind === 'rate_limited';
+      setError(known ? message : 'Could not send reset email. Please try again.');
     } finally {
       setLoading(false);
     }

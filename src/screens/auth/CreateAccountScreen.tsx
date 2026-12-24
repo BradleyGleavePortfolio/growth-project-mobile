@@ -23,7 +23,9 @@ import { secureStorage } from '../../services/secureStorage';
 import { track } from '../../lib/analytics';
 import { AnalyticsEvents } from '../../analytics/events';
 import {
+  isEmailShape,
   SIGNUP_EMAIL_EXISTS_MESSAGE,
+  SIGNUP_INVALID_EMAIL_MESSAGE,
   SIGNUP_INVITE_INVALID_MESSAGE,
   SIGNUP_PENDING_MESSAGE,
 } from '../../utils/authErrorMessage';
@@ -582,6 +584,11 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
 
     if (requireInviteCode && !isCoachSignup && !trimmedCode) {
       setError('An invite code from your coach is required to join.');
+      return;
+    }
+
+    if (!isEmailShape(submittedEmail)) {
+      setError(SIGNUP_INVALID_EMAIL_MESSAGE);
       return;
     }
 
