@@ -262,7 +262,7 @@ export default function WorkoutAssignmentDetailScreen() {
                     </Text>
                     {changed ? (
                       <Text
-                        style={[typography.bodySmall, styles.mark, styles.tabular, { color: sc.accentText }]}
+                        style={[typography.bodySmall, styles.mark, !changed.shown.includes('-') && styles.tabular, { color: sc.accentText }]}
                         accessibilityLabel={changed.spoken}
                         testID={`assignment-adjusted-${ex.order}`}
                       >

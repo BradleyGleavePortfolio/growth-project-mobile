@@ -327,8 +327,9 @@ export function TrainDay({ workout: featured, rows, reading, wait, hasAny, state
             <View style={[s.flex, changed && [s.changed, schemeCard]]}>
               <Text style={[typography.h4, ink]}>{b.rows.map((r) => nameOf(r.exercise_external_id)).join(' + ')}</Text>
               <Text style={[typography.bodySmall, muted, s.tabular]}>{blockLine(b, changes)}</Text>
+              {/* Tabular figures make the hyphen of a name as wide as a figure: "Push - up". */}
               {changed ? (
-                <Text style={[typography.bodySmall, s.mark, s.tabular, { color: sc.accentText }]} accessibilityLabel={changed.spoken}
+                <Text style={[typography.bodySmall, s.mark, !changed.shown.includes('-') && s.tabular, { color: sc.accentText }]} accessibilityLabel={changed.spoken}
                   testID={`train-block-${b.letter}-adjusted`}>
                   {changed.shown}
                 </Text>
