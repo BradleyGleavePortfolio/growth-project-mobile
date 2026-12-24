@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -139,6 +139,12 @@ function ClientFile({ navigation, route }: Props) {
   useEffect(() => {
     loadData();
   }, [clientId, loadData]);
+
+  // Back in front (from the chat, from another tab): the file is read again and stays as it is meanwhile, so an allergy
+  // the client has saved since does not stand there as "None".
+  const left = useRef(false);
+  useEffect(() => navigation.addListener?.('blur', () => { left.current = true; }), [navigation]);
+  useEffect(() => navigation.addListener?.('focus', () => { if (left.current) void loadData(true); }), [navigation, loadData]);
 
   useEffect(() => {
     if (activeTab === 'timeline') {

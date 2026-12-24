@@ -84,9 +84,9 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
     void loadArchiveStatus();
   }, [loadArchiveStatus]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (quiet?: unknown) => {
     try {
-      if (!refreshingRef.current) setIsLoading(true);
+      if (quiet !== true && !refreshingRef.current) setIsLoading(true);
       setLoadError(null);
       const today = getTodayString();
 
