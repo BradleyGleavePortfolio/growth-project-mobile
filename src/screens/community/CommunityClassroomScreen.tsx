@@ -9,7 +9,8 @@
  * prerequisite (useCommunityMe) is resolved BEFORE any "no lessons" empty state
  * so a still-loading or failed prerequisite is never shown as "no lessons yet".
  * The list is cursor-paginated (useClassroomFeed + onEndReached) so older
- * lessons stay reachable without an unbounded fetch.
+ * lessons stay reachable without an unbounded fetch. "No lessons yet" is read
+ * again when the page comes back to the front, and not said meanwhile.
  *
  * Registered in CommunityNavigator only when `featureFlags.communityClassroom`
  * is true; a defense-in-depth guard renders a neutral "not available" state if
@@ -26,9 +27,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
-import { forestPop as fp, spacing, radius } from '../../theme/tokens';
+import { colors, forestPop as fp, layout, radius, spacing, typography } from '../../theme/tokens';
 import { featureFlags } from '../../config/featureFlags';
 import { useCommunityMe } from '../../hooks/useCommunity';
 import { useClassroomFeed } from '../../hooks/useClassroomFeed';
@@ -37,7 +37,7 @@ import { ThreadHeader } from '../../components/community';
 import { ForestStatusBar } from '../../components/StatusBarBand';
 import LessonCard from '../../components/community/LessonCard';
 import ClassroomEmptyState from '../../components/community/ClassroomEmptyState';
-import HapticPressable from '../../components/HapticPressable';
+import { CommunityDidNotLoad, CommunityWait, useReadAgainWhenEmpty } from '../../components/community/CommunityStates';
 import type { ClassroomPost } from '../../api/communityClassroomApi';
 import type { CommunityNav } from './communityNavTypes';
 
@@ -107,6 +107,8 @@ export default function CommunityClassroomScreen({
     [feed.data],
   );
 
+  const rereading = useReadAgainWhenEmpty(feed, !!feed.data && data.length === 0);
+
   const open = (lesson: ClassroomPost) =>
     navigation.navigate('CommunityLessonDetail', { postId: lesson.id });
 
@@ -154,8 +156,8 @@ export default function CommunityClassroomScreen({
   if (!featureFlags.communityClassroom) {
     return (
       <Container>
-        <View style={styles.center}>
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
+        <View style={styles.page}>
+          <Text style={[styles.off, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine }]}>
             The classroom is not available right now.
           </Text>
         </View>
@@ -169,20 +171,7 @@ export default function CommunityClassroomScreen({
   if (prerequisiteLoading) {
     return (
       <Container>
-        <View
-          style={styles.center}
-          accessibilityState={{ busy: true }}
-          testID="community-classroom-prereq-loading"
-        >
-          <ActivityIndicator
-            color={semanticColors.accent}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Loading lessons"
-          />
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            Loading lessons…
-          </Text>
-        </View>
+        <View style={styles.page}><CommunityWait label="Loading lessons" words="Loading lessons…" testID="community-classroom-prereq-loading" /></View>
       </Container>
     );
   }
@@ -190,49 +179,16 @@ export default function CommunityClassroomScreen({
   if (prerequisiteError) {
     return (
       <Container>
-        <View style={styles.center} testID="community-classroom-prereq-error">
-          <Ionicons
-            name="alert-circle-outline"
-            size={28}
-            color={semanticColors.textMuted}
-          />
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            The classroom did not load. Check your connection, then try again.
-          </Text>
-          <HapticPressable
-            intent="light"
-            onPress={retryPrerequisite}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            testID="community-classroom-prereq-retry"
-            style={[styles.retry, { borderColor: semanticColors.accent }]}
-          >
-            <Text style={[styles.retryLabel, { color: semanticColors.accentText }]}>
-              Try again
-            </Text>
-          </HapticPressable>
-        </View>
+        <CommunityDidNotLoad words="The classroom did not load. Check your connection, then try again." onRetry={retryPrerequisite}
+          testID="community-classroom-prereq-error" retryTestID="community-classroom-prereq-retry" />
       </Container>
     );
   }
 
-  if (feed.isLoading) {
+  if (feed.isLoading || rereading) {
     return (
       <Container>
-        <View
-          style={styles.center}
-          accessibilityState={{ busy: true }}
-          testID="community-classroom-loading"
-        >
-          <ActivityIndicator
-            color={semanticColors.accent}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Loading lessons"
-          />
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            Loading lessons…
-          </Text>
-        </View>
+        <View style={styles.page}><CommunityWait label="Loading lessons" words="Loading lessons…" testID="community-classroom-loading" /></View>
       </Container>
     );
   }
@@ -240,28 +196,8 @@ export default function CommunityClassroomScreen({
   if (feed.isError) {
     return (
       <Container>
-        <View style={styles.center} testID="community-classroom-error">
-          <Ionicons
-            name="alert-circle-outline"
-            size={28}
-            color={semanticColors.textMuted}
-          />
-          <Text style={[styles.muted, { color: semanticColors.textMuted }]}>
-            The classroom did not load. Check your connection, then try again.
-          </Text>
-          <HapticPressable
-            intent="light"
-            onPress={() => void feed.refetch()}
-            accessibilityRole="button"
-            accessibilityLabel="Try again"
-            testID="community-classroom-retry"
-            style={[styles.retry, { borderColor: semanticColors.accent }]}
-          >
-            <Text style={[styles.retryLabel, { color: semanticColors.accentText }]}>
-              Try again
-            </Text>
-          </HapticPressable>
-        </View>
+        <CommunityDidNotLoad words="The classroom did not load. Check your connection, then try again." onRetry={() => void feed.refetch()}
+          testID="community-classroom-error" retryTestID="community-classroom-retry" />
       </Container>
     );
   }
@@ -269,7 +205,7 @@ export default function CommunityClassroomScreen({
   if (data.length === 0) {
     return (
       <Container>
-        <ClassroomEmptyState testID="community-classroom-empty" />
+        <View style={styles.page}><ClassroomEmptyState testID="community-classroom-empty" /></View>
       </Container>
     );
   }
@@ -317,24 +253,8 @@ export default function CommunityClassroomScreen({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
-  },
-  muted: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  retry: {
-    marginTop: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  retryLabel: { fontSize: 14, fontWeight: '600' },
-  listContent: { padding: spacing.lg, gap: spacing.sm },
+  page: { paddingHorizontal: layout.gutter, paddingTop: spacing.lg },
+  off: { ...typography.bodySmall, color: colors.graphite, borderWidth: 1, borderRadius: radius.card, overflow: 'hidden', padding: spacing.lg },
+  listContent: { paddingHorizontal: layout.gutter, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
   loadMore: { paddingVertical: spacing.lg, alignItems: 'center' },
 });
