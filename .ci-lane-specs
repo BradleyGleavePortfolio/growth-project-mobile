@@ -1,0 +1,2 @@
+src/__tests__/profileOpenedAgain.test.tsx
+src/screens/coach/client-detail/__tests__/SummaryTab.foodLimits.test.tsx
