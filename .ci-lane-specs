@@ -1,0 +1,14 @@
+src/components/coachless/__tests__/seat4BandNow.test.tsx
+src/components/coachless/__tests__/seat4BandT2.test.tsx
+src/components/coachless/__tests__/seat4MutJLock.test.tsx
+src/components/coachless/__tests__/seat4MutQLock.test.tsx
+src/components/coachless/__tests__/seat4MutRLock.test.tsx
+src/components/coachless/__tests__/seat4OnceA.test.tsx
+src/components/coachless/__tests__/seat4OnceC.test.tsx
+src/components/coachless/__tests__/seat4OnceE.test.tsx
+src/components/coachless/__tests__/seat4OnceF.test.tsx
+src/components/coachless/__tests__/seat4OnceReal.test.tsx
+src/screens/client/__tests__/seat4MutJNote.test.tsx
+src/screens/client/__tests__/seat4MutQNote.test.tsx
+src/screens/client/__tests__/seat4MutRNote.test.tsx
+src/screens/client/__tests__/seat4Retry.test.tsx
