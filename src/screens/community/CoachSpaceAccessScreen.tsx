@@ -193,7 +193,7 @@ export default function CoachSpaceAccessScreen(): React.ReactElement {
       {body}
       {/* The row menu: Remove only, then the confirm (no one-tap remove). The scrim is a plain Pressable filling the
           modal, as the K2 cohort page's sheet. */}
-      <Modal key={menu.opening} visible={menu.visible} transparent animationType="fade" onRequestClose={() => menu.close()}
+      <Modal visible={menu.visible} transparent animationType="fade" onRequestClose={() => menu.close()}
         onDismiss={menu.onGone} testID="space-access-menu">
         <View style={[s.sheetRoot, { paddingBottom: 16 + bottom }]}>
           <Pressable onPress={() => menu.close()} accessibilityRole="button" accessibilityLabel="Dismiss"

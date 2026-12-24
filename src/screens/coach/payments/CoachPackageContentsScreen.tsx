@@ -213,7 +213,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
     } catch (err) {
       if (read !== newestRead.current) return;
       known.current ??= 0;
-      if (!quiet) setError(errorMessage(err, 'Could not load content. Try again.'));
+      if (!behind) setError(errorMessage(err, 'Could not load content. Try again.'));
     } finally {
       if (read === newestRead.current) setLoading(false);
     }
@@ -382,7 +382,7 @@ export default function CoachPackageContentsScreen({ navigation, route }: Props)
   // (cadence_edit/full_edit belong to the edit-save flow, out of M5 scope).
   const onPushPress = useCallback((content: PackageContent) => {
     // The second of two fast taps: an iPhone still brings the question up, and would refuse a new one.
-    if (promptVisible && performance.now() - questionAskedAt.current < 500) return;
+    if (promptVisible && performance.now() - questionAskedAt.current < 5e9) return;
     questionAskedAt.current = performance.now();
     lightTap();
     setPushTarget(content);

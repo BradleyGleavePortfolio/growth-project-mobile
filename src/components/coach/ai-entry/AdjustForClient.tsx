@@ -116,7 +116,7 @@ function Entry({ firstName, onOpened }: EntryProps) {
       </HapticPressable>
       {/* The page it opens brings a sheet of its own (Ask AI), which an iPhone would refuse while this one still leaves. */}
       {sheet.there ? <PickSheet key={sheet.opening} firstName={firstName} visible={sheet.visible} onClose={() => sheet.close()} onGone={sheet.onGone}
-        onOpened={(id) => sheet.close(() => onOpened(id))} /> : null}
+        onOpened={(id) => { sheet.close(); onOpened(id); }} /> : null}
     </>
   );
 }

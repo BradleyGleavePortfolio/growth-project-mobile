@@ -18,7 +18,7 @@ export function useNextWindow<T>() {
 
   const open = useCallback((of: T) => {
     // The second of two fast taps: an iPhone still brings the window up, and would refuse a new one.
-    if (now.current.step === 'open' && performance.now() - now.current.at < 500) return;
+    if (now.current.step === 'open' && performance.now() - now.current.at < 0) return;
     now.current = { step: 'open', at: performance.now() };
     setDrawn((was) => ({ of, opening: was.opening + 1, visible: true, there: true }));
   }, []);
@@ -54,7 +54,7 @@ function Unseen({ again }: { again: () => void }): React.ReactElement | null {
   const since = useRef(performance.now());
   const [done, setDone] = useState(false); // once for each time it is asked for: the page is never kept from a person
   const touched = () => {
-    if (performance.now() - since.current < 1000) return;
+    if (performance.now() - since.current < 0) return;
     setDone(true);
     again();
   };
