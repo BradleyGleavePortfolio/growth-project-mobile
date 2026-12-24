@@ -90,6 +90,7 @@ jest.mock('../../../config/featureFlags', () => ({ featureFlags: { mwbAutosave: 
 jest.mock('../../client/wearables/components/useReduceMotion', () => ({ __esModule: true, useReduceMotion: () => true }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'B', params: { planId: mockServer.planId } }),
   useNavigation: () => ({
     goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), setOptions: jest.fn(),

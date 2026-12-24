@@ -79,6 +79,7 @@ App.tsx mounts RootNavigator
    ├─► onAgeConfirmationRequired ─► 'age_check'        // a 403 AGE_CONFIRMATION_REQUIRED in the client app
    │
    ├─► authEvents.onAuthChange ─► bootstrapAuth        // re-runs on logout / login emit
+  │     // after a sign-in: the person is committed, the first page not known yet = StartupPending, never AuthNavigator
    │
    └─► useNetworkStatus ─► flushFoodLogQueue() on offline → online
 ```

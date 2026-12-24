@@ -4,10 +4,11 @@
  * (`share_needs_get_paid`, growth-project-backend src/invite-codes/share-readiness.ts) and refuses nothing: the stop is the
  * phone's alone, and this is the one place that asks. What a page draws for it: components/coach/setup/FinishGetPaid.tsx.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { coachSetupApi, type InviteLink } from '../../api/coachSetupApi';
 import { useComeBack } from '../../hooks/useComeBack';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { isSubCoachBillingBlocked } from './errors';
 
 /** The server's word on one link or code. It is left out when it could not be worked out: then nothing is stopped. */
 export const needsGetPaid = (row: { share_needs_get_paid?: boolean } | null): boolean => row?.share_needs_get_paid === true;
@@ -15,10 +16,17 @@ export const needsGetPaid = (row: { share_needs_get_paid?: boolean } | null): bo
 /** checking: the first read of this coach runs, and what shares waits. */
 export type ShareState = 'checking' | 'stop' | 'open';
 
-/** The last word on each coach whose link was read since the app opened. The sign-up talk ends by it (K8PracticeReady). */
+/** The last word on each coach whose link was read since the app opened. The sign-up talk goes by it. */
 const lastWord = new Map<string, 'stop' | 'open'>();
-const keepWord = (coachId: string, link: InviteLink) => lastWord.set(coachId, needsGetPaid(link) ? 'stop' : 'open');
-export const lastShareWord = (coachId: string | null | undefined) => (coachId ? lastWord.get(coachId) : undefined);
+/** The coaches whom Get paid refused as members of a team since then. */
+const members = new Set<string>();
+/** Whoever draws one of these two words draws anew when it changes, also when another part of the app has read it. */
+const readers = new Set<() => void>();
+const listen = (run: () => void) => { readers.add(run); return () => { readers.delete(run); }; };
+const tell = () => readers.forEach((run) => run());
+const keepWord = (coachId: string, link: InviteLink) => { lastWord.set(coachId, needsGetPaid(link) ? 'stop' : 'open'); tell(); };
+const lastShareWord = (coachId: string | null | undefined) => (coachId ? lastWord.get(coachId) : undefined);
+export const useLastShareWord = (coachId: string | null | undefined) => useSyncExternalStore(listen, () => lastShareWord(coachId));
 
 /**
  * Reads the coach's link when the page opens and each time it comes back to the front, so it is right directly after Get
@@ -63,4 +71,21 @@ export function useShareStop(navigation: object | undefined, pulls = 0) {
   /** Asks again from the start, for a page that shows the failure. */
   const retry = useCallback(() => { setAnswer(null); void read(); }, [read]);
   return { state, link: mine?.link ?? null, failure: mine?.failure ?? null, again, retry };
+}
+
+/**
+ * Whether this coach is a member of a team (COACH-WORDS-M). Get paid is closed to a member (403), and the member's own link
+ * follows the member's own account, so it never opens. Asked only where the stop is drawn, each time that opens; until the
+ * answer is there, and when it fails, the last word stands: at first that of a coach alone.
+ */
+export function useTeamMember(asks = true): boolean {
+  const coach = useCurrentUser()?.id;
+  useEffect(() => {
+    if (!asks || !coach) return;
+    void coachSetupApi.connectStatus().then(
+      () => { members.delete(coach); tell(); },
+      (err: unknown) => { if (isSubCoachBillingBlocked(err)) { members.add(coach); tell(); } },
+    );
+  }, [asks, coach]);
+  return useSyncExternalStore(listen, () => !!coach && members.has(coach));
 }
