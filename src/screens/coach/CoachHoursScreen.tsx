@@ -24,9 +24,10 @@ import type { CalendarStackParamList } from '../../navigation/CoachNavigator';
 import { useTheme } from '../../theme/ThemeProvider';
 import { colors as palette, layout, radius, schemeCard, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { TextLink } from '../../ui/buttons/PrimaryButton';
+import { addDays } from '../../utils/date';
 import { mediumTap } from '../../utils/haptics';
 import { HoursChart } from './calendar/HoursChart';
-import { cutThisWeek, dateAfter, minuteInZone, timeOffValue, weekOf } from './calendar/hoursWeek';
+import { minuteInZone, timeOffValue, weekOf } from './calendar/hoursWeek';
 import { formatDuration } from './CoachBookingOptionsScreen';
 import { Masthead, mealStyles } from './meals/mealUi';
 
@@ -60,7 +61,7 @@ export default function CoachHoursScreen() {
   const now = new Date();
   const tz = zone.data;
   const today = tz ? calendarDateInZone(now, tz) : '';
-  const off = useMyAvailabilityOverrides(today, today && dateAfter(today, 180)); // the same two dates as the page Time off
+  const off = useMyAvailabilityOverrides(today, today && addDays(today, 180)); // the same two dates as the page Time off
   const options = useBookingOptions();
   const types = useCoachAppointmentTypes(coachId);
 
@@ -80,7 +81,6 @@ export default function CoachHoursScreen() {
   const hoursRead = readSinceOpened(hours);
   const week = weekOf(hours.data ?? []);
   const hasHours = week.some((day) => day.length > 0);
-  const cut = today && off.data ? cutThisWeek(week, off.data, today) : week.map(() => []);
   const active = types.data?.filter((type) => !type.archived_at).length;
   const noHours = hoursRead && !hasHours;
   const noTypes = hasHours && active === 0 && readSinceOpened(types);
@@ -141,7 +141,7 @@ export default function CoachHoursScreen() {
             <TextLink label="Try again" tone="onForest" align="start" style={s.flush} onPress={() => void hours.refetch()} />
           </View>
         ) : (
-          <HoursChart week={week} cut={cut} loading={hours.isLoading} read={hoursRead} settled={hoursRead && (readSinceOpened(off) || off.isError || zone.isError)} />
+          <HoursChart week={week} loading={hours.isLoading} read={hoursRead} />
         )}
         <View style={s.buttons}>
           {button(noHours ? 'Set your hours' : 'Edit hours', editHours, { backgroundColor: sc.bgSurface }, sc.textPrimary)}
