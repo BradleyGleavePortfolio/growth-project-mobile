@@ -47,7 +47,7 @@ import { useTheme } from '../../../../theme/useTheme';
 import { colors as palette, layout, typography } from '../../../../theme/tokens';
 import { mediumTap, warningTap } from '../../../../utils/haptics';
 import SheetTop, { usePickerLook, useSheetStyles } from './SheetTop';
-import { startOfToday, useToday } from './useToday';
+import { startOfToday, useToday } from '../../../../hooks/useToday';
 
 export interface PushConfirmModalProps {
   visible: boolean;
