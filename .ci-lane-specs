@@ -1,0 +1,3 @@
+src/screens/coach/calendar/__tests__/zzMutants.test.ts
+src/screens/coach/calendar/__tests__/dayPage.test.tsx
+src/screens/coach/calendar/__tests__/dayOnPhone.test.tsx

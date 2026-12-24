@@ -3,7 +3,7 @@
  * tap on a block does, and what stands there while there is no day to show. The numbers are the points of its order.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, DeviceEventEmitter, View } from 'react-native';
+import { AccessibilityInfo, Alert, DeviceEventEmitter, StyleSheet, View } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../../api/schedulingApi';
@@ -94,6 +94,9 @@ describe('the way to a day', () => {
     for (const b of r.getAllByRole('button')) expect(within(b).queryAllByRole('button')).toHaveLength(0);
     await wait(20 * 60_000);
     expect(r.grid().slice(1, 4)).toEqual(['Mark Check-in call done', '10:00 AM, Maya, Form review, Until 10:45, call link ready', 'Now, 10:01 AM']);
+    // 8: the one under way is in forest, and the next one is not.
+    const [maya, jordan, nina] = ['maya', 'jordan', 'nina'].map((id) => StyleSheet.flatten(r.getByTestId(`calendar-card-${id}`, { includeHiddenElements: true }).props.style).backgroundColor);
+    expect([maya === jordan, jordan === nina]).toEqual([false, true]);
   });
 
   it('5: the arrows go a day at a time over the end of a week, one read for each new week, and Today goes back', async () => {
