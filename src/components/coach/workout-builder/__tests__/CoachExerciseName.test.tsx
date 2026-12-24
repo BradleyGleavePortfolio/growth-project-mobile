@@ -26,6 +26,7 @@ jest.mock('../../../../screens/client/wearables/components/useReduceMotion', () 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'CoachWorkoutBuilder', params: { planId: 'plan-1' } }),
   useNavigation: () => ({ goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), addListener: () => jest.fn() }),
 }));

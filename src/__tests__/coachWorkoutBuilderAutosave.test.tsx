@@ -94,6 +94,7 @@ const mockGoBack = jest.fn();
 const mockAddListener = jest.fn(() => jest.fn());
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ params: { planId: 'plan-1' } }),
   useNavigation: () => ({ goBack: mockGoBack, addListener: mockAddListener }),
 }));
