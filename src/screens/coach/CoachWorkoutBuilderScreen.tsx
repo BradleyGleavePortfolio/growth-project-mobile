@@ -10,10 +10,9 @@
  *                                contract on the backend)
  *
  * Exercise rows are populated by searching the ExerciseDB-backed
- * catalog via useExerciseSearch. Reorder is intentionally simple —
- * up/down arrow buttons on each row instead of pulling in a
- * drag-and-drop dependency. Sets, reps_or_duration_seconds and rest are
- * inline numeric inputs; the note for the client is a text box under them.
+ * catalog via useExerciseSearch. BUILDER-ROWS-M: the list shows each as a
+ * closed row (BuilderRows); its numbers, its note, its place and its removal
+ * stand on a page of its own (BuilderExercisePage).
  *
  * Palette note: every color comes from useTheme() semantic tokens, including
  * the primary action's accent fill and its on-accent label.
@@ -93,9 +92,9 @@ import {
   type WorkoutBuilderWorkingCopy,
 } from './workoutBuilderAutosaveDiff';
 import { describeAutosaveRefusal } from './workoutBuilderAccess';
-import CoachExerciseName from '../../components/coach/workout-builder/CoachExerciseName';
-import RowNoteInput, { createFoundNames } from '../../components/coach/workout-builder/RowNoteInput';
-import StepperField from '../../components/coach/workout-builder/StepperField';
+import BuilderExercisePage from '../../components/coach/workout-builder/BuilderExercisePage';
+import BuilderRows, { workoutLine } from '../../components/coach/workout-builder/BuilderRows';
+import { createFoundNames } from '../../components/coach/workout-builder/foundNames';
 import LoadFailedNotice from '../../components/coach/LoadFailedNotice';
 import AiBuilderSheet from '../../components/coach/ai-builder/AiBuilderSheet';
 import { ClientCopyBar } from '../../components/coach/ai-entry/ClientCopyBar';
@@ -103,9 +102,11 @@ import { AiMomentumLine, AiWinToast } from '../../components/coach/ai-builder/Ai
 import { fireAiHaptic, useAiBuilder } from '../../components/coach/ai-builder/useAiBuilder';
 import type { AiBuilderRef } from '../../api/aiBuilderApi';
 import { appliedToast, NEW_WORKOUT_NAME, NEW_WORKOUT_PROMPT, NEW_WORKOUT_SAVE_FAILED, NEW_WORKOUT_SAVING } from '../../components/coach/ai-builder/aiBuilderCopy';
-import { unitField, unitOf, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
-import { noteRoom, noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
-import { MastheadBand, mast, sectionHead, useCoachItalic, wsc } from '../client/workouts/workoutStyleC';
+import { unitField, type ExerciseUnit } from '../../utils/workout/exerciseUnit';
+import { exerciseById } from '../../utils/workout/exerciseSearch';
+import { noteToSave, readRowNote } from '../../utils/coach/exerciseNote';
+import { MastheadBand, mast, sectionHead } from '../client/workouts/workoutStyleC';
+import { moveIn, type Way } from './client-plan/planDraft';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useFieldInView } from '../../ui/layout/keepInView';
@@ -335,10 +336,6 @@ export default function CoachWorkoutBuilderScreen() {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const { fontScale } = useWindowDimensions();
-  // ROW-NOTE-M: the note box is one line high at rest, as every box here, and grows with its text.
-  const noteAtRest = { minHeight: Math.max(styles.input.minHeight, typography.body.lineHeight * fontScale + 2 * spacing.sm + 2) };
-  // COACH-BUILDER-C-M: the coach's words are in italic; the example in an empty box is not the coach's.
-  const voice = [styles.voice, useCoachItalic()];
   // On an iPhone the box in use stays over the keyboard, a note that grows too (as in every shared page with a foot).
   const fieldInView = useFieldInView();
 
@@ -391,10 +388,10 @@ export default function CoachWorkoutBuilderScreen() {
   }, [existingPlan, autosaveEnabled]);
   const planLoading = isEditing && !existingPlan;
   const [rows, setRows] = useState<DraftExerciseRow[]>(() => (existingPlan?.exercises ?? []).map(draftRow));
-  // ROW-NOTE-M: the catalog names the row headers have read, for the note box's spoken name.
+  // ROW-NOTE-M: the catalog names the rows have read, for their spoken words and for the page of one exercise.
   const [names] = useState(createFoundNames);
-  // The outline edit action focuses an already-visible field, never hides it.
-  const setsInputRefs = useRef(new Map<string, TextInput>());
+  /** The exercise whose page is open: its clientId, which stays through every save. */
+  const [openRow, setOpenRow] = useState<string | null>(null);
 
   // MWB-4 #237 (D-045): clientIds of the rows the coach took out. Only these are
   // ever removed on the server (diffWorkingCopy): a row that is missing for any
@@ -525,18 +522,10 @@ export default function CoachWorkoutBuilderScreen() {
     setSearch('');
   }, []);
 
-  const moveRow = useCallback((clientId: string, dir: -1 | 1) => {
+  /** Inside its superset, at its edge with the whole superset: nothing is torn apart. */
+  const moveRow = useCallback((clientId: string, way: Way) => {
     if (historyGateRef.current || savingRef.current) return;
-    setRows((cur) => {
-      const next = cur.slice();
-      const idx = cur.findIndex((r) => r.clientId === clientId);
-      const target = idx + dir;
-      if (idx < 0 || target < 0 || target >= next.length) return cur;
-      const tmp = next[idx] as DraftExerciseRow;
-      next[idx] = next[target] as DraftExerciseRow;
-      next[target] = tmp;
-      return next;
-    });
+    setRows((cur) => moveIn(cur, (r) => r.clientId === clientId, way));
   }, []);
 
   const removeRow = useCallback((clientId: string) => {
@@ -550,6 +539,23 @@ export default function CoachWorkoutBuilderScreen() {
     if (historyGateRef.current || shutRef.current) return;
     setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...patch } : r)));
   }, []);
+
+  /** Another exercise in the same place is another row: the old one goes with its load and its note. */
+  const swapRow = useCallback((clientId: string, exerciseId: string) => {
+    if (historyGateRef.current || savingRef.current) return;
+    removedRef.current.add(clientId);
+    const [fresh, known] = [generateClientId(), exerciseById(exerciseId)?.name];
+    if (known) names.set(exerciseId, known);
+    const other = { clientId: fresh, row_id: undefined, exercise_external_id: exerciseId, display_name: known ?? exerciseId, weight_lbs: null, notes: null, note_marker: undefined };
+    setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...other } : r)));
+    setOpenRow(fresh);
+  }, [names]);
+  const openExercise = useCallback((clientId: string) => {
+    if (historyGateRef.current || savingRef.current) return;
+    Keyboard.dismiss();
+    setOpenRow((now) => now ?? clientId); // of two taps at once the first counts
+  }, []);
+  const closeExercise = useCallback(() => setOpenRow(null), []);
 
   // ─── MWB-4 autosave wiring (flag-gated) ────────────────────────────────────
   // The hook is ALWAYS mounted (hooks cannot be conditional), but `enabled` is
@@ -1407,7 +1413,7 @@ export default function CoachWorkoutBuilderScreen() {
         </View>
         </View>
 
-        <Overline style={styles.sectionHeading} accessibilityRole="header">Exercises</Overline>
+        <Overline style={rows.length ? styles.overRows : styles.sectionHeading} accessibilityRole="header">{rows.length ? workoutLine(rows.length, duration) : 'Exercises'}</Overline>
 
         {rows.length === 0 ? (
           planLoading ? null : (
@@ -1418,161 +1424,7 @@ export default function CoachWorkoutBuilderScreen() {
             </View>
           )
         ) : (
-          rows.map((row, idx) => (
-            <View
-              key={row.clientId}
-              style={styles.rowCard}
-            >
-              {/* The head of a row as C_day draws it: a square mark with a thin moss line, the name beside it. A number stands in it and
-                  not a letter: exercises that belong together share one letter on the client's page, and this page cannot show that yet.
-                  Both are read as one, as "1. Plank" was. */}
-              <View testID={`row-${idx}-header`} style={styles.rowHeader}>
-                <View accessible style={styles.rowIdentity}>
-                  <View style={styles.mark}><Text maxFontSizeMultiplier={1.3} style={styles.markNumber}>{idx + 1}</Text></View>
-                  <CoachExerciseName
-                    id={row.exercise_external_id}
-                    fallback={row.display_name}
-                    onName={names.set}
-                    prefix=""
-                    style={styles.rowName}
-                  />
-                </View>
-                <View style={styles.rowControls}>
-                  <HapticPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Move exercise up"
-                    accessibilityState={{ disabled: buttonsOff || idx === 0 }}
-                    onPress={() => moveRow(row.clientId, -1)}
-                    disabled={buttonsOff || idx === 0}
-                    style={[styles.controlBtn, (editorLocked || idx === 0) && styles.historyButtonDisabled]}
-                  >
-                    <Ionicons name="chevron-up-outline" size={20} color={sc.textPrimary} />
-                  </HapticPressable>
-                  <HapticPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Move exercise down"
-                    accessibilityState={{ disabled: buttonsOff || idx === rows.length - 1 }}
-                    onPress={() => moveRow(row.clientId, 1)}
-                    disabled={buttonsOff || idx === rows.length - 1}
-                    style={[styles.controlBtn, (editorLocked || idx === rows.length - 1) && styles.historyButtonDisabled]}
-                  >
-                    <Ionicons name="chevron-down-outline" size={20} color={sc.textPrimary} />
-                  </HapticPressable>
-                  <HapticPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit exercise"
-                    accessibilityHint="Focuses sets. Reps and rest remain below."
-                    accessibilityState={{ disabled: buttonsOff }}
-                    disabled={buttonsOff}
-                    onPress={() => setsInputRefs.current.get(row.clientId)?.focus()}
-                    style={[styles.controlBtn, editorLocked && styles.historyButtonDisabled]}
-                  >
-                    <Ionicons name="create-outline" size={20} color={sc.textPrimary} />
-                  </HapticPressable>
-                  <HapticPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Remove exercise"
-                    accessibilityState={{ disabled: buttonsOff }}
-                    disabled={buttonsOff}
-                    onPress={() => removeRow(row.clientId)}
-                    style={[styles.controlBtn, editorLocked && styles.historyButtonDisabled]}
-                  >
-                    <Ionicons name="trash-outline" size={20} color={sc.textPrimary} />
-                  </HapticPressable>
-                </View>
-              </View>
-              <View style={styles.rowBody}>
-              {/* TIMED-SETS-M: K3 Style C row sheet, "Count by" Reps | Seconds (K3-C-19, K3-S-40, K3-S-41). */}
-              <View style={styles.countByRow}>
-                <Text style={[typography.bodyMd, styles.countByLabel, { color: sc.textPrimary }]}>Count by</Text>
-                <View
-                  testID={`row-${idx}-count-by`}
-                  style={[styles.countSegments, { borderColor: sc.accent }, editorLocked && styles.historyButtonDisabled]}
-                >
-                {(['reps', 'seconds'] as const).map((u, i) => {
-                  const on = unitOf(row) === u;
-                  return (
-                    <HapticPressable
-                      key={u}
-                      testID={`row-${idx}-count-${u}`}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: buttonsOff, selected: on }}
-                      disabled={buttonsOff}
-                      onPress={() => updateRow(row.clientId, { unit: u })}
-                      style={[styles.countSegment, i === 0 ? styles.countSegmentFirst : styles.countSegmentLast, on && { backgroundColor: sc.accent }]}
-                    >
-                      {/* The two halves stand beside each other, so their words grow to 150 percent, as the numbers under them do. */}
-                      <Text maxFontSizeMultiplier={1.5} style={[typography.bodyMd, styles.countSegmentText, { color: on ? sc.textOnAccent : sc.textPrimary }]}>
-                        {u === 'reps' ? 'Reps' : 'Seconds'}
-                      </Text>
-                    </HapticPressable>
-                  );
-                })}
-                </View>
-              </View>
-              {/* LS-928 B5: the stepper card (C_row; the scheme's cream card, owner ruling 203-E91): one line per number, its
-                  label at the start and minus, the number, plus at the end. */}
-              <View testID={`row-${idx}-steppers`} style={[styles.stepperCard, schemeCardOutline, schemeCard]}>
-                <StepperField
-                  label="Sets"
-                  spoken="sets"
-                  inputRef={(input) => {
-                    if (input) setsInputRefs.current.set(row.clientId, input);
-                    else setsInputRefs.current.delete(row.clientId);
-                  }}
-                  editable={!boxesOff}
-                  held={saving !== 'no'}
-                  value={row.sets}
-                  step={1}
-                  min={1}
-                  onChange={(v) => updateRow(row.clientId, { sets: v })}
-                  sc={sc}
-                />
-                <StepperField
-                  label={unitOf(row) === 'seconds' ? 'Seconds' : 'Reps'}
-                  spoken={unitOf(row) === 'seconds' ? 'seconds' : 'reps'}
-                  editable={!boxesOff}
-                  held={saving !== 'no'}
-                  value={row.reps_or_duration_seconds}
-                  step={unitOf(row) === 'seconds' ? 5 : 1}
-                  min={1}
-                  onChange={(v) => updateRow(row.clientId, { reps_or_duration_seconds: v })}
-                  sc={sc}
-                  divider
-                />
-                <StepperField
-                  label="Rest (s)"
-                  spoken="rest"
-                  editable={!boxesOff}
-                  held={saving !== 'no'}
-                  value={row.rest_seconds ?? 0}
-                  step={15}
-                  onChange={(v) => updateRow(row.clientId, { rest_seconds: v })}
-                  sc={sc}
-                  divider
-                />
-              </View>
-              <Text style={[typography.bodyMd, styles.noteLabel, { color: sc.textPrimary }]}>Note for your client</Text>
-              <RowNoteInput
-                testID={`row-${idx}-note`}
-                names={names}
-                id={row.exercise_external_id}
-                name={row.display_name === row.exercise_external_id ? undefined : row.display_name}
-                twiceAt={rows.some((r) => r !== row && r.exercise_external_id === row.exercise_external_id) ? idx + 1 : undefined}
-                value={row.notes ?? ''}
-                // The unit is named with the note, so no word in it can change how the server counts the row.
-                onChangeText={(notes) => updateRow(row.clientId, { notes, unit: unitOf(row) })}
-                editable={!boxesOff}
-                multiline
-                scrollEnabled={false}
-                maxLength={noteRoom(row)}
-                placeholder="1 mile, easy pace"
-                placeholderTextColor={sc.textMuted}
-                style={[styles.input, styles.noteInput, row.notes ? voice : null, noteAtRest]}
-              />
-              </View>
-            </View>
-          ))
+          <BuilderRows rows={rows} names={names} off={buttonsOff} dim={editorLocked} onOpen={openExercise} />
         )}
 
         <Overline style={styles.label}>Add exercise (search)</Overline>
@@ -1667,6 +1519,11 @@ export default function CoachWorkoutBuilderScreen() {
         </View>
       ) : null}
       <AiBuilderSheet open={aiOpen} onClose={() => setAiOpen(false)} ai={ai} isBlank={isBlank} sc={sc} clientFirst={clientId ? clientFirst : undefined} />
+      {/* Inside the view that hears a box close, as the cards were. */}
+      <BuilderExercisePage open={openRow} rows={rows} names={names} title={name.trim() || existingPlan?.name || 'New workout'} clientName={(clientId && route.params?.clientName) || null}
+        ofProgram={!!existingPlan?.program_id} keepsLoad={featureFlags.mwbAutosave} busy={saving !== 'no' ? 'Saving' : editorLocked ? 'Working' : null} buttonsOff={buttonsOff} boxesOff={boxesOff}
+        paused={editorLocked && !historyBusy} pill={autosaveEnabled ? { status: pillStatus, mirrorDegraded: autosave.mirrorDegraded, refused: !!autosave.refusal } : null} onPill={onPillPress}
+        onChange={(ids, patch) => ids.forEach((id) => updateRow(id, patch))} onMove={moveRow} onSwap={swapRow} onRemove={removeRow} onClose={closeExercise} />
     </KeyboardAvoidingView>
   );
 }
@@ -1754,43 +1611,7 @@ function makeStyles(sc: SemanticTokens) {
     durationLabel: { flexGrow: 1, flexShrink: 0, maxWidth: '100%', color: sc.textPrimary },
     duration: { marginStart: 'auto', minHeight: 44, paddingHorizontal: spacing.sm, textAlign: 'center', backgroundColor: sc.bgPrimary },
     sectionHeading: sectionHead(sc),
-    // Each exercise is one calm white card (C_day, C_row): a hairline, no band.
-    rowCard: {
-      borderWidth: StyleSheet.hairlineWidth, borderColor: sc.border, backgroundColor: sc.bgSurface, borderRadius: radius.card, marginBottom: spacing.md,
-      paddingHorizontal: spacing.lg,
-    },
-    rowHeader: { paddingTop: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sc.border },
-    rowIdentity: { flexDirection: 'row', gap: wsc.letterGap },
-    mark: {
-      minWidth: wsc.letterChip, minHeight: wsc.letterChip, alignSelf: 'flex-start', marginTop: 1, alignItems: 'center', justifyContent: 'center',
-      borderWidth: wsc.letterLine, borderColor: sc.data.moss, borderRadius: radius.control,
-    },
-    markNumber: { ...typography.h3, fontSize: 18, lineHeight: 23, letterSpacing: 0, color: sc.textPrimary, fontVariant: ['lining-nums'] },
-    rowName: { ...typography.h2, flex: 1, color: sc.textPrimary, fontVariant: ['lining-nums'] },
-    // The last sign stands over the right edge of the numbers under it.
-    rowControls: { flexDirection: 'row', justifyContent: 'flex-end', marginRight: -spacing.md },
-    controlBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-    rowBody: { paddingVertical: spacing.lg },
-    stepperCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs },
-    rowInputs: { flexDirection: 'row', gap: spacing.sm },
-    // K3 Style C row: the note's label in the row's label type, as "Count by" above it.
-    noteLabel: { marginTop: spacing.md, marginBottom: spacing.sm },
-    noteInput: { textAlignVertical: 'top', borderWidth: 1, backgroundColor: sc.bgSurface },
-    voice: { fontFamily: typography.h1.fontFamily, fontSize: 19 }, // on the line of the body text, so the box stays as high
-    // K3 C row (BEAUTY-928, as drawn): "Count by" at the start in the row's
-    // label type, and one joined Reps | Seconds control at the end: a forest
-    // outline with radius 12 (radius.input, segmented controls), the chosen
-    // half filled forest with near-white type. It is a selection, not a
-    // second filled button. The control moves under the label as one group
-    // when they do not fit (320 wide, large text).
-    countByRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.md },
-    countByLabel: { flexGrow: 1 },
-    countSegments: { flexDirection: 'row', borderWidth: 1.5, borderRadius: radius.input },
-    countSegment: { minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center' },
-    // Inner corners follow the outline (12 less the 1.5 border).
-    countSegmentFirst: { borderTopLeftRadius: radius.input - 1.5, borderBottomLeftRadius: radius.input - 1.5 },
-    countSegmentLast: { borderTopRightRadius: radius.input - 1.5, borderBottomRightRadius: radius.input - 1.5 },
-    countSegmentText: { fontFamily: 'Inter_600SemiBold' },
+    overRows: { color: sc.textMuted, marginTop: spacing.xl, marginBottom: spacing.md }, // the first row brings its own hairline
     searchLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
     // Try again is running: the searching line covers the notice, which keeps its own height. Its button still takes a tap
     // (one on empty space would close the keyboard and move the page). Not opacity 0: an iPhone gives such a view no taps.

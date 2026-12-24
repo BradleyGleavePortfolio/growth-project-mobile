@@ -7,14 +7,17 @@
  */
 import React from 'react';
 import { Dimensions } from 'react-native';
-import { act, fireEvent, render, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, userEvent, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appQueryClient } from '../../../services/queryClient';
 import { autosaveMirrorKey } from '../../../storage/autosaveMirror';
+import { builderRows } from '../../../testSupport/builderRows';
 import { typography } from '../../../theme/tokens';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+
+const { closeRow, noteBox, noteOn, openRow, pressOn } = builderRows({ act, fireEvent, within });
 
 type Row = {
   id: string; exercise_external_id: string; order: number; sets: number; reps_or_duration_seconds: number;
@@ -189,14 +192,14 @@ async function openBuilder() {
     </SafeAreaInsetsContext.Provider>,
   );
   await tick(20);
-  const box = (row = 0) => view.getByTestId(`row-${row}-note`);
   return {
     ...view,
-    box,
-    type: (text: string, row = 0) => act(async () => { await fireEvent.changeText(box(row), text); }),
-    press: (label: string, at = 0) => act(async () => { await fireEvent.press(view.getAllByLabelText(label)[at]); }),
+    box: (row = 0) => noteBox(view, row) as ReturnType<typeof view.getByTestId>,
+    type: (text: string, row = 0) => noteOn(view, text, row),
+    press: (label: string, at = 0) => pressOn(view, label, at),
     /** Searches the catalog and taps the answer. */
     addSquat: async () => {
+      await closeRow(view);
       await act(async () => { await fireEvent.changeText(view.getByLabelText('Search exercise catalog'), 'squat'); });
       await tick(400);
       await tick(1);
@@ -209,11 +212,14 @@ describe('ROW-NOTE-M: the box', () => {
   it('b1 every exercise has one, under its numbers: label, example, one line at rest, the exercise in its spoken name', async () => {
     mockServer = new PlanServer([{}, { exercise_external_id: 'squat' }]);
     const view = await openBuilder();
-    expect(view.getAllByText('Note for your client')).toHaveLength(2);
-    expect(view.getByLabelText('Note for Bench Press')).toBe(view.box(0));
+    await openRow(view, 1);
     expect(view.getByLabelText('Note for Back Squat')).toBe(view.box(1));
-    expect(view.box().props).toMatchObject({ placeholder: '1 mile, easy pace', multiline: true, scrollEnabled: false, maxLength: 500, value: '' });
-    const atRest = Math.max(52, typography.body.lineHeight * Dimensions.get('window').fontScale + 18);
+    await openRow(view, 0);
+    expect(view.getAllByText('Note for the client')).toHaveLength(1);
+    expect(view.getByLabelText('Note for Bench Press')).toBe(view.box(0));
+    expect(view.box().props).toMatchObject({ multiline: true, maxLength: 500, value: '' });
+    expect(view.box().props.placeholder).toBeUndefined(); // the example of a run is not a bench press's
+    const atRest = Math.max(52, typography.body.lineHeight * Dimensions.get('window').fontScale + 26);
     expect(view.box()).toHaveStyle({ minHeight: atRest, textAlignVertical: 'top' });
     expect(view.box()).not.toHaveStyle({ height: atRest });
     const drawn = JSON.stringify(view.toJSON());
@@ -254,6 +260,13 @@ describe('ROW-NOTE-M: the box', () => {
     expect(view.box().props.value).toBe('1 mile');
     undo.open();
   });
+});
+
+it('BUILDER-ROWS-M: without autosave nothing keeps a load, so its page has no line for it', async () => {
+  const lines = async () => { const view = await openBuilder(); await openRow(view); const at = view.queryAllByLabelText('Load in pounds').length; await view.unmount(); return at; };
+  const withIt = await lines();
+  mockAutosave = false;
+  expect([withIt, await lines()]).toEqual([1, 0]);
 });
 
 describe('ROW-NOTE-M: saving with autosave on', () => {
@@ -503,7 +516,7 @@ describe('ROW-NOTE-M: saving with autosave on', () => {
     await settle();
     expect(mockServer.rows.map((r) => [r.exercise_external_id, r.notes])).toEqual([['squat', 'Heels flat'], ['bench', null]]);
     expect(mockServer.saves.flat().filter((op) => op.op === 'remove_exercise')).toEqual([]);
-    expect(view.queryByTestId('row-2-note')).toBeNull();
+    expect(view.queryByTestId('row-2-header')).toBeNull();
   });
 
   it('s16 letters typed before the new ids are known are there when their save is cut off and the workout is opened again', async () => {
