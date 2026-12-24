@@ -144,7 +144,7 @@ function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: R
     >
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} testID="coach-calendar-pull" />
       {top ?? <Masthead underBar title="Calendar" />}
-      {pins ? <View style={[styles.pinned, { backgroundColor: sc.surface.masthead }]} onLayout={(e) => { high.current = e.nativeEvent.layout.height; }} testID="calendar-pinned"><View style={styles.pins}>{pinned}</View></View> : null}
+      {pins ? <View style={[styles.pinned, { backgroundColor: sc.surface.masthead }]} onLayout={(e) => { high.current = e.nativeEvent.layout.height; }} testID="calendar-pinned">{pinned}</View> : null}
       <View ref={keyboard.body} style={styles.body} onLayout={(e) => { keyboard.bodyTop.current = e.nativeEvent.layout.y; }}>{children}</View>
     </ScrollView></AndroidKeyboardSpace>
   );
@@ -499,9 +499,7 @@ export function agendaLine(s: CoachingSession): string {
 const styles = StyleSheet.create({
   container: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
-  // Over the round foot of the top, with a foot of its own. The scroll takes the style of this part for its own box, so the gap stands inside.
-  pinned: { marginHorizontal: -layout.gutter, marginTop: -radius.sheet, paddingHorizontal: layout.gutter, paddingBottom: 10, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
-  pins: { gap: 6 },
+  pinned: { marginHorizontal: -layout.gutter, paddingHorizontal: layout.gutter, paddingBottom: 10, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
   body: { paddingTop: spacing.lg, gap: spacing.md },
   stack: { gap: 10 },
   word: { minHeight: layout.touchMin, marginVertical: -11, justifyContent: 'center' }, // 44 to the finger, one line of 22 to the row
