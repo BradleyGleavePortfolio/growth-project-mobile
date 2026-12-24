@@ -75,15 +75,17 @@ export const ShowMore = (props: ButtonProps) => <OutlineButton {...props} style=
 type FactsProps = { line: string; letter: number; beside?: number; style: StyleProp<TextStyle>; testID?: string };
 
 /**
- * Two facts on one line with the dot between them. Where they have no room (`letter`: pt for each letter of the widest
- * such line at 100 percent; `beside`: what stands next to the line) they stand one under the other and the dot goes.
+ * Facts on one line with a dot between them. Where they have no room (`letter`: pt for each letter of the widest
+ * such line at 100 percent; `beside`: what stands next to the line) they stand one under the other and the dots go.
  * A line of one space keeps the room of a line that went; a screen reader passes it by.
  */
 export function Facts({ line, letter, beside = 0, style, testID }: FactsProps) {
   const { width, fontScale } = useWindowDimensions();
   const fits = line.length * letter * fontScale <= width - 2 * layout.gutter - beside;
-  return <Text style={style} testID={testID} accessible={line === ' ' ? false : undefined}>{fits ? line : line.replace(DOT, '\n')}</Text>;
+  return <Text style={style} testID={testID} accessible={line === ' ' ? false : undefined}>{fits ? line : line.split(DOT).join('\n')}</Text>;
 }
+/** Stands for `line`, what is known of a list, when the list could not be read again: as long as it, so it turns where that one turned and no card moves. */
+export const notRefreshed = (line: string) => `Not refreshed${DOT}see why below`.padEnd(line.length);
 
 type RequestCardProps = {
   session: CoachingSession;

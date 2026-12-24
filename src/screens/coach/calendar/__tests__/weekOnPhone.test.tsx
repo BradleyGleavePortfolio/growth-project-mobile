@@ -33,7 +33,7 @@ const ask = { status: 'requested' as const, request_expires_at: new Date(2026, 9
 const moved = { moved_by_role: 'client' as const, moved_from_start_at: new Date(2026, 8, 30, 10).toISOString() };
 /** Every kind of row, at the widest times, with a short name, a long one and none. */
 const WEEK = [
-  one('done', 'Ana Reyes', 'Check-in call', 12, 9, { status: 'completed' }), one('missed', 'Leo Park', 'Check-in call', 13, 9, { status: 'no_show' }),
+  one('done', 'Ana Reyes', 'Check-in call', 12, 9, { status: 'completed', client_id: 'mark' }), one('missed', 'Leo Park', 'Check-in call', 13, 9, { status: 'no_show' }),
   one('mark', 'Ana Reyes', 'Check-in call', 14, 0), one('long', `${LONG} Berg`, 'A long talk about the plan for the next twelve weeks', 14, 10),
   one('late', null, 'Strength session', 14, 12), one('ask', 'Nina Ortiz', 'Check-in call', 14, 22, ask),
   one('thu', 'Ruth Hall', 'Welcome call', 15, 10, moved), one('fri', `${LONG} Hall`, 'Form review', 16, 12, { ...ask, ...moved }), one('sun', 'Jo Li', 'Form review', 18, 10),
@@ -145,7 +145,7 @@ it.each(SIZES.flatMap(([width, scale]) => (['long', 'thu'] as const).map((which)
     const row = id(`calendar-row-${which}`, parts);
     const field = id(`coach-call-link-${which}`, parts);
     expect([line.x >= row.x, right(line) <= right(row) + 0.5, line.y >= row.y, under(line) <= under(row) + 0.5]).toEqual([true, true, true, true]);
-    expect(line.height / lineOf(line, scale)).toBeLessThanOrEqual(Math.ceil(27 / 9)); // no word breaks by its letters
+    expect(line.height / lineOf(line, scale)).toBeLessThanOrEqual(3); // no word breaks by its letters
     expect([field.y >= under(row), right(field) <= width]).toEqual([true, true]);
   });
 
