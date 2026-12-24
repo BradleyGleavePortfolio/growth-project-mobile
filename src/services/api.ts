@@ -61,6 +61,9 @@
 //      backstop for the pathological case where every refresh succeeds yet
 //      every subsequent request still 401s; after MAX_REFRESH_ATTEMPTS the
 //      request rejects and we stop hammering the refresh endpoint.
+//   7. A sign-in the server refuses (SIGN_IN_PATHS) → its 401 is about that
+//      sign-in, not about a session: it goes to the page as it came, and
+//      none of the above starts or is joined.
 //
 // `loggedOutOnce` is reset inside `refreshPromise.finally()` rather than on a
 // wall-clock timer. The previous setTimeout(…, 1000) was decoupled from the
@@ -112,6 +115,13 @@ function isEntitlementEndpoint(url?: string): boolean {
   return url.includes('/v1/checkout') || url.includes('/v1/clients/me/coach/packages');
 }
 
+/**
+ * SIGN-IN-WORDS-M: the calls that make a session. The server refuses each with a 401 that says why (a wrong password,
+ * an email not confirmed yet, a Google or Apple account it does not take), so theirs never means "renew the session".
+ * By path, so the Apple helper (utils/appleAuth), which posts by itself, is covered too.
+ */
+const SIGN_IN_PATHS: readonly string[] = ['/auth/login', '/auth/google', '/auth/apple'];
+
 // Security: API base URL is read from EXPO_PUBLIC_API_URL so staging/prod can
 // diverge without code changes. A dev-only fallback keeps local RN boots
 // working without a .env. See src/config/env.ts.
@@ -147,6 +157,7 @@ api.interceptors.request.use(async (config) => {
   // token await, so a payment-lockout 403 answered after a sign-out or an
   // account switch is dropped instead of locking the next account.
   stampDunningGeneration(config);
+  if (SIGN_IN_PATHS.includes(config.url ?? '')) (config as RetryableConfig).skipAuthRefresh = true;
   const token = await readTokenForRequest(config as RetryableConfig);
   // Mobile #331 Sol A-331-4: a request bound to an account (destructive
   // Roman chat deletes, and the reads that offer them) goes out only with a
@@ -240,7 +251,8 @@ type RetryableConfig = AxiosRequestConfig & {
   // Set on requests whose 401 means "the credential in the BODY/HEADER was
   // rejected" (re-auth password, single-use recent-auth token), not "the
   // session expired". Refresh-and-retry would replay a wrong password against
-  // a 5/min throttle, so these 401s go straight back to the caller.
+  // a 5/min throttle, so these 401s go straight back to the caller. The
+  // request interceptor sets it on every sign-in (SIGN_IN_PATHS).
   skipAuthRefresh?: boolean;
   // Mobile #331 Sol A-331-4: the account and sign-in this request belongs
   // to. Checked before every send (including a 401 replay); a 401 refreshes
