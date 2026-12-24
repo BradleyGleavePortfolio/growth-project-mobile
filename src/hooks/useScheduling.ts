@@ -127,7 +127,8 @@ export function useSetAvailability(coachId: string) {
   const qc = useQueryClient();
   return useMutation<AvailabilityWindow[], Error, SetAvailabilityInput>({
     mutationFn: (input) => schedulingApi.setAvailability(coachId, input),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      qc.setQueryData(['scheduling', 'availability', coachId], saved);
       qc.invalidateQueries({
         queryKey: ['scheduling', 'availability', coachId],
       });
