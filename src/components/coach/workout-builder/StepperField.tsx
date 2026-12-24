@@ -90,7 +90,7 @@ export default function StepperField(props: {
         ) : (
         <TextInput
           ref={inputRef}
-          accessibilityLabel={words ? `${label} in seconds` : weight ?? label}
+          accessibilityLabel={weight ?? label}
           accessibilityValue={weight && !text ? { text: 'none' } : undefined}
           value={text}
           editable={editable}
