@@ -114,9 +114,9 @@ export const makeStyles = (colors: ThemeColors) =>
   macroCardTarget: { fontSize: 10, color: colors.textMuted },
   // Profile
   profileGrid: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 12, marginBottom: 20 },
-  profileRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  profileLabel: { fontFamily: 'Inter_400Regular', fontSize: 14, color: colors.textSecondary, textTransform: 'capitalize' },
-  profileValue: { fontFamily: 'Inter_500Medium', fontSize: 14, fontWeight: '500', color: colors.textPrimary, textTransform: 'capitalize' },
+  profileRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
+  profileLabel: { fontFamily: 'Inter_400Regular', fontSize: 14, color: colors.textSecondary },
+  profileValue: { flexShrink: 1, fontFamily: 'Inter_500Medium', fontSize: 14, fontWeight: '500', color: colors.textPrimary, textAlign: 'right' },
   // Coach actions (messages + nudge)
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   actionPill: {
