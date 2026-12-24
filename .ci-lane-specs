@@ -1,0 +1,6 @@
+zz.mut.test.js
+src/screens/coach/__tests__/lsProfileOneTruth1199.test.tsx
+src/screens/coach/__tests__/TeamProfileAfterGetPaid.test.tsx
+src/components/coach/setup/__tests__/connectCopyStates.test.ts
+src/__tests__/inviteStripeStop.phone.test.tsx
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
