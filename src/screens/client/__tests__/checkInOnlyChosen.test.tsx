@@ -65,7 +65,7 @@ beforeEach(() => {
   mockList.mockReset().mockImplementation(async ({ from }: { from: string }) => ({ data: rows[from] ? [{ ...rows[from], streak }] : [] }));
   mockSave.mockReset().mockImplementation(async (body: Sent) => { const sent = JSON.parse(JSON.stringify(body)) as Sent; posted.push(sent); return keep(sent); });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-  jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear().mockImplementation(() => undefined);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   Dimensions.set({ window: { width: 390, height: 844, scale: 3, fontScale: 1 } });
 });
@@ -398,11 +398,12 @@ describe('the day changes while the page is open', () => {
   });
 });
 
-it('two quick taps on Save are one check-in', async () => {
+it('two taps on Save are one check-in', async () => {
+  mockSave.mockImplementation((body: Sent) => new Promise((done) => { posted.push(body); setTimeout(() => done(keep(body)), 50); }));
   const view = await open();
   await write(view, 'Once');
-  const press = view.getByTestId('checkin-save');
-  await Promise.all([fireEvent.press(press), fireEvent.press(press)]);
+  await save(view);
+  await save(view);
   await waitFor(() => expect(button(view)).toBe('Update check-in'));
   expect(posted).toEqual([{ date: WED, notes: 'Once' }]);
 });
