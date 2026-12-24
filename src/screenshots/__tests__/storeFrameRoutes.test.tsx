@@ -50,7 +50,7 @@ jest.mock('expo-image-picker', () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Automatic: 'automatic', Compatible: 'compatible', Current: 'current' },
   requestCameraPermissionsAsync: jest.fn(), requestMediaLibraryPermissionsAsync: jest.fn(),
   launchCameraAsync: jest.fn(), launchImageLibraryAsync: jest.fn(),
-}), { virtual: true });
+}));
 
 /** Each frame's own screen module, as the navigators import it (relative to src/navigation). */
 const FRAME_SCREENS: Record<string, string> = {
