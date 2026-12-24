@@ -1,0 +1,5 @@
+src/__tests__/profileOpenedAgain.test.tsx
+src/screens/client/__tests__/EditProfile.birthDay.test.tsx
+src/screens/client/__tests__/EditProfile.refusedOnPhone.test.tsx
+src/__tests__/LS1201r1.attack.test.tsx
+src/screens/client/__tests__/LS1201r1.refusedOnPhone.test.tsx
