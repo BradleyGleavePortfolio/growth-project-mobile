@@ -74,6 +74,7 @@ import {
 } from '../../lib/profileCompletion';
 import { applyRestrictionPicks, restrictionName, restrictionNames, RESTRICTION_CHOICES, toggleRestriction } from '../../lib/foodRestrictions';
 import { readServerProfile } from '../../lib/profileOnboarding';
+import { confirmsMinClientAge } from '../../lib/ageGate';
 import { calcBMR, calcTDEE, calcMacros, calculateAge } from '../../utils/nutrition';
 import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 
@@ -257,7 +258,8 @@ function isValidDob(value: string): boolean {
   const now = new Date();
   if (date > now) return false;
   const yearsAgo = (now.getTime() - date.getTime()) / (365.25 * 24 * 3600 * 1000);
-  return yearsAgo >= 13 && yearsAgo <= 110;
+  // Younger than the server takes, and it refuses nearly every page until an older date stands there (backend auth.guard.ts).
+  return confirmsMinClientAge(value, now) && yearsAgo <= 110;
 }
 
 function isValidTargetWeight(raw: string): boolean {
@@ -379,7 +381,7 @@ export default function EditProfileScreen() {
 
   const handleSave = async () => {
     // From the top of the page, so no reason above the box it comes to goes away at the same moment.
-    if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 13 and 110.');
+    if (form.dob && !isValidDob(form.dob)) return refuse('dob', 'Enter a date as YYYY-MM-DD for an age between 16 and 110.');
     if (!isValidCurrentWeightLbs(form.currentWeight)) return refuse('currentWeight', 'Enter a current weight between 60 and 700 lbs.');
     if (!isValidHeightCm(form.heightCm)) return refuse('heightCm', 'Enter a height between 90 and 250 cm.');
     if (!isValidTargetWeight(form.targetWeight)) return refuse('targetWeight', 'Enter a weight between 50 and 700 lbs.');
