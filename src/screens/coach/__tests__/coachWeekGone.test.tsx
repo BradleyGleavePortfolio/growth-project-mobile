@@ -20,7 +20,7 @@ import { schedulingApi } from '../../../api/schedulingApi';
 import CoachBookingInboxScreen from '../CoachBookingInboxScreen';
 
 const getCoachCalendar = schedulingApi.getCoachCalendar as jest.Mock;
-const at = (day: number, hour: number, minute = 0, second = 0) => new Date(2026, 9, day, hour, minute, second);
+const at = (day: number, hour: number, minute = 0) => new Date(2026, 9, day, hour, minute);
 const one = (id: string, name: string, kind: string, start: Date, minutes: number) => ({
   id, client_id: `client-${id}`, coach_id: 'coach-1', status: 'scheduled', title: kind, session_type: { name: kind }, client_name: name,
   start_at: start.toISOString(), end_at: new Date(+start + minutes * 60_000).toISOString(), video_url: 'https://meet.example.com/a', meeting_link_status: 'ready',
@@ -50,7 +50,7 @@ beforeEach(() => {
   getCoachCalendar.mockImplementation(async (from: string, to: string) => ({
     from, to, sessions: held.filter((s) => s.start_at < to && s.end_at > from), stretches: [], full_days: [] }));
 });
-afterEach(async () => { await cleanup(); client.clear(); jest.restoreAllMocks(); jest.useRealTimers(); });
+afterEach(async () => { await cleanup(); client.clear(); jest.useRealTimers(); });
 
 it('the client cancels the next session while its row stands open: it is no longer "Up next" and no longer counted', async () => {
   const r = await opened();
@@ -117,16 +117,15 @@ it('moved inside the week: the open row stands once, in its new place, with its 
   await wait(61_000);
   expect(r.getAllByTestId('calendar-row-maya')).toHaveLength(1);
   expect(spoken(r, 'calendar-week-card')).toContain('Fri 16, 10:00 AM, Maya, Form review');
-  expect([r.queryByText(GONE), box(r, 'maya')]).toEqual([null, LINK]);
+  expect([!!r.queryByText(GONE), box(r, 'maya')]).toEqual([false, LINK]);
 });
 
 describe('cancelled by the coach on this page', () => {
   const cancel = async (r: Rendered) => {
-    const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => buttons?.find((b) => b.text === 'Cancel session')?.onPress?.());
     await fireEvent.press(r.getByTestId('calendar-row-maya'));
-    await fireEvent.press(r.getByTestId('coach-cancel-session-maya'));
     held = [omar, ruth, gus];
-    await act(async () => ask.mock.calls[0][2]?.find((b) => b.text === 'Cancel session')?.onPress?.());
+    await fireEvent.press(r.getByTestId('coach-cancel-session-maya'));
   };
   it('the row keeps the words it has today, whatever is read after it', async () => {
     (schedulingApi.cancelSession as jest.Mock).mockResolvedValue({ id: 'maya' });
@@ -134,7 +133,7 @@ describe('cancelled by the coach on this page', () => {
     await cancel(r);
     await wait(26 * 60_000);
     expect(spoken(r, 'calendar-today')[0]).toBe('Maya, Form review, Session cancelled in TGP.');
-    expect([r.queryByText(GONE), r.queryByText('2 sessions')]).toEqual([null, null]);
+    expect([!!r.queryByText(GONE), !!r.queryByText('2 sessions')]).toEqual([false, false]);
   });
   it('a read that is quicker than the answer says nothing of its own', async () => {
     let answer: () => void = () => undefined;
@@ -149,42 +148,32 @@ describe('cancelled by the coach on this page', () => {
 });
 
 describe('the clock of the page, with a row left open', () => {
-  const at0959 = async (gone: boolean) => {
+  const row = (r: Rendered) => r.queryByTestId('calendar-row-maya')?.props.accessibilityLabel ?? null;
+  const markable = (r: Rendered) => !!r.queryByTestId('coach-complete-maya');
+  const clock = async (day: number, hour: number, minute: number) => { await act(async () => jest.setSystemTime(at(day, hour, minute))); await wait(30_000); };
+  const DAYS = [15, 17, 19]; // Thursday, Saturday, Monday
+  it('a session that takes place: the minute before, its start, its end, and the days after it', async () => {
     const r = await opened();
     await fireEvent.press(r.getByTestId('calendar-row-maya'));
-    if (gone) { held = held.filter((s) => s !== maya); await wait(61_000); }
-    await act(async () => jest.setSystemTime(at(14, 9, 58, 30)));
-    await wait(30_000);
-    return r;
-  };
-  const row = (r: Rendered) => spoken(r, 'calendar-today').filter((l) => /Maya|Form review/.test(l));
-  it('a session that takes place: the minute before, its start, its end, and the days after it', async () => {
-    const r = await at0959(false);
-    expect(row(r)).toEqual(['Up next, Form review with Maya, 10:00 AM, in 1 minute, call link ready']);
-    await wait(60_000);
-    expect(row(r)).toEqual(['10:00 AM, Maya, Form review, Until 10:30, call link ready']);
-    await wait(29 * 60_000);
-    expect(row(r)).toEqual(['10:00 AM, Maya, Form review, Until 10:30, call link ready']);
-    await wait(60_000);
-    expect(row(r)).toEqual(['10:00 AM, Maya, Form review, Ended 10:30', 'Mark Form review done']);
-    for (const day of [15, 17, 19]) { // Thursday, Saturday, Monday
-      await act(async () => jest.setSystemTime(at(day, 0, 1)));
-      await wait(61_000);
-      expect([day, r.queryByTestId('calendar-row-maya')]).toEqual([day, null]);
+    for (const [hour, minute, words] of [
+      [9, 59, 'Up next, Form review with Maya, 10:00 AM, in 1 minute, call link ready'], [10, 0, '10:00 AM, Maya, Form review, Until 10:30, call link ready'],
+      [10, 29, '10:00 AM, Maya, Form review, Until 10:30, call link ready'], [10, 30, '10:00 AM, Maya, Form review, Ended 10:30'],
+    ] as const) {
+      await clock(14, hour, minute);
+      expect([hour, minute, row(r), markable(r)]).toEqual([hour, minute, words, words.endsWith('Ended 10:30')]);
     }
+    for (const day of DAYS) { await clock(day, 0, 1); await wait(61_000); expect([day, row(r)]).toEqual([day, null]); }
   });
   it('one that has gone says the same all day, offers no outcome, and is gone with the day', async () => {
-    const r = await at0959(true);
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('calendar-row-maya'));
+    held = held.filter((s) => s !== maya);
+    await wait(61_000);
     for (const [hour, minute] of [[9, 59], [10, 0], [10, 29], [10, 30], [23, 58]]) {
-      await act(async () => jest.setSystemTime(at(14, hour, minute)));
-      await wait(30_000);
-      expect([hour, minute, row(r)]).toEqual([hour, minute, [`Maya, Form review, ${GONE}`]]);
+      await clock(14, hour, minute);
+      expect([hour, minute, row(r), markable(r)]).toEqual([hour, minute, `Maya, Form review, ${GONE}`, false]);
     }
-    for (const day of [15, 17, 19]) {
-      await act(async () => jest.setSystemTime(at(day, 0, 1)));
-      await wait(61_000);
-      expect([day, r.queryByTestId('calendar-row-maya')]).toEqual([day, null]);
-    }
+    for (const day of DAYS) { await clock(day, 0, 1); await wait(61_000); expect([day, row(r)]).toEqual([day, null]); }
   });
 });
 
@@ -203,6 +192,7 @@ it('a week that is only kept proves nothing: over Sunday midnight without a conn
   const late = one('late', 'Kim West', 'Check-in call', at(18, 23, 50), 40);
   held = [...held, late];
   await wait(61_000);
+  process.env.DBGK = '1';
   await fireEvent.press(r.getByTestId('calendar-row-late'));
   getCoachCalendar.mockRejectedValue(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' }));
   await act(async () => jest.setSystemTime(at(19, 0, 5)));
