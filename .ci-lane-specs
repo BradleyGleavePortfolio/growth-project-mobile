@@ -1,0 +1,5 @@
+src/__tests__/LS1162r2.back.test.tsx
+src/screens/client/__tests__/LS1162r2.equipment.test.tsx
+src/__tests__/profileSaveTwoPeople.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
