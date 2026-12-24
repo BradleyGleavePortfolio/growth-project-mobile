@@ -591,11 +591,6 @@ function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: st
     onPick(day);
     AccessibilityInfo.announceForAccessibility(dayName(day));
   }, [unnamed, today, onPick]);
-  // The same function on every draw: Android's open window marks its first day again when it is given a new one.
-  const onChange = useCallback((event: DateTimePickerEvent, day?: Date) => {
-    if (!inline) setOpen(false); // Android's window has closed itself
-    if (event.type !== 'dismissed' && day && day >= today) onPick(nineOn(day));
-  }, [inline, today, onPick]);
   const words = <Text style={sheet.words}>{value ? dayName(value) : 'Pick a day'}</Text>;
   return (
     <>
@@ -631,7 +626,10 @@ function DayField({ value, onPick, onOpened }: { value: string; onPick: (iso: st
             mode="date"
             display={inline ? 'inline' : 'default'}
             minimumDate={today}
-            onChange={onChange}
+            onChange={(event: DateTimePickerEvent, day?: Date) => {
+              if (!inline) setOpen(false); // Android's window has closed itself
+              if (event.type !== 'dismissed' && day && day >= today) onPick(nineOn(day));
+            }}
             {...pickerLook}
             accessibilityLabel="Pick a day"
           />
