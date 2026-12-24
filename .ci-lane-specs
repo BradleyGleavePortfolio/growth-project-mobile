@@ -1,0 +1,4 @@
+src/screens/coach/__tests__/lsRound3Builder.test.tsx
+src/screens/coach/client-plan/__tests__/lsRound3Day.test.tsx
+src/screens/coach/client-plan/__tests__/exercisePageLook.fix.test.tsx
+src/screens/coach/client-plan/__tests__/restOnIphone.fix.test.tsx
