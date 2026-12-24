@@ -10,14 +10,16 @@
  */
 import React from 'react';
 import { AppState, Dimensions } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appQueryClient } from '../../../services/queryClient';
 import { autosaveMirrorKey, clearAutosaveMirrorIfKey, readAutosaveMirror, writeAutosaveMirror } from '../../../storage/autosaveMirror';
-import { closeRow, noteBox, noteOn, openRow, pressOn, rowsOf } from '../../../testSupport/builderRows';
+import { builderRows } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+
+const { closeRow, noteBox, noteOn, openRow, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
 
 type Row = {
   id: string; exercise_external_id: string; order: number; sets: number; reps_or_duration_seconds: number;

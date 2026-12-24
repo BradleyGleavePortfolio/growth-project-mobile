@@ -4,14 +4,16 @@
  */
 import React from 'react';
 import * as RN from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 import { authEvents } from '../../../utils/authEvents';
-import { openRow } from '../../../testSupport/builderRows';
+import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { typography } from '../../../theme/tokens';
+
+const { openRow } = builderRows({ act, fireEvent, within });
 
 const mockRow = (id: string, unit: string) => ({ id, workout_plan_id: 'w1', exercise_external_id: id, order: 1, sets: 3, reps_or_duration_seconds: 45, unit, rest_seconds: 120, weight_lbs: null, superset_group_id: null, notes: null });
 /** The plan is read once; every other request is on its way for good, so a save never has its answer. */

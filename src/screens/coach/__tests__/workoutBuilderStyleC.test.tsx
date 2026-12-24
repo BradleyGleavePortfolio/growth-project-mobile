@@ -11,13 +11,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { STATUS_BAR_BONE, StatusBarBand } from '../../../components/StatusBarBand';
-import { closeRow, openRow } from '../../../testSupport/builderRows';
+import { builderRows } from '../../../testSupport/builderRows';
 import { onPhone, type Part, type Placed } from '../../../testSupport/phoneScreen';
 import { lightTokens, radius } from '../../../theme/tokens';
 import { ScreenTopBar } from '../../../ui';
 import { queryClient as appClient } from '../../../services/queryClient';
 import { authEvents } from '../../../utils/authEvents';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+
+const { closeRow, openRow } = builderRows({ act, fireEvent, within });
 
 const mockNames: Record<string, string> = {
   squat: 'Back Squat', bench: 'Bench Press', plank: 'Plank', row: 'Single Arm Dumbbell Row With One Knee And Hand On A Flat Bed', hinge: 'Romanian Deadlift',

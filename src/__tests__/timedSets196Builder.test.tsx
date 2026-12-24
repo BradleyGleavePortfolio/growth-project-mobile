@@ -9,9 +9,11 @@
  */
 import React from 'react';
 import { render, waitFor, fireEvent, act, within } from '@testing-library/react-native';
-import { onPage, openRow, rowsOf } from '../testSupport/builderRows';
+import { builderRows } from '../testSupport/builderRows';
 import { buildSetExercisesPayload, type DraftExerciseRow } from '../screens/coach/CoachWorkoutBuilderScreen';
 import { diffWorkingCopy, type WorkoutBuilderWorkingCopy } from '../screens/coach/workoutBuilderAutosaveDiff';
+
+const { onPage, openRow, rowsOf } = builderRows({ act, fireEvent, within });
 
 // AIB-5: Ask AI status reads 404 (current production backend), so the entry stays hidden.
 jest.mock('../api/aiBuilderApi', () => ({ ...jest.requireActual('../api/aiBuilderApi'), aiBuilderApi: { getStatus: () => Promise.resolve(null) } }));
