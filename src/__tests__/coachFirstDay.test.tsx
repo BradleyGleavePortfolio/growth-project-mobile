@@ -297,18 +297,18 @@ describe('point 8: the client tab Challenges', () => {
 
 describe('point 9: the quick sheet of a client', () => {
   const jo = { id: id(2), firstName: 'Jo', lastName: 'Park', name: 'Jo Park', email: 'jo@example.com', role: 'student', status: 'active', createdAt: '2026-12-20T09:00:00Z', activity: null } as unknown as RosterClient;
-  it.each<[boolean, string[]]>([[true, ['Food log', 'Workouts', 'Payments', 'Full profile']], [false, ['Food log', 'Workouts', 'Full profile']]])(
-    'with payments %s every pill opens something', async (payments, pills) => {
-      server = { [ROUTE.flags]: { flags: { coach_payment_actions: payments }, evaluated_at: '2026-12-24T09:00:00.000Z' } };
-      const opened = jest.fn();
-      await draw(() => <ClientPeekSheet client={jo} onClose={() => undefined} onOpen={opened} onNudge={() => undefined} pair="open" />);
-      if (payments) await screen.findByTestId('peek-chip-Payments');
-      await quiet();
-      const drawn = screen.getAllByTestId(/^peek-chip-/);
-      expect(drawn.map((c) => c.props.accessibilityLabel)).toEqual(pills);
-      for (const pill of drawn) await fireEvent.press(pill);
-      expect(opened).toHaveBeenCalledTimes(pills.length);
-    });
+  // Without payments: the case "Payments off" of ClientPeekK1C196 (the job "All switches on" answers every server switch with on).
+  it('every pill opens something', async () => {
+    server = { [ROUTE.flags]: { flags: { coach_payment_actions: true }, evaluated_at: '2026-12-24T09:00:00.000Z' } };
+    const opened = jest.fn();
+    await draw(() => <ClientPeekSheet client={jo} onClose={() => undefined} onOpen={opened} onNudge={() => undefined} pair="open" />);
+    await screen.findByTestId('peek-chip-Payments');
+    await quiet();
+    const drawn = screen.getAllByTestId(/^peek-chip-/);
+    expect(drawn.map((c) => c.props.accessibilityLabel)).toEqual(['Food log', 'Workouts', 'Payments', 'Full profile']);
+    for (const pill of drawn) await fireEvent.press(pill);
+    expect(opened).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe('point 10: no line names the other phone', () => {
