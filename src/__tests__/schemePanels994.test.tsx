@@ -195,7 +195,7 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the meal builder first card', 'screens/coach/meals/mealUi.tsx', '[s.card, schemeCard]', 'PANEL'],
   ['the meal plan note card', 'screens/coach/meals/DayPlanBuilderScreen.tsx', '[ms.card, styles.noteCard, schemeCard]', 'PANEL'],
   ['the history edit exercise card', 'screens/client/WorkoutHistoryEditScreen.tsx', 'borderWidth: 1, borderBottomWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
-  ['the builder stepper card', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.stepperCard, schemeCardOutline, schemeCard]', 'PANEL'],
+  ['the card of a workout with no exercise', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.card, schemeCardOutline, schemeCard]', 'PANEL'],
   ['the Direct messages entry row', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'borderRadius: radius.lg, ...schemeCard }', 'PANEL'],
   // D10-BUILD-COMMUNITY (R5): the Studio band behind Direct messages, a selected kind or visibility card and a picked package row.
   ['the Direct messages band on the S v2 Home', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'style={band ? [styles.card, styles.band] : styles.card}', 'PANEL'],
@@ -272,6 +272,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/coach/CoachAiSection.tsx', 3, 'button, button, and the "draft is ready" banner (could not place: the operator rules)'],
   ['components/coach/ai-budget/AIBudgetTutorialModal.tsx', 1, 'icon circle'],
   ['components/coach/workout-builder/StepperField.tsx', 1, 'hairline between the stepper lines'],
+  ['components/coach/workout-builder/drawnPanel.ts', 2, '#203-E194, D104: the builder as drawn'],
   ['components/community/ComposerInput.tsx', 7, 'hairline on a white field, the Send disc (a control), comment'],
   ['components/community/DmCoachCard.tsx', 2, 'avatar tile letter (on the forest tile), comment'],
   ['components/community/DmRow.tsx', 4, 'hairline, avatar tile, comment'],
@@ -347,7 +348,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['ui/layout/StyleCYouPage.tsx', 2, 'hairline on a white card'],
 ];
 
-function census(): Map<string, number> {
+function census(family = FAMILY): Map<string, number> {
   const found = new Map<string, number>();
   const walk = (dir: string): void => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -356,7 +357,7 @@ function census(): Map<string, number> {
         if (entry.name === '__tests__' || entry.name === '__snapshots__' || entry.name === 'node_modules') continue;
         walk(full);
       } else if (/\.(ts|tsx|js|jsx)$/.test(entry.name) && !/\.test\./.test(entry.name)) {
-        const hits = fs.readFileSync(full, 'utf8').split(/\r?\n/).filter((line) => FAMILY.test(line)).length;
+        const hits = fs.readFileSync(full, 'utf8').split(/\r?\n/).filter((line) => family.test(line)).length;
         if (hits > 0) found.set(path.relative(SRC, full).split(path.sep).join('/'), hits);
       }
     }
@@ -372,6 +373,11 @@ describe('census of the pale green family under src/', () => {
     const table = new Map(CENSUS.map(([file, lines]) => [file, lines]));
     const unseen = [...found].filter(([file, lines]) => table.get(file) !== lines).map(([file, lines]) => `${file}: ${lines} (table: ${table.get(file) ?? 'none'})`);
     expect(unseen).toEqual([]);
+  });
+
+  it("#203-E194: only the workout builder's own page is pale green as drawn; the page of a client's day stays cream", () => {
+    const users = [...census(/drawnPanel/).keys()].map((file) => file.replace('components/coach/workout-builder/', '')).sort();
+    expect(users).toEqual(['BuilderExercisePage.tsx', 'drawnPanel.ts']);
   });
 
   it('every row of the table still exists', () => {
