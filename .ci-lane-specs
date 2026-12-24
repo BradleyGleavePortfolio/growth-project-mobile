@@ -1,0 +1,17 @@
+src/screens/community/__tests__/refusedThenNoSignal.audit.test.tsx
+src/screens/community/__tests__/longMessage.audit.test.tsx
+src/hooks/__tests__/useCommunityEvents.test.tsx
+src/screens/community/__tests__/COMMUNITYCM.back.test.tsx
+src/screens/community/__tests__/COMMUNITYCM.unsent.test.tsx
+src/screens/community/__tests__/CommunityDmClientM.test.tsx
+src/screens/community/__tests__/CommunityDmClosedBlockAllM.test.tsx
+src/screens/community/__tests__/CommunityDmListScreen.test.tsx
+src/screens/community/__tests__/CommunityHomeMessagesDoor.test.tsx
+src/screens/community/__tests__/DMLISTBACKM.back.test.tsx
+src/screens/community/__tests__/FIX1085.dmListRouted.test.tsx
+src/screens/community/__tests__/communityEventsScreens.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
+src/screens/community/__tests__/communityScreens.test.tsx
+src/screens/community/__tests__/formerCoachReach.test.tsx
+src/screens/community/__tests__/refine985r3.arrival.test.tsx
+src/screens/community/__tests__/refine985r3.list.test.tsx

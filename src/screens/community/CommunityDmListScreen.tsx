@@ -24,7 +24,7 @@
  * error renders the SAME calm retryable error the route renders instead of
  * collapsing a null workspace id into an inert empty inbox.
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -51,6 +51,7 @@ import { FormerCoachEntry, useFormerCoach } from '../../components/community/For
 import { romanCopy } from '../../components/community/romanVoice';
 import HapticPressable from '../../components/HapticPressable';
 import { isClosedRefusal } from '../../components/messaging/closedRefusal';
+import { isRefused } from '../../lib/forgetRefused';
 import type { CommunityDmThread } from '../../api/communityApi';
 import type { CommunityNav } from './communityNavTypes';
 import { NO_NAME, initialsOf } from './coach-dm/coachDm';
@@ -58,12 +59,6 @@ import { NO_NAME, initialsOf } from './coach-dm/coachDm';
 /** The threads read is one page (backend community-dms.service.ts DEFAULT_PAGE; this list passes no limit). A full page
  * that does not hold her coach's thread cannot say whether there is one, so the card then draws no time line (KT-10). */
 const THREADS_PAGE = 30;
-
-/** The server's own no to /community/me: signed out, no longer let in, gone; each of its closed answers is one. Not 429. */
-const isRefused = (err: unknown): boolean => {
-  const status = (err as { status?: number } | null)?.status ?? 0;
-  return status >= 400 && status < 500 && status !== 429;
-};
 
 interface Props {
   embedded?: boolean;
@@ -122,7 +117,10 @@ export default function CommunityDmListScreen({
   // background refetch does not flash the loading branch.
   const prerequisiteLoading = usingOwnMe ? me.isLoading : (prerequisiteLoadingProp ?? workspaceIdProp === null);
   // A read again that finds no signal or a server in trouble keeps the list, in the tab too; a refusal closes it.
-  const prerequisiteError = (usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false)) && (!me.data || isRefused(me.error));
+  // It stays closed when the signal goes after that, until the server answers again.
+  const refused = useRef(false);
+  refused.current = !me.isSuccess && (refused.current || isRefused(me.error));
+  const prerequisiteError = (usingOwnMe ? me.isError : (prerequisiteErrorProp ?? false)) && (!me.data || refused.current);
   const retryPrerequisite = usingOwnMe ? () => void me.refetch() : (onRetryPrerequisite ?? (() => {}));
 
   const openThread = (thread: CommunityDmThread) =>

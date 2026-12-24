@@ -24,6 +24,7 @@ import {
   type InfiniteData,
   type UseMutationResult,
 } from '@tanstack/react-query';
+import { forgetRefused } from '../lib/forgetRefused';
 import {
   communityEventsApi,
   type CommunityEvent,
@@ -131,7 +132,7 @@ export function useCommunityEvent(
 ): UseQueryResult<CommunityEvent> {
   return useQuery({
     queryKey: communityEventsKeys.detail(eventId ?? '∅'),
-    queryFn: () => communityEventsApi.getOne(eventId as string),
+    queryFn: ({ client, queryKey }) => forgetRefused(client, queryKey, () => communityEventsApi.getOne(eventId as string)),
     enabled: !!eventId,
     staleTime: 30_000,
   });

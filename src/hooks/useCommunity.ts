@@ -50,6 +50,8 @@ import { communitySearchKeys } from './useCommunitySearch';
 import api from '../services/api';
 import { refreshDmReadsIn } from '../services/dmReads';
 import { nameOrNull } from '../utils/userName';
+import { forgetRefused } from '../lib/forgetRefused';
+import { isClosedRefusal } from '../components/messaging/closedRefusal';
 
 // ─── Query keys (stable, namespaced) ─────────────────────────────────────────
 
@@ -162,7 +164,7 @@ export function useDmThreads(
   return useQuery({
     // COACH-DM-M: a limited read keeps its own entry under the same prefix (blockSync drops a blocked row from both).
     queryKey: opts.limit != null ? [...key, opts.limit] : key,
-    queryFn: () => communityApi.listDmThreads(workspaceId as string, opts),
+    queryFn: ({ client, queryKey }) => forgetRefused(client, queryKey, () => communityApi.listDmThreads(workspaceId as string, opts), isClosedRefusal),
     enabled: !!workspaceId,
   });
 }
