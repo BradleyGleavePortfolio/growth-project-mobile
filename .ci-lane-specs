@@ -1,0 +1,5 @@
+src/__tests__/LS1162r2.back.test.tsx
+src/screens/client/__tests__/LS1162r2.equipment.mut_e.test.tsx
+src/__tests__/LS1162r2.back.mut_e.test.tsx
+src/screens/client/__tests__/LS1162r2.equipment.mut_h.test.tsx
+src/__tests__/LS1162r2.back.mut_h.test.tsx
