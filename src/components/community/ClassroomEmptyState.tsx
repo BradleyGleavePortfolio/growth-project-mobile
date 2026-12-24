@@ -16,7 +16,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
-import { spacing } from '../../theme/tokens';
+import { colors, layout, radius, spacing, typography } from '../../theme/tokens';
 
 export interface ClassroomEmptyStateProps {
   testID?: string;
@@ -31,38 +31,24 @@ export default function ClassroomEmptyState({
 
   return (
     <View
-      style={styles.container}
+      style={[styles.container, { backgroundColor: semanticColors.bgSurface, borderColor: semanticColors.surface.sageLine }]}
+      accessible
       accessibilityRole="text"
       accessibilityLabel={`${title}. ${body}`}
       testID={testID ?? 'classroom-empty'}
     >
-      <Ionicons
-        name="book-outline"
-        size={32}
-        color={semanticColors.textMuted}
-      />
-      <Text style={[styles.title, { color: semanticColors.textPrimary }]}>
-        {title}
-      </Text>
-      <Text style={[styles.body, { color: semanticColors.textMuted }]}>
-        {body}
-      </Text>
+      <View style={[styles.tile, { backgroundColor: semanticColors.surface.sage }]}>
+        <Ionicons name="book-outline" size={22} color={semanticColors.accent} />
+      </View>
+      <Text style={[styles.title, { color: semanticColors.textPrimary }]}>{title}</Text>
+      <Text style={styles.body}>{body}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    paddingVertical: spacing['3xl'],
-    paddingHorizontal: spacing.xl,
-    gap: spacing.sm,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: spacing.md,
-  },
-  body: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  container: { alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.card, padding: layout.gutter },
+  tile: { width: 44, height: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
+  title: { ...typography.h2, textAlign: 'center' },
+  body: { ...typography.bodySmall, color: colors.graphite, textAlign: 'center' },
 });
