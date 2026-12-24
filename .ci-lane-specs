@@ -1,0 +1,5 @@
+src/screens/client/__tests__/lo1216r2.test.tsx
+src/screens/client/__tests__/K1.checkInOnlyChosen.test.tsx
+src/screens/client/__tests__/K4.checkInOnlyChosen.test.tsx
+src/screens/client/__tests__/K7.checkInOnlyChosen.test.tsx
+src/screens/client/__tests__/K13.checkInOnlyChosen.test.tsx
