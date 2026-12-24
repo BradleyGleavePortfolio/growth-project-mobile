@@ -1,0 +1,12 @@
+src/screens/community/__tests__/allowedAgain.audit.test.tsx
+src/screens/community/__tests__/refusedThenNoSignal.audit.test.tsx
+src/screens/community/__tests__/afterARefusal.audit.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
+src/screens/community/__tests__/COMMUNITYCM.unsent.test.tsx
+src/screens/community/__tests__/CommunityDmClientM.test.tsx
+src/screens/community/__tests__/formerCoachHome.test.tsx
+src/screens/community/__tests__/formerCoachReach.test.tsx
+src/screens/community/coach-dm/__tests__/coachDm.test.tsx
+src/screens/community/coach-dm/__tests__/coachDmStudio962.test.tsx
+src/screens/community/__tests__/mut_faultLifts_mine.audit.test.tsx
+src/screens/community/__tests__/mut_meGone_mine.audit.test.tsx
