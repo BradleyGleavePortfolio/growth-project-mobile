@@ -1,0 +1,9 @@
+src/screens/coach/client-plan/__tests__/restOnIphone.test.tsx
+src/screens/coach/client-plan/__tests__/lsFixIphone.test.tsx
+src/screens/coach/client-plan/__tests__/lsFixLook.test.tsx
+src/screens/coach/client-plan/__tests__/lsFixDay.test.tsx
+src/screens/coach/client-plan/__tests__/lsFixDayLayout.test.tsx
+src/screens/coach/__tests__/lsFixAny.test.tsx
+src/screens/coach/__tests__/lsSent.test.tsx
+src/screens/coach/__tests__/lsFixNarrow.test.tsx
+src/screens/coach/__tests__/lsHeadLong.test.tsx
