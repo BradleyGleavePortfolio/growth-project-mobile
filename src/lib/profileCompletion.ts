@@ -123,6 +123,16 @@ function askedWhatToAvoid(p: SavedProfile): boolean {
 }
 
 /**
+ * PROFILE-DATE-M: the day of birth as YYYY-MM-DD. The server keeps a point in time and answers "1990-01-01T00:00:00.000Z";
+ * the copy on the phone may hold that or the day alone, under either name. The day is taken as it is written, so no time
+ * zone moves it. Cut here, where Edit profile, Profile and the completion read it, a copy saved before is right too.
+ */
+function dayOfBirth(p: SavedProfile): string | undefined {
+  const [own, server] = [p.dob, p.date_of_birth].map((date) => (typeof date === 'string' ? /^\d{4}-\d{2}-\d{2}/.exec(date)?.[0] : undefined));
+  return own ?? server;
+}
+
+/**
  * Sign-in and /auth/me return the stored profile row, whose columns use the
  * server names (date_of_birth, current_weight_lbs, goal_type, ...). The app's
  * own writes use the older names. Read the older name first, then the server
@@ -132,14 +142,13 @@ function askedWhatToAvoid(p: SavedProfile): boolean {
 export function resolveProfileFields(
   p: SavedProfile,
 ): Record<ProfileField, unknown> {
-  const dobIso = typeof p.date_of_birth === 'string' ? p.date_of_birth.slice(0, 10) : undefined;
   const serverRestrictions =
     Array.isArray(p.dietary_restrictions) && (p.dietary_restrictions.length > 0 || askedWhatToAvoid(p))
       ? p.dietary_restrictions
       : undefined;
   return {
     sex: p.sex,
-    dob: p.dob ?? dobIso,
+    dob: dayOfBirth(p),
     target_weight: p.target_weight ?? p.target_weight_lbs,
     diet_type: p.diet_type ?? (p.dietary_pattern ? DIET_FROM_PATTERN[p.dietary_pattern] : undefined),
     workout_days_per_week: p.workout_days_per_week,

@@ -12,6 +12,7 @@ import {
   StyleSheet,
   View,
   type RefreshControlProps,
+  type ScrollViewProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -56,6 +57,8 @@ export interface ScreenProps {
   style?: StyleProp<ViewStyle>;
   /** The scroll area, for a screen that must bring one of its own items into view (scroll only). */
   scrollRef?: React.Ref<ScrollView>;
+  /** What the scroll area tells a page that looks where its parts stand (useInSight); with keyboardAware off. */
+  scrollArea?: Pick<ScrollViewProps, 'onLayout' | 'onScrollBeginDrag' | 'onScrollEndDrag'>;
   /** Drawn inside a <Modal>: its top edge is the window's and its keyboard view counts no band (OFFLINE-BAND-ROOT-M). */
   inModal?: boolean;
   testID?: string;
@@ -74,6 +77,7 @@ export function Screen({
   contentStyle,
   style,
   scrollRef,
+  scrollArea,
   inModal = false,
   testID,
 }: ScreenProps): React.ReactElement {
@@ -102,7 +106,7 @@ export function Screen({
 
   const body = scroll ? (
     <AndroidKeyboardSpace enabled={!!scrollClearsKeyboard}><ScrollView
-      {...(follows ? fieldInView : null)}
+      {...(follows ? fieldInView : scrollArea)}
       ref={follows ? bothRefs : scrollRef}
       automaticallyAdjustKeyboardInsets={scrollClearsKeyboard}
       testID={testID ? `${testID}-scroll` : undefined}

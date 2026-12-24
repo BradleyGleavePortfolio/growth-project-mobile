@@ -13,6 +13,7 @@ jest.mock('../../../../services/api', () => ({
   __esModule: true,
   default: { get: (...a: unknown[]) => mockApi.get(...a), post: (...a: unknown[]) => mockApi.post(...a), put: (...a: unknown[]) => mockApi.put(...a), patch: (...a: unknown[]) => mockApi.patch(...a) },
 }));
+jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('../../../../testSupport/phoneWindows').MODAL_THAT_SAYS);
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(async () => undefined), selectionAsync: jest.fn(async () => undefined), notificationAsync: jest.fn(async () => undefined),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' }, NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },

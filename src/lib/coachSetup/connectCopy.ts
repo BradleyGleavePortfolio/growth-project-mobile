@@ -4,6 +4,9 @@
  */
 import type { ConnectState, ConnectView } from "../../api/coachSetupApi";
 
+/** Stands wherever a link, a code or an invite would be shared, until Get paid is finished (shareStop.ts). */
+export const FINISH_GET_PAID = "Finish Get paid setup to share your link.";
+
 const LABELS: Array<[RegExp, string]> = [
   [/^external_account/, "Bank account for payouts"],
   [/verification\.(additional_)?document/, "Photo ID"],

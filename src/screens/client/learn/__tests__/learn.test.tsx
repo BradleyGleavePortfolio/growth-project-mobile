@@ -134,14 +134,12 @@ describe('Learn', () => {
   it('with nothing written yet says so and offers the coach thread', async () => {
     lessons.getAll.mockImplementation(() => ok([]) as never);
     guidelines.mockImplementation(() => ok(null) as never);
-    const parent = { navigate: jest.fn() };
-    mockNav.getParent.mockReturnValue(parent);
     await show(LearnScreen);
     expect(await screen.findByText('Nothing from Sam yet')).toBeTruthy();
     expect(screen.getByText('When Sam adds guidelines or a lesson, they show here.')).toBeTruthy();
     expect(screen.queryByText(/Read lesson/)).toBeNull();
     await fireEvent.press(screen.getByText('Message Sam'));
-    expect(parent.navigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNav.navigate).toHaveBeenCalledWith('Messages');
   });
 
   it('without a coach lists the kept lesson, asks for no guidelines and shows no coach thread', async () => {

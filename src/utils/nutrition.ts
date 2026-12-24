@@ -1,3 +1,5 @@
+import { ageOn } from '../lib/consultation/engine';
+
 const ACT_MULTIPLIERS: Record<string, number> = {
   sedentary: 1.2,
   light: 1.375,
@@ -62,13 +64,7 @@ export function feetInchesToCm(feet: number, inches: number): number {
   return (feet * 12 + inches) * 2.54;
 }
 
+/** Whole years today, by the day of birth as it is written. Read as a point in time it was a day early west of London. */
 export function calculateAge(dob: string): number {
-  const birth = new Date(dob);
-  const today = new Date();
-  let age = today.getFullYear() - birth.getFullYear();
-  const monthDiff = today.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-    age--;
-  }
-  return age;
+  return ageOn(dob.slice(0, 10), new Date());
 }

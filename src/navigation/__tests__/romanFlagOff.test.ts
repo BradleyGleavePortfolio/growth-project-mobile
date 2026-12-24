@@ -34,9 +34,10 @@ describe('Roman chat — client navigator route gated by featureFlags.romanChat 
     expect(screenIdx).toBeGreaterThan(guardIdx);
   });
 
-  it('registers exactly one RomanChat client route, never unconditionally', () => {
+  it('registers one RomanChat route in the Home stack and one in You, never unconditionally', () => {
     const occurrences = CLIENT_NAV.match(/name=["']RomanChat["']/g) ?? [];
-    expect(occurrences).toHaveLength(1);
+    expect(occurrences).toHaveLength(2);
+    expect(CLIENT_NAV.match(/\{featureFlags\.romanChat && \(\s*<(Home|More)StackNav\.Screen name="RomanChat">/g) ?? []).toHaveLength(2);
   });
 
   it('passes surface="client" so the backend @IsIn value is fixed at the navigator', () => {

@@ -185,8 +185,8 @@ export default function YouScreen() {
   };
   // FR-880R3 (operator ruling, agent 173; owner 10-23): no "Message {coach}" while the coaching chat is closed.
   const coachChat = useCoachChatClosed(coachId);
-  // The coach thread lives on the Home stack (as from Home's Message {coach}).
-  const openCoachThread = () => (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+  // The coach's chat opens over You, so Back leads here (BACK-TO-ORIGIN-M).
+  const openCoachThread = () => navigation.navigate('Messages');
 
   const handleSignOut = async () => {
     // SESSION-KEEP-130: the same confirm as Settings (names anything still unsent).
