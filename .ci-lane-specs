@@ -1,0 +1,4 @@
+src/screens/coach/__tests__/packageSendSure.test.tsx
+src/screens/coach/__tests__/coachPackagePartsStyleC.test.tsx
+src/__tests__/CoachPackageContentsScreen.test.tsx
+src/__tests__/packageContentAdd.test.tsx
