@@ -6,7 +6,7 @@
  * storage, the signed-in person, the phone's motion setting. Fictional people.
  */
 import React from 'react';
-import { Alert, FlatList, Keyboard, StyleSheet, Text, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert, FlatList, Keyboard, StyleSheet, Text, type AlertButton } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommonActions, createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
@@ -68,6 +68,7 @@ const AVERY = uuid(30);
 const AT = '2026-12-20T10:00:00.000Z';
 const failed = (status = 503, code?: string) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: code ? { code } : {} } });
 const never = () => new Promise(() => undefined);
+const noSignal = () => Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
 
 let reads: Record<string, () => unknown>;
 const nav = createNavigationContainerRef<ParamListBase>();
@@ -524,17 +525,82 @@ describe('COMMUNITY-C-3-M: one event', () => {
     expect(parentOf(sentence, (n) => n.props.accessibilityLiveRegion === 'polite')).toBeTruthy();
   });
 
-  it.each([['without words or a link', { description: null }, 1], ['with words alone', {}, 2]])('E3 an event %s has no empty card', async (_name, extra, count) => {
+  it.each([['without words or a link', { description: null }, 1], ['with words alone', {}, 2], ['with a link alone', { description: null, external_url: 'https://example.com/map' }, 2]])('E3 an event %s has no empty card', async (_name, extra, count) => {
     const view = await open(extra);
     const title = await view.findByText('Sunday walk along the river');
     const scroll = parentOf(title, (n) => /ScrollView$/.test(String(n.type))) as Element;
     expect(within(scroll).getByText('Will you be there?')).toBeTruthy();
     expect(cards(scroll)).toHaveLength(count);
   });
+
+  const DID_NOT_LOAD = 'This event did not load. Check your connection and try again.';
+  const SENTENCE = 'community-event-rsvp-error';
+  it.each<[string, () => Error, boolean]>([
+    ['no signal', noSignal, true], ['the server has a fault (503)', () => failed(503), true],
+    ['no longer let in (403)', () => failed(403), false], ['not there (404)', () => failed(404), false], ['gone (410)', () => failed(410), false],
+  ])('E4 an answer refused, and the read after it fails too, %s: the event stays with the sentence and its buttons, or goes', async (_name, error, stays) => {
+    const view = await open();
+    reads[ONE] = () => { throw error(); };
+    mockPost.mockImplementation(async () => { throw error(); });
+    const before = asked(ONE);
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-going'));
+    await settle();
+    expect(asked(ONE)).toBe(before + 1);
+    expect([view.queryByText('Sunday walk along the river'), view.queryByTestId(SENTENCE), view.queryByTestId('community-event-rsvp-going')].map(Boolean)).toEqual([stays, stays, stays]);
+    expect(view.queryByText(DID_NOT_LOAD) === null).toBe(stays);
+  });
+
+  it('E5 an answer that is saved, then no signal for the read after it: "You\u2019re going" stays', async () => {
+    const view = await open();
+    reads[ONE] = () => { throw noSignal(); };
+    mockPost.mockImplementation(async () => ({ data: { rsvp: { event_id: uuid(62), user_id: ME, status: 'going', created_at: AT, updated_at: AT } } }));
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-going'));
+    await settle();
+    expect(view.getByText('You\u2019re going')).toBeTruthy();
+    expect(view.queryByText(DID_NOT_LOAD)).toBeNull();
+  });
+
+  it('E6 while the event loads an iPhone\'s reader has one thing to stop at, and it says so', async () => {
+    reads[ONE] = never;
+    const view = await mount();
+    await go('CommunityEventDetail', { eventId: uuid(62) });
+    const heard = partsOf(view.getByTestId('community-event-detail-loading')).filter((n) => n.props.accessible && !n.props.accessibilityElementsHidden);
+    expect(heard.map((n) => n.props.accessibilityLabel)).toEqual(expect.arrayContaining(['Loading event']));
+  });
+
+  it('E7 a refused answer is said on an iPhone, which reads no live line', async () => {
+    const told = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    const view = await open();
+    mockPost.mockImplementation(async () => { throw noSignal(); });
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-going'));
+    await view.findByTestId(SENTENCE);
+    expect(told.mock.calls).toEqual([['Check your connection and try again.']]);
+  });
+
+  it('E8 going, then Withdraw is refused: still going, the sentence between the tick and the two buttons', async () => {
+    const view = await open({ viewer_rsvp_status: 'going' });
+    mockPost.mockImplementation(async () => { throw failed(); });
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-declined'));
+    const card = parentOf(await view.findByTestId(SENTENCE), (n) => css(n)?.backgroundColor === lightTokens.bgSurface) as Element;
+    expect(partsOf(card).map((n) => n.props.testID).filter(Boolean)).toEqual(['community-event-rsvp-going-state', SENTENCE, 'community-event-rsvp-maybe', 'community-event-rsvp-declined']);
+  });
+
+  it('E9 an event that the server took back: Try again is off while it is read again', async () => {
+    const view = await open();
+    reads[ONE] = () => { throw failed(404); };
+    await act(async () => { await client.refetchQueries({ queryKey: ['communityEvents'] }); });
+    const retry = 'community-event-detail-retry';
+    expect((await view.findByTestId(retry)).props.accessibilityState).toMatchObject({ disabled: false });
+    reads[ONE] = never;
+    await fireEvent.press(view.getByTestId(retry));
+    await settle();
+    expect(view.queryByTestId(retry)?.props.accessibilityState).toMatchObject({ disabled: true });
+  });
 });
 
 describe('COMMUNITY-C-3-M: New post', () => {
   it('N1 "Post published." stands over the button, not at the end of the words, and is said politely', async () => {
+    const told = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     const view = await mount();
     reads[`/community/workspaces/${WS}/posts`] = () => ({ posts: [], next_before: null });
     await go('CommunityComposer', { mode: 'post' });
@@ -550,7 +616,75 @@ describe('COMMUNITY-C-3-M: New post', () => {
     const foot = parentOf(said, (n) => n.children.length > 1 && within(n).queryByTestId('community-composer-submit') !== null) as Element;
     expect(foot.children).toHaveLength(2); // the line and the button, nothing between them
     expect(parentOf(said, (n) => n.props.accessibilityLiveRegion === 'polite') ?? said.props.accessibilityLiveRegion).toBeTruthy();
+    expect(told.mock.calls).toEqual([['Post published.']]); // an iPhone reads no live line
     await settle(330);
     expect(routes()).toEqual(['CommunityTab']); // it leaves by itself, as before
+  });
+
+  it('N2 the field in use has a forest line, twice as wide; the other one has not', async () => {
+    reads[`/community/workspaces/${WS}/posts`] = () => ({ posts: [], next_before: null });
+    const view = await mount();
+    await go('CommunityComposer', { mode: 'post' });
+    await view.findByTestId('community-composer-title');
+    const lines = () => ['title', 'body'].map((f) => { const { borderColor, borderWidth } = css(view.getByTestId(`community-composer-${f}`)); return [borderColor, borderWidth]; });
+    const [quiet, used] = [[lightTokens.surface.sageLine, 1], [lightTokens.accent, 2]];
+    expect(lines()).toEqual([quiet, quiet]);
+    await fireEvent(view.getByTestId('community-composer-title'), 'focus');
+    expect(lines()).toEqual([used, quiet]);
+    await fireEvent(view.getByTestId('community-composer-title'), 'blur');
+    await fireEvent(view.getByTestId('community-composer-body'), 'focus');
+    expect(lines()).toEqual([quiet, used]);
+  });
+});
+
+describe('COMMUNITY-C-3-M: New message with no signal', () => {
+  const CHAT = `/community/workspaces/${WS}/dms/${COACH}/messages`;
+  const DID_NOT_LOAD = 'Community space did not load. Check your connection, then try again.';
+  const [BODY, RETRY] = ['community-composer-body', 'community-composer-retry'];
+  const down = () => { throw noSignal(); };
+  const filled = (view: View) => partsOf(view.getByTestId('community-composer-screen')).filter((n) => n.props.accessibilityRole === 'button' && css(n)?.backgroundColor === lightTokens.accent);
+
+  it('N3 the read of the minute fails while a person writes: the words stay in the field, told under it; Try again asks for that read, and the line goes', async () => {
+    reads[CHAT] = () => ({ messages: [], next_cursor: null });
+    const view = await mount();
+    await go('CommunityComposer', { mode: 'dm', recipientId: COACH });
+    await fireEvent.changeText(await view.findByTestId(BODY), 'My knee feels fine again.');
+    const me = reads['/community/me'];
+    reads['/community/me'] = down;
+    await act(async () => { await client.refetchQueries({ queryKey: ['community', 'me'] }); });
+    expect(view.getByTestId(BODY).props.value).toBe('My knee feels fine again.');
+    const ids = partsOf(view.getByTestId('community-composer-screen')).map((n) => n.props.testID);
+    expect(ids.indexOf(RETRY)).toBeGreaterThan(ids.indexOf(BODY));
+    expect(view.getByText(DID_NOT_LOAD)).toBeTruthy();
+    expect(new Set(filled(view).map((n) => n.props.testID))).toEqual(new Set(['community-composer-submit']));
+    reads['/community/me'] = me;
+    const before = [asked('/community/me'), asked(CHAT)];
+    await fireEvent.press(view.getByTestId(RETRY));
+    await settle();
+    expect([asked('/community/me'), asked(CHAT)]).toEqual([before[0] + 1, before[1]]);
+    expect(view.queryByText(DID_NOT_LOAD)).toBeNull();
+    expect(view.getByTestId(BODY).props.value).toBe('My knee feels fine again.');
+  });
+
+  it('N4 nothing to write into yet: the large state, and Try again asks for the read that failed, first who the person is, then the chat', async () => {
+    reads['/community/me'] = down;
+    const me = () => ({ feature_flag_state: 'enabled', workspace_id: WS, former_coach_dms: [], membership: null, unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
+      flags: { community_api: true, community_dm: true, community_realtime: true, community_push: true, community_telemetry: true } });
+    reads[CHAT] = down;
+    const view = await mount();
+    await go('CommunityComposer', { mode: 'dm', recipientId: COACH });
+    expect(await view.findByText(DID_NOT_LOAD)).toBeTruthy();
+    expect(view.queryByTestId(BODY)).toBeNull();
+    reads['/community/me'] = me;
+    await fireEvent.press(view.getByTestId(RETRY));
+    await settle();
+    expect([asked('/community/me'), asked(CHAT)]).toEqual([2, 1]);
+    expect(view.getByText(DID_NOT_LOAD)).toBeTruthy();
+    reads[CHAT] = () => ({ messages: [], next_cursor: null });
+    await fireEvent.press(view.getByTestId(RETRY));
+    await settle();
+    expect([asked('/community/me'), asked(CHAT)]).toEqual([2, 2]);
+    expect(view.getByTestId(BODY)).toBeTruthy();
+    expect(view.queryByText(DID_NOT_LOAD)).toBeNull();
   });
 });

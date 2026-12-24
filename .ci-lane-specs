@@ -1,0 +1,10 @@
+src/screens/community/__tests__/communityAnswersInSight.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
+src/screens/community/__tests__/COMMUNITYCM.unsent.test.tsx
+src/screens/community/__tests__/sentReplyInView.test.tsx
+src/screens/community/__tests__/lo.newMessageNoSignal.audit.test.tsx
+src/screens/community/__tests__/lo.eventNoSignal.audit.test.tsx
+src/screens/community/__tests__/lo.eventWordsWhole.audit.test.tsx
+src/screens/community/__tests__/ls.eventNoSignal.audit.test.tsx
+src/screens/community/__tests__/ls.eventOnPhone.audit.test.tsx
+src/screens/community/__tests__/ls.sentReplySlowRead.audit.test.tsx
