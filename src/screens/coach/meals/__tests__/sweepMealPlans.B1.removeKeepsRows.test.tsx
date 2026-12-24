@@ -40,7 +40,8 @@ jest.mock('../../../../services/api', () => ({
   __esModule: true,
   foodApi: { search: () => Promise.resolve({ data: { results: [] } }) },
   default: {
-    get: (url: string) => Promise.resolve({ data: url.startsWith('/coach/meal-templates') ? mockMeals : mockPlan() }),
+    // FOOD-LIMITS-M: the page asks who follows the plan, from the list of plans; here nobody does.
+    get: (url: string) => Promise.resolve({ data: url.startsWith('/coach/meal-templates') ? mockMeals : url.endsWith('/daily-meal-plans') ? [] : mockPlan() }),
     patch: (_url: string, body: Row) => { mockSent.push(body); mockServerPatch(body); return Promise.resolve({ data: mockPlan() }); },
     post: () => Promise.reject(new Error('not used')),
     delete: () => Promise.reject(new Error('not used')),

@@ -74,10 +74,13 @@ export function useSavedWorkouts(q: string) {
   });
 }
 
-export function useAssignableClients() {
+export function useAssignableClients(
+  when: { enabled?: boolean; staleTime?: number } = {},
+) {
   return useQuery({
     queryKey: programKeys.clients,
     queryFn: () => programsApi.assignableClients(),
+    ...when,
   });
 }
 

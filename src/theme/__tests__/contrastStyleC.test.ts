@@ -36,6 +36,8 @@ const pairs = (t: SemanticTokens): Array<[string, string, string, number]> => [
   ['error card title', colors.ink, colors.warningBg, TEXT],
   ['error card body', colors.charcoal, colors.warningBg, TEXT],
   ['error card border', colors.warningInk, colors.warningBg, MARK],
+  ['food limits note, words', colors.ink, colors.limitsBg, TEXT],
+  ['food limits note, icon', colors.warningInk, colors.limitsBg, MARK],
   ['forest band, primary text', t.textOnAccent, t.surface.forestBand, TEXT],
   ['forest band, secondary text', t.textOnMastheadMuted, t.surface.forestBand, TEXT],
   ['forest band, rest ring and done chip check', t.data.leaf, t.surface.forestBand, MARK],
@@ -102,6 +104,7 @@ describe.each<[string, SemanticTokens]>([['light', lightTokens], ['dark', darkTo
 // the dark page (1.34) and missed on the white disc (2.58) wait for the owner's dark review (theme README).
 it.each<[string, string, string, number]>([
   ['charcoal cue text on sage', colors.charcoal, lightTokens.surface.sage, TEXT],
+  ['food limits note, Try again', lightTokens.accentText, colors.limitsBg, TEXT],
   ['charcoal legend and history labels on the page', colors.charcoal, lightTokens.bgPrimary, TEXT],
   ['effort 9-10 fill on the page', lightTokens.data.deep, lightTokens.bgPrimary, MARK],
   ['missed ring on the white disc of the open day', lightTokens.data.missed, lightTokens.textOnAccent, MARK],
