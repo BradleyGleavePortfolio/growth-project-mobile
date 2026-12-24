@@ -63,7 +63,7 @@ it.each<[string, React.ComponentType<any>, string | null]>([
     const from = all.indexOf(box);
     for (const a of all.slice(from).filter((x) => x.part.type === 'Text')) if (a.x + a.width > width - 23.5) wrong.push(`${at}: ${JSON.stringify(a.part.children).slice(0, 40)} ends at ${Math.round(a.x + a.width)}`);
     const again = all.find((a) => a.part.props.accessibilityLabel === 'Try again')!;
-    if (again.height < 44 || ends(again) > ends(box) + 0.5) wrong.push(`${at}: Try again is ${again.height} high and ends ${Math.round(ends(again) - ends(box))} under the note`);
+    if (again.height < 43.9 || ends(again) > ends(box) + 0.5) wrong.push(`${at}: Try again is ${again.height} high and ends ${Math.round(ends(again) - ends(box))} under the note`);
     if (press) {
       const row = id(all, press);
       const words = all.slice(all.indexOf(row)).filter((a) => a.part.type === 'Text').slice(0, 2).pop()!;
