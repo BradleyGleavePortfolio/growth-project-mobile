@@ -121,7 +121,7 @@ function StateCard({ day, first }: { day: PlanDay; first: string | null }) {
       {day.state === 'done' ? (
         <>
           <Text style={[typography.h4, { color: sc.textPrimary }]}>Done.</Text>
-          <Text style={text}>{`${Who}'s latest workouts are under Recent workouts.`}</Text>
+          <Text style={text}>{`What ${Who} did is under Recent workouts.`}</Text>
           {day.kept_earlier ? <Text style={[text, s.kept, { borderTopColor: sc.border }]}>{`${Who} trained the version from before your change.`}</Text> : null}
         </>
       ) : <Text style={text}>{day.state === 'left_out' ? leftOutWords(first) : 'This workout cannot be changed here.'}</Text>}

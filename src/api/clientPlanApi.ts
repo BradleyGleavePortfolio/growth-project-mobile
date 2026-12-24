@@ -15,7 +15,7 @@ const whole = (d: PlanDay): PlanDay => ({
 export async function getPlanWeek(clientId: string, day?: string, signal?: AbortSignal): Promise<PlanWeek> {
   const { data } = await api.get<Partial<PlanWeek>>(`/coach/clients/${clientId}/plan-days`, { params: day ? { week: day } : {}, signal });
   // Without its Monday and its today a week cannot be placed: a failed read, never the day of this phone instead.
-  if (!data || !isDay(data.week_start) || !isDay(data.today)) throw new Error('plan-days: not a week');
+  if (!data || !isDay(data.week_start)) throw new Error('plan-days: not a week');
   const days = (data.days ?? []).filter((d) => isDay(d?.day)).map(whole);
   return { ...data, week_start: data.week_start, today: data.today, can: data.can ?? [], days: days.sort((a, b) => a.day.localeCompare(b.day)) };
 }
