@@ -75,24 +75,24 @@ const week = { number: 3, coach: 'Ana', target: { kcal: 9999, changedAt: null },
 
 /** The longest true values, the text they stand in, the width of that place (from the page's own measures; none: the text may
  * wrap there), and whether all of it has the designed size on a phone 390 and 440 wide. */
-const PLACES: [name: string, el: React.ReactElement, line: string, room: (w: number, scale: number) => number | null, whole: boolean][] = [
-  ['the food ring', dial('9,999', 'kcal left'), '9,999', () => 72, true],
-  ['the words in the ring', dial('9,999', 'kcal left'), 'kcal left', () => 72, true],
-  ['the week ring', dial('10 of 12', 'workouts'), '10 of 12', () => 72, false],
-  ['a ring without its source', dial('Connect', ''), 'Connect', () => 72, true],
-  ['the name under a ring', dial('9,999', 'kcal left'), 'Calories', (w) => (w - 48) * 0.33, true],
-  ['the protein tile', tile('88 g', 'of 165'), '88 g of 165', (w) => (w - 60) / 2 - 30, true],
-  ['the protein tile, at its longest', tile('1,234 g', 'of 1,250'), '1,234 g of 1,250', (w) => (w - 60) / 2 - 30, false],
-  ['the water tile', tile('128', 'of 128 oz'), '128 of 128 oz', (w) => (w - 60) / 2 - 30, true],
-  ['the water tile in ml', tile('\u2248 3,785', 'of 3,785 ml'), '\u2248 3,785 of 3,785 ml', (w) => (w - 60) / 2 - 30, false],
-  ["the coach's day", <MiniTile value="1,234" label="active" />, '1,234', (w) => (w - 58) / 2 - 24, true],
-  ["the coach's ring", <DayRing ring={{ key: 'replies', label: 'Replies', done: 112, of: 140 } as never} />, '112/140', () => 34, false],
-  ["the coach's month", <EarningsHero state={month} now={new Date('2026-12-24T12:00:00Z')} onRetry={noop} />, '$12,345,678', (w) => w - 48, true],
-  ["the coach's three numbers", <StatRow cells={cells(3, '1,234')} />, '1,234', (w) => (w - 48) / 3 - 12, true],
-  ['an amount for a client a month, a record', <CoachLtvDashboard apiGet={async () => ({ data: ltv })} inlineMode />, '$12,345', (w, scale) => (w - 60) / 2 - 24 - (24 + 53 * Math.min(scale, 1.15)), false],
-  ['the credit card', <CreditStatementCard budget={{ used_displayed_cents: 123456, total_displayed_cents: 500099, pct_used: 25, period_end: '2026-12-31' }} />, '$1,234.56 / $5,000.99', (w) => w - 96, false],
-  ['four body numbers', <BodyNumbers cells={cells(4, '1,234.5')} />, '1,234.5', (w) => (w - 48) / 4 - 8, false],
-  ['the week with a coach', <WeekBlock week={week} compact={false} />, '9,999', (w, scale) => {
+const PLACES: [name: string, el: () => React.ReactElement, line: string, room: (w: number, scale: number) => number | null, whole: boolean][] = [
+  ['the food ring', () => dial('9,999', 'kcal left'), '9,999', () => 72, true],
+  ['the words in the ring', () => dial('9,999', 'kcal left'), 'kcal left', () => 72, true],
+  ['the week ring', () => dial('10 of 12', 'workouts'), '10 of 12', () => 72, false],
+  ['a ring without its source', () => dial('Connect', ''), 'Connect', () => 72, true],
+  ['the name under a ring', () => dial('9,999', 'kcal left'), 'Calories', (w) => (w - 48) * 0.33, true],
+  ['the protein tile', () => tile('88 g', 'of 165'), '88 g of 165', (w) => (w - 60) / 2 - 30, true],
+  ['the protein tile, at its longest', () => tile('1,234 g', 'of 1,250'), '1,234 g of 1,250', (w) => (w - 60) / 2 - 30, false],
+  ['the water tile', () => tile('128', 'of 128 oz'), '128 of 128 oz', (w) => (w - 60) / 2 - 30, true],
+  ['the water tile in ml', () => tile('\u2248 3,785', 'of 3,785 ml'), '\u2248 3,785 of 3,785 ml', (w) => (w - 60) / 2 - 30, false],
+  ["the coach's day", () => <MiniTile value="1,234" label="active" />, '1,234', (w) => (w - 58) / 2 - 24, true],
+  ["the coach's ring", () => <DayRing ring={{ key: 'replies', label: 'Replies', done: 112, of: 140 } as never} />, '112/140', () => 34, false],
+  ["the coach's month", () => <EarningsHero state={month} now={new Date('2026-12-24T12:00:00Z')} onRetry={noop} />, '$12,345,678', (w) => w - 48, true],
+  ["the coach's three numbers", () => <StatRow cells={cells(3, '1,234')} />, '1,234', (w) => (w - 48) / 3 - 12, true],
+  ['an amount for a client a month, a record', () => <CoachLtvDashboard apiGet={async () => ({ data: ltv })} inlineMode />, '$12,345', (w, scale) => (w - 60) / 2 - 24 - (24 + 53 * Math.min(scale, 1.15)), false],
+  ['the credit card', () => <CreditStatementCard budget={{ used_displayed_cents: 123456, total_displayed_cents: 500099, pct_used: 25, period_end: '2026-12-31' }} />, '$1,234.56 / $5,000.99', (w) => w - 96, false],
+  ['four body numbers', () => <BodyNumbers cells={cells(4, '1,234.5')} />, '1,234.5', (w) => (w - 48) / 4 - 8, false],
+  ['the week with a coach', () => <WeekBlock week={week} compact={false} />, '9,999', (w, scale) => {
     const page = w - (w < 375 ? 32 : 40);
     if (scale < 1.2) return Math.max(96, (page - 16) / 3) - 22;
     return w / scale < 200 ? null : page * 0.48 - 22;
@@ -102,7 +102,7 @@ const PLACES: [name: string, el: React.ReactElement, line: string, room: (w: num
 describe.each(PLACES)('%s', (_name, el, line, room, whole) => {
   const show = async (width: number, fontScale: number): Promise<Node> => {
     Object.assign(mockWindow, { width, fontScale });
-    const view = await render(el);
+    const view = await render(el());
     let found: Node | undefined;
     await waitFor(() => { found = all(view.toJSON() as unknown as Node).find((n) => n.type === 'Text' && words(n) === line); expect(found).toBeTruthy(); });
     await view.unmount();
