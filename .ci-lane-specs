@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/lsSeamMain.test.tsx
+src/screens/coach/__tests__/lsSeamCure.test.tsx
+src/screens/coach/__tests__/lsFreshCure.test.tsx
