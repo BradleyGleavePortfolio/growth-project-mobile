@@ -77,7 +77,7 @@ function Row({ row, at, letter, inner, names, off, onOpen, s }: Shared & { row: 
   const load = body ? { shown: 'body weight', spoken: 'body weight' } : row.weight_lbs ? weightWords(row.weight_lbs) : null;
   const note = row.notes?.trim();
   // "4 by 5", and "rest 2 minutes 30": the last word is left out where the minutes say it.
-  const said = [letter, name, sets.spoken.replace(/ sets? of /, ' by '), load?.spoken, restSpoken(row.rest_seconds).replace(/(minutes? \d+) seconds?$/, '$1')];
+  const said = [letter, name, sets.spoken.replace(/ sets? of /, ' by '), load?.spoken];
   return (
     <HapticPressable testID={`row-${at}-header`} accessibilityRole="button" accessibilityLabel={`${said.filter(Boolean).join(', ')}${note ? `. ${note}` : ''}`}
       disabled={off} onPress={() => onOpen(row.clientId)} style={[s.row, s.tap]}>

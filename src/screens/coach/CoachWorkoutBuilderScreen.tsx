@@ -546,7 +546,7 @@ export default function CoachWorkoutBuilderScreen() {
     removedRef.current.add(clientId);
     const [fresh, known] = [generateClientId(), exerciseById(exerciseId)?.name];
     if (known) names.set(exerciseId, known);
-    const other = { clientId: fresh, row_id: undefined, exercise_external_id: exerciseId, display_name: known ?? exerciseId, weight_lbs: null, notes: null, note_marker: undefined };
+    const other = { clientId: fresh, row_id: undefined, exercise_external_id: exerciseId, display_name: known ?? exerciseId, weight_lbs: null, note_marker: undefined };
     setRows((cur) => cur.map((r) => (r.clientId === clientId ? { ...r, ...other } : r)));
     setOpenRow(fresh);
   }, [names]);

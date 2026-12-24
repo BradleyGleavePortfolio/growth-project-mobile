@@ -51,7 +51,7 @@ function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, 
   const name = useKnownName(names, row);
   const online = isEffectivelyOnline(useNetworkStatus());
   const gone = !row || paused;
-  useEffect(() => { if (gone) onClose(); }, [gone, onClose]);
+  
   if (!row || gone) return null;
 
   const id = row.clientId;
@@ -65,7 +65,7 @@ function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, 
   const change = ({ sets, weight_lbs, reps_or_duration_seconds, unit, rest_seconds }: RowChange) => {
     // The rows of a superset can differ in their sets: they get one number only when that number changes.
     if (sets !== undefined) return sets === (rounds ?? row.sets) ? undefined : onChange(block.map((r) => r.clientId), { sets });
-    if (weight_lbs !== undefined) return onChange([id], { weight_lbs: weight_lbs || null });
+    if (weight_lbs !== undefined) return onChange([id], { weight_lbs });
     return onChange([id], { ...(unit && { unit }), ...(reps_or_duration_seconds && { reps_or_duration_seconds }), ...(rest_seconds != null && { rest_seconds }) });
   };
   const move = (way: Way) => {
@@ -84,7 +84,7 @@ function OpenPage({ open, rows, names, title, clientName, ofProgram, keepsLoad, 
       can={{ up: at > 0, down: at < rows.length - 1 }} place={rounds === null ? null : `Exercise ${at + 1} of ${rows.length}`} remove={`Remove from this ${ofProgram ? 'day' : 'workout'}`}
       drawn={{
         i: at, facts: known ? [known.muscle, known.equipment].map(capital).join(' \u00b7 ') : null, card: { ...drawnPanel, paddingVertical: spacing.sm },
-        load: keepsLoad, buttonsOff, boxesOff, held: busy === 'Saving', dim: buttonsOff && busy !== 'Saving',
+        load: keepsLoad, buttonsOff, boxesOff: false, held: busy === 'Saving', dim: buttonsOff && busy !== 'Saving',
       }}
       // The unit is named with the note, so no word in it can change how the server counts the row.
       onChange={change} onNote={(notes) => onChange([id], { notes, unit: unitOf(row) })} onMove={move}
