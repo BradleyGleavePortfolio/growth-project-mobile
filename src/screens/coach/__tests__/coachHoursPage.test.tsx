@@ -4,7 +4,7 @@
  * every way into an editor, and what was typed in one.
  */
 import React from 'react';
-import { Alert, Animated, AppState, ScrollView, StyleSheet, View, type AppStateStatus, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, AppState, ScrollView, StyleSheet, View, type AppStateStatus, type ViewStyle } from 'react-native';
 import { createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -338,9 +338,10 @@ describe('to an editor and back', () => {
   });
 
   it.each([
-    [0, 'min_notice_minutes', 'Minimum notice'], [1, 'booking_window_days', 'Book up to (days ahead)'], [2, 'buffer_after_minutes', 'Break after each session (minutes)'],
-    [3, 'buffer_before_minutes', 'Break before (minutes)'], [4, 'daily_max_sessions', 'Most sessions in a day'],
-  ] as const)('rule %i opens Booking options at %s, once, and no field is in use', async (index, rule, name) => {
+    [0, 'min_notice_minutes', 'Minimum notice', false], [1, 'booking_window_days', 'Book up to (days ahead)', false], [2, 'buffer_after_minutes', 'Break after each session (minutes)', false],
+    [3, 'buffer_before_minutes', 'Break before (minutes)', false], [4, 'daily_max_sessions', 'Most sessions in a day', false], [2, 'buffer_after_minutes', 'Break after each session (minutes)', true],
+  ] as const)('rule %i opens Booking options at %s (%s), once, and no field is in use; one jump and no slide with Reduce Motion: %s', async (index, rule, name, reduced) => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
     // The phone answers where a part stands: here each rule 200 under the one before, on a page of 1600.
     const said = (part: unknown): string[] => (typeof part === 'string' ? [part] : Array.isArray(part) ? part.flatMap(said) : React.isValidElement<{ children?: unknown }>(part) ? said(part.props.children) : []);
     const NAME = ['Minimum notice', 'Book up to (days ahead)', 'Break after each session (minutes)', 'Break before (minutes)', 'Most sessions in a day'];
@@ -359,7 +360,7 @@ describe('to an editor and back', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     await laidOut(1600);
     // Under the bar, and never past the end of the page: a phone would leave the rest empty.
-    expect(scrollTo.mock.calls).toEqual([[{ y: Math.min(200 + 200 * index, 900), animated: true }]]);
+    expect(scrollTo.mock.calls).toEqual([[{ y: Math.min(200 + 200 * index, 900), animated: !reduced }]]);
     await laidOut(1600);
     expect(scrollTo).toHaveBeenCalledTimes(1);
     expect(within(options as never).getByText(name)).toBeTruthy();
