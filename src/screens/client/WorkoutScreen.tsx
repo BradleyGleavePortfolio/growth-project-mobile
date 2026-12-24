@@ -644,9 +644,7 @@ export default function WorkoutScreen() {
   const showWorkoutComplete = justCompleted;
 
   // W-3: surface coach-assigned workouts. Falls back to silent when the
-  // assignment list is empty / the hook is still loading. Tapping routes
-  // through the tab navigator into MoreTab's ClientWorkoutViewer because
-  // both the list and detail screens live in MoreStack. The query itself is
+  // assignment list is empty / the hook is still loading. The query itself is
   // created at the top of the component (FU-WORKLOG-126).
   const assignmentsList: Array<{
     id: string;
@@ -658,16 +656,11 @@ export default function WorkoutScreen() {
   const historyRows =
     showAllHistory && historySessions.length > recentSessions.length ? historySessions : recentSessions;
   const completedAssignments = assignmentsList.length - pendingAssignments.length;
-  // Cross-tab navigate: WorkoutScreen lives in WorkoutTab; the assignment
-  // screens live in MoreTab. `initial: false` keeps the You menu (MoreIndex)
-  // under them when You has not been opened yet (the tab is lazy), so Back
-  // and a second tap on You return to the menu (B1 / B-542-SOL-130-1).
-  const openInMoreTab = (screen: 'WorkoutAssignmentDetail' | 'ClientWorkoutViewer', params?: { assignmentId: string }) => {
-    navigation.getParent()?.navigate('MoreTab', { screen, ...(params ? { params } : {}), initial: false });
-  };
+  // The workout's page and the plans open in Train's own stack, so Back leads here (BACK-TO-ORIGIN-M).
+  const openPlans = () => navigation.navigate('ClientWorkoutViewer');
   const openAssignedList = () => {
-    if (pendingAssignments.length === 1) openInMoreTab('WorkoutAssignmentDetail', { assignmentId: pendingAssignments[0].id });
-    else openInMoreTab('ClientWorkoutViewer');
+    if (pendingAssignments.length === 1) navigation.navigate('WorkoutAssignmentDetail', { assignmentId: pendingAssignments[0].id });
+    else openPlans();
   };
   const retryLoad = async () => {
     setRetrying(true);
@@ -833,7 +826,7 @@ export default function WorkoutScreen() {
               <QuietRow title={assignedTitle} meta="From your coach" label={assignedLabel} onPress={openAssignedList} styles={styles} iconColor={sc.textMuted} />
             ) : null}
             {showAllCoachRow ? (
-              <QuietRow title="Workout plans" meta={plansLine} label="Workout plans" onPress={() => openInMoreTab('ClientWorkoutViewer')} testID="workout-all-coach-workouts" styles={styles} iconColor={sc.textMuted} />
+              <QuietRow title="Workout plans" meta={plansLine} label="Workout plans" onPress={openPlans} testID="workout-all-coach-workouts" styles={styles} iconColor={sc.textMuted} />
             ) : null}
             {quickLeads ? null : (
               <QuietRow title="Quick workout" meta="Start an empty session" label="Quick workout" onPress={startQuickWorkout} testID="workout-quick-start" styles={styles} iconColor={sc.textMuted} />

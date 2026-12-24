@@ -225,7 +225,7 @@ describe.each(['hall', 'cohort'] as const)(
       expect(screen.queryByTestId('community-space-prereq-loading')).toBeNull();
 
       await fireEvent.press(screen.getByTestId('community-space-no-workspace-action'));
-      expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+      expect(mockNavigate).toHaveBeenCalledWith('Messages');
       expect(mockNavigate).not.toHaveBeenCalledWith('CommunityComposer', expect.anything());
     });
 

@@ -12,6 +12,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { render, act, waitFor, fireEvent } from '@testing-library/react-native';
+import { StackActions } from '@react-navigation/native';
 import type { LoggedWorkout } from '../screens/client/active-workout/sessionQuality';
 import type { Exercise } from '../screens/client/active-workout/types';
 
@@ -26,6 +27,7 @@ jest.mock('../hooks/useCurrentUser', () => ({
 let mockRouteParams: Record<string, unknown> = {};
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
+const mockDispatch = jest.fn();
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   const ReactLib = jest.requireActual('react');
@@ -34,6 +36,7 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: () => ({
       navigate: mockNavigate,
       goBack: mockGoBack,
+      dispatch: mockDispatch,
       setParams: jest.fn(),
       getParent: () => ({ navigate: mockNavigate }),
       addListener: () => () => undefined,
@@ -238,7 +241,7 @@ describe('Finish with no signal', () => {
     });
 
     expect(mockRelease).toHaveBeenCalledWith(`c1:${STARTED_AT}`, noAnswer);
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockDispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]);
     expect(alertTitles).toContain('Saved on this phone');
     expect(alertTitles).not.toContain('Workout not saved yet');
   });
@@ -267,7 +270,7 @@ describe('Finish with no signal', () => {
       await Promise.resolve();
     });
     expect(mockRelease).toHaveBeenCalledWith(`c1:${STARTED_AT}`, err);
-    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
     expect(alertTitles).toContain('Workout not saved yet');
 
     await finishOnce(view);
@@ -294,7 +297,7 @@ describe('Finish with no signal', () => {
     expect(mockQueueWorkout.mock.calls[1][0]).toMatchObject({ payload: { exercises: [{ weight_per_set: [155, 145] }] } });
     expect(mockMutate).toHaveBeenCalledTimes(1); // never POSTed a second time
     expect(mockTriggerSync).toHaveBeenCalled(); // sends the queued update now
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockDispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]);
   });
 
   it('a coach-assigned workout queues its completion with the workout', async () => {

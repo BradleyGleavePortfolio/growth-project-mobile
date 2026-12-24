@@ -20,7 +20,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, radius } from '../../theme/tokens';
+import { radius, spacing, typography } from '../../theme/tokens';
 
 export interface LessonReleaseLockBadgeProps {
   /** ISO timestamp the lesson unlocks, or null when the time is unknown. */
@@ -64,13 +64,7 @@ export default function LessonReleaseLockBadge({
 
   return (
     <View
-      style={[
-        styles.badge,
-        {
-          backgroundColor: semanticColors.disabledBg,
-          borderColor: semanticColors.border,
-        },
-      ]}
+      style={[styles.badge, { backgroundColor: semanticColors.surface.sage }]}
       accessibilityRole="text"
       accessibilityLabel={label}
       testID={testID ?? 'lesson-release-lock-badge'}
@@ -78,10 +72,10 @@ export default function LessonReleaseLockBadge({
       <Ionicons
         name="time-outline"
         size={14}
-        color={semanticColors.textOnDisabled}
+        color={semanticColors.accent}
       />
       <Text
-        style={[styles.label, { color: semanticColors.textOnDisabled }]}
+        style={[styles.label, { color: semanticColors.accent }]}
         numberOfLines={1}
       >
         {label}
@@ -96,11 +90,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: spacing.xs,
-    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     minHeight: 28,
   },
-  label: { fontSize: 12, fontWeight: '600' },
+  label: { ...typography.micro, fontSize: 12, lineHeight: 16, letterSpacing: 0, flexShrink: 1 },
 });

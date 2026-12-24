@@ -184,7 +184,7 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the coach note on a course week and lesson', 'screens/client/learn/CourseParts.tsx', '[styles.note, schemeCardOutline, schemeCard]', 'PANEL'],
   ['a course week mounts that note', 'screens/client/learn/CourseWeekScreen.tsx', '<CoachNote', 'PANEL'],
   ['a course lesson mounts that note', 'screens/client/learn/CourseLessonScreen.tsx', '<CoachNote', 'PANEL'],
-  ['the coach note on Train', 'screens/client/train/TrainToday.tsx', '[s.card, schemeCard]} testID="train-coach-note"', 'PANEL'],
+  ['the coach note on Train and on the assignment page', 'screens/client/train/CoachNoteCard.tsx', '[s.card, schemeCard]} testID="train-coach-note"', 'PANEL'],
   ['the "coach changed this" row on Train', 'screens/client/train/TrainToday.tsx', 'changed && [s.changed, schemeCard]', 'PANEL'],
   ['the "coach changed this" row on the assignment page', 'screens/client/WorkoutAssignmentDetailScreen.tsx', 'changed && [styles.changed, schemeCard]', 'PANEL'],
   ['the macros note', 'screens/client/ClientMacrosScreen.tsx', '[styles.note, schemeCard]} testID="macros-note"', 'PANEL'],
@@ -195,7 +195,7 @@ const MEMBERS: ReadonlyArray<readonly [string, string, string, string]> = [
   ['the meal builder first card', 'screens/coach/meals/mealUi.tsx', '[s.card, schemeCard]', 'PANEL'],
   ['the meal plan note card', 'screens/coach/meals/DayPlanBuilderScreen.tsx', '[ms.card, styles.noteCard, schemeCard]', 'PANEL'],
   ['the history edit exercise card', 'screens/client/WorkoutHistoryEditScreen.tsx', 'borderWidth: 1, borderBottomWidth: 1, ...schemeCardOutline, ...schemeCard,', 'PANEL'],
-  ['the builder stepper card', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.stepperCard, schemeCardOutline, schemeCard]', 'PANEL'],
+  ['the card of a workout with no exercise', 'screens/coach/CoachWorkoutBuilderScreen.tsx', '[styles.card, schemeCardOutline, schemeCard]', 'PANEL'],
   ['the Direct messages entry row', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'borderRadius: radius.lg, ...schemeCard }', 'PANEL'],
   // D10-BUILD-COMMUNITY (R5): the Studio band behind Direct messages, a selected kind or visibility card and a picked package row.
   ['the Direct messages band on the S v2 Home', 'screens/community/coach-dm/CoachDmEntryRow.tsx', 'style={band ? [styles.card, styles.band] : styles.card}', 'PANEL'],
@@ -272,11 +272,15 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/coach/CoachAiSection.tsx', 3, 'button, button, and the "draft is ready" banner (could not place: the operator rules)'],
   ['components/coach/ai-budget/AIBudgetTutorialModal.tsx', 1, 'icon circle'],
   ['components/coach/workout-builder/StepperField.tsx', 1, 'hairline between the stepper lines'],
+  ['components/coach/workout-builder/drawnPanel.ts', 2, '#203-E194, D104: the builder as drawn'],
   ['components/community/ComposerInput.tsx', 7, 'hairline on a white field, the Send disc (a control), comment'],
   ['components/community/DmCoachCard.tsx', 2, 'avatar tile letter (on the forest tile), comment'],
   ['components/community/DmRow.tsx', 4, 'hairline, avatar tile, comment'],
   ['components/community/MessageBubble.tsx', 4, 'hairline on a white bubble, comment'],
   ['components/community/SpaceTree.tsx', 1, 'chip'],
+  ['components/community/ClassroomEmptyState.tsx', 2, 'icon tile, hairline on a white card'],
+  ['components/community/LessonCard.tsx', 2, 'icon tile, hairline on a white card'],
+  ['components/community/LessonReleaseLockBadge.tsx', 1, 'chip (a lesson that opens later)'],
   ['components/community/CommunityStates.tsx', 3, 'skeleton (the three still rows), hairline on a white card, icon tile (what did not load)'],
   ['components/community/ThreadHeader.tsx', 2, 'avatar tile, comment'],
   ['components/community/coach/PublicInviteSheet.tsx', 4, 'sheet grab, hairline on a white field (the link), skeleton, hairline (the rule above Reset link)'],
@@ -328,6 +332,10 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/CoachSpaceAccessScreen.tsx', 4, 'icon tile (a member\'s letter, the failed state\'s cloud), skeleton'],
   ['screens/community/CoachSpacesHomeScreen.tsx', 5, 'chip (the Clients and Package tags), icon tile, skeleton'],
   ['screens/community/CoachActivityTab.tsx', 5, 'chip (an unpicked filter chip\'s outline), icon tile (a person\'s letter, the failed read), skeleton'],
+  ['screens/community/CommunityClassroomScreen.tsx', 1, 'hairline on a white card'],
+  ['screens/community/CommunityComposerScreen.tsx', 3, 'hairline on a white field, on a white card and over the white foot'],
+  ['screens/community/CommunityEventDetailScreen.tsx', 3, 'chip (the state), icon tile (a gone event), hairline on a white card'],
+  ['screens/community/CommunityLessonDetailScreen.tsx', 3, 'icon tile (a video, a file), hairline on a white card, hairline between its rows'],
   ['screens/community/CommunityHomeScreen.tsx', 3, 'icon tile, skeleton'],
   ['screens/community/CommunityThreadScreen.tsx', 2, 'letter tile, hairline on a white card (the post, its replies)'],
   ['screens/community/CommunitySpaceChatScreen.tsx', 2, "icon circle (the closed note's ring), hairline (the closed bar's top line)"],
@@ -346,7 +354,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['ui/layout/StyleCYouPage.tsx', 2, 'hairline on a white card'],
 ];
 
-function census(): Map<string, number> {
+function census(family = FAMILY): Map<string, number> {
   const found = new Map<string, number>();
   const walk = (dir: string): void => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -355,7 +363,7 @@ function census(): Map<string, number> {
         if (entry.name === '__tests__' || entry.name === '__snapshots__' || entry.name === 'node_modules') continue;
         walk(full);
       } else if (/\.(ts|tsx|js|jsx)$/.test(entry.name) && !/\.test\./.test(entry.name)) {
-        const hits = fs.readFileSync(full, 'utf8').split(/\r?\n/).filter((line) => FAMILY.test(line)).length;
+        const hits = fs.readFileSync(full, 'utf8').split(/\r?\n/).filter((line) => family.test(line)).length;
         if (hits > 0) found.set(path.relative(SRC, full).split(path.sep).join('/'), hits);
       }
     }
@@ -371,6 +379,11 @@ describe('census of the pale green family under src/', () => {
     const table = new Map(CENSUS.map(([file, lines]) => [file, lines]));
     const unseen = [...found].filter(([file, lines]) => table.get(file) !== lines).map(([file, lines]) => `${file}: ${lines} (table: ${table.get(file) ?? 'none'})`);
     expect(unseen).toEqual([]);
+  });
+
+  it("#203-E194: only the workout builder's own page is pale green as drawn; the page of a client's day stays cream", () => {
+    const users = [...census(/drawnPanel/).keys()].map((file) => file.replace('components/coach/workout-builder/', '')).sort();
+    expect(users).toEqual(['BuilderExercisePage.tsx', 'drawnPanel.ts']);
   });
 
   it('every row of the table still exists', () => {

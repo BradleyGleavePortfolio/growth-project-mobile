@@ -28,6 +28,7 @@ jest.mock('../../../config/featureFlags', () => {
 });
 jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/date'), getTodayString: () => '2026-11-18' }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
+jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
 jest.mock('../../../storage/activeWorkoutSession', () => ({ loadActiveWorkoutSession: async () => null }));
 jest.mock('../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => ({ names: { squat: 'Back squat' }, loading: false, bodyWeight: {} }) }));
 type Read = 'ready' | 'loading' | 'failed' | 'gone';
@@ -99,8 +100,8 @@ afterEach(async () => { await cleanup(); });
 
 /** name, route, params, read, no workouts, the words on the green in order (null: only the Back row). */
 const STATES: Array<[string, string, object | undefined, Read, boolean, string[] | null]> = [
-  ['a planned workout, open', 'WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, 'ready', false, ['Strength', 'Upper body', 'About 30 min · 1 exercise']],
-  ['a planned workout, completed', 'WorkoutAssignmentDetail', { assignmentId: 'Lower body' }, 'ready', false, ['Strength', 'Lower body', 'About 30 min · 1 exercise', 'Completed · RPE 7']],
+  ['a planned workout, open', 'WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, 'ready', false, ['Strength · Thu, Nov 19', 'Upper body', 'About 30 min · 1 exercise']],
+  ['a planned workout, completed', 'WorkoutAssignmentDetail', { assignmentId: 'Lower body' }, 'ready', false, ['Strength · Mon, Nov 16', 'Lower body', 'About 30 min · 1 exercise', 'Completed · RPE 7']],
   ['a planned workout, loading', 'WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, 'loading', false, []],
   ['a planned workout that did not load', 'WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, 'failed', false, null],
   ['a planned workout that is gone', 'WorkoutAssignmentDetail', { assignmentId: 'Upper body' }, 'gone', false, null],

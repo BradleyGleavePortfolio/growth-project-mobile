@@ -126,6 +126,6 @@ describe('LO-987R3 B1: every Train state whose read holds a workout starts the o
     expect(view.getByText('Workout plans')).toBeTruthy();
     mockNavigate.mockClear();
     await fireEvent.press(plans);
-    expect(mockNavigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'ClientWorkoutViewer', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
   });
 });

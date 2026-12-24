@@ -162,7 +162,7 @@ describe('You home', () => {
     expect(await screen.findByText('Sam Rivera')).toBeTruthy();
     expect(screen.getByText('Your coach')).toBeTruthy();
     await fireEvent.press(await screen.findByText('Message Sam'));
-    expect(mockParentNavigate).toHaveBeenLastCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
 
     const plansLabel = `Your plans, ${RENEWS}, Active`;
     await fireEvent.press(await screen.findByLabelText(plansLabel));
@@ -232,7 +232,7 @@ describe('You home', () => {
     mockSheet?.onChoosePlan();
     expect(mockNavigate).toHaveBeenLastCalledWith('ClientPackages');
     mockSheet?.onMessageCoach();
-    expect(mockParentNavigate).toHaveBeenLastCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
     expect(mockGet).not.toHaveBeenCalled();
   });
 
@@ -302,7 +302,7 @@ describe('a closed coaching chat', () => {
     thread.closed = false;
     await act(async () => { await client.invalidateQueries({ queryKey: COACH_CHAT_KEY }); });
     await fireEvent.press(await screen.findByText('Message Sam'));
-    expect(mockParentNavigate).toHaveBeenLastCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
   });
 
   it('I block my coach: the button leaves at once; my unblock brings it back', async () => {

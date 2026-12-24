@@ -59,12 +59,12 @@ export default function CommunityTodayScreen(_props: Props): React.ReactElement 
     !data.challenge;
 
   // C-F6-1: with community DMs off the button opened nothing. It now opens the
-  // 1:1 coach Messages screen in the Home stack (the m#389 no-workspace path).
+  // 1:1 coach Messages screen in this tab's own stack (the m#389 no-workspace path).
   const goToMessages = () => {
     if (featureFlags.communityDm) {
       navigation.navigate('CommunityDmList');
     } else {
-      rootNavigation.navigate('Home', { screen: 'Messages' });
+      rootNavigation.navigate('Messages');
     }
   };
   const goToHall = () => {
