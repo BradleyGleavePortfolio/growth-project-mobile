@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   clearPendingJoin,
   joinOutcomeOf,
+  paidJoinWaitsFor,
   presentJoinFrom,
   readPendingJoin,
   subscribeJoin,
@@ -94,6 +95,31 @@ describe('presentJoinFrom', () => {
     expect(presentJoinFrom(undefined)).toBe(false);
     expect(takePresentedJoin()).toBeNull();
     expect(await readPendingJoin()).toBeNull();
+  });
+});
+
+// PAID-CODE-ONCE-M: the role step asks whose join waits; the join itself reads as it always did.
+describe('whose paid join it is', () => {
+  const paid = joinFixture();
+  it.each([
+    ['email', { requires_verification: true, user_id: 'client-A', invite_attached: false, invite_join: paid }],
+    ['Google', { is_new_user: true, invite_attached: false, invite_join: paid, user: { id: 'client-A', coach_id: null } }],
+    ['Apple', { access_token: 't', invite_attached: false, invite_join: paid, user: { id: 'client-A', coach_id: null } }],
+  ])('sign-up with %s: it waits for that account and no other, asked for at once', async (_way, answer) => {
+    presentJoinFrom(answer);
+    expect(await paidJoinWaitsFor('client-A')).toBe(true);
+    expect(await paidJoinWaitsFor('client-B')).toBe(false);
+    for (const nobody of [undefined, null, '', ' ']) expect(await paidJoinWaitsFor(nobody)).toBe(false);
+    expect(await readPendingJoin()).toEqual(paid);
+    await clearPendingJoin();
+    expect(await paidJoinWaitsFor('client-A')).toBe(false);
+  });
+
+  it('a code typed when signed in names no account: kept as before, waiting for nobody', async () => {
+    presentJoinFrom({ role: 'student', coach_id: null, already_attached: false, join: paid });
+    await settle();
+    expect(JSON.parse((await AsyncStorage.getItem('pending_join_package.v1')) ?? 'null')).toEqual(paid);
+    expect(await paidJoinWaitsFor('client-A')).toBe(false);
   });
 });
 
