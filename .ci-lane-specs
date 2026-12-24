@@ -1,0 +1,13 @@
+src/__tests__/inviteStripeStop.phone.test.tsx
+src/__tests__/inviteStripeStop.table.test.tsx
+src/components/coach/setup/__tests__/connectCopyStates.test.ts
+src/components/purchase/__tests__/coachCannotSell.test.tsx
+src/lib/__tests__/packagePayment.replyCodes.test.ts
+src/navigation/__tests__/getPaidWayBack.test.tsx
+src/navigation/__tests__/lsGetPaidOnce1199.test.tsx
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+src/screens/coach/__tests__/loProfileOneTruth1199.test.tsx
+src/screens/coach/__tests__/lsProfileOneTruth1199.test.tsx
+src/screens/coach/consultation/__tests__/stoppedTalk.test.tsx
+src/screens/coach/consultation/steps/__tests__/practiceCopy.test.ts
+src/screens/coach/money/__tests__/money.test.tsx
