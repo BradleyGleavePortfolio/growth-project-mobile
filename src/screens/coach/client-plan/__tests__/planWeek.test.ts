@@ -55,11 +55,16 @@ describe('the day that opens', () => {
     expect(opens(week([doneToday]))).toEqual(['2026-10-13', null]);
     expect(opens(week([]))).toEqual(['2026-10-13', null]);
   });
-  it('after an arrow: the first that can be changed, else the first with a workout, else Monday', () => {
+  it('after an arrow this week opens as at first; another week the first that can be changed, else the first with a workout, else Monday', () => {
     expect(placeAfterArrow(FOUR)).toEqual({ week: '2026-10-12', day: '2026-10-13', id: null });
     expect(placeAfterArrow(week([MON, { ...TUE, state: 'done', can_change: false }])).day).toBe('2026-10-12');
     expect(placeAfterArrow(week([{ ...THU, can_change: false }])).day).toBe('2026-10-15');
-    expect(placeAfterArrow(week([])).day).toBe('2026-10-12');
+    expect(placeAfterArrow(week([])).day).toBe('2026-10-13');
+    const missed = week([{ ...MON, state: 'missed', can_change: true }, TUE]);
+    const later = { today: '2026-10-20' };
+    expect([missed, { ...missed, ...later }, week([MON, { ...THU, can_change: false }], later), week([], later)].map((w) => placeAfterArrow(w).day))
+      .toEqual(['2026-10-13', '2026-10-12', '2026-10-12', '2026-10-12']);
+    expect(placeAfterArrow(week([{ ...THU, can_change: false }, SAT], later)).day).toBe('2026-10-17');
   });
 });
 
@@ -109,6 +114,13 @@ describe('the strip', () => {
   it('marks each day and counts the ring', () => {
     const w = week([MON, TUE, PUSH, { ...THU, state: 'left_out' }, SAT]);
     expect(stripOf(w)).toMatchObject({ days: ['done', 'today', 'rest', 'missed', 'rest', 'planned', 'rest'], dates: [12, 13, 14, 15, 16, 17, 18], done: 1, total: 5 });
+  });
+  // DECISION 7991572228 on #1166: a day from today on that still has a workout to come is not missed.
+  it('a day ahead, or today, with one workout left out and one still planned is planned, or today', () => {
+    const w = week([{ ...TUE, state: 'left_out', can_change: false }, PUSH, { ...THU, state: 'left_out', can_change: false }, day('2026-10-15', 'Mobility', 'open')]);
+    expect(spokenDay(w, '2026-10-15')).toBe('Thursday 15, planned, 2 workouts');
+    expect(spokenDay(w, '2026-10-13')).toBe('Tuesday 13, today, 2 workouts');
+    expect(stripOf(w)).toMatchObject({ days: ['rest', 'today', 'rest', 'planned', 'rest', 'rest', 'rest'], segments: ['missed', 'planned', 'missed', 'planned'] });
   });
   it('says each day in full', () => {
     const w = week([MON, TUE, PUSH, { ...THU, state: 'left_out' }, SAT]);
