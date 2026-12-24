@@ -26,7 +26,15 @@ jest.mock('react-native-view-shot', () => ({ captureRef: async () => 'file:///qr
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: async () => ({ canceled: true }) }));
 const KEPT = 'TGP-KEPT234';
 const mockPrefs = { getStringAsync: jest.fn(async (_key: string): Promise<string | null> => null), set: jest.fn(async () => undefined) };
-jest.mock('../storage/mmkv', () => ({ prefsStorage: { getStringAsync: (key: string) => mockPrefs.getStringAsync(key), set: (...a: []) => mockPrefs.set(...a) } }));
+jest.mock('../storage/mmkv', () => ({
+  prefsStorage: { getString: () => undefined, getStringAsync: (key: string) => mockPrefs.getStringAsync(key), set: (...a: []) => mockPrefs.set(...a), delete: async () => undefined },
+  cacheStorage: { getStringAsync: async () => undefined, set: async () => undefined },
+}));
+// What the client lookup reads beside the clients.
+jest.mock('../api/messagesApi', () => ({ messagesModerationApi: { listBlocked: async () => ({ data: [] }) } }));
+jest.mock('../services/commandCenterApi', () => ({ ...jest.requireActual('../services/commandCenterApi'), commandCenterApi: { getActionQueue: async () => ({ data: [] }) } }));
+jest.mock('../components/home/PushPermissionCard', () => () => null);
+jest.mock('../screens/coach/broadcasts/BroadcastsEntry', () => ({ BroadcastsEntry: () => null }));
 let mockCoach: string | undefined = 'coach-1';
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => (mockCoach ? { id: mockCoach, role: 'coach' } : null) }));
 
@@ -39,6 +47,8 @@ jest.mock('../services/api', () => ({
     listInviteCodes: () => mockGet('/coach/invite-codes'),
     createInviteCode: (body: unknown) => mockPost('/coach/invite-codes', body),
     revokeInviteCode: async () => ({ data: {} }),
+    getClients: async () => ({ data: [] }),
+    getUnreadCounts: async () => ({ data: { total: 0, by_client: {} } }),
   },
 }));
 
@@ -49,6 +59,7 @@ import K8PracticeReady from '../screens/coach/consultation/steps/K8PracticeReady
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 import BulkInviteScreen from '../screens/coach/BulkInviteScreen';
+import ClientLookupScreen from '../screens/coach/lookup/ClientLookupScreen';
 
 const SENTENCE = 'Finish Get paid setup to share your link.';
 const LINK = 'TGP-LNKK234';
@@ -291,6 +302,34 @@ describe('2 the empty Clients page', () => {
     expect(view.getByRole('button', { name: 'Get paid' })).toBeTruthy();
     expect(view.getByTestId('empty-no-clients-settings-btn')).toBeTruthy();
     expect(view.queryByText('Share your link and your first client lands here.')).toBeNull();
+  });
+});
+
+// With the store's switches the Clients page is the client lookup (coachClientLookup). Its card shares nothing, it opens
+// Codes; but the talk sends the coach here to finish Get paid, so with the stop the card draws the block.
+describe('2 the Clients page as the store build shows it', () => {
+  const place: Place = { name: 'lookup', page: ({ nav }) => <ClientLookupScreen navigation={nav as never} />, doors: ['lookup-share-code'], read: '/coaches/me/invite-link' };
+  it('stop: the card "Add your next client" draws the block, and is as today when the coach comes back from Get paid', async () => {
+    const { view, nav, leave, comeBack } = await open(place, 'true');
+    expect(view.getByText('Add your next client')).toBeTruthy();
+    expect(view.getAllByText(SENTENCE)).toHaveLength(1);
+    expect(doors(view, place)).toEqual(all(place, 'gone'));
+    expect(view.queryByText(/^Share your code or link/)).toBeNull();
+    await fireEvent.press(view.getByRole('button', { name: 'Get paid' }));
+    expect(nav.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'PUSH', payload: { name: 'CoachSetup', params: { section: 'get_paid' } } }));
+    await leave();
+    server.says = 'false';
+    await comeBack();
+    expect(doors(view, place)).toEqual(all(place, 'open'));
+    expect(view.queryByText(SENTENCE)).toBeNull();
+  });
+
+  it.each(['false', 'missing', 'fails', 'never'] as const)('the answer %s: as today, nothing waits, because the button only opens Codes', async (says) => {
+    const { view, nav } = await open(place, says);
+    expect(doors(view, place)).toEqual(all(place, 'open'));
+    expect(view.getByText('Share your code or link. New clients land here with a New tag for their first week.')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('lookup-share-code'));
+    expect(nav.navigate).toHaveBeenCalledWith('InviteCodes');
   });
 });
 
