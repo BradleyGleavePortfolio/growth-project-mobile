@@ -1,0 +1,4 @@
+src/__tests__/lo1205.windows.test.tsx
+src/screens/coach/__tests__/lo1205.package.test.tsx
+src/screens/community/__tests__/lo1205.events.test.tsx
+src/screens/community/__tests__/lo1205.remove.test.tsx
