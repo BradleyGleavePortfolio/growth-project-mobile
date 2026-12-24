@@ -1,8 +1,9 @@
 /**
  * COACH-HOURS-CHART-M: Your hours, under the Calendar tab's gear (K5 Style C, C_availability). The week as a chart on the
- * green, Edit hours and Add time off under it, then every rule with its value in a row that opens its editor, then the
- * two editors that have no rule. The stack's forest bar above carries Back; the page's column has the 24 pt gutter and the
- * top steps out of it.
+ * green, with an outline and a line of words where time off takes hours away this week; Edit hours and Add time off under
+ * it; the note with what clients read; then every rule with its value in a row that opens its editor, then the two editors
+ * that have no rule. The stack's forest bar above carries Back; the page's column has the 24 pt gutter and the top steps
+ * out of it.
  *
  * Five reads, each of which can fail alone. What was read stays when a later read fails; "none" and "clients can’t book
  * you yet" are only said after a read that finished since the page opened, never from what the phone had kept.
