@@ -1,0 +1,14 @@
+src/screens/auth/__tests__/ls1208.attack.test.tsx
+src/screens/auth/__tests__/signInAnswers.seatLS.test.tsx
+src/screens/auth/__tests__/signInAnswers.realRequest.test.tsx
+src/services/__tests__/api.signInAnswers.test.ts
+src/services/__tests__/api.refresh.test.ts
+src/services/__tests__/api.refreshNoSignal.test.ts
+src/services/__tests__/persistedQueryCache.opens.test.tsx
+src/__tests__/appOpensWhateverWasLeft.root.test.tsx
+src/utils/__tests__/authFailure.test.ts
+src/utils/__tests__/authFailureFixRound6.test.ts
+src/utils/__tests__/authFailureFixRound7.test.ts
+src/screens/auth/__tests__/ProviderFailuresFixRound7.test.tsx
+src/screens/auth/__tests__/LoginGoogleDirect.test.tsx
+src/screens/auth/__tests__/checkYourInboxAnswers.test.tsx
