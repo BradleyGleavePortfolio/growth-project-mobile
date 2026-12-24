@@ -38,6 +38,13 @@ export function builderRows({ act, fireEvent, within }: Tools) {
     const [page, now] = [within(v.getByTestId('builder-exercise')), NOW[name] ?? name];
     return page.queryByLabelText(now) ?? page.getByRole('button', { name: now });
   }
+  /** The rest of a row as a box of seconds: a tap on its words makes them one. */
+  async function restBox(v: View, i = 0) {
+    await openRow(v, i);
+    const words = within(v.getByTestId('builder-exercise')).queryByLabelText(NOW['Rest (s)']);
+    if (words) await press(words);
+    return onPage(v, 'Rest in seconds');
+  }
   /** The same of any row: it is opened first. */
   async function ofRow(v: View, name: string, i = 0) {
     await openRow(v, i);
@@ -47,7 +54,7 @@ export function builderRows({ act, fireEvent, within }: Tools) {
   const pressOn = async (v: View, name: string, i = 0) =>
     press(/^(Increase|Decrease|Move|Remove) /.test(name) ? await ofRow(v, name, i) : v.getAllByLabelText(name)[i]);
   const typeOn = async (v: View, name: string, text: string, i = 0) => {
-    const box = await ofRow(v, name, i);
+    const box = name === 'Rest (s)' ? await restBox(v, i) : await ofRow(v, name, i);
     await act(async () => { await fireEvent.changeText(box, text); });
   };
   const noteOn = async (v: View, text: string, i = 0) => {
@@ -63,5 +70,5 @@ export function builderRows({ act, fireEvent, within }: Tools) {
   });
   /** A note's box while its page is open; else what its closed row shows of it. */
   const noteBox = (v: View, i = 0) => v.queryByTestId(`row-${i}-note`) ?? { props: { value: rowsOf(v)[i].note } };
-  return { closeRow, openRow, onPage, ofRow, pressOn, typeOn, noteOn, rowsOf, noteBox };
+  return { closeRow, openRow, onPage, ofRow, pressOn, restBox, typeOn, noteOn, rowsOf, noteBox };
 }

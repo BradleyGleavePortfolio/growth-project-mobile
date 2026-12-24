@@ -19,7 +19,7 @@ import { queryClient as appClient } from '../../../services/queryClient';
 import { authEvents } from '../../../utils/authEvents';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
 
-const { closeRow, openRow } = builderRows({ act, fireEvent, within });
+const { closeRow, openRow, restBox } = builderRows({ act, fireEvent, within });
 
 const mockNames: Record<string, string> = {
   squat: 'Back Squat', bench: 'Bench Press', plank: 'Plank', row: 'Single Arm Dumbbell Row With One Knee And Hand On A Flat Bed', hinge: 'Romanian Deadlift',
@@ -437,6 +437,77 @@ describe('on the phone', () => {
       const content = all[all.indexOf(area) + 1];
       expect(end(last) - content.y).toBeLessThanOrEqual(content.height);
       expect(wide(text('Remove from this workout'))).toBeLessThanOrEqual(width - 24 + 0.5);
+    });
+  describe.each([320, 360, 390, 430].flatMap((width) => [1, 1.3, 2].map((fontScale) => [width, fontScale] as const)))('one exercise %d wide, text times %d', (width, fontScale) => {
+    const phone = { ...IPHONE, width };
+    const drawn = async (rest_seconds: number) => {
+      await size(phone, fontScale);
+      mockEnv.exercises = [rowOf('row', 0, { unit: 'seconds', reps_or_duration_seconds: 3600, weight_lbs: 1987.5, rest_seconds })];
+      const v = await open('p1', phone);
+      await openRow(v, 0);
+      return { v, now: () => laid(v, phone, fontScale, 0, true) };
+    };
+    const restOf = (all: Placed[]) => all.find((p) => /^Rest(,| in )/.test(p.part.props.accessibilityLabel as string))!;
+    const place = (p: Placed) => [p.x, p.y, p.width, p.height].map((n) => Math.round(n * 10) / 10);
+
+    it('a tap on the rest moves nothing: the box is as wide as the words and stands where they stood', async () => {
+      const { v, now } = await drawn(120);
+      const before = await now();
+      await restBox(v);
+      const after = await now();
+      const others = ({ all }: typeof before) => all.filter((p) => p !== restOf(all) && !(p.part.props.accessibilityRole === 'button' && said(p.part) === '2:00') && !/^R(CT|N)/.test(p.part.type))
+        .map((p) => [p.part.props.accessibilityLabel ?? p.part.props.testID ?? said(p.part), ...place(p)].join(' '));
+      const same = new Set(others(after));
+      expect(others(before).filter((p) => !same.has(p) && !/2:00/.test(p))).toEqual([]);
+      const [words, box] = [restOf(before.all), restOf(after.all)];
+      expect([words.part.type, /TextInput/.test(box.part.type)]).toEqual(['Text', true]);
+      expect([place(box)[0], place(box)[2]]).toEqual([place(words)[0], place(words)[2]]);
+      expect(Math.abs(box.y + box.height / 2 - words.y - words.height / 2)).toBeLessThan(0.5);
+      expect([box.height >= 44, box.height]).toEqual([true, before.buttons.find((b) => said(b.part) === '2:00')!.height]);
+    });
+    it('the number has the 94 points of the drawing from 360 wide with normal text, else 76; no line turns for it, and every number is whole', async () => {
+      const { all, at, inside, buttons, text } = await (await drawn(3599)).now();
+      const card = at('row-0-steppers');
+      const signs = (way: string) => inside(card).filter((p) => new RegExp(`^${way} `).test(p.part.props.accessibilityLabel as string));
+      const [minus, plus] = [signs('Decrease'), signs('Increase')];
+      expect(minus.map((m, i) => Math.round(plus[i].x - wide(m)))).toEqual(Array(4).fill(width / fontScale >= 360 ? 94 : 76));
+      expect([new Set(minus.map((m) => Math.round(m.x))).size, new Set(plus.map((p) => Math.round(p.x))).size]).toEqual([1, 1]);
+      expect(minus.concat(plus).filter((b) => b.x < card.x || wide(b) > wide(card))).toEqual([]);
+      const labels = ['Sets', 'Seconds', 'Load in lb', 'Rest'].map((w) => inside(card).find((p) => p.part.type === 'Text' && said(p.part) === w)!);
+      expect(labels.map((l) => Math.round(l.height / (26 * fontScale)))).toEqual([1, 1, 1, 1]);
+      // Beside its buttons with normal text from 360 wide on, as drawn.
+      if (width / fontScale >= 360) expect(labels.filter((l, i) => wide(l) > minus[i].x || Math.abs(l.y + l.height / 2 - minus[i].y - 22) > 1)).toEqual([]);
+      const words = restOf(all);
+      expect([said(words.part), Math.round(words.height / (28 * Math.min(fontScale, 1.5 * (17 / 22))))]).toEqual(['59:59', 1]);
+      expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5).map((b) => said(b.part))).toEqual([]);
+      expect(text('59:59')).toBe(words);
+    });
+  });
+  it.each([[320, 568, 253, 1], [320, 568, 253, 2], [375, 667, 260, 1], [390, 844, 336, 1], [390, 844, 336, 2], [430, 932, 346, 1.3]])(
+    'iPhone %d by %d, a keyboard of %d, text times %d: while the rest is typed its label and its number stand over the keyboard, and Done too', async (width, height, keyboard, fontScale) => {
+      const phone = { width, height, top: height > 700 ? 47 : 20, bottom: height > 700 ? 34 : 0 };
+      await size(phone, fontScale);
+      mockEnv.exercises = DRAWN;
+      const v = await open('p1', phone);
+      const typed = await restBox(v, 1);
+      const lift = up(typed).find((n) => typeof n.props.onLayout === 'function' && !/ScrollView/.test(n.type) && n.children.length === 3) as Node; // the bar, the page and the foot
+      await fireEvent(lift as never, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } }, persist: () => undefined });
+      const up_ = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY: height - keyboard, width, height: keyboard } };
+      await act(async () => { DeviceEventEmitter.emit('keyboardWillShow', up_); });
+      const { all, at, inside } = await laid(v, phone, fontScale, 0, true);
+      const [area, card] = [at('builder-exercise-page-scroll'), at('row-1-steppers')];
+      const top = all[all.indexOf(area) + 1].y;
+      const box = all.find((p) => p.part.props.accessibilityLabel === 'Rest in seconds')!;
+      const label = inside(card).find((p) => said(p.part) === 'Rest')!;
+      const scroll = v.getByTestId('builder-exercise-page-scroll');
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+      jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({ measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) => done(box.x, box.y - top, box.width, box.height) } as never);
+      const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(() => undefined);
+      await fireEvent(scroll, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height: area.height } } });
+      await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', up_); });
+      const by = (to.mock.calls[0]?.[0] as { y: number } | undefined)?.y ?? 0;
+      expect(end(at('builder-exercise-done'))).toBeLessThanOrEqual(height - keyboard);
+      expect([Math.min(label.y, box.y) - by >= area.y - 0.5, Math.max(end(label), end(box)) - by <= end(area) + 0.5]).toEqual([true, true]);
     });
   it('the line under the title is one button with the title when it can be tapped, and nothing under it moves', async () => {
     const v = await open('p1');
