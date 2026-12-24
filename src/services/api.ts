@@ -120,7 +120,7 @@ function isEntitlementEndpoint(url?: string): boolean {
  * an email not confirmed yet, a Google or Apple account it does not take), so theirs never means "renew the session".
  * By path, so the Apple helper (utils/appleAuth), which posts by itself, is covered too.
  */
-const SIGN_IN_PATHS: readonly string[] = ['/auth/login', '/auth/google', '/auth/apple'];
+const SIGN_IN_PATHS: readonly string[] = ['/auth/login', '/auth/apple', '/auth/me'];
 
 // Security: API base URL is read from EXPO_PUBLIC_API_URL so staging/prod can
 // diverge without code changes. A dev-only fallback keeps local RN boots
