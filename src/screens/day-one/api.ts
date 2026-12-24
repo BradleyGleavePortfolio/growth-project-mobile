@@ -9,7 +9,7 @@
 
 import { profileApi, authApi, preferencesApi, notificationsApi } from '../../services/api';
 import { keepDayOneAnswers } from './answers';
-import { patchUserCache } from '../../lib/userCache';
+import { patchUserCache, readUserCacheSync } from '../../lib/userCache';
 import { presentJoinFrom } from '../../lib/joinPackage';
 import { isCoachNotAcceptingRefusal } from '../../lib/coachNotAccepting';
 import { logger } from '../../utils/logger';
@@ -121,12 +121,13 @@ export async function pairWithCoach(
   coachSharingNotice?: string | null,
 ): Promise<{ ok: true } | { ok: false; error: DayOneError }> {
   const trimmed = code.trim();
+  const asker = readUserCacheSync()?.id;
   try {
     const response = await authApi.attachInviteCode(trimmed, coachSharingNotice);
     presentJoinFrom(response?.data);
     const coachId = response?.data?.coach_id;
     if (typeof coachId === 'string') {
-      await patchUserCache({ coach_id: coachId }).catch((err: unknown) =>
+      await patchUserCache({ coach_id: coachId }, asker).catch((err: unknown) =>
         logger.warn('DayOnePairing', 'user cache patch after attach failed', err),
       );
     }

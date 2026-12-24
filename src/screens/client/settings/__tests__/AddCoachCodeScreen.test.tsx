@@ -25,7 +25,7 @@ jest.mock('../../../../api/coachlessApi', () => ({
   redeemCoachCode: (...a: unknown[]) => mockRedeem(...a),
 }));
 jest.mock('../../../../utils/idempotency', () => ({ generateIdempotencyKey: () => `key-${++mockKeys}` }));
-jest.mock('../../../../lib/userCache', () => ({ patchUserCache: (p: unknown) => mockPatch(p) }));
+jest.mock('../../../../lib/userCache', () => ({ readUserCacheSync: () => null, patchUserCache: (p: unknown) => mockPatch(p) }));
 jest.mock('../../../../lib/coachSharingNotice', () => ({
   ...jest.requireActual('../../../../lib/coachSharingNotice'),
   useCoachSharingNotice: () => 'coach_sharing_join_v1',
