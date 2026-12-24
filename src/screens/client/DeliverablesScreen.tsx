@@ -30,12 +30,8 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import HapticPressable from '../../components/HapticPressable';
 import {
   useFocusEffect,
   useNavigation,
@@ -45,8 +41,12 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 
-import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
+import { StyleCLoadingLines } from '../../ui/layout/StyleCPage';
 import { useTheme } from '../../theme/ThemeProvider';
+import { PrimaryButton } from '../../ui';
+import { HapticService } from '../../ui/haptics/haptics.service';
+import { EdgeMasthead, edgeInk } from '../../components/EdgeMasthead';
+import { EdgeSeal } from '../../components/ForestEdgePage';
 import type { SemanticTokens, Tokens } from '../../theme/tokens';
 import {
   clientPaymentsApi,
@@ -62,6 +62,7 @@ import {
   formatUnlockAt,
   formatDeliveredAt,
   upcomingCaption,
+  nothingListed,
   routeForDrop,
 } from './deliverables/dropRow';
 
@@ -79,7 +80,6 @@ interface DeliverablesScreenContentProps {
   onRefresh: () => void;
   onRetry: () => void;
   onOpenDrop: (drop: ScheduledDropView) => void;
-  headerTitle: string;
   styles: ReturnType<typeof makeStyles>;
   semanticColors: SemanticTokens;
 }
@@ -90,7 +90,6 @@ function DeliverablesContent({
   onRefresh,
   onRetry,
   onOpenDrop,
-  headerTitle,
   styles,
   semanticColors,
 }: DeliverablesScreenContentProps) {
@@ -123,14 +122,13 @@ function DeliverablesContent({
         <ScrollView
           testID="deliverables-empty"
           style={styles.container}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, styles.centred]}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
           }
         >
-          <Text style={styles.header}>{headerTitle}</Text>
           <View style={styles.empty}>
-            <Ionicons name="cube-outline" size={36} color={semanticColors.textMuted} />
+            <EdgeSeal icon="cube-outline" />
             <Text style={styles.emptyTitle}>Content list unavailable</Text>
             <Text style={styles.emptyBody}>
               This purchase&apos;s content list is not available here.
@@ -143,28 +141,19 @@ function DeliverablesContent({
       <ScrollView
         testID="deliverables-error"
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, styles.centred]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
         }
       >
-        <Text style={styles.header}>{headerTitle}</Text>
         <View style={styles.empty}>
-          <Ionicons name="alert-circle-outline" size={36} color={semanticColors.textMuted} />
+          <EdgeSeal icon="cloud-offline-outline" />
           <Text style={styles.emptyTitle}>Deliverables did not load</Text>
           <Text style={styles.emptyBody}>
             Check your connection and try again. If this keeps happening,
             message your coach.
           </Text>
-          <TouchableOpacity
-            style={styles.retryBtn}
-            onPress={onRetry}
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading deliverables"
-            testID="deliverables-retry"
-          >
-            <Text style={styles.retryBtnText}>Retry</Text>
-          </TouchableOpacity>
+          <PrimaryButton label="Retry" accessibilityLabel="Retry loading deliverables" onPress={onRetry} testID="deliverables-retry" style={styles.retry} />
         </View>
       </ScrollView>
     );
@@ -175,14 +164,13 @@ function DeliverablesContent({
       <ScrollView
         testID="deliverables-empty"
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, styles.centred]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
         }
       >
-        <Text style={styles.header}>{headerTitle}</Text>
         <View style={styles.empty}>
-          <Ionicons name="cube-outline" size={36} color={semanticColors.textMuted} />
+          <EdgeSeal icon="cube-outline" />
           <Text style={styles.emptyTitle}>No content listed</Text>
           <Text style={styles.emptyBody}>
             No content is listed for this purchase.
@@ -201,7 +189,6 @@ function DeliverablesContent({
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semanticColors.accent} />
       }
     >
-      <Text style={styles.header}>{headerTitle}</Text>
       <Text style={styles.subheader}>
         What&apos;s included and when it unlocks.
         {visible.delivered.some(isTappableDelivered) ? ' Tap a delivered item to open it.' : ''}
@@ -244,7 +231,8 @@ export default function DeliverablesScreen() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const route = useRoute<RouteProp<Record<string, DeliverablesRouteParams>, string>>();
   const { purchaseId, packageName } = route.params ?? { purchaseId: '' };
-  const headerTitle = packageName ? `${packageName} • Deliverables` : 'Deliverables';
+  // The space after the mark does not break, so on two lines the mark leads the second one.
+  const headerTitle = packageName ? `${packageName} •\u00a0Deliverables` : 'Deliverables';
 
   const [result, setResult] = useState<PaymentsResult<ScheduledDropView[]> | null>(
     null,
@@ -266,6 +254,8 @@ export default function DeliverablesScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Back in front: "nothing listed" is not said again while the page reads.
+      setResult((r) => (r && nothingListed(r) ? null : r));
       void load();
     }, [load]),
   );
@@ -281,33 +271,28 @@ export default function DeliverablesScreen() {
     [navigation],
   );
 
-  const content = !result ? <SkeletonScreen count={6} testID="deliverables-skeleton" /> : (
+  const content = !result ? <View style={styles.lines} testID="deliverables-skeleton"><StyleCLoadingLines rows={6} /></View> : (
     <DeliverablesContent
       result={result}
       refreshing={refreshing}
       onRefresh={onRefresh}
       onRetry={() => void load()}
       onOpenDrop={onOpenDrop}
-      headerTitle={headerTitle}
       styles={styles}
       semanticColors={semanticColors}
     />
   );
 
+  const onBack = () => {
+    void HapticService.softImpact();
+    navigation.goBack();
+  };
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <HapticPressable
-        disableAnimation
-        style={styles.back}
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        testID="deliverables-back"
-        onPress={() => navigation.goBack()}
-      >
-        <Ionicons name="arrow-back-outline" size={22} color={semanticColors.textPrimary} />
-      </HapticPressable>
+    <View style={styles.container}>
+      <EdgeMasthead title={headerTitle} onBack={onBack} backTestID="deliverables-back" />
       {content}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -324,47 +309,19 @@ export const __test = {
 };
 export type { ScheduledDropCadenceKind, ScheduledDropAssetType };
 
-const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
-  StyleSheet.create({
+const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) => {
+  const ink = edgeInk(semanticColors);
+  return StyleSheet.create({
     container: { flex: 1, backgroundColor: semanticColors.bgPrimary },
-    content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48 },
-    back: { width: 44, height: 44, marginLeft: 16, alignItems: 'center', justifyContent: 'center' },
-    header: {
-      ...tokens.typography.h1,
-      color: semanticColors.textPrimary,
-      marginBottom: 12,
-    },
-    subheader: {
-      ...tokens.typography.bodySmall,
-      color: semanticColors.textMuted,
-      marginBottom: 24,
-    },
-    sectionTitle: {
-      ...tokens.typography.eyebrow,
-      color: semanticColors.textMuted,
-      marginTop: 24,
-      marginBottom: 12,
-    },
-    empty: { alignItems: 'center', paddingVertical: 48, paddingHorizontal: 16 },
-    emptyTitle: {
-      ...tokens.typography.bodyMd,
-      color: semanticColors.textPrimary,
-      marginTop: 12,
-    },
-    emptyBody: {
-      ...tokens.typography.bodySmall,
-      color: semanticColors.textMuted,
-      textAlign: 'center',
-      marginTop: 8,
-    },
-    retryBtn: {
-      marginTop: 18,
-      backgroundColor: semanticColors.accent,
-      paddingHorizontal: 20,
-      paddingVertical: 10,
-      minHeight: 44,
-      justifyContent: 'center',
-      borderRadius: tokens.radius.lg,
-    },
-    retryBtnText: { ...tokens.typography.bodyMd, color: semanticColors.textOnAccent },
+    content: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 48 },
+    lines: { flex: 1, overflow: 'hidden', paddingHorizontal: 24, paddingTop: 12 },
+    subheader: { ...tokens.typography.bodySmall, color: ink },
+    sectionTitle: { ...tokens.typography.eyebrow, color: ink, marginTop: 24, marginBottom: 4 },
+    // The page while it has a note and no list: the note stands in the middle of the paper.
+    centred: { flexGrow: 1, justifyContent: 'center' },
+    empty: { alignItems: 'center' },
+    emptyTitle: { ...tokens.typography.h2, color: semanticColors.textPrimary, marginTop: 20, textAlign: 'center' },
+    emptyBody: { ...tokens.typography.body, color: ink, textAlign: 'center', marginTop: 8 },
+    retry: { marginTop: 24 },
   });
+};
