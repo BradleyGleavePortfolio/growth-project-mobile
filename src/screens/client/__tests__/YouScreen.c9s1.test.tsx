@@ -20,7 +20,7 @@ jest.mock('../../../config/featureFlags', () => ({
 }));
 let mockHealthConnect = false;
 let mockRecipesReady = false;
-jest.mock('../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }), { virtual: true });
+jest.mock('../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }));
 jest.mock('../../../config/healthConnect', () => ({ isAndroidHealthConnectEnabled: () => mockHealthConnect }));
 jest.mock('../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ semanticColors: jest.requireActual('../../../theme/tokens').lightTokens }),

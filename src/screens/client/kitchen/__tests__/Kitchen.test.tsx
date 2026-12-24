@@ -40,7 +40,7 @@ jest.mock('../../../../config/featureFlags', () => ({
 }));
 // STORE-ROWS-M: false is the app of today; the tests of the recipe count and the two rows turn it true themselves.
 let mockRecipesReady = false;
-jest.mock('../../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }), { virtual: true });
+jest.mock('../../../../config/recipesAvailability', () => ({ get RECIPES_READY() { return mockRecipesReady; } }));
 let mockUser: { id: string; coach_id?: string | null } = { id: 'jordan', coach_id: 'sam' };
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 let mockNet = { isOnline: true, isInternetReachable: true as boolean | null };

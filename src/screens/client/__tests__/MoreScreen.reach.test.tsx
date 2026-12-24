@@ -31,7 +31,7 @@ let mockHealthConnectBuild = false;
 let mockRecipesReady = false;
 jest.mock("../../../config/recipesAvailability", () => ({
   get RECIPES_READY() { return mockRecipesReady; },
-}), { virtual: true });
+}));
 jest.mock("../../../config/healthConnect", () => ({
   isAndroidHealthConnectEnabled: () => mockHealthConnectBuild,
 }));
