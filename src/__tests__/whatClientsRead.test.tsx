@@ -123,6 +123,15 @@ describe('the note of Your hours and the pages of a client say the same', () => 
     }
   });
 
+  it('an account that no longer has booking options, after an answer was read: the note goes with the rules', async () => {
+    const coach = await draw(<CoachHoursScreen />);
+    expect([!!coach.queryByTestId('coach-hours-rules'), note(coach) !== null]).toEqual([true, true]);
+    api.getMyBookingOptions.mockRejectedValue({ response: { status: 404, data: {} } });
+    await act(async () => { await clients[0].refetchQueries({ queryKey: ['scheduling', 'bookingOptions'] }); });
+    await idle();
+    expect([!!coach.queryByTestId('coach-hours-rules'), note(coach) !== null]).toEqual([false, false]);
+  });
+
   it('the row opens Booking options at the sixth rule', async () => {
     const coach = await draw(<CoachHoursScreen />);
     await fireEvent.press(coach.getByLabelText('Clients can move or cancel: 24 hours before. Edit'));
@@ -132,14 +141,13 @@ describe('the note of Your hours and the pages of a client say the same', () => 
 
 describe('the sixth rule in Booking options', () => {
   const save = async (view: View) => { await fireEvent.press(view.getByTestId('booking-options-save')); await idle(); };
-  it.each([['0', 0], ['168', 168]])('%s hours is saved with the other five', async (typed, sent) => {
+  it.each([['0', 0], ['168', 168]])('%s hours is saved, and no other rule goes with it', async (typed, sent) => {
     api.updateMyBookingOptions.mockImplementation(async (input) => ({ ...OPTIONS, ...input }));
     const view = await draw(<CoachBookingOptionsScreen />);
     expect([view.getByTestId(CANCEL).props.value, view.getByTestId(CANCEL).props.accessibilityLabel]).toEqual(['24', 'Clients can move or cancel, in hours before']);
     await fireEvent.changeText(view.getByTestId(CANCEL), typed);
     await save(view);
-    const { coach_id: _id, ...five } = OPTIONS;
-    expect(api.updateMyBookingOptions).toHaveBeenCalledWith({ ...five, cancel_notice_hours: sent });
+    expect(api.updateMyBookingOptions.mock.calls).toEqual([[{ cancel_notice_hours: sent }]]);
     expect(line(view, 'booking-options-saved')).toMatch(/^Booking options saved\./);
   });
 
@@ -158,6 +166,22 @@ describe('the sixth rule in Booking options', () => {
     await fireEvent.changeText(view.getByTestId(CANCEL), typed);
     await save(view);
     expect([line(view, 'booking-options-error-cancel_notice_hours'), api.updateMyBookingOptions.mock.calls.length]).toEqual(['Enter a whole number of hours from 0 to 168.', 0]);
+  });
+
+  it('a server that allows 72 hours at most: 73 is not sent, and the rule names 72', async () => {
+    const limits = { min_notice_minutes: { min: 5, max: 43_200 }, booking_window_days: { min: 1, max: 365 }, buffer_before_minutes: { min: 0, max: 240 }, buffer_after_minutes: { min: 0, max: 240 }, daily_max_sessions: { min: 1, max: 50 }, cancel_notice_hours: { min: 0, max: 72 } };
+    answer({ ...OPTIONS, limits });
+    const view = await draw(<CoachBookingOptionsScreen />);
+    await fireEvent.changeText(view.getByTestId(CANCEL), '73');
+    await save(view);
+    expect([line(view, 'booking-options-error-cancel_notice_hours'), api.updateMyBookingOptions.mock.calls.length]).toEqual(['Enter a whole number of hours from 0 to 72.', 0]);
+  });
+
+  it('a server whose standard is 12 hours: the standard options fill in 12 and say so', async () => {
+    answer({ ...OPTIONS, defaults: { min_notice_minutes: 5, booking_window_days: 120, buffer_before_minutes: 0, buffer_after_minutes: 0, daily_max_sessions: null, cancel_notice_hours: 12 } });
+    const view = await draw(<CoachBookingOptionsScreen />);
+    await fireEvent.press(view.getByTestId('booking-options-defaults'));
+    expect([view.getByTestId(CANCEL).props.value, line(view, 'booking-options-saved')]).toEqual(['12', expect.stringContaining('moves and cancels up to 12 hours before.')]);
   });
 
   it('a refusal of the server stands under it', async () => {

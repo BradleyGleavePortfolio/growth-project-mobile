@@ -45,8 +45,8 @@ const words = (p: Part | string): string => (typeof p === 'string' ? p : (p.chil
 const right = (p: Placed) => p.x + p.width;
 const under = (p: Placed) => p.y + p.height;
 const NEAR = 0.7; // two of the phone's own pixels: it rounds a text up and a box to the nearest
-// A line turns after a "/" too. The support address and the code of an error come from the sentence every calendar page shares.
-const wordsOf = (line: string) => line.split(/\s+|(?<=\/)/).filter((word) => word && !/^support@|^CAL-/.test(word));
+// A line turns after a "/" too, and never at a no-break space. The support address and the code of an error come from the sentence every calendar page shares.
+const wordsOf = (line: string) => line.split(/[ \n]+|(?<=\/)/).filter((word) => word && !/^support@|^CAL-/.test(word));
 async function lay(reads: object, width: number, fontScale: number) {
   for (const name of Object.keys(mockReads)) delete mockReads[name];
   Object.assign(mockReads, reads);
