@@ -105,18 +105,20 @@ const CLIENT = [
   { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
 ];
 const RILEY = 'Riley Hartwell';
+const COPIES = 'Each client gets their own copy'; // the first line pinned to the foot of the program page
 const COACH = [
   { name: 'coach-gives-food', open: '06-coach-overview', steps: [
     step('meal-plans', 'ProgramsLibrary', see('win this week'), whole('Programs'), whole('Meal plans'), see('This week')),
     step('day-plan', 'DayPlanBuilder', press('This week'), seeId('plan-assign')),
-    step('food-client-typed', 'MealPlanAssign', tap('plan-assign'), press('Search your clients'), type('Riley'), see(RILEY)),
-    step('food-for-whom', 'MealPlanAssign', { pressKey: 'Enter' }, press(RILEY), see('Assign to Riley')), // the keyboard away first
+    step('food-client-typed', 'MealPlanAssign', tap('plan-assign'), seeId('assign-submit'), to({ text: 'Search your clients.*' }, { id: 'assign-submit' }), press('Search your clients'), type('Riley'), see(RILEY)),
+    step('food-for-whom', 'MealPlanAssign', { pressKey: 'Enter' }, to(row(RILEY), { id: 'assign-submit' }), press(RILEY), see('Assign to Riley')), // the keyboard away first
     step('food-given', 'DayPlanBuilder', tap('assign-submit'), see('Assigned to Riley')),
   ] },
   { name: 'coach-gives-workout', open: '06-coach-overview', steps: [
     step('programs', 'ProgramsLibrary', see('win this week'), whole('Programs'), see('Upper and lower')),
     step('program', 'ProgramEditor', press('Upper and lower'), see('Assign to clients')),
-    step('workout-for-whom', 'ProgramAssign', press('Assign to clients'), to({ text: 'Search clients.*' }), press('Search clients'), type('Riley'), { pressKey: 'Enter' }, press(RILEY), see('Assign to 1 client')),
+    step('workout-for-whom', 'ProgramAssign', press('Assign to clients'), see(COPIES), to({ text: 'Search clients.*' }, { text: `${COPIES}.*` }), press('Search clients'), type('Riley'),
+      { pressKey: 'Enter' }, to(row(RILEY), { text: `${COPIES}.*` }), press(RILEY), see('Assign to 1 client')),
     step('workout-given', 'ProgramAssign', whole('Assign to 1 client'), see('1 assigned')),
   ] },
   { name: 'coach-client', open: '06-coach-overview', steps: [
