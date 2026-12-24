@@ -1,0 +1,4 @@
+src/__tests__/ls1222/changed.test.tsx
+src/__tests__/ls1222/person.test.tsx
+src/__tests__/ls1222/train.test.tsx
+src/__tests__/ls1222/signin.test.tsx
