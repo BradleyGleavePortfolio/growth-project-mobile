@@ -196,8 +196,7 @@ export function useFoodBrowse(currentUserId: string | undefined, selectedDate: s
       await fillFromKeptCopy().catch(() => undefined);
       return false;
     } finally {
-      setBrowseLoading(false);
-    }
+      }
   }, [currentUserId, selectedDate, fillFromKeptCopy]);
 
   // Both tabs come from the same single fetch; the older names stay as

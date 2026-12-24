@@ -78,7 +78,7 @@ export default function PortionRuler({ value, unit, label, onChange, disabled = 
     emit(snap(drag.current.from + ((drag.current.atX - width / 2) / TICK_GAP) * step, step, most.current));
   };
   const onAction = (e: AccessibilityActionEvent) => {
-    if (e.nativeEvent.actionName === 'increment') emit(stepUp(base, step, most.current));
+    if (e.nativeEvent.actionName === 'increment') emit(stepUp(base, step));
     if (e.nativeEvent.actionName === 'decrement') emit(stepDown(base, step, most.current));
   };
 

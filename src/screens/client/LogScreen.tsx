@@ -438,7 +438,6 @@ export default function LogScreen({ onSaved, suspended = false }: { onSaved?: ()
         void notifyPendingFoodLogs();
         setQuantityModalVisible(false);
         setSelectedFood(null);
-        startAfresh();
         if (addSheetAfterLog.current !== 'keep') setModalVisible(false);
         Alert.alert(
           'Saved offline',

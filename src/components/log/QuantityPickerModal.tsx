@@ -135,7 +135,7 @@ export function QuantityPickerContent({
   return (
     <KeyboardAvoidingView
       style={styles.quantityModalContainer}
-      enabled={!inSheet}
+      enabled={inSheet}
     >
       <ScrollView
         contentContainerStyle={styles.quantityModalContent}
