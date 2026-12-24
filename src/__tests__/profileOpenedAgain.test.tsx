@@ -334,6 +334,19 @@ describe('Save on the page opened again, the first save still on its way', () =>
     await tap(view, 'None'); await save(view); // None is said for all of them
     expect(row.dietary_restrictions).toEqual(['None']);
   });
+  it('after it a second save that has no answer either does not make the phone forget the first', async () => {
+    const { view, answer } = await again((v) => tap(v, 'Nut Allergy'));
+    await answer('no answer');
+    const none = late('PUT /profile', 'with the answer');
+    await tap(view, 'None'); await save(view); await none('no answer'); await back(view);
+    await go(view, 'EditProfile');
+    noReads = true;
+    await tap(view, 'Soy'); await save(view);
+    expect([saves().length, row.dietary_restrictions]).toEqual([2, ['Nut Allergy']]);
+    noReads = false;
+    await save(view);
+    expect(row.dietary_restrictions).toEqual(['Nut Allergy', 'Soy']);
+  });
   it.each([['no answer', false], ['no answer', true], [{ status: 500 }, false]] as const)('the first save never reached the server (%j, the line back: %s): the second one never adds an answer the page does not show', async (first, lineBack) => {
     const { view, answer } = await again((v) => tap(v, 'Nut Allergy'), {}, {}, 'with the answer');
     await answer(first);

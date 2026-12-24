@@ -175,8 +175,8 @@ function formWith(saved: FormState, { food, ...picks }: Picks): FormState {
 
 /**
  * One client's saves from this page while the app runs. `last` ends with the newest one: the next save waits for it, or
- * it would send the old values back. `food` is the list of a save without a good answer: the server may have it, though
- * this phone does not.
+ * it would send the old values back. `food` is what the server may hold since a save without a good answer, though this
+ * phone does not know.
  */
 let saves: { id?: string; last: Promise<void>; food: string[] } = { last: Promise.resolve(), food: [] };
 
@@ -414,14 +414,15 @@ export default function EditProfileScreen() {
         // sign-up whose last read had no answer): only what the client picked or took out here changes in it.
         const row = await readServerProfile(who?.id);
         if (who && !held()) return;
-        // So can the list of a save nobody has answered. What the page neither shows nor took out may be on the server.
+        // So it can after a save nobody has answered: what this page neither shows nor took out is not sent away unseen.
         const shown = restrictionNames(now.dietRestrictions);
         const unseen = shown.includes('None') ? [] : restrictionNames(mine.food).filter((name) => ![...shown, ...food.out, 'None'].includes(name));
         if (!row && (unseen.length > 0 || (copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)))) {
           throw Object.assign(new Error('saved restrictions unknown'), { code: 'ERR_NETWORK' });
         }
-        mine.food = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
-        payload.diet_restrictions = mine.food;
+        const list = applyRestrictionPicks(row?.dietary_restrictions ?? onPhone.dietRestrictions, food.out, now.dietRestrictions);
+        mine.food = [...new Set([...mine.food, ...(row?.dietary_restrictions ?? []), ...list])];
+        payload.diet_restrictions = list;
       }
       await profileApi.update(payload);
       if (food) mine.food = [];
