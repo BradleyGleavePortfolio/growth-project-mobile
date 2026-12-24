@@ -1,0 +1,13 @@
+src/screens/coach/client-plan/__tests__/ClientPlanScreen.test.tsx
+src/screens/coach/client-plan/__tests__/clientPlanSend.test.tsx
+src/screens/coach/client-plan/__tests__/exerciseFindSheet.test.tsx
+src/screens/coach/client-plan/__tests__/lsNote.test.tsx
+src/screens/coach/client-plan/__tests__/planDraft.test.ts
+src/screens/coach/client-plan/__tests__/planExerciseLayout.test.tsx
+src/screens/coach/client-plan/__tests__/planExercisePage.test.tsx
+src/screens/coach/client-plan/__tests__/planNotePage.test.tsx
+src/screens/coach/client-plan/__tests__/planSend.test.ts
+src/screens/coach/client-plan/__tests__/planWeek.test.ts
+src/screens/coach/client-plan/__tests__/planWeekTokyo.test.ts
+src/ui/layout/__tests__/fieldInView.test.tsx
+src/__tests__/clientFileStyleC150.test.tsx
