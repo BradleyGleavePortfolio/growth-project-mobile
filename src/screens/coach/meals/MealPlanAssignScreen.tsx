@@ -141,7 +141,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
         <>
           <TextInput value={q} onChangeText={setQ} placeholder="Search your clients" placeholderTextColor={sc.textMuted} accessibilityLabel="Search"
             style={[styles.search, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface }]} />
-          <View accessibilityRole="radiogroup" accessibilityLabel="Your clients" {...held.list} style={[ms.card, styles.list, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
+          <View ph-no-capture accessibilityRole="radiogroup" accessibilityLabel="Your clients" {...held.list} style={[ms.card, styles.list, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
             {shown.map((c, i) => {
               const on = c.id === clientId;
               const now = [...new Set(covering(runs, c.id, today).map((r) => r.plan.name))].join(' and ');

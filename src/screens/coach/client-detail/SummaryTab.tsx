@@ -1,8 +1,8 @@
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import CoachAiSection from '../../../components/coach/CoachAiSection';
 import { useQuery } from '@tanstack/react-query';
+import CoachAiSection from '../../../components/coach/CoachAiSection';
 import { consultationQueryKey, loadClientConsultation } from '../../../api/coachConsultationApi';
 import { MAYBE_OLD, UNREAD, foodLimitsOf, limitsInFile, ownWords, saysSomethingElse } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
