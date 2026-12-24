@@ -1,13 +1,18 @@
 /**
- * The phone behind React Native's own Modal (packageSendSure.test.tsx holds it against react-native's source). An iPhone has
- * one window at a time: one asked for while another is there, or still leaves, is refused, and nobody asks again. The one
- * that goes says so after `slide` ms (null: when the test calls `word`). Android has a window for each and says nothing.
+ * The phone behind React Native's own Modal (packageSendSure.test.tsx holds it against react-native's source). An iPhone has one window
+ * at a time: one asked for while another is there, or still leaves, is refused, and nobody asks again. The one that goes
+ * says so after `slide` ms (null: when the test calls `word`). Android has a window for each and says nothing.
  */
 import React from 'react';
 import { Platform } from 'react-native';
+import { act } from '@testing-library/react-native';
 
 type Props = { visible: boolean; testID?: string; onDismiss?: () => void; children?: React.ReactNode };
 export const phone = { up: null as { props: Props } | null, word: null as (() => void) | null, slide: 300 as number | null };
+export const as = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+export const say = (what: () => void) => act(async () => { what(); });
+export const later = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+export const freshPhone = () => { jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] }); Object.assign(phone, { up: null, word: null, slide: 300 }); as('ios'); };
 
 class Host extends React.Component<Props> {
   asked = false;

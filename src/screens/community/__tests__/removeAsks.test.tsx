@@ -1,8 +1,7 @@
 /** SHEET-AFTER-SHEET-M: "Remove from cohort" and a space's "Remove" always bring their question, through React Native's own Modal. */
 import React from 'react';
-import { Platform } from 'react-native';
-import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
-import { phone } from '../../../testSupport/phoneWindows';
+import { render, type RenderResult } from '@testing-library/react-native';
+import { as, freshPhone, later, phone, say } from '../../../testSupport/phoneWindows';
 
 jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('react-native/Libraries/Modal/Modal'));
 jest.mock('react-native/Libraries/Modal/RCTModalHostViewNativeComponent', () => jest.requireActual('../../../testSupport/phoneWindows').HOST);
@@ -29,43 +28,28 @@ const PAGES = [
   { page: 'a cohort', Page: CohortPage, menu: 'coach-community-member-menu-', sheet: 'coach-community-member-menu-sheet', remove: 'coach-community-member-menu-remove', dismiss: 'coach-community-member-menu-dismiss', question: 'coach-community-cohort-detail-remove-confirm' },
   { page: 'who has access', Page: AccessPage, menu: 'space-access-options-', sheet: 'space-access-menu', remove: 'space-access-remove', dismiss: 'space-access-menu-dismiss', question: 'space-access-remove-confirm' },
 ];
-const realOS = Platform.OS;
-const as = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
-const say = (what: () => void) => act(async () => { what(); });
-const later = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 /** A tap; also one that meets a window an iPhone still draws while it leaves. */
 const tap = (view: RenderResult, id: string) => say(() => (view.getByTestId(id, { includeHiddenElements: true }).props.onClick as (e: object) => void)({ stopPropagation: () => undefined }));
 const seen = () => phone.up?.props.testID ?? 'the page';
-beforeEach(() => {
-  jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
-  Object.assign(phone, { up: null, word: null, slide: 300 });
-  mockMembers = [person('a', 'Ana'), person('b', 'Ben')]; mockRemove.mockClear(); as('ios');
-});
-afterEach(() => { jest.useRealTimers(); as(realOS); });
+beforeEach(() => { freshPhone(); mockMembers = [person('a', 'Ana'), person('b', 'Ben')]; mockRemove.mockClear(); });
+afterEach(() => { jest.useRealTimers(); });
 
 describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question }) => {
-  const open = async (id = 'a') => { const view = await render(<Page />); await tap(view, menu + id); await later(600); expect(seen()).toBe(sheet); return view; };
-  const asks = (view: RenderResult, name: string) => { expect(seen()).toBe(question); expect(view.getByText(`Remove ${name} from Spring? They lose access to this cohort.`)).toBeTruthy(); expect(mockRemove).not.toHaveBeenCalled(); };
+  const openMenu = async (view: RenderResult, id: string) => { await tap(view, menu + id); await later(600); expect(seen()).toBe(sheet); };
+  const open = async () => { const view = await render(<Page />); await openMenu(view, 'a'); return view; };
+  const asks = (view: RenderResult, name: string) => { expect(seen()).toBe(question); expect(view.getByText(`Remove ${name} from Spring? They lose access to this cohort.`)).toBeTruthy(); };
+  const cancel = async (view: RenderResult) => { await tap(view, `${question}-cancel`); await later(600); expect(seen()).toBe('the page'); };
 
-  it.each(['ios', 'android', 'web'])('%s: Remove, then the question with the name, every time; Cancel removes nobody', async (os) => {
+  it.each(['ios', 'android', 'web'])('%s: Remove, then the question with the name, every time; the menu of one dismissed, then that of another: the second name; Cancel removes nobody', async (os) => {
     as(os);
-    const view = await open();
+    const view = await render(<Page />);
     for (const [id, name] of [['a', 'Ana'], ['b', 'Ben'], ['b', 'Ben']]) {
-      if (seen() === 'the page') { await tap(view, menu + id); await later(600); }
-      await tap(view, remove); await later(os === 'ios' ? 300 : 0);
+      await openMenu(view, 'a'); await tap(view, dismiss); await later(600);
+      await openMenu(view, id); await tap(view, remove); await later(os === 'ios' ? 300 : 0);
       asks(view, name);
-      await tap(view, `${question}-cancel`); await later(600);
-      expect(seen()).toBe('the page');
+      await cancel(view);
     }
-  });
-
-  it.each(['ios', 'android'])('%s: the menu of one, dismissed, then that of another: the question names the second', async (os) => {
-    as(os);
-    const view = await open();
-    await tap(view, dismiss); await later(600);
-    await tap(view, menu + 'b'); await later(600);
-    await tap(view, remove); await later(300);
-    asks(view, 'Ben');
+    expect(mockRemove).not.toHaveBeenCalled();
   });
 
   it('the word late, and the person out of the list meanwhile: the menu leaves as it was, then the question about that person; a second word does nothing', async () => {
@@ -78,16 +62,19 @@ describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question })
     mockMembers = [person('b', 'Ben')]; await view.rerender(<Page />);
     const word = phone.word!; await say(word);
     asks(view, 'Ana');
-    await tap(view, `${question}-cancel`); await say(phone.word!); await say(word);
+    phone.slide = 300;
+    await cancel(view); await say(word);
     expect(seen()).toBe('the page');
   });
 
-  it('the word never comes: the page is free, the next try works, and the word of the first opens nothing for the second', async () => {
+  it.each(['the word never comes', 'another window stands there as the word comes'])('%s: the page is free, the next try works, and the late word of the first opens nothing for the second', async (what) => {
     phone.slide = null;
     const view = await open();
     await tap(view, remove);
-    const late = phone.word!; phone.up = null;
-    await tap(view, menu + 'b'); await later(600); await say(late);
+    const late = phone.word!;
+    if (/another/.test(what)) { phone.up = { props: { visible: true, testID: 'another window' } }; await say(late); }
+    phone.up = null;
+    await openMenu(view, 'b'); await say(late);
     expect(seen()).toBe(sheet);
     await tap(view, remove); await say(phone.word!);
     asks(view, 'Ben');
@@ -97,9 +84,9 @@ describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question })
     const view = await open();
     await tap(view, remove); await later(100); await tap(view, dismiss); await tap(view, remove); await later(300);
     asks(view, 'Ana');
-    await tap(view, `${question}-cancel`); await later(600);
+    await cancel(view);
     for (const leave of [() => tap(view, dismiss), () => say(() => (phone.up!.props as unknown as { onRequestClose: () => void }).onRequestClose())]) {
-      await tap(view, menu + 'a'); await later(600); await leave(); await later(100); await tap(view, remove); await later(600);
+      await openMenu(view, 'a'); await leave(); await later(100); await tap(view, remove); await later(600);
       expect(seen()).toBe('the page');
     }
   });
@@ -110,28 +97,15 @@ describe.each(PAGES)('$page', ({ Page, menu, sheet, remove, dismiss, question })
     expect(seen()).toBe(sheet);
   });
 
-  it('a question that the iPhone refused, because another window stood there, comes with the next try', async () => {
-    phone.slide = null;
-    const view = await open();
-    await tap(view, remove);
-    const other = { props: { visible: true, testID: 'another window' } };
-    const word = phone.word!; phone.up = other; await say(word); phone.up = null;
-    phone.slide = 300;
-    await tap(view, menu + 'b'); await later(600); expect(seen()).toBe(sheet);
-    await tap(view, remove); await later(300);
-    asks(view, 'Ben');
-  });
-
   it('a removal that fails is tried again; cancelled while it runs, its answer does not take the next question away', async () => {
     const view = await open();
     await tap(view, remove); await later(300); await tap(view, `${question}-confirm`);
     await say(() => mockRemove.mock.calls[0][1].onSettled()); await later(600);
-    await tap(view, menu + 'a'); await later(600); await tap(view, remove); await later(300); await tap(view, `${question}-confirm`);
+    await openMenu(view, 'a'); await tap(view, remove); await later(300); await tap(view, `${question}-confirm`);
     expect(mockRemove.mock.calls.map(([id]) => id)).toEqual(['a', 'a']);
-    await tap(view, `${question}-cancel`); await later(600);
-    await tap(view, menu + 'b'); await later(600); await tap(view, remove); await later(300);
+    await cancel(view);
+    await openMenu(view, 'b'); await tap(view, remove); await later(300);
     await say(() => mockRemove.mock.calls[1][1].onSettled()); await later(600);
-    expect(seen()).toBe(question);
-    expect(view.getByText(/^Remove Ben from Spring/)).toBeTruthy();
+    asks(view, 'Ben');
   });
 });

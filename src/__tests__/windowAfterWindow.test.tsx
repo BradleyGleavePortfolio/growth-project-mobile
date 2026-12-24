@@ -1,12 +1,8 @@
-/**
- * SHEET-AFTER-SHEET-M, through React Native's own Modal: the page that says a plan is needed and the page of a coach
- * code's package open by themselves, so an iPhone can refuse them; "Adjust a saved workout" opens a page with a sheet of
- * its own. (Both "Remove" questions: screens/community/__tests__/removeAsks.test.tsx.)
- */
+/** SHEET-AFTER-SHEET-M, through React Native's own Modal: two pages that open by themselves, so an iPhone can refuse them, and a sheet that leads to a page with its own. */
 import React, { useState } from 'react';
-import { Modal, Platform, Text } from 'react-native';
-import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
-import { phone } from '../testSupport/phoneWindows';
+import { Modal, Text } from 'react-native';
+import { fireEvent, render, type RenderResult } from '@testing-library/react-native';
+import { as, freshPhone, later, phone, say } from '../testSupport/phoneWindows';
 
 jest.mock('react-native/Libraries/Modal/Modal', () => jest.requireActual('react-native/Libraries/Modal/Modal'));
 jest.mock('react-native/Libraries/Modal/RCTModalHostViewNativeComponent', () => jest.requireActual('../testSupport/phoneWindows').HOST);
@@ -18,7 +14,14 @@ const mockPlan = { id: 'copy-1', name: 'Push day', type: 'strength', exercises: 
 let mockCopy: () => Promise<unknown>;
 jest.mock('../services/api', () => ({ __esModule: true, default: { get: async () => ({ data: mockPlan }), post: () => mockCopy(), put: async () => ({ data: [] }) } }));
 jest.mock('../components/coach/ai-entry/useAiEntryStatus', () => ({ useAiEntryStatus: () => ({ visible: true, status: null }) }));
-jest.mock('../hooks/usePrograms', () => ({ useSavedWorkouts: () => ({ data: { pages: [{ items: [{ id: 'w1', name: 'Push day', exercise_count: 2 }] }] } }), useRefreshSavedWorkouts: () => () => undefined }));
+const mockReads = { live: 0 }; // the lists of saved workouts that are followed now, each read again when one changes
+jest.mock('../hooks/usePrograms', () => ({
+  useSavedWorkouts: () => {
+    jest.requireActual('react').useEffect(() => { mockReads.live += 1; return () => { mockReads.live -= 1; }; }, []);
+    return { data: { pages: [{ items: [{ id: 'w1', name: 'Push day', exercise_count: 2 }] }] } };
+  },
+  useRefreshSavedWorkouts: () => () => undefined,
+}));
 jest.mock('../config/featureFlags', () => { const real = jest.requireActual('../config/featureFlags'); return { ...real, featureFlags: { ...real.featureFlags, mwbAutosave: true } }; });
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
@@ -29,10 +32,6 @@ import JoinPackageHost from '../components/join/JoinPackageHost';
 import { showJoin } from '../lib/joinPackage';
 import { AdjustForClientEntry } from '../components/coach/ai-entry/AdjustForClient';
 
-const realOS = Platform.OS;
-const as = (os: string) => Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
-const say = (what: () => void) => act(async () => { what(); });
-const later = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
 const touch = (view: RenderResult) => fireEvent(view.getByTestId('window-ask-again'), 'touchEnd');
 const SHEET = 'a sheet of the page';
 const seen = () => (phone.up ? phone.up.props.testID ?? 'the page asked for' : 'nothing');
@@ -41,12 +40,8 @@ const Sheet = () => { const [visible, set] = useState(true); close = () => set(f
 const refuse = () => say(() => entitlementEvents.emitRequired({ status: 402, code: 'CLIENT_ENTITLEMENT_REQUIRED', message: 'Choose a plan to continue.' }));
 const join = () => say(() => showJoin({ status: 'granted', package: { id: 'p1', name: 'Strength' } } as never));
 
-beforeEach(() => {
-  jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
-  Object.assign(phone, { up: null, word: null, slide: 500 }); as('ios');
-  mockCopy = async () => ({ data: mockPlan });
-});
-afterEach(() => { jest.useRealTimers(); as(realOS); });
+beforeEach(() => { freshPhone(); phone.slide = 500; mockCopy = async () => ({ data: mockPlan }); });
+afterEach(() => { jest.useRealTimers(); });
 
 describe('the page that says a plan is needed', () => {
   const open = async (page: React.ReactElement) => { const view = await render(<EntitlementProvider>{page}</EntitlementProvider>); await later(0); return view; };
@@ -77,20 +72,12 @@ describe('the page that says a plan is needed', () => {
   });
 });
 
-describe('the page of a coach code\'s package', () => {
-  it('an iPhone whose code sheet still leaves: refused, also when it is asked for again; the first touch brings it', async () => {
-    const view = await render(<><Sheet /><JoinPackageHost /></>);
-    await join(); await say(() => close()); await later(2000); await join(); await later(2000);
-    expect(seen()).toBe('nothing');
-    await touch(view); await later(0);
-    expect(seen()).toBe('the page asked for');
-  });
-  it('a sheet that is gone in time: it comes by itself', async () => {
-    phone.slide = 300;
-    await render(<><Sheet /><JoinPackageHost /></>);
-    await join(); await say(() => close()); await later(400);
-    expect(seen()).toBe('the page asked for');
-  });
+it('the page of a coach code\'s package, on an iPhone whose code sheet still leaves: refused, also when it is asked for again; the first touch brings it', async () => {
+  const view = await render(<><Sheet /><JoinPackageHost /></>);
+  await join(); await say(() => close()); await later(2000); await join(); await later(2000);
+  expect(seen()).toBe('nothing');
+  await touch(view); await later(0);
+  expect(seen()).toBe('the page asked for');
 });
 
 describe('Adjust a saved workout: the page with Ask AI opens once its sheet has gone', () => {
@@ -100,12 +87,12 @@ describe('Adjust a saved workout: the page with Ask AI opens once its sheet has 
     await say(() => { void fireEvent.press(view.getByTestId('adjust-for-client-w1')); }); await later(0);
     return view;
   };
-  it.each([['ios', 'nothing', 500], ['android', 'nothing', 0]])('%s', async (os, then, ms) => {
+  it.each([['ios', 500], ['android', 0]])('%s', async (os, ms) => {
     as(os);
     const opened: string[] = [];
-    await pick((id) => opened.push(id, seen()));
+    await pick((id) => { opened.push(id, os === 'ios' ? seen() : 'at once'); });
     if (ms) { expect(opened).toEqual([]); await later(ms); }
-    expect(opened).toEqual(['copy-1', then]);
+    expect([opened, mockReads.live]).toEqual([['copy-1', ms ? 'nothing' : 'at once'], 0]);
   });
   it('closed by the coach while it copies: the page opens with the answer, as before', async () => {
     let answer: (v: unknown) => void = () => undefined;

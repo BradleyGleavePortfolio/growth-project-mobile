@@ -9,6 +9,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography } from '../../../theme/tokens';
 import { footerBottomPadding, useScreenInsets } from '../../../ui';
 import { featureFlags } from '../../../config/featureFlags';
+import { useNextWindow } from '../../../hooks/useNextWindow';
 import { useRefreshSavedWorkouts, useSavedWorkouts } from '../../../hooks/usePrograms';
 import { workoutBuilderApi } from '../../../api/workoutBuilderApi';
 import type { SavedWorkout } from '../../../api/programsApi';
@@ -37,7 +38,7 @@ export async function copyWorkoutForClient(sourcePlanId: string, firstName: stri
   return created.id;
 }
 
-function PickSheet({ firstName, onClose, onOpened }: { firstName: string; onClose: () => void; onOpened: (planId: string) => void }) {
+function PickSheet({ firstName, visible, onClose, onGone, onOpened }: { firstName: string; visible: boolean; onClose: () => void; onGone: () => void; onOpened: (planId: string) => void }) {
   const { semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
   const saved = useSavedWorkouts('');
@@ -62,7 +63,7 @@ function PickSheet({ firstName, onClose, onOpened }: { firstName: string; onClos
     }
   };
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onGone}>
       <View style={[styles.backdrop, { backgroundColor: sc.overlay }]}>
         <View testID="adjust-for-client-sheet" style={[styles.sheet, { backgroundColor: sc.bgPrimary, borderColor: sc.border, paddingBottom: footerBottomPadding(insets.bottom) }]}>
           <View style={[styles.handle, { backgroundColor: sc.border }]} accessible={false} />
@@ -103,17 +104,19 @@ export const AdjustForClientEntry = (props: EntryProps) => (featureFlags.mwbAuto
 function Entry({ firstName, onOpened }: EntryProps) {
   const { semanticColors: sc } = useTheme();
   const ai = useAiEntryStatus();
-  const [open, setOpen] = useState(false);
+  const sheet = useNextWindow<string>();
   if (!ai.visible) return null;
   return (
     <>
       <HapticPressable testID="workouts-adjust-with-ai" accessibilityRole="button" accessibilityLabel={`Adjust a saved workout for ${firstName}`}
         accessibilityHint="Copies the workout for this client and opens Ask AI. Nothing reaches the client until you assign it."
-        onPress={() => setOpen(true)} style={[styles.entry, { borderColor: sc.border }]}>
+        onPress={() => sheet.open(firstName)} style={[styles.entry, { borderColor: sc.border }]}>
         <Ionicons name="sparkles-outline" size={20} color={sc.accentText} />
         <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{`Adjust a saved workout for ${firstName}`}</Text>
       </HapticPressable>
-      {open ? <PickSheet firstName={firstName} onClose={() => setOpen(false)} onOpened={(id) => { setOpen(false); onOpened(id); }} /> : null}
+      {/* The page it opens brings a sheet of its own (Ask AI), which an iPhone would refuse while this one still leaves. */}
+      {sheet.there ? <PickSheet key={sheet.opening} firstName={firstName} visible={sheet.visible} onClose={() => sheet.close()} onGone={sheet.onGone}
+        onOpened={(id) => sheet.close(() => onOpened(id))} /> : null}
     </>
   );
 }
