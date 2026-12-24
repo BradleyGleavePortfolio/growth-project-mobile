@@ -27,6 +27,8 @@ jest.mock('../api/invites', () => ({
 
 jest.mock('../utils/haptics', () => ({ mediumTap: jest.fn(), successTap: jest.fn(), warningTap: jest.fn() }));
 
+// The green top paints the clock's strip on focus; no navigator here (COACH-INVITES-C-M).
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null, useStatusBarBand: () => undefined }));
 jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn().mockResolvedValue(undefined),
 }));

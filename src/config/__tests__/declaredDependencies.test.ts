@@ -363,12 +363,20 @@ function isTestFile(relativePath: string): boolean {
   );
 }
 
+/** What each file imports, parsed once: the maps below walk the same files. */
+const SPECIFIERS = new Map<string, string[]>();
+function specifiersOf(file: string): string[] {
+  let found = SPECIFIERS.get(file);
+  if (!found) SPECIFIERS.set(file, (found = moduleSpecifiersIn(fs.readFileSync(file, 'utf8'), file)));
+  return found;
+}
+
 /** Map of package name -> the bundled source files (repo-relative) importing it. */
 function collectImports(files: string[]): Map<string, string[]> {
   const found = new Map<string, string[]>();
   for (const file of files) {
     const relative = path.relative(REPO_ROOT, file);
-    for (const specifier of moduleSpecifiersIn(fs.readFileSync(file, 'utf8'), file)) {
+    for (const specifier of specifiersOf(file)) {
       const name = packageNameOf(specifier);
       if (!name || OPTIONAL_UNDECLARED.has(name)) continue;
       const seen = found.get(name);
@@ -386,8 +394,9 @@ const DECLARED = new Set([
 ]);
 
 /** Derived: packages reachable from the root modules and from no file under src/. */
+const SRC_IMPORTED = collectImports(SRC_FILES);
 const ENTRYPOINT_ONLY = [...collectImports(ROOT_MODULES).keys()]
-  .filter((name) => !collectImports(SRC_FILES).has(name))
+  .filter((name) => !SRC_IMPORTED.has(name))
   .sort();
 
 /**
@@ -639,6 +648,12 @@ describe('every package imported by bundled source is declared in package.json',
 
 describe('optional undeclared packages are required in the shape Metro treats as optional', () => {
   const PKG = 'react-native-mmkv';
+  // Every place shipped source names the package, read once for the three cases below.
+  let shipped: OptionalRequireSite[] | undefined;
+  const shippedSites = () =>
+    (shipped ??= SOURCE_FILES.filter((file) => !isTestFile(path.relative(REPO_ROOT, file))).flatMap((file) =>
+      optionalRequireSitesIn(fs.readFileSync(file, 'utf8'), path.relative(REPO_ROOT, file), PKG),
+    ));
 
   it('recognises only a require that is a plain statement directly inside a try block', () => {
     const FIXTURE = [
@@ -696,27 +711,20 @@ describe('optional undeclared packages are required in the shape Metro treats as
   });
 
   it('is required by shipped source (the exception is not vacuous)', () => {
-    const sites = SOURCE_FILES.filter((file) => !isTestFile(path.relative(REPO_ROOT, file))).flatMap(
-      (file) => optionalRequireSitesIn(fs.readFileSync(file, 'utf8'), path.relative(REPO_ROOT, file), PKG),
-    );
+    const sites = shippedSites();
     expect(sites.length).toBeGreaterThan(0);
     expect(sites.map((site) => site.file)).toContain(path.join('src', 'storage', 'mmkv.ts'));
   });
 
   it('has no unguarded occurrence in shipped source, so the release bundle can resolve without it', () => {
-    const unguarded = SOURCE_FILES.filter((file) => !isTestFile(path.relative(REPO_ROOT, file)))
-      .flatMap((file) =>
-        optionalRequireSitesIn(fs.readFileSync(file, 'utf8'), path.relative(REPO_ROOT, file), PKG),
-      )
+    const unguarded = shippedSites()
       .filter((site) => !site.guarded)
       .map((site) => `${site.file}:${site.line}`);
     expect(unguarded).toEqual([]);
   });
 
   it('is required from exactly one site, so a stray second require cannot demote it again', () => {
-    const sites = SOURCE_FILES.filter((file) => !isTestFile(path.relative(REPO_ROOT, file))).flatMap(
-      (file) => optionalRequireSitesIn(fs.readFileSync(file, 'utf8'), path.relative(REPO_ROOT, file), PKG),
-    );
+    const sites = shippedSites();
     expect(sites).toHaveLength(1);
   });
 

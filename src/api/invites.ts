@@ -43,14 +43,19 @@ import type {
 const MAX_BULK_EMAILS = 100;
 const EMAIL_MAX_TOTAL = 254;
 const EMAIL_MAX_LOCAL = 64;
+/** The server makes a code and sends an email per row: a full list can take longer than the app's own 30 s (services/api.ts). */
+const BULK_WAIT_MS = 120_000;
 
 // Stricter RFC-leaning email regex matching the conservative subset the
 // backend's class-validator `@IsEmail()` will accept. We also enforce a
 // display-safety pass that rejects HTML/script-flavored characters even
 // if they would be permitted in an RFC 5321 quoted local part — we never
 // want to surface such rows as "valid" in the bulk-invite preview.
+// The last part is the server's own rule (validator isFQDN): two letters or
+// more and no digit, or a coded one (xn--); one address it refuses is a 400
+// for the whole list.
 const EMAIL_RE =
-  /^[A-Za-z0-9](?:[A-Za-z0-9._+\-]*[A-Za-z0-9])?@[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)+$/;
+  /^[A-Za-z0-9](?:[A-Za-z0-9._+\-]*[A-Za-z0-9])?@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?\.)+(?:[A-Za-z]{2,}|[Xx][Nn][A-Za-z0-9\-]+[A-Za-z0-9])$/;
 
 function hasDisplayUnsafeChar(v: string): boolean {
   for (let i = 0; i < v.length; i++) {
@@ -91,8 +96,9 @@ export interface PastedInvite {
  * INVITE-ONE-M: read a paste one invite per line, as the retired paste
  * screen did: the email, then an optional name and note after a comma or
  * tab. The note runs to the end of the line, so its own commas stay. A line
- * whose second word is also an email is a list (comma, semicolon or space
- * separated) and gives one invite per word. Does NOT validate or dedupe.
+ * whose second word is also an address, mistyped or not, is a list (comma,
+ * semicolon or space separated) and gives one invite per word: an address
+ * is never sent as the name of the person before it. Does NOT validate or dedupe.
  */
 export function parseInviteLines(input: string): PastedInvite[] {
   const out: PastedInvite[] = [];
@@ -100,7 +106,7 @@ export function parseInviteLines(input: string): PastedInvite[] {
     const line = raw.trim();
     if (!line) continue;
     const words = line.split(/[\s,;]+/u).filter(Boolean);
-    if (words.length > 1 && isValidEmail(words[1])) {
+    if (words.length > 1 && words[1].indexOf('@') > 0) {
       for (const email of words) out.push({ email });
       continue;
     }
@@ -227,6 +233,7 @@ export const invitesApi = {
     const res = await api.post<BackendBulkInviteResponse>(
       '/coach/invite-codes/bulk',
       { rows },
+      { timeout: BULK_WAIT_MS },
     );
     return adaptBulkInviteResponse(res.data);
   },

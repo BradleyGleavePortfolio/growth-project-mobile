@@ -139,7 +139,7 @@ class Server {
   }
 
   /** Save changes: the whole list goes, and every row is new. */
-  async put(_url: string, rows: Partial<Row>[]) {
+  async put(_url: string, { rows }: { rows: Partial<Row>[] }) {
     await new Promise((r) => setTimeout(r, this.lag.save));
     this.store(rows.map((r) => ({ unit: 'reps', ...r, notes: r.notes ?? null, weight_lbs: r.weight_lbs ?? null, superset_group_id: r.superset_group_id ?? null }) as Row));
     return { data: this.rows };

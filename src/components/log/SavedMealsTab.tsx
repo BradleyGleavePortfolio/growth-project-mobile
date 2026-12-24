@@ -7,7 +7,7 @@
  * family with the Kitchen's words (R9).
  */
 import React, { useEffect } from 'react';
-import { AccessibilityInfo, ActivityIndicator, FlatList, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, FlatList, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { SAVED_MEALS_KEY, savedFoodsApi, type SavedMeal } from '../../api/savedFoodsApi';
@@ -61,12 +61,10 @@ export interface SavedPart {
   onOpenKitchen?: () => void;
 }
 
-export default function SavedMealsTab({ part, saving, listStyle }: {
+export default function SavedMealsTab({ part, saving }: {
   part: SavedPart;
   /** Any save of the sheet running: every row and Open Kitchen are off. */
   saving?: boolean;
-  /** The sheet list's own padding (the Recent list's). */
-  listStyle?: StyleProp<ViewStyle>;
 }) {
   const { semanticColors: sc } = useTheme();
   const s = makeStyles(sc);
@@ -101,6 +99,7 @@ export default function SavedMealsTab({ part, saving, listStyle }: {
     </View>
   );
 
+  // It stands in the sheet's own list, which scrolls it and pads it.
   return (
     <FlatList
       testID="saved-meals"
@@ -122,7 +121,6 @@ export default function SavedMealsTab({ part, saving, listStyle }: {
         <TextLink label={DOOR_WORDS.open} tone="accent" accessibilityHint={DOOR_WORDS.openHint} disabled={saving}
           onPress={part.onOpenKitchen} style={s.open} testID="saved-meals-open-kitchen" />
       ) : null}
-      contentContainerStyle={listStyle}
       keyboardShouldPersistTaps="handled"
     />
   );
