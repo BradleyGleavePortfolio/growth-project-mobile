@@ -1,0 +1,7 @@
+src/screens/coach/calendar/__tests__/dayPage.test.tsx
+src/screens/coach/calendar/__tests__/calendarDay.test.ts
+src/screens/coach/calendar/__tests__/dayOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/weekOnPhone.test.tsx
+src/screens/coach/calendar/__tests__/answersOnPhone.test.tsx
+src/screens/coach/__tests__/coachWeek.test.tsx
+src/screens/coach/__tests__/coachWeekGone.test.tsx
