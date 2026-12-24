@@ -3,6 +3,7 @@
  * filled. The real pages, hooks and roster paging over a fake of the server's routes; the numbers are the order's points.
  */
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ALL_THREE, NEVER_ASKED, SIGNED_UP } from '../../../../lib/__fixtures__/savedProfileRows';
@@ -121,6 +122,20 @@ describe('4 the page to give', () => {
       expect([note(view), view.queryByText('Could not be read')]).toEqual([[], null]);
     }
   });
+});
+
+it('the note is seen: it stands on the gold of the drawing; the quiet line and the one line where the meal is chosen have no ground', async () => {
+  const ground = (view: View) => (StyleSheet.flatten(view.getByTestId('food-limits').props.style) as { backgroundColor?: string }).backgroundColor;
+  mockDb.on = ['c1'];
+  let view = await mount(MealPlanAssign);
+  for (const [id, gold] of [['c1', '#F6E9C6'], ['c3', '#F6E9C6'], ['c4', '#F6E9C6'], ['c2', undefined]] as const) {
+    await fireEvent.press(await view.findByTestId(`client-${id}`));
+    await waitFor(() => expect([id, ground(view)]).toEqual([id, gold]));
+  }
+  await view.unmount();
+  view = await mount(MealPicker);
+  await says(view, ['Maya: nut allergy, dairy allergy.']);
+  expect(ground(view)).toBeUndefined();
 });
 
 describe('8 fresh', () => {
