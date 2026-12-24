@@ -1,0 +1,8 @@
+src/navigation/__tests__/lo1221r1Landing.test.tsx
+src/navigation/__tests__/coachSetupLandsOnClients.test.tsx
+src/__tests__/coachFirstDay.test.tsx
+src/__tests__/lo1221r1.test.tsx
+src/screens/coach/consultation/__tests__/stoppedTalk.test.tsx
+src/screens/coach/consultation/steps/__tests__/practiceSteps.test.tsx
+src/__tests__/coachFirstDay.test.tsx
+src/screens/coach/money/__tests__/money.test.tsx
