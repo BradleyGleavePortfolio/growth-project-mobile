@@ -1836,3 +1836,24 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     expect(sees(p)).toBe(`Jordan sees, C, Name ${PULL}, Superset \u00b7 3 rounds, 3 sets of 8`);
   });
 });
+
+describe('LO review of #1196: what the card before could do', () => {
+  // The card had a box "Rest (s)": any number of seconds could be typed. Work of 20 seconds with 10 or 20 seconds of rest needs it.
+  // The case takes any way there: a box whose name begins with "Rest", or the minus of the line.
+  it.each([10, 20, 40])('a rest of %d seconds can be set on the page of an exercise, and is saved', async (seconds) => {
+    mockEnv.world.plan('w1', [{}]);
+    const p = await open();
+    await openRow(p.v, 0);
+    const box = within(p.v.getByTestId('row-0-steppers')).queryAllByLabelText(/^Rest/).find((n) => typeof n.props.onChangeText === 'function');
+    if (box) await act(async () => { await fireEvent.changeText(box, String(seconds)); });
+    else {
+      const there = `0:${seconds}`;
+      for (let taps = 0; taps < 12; taps += 1) {
+        if (rowsOf(p.v)[0].numbers.endsWith(there)) break;
+        await p.press('Decrease rest');
+      }
+    }
+    await pass(5_000);
+    expect(brief()).toEqual([`bench|3x10|${seconds}|`]);
+  });
+});
