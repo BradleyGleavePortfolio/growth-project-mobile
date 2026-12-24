@@ -1,0 +1,7 @@
+src/screens/coach/__tests__/loSlowLine.test.tsx
+src/__tests__/loClientReads.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.M1.test.tsx
+src/screens/coach/__tests__/coachBookingOptions.M2.test.tsx
+src/__tests__/whatClientsRead.M3.test.tsx
+src/screens/coach/__tests__/coachHoursPage.M4.test.tsx
+src/screens/coach/calendar/__tests__/hoursWeek.M5.test.ts
