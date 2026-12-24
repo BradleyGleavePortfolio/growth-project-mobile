@@ -22,8 +22,12 @@ const DAY_MS = 86_400_000;
 const daysFrom = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 const plusDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
 
-/** The ring and the day strip. A skipped session counts as missed; "Missed {day}" names a day only once it has come. */
-export function workoutWeek(w: ClientWeek): WorkoutWeek {
+/**
+ * The ring and the day strip. A skipped session counts as missed; "Missed {day}" names a day only once it has come.
+ * `coach`, for the client's file and the page of the client's days (DECISION 7991572228 on #1166): a day from today on that
+ * still has a planned session is planned, or today, also when its other one was skipped.
+ */
+export function workoutWeek(w: ClientWeek, coach = false): WorkoutWeek {
   const today = daysFrom(w.week_start, w.today);
   const week = w.assignments.map((a) => ({ day: daysFrom(w.week_start, a.day), done: !!a.completed_at, skipped: !!a.skipped_at }));
   const state = (r: (typeof week)[number]): SegmentState => (r.done ? 'done' : r.skipped || r.day < today ? 'missed' : 'planned');
@@ -31,11 +35,11 @@ export function workoutWeek(w: ClientWeek): WorkoutWeek {
   const days = Array.from({ length: 7 }, (_, d): DayState => {
     const mine = week.filter((r) => r.day === d).map(state);
     if (mine.length > 0 && mine.every((s) => s === 'done')) return 'done';
-    if (mine.includes('missed')) return 'missed';
+    if (mine.includes('missed') && !(coach && mine.includes('planned'))) return 'missed';
     if (d === today) return 'today';
     return mine.length > 0 ? 'planned' : 'rest';
   });
-  const missedDays = week.filter((r) => state(r) === 'missed' && r.day <= today).map((r) => r.day);
+  const missedDays = week.filter((r) => state(r) === 'missed' && r.day <= today && days[r.day] === 'missed').map((r) => r.day);
   return {
     segments, days,
     dates: days.map((_, d) => Number(plusDays(w.week_start, d).slice(8))),

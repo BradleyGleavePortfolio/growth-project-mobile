@@ -83,7 +83,7 @@ const GOAL_FROM_TYPE: Record<string, string> = {
 
 type SavedProfile = NonNullable<CurrentUser['profile']>;
 
-/** Where and with what the client trains, from the sign-up consultation: nothing else fills this list. */
+/** Where and with what the client trains, from the sign-up consultation: nothing else fills an empty list (equipmentForPlace). */
 function equipmentList(p: SavedProfile): string[] {
   return Array.isArray(p.equipment_access) ? p.equipment_access : [];
 }
@@ -96,6 +96,20 @@ function gymFromServer(p: SavedProfile): string | undefined {
   // Said a gym at sign-up and took it back on Edit profile: answered, and no choice is made up.
   if (equipment.includes('full_gym')) return 'full_gym';
   return equipment.length > 0 ? 'no_gym' : undefined;
+}
+
+/**
+ * PROFILE-TRUE-M: the saved equipment list for a place picked on Edit profile, as sign-up writes it (backend
+ * consultation-answers.ts), the single pieces kept. The server keeps gym_membership as yes or no only, so without the
+ * list Profile would go on naming the old place. Undefined for an empty list, which stays empty: a filled one says the
+ * food question was asked (askedWhatToAvoid) and would silence the safety prompt for a client nobody asked.
+ */
+export function equipmentForPlace(p: SavedProfile | null | undefined, place: string): string[] | undefined {
+  const saved = p ? equipmentList(p) : [];
+  if (saved.length === 0) return undefined;
+  if (place === 'no_gym') return ['bodyweight_only'];
+  const pieces = saved.filter((word) => !['full_gym', 'home_gym', 'bodyweight_only'].includes(word));
+  return [place === 'home_gym' ? 'home_gym' : 'full_gym', ...pieces];
 }
 
 /**

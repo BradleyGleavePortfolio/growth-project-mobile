@@ -65,6 +65,7 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
   useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
   useRoute: () => ({ params: mockRouteParams.current }),
+  useFocusEffect: () => undefined,
 }));
 let mockBudget: Record<string, unknown> | undefined;
 jest.mock('../hooks/useAIBudget', () => ({ useAIBudget: () => ({ data: mockBudget }) }));

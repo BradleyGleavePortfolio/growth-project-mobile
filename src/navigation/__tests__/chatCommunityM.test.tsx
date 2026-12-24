@@ -117,7 +117,7 @@ const leaves = (file: string, keep: string[] = []) => {
     const modulePath = match[1];
     if (keep.includes(modulePath)) continue;
     const label = modulePath.split('/').pop() as string;
-    jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: () => <Text>{label}</Text> }));
+    jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: function Screen() { return <Text>{label}</Text>; } }));
   }
 };
 leaves('CoachNavigator.tsx', ['../screens/coach/MessagesScreen', '../screens/coach/broadcasts/BroadcastComposerScreen']);
@@ -126,7 +126,7 @@ leaves('CoachCommunityNavigator.tsx', ['../screens/community/CoachNewSpaceScreen
 const mockClients = { real: false };
 jest.doMock('../../screens/coach/ClientsListScreen', () => ({
   __esModule: true,
-  default: (props: object) => {
+  default: function Screen(props: object) {
     const Real = jest.requireActual('../../screens/coach/ClientsListScreen').default;
     return mockClients.real ? <Real {...props} /> : <Text>ClientsListScreen</Text>;
   },
@@ -135,7 +135,7 @@ jest.doMock('../../screens/coach/ClientsListScreen', () => ({
 const mockSpaces = { real: false };
 jest.doMock('../../screens/community/CoachSpacesHomeScreen', () => ({
   __esModule: true,
-  default: () => {
+  default: function Screen() {
     const Real = jest.requireActual('../../screens/community/CoachSpacesHomeScreen').default;
     return mockSpaces.real ? <Real /> : <View testID="coach-home"><Text>CoachSpacesHomeScreen</Text></View>;
   },
@@ -143,12 +143,12 @@ jest.doMock('../../screens/community/CoachSpacesHomeScreen', () => ({
 jest.doMock('../../screens/community/CoachCommunityInboxScreen', () => ({
   ...jest.requireActual('../../screens/community/CoachCommunityInboxScreen'),
   __esModule: true,
-  default: () => <Text>CoachCommunityInboxScreen</Text>,
+  default: function Screen() { return <Text>CoachCommunityInboxScreen</Text>; },
 }));
 jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({
   __esModule: true, default: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.doMock('../ProgramsStackNavigator', () => ({ __esModule: true, default: () => <Text>ProgramsStackNavigator</Text> }));
+jest.doMock('../ProgramsStackNavigator', () => ({ __esModule: true, default: function Screen() { return <Text>ProgramsStackNavigator</Text>; } }));
 // Fictional client, UUID id. The inbox row and roster row as the server sends them (coachRowChatPushM.test.tsx).
 const COACH = 'c0ac4000-0000-4000-8000-0000000000c1';
 const DANA = { id: '0b9a2a52-6f0e-4c39-9d43-2f1f3c1f6a01', name: 'Dana Cruz' };

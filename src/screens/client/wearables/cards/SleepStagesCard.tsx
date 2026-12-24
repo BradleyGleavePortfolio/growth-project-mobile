@@ -11,7 +11,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
-import { SrCard } from './SrCard';
+import { SrCard, useSrStyleC } from './SrCard';
 import { RECOVERY_PALETTE } from '../recoveryTheme';
 import { STAGE_COLORS } from '../wearablesTheme';
 import { formatMinutes, type SleepStagesView } from '../recoveryData';
@@ -24,6 +24,7 @@ export interface SleepStagesCardProps {
 
 export function SleepStagesCard({ stages, colors, revealDelay = 0 }: SleepStagesCardProps) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const c = useSrStyleC();
 
   // Asleep = everything except "Awake"; no quality judgment from duration.
   const asleepMin =
@@ -35,7 +36,7 @@ export function SleepStagesCard({ stages, colors, revealDelay = 0 }: SleepStages
 
   return (
     <SrCard title="Sleep stages" icon="bed-outline" colors={colors} revealDelay={revealDelay} testID="sleep-stages-card">
-      <Text style={styles.headline} testID="sleep-stages-headline">
+      <Text style={[styles.headline, c?.headline]} testID="sleep-stages-headline">
         {headline}
       </Text>
 
@@ -57,14 +58,14 @@ export function SleepStagesCard({ stages, colors, revealDelay = 0 }: SleepStages
             {stages.slices.map((slice) => (
               <View key={slice.key} style={styles.legendItem}>
                 <View testID={`sleep-stage-dot-${slice.key}`} style={[styles.dot, { backgroundColor: STAGE_COLORS[slice.key] }]} />
-                <Text style={styles.legendLabel}>{slice.label}</Text>
-                <Text style={styles.legendValue}>{formatMinutes(slice.minutes)}</Text>
+                <Text style={[styles.legendLabel, c?.legend]}>{slice.label}</Text>
+                <Text style={[styles.legendValue, c?.note]}>{formatMinutes(slice.minutes)}</Text>
               </View>
             ))}
           </View>
         </>
       ) : (
-        <View style={[styles.bar, { backgroundColor: RECOVERY_PALETTE.track }]} testID="sleep-stages-empty-bar" />
+        <View style={[styles.bar, { backgroundColor: RECOVERY_PALETTE.track }, c?.empty]} testID="sleep-stages-empty-bar" />
       )}
     </SrCard>
   );

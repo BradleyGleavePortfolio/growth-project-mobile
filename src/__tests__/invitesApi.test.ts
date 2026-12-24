@@ -60,6 +60,16 @@ describe('invitesApi — email validator', () => {
     expect(isValidEmail('alice..bob@example.com')).toBe(false);
   });
 
+  // COACH-INVITES-C-M (MP-2): the server's rule (validator isEmail) for the last part: two letters or more and no digit, or
+  // a coded one (xn--). One address it refuses is a 400 for the whole list.
+  it.each(['joe@example.c', 'joe@example.com1', 'joe@example.c0m', 'joe@mail.example.1', 'joe@10.0.0.1'])('rejects %s, as the server does', (address) => {
+    expect(isValidEmail(address)).toBe(false);
+  });
+
+  it.each(['joe@example.co', 'joe@mail2.example.org', 'joe@3m.example.COM', 'joe@example.xn--p1ai'])('accepts %s, as the server does', (address) => {
+    expect(isValidEmail(address)).toBe(true);
+  });
+
   it('rejects display-unsafe characters', () => {
     expect(isValidEmail('alice<script>@example.com')).toBe(false);
     expect(isValidEmail('"al ice"@example.com')).toBe(false);
@@ -120,6 +130,11 @@ describe('invitesApi — paste / csv parsers', () => {
     expect(parseInviteLines(input)).toEqual(expected);
   });
 
+  it('parseInviteLines: a mistyped address in a list is a row of its own, never the name of the person before it', () => {
+    expect(parseInviteLines('joe@ex.com, amy@example.c, bob@ex.com')).toEqual([{ email: 'joe@ex.com' }, { email: 'amy@example.c' }, { email: 'bob@ex.com' }]);
+    expect(parseInviteLines('joe@ex.com, @joelifts, Knee')).toEqual([{ email: 'joe@ex.com', name: '@joelifts', note: 'Knee' }]);
+  });
+
   it('parseCsvEmails: header-detection picks "email" column', () => {
     const csv = 'name,email,note\nAlice,alice@ex.com,hi\nBob,bob@ex.com,\n';
     expect(parseCsvEmails(csv)).toEqual(['alice@ex.com', 'bob@ex.com']);
@@ -142,6 +157,9 @@ describe('invitesApi — paste / csv parsers', () => {
 });
 
 describe('invitesApi.bulkInvite', () => {
+  // COACH-INVITES-C-M (MP-3): a hundred emails take longer than the app's own 30 s; this one call waits 120.
+  const LONG_WAIT = { timeout: 120_000 };
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -182,6 +200,7 @@ describe('invitesApi.bulkInvite', () => {
           { email: 'b@ex.com', note: 'hi friend' },
         ],
       },
+      LONG_WAIT,
     );
   });
 
@@ -196,7 +215,7 @@ describe('invitesApi.bulkInvite', () => {
         { email: 'a@ex.com', name: 'Alice', note: 'Knee first' },
         { email: 'b@ex.com', name: 'Bob', note: 'hi friend' },
       ],
-    });
+    }, LONG_WAIT);
   });
 
   it('omits `note` when no message is supplied', async () => {
@@ -207,6 +226,7 @@ describe('invitesApi.bulkInvite', () => {
     expect(mockedApi.post).toHaveBeenCalledWith(
       '/coach/invite-codes/bulk',
       { rows: [{ email: 'a@ex.com' }] },
+      LONG_WAIT,
     );
   });
 

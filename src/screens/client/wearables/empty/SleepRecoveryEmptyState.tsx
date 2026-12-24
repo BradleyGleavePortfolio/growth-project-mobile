@@ -13,7 +13,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
-import { RECOVERY_PALETTE } from '../recoveryTheme';
+import { colors as brand, layout, lightTokens, radius as corner, spacing, typography } from '../../../../theme/tokens';
 
 export interface SleepRecoveryEmptyStateProps {
   colors: ThemeColors;
@@ -37,14 +37,14 @@ export function SleepRecoveryEmptyState({ colors, onConnect, testID }: SleepReco
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke={RECOVERY_PALETTE.track}
+            stroke={lightTokens.data.trackLight}
             strokeWidth={strokeWidth}
             fill="none"
           />
         </Svg>
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <View style={styles.ringCenter}>
-            <Ionicons name="moon-outline" size={40} color={RECOVERY_PALETTE.accentMuted} />
+            <Ionicons name="moon-outline" size={40} color={brand.forest} />
           </View>
         </View>
       </View>
@@ -73,34 +73,35 @@ export function SleepRecoveryEmptyState({ colors, onConnect, testID }: SleepReco
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    wrap: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 24, gap: 12 },
+    wrap: { alignItems: 'center', paddingTop: spacing.xl, gap: spacing.md },
     ringCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     title: {
-      fontSize: 18,
-      fontWeight: '600',
+      ...typography.h3,
       color: colors.textPrimary,
       textAlign: 'center',
       marginTop: 8,
     },
-    subtitle: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
+    subtitle: { ...typography.bodySmall, color: brand.graphite, textAlign: 'center' },
     skeletonCard: {
       width: '100%',
       height: 72,
-      borderRadius: 16,
-      backgroundColor: colors.surface,
+      borderRadius: corner.card,
+      backgroundColor: lightTokens.bgSurface,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
     },
     cta: {
       marginTop: 8,
-      backgroundColor: RECOVERY_PALETTE.accent,
-      paddingVertical: 14,
-      paddingHorizontal: 32,
-      borderRadius: 12,
+      backgroundColor: brand.forest,
+      minHeight: layout.buttonHeight,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.xl,
+      borderRadius: corner.button,
       alignSelf: 'stretch',
       alignItems: 'center',
+      justifyContent: 'center',
     },
-    ctaText: { color: '#FFFFFF', fontWeight: '600', fontSize: 15, letterSpacing: 0.3 },
+    ctaText: { ...typography.bodyMd, color: lightTokens.textOnAccent, textAlign: 'center' },
   });
 }
 

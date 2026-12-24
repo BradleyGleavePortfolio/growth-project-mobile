@@ -36,7 +36,7 @@ export function useThisWeek(clientId: string, on: boolean, active: boolean) {
       }
       if (mine !== seq.current) return;
       setRead({
-        kind: 'ok', week: workoutWeek(week), target,
+        kind: 'ok', week: workoutWeek(week, true), target,
         food: foodWeek(meals, week.today), checkIns: checkInWeek(first.checkIns ?? [], week.week_start),
       });
     } catch {

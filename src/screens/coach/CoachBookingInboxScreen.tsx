@@ -12,23 +12,27 @@
  * U-04-3: ended sessions still marked confirmed are listed under Past
  * sessions with Mark complete / Mark missed, so the client's Calendar stops
  * reading "Confirmed" for a session that already happened.
+ *
+ * COACH-CALENDAR-C-M (owner #DYN-E31): drawn as K5 Style C's C_requests. The
+ * forest top names the page in every state (the phone's bar above it holds the
+ * gear alone), and each request and session is one white card. The page has the
+ * 24 pt gutter; the top steps out of it. Nothing here asks for a navigator.
  */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   Alert,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import { SkeletonScreen } from '../../ui/skeletons/Skeleton';
+import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { QuietError, QuietLoading } from '../../ui/states/QuietStates';
 import {
-  useApproveSession,
-  useDeclineSession,
   useAttachManualVideoLink,
   useCancelSession,
   useCompleteSession,
@@ -36,12 +40,16 @@ import {
 } from '../../hooks/useScheduling';
 import { useEndedSessionsByStatus, useUpcomingSessionsByStatus } from '../../hooks/useCalendar';
 import type { CoachingSession, SchedulingSessionStatus } from '../../api/schedulingApi';
-import { radius, spacing, typography } from '../../theme/tokens';
+import { layout, radius, spacing, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { Loading, Masthead } from './meals/mealUi';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { formatSessionSpan } from '../../calendar/calendarTime';
 import { normalizeCallLinkInput, resolveCallLink } from '../../api/schedulingApi';
+import { ButtonPair, ClientRound, LETTER_CAP, NothingThere, OutlineButton, SectionHead, ShowMore, WhiteCard, cardStyles } from './calendar/RequestCard';
+import { RequestsSection } from './calendar/RequestsSection';
 
 const REQUESTED: readonly SchedulingSessionStatus[] = ['requested'];
 const CONFIRMED: readonly SchedulingSessionStatus[] = ['scheduled', 'pending_provider'];
@@ -49,12 +57,100 @@ const ENDED_OPEN: readonly SchedulingSessionStatus[] = ['scheduled'];
 
 type Notice = { text: string; tone: 'ok' | 'error' };
 
+/** What the stack passes; the page asks for no navigator, it only hears whether it is in front. */
+type Props = { navigation?: { addListener: (event: 'focus' | 'blur', heard: () => void) => () => void } };
+
+/**
+ * With the keyboard up the phone brings the box in use over it, but not the button under that box. This brings the
+ * whole row: the box with Save, and the answer to Save once there is one. `inUse` is null while no box here is.
+ */
+function useRowOverKeyboard() {
+  const reduced = useReducedMotion();
+  const scroll = useRef<ScrollView>(null);
+  const y = useRef(0);
+  const height = useRef(0);
+  const body = useRef<View>(null);
+  const bodyTop = useRef(0);
+  const inUse = useRef<View | null>(null);
+  const bring = useCallback(() => {
+    const keyboardTop = inUse.current ? Keyboard.metrics()?.screenY : undefined;
+    if (keyboardTop === undefined) return;
+    inUse.current?.measure((_x, _y, _width, height, _pageX, pageY) => {
+      const under = pageY + height + spacing.md - keyboardTop;
+      if (under > 0) scroll.current?.scrollTo({ y: y.current + under, animated: !reduced });
+    });
+  }, [reduced]);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', bring);
+    return () => shown.remove();
+  }, [bring]);
+  const dragged = useRef(false); // by the coach, since an answer to a request was sent
+  /** Brings that answer whole on the screen, unless the coach has moved on: a box of this page is in use, or the page was dragged. */
+  const show = useCallback((place: View) => {
+    if (!body.current || inUse.current || dragged.current) return;
+    place.measureLayout(body.current, (_x, y0, _width, tall) => {
+      const top = bodyTop.current + y0;
+      const under = top + tall + spacing.xl - (y.current + height.current);
+      const to = Math.min(top - spacing.xl, under > 0 ? y.current + under : y.current);
+      if (height.current > 0 && to !== y.current) scroll.current?.scrollTo({ y: to, animated: !reduced });
+    });
+  }, [reduced]);
+  return { scroll, y, height, body, bodyTop, inUse, dragged, bring, show };
+}
+type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
+
+/** The page around every state: one scroll, the forest top first in it, forest above it on a pull down. */
+function CalendarPage({ keyboard, children }: { keyboard: RowOverKeyboard; children: React.ReactNode }) {
+  const { semanticColors: sc } = useTheme();
+  const ground = { backgroundColor: sc.bgPrimary };
+  return (
+    <AndroidKeyboardSpace style={ground}><ScrollView
+      ref={keyboard.scroll}
+      style={ground}
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
+      onScrollBeginDrag={() => { keyboard.dragged.current = true; }}
+      scrollEventThrottle={16}
+      onLayout={(e) => {
+        keyboard.height.current = e.nativeEvent.layout.height;
+        keyboard.bring(); // Android has made room for the keyboard: there is a way to scroll now
+      }}
+      testID="coach-calendar"
+    >
+      <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} testID="coach-calendar-pull" />
+      <Masthead underBar title="Calendar" />
+      <View ref={keyboard.body} style={styles.body} onLayout={(e) => { keyboard.bodyTop.current = e.nativeEvent.layout.y; }}>{children}</View>
+    </ScrollView></AndroidKeyboardSpace>
+  );
+}
+
+/** One session: the client's first letter, what it is, when, a grey line, then what the coach can do. */
+function SessionCard({ session, line, testID, children }: { session: CoachingSession; line: string; testID?: string; children: React.ReactNode }) {
+  const { semanticColors: sc } = useTheme();
+  const large = useWindowDimensions().fontScale > LETTER_CAP; // the words need the whole card then
+  return (
+    <WhiteCard testID={testID}>
+      <View style={[cardStyles.who, large && cardStyles.whoLarge]}>
+        <ClientRound session={session} />
+        <View style={cardStyles.words}>
+          <Text style={[cardStyles.semibold, { color: sc.textPrimary }]}>{session.title}</Text>
+          {/* The day, then the hours under it, no dot between: on one line a phone leaves "PM" alone on the next. */}
+          <Text style={[typography.h2, cardStyles.time, { color: sc.textPrimary }]}>{formatSessionSpan(session.start_at, session.end_at).replace(' \u00B7 ', '\n')}</Text>
+          <Text style={[typography.bodySmall, cardStyles.grey]}>{line}</Text>
+        </View>
+      </View>
+      {children}
+    </WhiteCard>
+  );
+}
+
 /**
  * Mark complete / Mark missed for one ended session. The result line lives
  * on the screen, because the card leaves the list once the outcome saves.
  */
 function SessionOutcomeActions({ session, onNotice }: { session: CoachingSession; onNotice: (n: Notice) => void }) {
-  const { colors } = useTheme();
   const complete = useCompleteSession();
   const noShow = useMarkNoShow();
   const inFlight = useRef(false);
@@ -85,14 +181,10 @@ function SessionOutcomeActions({ session, onNotice }: { session: CoachingSession
     ]);
   };
   return (
-    <View style={styles.actions}>
-      <TouchableOpacity onPress={onComplete} disabled={busy} accessibilityRole="button" accessibilityLabel={`Mark ${session.title} complete`} accessibilityState={{ disabled: busy }} style={[styles.confirmBtn, { backgroundColor: colors.textPrimary, opacity: busy ? 0.6 : 1 }]} testID={`coach-complete-${session.id}`}>
-        <Text style={[typography.body, { color: colors.background }]}>Mark complete</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={onMissed} disabled={busy} accessibilityRole="button" accessibilityLabel={`Mark ${session.title} missed`} accessibilityState={{ disabled: busy }} style={[styles.declineBtn, { borderColor: colors.border, opacity: busy ? 0.6 : 1 }]} testID={`coach-no-show-${session.id}`}>
-        <Text style={[typography.body, { color: colors.textPrimary }]}>Mark missed</Text>
-      </TouchableOpacity>
-    </View>
+    <ButtonPair
+      left={{ label: 'Mark missed', accessibilityLabel: `Mark ${session.title} missed`, disabled: busy, onPress: onMissed, testID: `coach-no-show-${session.id}` }}
+      right={{ label: 'Mark complete', accessibilityLabel: `Mark ${session.title} complete`, disabled: busy, onPress: onComplete, testID: `coach-complete-${session.id}` }}
+    />
   );
 }
 
@@ -102,8 +194,10 @@ function initialLinkText(raw: string | null | undefined): string {
   return link.kind === 'phone' ? link.display : link.url;
 }
 
-function CoachSessionActions({ session }: { session: CoachingSession }) {
-  const { colors } = useTheme();
+function CoachSessionActions({ session, keyboard }: { session: CoachingSession; keyboard: RowOverKeyboard }) {
+  const { semanticColors: sc } = useTheme();
+  const all = useRef<View>(null);
+  const row = useRef<View>(null);
   const attach = useAttachManualVideoLink();
   const cancel = useCancelSession();
   const [link, setLink] = useState(initialLinkText(session.video_url));
@@ -146,80 +240,63 @@ function CoachSessionActions({ session }: { session: CoachingSession }) {
     ]);
   };
   return (
-    <View>
-      <TextInput
-        value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} keyboardType="url"
-        accessibilityLabel={`Call link or phone number for ${session.title}`} placeholder="https://your-call-link or +1 425 555 0100"
-        placeholderTextColor={colors.textMuted} maxLength={2000}
-        style={[styles.linkInput, { color: colors.textPrimary, borderColor: colors.border }]}
-        testID={`coach-call-link-${session.id}`}
-      />
-      <TouchableOpacity onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel={`Save call link for ${session.title}`} style={[styles.primaryBtn, { backgroundColor: colors.textPrimary }]} testID={`coach-save-link-${session.id}`}>
-        <Text style={[typography.body, { color: colors.background }]}>Save call link</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={onCancel} disabled={busy} accessibilityRole="button" accessibilityLabel={`Cancel ${session.title}`} style={[styles.primaryBtn, { borderColor: colors.border, borderWidth: 1 }]} testID={`coach-cancel-session-${session.id}`}>
-        <Text style={[typography.body, { color: colors.textPrimary }]}>Cancel session</Text>
-      </TouchableOpacity>
-      {message ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: colors.textMuted }]}>{message}</Text> : null}
+    <View ref={all} style={styles.stack}>
+      <View ref={row} style={styles.stack}>
+        <TextInput
+          value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} keyboardType="url"
+          accessibilityLabel={`Call link or phone number for ${session.title}`} placeholder="https://your-call-link or +1 425 555 0100"
+          placeholderTextColor={sc.textMuted} maxLength={2000}
+          onFocus={() => { keyboard.inUse.current = row.current; keyboard.bring(); }}
+          onBlur={() => { keyboard.inUse.current = null; }}
+          style={[styles.linkInput, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgPrimary }]}
+          testID={`coach-call-link-${session.id}`}
+        />
+        <PrimaryButton label="Save call link" accessibilityLabel={`Save call link for ${session.title}`} disabled={busy} onPress={save} testID={`coach-save-link-${session.id}`} />
+      </View>
+      <OutlineButton label="Cancel session" accessibilityLabel={`Cancel ${session.title}`} disabled={busy} onPress={onCancel} testID={`coach-cancel-session-${session.id}`} />
+      {message ? (
+        <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, cardStyles.grey]} onLayout={() => {
+          if (!keyboard.inUse.current) return;
+          keyboard.inUse.current = all.current;
+          keyboard.bring();
+        }}>{message}</Text>
+      ) : null}
     </View>
   );
 }
 
-export default function CoachBookingInboxScreen() {
-  const { colors } = useTheme();
-  const oxblood = colors.error;
+export default function CoachBookingInboxScreen({ navigation }: Props) {
+  const { colors, semanticColors: sc } = useTheme();
+  const keyboard = useRowOverKeyboard();
   const requestsQ = useUpcomingSessionsByStatus(REQUESTED);
   const agendaQ = useUpcomingSessionsByStatus(CONFIRMED);
   const endedQ = useEndedSessionsByStatus(ENDED_OPEN);
   const isLoading = requestsQ.isLoading || agendaQ.isLoading;
-  const isError = requestsQ.isError;
-  const error = requestsQ.error;
-  const refetch = async () => {
-    await Promise.all([requestsQ.refetch(), agendaQ.refetch(), endedQ.refetch()]);
-  };
-  const approve = useApproveSession();
-  const decline = useDeclineSession();
-  const [message, setMessage] = useState<Notice | null>(null);
+  const { isError, error } = requestsQ;
+  const { refetch: readRequests } = requestsQ;
+  const { refetch: readAgenda } = agendaQ;
+  const { refetch: readEnded } = endedQ;
+  const refetch = useCallback(() => Promise.all([readRequests(), readAgenda(), readEnded()]), [readRequests, readAgenda, readEnded]);
+  // The tab stays mounted: out of view it lets the answers go, and it reads again when it comes back.
+  const [inView, setInView] = useState(true);
+  const [fresh, setFresh] = useState(true); // false from then until that read is over
+  useEffect(() => {
+    let left = false;
+    const stop = [
+      navigation?.addListener('blur', () => { left = true; setInView(false); }),
+      navigation?.addListener('focus', () => {
+        setInView(true);
+        if (left) { setFresh(false); void refetch().finally(() => setFresh(true)); }
+        left = false;
+      }),
+    ];
+    return () => stop.forEach((off) => off?.());
+  }, [navigation, refetch]);
+  // Which list stood there when the coach pressed "Refresh sessions": a failure of that read answers the press.
+  const [asked, setAsked] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<Notice | null>(null);
-  const inFlight = useRef(false);
-  const actOnRequest = (s: CoachingSession, confirm: boolean) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setMessage(null);
-    const handlers = {
-      onSuccess: () => {
-        setMessage({
-          tone: 'ok',
-          text: confirm
-            ? `Confirmed. ${s.title} is now under Upcoming sessions and in your client's Calendar.`
-            : `Declined. Your client sees the request as not accepted and can pick another time.`,
-        });
-      },
-      onError: (err: unknown) => {
-        setMessage({
-          tone: 'error',
-          text: calendarErrorMessage(
-            err,
-            confirm ? 'confirm the request' : 'decline the request',
-            'coach',
-            confirm ? 'approve' : 'decline',
-          ),
-        });
-        void refetch();
-      },
-      onSettled: () => { inFlight.current = false; },
-    };
-    // The start time on this card: a request moved since is refused, not confirmed.
-    if (confirm) approve.mutate({ id: s.id, expectedStartAt: s.start_at }, handlers);
-    else decline.mutate({ id: s.id, input: { expected_start_at: s.start_at } }, handlers);
-  };
-
   // Server-filtered pages; the status check stays as a guard for an older
   // backend that ignores the filter.
-  const pending = useMemo<CoachingSession[]>(
-    () => (requestsQ.data?.pages ?? []).flat().filter((s) => s.status === 'requested'),
-    [requestsQ.data],
-  );
   const confirmed = useMemo<CoachingSession[]>(
     () =>
       (agendaQ.data?.pages ?? []).flat().filter(
@@ -238,219 +315,99 @@ export default function CoachBookingInboxScreen() {
   );
 
   if (isLoading) {
-    return <SkeletonScreen count={5} />;
+    return <CalendarPage keyboard={keyboard}><Loading label="Loading" /></CalendarPage>;
   }
 
   // QA-COACH-STATES-131: one calm error (words, forest Try again text action).
-  if (isError) {
-    return (
-      <View style={[styles.centered, { backgroundColor: colors.background }]}>
-        <QuietError
-          message={calendarErrorMessage(error, 'load booking requests', 'coach')}
-          onRetry={() => void refetch()}
-          retrying={requestsQ.isFetching}
-          testID="coach-requests-error"
-        />
-      </View>
-    );
-  }
+  const failed = isError ? (
+    <WhiteCard>
+      <QuietError
+        layout="inline"
+        message={calendarErrorMessage(error, 'load booking requests', 'coach')}
+        onRetry={() => void refetch()}
+        retrying={requestsQ.isFetching}
+        testID="coach-requests-error"
+      />
+    </WhiteCard>
+  ) : null;
+  // What was read stays on the page, with every answer in its place. A later read that fails says so: over the
+  // requests, beside the press, when the coach asked for it; else under them, so no card moves.
+  if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
 
+  const over = asked !== null && asked === requestsQ.dataUpdatedAt; // read only after a press: a page that reads it draws anew at every read
+  const toneOf = (n: Notice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
-    <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-    >
-      <Text style={[typography.h2, { color: colors.textPrimary }]}>
-        Pending requests
-      </Text>
-      {message ? <Text accessibilityLiveRegion="polite" style={[typography.body, { color: message.tone === 'error' ? colors.error : colors.textPrimary }]} testID="coach-request-message">{message.text}</Text> : null}
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Refresh sessions" onPress={() => void refetch()} style={[styles.primaryBtn, { borderColor: colors.border, borderWidth: 1 }]}>
-        <Text style={[typography.body, { color: colors.textPrimary }]}>Refresh sessions</Text>
-      </TouchableOpacity>
+    <CalendarPage keyboard={keyboard}>
+      {over ? failed : null}
+      <RequestsSection
+        requests={requestsQ}
+        onRefresh={(pressed) => { setAsked(pressed ? requestsQ.dataUpdatedAt : null); void refetch(); }}
+        heading
+        inView={inView}
+        fresh={fresh}
+        onSend={() => { keyboard.dragged.current = false; }}
+        onAnswer={keyboard.show}
+      />
+      {over ? null : failed}
 
-      {pending.length === 0 ? (
-        <Text
-          style={[
-            typography.body,
-            {
-              color: colors.textMuted,
-              marginTop: spacing.lg,
-              textAlign: 'center',
-            },
-          ]}
-        >
-          No pending requests.
-        </Text>
-      ) : null}
-
-      {pending.map((s) => {
-        const busy =
-          (approve.isPending && approve.variables?.id === s.id) ||
-          (decline.isPending && decline.variables?.id === s.id);
-        return (
-          <View
-            key={s.id}
-            style={[
-              styles.card,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[typography.h3, { color: colors.textPrimary }]}>
-              {s.title}
-            </Text>
-            <Text
-              style={[
-                typography.bodySmall,
-                { color: colors.textMuted, marginTop: spacing.xs },
-              ]}
-            >
-              {formatSessionSpan(s.start_at, s.end_at)}
-            </Text>
-            <Text
-              style={[
-                typography.bodySmall,
-                { color: colors.textMuted, marginTop: spacing.xs },
-              ]}
-            >
-              {s.client_name ? `Client: ${s.client_name}` : 'Client not named on this request'}
-            </Text>
-            <View style={styles.actions}>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={`Confirm session ${s.title}`}
-                disabled={busy}
-                onPress={() => actOnRequest(s, true)}
-                style={[
-                  styles.confirmBtn,
-                  { backgroundColor: oxblood, opacity: busy ? 0.6 : 1 },
-                ]}
-              >
-                <Text
-                  style={[typography.body, { color: colors.textOnPrimary }]}
-                >
-                  Confirm
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={`Decline session ${s.title}`}
-                disabled={busy}
-                onPress={() => actOnRequest(s, false)}
-                style={[
-                  styles.declineBtn,
-                  { borderColor: oxblood, opacity: busy ? 0.6 : 1 },
-                ]}
-              >
-                <Text style={[typography.body, { color: oxblood }]}>
-                  Decline
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        );
-      })}
-
-      {requestsQ.hasNextPage ? (
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show more requests" disabled={requestsQ.isFetchingNextPage} onPress={() => void requestsQ.fetchNextPage()} style={[styles.primaryBtn, { borderColor: colors.border, borderWidth: 1 }]} testID="coach-requests-more">
-          <Text style={[typography.body, { color: colors.textPrimary }]}>Show more requests</Text>
-        </TouchableOpacity>
-      ) : null}
-
-      <Text
-        style={[typography.h2, { color: colors.textPrimary, marginTop: spacing.xl }]}
-        accessibilityRole="header"
-      >
-        Upcoming sessions
-      </Text>
+      <SectionHead title="Upcoming sessions" />
       {agendaQ.isError ? (
-        <QuietError
-          layout="inline"
-          message={calendarErrorMessage(agendaQ.error, 'load upcoming sessions', 'coach')}
-          onRetry={() => void agendaQ.refetch()}
-          retrying={agendaQ.isFetching}
-          testID="coach-agenda-error"
-        />
+        <WhiteCard>
+          <QuietError
+            layout="inline"
+            message={calendarErrorMessage(agendaQ.error, 'load upcoming sessions', 'coach')}
+            onRetry={() => void agendaQ.refetch()}
+            retrying={agendaQ.isFetching}
+            testID="coach-agenda-error"
+          />
+        </WhiteCard>
       ) : confirmed.length === 0 ? (
-        <Text
-          style={[typography.body, { color: colors.textMuted, marginTop: spacing.md }]}
-          testID="coach-agenda-empty"
-        >
-          No confirmed sessions coming up.
-        </Text>
+        <NothingThere testID="coach-agenda-empty">No confirmed sessions coming up.</NothingThere>
       ) : (
         confirmed.map((s) => (
-          <View
-            key={s.id}
-            style={[styles.card, { borderColor: colors.border }]}
-            testID={`coach-agenda-${s.id}`}
-          >
-            <Text style={[typography.body, { color: colors.textPrimary }]}>{s.title}</Text>
-            <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
-              {formatSessionSpan(s.start_at, s.end_at)}
-            </Text>
-            <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
-              {agendaLine(s)}
-            </Text>
-            <CoachSessionActions session={s} />
-          </View>
+          <SessionCard key={s.id} session={s} line={agendaLine(s)} testID={`coach-agenda-${s.id}`}>
+            <CoachSessionActions session={s} keyboard={keyboard} />
+          </SessionCard>
         ))
       )}
       {agendaQ.hasNextPage ? (
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show more upcoming sessions" disabled={agendaQ.isFetchingNextPage} onPress={() => void agendaQ.fetchNextPage()} style={[styles.primaryBtn, { borderColor: colors.border, borderWidth: 1 }]} testID="coach-agenda-more">
-          <Text style={[typography.body, { color: colors.textPrimary }]}>Show more upcoming sessions</Text>
-        </TouchableOpacity>
+        <ShowMore label="Show more upcoming sessions" disabled={agendaQ.isFetchingNextPage} onPress={() => void agendaQ.fetchNextPage()} testID="coach-agenda-more" />
       ) : null}
 
-      <Text
-        style={[typography.h2, { color: colors.textPrimary, marginTop: spacing.xl }]}
-        accessibilityRole="header"
-      >
-        Past sessions
-      </Text>
-      <Text style={[typography.bodySmall, { color: colors.textMuted, marginTop: spacing.xs }]}>
+      <SectionHead title="Past sessions" />
+      <Text style={[typography.bodySmall, cardStyles.grey]}>
         {"Sessions that have ended. Record whether each one happened so your client's Calendar shows how it went."}
       </Text>
       {outcome ? (
-        <Text accessibilityLiveRegion="polite" style={[typography.body, { color: outcome.tone === 'error' ? colors.error : colors.textPrimary, marginTop: spacing.sm }]} testID="coach-outcome-message">
+        <Text accessibilityLiveRegion="polite" style={[typography.body, toneOf(outcome)]} testID="coach-outcome-message">
           {outcome.text}
         </Text>
       ) : null}
       {endedQ.isLoading ? (
-        <QuietLoading label="Loading past sessions" rows={2} testID="coach-ended-loading" />
+        <WhiteCard><QuietLoading label="Loading past sessions" rows={2} testID="coach-ended-loading" /></WhiteCard>
       ) : endedQ.isError ? (
-        <QuietError
-          layout="inline"
-          message={calendarErrorMessage(endedQ.error, 'load past sessions', 'coach')}
-          onRetry={() => void endedQ.refetch()}
-          retrying={endedQ.isFetching}
-          testID="coach-ended-error"
-        />
+        <WhiteCard>
+          <QuietError
+            layout="inline"
+            message={calendarErrorMessage(endedQ.error, 'load past sessions', 'coach')}
+            onRetry={() => void endedQ.refetch()}
+            retrying={endedQ.isFetching}
+            testID="coach-ended-error"
+          />
+        </WhiteCard>
       ) : ended.length === 0 ? (
-        <Text style={[typography.body, { color: colors.textMuted, marginTop: spacing.md }]} testID="coach-ended-empty">
-          No past sessions waiting for an outcome.
-        </Text>
+        <NothingThere testID="coach-ended-empty">No past sessions waiting for an outcome.</NothingThere>
       ) : (
         ended.map((s) => (
-          <View key={s.id} style={[styles.card, { borderColor: colors.border }]} testID={`coach-ended-${s.id}`}>
-            <Text style={[typography.body, { color: colors.textPrimary }]}>{s.title}</Text>
-            <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
-              {formatSessionSpan(s.start_at, s.end_at)}
-            </Text>
-            <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
-              {s.client_name ? `Client: ${s.client_name}` : 'Client not named on this session'}
-            </Text>
+          <SessionCard key={s.id} session={s} line={s.client_name ? `Client: ${s.client_name}` : 'Client not named on this session'} testID={`coach-ended-${s.id}`}>
             <SessionOutcomeActions session={s} onNotice={setOutcome} />
-          </View>
+          </SessionCard>
         ))
       )}
       {endedQ.hasNextPage ? (
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Show more past sessions" disabled={endedQ.isFetchingNextPage} onPress={() => void endedQ.fetchNextPage()} style={[styles.primaryBtn, { borderColor: colors.border, borderWidth: 1 }]} testID="coach-ended-more">
-          <Text style={[typography.body, { color: colors.textPrimary }]}>Show more past sessions</Text>
-        </TouchableOpacity>
+        <ShowMore label="Show more past sessions" disabled={endedQ.isFetchingNextPage} onPress={() => void endedQ.fetchNextPage()} testID="coach-ended-more" />
       ) : null}
-    </ScrollView></AndroidKeyboardSpace>
+    </CalendarPage>
   );
 }
 
@@ -467,42 +424,9 @@ export function agendaLine(s: CoachingSession): string {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: spacing.md, paddingBottom: spacing.xl },
-  linkInput: { borderWidth: 1, padding: spacing.md, marginTop: spacing.sm, ...typography.body },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-  card: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: spacing.md,
-    marginTop: spacing.md,
-  },
-  actions: { flexDirection: 'row', marginTop: spacing.md },
-  confirmBtn: {
-    flex: 1,
-    borderRadius: radius.button,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    marginRight: spacing.xs,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  declineBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: radius.button,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    marginLeft: spacing.xs,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  primaryBtn: {
-    marginTop: spacing.md,
-    borderRadius: radius.button,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    alignItems: 'center',
-    minHeight: 44,
-    justifyContent: 'center',
-  },
+  container: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
+  pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
+  body: { paddingTop: spacing.lg, gap: spacing.md },
+  stack: { gap: 10 },
+  linkInput: { minHeight: layout.touchMin, borderWidth: 1, borderRadius: radius.input, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, ...typography.bodySmall }, // the whole hint fits at 390 and 375
 });

@@ -1,10 +1,10 @@
 // Phase 9: Bell icon + NotificationCenter added to CoachNavigator.
 // All existing routes preserved.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { BottomTabBar, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { CommonActions, StackActions, getFocusedRouteNameFromRoute, type NavigatorScreenParams } from '@react-navigation/native';
+import { CommonActions, StackActions, getFocusedRouteNameFromRoute, type NavigationProp, type NavigatorScreenParams } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { coachApi } from '../services/api';
 import { logger } from '../utils/logger';
@@ -384,32 +384,38 @@ function useCoachNotificationUnreadCount(): number {
   return count;
 }
 
+/** One count for every bell: read once above the tabs, so the second bell (Calendar) asks the server nothing more. */
+const UnreadNotices = createContext(0);
+function UnreadNoticesProvider({ children }: { children: React.ReactNode }) {
+  return <UnreadNotices.Provider value={useCoachNotificationUnreadCount()}>{children}</UnreadNotices.Provider>;
+}
+
+/** The bell in a forest bar (Clients, Calendar): light, with its count in ink on a cream round. */
+function HeaderBell({ onPress, besideGear = false }: { onPress: () => void; besideGear?: boolean }) {
+  const unread = useContext(UnreadNotices);
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={[styles.bellButton, besideGear && styles.bellBesideGear]}
+      accessibilityRole="button"
+      accessibilityLabel={unread > 0 ? `Notifications, ${unread > 99 ? '99+' : unread} unread` : 'Notifications'}
+    >
+      <View style={styles.bellWrap}>
+        <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} />
+        <NotificationBadge count={unread} onForest />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 function ClientsStackNavigator() {
-  const notifUnread = useCoachNotificationUnreadCount();
   return (
     <ClientsStack.Navigator
       screenOptions={({ navigation }) => ({
         headerShown: false,
         contentStyle: { backgroundColor: Colors.background },
-        // Phase 9: bell icon in every screen in the Clients stack. The pages that show the bar have it in forest (forestBar),
-        // so the bell is light and its count is ink on a cream round.
-        headerRight: () => (
-          <TouchableOpacity
-            onPress={() => navigation.navigate('NotificationCenter')}
-            style={styles.bellButton}
-            accessibilityRole="button"
-            accessibilityLabel={
-              notifUnread > 0
-                ? `Notifications, ${notifUnread > 99 ? '99+' : notifUnread} unread`
-                : 'Notifications'
-            }
-          >
-            <View style={styles.bellWrap}>
-              <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} />
-              <NotificationBadge count={notifUnread} onForest />
-            </View>
-          </TouchableOpacity>
-        ),
+        // Phase 9: bell icon in every screen in the Clients stack.
+        headerRight: () => <HeaderBell onPress={() => navigation.navigate('NotificationCenter')} />,
       })}
     >
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
@@ -677,7 +683,7 @@ function MoneyStackNavigator() {
 /**
  * COACHTABS — the Calendar tab: today's booking screens until the K5 calendar
  * lands. They draw their own titles, so the native header carries only Back
- * (and, on the inbox, the gear to Hours and rules) and keeps the safe area.
+ * (and, on the inbox, the bell and the gear to Hours and rules) and keeps the safe area.
  * The header and the strip behind the clock are forest (forestBar.tsx).
  */
 function CalendarStackNavigator() {
@@ -696,23 +702,25 @@ function CalendarStackNavigator() {
         name="CoachBookingInbox"
         component={CoachBookingInboxScreen}
         options={({ navigation }) => ({
-          // The tab root names itself like the other tab roots (no empty band).
-          headerTitle: 'Calendar',
-          headerTitleAlign: 'left',
-          headerTitleStyle: styles.calendarTitle,
+          // The page's own forest top names the tab root; the bar above it holds the bell and the gear alone.
+          headerTitle: '',
           headerRight: () => (
-            <Pressable
-              onPress={() => {
-                HapticService.softImpact();
-                navigation.navigate('CoachHours');
-              }}
-              style={styles.headerGear}
-              accessibilityRole="button"
-              accessibilityLabel="Hours and rules"
-              testID="calendar-hours-button"
-            >
-              <Ionicons name="settings-outline" size={22} color={forestBar.headerTintColor} />
-            </Pressable>
+            <View style={styles.headerPair}>
+              {/* The list of notices stands in the Clients tab, with the clients under it for Back, as from Home. */}
+              <HeaderBell besideGear onPress={() => navigation.getParent<NavigationProp<CoachTabParamList>>()?.navigate('ClientsStack', { screen: 'NotificationCenter', initial: false })} />
+              <Pressable
+                onPress={() => {
+                  HapticService.softImpact();
+                  navigation.navigate('CoachHours');
+                }}
+                style={styles.headerGear}
+                accessibilityRole="button"
+                accessibilityLabel="Hours and rules"
+                testID="calendar-hours-button"
+              >
+                <Ionicons name="settings-outline" size={22} color={forestBar.headerTintColor} />
+              </Pressable>
+            </View>
           ),
         })}
       />
@@ -879,6 +887,7 @@ export default function CoachNavigator() {
   );
   return (
     <FirstPaymentWowHost>
+    <UnreadNoticesProvider>
     <CoachTeamEntryContext.Provider value={tabsV2 && showTeamTab}>
     <Tab.Navigator
       initialRouteName={initialTab}
@@ -1096,12 +1105,13 @@ export default function CoachNavigator() {
       />
     </Tab.Navigator>
     </CoachTeamEntryContext.Provider>
+    </UnreadNoticesProvider>
     </FirstPaymentWowHost>
   );
 }
 
 const styles = StyleSheet.create({
-  calendarTitle: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 28 },
+  headerPair: { flexDirection: 'row' },
   headerGear: {
     width: 44,
     height: 44,
@@ -1116,6 +1126,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bellBesideGear: { marginRight: 0 },
   bellWrap: {
     position: 'relative',
     // A row: in a column the phone gives the count no more room than these 28 pt, and "99+" loses its end.

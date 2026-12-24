@@ -32,7 +32,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'CoachCommunityNavigat
 for (const match of source.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const modulePath = match[1];
   const label = modulePath.split('/').pop() as string;
-  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: () => <Text>{label}</Text> }));
+  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: function Screen() { return <Text>{label}</Text>; } }));
 }
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const CoachCommunityNavigator = require('../CoachCommunityNavigator').default;

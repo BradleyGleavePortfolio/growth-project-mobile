@@ -473,6 +473,11 @@ export function formatWeight(lbs: number, unit: 'imperial' | 'metric'): string {
   return `${Math.round(lbs)} lb`;
 }
 
+/** "for" goes before a thing (more energy, the client's own words) and holds for the next one; "to feel stronger" needs none. */
+const SAYS_WHY = /^(to|for)\b/i;
+const because = (reasons: string[]): string =>
+  joinList(reasons.map((r, i) => (SAYS_WHY.test(r) || (i > 0 && !SAYS_WHY.test(reasons[i - 1])) ? r : `for ${r}`)));
+
 export interface SummarySection {
   title: string;
   body: string;
@@ -488,7 +493,7 @@ export function buildSummary(a: Answers, now: Date = new Date()): SummarySection
   const reasons = arr(a.G2)
     .map((r) => (r === 'other' ? (typeof a.G2_other === 'string' && a.G2_other.trim() ? a.G2_other.trim() : 'your own reasons') : REASON[r]))
     .filter(Boolean);
-  const goalBody = GOAL[String(a.G1)] ? `${goal}${reasons.length ? `, for ${joinList(reasons)}` : ''}.` : NA;
+  const goalBody = GOAL[String(a.G1)] ? `${goal}${reasons.length ? `, ${because(reasons)}` : ''}.` : NA;
 
   // Body
   const m = a.B3 as MeasureAnswer | undefined;
