@@ -84,7 +84,7 @@ function SaidNote({ said, old, short, again, reading }: { said: Said; old?: bool
   return (
     // ph-no-capture: a touch here never carries a client's own words into the app's statistics.
     <View ph-no-capture testID="food-limits" accessibilityLiveRegion="polite"
-      style={short ? styles.line : [ms.notice, { backgroundColor: colors.warningBg, borderColor: gold[200] }]}>
+      style={short ? styles.line : [ms.notice, { backgroundColor: colors.limitsBg, borderColor: gold[200] }]}>
       <Ionicons name="alert-circle-outline" size={20} color={colors.warningInk} />
       <View style={[ms.fill, styles.words]}>
         <Text style={ink}>
