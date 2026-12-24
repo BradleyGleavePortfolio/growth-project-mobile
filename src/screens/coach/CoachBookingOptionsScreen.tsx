@@ -10,6 +10,7 @@
  * COACH-HOURS-C-M: drawn as K5 Style C's C_availability. In every state the forest top goes on under the bar's own
  * forest (navigation/forestBar.tsx); under it one white card has a row for each rule: its name, its value at the right.
  * COACH-HOURS-CHART-M: the rules have the names and the order of Your hours, whose rows open this page at their own rule.
+ * Save sends the rules that were changed on this page, and one save waits for the other (useUpdateBookingOptions).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
