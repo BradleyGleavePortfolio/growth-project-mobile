@@ -464,7 +464,7 @@ describe('the answer is seen and heard', () => {
     const v = await open(plan([program()]), { on: { page: file } });
     mockPost.mockResolvedValue({ data: { removed: 11, kept: 5 } });
     await remove(v);
-    const line = v.getByTestId('client-plan-now-line');
+    const line = v.getByTestId('client-plan-now-answer');
     const event = { nativeEvent: { layout: { x: 0, y: 0, width: 342, height: 44 } } };
     await fireEvent(line, 'layout', event);
     await fireEvent(line, 'layout', event); // the phone tells of later changes of its place too
@@ -477,8 +477,9 @@ describe('the answer is seen and heard', () => {
     for (const y of [-400, 60, 640]) { // 60: under the tabs that stay at the top
       const moved = await seenAt(y);
       expect(moved).toHaveLength(1);
-      expect(moved[0]).toBeGreaterThan(900 - 160);
-      expect(moved[0]).toBeLessThan(900);
+      const now = 50 + 900 - moved[0]; // where the line stands in the window after it
+      expect(now).toBeGreaterThanOrEqual(50 + 60);
+      expect(now + 44).toBeLessThanOrEqual(650);
     }
   });
 
