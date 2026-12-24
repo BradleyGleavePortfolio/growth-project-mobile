@@ -131,7 +131,7 @@ const blockLine = (b: Block, { marks }: CoachChanges) => {
 /** The words on one changed exercise; a set count saved without the one before it keeps today's line. Null: not changed. */
 export function rowChange(r: AssignmentExercise, { marks }: CoachChanges, coach: string | null, nameOf: NameOf): Words | null {
   const mark = marks.get(r.order);
-  return mark && (clientLine(r, mark, coach, nameOf) ?? { shown: c.adjusted, spoken: c.adjusted });
+  return mark ? clientLine(r, mark, coach, nameOf) ?? { shown: c.adjusted, spoken: c.adjusted } : null;
 }
 /** Train draws a superset as one block, so it has one line: its rounds, or its one swap; anything else says only whose change. */
 function blockChange({ rows }: Block, changes: CoachChanges, coach: string | null, nameOf: NameOf): Words | null {
