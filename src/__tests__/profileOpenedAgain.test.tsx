@@ -335,7 +335,7 @@ describe('Save on the page opened again, the first save still on its way', () =>
   });
   it('signed out meanwhile, and another person in: that person has only own values, saves at once, and the late answer changes nothing', async () => {
     const { view, answer } = await again(threeAnswers);
-    await tap(view, 'Soy'); await save(view); // waits for the first
+    await types(view, '143'); await save(view); // waits for the first, and never goes out
     await act(async () => { await signOut(); });
     await view.findByTestId('nav-auth');
     const next = client('client-B', { ...ROW, current_weight_lbs: 190, dietary_restrictions: ['fish'] });
