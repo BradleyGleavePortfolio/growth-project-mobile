@@ -281,7 +281,9 @@ describe('a small phone and the largest text', () => {
     mockWindow = { ...mockWindow, width: 320, fontScale: 2 };
     const r = await render(<PlanRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} now={NOW} onBack={noop} onFinish={noop} />);
     for (const word of ['Calories', 'Protein']) expect(r.getByText(word).props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.3);
-    expect(r.getByText('1,789').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    const total = r.getByText('1,789');
+    expect([total.props.numberOfLines, total.props.adjustsFontSizeToFit]).toEqual([1, undefined]);
+    expect(serif('1,789') * drawn(total)).toBeLessThanOrEqual((320 - 2 * layout.gutter - 10) / 2 - 2 * 15);
   });
 
   /** How wide words are, in parts of their size, read from the font file itself. */
@@ -353,12 +355,12 @@ describe('a small phone and the largest text', () => {
       }
     });
 
-    it("daily targets: the day's total stays in the page, on one line that shrinks to fit", async () => {
+    it("daily targets: the day's total stays in the page, on one line, at a size the app works out", async () => {
       mockWindow = { ...mockWindow, width, fontScale: 3.1 };
       const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />);
       const total = r.getByTestId('macro-calories');
       expect(serif('1,789') * drawn(total)).toBeLessThanOrEqual(width - 2 * layout.gutter);
-      expect([total.props.numberOfLines, total.props.adjustsFontSizeToFit]).toEqual([1, true]); // five figures
+      expect([total.props.numberOfLines, total.props.adjustsFontSizeToFit]).toEqual([1, undefined]);
     });
   });
 

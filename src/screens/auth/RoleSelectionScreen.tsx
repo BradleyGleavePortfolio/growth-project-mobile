@@ -151,7 +151,14 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
   useEffect(() => {
     let mounted = true;
     let stillHere: ReturnType<typeof setTimeout> | undefined;
+    // No wheel without an end: a read or a save on this phone may never answer (AUDIT LO and LS of #1213, C1), and the
+    // app may stay shut after the step (the session is gone). Then the form is back.
+    const wheelEnds = () => {
+      clearTimeout(stillHere);
+      if (mounted) stillHere = setTimeout(() => void standForm(), STARTUP_STEP_TIMEOUT_MS);
+    };
     const standForm = async () => {
+      clearTimeout(stillHere);
       if (!mounted) return;
       setShowForm(true);
       // Shared reader (audit A1): reuses the policy CreateAccount already
@@ -159,6 +166,7 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
       const { policy } = await loadSignupPolicy(() => authApi.getSignupPolicy());
       if (mounted) setRequireInviteCode(policy.inviteCodeRequired);
     };
+    wheelEnds();
     (async () => {
       // PAID-CODE-ONCE-M: this phone's own reads (the unread notice, the user, the saved join) come first and decide alone.
       // C13: a notice written by CreateAccount / Login survives a remount of
@@ -178,14 +186,14 @@ export default function RoleSelectionScreen({ navigation, route }: Props) {
       if (goesOn && noticeNow) {
         // #306 r4 (Sol B2-R3 / C1): never past an unread signup notice; it is
         // shown and acknowledged first.
+        clearTimeout(stillHere);
         setAcknowledgeOnly(true);
         return;
       }
       if (goesOn) {
         try {
           await finishStep();
-          // The app opens and takes this page away. If it stays shut (the session is gone), the form is back: no wheel without an end.
-          if (mounted) stillHere = setTimeout(() => void standForm(), STARTUP_STEP_TIMEOUT_MS);
+          wheelEnds(); // The app opens and takes this page away.
           return;
         } catch (err) {
           logRedacted('role step could not finish by itself', err);
