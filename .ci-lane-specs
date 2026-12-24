@@ -1,0 +1,4 @@
+src/__tests__/profileOpenedAgain.test.tsx
+src/__tests__/profileSaveTwoPeople.test.tsx
+src/screens/client/__tests__/EditProfile.birthDay.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
