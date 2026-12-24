@@ -1,0 +1,12 @@
+src/screens/coach/__tests__/loRound2Line1192.test.tsx
+src/screens/coach/__tests__/codesFailureLine1192.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC.test.tsx
+src/screens/coach/__tests__/CoachCodesScreen.test.tsx
+src/screens/coach/__tests__/coachPagesFixM.test.tsx
+src/screens/coach/__tests__/coachInsetsB134.test.tsx
+src/screens/coach/__tests__/pullSpinner1192.test.tsx
+src/screens/coach/__tests__/loInvitesTouch1192.test.tsx
+src/__tests__/keyboardCoachPages.test.tsx
+src/__tests__/qaCoachStates131.test.tsx
+src/__tests__/screenAreaCensus.test.ts
+src/navigation/__tests__/coachOwnLinksStack.test.tsx

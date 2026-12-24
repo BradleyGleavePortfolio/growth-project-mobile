@@ -11,7 +11,8 @@
  * What the pages beside it share is exported here: CodesPage (its loading page),
  * PullGround, PageTitle and useComeBack (Who joined and Invites).
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SafeAreaFrameContext } from 'react-native-safe-area-context';
+import React, { useContext, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -194,6 +195,7 @@ export default function CoachCodesScreen({
   const { semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
   const { height } = useWindowDimensions();
+  const area = useContext(SafeAreaFrameContext)?.y ?? 0; // where the page begins in the window: under the offline band
   const scrollRef = useRef<ScrollView>(null);
   const bannerRef = useRef<View>(null);
   const [codes, setCodes] = useState<CoachCode[]>(initial.codes);
@@ -318,7 +320,7 @@ export default function CoachCodesScreen({
     if (!banner || seen.current === banner.id) return;
     seen.current = banner.id;
     bannerRef.current?.measureInWindow((_x, y) => {
-      if (y >= insets.top && y + place.height <= height - 100) return; // 100: the tab bar
+      if (y >= area + insets.top && y + place.height <= height - 100) return; // 100: the tab bar
       scrollRef.current?.scrollTo({ y: place.y - insets.top - layout.statusBarGap, animated: true });
     });
   };
