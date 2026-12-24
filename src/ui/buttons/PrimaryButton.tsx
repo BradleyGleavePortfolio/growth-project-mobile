@@ -13,6 +13,7 @@ import {
   View,
   type GestureResponderEvent,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,6 +32,8 @@ export interface PrimaryButtonProps {
   accessibilityLabel?: string;
   /** A long label may take a second line and the button grows (default: one line). */
   wrap?: boolean;
+  /** The press hands back what `onPress` returned, as a TouchableOpacity does, so a caller can wait for it (default: nothing). */
+  awaitable?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   /** 'cream': cream fill and forest label, only on a full-forest screen (C7 Style B Welcome). */
@@ -52,6 +55,7 @@ export function PrimaryButton({
   accessibilityHint,
   accessibilityLabel,
   wrap = false,
+  awaitable = false,
   testID,
   style,
   tone = 'forest',
@@ -77,7 +81,8 @@ export function PrimaryButton({
     }
     if (inert) return;
     if (haptic) void HapticService.softImpact();
-    onPress(e);
+    const out = onPress(e);
+    return awaitable ? out : undefined;
   };
   return (
     <Pressable
@@ -119,6 +124,7 @@ export interface TextLinkProps {
   underline?: boolean;
   align?: 'center' | 'start' | 'end';
   role?: 'button' | 'link'; // "link" when it opens a web page
+  labelStyle?: StyleProp<TextStyle>; // e.g. centred when a long label takes a second line
   disabled?: boolean;
   loading?: boolean; // spinner, presses ignored, label kept for screen readers
   accessibilityHint?: string;
@@ -142,6 +148,7 @@ export function TextLink({
   accessibilityHint,
   testID,
   style,
+  labelStyle,
 }: TextLinkProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const color = tone === 'accent' ? sc.accentText : tone === 'ink' ? sc.textPrimary : tone === 'onForest' ? sc.textOnAccent : sc.textMuted;
@@ -176,6 +183,7 @@ export function TextLink({
           size === 'small' ? styles.linkSmall : styles.linkBody,
           { color: disabled ? sc.textOnDisabled : color },
           underline && styles.underline,
+          ...(labelStyle ? [labelStyle] : []),
         ]}
       >
         {label}

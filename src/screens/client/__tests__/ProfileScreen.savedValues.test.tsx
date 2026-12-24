@@ -65,13 +65,13 @@ it('reads saved server answers and current daily targets on focus instead of sta
   const view = await render(<ProfileScreen />);
   await act(async () => { focusSaved(); });
   for (const value of ['175 lbs', '165 lbs', '180 cm', 'May 12, 1990', 'Prefer not to say',
-    'Moderately active', 'Lose weight', 'Omnivore', 'Nut allergy', '3 per week', 'Gym access',
+    'Moderately active', 'Lose weight', 'Omnivore', 'Nut Allergy', '3 per week', 'A gym',
     '2200 kcal', '145 g', '260 g', '65 g']) expect(view.getByText(value)).toBeTruthy();
   expect(mockProfileGet).toHaveBeenCalledTimes(1); expect(mockMacroGet).toHaveBeenCalledTimes(1);
   expect(view.queryByText('150 lbs')).toBeNull(); expect(view.queryByText('1200 kcal')).toBeNull();
   expect(view.queryByText('TDEE')).toBeNull(); expect(view.queryByText(/fields? to add/)).toBeNull();
   expect(StyleSheet.flatten(view.getByText('Allergies and restrictions').props.style).flex).toBe(1);
-  expect(StyleSheet.flatten(view.getByText('Nut allergy').props.style).flexShrink).toBe(1);
+  expect(StyleSheet.flatten(view.getByText('Nut Allergy').props.style).flexShrink).toBe(1);
 });
 
 it('counts "Nothing", training at home and a sport as answered, and still asks an old account about allergies (PROFILE-NOTICE-M)', async () => {

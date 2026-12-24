@@ -9,6 +9,8 @@ import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from '
 import { colors } from '../../../theme/tokens';
 
 const ROOM = [[0, '#111612'], [0.08, '#162119'], [0.17, '#1E3125'], [0.27, '#263F2F'], [0.4, colors.forest]] as const;
+/** The field right under the clock: the strip behind the clock takes it, so no edge shows between the two. */
+export const FIELD_TOP = ROOM[1][1];
 const GLOW = [
   [0, '#FBF7F0', 0.97], [0.18, colors.cream, 0.9], [0.36, '#DEC896', 0.66],
   [0.54, colors.romanAccent, 0.34], [0.7, colors.camel, 0.12], [0.86, colors.forest, 0],
