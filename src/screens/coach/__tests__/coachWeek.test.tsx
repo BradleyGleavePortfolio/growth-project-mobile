@@ -390,6 +390,18 @@ describe('an answer is heard at the page and kept by session', () => {
     await waitFor(() => expect(off(r, 'coach-complete-ana')).toBe(false));
   });
 
+  it('an answer that comes after the page itself has closed is told to nobody', async () => {
+    const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const answer = under(api.completeSession);
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('coach-complete-ana'));
+    aloud.mockClear();
+    await r.unmount();
+    await act(async () => answer.no());
+    await wait(1000);
+    expect([aloud.mock.calls, (HapticService.error as jest.Mock).mock.calls]).toEqual([[], []]);
+  });
+
   it('Cancel session is on its way, the coach opens another row: the refusal stands under its own, and the other stays open with its link', async () => {
     confirmAll();
     const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
