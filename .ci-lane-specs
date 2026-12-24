@@ -1,0 +1,9 @@
+src/__tests__/crisisLineCall.test.tsx
+src/__tests__/crisisTextM.table.test.tsx
+src/__tests__/crisisTextSpaceM.table.test.tsx
+src/components/community/__tests__/SafetyMenu.test.tsx
+src/components/community/space-chat/__tests__/SCM4PhotoSend.test.tsx
+src/screens/client/__tests__/MessagesInboxScreen.goal935.test.tsx
+src/screens/client/__tests__/MessagesInboxScreen.test.tsx
+src/screens/community/coach-dm/__tests__/coachDmCrisisLine.test.tsx
+src/components/coachless/__tests__/crisisLineInSight.test.tsx
