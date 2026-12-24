@@ -162,6 +162,9 @@ it('opening it reads once; while it is read again, and when that read fails, wha
   await back();
   expect([summaryRead.mock.calls.length, says(view)]).toEqual([2, 'Fish']);
   await act(async () => fail(new Error('Network Error')));
+  expect(says(view)).toBe('Fish. This may be out of date.');
+  await away(view);
+  await back();
   expect(says(view)).toBe('Fish');
 });
 
@@ -171,7 +174,37 @@ it('a client without a profile: a failed read on the way back does not put the e
   await away(view);
   summaryRead.mockRejectedValueOnce(new Error('Network Error'));
   await back();
-  expect(says(view)).toBe('Has not said yet');
+  expect(says(view)).toBe('Has not said yet. This may be out of date.');
+});
+
+it.each([
+  ['does not know the client any more', () => summaryRead.mockImplementation(async () => ({ data: { error: 'Client not found' } }))],
+  ['shuts the door', () => summaryRead.mockRejectedValue(Object.assign(new Error('Forbidden'), { response: { status: 403 } }))],
+])('the server %s: could not be read, also over an older answer', async (_, refuse) => {
+  const view = await fileOnSummary();
+  expect(says(view)).toBe('None named');
+  await away(view);
+  refuse();
+  await back();
+  expect(says(view)).toBe('Could not be read');
+});
+
+it('opened for a client the server does not know any more: could not be read, never "has not said yet" (LS lens)', async () => {
+  summaryRead.mockImplementation(async () => ({ data: { error: 'Client not found' } }));
+  expect(says(await fileOnSummary())).toBe('Could not be read');
+});
+
+it('the weight is the newest weigh-in of the same answer; taken away again, the profile’s own under its own name (LO and LS lens)', async () => {
+  row = { ...SIGNED_UP, current_weight_lbs: 190 };
+  const answer = (weight_logs: object[]) => summaryRead.mockImplementation(async () => ({ data: { client_name: 'Sam Rivera', profile: row, today: {}, open_safety_alert: null, weight_logs } }));
+  answer([{ id: 'w2', weight_lbs: 170, date: `${getTodayString()}T00:00:00.000Z` }, { id: 'w1', weight_lbs: 188, date: '2026-12-01T00:00:00.000Z' }]);
+  const view = await fileOnSummary();
+  const weight = () => ['Weight', 'Profile weight'].map((label) => view.queryByTestId(label)?.props.children);
+  expect(weight()).toEqual(['170 lbs', undefined]);
+  await away(view);
+  answer([]);
+  await back();
+  expect(weight()).toEqual([undefined, '190 lbs']);
 });
 
 it('the app comes back to the front while the file is open: read again; not while the chat lies over it', async () => {

@@ -3,6 +3,7 @@
  * The numbers are the points of the order. The rows are as the server stores them after sign-up and after Edit profile.
  */
 import { ALL_THREE, EATS_EVERYTHING, NEVER_ASKED, SIGNED_UP } from '../../../lib/__fixtures__/savedProfileRows';
+import { screenById } from '../../../lib/consultation/definitions';
 import { foodLimitsOf, limitsAtRow, limitsInFile, ownWords, sayLimits, type Eater, type FoodLimits } from '../foodLimits';
 
 const saved = (dietary_restrictions: unknown, row: object = SIGNED_UP) => foodLimitsOf({ ...row, dietary_restrictions });
@@ -33,6 +34,34 @@ describe('1 four answers', () => {
     ['a list that is not of words', saved(['nuts', 7]), UNREAD],
     ['a list of nothing but spaces', saved([' ', '']), UNREAD],
     ['no row at all', foodLimitsOf('nuts'), UNREAD],
+  ])('%s', (_, answer, expected) => expect(answer).toEqual(expected));
+});
+
+describe('1 the way of eating, sign-up’s first question about food, is a food limit too', () => {
+  const eats = (dietary_pattern: unknown, dietary_restrictions: unknown = [], row: object = SIGNED_UP) => foodLimitsOf({ ...row, dietary_pattern, dietary_restrictions });
+  it('every choice of sign-up is named as sign-up names it; "No particular pattern" says nothing', () => {
+    const choices = screenById('N1')!.options!;
+    expect(choices.map((o) => o.value)).toEqual(['none', 'vegetarian', 'vegan', 'pescatarian', 'keto', 'paleo', 'other']);
+    for (const { value, label } of choices.slice(1)) expect([value, eats(value)]).toEqual([value, named(label.toLowerCase())]);
+    expect(eats('none')).toEqual(NONE);
+  });
+  it.each<[string, FoodLimits, FoodLimits]>([
+    ['it stands before the names of the second question', eats('vegan', ['nuts', 'dairy']), named('vegan', 'nut allergy', 'dairy allergy')],
+    ['vegan in both is named once', eats('vegan', ['Vegan', 'nuts']), named('vegan', 'nut allergy')],
+    ['something else in both is named once', eats('other', ['nuts', 'other']), named('something else', 'nut allergy')],
+    ['None picked on Edit profile hides no vegan', eats('vegan', ['None']), named('vegan')],
+    ['a word nobody knows is shown as it was saved', eats('low_fodmap'), named('low fodmap')],
+    ['with a space and capitals', eats(' Vegan ', ['nuts']), named('vegan', 'nut allergy')],
+    ['no pattern beside a limit says nothing', eats('none', ['nuts']), named('nut allergy')],
+    ['an empty field says nothing', eats('', ['nuts']), named('nut allergy')],
+    ['no answer says nothing', eats(null, ['nuts']), named('nut allergy')],
+    ['in the middle of sign-up, with an allergy named', eats('vegan', ['nuts'], { ...NEVER_ASKED, onboardingCompleted: false }), named('vegan', 'nut allergy')],
+    ['the second question still to come', eats('vegan', [], { ...SIGNED_UP, onboardingCompleted: false }), NOT_SAID],
+    ['an older sign-up, which never asked it', eats('vegan', [], NEVER_ASKED), NOT_SAID],
+    ['a list that cannot be read stays not read', eats('vegan', undefined), UNREAD],
+    ['a list of nothing but spaces, too', eats('vegan', [' ']), UNREAD],
+    ['a list of nothing but spaces beside "none" is no "none"', eats('none', [' ']), UNREAD],
+    ['a way of eating that is no word is no "none"', eats(7), UNREAD],
   ])('%s', (_, answer, expected) => expect(answer).toEqual(expected));
 });
 
@@ -72,6 +101,12 @@ describe('3 several clients', () => {
     ['none of them could be read', crowd(12, UNREAD), ['The food limits could not be read.|', 'unread']],
   ])('%s', (_, who, expected) => expect(say(who)).toEqual(expected));
 
+  it('the count is over all who follow the plan, also while only some of them can be spoken of', () => {
+    const said = (eaters: Eater[], all: number) => { const { lead, text } = sayLimits(eaters, eaters.map((e) => e.name), false, all); return `${lead}|${text}`; };
+    expect(said([...crowd(3, named('fish')), ...crowd(2, NOT_SAID, 'B')], 12)).toBe('3 of 12 have food limits.|2 have not said yet.');
+    expect(said([maya], 2)).toBe('Food limits.|Maya: nut allergy, dairy allergy.');
+  });
+
   it('two clients with one first name are told apart by the whole name, also when only one of them is meant', () => {
     const other = eater('Maya Okafor', named('fish'));
     expect(say([maya, other])[0]).toBe('Food limits.|Maya Chen: nut allergy, dairy allergy. Maya Okafor: fish.');
@@ -82,7 +117,10 @@ describe('3 several clients', () => {
 it('4, 6 and 10 the words at a row and in the client’s file', () => {
   const all = [maya, omar, priya, leo].map((e) => e.limits);
   expect(all.map(limitsAtRow)).toEqual(['Nut allergy, dairy allergy', 'Has not said yet what to avoid', 'Could not be read', undefined]);
-  expect(all.map(limitsInFile)).toEqual(['Nut allergy, dairy allergy', 'Has not said yet', 'Could not be read', 'None named']);
+  expect(all.map((limits) => limitsInFile(limits, 'Maya'))).toEqual(['Nut allergy, dairy allergy', 'Has not said yet', 'Could not be read', 'None named']);
+  const other = named('something else', 'soy');
+  expect([limitsInFile(other, 'Nina', 'kiwi'), limitsInFile(other, 'Nina'), limitsInFile(other, '')])
+    .toEqual(['Soy, something else (“kiwi”)', 'Soy, something else, ask Nina what it is', 'Soy, something else']);
 });
 
 it('5 the one line where the meal is chosen: the names alone, the count from five on', () => {

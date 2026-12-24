@@ -49,6 +49,8 @@ const BEN = client('c2', 'Ben Carter', [], { ...SIGNED_UP, ...ALL_THREE });
 const OMAR = client('c3', 'Omar Reyes', [], NEVER_ASKED);
 const PRIYA = client('c4', 'Priya Nair', undefined);
 const ANA = client('c5', 'Ana Lopez', ['gluten', 'other']);
+const VERA = client('c6', 'Vera Lind', [], { ...SIGNED_UP, dietary_pattern: 'vegan' });
+const NINA = client('c7', 'Nina Shah', [], { ...SIGNED_UP, dietary_pattern: 'other' });
 const answers = (answer_label: string) => ({
   version: 'v1', revision: 1, revision_cause: 'submit', submitted_at: null, saved_at: '2026-12-01T00:00:00.000Z', consent: { version: null, agreed_at: null },
   chapters: [{ key: 'nutrition', title: 'Nutrition', answers: [{ screen: 'N2', question: 'q', answer_label }] }], screening: { any_yes: false, items: [] },
@@ -138,7 +140,45 @@ it('the note is seen: it stands on the gold of the drawing; the quiet line and t
   expect(ground(view)).toBeUndefined();
 });
 
+describe('1 the way of eating counts wherever a client’s food limits stand', () => {
+  beforeEach(() => { Object.assign(mockDb, { clients: [VERA, NINA], ownWords: { c7: answers('Nothing') } }); });
+  it('the page to give: the row and the note', async () => {
+    const view = await mount(MealPlanAssign);
+    const row = await view.findByTestId('client-c6');
+    expect([row.props.accessibilityLabel, text(view, 'client-c6')]).toEqual(['Vera Lind, food limits: vegan', 'Vera LindVegan']);
+    await fireEvent.press(row);
+    await says(view, ['Vera’s food limits. Vegan.', CHECK]);
+    await fireEvent.press(view.getByTestId('client-c7'));
+    await settle();
+    await says(view, ['Nina’s food limits. Something else, ask Nina what it is.', CHECK]);
+  });
+  it('the plan page and the one line where the meal is chosen', async () => {
+    mockDb.on = ['c6'];
+    await says(await mount(DayPlanBuilder), ['Vera’s food limits. Vegan.', CHECK]);
+    await says(await mount(MealPicker), ['Vera: vegan.']);
+  });
+  it('the count', async () => {
+    mockDb.clients = Array.from({ length: 6 }, (_, i) => ({ ...(i < 5 ? VERA : BEN), id: `v${i}`, name: `Vera${i} Test` }));
+    mockDb.on = mockDb.clients.map((c) => c.id);
+    await says(await mount(DayPlanBuilder), ['5 of 6 have food limits.', CHECK]);
+  });
+});
+
 describe('8 fresh', () => {
+  it('opened a second time, while the clients are read again, the count is still over all who follow the plan (LS lens)', async () => {
+    mockDb.clients = Array.from({ length: 12 }, (_, i) => ({ ...(i < 3 ? MAYA : i < 5 ? OMAR : BEN), id: `x${i}`, name: `Client${i} Test` }));
+    mockDb.on = [...mockDb.clients.map((c) => c.id), 'gone'];
+    let view = await mount(DayPlanBuilder);
+    await says(view, ['3 of 12 have food limits. 2 have not said yet.', CHECK]);
+    await view.unmount();
+    mockDb.hang = 'roster';
+    view = await mount(DayPlanBuilder);
+    await view.findByText('13 clients follow this plan');
+    await settle();
+    expect(note(view)).toEqual(['3 of 12 have food limits. 2 have not said yet.', CHECK]);
+  });
+
+
   it('an allergy named while the page is open is there when the coach comes back to it', async () => {
     const view = await mount(MealPlanAssign);
     await fireEvent.press(await view.findByTestId('client-c2'));

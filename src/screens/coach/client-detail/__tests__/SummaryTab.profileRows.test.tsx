@@ -7,8 +7,9 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { EATS_EVERYTHING, SIGNED_UP, SPORT_GOAL } from '../../../../lib/__fixtures__/savedProfileRows';
 import type { ThemeColors } from '../../../../theme/ThemeProvider';
-import type { ClientProfile } from '../../../../types';
+import type { ClientProfile, WeightLog } from '../../../../types';
 import { onPhone, type Part } from '../../../../testSupport/phoneScreen';
+import { ProgressTab } from '../ProgressTab';
 import { SummaryTab } from '../SummaryTab';
 import { makeStyles } from '../styles';
 
@@ -19,13 +20,14 @@ jest.mock('../../../../theme/ThemeProvider', () => ({ useTheme: () => ({ colors:
 
 const colors = {} as ThemeColors;
 const noop = () => undefined;
-const draw = (profile: object | null) => render(<SummaryTab profile={profile as ClientProfile | null} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
+const weighIn = (weight: number, date: string) => ({ id: `${date} ${weight}`, weight, unit: 'lbs', date, notes: '' }) as unknown as WeightLog;
+const draw = (profile: object | null, weightLogs: WeightLog[] = []) => render(<SummaryTab profile={profile as ClientProfile | null} answer="read" weightLogs={weightLogs} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
   clientId="c1" clientName="Maya Chen" nudgeSuccess={false} onOpenMessages={noop} onOpenMacrosReview={noop} onOpenWorkoutBuilder={noop} colors={colors} styles={makeStyles(colors)} />);
 type Node = { type: string; props: Record<string, any>; children: Array<Node | string> | null };
 const texts = (node: Node | string): Node[] => (typeof node === 'string' ? [] : node.type === 'Text' ? [node] : (node.children ?? []).flatMap(texts));
 /** The rows as they are drawn: a label, its value, and whether the page puts capitals into it. */
-async function rows(profile: object | null) {
-  const all = texts({ type: 'View', props: {}, children: [(await draw(profile)).toJSON() as unknown as Node].flat() });
+async function rows(profile: object | null, weightLogs?: WeightLog[]) {
+  const all = texts({ type: 'View', props: {}, children: [(await draw(profile, weightLogs)).toJSON() as unknown as Node].flat() });
   const said = all.map((t) => String(t.children?.join('')));
   const from = said.indexOf('Profile') + 1;
   const until = said.indexOf('Actions');
@@ -35,13 +37,37 @@ async function rows(profile: object | null) {
 }
 
 it.each<[string, object | null, Record<string, string>]>([
-  ['sign-up finished', SIGNED_UP, { Goal: 'Lose weight', Activity: 'Moderately active', Weight: '172 lbs', Target: '165 lbs', Fitness: 'New to it', 'Food limits': 'Dairy allergy' }],
+  ['sign-up finished', SIGNED_UP, { Goal: 'Lose weight', Activity: 'Moderately active', 'Profile weight': '172 lbs', Target: '165 lbs', Fitness: 'New to it', 'Food limits': 'Dairy allergy' }],
   ['other answers, a weight with a half and no target', { ...SIGNED_UP, ...EATS_EVERYTHING, ...SPORT_GOAL, activity_level: 'very_active', workout_experience: 'advanced', current_weight_lbs: 172.5, target_weight_lbs: null },
-    { Goal: 'Performance', Activity: 'Very active', Weight: '172.5 lbs', Target: '—', Fitness: 'Experienced', 'Food limits': 'None named' }],
+    { Goal: 'Performance', Activity: 'Very active', 'Profile weight': '172.5 lbs', Target: '—', Fitness: 'Experienced', 'Food limits': 'None named' }],
   ['in the middle of sign-up: what the server filled in by itself is no answer', { ...SIGNED_UP, ...EATS_EVERYTHING, onboardingCompleted: false, dietary_pattern: null, target_weight_lbs: null },
-    { Goal: '—', Activity: '—', Weight: '172 lbs', Target: '—', Fitness: '—', 'Food limits': 'Has not said yet' }],
+    { Goal: '—', Activity: '—', 'Profile weight': '172 lbs', Target: '—', Fitness: '—', 'Food limits': 'Has not said yet' }],
   ['nothing on file', null, { Goal: '—', Activity: '—', Weight: '—', Target: '—', Fitness: '—', 'Food limits': 'Has not said yet' }],
 ])('%s', async (_, profile, expected) => expect(await rows(profile)).toEqual(expected));
+
+describe('the weight is the one of the newest day the client weighed in on; the profile keeps the one of sign-up or Edit profile', () => {
+  const at190 = { ...SIGNED_UP, current_weight_lbs: 190 };
+  it.each<[string, object | null, WeightLog[], string, string]>([
+    ['a weigh-in since sign-up', at190, [weighIn(170.25, '2026-12-23'), weighIn(188, '2026-12-01')], 'Weight', '170.3 lbs'],
+    ['an older day that was entered late stands first in the list', at190, [weighIn(188, '2026-12-01'), weighIn(170, '2026-12-23')], 'Weight', '170 lbs'],
+    ['the last one of the year before', at190, [weighIn(171, '2025-12-31'), weighIn(170, '2026-01-01')], 'Weight', '170 lbs'],
+    ['none in the answer, or taken away again', at190, [], 'Profile weight', '190 lbs'],
+    ['a weigh-in and no weight in the profile', { ...at190, current_weight_lbs: null }, [weighIn(170, '2026-12-23')], 'Weight', '170 lbs'],
+    ['a weigh-in and no profile', null, [weighIn(170, '2026-12-23')], 'Weight', '170 lbs'],
+    ['no number at all', { ...at190, current_weight_lbs: null }, [], 'Weight', '—'],
+  ])('%s', async (_, profile, logs, label, value) => {
+    const said = await rows(profile, logs);
+    expect([Object.keys(said)[2], said[label]]).toEqual([label, value]);
+    expect(Object.keys(said).filter((name) => /weight/i.test(name))).toEqual([label]);
+  });
+
+  it('two on one day: the one the tab Progress calls Latest', async () => {
+    const logs = [weighIn(171, '2026-12-23'), weighIn(169, '2026-12-23'), weighIn(188, '2026-12-01')];
+    const progress = texts({ type: 'View', props: {}, children: [(await render(<ProgressTab weightLogs={logs} colors={colors} styles={makeStyles(colors)} />)).toJSON() as unknown as Node].flat() })
+      .map((t) => String(t.children?.join('')));
+    expect((await rows(at190, logs)).Weight).toBe(`${progress[progress.indexOf('Latest') - 1]} lbs`);
+  });
+});
 
 it('twelve limits and a word of 140 letters stay on the page at 320 wide, with text at 200 percent', async () => {
   const view = await draw({ ...SIGNED_UP, dietary_restrictions: ['nuts', 'peanuts', 'shellfish', 'eggs', 'dairy', 'soy', 'sesame', 'fish', 'gluten', 'pork', 'halal', 'k'.repeat(140)] });
