@@ -19,6 +19,7 @@ import CoachConsultationFlow from '../CoachConsultationFlow';
 import { STEP_COMPONENTS } from '../registry';
 import type { CoachStepProps } from '../types';
 import { draftKey } from '../../../../lib/coachConsultation/draft';
+import { featureFlags } from '../../../../config/featureFlags';
 
 const link = (needs?: boolean) => ({ data: { code: 'TGP-LNKK234', url: 'https://app.example.test/join/TGP-LNKK234', share_needs_get_paid: needs } });
 const member = () => Promise.reject(Object.assign(new Error('403'), { response: { status: 403, data: { code: 'sub_coach_billing_blocked' } } }));
@@ -30,6 +31,7 @@ beforeEach(async () => {
   mockCoach = `c${(person += 1)}`;
   mockLink.mockReset().mockResolvedValue(link(true));
   mockStatus.mockReset().mockResolvedValue({ data: {} });
+  jest.replaceProperty(featureFlags, 'coachTabsV2', true); // what the store build has: the coach lands on Home
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -124,6 +126,6 @@ it('a member of a team: past the page too, and the last page speaks of codes', a
   await fireEvent.press(ui.getByTestId('k5-own'));
   await waitFor(() => expect(ui.getByTestId('coach-step-K8')).toBeTruthy());
   expect(ui.getByTestId('k8-link')).toHaveTextContent('Your linkInvite clients with a code instead.');
-  expect(ui.getByText('Next is your Clients page.')).toBeTruthy();
+  expect(ui.getByText('Next is Home.')).toBeTruthy();
   expect(ui.queryByText(/Get paid/)).toBeNull();
 });

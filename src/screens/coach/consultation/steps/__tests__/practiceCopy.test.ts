@@ -48,10 +48,11 @@ describe('K8 hand-off (COACH-WORDS-M): the page that opens next is named, whatev
     [true, false, 'Next is Home. Finish Get paid there to bring in your first client.'],
     [true, true, 'Next is Home.'],
   ])('stopped %s, member %s', (stopped, member, home) => {
+    const tabs = jest.replaceProperty(featureFlags, 'coachTabsV2', false);
     expect(handOff(stopped, member)).toEqual({ roman: home.replace('Home', 'your Clients page'), cta: 'Go to my clients' });
-    jest.replaceProperty(featureFlags, 'coachTabsV2', true); // what the store build has: the coach lands on Home
+    tabs.replaceValue(true); // what the store build has: the coach lands on Home
     expect(handOff(stopped, member)).toEqual({ roman: home, cta: 'Open Home' });
-    jest.restoreAllMocks();
+    tabs.restore();
   });
 });
 

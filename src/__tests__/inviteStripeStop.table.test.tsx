@@ -64,6 +64,7 @@ import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 import BulkInviteScreen from '../screens/coach/BulkInviteScreen';
 import ClientLookupScreen from '../screens/coach/lookup/ClientLookupScreen';
 import CoachSetupScreen from '../screens/coach/setup/CoachSetupScreen';
+import { featureFlags } from '../config/featureFlags';
 
 const SENTENCE = 'Finish Get paid setup to share your link.';
 const LINK = 'TGP-LNKK234';
@@ -344,6 +345,8 @@ describe('2 the Clients page as the store build shows it', () => {
 });
 
 describe('3 and 4 the sign-up talk', () => {
+  // The last page names the page that opens next: Clients with the older tabs, held here; Home is in practiceCopy.test.ts.
+  beforeEach(() => { jest.replaceProperty(featureFlags, 'coachTabsV2', false); });
   it('stop: one Continue goes on, nothing is noted as shared, Finish later stays', async () => {
     server.says = 'true';
     const props = step();
