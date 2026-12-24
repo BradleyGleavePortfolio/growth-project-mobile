@@ -21,7 +21,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { layout } from '../../theme/tokens';
 import { useScreenAreaKeyboardOffset, useWindowInsets } from './ScreenArea';
 import { AndroidKeyboardSpace, KeyboardAvoidingView } from './KeyboardAvoidingView';
-import { useFieldInView } from './keepInView';
+import { useFieldInView, type useListInPlace } from './keepInView';
 
 export type ScreenEdge = 'top' | 'bottom';
 
@@ -54,6 +54,8 @@ export interface ScreenProps {
   refreshControl?: React.ReactElement<RefreshControlProps>;
   contentStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
+  /** For a page where something opens over a list in use: `page` of useListInPlace (keepInView.ts); scroll only. */
+  inPlace?: ReturnType<typeof useListInPlace>['page'];
   /** The scroll area, for a screen that must bring one of its own items into view (scroll only). */
   scrollRef?: React.Ref<ScrollView>;
   /** Drawn inside a <Modal>: its top edge is the window's and its keyboard view counts no band (OFFLINE-BAND-ROOT-M). */
@@ -73,6 +75,7 @@ export function Screen({
   refreshControl,
   contentStyle,
   style,
+  inPlace,
   scrollRef,
   inModal = false,
   testID,
@@ -106,6 +109,7 @@ export function Screen({
       ref={follows ? bothRefs : scrollRef}
       automaticallyAdjustKeyboardInsets={scrollClearsKeyboard}
       testID={testID ? `${testID}-scroll` : undefined}
+      {...(inPlace ? { ...inPlace, onScroll: (e: Parameters<typeof inPlace.onScroll>[0]) => { fieldInView.onScroll(e); inPlace.onScroll(e); } } : null)}
       style={styles.fill}
       contentContainerStyle={content}
       keyboardShouldPersistTaps="handled"

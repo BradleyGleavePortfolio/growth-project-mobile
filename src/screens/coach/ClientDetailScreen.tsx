@@ -79,6 +79,7 @@ function ClientFile({ navigation, route }: Props) {
     safetyAlert,
     dismissSafetyAlert,
     profile,
+    answer,
     totals,
     weightLogs,
     workoutSessions,
@@ -458,6 +459,8 @@ function ClientFile({ navigation, route }: Props) {
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
+            answer={answer}
+            weightLogs={weightLogs}
             totals={totals}
             clientId={clientId}
             clientName={clientName}

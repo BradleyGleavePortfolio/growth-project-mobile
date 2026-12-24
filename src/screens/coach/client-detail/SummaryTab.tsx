@@ -2,9 +2,12 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import CoachAiSection from '../../../components/coach/CoachAiSection';
-import { foodLimitsOf, limitsInFile } from '../../../utils/coach/foodLimits';
+import { useQuery } from '@tanstack/react-query';
+import { consultationQueryKey, loadClientConsultation } from '../../../api/coachConsultationApi';
+import { MAYBE_OLD, UNREAD, foodLimitsOf, limitsInFile, ownWords, saysSomethingElse } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
-import type { ClientProfile } from '../../../types';
+import type { ClientProfile, WeightLog } from '../../../types';
+import type { FileAnswer } from './useClientDetailData';
 import type { ClientDetailStyles } from './styles';
 import { MacroCard } from './MacroCard';
 import { ProfileRow } from './ProfileRow';
@@ -20,20 +23,33 @@ import { resolveCoachTargets } from '../../../utils/coach/foodReview';
  * The rows of "Profile", from the client's row as the server stores it (its prisma/schema.prisma, UserProfile), in the
  * words the client reads on Profile and, for fitness, at sign-up. The server fills goal, activity and fitness in before
  * anyone is asked: they are the client's own only once sign-up is finished. Weights are pounds, as on every coach page.
+ * The profile keeps the weight of sign-up or Edit profile, so "Weight" is the newest day the client weighed in on, the one the
+ * tab Progress calls Latest; without a weigh-in in the answer the profile's own stands under its own name.
  */
-function profileFacts(row: ProfileValues | null): [string, string | undefined][] {
-  const rows = buildProfileRows(null, row);
-  const says = (label: string) => rows.find((r) => r.label === label && !r.missing)?.value;
+function profileFacts(row: ProfileValues | null, weighIns: WeightLog[]): [string, string | undefined][] {
+  const said = (values: ProfileValues | null, label: string) => buildProfileRows(null, values).find((r) => r.label === label && !r.missing)?.value;
+  const says = (label: string) => said(row, label);
+  const newest = [...weighIns].sort((a, b) => a.date.localeCompare(b.date)).pop();
+  const weighed = said({ current_weight_lbs: newest?.weight }, 'Current weight');
+  const kept = says('Current weight');
   const own = (value: string | undefined) => (row?.onboardingCompleted === true ? value : undefined);
   const fitness = screenById('T1')?.options?.find((o) => o.value === (row as { workout_experience?: string } | null)?.workout_experience)?.label;
   return [
-    ['Goal', own(says('Goal'))], ['Activity', own(says('Activity level'))], ['Weight', says('Current weight')],
+    ['Goal', own(says('Goal'))], ['Activity', own(says('Activity level'))], [weighed || !kept ? 'Weight' : 'Profile weight', weighed ?? kept],
     ['Target', says('Target weight')], ['Fitness', own(fitness)],
   ];
 }
 
+/** "Something else" in the file: what the client wrote, from the sign-up answers, which the card under it reads too. */
+function SomethingElseRow({ clientId, says }: { clientId: string; says: (other?: string) => string }) {
+  const { data } = useQuery({ queryKey: consultationQueryKey(clientId), queryFn: () => loadClientConsultation(clientId), meta: { persist: false }, retry: false, staleTime: 30_000 });
+  return <ProfileRow label="Food limits" value={says(data?.kind === 'ok' ? ownWords(data.view) : undefined)} />;
+}
+
 export function SummaryTab({
   profile,
+  answer,
+  weightLogs,
   totals,
   clientId,
   clientName,
@@ -51,6 +67,9 @@ export function SummaryTab({
   styles,
 }: {
   profile: ClientProfile | null;
+  /** What the last read of the file brought: `none` is no answer, `old` an answer of before. */
+  answer: FileAnswer;
+  weightLogs: WeightLog[];
   totals: { calories: number; protein: number; carbs: number; fat: number };
   clientId: string;
   clientName: string;
@@ -83,6 +102,8 @@ export function SummaryTab({
     : null;
   const calTarget = targets?.calories ?? 0;
   const calPct = calTarget > 0 ? Math.round((totals.calories / calTarget) * 100) : 0;
+  const limits = answer === 'none' ? UNREAD : foodLimitsOf(profile);
+  const saysLimits = (other?: string) => `${limitsInFile(limits, clientName.split(' ')[0], other)}${answer === 'old' && limits.kind !== 'unread' ? `. ${MAYBE_OLD}` : ''}`;
 
   return (
     <>
@@ -117,14 +138,14 @@ export function SummaryTab({
       {/* Profile Info */}
       <Text style={styles.sectionTitle}>Profile</Text>
       <View style={styles.profileGrid}>
-        {profileFacts(profile as unknown as ProfileValues | null).map(([label, value]) => (
+        {profileFacts(profile as unknown as ProfileValues | null, weightLogs).map(([label, value]) => (
           <ProfileRow key={label} label={label} value={value ?? '—'} />
         ))}
       </View>
 
       {/* B14, FOOD-LIMITS-M: what the client cannot or will not eat, before the coach gives a meal plan. */}
-      <View style={styles.profileGrid}>
-        <ProfileRow label="Food limits" value={limitsInFile(foodLimitsOf(profile))} />
+      <View ph-no-capture style={styles.profileGrid}>
+        {saysSomethingElse(limits) ? <SomethingElseRow clientId={clientId} says={saysLimits} /> : <ProfileRow label="Food limits" value={saysLimits()} />}
       </View>
 
       {/* S-REACH: the client's consultation answers, one tap away. */}

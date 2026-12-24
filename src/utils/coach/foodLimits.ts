@@ -4,7 +4,9 @@
  *
  * Safety: there are four answers, and whatever is not understood is `unread`, never `none`. The server keeps an empty list
  * for a client nobody has asked, too: `none` stands only for an answer, by the one rule the client's own Profile goes by
- * (lib/profileCompletion). The names are those of the one list (lib/foodRestrictions).
+ * (lib/profileCompletion). The names are those of the one list (lib/foodRestrictions). The way of eating (sign-up's first
+ * question about food, or Edit profile) is a limit too and stands first; "none" there says nothing. It is no answer to what
+ * the client avoids: who was never asked that has not said yet.
  */
 import type { CurrentUser } from '../../hooks/useCurrentUser';
 import { restrictionName, restrictionNames } from '../../lib/foodRestrictions';
@@ -16,15 +18,13 @@ export const UNREAD: FoodLimits = { kind: 'unread' };
 /** The answer in a client's profile as the server sends it: the row, or null for a client who has none yet. */
 export function foodLimitsOf(profile: unknown): FoodLimits {
   if (profile === null) return { kind: 'not_said' };
-  const saved = (profile as { dietary_restrictions?: unknown } | undefined)?.dietary_restrictions;
-  if (!Array.isArray(saved) || !saved.every((word) => typeof word === 'string')) return UNREAD;
-  if (saved.length === 0) {
-    const answered = resolveProfileFields(profile as NonNullable<CurrentUser['profile']>).diet_restrictions;
-    return { kind: answered === undefined ? 'not_said' : 'none' };
-  }
-  const names = restrictionNames(saved);
-  if (names.length === 0) return UNREAD;
-  return names[0] === restrictionName('None') ? { kind: 'none' } : { kind: 'named', names: names.map((name) => name.toLowerCase()) };
+  const { dietary_restrictions: saved, dietary_pattern: way } = (profile ?? {}) as { dietary_restrictions?: unknown; dietary_pattern?: unknown };
+  if (!Array.isArray(saved)) return UNREAD;
+  const words: unknown[] = [way ?? '', ...saved];
+  if (!words.every((word): word is string => typeof word === 'string') || (saved.length > 0 && restrictionNames(saved).length === 0)) return UNREAD;
+  if (saved.length === 0 && resolveProfileFields(profile as NonNullable<CurrentUser['profile']>).diet_restrictions === undefined) return { kind: 'not_said' };
+  const names = restrictionNames(words);
+  return !names.length || names[0] === restrictionName('None') ? { kind: 'none' } : { kind: 'named', names: names.map((name) => name.toLowerCase()) };
 }
 
 const SOMETHING_ELSE = restrictionName('other').toLowerCase();
@@ -43,6 +43,12 @@ export function ownWords(view: { chapters: { answers: { screen: string; answer_l
 // ── Words (listed under "New words for the owner") ──
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+/** The names, "something else" last: in the client's own words once they are read, else with whom to ask. */
+const worded = (limits: FoodLimits, who: string, other?: string): string => {
+  const names = limits.kind === 'named' ? limits.names : [];
+  const last = other ? `${SOMETHING_ELSE} (“${other}”)` : `${SOMETHING_ELSE}${who && `, ask ${who} what it is`}`;
+  return [...names.filter((name) => name !== SOMETHING_ELSE), ...(saysSomethingElse(limits) ? [last] : [])].join(', ');
+};
 export const CHECK_THE_MEALS = 'The app does not check the meals. Please look at each one.';
 export const MAYBE_OLD = 'This may be out of date.';
 
@@ -52,9 +58,9 @@ export const limitsAtRow = (limits: FoodLimits): string | undefined => (limits.k
 /** The same behind the client's name, for a screen reader. */
 export const limitsSpoken = (limits: FoodLimits): string | undefined => (limits.kind === 'named' ? `food limits: ${limits.names.join(', ')}`
   : { none: undefined, not_said: 'has not said yet what to avoid', unread: 'food limits could not be read' }[limits.kind]);
-/** In the client's file, where an empty place would be a riddle. */
-export const limitsInFile = (limits: FoodLimits): string =>
-  (limits.kind === 'none' ? 'None named' : limits.kind === 'not_said' ? 'Has not said yet' : limitsAtRow(limits) ?? '');
+/** In the client's file, where an empty place would be a riddle. `who`: the first name, `other`: as at Eater. */
+export const limitsInFile = (limits: FoodLimits, who: string, other?: string): string =>
+  (limits.kind === 'named' ? sentence(worded(limits, who, other)) : { none: 'None named', not_said: 'Has not said yet', unread: 'Could not be read' }[limits.kind]);
 
 /** `other`: the text behind "something else", once it is read. */
 export interface Eater { id: string; name: string; limits: FoodLimits; other?: string }
@@ -66,33 +72,30 @@ export const MOST_BY_NAME = 4;
 
 /**
  * What a meal plan page says of the clients it is for. `everyone` holds the names of the whole roster: clients with one
- * first name are told apart by the whole name. `short`: the one line of the page where the meal is chosen.
+ * first name are told apart by the whole name. `short`: the one line of the page where the meal is chosen. `all`: how many
+ * the page is for, also while nothing may be said yet of some of them.
  */
-export function sayLimits(eaters: Eater[], everyone: string[], short = false): Said {
+export function sayLimits(eaters: Eater[], everyone: string[], short = false, all = eaters.length): Said {
   const first = (name: string) => name.split(' ')[0];
   const who = ({ name }: Eater) => (everyone.filter((other) => first(other) === first(name)).length > 1 ? name : first(name));
-  const list = (e: Eater) => {
-    const names = e.limits.kind === 'named' ? e.limits.names : [];
-    const other = e.other ? `${SOMETHING_ELSE} (“${e.other}”)` : `${SOMETHING_ELSE}, ask ${who(e)} what it is`;
-    return [...names.filter((name) => name !== SOMETHING_ELSE), ...(saysSomethingElse(e.limits) ? [other] : [])].join(', ');
-  };
+  const list = (e: Eater) => worded(e.limits, who(e), e.other);
   const [named, notSaid, unread] = (['named', 'not_said', 'unread'] as const).map((kind) => eaters.filter((e) => e.limits.kind === kind));
   const is = { names: named.length > 0, unread: unread.length > 0 };
 
-  if (eaters.length === 1 && !short) {
+  if (all === 1 && !short) {
     const [one] = eaters;
     if (named.length) return { ...is, lead: `${who(one)}’s food limits.`, text: `${sentence(list(one))}.` };
     if (notSaid.length) return { ...is, lead: `${who(one)} has not said yet what to avoid.`, text: 'Please ask first.' };
     if (unread.length) return { ...is, lead: `${who(one)}’s food limits could not be read.`, text: '' };
     return { lead: '', text: `${who(one)} named no food limits.`, quiet: true };
   }
-  if (unread.length === eaters.length) return NONE_READ;
+  if (unread.length === all) return NONE_READ;
   const talking = named.length + notSaid.length + unread.length;
   if (talking === 0) return { lead: '', text: 'No food limits named.', quiet: true };
   if (talking > MOST_BY_NAME) {
     const [lead, ...rest] = ([[named.length, 'has food limits', 'have food limits'], [notSaid.length, 'has not said yet', 'have not said yet'],
       [unread.length, 'could not be read', 'could not be read']] as const).filter(([n]) => n > 0)
-      .map(([n, one, many], i) => `${n}${i ? '' : ` of ${eaters.length}`} ${n === 1 ? one : many}.`);
+      .map(([n, one, many], i) => `${n}${i ? '' : ` of ${all}`} ${n === 1 ? one : many}.`);
     return { ...is, lead, text: rest.join(' ') };
   }
   const each = [...named.map((e) => `${who(e)}: ${list(e)}.`), ...notSaid.map((e) => `${who(e)} has not said yet.`),

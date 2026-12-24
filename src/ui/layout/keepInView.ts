@@ -1,7 +1,7 @@
 /**
  * KEYBOARD-COACH-M, KEYBOARD-COACH-2-M: what a page keeps in view when the keyboard shortens it, or when it grows.
  */
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   AccessibilityInfo, Keyboard, Platform, TextInput,
   type FlatList, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type View,
@@ -155,5 +155,32 @@ export function useSearchOnTop() {
     },
     row,
     box: { onFocus: () => { inUse.current = true; bring(!reduced); }, onBlur: () => { inUse.current = false; } },
+  };
+}
+
+/**
+ * For a page where something opens over a list when one of its rows is tapped: the row stays under the finger. The phone holds
+ * the page itself, in one step with what opens (maintainVisibleContentPosition), by the first part in sight from number
+ * `from` on. It must know which before the change, so the last touch says it: on the list the list is held, on anything else
+ * the top, so that what a tap up there opens is seen. At the top of the page the top is held in any case and what opens is in
+ * sight. That is also so while the page is scrolled by no more than the height of `over`, which holds all that opens: an
+ * iPhone does not stop at the page's own top, and would leave it below when that closes.
+ */
+export function useListInPlace(from: number) {
+  const [first, hold] = useState(0);
+  const at = useRef({ y: 0, over: 0, list: false, touched: false });
+  const tell = useCallback((news: Partial<typeof at.current>) => {
+    const { y, over, list } = Object.assign(at.current, news);
+    hold(list && y > over ? from : 0);
+  }, [from]);
+  return {
+    page: {
+      maintainVisibleContentPosition: { minIndexForVisible: first },
+      scrollEventThrottle: 16,
+      onScroll: (e: Scrolled) => tell({ y: e.nativeEvent.contentOffset.y }),
+      onTouchStart: () => tell({ list: at.current.touched, touched: false }), // the list, if touched, has said so just before
+    },
+    list: { onTouchStart: () => { at.current.touched = true; } },
+    over: { onLayout: (e: LayoutChangeEvent) => tell({ over: e.nativeEvent.layout.height }) },
   };
 }

@@ -28,8 +28,12 @@ function recordedAt(s: { date?: string; created_at?: string }): string {
 const openAlertOf = (data: { error?: unknown; open_safety_alert?: OpenSafetyAlert | null }) =>
   (data.error ? null : data.open_safety_alert ?? null);
 
+/** What the last read of the file brought: `none` is no answer (or the server refused), `old` the answer of before. */
+export type FileAnswer = 'none' | 'read' | 'old';
+
 export function useClientDetailData(clientId: string, colors: ThemeColors, coachId?: string) {
   const [profile, setProfile] = useState<(ClientProfile & { name?: string }) | null>(null);
+  const [answer, setAnswer] = useState<FileAnswer>('none');
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
   const [totals, setTotals] = useState({ calories: 0, protein: 0, carbs: 0, fat: 0 });
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
@@ -94,6 +98,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       const res = await coachApi.getClientSummary(clientId, today);
       const data = res.data;
       if (shownClient.current === clientId) setSafety({ clientId, alert: openAlertOf(data) });
+      setAnswer(data.error ? 'none' : 'read');
       if (data.error) return;
       // Set profile
       setProfile(data.profile ? {
@@ -155,6 +160,8 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       // an explicit error/retry block instead of leaving the user staring at
       // the skeleton header forever.
       console.error('ClientDetailScreen: load failed', err);
+      const refused = [403, 404].includes((err as { response?: { status?: number } } | null)?.response?.status ?? 0);
+      setAnswer((before) => (refused || before === 'none' ? 'none' : 'old'));
       if (!quiet) setLoadError(errorMessage(err, 'Could not load this client. Please try again.'));
     } finally {
       if (!quiet) setIsLoading(false);
@@ -406,6 +413,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
     safetyAlert,
     dismissSafetyAlert,
     profile,
+    answer,
     foodLogs,
     totals,
     weightLogs,

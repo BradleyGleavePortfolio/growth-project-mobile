@@ -10,6 +10,7 @@ import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, typography } from '../../../theme/tokens';
 import { Screen } from '../../../ui/layout/Screen';
+import { useListInPlace } from '../../../ui/layout/keepInView';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useAssignDailyMealPlan, useDailyMealPlan, useMealPlanRuns } from '../../../hooks/useMealTemplates';
@@ -40,6 +41,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   const rereading = useIsFetching({ queryKey: ['daily-meal-plans'] }) > 0;
   const roster = useLimitsRoster();
   const assign = useAssignDailyMealPlan();
+  const held = useListInPlace(2); // the page's parts: the green top, all that opens over the list, the search, the list
   const [clientId, setClientId] = useState<string>();
   const today = toIsoDate(new Date());
   const [starts, setStarts] = useState(today);
@@ -94,7 +96,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
     : /client/i.test(message) ? `${first} is no longer your client.` : 'This day plan was archived.');
 
   return (
-    <Screen edges={['bottom']} contentStyle={styles.content} footer={
+    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} footer={
       <PrimaryButton label={client ? `Assign to ${first}` : 'Assign to a client'} haptic={false} disabled={blocked}
         accessibilityHint={client ? undefined : 'Pick a client first'}
         loading={assign.isPending} onPress={() => void submit()} testID="assign-submit" />}>
@@ -107,25 +109,28 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
           {days === 1 ? `On ${fmt(starts)} only` : `From ${fmt(starts)}${ends ? ` to ${fmt(ends)}` : ', no end date'}`}
         </Text>
       </Masthead>
-      <FoodLimitsNote roster={roster} ids={client ? [client.id] : []} />
-      {picking ? (
-        <View style={Platform.OS === 'ios' ? [ms.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }] : undefined}>
-          <DateTimePicker mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'} accentColor={sc.accent} onChange={onPick} testID="assign-date"
-            value={noon(picking === 'start' ? starts : ends ?? starts)} minimumDate={noon(picking === 'start' ? today : starts)} />
-          {Platform.OS === 'ios' ? <TextLink label="Done" tone="accent" underline={false} align="end" onPress={() => setPicking(undefined)} /> : null}
-        </View>
-      ) : null}
-      {readError ? (
-        <LoadFailed title="Your meal plans didn’t load." error={readError} retrying={rereading}
-          onRetry={() => void qc.refetchQueries({ queryKey: ['daily-meal-plans'], type: 'active' })} />
-      ) : null}
-      {same ? (
-        <Notice icon="alert-circle-outline"><Text style={bold}>{`${first} is already on ${same.plan.name} from ${fmt(same.from)}.`}</Text></Notice>
-      ) : other ? (
-        <Notice icon="information-circle-outline">{`${first} is on ${other.plan.name} from ${fmt(other.from)}. On days both plans cover, ${first} sees both.`}</Notice>
-      ) : null}
-      {failed ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{failed}</Text> : null}
-      {client && target ? <Text style={[typography.body, { color: sc.textMuted }]}>{`Plan ${num(kcal)} · target ${num(target.calories_kcal)} kcal`}</Text> : null}
+      <View style={styles.over} testID="over-the-list" {...held.over}>
+        <View />
+        <FoodLimitsNote roster={roster} ids={client ? [client.id] : []} />
+        {picking ? (
+          <View style={Platform.OS === 'ios' ? [ms.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }] : undefined}>
+            <DateTimePicker mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'} accentColor={sc.accent} onChange={onPick} testID="assign-date"
+              value={noon(picking === 'start' ? starts : ends ?? starts)} minimumDate={noon(picking === 'start' ? today : starts)} />
+            {Platform.OS === 'ios' ? <TextLink label="Done" tone="accent" underline={false} align="end" onPress={() => setPicking(undefined)} /> : null}
+          </View>
+        ) : null}
+        {readError ? (
+          <LoadFailed title="Your meal plans didn’t load." error={readError} retrying={rereading}
+            onRetry={() => void qc.refetchQueries({ queryKey: ['daily-meal-plans'], type: 'active' })} />
+        ) : null}
+        {same ? (
+          <Notice icon="alert-circle-outline"><Text style={bold}>{`${first} is already on ${same.plan.name} from ${fmt(same.from)}.`}</Text></Notice>
+        ) : other ? (
+          <Notice icon="information-circle-outline">{`${first} is on ${other.plan.name} from ${fmt(other.from)}. On days both plans cover, ${first} sees both.`}</Notice>
+        ) : null}
+        {failed ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{failed}</Text> : null}
+        {client && target ? <Text style={[typography.body, { color: sc.textMuted }]}>{`Plan ${num(kcal)} · target ${num(target.calories_kcal)} kcal`}</Text> : null}
+      </View>
       {!roster.data ? (
         roster.isLoading ? <Loading label="Loading your clients" /> : (
           <LoadFailed title="Your clients didn’t load." error={roster.error} onRetry={() => void roster.refetch()} retrying={roster.isFetching} />
@@ -136,7 +141,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
         <>
           <TextInput value={q} onChangeText={setQ} placeholder="Search your clients" placeholderTextColor={sc.textMuted} accessibilityLabel="Search"
             style={[styles.search, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface }]} />
-          <View accessibilityRole="radiogroup" accessibilityLabel="Your clients" style={[ms.card, styles.list, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Your clients" {...held.list} style={[ms.card, styles.list, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}>
             {shown.map((c, i) => {
               const on = c.id === clientId;
               const now = [...new Set(covering(runs, c.id, today).map((r) => r.plan.name))].join(' and ');
@@ -164,6 +169,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
 
 const styles = StyleSheet.create({
   content: { gap: 14, paddingBottom: 24 },
+  over: { gap: 14, marginTop: -14 }, // its first part has no height, so that with nothing open it takes no room
   range: { marginTop: 6 },
   search: { ...typography.body, minHeight: 48, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.input },
   list: { padding: 0, gap: 0, overflow: 'hidden' },

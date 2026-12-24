@@ -58,7 +58,7 @@ describe('1 the way of eating, sign-up’s first question about food, is a food 
     ['in the middle of sign-up, with an allergy named', eats('vegan', ['nuts'], { ...NEVER_ASKED, onboardingCompleted: false }), named('vegan', 'nut allergy')],
     ['the second question still to come', eats('vegan', [], { ...SIGNED_UP, onboardingCompleted: false }), NOT_SAID],
     ['an older sign-up, which never asked it', eats('vegan', [], NEVER_ASKED), NOT_SAID],
-    ['a list that cannot be read stays not read', eats('vegan', undefined), UNREAD],
+    ['a list that cannot be read stays not read', eats('vegan', null), UNREAD],
     ['a list of nothing but spaces, too', eats('vegan', [' ']), UNREAD],
     ['a list of nothing but spaces beside "none" is no "none"', eats('none', [' ']), UNREAD],
     ['a way of eating that is no word is no "none"', eats(7), UNREAD],

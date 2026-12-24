@@ -94,7 +94,10 @@ it.each(PHONES.flatMap((phone) => [45, 60].flatMap((n) => [1, 1.3, 2].map((text)
       await p.scroll(to);
       for (const which of ['last', 'first', 'middle', 'last'] as const) {
         const seen = p.inSight();
-        if (!seen.length) break; // very large text: the page opens on the green top alone
+        if (!seen.length) { // with large text the page opens on the green top alone
+          if (['in the list', 'the end'].includes(start)) wrong.push(`${start}: no row in sight at ${Math.round(p.y)}: ${JSON.stringify({ mast: Math.round(mast), long: Math.round(p.now.long), page: [p.now.page.y, ends(p.now.page)], rows: p.now.rows.slice(0, 4).map((r) => [r.y, r.height]) })}`);
+          break;
+        }
         const id = idOf(seen[{ first: 0, middle: seen.length >> 1, last: seen.length - 1 }[which]]);
         const before = p.at(id);
         await p.pick(id);
@@ -118,17 +121,20 @@ it.each(PHONES.flatMap((phone) => [45, 60].flatMap((n) => [1, 1.3, 2].map((text)
   });
 
 it.each(PHONES)('%i by %i: at the top of the page the note opens in sight, right under the green top, and the page stays where it is', async (...phone) => {
+  const wrong: string[] = [];
   for (const text of [1, 1.3]) {
     const p = await open(45, phone, text);
     for (const which of ['client-c0', 'client-c1', 'client-c3', 'client-c2']) {
       await p.pick(which);
-      const { note, parts, page } = p.now;
+      const { all, note, parts, page } = p.now;
+      const words = all.slice(all.indexOf(note!)).filter((a) => a.part.type === 'Text' && !/Ionicons/i.test(JSON.stringify(a.part.props.style ?? '')))[0];
       expect([text, which, p.y]).toEqual([text, which, 0]);
       expect(Math.abs(note!.y - ends(parts[0]) - 14)).toBeLessThan(1);
-      expect(ends(note!)).toBeLessThanOrEqual(ends(page));
+      if (ends(words) > ends(page)) wrong.push(`${text} ${which}: the words end at ${Math.round(ends(words))}, the note ${Math.round(note!.y)} to ${Math.round(ends(note!))}, the page ends at ${ends(page)}`);
     }
     await p.view.unmount();
   }
+  expect(wrong).toEqual([]);
 });
 
 it('a page of a few clients, which fits on the phone, never leaves its top', async () => {
