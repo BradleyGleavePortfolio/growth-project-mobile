@@ -1,0 +1,8 @@
+src/screens/coach/__tests__/mutNoDismiss.test.tsx
+src/screens/coach/__tests__/mutNoGone.test.tsx
+src/screens/coach/__tests__/mutNoGuard.test.tsx
+src/screens/coach/__tests__/mutNoNew.test.tsx
+src/screens/coach/__tests__/mutNoReplaceGuard.test.tsx
+src/screens/coach/__tests__/mutNoSaving.test.tsx
+src/screens/coach/__tests__/mutNoTrim.test.tsx
+src/screens/coach/__tests__/mutRaw.test.tsx
