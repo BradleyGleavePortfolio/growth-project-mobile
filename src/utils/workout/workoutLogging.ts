@@ -148,8 +148,6 @@ type CoachSessionExercise = {
   sets_data?: unknown[];
   notes?: string | null;
   asked_unit?: string | null;
-  /** The planned day this exercise came from; none for one the client added or swapped in. */
-  plan_assignment_id?: string | null;
 };
 export type CoachSessionRow = {
   id: string;
@@ -160,9 +158,6 @@ export type CoachSessionRow = {
   created_at?: string;
   completed_at?: string;
   duration_minutes?: number | null;
-  /** What the client said about the whole workout; not there from a server that keeps it on the planned day only. */
-  post_rpe?: unknown;
-  post_notes?: unknown;
   exercises?: CoachSessionExercise[];
 };
 
@@ -189,24 +184,6 @@ export function newestWorkoutsFirst<T extends OrderedWorkout>(rows: readonly T[]
 }
 
 /**
- * COACH-SEES-NOTE-M: how hard the client said the workout was (a whole 1 to 10, else null) and the client's note for the
- * coach ('' when none). The server's own word on the workout wins, also when it says there is none. A server that does not
- * send it there has it on the planned day that the workout's exercises name: found by that id, never by name or date, and
- * nothing when they name two days.
- */
-function clientSaid(s: CoachSessionRow, plannedDays: unknown): { howHard: number | null; coachNote: string } {
-  const days = new Set((s.exercises || []).flatMap((e) => e.plan_assignment_id || []));
-  const from = s.post_rpe !== undefined || s.post_notes !== undefined || days.size !== 1 || !Array.isArray(plannedDays)
-    ? s
-    : (plannedDays as Array<Pick<CoachSessionRow, 'id' | 'post_rpe' | 'post_notes'>>).find((d) => days.has(d.id));
-  const [rpe, note] = [from?.post_rpe, from?.post_notes];
-  return {
-    howHard: typeof rpe === 'number' && Number.isInteger(rpe) && rpe >= 1 && rpe <= 10 ? rpe : null,
-    coachNote: textOf(note).trim(),
-  };
-}
-
-/**
  * Map the coach client-detail `recent_workouts` rows (WorkoutSession with
  * exercises: workout_name, created_at, duration_minutes, weight_per_set,
  * reps_per_set) into the WorkoutsTab session shape. The old mapping read
@@ -214,7 +191,7 @@ function clientSaid(s: CoachSessionRow, plannedDays: unknown): { howHard: number
  * coach saw every client workout as "Workout", "In progress", 0/0 sets and
  * 0 lbs.
  */
-export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
+export function mapCoachWorkoutSessions(rows: unknown) {
   // The summary sends its newest saves first; the coach reads newest day first.
   const list = newestWorkoutsFirst(Array.isArray(rows) ? (rows as CoachSessionRow[]) : []);
   return list.map((s) => {
@@ -237,7 +214,6 @@ export function mapCoachWorkoutSessions(rows: unknown, plannedDays?: unknown) {
       // real duration (no "0 min" when the duration was not recorded).
       notes: typeof s.notes === 'string' ? s.notes.trim() : '',
       durationMinutes: minutes,
-      ...clientSaid(s, plannedDays),
       exercises: JSON.stringify((s.exercises || []).map((ex) => {
         const name = ex.exercise_name || ex.name || 'Exercise';
         const weights = Array.isArray(ex.weight_per_set) ? ex.weight_per_set : [];

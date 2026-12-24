@@ -32,10 +32,6 @@ export interface WorkoutSession {
   notes?: string;
   /** Minutes the client trained; null when not recorded. */
   durationMinutes?: number | null;
-  /** How hard the client said the workout was, 1 to 10; null when not said. */
-  howHard?: number | null;
-  /** The client's note for the coach at the end of a coach's workout ('' when none). */
-  coachNote?: string;
 }
 
 export interface WeekSummary {
