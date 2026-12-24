@@ -59,7 +59,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('what is written: every read by its name, but the one that asked not to be kept, and no save', async () => {
+it('what is written: every read by its name, but the one that asked not to be kept and the one without an answer, and no save', async () => {
   const { client } = await start();
   client.setQueryData(['habits'], [{ id: 'h1' }]);
   await client.prefetchQuery({ queryKey: ['failed'], queryFn: () => Promise.reject(new Error('x')) });
@@ -73,7 +73,6 @@ it('what is written: every read by its name, but the one that asked not to be ke
   expect(blob.clientState.queries.map((q: { queryKey: unknown[]; state: { status: string; data?: unknown } }) => [q.queryKey[0], q.state.status, q.state.data])).toEqual([
     ['habits', 'success', [{ id: 'h1' }]],
     ['failed', 'error', undefined],
-    ['still read', 'pending', undefined],
   ]);
   expect(blob.clientState.mutations).toEqual([]);
 });
