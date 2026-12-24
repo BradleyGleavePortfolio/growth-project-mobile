@@ -13,13 +13,14 @@ import { Screen } from '../../../ui/layout/Screen';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useAssignDailyMealPlan, useDailyMealPlan, useMealPlanRuns } from '../../../hooks/useMealTemplates';
-import { useAssignableClients } from '../../../hooks/usePrograms';
 import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
 import { toIsoDate } from '../../../api/programsApi';
 import { featureFlags } from '../../../config/featureFlags';
 import { joinNames } from '../../../utils/log/foodDay';
+import { limitsSpoken } from '../../../utils/coach/foodLimits';
 import type { ProgramsScreenProps } from '../programs/types';
 import { Chips, FirstCard, LoadFailed, Loading, Masthead, Notice, count, covering, dayTotals, httpStatus, mealStyles as ms, num, saveFailed, sortedSlots } from './mealUi';
+import { FoodLimitsNote, LimitsAtRow, limitsNow, useLimitsRoster } from './FoodLimitsNote';
 
 /** ISO dates at noon, so a clock change never moves a day. */
 const noon = (iso: string) => new Date(`${iso}T12:00:00`);
@@ -37,7 +38,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
   const { runs: read, error: readError } = useMealPlanRuns();
   const qc = useQueryClient();
   const rereading = useIsFetching({ queryKey: ['daily-meal-plans'] }) > 0;
-  const roster = useAssignableClients();
+  const roster = useLimitsRoster();
   const assign = useAssignDailyMealPlan();
   const [clientId, setClientId] = useState<string>();
   const today = toIsoDate(new Date());
@@ -106,6 +107,7 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
           {days === 1 ? `On ${fmt(starts)} only` : `From ${fmt(starts)}${ends ? ` to ${fmt(ends)}` : ', no end date'}`}
         </Text>
       </Masthead>
+      <FoodLimitsNote roster={roster} ids={client ? [client.id] : []} />
       {picking ? (
         <View style={Platform.OS === 'ios' ? [ms.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }] : undefined}>
           <DateTimePicker mode="date" display={Platform.OS === 'ios' ? 'inline' : 'default'} accentColor={sc.accent} onChange={onPick} testID="assign-date"
@@ -138,13 +140,17 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
             {shown.map((c, i) => {
               const on = c.id === clientId;
               const now = [...new Set(covering(runs, c.id, today).map((r) => r.plan.name))].join(' and ');
+              const limits = limitsNow(roster, c);
               return (
                 <Pressable key={c.id} accessibilityRole="radio" accessibilityState={{ checked: on }} testID={`client-${c.id}`}
-                  accessibilityLabel={now ? `${c.name}, on ${now}` : c.name}
+                  accessibilityLabel={[c.name, limits && limitsSpoken(limits), now && `on ${now}`].filter(Boolean).join(', ')}
                   onPress={() => { if (!on) { void HapticService.selection(); setClientId(c.id); } }}
                   style={({ pressed }) => [styles.row, i > 0 && { borderTopColor: sc.border, borderTopWidth: StyleSheet.hairlineWidth }, pressed && ms.pressed]}>
                   <View style={[styles.radio, { borderColor: on ? sc.accent : sc.textMuted }]}>{on ? <View style={[styles.dot, { backgroundColor: sc.accent }]} /> : null}</View>
-                  <Text style={[typography.h2, ms.fill, { color: sc.textPrimary }]}>{c.name}</Text>
+                  <View style={ms.fill}>
+                    <Text style={[typography.h2, { color: sc.textPrimary }]}>{c.name}</Text>
+                    <LimitsAtRow limits={limits} />
+                  </View>
                   {now ? <Text style={[typography.bodySmall, styles.on, { color: sc.textMuted }]}>{`On ${now}`}</Text> : null}
                 </Pressable>
               );

@@ -2,11 +2,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import CoachAiSection from '../../../components/coach/CoachAiSection';
-import {
-  extractClientAllergies,
-  extractClientDietaryRestrictions,
-  type LooseProfileRecord,
-} from '../../../utils/coach/clientSafetyContext';
+import { foodLimitsOf, limitsInFile } from '../../../utils/coach/foodLimits';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
 import type { ClientProfile } from '../../../types';
 import type { ClientDetailStyles } from './styles';
@@ -69,8 +65,6 @@ export function SummaryTab({
     : null;
   const calTarget = targets?.calories ?? 0;
   const calPct = calTarget > 0 ? Math.round((totals.calories / calTarget) * 100) : 0;
-  const allergies = extractClientAllergies(profile as unknown as LooseProfileRecord | null);
-  const restrictions = extractClientDietaryRestrictions(profile as unknown as LooseProfileRecord | null);
 
   return (
     <>
@@ -113,30 +107,9 @@ export function SummaryTab({
         <ProfileRow label="Fitness" value={profile?.fitnessLevel || '—'} />
       </View>
 
-      {/* B14: surface allergies + dietary restrictions so the coach can
-          eyeball safety constraints before assigning a meal plan. */}
-      <Text style={styles.sectionTitle}>Safety</Text>
+      {/* B14, FOOD-LIMITS-M: what the client cannot or will not eat, before the coach gives a meal plan. */}
       <View style={styles.profileGrid}>
-        <ProfileRow
-          label="Allergies"
-          value={
-            allergies === undefined
-              ? 'Not asked'
-              : allergies.length === 0
-              ? 'None reported'
-              : allergies.join(', ')
-          }
-        />
-        <ProfileRow
-          label="Restrictions"
-          value={
-            restrictions === undefined
-              ? 'Not asked'
-              : restrictions.length === 0
-              ? 'None'
-              : restrictions.join(', ')
-          }
-        />
+        <ProfileRow label="Food limits" value={limitsInFile(foodLimitsOf(profile))} />
       </View>
 
       {/* S-REACH: the client's consultation answers, one tap away. */}
