@@ -117,7 +117,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const shownStatus = useRef<string | null>(null); // which list (active or archived) the rows on screen are
   const shownList = useRef<unknown>(null);
   const teamEntry = useContext(CoachTeamEntryContext); // COACHTABS: a Team Mode head coach opens Team here, as on today's list
-  const { state: share } = useShareStop(navigation);
+  const { state: share, again } = useShareStop(navigation);
   const archived = filterStatus === 'archived';
   const needsView = route?.params?.view === 'needs';
 
@@ -171,8 +171,9 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const onRefresh = useCallback(async () => {
     if (!coachId) return;
     setRefreshing(true);
+    again();
     await Promise.all([loadClients(coachId, filterStatus, { silent: true }), loadSide()]).finally(() => setRefreshing(false));
-  }, [coachId, filterStatus, loadClients, loadSide]);
+  }, [again, coachId, filterStatus, loadClients, loadSide]);
 
   const roster = useMemo(() => sortRoster(clients, 'name'), [clients]);
   if (!archived && !isLoading && !loadError) activeTotal.current = roster.length;
