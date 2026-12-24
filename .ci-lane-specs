@@ -1,0 +1,3 @@
+src/screens/coach/__tests__/loSlowLine.test.tsx
+src/screens/coach/__tests__/loSlowLineOld.test.tsx
+--verbose
