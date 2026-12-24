@@ -87,7 +87,6 @@ beforeEach(async () => {
   await loadCoachSharingNotice();
   mockPolicy.mockClear();
 });
-afterEach(() => jest.useRealTimers());
 
 describe('a paid code waits for its payment', () => {
   it.each(['email', 'Google', 'Apple'] as const)('signed up with %s: on to the questions, the form is never drawn', async (way) => {
@@ -176,23 +175,28 @@ describe('what stands there meanwhile', () => {
   };
   const wheels = (view: Awaited<ReturnType<typeof page>>) => view.container.queryAll((n) => n.type === 'ActivityIndicator').length;
   const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+  const onFakeClock = async (walk: () => Promise<void>) => {
+    jest.useFakeTimers();
+    try { await walk(); } finally { jest.useRealTimers(); }
+  };
 
   it('the plain page for 300 ms, then the wheel on the green, no words; then the app', async () => {
     let answer: (v: unknown) => void = () => undefined;
     mockMe.mockReturnValue(new Promise((done) => { answer = done; }));
     presentJoinFrom(ANSWERS.email(ADA.id));
     await tick();
-    jest.useFakeTimers();
-    const view = await page();
-    await pass(250);
-    expect([ground(view), wheels(view)]).toEqual([lightTokens.bgPrimary, 0]);
-    expect(view.queryByText(/./)).toBeNull();
-    await pass(100);
-    expect([ground(view), wheels(view)]).toEqual([lightTokens.surface.forestBand, 1]);
-    expect(view.queryByText(/./)).toBeNull();
-    expect(mockEmit).not.toHaveBeenCalled();
-    answer({ data: { ...ADA, profile: null } });
-    await pass(10);
+    await onFakeClock(async () => {
+      const view = await page();
+      await pass(250);
+      expect([ground(view), wheels(view)]).toEqual([lightTokens.bgPrimary, 0]);
+      expect(view.queryAllByText(/./)).toHaveLength(0);
+      await pass(100);
+      expect([ground(view), wheels(view)]).toEqual([lightTokens.surface.forestBand, 1]);
+      expect(view.queryAllByText(/./)).toHaveLength(0);
+      expect(mockEmit).not.toHaveBeenCalled();
+      answer({ data: { ...ADA, profile: null } });
+      await pass(10);
+    });
     expect(mockEmit).toHaveBeenCalledTimes(1);
     expect(mockFormDrawn).not.toHaveBeenCalled();
   });
@@ -200,13 +204,14 @@ describe('what stands there meanwhile', () => {
   it('the app does not open (the session is gone): never a wheel without an end, the form is back', async () => {
     presentJoinFrom(ANSWERS.email(ADA.id));
     await tick();
-    jest.useFakeTimers();
-    const view = await page();
-    await pass(7000);
-    expect(mockEmit).toHaveBeenCalledTimes(1);
-    expect(mockFormDrawn).not.toHaveBeenCalled();
-    await pass(2000);
-    expect(view.getByTestId('role-continue')).toBeTruthy();
+    await onFakeClock(async () => {
+      const view = await page();
+      await pass(7000);
+      expect(mockEmit).toHaveBeenCalledTimes(1);
+      expect(mockFormDrawn).not.toHaveBeenCalled();
+      await pass(2000);
+      expect(view.getByTestId('role-continue')).toBeTruthy();
+    });
     expect(mockEmit).toHaveBeenCalledTimes(1);
   });
 });
