@@ -1707,6 +1707,7 @@ describe('BUILDER-ROWS-M: every exercise is a closed row, and one opens on its o
     const p = await full(FULL.map((r, i) => (i === 3 ? { ...r, sets: 5 } : r)));
     await openRow(p.v, 2);
     expect(onPage(p.v, 'Rounds').props.value).toBe('5');
+    expect(sees(p)).toMatch(/^Your client sees, C, /); // the second of a superset has the letter of the block
     await p.press('Increase reps', 2); await pass(5_000);
     expect(rows().map((r) => r.sets)).toEqual([4, 3, 3, 5, 3]);
     await p.press('Increase rounds', 2); await pass(5_000);
