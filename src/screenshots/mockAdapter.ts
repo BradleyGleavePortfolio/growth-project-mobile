@@ -28,22 +28,20 @@ import {
   DEMO_DAILY_TOTAL_ML,
   DEMO_EXERCISES,
   DEMO_FASTING_HISTORY,
-  DEMO_FOOD_LOGS,
   DEMO_HABITS,
   DEMO_MEAL_PLAN_TODAY,
-  DEMO_MESSAGES,
   DEMO_MESSAGES_INBOX,
   DEMO_MESSAGES_PINS,
   DEMO_RECIPES,
   DEMO_USER,
   DEMO_WEARABLE_CONNECTIONS,
   DEMO_WEIGHT_HISTORY,
-  DEMO_WORKOUT_HISTORY,
   DEMO_ROMAN_SESSION,
-  DEMO_ROMAN_MESSAGES,
   demoCoachDay,
   demoWearableSamples,
 } from './fixtures';
+import { answerRoman, callsOf, completeWorkout, findFoods, foodsOfTheDay, keepFood, messagesOfTheThread, messagesWithRoman, myCoaches, saveWorkout, sendMessage, workoutsPlanned, workoutsSaved } from './doing';
+import { COACH_ANSWERS } from './coaching';
 
 type Handler = (
   config: InternalAxiosRequestConfig,
@@ -57,6 +55,7 @@ interface Route {
 }
 
 const ROUTES: Route[] = [
+  ...COACH_ANSWERS,
   // Auth ─────────────────────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/auth\/me$/,                handler: () => DEMO_AUTH_ME },
   { method: 'GET',  pattern: /^\/auth\/signup-policy$/,
@@ -76,9 +75,10 @@ const ROUTES: Route[] = [
   // and renders empty meal sections — that's what bit the v1 captures.
   { method: 'GET',  pattern: /^\/log\/daily/,
     handler: () => {
-      const totals = totalsFromLogs(DEMO_FOOD_LOGS);
+      const entries = foodsOfTheDay();
+      const totals = totalsFromLogs(entries);
       return {
-        entries: DEMO_FOOD_LOGS,
+        entries,
         total_calories: totals.calories,
         total_protein_g: totals.protein,
         total_carbs_g: totals.carbs,
@@ -96,16 +96,8 @@ const ROUTES: Route[] = [
 
   // Foods (search) ───────────────────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/foods\/search/,
-    handler: () => ({
-      results: DEMO_RECIPES.map((r) => ({
-        id: r.id,
-        name: r.title,
-        calories: r.calories,
-        protein_g: r.protein,
-        carbs_g: r.carbs,
-        fat_g: r.fat,
-      })),
-    }) },
+    handler: (config) => ({ results: findFoods(config) }) },
+  { method: 'POST', pattern: /^\/log\/food$/,               handler: keepFood },
 
   // Meal plan (today's day plan) ────────────────────────────────────────────
   { method: 'GET',  pattern: /^\/me\/meal-plan\/today/,     handler: () => DEMO_MEAL_PLAN_TODAY },
@@ -132,14 +124,19 @@ const ROUTES: Route[] = [
 
   // Workouts ─────────────────────────────────────────────────────────────────
   // The saved-workout list (Home and the live workout's "previous" sets); other /workouts reads stay empty.
-  { method: 'GET',  pattern: /^\/workouts$/,                handler: () => DEMO_WORKOUT_HISTORY },
+  { method: 'GET',  pattern: /^\/workouts$/,                handler: workoutsSaved },
+  { method: 'POST', pattern: /^\/workouts$/,                handler: saveWorkout },
   { method: 'GET',  pattern: /^\/workouts/,                 handler: () => [] },
   { method: 'GET',  pattern: /^\/routines$/,                handler: () => [] },
   // The live workout's catalog read by id (exerciseByIdQuery, for body weight).
   // Only the demo workout's ids match; any other id stays a loud miss.
   { method: 'GET', pattern: new RegExp(`^/exercises/(${Object.keys(DEMO_EXERCISES).join('|')})$`),
     handler: (_c, m) => DEMO_EXERCISES[m[1] as keyof typeof DEMO_EXERCISES] },
-  { method: 'GET', pattern: /^\/assignments\/me$/, handler: () => [] },
+  { method: 'GET', pattern: /^\/assignments\/me$/, handler: workoutsPlanned },
+  { method: 'GET', pattern: /^\/scheduling\/my-coaches$/, handler: myCoaches },
+  { method: 'GET', pattern: /^\/scheduling\/sessions$/, handler: callsOf },
+  { method: 'GET', pattern: /^\/assignments\/([^/]+)$/, handler: (_c, m) => workoutsPlanned().find((w) => w.id === m[1]) },
+  { method: 'PATCH', pattern: /^\/assignments\/([^/]+)\/complete$/, handler: (config, m) => completeWorkout(config, m[1]) },
   // Home's rings layout (clientHomeRings): the Steps tile and the Sleep dial.
   { method: 'GET', pattern: /^\/v1\/wearables\/connections$/, handler: () => DEMO_WEARABLE_CONNECTIONS },
   { method: 'GET', pattern: /^\/v1\/wearables\/samples$/, handler: (config) => demoWearableSamples(config.params ?? {}) },
@@ -161,10 +158,12 @@ const ROUTES: Route[] = [
   }) },
   { method: 'GET', pattern: /^\/users\/blocks$/, handler: () => ({ blocked: [] }) },
   { method: 'GET', pattern: /^\/v1\/checkout\/entitlement$/, handler: () => ({ active: true }) },
+  { method: 'GET', pattern: /^\/v1\/checkout\/subscriptions$/, handler: () => ({ plans: [] }) },
+  { method: 'GET', pattern: /^\/consent\/me$/, handler: () => ({ coach_id: DEMO_USER.coach_id }) },
   { method: 'GET', pattern: /^\/me\/onboarding$/, handler: () => ({ tutorial_completed: true }) },
   { method: 'POST', pattern: /^\/roman\/sessions$/, handler: () => DEMO_ROMAN_SESSION },
   { method: 'GET', pattern: /^\/roman\/sessions(\?|$)/, handler: () => ({ sessions: [], nextCursor: null }) },
-  { method: 'GET', pattern: /^\/roman\/sessions\/demo-roman\/messages$/, handler: () => ({ messages: DEMO_ROMAN_MESSAGES, nextCursor: null }) },
+  { method: 'GET', pattern: /^\/roman\/sessions\/demo-roman\/messages$/, handler: () => ({ messages: messagesWithRoman(), nextCursor: null }) },
   { method: 'GET', pattern: /^\/me\/ai-consent(\?|$)/, handler: () => ({
     granted: true, state: 'granted', version: 'client-ai-v4', granted_at: '2026-05-02T08:00:00Z',
     withdrawn_at: null, current_version: 'client-ai-v4', needs_reconsent: false, copy: null,
@@ -228,7 +227,8 @@ const ROUTES: Route[] = [
   }) },
 
   // Messages / nudges / community ────────────────────────────────────────────
-  { method: 'GET',  pattern: /^\/messages(\?|$)/,           handler: () => DEMO_MESSAGES },
+  { method: 'GET',  pattern: /^\/messages(\?|$)/,           handler: messagesOfTheThread },
+  { method: 'POST', pattern: /^\/messages$/,                handler: (config) => sendMessage(config) },
   { method: 'GET',  pattern: /^\/messages\/unread-count$/,  handler: () => ({ count: 0 }) },
   // Messaging v2 (server messaging_core_v2): the client's coach thread in the inbox, its pins, its review marker.
   { method: 'GET',  pattern: /^\/messages\/inbox$/,         handler: () => DEMO_MESSAGES_INBOX },
@@ -266,14 +266,14 @@ const ROUTES: Route[] = [
 ];
 
 function totalsFromLogs(
-  logs: typeof DEMO_FOOD_LOGS,
+  logs: ReturnType<typeof foodsOfTheDay>,
 ): { calories: number; protein: number; carbs: number; fat: number } {
   return logs.reduce(
     (acc, l) => ({
-      calories: acc.calories + (l.food_item.calories ?? 0),
-      protein: acc.protein + (l.food_item.protein_g ?? 0),
-      carbs: acc.carbs + (l.food_item.carbs_g ?? 0),
-      fat: acc.fat + (l.food_item.fat_g ?? 0),
+      calories: acc.calories + (l.food_item?.calories ?? 0) * l.quantity_multiplier,
+      protein: acc.protein + (l.food_item?.protein_g ?? 0) * l.quantity_multiplier,
+      carbs: acc.carbs + (l.food_item?.carbs_g ?? 0) * l.quantity_multiplier,
+      fat: acc.fat + (l.food_item?.fat_g ?? 0) * l.quantity_multiplier,
     }),
     { calories: 0, protein: 0, carbs: 0, fat: 0 },
   );
@@ -321,6 +321,7 @@ const mockAdapter: AxiosAdapter = (config) => {
     const m = path.match(route.pattern);
     if (!m) continue;
     const body = route.handler(config as InternalAxiosRequestConfig, m);
+    if (body === undefined) break; // nobody has that id
     return Promise.resolve(makeResponse(config as InternalAxiosRequestConfig, body));
   }
   // Loud miss — surface the path so a missing fixture is easy to spot.
@@ -340,4 +341,5 @@ export function installAxiosMockAdapter(): void {
   // The exported `api` instance is the same instance every endpoint helper
   // wraps, so swapping the adapter once flips the entire surface to fixtures.
   (api.defaults as { adapter?: AxiosAdapter }).adapter = mockAdapter;
+  answerRoman();
 }
