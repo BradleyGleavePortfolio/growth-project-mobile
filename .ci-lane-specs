@@ -1,0 +1,3 @@
+src/__tests__/lo1206.attack.test.tsx
+src/__tests__/lo1206.fix.test.tsx
+src/__tests__/lo1206.fixold.test.tsx
