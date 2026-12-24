@@ -38,7 +38,7 @@ jest.mock('../../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({
 const mockLastMeals: Record<string, unknown> = {};
 jest.mock('../../../hooks/useFoodBrowse', () => ({ useFoodBrowse: () => ({
   recentFoods: [{ id: 'f1', name: 'Rolled oats', calories: 379, protein: 13, carbs: 68, fat: 6.5, serving_size_grams: 40, nutrient_basis: 'PER_100G', supports_volume_units: false }], frequentFoods: [], lastMeals: mockLastMeals,
-  loadBrowseFoods: jest.fn().mockResolvedValue(undefined) }) }));
+  addLogged: jest.fn(), loadBrowseFoods: jest.fn().mockResolvedValue(undefined) }) }));
 jest.mock('../../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => 'full' }));
 jest.mock('../../../services/api', () => ({
   __esModule: true,

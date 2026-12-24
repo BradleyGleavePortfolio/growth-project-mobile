@@ -136,7 +136,7 @@ describe('DayMark', () => {
     expect(await seen('done')).toEqual({ ...open, ring: undefined });
     expect(await seen('today')).toEqual({ ...open, ring: [t.data.leaf, 3, undefined, 'none'] });
     expect(await seen('planned')).toEqual({ ...open, ring: [t.data.plannedOnDark, 1.5, undefined, 'none'] });
-    expect(await seen('missed')).toEqual({ ...open, ring: [t.data.missedOnDark, 1.5, [3, 3], 'none'] });
+    expect(await seen('missed')).toEqual({ ...open, ring: [t.data.missed, 1.5, [3, 3], 'none'] }); // 3 to 1 on the disc: contrastStyleC
   });
 
   it('without `open` every mark is drawn to the letter as before that prop (recorded without it, on d012fdd5)', async () => {
