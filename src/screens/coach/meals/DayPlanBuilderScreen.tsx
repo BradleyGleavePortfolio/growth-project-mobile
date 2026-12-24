@@ -23,6 +23,7 @@ import {
   LoadFailed, Loading, Masthead, SLOT_NAMES, clientsOn, count, dayTotals, macroLine, mealStyles as ms, num, planSaveFailed,
   saveFailed, sortedSlots,
 } from './mealUi';
+import { PlanFoodLimits } from './FoodLimitsNote';
 
 export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScreenProps<'DayPlanBuilder'>) {
   const { semanticColors: sc } = useTheme();
@@ -110,6 +111,7 @@ export default function DayPlanBuilderScreen({ route, navigation }: ProgramsScre
         <Text style={[typography.body, onDark]}>{`Protein ${num(t.protein_g)} g   Carbs ${num(t.carbs_g)} g   Fat ${num(t.fats_g)} g`}</Text>
         {clients ? <Text style={[typography.body, muted]}>{`${count(clients, 'client follows', 'clients follow')} this plan`}</Text> : null}
       </Masthead>
+      <PlanFoodLimits planId={p.id} />
       {assigned ? <Text accessibilityLiveRegion="polite" style={[typography.bodyMd, { color: sc.accentText }]}>{assigned}</Text> : null}
       <View style={[ms.card, styles.noteCard, schemeCard]}>
         <Text style={[typography.eyebrow, { color: sc.textPrimary }]}>Your note · clients see it</Text>
