@@ -234,11 +234,16 @@ describe('once for each press', () => {
     expect([hand.went.length, seen(page.words)]).toEqual([1, true]);
   });
 
-  it('with Reduce Motion the page goes there without a movement', async () => {
+  it('with Reduce Motion the page goes there without a movement, and turning it on does not bring an old answer back', async () => {
     const page = PAGES['Sign in, a wrong password'];
+    const listen = jest.spyOn(AccessibilityInfo, 'addEventListener');
     await open(page, PHONE, 1.3);
     await press(page);
     expect(hand.went.map((to) => to.animated)).toEqual([true]);
+    roll(0);
+    await act(async () => { listen.mock.calls.filter(([name]) => name === 'reduceMotionChanged').forEach(([, hear]) => (hear as (on: boolean) => void)(true)); });
+    await frame();
+    expect([hand.went.length, speak.mock.calls.length]).toEqual([1, 1]);
     await hand.view.unmount();
     jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
     await open(page, PHONE, 1.3);
@@ -268,7 +273,8 @@ describe('once for each press', () => {
     jest.mocked(Keyboard.dismiss).mockImplementation(() => { inUse = null; hand.hides = true; });
     await keyboard(true);
     await fireEvent(scroll(), 'layout', { nativeEvent: { layout: { height: glass().area.height } } });
-    reach(page.button);
+    roll(0);
+    reach(page.button); // just in sight, so the field in use stands low on the page
     await fireEvent.scroll(scroll(), { nativeEvent: { contentOffset: { y: hand.y } } });
     await act(async () => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { screenY: 0 } }); });
     hand.went = [];
