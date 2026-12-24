@@ -20,6 +20,8 @@ jest.mock("../theme/ThemeProvider", () => {
   };
 });
 jest.mock("expo-font", () => ({ isLoaded: () => true }));
+// The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
+jest.mock("../components/StatusBarBand", () => ({ ForestStatusBar: () => null }));
 jest.mock("../lib/analytics", () => ({ track: jest.fn() }));
 jest.mock("../utils/haptics", () => ({
   mediumTap: jest.fn(),
@@ -98,7 +100,7 @@ describe("B-347-2 trial terms", () => {
     const s = await render(<CoachPackageEditScreen navigation={nav() as never} route={edit(row())} />);
     expect(s.queryByText(/Trial days/i)).toBeNull();
     expect(s.queryByPlaceholderText("0")).toBeNull();
-    await fireEvent.press(s.getByLabelText("Preview as buyer"));
+    await fireEvent.press(s.getByLabelText("Preview as client"));
     expect(s.getByTestId("w4-preview-trial").props.children).toBe("null");
     // m#338 (B-TRIALS-2): the trial input is back and reaches the PATCH.
     await fireEvent.changeText(s.getByTestId("trial-days-input"), "7");

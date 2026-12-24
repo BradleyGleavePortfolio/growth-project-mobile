@@ -120,12 +120,12 @@ export default function ProviderOverlapChips({
                   non-colour disambiguator (accessibility ramp — colour is
                   decorative, not informational). */}
               {active && (
-                <Ionicons name="checkmark-circle" size={12} color={toneTk.accent} />
+                <Ionicons name="checkmark-circle" size={12} color={colors.forest} />
               )}
               <Text
                 style={[
                   styles.chipText,
-                  { color: active ? toneTk.accent : colors.charcoal },
+                  { color: active ? colors.forest : colors.graphite },
                 ]}
               >
                 {cfg.displayName}
@@ -154,6 +154,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -164,6 +165,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     ...typography.bodySmall,
+    flexShrink: 1,
     fontFamily: 'Inter_500Medium',
   },
 });

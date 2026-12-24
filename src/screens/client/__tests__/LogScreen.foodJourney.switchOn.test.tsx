@@ -151,7 +151,7 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
   beforeEach(() => jest.replaceProperty(Platform, 'OS', os));
 
   it.each(['coachless', 'coached'])(
-    '%s first meal resumes the same search and success feedback, with no second note', async (client) => {
+    '%s first meal resumes the add sheet and its success feedback, with no second note', async (client) => {
       if (client === 'coached') mockUser.coach_id = 'coach';
       jest.mocked(foodApi.search).mockResolvedValue({ ...ok, data: { results: [mockFood, mockBanana] } });
       jest.mocked(firstWinApi.complete).mockResolvedValue({
@@ -185,7 +185,8 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
       await fireEvent.press(screen.getByTestId('day1win-continue-button'));
       expect(await screen.findByText('Added Banana.')).toBeTruthy();
       expect(screen.getByTestId('food-search-meal')).toHaveTextContent('Dinner');
-      expect(screen.getByPlaceholderText('Search foods...').props.value).toBe('foods');
+      // FOOD-PAGES-WEEK-ONE-M (part 3): the box is empty and Recent is back, so the next food needs no clear.
+      expect(screen.getByPlaceholderText('Search foods...').props.value).toBe('');
       await fireEvent.press(screen.getByText('Rolled oats'));
       await fireEvent.press(screen.getByTestId('quantity-log-food'));
       await waitFor(() => expect(logApi.logFood).toHaveBeenCalledTimes(2));
@@ -302,7 +303,7 @@ describe.each(['ios', 'android'] as const)('%s client food journey on the Style 
     await fireEvent.changeText(screen.getByLabelText('Food quantity'), '100');
     await fireEvent.press(screen.getByTestId('quantity-add-another'));
     expect(await screen.findByText('Added Banana.')).toBeTruthy();
-    expect(screen.getByPlaceholderText('Search foods...').props.value).toBe('foods');
+    expect(screen.getByPlaceholderText('Search foods...').props.value).toBe('');
     expect(useClientStore.getState().dailyTotals.calories).toBe(89);
     await fireEvent.press(screen.getByText('Rolled oats'));
     await fireEvent.press(screen.getByRole('tab', { name: 'Portion unit g' }));

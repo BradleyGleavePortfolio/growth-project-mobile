@@ -27,7 +27,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import {
@@ -48,6 +48,7 @@ import { layout, radius, typography } from '../../theme/tokens';
 import { Screen } from '../../ui/layout/Screen';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { isConnectionFailure } from '../../ui/states/QuietStates';
 import { Chips, Masthead, Notice } from './meals/mealUi';
 import { errorMessage } from '../../types/common';
 
@@ -86,8 +87,8 @@ function sanitizeForDisplay(raw: string, max = 120): string {
   return out;
 }
 
-/** Validate and dedupe (first email wins), keeping every row for the preview. */
-function splitValid(invites: PastedInvite[]): ParsedInput {
+/** Validate and dedupe (first email wins), keeping every row for the preview; `refused` are rows the server did not take. */
+function splitValid(invites: PastedInvite[], refused?: ReadonlySet<string>): ParsedInput {
   const rows: PreviewRow[] = [];
   const valid: PastedInvite[] = [];
   const seen = new Set<string>();
@@ -95,7 +96,8 @@ function splitValid(invites: PastedInvite[]): ParsedInput {
     const ok =
       isValidEmail(invite.email) &&
       (invite.name?.length ?? 0) <= NAME_MAX &&
-      (invite.note?.length ?? 0) <= NOTE_MAX;
+      (invite.note?.length ?? 0) <= NOTE_MAX &&
+      !refused?.has(toLine({ ...invite, email: normaliseEmail(invite.email) }));
     if (ok) {
       const email = normaliseEmail(invite.email);
       if (seen.has(email)) continue;
@@ -115,8 +117,8 @@ function splitValid(invites: PastedInvite[]): ParsedInput {
   return { rows, valid, invalidCount: rows.length - valid.length };
 }
 
-function parsePaste(raw: string): ParsedInput {
-  return splitValid(parseInviteLines(raw));
+function parsePaste(raw: string, refused?: ReadonlySet<string>): ParsedInput {
+  return splitValid(parseInviteLines(raw), refused);
 }
 
 /** A row back as a pasted line, so a retry keeps its name and note. */
@@ -125,9 +127,24 @@ function toLine({ email, name, note }: PastedInvite): string {
   return name ? `${email}, ${name}` : email;
 }
 
+/** What is known after a Send that did not answer with results, and the page's words for it. */
+type SendProblem = 'rows' | 'refused' | 'unknown' | 'failed';
+const KEPT = 'Could not send invites. Your email list is still here.';
+const SEND_PROBLEM: Record<SendProblem, string> = {
+  rows: `${KEPT} Fix the rows marked invalid, or send the rest.`,
+  refused: `${KEPT} Try again in a moment.`,
+  unknown: 'Some invites may have gone out. Check the list before you send again.',
+  failed: `${KEPT} Check your connection and try sending the invites again.`,
+};
+
+/** The rows a 400 names ("rows.1.email must be an email"), counted from 0 in the list that was sent. */
+function refusedRows(message: unknown): number[] {
+  return (Array.isArray(message) ? message : []).flatMap((m) => /^rows\.(\d+)\./.exec(String(m))?.[1] ?? []).map(Number);
+}
+
 export default function BulkInviteScreen() {
   const { semanticColors: sc, colors } = useTheme();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const scrollRef = useRef<ScrollView>(null);
 
   const [mode, setMode] = useState<InputMode>('paste');
@@ -136,15 +153,18 @@ export default function BulkInviteScreen() {
   const [csvEmails, setCsvEmails] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [sendFailed, setSendFailed] = useState(false);
+  const [problem, setProblem] = useState<{ kind: SendProblem; id: number } | null>(null);
+  const answers = useRef(0);
+  const seen = useRef(0); // the answer the page has gone to
+  const [refused, setRefused] = useState<ReadonlySet<string>>(new Set());
   const [pickingCsv, setPickingCsv] = useState(false);
   const [results, setResults] = useState<BulkInviteResult[] | null>(null);
   const [lastSend, setLastSend] = useState<{ rows: PastedInvite[]; message: string } | null>(null);
 
   const parsed: ParsedInput = useMemo(() => {
-    if (mode === 'csv') return splitValid(csvEmails.map((email) => ({ email })));
-    return parsePaste(paste);
-  }, [mode, paste, csvEmails]);
+    if (mode === 'csv') return splitValid(csvEmails.map((email) => ({ email })), refused);
+    return parsePaste(paste, refused);
+  }, [mode, paste, csvEmails, refused]);
 
   const validCount = parsed.valid.length;
   const overCap = validCount > MAX_BULK_EMAILS;
@@ -180,7 +200,7 @@ export default function BulkInviteScreen() {
     if (parsed.valid.length === 0) return;
     const sent = { rows: parsed.valid, message: message.trim() };
     setSubmitting(true);
-    setSendFailed(false);
+    setProblem(null);
     try {
       const res = await invitesApi.bulkInvite(sent.rows, sent.message || undefined);
       void HapticService.success();
@@ -195,7 +215,14 @@ export default function BulkInviteScreen() {
     } catch (err) {
       console.error('BulkInviteScreen: bulk send failed', errorMessage(err));
       void HapticService.error();
-      setSendFailed(true);
+      const answer = (err as { response?: { status?: number; data?: { message?: unknown } } })?.response;
+      const status = answer?.status ?? 0;
+      const rows = status === 400 ? refusedRows(answer?.data?.message).flatMap((i) => sent.rows[i] ?? []) : [];
+      if (rows.length > 0) setRefused((prev) => new Set([...prev, ...rows.map(toLine)]));
+      // The server sends row by row: with no answer, or one that broke off (5xx), nobody knows how far it came.
+      const kind = rows.length > 0 ? 'rows' : status >= 500 || isConnectionFailure(err) ? 'unknown' : status > 0 ? 'refused' : 'failed';
+      answers.current += 1;
+      setProblem({ kind, id: answers.current });
     } finally {
       setSubmitting(false);
     }
@@ -253,8 +280,15 @@ export default function BulkInviteScreen() {
 
   const onMode = useCallback((next: InputMode) => {
     setMode(next);
-    setSendFailed(false);
+    setProblem(null);
   }, []);
+
+  /** A phone tells every later change of the answer's place too, when the coach has gone back up to the rows. */
+  const seeAnswer = () => {
+    if (!problem || seen.current === problem.id) return;
+    seen.current = problem.id;
+    scrollRef.current?.scrollToEnd({ animated: true });
+  };
 
   const field = [styles.field, { borderColor: sc.border, backgroundColor: sc.bgSurface, color: sc.textPrimary }];
   const card = [styles.card, { borderColor: sc.border, backgroundColor: sc.bgSurface }];
@@ -325,7 +359,7 @@ export default function BulkInviteScreen() {
           <TextInput
             accessibilityLabel="Paste emails"
             value={paste}
-            onChangeText={(t) => { setPaste(t); setSendFailed(false); }}
+            onChangeText={(t) => { setPaste(t); setProblem(null); }}
             multiline
             numberOfLines={6}
             placeholder={'alice@example.com, Alice\nbob@example.com\n...'}
@@ -425,11 +459,15 @@ export default function BulkInviteScreen() {
         </Text>
       </View>
 
-      {sendFailed ? (
-        <View testID="bulk-send-failed" accessibilityLiveRegion="polite">
-          <Notice icon="cloud-offline-outline">
-            Could not send invites. Your email list is still here. Check your connection and try sending the invites again.
+      {problem ? (
+        // The last thing on the page, under a preview of up to 100 rows: the page goes to it, once for each answer.
+        <View key={problem.id} testID="bulk-send-failed" accessibilityLiveRegion="polite" style={styles.answer} onLayout={seeAnswer}>
+          <Notice icon={problem.kind === 'failed' || problem.kind === 'unknown' ? 'cloud-offline-outline' : 'alert-circle-outline'}>
+            {SEND_PROBLEM[problem.kind]}
           </Notice>
+          {problem.kind === 'unknown' ? (
+            <OutlineButton label="Emailed invites" a11y="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="bulk-check-list" />
+          ) : null}
         </View>
       ) : null}
     </Screen>
@@ -467,6 +505,7 @@ function ResultPill({ status }: { status: BulkInviteResultStatus }) {
 
 const styles = StyleSheet.create({
   content: { gap: 16 },
+  answer: { gap: 8 },
   label: { marginBottom: 8 },
   field: {
     borderWidth: 1,

@@ -52,6 +52,7 @@ Helpers used across the app. The rule of thumb: if a piece of logic is reused by
 | `weekUtils.ts` | Week-bucket helpers shared by Progress and Report. |
 | `log/*` | Small helpers used by the Log screen — `mapFoodItem`, `macros`, `types`. |
 | `workout/assignmentPrescription.ts` | The one rule for a coach assignment's name, type and rows (K3FIX-SNAPSHOT): the server's top-level `exercises` (frozen snapshot rows, even an empty list) and `snapshot` name/type; only a reply without `exercises` falls back to the live plan. Coach-approved Roman sets are laid over it. Duration stays the live plan's estimate (no snapshot field). Used by the assignment list, detail/Start, Home, Train and the plan card. |
+| `workout/startedWorkout.ts` | What a workout started on this phone, and saved there, means beside the coach's newest one (CLIENT-FRESH-READ-M). With something entered it is under way and keeps the exercises it began with; with nothing entered it counts only as long as its exercises (rows, order, sets, count, unit, rest, weight) are still the coach's. Home, the "Workout in progress" card, Train and the workout's page all ask here. Tests: [clientFreshRead.test.tsx](../screens/client/__tests__/clientFreshRead.test.tsx). |
 
 ## Data flow
 

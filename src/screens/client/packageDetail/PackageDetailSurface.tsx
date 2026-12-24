@@ -3,13 +3,13 @@
  * package's buyer-facing detail page (PR-18 M1 item 2).
  *
  * Both the real buyer flow (PackageCheckoutScreen, `mode="buyer"`) and the
- * coach's "Preview as buyer" sheet (CoachPackageEditScreen, `mode="coachPreview"`)
+ * coach's "Preview as client" sheet (CoachPackageEditScreen, `mode="coachPreview"`)
  * render this same component, so the two views can NEVER fork visually. The
  * only behavioral difference lives here, gated on `mode`:
  *
  *   • buyer        → functional pay CTA that calls `onPay`.
  *   • coachPreview → NO functional CTA. The pay button is disabled and a
- *                    banner reads "Buyer preview — checkout is disabled for
+ *                    banner reads "Client preview — checkout is disabled for
  *                    coaches." The component never calls `onPay` in this mode.
  *
  * The surface is purely presentational: it owns no network calls, no
@@ -133,7 +133,7 @@ export default function PackageDetailSurface({
         <View style={styles.previewBanner} accessibilityRole="text">
           <Ionicons name="eye-outline" size={16} color={semanticColors.textPrimary} />
           <Text style={styles.previewBannerText}>
-            Buyer preview — checkout is disabled for coaches.
+            Client preview — checkout is disabled for coaches.
           </Text>
         </View>
       ) : null}

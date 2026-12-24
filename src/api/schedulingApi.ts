@@ -340,6 +340,11 @@ export interface CoachingSession {
   end_reason: string | null;
   created_at: string;
   updated_at: string;
+  // COACH-REQUESTS-M: until when a request can be answered, and who last moved it from where and when (an older server or a saved answer has none).
+  request_expires_at?: string | null;
+  moved_from_start_at?: string | null;
+  moved_by_role?: 'coach' | 'client' | null;
+  last_moved_at?: string | null;
   // Server-authoritative cancellation flag (R16). When the backend
   // includes this, clients must prefer it over any device-clock check
   // because a user with a backdated device clock could otherwise cancel

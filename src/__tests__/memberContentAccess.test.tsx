@@ -908,7 +908,7 @@ function modInfo(file: string, text: string): ModInfo {
 /** scope (FIX-911R4, LO-911R4 B1): where the scan is now, for muted(): the file and the kinds whose via parts read as
  * empty here (a via file's own root, an export its via row stops, or a local those reach); anywhere else, none. */
 type MuteScope = { file: string; kinds: Kind[] };
-type ScanCtx = { files: Map<string, string>; memo: Map<string, Kinds>; busy: Set<string>; mute?: boolean; byName?: boolean; byPlace?: boolean; scope?: MuteScope };
+type ScanCtx = { files: Map<string, string>; memo: Map<string, Kinds>; busy: Set<string>; origins: Map<ts.Node, Origin | null>; mute?: boolean; byName?: boolean; byPlace?: boolean; scope?: MuteScope };
 const inPlace = (ctx: ScanCtx, mod: string) => ctx.byPlace !== false && MEMBER_PLACE.test(mod);
 /** FR-911R3 (LS-911R3 B2): code the bundler resolves is read here too (a .js / .jsx module, a platform file), so the
  * fail-closed rule for a module the scan cannot read is left to what is really not there. */
@@ -969,6 +969,12 @@ function nsSpecOf(info: ModInfo, e: ts.Expression): string | null {
 }
 /** Where the thing an expression names was declared: a name, X.m, X['m'] (a literal key), followed through bindings. */
 function originOf(ctx: ScanCtx, mod: string, e: ts.Expression, depth = 0): Origin | null {
+  if (depth > 0) return findOrigin(ctx, mod, e, depth);
+  let o = ctx.origins.get(e); // asked up to four times for one name in one scan
+  if (o === undefined) ctx.origins.set(e, (o = findOrigin(ctx, mod, e, 0)));
+  return o;
+}
+function findOrigin(ctx: ScanCtx, mod: string, e: ts.Expression, depth: number): Origin | null {
   while (ts.isParenthesizedExpression(e) || ts.isNonNullExpression(e) || ts.isAsExpression(e)) e = e.expression;
   if (depth > 12) return null;
   if (ts.isIdentifier(e)) return resolveLocal(ctx, mod, e.text, depth + 1);
@@ -1124,6 +1130,22 @@ function muted(ctx: ScanCtx, mod: string, target: string | null, k: Kinds): Kind
 const viaParts = (file: string, kind: Kind): string[] =>
   REGISTRY.flatMap((s) => (s.file === file && s.kind === kind && s.proof.by === 'via' ? s.proof.parts : []));
 
+/** The nodes nodeKinds looks at, in the order the tree holds them: a tree is walked once, however many cases scan it. */
+const LOOKED_AT = new WeakMap<ts.Node, ts.Node[]>();
+function lookedAt(root: ts.Node): ts.Node[] {
+  const known = LOOKED_AT.get(root);
+  if (known) return known;
+  const out: ts.Node[] = [];
+  const walk = (n: ts.Node) => {
+    if (ts.isCallExpression(n) || ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n) || ts.isJsxOpeningElement(n) ||
+      ts.isJsxSelfClosingElement(n) || (ts.isIdentifier(n) && isReference(n))) out.push(n);
+    ts.forEachChild(n, walk);
+  };
+  walk(root);
+  LOOKED_AT.set(root, out);
+  return out;
+}
+
 /** The kinds a node holds: everything in it that is called, drawn, sent on the wire, or a member API method taken. */
 function nodeKinds(ctx: ScanCtx, mod: string, root: ts.Node): Kinds {
   const info = infoOf(ctx, mod);
@@ -1169,7 +1191,7 @@ function nodeKinds(ctx: ScanCtx, mod: string, root: ts.Node): Kinds {
       // fail closed: a method picked by a key the scan cannot read (communityApi[name], Parts[name])
       add(k, anyMethod(n.expression));
     }
-    if (ts.isIdentifier(n) && isReference(n) && info.bindings.has(n.text)) {
+    if (ts.isIdentifier(n) && info.bindings.has(n.text)) {
       const b = info.bindings.get(n.text) as Binding;
       if ('ns' in b) {
         // a whole namespace passed on (return parts; register(Parts)): it holds all its module holds
@@ -1179,7 +1201,7 @@ function nodeKinds(ctx: ScanCtx, mod: string, root: ts.Node): Kinds {
         const o = resolveLocal(ctx, mod, n.text);
         if (o.mod !== mod) add(k, kindsOfUse(ctx, mod, o, 'value', followLocal));
       }
-    } else if (ts.isIdentifier(n) && isReference(n) && followLocal && info.decls.has(n.text)) {
+    } else if (ts.isIdentifier(n) && followLocal && info.decls.has(n.text)) {
       // FR-911R3 (F2): a function of this file passed on from inside a declaration ({ latest }, { list: listImpl },
       // queryFn: load): a service object's method is what its function's body reaches
       add(k, kindsOfUse(ctx, mod, { mod, name: n.text }, 'value', true));
@@ -1189,9 +1211,8 @@ function nodeKinds(ctx: ScanCtx, mod: string, root: ts.Node): Kinds {
       if (o) add(k, kindsOfUse(ctx, mod, o, 'jsx', followLocal));
       if (o?.name === 'TextInput' && inPlace(ctx, mod)) k.composer = true;
     }
-    ts.forEachChild(n, visit);
   };
-  visit(root);
+  lookedAt(root).forEach(visit);
   return k;
 }
 
@@ -1354,14 +1375,16 @@ function sourceFiles(dir: string): string[] {
 const rel = (f: string) => path.relative(SRC, f).split(path.sep).join('/');
 const read = (file: string) => fs.readFileSync(path.join(SRC, file), 'utf8');
 
+/** src/ as it is, read once: no case writes to it. */
+let asItIs: Map<string, string> | undefined;
 function scanCtx(extra: Record<string, string> = {}, opts: { mute?: boolean; byName?: boolean; byPlace?: boolean } = {}): ScanCtx {
-  const files = new Map(sourceFiles(SRC).map((f) => [rel(f), fs.readFileSync(f, 'utf8')] as const));
+  const files = new Map((asItIs ??= new Map(sourceFiles(SRC).map((f) => [rel(f), fs.readFileSync(f, 'utf8')] as const))));
   for (const [f, t] of Object.entries(extra)) files.set(f, t);
-  return { files, memo: new Map(), busy: new Set(), ...opts };
+  return { files, memo: new Map(), busy: new Set(), origins: new Map(), ...opts };
 }
 /** What one file holds, read against src/ as it is (`text` stands in for the file, which need not exist). */
 function classify(file: string, text: string, ctx: ScanCtx = scanCtx({ [file]: text })): Kinds {
-  if (ctx.files.get(file) !== text) ctx.files.set(file, text);
+  if (ctx.files.get(file) !== text) { ctx.files.set(file, text); ctx.origins.clear(); }
   // FIX-911R4 (LO-911R4 B1): the file's own root is where its via rows' parts read as empty
   const prev = ctx.scope;
   ctx.scope = { file, kinds: ['composer', 'list'] };

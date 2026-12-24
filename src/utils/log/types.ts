@@ -54,6 +54,10 @@ export interface SearchResult {
   // its credit line (OpenFoodFactsCredit). Absent on every other food and in a copy an older app version kept.
   from_open_food_facts?: boolean;
 
+  // FOOD-PAGES-WEEK-ONE-M: how many of this food's own portions the typed words ask for, as the server counted them (2 for
+  // "2 eggs" on "1 large (50g)"). On a found food only; it opens the portion there and is saved nowhere.
+  typed_servings?: number;
+
   // Set for foods taken from the client's own log: the portion logged last
   // time (prefilled in the quantity picker) and whether this result came
   // from the log rather than the catalog search.
@@ -90,4 +94,30 @@ export function unitOptionsFor(food: Partial<SearchResult> | null | undefined): 
         return grams != null && grams > 0;
       });
   return [...MASS_UNIT_OPTIONS, ...volumeUnits];
+}
+
+const UNIT_WORDS: Record<string, string> = { gram: 'g', ounce: 'oz', tablespoon: 'tbsp', tb: 'tbsp', teaspoon: 'tsp', pc: 'piece' };
+const unitWord = (word: string) => {
+  const one = word.toLowerCase().replace(/s$/, '');
+  return UNIT_WORDS[one] ?? one;
+};
+// "2 slices (16g)", "1/2 cup dry", "1 PAN FRIED SLICE": a number, and the words after it up to a figure, a comma or a bracket.
+const SERVING_WORDS = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([a-z]+(?:[\s.-]+[a-z]+)*)/i;
+// A measure or a pack that stands before the unit is what the number counts: "1 cup slices", "3 oz spiral slice".
+const COUNTED_FIRST = /^(cup|tbsp|tsp|m?l|k?g|fl|oz|lb|pound|serving|portion|order|pack(age|et)?|pkg|pouch|bag|box|container|can|jar|bottle|tub|tray|bowl|dozen|half)$/;
+
+/**
+ * FOOD-PAGES-WEEK-ONE-M: servings for an amount typed in a unit the food does not offer ("4 slices" of a food whose
+ * serving is "2 slices (16g)" is 2). Where its serving words do not count that unit it is 1 serving, never a guess.
+ */
+export function typedServings(quantity: number, unit: string, servingWords: string | undefined): number {
+  const [, count, parts = '1', after = ''] = SERVING_WORDS.exec(servingWords ?? '') ?? [];
+  const each = Number(count) / Number(parts);
+  const words = after.split(/[\s.-]+/);
+  const at = words.findIndex((word) => unitWord(word) === unitWord(unit));
+  // "1 oz slice" is one slice; "2 oz slices" and "1 oz pieces" are ounces of them.
+  const ounceEach = each === 1 && !/s$/i.test(words[at] ?? '');
+  const countsElse = words.slice(0, Math.max(at, 0)).map(unitWord).some((word) => COUNTED_FIRST.test(word) && !(ounceEach && word === 'oz'));
+  if (at < 0 || countsElse || !(each > 0 && each < Infinity)) return 1;
+  return Math.max(0.01, Math.round((quantity / each) * 100) / 100);
 }

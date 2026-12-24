@@ -66,11 +66,11 @@ beforeEach(() => { mockWorkouts = []; });
 describe('FIX-930R2 every first-day tile opens the right thing', () => {
   it.each([
     // [state, tile, expected call]
-    ['nothing logged', 'food-day-first-search', ['breakfast']],
+    ['nothing logged', 'food-day-first-search', ['breakfast', undefined, false]],
     ['nothing logged', 'food-day-add', ['breakfast']],
     ['nothing logged', 'food-day-first-manual', ['breakfast', undefined, true]],
     ['nothing logged', 'food-day-first-lunch', ['lunch']],
-    ['breakfast logged', 'food-day-first-search', ['lunch']],
+    ['breakfast logged', 'food-day-first-search', ['lunch', undefined, false]],
     ['breakfast logged', 'food-day-add', ['lunch']],
     ['breakfast logged', 'food-day-first-manual', ['lunch', undefined, true]],
     ['breakfast logged', 'food-day-first-dinner', ['dinner']],

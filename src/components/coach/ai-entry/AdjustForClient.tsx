@@ -9,7 +9,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography } from '../../../theme/tokens';
 import { footerBottomPadding, useScreenInsets } from '../../../ui';
 import { featureFlags } from '../../../config/featureFlags';
-import { useSavedWorkouts } from '../../../hooks/usePrograms';
+import { useRefreshSavedWorkouts, useSavedWorkouts } from '../../../hooks/usePrograms';
 import { workoutBuilderApi } from '../../../api/workoutBuilderApi';
 import type { SavedWorkout } from '../../../api/programsApi';
 import { useAiEntryStatus } from './useAiEntryStatus';
@@ -41,6 +41,7 @@ function PickSheet({ firstName, onClose, onOpened }: { firstName: string; onClos
   const { semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
   const saved = useSavedWorkouts('');
+  const refreshSaved = useRefreshSavedWorkouts();
   const items: SavedWorkout[] = saved.data?.pages.flatMap((p) => p.items) ?? [];
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +57,7 @@ function PickSheet({ firstName, onClose, onOpened }: { firstName: string; onClos
       fireAiHaptic('error');
       setError(ADJUST_COPY.failed);
     } finally {
+      refreshSaved();
       setBusyId(null);
     }
   };
@@ -76,7 +78,7 @@ function PickSheet({ firstName, onClose, onOpened }: { firstName: string; onClos
           {error ? <Text testID="adjust-for-client-error" accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{error}</Text> : null}
           <ScrollView contentContainerStyle={{ paddingBottom: spacing.lg }}>
             {saved.isLoading ? <ActivityIndicator color={sc.accentText} accessibilityLabel="Loading saved workouts" /> : null}
-            {saved.error ? <Text style={[typography.body, { color: sc.textPrimary }]}>{ADJUST_COPY.loadFailed}</Text> : null}
+            {saved.error && !saved.data ? <Text style={[typography.body, { color: sc.textPrimary }]}>{ADJUST_COPY.loadFailed}</Text> : null}
             {!saved.isLoading && !saved.error && items.length === 0 ? (
               <Text style={[typography.body, { color: sc.textMuted }]}>No saved workouts yet. Build one in Programs, then adjust it here.</Text>
             ) : null}

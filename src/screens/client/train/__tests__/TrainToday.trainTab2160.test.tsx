@@ -118,5 +118,8 @@ describe('TRAIN-TAB-2: the Train day shows coach changes, the day note and skipp
     expect(week.days[d]).toBe('missed');
     expect(week.segments.sort()).toEqual(['done', 'missed']);
     expect([week.done, week.total]).toEqual([1, 2]);
+    // The rule for the coach's pages (DECISION 7991572228 on #1166) is not for this tab: one left out and one still open stay missed.
+    const open = { completed_at: null, skipped_at: null };
+    expect(trainWeek([{ scheduled_for: at(today), completed_at: null, skipped_at: at(today) }, { scheduled_for: at(today), ...open }], today).days[d]).toBe('missed');
   });
 });

@@ -33,7 +33,8 @@
       "/node_modules/",
       "/.expo/",
       "/scripts/__tests__/fixtures/"
-    ]
+    ],
+    "workerIdleMemoryLimit": "1000MB"
   },
   "dependencies": {
     "@expo-google-fonts/cormorant-garamond": "^0.4.1",

@@ -28,6 +28,7 @@ import {
   ParamListBase,
 } from '@react-navigation/native';
 import HapticPressable from '../HapticPressable';
+import type { ClientWorkoutAssignmentWithPlan } from '../../api/workoutBuilderApi';
 import { useTheme } from '../../theme/ThemeProvider';
 import { typography, type SemanticTokens } from '../../theme/tokens';
 import { QuietOverline } from '../../ui/sections/QuietSection';
@@ -35,6 +36,7 @@ import {
   loadActiveWorkoutSession,
   type PersistedActiveWorkoutSession,
 } from '../../storage/activeWorkoutSession';
+import { isInProgress, resumeParams } from '../../utils/workout/startedWorkout';
 import {
   countQueuedWorkouts,
   pushQueuedWorkouts,
@@ -106,26 +108,21 @@ function startedAgo(startedAtMs: number, nowMs: number): string {
   return `Started ${hours} h ${minutes % 60} min ago`;
 }
 
-export function resumeParams(session: PersistedActiveWorkoutSession) {
-  return {
-    routineName: session.routineName || 'Workout',
-    exercises: session.exercisesJson || '[]',
-    ...(session.assignmentId ? { assignmentId: session.assignmentId } : {}),
-    resume: true,
-  };
-}
-
 export default function WorkoutSyncCards({
   userId,
   onSynced,
+  assignments,
 }: {
   userId: string | undefined;
   onSynced?: () => void;
+  /** The coach's workouts, once read: one opened with nothing entered, and changed since, is no workout in progress. */
+  assignments?: ReadonlyArray<ClientWorkoutAssignmentWithPlan>;
 }) {
   const { semanticColors: sc } = useTheme();
   const styles = useMemo(() => makeStyles(sc), [sc]);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const { session, queuedCount } = useWorkoutSyncState(userId, onSynced);
+  const { session: saved, queuedCount } = useWorkoutSyncState(userId, onSynced);
+  const session = saved && isInProgress(saved, assignments) ? saved : null;
 
   const loggedSets = session
     ? session.sessionExercises.reduce(

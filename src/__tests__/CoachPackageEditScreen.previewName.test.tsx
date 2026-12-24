@@ -1,5 +1,5 @@
 /**
- * NAME-LEFTOVERS-M: "Preview as buyer" in the package editor reads the coach's own name through nameOrNull. A name saved
+ * NAME-LEFTOVERS-M: "Preview as client" in the package editor reads the coach's own name through nameOrNull. A name saved
  * as an email address, an Apple relay address, or the account's address up to the at sign is no name: the saved first
  * and last name when they are real, else "You", the word the editor has for a coach with no name. A real name is
  * unchanged. Made-up addresses on a reserved example domain.
@@ -19,6 +19,8 @@ jest.mock('../theme/ThemeProvider', () => {
   };
 });
 jest.mock('expo-font', () => ({ isLoaded: () => true }));
+// The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('../services/authActions', () => ({ signOut: jest.fn() }));
@@ -51,7 +53,7 @@ it.each([
   const u = await render(
     <CoachPackageEditScreen navigation={nav as never} route={{ params: { packageId: PACKAGE.id, initialPackage: PACKAGE } } as never} />,
   );
-  await fireEvent.press(u.getByLabelText('Preview as buyer'));
+  await fireEvent.press(u.getByLabelText('Preview as client'));
   expect((await u.findByTestId('package-detail-one-to-one')).props.children).toBe(`1:1 coaching with ${shown}`);
   expect(u.getByText(`From ${shown}`)).toBeTruthy();
   expect(u.queryByText(/sam\.carter|x7k2q9/)).toBeNull();
