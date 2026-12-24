@@ -145,7 +145,9 @@ export default function ProfileScreen() {
   const mine = saved && saved.userId === currentUser?.id ? saved : undefined;
   const shownProfile: ProfileValues | undefined = mine?.profile ? { ...mine.profile, ...mine.wrote } : currentUser?.profile;
   const completion = getProfileCompletion({ profile: shownProfile });
-  const profileItems = buildProfileRows(currentUser, shownProfile);
+  // Not read yet: the phone's copy can lack an allergy the server has. It may name one, but never say that there is none.
+  const profileItems = buildProfileRows(currentUser, shownProfile).map((item) => (
+    !mine?.profile && item.label === 'Allergies and restrictions' && ['None', 'Not set'].includes(item.value) ? { ...item, value: '—', missing: true } : item));
   const targetItems = buildTargetRows(mine ? mine.targets : undefined, shownProfile);
   const targetStatusCopy = targetItems.length > 0 ? null
     : mine?.targetStatus === 'loaded' ? 'No daily targets yet.'
