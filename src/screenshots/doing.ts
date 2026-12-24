@@ -37,7 +37,7 @@ export const findFoods = (config: InternalAxiosRequestConfig) => {
 };
 
 export const foodsOfTheDay = () => [...DEMO_FOOD_LOGS, ...logged];
-export function logFood(config: InternalAxiosRequestConfig) {
+export function keepFood(config: InternalAxiosRequestConfig) {
   const body = bodyOf(config) as Partial<DailyLogEntry>;
   const food = DEMO_FOODS.find((f) => f.id === body.food_item_id);
   const entry = { ...body, id: `log-${logged.length + 1}`, user_id: DEMO_USER.id, food_item: food, logged_at: now() } as DailyLogEntry;
