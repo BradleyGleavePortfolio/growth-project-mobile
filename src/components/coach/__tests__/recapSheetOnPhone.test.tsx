@@ -62,11 +62,14 @@ it.each((Object.keys(PHONES) as (keyof typeof PHONES)[]).flatMap((phone) => [1, 
     const [save, room, box, answer] = [at(all, 'recap-save')!, at(all, 'recap-room')!, at(all, 'recap-text')!, at(all, 'recap-answer')];
     const edge = keyboard ? keyboardTop : height - bottom;
     if (end(save) > edge) say(`Save ends ${Math.round(end(save) - edge)} under the edge`);
+    if (edge - end(save) > 13) say(`${Math.round(edge - end(save))} lost between Save and the edge`); // the phone's own bar is under the keyboard
     if (save.height < 54) say(`Save is ${save.height} high`);
     if (at(all, 'recap-sheet')!.y < 0) say('the sheet starts over the top');
     if (box.height < 120) say(`the box is ${box.height} high`);
     if (room.height < 60) say(`${Math.round(room.height)} of the box are in sight`);
     if (!!press !== !!answer) say('the answer is missing');
+    const count = at(all, 'recap-count');
+    if ((name === '990 letters') !== !!count || (count && (count.height > 22 * fontScale + 1 || count.width < 100))) say('the count is not whole on one line');
     if (answer && (answer.y < end(room) - 1 || end(answer) > save.y || answer.height < 22)) say('the answer is not whole between the box and Save');
     await act(async () => { DeviceEventEmitter.emit(os === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', { endCoordinates: { screenY: height, height: 0 }, duration: 0, easing: 'keyboard' }); });
     await r.unmount();
