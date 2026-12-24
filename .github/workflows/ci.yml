@@ -67,12 +67,26 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      - name: Name the week, for the key below
+        id: week
+        run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: The files jest has read before
+        # jest's transform cache. jest keeps each file under its own text, so a
+        # changed file is always read anew. GitHub lets a run load what main
+        # saved, or what its own pull request saved, never another branch's.
+        # Without one the suite runs as it always did, only slower.
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-ci-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js', '.github/workflows/ci.yml') }}
+
       - name: Test
         # One jest worker per core. More young-object space means fewer
         # collections; package.json's workerIdleMemoryLimit keeps a worker small.
         env:
           NODE_OPTIONS: --max-semi-space-size=64
-        run: npm test --if-present -- --ci --maxWorkers=100% --passWithNoTests
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests
 
       - name: Validate release readiness (release branches only)
         # Hard-fail gate — runs ONLY on release/* branches, where we are
