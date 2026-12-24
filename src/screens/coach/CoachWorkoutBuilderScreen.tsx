@@ -759,8 +759,7 @@ export default function CoachWorkoutBuilderScreen() {
     const stay = () => { askingRef.current = false; };
     Alert.alert('Leave without saving?', 'This workout is not saved yet.', [
       { text: 'Keep working', style: 'cancel', onPress: stay },
-      // A coach who was signed out under the question is on another page by now: that one is not moved.
-      { text: 'Leave', style: 'destructive', onPress: () => { stay(); if (!pageGoneRef.current) navigation.dispatch(data.action); } },
+      { text: 'Leave', style: 'destructive', onPress: () => { stay(); navigation.dispatch(data.action); } },
     ], { onDismiss: stay }); // Android takes the question down for a newer window
   });
 
