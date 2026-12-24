@@ -126,7 +126,6 @@ export function useSetWorkoutExercises() {
         qc.removeQueries({ queryKey, exact: true });
       }
       qc.invalidateQueries({ queryKey });
-      refreshSavedWorkouts(qc);
     },
   });
 }
