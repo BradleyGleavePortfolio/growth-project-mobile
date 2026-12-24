@@ -136,7 +136,7 @@ import { fetchUnreadCount } from '../services/notificationsApi';
 // so existing deep links and navigation.navigate() calls keep working.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
 import { chatOpensSpaces, onMessagesTap } from './coachInbox';
-import { takeFirstTab } from './coachLanding';
+import { coachLandingTab } from './coachLanding';
 // Phase 10 — GDPR Article 20 data portability
 import DataExportScreen from '../screens/settings/DataExportScreen';
 // iMessage-grade DM — Apple App Review 1.2 compliance. ContactView lives in
@@ -875,7 +875,7 @@ export default function CoachNavigator() {
   // and RootNavigator mounts this navigator afresh on cold start, sign-in and account switch.
   const tabsV2 = featureFlags.coachTabsV2;
   const homeTabLabel = tabsV2 && featureFlags.coachHomeV11 ? 'Home' : 'Overview';
-  const [initialTab] = useState(takeFirstTab);
+  const initialTab = coachLandingTab();
   const programsLabel = featureFlags.mwbPrograms || tabsV2 ? 'Programs' : 'Templates';
   const clientsTab = (
     <Tab.Screen
