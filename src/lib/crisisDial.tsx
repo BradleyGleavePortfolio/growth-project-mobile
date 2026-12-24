@@ -7,7 +7,7 @@
  * Who pressed is never sent, counted or logged. A phone that cannot call leaves the numbers readable and says nothing.
  */
 import React from 'react';
-import { Alert, Linking, Platform, Text, type AccessibilityActionEvent, type AlertButton, type TextProps } from 'react-native';
+import { Alert, Linking, Platform, Text, type AccessibilityActionEvent, type AlertButton } from 'react-native';
 import { logger } from '../utils/logger';
 
 /** Each number action: its label, what a screen reader says ("nine one one", never a whole number), and where it opens. */
@@ -40,7 +40,7 @@ const pressPhrase = (phrase: string) => (phrase.endsWith('911')
   ? dial('call_911')
   : once('988', () => Alert.alert('', undefined, [button('call_988'), button('text_988'), { text: 'Cancel', style: 'cancel' }])));
 
-export function crisisWords(text: string): Pick<TextProps, 'children' | 'accessibilityLabel'> {
+export function crisisWords(text: string): { children: React.ReactNode; accessibilityLabel?: string } {
   const parts = text.split(PHRASE); // every second part is a phrase
   if (parts.length === 1) return { children: text };
   return {
