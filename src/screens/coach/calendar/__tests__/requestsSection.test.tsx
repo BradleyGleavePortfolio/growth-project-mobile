@@ -196,6 +196,8 @@ describe('the answer', () => {
     await press(view, "Confirm Elena's request");
     await waitFor(() => expect(section(view)).toEqual(['Pending requests', 'Refresh sessions', 'E', CONFIRMED('Form review', "Elena's"), 'No pending requests.']));
     expect(haptic.softImpact).toHaveBeenCalledTimes(1);
+    const line = view.getByTestId('coach-requests-line'); // it keeps its room, and a screen reader passes it by
+    expect([line.props.children, line.props.accessible]).toEqual([' ', false]);
   });
 
   it('a list read before the answer does not bring the card back; the client asking again does', async () => {
@@ -334,8 +336,8 @@ describe('while the page stands open, and when it is left', () => {
       api.approveSession.mockImplementation(slowAnswer());
       const view = await open();
       await press(view, "Confirm Nina's request");
-      await press(view, 'Refresh sessions');
       if (server.length > 40) server = [...server, row({ id: 'p49', client_name: 'Last Hale', start_at: on(21, 9) })]; // still another page
+      await press(view, 'Refresh sessions');
       await wait(300);
       expect(answers(view)).toEqual([]);
       expect([off(view, "Confirm Nina's request"), off(view, "Decline Nina's request")]).toEqual([true, true]);
@@ -405,7 +407,7 @@ describe('while the page stands open, and when it is left', () => {
       api.listMySessions.mockImplementation(() => new Promise(() => undefined));
       await press(view, 'Refresh sessions');
       await waitFor(() => expect(view.queryByTestId('coach-agenda-error')).toBeNull());
-      expect([view.queryByText('No confirmed sessions coming up.'), view.queryAllByLabelText('Loading').length]).toEqual([null, 1]);
+      expect([view.queryAllByText('No confirmed sessions coming up.').length, view.queryAllByLabelText('Loading').length]).toEqual([0, 1]);
       expect(view.getByTestId('coach-request-r1')).toBeTruthy();
     });
   });

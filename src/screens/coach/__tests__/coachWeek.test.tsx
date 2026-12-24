@@ -541,6 +541,37 @@ describe('the tab Requests', () => {
     expect(said(r)).toEqual(['Ben\'s request is no longer open.']);
   });
 
+  it('looked in and out: what closed after that read and before the next look just goes', async () => {
+    const s = stack();
+    const r = await opened(s);
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    const lists = api.listMySessions.getMockImplementation()!;
+    api.listMySessions.mockImplementation((n, o) => new Promise((ok, no) => { setTimeout(() => lists(n, o).then(ok, no), 300); }));
+    await s.say('blur');
+    await s.say('focus');
+    await s.say('blur');
+    await wait(1000); // the read of that look ends while the page is out of view
+    server.requests = [elena, ben];
+    await s.say('focus');
+    await wait(1000);
+    expect([said(r), r.queryByLabelText("Confirm Nina's request")]).toEqual([[], null]);
+  });
+
+  it('the only request answered: the line under the title keeps its room until the tab is left', async () => {
+    server.requests = [nina];
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    expect(texts(r).slice(0, 3)).toEqual(['Requests', '1 waiting \u00B7 closes at 2:30 PM', 'Week']);
+    api.approveSession.mockImplementation(async (id) => { server.requests = []; return { id } as CoachingSession; });
+    await fireEvent.press(r.getByLabelText("Confirm Nina's request"));
+    await wait(1000);
+    const kept = () => within(r.getByTestId('calendar-top')).queryAllByText(' ', { normalizer: (words) => words }).map((n) => n.props.accessible);
+    expect([said(r).length, kept()]).toEqual([1, [false]]); // a screen reader passes it by
+    await fireEvent.press(r.getByTestId('calendar-tab-week'));
+    await fireEvent.press(r.getByTestId('calendar-tab-requests'));
+    expect([texts(r).slice(0, 2), kept()]).toEqual([['Requests', 'Week'], []]);
+  });
+
   it('fifty and another page: "50+", on the tab and on the card; the page shows more', async () => {
     const many = Array.from({ length: 50 }, (_, i) => ({ ...ben, id: `r${i}`, client_id: `r${i}`, client_name: `Asker${i} Ford` }));
     server.requests = many;
