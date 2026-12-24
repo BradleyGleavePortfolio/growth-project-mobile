@@ -48,6 +48,7 @@ import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import CodeQr from '../../components/coach/CodeQr';
 import FinishGetPaid from '../../components/coach/setup/FinishGetPaid';
 import { useComeBack } from '../../hooks/useComeBack';
+import { JOIN_WITH_A_CODE } from '../../lib/coachSetup/connectCopy';
 import { needsGetPaid } from '../../lib/coachSetup/shareStop';
 import { Masthead, mealStyles, Notice } from './meals/mealUi';
 import {
@@ -125,8 +126,8 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
 }
 
 /** Codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
-export function CodesPage({ navigation, refreshControl, scrollRef, testID, children }: {
-  navigation: NavigationProp<ParamListBase>; refreshControl?: React.ReactElement<RefreshControlProps>;
+export function CodesPage({ navigation, stopped, refreshControl, scrollRef, testID, children }: {
+  navigation: NavigationProp<ParamListBase>; stopped: boolean; refreshControl?: React.ReactElement<RefreshControlProps>;
   scrollRef?: React.Ref<ScrollView>; testID: string; children: React.ReactNode;
 }) {
   const { semanticColors: sc } = useTheme();
@@ -144,7 +145,7 @@ export function CodesPage({ navigation, refreshControl, scrollRef, testID, child
       >
         <Masthead
           title={<PageTitle title="Codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
-          sub="Share a code, its link or its QR. Clients who join with it are connected to you."
+          sub={stopped ? JOIN_WITH_A_CODE : 'Share a code, its link or its QR. Clients who join with it are connected to you.'}
         />
         {children}
       </Screen>
@@ -331,6 +332,7 @@ export default function CoachCodesScreen({
     <>
       <CodesPage
         navigation={navigation}
+        stopped={stopped}
         scrollRef={scrollRef}
         // Under the clock on an iPhone and over the green top, as on Clients; Android draws the spinner on a white disc of its own.
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => refresh()} progressViewOffset={insets.top} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
