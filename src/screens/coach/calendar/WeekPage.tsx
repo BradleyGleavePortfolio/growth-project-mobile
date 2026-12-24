@@ -15,6 +15,7 @@ import { useOpenSupport } from '../../../components/ai/useOpenSupport';
 import { useEndedSessionsByStatus, usePastSessions, useUpcomingSessionsByStatus } from '../../../hooks/useCalendar';
 import { calendarUnavailable, useCoachCalendar, useMarkInWeeks } from '../../../hooks/useCoachCalendar';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { useCoachAvailability } from '../../../hooks/useScheduling';
 import { forestBar } from '../../../navigation/forestBar';
 import { layout, radius, spacing, typography, voiceFaces, colors, gold } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -22,7 +23,7 @@ import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { QuietError, isConnectionFailure } from '../../../ui/states/QuietStates';
 import { firstNameOrNull } from '../../../utils/userName';
-import { Loading, Notice as GoldNote, mealStyles } from '../meals/mealUi';
+import { FirstCard, Loading, Notice as GoldNote, mealStyles } from '../meals/mealUi';
 import { CalendarDays, CalendarTabs, CalendarTop, type TopRing } from './CalendarTop';
 import { CalendarTimeline, LETTER, PressRow, drawn, type TimelineRow } from './CalendarTimeline';
 import { DayPage, DayTop, type Acts } from './DayPage';
@@ -48,6 +49,7 @@ export interface CalendarNavigation {
   addListener(event: 'focus' | 'blur', heard: () => void): () => void;
   setOptions?(options: { headerLeft?: () => React.ReactNode }): void;
   getState?(): { routes: { name: string }[] } | undefined;
+  navigate?(page: 'CoachAvailabilityEditor', params: { coachId: string }): void;
 }
 /** The answer to an outcome, to Cancel session or to Save call link; `status` is what the server made of the session, absent when it refused or only took a link. */
 export interface OutcomeNotice { text: string; tone: 'ok' | 'error'; status?: 'completed' | 'no_show' | 'canceled' }
@@ -169,8 +171,18 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const confirmedQ = useUpcomingSessionsByStatus(CONFIRMED, maybeFirst);
   const pastQ = usePastSessions(maybeFirst);
   const first = maybeFirst && empty(confirmedQ) && empty(pastQ);
+  // COACH-FIRST-DAY-M: a first booking can land only in hours that are set. `hours` is undefined while that is not known.
+  const coachId = user?.id;
+  const hoursQ = useCoachAvailability(first ? coachId : undefined);
+  const hours = hoursQ.data && hoursQ.data.length > 0;
   // Until that is known an empty week claims nothing: the pale ring holds the place, so that the page does not jump twice.
-  const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)));
+  const unsure = isThis && !!data && !list.length && (requestsQ.isPending || (maybeFirst && (confirmedQ.isPending || pastQ.isPending)) || hoursQ.isLoading);
+  // The page Hours says it in these words, with the same way to the hours. The three first steps say it themselves.
+  const steps = firstSteps ?? (first && hours === false && coachId ? (
+    <FirstCard title={'Clients can\u2019t book you yet.'} body="Set the hours you take sessions. Your clients see open times inside them, in their own time.">
+      <PrimaryButton label="Set your hours" onPress={() => navigation?.navigate?.('CoachAvailabilityEditor', { coachId })} testID="calendar-set-hours" />
+    </FirstCard>
+  ) : null);
 
   // A PRESS ON A SESSION, in one place: the row opens under itself, one at a time. `answer`: it was cancelled here, and
   // the row stays where it stood to say so. COACH-SESSION-C-M: press becomes navigation.navigate('CoachSession', { sessionId: p.s.id }).
@@ -250,7 +262,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   const numbers = numbersOf(inWeek);
   const range = weekRange(monday);
   const name = firstNameOrNull(user?.name, user?.email);
-  const ring: TopRing | null = first ? { segments: ['missed'], label: 'No sessions yet', small: 'Your first booking lands here' }
+  const ring: TopRing | null = first ? { segments: ['missed'], label: 'No sessions yet', small: hours ? 'Your first booking lands here' : 'No sessions yet' }
     : numbers.all ? {
       segments: ringParts(numbers), label: ringLabel(numbers, isThis ? 'This week' : range), big: String(numbers.come || numbers.done),
       small: numbers.come ? 'to come' : 'done', event: `calendar ${+monday}`,
@@ -336,7 +348,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   return page(top, readAll, (
     <>
       {answering}
-      {isThis ? firstSteps : null}
+      {isThis ? steps : null}
       {stale}
       {isThis ? (
         <>
@@ -345,7 +357,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
             <Facts line={holds(today.filter((p) => p.s.id !== out))} letter={6.6} style={[typography.bodySmall, cardStyles.grey]} />
           </View>
           {timeline.length ? <CalendarTimeline rows={timeline} testID="calendar-today" />
-            : firstSteps ? null : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
+            : steps ? null : <Text style={[typography.body, cardStyles.grey]}>No sessions today.</Text>}
           {requestsQ.isError ? <Failed read={requestsQ} task="load booking requests" testID="coach-requests-error" /> : waiting.length ? <WaitingCard words={waitingWords(waiting, !!more, nameOf, now)} onPress={() => change('requests')} /> : null}
           {card.length ? <Eyebrow>Rest of the week</Eyebrow> : null}
         </>

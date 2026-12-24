@@ -62,6 +62,7 @@ import CoachConsultationFlow from "../screens/coach/consultation/CoachConsultati
 import { WithCoachCredits, type CoachCredits } from "../components/coach/credits/useCoachCredits";
 import { readUserCache } from "../lib/userCache";
 import { keepOwnName } from "../lib/nameAsk";
+import { openOnClientsNext } from "./coachLanding";
 import type { CurrentUser } from "../hooks/useCurrentUser";
 import { signOut } from "../services/authActions";
 import { featureFlags } from "../config/featureFlags";
@@ -994,7 +995,7 @@ export default function CoachWizardNavigator() {
       credits={credits}
       onComplete={(displayName) => {
         // NAME-ASK-M: the server saved the K1 name; this phone keeps it too, so the coach is not asked again.
-        void keepOwnName(who?.id, displayName).then(persistWizardCompleteFlag).then(() => authEvents.emit());
+        void keepOwnName(who?.id, displayName).then(persistWizardCompleteFlag).then(() => { openOnClientsNext(); authEvents.emit(); });
       }}
       onSignOut={() => void signOut(who?.id ?? null)}
     />
