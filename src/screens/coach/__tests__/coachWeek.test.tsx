@@ -197,7 +197,7 @@ describe('the week as drawn', () => {
     expect(ring(r)).toBe('This week: 10 sessions, 3 done, 1 to mark done, 1 missed, 5 to come');
     expect([1, 3, 5, 0].map((d) => r.getByTestId(`calendar-day-${d}`).props.accessibilityLabel)).toEqual([
       'Mon 12: 2 sessions', 'Wed 14: 3 sessions, 1 request', 'Fri 16: 2 sessions, 1 request', 'Sun 18: no sessions']);
-    expect(r.getAllByRole('tab').map((t) => [t.props.accessibilityLabel, t.props.accessibilityState.selected])).toEqual([['Week', true], ['Requests 3', false]]);
+    expect(r.getAllByRole('tab').map((t) => [t.props.accessibilityLabel, t.props.accessibilityState.selected])).toEqual([['Day', false], ['Week', true], ['Requests 3', false]]);
   });
 
   it.each([[null, 'Your week'], ['sam@example.com', 'Your week']])('a coach named %p reads %p', async (name, title) => {
@@ -415,6 +415,93 @@ describe('an answer is heard at the page and kept by session', () => {
     expect([aloud.mock.calls, (HapticService.error as jest.Mock).mock.calls]).toEqual([[], []]);
   });
 
+  it('an answer on its way holds its own session alone: the next one can be answered meanwhile', async () => {
+    server.weeks = () => [...drawn(), one('eve', 'Eve Long', 'Form review', at(14, 8), 30, LINK)];
+    under(api.completeSession);
+    const r = await opened();
+    await fireEvent.press(r.getByTestId('coach-complete-ana'));
+    expect(['ana', 'eve'].map((id) => off(r, `coach-complete-${id}`))).toEqual([true, false]);
+    await fireEvent.press(r.getByTestId('coach-complete-eve'));
+    expect(api.completeSession.mock.calls.map(([id]) => id)).toEqual(['ana', 'eve']);
+  });
+
+  const save = async (r: Rendered, id: string) => {
+    await fireEvent.changeText(r.getByTestId(`coach-call-link-${id}`), `https://meet.example.com/${id}`);
+    await fireEvent.press(r.getByTestId(`coach-save-link-${id}`));
+  };
+  it('Save call link is on its way, the coach opens the next row: the refusal stands under its own, read aloud once, and in its box when that is open again', async () => {
+    const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const answer = under(api.attachManualVideoLink);
+    const r = await opened();
+    await fireEvent.press(row(r, 'omar'));
+    await save(r, 'omar');
+    await fireEvent.press(row(r, 'ruth'));
+    await act(async () => answer.no());
+    await waitFor(() => expect(refused(r)).toEqual([DROPPED('save the call link')]));
+    expect(within(r.getByTestId('calendar-today')).getAllByTestId('calendar-refused')).toHaveLength(1); // Omar is today, Ruth is not
+    await wait(1000);
+    expect([aloud.mock.calls, (HapticService.error as jest.Mock).mock.calls.length]).toEqual([[[DROPPED('save the call link')]], 1]);
+    await fireEvent.press(row(r, 'omar'));
+    expect([refused(r), within(r.getByTestId('calendar-open')).getAllByText(DROPPED('save the call link')).map((n) => n.props.accessibilityLiveRegion)]).toEqual([[], ['none']]);
+    expect(r.getByTestId('coach-call-link-omar').props.value).toBe('https://meet.example.com/omar');
+  });
+
+  it('refused in its open box, and taken the next time: the words of today, and nothing in red is left of the refusal when the row is closed', async () => {
+    const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const answer = under(api.attachManualVideoLink);
+    const r = await opened();
+    await fireEvent.press(row(r, 'omar'));
+    await save(r, 'omar');
+    await act(async () => answer.no());
+    const box = () => within(r.getByTestId('calendar-open'));
+    await waitFor(() => expect(box().getAllByText(DROPPED('save the call link')).map((n) => n.props.accessibilityLiveRegion)).toEqual(['none'])); // read aloud by the page
+    for (let i = 0; i < 2; i += 1) await fireEvent.press(row(r, 'omar')); // closed and opened again: what was typed is not lost
+    expect([box().getAllByText(DROPPED('save the call link')).length, r.getByTestId('coach-call-link-omar').props.value]).toEqual([1, 'https://meet.example.com/omar']);
+    await fireEvent.press(r.getByTestId('coach-save-link-omar'));
+    await act(async () => answer.ok());
+    await waitFor(() => expect(box().getByText('Call link saved. Your client can open it from their session.').props.accessibilityLiveRegion).toBe('polite'));
+    expect(box().queryAllByText(/^The connection dropped/)).toHaveLength(0);
+    await fireEvent.press(row(r, 'omar'));
+    expect(refused(r)).toEqual([]);
+    await fireEvent.press(row(r, 'omar'));
+    expect(box().queryAllByText(/^The connection dropped/)).toHaveLength(0);
+    // From then on the box has the link the server holds, also one that was given to it on another device.
+    server.weeks = () => drawn().map((s) => (s.id === 'omar' ? { ...s, ...LINK } : s));
+    await wait(61_000);
+    await fireEvent.press(row(r, 'omar'));
+    await fireEvent.press(row(r, 'omar'));
+    expect(r.getByTestId('coach-call-link-omar').props.value).toBe(LINK.video_url);
+    expect([aloud.mock.calls.length, (HapticService.error as jest.Mock).mock.calls.length, (HapticService.success as jest.Mock).mock.calls.length]).toEqual([1, 1, 0]);
+  });
+
+  it('Save call link is on its way: nothing else goes out for that session, also from its row opened again, and another one is free', async () => {
+    confirmAll();
+    const answer = under(api.attachManualVideoLink);
+    const r = await opened();
+    await fireEvent.press(row(r, 'omar'));
+    await save(r, 'omar');
+    await fireEvent.press(row(r, 'kim'));
+    expect(['coach-save-link-kim', 'coach-cancel-session-kim'].map((id) => off(r, id))).toEqual([false, false]);
+    await fireEvent.press(row(r, 'omar'));
+    expect(['coach-save-link-omar', 'coach-cancel-session-omar'].map((id) => off(r, id))).toEqual([true, true]);
+    for (const id of ['coach-save-link-omar', 'coach-cancel-session-omar']) await fireEvent.press(r.getByTestId(id));
+    expect([api.attachManualVideoLink.mock.calls.length, api.cancelSession.mock.calls.length]).toEqual([1, 0]);
+    await act(async () => answer.no());
+    await waitFor(() => expect(off(r, 'coach-save-link-omar')).toBe(false));
+  });
+
+  it('the link was taken while another row stood open: until the week is read again its box still has what was typed', async () => {
+    const answer = under(api.attachManualVideoLink);
+    const r = await opened();
+    await fireEvent.press(row(r, 'omar'));
+    await save(r, 'omar');
+    await fireEvent.press(row(r, 'ruth'));
+    api.getCoachCalendar.mockReturnValue(new Promise(() => undefined));
+    await act(async () => answer.ok());
+    await fireEvent.press(row(r, 'omar'));
+    expect([r.getByTestId('coach-call-link-omar').props.value, refused(r)]).toEqual(['https://meet.example.com/omar', []]);
+  });
+
   it('Cancel session is on its way, the coach opens another row: the refusal stands under its own, and the other stays open with its link', async () => {
     confirmAll();
     const aloud = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
@@ -456,14 +543,46 @@ describe('an answer is heard at the page and kept by session', () => {
     expect(refused(r)).toEqual([DROPPED('mark the session done')]);
   });
 
-  it('the server took Mark done and the answer was lost: after the next read the row says Done, and nothing in red', async () => {
+  it.each([['the server took Mark done and the answer was lost', 'completed', 'Done'], ['Mark done was refused and the session is recorded as missed on another device', 'no_show', 'Missed']] as const)(
+    '%s: after the next read the row says so, and nothing in red', async (_what, status, says) => {
+      api.completeSession.mockRejectedValue(offline);
+      const r = await opened();
+      await fireEvent.press(r.getByTestId('coach-complete-ana'));
+      await waitFor(() => expect(refused(r)).toHaveLength(1));
+      server.weeks = () => drawn().map((s) => (s.id === 'ana' ? { ...s, status } : s));
+      await wait(61_000);
+      expect([labels(r, 'calendar-today')[0], refused(r)]).toEqual([`9:00 AM, Ana, Check-in call, ${says}`, []]);
+    });
+
+  it('opened with its link, over, Mark done refused, and then gone: the row says that it has gone and nothing in red, and the half typed link stays', async () => {
     api.completeSession.mockRejectedValue(offline);
     const r = await opened();
+    await fireEvent.press(row(r, 'maya'));
+    await fireEvent.changeText(r.getByTestId('coach-call-link-maya'), 'https://meet.exa');
+    await wait(50 * 60_000); // 10:31, over
+    await fireEvent.press(r.getByTestId('coach-complete-maya'));
+    await waitFor(() => expect(refused(r)).toEqual([DROPPED('mark the session done')]));
+    server.weeks = () => drawn().filter((s) => s.id !== 'maya');
+    await wait(61_000);
+    expect([row(r, 'maya').props.accessibilityLabel, refused(r), r.getByTestId('coach-call-link-maya').props.value]).toEqual(['Maya, Form review, No longer at this time.', [], 'https://meet.exa']);
+  });
+
+  it('refused, then another week and back: the reason stands under its row, and the page stays at its top', async () => {
+    api.completeSession.mockRejectedValue(offline);
+    const s = stack();
+    const r = await opened(s);
+    await fireEvent(r.getByTestId('coach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 375, height: 520 } } });
+    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, done) => done(0, 1000, 255, 60));
     await fireEvent.press(r.getByTestId('coach-complete-ana'));
     await waitFor(() => expect(refused(r)).toHaveLength(1));
-    server.weeks = () => drawn().map((s) => (s.id === 'ana' ? { ...s, status: 'completed' as const } : s));
-    await wait(61_000);
-    expect([labels(r, 'calendar-today')[0], refused(r)]).toEqual(['9:00 AM, Ana, Check-in call, Done', []]);
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    await s.tap('Next week');
+    await s.tap('This week');
+    expect(refused(r)).toEqual([DROPPED('mark the session done')]);
+    let box = r.getByTestId('calendar-refused').parent;
+    while (box && !box.props.onLayout) box = box.parent;
+    await fireEvent(box!, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 327, height: 60 } } });
+    expect([scrollTo.mock.calls.length > 0, scrollTo.mock.calls.filter(([to]) => (to as { y: number }).y !== 0)]).toEqual([true, []]);
   });
 
   it('and where that read is quicker than the refusal, the row that says Done takes none', async () => {
@@ -614,8 +733,10 @@ describe('a press on a session opens it in its place, one at a time', () => {
     const r = await opened();
     await fireEvent.press(row(r, 'maya'));
     await fireEvent.changeText(r.getByTestId('coach-call-link-maya'), 'https://meet.exa');
+    await wait(50 * 60_000);
+    expect([labels(r, 'calendar-today').find((l) => /Maya/.test(l)), r.getByTestId('coach-call-link-maya').props.value]).toEqual(['10:00 AM, Maya, Form review, Ended 10:30', 'https://meet.exa']);
     server.weeks = () => drawn().filter((s) => s.id !== 'maya');
-    await wait(60 * 60_000);
+    await wait(10 * 60_000);
     expect(r.getByTestId('coach-call-link-maya').props.value).toBe('https://meet.exa');
   });
 
@@ -700,7 +821,7 @@ describe('the tab Requests', () => {
     const r = await opened();
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
     const line = () => texts(r)[1].trimEnd();
-    const tab = () => r.getAllByRole('tab')[1].props.accessibilityLabel;
+    const tab = () => r.getAllByRole('tab')[2].props.accessibilityLabel;
     expect([line(), tab()]).toEqual(['2 waiting \u00B7 the first closes at 2:30 PM', 'Requests 2']);
     server.requests = refusal(500);
     await fireEvent.press(r.getByText('Refresh sessions'));
@@ -799,7 +920,7 @@ describe('the tab Requests', () => {
     server.requests = [nina];
     const r = await opened();
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
-    expect(texts(r).slice(0, 3)).toEqual(['Requests', '1 waiting \u00B7 closes at 2:30 PM', 'Week']);
+    expect(texts(r).slice(0, 3)).toEqual(['Requests', '1 waiting \u00B7 closes at 2:30 PM', 'Day']);
     api.approveSession.mockImplementation(async (id) => { server.requests = []; return { id } as CoachingSession; });
     await fireEvent.press(r.getByLabelText("Confirm Nina's request"));
     await wait(1000);
@@ -807,7 +928,7 @@ describe('the tab Requests', () => {
     expect([said(r).length, kept()]).toEqual([1, [false]]); // a screen reader passes it by
     await fireEvent.press(r.getByTestId('calendar-tab-week'));
     await fireEvent.press(r.getByTestId('calendar-tab-requests'));
-    expect([texts(r).slice(0, 2), kept()]).toEqual([['Requests', 'Week'], []]);
+    expect([texts(r).slice(0, 2), kept()]).toEqual([['Requests', 'Day'], []]);
   });
 
   it('fifty and another page: "50+", on the tab and on the card; the page shows more', async () => {
