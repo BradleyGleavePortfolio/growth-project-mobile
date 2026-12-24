@@ -84,23 +84,18 @@ function useRowOverKeyboard() {
     const shown = Keyboard.addListener('keyboardDidShow', bring);
     return () => shown.remove();
   }, [bring]);
-  // Where the page stood when an answer to a request was sent, and where that answer has brought it since: anywhere else the coach went.
-  const path = useRef([0, 0]);
-  const mark = useCallback(() => { path.current = [y.current, y.current]; }, []);
-  /** Brings the answer whole on the screen, unless the coach has moved on: a box of this page is in use, or the page was scrolled. */
+  const dragged = useRef(false); // by the coach, since an answer to a request was sent
+  /** Brings that answer whole on the screen, unless the coach has moved on: a box of this page is in use, or the page was dragged. */
   const show = useCallback((place: View) => {
-    const [high, low] = path.current;
-    if (!body.current || inUse.current || y.current < high - 1 || y.current > low + 1) return;
+    if (!body.current || inUse.current || dragged.current) return;
     place.measureLayout(body.current, (_x, y0, _width, tall) => {
       const top = bodyTop.current + y0;
       const under = top + tall + spacing.xl - (y.current + height.current);
       const to = Math.min(top - spacing.xl, under > 0 ? y.current + under : y.current);
-      if (height.current === 0 || to === y.current) return;
-      path.current = [Math.min(high, to), Math.max(low, to)];
-      scroll.current?.scrollTo({ y: to, animated: !reduced });
+      if (height.current > 0 && to !== y.current) scroll.current?.scrollTo({ y: to, animated: !reduced });
     });
   }, [reduced]);
-  return { scroll, y, height, body, bodyTop, inUse, bring, mark, show };
+  return { scroll, y, height, body, bodyTop, inUse, dragged, bring, show };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
@@ -116,6 +111,7 @@ function CalendarPage({ keyboard, children }: { keyboard: RowOverKeyboard; child
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
+      onScrollBeginDrag={() => { keyboard.dragged.current = true; }}
       scrollEventThrottle={16}
       onLayout={(e) => {
         keyboard.height.current = e.nativeEvent.layout.height;
@@ -349,7 +345,7 @@ export default function CoachBookingInboxScreen({ navigation }: Props) {
         heading
         inView={inView}
         fresh={fresh}
-        onSend={keyboard.mark}
+        onSend={() => { keyboard.dragged.current = false; }}
         onAnswer={keyboard.show}
       />
       {over ? null : failed}

@@ -413,18 +413,19 @@ describe('while the page stands open, and when it is left', () => {
 });
 
 describe('the answer stays in sight', () => {
-  /** The page at 375 by 667, scrolled to `y`, with three cards of 260 pt; `words`: where the answer stands on the page. */
+  /** The page at 375 by 667, dragged to `y`, with three cards of 260 pt; `words`: where the answer stands on the page. */
   const page = async (y: number, words: number) => {
     server = [...server, { ...BEN, id: 's1', status: 'scheduled' }];
     const view = await open();
     const to = jest.spyOn(ScrollView.prototype, 'scrollTo').mockClear().mockImplementation(() => undefined);
     const lay = (id: string, layout: object) => fireEvent(view.getByTestId(id), 'layout', { nativeEvent: { layout } });
     const scroll = (at: number) => fireEvent.scroll(view.getByTestId('coach-calendar'), { nativeEvent: { contentOffset: { x: 0, y: at } } });
+    const drag = async (at: number) => { await fireEvent(view.getByTestId('coach-calendar'), 'scrollBeginDrag'); await scroll(at); };
     await lay('coach-calendar', { x: 0, y: 0, width: 375, height: 520 });
     for (const [i, id] of ['r1', 'r2', 'r3'].entries()) await lay(`coach-request-${id}`, { x: 0, y: i * 272, width: 327, height: 260 });
-    await scroll(y);
+    await drag(y);
     jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, done) => done(0, words, 255, 60));
-    return { view, scroll, to: () => to.mock.calls.map(([o]) => o) };
+    return { view, scroll, drag, to: () => to.mock.calls.map(([o]) => o) };
   };
   afterEach(() => { jest.spyOn(View.prototype, 'measureLayout').mockRestore(); });
 
@@ -453,7 +454,7 @@ describe('the answer stays in sight', () => {
     const { view, scroll, to } = await page(500, 1000);
     await press(view, "Confirm Ben's request");
     await waitFor(() => expect(to()).toHaveLength(1));
-    await scroll(530); // half way
+    await scroll(530); // half way, by itself
     server = [NINA, ELENA, { ...BEN, start_at: on(20, 10), end_at: on(20, 11), updated_at: on(14, 9, 40) }];
     await press(view, 'Refresh sessions');
     await waitFor(() => expect(card(view, 'r3')).toContain('Tue Oct 20 · 10:00 AM'));
@@ -461,8 +462,8 @@ describe('the answer stays in sight', () => {
   });
 
   it.each([
-    ['has scrolled back up', 500, 1000, (p: Awaited<ReturnType<typeof page>>) => p.scroll(100)],
-    ['has scrolled on', 500, 700, (p: Awaited<ReturnType<typeof page>>) => p.scroll(900)],
+    ['has dragged the page back up', 500, 1000, (p: Awaited<ReturnType<typeof page>>) => p.drag(100)],
+    ['has dragged the page on', 500, 700, (p: Awaited<ReturnType<typeof page>>) => p.drag(900)],
     ['types into a call link', 500, 1000, (p: Awaited<ReturnType<typeof page>>) => fireEvent(p.view.getByTestId('coach-call-link-s1'), 'focus')],
   ])('the coach %s before the answer comes: the page is not pulled back to it', async (_name, y, words, moveOn) => {
     let done: (s: CoachingSession) => void = () => undefined;

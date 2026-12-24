@@ -32,7 +32,7 @@ export type RequestsSectionProps = {
   inView?: boolean;
   /** false on the way back to the page until its first read is over: what closed while the coach was away just goes, from then on a card keeps its place. */
   fresh?: boolean;
-  /** Confirm or Decline was pressed: the page keeps in mind where it stands. */
+  /** Confirm or Decline was pressed: from now on the page minds whether the coach moves on. */
   onSend?: () => void;
   /** The answer to it has come: `place` is the part it stands in. */
   onAnswer?: (place: View) => void;
