@@ -84,14 +84,16 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
     void loadArchiveStatus();
   }, [loadArchiveStatus]);
 
-  const loadData = useCallback(async () => {
+  // `quiet` (the coach comes back to the file): no loading page, and what stands stays until the answer, also when none comes.
+  const load = useCallback(async (quiet: boolean) => {
     try {
-      if (!refreshingRef.current) setIsLoading(true);
-      setLoadError(null);
+      if (!quiet && !refreshingRef.current) setIsLoading(true);
+      if (!quiet) setLoadError(null);
       const today = getTodayString();
 
       const res = await coachApi.getClientSummary(clientId, today);
       const data = res.data;
+      setLoadError(null);
       if (shownClient.current === clientId) setSafety({ clientId, alert: openAlertOf(data) });
       if (data.error) return;
       // Set profile
@@ -154,11 +156,13 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       // an explicit error/retry block instead of leaving the user staring at
       // the skeleton header forever.
       console.error('ClientDetailScreen: load failed', err);
-      setLoadError(errorMessage(err, 'Could not load this client. Please try again.'));
+      if (!quiet) setLoadError(errorMessage(err, 'Could not load this client. Please try again.'));
     } finally {
-      setIsLoading(false);
+      if (!quiet) setIsLoading(false);
     }
   }, [clientId]);
+  const loadData = useCallback(() => load(false), [load]);
+  const readAgain = useCallback(() => load(true), [load]);
 
   const loadTimeline = useCallback(async (selectedDays: 7 | 30 | 90) => {
     setTimelineLoading(true);
@@ -424,6 +428,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
     setWeekSummaries,
     setRefreshing,
     loadData,
+    readAgain,
     loadTimeline,
     loadWeeklySummaries,
     markCheckInReviewed,
