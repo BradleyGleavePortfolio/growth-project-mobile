@@ -50,9 +50,21 @@ jobs:
         if: ${{ !cancelled() && steps.find.outcome == 'success' }}
         run: npx tsc --noEmit
 
+      - name: Name the week, for the key below
+        id: week
+        run: echo "is=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: The files jest has read before
+        # As in ci.yml. This suite has other setup files, so a cache of its own.
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-all-switches-on-${{ steps.week.outputs.is }}-${{ hashFiles('package-lock.json', 'package.json', 'babel.config.js') }}
+
       - name: Test (full suite, every switch on)
         if: ${{ !cancelled() && steps.find.outcome == 'success' }}
-        run: npm test --if-present -- --ci --passWithNoTests --json --outputFile="$RUNNER_TEMP/all-switches-on-jest.json" --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
+        # The workers and their memory: as in ci.yml, step Test.
+        run: npm test --if-present -- --ci --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest" --passWithNoTests --json --outputFile="$RUNNER_TEMP/all-switches-on-jest.json" --setupFilesAfterEnv '<rootDir>/jest.setup.js' '<rootDir>/.github/all-switches-on/switchesOn.setup.js'
 
       - name: List every failing test
         if: ${{ !cancelled() && steps.find.outcome == 'success' }}
