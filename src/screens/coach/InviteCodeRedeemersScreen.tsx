@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   top: { marginBottom: spacing.lg },
   row: { minHeight: layout.rowMinHeight, flexDirection: 'row', gap: 10, paddingHorizontal: spacing.md, paddingVertical: 10, borderTopWidth: line, borderLeftWidth: line, borderRightWidth: line },
   first: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
-  last: { borderBottomWidth: line, borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
+  last: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card },
   round: { width: 40, height: 40, marginTop: 2, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   letters: { fontFamily: voiceFaces.semibold, fontSize: 14, lineHeight: 20 },
   words: { flex: 1 },

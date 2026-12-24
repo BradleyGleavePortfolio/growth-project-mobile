@@ -338,7 +338,7 @@ export default function CoachCodesScreen({
           <OutlineButton label="Bulk invite from a list" onPress={() => navigation.navigate('BulkInvite')} testID="coach-codes-bulk-invite" style={styles.door} />
           <OutlineButton label="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="coach-codes-emailed-invites" style={styles.door} />
         </View>
-        {banner ? <Problem key={banner.id} card text={banner.text} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
+        {banner ? <Problem card text={banner.text} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
         {codes.map((c) => {
           const live = c.status === 'active' || c.status === 'retiring';
           // A retiring code is already replaced: it can only be turned off early.
@@ -402,7 +402,7 @@ export default function CoachCodesScreen({
                   <Pressable
                     style={({ pressed }) => [styles.rotate, busyId !== null && styles.disabled, pressed && mealStyles.pressed]}
                     onPress={() => setRotating(c)}
-                    disabled={busyId !== null}
+                    disabled={false}
                     accessibilityRole="button"
                     testID={`coach-code-rotate-${c.code}`}
                   >
@@ -551,7 +551,7 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
   };
   // Cancel and Create stand side by side as long as "Create" is whole (51.9 wide, PrimaryButton lets it grow to 160 percent):
   // on a phone 320 wide with text over 130 percent they stand one under the other.
-  const half = [styles.half, { flexBasis: Math.max(110, 2 * layout.gutter + 51.9 * Math.min(fontScale, 1.6)) }];
+  const half = [styles.half, { flexBasis: Math.max(110, 2 * layout.gutter + 54 * Math.min(fontScale, 1.6)) }];
   return (
     <View
       ref={formRef}

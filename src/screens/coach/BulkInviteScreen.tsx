@@ -461,7 +461,7 @@ export default function BulkInviteScreen() {
 
       {problem ? (
         // The last thing on the page, under a preview of up to 100 rows: the page goes to it, once for each answer.
-        <View key={problem.id} testID="bulk-send-failed" accessibilityLiveRegion="polite" style={styles.answer} onLayout={seeAnswer}>
+        <View testID="bulk-send-failed" accessibilityLiveRegion="polite" style={styles.answer} onLayout={seeAnswer}>
           <Notice icon={problem.kind === 'failed' || problem.kind === 'unknown' ? 'cloud-offline-outline' : 'alert-circle-outline'}>
             {SEND_PROBLEM[problem.kind]}
           </Notice>
