@@ -55,8 +55,7 @@ function dayOff({ from: begins = '', to: ends = '', timezone, stretches = [], se
     else runs.push({ from, to, note });
   }
   const date = (t: number) => calendarDateInZone(new Date(t), timezone);
-  return runs.find((r) => r.from <= +noon && r.to > +noon && (r.from <= +new Date(begins) || date(r.from - HOUR) < date(+noon))
-    && (r.to >= +new Date(ends) || date(r.to + HOUR) > date(+noon))) ?? null;
+  return runs.find((r) => r.from <= +noon && r.to > +noon && (r.from <= +new Date(begins) || r.to >= +new Date(ends) || r.to - r.from >= 23 * HOUR)) ?? null;
 }
 
 /** All of one day out of the week's answer. `rows` are its sessions as the page places them; `out` was cancelled or has gone, and is not counted. */
