@@ -217,22 +217,30 @@ describe('Sign in, the ways on from a refusal', () => {
     expect(await onPhone()).toMatchObject({ token: 'token-alex', refresh: 'refresh-alex' });
   });
 
-  it('a wrong password while an old session is being renewed: the words come at once, the renewal goes on', async () => {
+  it.each([
+    ['ends well', RENEWED, { id: 'user-alex' }, 'token-renewed', 0],
+    ['is refused', REFUSED, 'refused', 'token-alex', 1],
+  ])('a wrong password while an old session is being renewed: the words come at once, and stay when the renewal %s', async (_n, end, profile, token, ended) => {
     await phoneWith(ALEX, 'renews');
-    let renewed: (v: unknown) => void = () => undefined;
-    renewal.mockImplementation(() => new Promise((r) => { renewed = r; }));
+    let settle: (v: unknown) => void = () => undefined;
+    renewal.mockImplementation(() => new Promise((r) => { settle = r; }));
     answers['/profile'] = [no(401, 'Invalid or expired token'), { status: 200, data: { id: 'user-alex' } }];
     answers['/auth/login'] = [WRONG];
     const view = await signInPage();
-    const old = api.get('/profile');
+    const old = api.get('/profile').then((r) => r.data, () => 'refused');
     await waitFor(() => expect(renewal).toHaveBeenCalledTimes(1));
     await tapSignIn(view);
     expect(await view.findByText('Invalid email or password')).toBeTruthy();
-    await act(async () => { renewed(RENEWED); });
-    expect((await old).data).toEqual({ id: 'user-alex' });
-    expect(asked('/auth/login')).toHaveLength(1);
-    expect(await onPhone()).toMatchObject({ token: 'token-renewed', refresh: 'refresh-renewed' });
     expect(signOut).not.toHaveBeenCalled();
+    await act(async () => { settle(end); await old; });
+    expect(await old).toEqual(profile);
+    expect(view.getByText('Invalid email or password')).toBeTruthy();
+    expect(asked('/auth/login')).toHaveLength(1);
+    expect(renewal).toHaveBeenCalledTimes(1);
+    expect((await onPhone()).token).toBe(token);
+    // A refused renewal ends the old session as it always did: by its own call, never by the sign-in.
+    expect(signOut).toHaveBeenCalledTimes(ended);
+    expect(mockCrash).not.toHaveBeenCalled();
   });
 
   it('the right password for a login without an account is a fault on the server, never a wrong password', async () => {
