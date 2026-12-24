@@ -294,6 +294,20 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   const { useBlockedUsersStore } = jest.requireActual('../../../store/blockedUsersStore');
   const { closedRefusals } = jest.requireActual('../../../components/messaging/closedRefusal');
   const { queryClient } = jest.requireActual('../../../services/queryClient');
+  /** A block of the coach, as the server says it: the send is refused, and from then on the thread read is closed. */
+  const refusesASend = () => postMock.mockImplementation(async (url: string) => {
+    if (url !== '/messages') return { data: {} };
+    mockList.mockResolvedValue({ data: [], headers: { 'x-conversation-closed': 'blocked_by_them' } });
+    throw axiosErr({ response: { status: 403, data: { error: 'BLOCKED', message: 'Messages cannot be sent to blocked users' } } });
+  });
+  /** My block, as the server has it too (GET /users/blocks, backend src/messages-safety/messages-safety.service.ts). */
+  const iBlockedMyCoach = () => {
+    useBlockedUsersStore.setState({ blocked: [{ id: 'coach-9', displayName: 'Sam', blockedAt: recent }] });
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/users/blocks') return { data: [{ blockedId: 'coach-9', displayName: 'Sam', blockedAt: recent }] };
+      return url === '/messages/inbox' ? inbox(false) : { data: { items: [] } };
+    });
+  };
   afterEach(async () => {
     await cleanup(); // unmount first, so no screen reads the inbox again into the cleared cache
     useBlockedUsersStore.setState({ blocked: [] });
@@ -384,7 +398,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   });
 
   it('I blocked my coach: no message box, only the closed line; an unblock opens it again', async () => {
-    useBlockedUsersStore.setState({ blocked: [{ id: 'coach-9', displayName: 'Sam', blockedAt: recent }] });
+    iBlockedMyCoach();
     mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     const u = await render(<MessagesScreen />);
     expect(await u.findByTestId('messages-closed')).toBeTruthy();
@@ -396,10 +410,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   });
 
   it('my coach blocked me (server 403 BLOCKED on send): closed at once, nothing sent twice, no "Not sent" bubble', async () => {
-    postMock.mockImplementation(async (url: string) => {
-      if (url !== '/messages') return { data: {} };
-      throw axiosErr({ response: { status: 403, data: { error: 'BLOCKED', message: 'Messages cannot be sent to blocked users' } } });
-    });
+    refusesASend();
     const u = await render(<MessagesScreen />);
     await u.findByLabelText(/Message: from the coach/);
     await fireEvent.changeText(u.getByLabelText('Message text'), 'running late');
@@ -426,7 +437,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
   });
 
   it('I blocked my coach: "You blocked them. Unblock in Settings" before any send, no "start a conversation"', async () => {
-    useBlockedUsersStore.setState({ blocked: [{ id: 'coach-9', displayName: 'Sam', blockedAt: recent }] });
+    iBlockedMyCoach();
     mockCoachGet.mockResolvedValueOnce(coach('Sam'));
     mockList.mockResolvedValue({ data: { messages: [] } });
     const u = await render(<MessagesScreen />);
@@ -437,10 +448,7 @@ describe('client MessagesScreen closed by a block (BLOCK-ALL-M)', () => {
 
   it('my coach blocked me: the refused send says "Sam has blocked you" (the name on this screen)', async () => {
     mockCoachGet.mockResolvedValueOnce(coach('Sam'));
-    postMock.mockImplementation(async (url: string) => {
-      if (url !== '/messages') return { data: {} };
-      throw axiosErr({ response: { status: 403, data: { error: 'BLOCKED', message: 'Messages cannot be sent to blocked users' } } });
-    });
+    refusesASend();
     const u = await render(<MessagesScreen />);
     await u.findByLabelText(/Message: from the coach/);
     await fireEvent.changeText(u.getByLabelText('Message text'), 'running late');
