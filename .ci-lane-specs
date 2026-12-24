@@ -1,0 +1,6 @@
+src/__tests__/lsStoreRowsLinks.test.tsx
+src/screens/client/__tests__/MoreScreen.reach.lsMainOld.test.tsx
+src/screens/client/__tests__/YouScreen.c9s1.lsMainOld.test.tsx
+src/screens/client/__tests__/YouScreen.lsPhone.test.tsx
+src/screens/client/kitchen/__tests__/Kitchen.lsMainOld.test.tsx
+src/screens/client/kitchen/__tests__/Kitchen.lsPhone.test.tsx
