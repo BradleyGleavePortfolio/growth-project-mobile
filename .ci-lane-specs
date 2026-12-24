@@ -1,0 +1,4 @@
+src/__tests__/lsStop1199.test.tsx
+src/__tests__/lsStopPhone1199.test.tsx
+src/__tests__/lsTwoCoaches1199.test.tsx
+src/navigation/__tests__/lsGetPaidTwice1199.test.tsx
