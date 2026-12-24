@@ -6,7 +6,7 @@
  * storage, the signed-in person, the phone's motion setting. Fictional people.
  */
 import React from 'react';
-import { Alert, FlatList, Keyboard, StyleSheet, Text, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert, FlatList, Keyboard, StyleSheet, Text, type AlertButton } from 'react-native';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CommonActions, createNavigationContainerRef, NavigationContainer, type ParamListBase } from '@react-navigation/native';
@@ -50,9 +50,13 @@ jest.mock('../../../hooks/useReducedMotion', () => ({ useReducedMotion: () => mo
 const mockUser = { id: '00000010-0000-4000-8000-000000000000', role: 'student', name: 'Jordan Lee', firstName: 'Jordan', coach_id: '00000020-0000-4000-8000-000000000000' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ ...jest.requireActual('../../../hooks/useCurrentUser'), useCurrentUser: () => mockUser }));
 
+import CommunityClassroomScreen from '../CommunityClassroomScreen';
+import CommunityComposerScreen from '../CommunityComposerScreen';
+import CommunityEventDetailScreen from '../CommunityEventDetailScreen';
+import CommunityLessonDetailScreen from '../CommunityLessonDetailScreen';
 import CommunityThreadScreen from '../CommunityThreadScreen';
 import { StatusBarBand } from '../../../components/StatusBarBand';
-import { forestPop as fp } from '../../../theme/tokens';
+import { forestPop as fp, lightTokens } from '../../../theme/tokens';
 
 jest.setTimeout(60_000); // the first page of a run loads every module
 
@@ -64,6 +68,7 @@ const AVERY = uuid(30);
 const AT = '2026-12-20T10:00:00.000Z';
 const failed = (status = 503, code?: string) => Object.assign(new Error(`HTTP ${status}`), { isAxiosError: true, response: { status, data: code ? { code } : {} } });
 const never = () => new Promise(() => undefined);
+const noSignal = () => Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
 
 let reads: Record<string, () => unknown>;
 const nav = createNavigationContainerRef<ParamListBase>();
@@ -76,6 +81,10 @@ function CommunityStack() {
       <Stack.Screen name="CommunityTab">{page('community-home')}</Stack.Screen>
       <Stack.Screen name="CommunityFind">{page('search')}</Stack.Screen>
       <Stack.Screen name="CommunityThread" component={CommunityThreadScreen} />
+      <Stack.Screen name="CommunityClassroom" component={CommunityClassroomScreen} />
+      <Stack.Screen name="CommunityLessonDetail" component={CommunityLessonDetailScreen} />
+      <Stack.Screen name="CommunityEventDetail" component={CommunityEventDetailScreen} />
+      <Stack.Screen name="CommunityComposer" component={CommunityComposerScreen} />
     </Stack.Navigator>
   );
 }
@@ -401,5 +410,283 @@ describe('COMMUNITY-C-3-M: one post with its replies', () => {
     reads[READ] = () => post({ reactions: [{ emoji: '\u{1F44D}', count: 4, reacted_by_me: false }] });
     await act(async () => { await client.invalidateQueries({ queryKey: ['community', 'post', POST] }); });
     expect(view.getByTestId('community-thread-post-safety-report')).toBeTruthy();
+  });
+});
+
+/** `el` and every part inside it, in reading order. */
+const partsOf = (el: Element): Element[] => [el, ...el.children.flatMap((c) => (typeof c === 'string' ? [] : partsOf(c as Element)))];
+/** The parts of it painted as a card. */
+const cards = (el: Element) => partsOf(el).filter((n) => css(n)?.backgroundColor === lightTokens.bgSurface);
+/** The page's own title stands on the bar's green, in the part that scrolls, and a pull or a bounce shows that green over it, never sand. */
+const expectGreenTop = (title: Element) => {
+  const ground = parentOf(title, (n) => css(n)?.backgroundColor === fp.deep) as Element;
+  const scroll = parentOf(ground, (n) => /ScrollView$/.test(String(n.type)));
+  expect(scroll).toBeTruthy();
+  const over = (ground.parent as Element).children.find((c) => typeof c !== 'string' && css(c as Element)?.position === 'absolute') as Element;
+  expect(css(over)).toMatchObject({ backgroundColor: fp.deep, left: 0, right: 0 });
+  expect(Number(css(over).top) + Number(css(over).height)).toBe(0);
+  expect(title.props).toMatchObject({ accessibilityRole: 'header' });
+  expect(title.props.numberOfLines).toBeUndefined();
+};
+const lesson = (extra: object = {}) => ({
+  id: uuid(60), workspace_id: WS, cohort_id: null, coach_id: COACH, title: 'How to breathe under a heavy bar', body_markdown: 'Breathe out as you stand up.', status: 'published',
+  pinned: false, pinned_order: null, release_at: null, release_locked: false, published_at: AT, created_at: AT, updated_at: AT, media: [], ...extra,
+});
+const media = (n: number, extra: object = {}) => ({
+  id: uuid(90 + n), post_id: uuid(60), kind: 'video', url: 'https://example.com/v', duration_sec: 184, bytes: null, mime_type: null, width: null, height: null, created_at: AT, ...extra,
+});
+
+describe('COMMUNITY-C-3-M: Classroom and one lesson', () => {
+  const FEED = `/community/workspaces/${WS}/classroom`;
+  const ONE = `/community/classroom/${uuid(60)}`;
+  const feed = (...posts: object[]) => () => ({ posts, next_cursor: null });
+
+  it('L1 "No lessons yet" is read again when the page comes back to the front, and not said meanwhile', async () => {
+    reads[FEED] = feed();
+    const view = await mount();
+    await go('CommunityClassroom');
+    expect(await view.findByTestId('community-classroom-empty')).toBeTruthy();
+    let answer: (rows: object) => void = () => undefined;
+    reads[FEED] = () => new Promise((r) => { answer = r; });
+    await leaveAndComeBack();
+    expect(view.queryByText('No lessons yet')).toBeNull();
+    expect(view.getByLabelText('Loading lessons')).toBeTruthy();
+    await act(async () => { answer(feed(lesson())()); });
+    expect(await view.findByText('How to breathe under a heavy bar')).toBeTruthy();
+    const before = asked(FEED);
+    await leaveAndComeBack();
+    expect(asked(FEED)).toBe(before);
+  });
+
+  it('L2 "No lessons yet", then no signal on the way back: the page says that it did not load', async () => {
+    reads[FEED] = feed();
+    const view = await mount();
+    await go('CommunityClassroom');
+    expect(await view.findByTestId('community-classroom-empty')).toBeTruthy();
+    reads[FEED] = () => { throw failed(); };
+    await leaveAndComeBack();
+    expect(await view.findByText('The classroom did not load. Check your connection, then try again.')).toBeTruthy();
+    expect(view.queryByText('No lessons yet')).toBeNull();
+  });
+
+  it('L3 one lesson: its whole name on the green, which a pull never parts from the bar; its media are read, not pressed', async () => {
+    reads[ONE] = () => ({ post: lesson({ media: [media(1), media(2, { kind: 'pdf', url: null, duration_sec: null })] }) });
+    const view = await mount();
+    await go('CommunityLessonDetail', { postId: uuid(60) });
+    expectGreenTop(await view.findByText('How to breathe under a heavy bar'));
+    expect(view.getByTestId('community-lesson-body')).toHaveTextContent('Breathe out as you stand up.');
+    expect(view.getByTestId('community-lesson-media-0')).toHaveTextContent('Video · 3:04');
+    expect(view.getByTestId('community-lesson-media-1').props.accessibilityState).toEqual({ disabled: true });
+    expect(within(view.getByTestId('community-lesson-scroll')).queryAllByRole('button')).toHaveLength(0);
+    expect(cards(view.getByTestId('community-lesson-scroll'))).toHaveLength(2);
+  });
+
+  it.each([['nothing but a name', {}, 0], ['locked until later', { release_locked: true, release_at: AT, media: [media(1)] }, 1]])('L4 a lesson with %s has no empty card', async (_name, extra, count) => {
+    reads[ONE] = () => ({ post: lesson({ body_markdown: '', ...extra }) });
+    const view = await mount();
+    await go('CommunityLessonDetail', { postId: uuid(60) });
+    await view.findByText('How to breathe under a heavy bar');
+    expect(cards(view.getByTestId('community-lesson-scroll'))).toHaveLength(count);
+    expect(view.queryByTestId('community-lesson-media')).toBeNull();
+  });
+});
+
+describe('COMMUNITY-C-3-M: one event', () => {
+  const ONE = `/community/events/${uuid(62)}`;
+  const RSVP = `${ONE}/rsvp`;
+  const event = (extra: object = {}) => ({ event: {
+    id: uuid(62), workspace_id: WS, cohort_id: null, created_by_user_id: COACH, title: 'Sunday walk along the river', description: 'Meet at the bridge.', state: 'scheduled', starts_at: AT, ends_at: null,
+    external_url: null, reflected_at: null, canceled: false, rsvp_counts: { going: 3, maybe: 0, declined: 0, attended: 0, missed: 0 }, viewer_rsvp_status: null, created_at: AT, updated_at: AT, ...extra,
+  } });
+  const open = async (extra: object = {}) => {
+    reads[ONE] = () => event(extra);
+    const view = await mount();
+    await go('CommunityEventDetail', { eventId: uuid(62) });
+    return view;
+  };
+
+  it('E1 its state, whole name, day and answers stand on the green, which a pull never parts from the bar', async () => {
+    const view = await open({ canceled: true });
+    const title = await view.findByText('Sunday walk along the river');
+    expectGreenTop(title);
+    const ground = within(parentOf(title, (n) => css(n)?.backgroundColor === fp.deep) as Element);
+    expect(ground.getByText('Canceled')).toBeTruthy();
+    expect(ground.getByText('3 going')).toBeTruthy();
+  });
+
+  it('E2 an answer that failed says so in the card of the buttons, right over them, and is read out', async () => {
+    const view = await open();
+    mockPost.mockImplementation(async (url: string) => { if (url === RSVP) throw failed(); return { data: {} }; });
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-declined'));
+    const sentence = await view.findByTestId('community-event-rsvp-error');
+    const card = parentOf(sentence, (n) => css(n)?.backgroundColor === lightTokens.bgSurface);
+    expect(card).toBeTruthy();
+    expect(partsOf(card as Element).map((n) => n.props.testID).filter(Boolean)).toEqual(['community-event-rsvp-error', 'community-event-rsvp-going', 'community-event-rsvp-maybe', 'community-event-rsvp-declined']);
+    expect(parentOf(sentence, (n) => n.props.accessibilityLiveRegion === 'polite')).toBeTruthy();
+  });
+
+  it.each([['without words or a link', { description: null }, 1], ['with words alone', {}, 2], ['with a link alone', { description: null, external_url: 'https://zoom.us/j/1234567890' }, 2]])('E3 an event %s has no empty card', async (_name, extra, count) => {
+    const view = await open(extra);
+    const title = await view.findByText('Sunday walk along the river');
+    const scroll = parentOf(title, (n) => /ScrollView$/.test(String(n.type))) as Element;
+    expect(within(scroll).getByText('Will you be there?')).toBeTruthy();
+    expect(cards(scroll)).toHaveLength(count);
+  });
+
+  const DID_NOT_LOAD = 'This event did not load. Check your connection and try again.';
+  const SENTENCE = 'community-event-rsvp-error';
+  it.each<[string, () => Error, boolean]>([
+    ['no signal', noSignal, true], ['the server has a fault (503)', () => failed(503), true],
+    ['no longer let in (403)', () => failed(403), false], ['not there (404)', () => failed(404), false], ['gone (410)', () => failed(410), false],
+  ])('E4 an answer refused, and the read after it fails too, %s: the event stays with the sentence and its buttons, or goes', async (_name, error, stays) => {
+    const view = await open();
+    reads[ONE] = () => { throw error(); };
+    mockPost.mockImplementation(async () => { throw error(); });
+    const before = asked(ONE);
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-going'));
+    await settle();
+    expect(asked(ONE)).toBe(before + 1);
+    expect([view.queryByText('Sunday walk along the river'), view.queryByTestId(SENTENCE), view.queryByTestId('community-event-rsvp-going')].map(Boolean)).toEqual([stays, stays, stays]);
+    expect(view.queryByText(DID_NOT_LOAD) === null).toBe(stays);
+  });
+
+  it('E5 an answer that is saved, then no signal for the read after it: "You\u2019re going" stays', async () => {
+    const view = await open();
+    reads[ONE] = () => { throw noSignal(); };
+    mockPost.mockImplementation(async () => ({ data: { rsvp: { event_id: uuid(62), user_id: ME, status: 'going', created_at: AT, updated_at: AT } } }));
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-going'));
+    await settle();
+    expect(view.getByText('You\u2019re going')).toBeTruthy();
+    expect(view.queryByText(DID_NOT_LOAD)).toBeNull();
+  });
+
+  it('E6 while the event loads an iPhone\'s reader has one thing to stop at, and it says so', async () => {
+    reads[ONE] = never;
+    const view = await mount();
+    await go('CommunityEventDetail', { eventId: uuid(62) });
+    const heard = partsOf(view.getByTestId('community-event-detail-loading')).filter((n) => n.props.accessible && !n.props.accessibilityElementsHidden);
+    expect(heard.map((n) => n.props.accessibilityLabel)).toEqual(expect.arrayContaining(['Loading event']));
+  });
+
+  it('E7 a refused answer is said on an iPhone, which reads no live line', async () => {
+    const told = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear().mockImplementation(() => undefined);
+    const view = await open();
+    mockPost.mockImplementation(async () => { throw noSignal(); });
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-going'));
+    await view.findByTestId(SENTENCE);
+    expect(told.mock.calls).toEqual([['Check your connection and try again.']]);
+  });
+
+  it('E8 going, then Withdraw is refused: still going, the sentence between the tick and the two buttons', async () => {
+    const view = await open({ viewer_rsvp_status: 'going' });
+    mockPost.mockImplementation(async () => { throw failed(); });
+    await fireEvent.press(await view.findByTestId('community-event-rsvp-declined'));
+    const card = parentOf(await view.findByTestId(SENTENCE), (n) => css(n)?.backgroundColor === lightTokens.bgSurface) as Element;
+    expect(partsOf(card).map((n) => n.props.testID).filter(Boolean)).toEqual(['community-event-rsvp-going-state', SENTENCE, 'community-event-rsvp-maybe', 'community-event-rsvp-declined']);
+  });
+
+  it('E9 an event that the server took back: Try again is off while it is read again', async () => {
+    const view = await open();
+    reads[ONE] = () => { throw failed(404); };
+    await act(async () => { await client.refetchQueries({ queryKey: ['communityEvents'] }); });
+    await settle();
+    const retry = 'community-event-detail-retry';
+    expect((await view.findByTestId(retry)).props.accessibilityState).toMatchObject({ disabled: false });
+    reads[ONE] = never;
+    await fireEvent.press(view.getByTestId(retry));
+    await settle();
+    expect(view.queryByTestId(retry)?.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe('COMMUNITY-C-3-M: New post', () => {
+  it('N1 "Post published." stands over the button, not at the end of the words, and is said politely', async () => {
+    const told = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear().mockImplementation(() => undefined);
+    const view = await mount();
+    reads[`/community/workspaces/${WS}/posts`] = () => ({ posts: [], next_before: null });
+    await go('CommunityComposer', { mode: 'post' });
+    await fireEvent.changeText(await view.findByTestId('community-composer-title'), 'My first week');
+    await fireEvent.changeText(view.getByTestId('community-composer-body'), 'Three walks and one early night.');
+    mockPost.mockImplementation(async () => ({ data: { post: {
+      id: uuid(71), workspace_id: WS, cohort_id: null, author_user_id: ME, title: 'My first week', body: 'Three walks and one early night.', scope: 'hall', type: 'text', pinned: false, created_at: AT, updated_at: AT, deleted: false,
+    } } }));
+    await fireEvent.press(view.getByTestId('community-composer-submit'));
+    const said = await view.findByTestId('community-composer-confirmation');
+    expect(said).toHaveTextContent('Post published.');
+    expect(parentOf(said, (n) => /ScrollView$/.test(String(n.type)))).toBeNull();
+    const foot = parentOf(said, (n) => n.children.length > 1 && within(n).queryByTestId('community-composer-submit') !== null) as Element;
+    expect(foot.children).toHaveLength(2); // the line and the button, nothing between them
+    expect(parentOf(said, (n) => n.props.accessibilityLiveRegion === 'polite') ?? said.props.accessibilityLiveRegion).toBeTruthy();
+    expect(told.mock.calls).toEqual([['Post published.']]); // an iPhone reads no live line
+    await settle(330);
+    expect(routes()).toEqual(['CommunityTab']); // it leaves by itself, as before
+  });
+
+  it('N2 the field in use has a forest line, twice as wide; the other one has not', async () => {
+    reads[`/community/workspaces/${WS}/posts`] = () => ({ posts: [], next_before: null });
+    const view = await mount();
+    await go('CommunityComposer', { mode: 'post' });
+    await view.findByTestId('community-composer-title');
+    const lines = () => ['title', 'body'].map((f) => { const { borderColor, borderWidth } = css(view.getByTestId(`community-composer-${f}`)); return [borderColor, borderWidth]; });
+    const [quiet, used] = [[lightTokens.surface.sageLine, 1], [lightTokens.accent, 2]];
+    expect(lines()).toEqual([quiet, quiet]);
+    await fireEvent(view.getByTestId('community-composer-title'), 'focus');
+    expect(lines()).toEqual([used, quiet]);
+    await fireEvent(view.getByTestId('community-composer-title'), 'blur');
+    await fireEvent(view.getByTestId('community-composer-body'), 'focus');
+    expect(lines()).toEqual([quiet, used]);
+  });
+});
+
+describe('COMMUNITY-C-3-M: New message with no signal', () => {
+  const CHAT = `/community/workspaces/${WS}/dms/${COACH}/messages`;
+  const DID_NOT_LOAD = 'Community space did not load. Check your connection, then try again.';
+  const [BODY, RETRY] = ['community-composer-body', 'community-composer-retry'];
+  const down = () => { throw noSignal(); };
+  const filled = (view: View) => partsOf(view.getByTestId('community-composer-screen')).filter((n) => n.props.accessibilityRole === 'button' && css(n)?.backgroundColor === lightTokens.accent);
+
+  it('N3 the read of the minute fails while a person writes: the words stay in the field, told under it; Try again asks for that read, and the line goes', async () => {
+    reads[CHAT] = () => ({ messages: [], next_cursor: null });
+    const view = await mount();
+    await go('CommunityComposer', { mode: 'dm', recipientId: COACH });
+    await fireEvent.changeText(await view.findByTestId(BODY), 'My knee feels fine again.');
+    const me = reads['/community/me'];
+    reads['/community/me'] = down;
+    await act(async () => { await client.refetchQueries({ queryKey: ['community', 'me'] }); });
+    await settle();
+    expect(view.getByTestId(BODY).props.value).toBe('My knee feels fine again.');
+    const ids = partsOf(view.getByTestId('community-composer-screen')).map((n) => n.props.testID);
+    expect(ids.indexOf(RETRY)).toBeGreaterThan(ids.indexOf(BODY));
+    expect(view.getByText(DID_NOT_LOAD)).toBeTruthy();
+    expect(new Set(filled(view).map((n) => n.props.testID))).toEqual(new Set(['community-composer-submit']));
+    reads['/community/me'] = me;
+    const before = [asked('/community/me'), asked(CHAT)];
+    await fireEvent.press(view.getByTestId(RETRY));
+    await settle();
+    expect([asked('/community/me'), asked(CHAT)]).toEqual([before[0] + 1, before[1]]);
+    expect(view.queryByText(DID_NOT_LOAD)).toBeNull();
+    expect(view.getByTestId(BODY).props.value).toBe('My knee feels fine again.');
+  });
+
+  it('N4 nothing to write into yet: the large state, and Try again asks for the read that failed, first who the person is, then the chat', async () => {
+    reads['/community/me'] = down;
+    const me = () => ({ feature_flag_state: 'enabled', workspace_id: WS, former_coach_dms: [], membership: null, unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
+      flags: { community_api: true, community_dm: true, community_realtime: true, community_push: true, community_telemetry: true } });
+    reads[CHAT] = down;
+    const view = await mount();
+    await go('CommunityComposer', { mode: 'dm', recipientId: COACH });
+    expect(await view.findByText(DID_NOT_LOAD)).toBeTruthy();
+    expect(view.queryByTestId(BODY)).toBeNull();
+    reads['/community/me'] = me;
+    await fireEvent.press(view.getByTestId(RETRY));
+    await settle();
+    expect([asked('/community/me'), asked(CHAT)]).toEqual([2, 1]);
+    expect(view.getByText(DID_NOT_LOAD)).toBeTruthy();
+    reads[CHAT] = () => ({ messages: [], next_cursor: null });
+    await fireEvent.press(view.getByTestId(RETRY));
+    await settle();
+    expect([asked('/community/me'), asked(CHAT)]).toEqual([2, 2]);
+    expect(view.getByTestId(BODY)).toBeTruthy();
+    expect(view.queryByText(DID_NOT_LOAD)).toBeNull();
   });
 });

@@ -63,7 +63,9 @@ import CommunityChallengeDetailScreen from '../CommunityChallengeDetailScreen';
 import CommunityComposerScreen from '../CommunityComposerScreen';
 import CommunityDmListScreen from '../CommunityDmListScreen';
 import CommunityDmThreadScreen from '../CommunityDmThreadScreen';
+import CommunityTabScreen from '../CommunityTabScreen';
 import CommunityThreadScreen from '../CommunityThreadScreen';
+import { CLOSED_CODES } from '../../../components/messaging/closedRefusal';
 import { authEvents } from '../../../utils/authEvents';
 
 jest.setTimeout(60_000); // the first page of a run loads every module
@@ -90,6 +92,7 @@ const mount = () => render(
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="CommunityTab">{() => <Text testID="community-home">home</Text>}</Stack.Screen>
         <Stack.Screen name="CommunityDmList" component={CommunityDmListScreen} />
+        <Stack.Screen name="CommunitySpaces" component={CommunityTabScreen} />
         <Stack.Screen name="CommunityComposer" component={CommunityComposerScreen} />
         <Stack.Screen name="CommunityDmThread" component={CommunityDmThreadScreen} />
         <Stack.Screen name="CommunityChallengeDetail" component={CommunityChallengeDetailScreen} />
@@ -742,5 +745,25 @@ describe('COMMUNITY-C-M E: "nothing yet" is said only after a finished read', ()
     await back();
     expect(view.queryByTestId(`dm-row-${WS}:t`)).toBeNull();
     expect(view.getByTestId('community-dmlist-threads-retry')).toBeTruthy();
+  });
+});
+
+describe('COMMUNITY-C-3-M: Messages when /community/me is read again and fails', () => {
+  const cases = (answers: [string, number][], stay: boolean) => ['CommunityDmList', 'CommunitySpaces'].flatMap((route) => answers.map(([code, status]) => [route, code, status, stay] as const));
+  it.each([
+    ...cases([['no signal', 0], ['a fault', 503], ['too many requests', 429]], true),
+    ...cases([...[...CLOSED_CODES].map((code): [string, number] => [code, 403]), ['signed out', 401], ['ACCOUNT_DELETED', 403], ['not there', 404], ['gone', 410]], false),
+  ])('E22 %s, %s (%i): the conversations stay %s', async (route, code, status, stay) => {
+    sentOne = true;
+    const view = await mount();
+    await go(route);
+    if (route === 'CommunitySpaces') await press(view, 'space-tab-dms'); // the part of the Community tab, which hands in its own isError
+    const shown = () => [`dm-row-${WS}:t`, 'community-dmlist-prereq-retry'].map((id) => !!view.queryByTestId(id));
+    await view.findByTestId(`dm-row-${WS}:t`, {}, { timeout: 20_000 });
+    reads['/community/me'] = () => { throw status ? httpError(status, { code }) : NO_ANSWER; };
+    await act(async () => { await client.refetchQueries({ queryKey: ['community', 'me'] }); });
+    await settle();
+    expect(shown()).toEqual([stay, !stay]);
+    expect(view.queryByText('No conversations yet')).toBeNull();
   });
 });
