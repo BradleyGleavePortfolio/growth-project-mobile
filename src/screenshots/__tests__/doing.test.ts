@@ -5,14 +5,14 @@ import { env } from '../../config/env';
 import { getTodayString } from '../../utils/date';
 import { COACH_ANSWERS } from '../coaching';
 import { DEMO_USER } from '../fixtures';
+import api from '../../services/api';
 import { installAxiosMockAdapter } from '../mockAdapter';
 
-const mockApi: { defaults: { adapter?: AxiosAdapter } } = { defaults: {} };
-jest.mock('../../services/api', () => ({ __esModule: true, default: mockApi }));
+jest.mock('../../services/api', () => ({ __esModule: true, default: { defaults: {} } }));
 
-const kept = { ...process.env, fetch: globalThis.fetch };
+const kept = { mode: process.env.EXPO_PUBLIC_SCREENSHOT_MODE, fetch: globalThis.fetch };
 const ask = (method: string, url: string, data?: unknown): Promise<AxiosResponse> => (
-  mockApi.defaults.adapter!({ method, url, data: data && JSON.stringify(data), headers: new AxiosHeaders() }));
+  (api.defaults.adapter as AxiosAdapter)({ method, url, data: data && JSON.stringify(data), headers: new AxiosHeaders() }));
 const riley = `/coach/clients/${DEMO_USER.id}`;
 
 beforeAll(() => {
@@ -22,7 +22,8 @@ beforeAll(() => {
 });
 afterAll(() => {
   globalThis.fetch = kept.fetch;
-  if (kept.EXPO_PUBLIC_SCREENSHOT_MODE === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+  if (kept.mode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+  else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = kept.mode;
 });
 
 it('a food is found by what was typed, and once logged it stands in the day and in the coach\'s file', async () => {
