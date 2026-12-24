@@ -120,7 +120,7 @@ describe('a box that is announced: its words are one element, and what can be pr
     const all = reached(box);
     expect(all.map((e) => e.says)).toEqual([expect.stringMatching(words), ...pressed]);
     expect([all[0].role, all[0].live]).toEqual(['alert', live]);
-    if (testID) expect(box.props.testID).toBe(testID);
+    if (testID) expect(reached(view.getByTestId(testID) as unknown as Drawn)).toEqual(all); // the test id stays on the box
   });
 });
 

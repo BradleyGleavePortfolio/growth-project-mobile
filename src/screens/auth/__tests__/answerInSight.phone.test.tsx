@@ -163,6 +163,7 @@ beforeEach(async () => {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
   jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => { hand.hides = true; });
+  jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockImplementation(() => null as never);
   jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation((to) => { hand.went.push(to as { y: number; animated: boolean }); roll((to as { y: number }).y); });
   // A phone answers a part that asks where it stands at once.
   for (const kind of [View, Text, ScrollView]) {
@@ -250,7 +251,7 @@ describe('once for each press', () => {
     await open(page, PHONE);
     const scroll = () => hand.view.getByTestId('create-account-register-scroll');
     let inUse: object | null = { measureLayout: (_page: unknown, answer: (...at: number[]) => void) => { const { at, content } = glass(); const field = at('Phone number, optional'); answer(0, field.top - content.top, 0, field.height); } };
-    jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockImplementation(() => inUse as never);
+    jest.mocked(TextInput.State.currentlyFocusedInput).mockImplementation(() => inUse as never);
     jest.mocked(Keyboard.dismiss).mockImplementation(() => { inUse = null; hand.hides = true; });
     await keyboard(true);
     await fireEvent(scroll(), 'layout', { nativeEvent: { layout: { height: glass().area.height } } });
@@ -263,7 +264,6 @@ describe('once for each press', () => {
     await frame();
     await keyboard(!hand.hides);
     expect([hand.went.length, seen(page.words)]).toEqual([1, true]);
-    jest.mocked(TextInput.State.currentlyFocusedInput).mockRestore();
   });
 
   it.each([
