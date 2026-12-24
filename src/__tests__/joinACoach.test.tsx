@@ -83,9 +83,11 @@ const shows = (view: RenderResult, id: string) => drawn(view, id).some((part) =>
   while (at && at.type !== 'RCTModalHostView') at = at.parent;
   return !!at && !!phone.up && (phone.up.props as unknown as { identifier: number }).identifier === at.props.identifier;
 });
+/** No window at all. Never the window itself in an expect: it holds the whole tree. */
+const free = () => phone.up === null;
 /** One finger on a button of the page: no window stands over it, and the unseen part takes it where that lies there. */
 const finger = async (view: RenderResult, id: string, nth = 0) => {
-  expect(phone.up).toBeNull();
+  expect(free()).toBe(true);
   const over = view.queryByTestId('window-ask-again');
   if (over) await fireEvent(over, 'touchEnd'); else await fireEvent.press(view.getAllByTestId(id)[nth]);
   await later(0);
@@ -182,7 +184,7 @@ describe('1. from the page that says a plan is needed', () => {
     const view = await open(<Text>Page</Text>);
     for (let i = 0; i < 2; i += 1) {
       await refuse(); await pass(1500); await press(view, 'paywall-close'); await pass(1000);
-      expect([phone.up, went.mock.calls.length]).toEqual([null, 0]);
+      expect([free(), went.mock.calls.length]).toEqual([true, 0]);
     }
     await refuse(); await pass(1500); await press(view, JOIN); await pass(1000);
     expect(shows(view, CODE)).toBe(true);
@@ -191,7 +193,7 @@ describe('1. from the page that says a plan is needed', () => {
     as(os); mockMe = { ...mockMe, coach_id: 'c1' };
     const view = await open(<Text>Page</Text>, true);
     await refuse(); await pass(1500);
-    if (os === 'ios') { await press(view, JOIN); expect(went.mock.calls).toEqual([[undefined]]); } else expect(drawn(view, JOIN)).toEqual([]); // packages there
+    if (os === 'ios') { await press(view, JOIN); expect(went.mock.calls).toEqual([[undefined]]); } else expect(drawn(view, JOIN).length).toBe(0); // packages there
   });
   it('the sheet of that page says that it has gone, once, on an iPhone; for a caller that does not ask it is the same sheet', async () => {
     const nothing = () => undefined;
@@ -217,7 +219,7 @@ describe('1. on the page with the button', () => {
     const view = await open(page());
     for (let i = 0; i < 3; i += 1) {
       await finger(view, button); await pass(600); expect(shows(view, CODE)).toBe(true);
-      await press(view, 'coach-code-cancel'); await pass(320); expect(phone.up).toBeNull();
+      await press(view, 'coach-code-cancel'); await pass(320); expect(free()).toBe(true);
     }
   });
   it.each(HOSTS)('%s, on an iPhone: refused, because another window still left: the next tap on the button brings it', async (_host, page, button) => {
@@ -237,7 +239,7 @@ describe('1. on the page with the button', () => {
     await finger(view, 'messages-no-coach-code'); await pass(600);
     await press(view, 'coach-code-cancel'); await pass(ms); await press(view, 'messages-no-coach-code'); await pass(400);
     expect(shows(view, CODE)).toBe(true);
-    await press(view, 'coach-code-cancel'); await pass(400); expect(phone.up).toBeNull(); // and Cancel is Cancel again
+    await press(view, 'coach-code-cancel'); await pass(400); expect(free()).toBe(true); // and Cancel is Cancel again
   });
   it('the chat, on an iPhone whose word never comes: the button still brings the sheet, also after a tap that waited for the word', async () => {
     phone.slide = null;
@@ -266,7 +268,7 @@ describe('1. on the page with the button', () => {
     const view = await open(<><MessagesScreen /><MessagesScreen /></>);
     for (const nth of [1, 0, 1]) {
       await finger(view, 'messages-no-coach-code', nth); await pass(600); expect(shows(view, CODE)).toBe(true);
-      await press(view, 'coach-code-cancel'); await pass(600); expect(phone.up).toBeNull();
+      await press(view, 'coach-code-cancel'); await pass(600); expect(free()).toBe(true);
     }
   });
   it.each(['ios', 'android'])('%s: a second "Join a coach" that leads to the chat, open already, brings the sheet again', async (os) => {
@@ -274,7 +276,7 @@ describe('1. on the page with the button', () => {
     const view = await open(<Text>Page</Text>);
     for (let i = 0; i < 3; i += 1) {
       await finger(view, 'door'); await pass(600); expect(shows(view, CODE)).toBe(true);
-      await press(view, 'coach-code-cancel'); await pass(600); expect(phone.up).toBeNull();
+      await press(view, 'coach-code-cancel'); await pass(600); expect(free()).toBe(true);
     }
   });
 });
@@ -306,7 +308,7 @@ describe('2. the page of a coach code\'s package', () => {
     phone.slide = null;
     const view = await open(<><MessagesScreen /><FinishJoining /></>);
     await join(view, 'messages-no-coach-code'); await pass(3000);
-    expect(drawn(view, PAGE)).toEqual([]);
+    expect(drawn(view, PAGE).length).toBe(0);
     phone.up = null;
     await finger(view, 'messages-no-coach-code'); await pass(100);
     expect(shows(view, CODE)).toBe(true);
@@ -325,7 +327,7 @@ describe('2. the page of a coach code\'s package', () => {
     as(os); mockRedeem.mockResolvedValue({ ...FREE, already_attached: true });
     const view = await open(<MessagesScreen />);
     await join(view, 'messages-no-coach-code'); await pass(1500);
-    expect([phone.up, drawn(view, CODE).length, drawn(view, PAGE).length]).toEqual([null, 0, 0]);
+    expect([free(), drawn(view, CODE).length, drawn(view, PAGE).length]).toEqual([true, 0, 0]);
   });
   it('a join that fails: the sheet stays and says why, and the next try leads on', async () => {
     const view = await open(<MessagesScreen />);
