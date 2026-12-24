@@ -94,7 +94,7 @@ function SaidNote({ said, old, short, again, reading }: { said: Said; old?: bool
         </Text>
         {said.names && !short ? <Text style={ink}>{CHECK_THE_MEALS}</Text> : null}
         {old ? <Text style={ink}>{MAYBE_OLD}</Text> : null}
-        {again ? <TextLink label="Try again" size="small" tone="accent" underline={false} align="start" loading={reading} onPress={again} style={styles.again} /> : null}
+        {again ? <TextLink label="Try again" size="small" tone="accent" underline={false} align="start" loading={reading} onPress={again} style={short ? styles.again : [styles.again, styles.last]} /> : null}
       </View>
     </View>
   );
@@ -104,5 +104,6 @@ const styles = StyleSheet.create({
   heavy: { fontFamily: 'Inter_600SemiBold' },
   words: { gap: 4 },
   line: { flexDirection: 'row', gap: 12 },
-  again: { paddingHorizontal: 0, marginBottom: -11 }, // the touch area is 44 high, the word sits where a line would
+  again: { paddingHorizontal: 0 },
+  last: { marginBottom: -11 }, // the touch area is 44 high and reaches into the note's own edge
 });
