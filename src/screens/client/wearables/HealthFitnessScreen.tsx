@@ -79,8 +79,7 @@ interface Props {
    * client's own surface, where the screen computes its own window.
    */
   readonly window?: DaysSpan;
-  /** Works the parent's `window` out again on a pull to refresh; true when a new hour has begun. */
-  readonly renewWindow?: () => boolean;
+  readonly renewWindow?: () => boolean; // the parent's `renew` (useLast30Days), with its `window`
 }
 
 function findSeries(

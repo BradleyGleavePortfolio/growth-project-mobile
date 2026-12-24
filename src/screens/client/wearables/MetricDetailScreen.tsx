@@ -216,15 +216,15 @@ function MetricDetailLegacy() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const { span } = useLast30Days(navigation);
+  const { span: window } = useLast30Days(navigation);
 
   // preferredOnly=false → ALL providers' samples, so the compare-sources chips
   // see every source that has data for this metric (§3 service contract).
   const query = useWearableSamples({
     bucket,
     metric,
-    from: span.from,
-    to: span.to,
+    from: window.from,
+    to: window.to,
     granularity: 'day',
     preferredOnly: false,
     clientId,
@@ -271,7 +271,7 @@ function MetricDetailLegacy() {
   // The chart ends today by the phone's own day, as on the Progress page (the clock alone turns at midnight UTC, which is
   // the afternoon in the United States). Today is the day of the last hour the answer covers: left open over midnight, the
   // page calls no day missed that was never read.
-  const through = dayX(bucketDateLocal(new Date(Date.parse(data?.window?.to ?? span.to) - 1)));
+  const through = dayX(bucketDateLocal(new Date(Date.parse(data?.window?.to ?? window.to) - 1)));
   const weights = useMemo(() => (isWeight ? points.map((p) => ({ x: p.x, y: p.y * LB_PER_KG })) : []), [isWeight, points]);
   const change = useMemo(() => {
     if (!isWeight) return changeLine(points);

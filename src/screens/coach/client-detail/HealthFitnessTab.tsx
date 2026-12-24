@@ -106,12 +106,12 @@ export function HealthFitnessTab({
 
   // Single hour-rounded window shared with the embedded HealthFitnessScreen so
   // both reads collapse to one React Query cache key (R1 code P1 #2 / P2 #1).
-  const { span, renew } = useLast30Days(useContext(NavigationContext));
+  const { span: window, renew } = useLast30Days(useContext(NavigationContext));
 
   const query = useWearableSamples({
     bucket: 'HEALTH_FITNESS',
-    from: span.from,
-    to: span.to,
+    from: window.from,
+    to: window.to,
     granularity: 'day',
     clientId,
   });
@@ -150,7 +150,7 @@ export function HealthFitnessTab({
         </Pressable>
       )}
 
-      <HealthFitnessScreen clientId={clientId} window={span} renewWindow={renew} />
+      <HealthFitnessScreen clientId={clientId} window={window} renewWindow={renew} />
     </>
   );
 }
