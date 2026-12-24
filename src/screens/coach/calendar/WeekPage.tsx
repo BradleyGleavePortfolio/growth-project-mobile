@@ -180,7 +180,7 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
   // The page Hours says it in these words, with the same way to the hours. The three first steps say it themselves.
   const steps = firstSteps ?? (first && hours === false && coachId ? (
     <FirstCard title={'Clients can\u2019t book you yet.'} body="Set the hours you take sessions. Your clients see open times inside them, in their own time.">
-      <PrimaryButton label="Set your hours" onPress={() => navigation?.navigate?.('CoachAvailabilityEditor', { coachId })} testID="calendar-set-hours" />
+      <PrimaryButton label="Set your hours" wrap onPress={() => navigation?.navigate?.('CoachAvailabilityEditor', { coachId })} testID="calendar-set-hours" />
     </FirstCard>
   ) : null);
 
