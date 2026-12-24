@@ -1,0 +1,6 @@
+src/screens/coach/__tests__/auditLO1165r2Late.test.tsx
+src/screens/coach/__tests__/oldLate.test.tsx
+src/screens/coach/__tests__/fixLate.test.tsx
+src/screens/coach/__tests__/fixAny.test.tsx
+src/components/coach/workout-builder/__tests__/heldMain.test.tsx
+src/components/coach/workout-builder/__tests__/heldOn.test.tsx
