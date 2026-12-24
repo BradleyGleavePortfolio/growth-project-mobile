@@ -1,0 +1,17 @@
+src/components/coachless/__tests__/ls4_LO_now.test.tsx
+src/components/coachless/__tests__/ls4_LO_old.test.tsx
+src/components/coachless/__tests__/ls4_LS_now.test.tsx
+src/components/coachless/__tests__/ls4_LS_old.test.tsx
+src/components/coachless/__tests__/ls4_mut1_line.test.tsx
+src/components/coachless/__tests__/ls4_mut2_line.test.tsx
+src/components/coachless/__tests__/ls4_mut3_line.test.tsx
+src/components/coachless/__tests__/ls4_mut4_line.test.tsx
+src/components/coachless/__tests__/ls4_mut5_line.test.tsx
+src/screens/client/__tests__/ls4_mut1_note.test.tsx
+src/screens/client/__tests__/ls4_mut2_note.test.tsx
+src/screens/client/__tests__/ls4_mut3_note.test.tsx
+src/screens/client/__tests__/ls4_mut4_note.test.tsx
+src/screens/client/__tests__/ls4_mut5_note.test.tsx
+src/components/coachless/__tests__/ls4_band.test.tsx
+src/screens/client/__tests__/ls4_bandNote.test.tsx
+src/ui/layout/__tests__/ls4_fuzz.test.tsx
