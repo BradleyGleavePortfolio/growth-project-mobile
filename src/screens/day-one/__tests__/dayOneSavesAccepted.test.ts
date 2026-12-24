@@ -28,6 +28,7 @@ jest.mock('../../../services/api', () => ({
 
 // The signed-in account the answers are kept for (B-441-1).
 jest.mock('../../../lib/userCache', () => ({
+  readUserCacheSync: () => null,
   readUserCache: jest.fn(async () => ({ id: 'client-9', email: 'c9@example.com' })),
 }));
 

@@ -89,6 +89,16 @@ export function anyScreeningYes(answers: Answers): boolean {
   return SCREENING_KEYS.some((k) => answers[k] === 'yes');
 }
 
+/**
+ * CLIENT-DAY-M: the server holds these calories at what keeps the weight (macro-calculator.ts): any yes on the safety page,
+ * or a wish to lose fat before 18. `madeAt` is when the server made them; it counts the age by the UTC day.
+ */
+export function caloriesHeld(answers: Answers, madeAt: Date): boolean {
+  if (anyScreeningYes(answers)) return true;
+  const day = new Date(madeAt.getUTCFullYear(), madeAt.getUTCMonth(), madeAt.getUTCDate());
+  return answers.G1 === 'fat_loss' && !(ageOn(String(answers.B2), day) >= 18);
+}
+
 /** Whole years between an ISO date (YYYY-MM-DD) and `now`. NaN when invalid. */
 export function ageOn(dobIso: string, now: Date): number {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dobIso);
