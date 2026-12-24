@@ -42,7 +42,7 @@ const mockBrowse = {
   frequentFoods: [mockOats] as SearchResult[],
   lastMeals: {},
   browseUnavailable: false,
-  loadBrowseFoods: jest.fn().mockResolvedValue(undefined),
+  addLogged: jest.fn(), loadBrowseFoods: jest.fn().mockResolvedValue(undefined),
 };
 let mockPending = 0;
 let mockOnline = false;

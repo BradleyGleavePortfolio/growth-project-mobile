@@ -10,7 +10,7 @@ import type { MealType } from '../../../types';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../../ui', () => ({ ...jest.requireActual('../../../ui'), useScreenInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('../FoodSearchView', () => ({ __esModule: true, default: () => null }));
+jest.mock('../FoodSearchView', () => ({ __esModule: true, default: (p: { over?: unknown }) => p.over ?? null }));
 jest.mock('../ManualFoodEntryForm', () => ({ __esModule: true, default: () => null }));
 
 const base = {

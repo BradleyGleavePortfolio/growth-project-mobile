@@ -3,7 +3,7 @@
 // through the add sheet's own path; "Recipe and grocery list" on the Food tab opens the plan meal page in the You stack.
 // Fictional data (client Jordan, coach Sam).
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, TextInput } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LogScreen from '../../../screens/client/LogScreen';
@@ -15,6 +15,7 @@ const featureFlags = flags as { foodPlanChecklist: boolean };
 import type { FoodLog } from '../../../types';
 
 let mockOnline = true;
+let mockNothingRecent = false; // what the read of Recent answers (useFoodBrowse)
 jest.mock('../../../config/featureFlags', () => {
   const actual = jest.requireActual('../../../config/featureFlags');
   return { ...actual, featureFlags: { ...actual.featureFlags, foodPlanChecklist: true, youTabV2: true, clientTimelineV2: true, romanChat: true } };
@@ -56,7 +57,7 @@ jest.mock('../../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({
 jest.mock('../../../hooks/useFoodBrowse', () => ({
   useFoodBrowse: () => ({
     recentFoods: [{ id: 'oats', name: 'Rolled oats', calories: 379, protein: 13, carbs: 68, fat: 6.5, serving_size_grams: 40, nutrient_basis: 'PER_100G', supports_volume_units: false }],
-    frequentFoods: [], lastMeals: {}, loadBrowseFoods: jest.fn().mockResolvedValue(undefined),
+    frequentFoods: [], lastMeals: {}, loadBrowseFoods: jest.fn().mockImplementation(async () => mockNothingRecent),
   }),
 }));
 jest.mock('../../../hooks/useFoodLogQueueSync', () => ({ usePendingFoodLogCount: () => 0 }));
@@ -109,6 +110,7 @@ async function openSomethingElse() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockOnline = true;
+  mockNothingRecent = false;
   mockSwaps = SWAPS;
   mockUser = { id: 'user', coach_id: 'sam' };
   mockStore.foodLogs = eaten;
@@ -149,6 +151,16 @@ describe('case 5: S3 and S4, Something else for a plan meal', () => {
     expect(screen.queryAllByTestId(/^food-search-swap-/)).toHaveLength(0);
     expect(screen.getByTestId('food-search-footnote')).toBeTruthy();
   });
+});
+
+// FOOD-PAGES-WEEK-ONE-M (part 1): a swap is something to choose, so nothing recent alone does not bring the keyboard.
+it.each([['with swaps', 0], ['with none', 1]])('Something else, nothing recent, %s: the search box takes the keyboard %i times', async (_, times) => {
+  mockNothingRecent = true;
+  if (times) mockSwaps = [];
+  await openSomethingElse();
+  await fireEvent(await screen.findByTestId('food-search-sheet'), 'show');
+  expect(screen.getByPlaceholderText('Search foods...').props.autoFocus).toBeFalsy();
+  expect((TextInput as unknown as { prototype: { focus: jest.Mock } }).prototype.focus).toHaveBeenCalledTimes(times);
 });
 
 describe('case 6: S5 and S6, a swap logged as one food for its plan meal', () => {

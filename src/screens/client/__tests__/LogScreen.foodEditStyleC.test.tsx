@@ -254,6 +254,26 @@ describe('The line of numbers and the amount that is sent', () => {
     }));
   });
 
+  // FOOD-PAGES-WEEK-ONE-M (the review of growth-project-mobile#1138): the ruler's end is never under the amount in the box.
+  it.each([['as it was logged', '750', '750', '749'], ['typed over it', '900', '900', '899']])('750 ml, %s: a step up never lowers it, and that is saved', async (_, typed, up, down) => {
+    mockStore.foodLogs = [{ ...soup, foodName: 'Shake', originalQuantity: 750, originalUnit: 'ml' }];
+    await openEdit('Shake');
+    const step = (actionName: string) => fireEvent(screen.getByTestId('portion-ruler'), 'accessibilityAction', { nativeEvent: { actionName } });
+    await fireEvent.changeText(screen.getByLabelText('Edit quantity'), typed);
+    await step('decrement');
+    expect(screen.getByLabelText('Edit quantity').props.value).toBe(down);
+    await step('increment');
+    await step('increment');
+    expect(screen.getByLabelText('Edit quantity').props.value).toBe(up);
+    await fireEvent.press(screen.getByLabelText('Save changes'));
+    await waitFor(() => expect(logApi.updateEntry).toHaveBeenCalledWith('soup', expect.objectContaining({ original_quantity: Number(up), original_unit: 'ml' })));
+  });
+
+  it('a tap in the amount box selects the number, so typing replaces it (FOOD-PAGES-WEEK-ONE-M, part 2)', async () => {
+    await openEdit('Almonds');
+    expect(screen.getByLabelText('Edit quantity').props.selectTextOnFocus).toBe(true);
+  });
+
   it.each(['', '0', 'x'])('shows no numbers for the amount "%s"', async (amount) => {
     await openEdit('Almonds');
     await fireEvent.changeText(screen.getByLabelText('Edit quantity'), amount);
