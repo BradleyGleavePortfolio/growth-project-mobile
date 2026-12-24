@@ -29,7 +29,7 @@ function mockSavedWorkouts() { // a declaration, so the hoisted factory can reac
   const saved = { id: 'w1', name: 'Push day', type: 'strength', duration_estimate_minutes: 45, exercise_count: 2, updated_at: '2026-10-06T00:00:00Z' };
   return { data: { pages: [{ items: [saved], next_cursor: null }] }, isLoading: false, error: null };
 }
-jest.mock('../../../../hooks/usePrograms', () => ({ useSavedWorkouts: () => mockSavedWorkouts() }));
+jest.mock('../../../../hooks/usePrograms', () => ({ useSavedWorkouts: () => mockSavedWorkouts(), useRefreshSavedWorkouts: () => () => undefined }));
 const mockAssign = jest.fn();
 jest.mock('../../../../hooks/useWorkoutBuilder', () => ({ useAssignWorkoutPlan: () => ({ mutateAsync: mockAssign, isPending: false }) }));
 
@@ -59,11 +59,13 @@ beforeEach(() => {
 describe('Adjust a saved workout for <first name>', () => {
   it('the copy is by value: same details and rows in order, named for the client; the saved workout is not written', async () => {
     await expect(copyWorkoutForClient('w1', 'Sam')).resolves.toBe('copy-1');
-    expect(mockApi.post).toHaveBeenCalledWith('/workout-plans', { name: 'Push day for Sam', type: 'strength', duration_estimate_minutes: 45 });
-    expect(mockApi.put).toHaveBeenCalledWith('/workout-plans/copy-1/exercises', [
+    // BUILDER-SAVE-M: with the key the server asks for, and the list as { rows }; without them it answers 400.
+    const keyed = { headers: { 'Idempotency-Key': expect.any(String) } };
+    expect(mockApi.post).toHaveBeenCalledWith('/workout-plans', { name: 'Push day for Sam', type: 'strength', duration_estimate_minutes: 45 }, keyed);
+    expect(mockApi.put).toHaveBeenCalledWith('/workout-plans/copy-1/exercises', { rows: [
       expect.objectContaining({ exercise_external_id: 'ex-a', order: 1, sets: 3, rest_seconds: 90, weight_lbs: undefined }),
       expect.objectContaining({ exercise_external_id: 'ex-b', order: 2, weight_lbs: 95, notes: 'Pause at the bottom' }),
-    ]);
+    ] }, keyed);
     expect(mockApi.put.mock.calls.map((c) => c[0])).not.toContain('/workout-plans/w1/exercises');
   });
 

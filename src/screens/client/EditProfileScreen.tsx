@@ -20,6 +20,10 @@
  * PROFILE-SAVE-M: a save can be answered up to 30 s later. By then this phone
  * may hold another account, or none: such an answer writes nothing, says
  * nothing, counts nothing and moves no page (the AGE-RECORD-M check).
+ *
+ * PROFILE-TRUE-M: while a save works every choice and box is off, so what is
+ * shown as picked is what is saved; a failed save turns them on again. Back
+ * stays on, and the answer closes this page alone.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -29,11 +33,12 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { CommonActions, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useCurrentUser, CurrentUser } from '../../hooks/useCurrentUser';
@@ -50,9 +55,12 @@ import { Screen } from '../../ui';
 import {
   getProfileCompletion,
   buildProfileUpdatePayload,
+  equipmentForPlace,
   resolveProfileFields,
   ProfileField,
 } from '../../lib/profileCompletion';
+import { applyRestrictionPicks, restrictionNames, RESTRICTION_CHOICES, toggleRestriction } from '../../lib/foodRestrictions';
+import { readServerProfile } from '../../lib/profileOnboarding';
 import { calcBMR, calcTDEE, calcMacros, calculateAge } from '../../utils/nutrition';
 import { patchUserCache, readUserCache, readUserCacheSync } from '../../lib/userCache';
 
@@ -100,8 +108,8 @@ const DIET_OPTIONS: { value: DietType; label: string }[] = [
 ];
 
 const GYM_OPTIONS: { value: GymMembership; label: string; description: string }[] = [
-  { value: 'yes_regular', label: 'Full gym, regular access', description: 'Three or more sessions a week' },
-  { value: 'yes_occasional', label: 'Full gym, occasional access', description: 'One or two sessions a week' },
+  { value: 'yes_regular', label: 'A gym', description: 'Three or more sessions a week' },
+  { value: 'yes_occasional', label: 'A gym, now and then', description: 'One or two sessions a week' },
   { value: 'home_gym', label: 'Home setup', description: 'Dumbbells, bands, or a small rack at home' },
   { value: 'no_gym', label: 'Bodyweight only', description: 'Outdoors or living-room training' },
 ];
@@ -129,29 +137,6 @@ const GOAL_OPTIONS: { value: PrimaryGoal; label: string; description: string }[]
   { value: 'mobility',      label: 'Mobility & wellness', description: 'Maintenance calorie target' },
 ];
 
-// The allergy chips of AllergySafetyPrompt plus diet exclusions, saved as typed (the backend
-// maps the allergy ones, Soy, Sesame and Fish included). Includes "None"
-// as an explicit answer so an empty selection still records intent.
-const RESTRICTION_OPTIONS = [
-  'None',
-  'Nut Allergy',
-  'Peanut Allergy',
-  'Shellfish Allergy',
-  'Egg Allergy',
-  'Dairy Allergy',
-  'Soy',
-  'Sesame',
-  'Fish',
-  'Gluten-Free',
-  'Vegetarian',
-  'Vegan',
-  'Pescatarian',
-  'No Pork',
-  'No Beef',
-  'No Fish',
-  'No Spicy',
-];
-
 interface FormState {
   sex: Sex | null;
   dob: string;
@@ -159,13 +144,16 @@ interface FormState {
   dietType: DietType | null;
   workoutDaysPerWeek: number | null;
   gymMembership: GymMembership | null;
+  /** True once the client has tapped a place on this page: only then does the equipment list go along. */
+  gymTapped: boolean;
   // Wave 5: TDEE inputs + dietary safety.
   currentWeight: string;
   heightCm: string;
   activityLevel: ActivityLevel | null;
   primaryGoal: PrimaryGoal | null;
+  /** The words as saved ("nuts", "Nut Allergy"); lib/foodRestrictions names them. */
   dietRestrictions: string[];
-  /** True once the user has explicitly engaged the restrictions section. */
+  /** True once the client has touched the list on this page: only then is it sent. */
   dietRestrictionsAnswered: boolean;
 }
 
@@ -196,19 +184,11 @@ function profileToForm(user: CurrentUser | null): FormState {
     ? (goalRaw as PrimaryGoal)
     : null;
 
-  // diet_restrictions: array means user has already answered (possibly with
-  // an empty list = "none"). Anything else (undefined, string, etc.) means
-  // unanswered — we keep the form blank so the safety nudge fires.
-  // "Nothing" at sign-up is an empty list on the server: None shows as picked, and a save that leaves it alone
-  // does not send it, so this phone's copy can never empty a list the client filled on another phone since.
-  const nothingAtSignUp =
-    Array.isArray(restrictionsRaw) && restrictionsRaw.length === 0 && !Array.isArray(user?.profile?.diet_restrictions);
-  const dietRestrictions = nothingAtSignUp
-    ? ['None']
-    : Array.isArray(restrictionsRaw)
-      ? restrictionsRaw.filter((s): s is string => typeof s === 'string')
-      : [];
-  const dietRestrictionsAnswered = Array.isArray(restrictionsRaw) && !nothingAtSignUp;
+  // An array is an answer, and an empty one says "none" ("Nothing" at sign-up): None shows as picked. Anything else
+  // (undefined, null, text) is unanswered: the list stays blank and the safety nudge fires.
+  const saved = Array.isArray(restrictionsRaw)
+    ? restrictionsRaw.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    : null;
 
   return {
     sex,
@@ -218,13 +198,14 @@ function profileToForm(user: CurrentUser | null): FormState {
     workoutDaysPerWeek:
       typeof p?.workout_days_per_week === 'number' ? p.workout_days_per_week : null,
     gymMembership,
+    gymTapped: false,
     currentWeight:
       typeof p?.current_weight === 'number' ? String(p.current_weight) : '',
     heightCm: typeof p?.height_cm === 'number' ? String(p.height_cm) : '',
     activityLevel,
     primaryGoal,
-    dietRestrictions,
-    dietRestrictionsAnswered,
+    dietRestrictions: saved?.length === 0 ? ['None'] : saved ?? [],
+    dietRestrictionsAnswered: false,
   };
 }
 
@@ -314,23 +295,23 @@ export default function EditProfileScreen() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  // Toggle a chip in the diet_restrictions multi-select. Selecting "None"
-  // clears every other selection (you can't simultaneously have "None" and
-  // "Nut Allergy"). Any non-None selection clears "None" if it was set.
-  const toggleRestriction = (label: string) => {
-    setForm((prev) => {
-      const has = prev.dietRestrictions.includes(label);
-      let next: string[];
-      if (label === 'None') {
-        next = has ? [] : ['None'];
-      } else {
-        const without = prev.dietRestrictions.filter((x) => x !== 'None');
-        next = has ? without.filter((x) => x !== label) : [...without, label];
-      }
-      // Any interaction = answered (even toggling "None" off — they
-      // engaged with the question, just decided "no" on this option).
-      return { ...prev, dietRestrictions: next, dietRestrictionsAnswered: true };
-    });
+  // Any tap answers the question, also one that takes "None" off again.
+  const tapRestriction = (name: string) => {
+    setForm((prev) => ({
+      ...prev,
+      dietRestrictions: toggleRestriction(prev.dietRestrictions, name, initial.dietRestrictions),
+      dietRestrictionsAnswered: true,
+    }));
+  };
+  const pickedRestrictions = restrictionNames(form.dietRestrictions);
+  // A saved answer without a choice of its own (Halal only, Something else) is shown after the choices, to be taken out.
+  const savedOnly = restrictionNames(initial.dietRestrictions).filter((name) => !RESTRICTION_CHOICES.includes(name));
+
+  /** The answer can come after Back, or with another page over this one: the target is this stack, the source this page. */
+  const closeThisPage = () => {
+    const stack = navigation.getState?.();
+    if (stack) navigation.dispatch({ ...CommonActions.goBack(), target: stack.key });
+    else navigation.goBack();
   };
 
   const handleSave = async () => {
@@ -360,6 +341,8 @@ export default function EditProfileScreen() {
     setWeightError(null);
 
     const payload = buildProfileUpdatePayload(form);
+    const equipment = form.gymTapped && form.gymMembership ? equipmentForPlace(currentUser?.profile, form.gymMembership) : undefined;
+    if (equipment) payload.equipment_access = equipment;
 
     // If we have every TDEE input, recompute targets so the user does NOT
     // need to re-onboard. The lean flow only runs once; subsequent changes
@@ -378,6 +361,7 @@ export default function EditProfileScreen() {
       return;
     }
 
+    Keyboard.dismiss(); // the boxes are off while Save works
     setSaving(true);
     const who = readUserCacheSync() ?? (await readUserCache());
     const held = () => {
@@ -385,6 +369,19 @@ export default function EditProfileScreen() {
       return who !== null && now !== null && now.id === who.id;
     };
     try {
+      if (form.dietRestrictionsAnswered) {
+        // The server's list can hold more than this phone's copy (saved on another phone since, or at the end of a
+        // sign-up whose last read had no answer): only what the client picked or took out here changes in it.
+        const row = await readServerProfile(who?.id);
+        if (who && !held()) return;
+        const copy = currentUser?.profile;
+        if (!row && copy?.dietary_restrictions === null && !Array.isArray(copy.diet_restrictions)) {
+          throw Object.assign(new Error('saved restrictions unknown'), { code: 'ERR_NETWORK' });
+        }
+        payload.diet_restrictions = applyRestrictionPicks(
+          row?.dietary_restrictions ?? initial.dietRestrictions, initial.dietRestrictions, form.dietRestrictions,
+        );
+      }
       await profileApi.update(payload);
       if (!held()) return;
       // Saved allergies decide which shared recipes are hidden: read the recipe lists again.
@@ -417,7 +414,7 @@ export default function EditProfileScreen() {
       });
       // Phase 11 / Track 3: success haptic on profile saved
       HapticService.success();
-      navigation.goBack();
+      closeThisPage();
     } catch (err) {
       if (!held()) return;
       // Phase 11 / Track 3: error haptic on failed profile save
@@ -433,9 +430,9 @@ export default function EditProfileScreen() {
 
   const isComplete = (() => {
     const next: ProfileField[] = [];
-    // Answered at sign-up, though the form holds no choice to send (a sport or an event as the goal, "Nothing").
+    // Answered, though the form holds no choice to send (a sport as the goal, "Prefer not to say", an untouched list).
     const answered = (field: ProfileField) => completion.filled.includes(field);
-    if (!form.sex) next.push('sex');
+    if (!form.sex && !answered('sex')) next.push('sex');
     if (!form.dob) next.push('dob');
     if (!form.targetWeight) next.push('target_weight');
     if (!form.dietType) next.push('diet_type');
@@ -478,6 +475,7 @@ export default function EditProfileScreen() {
               label={opt.label}
               selected={form.sex === opt.value}
               onPress={() => setField('sex', opt.value)}
+              disabled={saving}
             />
           ))}
         </View>
@@ -494,6 +492,7 @@ export default function EditProfileScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={10}
+          editable={!saving}
           accessibilityLabel="Date of birth"
         />
         {dobError ? <Text style={styles.errorText}>{dobError}</Text> : null}
@@ -509,6 +508,7 @@ export default function EditProfileScreen() {
             placeholder="180"
             placeholderTextColor={colors.textMuted}
             keyboardType="decimal-pad"
+            editable={!saving}
             accessibilityLabel="Current weight in pounds"
           />
           <Text style={styles.unit}>lbs</Text>
@@ -526,6 +526,7 @@ export default function EditProfileScreen() {
             placeholderTextColor={colors.textMuted}
             keyboardType="number-pad"
             maxLength={3}
+            editable={!saving}
             accessibilityLabel="Height in centimetres"
           />
           <Text style={styles.unit}>cm</Text>
@@ -543,6 +544,7 @@ export default function EditProfileScreen() {
             placeholder="165"
             placeholderTextColor={colors.textMuted}
             keyboardType="decimal-pad"
+            editable={!saving}
             accessibilityLabel="Target weight in pounds"
           />
           <Text style={styles.unit}>lbs</Text>
@@ -561,6 +563,7 @@ export default function EditProfileScreen() {
             description={opt.description}
             selected={form.activityLevel === opt.value}
             onPress={() => setField('activityLevel', opt.value)}
+            disabled={saving}
           />
         ))}
       </Section>
@@ -576,6 +579,7 @@ export default function EditProfileScreen() {
             description={opt.description}
             selected={form.primaryGoal === opt.value}
             onPress={() => setField('primaryGoal', opt.value)}
+            disabled={saving}
           />
         ))}
       </Section>
@@ -585,12 +589,13 @@ export default function EditProfileScreen() {
         hint="Record allergies and dietary restrictions. Pick None if you have none."
       >
         <View style={styles.rowChoicesWrap}>
-          {RESTRICTION_OPTIONS.map((label) => (
+          {[...RESTRICTION_CHOICES, ...savedOnly].map((label) => (
             <ChoicePill
               key={label}
               label={label}
-              selected={form.dietRestrictions.includes(label)}
-              onPress={() => toggleRestriction(label)}
+              selected={pickedRestrictions.includes(label)}
+              onPress={() => tapRestriction(label)}
+              disabled={saving}
             />
           ))}
         </View>
@@ -604,6 +609,7 @@ export default function EditProfileScreen() {
               label={opt.label}
               selected={form.dietType === opt.value}
               onPress={() => setField('dietType', opt.value)}
+              disabled={saving}
             />
           ))}
         </View>
@@ -617,6 +623,7 @@ export default function EditProfileScreen() {
               label={String(n)}
               selected={form.workoutDaysPerWeek === n}
               onPress={() => setField('workoutDaysPerWeek', n)}
+              disabled={saving}
             />
           ))}
         </View>
@@ -632,7 +639,8 @@ export default function EditProfileScreen() {
             label={opt.label}
             description={opt.description}
             selected={form.gymMembership === opt.value}
-            onPress={() => setField('gymMembership', opt.value)}
+            onPress={() => setForm((prev) => ({ ...prev, gymMembership: opt.value, gymTapped: true }))}
+            disabled={saving}
           />
         ))}
       </Section>
@@ -682,10 +690,12 @@ function ChoicePill({
   label,
   selected,
   onPress,
+  disabled,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  disabled: boolean;
 }) {
   const styles = useStyles();
   return (
@@ -693,8 +703,9 @@ function ChoicePill({
       intent="light"
       style={[styles.pill, selected ? styles.pillSelected : null]}
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
       accessibilityLabel={label}
     >
       <Text style={[styles.pillLabel, selected ? styles.pillLabelSelected : null]}>
@@ -709,11 +720,13 @@ function SelectRow({
   description,
   selected,
   onPress,
+  disabled,
 }: {
   label: string;
   description: string;
   selected: boolean;
   onPress: () => void;
+  disabled: boolean;
 }) {
   const { semanticColors: colors } = useTheme();
   const styles = useStyles();
@@ -722,8 +735,9 @@ function SelectRow({
       intent="light"
       style={[styles.selectRow, selected ? styles.selectRowSelected : null]}
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
       accessibilityLabel={label}
     >
       <View style={{ flex: 1 }}>

@@ -6,28 +6,43 @@
  * gets far more signups than usual (`unusual_today`), the sign it leaked.
  * Mounted by CoachCodesEntry only when GET /coach/codes answers; while the
  * server flag is off the entry shows the legacy InviteCodesScreen.
+ *
+ * Style C (K1, COACH-INVITES-C-M): the green top, white cards, one forest button.
+ * What the pages beside it share is exported here: CodesPage (its loading page),
+ * PullGround, PageTitle and useComeBack (Who joined and Invites).
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   Modal,
+  Pressable,
   RefreshControl,
+  ScrollView,
   Share,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+  type RefreshControlProps,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
 } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { captureRef } from 'react-native-view-shot';
-import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
-import { layout, voiceFaces } from '../../theme/tokens';
-import { Headline, Screen } from '../../ui';
+import { useTheme } from '../../theme/ThemeProvider';
+import { colors as palette, gold, layout, radius, spacing, typography, voiceFaces, withAlpha } from '../../theme/tokens';
+import { PrimaryButton, TextLink } from '../../ui/buttons/PrimaryButton';
+import { Screen, useScreenInsets } from '../../ui/layout/Screen';
+import { useWindowInsets } from '../../ui/layout/ScreenArea';
 import CodeQr from '../../components/coach/CodeQr';
+import { Masthead, mealStyles, Notice } from './meals/mealUi';
 import {
   coachCodesApi,
   coachCodesErrorMessage,
@@ -68,6 +83,107 @@ function signupsLine(c: CoachCode, today: CoachCodeSignupsByCode | undefined): s
   return `Signups: ${parts.join(' · ')}`;
 }
 
+/** Behind a page's scroll area: a pull down shows green over the green top, a bounce at the foot the page's colour. */
+export function PullGround() {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="pull-ground">
+      <View style={[styles.fill, { backgroundColor: sc.surface.masthead }]} />
+      <View style={[styles.fill, { backgroundColor: sc.bgPrimary }]} />
+    </View>
+  );
+}
+
+/** For the Masthead's `title`: Back under this page's own name, a control at the right of its row, and the serif title. */
+export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trailing }: {
+  title: string; onBack?: () => void; backLabel?: string; backTestID?: string; trailing?: React.ReactNode;
+}) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <>
+      {onBack || trailing ? (
+        <View style={mealStyles.backRow}>
+          {onBack ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} hitSlop={8} testID={backTestID}
+              style={({ pressed }) => [mealStyles.back, pressed && mealStyles.pressed]}>
+              <Ionicons name="chevron-back" size={24} color={sc.textOnAccent} />
+            </Pressable>
+          ) : <View />}
+          {trailing}
+        </View>
+      ) : null}
+      <Text accessibilityRole="header" style={[mealStyles.title, { color: sc.textOnAccent }]}>{title}</Text>
+    </>
+  );
+}
+
+/** Runs when the coach comes back to a page that stayed open under another page or tab; not when the page opens. */
+export function useComeBack(navigation: object, run: () => void) {
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    const { addListener } = navigation as Partial<NavigationProp<ParamListBase>>;
+    if (!addListener) return undefined;
+    let away = false;
+    const stop = [
+      addListener('blur', () => { away = true; }),
+      addListener('focus', () => {
+        if (!away) return;
+        away = false;
+        latest.current();
+      }),
+    ];
+    return () => stop.forEach((off) => off());
+  }, [navigation]);
+}
+
+/** Codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
+export function CodesPage({ navigation, refreshControl, scrollRef, testID, children }: {
+  navigation: NavigationProp<ParamListBase>; refreshControl?: React.ReactElement<RefreshControlProps>;
+  scrollRef?: React.Ref<ScrollView>; testID: string; children: React.ReactNode;
+}) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <View style={styles.fill}>
+      <PullGround />
+      <Screen
+        edges={[]}
+        scrollClearsKeyboard
+        refreshControl={refreshControl}
+        scrollRef={scrollRef}
+        style={styles.clear}
+        contentStyle={[styles.content, { backgroundColor: sc.bgPrimary }]}
+        testID={testID}
+      >
+        <Masthead
+          title={<PageTitle title="Codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
+          sub="Share a code, its link or its QR. Clients who join with it are connected to you."
+        />
+        {children}
+      </Screen>
+    </View>
+  );
+}
+
+/** What went wrong, in ink beside a gold edge; `card` when it stands on the page itself. */
+function Problem({ text, card, box, onLayout, testID }: {
+  text: string; card?: boolean; box?: React.Ref<View>; onLayout?: (e: LayoutChangeEvent) => void; testID?: string;
+}) {
+  const { semanticColors: sc } = useTheme();
+  return (
+    <View
+      ref={box}
+      accessible
+      accessibilityRole="alert"
+      onLayout={onLayout}
+      style={[card && [styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }], styles.problem, { borderLeftColor: gold[500] }]}
+      testID={testID}
+    >
+      <Text style={[typography.body, { color: sc.textPrimary }]}>{text}</Text>
+    </View>
+  );
+}
+
 export default function CoachCodesScreen({
   initial,
   navigation,
@@ -75,16 +191,27 @@ export default function CoachCodesScreen({
   initial: CoachCodeList;
   navigation: NavigationProp<ParamListBase>;
 }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { semanticColors: sc } = useTheme();
+  const insets = useScreenInsets();
+  const { height } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
+  const bannerRef = useRef<View>(null);
   const [codes, setCodes] = useState<CoachCode[]>(initial.codes);
   const [note, setNote] = useState(initial.tracking_note);
   const [today, setToday] = useState<Map<string, CoachCodeSignupsByCode>>(new Map());
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ text: string; id: number } | null>(null);
+  const failures = useRef(0);
+  const seen = useRef(0); // the failure the page has gone to
   const [rotating, setRotating] = useState<CoachCode | null>(null);
   const [qrFor, setQrFor] = useState<CoachCode | null>(null);
+
+  /** Every failure is a new one, also with the same words: its line is a box of its own, so a phone tells its place. */
+  const fail = useCallback((text: string) => {
+    failures.current += 1;
+    setBanner({ text, id: failures.current });
+  }, []);
 
   const loadSignups = useCallback(async () => {
     try {
@@ -110,11 +237,11 @@ export default function CoachCodesScreen({
       setBanner(null);
       await loadSignups();
     } catch (err) {
-      setBanner(coachCodesErrorMessage(err, 'load'));
+      fail(coachCodesErrorMessage(err, 'load'));
     } finally {
       setRefreshing(false);
     }
-  }, [loadSignups]);
+  }, [fail, loadSignups]);
 
   /**
    * Replace rows the server returned by id; add new ones (a created code, a
@@ -143,7 +270,7 @@ export default function CoachCodesScreen({
       applyChange(res.code, res.previous);
       void loadSignups();
     } catch (err) {
-      setBanner(coachCodesErrorMessage(err, 'rotate'));
+      fail(coachCodesErrorMessage(err, 'rotate'));
     } finally {
       setBusyId(null);
     }
@@ -165,7 +292,7 @@ export default function CoachCodesScreen({
               const res = await coachCodesApi.revoke(code.id);
               applyChange(res.code);
             } catch (err) {
-              setBanner(coachCodesErrorMessage(err, 'revoke'));
+              fail(coachCodesErrorMessage(err, 'revoke'));
             } finally {
               setBusyId(null);
             }
@@ -179,58 +306,39 @@ export default function CoachCodesScreen({
     try {
       await Share.share({ message: shareMessage(code), url: code.join_url });
     } catch {
-      setBanner('The share sheet did not open. Copy the code instead: ' + code.code);
+      fail('The share sheet did not open. Copy the code instead: ' + code.code);
     }
   };
 
-  // CO_A item 1: the shared top inset plus layout.statusBarGap, a 44 pt Back when there is somewhere to go back to,
-  // and the h1 headline. The Modals stay siblings of the Screen (screenAreaCensus: no top read in this file).
+  /**
+   * The answer to a press on a card far down stands at the top of the list: the page goes there when it is out of sight,
+   * once for each failure. A phone tells every later change of its place too, when the coach has gone on to something else.
+   */
+  const seeBanner = ({ nativeEvent: { layout: place } }: LayoutChangeEvent) => {
+    if (!banner || seen.current === banner.id) return;
+    seen.current = banner.id;
+    bannerRef.current?.measureInWindow((_x, y) => {
+      if (y >= insets.top && y + place.height <= height - 100) return; // 100: the tab bar
+      scrollRef.current?.scrollTo({ y: place.y - insets.top - layout.statusBarGap, animated: true });
+    });
+  };
+
+  // The Modals stay siblings of the Screen.
   return (
     <>
-      <Screen
-        edges={['top']}
-        scrollClearsKeyboard
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-        contentStyle={styles.content}
+      <CodesPage
+        navigation={navigation}
+        scrollRef={scrollRef}
+        // Under the clock on an iPhone and over the green top, as on Clients; Android draws the spinner on a white disc of its own.
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} style={styles.spinner} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
         testID="coach-codes-screen"
       >
-        <View>
-          {navigation.canGoBack?.() ? (
-            <TouchableOpacity
-              onPress={() => navigation.goBack()}
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              style={styles.back}
-              testID="coach-codes-back"
-            >
-              <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-            </TouchableOpacity>
-          ) : null}
-          <Headline level="h1">Codes</Headline>
+        <CreateCode onCreated={(c) => applyChange(c)} page={scrollRef} />
+        <View style={styles.doors}>
+          <OutlineButton label="Bulk invite from a list" onPress={() => navigation.navigate('BulkInvite')} testID="coach-codes-bulk-invite" style={styles.door} />
+          <OutlineButton label="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="coach-codes-emailed-invites" style={styles.door} />
         </View>
-        <Text style={styles.subtitle}>
-          Share a code, its link or its QR. Clients who join with it are connected to you.
-        </Text>
-        <CreateCode styles={styles} onCreated={(c) => applyChange(c)} />
-        <TouchableOpacity
-          style={styles.action}
-          onPress={() => navigation.navigate('BulkInvite')}
-          accessibilityRole="button"
-          testID="coach-codes-bulk-invite"
-        >
-          <Text style={styles.actionText}>Bulk invite from a list</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.action}
-          onPress={() => navigation.navigate('CoachInvites')}
-          accessibilityRole="button"
-          testID="coach-codes-emailed-invites"
-        >
-          <Text style={styles.actionText}>Emailed invites</Text>
-        </TouchableOpacity>
-        {banner ? (
-          <Text style={styles.banner} accessibilityRole="alert" testID="coach-codes-banner">{banner}</Text>
-        ) : null}
+        {banner ? <Problem key={banner.id} card text={banner.text} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
         {codes.map((c) => {
           const live = c.status === 'active' || c.status === 'retiring';
           // A retiring code is already replaced: it can only be turned off early.
@@ -239,137 +347,144 @@ export default function CoachCodesScreen({
           const t = today.get(c.code);
           const until = c.status === 'retiring' ? shortDate(c.expires_at) : null;
           return (
-            <View key={`${c.id}:${c.code}`} style={styles.card} testID={`coach-code-${c.code}`}>
+            <View key={`${c.id}:${c.code}`} style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID={`coach-code-${c.code}`}>
               <View style={styles.row}>
-                <Text style={styles.code} selectable>{c.code}</Text>
-                <Text style={[styles.chip, !live && styles.chipOff]}>{STATUS_LABEL[c.status]}</Text>
+                <Text style={[styles.code, { color: sc.textPrimary }]} maxFontSizeMultiplier={1.3} selectable>{c.code}</Text>
+                <View style={styles.state}>
+                  {busyId === c.id ? <ActivityIndicator color={sc.accent} /> : null}
+                  <View style={[styles.pill, { borderColor: live ? sc.accent : sc.border }]}>
+                    <Text style={[styles.pillText, live && { color: sc.accentText }]}>{STATUS_LABEL[c.status]}</Text>
+                  </View>
+                </View>
               </View>
-              <Text style={styles.meta}>
-                {c.kind === 'coach_link' ? 'Coach link' : c.label || 'Code'}
-                {c.package ? ` · ${c.package.name}` : ''}
-              </Text>
-              {until ? <Text style={styles.meta}>Keeps working until {until}</Text> : null}
-              {c.status === 'active' && c.expires_at ? (
-                <Text style={styles.meta}>Expires {shortDate(c.expires_at)}</Text>
-              ) : null}
-              {c.rotated_to ? <Text style={styles.meta}>Replaced by {c.rotated_to.code}</Text> : null}
-              <Text style={styles.meta}>{signupsLine(c, t)}</Text>
-              {t?.unusual_today ? (
-                <Text style={styles.warn} testID={`coach-code-unusual-${c.code}`}>
-                  Many more signups today than usual. If this code was posted somewhere public, rotate it.
+              <View>
+                <Text style={styles.meta}>
+                  {c.kind === 'coach_link' ? 'Coach link' : c.label || 'Code'}
+                  {c.package ? ` · ${c.package.name}` : ''}
                 </Text>
+                {until ? <Text style={styles.meta}>Keeps working until {until}</Text> : null}
+                {c.status === 'active' && c.expires_at ? (
+                  <Text style={styles.meta}>Expires {shortDate(c.expires_at)}</Text>
+                ) : null}
+                {c.rotated_to ? <Text style={styles.meta}>Replaced by {c.rotated_to.code}</Text> : null}
+                <Text style={styles.meta}>{signupsLine(c, t)}</Text>
+              </View>
+              {t?.unusual_today ? (
+                <View testID={`coach-code-unusual-${c.code}`}>
+                  <Notice icon="alert-circle-outline">
+                    Many more signups today than usual. If this code was posted somewhere public, rotate it.
+                  </Notice>
+                </View>
               ) : null}
               {live || joined ? (
                 <View style={styles.actions}>
-                  {busyId === c.id ? <ActivityIndicator /> : null}
                   {shareable ? (
                     <>
-                      <Action styles={styles} label="Share" onPress={() => shareText(c)} id={`share-${c.code}`} />
-                      <Action styles={styles} label="QR" onPress={() => setQrFor(c)} id={`qr-${c.code}`} />
+                      <Action label="Share" onPress={() => shareText(c)} id={`share-${c.code}`} />
+                      <Action label="QR" onPress={() => setQrFor(c)} id={`qr-${c.code}`} />
                     </>
                   ) : null}
                   {joined ? (
                     <Action
-                      styles={styles}
                       label="Who joined"
                       onPress={() => navigation.navigate('InviteCodeRedeemers', { inviteCodeId: c.id, code: c.code })}
                       id={`joined-${c.code}`}
                     />
                   ) : null}
                   {live && c.kind === 'invite_code' ? (
-                    <Action
-                      styles={styles}
-                      label="Turn off"
-                      onPress={() => revoke(c)}
-                      id={`revoke-${c.code}`}
-                      disabled={busyId !== null}
-                      destructive
-                    />
+                    <Action label="Turn off" onPress={() => revoke(c)} id={`revoke-${c.code}`} disabled={busyId !== null} destructive />
                   ) : null}
                 </View>
               ) : null}
               {shareable ? (
                 // CO_A item 16: Rotate in its own 44 pt row below a hairline, apart from the everyday actions.
-                <View style={styles.rotateRow}>
-                  <TouchableOpacity
-                    style={[styles.rotate, busyId !== null && styles.disabled]}
+                <View style={[styles.rotateRow, { borderTopColor: sc.border }]}>
+                  <Pressable
+                    style={({ pressed }) => [styles.rotate, busyId !== null && styles.disabled, pressed && mealStyles.pressed]}
                     onPress={() => setRotating(c)}
                     disabled={busyId !== null}
                     accessibilityRole="button"
                     testID={`coach-code-rotate-${c.code}`}
                   >
-                    <Ionicons name="refresh-outline" size={16} color={colors.textSecondary} />
+                    <Ionicons name="refresh-outline" size={16} color={palette.graphite} />
                     <Text style={styles.rotateText}>Rotate</Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               ) : null}
             </View>
           );
         })}
         <Text style={styles.note}>{note}</Text>
-      </Screen>
+      </CodesPage>
 
       <Modal visible={rotating !== null} transparent animationType="fade" onRequestClose={() => setRotating(null)}>
-        <View style={styles.scrim}>
-          <View style={styles.sheet} testID="coach-code-rotate-sheet">
-            <Text style={styles.sheetTitle}>Replace {rotating?.code}</Text>
-            <Text style={styles.meta}>
-              A new code with the same settings is made now. Clients who already joined stay connected to you.
-            </Text>
-            {ROTATE_GRACE_CHOICES.map((g) => (
-              <TouchableOpacity
-                key={g.hours}
-                style={styles.option}
-                accessibilityRole="button"
-                testID={`coach-code-grace-${g.hours}`}
-                onPress={() => rotating && rotate(rotating, g.hours)}
-              >
-                <Text style={styles.optionText}>{g.label}</Text>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity style={styles.option} accessibilityRole="button" onPress={() => setRotating(null)}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <SmallWindow testID="coach-code-rotate-sheet">
+          <Text accessibilityRole="header" style={[mealStyles.cardTitle, styles.windowTitle, { color: sc.textPrimary }]}>Replace {rotating?.code}</Text>
+          <Text style={styles.meta}>
+            A new code with the same settings is made now. Clients who already joined stay connected to you.
+          </Text>
+          {ROTATE_GRACE_CHOICES.map((g) => (
+            <OutlineButton key={g.hours} label={g.label} onPress={() => rotating && rotate(rotating, g.hours)} testID={`coach-code-grace-${g.hours}`} />
+          ))}
+          <TextLink label="Cancel" underline={false} onPress={() => setRotating(null)} />
+        </SmallWindow>
       </Modal>
 
-      <QrSheet styles={styles} code={qrFor} onClose={() => setQrFor(null)} onShareText={shareText} />
+      <QrSheet code={qrFor} onClose={() => setQrFor(null)} onShareText={shareText} />
     </>
   );
 }
 
-type Styles = ReturnType<typeof makeStyles>;
-
-function Action({
-  styles,
-  label,
-  onPress,
-  id,
-  disabled,
-  destructive,
-}: {
-  styles: Styles;
-  label: string;
-  onPress: () => void;
-  id: string;
-  disabled?: boolean;
-  destructive?: boolean;
-}) {
+/** A second button of these pages: outlined, 48 high, its words on as many lines as they need. */
+function OutlineButton({ label, onPress, testID, style }: { label: string; onPress: () => void; testID?: string; style?: StyleProp<ViewStyle> }) {
+  const { semanticColors: sc } = useTheme();
   return (
-    <TouchableOpacity
-      style={[styles.action, disabled && styles.disabled]}
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.outline, { borderColor: sc.accent }, style, pressed && mealStyles.pressed]}
+      testID={testID}
+    >
+      <Text style={[styles.outlineText, { color: sc.accentText }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** One of a card's everyday actions. */
+function Action({ label, onPress, id, disabled, destructive }: { label: string; onPress: () => void; id: string; disabled?: boolean; destructive?: boolean }) {
+  const { colors, semanticColors: sc } = useTheme();
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.action, { borderColor: sc.border }, disabled && styles.disabled, pressed && mealStyles.pressed]}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       testID={`coach-code-${id}`}
     >
-      <Text style={[styles.actionText, destructive && styles.destructive]}>{label}</Text>
-    </TouchableOpacity>
+      <Text style={[styles.actionText, { color: destructive ? colors.error : sc.accentText }]}>{label}</Text>
+    </Pressable>
   );
 }
 
-function CreateCode({ styles, onCreated }: { styles: Styles; onCreated: (c: CoachCode) => void }) {
+/** A small light window in the middle of the phone; what is longer than the phone scrolls inside it. */
+function SmallWindow({ testID, children }: { testID: string; children: React.ReactNode }) {
+  const { semanticColors: sc } = useTheme();
+  const insets = useWindowInsets(); // a Modal starts at the window's top, over the offline band
+  return (
+    <View style={[styles.scrim, { backgroundColor: withAlpha(sc.textPrimary, 0.42), paddingVertical: Math.max(layout.gutter, insets.top, insets.bottom) }]}>
+      <ScrollView style={[styles.window, { backgroundColor: sc.bgSurface }]} contentContainerStyle={styles.windowBody} alwaysBounceVertical={false} testID={testID}>
+        {children}
+      </ScrollView>
+    </View>
+  );
+}
+
+function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; page: React.RefObject<ScrollView | null> }) {
+  const { semanticColors: sc } = useTheme();
+  const clock = useScreenInsets().top + layout.statusBarGap;
+  const { fontScale } = useWindowDimensions();
+  const formRef = useRef<View>(null);
+  const place = useRef({ y: 0, height: 0 }); // of the form, in the page
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
   const [maxUses, setMaxUses] = useState('');
@@ -382,6 +497,18 @@ function CreateCode({ styles, onCreated }: { styles: Styles; onCreated: (c: Coac
     keyRef.current = null;
     set(v);
   };
+
+  // The phone brings the field in use over its keyboard, not the buttons under it. This brings the whole form, never its top under the clock.
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
+      formRef.current?.measureInWindow((_x, top) => {
+        const { y, height } = place.current;
+        const to = Math.max(clock, endCoordinates.screenY - spacing.md - height);
+        if (top > to) page.current?.scrollTo({ y: y - to, animated: true });
+      });
+    });
+    return () => shown.remove();
+  }, [clock, page]);
 
   const submit = async () => {
     setError(null);
@@ -414,42 +541,37 @@ function CreateCode({ styles, onCreated }: { styles: Styles; onCreated: (c: Coac
     }
   };
 
-  if (!open) {
-    return (
-      <TouchableOpacity style={styles.primary} onPress={() => setOpen(true)} accessibilityRole="button" testID="coach-code-create-open">
-        <Text style={styles.primaryText}>Create code</Text>
-      </TouchableOpacity>
-    );
-  }
+  if (!open) return <PrimaryButton label="Create code" onPress={() => setOpen(true)} testID="coach-code-create-open" />;
+  // Several lines, so that a long hint is read whole at any text size; Return still closes the keyboard.
+  const field: TextInputProps = {
+    style: [styles.input, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface }],
+    placeholderTextColor: sc.textMuted,
+    multiline: true,
+    submitBehavior: 'blurAndSubmit',
+  };
+  // Room for the word "Create", which PrimaryButton lets grow to 160 percent: from 360 wide the two stand side by side at
+  // every text size, at 320 up to 130 percent, where the word just fits, and over that one under the other.
+  const half = [styles.half, { flexBasis: Math.max(110, 2 * layout.gutter + 51.5 * Math.min(fontScale, 1.6)) }];
   return (
-    <View style={styles.card} testID="coach-code-create-form">
-      <TextInput style={styles.input} placeholder="Name (optional), e.g. Front desk" value={label} onChangeText={edit(setLabel)} maxLength={60} testID="coach-code-create-label" />
-      <TextInput style={styles.input} placeholder="Signup limit (optional)" value={maxUses} onChangeText={edit(setMaxUses)} keyboardType="number-pad" testID="coach-code-create-max" />
-      <TextInput style={styles.input} placeholder="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
-      {error ? <Text style={styles.banner} accessibilityRole="alert" testID="coach-code-create-error">{error}</Text> : null}
-      <View style={styles.actions}>
-        <TouchableOpacity style={styles.action} onPress={() => setOpen(false)} accessibilityRole="button">
-          <Text style={styles.actionText}>Cancel</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.primary} onPress={submit} disabled={busy} accessibilityRole="button" testID="coach-code-create-submit">
-          {busy ? <ActivityIndicator /> : <Text style={styles.primaryText}>Create</Text>}
-        </TouchableOpacity>
+    <View
+      ref={formRef}
+      onLayout={(e) => { place.current = e.nativeEvent.layout; }}
+      style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}
+      testID="coach-code-create-form"
+    >
+      <TextInput {...field} placeholder="Name (optional), e.g. Front desk" value={label} onChangeText={edit((v) => setLabel(v.replace(/\n/g, ' ')))} maxLength={60} testID="coach-code-create-label" />
+      <TextInput {...field} placeholder="Signup limit (optional)" value={maxUses} onChangeText={edit(setMaxUses)} keyboardType="number-pad" testID="coach-code-create-max" />
+      <TextInput {...field} placeholder="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
+      {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
+      <View style={styles.pair}>
+        <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={half} />
+        <PrimaryButton label="Create" onPress={submit} loading={busy} testID="coach-code-create-submit" style={half} />
       </View>
     </View>
   );
 }
 
-function QrSheet({
-  styles,
-  code,
-  onClose,
-  onShareText,
-}: {
-  styles: Styles;
-  code: CoachCode | null;
-  onClose: () => void;
-  onShareText: (c: CoachCode) => void;
-}) {
+function QrSheet({ code, onClose, onShareText }: { code: CoachCode | null; onClose: () => void; onShareText: (c: CoachCode) => void }) {
   const shotRef = useRef<View>(null);
   const [error, setError] = useState<string | null>(null);
   const shareImage = async () => {
@@ -468,62 +590,57 @@ function QrSheet({
   };
   return (
     <Modal visible={code !== null} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.scrim}>
-        {code ? (
-          <View style={styles.sheet} testID="coach-code-qr-sheet">
-            <View ref={shotRef} collapsable={false} style={styles.qrBox}>
-              <CodeQr value={code.qr_payload} size={232} code={code.code} />
-              <Text style={styles.qrCode}>{code.code}</Text>
-            </View>
-            <Text style={styles.meta}>Scanning opens TGP Fitness with this code filled in.</Text>
-            {error ? <Text style={styles.banner} accessibilityRole="alert">{error}</Text> : null}
-            <TouchableOpacity style={styles.option} onPress={shareImage} accessibilityRole="button" testID="coach-code-qr-share-image">
-              <Text style={styles.optionText}>Share QR image</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.option} onPress={() => onShareText(code)} accessibilityRole="button">
-              <Text style={styles.optionText}>Share link</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.option} onPress={onClose} accessibilityRole="button">
-              <Text style={styles.cancelText}>Close</Text>
-            </TouchableOpacity>
+      {code ? (
+        <SmallWindow testID="coach-code-qr-sheet">
+          <View ref={shotRef} collapsable={false} style={styles.qrBox}>
+            <CodeQr value={code.qr_payload} size={232} code={code.code} />
+            <Text style={styles.qrCode}>{code.code}</Text>
           </View>
-        ) : null}
-      </View>
+          <Text style={styles.meta}>Scanning opens TGP Fitness with this code filled in.</Text>
+          {error ? <Problem text={error} /> : null}
+          <OutlineButton label="Share QR image" onPress={shareImage} testID="coach-code-qr-share-image" />
+          <OutlineButton label="Share link" onPress={() => onShareText(code)} />
+          <TextLink label="Close" underline={false} onPress={onClose} />
+        </SmallWindow>
+      ) : null}
     </Modal>
   );
 }
 
-const makeStyles = (c: ThemeColors) =>
-  StyleSheet.create({
-    content: { paddingBottom: 48, gap: 12 },
-    back: { width: layout.touchMin, height: layout.touchMin, justifyContent: 'center', marginBottom: 4 },
-    subtitle: { fontSize: 15, color: c.textSecondary },
-    banner: { color: c.error, fontSize: 14 },
-    card: { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.border, padding: 14, gap: 6 },
-    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    code: { fontSize: 22, fontWeight: '600', letterSpacing: 1, color: c.textPrimary },
-    chip: { fontSize: 12, fontWeight: '600', color: c.primary, backgroundColor: c.primaryLight, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, overflow: 'hidden' },
-    chipOff: { color: c.textMuted, backgroundColor: c.border },
-    meta: { fontSize: 13, color: c.textSecondary },
-    warn: { fontSize: 13, color: c.noticeWarningText, backgroundColor: c.noticeWarningBg, padding: 8, borderRadius: 8 },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
-    action: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: c.border },
-    actionText: { fontSize: 15, fontWeight: '600', color: c.primary },
-    destructive: { color: c.error },
-    disabled: { opacity: 0.5 },
-    rotateRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, marginTop: 4 },
-    rotate: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
-    rotateText: { fontFamily: voiceFaces.medium, fontSize: 14, color: c.textSecondary },
-    primary: { minHeight: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: c.primary },
-    primaryText: { fontSize: 16, fontWeight: '600', color: c.textOnPrimary },
-    input: { minHeight: 44, borderWidth: 1, borderColor: c.border, borderRadius: 10, paddingHorizontal: 12, color: c.textPrimary },
-    note: { fontSize: 12, color: c.textMuted, textAlign: 'center' },
-    scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 24 },
-    sheet: { backgroundColor: c.surface, borderRadius: 16, padding: 20, gap: 10 },
-    sheetTitle: { fontSize: 18, fontWeight: '600', color: c.textPrimary },
-    option: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-    optionText: { fontSize: 16, fontWeight: '600', color: c.primary },
-    cancelText: { fontSize: 16, color: c.textSecondary },
-    qrBox: { alignItems: 'center', backgroundColor: '#FFFFFF', padding: 16, borderRadius: 12, gap: 8 },
-    qrCode: { fontSize: 20, fontWeight: '600', letterSpacing: 1, color: '#000000' },
-  });
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  clear: { backgroundColor: 'transparent' },
+  spinner: { zIndex: 1 },
+  content: { gap: spacing.md, paddingBottom: spacing['3xl'] },
+  // Each as wide as its words, side by side; when both do not fit, each takes a whole line.
+  doors: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  door: { flexGrow: 1, flexShrink: 0, maxWidth: '100%' },
+  outline: { minHeight: 48, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.button },
+  outlineText: { ...typography.bodyMd, fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.card, padding: spacing.lg, gap: spacing.sm },
+  problem: { borderLeftWidth: 3, paddingLeft: spacing.md },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
+  code: { flexShrink: 0, maxWidth: '100%', fontFamily: voiceFaces.semibold, fontSize: 22, lineHeight: 28, letterSpacing: 1 },
+  state: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  pill: { paddingHorizontal: 10, paddingVertical: 2, borderWidth: 1, borderRadius: radius.chip },
+  pillText: { fontFamily: voiceFaces.semibold, fontSize: 12, lineHeight: 18, color: palette.graphite },
+  meta: { ...typography.bodySmall, color: palette.graphite },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  action: { minHeight: layout.touchMin, minWidth: layout.touchMin, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.button },
+  actionText: { fontFamily: voiceFaces.medium, fontSize: 14, lineHeight: 20 },
+  disabled: { opacity: 0.5 },
+  rotateRow: { borderTopWidth: StyleSheet.hairlineWidth, marginBottom: -spacing.md },
+  rotate: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'flex-start' },
+  rotateText: { fontFamily: voiceFaces.medium, fontSize: 14, color: palette.graphite },
+  input: { ...typography.body, minHeight: 50, borderWidth: 1, borderRadius: radius.input, paddingHorizontal: spacing.md, paddingVertical: 11 },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  half: { flexGrow: 1, flexShrink: 0, minHeight: layout.buttonHeight },
+  note: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, color: palette.graphite, textAlign: 'center' },
+  scrim: { flex: 1, justifyContent: 'center', paddingHorizontal: layout.gutter },
+  window: { flexGrow: 0, borderRadius: radius.sheet },
+  windowBody: { padding: 20, gap: 10 },
+  windowTitle: { fontVariant: ['lining-nums'] }, // the code in it is read figure by figure
+  // What a phone camera reads and the picture a client gets: black on white, no edge, no shadow.
+  qrBox: { alignItems: 'center', backgroundColor: '#FFFFFF', padding: 16, borderRadius: 12, gap: 8 },
+  qrCode: { fontSize: 20, fontWeight: '600', letterSpacing: 1, color: '#000000' },
+});

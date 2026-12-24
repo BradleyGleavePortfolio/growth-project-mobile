@@ -7,7 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
-import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { useSavedUser } from '../../hooks/useSavedUser';
 import { track } from '../../lib/analytics';
 import { getProfileCompletion, profileNudgeLine, summarizeMissing } from '../../lib/profileCompletion';
 import { prefsStorage } from '../../storage/mmkv';
@@ -23,7 +23,7 @@ export const profileNudgeHiddenKey = (userId: string) => `home.profile_nudge_hid
 export default function ProfileNudge({ hasCoachPlan, hasTargets }: { hasCoachPlan: boolean; hasTargets: boolean }) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
-  const currentUser = useCurrentUser();
+  const currentUser = useSavedUser(); // Home stays mounted while Edit profile saves
   const completion = getProfileCompletion(currentUser);
   // In the slot: hidden until this account's stored time (ms); hidden while that is read, so it never flashes.
   const key = useInNoticeSlot() && currentUser?.id ? profileNudgeHiddenKey(currentUser.id) : null;
@@ -37,7 +37,7 @@ export default function ProfileNudge({ hasCoachPlan, hasTargets }: { hasCoachPla
   }, [key]);
   const until = hidden && hidden.key === key ? hidden.until : null;
   const hiddenNow = !!key && (until === null || Date.now() < until);
-  const shown = useNoticeSlot('profile', !hiddenNow && !completion.isComplete && completion.missing.length > 0);
+  const shown = useNoticeSlot('profile', !!currentUser && !hiddenNow && !completion.isComplete && completion.missing.length > 0);
 
   // Fire impression once per user/session combination so we can attribute cold-outbound conversion to nudge exposure later.
   useEffect(() => {
