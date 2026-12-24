@@ -5,7 +5,8 @@
  * Never put adjustsFontSizeToFit on a text with a line height. An iPhone fits such a text a second time when it draws it,
  * to the height it was laid out in. On a phone with three pixels a point that height can come out a hair short (31.99999
  * for 32: a top at a third of a point, a text that reaches over 128, 256 or 512 pt). The line height does not shrink with
- * the letters, so no size fits and the text is drawn at 4 pt; iOS never reads minimumFontScale. HOME-NUMBERS-M.
+ * the letters, so no readable size fits: Home drew a 25 pt number at 6.4 pt and a 26 pt one at 4 (measured on the simulated
+ * iPhone). iOS never reads minimumFontScale. HOME-NUMBERS-M.
  */
 import React from 'react';
 import { StyleSheet, Text, useWindowDimensions, type StyleProp, type TextProps, type TextStyle } from 'react-native';

@@ -1,6 +1,6 @@
 /**
  * HOME-NUMBERS-M: a number, an amount or a name keeps the size its design gives it, and what is too long for its place
- * gets a smaller one that the app works out, never one the phone picks (an iPhone drew such numbers at 4 pt). Nothing here
+ * gets a smaller one that the app works out, never one the phone picks (an iPhone drew such numbers at 4 to 6 pt). Nothing here
  * can draw: the words are measured from the font files the app ships, and the places from the pages' own measures.
  */
 import * as fs from 'fs';
