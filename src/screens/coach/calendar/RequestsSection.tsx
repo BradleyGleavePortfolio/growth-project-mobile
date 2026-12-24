@@ -126,14 +126,14 @@ export function RequestsSection({ requests, onRefresh, heading, inView = true, f
           {heading ? <SectionHead first title="Pending requests" /> : null}
           <TextLink label="Refresh sessions" tone="accent" underline={false} onPress={() => onRefresh(true)} style={styles.refresh} />
         </View>
-        {heading && line ? <Facts line={line} letter={6.8} style={[typography.bodySmall, cardStyles.grey]} testID="coach-requests-line" /> : null}
+        {heading && (line || rows.length > 0) ? <Facts line={line ?? ' '} letter={6.8} style={[typography.bodySmall, cardStyles.grey]} testID="coach-requests-line" /> : null}
       </View>
       {rows.length > 0 ? (
         <View style={styles.list}>
           {rows.map((s) => {
             const { text, refused } = seen[s.id] ?? {};
             const name = clientName(s, rows);
-            const words = <Text style={[typography.body, { color: refused ? colors.error : sc.textPrimary }]} testID="coach-request-message">{text ?? `${name ? `${name}'s` : 'This'} request is no longer open.`}</Text>;
+            const words = <Text style={[typography.body, { color: refused ? colors.error : sc.textPrimary }]} testID="coach-request-message">{refused && name && gone.includes(s) ? `${name}: ${text}` : text ?? `${name ? `${name}'s` : 'This'} request is no longer open.`}</Text>;
             const place = s.id === last?.id ? foot : undefined;
             return (
               <View key={s.id} onLayout={(e) => { drawn.current[s.id] = e.nativeEvent.layout.height; }}>

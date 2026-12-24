@@ -293,7 +293,6 @@ export default function CoachBookingInboxScreen({ navigation }: Props) {
     return () => stop.forEach((off) => off?.());
   }, [navigation, refetch]);
   // Which list stood there when the coach pressed "Refresh sessions": a failure of that read answers the press.
-  const [asked, setAsked] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<Notice | null>(null);
   // Server-filtered pages; the status check stays as a guard for an older
   // backend that ignores the filter.
@@ -334,21 +333,19 @@ export default function CoachBookingInboxScreen({ navigation }: Props) {
   // requests, beside the press, when the coach asked for it; else under them, so no card moves.
   if (failed && !requestsQ.data) return <CalendarPage keyboard={keyboard}>{failed}</CalendarPage>;
 
-  const over = asked !== null && asked === requestsQ.dataUpdatedAt; // read only after a press: a page that reads it draws anew at every read
   const toneOf = (n: Notice) => ({ color: n.tone === 'error' ? colors.error : sc.textPrimary });
   return (
     <CalendarPage keyboard={keyboard}>
-      {over ? failed : null}
       <RequestsSection
         requests={requestsQ}
-        onRefresh={(pressed) => { setAsked(pressed ? requestsQ.dataUpdatedAt : null); void refetch(); }}
+        onRefresh={(pressed) => { void pressed; void refetch(); }}
         heading
         inView={inView}
-        fresh={fresh}
+        fresh={fresh && requestsQ.isFetchedAfterMount}
         onSend={() => { keyboard.dragged.current = false; }}
         onAnswer={keyboard.show}
       />
-      {over ? null : failed}
+      {failed}
 
       <SectionHead title="Upcoming sessions" />
       {agendaQ.isError ? (
