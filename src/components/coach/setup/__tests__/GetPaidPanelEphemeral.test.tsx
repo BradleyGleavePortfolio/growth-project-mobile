@@ -31,6 +31,7 @@ jest.mock("expo-web-browser", () => ({
 }));
 
 import GetPaidPanel, { CONNECT_RETURN_PREFIX } from "../GetPaidPanel";
+import { PAUSED } from "../../../../lib/coachSetup/connectCopy";
 
 const STRIPE_URL = "https://connect.stripe.com/setup/e/acct_1/abc";
 
@@ -80,5 +81,48 @@ describe("GOOGLE-FOLLOWUP-M: Get paid's Stripe window", () => {
       STRIPE_URL,
       "tgp://connect/onboarding",
     ]);
+  });
+});
+
+// COACH-WORDS-M: Stripe can pause an account for a reason alone and list nothing to send. The page then says "Open Stripe to see
+// what it says.", so the button has to open Stripe there too, and the page the coach comes back to has to be read anew.
+describe("Stripe lists nothing: the button opens Stripe all the same", () => {
+  const status = (charges: boolean, payouts: boolean, state = "restricted") => ({
+    data: {
+      account_id: "acct_1",
+      state,
+      charges_enabled: charges,
+      payouts_enabled: payouts,
+      details_submitted: true,
+      disabled_reason: state === "active" ? null : "under_review",
+      action_required: false,
+      requirements: { currently_due: [], past_due: [], current_deadline: null },
+      refreshed: true,
+    },
+  });
+  it.each([
+    ["payouts", true, false],
+    ["payments", false, true],
+    ["both", false, false],
+  ] as const)("%s paused: Stripe's page opens, and Back shows what Stripe says then", async (what, charges, payouts) => {
+    mockGet.mockReset().mockResolvedValueOnce(status(charges, payouts));
+    let lifted = false;
+    mockPost.mockImplementation(async (url: string) =>
+      url === "/coach/connect/onboarding-link"
+        ? { data: { url: STRIPE_URL, expires_at: null } }
+        : lifted
+          ? status(true, true, "active")
+          : status(charges, payouts),
+    );
+    const r = await render(<GetPaidPanel />);
+    await r.findByText(PAUSED[what].unlisted);
+    await fireEvent.press(r.getByRole("button", { name: "Update details with Stripe" }));
+    await waitFor(() => expect(mockPost).toHaveBeenLastCalledWith("/coach/connect/status/refresh"));
+    expect(mockOpenAuth).toHaveBeenCalledTimes(1);
+    expect(mockOpenAuth.mock.calls[0][0]).toBe(STRIPE_URL);
+    expect(r.getByText(PAUSED[what].unlisted)).toBeTruthy(); // nothing changed at Stripe
+    lifted = true;
+    await fireEvent.press(r.getByRole("button", { name: "Update details with Stripe" }));
+    await r.findByText("You are ready to get paid");
   });
 });
