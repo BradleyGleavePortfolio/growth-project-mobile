@@ -18,6 +18,7 @@ import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
 import { coachApi } from '../../../services/api';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, layout, radius, typography } from '../../../theme/tokens';
+import { FitText } from '../../../ui/text/FitText';
 import { useScreenInsets } from '../../../ui';
 import { QuietError, QuietLoading } from '../../../ui/states/QuietStates';
 import { firstName, initialsOf } from '../../../utils/coach/clientLookup';
@@ -146,7 +147,7 @@ export default function ClientPeekSheet({ client, onClose, onOpen, onNudge, pair
                   onDark size={RING} segments={ring.segments} label={doneLine(ring)} testID="peek-week-ring"
                   drawIndex={lastDone >= 0 ? lastDone : undefined} event={`${client.id}:${ring.week}`}
                 >
-                  <Text maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit style={[s.ringCount, light]}>{`${ring.done} of ${ring.total}`}</Text>
+                  <FitText maxFontSizeMultiplier={1} room={RING - 12} style={[s.ringCount, light]}>{`${ring.done} of ${ring.total}`}</FitText>
                   <Text maxFontSizeMultiplier={1} style={[typography.eyebrow, s.ringDone, muted]}>done</Text>
                 </SegmentedRing>
               ) : (
