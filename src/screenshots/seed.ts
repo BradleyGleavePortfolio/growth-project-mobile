@@ -6,6 +6,8 @@ import { setUserCache } from '../lib/userCache';
 import { saveTutorial } from '../tutorial/tutorialStorage';
 import { TUTORIAL_STEPS } from '../tutorial/tutorialSteps';
 import { clearActiveWorkoutSession, saveActiveWorkoutSession } from '../storage/activeWorkoutSession';
+import { useClientStore } from '../store/clientStore';
+import { getTodayString } from '../utils/date';
 import { routineSessionExercises } from '../utils/workout/workoutLogging';
 
 let told = false;
@@ -40,6 +42,8 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
     ? { ...DEMO_USER, id: DEMO_USER.coach_id!, name: 'Sam Carter', firstName: 'Sam', role: 'coach' }
     : DEMO_USER);
   await AsyncStorage.setItem('onboarding_complete', 'true');
+  // The food day's store reads the date when it loads, before the walk's clock (clock.ts) stands: read it again.
+  useClientStore.setState({ selectedDate: getTodayString(), selectedOn: getTodayString() });
   await AsyncStorage.removeItem('needs_role_selection');
 
   // ProgressScreen reads `macro_targets` from AsyncStorage rather than from

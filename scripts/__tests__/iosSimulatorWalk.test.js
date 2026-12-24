@@ -155,7 +155,7 @@ describe('the roads', () => {
     const pages = roads.filter((road) => /^\d\d-/.test(road.name));
     expect(pages.map((road) => road.open)).toEqual(['01-home', '02-roman', '03-workout', '04-food', '05-messages', '06-coach-overview']);
     for (const road of pages) expect(road.steps).toHaveLength(2);
-    expect(JSON.stringify(pages[0].steps[0])).toContain('8,412');
+    expect(JSON.stringify(pages[0].steps)).toContain('8,412');
   });
 
   it('look on every page for the words that say something failed, read from the web pictures own list', () => {

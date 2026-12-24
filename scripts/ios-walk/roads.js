@@ -38,7 +38,30 @@ const pagesOf = (audience) => screens.exports.SCREENSHOT_TARGETS.filter((t) => t
   ] };
 });
 
-const CLIENT = [];
+const tap = (id) => ({ tapOn: { id } });
+const press = (words) => ({ tapOn: see(words).extendedWaitUntil.visible });
+const type = (words) => ({ inputText: words });
+const to = (id) => ({ scrollUntilVisible: { element: { id }, timeout: 20000, speed: 60, centerElement: true } });
+const step = (page, route, ...what) => ({ page, route, do: what });
+
+const CLIENT = [
+  { name: 'food', open: '04-food', steps: [
+    step('food-day', 'Log', see('Oats with berries')),
+    step('food-add', 'Log', to('food-day-add'), tap('food-day-add'), see('Search foods...')),
+    step('food-search', 'Log', press('Search foods...'), type('banana'), see('Banana, raw')),
+    step('food-portion', 'Log', press('Banana, raw'), { extendedWaitUntil: { visible: { id: 'quantity-log-food' }, timeout: 20000 } }),
+    step('food-saved', 'Log', tap('quantity-log-food'), see('Banana, raw')),
+  ] },
+  { name: 'messages', open: '05-messages', steps: [
+    step('message-typed', 'Messages', see('Traveling Thursday'), press('Type a message...'),
+      type('Legs are sore after Monday, so I took it easy on the squats today. Can we swap the lunges for step ups this week?')),
+    step('message-sent', 'Messages', press('Send message'), see('swap the lunges')),
+  ] },
+  { name: 'workout', open: '03-workout', steps: [
+    step('workout-live', 'ActiveWorkout', see('Bench press')),
+    step('workout-weight', 'ActiveWorkout', to('set-weight-0-2'), tap('set-weight-0-2'), { eraseText: 5 }, type('140')),
+  ] },
+];
 const COACH = [];
 
 const roadsOf = (who) => ({ client: [...pagesOf('client'), ...CLIENT], coach: [...pagesOf('coach'), ...COACH] })[who];
