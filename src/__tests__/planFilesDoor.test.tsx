@@ -101,7 +101,7 @@ beforeEach(() => {
     if (url === PACKAGES) return Promise.resolve({ data: { packages: held ?? [] } });
     if (url === PURCHASES) return Promise.resolve({ data: { purchases: held ?? [], next_cursor: null } });
     if (url === PLANS) return Promise.resolve({ data: { plans: held ?? [] } });
-    if (url === RECEIPTS) return Promise.resolve({ data: { receipts: held ?? [], next_cursor: null } });
+    if (url === RECEIPTS) return Promise.resolve({ data: { receipts: held ?? [], next_cursor: server.more ?? null } });
     if (url.endsWith('/drops')) return Promise.resolve({ data: { drops: held ?? [] } });
     return Promise.reject(new Error(`404 ${url}`));
   });
@@ -221,6 +221,7 @@ describe('the name of a plan that is not on sale', () => {
   const bought = (over: object = {}) => ({ [PURCHASES]: [once('p1', 'gone', over)], [dropsOf('p1')]: [file()] });
   it.each([
     ['two plans were paid with the same amount', bought(), [receipt('Six-week block'), receipt('Mobility extra')]],
+    ['there are more receipts than were read', { ...bought(), more: 'r-50' }, [receipt('Six-week block')]],
     ['it was free', bought({ first_charge_cents: 0 }), []],
     ['the receipts do not load', bought(), new Error('Network Error')],
   ])('is never guessed: the day it was bought stands there when %s', async (_why, rows, receipts) => {
@@ -251,6 +252,23 @@ describe('reading', () => {
       }
       await s.unmount();
     }
+  });
+
+  it('Your plans did not load and the next read of them did: a plan that runs is never called past', async () => {
+    const running = [plan('p2', 'k2', 'Mobility extra'), plan('p1', 'k1', 'Monthly coaching')];
+    server = {
+      [PACKAGES]: [pack('k1', 'Monthly coaching'), pack('k2', 'Mobility extra')], [PURCHASES]: [buy('p2', 'k2'), buy('p1', 'k1')],
+      [PLANS]: new Error('Network Error'), [dropsOf('p1')]: [file()], [dropsOf('p2')]: [file()],
+    };
+    const s = await open();
+    expect(s.getByTestId('your-plans-failed')).toBeTruthy();
+    const answers = mockGet.getMockImplementation();
+    let reads = 0;
+    mockGet.mockImplementation((url: string) => (url === PLANS && reads++ > 0 ? Promise.resolve({ data: { plans: running } }) : answers?.(url)));
+    await pull(s);
+    expect(reads).toBe(2); // Your plans, then Past plans
+    expect(s.getByTestId('your-plans-failed')).toBeTruthy();
+    expect(past(s)).toEqual([]);
   });
 
   it('without a coach, pulling asks again too', async () => {
