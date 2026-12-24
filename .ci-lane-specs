@@ -1,0 +1,2 @@
+src/screens/auth/__tests__/loSeat.attack.test.tsx
+src/screens/auth/__tests__/loSeat.mistypedAddress.test.tsx
