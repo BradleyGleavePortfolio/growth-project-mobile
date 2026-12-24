@@ -379,6 +379,7 @@ export default function CoachInvitesScreen({
               onRefresh={onRefresh}
               // Under the clock on an iPhone; Android draws the spinner on a white disc of its own.
               progressViewOffset={insets.top}
+              style={{ zIndex: 1 }}
               tintColor={sc.textOnAccent}
               colors={[sc.accent]}
             />

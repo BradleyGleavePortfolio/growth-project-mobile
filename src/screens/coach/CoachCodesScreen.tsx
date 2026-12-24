@@ -170,12 +170,13 @@ function Problem({ text, card, box, onLayout, testID }: {
   text: string; card?: boolean; box?: React.Ref<View>; onLayout?: (e: LayoutChangeEvent) => void; testID?: string;
 }) {
   const { semanticColors: sc } = useTheme();
+  const placed = useRef(false); // once, when it appears: a phone tells every later change of its place too
   return (
     <View
       ref={box}
       accessible
       accessibilityRole="alert"
-      onLayout={onLayout}
+      onLayout={(e) => { if (!placed.current) onLayout?.(e); placed.current = true; }}
       style={[card && [styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }], styles.problem, { borderLeftColor: gold[500] }]}
       testID={testID}
     >
@@ -317,7 +318,7 @@ export default function CoachCodesScreen({
         navigation={navigation}
         scrollRef={scrollRef}
         // Under the clock on an iPhone; Android draws the spinner on a white disc of its own.
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} style={{ zIndex: 1 }} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
         testID="coach-codes-screen"
       >
         <CreateCode onCreated={(c) => applyChange(c)} page={scrollRef} />
