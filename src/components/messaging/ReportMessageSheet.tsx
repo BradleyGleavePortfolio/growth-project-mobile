@@ -20,6 +20,7 @@ import {
   DETAILS_MAX,
   reportNeedsEmergencyNote,
 } from '../../api/messagesApi';
+import { crisisWords } from '../../lib/crisisDial';
 
 export interface ReportMessageSheetProps {
   visible: boolean;
@@ -121,9 +122,7 @@ export function ReportMessageSheet({
     );
   });
   const note = reportNeedsEmergencyNote(reason) ? (
-    <Text style={goal ? goal.emergency : styles.emergency} accessibilityRole="alert" testID="report-emergency-note">
-      {REPORT_EMERGENCY_NOTE}
-    </Text>
+    <Text style={goal ? goal.emergency : styles.emergency} accessibilityRole="alert" testID="report-emergency-note" {...crisisWords(REPORT_EMERGENCY_NOTE)} />
   ) : null;
   // mobile-879-05: the heading, the rows touching (a hairline between) and the note sit together.
   const reasons = goal ? (

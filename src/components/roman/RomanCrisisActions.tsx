@@ -21,7 +21,7 @@
  * none on arrival: a calm moment, not an alarm.
  */
 import React, { useContext, useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../ui/haptics/haptics.service';
@@ -29,28 +29,11 @@ import { messageCoachLabel } from '../home/HomeHeaderActions';
 import api from '../../services/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
+import { DIAL, openDial } from '../../lib/crisisDial';
 import { readUserCacheSync } from '../../lib/userCache';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, spacing, typography } from '../../theme/tokens';
-import { logger } from '../../utils/logger';
 import type { RomanSafetyAction } from '../../api/romanSafetyActions';
-
-export const CRISIS_CALL_911 = 'Call 911';
-/** Spaced so a screen reader says "nine one one", never a whole number. */
-export const CRISIS_CALL_911_SPOKEN = 'Call 9 1 1';
-export const CRISIS_CALL_988 = 'Call 988';
-export const CRISIS_TEXT_988 = 'Text 988';
-
-/** Each number action: its label, what a screen reader says, and where it opens. */
-const DIAL = {
-  call_911: { label: CRISIS_CALL_911, spoken: CRISIS_CALL_911_SPOKEN, url: 'tel:911' },
-  call_988: { label: CRISIS_CALL_988, spoken: CRISIS_CALL_988, url: 'tel:988' },
-  text_988: { label: CRISIS_TEXT_988, spoken: CRISIS_TEXT_988, url: 'sms:988' },
-} as const;
-
-function open(url: string): void {
-  Linking.openURL(url).catch(() => logger.warn('roman.crisis_action_open_failed', url.split(':')[0]));
-}
 
 export interface RomanCrisisActionsProps {
   actions: readonly RomanSafetyAction[];
@@ -85,7 +68,7 @@ export default function RomanCrisisActions({ actions, testID = 'roman-crisis' }:
   const item = (code: RomanSafetyAction) => {
     if (code !== 'message_coach') {
       const dial = DIAL[code];
-      return { ...dial, press: () => open(dial.url) };
+      return { ...dial, press: () => openDial(dial.url) };
     }
     const label = messageCoachLabel(coachName);
     return { label, spoken: label, press: () => navigation?.navigate('Home', { screen: 'Messages' }) };

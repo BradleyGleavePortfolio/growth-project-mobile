@@ -21,6 +21,7 @@ import { useDmThreads } from '../../hooks/useCommunity';
 import { dropAuthorFromCoachInbox } from '../../hooks/useCoachCommunity';
 import { useBlockedUsersStore } from '../../store/blockedUsersStore';
 import { describeCommunityFailure } from '../../api/communityErrors';
+import { crisisAlert, crisisWords } from '../../lib/crisisDial';
 import type { CommunityMeResponse } from '../../api/communityApi';
 import {
   communitySafetyApi,
@@ -232,7 +233,7 @@ export function FormerCoachSheet({ visible, name, coachId, reportMessageId, onCl
     setBusy(true);
     try {
       await communitySafetyApi.report({ target_type: 'message', target_id: reportMessageId, reason });
-      afterClose(() => Alert.alert(COMMUNITY_REPORT_SENT_TITLE, communityReportSentMessage(reason)));
+      afterClose(() => crisisAlert(COMMUNITY_REPORT_SENT_TITLE, communityReportSentMessage(reason)));
     } catch (err) {
       const failure = describeCommunityFailure(err, 'report');
       Alert.alert(failure.title, failure.message);
@@ -290,7 +291,7 @@ export function FormerCoachSheet({ visible, name, coachId, reportMessageId, onCl
                 {COMMUNITY_REPORT_REASONS.map((r) => (
                   <SheetRow key={r.code} label={r.label} onPress={() => void report(r.code)} testID={`${testID}-reason-${r.code}`} />
                 ))}
-                <Text style={s.emergency}>{EMERGENCY_LINE}</Text>
+                <Text style={s.emergency} {...crisisWords(EMERGENCY_LINE)} />
               </View>
             )}
           </ScrollView>

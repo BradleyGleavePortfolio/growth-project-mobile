@@ -36,6 +36,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { loadFailureMessage } from '../../ui/states/QuietStates';
 import { aiRefusalOf } from '../../lib/ai/aiRefusal';
 import { AI_DAILY_CAP_TITLE, aiDailyCapBody } from '../../lib/ai/aiDailyCap';
+import { crisisWords } from '../../lib/crisisDial';
 import { featureFlags } from '../../config/featureFlags';
 import { useMyCoaches } from '../../hooks/useCalendar';
 import { JOIN_A_COACH, ROMAN_LOCK_BODY, ROMAN_LOCK_TITLE, useClientNeedsCoach } from '../../components/coachless/JoinCoachState';
@@ -102,7 +103,7 @@ function CoachLock() {
       <Headline style={s.lockTitle} testID={`${id}-title`}>{ROMAN_LOCK_TITLE}</Headline>
       <Text style={[s.lockBody, { color: ledger.muted }]} testID={`${id}-body`}>{ROMAN_LOCK_BODY}</Text>
       <LedgerButton label={JOIN_A_COACH} onPress={messageCoach} style={s.lockJoin} testID={`${id}-join`} />
-      <Text style={[s.lockHelp, { color: ledger.muted }]} testID={`${id}-crisis`}>{COMMUNITY_REPORT_CRISIS_LINE}</Text>
+      <Text style={[s.lockHelp, { color: ledger.muted }]} testID={`${id}-crisis`} {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
       {openSupport ? <TextLink label={AI_REFUSAL_ACTIONS.contactSupport} onPress={() => void openSupport()} size="small" align="start" tone="accent" testID={`${id}-support`} /> : null}
     </Screen>
   );

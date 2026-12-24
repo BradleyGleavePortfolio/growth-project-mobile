@@ -28,6 +28,7 @@ import { COMMUNITY_REPORT_CRISIS_LINE } from '../../api/communitySafetyApi';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
+import { crisisWords } from '../../lib/crisisDial';
 import { readUserCacheSync } from '../../lib/userCache';
 import { featureFlags } from '../../config/featureFlags';
 import { layout, spacing } from '../../theme/tokens';
@@ -129,7 +130,7 @@ function RomanLockHelp({ testID, join, mark, gap }: { testID: string; join: Reac
   return (
     <>
       <View {...mark}>
-        <Lede size="small" testID={`${testID}-crisis`} style={[styles.crisis, { color: edgeInk(sc), borderLeftColor: sc.textPrimary }]}>{COMMUNITY_REPORT_CRISIS_LINE}</Lede>
+        <Lede size="small" testID={`${testID}-crisis`} style={[styles.crisis, { color: edgeInk(sc), borderLeftColor: sc.textPrimary }]} {...crisisWords(COMMUNITY_REPORT_CRISIS_LINE)} />
       </View>
       {join || openSupport ? (
         <View style={[styles.help, { marginTop: spacing.sm - gap }]} testID={`${testID}-help`}>

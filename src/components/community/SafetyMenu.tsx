@@ -43,6 +43,7 @@ import HapticPressable from '../HapticPressable';
 import { useTheme } from '../../theme/useTheme';
 import { brand, forestPop as fp, neutral, spacing, semantic, voiceFaces, voiceShades } from '../../theme/tokens';
 import { describeCommunityFailure } from '../../api/communityErrors';
+import { crisisAlert, crisisWords } from '../../lib/crisisDial';
 import { dropAuthorFromCoachInbox } from '../../hooks/useCoachCommunity';
 import {
   communitySafetyApi,
@@ -222,7 +223,7 @@ export default function SafetyMenu({
       // "Report sent" carries the 911 / 988 line after Self-harm: raise it once the sheet is gone, then
       // fold the note (a host may unmount this menu when it folds).
       afterClose(() => {
-        Alert.alert(COMMUNITY_REPORT_SENT_TITLE, place === 'coach' ? coachReportSent(reason) : communityReportSentMessage(reason));
+        crisisAlert(COMMUNITY_REPORT_SENT_TITLE, place === 'coach' ? coachReportSent(reason) : communityReportSentMessage(reason));
         onReported?.();
       });
     } catch (err) {
@@ -501,9 +502,8 @@ export default function SafetyMenu({
                       : { borderColor: semanticColors.border, color: semanticColors.textPrimary },
                   ]}
                   testID={`${testID}-emergency`}
-                >
-                  {EMERGENCY_LINE}
-                </Text>
+                  {...crisisWords(EMERGENCY_LINE)}
+                />
               </>
             )}
             </ScrollView>
