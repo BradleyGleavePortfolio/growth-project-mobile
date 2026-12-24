@@ -39,9 +39,11 @@ function Leaf() {
 }
 async function list(threads: unknown[]) {
   answerWith({
-    'GET /community/me': { data: { feature_flag_state: 'enabled', workspace_id: SPACE, unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 } } },
+    'GET /community/me': { data: { feature_flag_state: 'enabled', workspace_id: SPACE, membership: null,
+      unread: { cohort_messages: 0, dm_messages: 0, mentions: 0 },
+      flags: { community_api: true, community_dm: true, community_realtime: false, community_push: true, community_telemetry: false } } },
     [`GET /community/workspaces/${SPACE}/dms`]: { data: { threads } },
-    'GET /scheduling/my-coaches': { data: [{ coach_id: COACH, name: 'Sam Carter' }] },
+    'GET /v1/clients/me/coach': { data: { id: COACH, name: 'Sam Carter' } },
   });
   const view = await render(
     <QueryClientProvider client={queryClient}>
