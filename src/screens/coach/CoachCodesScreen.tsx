@@ -195,7 +195,8 @@ export default function CoachCodesScreen({
   const [rotating, setRotating] = useState<CoachCode | null>(null);
   const [qrFor, setQrFor] = useState<CoachCode | null>(null);
   const stopped = codes.some(needsGetPaid);
-  const edits = useRef(0); // codes made, replaced or turned off here
+  const asked = useRef(0);
+  const shown = useRef(0); // the list, or the coach's own change, that the rows show: a list asked for before it is old
 
   /** Every failure is a new one, also with the same words: its line is a box of its own, so a phone tells its place. */
   const fail = useCallback((text: string) => {
@@ -220,11 +221,13 @@ export default function CoachCodesScreen({
 
   /** Pulled by the coach, or in silence when the page comes back to the front: then a failure changes nothing. */
   const refresh = useCallback(async (silent = false) => {
-    const before = edits.current;
+    asked.current += 1;
+    const n = asked.current;
     if (!silent) setRefreshing(true);
     try {
       const list = await coachCodesApi.list();
-      if (silent && before !== edits.current) return; // asked for before the coach's own change
+      if (silent && n < shown.current) return;
+      shown.current = n;
       setCodes(list.codes);
       setNote(list.tracking_note);
       setBanner(null);
@@ -244,7 +247,8 @@ export default function CoachCodesScreen({
    * under the coach link. An answer that leaves the word on Get paid out keeps the row's last one.
    */
   const applyChange = (next: CoachCode, previous?: CoachCode | null) => {
-    edits.current += 1;
+    asked.current += 1;
+    shown.current = asked.current;
     setCodes((prev) => {
       const incoming = [...(previous ? [previous] : []), next];
       const out = prev.map((c) => {
@@ -430,7 +434,7 @@ export default function CoachCodesScreen({
         </SmallWindow>
       </Modal>
 
-      <QrSheet code={stopped ? null : qrFor} onClose={() => setQrFor(null)} onShareText={shareText} />
+      <QrSheet code={qrFor} onClose={() => setQrFor(null)} onShareText={shareText} />
     </>
   );
 }
