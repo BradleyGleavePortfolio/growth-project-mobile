@@ -43,6 +43,7 @@ import {
 import {
   useWearableSamples,
 } from '../../../hooks/useWearableSamples';
+import { useLast30Days, type DaysSpan } from '../../../hooks/useLast30Days';
 import type {
   SampleSeries,
   SamplesResponse,
@@ -61,19 +62,6 @@ import BodyCard from './cards/BodyCard';
 import FitnessTrendCard from './cards/FitnessTrendCard';
 import HealthFitnessEmptyState from './empty/HealthFitnessEmptyState';
 
-const WINDOW_DAYS = 30;
-
-/**
- * Round a timestamp DOWN to the start of its hour so the rolling-window cache
- * key is stable across re-mounts within the same hour (R1 code P2 #1). Coarser
- * than an hour would let H&F data look up to 1h stale.
- */
-function roundToHour(d: Date): Date {
-  const r = new Date(d);
-  r.setMinutes(0, 0, 0);
-  return r;
-}
-
 interface Props {
   readonly targets?: ActivityTargets;
   /** Coach embed reads a client's data; omitted on the client's own surface. */
@@ -90,7 +78,9 @@ interface Props {
    * firing two near-identical requests (R1 code P1 #2 / P2 #1). Omitted on the
    * client's own surface, where the screen computes its own window.
    */
-  readonly window?: { readonly from: string; readonly to: string };
+  readonly window?: DaysSpan;
+  /** Works the parent's `window` out again on a pull to refresh; true when a new hour has begun. */
+  readonly renewWindow?: () => boolean;
 }
 
 function findSeries(
@@ -104,6 +94,7 @@ export default function HealthFitnessScreen({
   clientId,
   aiPanelSlot,
   window: windowProp,
+  renewWindow,
   targets,
 }: Props) {
   const { semanticColors: sc } = useTheme();
@@ -111,15 +102,12 @@ export default function HealthFitnessScreen({
   const reduceMotion = useReduceMotion();
   const tone = toneForBucket('HEALTH_FITNESS');
 
-  // Window: last WINDOW_DAYS, day granularity (server aggregates). When a parent
+  // Window: last 30 days, day granularity (server aggregates). When a parent
   // (the coach tab) supplies a shared, hour-rounded window we reuse it verbatim
   // so the query key matches and we don't double-fetch (R1 code P1 #2 / P2 #1).
-  const ownWindow = useMemo(() => {
-    const to = roundToHour(new Date());
-    const from = new Date(to.getTime() - WINDOW_DAYS * 24 * 60 * 60 * 1000);
-    return { from: from.toISOString(), to: to.toISOString() };
-  }, []);
-  const window = windowProp ?? ownWindow;
+  const own = useLast30Days(navigation);
+  const window = windowProp ?? own.span;
+  const renew = renewWindow ?? own.renew;
 
   const query = useWearableSamples({
     bucket: 'HEALTH_FITNESS',
@@ -232,7 +220,7 @@ export default function HealthFitnessScreen({
       refreshControl={
         <RefreshControl
           refreshing={isRefetching}
-          onRefresh={() => void refetch()}
+          onRefresh={() => { if (!renew()) void refetch(); }}
           tintColor={sc.accent}
         />
       }
