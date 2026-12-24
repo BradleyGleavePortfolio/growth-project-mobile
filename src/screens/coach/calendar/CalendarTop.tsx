@@ -26,7 +26,7 @@ export function CalendarTabs<K extends string>({ tabs, value, onChange }: { tabs
   const { width, fontScale } = useWindowDimensions();
   // All words in one row: they grow with the text only as far as it holds them, then they stand closer.
   const words = tabs.reduce((sum, [, label]) => sum + wide(label, TAB), 0);
-  const [room, gaps] = [width - 2 * layout.gutter, Math.max(1, tabs.length - 1)];
+  const [room, gaps] = [width - 2 * layout.gutter - tabs.length, Math.max(1, tabs.length - 1)]; // a phone rounds each width up to its next pixel
   const cap = Math.max(1, Math.min(GROWTH, (room - gaps * NEAR) / words));
   const scale = Math.min(fontScale, cap);
   const columnGap = Math.max(NEAR, Math.min(FAR, (room - words * scale) / gaps));
