@@ -152,7 +152,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
       // completed_at / sets_data, which do not exist, so the coach saw every
       // client workout as "Workout", "In progress", 0/0 sets and 0 lbs.
       setWorkoutSessions(
-        mapCoachWorkoutSessions(data.recent_workouts) as unknown as WorkoutSession[],
+        mapCoachWorkoutSessions(data.recent_workouts, data.recent_assignments) as unknown as WorkoutSession[],
       );
 
     } catch (err) {
