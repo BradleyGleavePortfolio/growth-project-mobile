@@ -146,7 +146,8 @@ export function useSpaceTree() {
       : { key: c.id, label: c.name, icon: icon(c.kind), badge: spaceBadge(c.unread_count), target: { kind: 'space', id: c.id } }));
   const spaces: SpaceRow[] = layers.top;
   if (coachId) spaces.push({ key: 'leaderboard', label: 'Leaderboard', icon: 'podium-outline', chip: 'Private', target: { kind: 'route', name: 'Leaderboard' } });
-  if (featureFlags.communityClassroom) spaces.push({ key: 'classroom', label: 'Classroom', icon: 'book-outline', target: { kind: 'route', name: 'CommunityClassroom' } });
+  // LEARN-SOON-M (#203-E216, D126): no coach can write a lesson yet, so the row comes with Learn (learnHub).
+  if (featureFlags.communityClassroom && featureFlags.learnHub) spaces.push({ key: 'classroom', label: 'Classroom', icon: 'book-outline', target: { kind: 'route', name: 'CommunityClassroom' } });
   const dms: SpaceRow[] = coachId && coachChat.known && !coachChat.closed
     ? [{ key: 'coach', label: first || 'Your coach', meta: first ? 'Your coach' : undefined, icon: 'chatbubble-outline', badge: coachUnread.data ?? 0, target: { kind: 'coach' } }]
     : [];
