@@ -773,6 +773,7 @@ Operator-action checklist for the TestFlight launch of the fitness mobile app. E
 |---|---|---|---|
 | `EXPO_PUBLIC_FEATURE_BLOODWORK` | `src/config/featureFlags.ts:169` | `"false"` in the store build's block of `eas.json`; store nothing in EAS | OPTIONAL, v1.1. Default `false`. The first version of the app ships with bloodwork hidden: `src/__tests__/bloodworkFeatureFlag.test.ts` pins the default, `src/config/__tests__/allOnSwitches.test.ts` the store build's value. |
 | `EXPO_PUBLIC_WAVE11_MOCK` | `src/services/wave11Adapters.ts:25` | EAS secret (eas.json env block, profile `development` only) | OPTIONAL — dev only. Forces wave-11 adapters to return mocked data so screens render without a live backend. Never set in `production`. |
+| `EXPO_PUBLIC_SCREENSHOT_CLOCK` | `src/screenshots/clock.ts:10` | nowhere by hand: `scripts/ios-walk/setup.js` sets it | The hour at which the made-up day of the simulator walk begins (`src/screenshots/README.md`). Read only together with `EXPO_PUBLIC_SCREENSHOT_MODE`. Leave unset in every release. |
 | `EXPO_PUBLIC_SCREENSHOT_MODE` | `src/screenshots/mode.ts:8` | EAS secret (eas.json env block, profile `preview` only) | OPTIONAL — screenshot capture only. Drives the App Store / Play Store screenshot fixtures. Leave unset in `production`. |
 
 ### Currently set (verify, do not introspect)
