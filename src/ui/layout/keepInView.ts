@@ -183,7 +183,7 @@ export function useListInPlace(from: number) {
   const at = useRef({ y: 0, over: 0, list: false, touched: false });
   const tell = useCallback((news: Partial<typeof at.current>) => {
     const { y, over, list } = Object.assign(at.current, news);
-    hold(list && y > over ? from : 0);
+    void list; hold(y > over ? from : 0);
   }, [from]);
   return {
     page: {

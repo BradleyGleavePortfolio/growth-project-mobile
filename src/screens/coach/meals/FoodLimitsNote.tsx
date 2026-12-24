@@ -57,7 +57,7 @@ export function FoodLimitsNote({ roster, ids, short = false }: { roster: Roster;
 
   const old = !!roster.data && roster.isError;
   const lost = ids.length > 0 && (old || (!roster.data && roster.isFetchedAfterMount));
-  const said = eaters.length ? sayLimits(eaters.map((e) => ({ ...e, other: other.get(e.id) })), (roster.data ?? []).map((c) => c.name), short, mine.length)
+  const said = eaters.length ? sayLimits(eaters.map((e) => ({ ...e, other: other.get(e.id) })), (roster.data ?? []).map((c) => c.name), short)
     : lost ? NONE_READ : old ? { lead: 'Food limits.', text: MAYBE_OLD } : undefined;
   if (!said || (short && said.quiet && !old)) return null;
   return <SaidNote said={said} old={old && said.text !== MAYBE_OLD} short={short}

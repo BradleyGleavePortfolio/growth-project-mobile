@@ -96,10 +96,11 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
     : /client/i.test(message) ? `${first} is no longer your client.` : 'This day plan was archived.');
 
   return (
-    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} footer={
+    <Screen edges={['bottom']} contentStyle={styles.content} inPlace={held.page} footer={<>
+      {failed ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{failed}</Text> : null}
       <PrimaryButton label={client ? `Assign to ${first}` : 'Assign to a client'} haptic={false} disabled={blocked}
         accessibilityHint={client ? undefined : 'Pick a client first'}
-        loading={assign.isPending} onPress={() => void submit()} testID="assign-submit" />}>
+        loading={assign.isPending} onPress={() => void submit()} testID="assign-submit" /></>}>
       <Masthead title="Assign to a client" sub={p ? `${p.name} · ${num(kcal)} kcal a day` : undefined} onBack={() => navigation.goBack()}>
         <Chips label="Starts" items={startChips} value={starts} onChange={setStarts} scroll
           pick={{ label: 'Pick a start date', open: picking === 'start', chosen: customStart, onPress: () => toggle('start') }} />
@@ -128,7 +129,6 @@ export default function MealPlanAssignScreen({ route, navigation }: ProgramsScre
         ) : other ? (
           <Notice icon="information-circle-outline">{`${first} is on ${other.plan.name} from ${fmt(other.from)}. On days both plans cover, ${first} sees both.`}</Notice>
         ) : null}
-        {failed ? <Text accessibilityRole="alert" style={[typography.body, { color: sc.textPrimary }]}>{failed}</Text> : null}
         {client && target ? <Text style={[typography.body, { color: sc.textMuted }]}>{`Plan ${num(kcal)} · target ${num(target.calories_kcal)} kcal`}</Text> : null}
       </View>
       {!roster.data ? (
