@@ -35,6 +35,7 @@ jest.mock('../api/messagesApi', () => ({ messagesModerationApi: { listBlocked: a
 jest.mock('../services/commandCenterApi', () => ({ ...jest.requireActual('../services/commandCenterApi'), commandCenterApi: { getActionQueue: async () => ({ data: [] }) } }));
 jest.mock('../components/home/PushPermissionCard', () => () => null);
 jest.mock('../screens/coach/broadcasts/BroadcastsEntry', () => ({ BroadcastsEntry: () => null }));
+jest.mock('../screens/coach/lookup/ClientPeekSheet', () => () => null);
 let mockCoach: string | undefined = 'coach-1';
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => (mockCoach ? { id: mockCoach, role: 'coach' } : null) }));
 
