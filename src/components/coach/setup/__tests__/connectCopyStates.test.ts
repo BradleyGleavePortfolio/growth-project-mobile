@@ -8,7 +8,10 @@
  * (growth-project-backend src/connect/connect-readiness.ts), so a text says
  * that clients can pay today only then. A client who already pays goes on.
  */
-import { connectCopy, payoutsPaused } from "../../../../lib/coachSetup/connectCopy";
+import {
+  connectCopy,
+  payoutsPaused,
+} from "../../../../lib/coachSetup/connectCopy";
 import type { ConnectView } from "../../../../api/coachSetupApi";
 
 const view = (over: Partial<ConnectView>): ConnectView => ({
@@ -45,6 +48,24 @@ describe("connectCopy is truthful for every Stripe switch combination", () => {
     const c = connectCopy(view({ chargesEnabled: true, deadline }));
     expect(c.body).toBe(payoutsPaused(by));
     expect(c.body.includes("January 15, 2027")).toBe(by !== null);
+  });
+
+  // The server also says "restricted" for a reason alone (deriveConnectState), for example while Stripe reviews an account.
+  it.each([null, "2027-01-15T18:00:00Z"])("restricted, charges on, payouts off, and Stripe lists nothing (deadline %s): nothing is asked for", (deadline) => {
+    const c = connectCopy(
+      view({
+        chargesEnabled: true,
+        actionRequired: false,
+        currentlyDue: [],
+        disabledReason: "under_review",
+        deadline,
+      }),
+    );
+    expect(c.due).toEqual([]);
+    expect(c.title).toBe("Stripe has paused your payouts");
+    expect(c.body).toBe(payoutsPaused(null, false));
+    expect(c.body).not.toMatch(/send|these|January/i);
+    expect(c.body).toMatch(/^New clients cannot pay you/);
   });
 
   it("restricted, charges off, payouts on: new payments are paused, earned money still pays out", () => {
