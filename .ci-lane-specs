@@ -1,0 +1,8 @@
+src/screens/coach/meals/__tests__/lo1204r2.place.test.tsx
+src/utils/coach/__tests__/lo1204r2.profiles.test.ts
+src/__tests__/lo1204r2.fileWeight.test.tsx
+src/__tests__/lo1204.fileWeight.test.tsx
+src/screens/coach/meals/__tests__/lo1204.pickedInSight.test.tsx
+src/screens/coach/meals/__tests__/lo1204.wayOfEating.test.tsx
+src/__tests__/ls1204.clientFile.test.tsx
+src/screens/coach/meals/__tests__/ls1204.attack.test.tsx
