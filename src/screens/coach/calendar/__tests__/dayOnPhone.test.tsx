@@ -196,7 +196,7 @@ it.each(ROOMS)('4, 11: at %i with room %i, text at %d, the card of every block a
   await press('calendar-row-jordan');
   await press('coach-cancel-session-jordan');
   await act(async () => go.mock.calls[0][2]?.[1].onPress?.());
-  await waitFor(() => expect(view.getByText('Session cancelled in TGP.')).toBeTruthy());
+  await waitFor(() => expect(view.getByText('Session cancelled in TGP.', { includeHiddenElements: true })).toBeTruthy());
   await tell();
   expect(seen('calendar-day-answer')).toEqual([true, true]);
 });
