@@ -1,7 +1,7 @@
 // Phase 9: Bell icon + NotificationCenter added to CoachNavigator.
 // All existing routes preserved.
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { AppState, Platform, Pressable, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { BottomTabBar, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { CommonActions, StackActions, getFocusedRouteNameFromRoute, type NavigationProp, type NavigatorScreenParams } from '@react-navigation/native';
@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { coachApi } from '../services/api';
 import { logger } from '../utils/logger';
 import { HapticService } from '../ui/haptics/haptics.service';
+import { FitText } from '../ui/text/FitText';
 import ClientsListScreen from '../screens/coach/ClientsListScreen';
 import CoachHomeScreen from '../screens/coach/CoachHomeScreen';
 import MessagesScreen from '../screens/coach/MessagesScreen';
@@ -928,10 +929,8 @@ export default function CoachNavigator() {
           );
         },
         tabBarLabel: ({ focused, color, children }) => (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
+          <FitText
+            room={(w) => w / navigation.getState().routes.filter((tab) => !entryTabOf(tab.name)).length}
             // COACHTABS (K4): six labels fit at 360 pt when they grow to at most 110%.
             maxFontSizeMultiplier={tabsV2 ? 1.1 : 1.3}
             style={[
@@ -940,7 +939,7 @@ export default function CoachNavigator() {
             ]}
           >
             {children}
-          </Text>
+          </FitText>
         ),
         tabBarStyle: {
           backgroundColor: sc.bgPrimary,

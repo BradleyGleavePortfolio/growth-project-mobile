@@ -4,8 +4,10 @@
  * divided by vertical hairlines. No boxes, no colour per value.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { layout } from '../../theme/tokens';
+import { FitText } from '../../ui/text/FitText';
 import { QuietOverline } from '../../ui/sections/QuietSection';
 
 export interface BodyNumberCell {
@@ -29,16 +31,14 @@ export default function BodyNumbers({ cells }: { cells: BodyNumberCell[] }): Rea
           style={[styles.cell, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: sc.border }]}
         >
           <QuietOverline style={styles.overline} numberOfLines={1}>{cell.label}</QuietOverline>
-          <Text
+          <FitText
             testID={cell.testID}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
+            room={(w) => (w - 2 * layout.gutter) / cells.length - 8}
             maxFontSizeMultiplier={1.3}
             style={[styles.value, { color: sc.textPrimary }]}
           >
             {cell.value}
-          </Text>
+          </FitText>
           {cell.unit ? <QuietOverline style={styles.unit}>{cell.unit}</QuietOverline> : null}
         </View>
       ))}

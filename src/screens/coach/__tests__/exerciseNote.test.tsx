@@ -152,6 +152,7 @@ jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 let mockParams: { planId?: string } = {};
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
+  usePreventRemove: jest.fn(),
   useRoute: () => ({ name: 'CoachWorkoutBuilder', params: mockParams }),
   useNavigation: () => ({ goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn(), addListener: () => jest.fn() }),
 }));
