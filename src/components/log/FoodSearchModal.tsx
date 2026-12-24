@@ -171,6 +171,14 @@ export default function FoodSearchModal(props: Props) {
   // PLAN-SWAPS-M (R4, C_something): a plan meal's Something else has its own title and no meal line.
   const head = props.planMeal ? 'Something else' : title;
   const mealLine = props.planMeal ? null : at;
+  // Over the foods these two scroll with them: standing still they left no room for a food with text at 200 percent.
+  const over = (
+    <>
+      {props.onMealChange ? <MealChoiceRow testID="food-search-meals" value={activeMealType} onChange={props.onMealChange}
+        disabled={props.saving} style={styles.mealRow} /> : null}
+      {props.addedFoodName ? <Text style={styles.addedMessage} accessibilityLiveRegion="polite">Added {props.addedFoodName}.</Text> : null}
+    </>
+  );
   return (
     <Modal testID="food-search-sheet" visible={visible} animationType="slide" transparent statusBarTranslucent onRequestClose={onClose} onShow={props.onShow}>
       <KeyboardAvoidingView
@@ -208,20 +216,11 @@ export default function FoodSearchModal(props: Props) {
                   {props.planMeal ? <Text testID="food-search-instead" style={styles.instead}>{props.planMeal.instead}</Text> : null}
                 </View>
 
-                {props.onMealChange ? (
-                  <MealChoiceRow testID="food-search-meals" value={activeMealType} onChange={props.onMealChange} disabled={props.saving}
-                    style={styles.mealRow} />
-                ) : null}
-
-                {props.addedFoodName ? (
-                  <Text style={styles.addedMessage} accessibilityLiveRegion="polite">
-                    Added {props.addedFoodName}.
-                  </Text>
-                ) : null}
-
+                {manualMode ? over : null}
                 <View style={styles.modalContainer}>
                   {!manualMode ? (
                     <FoodSearchView
+                      over={over}
                       searchQuery={props.searchQuery}
                       onSearchChange={props.onSearchChange}
                       onClearSearch={props.onClearSearch}
