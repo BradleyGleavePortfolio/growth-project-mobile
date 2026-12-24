@@ -24,6 +24,7 @@ import MealPlanAssignScreen from "../screens/coach/meals/MealPlanAssignScreen";
 import { featureFlags } from "../config/featureFlags";
 import type { ProgramsStackParamList } from "../screens/coach/programs/types";
 import { mast } from "../screens/client/workouts/workoutStyleC";
+import { forestBar, forestBarLayout } from "./forestBar";
 import { voiceFaces } from "../theme/tokens";
 
 const Stack = createNativeStackNavigator<ProgramsStackParamList>();
@@ -37,17 +38,20 @@ export default function ProgramsStackNavigator() {
       <Stack.Screen
         name="ProgramsLibrary"
         component={ProgramsLibraryScreen}
-        options={{ headerShown: false }}
+        // The title is the word beside Back over the next page (iPhone); without one it is the route's own name.
+        options={{ headerShown: false, title: "Programs" }}
       />
       <Stack.Screen
         name="ProgramEditor"
         component={ProgramEditorScreen}
-        options={{ title: "Program" }}
+        options={{ title: "Program", ...forestBar }}
+        layout={forestBarLayout}
       />
       <Stack.Screen
         name="ProgramForm"
         component={ProgramFormScreen}
-        options={{ title: "New program" }}
+        options={{ title: "New program", ...forestBar }}
+        layout={forestBarLayout}
       />
       <Stack.Screen
         name="ProgramDayPicker"
