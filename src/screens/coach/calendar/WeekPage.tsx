@@ -256,14 +256,14 @@ export function WeekPage({ week, navigation, page, toTop, show, linkActions, out
     const link = row ? row.p.is !== 'mark' : !over;
     const mine = row && (row.answer || link || over) ? row : null; // one opened for its outcome closes once that is recorded
     const opens = over || p.is === 'coming' || p.is === 'now' || !!mine;
-    // A refusal stands only while the session still waits for its answer: not once it has its outcome, or has gone.
-    const told = said[id];
-    const why = told && !told.n.status && id !== out && p.is !== 'done' && p.is !== 'missed' ? told : null;
+    const why = said[id] && !said[id].n.status ? said[id] : null;
     const box = !mine || mine.answer ? null : link ? linkActions(p.s, (n) => {
       heard(p.s, n, 'link');
       if (n.status) setOpen((other) => other ?? { p, at: 0, answer: n.text }); // the row stays where it stood to say so
     }, why?.by === 'link' ? why.n.text : undefined) : outcomeActions(p.s, (n) => heard(p.s, n, 'row'));
-    const under = why && !(box && link && why.by === 'link') ? why.n.text : null; // what was refused in the box is said in it
+    // What was refused in the box is said in it. Under the row a refusal stands only while the session still waits for its
+    // answer: not once it has its outcome, or has gone.
+    const under = why && id !== out && p.is !== 'done' && p.is !== 'missed' && !(box && link && why.by === 'link') ? why.n.text : null;
     return {
       label: '', testID: `calendar-row-${id}`, onGrow: (block) => bring(block, !mine), answer: mine?.answer ?? (id === out ? GONE : undefined),
       onPress: mine?.answer ? undefined : p.is === 'request' ? () => change('requests') : opens ? () => press(p) : undefined,
