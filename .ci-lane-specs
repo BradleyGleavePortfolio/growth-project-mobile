@@ -1,0 +1,3 @@
+src/screens/community/__tests__/communityAnswersInSight.test.tsx
+src/screens/community/__tests__/postReplyBoxInSight.test.tsx
+src/screens/community/__tests__/communityPagesStyleC.test.tsx
