@@ -138,7 +138,8 @@ export function WorkoutsTab({
                   <Text style={meta}>Exercises</Text>
                 </View>
                 <View style={styles.sessionStat}>
-                  <Text style={heading}>{completedSets}/{totalSets}</Text>
+                  {/* Logged sets only: the plan's number is not known here, so "3/3" would read as a whole plan done. */}
+                  <Text style={heading}>{completedSets === totalSets ? completedSets : `${completedSets}/${totalSets}`}</Text>
                   <Text style={meta}>Sets</Text>
                 </View>
                 <View style={styles.sessionStat}>
