@@ -32,11 +32,11 @@ const navSource = fs.readFileSync(path.join(__dirname, '..', 'ClientNavigator.ts
 for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const modulePath = match[1];
   jest.doMock(`../${modulePath}`, () => ({
-    __esModule: true, default: () => <Text testID="destination">{modulePath}</Text>,
+    __esModule: true, default: function Screen() { return <Text testID="destination">{modulePath}</Text>; },
   }));
 }
 jest.doMock('../CommunityNavigator', () => ({
-  __esModule: true, default: () => <Text testID="destination">CommunityNavigator</Text>,
+  __esModule: true, default: function Screen() { return <Text testID="destination">CommunityNavigator</Text>; },
 }));
 const ClientNavigator = require('../ClientNavigator').default;
 
