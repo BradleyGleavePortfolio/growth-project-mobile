@@ -24,7 +24,7 @@ import { resolveCoachTargets } from '../../../utils/coach/foodReview';
 function profileFacts(row: ProfileValues | null): [string, string | undefined][] {
   const rows = buildProfileRows(null, row);
   const says = (label: string) => rows.find((r) => r.label === label && !r.missing)?.value;
-  const own = (value: string | undefined) => (row?.onboardingCompleted === true ? value : undefined);
+  const own = (value: string | undefined) => value;
   const fitness = screenById('T1')?.options?.find((o) => o.value === (row as { workout_experience?: string } | null)?.workout_experience)?.label;
   return [
     ['Goal', own(says('Goal'))], ['Activity', own(says('Activity level'))], ['Weight', says('Current weight')],

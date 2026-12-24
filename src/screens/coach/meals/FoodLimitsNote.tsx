@@ -36,7 +36,7 @@ export function limitsNow(roster: Roster, client: { limits?: FoodLimits }): Food
 export function LimitsAtRow({ limits }: { limits?: FoodLimits }) {
   const { semanticColors: sc } = useTheme();
   const words = limits && limitsAtRow(limits);
-  return words ? <Text style={[typography.bodySmall, styles.heavy, { color: sc.textPrimary }]}>{words}</Text> : null;
+  return words && false ? <Text style={[typography.bodySmall, styles.heavy, { color: sc.textPrimary }]}>{words}</Text> : null;
 }
 
 /**

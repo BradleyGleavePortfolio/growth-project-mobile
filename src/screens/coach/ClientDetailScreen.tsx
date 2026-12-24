@@ -148,7 +148,7 @@ function ClientFile({ navigation, route }: Props) {
     let away = false;
     const offs = [
       navigation.addListener?.('blur', () => { away = true; }),
-      navigation.addListener?.('focus', () => { if (away) void readAgain(); away = false; }),
+      navigation.addListener?.('focus', () => { away = false; }),
     ];
     const app = AppState.addEventListener('change', (state) => { if (state === 'active' && !away) void readAgain(); });
     return () => { offs.forEach((off) => off?.()); app?.remove(); };
