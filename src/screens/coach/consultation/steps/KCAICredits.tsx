@@ -12,7 +12,7 @@ import { StyleSheet, View } from 'react-native';
 import { PrimaryButton } from '../../../../ui';
 import { spacing } from '../../../../theme/tokens';
 import { featureFlags } from '../../../../config/featureFlags';
-import { RomanLine } from '../../../consultation/components';
+import { RomanCard } from '../../../consultation/components';
 import CreditStatementCard from '../../../../components/coach/credits/CreditStatementCard';
 import CreditGuideRows from '../../../../components/coach/credits/CreditGuideRows';
 import { CREDIT_ROMAN_ASK, CREDIT_SETUP_COPY, setupRows } from '../../../../components/coach/credits/creditCopy';
@@ -31,7 +31,7 @@ export default function KCAICredits({ onNext, onBack, onFinishLater, progress, e
       testID="coach-step-KC"
     >
       {credits ? <CreditStatementCard budget={credits.budget} /> : null}
-      {featureFlags.coachRomanNoDailyLimit ? <RomanLine text={CREDIT_ROMAN_ASK} size={40} /> : null}
+      {featureFlags.coachRomanNoDailyLimit ? <RomanCard text={CREDIT_ROMAN_ASK} style={styles.roman} /> : null}
       <View style={styles.rows}>
         <CreditGuideRows rows={setupRows(credits?.packsSold ?? false)} />
       </View>
@@ -40,5 +40,6 @@ export default function KCAICredits({ onNext, onBack, onFinishLater, progress, e
 }
 
 const styles = StyleSheet.create({
+  roman: { marginTop: spacing.lg },
   rows: { marginTop: spacing.xl },
 });

@@ -59,6 +59,8 @@ import InviteShareCard from "../components/coach/setup/InviteShareCard";
 import SetupNotice from "../components/coach/setup/SetupNotice";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import CoachConsultationFlow from "../screens/coach/consultation/CoachConsultationFlow";
+import { ForestWait } from "../screens/coach/consultation/CoachStepFrame";
+import { useStatusBarBandWhile } from "../components/StatusBarBand";
 import { WithCoachCredits, type CoachCredits } from "../components/coach/credits/useCoachCredits";
 import { readUserCache } from "../lib/userCache";
 import { keepOwnName } from "../lib/nameAsk";
@@ -967,7 +969,7 @@ const makeStyles = (colors: ThemeColors) =>
  * Overview checklist; they are never asked before the practice is set up.
  */
 export default function CoachWizardNavigator() {
-  const { colors } = useTheme();
+  const { semanticColors: sc } = useTheme();
   const [who, setWho] = useState<CurrentUser | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
@@ -979,13 +981,9 @@ export default function CoachWizardNavigator() {
       alive = false;
     };
   }, []);
-  if (who === undefined) {
-    return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
-        <ActivityIndicator color={colors.primary} accessibilityLabel="Loading your setup" />
-      </View>
-    );
-  }
+  // The same forest wait as the flow's own, with the strip behind the clock, so the start never turns from sand to green.
+  useStatusBarBandWhile(sc.surface.forestBand, who === undefined);
+  if (who === undefined) return <ForestWait label="Loading your setup" />;
   const flow = (credits: CoachCredits | null) => (
     <CoachConsultationFlow
       userId={who?.id ?? "coach"}
