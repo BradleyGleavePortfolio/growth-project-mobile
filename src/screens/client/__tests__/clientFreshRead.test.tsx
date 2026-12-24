@@ -1,7 +1,7 @@
 /**
- * CLIENT-FRESH-READ-M: a client who opens a workout sees and starts the newest one. The real screens (Train, the workout's
- * page, the missed-day card) over the app's own query client, beside a pretend server that can be slow, silent, gone or
- * changed between two reads.
+ * CLIENT-FRESH-READ-M: a client who opens a workout sees and starts the newest one, and a workout that is under way keeps
+ * the exercises it began with. The real screens (Train, the workout's page, the missed-day card) over the app's own query
+ * client, beside a pretend server that can be slow, silent, gone or changed between two reads.
  * Today is Wednesday 2026-11-25.
  */
 import React from 'react';
@@ -501,4 +501,171 @@ it.each(DOORS.slice(0, 2))('c: "Resume workout" never waits: %s', async (_door, 
   expect(view.getByText('Resume workout')).toBeTruthy();
   await fireEvent.press(view.getByTestId(button));
   expect(opened()).toHaveLength(1);
+});
+
+/** Starts the workout by a door and leaves it on the phone; `entered` ticks the first set, as a client who trains does. */
+const startFrom = async (page: () => React.ReactElement, button: string, entered: boolean) => {
+  const view = await wrap(page());
+  await pass(1);
+  await fireEvent.press(view.getByTestId(button));
+  await pass(1);
+  const params = opened()[0];
+  await view.unmount();
+  await phoneKeeps(params.exercises, entered, params.assignmentId);
+  mockNavigate.mockClear();
+  return params.exercises;
+};
+const phoneKeeps = async (exercisesJson: string, entered: boolean, assignmentId = 'wed') => {
+  const sessionExercises = routineSessionExercises(exercisesJson);
+  if (entered) sessionExercises[0].sets[0].completed = true;
+  await saveActiveWorkoutSession('client-a', {
+    startedAtMs: Date.now() - 600_000, routineName: 'Full body A', exercisesJson, assignmentId, idempotencyKey: 'key-1', sessionExercises,
+  });
+};
+
+describe.each([
+  ['Train', () => <WorkoutScreen />, 'train-start', /^train-block-/, /adjusted$|reason$/],
+  ['the page', () => <WorkoutAssignmentDetailScreen />, 'assignment-start', /^assignment-row-/, /^assignment-adjusted-/],
+] as Array<[string, () => React.ReactElement, string, RegExp, RegExp]>)('d and e: a started workout on %s', (door, page, button, rows, marks) => {
+  const label = (view: Awaited<ReturnType<typeof wrap>>) => view.getByTestId(button).props.accessibilityLabel;
+  const began = [
+    row(1, SQUAT, { notes: 'Pause at the bottom.' }),
+    row(2, 'push-up', { weight_lbs: null, superset_group_id: 'g1', sets: 3 }), row(3, 'plank', { weight_lbs: null, superset_group_id: 'g1', sets: 3, unit: 'seconds', reps_or_duration_seconds: 45 }),
+  ];
+
+  it('something entered, then a change: the exercises it began with, supersets too and no mark, and Resume opens them', async () => {
+    server.rows = [day('wed', WED, 'Full body A', began)];
+    const json = await startFrom(page, button, true);
+    server.rows = [now('wed', WED, { roman_adjusted_sets: [{ order: 1, sets: 3, sets_before: 4, client_reason: 'Easy week.' }] })];
+    const view = await wrap(page());
+    await pass(1);
+    expect(label(view)).toBe('Resume workout');
+    expect(view.queryByText(/Pull Up/)).toBeNull();
+    expect(view.getByText(/^3 exercises| 3 exercises/)).toBeTruthy();
+    expect(view.getByText('Push Up + Plank')).toBeTruthy(); // one block, as it began
+    expect(view.getByText('Superset · 3 rounds')).toBeTruthy();
+    expect(view.getAllByText('Pause at the bottom.')).toHaveLength(1);
+    expect(view.getAllByTestId(rows)).toHaveLength(door === 'Train' ? 2 : 3);
+    if (door === 'the page') {
+      expect(view.getByText('4 sets × 5 reps · 185 lb · 90s rest')).toBeTruthy();
+      expect(view.getByText('3 sets × 45 sec · 90s rest')).toBeTruthy();
+    } else expect(view.getByText('4 × 5 · 185 lb')).toBeTruthy();
+    expect(view.queryAllByTestId(marks).map((e) => e.props.testID)).toEqual([]);
+    expect(view.queryByText(/adjusted today|Changed by|Updated by your coach|Easy week/)).toBeNull();
+    await fireEvent.press(view.getByTestId(button));
+    expect(opened()).toEqual([expect.objectContaining({ exercises: json, resume: true, assignmentId: 'wed', routineName: 'Full body A' })]);
+    // The workout is finished: the newest shows again.
+    await leave();
+    await AsyncStorage.clear();
+    await comeBack();
+    await pass(1);
+    expect(label(view)).toBe('Start workout');
+    expect(view.getByText('Pull Up')).toBeTruthy();
+  });
+
+  it('nothing entered, then a change: no workout in progress, and Start opens the newest', async () => {
+    server.rows = [was()];
+    await startFrom(page, button, false);
+    server.rows = [now()];
+    const view = await wrap(page());
+    await pass(1);
+    expect(label(view)).toBe('Start workout');
+    expect(view.getByText('Pull Up')).toBeTruthy();
+    expect(view.queryByTestId('workout-resume-card')).toBeNull();
+    await fireEvent.press(view.getByTestId(button));
+    expect(opened().map(seeds)).toEqual([NEW]);
+    expect(opened()[0].resume).toBeUndefined();
+  });
+
+  it('nothing entered and nothing changed: Resume, back into the same workout', async () => {
+    server.rows = [was()];
+    const json = await startFrom(page, button, false);
+    server.rows = [was('wed', WED, { exercises: was().exercises.map((e) => ({ ...(e as object), notes: 'A new note.' })) })];
+    const view = await wrap(page());
+    await pass(1);
+    expect(label(view)).toBe('Resume workout');
+    expect(view.getAllByText('A new note.').length).toBeGreaterThan(0); // the newest rows: only the note is another
+    if (door === 'Train') expect(view.getByTestId('workout-resume-card')).toBeTruthy();
+    await fireEvent.press(view.getByTestId(button));
+    expect(opened()).toEqual([expect.objectContaining({ exercises: json, resume: true })]);
+  });
+});
+
+it('d: under way, the page reads the names and the rest it began with: a rest the coach left empty is not "60s rest"', async () => {
+  server.rows = [day('wed', WED, 'Full body A', [row(1, SQUAT, { rest_seconds: null })])];
+  const page = () => <WorkoutAssignmentDetailScreen />;
+  const json = await startFrom(page, 'assignment-start', true);
+  expect(JSON.parse(json)[0].restSec).toBe(60); // the timer runs as before
+  await phoneKeeps(JSON.stringify([{ ...JSON.parse(json)[0], exerciseName: 'High-bar squat' }]), true);
+  server.rows = [now()];
+  const view = await wrap(page());
+  await pass(1);
+  expect(view.getByText('Resume workout')).toBeTruthy();
+  expect(view.getByText('High-bar squat')).toBeTruthy();
+  expect(view.getByText('4 sets × 5 reps · 185 lb')).toBeTruthy();
+  expect(view.queryByText(/s rest/)).toBeNull();
+});
+
+it('d: a saved list that cannot be read: the page draws the newest and still resumes', async () => {
+  server.rows = [was()];
+  const json = await startFrom(() => <WorkoutAssignmentDetailScreen />, 'assignment-start', true);
+  const saved = (await loadActiveWorkoutSession('client-a'))?.session;
+  await saveActiveWorkoutSession('client-a', { ...saved!, exercisesJson: json.slice(0, 20) });
+  server.rows = [now()];
+  const view = await wrap(<WorkoutAssignmentDetailScreen />);
+  await pass(1);
+  expect(view.getByText('Resume workout')).toBeTruthy();
+  expect(view.getByText('Pull Up')).toBeTruthy();
+});
+
+it('d: "Log it for Monday" on a workout under way hands over the exercises it began with, and the missed day', async () => {
+  server.rows = [was('mon', '2026-11-23')];
+  const json = await startFrom(() => <WorkoutScreen />, 'missed-log', true);
+  server.rows = [now('mon', '2026-11-23')];
+  const view = await wrap(<WorkoutScreen />);
+  await pass(1);
+  await fireEvent.press(view.getByTestId('missed-log'));
+  expect(opened()).toEqual([expect.objectContaining({ exercises: json, resume: true, assignmentId: 'mon', logDay: '2026-11-23' })]);
+});
+
+it('d: a workout finished on another phone while a start of it is still kept here: the newest exercises, and nothing to resume', async () => {
+  server.rows = [was()];
+  await startFrom(() => <WorkoutAssignmentDetailScreen />, 'assignment-start', true);
+  server.rows = [now('wed', WED, { completed_at: `${WED}T11:00:00.000Z` })];
+  const view = await wrap(<WorkoutAssignmentDetailScreen />);
+  await pass(1);
+  expect(view.getByText('Completed')).toBeTruthy();
+  expect(view.getByText('Pull Up')).toBeTruthy();
+  expect(view.queryByText('Push Up')).toBeNull();
+  expect(view.queryByTestId('assignment-start')).toBeNull();
+});
+
+describe('e: the "Workout in progress" card, while there is no reason to hide it', () => {
+  it.each([
+    ['the list was not read', () => { server.silent = true; }, undefined],
+    ['a routine or a quick workout', () => undefined, ''],
+    ['something was entered', () => undefined, 'wed'],
+  ])('%s: it stays', async (why, happens, assignmentId) => {
+    await phoneKeeps(JSON.stringify([{ exerciseId: SQUAT, exerciseName: 'Back Squat', sets: 9, reps: 9, restSec: 9 }]), why.startsWith('something'), assignmentId);
+    happens();
+    const view = await wrap(<WorkoutScreen />);
+    await pass(1);
+    expect(view.getByTestId('workout-resume-card')).toBeTruthy();
+  });
+});
+
+it('another client on the same phone never sees the first one\'s started workout, not for a moment', async () => {
+  server.rows = [was()];
+  await startFrom(() => <WorkoutAssignmentDetailScreen />, 'assignment-start', true);
+  const page = () => <QueryClientProvider client={queryClient}><WorkoutAssignmentDetailScreen /></QueryClientProvider>;
+  const view = await render(page());
+  await pass(1);
+  expect(view.getByText('Resume workout')).toBeTruthy();
+  mockUser.id = 'client-b';
+  try {
+    const slowPhone = jest.spyOn(AsyncStorage, 'getItem').mockReturnValue(new Promise(() => undefined));
+    await view.rerender(page());
+    expect(view.getByText('Start workout')).toBeTruthy();
+    slowPhone.mockRestore();
+  } finally { mockUser.id = 'client-a'; }
 });

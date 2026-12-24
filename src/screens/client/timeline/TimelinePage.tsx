@@ -17,6 +17,7 @@ import { QuietError, isConnectionFailure } from '../../../ui/states/QuietStates'
 import { Skeleton } from '../../../ui/skeletons/Skeleton';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography, type SemanticTokens } from '../../../theme/tokens';
+import { MastheadBand } from '../workouts/workoutStyleC';
 
 export const TIMELINE_COPY = {
   title: 'Timeline',
@@ -143,6 +144,7 @@ export default function TimelinePage() {
   const failedLine = (line: string, noAnswer: boolean) => (noAnswer ? `${line} ${TIMELINE_COPY.noAnswer}` : line);
   const masthead = (
     <View style={[styles.masthead, { backgroundColor: sc.surface.masthead }]}>
+      <MastheadBand color={sc.surface.masthead} />
       <Text accessibilityRole="header" style={[styles.title, { color: sc.textOnAccent }]}>{TIMELINE_COPY.title}</Text>
       <Text style={[styles.subline, { color: sc.textOnMastheadMuted }]}>{TIMELINE_COPY.subline}</Text>
     </View>
