@@ -21,9 +21,11 @@
  */
 
 import React from "react";
-import { render, waitFor, fireEvent, act } from "@testing-library/react-native";
-import { onPage, openRow, rowsOf } from "../testSupport/builderRows";
+import { render, waitFor, fireEvent, act, within } from "@testing-library/react-native";
+import { builderRows } from "../testSupport/builderRows";
 import { Alert } from "react-native";
+
+const { onPage, openRow, rowsOf } = builderRows({ act, fireEvent, within });
 
 // Drive the MWB-4 autosave flag WITHOUT `jest.resetModules()`. The screen
 // reads `featureFlags.mwbAutosave` at *render* time (a live property access in

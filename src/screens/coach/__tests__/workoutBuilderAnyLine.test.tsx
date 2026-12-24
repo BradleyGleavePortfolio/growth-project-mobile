@@ -16,9 +16,11 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appClient } from '../../../services/queryClient';
 import { useAssignWorkoutPlan } from '../../../hooks/useWorkoutBuilder';
 import { autosaveMirrorKey } from '../../../storage/autosaveMirror';
-import { closeRow, noteOn, onPage, openRow, pressOn, rowsOf, typeOn } from '../../../testSupport/builderRows';
+import { builderRows } from '../../../testSupport/builderRows';
 import { authEvents } from '../../../utils/authEvents';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+
+const { closeRow, noteOn, onPage, openRow, pressOn, rowsOf, typeOn } = builderRows({ act, fireEvent, within });
 
 jest.mock('../../../services/api', () => {
   const w = () => mockEnv.world;

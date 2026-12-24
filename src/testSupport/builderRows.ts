@@ -1,58 +1,67 @@
 /**
  * BUILDER-ROWS-M: how a test reaches an exercise of the workout builder. On the list its row is closed: one button that says
- * it. What can be changed stands on the page behind that button, one exercise at a time.
+ * it. What can be changed stands on the page behind that button, one exercise at a time. A test hands in the three tools of its
+ * own library: this folder counts as the app's source, which loads nothing that is there for tests alone.
  */
-import { act, fireEvent, within, type render } from '@testing-library/react-native';
-
-type View = Pick<Awaited<ReturnType<typeof render>>, 'getByTestId' | 'queryByTestId' | 'queryAllByTestId' | 'getAllByLabelText'>;
-type Drawn = { children: unknown[] };
-const said = (part: unknown): string => (typeof part === 'string' ? part : ((part as Drawn).children ?? []).map(said).join(''));
-const press = (part: unknown) => act(async () => { await fireEvent.press(part as never); });
-
-/** Leaves the page of an exercise, if one is open. */
-export async function closeRow(v: View) {
-  const done = v.queryByTestId('builder-exercise-done');
-  if (done) await press(done);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a drawn part, as the test's library gives it
+type Part = any;
+type View = Record<'getByTestId' | 'queryByTestId' | 'queryAllByTestId' | 'getAllByLabelText', (words: string | RegExp) => Part>;
+interface Row { name: string; numbers: string; note: string; sets?: string; count?: string; timed: boolean }
+interface Tools {
+  act: (run: () => Promise<void>) => PromiseLike<unknown>;
+  fireEvent: { press: (part: Part) => unknown; changeText: (part: Part, text: string) => unknown };
+  within: (part: Part) => Part;
 }
-/** Opens the page of the row at this place of the list, the first being 0. */
-export async function openRow(v: View, i = 0) {
-  if (v.queryByTestId(`row-${i}-steppers`)) return;
-  await closeRow(v);
-  await press(v.getByTestId(`row-${i}-header`));
-  await act(async () => undefined); // the phone has said by then whether it wants less motion
-}
-
+const said = (part: Part): string => (typeof part === 'string' ? part : (part.children ?? []).map(said).join(''));
 /** What the open card called them, as the page calls them now. */
 const NOW: Record<string, string | RegExp> = {
   'Move exercise up': 'Move up', 'Move exercise down': 'Move down', 'Remove exercise': /^Remove from this (day|workout)$/, 'Rest (s)': /^Rest, /,
 };
-/** A box or a button of the open page, by its spoken name. */
-export function onPage(v: View, name: string) {
-  const [page, now] = [within(v.getByTestId('builder-exercise')), NOW[name] ?? name];
-  return page.queryByLabelText(now) ?? page.getByRole('button', { name: now });
-}
-/** The same of any row: it is opened first. */
-export async function ofRow(v: View, name: string, i = 0) {
-  await openRow(v, i);
-  return onPage(v, name);
-}
-/** Presses it; any other button of the builder too, by its name. */
-export const pressOn = async (v: View, name: string, i = 0) =>
-  press(/^(Increase|Decrease|Move|Remove) /.test(name) ? await ofRow(v, name, i) : v.getAllByLabelText(name)[i]);
-export const typeOn = async (v: View, name: string, text: string, i = 0) => {
-  const box = await ofRow(v, name, i);
-  await act(async () => { await fireEvent.changeText(box, text); });
-};
-export const noteOn = async (v: View, text: string, i = 0) => {
-  await openRow(v, i);
-  await act(async () => { await fireEvent.changeText(v.getByTestId(`row-${i}-note`), text); });
-};
 
-/** Every row as it stands on the list, page or no page. */
-export const rowsOf = (v: View) => v.queryAllByTestId(/^row-\d+-header$/).map((row, i) => {
-  const inside = (part: string) => { const hit = within(row).queryByTestId(`row-${i}-${part}`); return hit ? said(hit) : ''; };
-  const [, sets, count, timed] = /^(\d+) \u00d7 (\d+)( sec)?/.exec(inside('numbers')) ?? [];
-  return { name: inside('name'), numbers: inside('numbers'), note: inside('words'), sets, count, timed: !!timed };
-});
-/** A note's box while its page is open; else what its closed row shows of it. */
-export const noteBox = (v: View, i = 0) => v.queryByTestId(`row-${i}-note`) ?? { props: { value: rowsOf(v)[i].note } };
+export function builderRows({ act, fireEvent, within }: Tools) {
+  const press = (part: Part) => act(async () => { await fireEvent.press(part); });
+  /** Leaves the page of an exercise, if one is open. */
+  async function closeRow(v: View) {
+    const done = v.queryByTestId('builder-exercise-done');
+    if (done) await press(done);
+  }
+  /** Opens the page of the row at this place of the list, the first being 0. */
+  async function openRow(v: View, i = 0) {
+    if (v.queryByTestId(`row-${i}-steppers`)) return;
+    await closeRow(v);
+    await press(v.getByTestId(`row-${i}-header`));
+    await act(async () => undefined); // the phone has said by then whether it wants less motion
+  }
+
+  /** A box or a button of the open page, by its spoken name. */
+  function onPage(v: View, name: string) {
+    const [page, now] = [within(v.getByTestId('builder-exercise')), NOW[name] ?? name];
+    return page.queryByLabelText(now) ?? page.getByRole('button', { name: now });
+  }
+  /** The same of any row: it is opened first. */
+  async function ofRow(v: View, name: string, i = 0) {
+    await openRow(v, i);
+    return onPage(v, name);
+  }
+  /** Presses it; any other button of the builder too, by its name. */
+  const pressOn = async (v: View, name: string, i = 0) =>
+    press(/^(Increase|Decrease|Move|Remove) /.test(name) ? await ofRow(v, name, i) : v.getAllByLabelText(name)[i]);
+  const typeOn = async (v: View, name: string, text: string, i = 0) => {
+    const box = await ofRow(v, name, i);
+    await act(async () => { await fireEvent.changeText(box, text); });
+  };
+  const noteOn = async (v: View, text: string, i = 0) => {
+    await openRow(v, i);
+    await act(async () => { await fireEvent.changeText(v.getByTestId(`row-${i}-note`), text); });
+  };
+
+  /** Every row as it stands on the list, page or no page. */
+  const rowsOf = (v: View): Row[] => v.queryAllByTestId(/^row-\d+-header$/).map((row: Part, i: number) => {
+    const inside = (part: string) => { const hit = within(row).queryByTestId(`row-${i}-${part}`); return hit ? said(hit) : ''; };
+    const [, sets, count, timed] = /^(\d+) \u00d7 (\d+)( sec)?/.exec(inside('numbers')) ?? [];
+    return { name: inside('name'), numbers: inside('numbers'), note: inside('words'), sets, count, timed: !!timed };
+  });
+  /** A note's box while its page is open; else what its closed row shows of it. */
+  const noteBox = (v: View, i = 0) => v.queryByTestId(`row-${i}-note`) ?? { props: { value: rowsOf(v)[i].note } };
+  return { closeRow, openRow, onPage, ofRow, pressOn, typeOn, noteOn, rowsOf, noteBox };
+}
