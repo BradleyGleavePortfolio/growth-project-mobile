@@ -25,15 +25,15 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ended = (child) => new Promise((resolve) => (child.exitCode === null && child.signalCode === null
   ? child.once('exit', resolve) : resolve(child.exitCode)));
 
-/** iOS gives a link ten seconds, too few for a busy machine: asked up to four times (Maestro's own retry does not repeat it). */
-function openPage(id, page, times = 4) {
-  try { sim('openurl', id, `tgp://screenshot/${page}`); } catch (error) {
-    if (times === 1) throw error;
-    openPage(id, page, times - 1);
+/** iOS gives a link ten seconds, too few on a busy machine or right after the start: asked again, for up to four minutes. */
+async function openPage(id, page, until = Date.now() + 240000) {
+  for (;;) {
+    try { sim('openurl', id, `tgp://screenshot/${page}`); return; } catch (error) { if (Date.now() > until) throw error; }
+    await wait(5000);
   }
 }
 
-function boot(size) {
+async function boot(size) {
   const { type, ios } = PHONES[size];
   const [runtime] = JSON.parse(sim('list', 'runtimes', '-j')).runtimes
     .filter((r) => r.isAvailable && r.platform === 'iOS' && ios.test(r.version) && r.supportedDeviceTypes.some((d) => d.identifier === type))
@@ -51,7 +51,7 @@ function boot(size) {
   sim('install', id, app);
   // iOS asks "Open in ...?" once per app and sender; answered here.
   sim('spawn', id, 'defaults', 'write', 'com.apple.launchservices.schemeapproval', 'com.apple.CoreSimulator.CoreSimulatorBridge-->tgp', APP);
-  openPage(id, '01-home'); // the slow first start, over before the clock runs
+  await openPage(id, '01-home'); // the slow first start, over before the clock runs
   return { id, ios: runtime.version };
 }
 
@@ -69,7 +69,7 @@ async function walkOnce({ id, size, walk, steps }) {
   };
   const hear = async (what, which) => {
     const n = Number(which);
-    if (what === 'open') { openPage(id, which); return; }
+    if (what === 'open') { await openPage(id, which); return; }
     if (what === 'begin') { open = { n, at: Date.now() }; return; }
     if (what === 'end') {
       steps[n].seconds = Math.round((Date.now() - open.at) / 100) / 10;
@@ -122,7 +122,7 @@ const opens = (file) => fs.existsSync(file) && fs.readFileSync(file).includes('m
   const ios = {};
   let log = '';
   for (const size of phone === 'both' ? ['large', 'small'] : [phone]) {
-    const { id, ios: version } = boot(size);
+    const { id, ios: version } = await boot(size);
     ios[size] = version;
     const file = path.join(out, `app-${size}.log`);
     const lines = fs.openSync(file, 'w');
