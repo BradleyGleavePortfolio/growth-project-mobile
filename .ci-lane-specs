@@ -1,0 +1,6 @@
+src/screens/coach/__tests__/LS1200R2.saveAfterRestart.btest.test.tsx
+src/services/__tests__/queryCacheSaves.test.ts
+src/services/__tests__/queryCacheErrors.test.ts
+src/services/__tests__/queryCacheStrings.LS955.test.ts
+src/screens/coach/__tests__/coachBookingOptions.test.tsx
+src/screens/client/settings/__tests__/SettingsScreen.parity.test.tsx

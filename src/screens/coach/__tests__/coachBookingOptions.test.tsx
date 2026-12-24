@@ -6,7 +6,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { BookingOptionsView } from '../../../api/schedulingApi';
+import type { BookingOptions, BookingOptionsView } from '../../../api/schedulingApi';
 
 jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
 
@@ -142,7 +142,30 @@ describe('CoachBookingOptionsScreen', () => {
       expect(r.getByTestId('booking-options-error-min_notice_minutes').props.children).toBe(message);
       expect(r.getByTestId('booking-options-form-error').props.children).toMatch(/^Booking options were not saved\. Fix the option marked below/);
       api.updateMyBookingOptions.mockImplementation(async (input) => ({ ...VIEW, ...input }));
-      expect(await save()).toEqual({ booking_window_days: 1 }); // what was not saved is still a change
+      // The coach wants the 2 hours the field shows: typed again or left as it stands, it goes now, with what was not saved.
+      await type('notice', '2');
+      expect(await save()).toEqual({ min_notice_minutes: 120, booking_window_days: 1 });
+      await type('window', '3');
+      expect(await save()).toEqual({ booking_window_days: 3 }); // once only: the answer is the new measure
+    });
+
+    const HOLDS = { min_notice_minutes: 120, booking_window_days: 30, buffer_before_minutes: 10, buffer_after_minutes: 15, daily_max_sessions: 6, cancel_notice_hours: 24 };
+    it.each<[string, Partial<BookingOptions>, boolean]>([
+      ['Minimum notice (2 days) must be shorter than how far ahead clients may book (1 day).', { min_notice_minutes: 120 }, true],
+      ['How far ahead clients may book must be a whole number of days from 1 to 365.', { booking_window_days: 30 }, true],
+      ['Buffer after each session (minutes) must be a whole number from 0 to 240.', { buffer_after_minutes: 15 }, true],
+      ['Daily maximum must be a whole number of sessions, or empty for no limit.', { daily_max_sessions: 6 }, true],
+      ['Notice to move or cancel (hours) must be a whole number from 0 to 168.', { cancel_notice_hours: 24 }, true],
+      ['Notice to move or cancel (hours) must be a whole number from 0 to 168.', {}, false],
+      ['Something else is wrong.', {}, true],
+    ])('refused with "%s": the next save has %j besides, no other rule (the server has the sixth: %s)', async (message, besides, sixth) => {
+      const { cancel_notice_hours: _sixth, ...five } = HOLDS;
+      api.getMyBookingOptions.mockResolvedValue({ ...VIEW, ...(sixth ? HOLDS : five) });
+      api.updateMyBookingOptions.mockRejectedValueOnce({ response: { status: 400, data: { code: 'INVALID_BOOKING_OPTIONS', message } } });
+      const { type, save } = await open();
+      await type('buffer-before', '20');
+      expect(await save()).toEqual({ buffer_before_minutes: 20 });
+      expect(await save()).toEqual({ ...besides, buffer_before_minutes: 20 });
     });
   });
 
