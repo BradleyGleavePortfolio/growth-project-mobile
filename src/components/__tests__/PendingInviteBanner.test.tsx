@@ -124,7 +124,7 @@ it('refreshes the shared entitlement and mounted Home query after a successful e
   await screen.findByLabelText('Attach invite code');
   await fireEvent.press(screen.getByLabelText('Attach invite code'));
   expect(mockAttach).toHaveBeenCalledWith('GP-TEST', 'coach_sharing_join_v1');
-  expect(mockPatchUserCache).toHaveBeenCalledWith({ coach_id: 'coach-1' });
+  expect(mockPatchUserCache).toHaveBeenCalledWith({ coach_id: 'coach-1' }, undefined);
   expect(mockRefreshEntitlement).toHaveBeenCalledTimes(1);
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ['coachless', 'home'] });
   await waitFor(() => expect(screen.queryByText('Home: choose a coach')).toBeNull());

@@ -1,0 +1,7 @@
+src/__tests__/zzProbe.test.tsx
+src/__tests__/clientDayM.home.test.tsx
+src/__tests__/coachTeamP0Blockers.test.tsx
+src/screens/coach/client-plan/__tests__/clientPlanSend.test.tsx
+src/components/__tests__/PendingInviteBanner.test.tsx
+src/screens/community/__tests__/formerCoachReach.test.tsx
+src/__tests__/clientDayM.train.test.tsx

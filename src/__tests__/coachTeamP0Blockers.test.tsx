@@ -112,6 +112,7 @@ jest.mock('../api/invites', () => ({
 const mockReadUserCache = jest.fn();
 jest.mock('../lib/userCache', () => ({
   readUserCache: (...a: unknown[]) => mockReadUserCache(...a),
+  onUserCacheChange: () => () => undefined,
 }));
 
 jest.mock('../utils/authEvents', () => ({
