@@ -142,13 +142,15 @@ function NameLine({ label, when, small = false, testID }: { label: string | null
 }
 
 const MOMENT = 1000;
+const LONGEST = 10_000; // for a read that does not answer
 /**
  * A reply just sent comes into view, however many stand above it. The list knows the height of drawn rows alone, so its end
  * moves on as the page reaches it: from the send on the page goes to the end each time the list has grown, until the answer
- * is here, the last reply is drawn and nothing has grown for a moment. A drag ends it at once, and so does a reply that the
- * server did not take.
+ * is here, the last reply is drawn and nothing has grown for a moment. While the list is `reading` it waits for what that
+ * brings, but no longer than LONGEST. A drag, or a tap on the iPhone's status bar, ends it at once, and so does a reply that
+ * the server did not take.
  */
-function useSentInView(list: RefObject<FlatList | null>, sending: string | null) {
+function useSentInView(list: RefObject<FlatList | null>, sending: string | null, reading: boolean) {
   const still = useReducedMotion();
   const now = useRef<{ on: boolean; answered: boolean; drawn: boolean; rest?: ReturnType<typeof setTimeout> }>({ on: false, answered: false, drawn: false }).current;
   const stop = () => { now.on = false; clearTimeout(now.rest); };
@@ -156,7 +158,7 @@ function useSentInView(list: RefObject<FlatList | null>, sending: string | null)
   const rest = () => {
     if (!now.on || !now.answered || !now.drawn) return;
     clearTimeout(now.rest);
-    now.rest = setTimeout(stop, MOMENT);
+    now.rest = setTimeout(stop, latest.current.reading ? LONGEST : MOMENT);
   };
   // The scroll view's own end, as ui/layout/keepInView: the list's scrollToEnd guesses at a row it has not drawn, and stops short.
   const toEnd = () => {
@@ -164,9 +166,10 @@ function useSentInView(list: RefObject<FlatList | null>, sending: string | null)
     (list.current?.getNativeScrollRef() as unknown as ScrollView | null | undefined)?.scrollToEnd({ animated: !still });
     rest();
   };
-  const go = useRef(toEnd);
-  go.current = toEnd;
-  useEffect(() => { if (sending) go.current(); }, [sending]); // it is in the list now; a row past the drawn ones adds no height yet
+  const latest = useRef({ toEnd, rest, reading });
+  latest.current = { toEnd, rest, reading };
+  useEffect(() => { if (sending) latest.current.toEnd(); }, [sending]); // it is in the list now; a row past the drawn ones adds no height yet
+  useEffect(() => { latest.current.rest(); }, [reading]); // the read after the answer has begun, or is over
   useEffect(() => () => clearTimeout(now.rest), [now]);
   return {
     toEnd,
@@ -231,7 +234,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
   const rereading = useReadAgainWhenEmpty(comments, live && comments.data?.length === 0);
   // A reply of this person that is on its way stands last in the list.
   const last = data[data.length - 1]?.id;
-  const sent = useSentInView(list, last && isOptimisticId(last) ? last : null);
+  const sent = useSentInView(list, last && isOptimisticId(last) ? last : null, comments.isFetching);
   // A deep link can open the thread with nothing beneath it on the stack.
   const leave = () => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -328,6 +331,7 @@ export default function CommunityThreadScreen(): React.ReactElement {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           onScrollBeginDrag={sent.stop}
+          onScrollToTop={sent.stop}
           onContentSizeChange={sent.toEnd}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh}
