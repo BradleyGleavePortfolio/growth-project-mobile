@@ -357,7 +357,9 @@ describe('the builder row: Count by Reps | Seconds', () => {
 
   it('autosave (flag on): tapping Reps on the plank row upserts only that row with unit reps', async () => {
     setFlag(true);
-    jest.useFakeTimers();
+    // The open page has a status bar, which keeps its last immediate for the whole app: a faked one, cleared by the next test
+    // with Node's own clearImmediate, would leave Node with a wrong count and every later wait asleep.
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'clearImmediate'] });
     const Screen = loadScreen();
     const view = await render(<Screen />);
     await openRow(view, 1);

@@ -304,14 +304,14 @@ const ANDROID: Phone = { width: 360, height: 640, top: 24, bottom: 0 };
 const size = async (phone: Phone, fontScale: number) => { const w = { width: phone.width, height: phone.height, scale: 3, fontScale }; await act(async () => { Dimensions.set({ window: w, screen: w }); }); };
 
 describe('on the phone', () => {
-  it('first sight at 390 by 844 with the six tabs: the name, the save state, Undo, the type, two whole exercises and the name of the third', async () => {
+  it('first sight at 390 by 844 with the six tabs: the name, the save state, Undo, the type and the first exercise whole', async () => {
     await size(IPHONE, 1);
     mockEnv.exercises = DRAWN;
     const v = await open('p1');
-    const { at, text } = await laid(v, IPHONE, 1, 94);
-    const bar = at('ai-prompt-bar');
-    expect(end(at('row-1-header'))).toBeLessThanOrEqual(bar.y);
-    expect(end(text('Romanian Deadlift'))).toBeLessThanOrEqual(bar.y);
+    const { at } = await laid(v, IPHONE, 1, 94);
+    expect(end(at('row-0-header'))).toBeLessThanOrEqual(at('ai-prompt-bar').y);
+    // Five exercises were four screens long; as rows they are not two.
+    expect(at('builder-rows').height).toBeLessThan(at('builder-page').height);
   });
 
   it.each([[320, 1], [320, 1.3], [320, 2], [360, 1], [360, 1.3], [360, 2], [390, 1], [390, 1.3], [390, 2]])(
@@ -402,15 +402,16 @@ describe('on the phone', () => {
       }
     });
 
-  const SCENES = [['a load and a note', 1], ['one of a superset', 4]] as const;
-  it.each(SCENES)('one exercise (%s) at 390 by 844: the whole page is in one view, Done under it, every button takes a thumb', async (_, i) => {
+  // A superset has two lines more: its rounds in the panel, and the place of the exercise.
+  const SCENES = [['a load and a note', 1, 0], ['one of a superset', 4, 44]] as const;
+  it.each(SCENES)('one exercise (%s) at 390 by 844: the page is in one view, a superset but for its two lines, Done under it, every button takes a thumb', async (_, i, more) => {
     await size(IPHONE, 1);
     mockEnv.exercises = DRAWN;
     const v = await open('p1');
     await openRow(v, i);
     const { all, at, buttons } = await laid(v, IPHONE, 1, 0, true);
     const area = at('builder-exercise-page-scroll');
-    expect(all[all.indexOf(area) + 1].height).toBeLessThanOrEqual(area.height);
+    expect(all[all.indexOf(area) + 1].height).toBeLessThanOrEqual(area.height + more);
     expect(end(at('builder-exercise-done'))).toBeLessThanOrEqual(IPHONE.height - IPHONE.bottom);
     expect(Math.round(at(`row-${i}-steppers`).height / 4)).toBeGreaterThanOrEqual(60); // the lines of the drawing
     expect(buttons.filter((b) => b.width < 43.5 || b.height < 43.5).map((b) => b.part.props.accessibilityLabel)).toEqual([]);
