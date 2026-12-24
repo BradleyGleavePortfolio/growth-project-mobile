@@ -4,7 +4,7 @@
  * the server's main builds it (c1743f59, src/workout-builder/plan-day-edits.ts). Today is Wednesday 2026-11-25.
  */
 import React from 'react';
-import { AppState, Dimensions } from 'react-native';
+import { AppState, Dimensions, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -61,7 +61,7 @@ const WED = '2026-11-25';
 // Numbers, as an imported plan has them: the phone's own list knows none, so each name comes from the server or not at all.
 const [SQUAT, BENCH, PULL, PUSH, BRIDGE, DEADLIFT, CURL] = ['9001', '9002', '9003', '9004', '9005', '9006', '9007'];
 const NAMES: Record<string, string> = {
-  [SQUAT]: 'back squat', [BENCH]: 'bench press', [PULL]: 'pull up', [PUSH]: 'push up', [BRIDGE]: 'glute bridge', [DEADLIFT]: 'romanian deadlift', [CURL]: 'calf raise',
+  [SQUAT]: 'back squat', [BENCH]: 'bench press', [PULL]: 'pull up', [PUSH]: 'push-up', [BRIDGE]: 'glute bridge', [DEADLIFT]: 'romanian deadlift', [CURL]: 'calf raise',
 };
 type Extra = Record<string, unknown>;
 const row = (order: number, id: string, extra: Extra = {}) => ({
@@ -152,7 +152,7 @@ describe.each(DOORS)('one changed exercise on %s', (_name, door) => {
     ['the count', {}, { reps_or_duration_seconds: 10 }, 'Changed by Sam · was 3 × 10', 'Changed by Sam, was 3 sets of 10'],
     ['the sets', {}, { sets: 4 }, 'Changed by Sam · 3 sets, was 4', 'Changed by Sam, was 4 sets of 8'],
     ['a timed count', { unit: 'seconds', reps_or_duration_seconds: 45 }, { reps_or_duration_seconds: 60 }, 'Changed by Sam · was 3 × 60 sec', 'Changed by Sam, was 3 sets of 60 seconds'],
-    ['another exercise', {}, { exercise_external_id: PUSH }, 'Changed by Sam · was Push Up', 'Changed by Sam, was Push Up'],
+    ['another exercise', {}, { exercise_external_id: PUSH }, 'Changed by Sam · was Push-up', 'Changed by Sam, was Push-up'],
     ['the weight', { weight_lbs: 205 }, { weight_lbs: 185 }, 'Changed by Sam · was 185 lb', 'Changed by Sam, was 185 pounds'],
     ['no weight before', { weight_lbs: 45 }, { weight_lbs: null }, 'Changed by Sam · was no weight', 'Changed by Sam, was no weight'],
     ['the rest', { rest_seconds: 90 }, { rest_seconds: 120 }, 'Changed by Sam · was rest 2:00', 'Changed by Sam, was rest 2 minutes'],
@@ -165,7 +165,8 @@ describe.each(DOORS)('one changed exercise on %s', (_name, door) => {
 
   it('all of them on one day: each once, and under the list what was taken out', async () => {
     const view = await open(door, EVERYTHING);
-    expect(marks(view, door)).toEqual(['Changed by Sam · was 3 × 10', 'Changed by Sam · was Push Up', 'Added by Sam']);
+    expect(marks(view, door)).toEqual(['Changed by Sam · was 3 × 10', 'Changed by Sam · was Push-up', 'Added by Sam']);
+    expect(view.queryAllByTestId(door.marks).map((m) => StyleSheet.flatten(m.props.style).fontVariant)).toEqual([['tabular-nums'], undefined, ['tabular-nums']]);
     const all = words(view);
     expect(all.match(/by Sam/g)).toHaveLength(3);
     const order = ['Fewer reps today. Go slow.', '4 exercises', 'Back Squat', 'was 3 × 10', 'Added by Sam', 'Sam took out Romanian Deadlift.'].map((w) => all.indexOf(w));
@@ -264,7 +265,7 @@ describe.each(DOORS)('who it was: %s', (_name, door) => {
     'no name of the coach (%s): "your coach"', async (_why, coaches) => {
       mockCoaches = coaches;
       const view = await open(door, EVERYTHING);
-      expect(marks(view, door)).toEqual(['Changed by your coach · was 3 × 10', 'Changed by your coach · was Push Up', 'Added by your coach']);
+      expect(marks(view, door)).toEqual(['Changed by your coach · was 3 × 10', 'Changed by your coach · was Push-up', 'Added by your coach']);
       expect(view.getByText('Your coach took out Romanian Deadlift.')).toBeTruthy();
       if (door === TRAIN) expect(view.getByText("Your coach adjusted today's workout.")).toBeTruthy();
       expect(words(view)).not.toMatch(/Sam|Alex|@/);
@@ -281,7 +282,7 @@ describe('the name of an exercise that is no longer there', () => {
     await fireEvent.press(view.getByTestId(door.start));
     expect(opened().map((p) => JSON.parse(p.exercises)[0].exerciseName)).toEqual(['Back Squat']);
     await pass(1000);
-    expect(marks(view, door)).toEqual(['Changed by Sam · was Push Up']);
+    expect(marks(view, door)).toEqual(['Changed by Sam · was Push-up']);
     expect(view.getByText('Sam took out Romanian Deadlift and Calf Raise.')).toBeTruthy();
   });
 
@@ -303,11 +304,11 @@ describe('a superset', () => {
   // the two rows now | what the server says | Train's one line | the marks on the page
   it.each<[string, unknown[], unknown[], string, string[]]>([
     ['the rounds', pair({}, {}), [{ order: 1, was: { sets: 4 } }, { order: 2, was: { sets: 4 } }], 'Changed by Sam · 3 sets, was 4', ['Changed by Sam · 3 sets, was 4', 'Changed by Sam · 3 sets, was 4']],
-    ['one swapped, its weight and note with it', pair({}, {}), [{ order: 2, was: { exercise_external_id: PUSH, weight_lbs: 20, notes: 'Slow' } }], 'Changed by Sam · was Push Up', ['Changed by Sam · was Push Up']],
-    ['one swapped and the rounds', pair({}, {}), [{ order: 1, was: { sets: 4 } }, { order: 2, was: { exercise_external_id: PUSH, sets: 4 } }], 'Changed by Sam', ['Changed by Sam · 3 sets, was 4', 'Changed by Sam · was Push Up']],
+    ['one swapped, its weight and note with it', pair({}, {}), [{ order: 2, was: { exercise_external_id: PUSH, weight_lbs: 20, notes: 'Slow' } }], 'Changed by Sam · was Push-up', ['Changed by Sam · was Push-up']],
+    ['one swapped and the rounds', pair({}, {}), [{ order: 1, was: { sets: 4 } }, { order: 2, was: { exercise_external_id: PUSH, sets: 4 } }], 'Changed by Sam', ['Changed by Sam · 3 sets, was 4', 'Changed by Sam · was Push-up']],
     ['one added', pair({}, {}), [{ order: 2, added: true }], 'Changed by Sam', ['Added by Sam']],
     ['the count of one', pair({}, {}), [{ order: 1, was: { reps_or_duration_seconds: 10 } }], 'Changed by Sam', ['Changed by Sam · was 3 × 10']],
-    ['both swapped', pair({}, {}), [{ order: 1, was: { exercise_external_id: BENCH } }, { order: 2, was: { exercise_external_id: PUSH } }], 'Changed by Sam', ['Changed by Sam · was Bench Press', 'Changed by Sam · was Push Up']],
+    ['both swapped', pair({}, {}), [{ order: 1, was: { exercise_external_id: BENCH } }, { order: 2, was: { exercise_external_id: PUSH } }], 'Changed by Sam', ['Changed by Sam · was Bench Press', 'Changed by Sam · was Push-up']],
     ['the sets of one, and the rounds stay', pair({ sets: 2 }, {}), [{ order: 1, was: { sets: 3 } }], 'Changed by Sam', ['Changed by Sam · 2 sets, was 3']],
   ])('%s', async (_what, rows, changes, line, each) => {
     const train = await open(TRAIN, day(rows, told(changes)));
@@ -412,7 +413,7 @@ describe('the day', () => {
 
 describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
   const LINE = 'changed this workout after you started. You finish it as it began.';
-  const began = [row(1, SQUAT, { reps_or_duration_seconds: 10, notes: 'Pause at the bottom.' }), row(2, DEADLIFT)];
+  const began = [row(1, SQUAT, { reps_or_duration_seconds: 10, notes: 'Pause at the bottom.' }), row(2, CURL)]; // the deadlift was gone before the start
   /** Starts the day as it stood, ticks a set and leaves it on the phone. */
   const underWay = async (answer: unknown) => {
     const view = await open(door, answer);
@@ -433,7 +434,7 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     const view = await open(door, EVERYTHING);
     const all = words(view);
     expect(view.getByText(`Sam ${LINE}`)).toBeTruthy();
-    expect(all).toMatch(/Romanian Deadlift/);
+    expect(all).toMatch(/Calf Raise/);
     expect(all).not.toMatch(/Glute Bridge|by Sam|took out|adjusted today|55 min|Fewer reps/);
     expect(view.queryByTestId('train-coach-note')).toBeNull();
     expect(marks(view, door)).toEqual([]);
@@ -457,7 +458,7 @@ describe.each(DOORS)('in the middle of a workout on %s', (_name, door) => {
     await underWay(EVERYTHING);
     const view = await open(door, EVERYTHING);
     expect(view.queryByText(new RegExp(LINE))).toBeNull();
-    expect(marks(view, door)).toEqual(['Changed by Sam · was 3 × 10', 'Changed by Sam · was Push Up', 'Added by Sam']);
+    expect(marks(view, door)).toEqual(['Changed by Sam · was 3 × 10', 'Changed by Sam · was Push-up', 'Added by Sam']);
     const without = (s: string) => s.replace(/Start workout|Resume workout/g, '').slice(s.indexOf('Full body A'));
     if (door === PAGE) expect(without(words(view))).toBe(without(before));
   });
@@ -497,7 +498,7 @@ describe('the edges', () => {
 
   it.each(DOORS)('the same exercise twice, one of them swapped in: %s', async (_name, door) => {
     const view = await open(door, day([row(3, SQUAT), row(4, SQUAT)], told([{ order: 4, was: { exercise_external_id: PUSH } }])));
-    expect(marks(view, door)).toEqual(['Changed by Sam · was Push Up']);
+    expect(marks(view, door)).toEqual(['Changed by Sam · was Push-up']);
   });
 
   it.each(DOORS)('everything is new and everything else is gone: %s', async (_name, door) => {
