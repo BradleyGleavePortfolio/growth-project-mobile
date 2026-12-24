@@ -60,7 +60,7 @@ export function mergeWithLoggedMatches(logged: SearchResult[], catalog: SearchRe
       ?? catalog.find((c) => !!words && nameOf(c) === nameOf(f) && normalise(c.serving_size ?? '') === words);
     return row?.typed_servings ? { ...f, typed_servings: row.typed_servings } : f;
   });
-  return [...counted, ...rest];
+  return [...rest, ...counted];
 }
 
 export interface RepeatMealResult {
