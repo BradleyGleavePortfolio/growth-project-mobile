@@ -54,10 +54,14 @@ let hydrated = false;
 let generation = 0;
 /** Single-flight hydration so N boot-time consumers share one storage read. */
 let inflightRead: Promise<CurrentUser | null> | null = null;
-const listeners = new Set<(user: CurrentUser | null) => void>();
+type OnChange = (user: CurrentUser | null, wrote?: CurrentUser['profile']) => void;
+const listeners = new Set<OnChange>();
 
-/** Gives the new value at every change of the saved user: a save, a sign-in, a sign-out. Returns the way to stop. */
-export function onUserCacheChange(changed: (user: CurrentUser | null) => void): () => void {
+/**
+ * Gives the new value at every change of the saved user: a save, a sign-in, a sign-out. Of a patch also the profile
+ * answers it wrote, those alone. Returns the way to stop.
+ */
+export function onUserCacheChange(changed: OnChange): () => void {
   listeners.add(changed);
   return () => void listeners.delete(changed);
 }
@@ -86,14 +90,14 @@ function commitRead(startedAt: number, value: CurrentUser | null): CurrentUser |
   return value;
 }
 
-function applyMutation(next: CurrentUser | null): void {
+function applyMutation(next: CurrentUser | null, wrote?: CurrentUser['profile']): void {
   generation += 1;
   const prev = mirror;
   mirror = next;
   hydrated = true;
   // Owner 62y2: a client with no coach who joins a coach is offered the Roman and AI choice once.
   noteCachedUser(prev, next);
-  listeners.forEach((changed) => changed(next));
+  listeners.forEach((changed) => changed(next, wrote));
 }
 
 /** True once the cache has been read from storage (or written) in this process. */
@@ -210,7 +214,7 @@ export async function patchUserCache(patch: Partial<CurrentUser>): Promise<void>
       }
     : // Pre-existing contract: with no cached user, persist what we have.
       (patch as CurrentUser);
-  applyMutation(merged);
+  applyMutation(merged, patch.profile);
   await prefsStorage.set(MMKV_KEY, JSON.stringify(merged));
 }
 
