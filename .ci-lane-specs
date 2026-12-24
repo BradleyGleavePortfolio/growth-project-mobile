@@ -1,0 +1,6 @@
+src/__tests__/inviteStripeStop.table.test.tsx
+src/__tests__/inviteStripeStop.phone.test.tsx
+src/navigation/__tests__/getPaidWayBack.test.tsx
+src/screens/coach/__tests__/coachInvitesStyleC.test.tsx
+src/screens/coach/__tests__/codesLineUnderBand1192.test.tsx
+src/screens/coach/__tests__/invitesFilterTouch1192.test.tsx

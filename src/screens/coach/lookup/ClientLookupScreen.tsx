@@ -13,7 +13,6 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import HapticPressable from '../../../components/HapticPressable';
-import FinishGetPaid from '../../../components/coach/setup/FinishGetPaid';
 import { ForestStatusBar } from '../../../components/StatusBarBand';
 import type { ClientsStackParamList } from '../../../navigation/CoachNavigator';
 import { CoachTeamEntryContext } from '../../../navigation/coachTeamEntry';
@@ -21,7 +20,6 @@ import { chatOpensSpaces, openInboxChat } from '../../../navigation/coachInbox';
 import { coachLandingTab } from '../../../navigation/coachLanding';
 import PushPermissionCard from '../../../components/home/PushPermissionCard';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
-import { useShareStop } from '../../../lib/coachSetup/shareStop';
 import { coachApi } from '../../../services/api';
 import { ROSTER_PAGE_SIZE, useCoachStore } from '../../../store/coachStore';
 import { rememberUnreadCounts } from '../../../store/closedClientsStore';
@@ -117,7 +115,6 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const shownStatus = useRef<string | null>(null); // which list (active or archived) the rows on screen are
   const shownList = useRef<unknown>(null);
   const teamEntry = useContext(CoachTeamEntryContext); // COACHTABS: a Team Mode head coach opens Team here, as on today's list
-  const { state: share } = useShareStop(navigation);
   const archived = filterStatus === 'archived';
   const needsView = route?.params?.view === 'needs';
 
@@ -413,15 +410,10 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
         ) : null}
         <View style={s.card}>
           <Text style={s.cardTitle}>Add your next client</Text>
-          {/* The button only opens Codes, so it waits for nothing; until Get paid is finished this is where the sign-up talk sends the coach (INVITE-STRIPE-STOP-M). */}
-          {share === 'stop' ? <FinishGetPaid navigation={navigation} style={s.stop} sentenceStyle={s.cardBody} /> : (
-            <>
-              <Text style={s.cardBody}>Share your code or link. New clients land here with a New tag for their first week.</Text>
-              <HapticPressable intent="medium" style={s.outlineBtn} onPress={() => navigation.navigate('InviteCodes')} accessibilityRole="button" accessibilityLabel="Share invite code" testID="lookup-share-code">
-                <Text style={s.outlineBtnText}>Share invite code</Text>
-              </HapticPressable>
-            </>
-          )}
+          <Text style={s.cardBody}>Share your code or link. New clients land here with a New tag for their first week.</Text>
+          <HapticPressable intent="medium" style={s.outlineBtn} onPress={() => navigation.navigate('InviteCodes')} accessibilityRole="button" accessibilityLabel="Share invite code" testID="lookup-share-code">
+            <Text style={s.outlineBtnText}>Share invite code</Text>
+          </HapticPressable>
         </View>
         {privacy}
         {archivedCount !== 0 ? ( // an unknown count (full first page, failed read) still shows the link
@@ -625,7 +617,6 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     card: { marginTop: 22, padding: 20, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: sem.border, backgroundColor: sem.bgSurface },
     cardTitle: { ...typography.h3, color: colors.textPrimary },
     cardBody: { ...typography.bodySmall, color: small, marginTop: 6, marginBottom: 16 },
-    stop: { gap: 0 },
     outlineBtn: { minHeight: 44, borderRadius: radius.button, borderWidth: 1, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
     outlineBtnText: { ...typography.bodyMd, fontSize: 15, color: colors.primary },
     privacy: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: sem.border, marginTop: 18 },

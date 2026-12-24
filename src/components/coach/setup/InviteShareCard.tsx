@@ -1,10 +1,9 @@
 /**
  * S-COACH — the coach's permanent invite link (GET /coaches/me/invite-link)
  * with Share, Copy and a scannable QR code. A client who joins with the link
- * is added to this coach's roster. Until Get paid is finished it shows what is
- * missing instead (INVITE-STRIPE-STOP-M).
+ * is added to this coach's roster.
  */
-import React, { useCallback, useContext, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Share,
@@ -14,14 +13,12 @@ import {
   View,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { NavigationContext } from "@react-navigation/native";
 import { useTheme, ThemeColors } from "../../../theme/ThemeProvider";
-import { useShareStop } from "../../../lib/coachSetup/shareStop";
+import { coachSetupApi, type InviteLink } from "../../../api/coachSetupApi";
 import {
   describeError,
   type FriendlyError,
 } from "../../../lib/coachSetup/errors";
-import FinishGetPaid from "./FinishGetPaid";
 import SetupNotice from "./SetupNotice";
 import QrCode from "./QrCode";
 import { useCurrentUser } from "../../../hooks/useCurrentUser";
@@ -42,8 +39,7 @@ export default function InviteShareCard({
 }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const navigation = useContext(NavigationContext);
-  const { state, link, failure, retry } = useShareStop(navigation);
+  const [link, setLink] = useState<InviteLink | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
@@ -61,6 +57,19 @@ export default function InviteShareCard({
     },
     [coachId, onShared],
   );
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setLink(await coachSetupApi.inviteLink());
+    } catch (err) {
+      setError(describeError(err, "load your invite link"));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const share = useCallback(async () => {
     if (!link) return;
@@ -87,20 +96,9 @@ export default function InviteShareCard({
     }
   }, [link, markShared]);
 
-  if (state === "stop")
+  if (error && !link)
     return (
-      <View style={styles.card} testID={testID}>
-        <Text style={styles.label}>Your invite link</Text>
-        <FinishGetPaid navigation={navigation} />
-      </View>
-    );
-  if (failure)
-    return (
-      <SetupNotice
-        error={describeError(failure, "load your invite link")}
-        onRetry={retry}
-        testID={`${testID}-error`}
-      />
+      <SetupNotice error={error} onRetry={load} testID={`${testID}-error`} />
     );
   if (!link) {
     return (

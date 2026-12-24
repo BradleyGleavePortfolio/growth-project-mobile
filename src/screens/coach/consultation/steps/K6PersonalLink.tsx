@@ -2,19 +2,16 @@
  * K6 Your personal link (prototype 83): the coach's real join link (GET /coaches/me/invite-link) as a 240 pt QR (CodeQr,
  * dark on light), the printed link and the code. Share (system sheet), Copy, Later. Sharing or copying sets `link_shared`
  * and ticks the Overview checklist; a failed load names the problem and offers Try again (Later still moves on).
- * Until Get paid is finished there is nothing to share: the sentence and Continue alone. Get paid itself is not open
- * inside the talk, so it is not offered here (INVITE-STRIPE-STOP-M).
  */
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { NavigationContext } from '@react-navigation/native';
 import { PrimaryButton, TextLink } from '../../../../ui';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { layout, lightTokens, radius, spacing, typography } from '../../../../theme/tokens';
+import { coachSetupApi, type InviteLink } from '../../../../api/coachSetupApi';
 import { describeError, type FriendlyError } from '../../../../lib/coachSetup/errors';
 import { inviteSharedKey } from '../../../../lib/coachSetup/setupStatus';
-import { useShareStop } from '../../../../lib/coachSetup/shareStop';
 import { prefsStorage } from '../../../../storage/mmkv';
 import { useCurrentUser } from '../../../../hooks/useCurrentUser';
 import { RomanLine } from '../../../consultation/components';
@@ -23,12 +20,17 @@ import type { CoachStepProps } from '../types';
 import CodeQr from '../../../../components/coach/CodeQr';
 import { K6_COPY, displayUrl, shareMessage } from './practiceCopy';
 
+/** Coaches whose link loaded on this phone this session (K8 only claims "ready" for them). */
+const loadedFor = new Set<string>();
+export const linkLoadedFor = (coachId: string | null | undefined): boolean => !!coachId && loadedFor.has(coachId);
+
+type Load = { kind: 'loading' } | { kind: 'ready'; link: InviteLink } | { kind: 'error'; error: FriendlyError };
+
 export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLater, progress, eyebrow }: CoachStepProps) {
   const { semanticColors: sc } = useTheme();
   const user = useCurrentUser();
   const coachId = user?.id ?? null;
-  const { state, link, failure, retry } = useShareStop(useContext(NavigationContext));
-  const stopped = state === 'stop';
+  const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<FriendlyError | null>(null);
   const alive = useRef(true);
@@ -37,16 +39,31 @@ export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLat
     alive.current = false;
   }, []);
 
+  const fetchLink = useCallback(async () => {
+    setLoad({ kind: 'loading' });
+    try {
+      const link = await coachSetupApi.inviteLink();
+      if (coachId) loadedFor.add(coachId);
+      if (alive.current) setLoad({ kind: 'ready', link });
+    } catch (err) {
+      if (alive.current) setLoad({ kind: 'error', error: describeError(err, 'load your link') });
+    }
+  }, [coachId]);
+
+  useEffect(() => {
+    void fetchLink();
+  }, [fetchLink]);
+
   const markShared = useCallback(() => {
     setAnswers({ link_shared: true });
     if (coachId) void prefsStorage.set(inviteSharedKey(coachId), 'true').catch(() => undefined);
   }, [coachId, setAnswers]);
 
   const share = useCallback(async () => {
-    if (!link) return;
+    if (load.kind !== 'ready') return;
     setActionError(null);
     try {
-      const result = await Share.share({ message: shareMessage(link.url) });
+      const result = await Share.share({ message: shareMessage(load.link.url) });
       if (result.action === Share.sharedAction) {
         markShared();
         if (alive.current) onNext();
@@ -54,13 +71,13 @@ export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLat
     } catch (err) {
       if (alive.current) setActionError(describeError(err, 'open the share sheet'));
     }
-  }, [link, markShared, onNext]);
+  }, [load, markShared, onNext]);
 
   const copy = useCallback(async () => {
-    if (!link) return;
+    if (load.kind !== 'ready') return;
     setActionError(null);
     try {
-      await Clipboard.setStringAsync(link.url);
+      await Clipboard.setStringAsync(load.link.url);
       markShared();
       if (!alive.current) return;
       setCopied(true);
@@ -68,14 +85,12 @@ export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLat
     } catch (err) {
       if (alive.current) setActionError(describeError(err, 'copy the link'));
     }
-  }, [link, markShared]);
+  }, [load, markShared]);
 
   const footer =
-    stopped ? (
-      <PrimaryButton label={K6_COPY.goOn} onPress={onNext} testID="k6-continue" />
-    ) : failure ? (
+    load.kind === 'error' ? (
       <>
-        <PrimaryButton label={K6_COPY.retry} onPress={retry} testID="k6-retry" />
+        <PrimaryButton label={K6_COPY.retry} onPress={() => void fetchLink()} testID="k6-retry" />
         <TextLink label={K6_COPY.later} onPress={onNext} testID="k6-later" />
       </>
     ) : (
@@ -83,7 +98,7 @@ export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLat
         <PrimaryButton
           label={K6_COPY.share}
           onPress={() => void share()}
-          disabled={!link}
+          disabled={load.kind !== 'ready'}
           testID="k6-share"
         />
         <View style={styles.links}>
@@ -91,7 +106,7 @@ export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLat
             label={copied ? K6_COPY.copied : K6_COPY.copy}
             tone="accent"
             onPress={() => void copy()}
-            disabled={!link}
+            disabled={load.kind !== 'ready'}
             testID="k6-copy"
           />
           <TextLink label={K6_COPY.later} onPress={onNext} testID="k6-later" />
@@ -109,27 +124,26 @@ export default function K6PersonalLink({ setAnswers, onNext, onBack, onFinishLat
       footer={footer}
       testID="coach-step-K6"
     >
-      {state === 'checking' ? (
+      {load.kind === 'loading' ? (
         <View style={styles.loading} testID="k6-loading">
           <ActivityIndicator color={sc.accent} accessibilityLabel={K6_COPY.loading} />
         </View>
       ) : null}
-      {failure && !stopped ? <Problem error={describeError(failure, 'load your link')} testID="k6-error" /> : null}
-      {stopped ? <Text style={[styles.stop, { color: sc.textPrimary }]} testID="k6-stop">{K6_COPY.stop}</Text> : null}
-      {link && !stopped ? (
+      {load.kind === 'error' ? <Problem error={load.error} testID="k6-error" /> : null}
+      {load.kind === 'ready' ? (
         <View style={styles.body}>
           <View style={styles.qr} testID="k6-qr">
-            <CodeQr value={link.url} size={240} code={link.code} />
+            <CodeQr value={load.link.url} size={240} code={load.link.code} />
           </View>
           <Text style={[styles.url, { color: sc.textMuted }]} selectable testID="k6-url">
-            {displayUrl(link.url)}
+            {displayUrl(load.link.url)}
           </Text>
           <Text
             style={[styles.code, { color: sc.textPrimary }]}
-            accessibilityLabel={`Invite code ${link.code.split('').join(' ')}`}
+            accessibilityLabel={`Invite code ${load.link.code.split('').join(' ')}`}
             testID="k6-code"
           >
-            {link.code}
+            {load.link.code}
           </Text>
           <RomanLine text={K6_COPY.roman} />
         </View>
@@ -163,7 +177,6 @@ const styles = StyleSheet.create({
     borderColor: lightTokens.border,
     backgroundColor: lightTokens.bgSurface,
   },
-  stop: { ...typography.body, marginTop: spacing.xl },
   loading: { minHeight: 280, alignItems: 'center', justifyContent: 'center' },
   url: { ...typography.bodySmall, textAlign: 'center', marginTop: spacing.md },
   code: { ...typography.h3, textAlign: 'center', marginTop: spacing.xs, letterSpacing: 2, fontVariant: ['tabular-nums'] },

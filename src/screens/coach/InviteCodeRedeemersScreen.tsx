@@ -27,8 +27,7 @@ import { colors as palette, layout, radius, spacing, typography, voiceFaces } fr
 import { initialsOf } from '../../utils/coach/clientLookup';
 import type { RosterClient } from '../../utils/coach/clientRoster';
 import { nameOrNull } from '../../utils/userName';
-import { useComeBack } from '../../hooks/useComeBack';
-import { PullGround } from './CoachCodesScreen';
+import { PullGround, useComeBack } from './CoachCodesScreen';
 import { Loading, Masthead, mealStyles } from './meals/mealUi';
 
 interface Redeemer {
