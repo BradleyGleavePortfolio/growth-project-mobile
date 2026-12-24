@@ -147,6 +147,22 @@ describe('a box Save refuses comes into sight', () => {
     expect(comesTo.mock.calls).toEqual([[{ y, animated: false }]]);
     expect([mockUpdate.mock.calls.length, screen.queryAllByText(reason).length, box(label)]).toEqual([0, 1, value]);
   });
+  it('several are wrong: the page comes to them from the top, one by one, and a reason goes as soon as its own box is typed in', async () => {
+    await open({});
+    await laidOut();
+    const boxes = [DAY, WEIGHT, 'Height in centimetres', 'Target weight in pounds'];
+    for (const label of boxes) await types(label, label === DAY ? '1990-13-40' : '40');
+    for (const [i, y] of [300, 430, 540, 680].entries()) {
+      await save();
+      expect([(comesTo.mock.calls.at(-1)?.[0] as { y: number }).y, screen.queryAllByText(/^Enter a/).length]).toEqual([y, 1]);
+      if (i < 3) await types(boxes[i + 1], '41'); // another box typed in: this reason stays
+      expect(screen.queryAllByText(/^Enter a/)).toHaveLength(1);
+      await types(boxes[i], ['1990-01-01', '171', '178', '165'][i]);
+      expect(screen.queryAllByText(/^Enter a/)).toHaveLength(0);
+    }
+    await save();
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
   it('mended, and another box is wrong: only that one has a reason; all right, it is saved', async () => {
     await open({});
     await laidOut();

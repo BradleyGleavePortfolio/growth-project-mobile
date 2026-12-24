@@ -836,6 +836,26 @@ describe('PROFILE-DATE-M', () => {
       if (front === 'Profile') await edits(view); else await go(view, 'EditProfile');
       expect([chosen(view, 'Soy'), chosen(view, NUTS)]).toEqual([true, false]);
     });
+    // RACE and RACE-NONE of the LS audit, round 1 of growth-project-mobile#1201; the first is C2 of the LO audit too.
+    it('answered while Save waits for its own read, which has no answer: the allergy the page shows by then goes out with the rest', async () => {
+      const view = await starts({ dietary_restrictions: ['nuts'] }, { dietary_restrictions: [] }); // saved on another phone
+      await tab(view, 'you');
+      const slow = late('GET /profile');
+      await go(view, 'Profile'); await edits(view); await tap(view, 'Soy');
+      const own = late('GET /auth/me');
+      await save(view); await slow();
+      expect([chosen(view, NUTS), chosen(view, 'Soy')]).toEqual([true, true]);
+      await own('no answer');
+      expect(onServer()).toEqual(['nuts', 'Soy']);
+    });
+    it('the same with None tapped, after a lost answer: None gives way, nothing is sent, and the allergy stands picked', async () => {
+      const view = await lost();
+      const slow = late('GET /profile');
+      await go(view, 'Profile'); await edits(view); await tap(view, 'Soy', 'None');
+      const own = late('GET /auth/me');
+      await save(view); await slow(); await own('no answer');
+      expect([onServer(), saves().length, chosen(view, NUTS), chosen(view, 'None'), !!view.queryByLabelText('Save profile')]).toEqual([[NUTS], 1, true, false, true]);
+    });
     it('another person is in when the answer comes: that copy stays as it is', async () => {
       const view = await starts({ dietary_restrictions: ['nuts'] });
       await tab(view, 'you');
@@ -887,6 +907,31 @@ describe('PROFILE-DATE-M', () => {
       noReads = true;
       await go(view, 'EditProfile'); await tap(view, 'Fish'); await save(view);
       expect(onServer()).toEqual(['soy', 'Fish']);
+    });
+    it('the app is closed while the save is still on its way: what it may leave is on the disk already, and the next start does not go over it', async () => {
+      const view = await starts();
+      await tab(view, 'you'); await go(view, 'EditProfile');
+      const answer = late();
+      await tap(view, NUTS); await save(view); // no answer yet, and the app is closed here
+      const disk = String(await AsyncStorage.getItem('prefs:auth.user_data'));
+      expect(JSON.parse(disk).profile.food_unsure).toEqual([NUTS]);
+      await answer('no answer');
+      await act(async () => { await userCache.setUserCache(JSON.parse(disk)); });
+      await back(view); noReads = true;
+      await go(view, 'EditProfile'); await tap(view, 'Soy'); await save(view);
+      expect([onServer(), saves().length]).toEqual([[NUTS], 1]);
+    });
+    it('two lost saves, and the first reaches the server only after the second: it is still in mind', async () => {
+      const view = await starts();
+      await tab(view, 'you'); await go(view, 'EditProfile');
+      const first = late('PUT /profile', 'with the answer');
+      await tap(view, NUTS); await save(view); await first('no answer'); await back(view); await go(view, 'EditProfile');
+      const second = late('PUT /profile', 'with the answer');
+      await tap(view, 'Soy'); await save(view); await second('no answer');
+      row = { ...row, dietary_restrictions: [NUTS] }; // here the first one lands
+      noReads = true;
+      await tap(view, 'Fish'); await save(view);
+      expect([onServer(), saves().length]).toEqual([[NUTS], 2]);
     });
     it('the phone cannot write its copy: the allergy is saved all the same', async () => {
       const view = await starts();
