@@ -18,6 +18,7 @@ jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUs
 jest.mock('../../../services/api', () => ({ profileApi: { update: (...args: unknown[]) => mockUpdate(...args) } }));
 jest.mock('../../../lib/userCache', () => ({
   patchUserCache: (...args: unknown[]) => mockPatch(...args),
+  onUserCacheChange: () => () => undefined,
   readUserCacheSync: () => ({ id: 'client' }), readUserCache: async () => ({ id: 'client' }), // the same person is signed in throughout
 }));
 jest.mock('../../../services/queryClient', () => ({ queryClient: { invalidateQueries: (...args: unknown[]) => mockInvalidate(...args) } }));
