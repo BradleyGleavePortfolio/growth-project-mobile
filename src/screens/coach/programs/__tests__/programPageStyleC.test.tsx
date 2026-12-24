@@ -405,6 +405,15 @@ describe("one program", () => {
     expect(scroll.mock.calls).toEqual([[{ y: 74, animated: true }]]);
   });
 
+  it("an archived program that is opened stands at its top: only a press on Archive takes the page to the notice", async () => {
+    mockServer.program = program({ weeks: 12, archived_at: "2026-12-01T00:00:00Z" });
+    await openProgram();
+    const scroll = await placed(400, 120);
+    const note = above(screen.getByText(/^Archived\. Restore it/)).slice(0, 2).find((n) => typeof n.props.onLayout === "function");
+    await fireEvent(note as never, "layout", { nativeEvent: { layout: { x: 24, y: 0, width: 312, height: 120 } } });
+    expect(scroll.mock.calls).toEqual([]);
+  });
+
   it("New workout that fails says so in the open day, and Try again there adds it", async () => {
     await openProgram();
     await toWeek(4);
@@ -1023,7 +1032,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       const id = (is: string) => all.findIndex(({ part }) => part.props.testID === is);
       const strip = id("program-days");
       return {
-        all, weeks: word("Weeks"), days: word("Days"), line: all[id("program-weeks")],
+        all, weeks: word("Weeks"), days: word("Days"), line: all[id("program-weeks")], row: all[strip],
         places: strip < 0 ? [] : all.slice(strip).filter(({ part, width: w, height: h }) => part.type === "View" && w === 44 && h === 44).slice(0, 7),
       };
     };
@@ -1039,7 +1048,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       phone(width, height, text);
       mockServer.program = program({ weeks: 12 });
       await openProgram();
-      const { weeks, days, line, places } = rowsOf(width, height, text);
+      const { weeks, days, line, row: holds, places } = rowsOf(width, height, text);
       expect([!!weeks, !!days, places.length]).toEqual([true, there, there ? 7 : 0]);
       const grown = Math.min(text, 1.3);
       for (const [word, letters] of [[weeks, 3.228], [days, 2.373]] as [Placed | undefined, number][]) {
@@ -1051,6 +1060,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       }
       const [first, last] = [places[0], places[6]];
       for (const [i, one] of places.entries()) expect([i, one.x >= 0, i === 0 || right(places[i - 1]) <= one.x + 0.01, right(one) <= width]).toEqual([i, true, true, true]);
+      if (there) expect([first.x >= holds.x - 0.01, right(last) <= right(holds) + 0.01]).toEqual([true, true]); // a press outside its row can get lost
       expect(right(line)).toBeCloseTo(width, 1); // it slides to the edge of the phone
       if (!weeks) return;
       const RING = 5; // the ring of a day is that much smaller than its place
@@ -1079,7 +1089,7 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
       expect(read(host(top())).slice(3)).toEqual([...(first ? Array.from({ length: weeks }, (_, i) => `Week ${i + 1}`) : []), `Week 1 of ${weeks}`, "Previous week", "Next week"]);
     });
 
-    it.each([[320, 693, 1.3], [320, 844, 1.3], [360, 640, 1], [360, 800, 1], [375, 667, 1], [375, 812, 1.3], [390, 844, 1], [390, 844, 1.3], [430, 932, 1]])("%i by %i, text at %f: the week on show is whole between the word and the edge of the phone, for 9, 12 and 52 weeks", async (width, height, text) => {
+    it.each([[320, 693, 1.3], [320, 844, 1.3], [360, 640, 1], [360, 800, 1], [375, 667, 1], [375, 812, 1.3], [390, 844, 1], [390, 844, 1.3], [390, 844, 2], [430, 932, 1]])("%i by %i, text at %f: the week on show is whole between the word and the edge of the phone, for 9, 12 and 52 weeks", async (width, height, text) => {
       phone(width, height, text);
       const scroll = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
       let x = 0;
@@ -1090,11 +1100,12 @@ describe("on a phone: where React Native's own layout engine puts the parts", ()
         await fireEvent.press(screen.getByLabelText("Week 1"));
         const { all, line, weeks: word } = rowsOf(width, height, text);
         const half = Math.ceil(weeks / 2);
+        const end = (all.find(({ part }) => part.props.accessibilityLabel === `Week ${weeks}`) as Placed).x + 44 + 24 - width;
         for (const week of [1, 2, half, half + 1, weeks - 1, weeks, 1]) {
           await fireEvent.press(screen.getByLabelText(`Week ${week}`));
           for (const [to] of scroll.mock.calls as unknown as [{ x?: number }][]) if (to.x !== undefined) x = to.x;
           const at = (all.find(({ part }) => part.props.accessibilityLabel === `Week ${week}`) as Placed).x - x;
-          expect([weeks, week, at >= line.x, at + 44 <= width, !!word]).toEqual([weeks, week, true, true, true]);
+          expect([weeks, week, at >= line.x, at + 44 <= width, x <= end + 0.01, !!word]).toEqual([weeks, week, true, true, true, true]);
           // Beside the word no number is cut, at the end of the line either.
           if (text === 1 && width > 360) expect([weeks, week, x % 50]).toEqual([weeks, week, 0]);
         }
