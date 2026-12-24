@@ -222,6 +222,11 @@ export function describeSignInFailure(
       cancelled: false,
     };
   }
+  // CLIENT-DAY-M: a slip in the address is no fault of the server; Create account has the words for it.
+  const form = toFriendlySignupError(err);
+  if (provider === 'email' && form.kind === 'invalid_email') {
+    return { kind: form.kind, message: form.message, support: false, reference: null, cancelled: false };
+  }
   return unknownAuthFailure(err, flow, provider);
 }
 

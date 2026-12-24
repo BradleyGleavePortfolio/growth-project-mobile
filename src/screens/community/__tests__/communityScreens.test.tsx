@@ -107,6 +107,7 @@ jest.mock('../../../hooks/useCommunity', () => ({
   useDeletePost: () => ({ mutateAsync: mockMutate, isPending: false }),
   isOptimisticId: (id: string) => id.startsWith('optimistic:'),
   useMyCoachName: () => ({ name: null, settled: true }),
+  useCoachChatLast: () => ({ data: undefined }),
 }));
 
 // communityApi (CommunityThreadScreen uses useQuery(getPost) directly via RQ);

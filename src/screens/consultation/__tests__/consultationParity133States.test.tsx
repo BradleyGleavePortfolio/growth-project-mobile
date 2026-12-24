@@ -87,7 +87,7 @@ describe('reveals and states', () => {
   });
 
   it('macro reveal: one success haptic, hero number never clipped (39)', async () => {
-    const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} onNext={noop} />);
+    const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={ctx} held={false} onNext={noop} />);
     expect(HapticService.success).toHaveBeenCalledTimes(1);
     const hero = flat(r.getByTestId('macro-calories').props.style);
     expect(hero.lineHeight as number).toBeGreaterThanOrEqual(1.2 * (hero.fontSize as number));
@@ -96,7 +96,7 @@ describe('reveals and states', () => {
   });
 
   it('macro reveal for a coachless client never points to a coach', async () => {
-    const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={coachless} onNext={noop} />);
+    const r = await render(<MacroRevealScreen result={RESULT} answers={fullAnswers()} ctx={coachless} held={false} onNext={noop} />);
     await fireEvent.press(r.getByTestId('macro-why'));
     expect(r.queryByText(/coach/i)).toBeNull();
   });
