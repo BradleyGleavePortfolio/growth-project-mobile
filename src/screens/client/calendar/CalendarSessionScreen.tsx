@@ -15,6 +15,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { resolveCallLink, resolveClientTimezone, type CallLink, type CoachingSession } from '../../../api/schedulingApi';
 import { useMyCoaches } from '../../../hooks/useCalendar';
 import { useCancelSession, useSession } from '../../../hooks/useScheduling';
+import { changesLockedLine, lockHours } from '../../../calendar/bookingRules';
 import { coachTimeLabel, formatDayLabel, formatRange } from '../../../calendar/calendarTime';
 import { addSessionToPhoneCalendar, phoneCalendarResultMessage } from '../../../calendar/phoneCalendar';
 import { calendarErrorMessage } from '../../../calendar/schedulingErrors';
@@ -175,6 +176,7 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
 
   const joinable = canJoin(s, now) && !!link;
   const start = new Date(s.start_at);
+  const locksAt = lockHours(s.start_at, s.change_locked_at); // the coach's number of hours; whether it is locked says the server
   const when = (
     <>
       <DayAndTime day={formatDayLabel(start)} time={formatRange(s.start_at, s.end_at)} timeTestID="calendar-time-hero" />
@@ -228,9 +230,9 @@ export default function CalendarSessionScreen({ route, navigation }: Props) {
           <SmallLine
             icon="lock-closed-outline"
             text={
-              start.getTime() <= now
+              start.getTime() <= now || locksAt === null
                 ? 'This session has started, so it can no longer be changed here. Message your coach if you need help.'
-                : 'Changes are locked within 24 hours of the start. Message your coach if you need help changing this session.'
+                : `${changesLockedLine(locksAt)} Message your coach if you need help changing this session.`
             }
           />
         </NoteBox>

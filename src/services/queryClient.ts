@@ -81,12 +81,10 @@ registerBlockSyncClient(queryClient); // FX-872: blocking and unblocking update 
  *
  * What we DON'T persist:
  *   Queries tagged with `meta: { persist: false }` are evicted before write.
- *   Mutations are not re-run from the cache. The library's default does save
- *   a mutation that is paused (waiting for the network), with its variables,
- *   and persistableError cuts its error and failure reason down as for a
- *   query. The app sets no mutation defaults, so a restored paused mutation
- *   has no function to run and sends nothing. Re-issuing a write is the
- *   queue's job (foodLogQueue.ts), not the query cache's.
+ *   Mutations: none is written, and none in an older blob comes back. A
+ *   restored one has no function to run, so it would wait for good, and every
+ *   later save of its scope (useUpdateBookingOptions) behind it. Re-issuing a
+ *   write is the queue's job (foodLogQueue.ts), not the query cache's.
  *
  * Cache TTL:
  *   24h max age. Anything older is treated as cold and refetched on first
@@ -225,7 +223,7 @@ export function persistableError(error: unknown): unknown {
 
 /**
  * The persister's serialize: the dehydrated client as JSON, with the error
- * and failure reason of every saved query (and of every saved paused
+ * and failure reason of every saved query (and of a paused
  * mutation) cut down by persistableError. Which queries are saved is
  * unchanged (shouldDehydrateQuery).
  */
@@ -398,7 +396,7 @@ export function createIdentityPersistence(
       queryClient: client,
       persister,
       buster: QUERY_CACHE_BUSTER,
-      dehydrateOptions: { shouldDehydrateQuery },
+      dehydrateOptions: { shouldDehydrateQuery, shouldDehydrateMutation: () => false },
     });
   };
 
@@ -476,7 +474,7 @@ export function createIdentityPersistence(
         subscribe();
         return 'empty';
       }
-      hydrate(client, persisted.clientState);
+      hydrate(client, { ...persisted.clientState, mutations: [] });
       subscribe();
       return 'restored';
     },

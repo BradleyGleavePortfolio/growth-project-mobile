@@ -74,7 +74,7 @@ const route = { key: 'a', name: 'CoachAvailabilityEditor' as const, params: { co
 const PAGES = [
   { title: 'Weekly availability', read: 'windows', el: () => <CoachAvailabilityEditorScreen route={route} />, sub: 'Times use your coach calendar time zone: America/New_York.',
     loading: 'Loading', failed: /load weekly availability/, again: 'Retry', filled: 'Monday' },
-  { title: 'Booking options', read: 'options', el: () => <CoachBookingOptionsScreen />, sub: 'These rules apply to every appointment type, for new bookings and client moves. Sessions already booked stay as they are.',
+  { title: 'Booking options', read: 'options', el: () => <CoachBookingOptionsScreen />, sub: 'These rules apply to every appointment type, for new bookings and client moves. Sessions already booked keep their time.',
     loading: 'Loading booking options.', failed: /load booking options/, again: 'Refresh booking options', filled: 'Most sessions in a day' },
   { title: 'Appointment types', read: 'types', el: () => <CoachAppointmentTypesScreen />, sub: 'Clients book from these in their Calendar, inside your availability and time off.',
     loading: 'Loading.', failed: /load appointment types/, again: 'Refresh appointment types', filled: 'Weekly check-in' },
@@ -151,7 +151,7 @@ const TODAY: [title: string, words: string[], ids: string[]][] = [
       'Free time kept after a booked session before the next one can start.',
       'Free time kept before a booked session, so clients cannot book right up to it.', 'Hours',
       'Minimum notice', 'Minutes', 'Most sessions in a day', 'Open times are offered up to this many days from today.', 'Save booking options',
-      'These rules apply to every appointment type, for new bookings and client moves. Sessions already booked stay as they are.',
+      'These rules apply to every appointment type, for new bookings and client moves. Sessions already booked keep their time.',
       'Use the standard options',
     ], [
       'booking-options-buffer-after', 'booking-options-buffer-before', 'booking-options-daily-max', 'booking-options-daily-max-on',

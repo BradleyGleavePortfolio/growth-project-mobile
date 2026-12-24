@@ -235,6 +235,8 @@ export interface OpenSlotsPayload {
   /** S-AVAIL-122: the coach's booking options echoed (older backends omit them). */
   min_notice_minutes?: number;
   booking_window_days?: number;
+  /** Hours before the start until which a client can move or cancel; 0 is until the start. */
+  cancel_notice_hours?: number;
 }
 
 /** Server-derived call link state on a session (S-SCHED-2 SessionView). */
@@ -354,6 +356,8 @@ export interface CoachingSession {
   cancellable?: boolean;
   // S-SCHED-2 SessionView (optional so older backends still render).
   reschedulable?: boolean;
+  /** When the coach's rule locks the session for a client; null for a coach. */
+  change_locked_at?: string | null;
   meeting_link_status?: MeetingLinkStatus;
   session_type?: {
     id: string;
@@ -448,11 +452,14 @@ export interface BookingOptions {
   buffer_after_minutes: number;
   /** 1..50, or null for no daily maximum. */
   daily_max_sessions: number | null;
+  /** 0..168. Clients move or cancel on their own until this many hours before the start (older backends omit it). */
+  cancel_notice_hours?: number;
 }
 
 export type BookingOptionKey = keyof BookingOptions;
 
-export type BookingOptionLimits = Record<BookingOptionKey, { min: number; max: number }>;
+type Range = { min: number; max: number };
+export type BookingOptionLimits = Record<Exclude<BookingOptionKey, 'cancel_notice_hours'>, Range> & { cancel_notice_hours?: Range };
 
 export interface BookingOptionsView extends BookingOptions {
   coach_id: string;
