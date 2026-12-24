@@ -49,7 +49,8 @@ const result = (over: Record<string, unknown>) => ({
 
 describe.each(DEVICES)('Connected devices back chevron at $name', ({ frame, insets }) => {
   const goBack = jest.fn();
-  const nav = { canGoBack: () => true, goBack } as unknown as React.ContextType<typeof NavigationContext>;
+  // isFocused and addListener: the masthead's status-bar band reads the focus (HEALTH-C-M).
+  const nav = { canGoBack: () => true, goBack, isFocused: () => true, addListener: () => () => undefined } as unknown as React.ContextType<typeof NavigationContext>;
   const mount = (withNav: boolean) =>
     render(
       <SafeAreaProvider initialMetrics={{ frame, insets }}>

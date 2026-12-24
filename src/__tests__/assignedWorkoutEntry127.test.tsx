@@ -23,7 +23,9 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: { assignmentId: 'assignment-127' } }),
   useFocusEffect: (callback: () => void) => {
     const ReactActual = jest.requireActual('react');
-    ReactActual.useEffect(callback, [callback]);
+    const [visit, setVisit] = ReactActual.useState(0);
+    ReactActual.useEffect(() => { mockOnFocus = () => setVisit((n: number) => n + 1); }, []);
+    ReactActual.useEffect(callback, [callback, visit]);
   },
 }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));

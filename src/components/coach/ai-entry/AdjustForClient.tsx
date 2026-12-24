@@ -9,7 +9,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, spacing, typography } from '../../../theme/tokens';
 import { footerBottomPadding, useScreenInsets } from '../../../ui';
 import { featureFlags } from '../../../config/featureFlags';
-import { useSavedWorkouts } from '../../../hooks/usePrograms';
+import { useRefreshSavedWorkouts, useSavedWorkouts } from '../../../hooks/usePrograms';
 import { workoutBuilderApi } from '../../../api/workoutBuilderApi';
 import type { SavedWorkout } from '../../../api/programsApi';
 import { useAiEntryStatus } from './useAiEntryStatus';
@@ -41,6 +41,7 @@ function PickSheet({ firstName, onClose, onOpened }: { firstName: string; onClos
   const { semanticColors: sc } = useTheme();
   const insets = useScreenInsets();
   const saved = useSavedWorkouts('');
+  const refreshSaved = useRefreshSavedWorkouts();
   const items: SavedWorkout[] = saved.data?.pages.flatMap((p) => p.items) ?? [];
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +57,7 @@ function PickSheet({ firstName, onClose, onOpened }: { firstName: string; onClos
       fireAiHaptic('error');
       setError(ADJUST_COPY.failed);
     } finally {
+      refreshSaved();
       setBusyId(null);
     }
   };

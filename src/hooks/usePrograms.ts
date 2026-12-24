@@ -6,6 +6,7 @@ import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { programsApi, ProgramStatusFilter } from "../api/programsApi";
@@ -87,4 +88,16 @@ export function useInvalidatePrograms() {
     () => qc.invalidateQueries({ queryKey: programKeys.all }),
     [qc],
   );
+}
+
+/**
+ * COACH-BUILDER-C-M: the one place that every write of a workout goes through (made, renamed, copied, taken out): each list that
+ * shows saved workouts is read again, at once when it stands under the page, else when it is opened.
+ */
+export function refreshSavedWorkouts(qc: QueryClient) {
+  for (const lists of ["saved-workouts", "asset-picker"]) void qc.invalidateQueries({ queryKey: [...programKeys.all, lists] });
+}
+export function useRefreshSavedWorkouts() {
+  const qc = useQueryClient();
+  return useCallback(() => refreshSavedWorkouts(qc), [qc]);
 }
