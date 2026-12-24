@@ -1,7 +1,8 @@
 /**
  * PROFILE-REOPEN-M: what the coach's file of a client says about food. Its one source is the client's row on the server
- * (GET /coach/clients/:id/summary), read with the real hook; nothing of the client's phone reaches it. "None" stands only
- * for an answer: the server keeps an empty list for a client nobody has asked yet, too.
+ * (GET /coach/clients/:id/summary), read with the real hook; nothing of the client's phone reaches it. "None named" stands
+ * only for an answer: the server keeps an empty list for a client nobody has asked yet, too. FOOD-LIMITS-M: one row in
+ * place of two, in the names of the client's own Profile.
  */
 import React, { useEffect } from 'react';
 import { act, render } from '@testing-library/react-native';
@@ -40,20 +41,22 @@ async function file(profile: object | null) {
   answers(profile);
   const view = await render(<File />);
   await act(async () => undefined);
-  return () => ['Allergies', 'Restrictions'].map((label) => view.getByTestId(label).props.children);
+  return () => ['Food limits', 'Allergies', 'Restrictions'].map((label) => view.queryByTestId(label)?.props.children);
 }
 
 it.each([
-  ['sign-up finished, dairy', SIGNED_UP, 'dairy'],
-  ['an allergy the server has, though the phone never got the answer', { ...SIGNED_UP, dietary_restrictions: ['Nut Allergy'] }, 'Nut Allergy'],
-  ['sign-up finished with "Nothing"', { ...SIGNED_UP, ...EATS_EVERYTHING }, 'None'],
-  ['the same with a home setup', { ...SIGNED_UP, ...ALL_THREE }, 'None'],
-  ['None picked on Edit profile', { ...NEVER_ASKED, dietary_restrictions: ['None'] }, 'None'],
-  ['nobody asked', NEVER_ASKED, 'Not asked'],
-  ['in the middle of sign-up, the food question still to come', { ...SIGNED_UP, ...EATS_EVERYTHING, onboardingCompleted: false, dietary_pattern: null }, 'Not asked'],
-  ['no row, or not shared', null, 'Not asked'],
-])('%s', async (_who, profile, restrictions) => {
-  expect((await file(profile))()).toEqual(['Not asked', restrictions]);
+  ['sign-up finished, dairy', SIGNED_UP, 'Dairy allergy'],
+  ['an allergy the server has, though the phone never got the answer', { ...SIGNED_UP, dietary_restrictions: ['Nut Allergy'] }, 'Nut allergy'],
+  ['a nut allergy and dairy, in the words of sign-up', { ...SIGNED_UP, dietary_restrictions: ['nuts', 'dairy'] }, 'Nut allergy, dairy allergy'],
+  ['a list that cannot be read', { ...SIGNED_UP, dietary_restrictions: undefined }, 'Could not be read'],
+  ['sign-up finished with "Nothing"', { ...SIGNED_UP, ...EATS_EVERYTHING }, 'None named'],
+  ['the same with a home setup', { ...SIGNED_UP, ...ALL_THREE }, 'None named'],
+  ['None picked on Edit profile', { ...NEVER_ASKED, dietary_restrictions: ['None'] }, 'None named'],
+  ['nobody asked', NEVER_ASKED, 'Has not said yet'],
+  ['in the middle of sign-up, the food question still to come', { ...SIGNED_UP, ...EATS_EVERYTHING, onboardingCompleted: false, dietary_pattern: null }, 'Has not said yet'],
+  ['no row, or not shared', null, 'Has not said yet'],
+])('%s', async (_who, profile, limits) => {
+  expect((await file(profile))()).toEqual([limits, undefined, undefined]);
 });
 
 it('a read without an answer: never None. First nothing is known, and a list read before stays', async () => {
@@ -61,10 +64,10 @@ it('a read without an answer: never None. First nothing is known, and a list rea
   read.mockRejectedValueOnce(new Error('Network Error'));
   const view = await render(<File />);
   await act(async () => undefined);
-  const says = () => view.getByTestId('Restrictions').props.children;
-  expect(says()).toBe('Not asked');
+  const says = () => view.getByTestId('Food limits').props.children;
+  expect(says()).toBe('Has not said yet');
   answers(SIGNED_UP); await act(async () => again());
-  expect(says()).toBe('dairy');
+  expect(says()).toBe('Dairy allergy');
   read.mockRejectedValueOnce(new Error('Network Error')); await act(async () => again());
-  expect(says()).toBe('dairy');
+  expect(says()).toBe('Dairy allergy');
 });
