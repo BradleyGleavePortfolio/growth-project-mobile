@@ -167,6 +167,16 @@ export interface ClientPurchase {
 }
 
 /**
+ * One receipt of `GET /v1/checkout/receipts` (backend client-receipts.service.ts): only what the app reads. It does
+ * not say which purchase it belongs to. `amount_cents` is null when the server does not know it.
+ */
+export interface ClientReceipt {
+  amount_cents: number | null;
+  currency: string;
+  plan_name: string | null;
+}
+
+/**
  * Asset type discriminator for a ScheduledDrop. Matches the backend
  * `CoachPackageContent.asset_type` enum
  * (`growth-project-backend/src/packages/package-contents.dto.ts` &
@@ -495,6 +505,13 @@ export const clientPaymentsApi = {
               : [],
         })),
     ),
+
+  /**
+   * The client's own receipts, newest first, 50 at most (the server's largest page); `next_cursor` is set when there
+   * are more.
+   */
+  getReceipts: (): Promise<PaymentsResult<{ receipts: ClientReceipt[]; next_cursor: string | null }>> =>
+    wrap(api.get<{ receipts: ClientReceipt[]; next_cursor: string | null }>('/v1/checkout/receipts', { params: { limit: 50 } })),
 
   /**
    * Returns the client's current subscription state for the packages
