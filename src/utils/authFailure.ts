@@ -191,7 +191,10 @@ export function describeSignInFailure(
   }
   // A 401 means wrong credentials only for an email and password sign-in. A
   // provider 401 (token refused) is not about a password (Opus C-306-6).
-  if (base.category === 'invalid_credentials' || (status === 401 && provider === 'email')) {
+  // SIGN-IN-WORDS-M: nor is "User not found", which comes after the password
+  // was taken (a login with no account here): it keeps the reference below.
+  const noAccount = /^user not found$/i.test(raw.trim());
+  if (base.category === 'invalid_credentials' || (status === 401 && provider === 'email' && !noAccount)) {
     return {
       kind: 'invalid_credentials',
       message:

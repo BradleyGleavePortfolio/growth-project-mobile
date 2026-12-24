@@ -695,18 +695,7 @@ export default function WorkoutScreen() {
         >
           <Ionicons name="library-outline" size={22} color={headIcon} />
         </HapticPressable>
-        {coachless ? null : (
-          <HapticPressable
-            intent="light"
-            onPress={() => navigation.navigate('CoachGuidelines')}
-            hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}
-            accessibilityRole="button"
-            accessibilityLabel="Coach guidelines"
-            testID="workout-coach-guidelines"
-          >
-            <Ionicons name="clipboard-outline" size={22} color={headIcon} />
-          </HapticPressable>
-        )}
+        {/* STORE-ROWS-M: no Coach guidelines icon until a coach can write guidelines; its route stays. */}
       </View>
     </View>
   );
