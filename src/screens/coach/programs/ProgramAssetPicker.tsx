@@ -119,6 +119,7 @@ export default function ProgramAssetPicker({
           />
         ))}
       </ScrollView>
+      {failure && !options.isFetching ? <FailureBox failure={failure} onRetry={() => options.refetch()} /> : null}
     </View>
   );
 }

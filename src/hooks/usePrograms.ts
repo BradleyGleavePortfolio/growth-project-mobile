@@ -95,7 +95,7 @@ export function useInvalidatePrograms() {
  * shows saved workouts is read again, at once when it stands under the page, else when it is opened.
  */
 export function refreshSavedWorkouts(qc: QueryClient) {
-  for (const lists of ["saved-workouts", "asset-picker"]) void qc.invalidateQueries({ queryKey: [...programKeys.all, lists] });
+  for (const lists of ["saved-workouts"]) void qc.invalidateQueries({ queryKey: [...programKeys.all, lists] });
 }
 export function useRefreshSavedWorkouts() {
   const qc = useQueryClient();
