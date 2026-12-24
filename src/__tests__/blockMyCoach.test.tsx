@@ -89,7 +89,17 @@ jest.mock('../hooks/useFeatureFlags', () => { const flags = { messaging_core_v2:
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name, size }: { name: string; size?: number }) =>
   require('react').createElement(require('react-native').View, { testID: `icon-${name}`, style: { width: size, height: size } }) }));
-jest.mock('../components/coachless/CoachCodeSheet', () => () => null);
+/** The code sheet, at the tap that joins the coach: the saved user first, then `onAttached`, as in its own `join`. */
+jest.mock('../components/coachless/CoachCodeSheet', () => {
+  const RN = jest.requireActual('react-native');
+  return ({ onAttached }: { onAttached: (result: object) => void }) => (
+    <RN.Text testID="join" onPress={async () => {
+      mockServer.coach[mockServer.me] = { id: 'coach-4', name: 'Alex Rivera' };
+      await require('../lib/userCache').patchUserCache({ coach_id: 'coach-4' });
+      onAttached({ coach: { id: 'coach-4', name: 'Alex Rivera' } });
+    }}>Join</RN.Text>
+  );
+});
 
 import api, { profileApi } from '../services/api';
 import MessagesScreen from '../screens/client/MessagesScreen';
@@ -263,6 +273,19 @@ describe.each([['the look of the store build', true], ['the older look', false]]
     const u = await open();
     expect(u.getByText('No coach connected')).toBeTruthy();
     expect(u.queryByText('Your Coach')).toBeNull();
+  });
+
+  it('joining with a code on the page: the name is there at once, and stays when the read after it fails', async () => {
+    mockServer.coach['client-1'] = null;
+    await savedAs('client-1', null);
+    const u = await open();
+    await fireEvent.press(u.getByTestId('messages-no-coach-code'));
+    mockServer.coachFails = true;
+    await fireEvent.press(u.getByTestId('join'));
+    await settle();
+    expect(mockServer.coachReads).toBe(2);
+    await throughDoor(u, 'Alex Rivera');
+    expect(nav.getCurrentRoute()?.params).toMatchObject({ contactId: 'coach-4' });
   });
 
   describe("never an earlier coach's name or id", () => {
