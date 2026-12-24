@@ -33,7 +33,7 @@ jest.mock('../hooks/useBlockedUsersHydration', () => ({ useBlockedUsersHydration
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../components/coachless/CoachCodeSheet', () => {
   const RN = jest.requireActual('react-native');
-  return ({ onClose }: { onClose: () => void }) => <RN.Text testID="code-sheet" onPress={onClose}>Coach code sheet</RN.Text>;
+  return ({ visible, onClose }: { visible: boolean; onClose: () => void }) => (visible ? <RN.Text testID="code-sheet" onPress={onClose}>Coach code sheet</RN.Text> : null);
 });
 
 import api from '../services/api';
