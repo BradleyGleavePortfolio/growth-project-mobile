@@ -63,8 +63,8 @@ async function sheet(sent: Sent) {
 const PLACES = [['the Timeline row', timeline], ['the reply sheet', sheet]] as const;
 type View = Awaited<ReturnType<typeof timeline>>;
 
-/** Every text in a view, in order (an icon's glyph is no word). */
-const words = (view: Pick<View, 'getAllByText'>) => view.getAllByText(/./).map((t) => t.props.children as string).filter((w) => typeof w === 'string');
+/** Every text in a view, in order (an icon's glyph is no word). A space that may not break is a space. */
+const words = (view: Pick<View, 'getAllByText'>) => view.getAllByText(/./).map((t) => t.props.children as string).filter((w) => typeof w === 'string').map((w) => w.replace(/\u00A0/g, ' '));
 /** What the page draws of the check-in: under the row's title and over its day, or under the head of the sheet's box. */
 const sentWords = (view: View) => {
   const box = view.queryByTestId('checkin-draft-source');
@@ -108,7 +108,7 @@ describe.each(PLACES)('CHECKIN-BOTH-M: %s', (_place, open) => {
     expect(said.filter((s) => s.includes(NOTE) || s.includes('Mood'))).toEqual([`${NOTE}\n${NUMBERS}`]);
   });
 
-  it('a long note stops at four lines with the numbers under it; a tap opens all of it, another closes it', async () => {
+  it('a long note stops at four lines with the numbers under it; a tap opens all of it, its arrow closes it', async () => {
     const view = await open({ notes: LONG, ...SCORES });
     const lines = () => view.getByText(LONG).props.numberOfLines;
     const button = (expanded: boolean) => view.queryByRole('button', { name: `${LONG}\n${NUMBERS}`, expanded });
@@ -118,10 +118,11 @@ describe.each(PLACES)('CHECKIN-BOTH-M: %s', (_place, open) => {
     expect(button(false)).toBeTruthy();
     await fireEvent.press(view.getByText(LONG));
     expect(lines()).toBeUndefined();
-    expect(button(true)).toBeTruthy();
+    expect(button(true)).toBeNull(); // CHECKIN-FINISH-M: the open note is text, only its arrow is a button
     expect(sentWords(view)).toEqual([LONG, NUMBERS]);
-    await fireEvent.press(view.getByText(LONG));
+    await fireEvent.press(view.getByRole('button', { name: 'Show less', expanded: true }));
     expect(lines()).toBe(4);
+    expect(button(false)).toBeTruthy();
   });
 
   it('a short note is whole and is no button', async () => {

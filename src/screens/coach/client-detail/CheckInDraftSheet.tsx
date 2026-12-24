@@ -8,7 +8,7 @@
  * Its state lives and dies with the sheet, which lives in one client's file (ClientDetailScreen keys it by client).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { coachApi } from '../../../services/api';
@@ -180,31 +180,43 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
       <CheckInSent sent={read} style={s.sourceText} />
     </View>
   );
+  // CHECKIN-FINISH-M: said right over Edit and Send, where the tap was, however long the note above it is.
   const banner = hasDraft && !online ? OFFLINE_DRAFT : hasDraft && sendFailed ? `Not sent to ${first}. Try again.` : null;
+  useEffect(() => {
+    if (banner && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(banner); // Android reads the live line
+  }, [banner]);
+  // Large text on a short phone: the head scrolls with the page, so what is pinned stays whole and leaves room to read.
+  const { height, fontScale } = useWindowDimensions();
+  const headScrolls = height / fontScale < 450;
+
+  const head = (
+    <View style={s.head}>
+      <View style={s.grab} />
+      <View style={s.headMark}>
+        <RomanMark size={32} r={17} gap={2} />
+        <Text style={s.headName} accessibilityElementsHidden importantForAccessibility="no">{'Roman'.toUpperCase()}</Text>
+      </View>
+      <Text style={s.title} accessibilityRole="header">{title}</Text>
+      {step === 'sent' ? null : (
+        <View style={s.chip}>
+          <Ionicons name="chatbubble-outline" size={16} color={styleA.onDeep} />
+          <View style={s.chipText}>
+            <Text style={s.chipLine}>{`${clientName} · Check-in`}</Text>
+            <Text style={s.chipLine}>{sheetDayLine(day)}</Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={dismiss}>
       <KeyboardAvoidingView style={s.scrim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityRole="button" accessibilityLabel="Close" testID="checkin-draft-scrim" />
         <View style={[s.sheet, { paddingBottom: bottom + 12 }]} testID="checkin-draft-sheet">
-          <View style={s.head}>
-            <View style={s.grab} />
-            <View style={s.headMark}>
-              <RomanMark size={32} r={17} gap={2} />
-              <Text style={s.headName} accessibilityElementsHidden importantForAccessibility="no">{'Roman'.toUpperCase()}</Text>
-            </View>
-            <Text style={s.title} accessibilityRole="header">{title}</Text>
-            {step === 'sent' ? null : (
-              <View style={s.chip}>
-                <Ionicons name="chatbubble-outline" size={16} color={styleA.onDeep} />
-                <View style={s.chipText}>
-                  <Text style={s.chipLine}>{`${clientName} · Check-in`}</Text>
-                  <Text style={s.chipLine}>{sheetDayLine(day)}</Text>
-                </View>
-              </View>
-            )}
-          </View>
+          {headScrolls ? null : head}
           <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.body}>
+            {headScrolls ? <View style={s.headInPage}>{head}</View> : null}
             {panel}
             {step === 'writing' ? (
               <View accessibilityLiveRegion="polite">
@@ -223,7 +235,6 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
             {step === 'failed' ? <Text style={s.line} accessibilityLiveRegion="polite">{COULD_NOT}</Text> : null}
             {hasDraft && draft ? (
               <>
-                {banner ? <Text style={s.banner} accessibilityLiveRegion="polite">{banner}</Text> : null}
                 {edited ? <Text style={s.edited}>Edited by you</Text> : null}
                 <View style={s.byRow}>
                   <RomanMark size={20} r={12} />
@@ -270,6 +281,7 @@ export function CheckInDraftSheet({ clientId, clientName, first, checkInId, day,
             ) : null}
           </ScrollView>
           <View style={s.actions}>
+            {banner ? <Text style={s.banner} maxFontSizeMultiplier={2} accessibilityLiveRegion="polite">{banner}</Text> : null}
             {step === 'idle' ? (
               <Btn s={s} kind="primary" label="Draft a reply" disabled={!online} onPress={() => void ask()} testID="checkin-draft-ask" />
             ) : null}
@@ -340,6 +352,7 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     chipText: { flex: 1, minWidth: 0 },
     chipLine: { fontFamily: 'Inter_500Medium', fontSize: 14, lineHeight: 19, color: styleA.onDeep },
     body: { paddingHorizontal: GUTTER, paddingTop: 16, paddingBottom: 8 },
+    headInPage: { marginHorizontal: -GUTTER, marginTop: -16, marginBottom: 16 },
     source: { borderRadius: radius.button, paddingVertical: 12, paddingHorizontal: 14, ...(light ? schemeCard : { backgroundColor: sem.bgSurface }), marginBottom: 14 },
     sourceHead: { fontFamily: SEMI, fontSize: 12, lineHeight: 16, letterSpacing: 1.4, textTransform: 'uppercase', color: palette.forest, marginBottom: 4 },
     sourceText: { ...typography.body, fontSize: 15, lineHeight: 21, color: ink },
@@ -348,7 +361,7 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     line: { ...typography.body, fontSize: 16, lineHeight: 23, color: ink },
     refusedIcon: { marginBottom: 12 },
     banner: {
-      overflow: 'hidden', borderRadius: radius.button, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 10,
+      overflow: 'hidden', borderRadius: radius.button, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 4,
       fontFamily: 'Inter_500Medium', fontSize: 13.5, lineHeight: 19, backgroundColor: palette.warningBg, color: palette.warningInk,
     },
     edited: { fontFamily: SEMI, fontSize: 13, lineHeight: 18, color: palette.forest, marginBottom: 6 },
