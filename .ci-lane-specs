@@ -1,0 +1,6 @@
+src/components/coachless/__tests__/ls4_fix_band.test.tsx
+src/components/coachless/__tests__/ls4_fix_line.test.tsx
+src/screens/client/__tests__/ls4_fix_note.test.tsx
+src/components/coachless/__tests__/ls4_rolled.test.tsx
+src/components/coachless/__tests__/ls4_rolled_mut2.test.tsx
+src/screens/client/__tests__/ls4_mainNote.test.tsx
