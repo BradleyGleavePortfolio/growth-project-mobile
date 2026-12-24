@@ -668,8 +668,7 @@ export default function DataExportScreen() {
   return (
     <StyleCYouScreen testID="data-export-screen" navigation={navigation} backLabel="Go back" title="Request my data">
       <Text style={words.body}>
-        Under UK/EU data protection law (GDPR Article 20), you have the right to
-        receive a copy of the personal data you have given TGP Fitness.
+        You can request a copy of the personal data you have given TGP Fitness.
         Your export will include:
       </Text>
 
