@@ -1,0 +1,9 @@
+src/__tests__/storeNames.test.ts
+src/navigation/__tests__/incomingLinks.test.ts
+src/navigation/__tests__/reachabilityGates.test.ts
+src/screens/client/__tests__/MoreScreen.reach.test.tsx
+src/screens/client/__tests__/WorkoutScreen.coachless135.test.tsx
+src/screens/client/__tests__/WorkoutScreen.trainV2159.test.tsx
+src/screens/client/__tests__/YouScreen.c9s1.test.tsx
+src/screens/client/kitchen/__tests__/Kitchen.test.tsx
+src/screens/coach/__tests__/SettingsScreen.coachSettings131.test.tsx
