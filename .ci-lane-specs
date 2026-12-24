@@ -1,0 +1,3 @@
+src/screens/community/__tests__/newMessageNoSignal.audit.test.tsx
+src/screens/community/__tests__/eventNoSignal.audit.test.tsx
+src/screens/community/__tests__/eventWordsWhole.audit.test.tsx
