@@ -1,6 +1,6 @@
 /**
- * LEARN-M7 on real tabs and stacks shaped like ClientNavigator's (the Home tab's stack holds Messages; the Train tab's stack holds WorkoutMain and
- * the course pages): Back to Train and the record's Train back control leave only the Train root, finishing the course from the home or a week
+ * LEARN-M7 on real tabs and stacks shaped like ClientNavigator's (the Train tab's stack holds WorkoutMain, the
+ * course pages and Messages): Back to Train and the record's Train back control leave only the Train root, finishing the course from the home or a week
  * ends on the record (c10), and Message {coach} on a locked week (c09) arrives in the coach's chat as Learn's Message row does.
  */
 import React from 'react';
@@ -59,6 +59,7 @@ const TrainTab = () => (
     <Train.Screen name="CourseWeek" component={CourseWeekScreen} />
     <Train.Screen name="CourseLesson" component={Nothing} />
     <Train.Screen name="CourseComplete" component={CourseCompleteScreen} />
+    <Train.Screen name="Messages" component={Nothing} />
   </Train.Navigator>
 );
 let qc: QueryClient;
@@ -127,10 +128,10 @@ it("Message {coach} on a locked week arrives in the coach's chat, with the sheet
   await fireEvent.press(await screen.findByTestId('course-week-4'));
   await fireEvent.press(screen.getByText('Message Sam'));
   await waitFor(() => {
-    expect(here()).toEqual(['Home', 'Messages']);
-    expect(stackOf('Home')).toEqual(['HomeMain', 'Messages']);
+    expect(here()).toEqual(['WorkoutTab', 'Messages']);
+    expect(stackOf('WorkoutTab')).toEqual(['WorkoutMain', 'Course', 'Messages']);
   });
-  await act(async () => ref.navigate('WorkoutTab'));
+  await act(async () => ref.goBack());
   expect(here()).toEqual(['WorkoutTab', 'Course']); // the course as the client left it, with no sheet over it
   expect(screen.queryByTestId('locked-week')).toBeNull();
 });

@@ -154,8 +154,6 @@ describe('Learn door on the You list (#LEARN-DOOR op 2, #LEARN-COACHLESS op 1)',
 
 describe('Your guidelines page', () => {
   it("shows the coach's text as written, with Message {coach} as a text action", async () => {
-    const parent = { navigate: jest.fn() };
-    mockNav.getParent.mockReturnValue(parent);
     await show(LearnGuidelinesScreen);
     expect(screen.getByText('From Sam · updated October 12')).toBeTruthy();
     expect(screen.getByText('Your guidelines')).toBeTruthy();
@@ -164,7 +162,7 @@ describe('Your guidelines page', () => {
     expect(screen.getByText('Learn')).toBeTruthy();
     expect(guidelines).toHaveBeenCalledWith({ quietPaywall: true });
     await fireEvent.press(screen.getByText('Message Sam'));
-    expect(parent.navigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockNav.navigate).toHaveBeenCalledWith('Messages');
   });
 
   it("says an older server's 402 in today's words, with no lock page and no plans button", async () => {

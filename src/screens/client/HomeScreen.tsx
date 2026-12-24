@@ -356,11 +356,7 @@ export default function HomeScreen() {
         },
       });
     } else if (!workoutDone && pendingPlanName && pendingAssignmentId) {
-      navigation.navigate('MoreTab', {
-        screen: 'WorkoutAssignmentDetail',
-        initial: false,
-        params: { assignmentId: pendingAssignmentId },
-      });
+      navigation.navigate('WorkoutAssignmentDetail', { assignmentId: pendingAssignmentId });
     } else {
       navigation.navigate('WorkoutTab');
     }

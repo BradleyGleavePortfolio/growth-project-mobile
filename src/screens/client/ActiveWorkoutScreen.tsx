@@ -869,6 +869,9 @@ export default function ActiveWorkoutScreen() {
     ]);
   };
 
+  // Every end of a workout that is done leads to Train's first page: the page it was started from may lie under this one,
+  // and it says Start workout (BACK-TO-ORIGIN-M). Leave and Save for later go back to that page.
+  const toTrain = () => navigation.dispatch(StackActions.popTo('WorkoutMain'));
   const finishWorkout = (confirmed = false, rating?: CoachRating) => {
     if (saving) return;
     const completedSets = sessionExercises.reduce((sum, ex) => sum + ex.sets.filter((s) => s.completed).length, 0);
@@ -1025,7 +1028,7 @@ export default function ActiveWorkoutScreen() {
               triggerSync().catch(() => undefined);
               if (userId) await clearActiveWorkoutSession(userId);
               setSaving(false);
-              navigation.goBack();
+              toTrain();
               return;
             }
             queued = true;
@@ -1178,14 +1181,13 @@ export default function ActiveWorkoutScreen() {
                 //
                 // R11 D-001: this is the PRODUCER half of the P3 completion
                 // signal and must be gated by the same master flag as the
-                // consumer. With `romanChat` off we take the exact pre-P3 path
-                // — `navigation.goBack()` with no `justCompletedId` param — so
-                // no Roman signal is ever emitted, mirrored, latched, or
-                // cleared while the feature is disabled.
+                // consumer. With `romanChat` off there is no `justCompletedId`
+                // param, so no Roman signal is ever emitted, mirrored, latched,
+                // or cleared while the feature is disabled.
                 if (featureFlags.romanChat && serverId) {
                   navigation.dispatch(StackActions.popTo('WorkoutMain', { justCompletedId: serverId }));
                 } else {
-                  navigation.goBack();
+                  toTrain();
                 }
               },
               onError: (err) => {
@@ -1207,7 +1209,7 @@ export default function ActiveWorkoutScreen() {
                     return;
                   }
                   HapticService.success();
-                  navigation.goBack();
+                  toTrain();
                   Alert.alert(
                     'Saved on this phone',
                     'No connection right now. The workout will be sent to your coach automatically once the phone is back online.',
@@ -1458,7 +1460,7 @@ export default function ActiveWorkoutScreen() {
           setNotSent(false);
           setSentByPhone(true);
           HapticService.success();
-          navigation.goBack();
+          navigation.dispatch(StackActions.popTo('WorkoutMain')); // as toTrain
         } catch (error) {
           logger.warn('workout.summary.sent-by-phone', { error: normalizeError(error) });
         }
@@ -1570,7 +1572,7 @@ export default function ActiveWorkoutScreen() {
           // Not sent: leaving goes where main's "Saved on this phone" went; else back to the logger.
           onBack: () => {
             if (summaryBusy) return; // LO-974R1 C3: not while Send is saving.
-            if (notSent) navigation.goBack();
+            if (notSent) toTrain();
             else setSummaryOpen(false);
           },
         }}

@@ -197,15 +197,15 @@ describe('WORKOUT-STATES-M: the first day on Train (C2_first)', () => {
     for (const t of NOTHING_YET) expect(view.queryByText(t)).toBeNull();
   });
 
-  it('2. Message Sam is a button at least 44 pt tall that opens the coaching chat as You does', async () => {
+  it('2. Message Sam is a button at least 44 pt tall that opens the coaching chat over Train', async () => {
     const view = await firstDay();
     const link = view.getByRole('button', { name: 'Message Sam' });
     const style = StyleSheet.flatten(link.props.style as StyleProp<ViewStyle>);
     expect(Number(style.minHeight)).toBeGreaterThanOrEqual(44);
     expect(mockChatCalls.every((id) => id === 'coach')).toBe(true);
     await fireEvent.press(link);
-    expect(mockParentNavigate).toHaveBeenCalledTimes(1);
-    expect(mockParentNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages', initial: false });
+    expect(mockParentNavigate).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
     expect(messageCoachLabel('Sam Rivera')).toBe('Message Sam');
   });
 

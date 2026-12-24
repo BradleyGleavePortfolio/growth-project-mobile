@@ -7,7 +7,7 @@
  * card. A refusal with no code is not kept (sync-engine keepRefusal), so nothing shows: today's behaviour.
  * WORKOUT_NOT_FOUND (the workout is gone from the server) offers no Send again: its next step is Remove.
  * FIX-WRM-1 (OPERATOR RULING 7208809287): WORKOUT_INVALID reads a plain line, never the validation line; the sheet's
- * head and actions never scroll (s2_R4a, s2_R4b); Tell <coach> opens the chat on the Home stack; a timed exercise reads
+ * head and actions never scroll (s2_R4a, s2_R4b); Tell <coach> opens the chat over Train; a timed exercise reads
  * "3 × 60 sec" (its plan row's unit, from the Train tab's assignments).
  * LS-WRD-1 B1 (FR-880R2/R3): Tell <coach>, on the card and on the sheet, only while useCoachChatClosed knows the chat is open.
  */
@@ -225,11 +225,10 @@ function RefusedCards({ userId, coachId, items, reload, assignments }: {
       } },
     ]);
   };
-  // B1: the coach chat is registered on the Home stack only (ClientNavigator) and the card is on the Train stack, so it
-  // opens through the tabs with Home's first screen under it, so Back works (as YouScreen, LearnScreen, CourseMomentSheet).
+  // The coach's chat opens over Train, where the card stands, so Back leads to the card (BACK-TO-ORIGIN-M).
   const tell = () => {
     setOpenId(null);
-    (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+    navigation.navigate('Messages');
   };
 
   const open = items.find((x) => x.id === openId) ?? null;

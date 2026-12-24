@@ -85,7 +85,7 @@ describe('Community Today "Send your coach a message" (C-F6-1)', () => {
     expect(screen.getByText('No cohort yet')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('community-today-empty-action'));
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
   });
 
   it('with community DMs on, still opens the community DM inbox', async () => {
@@ -108,7 +108,7 @@ describe('Community no-workspace state "Send your coach a message" (C-F6-1)', ()
   it('a client with a coach opens the 1:1 coach Messages screen', async () => {
     await render(<CommunitySpaceScreen space="hall" />);
     await fireEvent.press(screen.getByTestId('community-space-no-workspace-action'));
-    expect(mockNavigate).toHaveBeenCalledWith('Home', { screen: 'Messages' });
+    expect(mockNavigate).toHaveBeenCalledWith('Messages');
   });
 
   it('a client with no coach sees no message button', async () => {

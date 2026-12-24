@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Alert, Animated, AppState, StyleSheet, type AppStateStatus } from 'react-native';
 import { render, act, waitFor, fireEvent, within } from '@testing-library/react-native';
+import { StackActions } from '@react-navigation/native';
 
 jest.mock('../config/featureFlags', () => ({ featureFlags: { coachBrief: true, romanChat: false } }));
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'c1', role: 'client' }) }));
@@ -266,7 +267,7 @@ describe('parity: every finish and rest action stays in place', () => {
     expect(alerts[0]).toEqual({ title: 'Finish workout?', buttons: ['Cancel', 'Finish'] });
     expect(mockMutate).toHaveBeenCalledTimes(1);
     await saved('srv-2');
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockDispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]);
   });
 
   it('Leave with nothing logged closes the screen without a question', async () => {
@@ -321,7 +322,7 @@ describe('leaving a live workout never deletes it', () => {
     expect(alerts.map((a) => a.title)).toEqual(['Log this workout?']);
     expect(mockMutate).toHaveBeenCalledTimes(1);
     await saved('srv-9');
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockDispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]);
   });
 
   it('back gesture or back button (beforeRemove) is held and asks the same question', async () => {

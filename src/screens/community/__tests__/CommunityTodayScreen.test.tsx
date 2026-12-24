@@ -117,7 +117,7 @@ describe('Today truthful rows and action parity', () => {
       expect(screen.getByText('No updates in Today')).toBeTruthy();
       expect(screen.getByText(hall ? 'Visit the Hall' : dm ? 'Messages' : 'Send your coach a message')).toBeTruthy();
       await fireEvent.press(screen.getByTestId('community-today-empty-action'));
-      expect(mockNavigate).toHaveBeenCalledWith(...(hall ? ['CommunitySpace', { space: 'hall' }] : dm ? ['CommunityDmList'] : ['Home', { screen: 'Messages' }]));
+      expect(mockNavigate).toHaveBeenCalledWith(...(hall ? ['CommunitySpace', { space: 'hall' }] : dm ? ['CommunityDmList'] : ['Messages']));
     },
   );
   it('omits an unavailable empty fallback for a coachless client', async () => {

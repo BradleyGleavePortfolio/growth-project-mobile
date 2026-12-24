@@ -6,6 +6,7 @@
 import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { StackActions } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mockFlags = { romanChat: false, shareSheetV2: false, clientTrainV2: true };
@@ -303,9 +304,9 @@ describe('LO-974R1 C3: back while Send is saving', () => {
     await press(view, 'summary-back');
     expect(view.getByTestId('workout-summary-c5')).toBeTruthy();
     expect(view.queryByText('Finish workout')).toBeNull();
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
     await act(async () => { mockRelease?.(); });
-    await waitFor(() => expect(mockNav.goBack).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockNav.dispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]));
   });
 });
 
