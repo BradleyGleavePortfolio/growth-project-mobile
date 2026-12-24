@@ -1,0 +1,9 @@
+src/components/community/__tests__/LO1185r2.vsMain.btest.test.tsx
+src/components/community/__tests__/LO1185r2.walk.btest.test.tsx
+src/components/community/__tests__/LO1185r2.k0control.btest.test.tsx
+src/components/community/__tests__/LO1185r2.k1either.btest.test.tsx
+src/components/community/__tests__/LO1185r2.k2inverted.btest.test.tsx
+src/components/community/__tests__/LO1185r2.k3first.btest.test.tsx
+src/components/community/__tests__/LO1185r2.k4chiplost.btest.test.tsx
+src/components/community/__tests__/LO1185r2.k5wrongpage.btest.test.tsx
+src/components/community/__tests__/LO1185r2.k6soon.btest.test.tsx
