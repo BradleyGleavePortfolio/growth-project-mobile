@@ -631,6 +631,30 @@ describe.each([['the look of the store build', true], ['the older look', false]]
       expect(home(u)).toBe('no door');
     });
 
+    it('nor does the same chat in another tab, which heard "open" before the refusal', async () => {
+      const u = await render(
+        <NavigationContainer ref={nav}>
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="Home" component={HomePage} />
+            <Stack.Screen name="Messages" component={MessagesScreen} />
+            <Stack.Screen name="Other" component={MessagesScreen} />
+          </Stack.Navigator>
+        </NavigationContainer>,
+      );
+      for (const chat of ['Messages', 'Other']) {
+        await act(async () => { (nav.navigate as (name: string) => void)(chat); });
+        await settle();
+        isOpen(u);
+      }
+      mockServer.theirs.add('client-1 coach-9');
+      await send(u, 'Are you there');
+      isClosed(u, THEIRS);
+      mockServer.listFails = true; // the first chat hears nothing new
+      await back();
+      expect(nav.getCurrentRoute()?.name).toBe('Messages');
+      isClosed(u, THEIRS);
+    });
+
     it('for two people on one phone: an answer for the first says nothing about the second, and each has the own line', async () => {
       const u = await open();
       const gate = late('homeLate');
@@ -751,7 +775,23 @@ describe.each([['the look of the store build', true], ['the older look', false]]
   describe('late answers', () => {
     const names = (u: View) => u.queryAllByText(/^(Sam Carter|Alex Rivera|Your Coach)$/).map((t) => t.props.children);
 
-    it.each([['after the new one was named', true], ['before the new one came', false]])('the first read of the coach lands after the coach left, %s: the old one is not named again', async (_when, after) => {
+    it('the first read of the coach lands after the coach left, with no other read since: the old one is not named, and the new one is asked for', async () => {
+      hold();
+      let chat: () => void = () => undefined;
+      mockServer.listHeld = new Promise((r) => { chat = () => { mockServer.listHeld = null; r(); }; });
+      const u = await open();
+      mockServer.coach['client-1'] = null;
+      await act(async () => chat());
+      await settle();
+      expect(u.getByText('No coach connected')).toBeTruthy();
+      await act(async () => release());
+      await settle();
+      mockServer.coach['client-1'] = { ...OTHER };
+      await awayAndBack();
+      expect(names(u)).toEqual(['Alex Rivera']);
+    });
+
+    it('it lands after the new one was named: the old one is not named again', async () => {
       hold();
       const u = await open();
       const first = release;
@@ -759,12 +799,11 @@ describe.each([['the look of the store build', true], ['the older look', false]]
       mockServer.coach['client-1'] = null;
       await awayAndBack();
       expect(u.getByText('No coach connected')).toBeTruthy();
-      const lands = async () => { await act(async () => first()); await settle(); };
-      if (!after) await lands();
       mockServer.coach['client-1'] = { ...OTHER };
       await awayAndBack();
       expect(names(u)).toEqual(['Alex Rivera']);
-      if (after) await lands();
+      await act(async () => first());
+      await settle();
       expect(names(u)).toEqual(['Alex Rivera']);
     });
 
