@@ -1199,7 +1199,6 @@ export default function CoachWorkoutBuilderScreen() {
   return (
     <KeyboardAvoidingView
       keyboardVerticalOffset={keyboardOffset}
-      onBlur={() => boxClosedRef.current?.()}
       style={[styles.screen, { paddingTop: insets.top + layout.statusBarGap }]}
     >
       {/* COACH-BUILDER-C-M (K3 Style C, C_day): one forest top. Behind the clock and in the row of Back it never scrolls; the block
@@ -1219,11 +1218,9 @@ export default function CoachWorkoutBuilderScreen() {
             accessibilityLabel="Plan name"
             value={name}
             onChangeText={(next) => {
-              if (shutRef.current) return;
               metaTouchedRef.current = true;
               setName(next.replace(/\s*\n\s*/g, ' '));
             }}
-            editable={!boxesOff}
             placeholder="e.g. Push day A"
             placeholderTextColor={mast.muted}
             cursorColor={mast.chosen}
@@ -1252,7 +1249,7 @@ export default function CoachWorkoutBuilderScreen() {
             />
           ) : null}
           {ai.visible && (autosaveEnabled || aiOnNew) ? (
-            <Pressable testID="ai-header-button" accessibilityRole="button" accessibilityLabel="Ask AI to change this workout" disabled={saving !== 'no'} accessibilityState={{ disabled: saving !== 'no' }} onPress={openAi} style={({ pressed }) => [styles.mastPill, styles.askAi, pressed && styles.pressed]}>
+            <Pressable testID="ai-header-button" accessibilityRole="button" accessibilityLabel="Ask AI to change this workout" onPress={openAi} style={({ pressed }) => [styles.mastPill, styles.askAi, pressed && styles.pressed]}>
               <Text style={styles.mastText}>Ask AI</Text>
             </Pressable>
           ) : null}
@@ -1544,7 +1541,7 @@ export default function CoachWorkoutBuilderScreen() {
                   label="Rest (s)"
                   spoken="rest"
                   editable={!boxesOff}
-                  held={saving !== 'no'}
+                  
                   value={row.rest_seconds ?? 0}
                   step={15}
                   onChange={(v) => updateRow(row.clientId, { rest_seconds: v })}
