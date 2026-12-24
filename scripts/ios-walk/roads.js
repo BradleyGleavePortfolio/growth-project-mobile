@@ -105,13 +105,35 @@ const CLIENT = [
   { name: 'calendar', open: '01-home', steps: [step('calendar', 'CalendarHome', see('Message Sam'), whole('Calendar'), see('Weekly call'), to({ text: 'Upper body.*' }))] },
 ];
 const RILEY = 'Riley Hartwell';
-const start = [step('program', 'ProgramEditor', see('win this week'), whole('Programs'), press('Upper and lower'), see('Assign to clients')), step('workout-for-whom', 'ProgramAssign', press('Assign to clients'))];
-const kb = [press('Search clients'), type('Riley'), { pressKey: 'Enter' }, press(RILEY), see('Assign to 1 client')];
 const COACH = [
-  { name: 'a-same', open: '06-coach-overview', steps: [...start, step('a', 'ProgramAssign', ...kb, whole('Assign to 1 client'), see('1 assigned'))] },
-  { name: 'b-no-keyboard', open: '06-coach-overview', steps: [...start, step('b', 'ProgramAssign', press('Select all shown'), whole('Assign to 14 clients'), see('14 assigned'))] },
-  { name: 'c-twice', open: '06-coach-overview', steps: [...start, step('c1', 'ProgramAssign', ...kb, whole('Assign to 1 client')), step('c2', 'ProgramAssign', { tapOn: { ...row('Assign to 1 client'), optional: true } }, see('1 assigned'))] },
-  { name: 'd-again', open: '06-coach-overview', steps: [...start, step('d', 'ProgramAssign', ...kb, whole('Assign to 1 client'), see('1 assigned'))] },
+  { name: 'coach-gives-food', open: '06-coach-overview', steps: [
+    step('meal-plans', 'ProgramsLibrary', see('win this week'), whole('Programs'), whole('Meal plans'), see('This week')),
+    step('day-plan', 'DayPlanBuilder', press('This week'), seeId('plan-assign')),
+    step('food-client-typed', 'MealPlanAssign', tap('plan-assign'), press('Search your clients'), type('Riley'), see(RILEY)),
+    step('food-for-whom', 'MealPlanAssign', { pressKey: 'Enter' }, press(RILEY), see('Assign to Riley')), // the keyboard away first
+    step('food-given', 'DayPlanBuilder', tap('assign-submit'), see('Assigned to Riley')),
+  ] },
+  { name: 'coach-gives-workout', open: '06-coach-overview', steps: [
+    step('programs', 'ProgramsLibrary', see('win this week'), whole('Programs'), see('Upper and lower')),
+    step('program', 'ProgramEditor', press('Upper and lower'), see('Assign to clients')),
+    step('workout-for-whom', 'ProgramAssign', press('Assign to clients'), to({ text: 'Search clients.*' }), press('Search clients'), type('Riley'), { pressKey: 'Enter' }, press(RILEY), see('Assign to 1 client')),
+    step('workout-given', 'ProgramAssign', whole('Assign to 1 client'), see('1 assigned')),
+  ] },
+  { name: 'coach-client', open: '06-coach-overview', steps: [
+    step('clients', 'ClientsList', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY))),
+    step('client-file', 'ClientDetail', whole(RILEY), whole('Full profile'), seeId('file-this-week')),
+    step('client-food', 'ClientDetail', tap('file-card-food'), to({ text: 'Oats with berries.*' })),
+  ] },
+  { name: 'coach-messages', open: '06-coach-overview', steps: [
+    step('coach-message-typed', 'ClientMessages', see('win this week'), whole('Clients'), see('active clients'), to(row(RILEY)),
+      whole(`Reply, ${RILEY}`), see('Traveling Thursday'), press('Message text'),
+      type('Good call on the squats. Step ups are in from Monday. Tell me how the knees feel after the first set.'), see('after the first set.')),
+    step('coach-message-sent', 'ClientMessages', press('Send message'), see('Message: Good call')),
+  ] },
+  { name: 'coach-calendar', open: '06-coach-overview', steps: [
+    step('coach-calendar', 'CoachBookingInbox', see('win this week'), whole('Calendar'), see('Weekly call')),
+    step('coach-calendar-next', 'CoachBookingInbox', whole('Next week'), see('Riley')),
+  ] },
 ];
 
 const roadsOf = (who) => ({ client: [...pagesOf('client'), ...CLIENT], coach: [...pagesOf('coach'), ...COACH] })[who];

@@ -3,15 +3,17 @@
  *
  * Backend #735: GET/PATCH /scheduling/coach/booking-options (coach only, own
  * data). One set of rules for every appointment type: minimum notice, how far
- * ahead clients can book, buffers before and after each session, and an
- * optional daily maximum. Validation mirrors the backend ranges so a refusal
+ * ahead clients can book, breaks after and before each session, and an
+ * optional limit on sessions in a day. Validation mirrors the backend ranges so a refusal
  * is rare; a 400 INVALID_BOOKING_OPTIONS names the field and is shown under it.
  *
  * COACH-HOURS-C-M: drawn as K5 Style C's C_availability. In every state the forest top goes on under the bar's own
  * forest (navigation/forestBar.tsx); under it one white card has a row for each rule: its name, its value at the right.
+ * COACH-HOURS-CHART-M: the rules have the names and the order of Your hours, whose rows open this page at their own rule.
+ * Save sends the rules that were changed on this page, and one save waits for the other (useUpdateBookingOptions).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type {
   BookingOptionKey,
   BookingOptionLimits,
@@ -24,12 +26,16 @@ import {
   useBookingOptions,
   useUpdateBookingOptions,
 } from '../../hooks/useCalendar';
+import { formatDuration, hoursWords } from '../../calendar/bookingRules';
 import { calendarErrorMessage } from '../../calendar/schedulingErrors';
 import { colors as palette, layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
+import { placeOnPage } from '../../ui/layout/keepInView';
 import { Loading, Masthead } from './meals/mealUi';
+
+export { formatDuration };
 
 /** Mirrors backend BOOKING_OPTION_LIMITS; the server's own limits win when sent. */
 export const BOOKING_OPTION_LIMITS: BookingOptionLimits = {
@@ -38,6 +44,7 @@ export const BOOKING_OPTION_LIMITS: BookingOptionLimits = {
   buffer_before_minutes: { min: 0, max: 240 },
   buffer_after_minutes: { min: 0, max: 240 },
   daily_max_sessions: { min: 1, max: 50 },
+  cancel_notice_hours: { min: 0, max: 168 },
 };
 
 export const DEFAULT_BOOKING_OPTIONS: BookingOptions = {
@@ -73,17 +80,11 @@ export interface BookingDraft {
   bufferAfter: string;
   dailyMaxOn: boolean;
   dailyMax: string;
+  /** Only from a server that has the rule: without it nothing is drawn or sent. */
+  cancelNotice?: string;
 }
 
 export type BookingFieldErrors = Partial<Record<BookingOptionKey, string>>;
-
-/** "5 minutes", "2 hours", "1 day", "90 minutes" (same wording as the backend). */
-export function formatDuration(minutes: number): string {
-  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-  if (minutes >= 1440 && minutes % 1440 === 0) return plural(minutes / 1440, 'day');
-  if (minutes >= 60 && minutes % 60 === 0) return plural(minutes / 60, 'hour');
-  return plural(minutes, 'minute');
-}
 
 export function draftFromOptions(o: BookingOptions): BookingDraft {
   const n = o.min_notice_minutes;
@@ -96,6 +97,7 @@ export function draftFromOptions(o: BookingOptions): BookingDraft {
     bufferAfter: String(o.buffer_after_minutes),
     dailyMaxOn: o.daily_max_sessions !== null,
     dailyMax: o.daily_max_sessions === null ? '' : String(o.daily_max_sessions),
+    ...(o.cancel_notice_hours === undefined ? null : { cancelNotice: String(o.cancel_notice_hours) }),
   };
 }
 
@@ -137,8 +139,13 @@ export function validateBookingDraft(
   if (d.dailyMaxOn) {
     dailyMax = wholeNumber(d.dailyMax);
     if (dailyMax === null || dailyMax < L.daily_max_sessions.min || dailyMax > L.daily_max_sessions.max) {
-      errors.daily_max_sessions = `Enter a whole number of sessions from ${L.daily_max_sessions.min} to ${L.daily_max_sessions.max}, or turn off the daily maximum.`;
+      errors.daily_max_sessions = `Enter a whole number of sessions from ${L.daily_max_sessions.min} to ${L.daily_max_sessions.max}, or turn off the limit.`;
     }
+  }
+  const cancelNotice = d.cancelNotice === undefined ? undefined : wholeNumber(d.cancelNotice);
+  const cancelRange = L.cancel_notice_hours ?? { min: 0, max: 168 };
+  if (cancelNotice === null || (cancelNotice !== undefined && (cancelNotice < cancelRange.min || cancelNotice > cancelRange.max))) {
+    errors.cancel_notice_hours = `Enter a whole number of hours from ${cancelRange.min} to ${cancelRange.max}.`;
   }
   if (!errors.min_notice_minutes && !errors.booking_window_days && notice !== null && windowDays !== null && notice >= windowDays * 1440) {
     errors.min_notice_minutes = `Minimum notice must be shorter than how far ahead clients can book (${formatDuration(windowDays * 1440)}).`;
@@ -151,6 +158,7 @@ export function validateBookingDraft(
       buffer_before_minutes: before as number,
       buffer_after_minutes: after as number,
       daily_max_sessions: dailyMax,
+      ...(typeof cancelNotice === 'number' ? { cancel_notice_hours: cancelNotice } : null),
     },
     errors,
   };
@@ -162,6 +170,7 @@ const SERVER_FIELD_PREFIXES: [RegExp, BookingOptionKey][] = [
   [/^buffer before/i, 'buffer_before_minutes'],
   [/^buffer after/i, 'buffer_after_minutes'],
   [/^daily maximum/i, 'daily_max_sessions'],
+  [/^notice to move or cancel/i, 'cancel_notice_hours'],
 ];
 
 /** A 400 refusal whose sentence names a field: { field, message } for that field. */
@@ -176,8 +185,12 @@ export function serverFieldError(err: unknown): { field: BookingOptionKey; messa
   return null;
 }
 
-export default function CoachBookingOptionsScreen() {
+export default function CoachBookingOptionsScreen({ route }: { route?: { params?: { rule?: BookingOptionKey } } }) {
   const { colors, semanticColors: sc } = useTheme();
+  const wanted = route?.params?.rule;
+  const scroll = useRef<ScrollView>(null);
+  const wantedRule = useRef<View>(null);
+  const room = useRef({ page: 0, view: 0, brought: false });
   // The room a name needs beside its value grows with the phone's text; the values stop at twice their size, their fields too.
   const textScale = Math.max(useWindowDimensions().fontScale, 1);
   const scale = Math.min(textScale, 2);
@@ -188,9 +201,13 @@ export default function CoachBookingOptionsScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const saving = useRef(false);
+  /** What the page was filled with. A save sends only what differs from it: another rule may still be on its way from a page before. */
+  const filled = useRef<Partial<BookingOptions> | null>(null);
 
   useEffect(() => {
-    if (q.data) setDraft((current) => current ?? draftFromOptions(q.data));
+    if (!q.data || filled.current) return;
+    filled.current = q.data;
+    setDraft(draftFromOptions(q.data));
   }, [q.data]);
 
   const limits = q.data?.limits ?? BOOKING_OPTION_LIMITS;
@@ -225,14 +242,17 @@ export default function CoachBookingOptionsScreen() {
     }
     setFormError(null);
     saving.current = true;
-    save.mutate(result.options, {
+    const changed = Object.entries(result.options).filter(([key, value]) => value !== filled.current?.[key as BookingOptionKey]);
+    save.mutate(Object.fromEntries(changed) as Partial<BookingOptions>, {
       onSuccess: (saved) => {
+        filled.current = saved;
         setDraft(draftFromOptions(saved));
         setSavedNote('Booking options saved. New bookings and client moves follow them from now on.');
       },
       onError: (err) => {
         const field = serverFieldError(err);
         if (field) {
+          filled.current = { ...filled.current, [field.field]: undefined }; // the number that stands there goes with the next save
           const next: BookingFieldErrors = {};
           next[field.field] = field.message;
           setErrors(next);
@@ -249,6 +269,17 @@ export default function CoachBookingOptionsScreen() {
     });
   };
 
+  /** Opened from a row of Your hours: its rule goes under the bar, once, as soon as the card is laid out. */
+  const bringWanted = () => {
+    const { page, view, brought } = room.current;
+    const at = brought || !page || !view ? null : placeOnPage(scroll.current, wantedRule.current);
+    if (!at || at.top + at.height > page) return; // the page's new length is still to come
+    room.current.brought = true;
+    // An iPhone does not stop at the end of a page by itself.
+    const y = Math.max(0, Math.min(at.top, page - view));
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => scroll.current?.scrollTo({ y, animated: !reduced }));
+  };
+
   const grey = { color: palette.graphite };
   const card = [styles.card, { backgroundColor: sc.bgSurface, borderColor: colors.border }];
   const outlined = [styles.outlined, { borderColor: colors.border }];
@@ -258,7 +289,7 @@ export default function CoachBookingOptionsScreen() {
   );
   /** A rule: its name with its value at the right, what it means, what belongs to it, and what is wrong with it. */
   const rule = (key: BookingOptionKey, name: string, value: React.ReactNode, meaning: string, more?: { under?: React.ReactNode; beside?: React.ReactNode }) => (
-    <View style={[styles.rule, key !== 'min_notice_minutes' && [styles.nextRule, { borderColor: colors.border }]]}>
+    <View ref={key === wanted ? wantedRule : undefined} style={[styles.rule, key !== 'min_notice_minutes' && [styles.nextRule, { borderColor: colors.border }]]}>
       <View style={styles.row}>
         <Text style={[typography.body, styles.name, { flexBasis: 80 * textScale, color: colors.textPrimary }]}>{name}</Text>
         {value}
@@ -277,10 +308,11 @@ export default function CoachBookingOptionsScreen() {
   );
 
   return (
-    <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="coach-booking-options">
+    <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}><ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets testID="coach-booking-options"
+      ref={scroll} onLayout={(e) => { room.current.view = e.nativeEvent.layout.height; bringWanted(); }} onContentSizeChange={(_width, height) => { room.current.page = height; bringWanted(); }}>
       {/* A pull down shows the top's forest above it, never a light line under the bar. */}
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} />
-      <Masthead underBar title="Booking options" sub="These rules apply to every appointment type, for new bookings and client moves. Sessions already booked stay as they are." />
+      <Masthead underBar title="Booking options" sub="These rules apply to every appointment type, for new bookings and client moves. Sessions already booked keep their time." />
       <View style={styles.body}>
         {q.isLoading ? <Loading label="Loading booking options." /> : null}
         {q.isError ? (
@@ -314,16 +346,18 @@ export default function CoachBookingOptionsScreen() {
                     })}
                   </View>
                 ) })}
-              {rule('booking_window_days', 'How far ahead clients can book (days)', field(draft.windowDays, (t) => edit({ windowDays: t }), 3, 'How far ahead clients can book, in days', 'booking-options-window'),
+              {rule('booking_window_days', 'Book up to (days ahead)', field(draft.windowDays, (t) => edit({ windowDays: t }), 3, 'Book up to, in days ahead', 'booking-options-window'),
                 'Open times are offered up to this many days from today.')}
-              {rule('buffer_before_minutes', 'Buffer before each session (minutes)', field(draft.bufferBefore, (t) => edit({ bufferBefore: t }), 3, 'Buffer before each session, in minutes', 'booking-options-buffer-before'),
-                'Free time kept before a booked session, so clients cannot book right up to it.')}
-              {rule('buffer_after_minutes', 'Buffer after each session (minutes)', field(draft.bufferAfter, (t) => edit({ bufferAfter: t }), 3, 'Buffer after each session, in minutes', 'booking-options-buffer-after'),
+              {rule('buffer_after_minutes', 'Break after each session (minutes)', field(draft.bufferAfter, (t) => edit({ bufferAfter: t }), 3, 'Break after each session, in minutes', 'booking-options-buffer-after'),
                 'Free time kept after a booked session before the next one can start.')}
-              {rule('daily_max_sessions', 'Daily maximum',
-                <Switch value={draft.dailyMaxOn} onValueChange={(on) => edit({ dailyMaxOn: on, dailyMax: on && !draft.dailyMax ? '4' : draft.dailyMax })} trackColor={{ false: colors.border, true: colors.primary }} thumbColor={sc.textOnAccent} ios_backgroundColor={colors.border} accessibilityLabel="Daily maximum" testID="booking-options-daily-max-on" />,
+              {rule('buffer_before_minutes', 'Break before (minutes)', field(draft.bufferBefore, (t) => edit({ bufferBefore: t }), 3, 'Break before, in minutes', 'booking-options-buffer-before'),
+                'Free time kept before a booked session, so clients cannot book right up to it.')}
+              {rule('daily_max_sessions', 'Most sessions in a day',
+                <Switch value={draft.dailyMaxOn} onValueChange={(on) => edit({ dailyMaxOn: on, dailyMax: on && !draft.dailyMax ? '4' : draft.dailyMax })} trackColor={{ false: colors.border, true: colors.primary }} thumbColor={sc.textOnAccent} ios_backgroundColor={colors.border} accessibilityLabel="Most sessions in a day" testID="booking-options-daily-max-on" />,
                 draft.dailyMaxOn ? 'A day stops taking bookings once it has this many sessions, requests included.' : 'Off: no limit on sessions per day.',
-                { beside: draft.dailyMaxOn ? field(draft.dailyMax, (t) => edit({ dailyMax: t }), 2, 'Daily maximum sessions', 'booking-options-daily-max') : null })}
+                { beside: draft.dailyMaxOn ? field(draft.dailyMax, (t) => edit({ dailyMax: t }), 2, 'Most sessions in a day', 'booking-options-daily-max') : null })}
+              {draft.cancelNotice === undefined ? null : rule('cancel_notice_hours', 'Clients can move or cancel (hours before)', field(draft.cancelNotice, (t) => edit({ cancelNotice: t }), 3, 'Clients can move or cancel, in hours before', 'booking-options-cancel-notice'),
+                'Clients can move or cancel on their own until this many hours before the start, also a session that is already booked. After that they message you. 0 means until it starts.')}
             </View>
 
             {formError ? (
@@ -339,10 +373,12 @@ export default function CoachBookingOptionsScreen() {
             <PrimaryButton wrap label={save.isPending ? 'Saving' : 'Save booking options'} onPress={onSave} disabled={save.isPending} accessibilityLabel="Save booking options" style={styles.gap} testID="booking-options-save" />
             <Pressable
               onPress={() => {
-                setDraft(draftFromOptions(defaults));
+                const notice = draft.cancelNotice === undefined ? undefined : defaults.cancel_notice_hours ?? 24;
+                filled.current = {}; // the standard options are saved whole
+                setDraft(draftFromOptions({ ...defaults, cancel_notice_hours: notice }));
                 setErrors({});
                 setFormError(null);
-                setSavedNote(`Standard options filled in: ${formatDuration(defaults.min_notice_minutes)} notice, ${defaults.booking_window_days} days ahead, no buffers, no daily maximum. Save to apply them.`);
+                setSavedNote(`Standard options filled in: ${formatDuration(defaults.min_notice_minutes)} notice, ${defaults.booking_window_days} days ahead, no breaks, no limit on sessions in a day${notice === undefined ? '' : `, moves and cancels up to ${hoursWords(notice)} before`}. Save to apply them.`);
               }}
               disabled={save.isPending}
               accessibilityRole="button"

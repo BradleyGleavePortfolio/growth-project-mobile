@@ -673,8 +673,8 @@ const CLIENT_INBOX_HTTP = {
 const clientInboxScreen = () => <MessagesInboxScreen navigation={mockNavObject as never} />;
 ROWS.push(
   { id: 'E1', title: 'coach card', role: 'client', host: CLIENT_HOME_HOST, http: CLIENT_INBOX_HTTP, screen: clientInboxScreen, tap: { testID: 'inbox-coach' }, expected: opens('Messages') },
-  { id: 'E2', title: 'Roman card', role: 'client', host: CLIENT_HOME_HOST, http: CLIENT_INBOX_HTTP, screen: clientInboxScreen, tap: { testID: 'inbox-roman' }, expected: opens('MoreTab', { screen: 'RomanChat', initial: false }) },
-  { id: 'E3', title: 'Your conversations with Roman row', role: 'client', host: CLIENT_HOME_HOST, http: CLIENT_INBOX_HTTP, screen: clientInboxScreen, tap: { label: /never sees this chat/ }, expected: opens('MoreTab', { screen: 'RomanConversations', initial: false }) },
+  { id: 'E2', title: 'Roman card', role: 'client', host: CLIENT_HOME_HOST, http: CLIENT_INBOX_HTTP, screen: clientInboxScreen, tap: { testID: 'inbox-roman' }, expected: opens('RomanChat') },
+  { id: 'E3', title: 'Your conversations with Roman row', role: 'client', host: CLIENT_HOME_HOST, http: CLIENT_INBOX_HTTP, screen: clientInboxScreen, tap: { label: /never sees this chat/ }, expected: opens('RomanConversations') },
   {
     id: 'E4', title: 'no coach: Join a coach', role: 'client', host: CLIENT_HOME_HOST, http: {},
     before: () => { mockNeedsCoach = true; }, screen: clientInboxScreen, tap: { testID: 'inbox-join' },
@@ -754,14 +754,14 @@ ROWS.push(
   homeRow('F1', 'SpaceTree space row', COHORT_2, SPACE_CHAT_SHIPPED
     ? opens('CommunitySpaceChat', { cohortId: COHORT_2 })
     : spaceGap(COHORT_2)),
-  homeRow('F2', 'SpaceTree coach row', 'coach', opens('Home', { screen: 'Messages', initial: false })),
+  homeRow('F2', 'SpaceTree coach row', 'coach', opens('Messages')),
   homeRow('F3', 'SpaceTree Leaderboard row', 'leaderboard', opens('Leaderboard')),
   homeRow('F4', 'SpaceTree Classroom row', 'classroom', opens('CommunityClassroom')),
   // LOCKED-SECTIONS-M: a locked row opens a card in place (no read, no navigate); its way-in button is the row that
   // navigates. The stubs are the b#1282 CONTRACT shape: a top-level `locked` list beside `cohorts`.
   lockedWayRow('F20', 'SpaceTree locked row, package way in', uuid(310), { kind: 'package', packages: [{ id: uuid(311), name: 'Strength plan' }] },
     opens('MoreTab', { screen: 'ClientPackages', initial: false })),
-  lockedWayRow('F21', 'SpaceTree locked row, coach way in', uuid(312), { kind: 'chosen' }, opens('Home', { screen: 'Messages', initial: false })),
+  lockedWayRow('F21', 'SpaceTree locked row, coach way in', uuid(312), { kind: 'chosen' }, opens('Messages')),
   {
     id: 'F5', title: 'space post row', role: 'client', host: CLIENT_COMMUNITY_HOST,
     http: { '/community/me': ME('client'), [POSTS_URL]: { posts: [post(uuid(70), 'first', 'one'), post(uuid(71), 'second', 'two')], next_before: null } },

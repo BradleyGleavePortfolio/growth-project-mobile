@@ -40,7 +40,7 @@ export default function LearnScreen() {
   }, [online, known, refetch]);
 
   const open = (id: string) => { void HapticService.selection(); navigation.navigate('LearnLesson', { id }); };
-  const openThread = () => (navigation.getParent() ?? navigation).navigate('Home', { screen: 'Messages', initial: false });
+  const openThread = () => navigation.navigate('Messages');
   const done = lessons.filter((l) => l.done).length;
   const next = lessons.findIndex((l) => !l.done);
   const updated = g && g !== 'plan' ? updatedOn(g.updatedAt) : null;

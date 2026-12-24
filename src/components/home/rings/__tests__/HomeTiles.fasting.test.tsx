@@ -225,12 +225,12 @@ it('O1: seven tiles in the drawn order, Fasting 4th beside Weight, Check-in alon
 it.each<[string, Row[]]>([
   ['W1', []],
   ['W2', [older, running(14 * H + 50 * MIN)]],
-])('N1 (%s): a tap opens the Fasting screen in the More stack', async (_name, rows) => {
+])('N1 (%s): a tap opens the Fasting screen in the Home stack', async (_name, rows) => {
   mockFasting.getHistory.mockReturnValue(answer(rows));
   const v = await renderTiles();
   await fireEvent.press(v.getByTestId('home-tile-fasting'));
   expect(mockNavigate).toHaveBeenCalledTimes(1);
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', { screen: 'Fast', initial: false });
+  expect(mockNavigate).toHaveBeenCalledWith('Fast');
 });
 
 it('R1: each open of Home and each pull reads the fasts again', async () => {
@@ -317,11 +317,11 @@ it('S1 W1: one "Start a fast" button, labelled "Start fast", a filled green pill
   expect(within(v.getByTestId('home-tile-fasting')).queryByRole('button', { name: 'Start a fast' })).toBeNull();
 });
 
-it('S2 W1: a press opens the Fasting screen in the More stack, once', async () => {
+it('S2 W1: a press opens the Fasting screen in the Home stack, once', async () => {
   mockFasting.getHistory.mockReturnValue(answer([]));
   const v = await renderTiles();
   await pressStart(v);
-  expect(mockNavigate.mock.calls).toEqual([['MoreTab', { screen: 'Fast', initial: false }]]);
+  expect(mockNavigate.mock.calls).toEqual([['Fast']]);
 });
 
 it('S3 W1: a press gives one selection haptic, and no other', async () => {
@@ -418,7 +418,7 @@ it('S10 W5: a press opens the Fasting screen once, with one selection haptic, no
   await act(async () => { jest.advanceTimersByTime(5 * MIN); });
   expect([jest.mocked(HapticService.selection).mock.calls.length, jest.mocked(HapticService.success).mock.calls.length,
     jest.mocked(HapticService.error).mock.calls.length]).toEqual([1, 0, 0]);
-  expect(mockNavigate.mock.calls).toEqual([['MoreTab', { screen: 'Fast', initial: false }]]);
+  expect(mockNavigate.mock.calls).toEqual([['Fast']]);
   expect([mockFasting.start, mockFasting.end, mockFasting.deleteFast, mockFasting.getHistory].map((f) => f.mock.calls.length))
     .toEqual([0, 0, 0, 1]);
 });

@@ -110,8 +110,8 @@ export default function CommunitySpaceScreen({
   // The prerequisite resolved and the member has no community space (B-E2E-1).
   const noWorkspace = !prerequisiteLoading && !prerequisiteError && !workspaceId;
 
-  // Coach messages live in the Home stack; jump there from the Community tab.
-  const messageCoach = () => rootNavigation.navigate('Home', { screen: 'Messages' });
+  // The coach's chat opens over this page, in the Community tab's own stack.
+  const messageCoach = () => rootNavigation.navigate('Messages');
 
   // FX-872: the one shared check. New post, Record and "Be the first to post" draw only once the feed read came back.
   const { closed: isClosed, open } = useConversationClosed(null, [posts.error], useServerAnswered(posts));

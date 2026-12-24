@@ -132,6 +132,8 @@ to, on iOS itself: the real iPhone keyboard and number pad, the phone's own font
 safe areas, real scrolling, on an iPhone 16 Pro Max and on an iPhone SE (375 by 667).
 What is cut, covered or misplaced shows in the pictures, and a person has to look at
 them: a walk does not judge how a page looks.
+A road that stops is walked once more from its start, as a person would who was not heard.
+The walk is red when it stops twice; what stopped once is named at the top of `index.html`.
 
 **What it does not prove.** Nothing about the camera, notices from outside, Sign in with
 Apple, Apple Health, paying, speed, or the live server. The data is made up, the clock
