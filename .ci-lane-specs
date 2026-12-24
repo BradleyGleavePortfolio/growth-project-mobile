@@ -1,0 +1,12 @@
+src/__tests__/LS1162r2.back.test.tsx
+src/__tests__/profileSaveTwoPeople.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.test.tsx
+src/screens/client/__tests__/EditProfile.thenProfile.test.tsx
+src/screens/client/__tests__/EditProfileScreen.test.tsx
+src/screens/client/__tests__/ProfileScreen.savedValues.test.tsx
+src/screens/client/__tests__/profileDisplay.test.ts
+src/lib/__tests__/profileCompletion.test.ts
+src/lib/__tests__/foodRestrictions.test.ts
+src/components/home/__tests__/ProfileNotice.answered.test.tsx
+src/navigation/__tests__/signUpFinish.noAnswer.test.tsx
+src/navigation/__tests__/inAppTapStack.test.tsx
