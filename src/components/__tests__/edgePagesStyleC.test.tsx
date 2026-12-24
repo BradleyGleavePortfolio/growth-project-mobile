@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, NavigationContext, createNavigationContainerRef } from '@react-navigation/native';
 import * as fs from 'fs';
@@ -13,19 +13,27 @@ import * as path from 'path';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+jest.mock('../../services/sentry', () => ({ captureError: jest.fn() }));
+let mockGate = 'locked';
+const mockRetry = jest.fn();
+jest.mock('../../hooks/useBiometricGate', () => ({ useBiometricGate: () => ({ status: mockGate, retry: mockRetry }) }));
 let mockNoCoach = false;
 jest.mock('../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => mockNoCoach }));
 const mockPackages = jest.fn();
 jest.mock('../../api/clientPaymentsApi', () => ({ clientPaymentsApi: { getPackages: () => mockPackages(), getEntitlement: jest.fn() } }));
 jest.mock('../../components/ai/useOpenSupport', () => ({ useOpenSupport: () => jest.fn() }));
 
-import { StatusBarBand } from '../StatusBarBand';
+import { StatusBarBand, STATUS_BAR_BONE } from '../StatusBarBand';
+import { StartupErrorScreen, StartupPending, STARTUP_ERROR_COPY } from '../StartupErrorScreen';
+import ErrorBoundary from '../ErrorBoundary';
 import { backBarLayout } from '../EdgeMasthead';
+import BiometricUnlockGate from '../BiometricUnlockGate';
 import AiDailyCapModal from '../ai/AiDailyCapModal';
 import JoinCoachState from '../coachless/JoinCoachState';
 import { ProtectedScreen } from '../../entitlements/ProtectedScreen';
 import { PaywallSheet } from '../../entitlements/PaywallSheet';
 import * as Entitlement from '../../entitlements/EntitlementProvider';
+import * as Theme from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
 import { AI_DAILY_CAP_TITLE } from '../../lib/ai/aiDailyCap';
 import { colors, layout, lightTokens, radius } from '../../theme/tokens';
@@ -61,6 +69,7 @@ const inTab = (ui: React.ReactElement) => page(
     </Tab.Navigator>
   </NavigationContainer>,
 );
+const Boom = () => { throw new Error('made up'); };
 
 /** The one button: full width, 54 pt, corner 12; cream on a green page, forest on the paper. */
 function expectButton(button: unknown, label: unknown, on: 'forest' | 'paper') {
@@ -85,8 +94,91 @@ const entitled = (over: object = {}) => jest.spyOn(Entitlement, 'useEntitlement'
 beforeEach(() => {
   jest.restoreAllMocks();
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  mockGate = 'locked';
   mockNoCoach = false;
   mockPackages.mockResolvedValue({ ok: true, data: [] });
+});
+
+describe('the app did not start', () => {
+  it.each(['server', 'device'] as const)('%s: a full forest page, Roman in the gold ring, one cream button', async (kind) => {
+    const v = await render(page(<StartupErrorScreen kind={kind} onRetry={jest.fn()} />));
+    const line = v.getByText(STARTUP_ERROR_COPY[kind]);
+    expectTitle(line);
+    expect(ground(line)).toBe(FOREST);
+    expectSeal(v);
+    expect(v.getByTestId('startup-error-roman', hidden)).toBeTruthy();
+    expectButton(v.getByTestId('startup-error-retry'), v.getByText('Try again'), 'forest');
+    expect(band(v)).toBe(FOREST);
+  });
+
+  it('opening still waits on the sand of the opening screen, and the band goes back to it', async () => {
+    const v = await render(page(<StartupErrorScreen onRetry={jest.fn()} />));
+    await v.rerender(page(<StartupPending onRetry={jest.fn()} />));
+    expect(css(v.getByTestId('startup-pending')).backgroundColor).toBe(lightTokens.bgPrimary);
+    expect(band(v)).toBe(STATUS_BAR_BONE);
+  });
+});
+
+describe('something went wrong', () => {
+  it('full: a forest page with its title, sentence and one cream button; Try Again gives the page and the band back', async () => {
+    let broken = true;
+    const Page = () => { if (broken) throw new Error('made up'); return <Text>the page</Text>; };
+    const v = await render(page(<ErrorBoundary><Page /></ErrorBoundary>));
+    const title = v.getByText('Something went wrong');
+    expectTitle(title);
+    expect(ground(title)).toBe(FOREST);
+    expect(css(v.getByText('The app ran into an unexpected error. Please try again.')).color).toBe(CREAM);
+    expectSeal(v);
+    expectButton(v.getByRole('button'), v.getByText('Try Again'), 'forest');
+    expect(band(v)).toBe(FOREST);
+    broken = false;
+    await fireEvent.press(v.getByRole('button'));
+    expect(v.getByText('the page')).toBeTruthy();
+    expect(band(v)).toBe(STATUS_BAR_BONE);
+  });
+
+  it('keeps its own values: it draws when the theme itself is what failed', async () => {
+    jest.spyOn(Theme, 'useTheme').mockImplementation(() => { throw new Error('no theme'); });
+    const v = await render(page(<ErrorBoundary><Boom /></ErrorBoundary>));
+    expect(ground(v.getByText('Something went wrong'))).toBe(FOREST);
+    expectButton(v.getByRole('button'), v.getByText('Try Again'), 'forest');
+  });
+
+  it('inside a tab: the band is green only while that tab is in front', async () => {
+    const v = await render(inTab(<ErrorBoundary><Boom /></ErrorBoundary>));
+    expect(band(v)).toBe(FOREST);
+    await act(async () => { nav.navigate('B'); });
+    expect(band(v)).toBe(STATUS_BAR_BONE);
+  });
+
+  it.each([['one part of a page', 342, 280], ['the same with the largest text', 342, 1200], ['a low part, edge to edge', 750, 280]])('inside a page (%s): a forest card that leaves the status bar alone', async (_n, width, height) => {
+    const v = await render(page(<ErrorBoundary><Boom /></ErrorBoundary>));
+    await fireEvent(v.getByTestId('error-boundary'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+    expect(css(v.getByTestId('error-boundary'))).toMatchObject({ backgroundColor: FOREST, borderRadius: radius.sheet });
+    // Its height is its own: a flex here folds it to nothing inside a scrolling page.
+    expect(css(v.getByTestId('error-boundary')).flex).toBeUndefined();
+    expect(band(v)).toBe(STATUS_BAR_BONE);
+  });
+});
+
+describe('the app lock', () => {
+  it('not unlocked: a full forest page and one cream button', async () => {
+    const v = await render(page(<BiometricUnlockGate><Text>app</Text></BiometricUnlockGate>));
+    expectTitle(v.getByText('Locked'));
+    expect(ground(v.getByText('Locked'))).toBe(FOREST);
+    expect(css(v.getByText('Use Face ID, Touch ID, or your passcode to continue.')).color).toBe(CREAM);
+    expectSeal(v);
+    expectButton(v.getByTestId('biometric-gate-unlock'), v.getByText('Unlock'), 'forest');
+    expect(v.getByLabelText('Try unlocking again')).toBeTruthy();
+    expect(band(v)).toBe(FOREST);
+  });
+
+  it('while it checks: still the plain sand of the opening screen', async () => {
+    mockGate = 'checking';
+    const v = await render(page(<BiometricUnlockGate><Text>app</Text></BiometricUnlockGate>));
+    expect(css(v.getByTestId('biometric-gate-checking')).backgroundColor).toBe(lightTokens.bgPrimary);
+    expect(band(v)).toBe(STATUS_BAR_BONE);
+  });
 });
 
 describe('plan needed, the full page', () => {
