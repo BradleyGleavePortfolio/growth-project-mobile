@@ -232,7 +232,7 @@ export default function InviteCodesScreen({ navigation }: { navigation: Navigati
           <Text style={styles.secondaryBtnText}>Bulk invite from a list</Text>
         </TouchableOpacity>
 
-        {share === 'stop' ? <FinishGetPaid navigation={navigation} style={styles.stop} /> : null}
+        {share === 'stop' ? <FinishGetPaid navigation={navigation} style={styles.stop} onCodes /> : null}
         {codes.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="key-outline" size={48} color={colors.textMuted} />

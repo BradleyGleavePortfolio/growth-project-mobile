@@ -341,7 +341,7 @@ export default function CoachCodesScreen({
           <OutlineButton label="Bulk invite from a list" onPress={() => navigation.navigate('BulkInvite')} testID="coach-codes-bulk-invite" style={styles.door} />
           <OutlineButton label="Emailed invites" onPress={() => navigation.navigate('CoachInvites')} testID="coach-codes-emailed-invites" style={styles.door} />
         </View>
-        {stopped ? <FinishGetPaid navigation={navigation} /> : null}
+        {stopped ? <FinishGetPaid navigation={navigation} onCodes /> : null}
         {banner ? <Problem key={banner.id} card text={banner.text} box={bannerRef} onLayout={seeBanner} testID="coach-codes-banner" /> : null}
         {codes.map((c) => {
           const live = c.status === 'active' || c.status === 'retiring';

@@ -6,6 +6,10 @@ import type { ConnectState, ConnectView } from "../../api/coachSetupApi";
 
 /** Stands wherever a link, a code or an invite would be shared, until Get paid is finished (shareStop.ts). */
 export const FINISH_GET_PAID = "Finish Get paid setup to share your link.";
+/** The same for a member of a team, whom Get paid refuses (COACH-WORDS-M): the codes follow the head coach, the member's own link never opens. */
+export const INVITE_WITH_A_CODE = "Invite clients with a code instead.";
+export const HEAD_COACH_GET_PAID =
+  "Your head coach needs to finish Get paid setup first.";
 
 const LABELS: Array<[RegExp, string]> = [
   [/^external_account/, "Bank account for payouts"],

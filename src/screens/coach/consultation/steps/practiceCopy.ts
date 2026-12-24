@@ -1,6 +1,7 @@
 /** K5-K8 (prototype 82-85) copy and pure rules, tested alone. No app first person outside Roman; no exclamation marks. */
 import { SPECIALTY_OPTIONS } from '../../../../lib/coachConsultation/flow';
-import { FINISH_GET_PAID } from '../../../../lib/coachSetup/connectCopy';
+import { FINISH_GET_PAID, INVITE_WITH_A_CODE } from '../../../../lib/coachSetup/connectCopy';
+import { coachLandingTab } from '../../../../navigation/coachLanding';
 
 /** K5 Programming style (prototype 82); the rows are PROGRAMMING_STYLE_OPTIONS (flow.ts). */
 export const K5_COPY = {
@@ -41,10 +42,16 @@ export const K8_COPY = {
   linkReady: 'Your link is ready to share.',
   linkInSettings: 'Your link is in Settings > Invite Codes.',
   linkStop: FINISH_GET_PAID,
-  roman: 'Next is your Clients page. Share your link there to bring in your first client.',
-  romanStop: 'Next is your Clients page. Finish Get paid there to bring in your first client.',
-  cta: 'Go to my clients',
+  linkMember: INVITE_WITH_A_CODE,
 } as const;
+
+/** K8 Roman's line and the button name the page the app then opens: Home, or Clients without the new tabs (coachLanding.ts). */
+export function handOff(stopped: boolean, member: boolean): { roman: string; cta: string } {
+  const home = coachLandingTab() === 'CommandCenter';
+  const next = `Next is ${home ? 'Home' : 'your Clients page'}.`;
+  const there = member ? '' : ` ${stopped ? 'Finish Get paid' : 'Share your link'} there to bring in your first client.`;
+  return { roman: `${next}${there}`, cta: home ? 'Open Home' : 'Go to my clients' };
+}
 
 /** The share sheet message: the coach's real join link. */
 export function shareMessage(url: string): string {
@@ -93,6 +100,8 @@ export function practiceSummary(input: {
   linkLoaded?: boolean;
   /** K6 loaded it, and Get paid must be finished before it is shared. */
   linkStopped?: boolean;
+  /** A member of a team, whom Get paid refuses: codes, never the link. */
+  member?: boolean;
   /** CREDITBUILD-143: "AI credits" row for a head coach's pool ({label, sentence}). */
   aiCredits?: { label: string; sentence: string } | null;
 }): SummarySection[] {
@@ -102,7 +111,7 @@ export function practiceSummary(input: {
   const spec = joinSentence(input.specialtyLabels ?? []);
   if (spec) out.push({ key: 'specialties', label: K8_COPY.specialtiesLabel, sentence: spec });
   // "Ready" only when K6 showed the link; otherwise point to where it always is.
-  const link = input.linkStopped ? K8_COPY.linkStop : input.linkLoaded ? K8_COPY.linkReady : K8_COPY.linkInSettings;
+  const link = input.linkStopped ? (input.member ? K8_COPY.linkMember : K8_COPY.linkStop) : input.linkLoaded ? K8_COPY.linkReady : K8_COPY.linkInSettings;
   out.push({ key: 'link', label: K8_COPY.linkLabel, sentence: link });
   if (input.aiCredits) out.push({ key: 'credits', ...input.aiCredits });
   return out;
