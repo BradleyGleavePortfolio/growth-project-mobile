@@ -99,7 +99,7 @@ export default function ContactView(): React.ReactElement {
               dropAuthorFromCoachInbox(queryClient, contactId);
               HapticService.heavyImpact();
               track('dm_user_blocked', { contact_id: contactId, role });
-              navigation.goBack();
+              if (navigation.isFocused()) navigation.goBack(); // Back was pressed already: no further than the chat
             } catch {
               HapticService.error();
               Alert.alert(
