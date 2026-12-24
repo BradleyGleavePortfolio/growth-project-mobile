@@ -24,7 +24,7 @@ jest.mock('../components/tutorial/TutorialTarget', () => ({
 }));
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ getParent: () => ({ navigate: mockNavigate }) }),
+  useNavigation: () => ({ navigate: mockNavigate }),
 }));
 const row = (id: string, day: string, skipped = false) => ({
   id, scheduled_for: day, completed_at: null,
@@ -48,7 +48,5 @@ it.each([
   expect(expected).not.toBeNull();
   const view = await render(<PlanExplanationCard />);
   await fireEvent.press(view.getByTestId('plan-next-day'));
-  expect(mockNavigate).toHaveBeenCalledWith('MoreTab', {
-    screen: 'WorkoutAssignmentDetail', params: { assignmentId: expected!.id }, initial: false,
-  });
+  expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: expected!.id });
 });

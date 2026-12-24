@@ -117,8 +117,13 @@ const tap = (view: View, testID: string) => act(async () => { fireEvent.press(vi
 const note = (view: View, text: string) => act(async () => { fireEvent.changeText(view.getByLabelText('Workout notes'), text); });
 /** The app goes to the background: what is pending is written at once. */
 const writtenNow = () => act(async () => { [...appListeners].forEach((l) => l('background')); });
-const realNow = Date.now;
-const hoursLater = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => realNow() + n * 3_600_000);
+/** Only the clock is held, every timer runs: a workout is saved on the day it began and O1 reads the phone's day at the
+ * end, so a run that crossed midnight between the two failed it (12-23 and 12-24). */
+const HELD = Date.now();
+const holdClock = () => jest.useFakeTimers({ now: HELD, doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask',
+  'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate',
+  'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+const hoursLater = (n: number) => jest.spyOn(Date, 'now').mockImplementation(() => HELD + n * 3_600_000);
 async function finish(view: View) {
   await tap(view, 'finish-workout');
   const ask = (Alert.alert as jest.Mock).mock.calls.find((c) => c[0] === 'Finish workout?');
@@ -149,6 +154,7 @@ async function expectWhole(view: View) {
 let appListeners: Array<(state: AppStateStatus) => void> = [];
 beforeEach(async () => {
   jest.clearAllMocks();
+  holdClock();
   await AsyncStorage.clear();
   mockQueue.mockResolvedValue({ id: 'queued', alreadySynced: false });
   appListeners = [];
@@ -460,4 +466,34 @@ describe('one workout at a time: its exercises and the name, assignment and day 
     await openLogger(ref, view, { ...WEDNESDAY, logDay: '2026-01-07' });
     await expectOne(ref, view, { ...MONDAY_IS, day: MISSED });
   });
+});
+
+// BACK-TO-ORIGIN-M: the workout's own page stands in Train's stack under the logger when it was opened from Train.
+const fromItsPage = async () => {
+  const ref = createNavigationContainerRef<ParamListBase>();
+  const view = await render(<NavigationContainer ref={ref}><ClientNavigator /></NavigationContainer>);
+  await act(async () => ref.navigate('WorkoutTab', { screen: 'WorkoutAssignmentDetail', params: { assignmentId: 'asg-monday' }, initial: false }));
+  await openLogger(ref, view);
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail', 'ActiveWorkout']);
+  await act(async () => { fireEvent.press(view.getByTestId('set-done-0-0')); });
+  return { ref, view };
+};
+type Answer = { onSuccess: (d: unknown) => void; onError: (e: unknown) => void };
+it.each<[string, () => void]>([
+  ['the server has it', () => mockMutate.mockImplementation((_body, answers: Answer) => answers.onSuccess({}))],
+  ['the server had it already', () => mockQueue.mockResolvedValue({ id: 'queued', alreadySynced: true })],
+  ['there is no signal', () => mockMutate.mockImplementation((_body, answers: Answer) => answers.onError(new Error('Network Error')))],
+])("L6: Finish, when %s, leads to Train's first page and not to the page of the finished workout", async (_name, server) => {
+  server();
+  const { ref, view } = await fromItsPage();
+  await finish(view);
+  await waitFor(() => expect(trainStack(ref)).toEqual(['WorkoutMain']));
+  expect(focusedTab(ref)).toBe('WorkoutTab');
+});
+
+it('L7: Save for later leads back to the page the workout was started from', async () => {
+  const { ref, view } = await fromItsPage();
+  await press(view, 'Leave workout');
+  await answer('Save for later');
+  expect(trainStack(ref)).toEqual(['WorkoutMain', 'WorkoutAssignmentDetail']);
 });

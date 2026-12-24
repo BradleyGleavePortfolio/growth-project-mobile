@@ -5,9 +5,11 @@
  * A visit is ONE step for "Undo last change": each change is laid on the draft the page was opened with, never on the
  * change before it, so back at the first values the day gets that very draft again. Swap, an arrow and Remove are steps
  * of their own on top; after an arrow the page goes on from there. The rules are planDraft.ts's, none is added here.
+ *
+ * BUILDER-ROWS-0-M: the look stands apart (ExercisePageLook). The workout builder draws its exercises with it too.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Keyboard, Modal, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Modal, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import StepperField from '../../../components/coach/workout-builder/StepperField';
@@ -19,7 +21,7 @@ import { noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import { useCoachItalic } from '../../client/workouts/workoutStyleC';
 import ExerciseFindSheet from './ExerciseFindSheet';
-import { canMove, canRemove, changeRow, moveRow, removeRow, roundsOf, SETS_MAX, swapRow, wasOf, type PlanDraft, type RowChange, type Way } from './planDraft';
+import { canMove, canRemove, changeRow, moveRow, removeRow, roundsOf, SETS_MAX, swapRow, wasOf, type DraftRow, type PlanDraft, type RowChange, type Way } from './planDraft';
 import { getsOnExercise } from './planWords';
 
 const LOAD_MAX = 2000; // the server's highest weight
@@ -68,18 +70,11 @@ export interface PlanExercisePageProps {
 }
 
 export default function PlanExercisePage({ draft, rowKey, letter, title, clientFirst, coachFirst, nameOf, onChange, onClose }: PlanExercisePageProps) {
-  const { semanticColors: sc } = useTheme();
-  const windowTop = useWindowInsets().top;
-  const { fontScale } = useWindowDimensions();
-  const entrance = useEntrance();
-  const italic = useCoachItalic();
   const [visit, setVisit] = useState<Visit>({ from: draft, changed: {}, now: draft });
   const latest = useRef(visit); // a second tap can come before the first one is drawn
   const row = rowIn(visit.now, rowKey);
   // The box keeps its own words: the draft trims them at every letter.
   const [note, setNote] = useState(() => noteIn(draft, rowKey));
-  const [finding, setFinding] = useState(false);
-  const picked = useRef(false);
   if (!row) return null;
 
   const go = (next: Visit) => {
@@ -90,7 +85,7 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
   };
   const change = (part: RowChange) => {
     const { from, changed: before } = latest.current;
-    const { sets, ...others } = { ...before, ...part };
+    const { sets, ...others } = { ...before, ...part, ...(part.weight_lbs === 0 ? { weight_lbs: noWeight(from, rowKey) } : null) };
     // The rows of a superset can differ in their sets: they get one number only when that number changes.
     const changed = sets === undefined || sets === roundsOf(from, rowKey) ? others : { ...others, sets };
     go({ from, changed, now: changeRow(from, rowKey, changed) });
@@ -105,93 +100,179 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
     const now = swapRow(latest.current.now, rowKey, id);
     go({ from: now, changed: {}, now });
     setNote(noteIn(now, rowKey));
-    setFinding(false);
-    picked.current = true;
-    if (Platform.OS !== 'ios') onClose(); // an iPhone closes a page only once the sheet over it has gone (onGone)
   };
   const remove = () => {
     onChange(removeRow(latest.current.now, rowKey));
     onClose();
   };
+  return (
+    <ExercisePageLook id="plan-exercise" title={title} under={getsOnExercise(clientFirst)} letter={letter} name={nameOf(row.exercise_external_id)} row={row} rounds={roundsOf(visit.now, rowKey)}
+      note={{ value: note.notes ?? '', max: noteRoom(note), label: 'Note for your client', spoken: 'Note for your client', example: '1 mile, easy pace' }}
+      clientFirst={clientFirst} mark={clientLine(row, { was: wasOf(visit.now, row), added: row.added }, coachFirst, nameOf)}
+      can={{ up: canMove(visit.now, rowKey, 'up'), down: canMove(visit.now, rowKey, 'down') }} place={placeIn(visit.now, rowKey)} remove={canRemove(visit.now) ? 'Remove from this day' : null}
+      onChange={change} onNote={(notes) => { setNote({ ...note, notes }); change({ notes: noteToSave({ ...note, notes }) }); }} onMove={move} onSwap={swap} onRemove={remove} onClose={onClose} />
+  );
+}
+
+export interface ExercisePageLookProps {
+  id: string; // its test names begin with it
+  title: string;
+  under: string | null; // the line under the title
+  call?: { hint: string; onPress: () => void }; // that line asks for a tap: then the title and it are one button
+  letter: string;
+  name: string | null | undefined; // none while it loads
+  row: Pick<DraftRow, 'sets' | 'reps_or_duration_seconds' | 'unit' | 'weight_lbs' | 'rest_seconds'>;
+  rounds: number | null; // null outside a superset
+  note: { value: string; max: number; label: string; spoken: string; example?: string };
+  clientFirst: string | null;
+  mark?: Words | null;
+  can: Record<Way, boolean>;
+  place: string | null;
+  remove: string | null; // the words of its button; null where the exercise has to stay
+  /** The workout builder's page (K3 C_row): what it has beside a client's day, and what is off while a save or an undo runs. */
+  drawn?: { i: number; facts: string | null; card: ViewStyle; load: boolean; buttonsOff: boolean; boxesOff: boolean; held: boolean; dim: boolean };
+  onChange: (part: RowChange) => void; // a load of 0 is none
+  onNote: (text: string) => void;
+  onMove: (way: Way) => void;
+  onSwap: (exerciseId: string) => void; // the look closes the page by itself after it: the owner does not
+  onRemove: () => void;
+  onClose: () => void;
+}
+/** An iPhone has no live region: it is told what the client sees once the taps have stopped. */
+function useToldOnIphone(words: string, tell: boolean) {
+  const told = useRef(words);
+  useEffect(() => {
+    if (!tell || Platform.OS !== 'ios' || told.current === words) return undefined;
+    const t = setTimeout(() => { told.current = words; AccessibilityInfo.announceForAccessibility(words); }, 600);
+    return () => clearTimeout(t);
+  }, [words, tell]);
+}
+
+/** One exercise as a page over the page that opened it: it draws what it is given and says what was tapped, nothing more. */
+export function ExercisePageLook({ id, title, under, call, letter, name, row, rounds, note, clientFirst, mark, can, place, remove, drawn, onChange, onNote, onMove, onSwap, onRemove, onClose }: ExercisePageLookProps) {
+  const { semanticColors: sc } = useTheme();
+  const windowTop = useWindowInsets().top;
+  const { width, fontScale } = useWindowDimensions();
+  const entrance = useEntrance();
+  const italic = useCoachItalic();
+  const [finding, setFinding] = useState(false);
+  const picked = useRef(false);
+  const swap = (to: string) => {
+    onSwap(to);
+    setFinding(false);
+    picked.current = true;
+    if (Platform.OS !== 'ios') onClose(); // an iPhone closes a page only once the sheet over it has gone (onGone)
+  };
+  const find = () => { Keyboard.dismiss(); setFinding(true); };
 
   const s = makeStyles(sc);
   const [ink, muted, forest] = [{ color: sc.textPrimary }, { color: sc.textMuted }, { color: sc.accentText }];
-  const name = nameOf(row.exercise_external_id);
-  const rounds = roundsOf(visit.now, rowKey);
+  const [off, dim] = [drawn?.buttonsOff, drawn?.dim ?? false];
+  const part = (words: string) => (drawn ? `row-${drawn.i}-${words}` : undefined);
+  // The number has the drawing's 94 points where every label still stands beside its buttons: not at 320 wide, nor with larger text.
+  const fields = drawn ? { big: width >= 360 * Math.max(1, fontScale) ? 94 : 76, editable: !drawn.boxesOff, held: drawn.held } : { closer: true };
+  // The words are 58 wide, the buttons beside them and the edges of the page 253. Where they have no room the label stays "Rest": its line would turn.
+  const typing = width >= 253 + 58 * fontScale ? 'Rest (s)' : undefined;
   const timed = row.unit === 'seconds';
   const sees = `${clientFirst || 'Your client'} sees`;
   const superset = rounds === null ? null : `Superset · ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`;
   const sets = setsWords(row);
   const weight = row.weight_lbs ? weightWords(row.weight_lbs) : null;
-  const mark = clientLine(row, { was: wasOf(visit.now, row), added: row.added }, coachFirst, nameOf);
+  const seen = [sees, letter, name, superset, sets.spoken, weight?.spoken, mark?.spoken].filter(Boolean).join(', ');
+  useToldOnIphone(seen, !!drawn);
   const tile = (look: object) => <View style={[s.tile, look]}><Text maxFontSizeMultiplier={1.3} style={[s.letter, ink]}>{letter}</Text></View>;
   const lines = (n: number) => n * typography.body.lineHeight * fontScale + 2 * spacing.md + 2;
   const nameOr = (words: React.ReactElement, bar: object) =>
-    (name ? words : <View testID="plan-exercise-no-name" accessible accessibilityLabel="Loading exercise names" style={[s.loading, bar]} />);
+    (name ? words : <View testID={`${id}-no-name`} accessible accessibilityLabel="Loading exercise names" style={[s.loading, bar]} />);
   const arrow = (way: Way) => {
-    const on = canMove(visit.now, rowKey, way);
+    const on = can[way] && !off;
     return (
       <HapticPressable accessibilityRole="button" accessibilityLabel={`Move ${way}`} accessibilityState={{ disabled: !on }} disabled={!on}
-        onPress={() => move(way)} style={[s.outlined, s.square, !on && s.off]}>
+        onPress={() => onMove(way)} style={[s.outlined, s.square, (!can[way] || dim) && s.off]}>
         <Ionicons name={`arrow-${way}`} size={20} color={sc.accentText} />
       </HapticPressable>
     );
   };
+  const heading = (
+    <>
+      <Text numberOfLines={2} maxFontSizeMultiplier={1.6} style={[typography.h4, { color: sc.textOnAccent }]}>{title}</Text>
+      {under ? <Text testID={`${id}-line`} accessibilityLiveRegion={drawn && 'polite'} maxFontSizeMultiplier={1.6} style={[typography.bodySmall, { color: sc.textOnMastheadMuted }]}>{under}</Text> : null}
+    </>
+  );
   const bar = ( // it does not scroll, so its words stop growing at 160 percent
     <View style={[s.bar, { paddingTop: windowTop + spacing.xs }]}>
       <HapticPressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={s.square}>
         <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
       </HapticPressable>
-      <View style={s.flex}>
-        <Text numberOfLines={2} maxFontSizeMultiplier={1.6} style={[typography.h4, { color: sc.textOnAccent }]}>{title}</Text>
-        <Text maxFontSizeMultiplier={1.6} style={[typography.bodySmall, { color: sc.textOnMastheadMuted }]}>{getsOnExercise(clientFirst)}</Text>
-      </View>
+      {call ? (
+        <HapticPressable testID={`${id}-call`} accessibilityRole="button" accessibilityLabel={`${title}, ${under}`} accessibilityHint={call.hint} onPress={call.onPress}
+          containerStyle={s.flex}>{heading}</HapticPressable>
+      ) : <View style={s.flex}>{heading}</View>}
+      {drawn ? (
+        <HapticPressable accessibilityRole="button" accessibilityLabel="Swap exercise" disabled={off} onPress={find} style={[s.square, s.swapSign, dim && s.off]}>
+          <Ionicons name="swap-horizontal-outline" size={26} color={sc.textOnAccent} />
+        </HapticPressable>
+      ) : null}
     </View>
   );
+  const nameLine = nameOr(<Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[typography.h1, !drawn && s.flex, { color: sc.textOnAccent }]}>{name}</Text>, s.nameBar);
+  const removal = remove ? (
+    <HapticPressable accessibilityRole="button" disabled={off} onPress={onRemove} containerStyle={drawn ? [s.grow, s.fits, { flexShrink: 0, flexBasis: 130 * fontScale }] : s.fits}
+      style={[s.line, s.last, dim && s.off]}>
+      <Ionicons name="trash-outline" size={20} color={sc.textPrimary} />
+      <Text style={[drawn ? [typography.bodySmall, s.strong] : typography.bodyMd, s.shrinks, ink]}>{remove}</Text>
+    </HapticPressable>
+  ) : null;
+  const reorder = <View style={[s.line, s.atEnd]}><Text style={[typography.bodyMd, ink]}>Reorder</Text>{arrow('up')}{arrow('down')}</View>;
+  // An arrow inside a superset changes nothing else in sight. No live region: the arrow says it aloud (move).
+  const standing = place ? <Text style={[typography.bodySmall, s.atEnd, muted]}>{place}</Text> : null;
 
   return (
     <Modal visible={entrance !== null} animationType={entrance ?? 'slide'} presentationStyle="fullScreen" statusBarTranslucent
-      backdropColor={sc.bgPrimary} onRequestClose={onClose} testID="plan-exercise">
+      backdropColor={sc.bgPrimary} onRequestClose={onClose} testID={id}>
       <StatusBar style="light" />
-      <Screen inModal edges={['bottom']} header={bar} contentStyle={s.content} testID="plan-exercise-page"
-        footer={<PrimaryButton label="Done" onPress={onClose} testID="plan-exercise-done" />}>
+      <Screen inModal edges={['bottom']} header={bar} contentStyle={s.content} testID={`${id}-page`}
+        footer={<PrimaryButton label="Done" onPress={onClose} testID={`${id}-done`} />}>
         <View style={s.top}>
           <View style={s.pulled} />
           {tile(s.leaf)}
-          {nameOr(<Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[typography.h1, s.flex, { color: sc.textOnAccent }]}>{name}</Text>, s.nameBar)}
+          {drawn ? (
+            <View style={s.flex}>
+              {nameLine}
+              {drawn.facts ? <Text testID={`${id}-facts`} maxFontSizeMultiplier={1.6} style={[typography.bodySmall, { color: sc.textOnMastheadMuted }]}>{drawn.facts}</Text> : null}
+            </View>
+          ) : nameLine}
         </View>
         <View style={s.body}>
           <View style={[s.line, s.countBy]}>
             <Text style={[typography.bodyMd, s.grow, ink]}>Count by</Text>
-            <View style={s.segments}>
+            <View testID={part('count-by')} style={[s.segments, dim && s.off]}>
               {(['reps', 'seconds'] as const).map((unit, i) => (
-                <HapticPressable key={unit} accessibilityRole="button" accessibilityState={{ selected: row.unit === unit }} onPress={() => change({ unit })}
+                <HapticPressable key={unit} testID={part(`count-${unit}`)} accessibilityRole="button" accessibilityState={{ selected: row.unit === unit }} disabled={off} onPress={() => onChange({ unit })}
                   style={[s.segment, i === 0 ? s.segmentFirst : s.segmentLast, row.unit === unit && { backgroundColor: sc.accent }]}>
-                  <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Seconds'}</Text>
+                  <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : drawn ? sc.accentText : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Seconds'}</Text>
                 </HapticPressable>
               ))}
             </View>
           </View>
-          <View style={s.steppers}>
-            <StepperField closer label={rounds === null ? 'Sets' : 'Rounds'} spoken={rounds === null ? 'sets' : 'rounds'} sc={sc}
-              value={rounds ?? row.sets} step={1} min={1} max={SETS_MAX} onChange={(n) => change({ sets: n })} />
-            <StepperField closer label={timed ? 'Seconds' : 'Reps'} spoken={timed ? 'seconds' : 'reps'} sc={sc} divider
-              value={row.reps_or_duration_seconds} step={timed ? 5 : 1} min={1} onChange={(n) => change({ reps_or_duration_seconds: n })} />
-            <StepperField closer label="Load in lb" spoken="load" weight="Load in pounds" sc={sc} divider
-              value={row.weight_lbs ?? 0} step={5} max={LOAD_MAX} onChange={(n) => change({ weight_lbs: n || noWeight(latest.current.from, rowKey) })} />
-            <StepperField closer label="Rest" spoken="rest" show={restShown} sc={sc} divider
-              value={restTrained(row.rest_seconds)} step={15} onChange={(n) => change({ rest_seconds: n })} />
+          <View testID={part('steppers')} style={[s.steppers, drawn?.card]}>
+            <StepperField {...fields} label={rounds === null ? 'Sets' : 'Rounds'} spoken={rounds === null ? 'sets' : 'rounds'} sc={sc}
+              value={rounds ?? row.sets} step={1} min={1} max={SETS_MAX} onChange={(n) => onChange({ sets: n })} />
+            <StepperField {...fields} label={timed ? 'Seconds' : 'Reps'} spoken={timed ? 'seconds' : 'reps'} sc={sc} divider
+              value={row.reps_or_duration_seconds} step={timed ? 5 : 1} min={1} onChange={(n) => onChange({ reps_or_duration_seconds: n })} />
+            {drawn?.load === false ? null : <StepperField {...fields} label="Load in lb" spoken="load" weight="Load in pounds" sc={sc} divider
+              value={row.weight_lbs ?? 0} step={5} max={LOAD_MAX} onChange={(n) => onChange({ weight_lbs: n })} />}
+            <StepperField {...fields} label="Rest" typing={typing} spoken="rest" show={restShown} sc={sc} divider
+              value={restTrained(row.rest_seconds)} step={15} onChange={(n) => onChange({ rest_seconds: n })} />
           </View>
-          <Text style={[typography.bodyMd, s.noteLabel, ink]}>Note for your client</Text>
+          <Text style={[typography.bodyMd, s.noteLabel, ink]}>{note.label}</Text>
           <TextInput
-            accessibilityLabel="Note for your client" placeholder="1 mile, easy pace" placeholderTextColor={sc.textMuted} testID="plan-exercise-note"
-            value={note.notes ?? ''} maxLength={noteRoom(note)} multiline
-            onChangeText={(notes) => { setNote({ ...note, notes }); change({ notes: noteToSave({ ...note, notes }) }); }}
+            accessibilityLabel={note.spoken} placeholder={note.example} placeholderTextColor={sc.textMuted} testID={part('note') ?? `${id}-note`}
+            value={note.value} maxLength={note.max} multiline editable={!drawn?.boxesOff} onChangeText={onNote}
             // The coach's voice, once its letters are there; the example in the empty box is not the coach's.
-            style={[s.box, ink, note.notes && italic ? [s.voice, italic] : null, { minHeight: lines(1), maxHeight: lines(8) }]} // a longer note scrolls in its box
+            style={[s.box, ink, note.value && italic ? [s.voice, italic] : null, { minHeight: lines(1), maxHeight: lines(8) }]} // a longer note scrolls in its box
           />
-          <View testID="plan-exercise-sees" accessible accessibilityLiveRegion="polite" style={s.sees}
-            accessibilityLabel={[sees, letter, name, superset, sets.spoken, weight?.spoken, mark?.spoken].filter(Boolean).join(', ')}>
+          <View testID={`${id}-sees`} accessible accessibilityLiveRegion="polite" style={s.sees} accessibilityLabel={seen}>
             <Text style={[typography.eyebrow, forest]}>{sees}</Text>
             <View style={s.seen}>
               {tile(s.mossTile)}
@@ -203,23 +284,19 @@ export default function PlanExercisePage({ draft, rowKey, letter, title, clientF
               </View>
             </View>
           </View>
-          <View style={[s.line, s.actions]}>
-            <HapticPressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); setFinding(true); }} style={[s.line, s.outlined, s.swap]}>
-              <Ionicons name="swap-horizontal-outline" size={20} color={sc.accentText} />
-              <Text style={[typography.bodyMd, s.strong, forest]}>Swap exercise</Text>
-            </HapticPressable>
-            <View style={[s.line, s.atEnd]}><Text style={[typography.bodyMd, ink]}>Reorder</Text>{arrow('up')}{arrow('down')}</View>
-          </View>
-          {canRemove(visit.now) ? (
-            <View style={[s.line, s.wraps]}>
-              <HapticPressable accessibilityRole="button" onPress={remove} containerStyle={s.fits} style={[s.line, s.last]}>
-                <Ionicons name="trash-outline" size={20} color={sc.textPrimary} />
-                <Text style={[typography.bodyMd, s.shrinks, ink]}>Remove from this day</Text>
-              </HapticPressable>
-              {/* An arrow inside a superset changes nothing else in sight. No live region: the arrow says it aloud (move). */}
-              <Text style={[typography.bodySmall, s.atEnd, muted]}>{placeIn(visit.now, rowKey)}</Text>
-            </View>
-          ) : <View style={[s.line, s.last]}><Text style={[typography.bodySmall, muted]}>A workout needs one exercise.</Text></View>}
+          {drawn ? <><View style={[s.line, s.actions]}>{removal}{reorder}</View>{standing}</> : (
+            <>
+              <View style={[s.line, s.actions]}>
+                <HapticPressable accessibilityRole="button" onPress={find} style={[s.line, s.outlined, s.swap]}>
+                  <Ionicons name="swap-horizontal-outline" size={20} color={sc.accentText} />
+                  <Text style={[typography.bodyMd, s.strong, forest]}>Swap exercise</Text>
+                </HapticPressable>
+                {reorder}
+              </View>
+              {removal ? <View style={[s.line, s.wraps]}>{removal}{standing}</View>
+                : <View style={[s.line, s.last]}><Text style={[typography.bodySmall, muted]}>A workout needs one exercise.</Text></View>}
+            </>
+          )}
         </View>
       </Screen>
       <ExerciseFindSheet visible={finding} title={name ? `Swap ${name}` : 'Swap exercise'} purpose="swap" onPick={swap}
@@ -271,6 +348,7 @@ const makeStyles = (sc: SemanticTokens) => {
     actions: { flexWrap: 'wrap', marginVertical: spacing.sm },
     outlined: { ...middle, minHeight: layout.touchMin, borderWidth: 1, borderColor: sc.accent, borderRadius: radius.button },
     swap: { paddingHorizontal: spacing.md },
+    swapSign: { marginRight: -10 }, // the sign itself ends near the margin, as Back begins there
     atEnd: { marginStart: 'auto' },
     wraps: { flexWrap: 'wrap' },
     off: { opacity: 0.4 },

@@ -25,7 +25,7 @@ jest.mock('../../config/featureFlags', () => {
   return { ...actual, featureFlags: { ...actual.featureFlags, communityTab: false } };
 });
 jest.mock('../../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }) }),
+  useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }), semanticColors: jest.requireActual('../../theme/tokens').lightTokens }),
 }));
 jest.mock('../../theme/useTheme', () => {
   const { lightTokens } = jest.requireActual('../../theme/tokens');

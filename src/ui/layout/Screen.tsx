@@ -12,6 +12,7 @@ import {
   StyleSheet,
   View,
   type RefreshControlProps,
+  type ScrollViewProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -58,6 +59,8 @@ export interface ScreenProps {
   inPlace?: ReturnType<typeof useListInPlace>['page'];
   /** The scroll area, for a screen that must bring one of its own items into view (scroll only). */
   scrollRef?: React.Ref<ScrollView>;
+  /** What the scroll area tells a page that looks where its parts stand (useInSight); with keyboardAware off. */
+  scrollArea?: Pick<ScrollViewProps, 'onLayout' | 'onScrollBeginDrag' | 'onScrollEndDrag'>;
   /** Drawn inside a <Modal>: its top edge is the window's and its keyboard view counts no band (OFFLINE-BAND-ROOT-M). */
   inModal?: boolean;
   testID?: string;
@@ -77,6 +80,7 @@ export function Screen({
   style,
   inPlace,
   scrollRef,
+  scrollArea,
   inModal = false,
   testID,
 }: ScreenProps): React.ReactElement {
@@ -105,7 +109,7 @@ export function Screen({
 
   const body = scroll ? (
     <AndroidKeyboardSpace enabled={!!scrollClearsKeyboard}><ScrollView
-      {...(follows ? fieldInView : null)}
+      {...(follows ? fieldInView : scrollArea)}
       ref={follows ? bothRefs : scrollRef}
       automaticallyAdjustKeyboardInsets={scrollClearsKeyboard}
       testID={testID ? `${testID}-scroll` : undefined}
@@ -164,11 +168,13 @@ export interface ScreenTopBarProps {
   trailing?: React.ReactNode;
   /** A fixed title between Back and the trailing slot; it never scrolls (LS-913R3 B1, C7 consent). */
   title?: React.ReactNode;
+  /** On a forest ground the chevron is light; the page lays the ground under the bar (COACH-BUILDER-C-M). */
+  onDark?: boolean;
   testID?: string;
 }
 
 /** Back chevron (44 pt) and an optional trailing text action, on the page gutter. */
-export function ScreenTopBar({ onBack, backLabel = 'Back', trailing, title, testID }: ScreenTopBarProps): React.ReactElement {
+export function ScreenTopBar({ onBack, backLabel = 'Back', trailing, title, onDark = false, testID }: ScreenTopBarProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   return (
     <View style={styles.topBar} testID={testID}>
@@ -181,7 +187,7 @@ export function ScreenTopBar({ onBack, backLabel = 'Back', trailing, title, test
           testID={testID ? `${testID}-back` : undefined}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         >
-          <Ionicons name="chevron-back" size={22} color={sc.textPrimary} />
+          <Ionicons name="chevron-back" size={22} color={onDark ? sc.textOnAccent : sc.textPrimary} />
         </Pressable>
       ) : (
         <View style={styles.back} />

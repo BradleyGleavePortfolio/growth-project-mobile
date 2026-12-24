@@ -8,9 +8,8 @@
  *
  * The class (search: every non-`space` SpaceTarget the one opener, useOpenSpaceTarget, sends to another tab):
  *   - `packages`: See {coach}'s packages, a locked row's way in (new in this PR): You > ClientPackages.
- *   - `coach`: Message {coach}, a locked row's way in (new in this PR), and her coach's row under Direct messages (the
- *     same target and the same line): Home > Messages.
- *   `route` (Leaderboard, Classroom) and `space` stay in the Community stack: not in the class.
+ *   `route` (Leaderboard, Classroom), `space` and, since BACK-TO-ORIGIN-M, `coach` (the chat over Community:
+ *   backToOrigin.test.tsx) stay in the Community stack: not in the class.
  * Each from Home's opener and from the drawer's (useOpenSpaceTarget(true)).
  *
  * The real ClientNavigator (real tab and stack routers), the real SpaceTree and its real opener; every leaf screen is a
@@ -46,7 +45,7 @@ jest.mock('../../components/community/space-chat/spaceChatOutbox', () => ({ star
 const navSource = fs.readFileSync(path.join(__dirname, '..', 'ClientNavigator.tsx'), 'utf8');
 for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/screens\/[^']+)'/gm)) {
   const modulePath = match[1];
-  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: () => <Text testID="destination">{modulePath}</Text> }));
+  jest.doMock(`../${modulePath}`, () => ({ __esModule: true, default: function Screen() { return <Text testID="destination">{modulePath}</Text>; } }));
 }
 
 // Her tree, as useSpaceTree builds it: a space Sam picks for, a section a package opens, and Sam's row.
@@ -65,8 +64,6 @@ jest.doMock('../CommunityNavigator', () => {
 });
 const ClientNavigator = require('../ClientNavigator').default;
 
-const HOME = '../screens/client/HomeScreen';
-const MESSAGES = '../screens/client/MessagesScreen';
 const YOU_MENU = '../screens/client/MoreScreen';
 const PACKAGES = '../screens/client/ClientPackagesScreen';
 type StateLike = { routes: Array<{ name: string; state?: StateLike }> };
@@ -91,16 +88,6 @@ const CASES: Case[] = [
     name: "See Sam's packages (a section a package opens): the You menu under the packages page",
     taps: ['space-section-l-summer', 'locked-way-l-summer'], tab: 'MoreTab', tabLabel: 'Profile and more',
     page: PACKAGES, stack: ['MoreIndex', 'ClientPackages'], under: 'MoreIndex', underModule: YOU_MENU,
-  },
-  {
-    name: 'Message Sam (a space Sam picks for): her Home under the chat',
-    taps: ['space-row-l-calls', 'locked-way-l-calls'], tab: 'Home', tabLabel: 'Home',
-    page: MESSAGES, stack: ['HomeMain', 'Messages'], under: 'HomeMain', underModule: HOME,
-  },
-  {
-    name: "Sam's row under Direct messages (the same target as Message Sam): her Home under the chat",
-    taps: ['space-row-coach'], tab: 'Home', tabLabel: 'Home',
-    page: MESSAGES, stack: ['HomeMain', 'Messages'], under: 'HomeMain', underModule: HOME,
   },
 ];
 

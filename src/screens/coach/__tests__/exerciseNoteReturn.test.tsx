@@ -10,13 +10,16 @@
  */
 import React from 'react';
 import { AppState, Dimensions } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { queryClient as appQueryClient } from '../../../services/queryClient';
 import { autosaveMirrorKey, clearAutosaveMirrorIfKey, readAutosaveMirror, writeAutosaveMirror } from '../../../storage/autosaveMirror';
+import { builderRows } from '../../../testSupport/builderRows';
 import CoachWorkoutBuilderScreen from '../CoachWorkoutBuilderScreen';
+
+const { closeRow, noteBox, noteOn, openRow, pressOn, rowsOf } = builderRows({ act, fireEvent, within });
 
 type Row = {
   id: string; exercise_external_id: string; order: number; sets: number; reps_or_duration_seconds: number;
@@ -139,7 +142,7 @@ class Server {
   }
 
   /** Save changes: the whole list goes, and every row is new. */
-  async put(_url: string, rows: Partial<Row>[]) {
+  async put(_url: string, { rows }: { rows: Partial<Row>[] }) {
     await new Promise((r) => setTimeout(r, this.lag.save));
     this.store(rows.map((r) => ({ unit: 'reps', ...r, notes: r.notes ?? null, weight_lbs: r.weight_lbs ?? null, superset_group_id: r.superset_group_id ?? null }) as Row));
     return { data: this.rows };
@@ -258,16 +261,16 @@ async function openBuilder(wait = 20 + mockServer.lag.read) {
     </SafeAreaInsetsContext.Provider>,
   );
   await tick(wait);
-  const box = (row = 0) => view.getByTestId(`row-${row}-note`);
   return {
     ...view,
-    box,
+    box: (row = 0) => noteBox(view, row) as ReturnType<typeof view.getByTestId>,
     /** The notes as the page shows them, top to bottom. */
-    shown: () => view.queryAllByTestId(/^row-\d+-note$/).map((b) => b.props.value),
-    type: (text: string, row = 0) => act(async () => { await fireEvent.changeText(box(row), text); }),
-    press: (label: string, at = 0) => act(async () => { await fireEvent.press(view.getAllByLabelText(label)[at]); }),
+    shown: () => rowsOf(view).map((r) => r.note),
+    type: (text: string, row = 0) => noteOn(view, text, row),
+    press: (label: string, at = 0) => pressOn(view, label, at),
     rename: (text: string) => act(async () => { await fireEvent.changeText(view.getByLabelText('Plan name'), text); }),
     addSquat: async () => {
+      await closeRow(view);
       await act(async () => { await fireEvent.changeText(view.getByLabelText('Search exercise catalog'), 'squat'); });
       await tick(400);
       await tick(1);
@@ -559,6 +562,7 @@ describe('what was changed elsewhere stays', () => {
     mockServer.elsewhere((rows) => rows.map((r) => ({ ...r, sets: 5 })));
     mockServer.lag.read = 1_000;
     const again = await openBuilder(100);
+    await openRow(again);
     await act(async () => {
       await fireEvent.changeText(again.box(), NOTE);
       await jest.advanceTimersByTimeAsync(1_000);
@@ -574,7 +578,7 @@ describe('what was changed elsewhere stays', () => {
     await view.type(NOTE);
     void client.invalidateQueries({ queryKey: ['workout-plans', 'plan-1'] });
     await tick(300);
-    expect(view.getAllByLabelText('Sets').map((s) => s.props.value)).toEqual(['5', '5']);
+    expect(rowsOf(view).map((r) => r.sets)).toEqual(['5', '5']);
     expect(view.shown()).toEqual([NOTE, '']);
     expect(mockServer.saves).toEqual([]);
     await settle();
@@ -589,7 +593,7 @@ describe('what was changed elsewhere stays', () => {
     await view.type(NOTE, 0);
     await settle();
     expect(mockServer.view).toEqual([['bench', NOTE, 3], ['plank', null, 5]]);
-    expect(view.getAllByLabelText('Sets')[1].props.value).toBe('5');
+    expect(rowsOf(view)[1].sets).toBe('5');
   });
 
   it('a second phone changed the sets of the very exercise: both changes stay', async () => {
@@ -794,27 +798,33 @@ describe('the box', () => {
     for (const fontScale of [1, 1.3]) {
       jest.spyOn(Dimensions, 'get').mockReturnValue({ ...size, fontScale });
       const view = await openBuilder();
-      expect(view.box()).toHaveStyle({ minHeight: 52, textAlignVertical: 'top' });
+      await openRow(view);
+      expect(view.box().props.style.flat(3).at(-1).minHeight).toBeCloseTo(26 * fontScale + 26); // one line of that size
+      expect(view.box()).toHaveStyle({ textAlignVertical: 'top' });
       expect(view.box().props.style.flat().some((s: { height?: number }) => s && 'height' in s)).toBe(false);
       await view.unmount();
     }
     jest.spyOn(Dimensions, 'get').mockReturnValue({ ...size, fontScale: 2 });
     const view = await openBuilder();
+    await openRow(view);
     expect(view.box().props.style.flat(3).at(-1).minHeight).toBeGreaterThan(52);
   });
 
   it('the same exercise twice: the spoken names have the rows\' numbers', async () => {
     mockServer = new Server([{}, { exercise_external_id: 'plank' }, {}]);
     const view = await openBuilder();
-    expect([0, 1, 2].map((i) => view.box(i).props.accessibilityLabel)).toEqual([
-      'Note for Bench Press, exercise 1', 'Note for Plank', 'Note for Bench Press, exercise 3',
-    ]);
+    const spoken: string[] = [];
+    for (const i of [0, 1, 2]) { await openRow(view, i); spoken.push(view.box(i).props.accessibilityLabel); }
+    expect(spoken).toEqual(['Note for Bench Press, exercise 1', 'Note for Plank', 'Note for Bench Press, exercise 3']);
   });
 
   it('until a name has loaded, the spoken name is the words above the box', async () => {
     mockNameLag = (id) => (id === 'plank' ? 5_000 : 0);
     const view = await openBuilder();
-    expect([0, 1].map((i) => view.box(i).props.accessibilityLabel)).toEqual(['Note for Bench Press', 'Note for your client']);
+    await openRow(view, 0);
+    expect(view.box().props.accessibilityLabel).toBe('Note for Bench Press');
+    await openRow(view, 1);
+    expect(view.box(1).props.accessibilityLabel).toBe('Note for the client');
     await tick(5_000);
     expect(view.box(1).props.accessibilityLabel).toBe('Note for Plank');
   });
@@ -824,6 +834,7 @@ describe('the box', () => {
     mockNameLag = (id) => 1_000 + 50 * Number(id.slice(3));
     const view = await openBuilder();
     await tick(500);
+    await openRow(view, 29);
     const before = mockDraws;
     await tick(3_000);
     expect(view.box(29).props.accessibilityLabel).toBe('Note for Name ex-29');
@@ -836,6 +847,7 @@ describe('the box', () => {
       await settle();
       return at;
     };
+    await openRow(view, 3);
     const tap = await count(() => view.press('Increase sets', 3));
     expect(await count(() => view.type('1', 3))).toBeLessThanOrEqual(tap);
   });

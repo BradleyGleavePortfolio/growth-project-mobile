@@ -4,7 +4,7 @@
  * call link's Save button over the keyboard.
  */
 import React from 'react';
-import { DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, DeviceEventEmitter, Dimensions, ScrollView, StyleSheet, View } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CoachingSession } from '../../../api/schedulingApi';
@@ -14,9 +14,14 @@ jest.mock('../../../services/sentry', () => ({ captureError: jest.fn() }));
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: ({ name }: { name: string }) => require('react').createElement(require('react-native').Text, { testID: `icon-${name}` }, name),
 }));
+// COACH-WEEK-M: this server has no week (404), so the page is the lists.
+jest.mock('../../../hooks/useCoachCalendar', () => ({ calendarUnavailable: () => true, useCoachCalendar: () => ({ error: new Error('404') }) }));
 jest.mock('../../../api/schedulingApi', () => ({
   ...jest.requireActual('../../../api/schedulingApi'),
-  schedulingApi: { listMySessions: jest.fn(), approveSession: jest.fn(), declineSession: jest.fn(), attachManualVideoLink: jest.fn() },
+  schedulingApi: {
+    listMySessions: jest.fn(), approveSession: jest.fn(), declineSession: jest.fn(), attachManualVideoLink: jest.fn(),
+    cancelSession: jest.fn(), completeSession: jest.fn(), markNoShow: jest.fn(),
+  },
 }));
 
 import { schedulingApi } from '../../../api/schedulingApi';
@@ -99,7 +104,7 @@ describe('the forest top with the page name, the same in every state', () => {
   it('with sessions: the top once, then the three sections, each a header', async () => {
     serve({ requests: [session()] });
     const r = await mount();
-    await r.findByText('Check-in call');
+    await r.findByText('Nina asks for a check-in call');
     top(r);
     for (const name of ['Pending requests', 'Upcoming sessions', 'Past sessions']) expect(r.getByRole('header', { name })).toBeTruthy();
   });
@@ -109,10 +114,9 @@ describe('a request', () => {
   it('is one white card: who asks, then Decline, then Confirm, equally wide', async () => {
     serve({ requests: [session()] });
     const r = await mount();
-    const card = within(cardOf(await r.findByText('Check-in call')));
-    expect(card.getByText('Client: Nina Ortiz')).toBeTruthy();
+    const card = within(cardOf(await r.findByText('Nina asks for a check-in call')));
     // In reading order Decline comes first; nothing else in the card can be pressed.
-    expect(card.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Decline session Check-in call', 'Confirm session Check-in call']);
+    expect(card.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(["Decline Nina's request", "Confirm Nina's request"]);
     const [decline, confirm] = card.getAllByRole('button').map(styleOf);
     expect(confirm.backgroundColor).toBe(lightTokens.accent);
     expect(decline).toMatchObject({ backgroundColor: 'transparent', borderColor: lightTokens.border });
@@ -123,7 +127,7 @@ describe('a request', () => {
   it.each([['Nina Ortiz', 'N'], [' élodie', 'É'], [null, null], ['  ', null]])('from %p has the letter %p in its round, else a person, and a screen reader skips it', async (client_name, letter) => {
     serve({ requests: [session({ client_name })] });
     const r = await mount();
-    await r.findByText('Check-in call');
+    await r.findByText(/ asks for a check-in call$/);
     const round = r.getByTestId('coach-who-rq-1', hidden);
     expect(r.queryByTestId('coach-who-rq-1')).toBeNull();
     expect(round.props.importantForAccessibility).toBe('no-hide-descendants');
@@ -132,14 +136,14 @@ describe('a request', () => {
   });
 
   it('while it is being answered both its buttons are off, and only its own', async () => {
-    serve({ requests: [session(), session({ id: 'rq-2', title: 'Form review' })] });
+    serve({ requests: [session(), session({ id: 'rq-2', client_id: 'client-2', client_name: 'Ben Hale', title: 'Form review' })] });
     api.approveSession.mockReturnValue(new Promise(() => undefined));
     const r = await mount();
-    await fireEvent.press(await r.findByLabelText('Confirm session Check-in call'));
+    await fireEvent.press(await r.findByLabelText("Confirm Nina's request"));
     const off = (label: string) => r.getByLabelText(label).props.accessibilityState?.disabled === true;
-    await waitFor(() => expect([off('Decline session Check-in call'), off('Confirm session Check-in call')]).toEqual([true, true]));
-    expect([off('Decline session Form review'), off('Confirm session Form review')]).toEqual([false, false]);
-    await fireEvent.press(r.getByLabelText('Decline session Check-in call'));
+    await waitFor(() => expect([off("Decline Nina's request"), off("Confirm Nina's request")]).toEqual([true, true]));
+    expect([off("Decline Ben's request"), off("Confirm Ben's request")]).toEqual([false, false]);
+    await fireEvent.press(r.getByLabelText("Decline Nina's request"));
     expect(api.declineSession).not.toHaveBeenCalled();
   });
 
@@ -163,16 +167,62 @@ it('a new coach finds three white cards with the three sentences', async () => {
   expect(new Set(cards).size).toBe(3);
 });
 
-it('an ended session: Mark missed at the left, Mark complete at the right', async () => {
-  serve({ ended: [session({ id: 'past-1', status: 'scheduled', start_at: iso(-DAY), end_at: iso(-DAY + 30 * 60_000) })] });
+const ENDED = session({ id: 'past-1', status: 'scheduled', start_at: iso(-DAY), end_at: iso(-DAY + 30 * 60_000) });
+const COMING = session({ id: 's1', status: 'scheduled', video_url: 'https://call.example/nina' });
+
+it('an ended session: Mark missed at the left, Mark done at the right', async () => {
+  serve({ ended: [ENDED] });
   const r = await mount();
   const card = within(await r.findByTestId('coach-ended-past-1'));
   expect(card.getAllByRole('button').map((b) => b.props.testID)).toEqual(['coach-no-show-past-1', 'coach-complete-past-1']);
 });
 
-/** 115.7 pt: "Mark complete" in Inter 500 at 16 (the font file's own widths), the widest word on such a pair. */
+/** Pressed on a session: each of its buttons stays off until the answer is in, whichever of the two is on its way. */
+describe('while a request of a session is on its way', () => {
+  const waits = () => new Promise<never>(() => undefined);
+  const off = (r: Rendered, id: string) => r.getByTestId(id).props.accessibilityState?.disabled === true;
+  const press = async (id: string) => {
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _words, buttons) => buttons?.find((b) => b.style === 'destructive')?.onPress?.());
+    const r = await mount();
+    await fireEvent.press(await r.findByTestId(id));
+    return r;
+  };
+
+  it.each(['coach-complete-past-1', 'coach-no-show-past-1'])('%s: Mark missed and Mark done are off', async (id) => {
+    serve({ ended: [ENDED] });
+    api.completeSession.mockImplementation(waits);
+    api.markNoShow.mockImplementation(waits);
+    const r = await press(id);
+    await waitFor(() => expect(off(r, 'coach-no-show-past-1')).toBe(true));
+    expect(off(r, 'coach-complete-past-1')).toBe(true);
+  });
+
+  it.each(['coach-save-link-s1', 'coach-cancel-session-s1'])('%s: Save call link is off, and Cancel session is off', async (id) => {
+    serve({ agenda: [COMING] });
+    api.attachManualVideoLink.mockImplementation(waits);
+    api.cancelSession.mockImplementation(waits);
+    const r = await press(id);
+    await waitFor(() => expect(off(r, 'coach-save-link-s1')).toBe(true));
+    expect(off(r, 'coach-cancel-session-s1')).toBe(true);
+  });
+});
+
+it('on the lists a refused Save call link says why in its own card, also while the next link is being typed', async () => {
+  serve({ agenda: [COMING, session({ id: 's2', status: 'scheduled', client_name: 'Omar Said' })] });
+  let refuse: () => void = () => undefined;
+  api.attachManualVideoLink.mockImplementation(() => new Promise((_, no) => { refuse = () => no(Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' })); }));
+  const r = await mount();
+  await fireEvent.press(await r.findByTestId('coach-save-link-s1'));
+  await fireEvent.changeText(r.getByTestId('coach-call-link-s2'), 'https://call.exa');
+  await act(async () => refuse());
+  const why = await r.findByText(/^The connection dropped before the app could save the call link/);
+  expect(within(cardOf(why)).getByTestId('coach-save-link-s1')).toBeTruthy();
+  expect(r.getByTestId('coach-call-link-s2').props.value).toBe('https://call.exa');
+});
+
+/** 99 pt: "Mark missed" in Inter 500 at 16 (the font file's own widths), the widest word on such a pair. */
 it.each([
-  ['a 360 phone', 360, 1, 'beside'], ['a 390 phone at 130 percent', 390, 1.3, 'under'], ['a 320 phone', 320, 1, 'under'], ['a 320 phone at the largest text', 320, 3.1, 'under'],
+  ['a 360 phone', 360, 1, 'beside'], ['a 390 phone at 130 percent', 390, 1.3, 'beside'], ['a 320 phone', 320, 1, 'under'], ['a 320 phone at the largest text', 320, 3.1, 'under'],
 ])('on %s the two buttons of an ended session have room for their words, and go under each other when they need it', async (_name, width, fontScale, place) => {
   const before = Dimensions.get('window');
   Dimensions.set({ window: { ...before, width, fontScale } });
@@ -184,9 +234,9 @@ it.each([
     const [button, word] = [styleOf(r.getByLabelText(`Mark Check-in call ${label}`)), styleOf(r.getByText(`Mark ${label}`))] as Record<string, number>[];
     return word.lineHeight * Math.min(fontScale, 1.6) + 2 * (button.paddingVertical ?? 0) + 2 * (button.borderWidth ?? 0);
   };
-  const heights = [high('missed'), high('complete')];
+  const heights = [high('missed'), high('done')];
   await act(async () => Dimensions.set({ window: before }));
-  const [card, word] = [width - 2 * 24 - 2 * 16 - 2, 115.7 * Math.min(fontScale, 1.6)];
+  const [card, word] = [width - 2 * 24 - 2 * 16 - 2, 99 * Math.min(fontScale, 1.6)];
   expect(flexBasis - 2 * paddingHorizontal).toBeGreaterThanOrEqual(word);
   expect(flexBasis).toBeLessThanOrEqual(card);
   expect(2 * flexBasis + 10 <= card ? 'beside' : 'under').toBe(place);
@@ -211,7 +261,7 @@ it('the inline errors stand in white cards under their heads, beside the request
   const r = await mount();
   cardOf(await r.findByTestId('coach-agenda-error'));
   cardOf(await r.findByTestId('coach-ended-error'));
-  expect(r.getByLabelText('Confirm session Check-in call')).toBeTruthy();
+  expect(r.getByLabelText("Confirm Nina's request")).toBeTruthy();
 });
 
 /**
@@ -239,6 +289,33 @@ describe('the call link and its Save button end above the keyboard', () => {
     expect(scrollTo).not.toHaveBeenCalled();
     await fireEvent(field, 'focus');
     expect(scrollTo.mock.calls).toEqual(to === null ? [] : [[expect.objectContaining({ y: to })]]);
+  });
+
+  /** The row half under a keyboard at 508, its field in use; `scrolled` hears only what the page does from then on. */
+  const underKeyboard = async () => {
+    serve({ agenda: [COMING] });
+    const r = await mount();
+    const field = await r.findByTestId('coach-call-link-s1');
+    jest.spyOn(View.prototype, 'measure').mockImplementation((answer) => answer(0, 0, 308, 120, 41, 440));
+    const scrolled = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+    await fireEvent(field, 'focus');
+    await up(508);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    scrolled.mockClear();
+    return { r, field, scrolled };
+  };
+
+  it('once Android has made room for the keyboard the page is laid out anew, and the row is brought again', async () => {
+    const { r, scrolled } = await underKeyboard();
+    await fireEvent(r.getByTestId('coach-calendar'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 417 } } });
+    expect(scrolled.mock.calls).toEqual([[expect.objectContaining({ y: 440 + 120 + 12 - 508 })]]);
+  });
+
+  it('after the field is left a keyboard that comes up moves nothing', async () => {
+    const { field, scrolled } = await underKeyboard();
+    await fireEvent(field, 'blur');
+    await up(508);
+    expect(scrolled).not.toHaveBeenCalled();
   });
 
   it('the answer to Save comes over it as well, and with the keyboard down nothing moves', async () => {

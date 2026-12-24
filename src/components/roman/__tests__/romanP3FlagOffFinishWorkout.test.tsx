@@ -12,8 +12,7 @@
  * This suite mounts/drives the real code paths with `romanChat=false` and
  * asserts the OBSERVABLE flag-off behaviour:
  *   1. PRODUCER — ActiveWorkoutScreen's finish-workout success path calls
- *      `navigation.goBack()` and never `navigation.navigate('WorkoutMain', {
- *      justCompletedId })`. (Pre-P3 behaviour.)
+ *      goes back to WorkoutMain (`popTo`) and never with a `justCompletedId`.
  *   2. CONSUMER — the exported `useJustCompletedOneShot` hook, driven through a
  *      real focus lifecycle with `enabled=false`, never touches AsyncStorage
  *      with any `roman.p3.completion-consumed:*` key and never clears the param.
@@ -26,6 +25,7 @@
 import React from 'react';
 import { Alert, Text } from 'react-native';
 import { render, renderHook, act, waitFor, fireEvent } from '@testing-library/react-native';
+import { StackActions } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Every Roman-relevant flag OFF — the production default posture.
@@ -45,7 +45,7 @@ jest.mock('../../../hooks/useCurrentUser', () => ({
 // Controllable navigation shared by ActiveWorkoutScreen + WorkoutScreen.
 let mockRouteParams: Record<string, unknown> = {};
 const mockNavigate = jest.fn();
-const mockGoBack = jest.fn();
+const mockDispatch = jest.fn();
 const mockSetParams = jest.fn();
 // useFocusEffect for the WorkoutScreen mount: run the effect once on mount so
 // the one-shot consumer path executes exactly as it would on focus.
@@ -57,7 +57,8 @@ jest.mock('@react-navigation/native', () => {
     ...actual,
     useNavigation: () => ({
       navigate: mockNavigate,
-      goBack: mockGoBack,
+      goBack: jest.fn(),
+      dispatch: mockDispatch,
       setParams: mockSetParams,
       getParent: () => ({ navigate: mockNavigate }),
       addListener: () => () => undefined,
@@ -149,7 +150,7 @@ beforeEach(() => {
 // 1. PRODUCER — ActiveWorkoutScreen finish path with romanChat OFF
 // ─────────────────────────────────────────────────────────────────────────────
 describe('§2.8 producer: ActiveWorkoutScreen finish path is pre-P3 when romanChat is OFF', () => {
-  it('navigates with goBack() and never passes justCompletedId on a successful save', async () => {
+  it('goes back to Train and never passes justCompletedId on a successful save', async () => {
     // Restore a persisted session that already carries a COMPLETED set so the
     // finish path has something to save; auto-press Resume on the restore
     // prompt, then auto-press Finish on the finish prompt, capturing the
@@ -212,9 +213,8 @@ describe('§2.8 producer: ActiveWorkoutScreen finish path is pre-P3 when romanCh
       expect(capturedMutateOptions?.onSuccess).toBeTruthy();
       await act(() => capturedMutateOptions!.onSuccess!({ id: 'server-123' }));
 
-      // PRE-P3 behaviour: goBack(), and NO navigate to WorkoutMain with the
-      // Roman completion signal.
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      // Back to WorkoutMain, WITHOUT the Roman completion signal.
+      expect(mockDispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]);
       const navigatedWithSignal = mockNavigate.mock.calls.some(
         ([target, params]) =>
           target === 'WorkoutMain' &&

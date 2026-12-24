@@ -250,9 +250,9 @@ export default function PackageCheckoutScreen({ navigation, route }: Props) {
   const seeUnlocks = useCallback(
     (purchaseId: string) => {
       leave();
-      navigation.navigate('PurchaseUnpack', { purchaseId });
+      navigation.navigate('PurchaseUnpack', { purchaseId, packageName: pkg?.title });
     },
-    [leave, navigation],
+    [leave, navigation, pkg?.title],
   );
 
   const phase = purchase.state.phase;

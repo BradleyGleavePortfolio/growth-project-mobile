@@ -1,10 +1,10 @@
 // Phase 9: Bell icon + NotificationCenter added to CoachNavigator.
 // All existing routes preserved.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
 import { BottomTabBar, createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { CommonActions, StackActions, getFocusedRouteNameFromRoute, type NavigatorScreenParams } from '@react-navigation/native';
+import { CommonActions, StackActions, getFocusedRouteNameFromRoute, type NavigationProp, type NavigatorScreenParams } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { coachApi } from '../services/api';
 import { logger } from '../utils/logger';
@@ -122,6 +122,7 @@ import MoneyChargesScreen from '../screens/coach/money/MoneyChargesScreen';
 import MoneyChargeScreen from '../screens/coach/money/MoneyChargeScreen';
 import MoneyRedirect from '../screens/coach/money/MoneyRedirect';
 import type { ChargeFilter } from '../api/coachMoneyApi';
+import type { BookingOptionKey } from '../api/schedulingApi';
 import CoachTeamProfileScreen from '../screens/coach/CoachTeamProfileScreen';
 import InviteCodeRedeemersScreen from '../screens/coach/InviteCodeRedeemersScreen';
 // Phase 9 — Notification center
@@ -194,6 +195,8 @@ export type SafetyAlertParams = {
   sentAt: string;
 };
 
+type CoachSetupParams = { section: 'get_paid' | 'invite' } | undefined;
+
 export type ClientsStackParamList = {
   /** view 'needs' (lookup flag on): the Needs you list at any roster size, for the coach Home's Needs you tile. */
   ClientsList: { view?: 'needs' } | undefined;
@@ -240,8 +243,8 @@ export type ClientsStackParamList = {
   /** S-SCHED — appointment types (create / edit / archive) and time off. */
   CoachAppointmentTypes:    { coachId?: string } | undefined;
   CoachTimeOff:             undefined;
-  /** S-AVAIL-122 — the coach's booking options. */
-  CoachBookingOptions:      undefined;
+  /** S-AVAIL-122 — the coach's booking options; with a rule it opens at that one (Your hours). */
+  CoachBookingOptions:      { rule?: BookingOptionKey } | undefined;
   /** M-BCAST-123 — coach broadcasts list and composer (server flag FEATURE_COACH_BROADCASTS). */
   CoachBroadcasts:          undefined;
   CoachBroadcastComposer:   undefined;
@@ -265,6 +268,8 @@ export type ClientsStackParamList = {
   Dashboard: undefined;
   /** TestFlight coach SaaS — invite code redeemer drilldown. */
   InviteCodeRedeemers: { inviteCodeId: string; code: string };
+  /** INVITE-STRIPE-STOP-M: Get paid, opened over a page that may not share yet, so Back shows that page. */
+  CoachSetup: CoachSetupParams;
   /**
    * iMessage-grade DM — Apple 1.2 compliance contact details surface.
    * Reachable from ClientMessagesScreen header tap.
@@ -306,7 +311,7 @@ export type SettingsStackParamList = {
   // Payments — Stripe Connect + coach package marketplace.
   CoachConnect: undefined;
   /** S-COACH — wizard "Get paid" / "Invite" steps, reachable after setup. */
-  CoachSetup: { section: 'get_paid' | 'invite' } | undefined;
+  CoachSetup: CoachSetupParams;
   CoachPackagesList: undefined;
   CoachPackageEdit: { packageId: string | null };
   CoachPackageSubscribers: { packageId: string; title: string };
@@ -331,7 +336,7 @@ export type SettingsStackParamList = {
 
 /** COACH-CHAT-BACK (owner op 1) — with the six tabs: the inbox and what opens from it (chats, Broadcasts, Community reports). */
 export type MessagesStackParamList = { MessagesInbox: { clientId?: string } | undefined } & Pick<ClientsStackParamList, 'ClientMessages' | 'ContactView' |
-  'CoachBroadcasts' | 'CoachBroadcastComposer' | 'CoachCommunityModeration' | 'CoachCommunityPostDetail'>;
+  'CoachBroadcasts' | 'CoachBroadcastComposer' | 'CoachCommunityModeration' | 'CoachCommunityPostDetail' | 'CoachSetup'>;
 
 /** Phase 11 / Track 7 — team management stack param list. */
 export type TeamStackParamList = {
@@ -384,32 +389,38 @@ function useCoachNotificationUnreadCount(): number {
   return count;
 }
 
+/** One count for every bell: read once above the tabs, so the second bell (Calendar) asks the server nothing more. */
+const UnreadNotices = createContext(0);
+function UnreadNoticesProvider({ children }: { children: React.ReactNode }) {
+  return <UnreadNotices.Provider value={useCoachNotificationUnreadCount()}>{children}</UnreadNotices.Provider>;
+}
+
+/** The bell in a forest bar (Clients, Calendar): light, with its count in ink on a cream round. */
+function HeaderBell({ onPress, besideGear = false }: { onPress: () => void; besideGear?: boolean }) {
+  const unread = useContext(UnreadNotices);
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={[styles.bellButton, besideGear && styles.bellBesideGear]}
+      accessibilityRole="button"
+      accessibilityLabel={unread > 0 ? `Notifications, ${unread > 99 ? '99+' : unread} unread` : 'Notifications'}
+    >
+      <View style={styles.bellWrap}>
+        <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} />
+        <NotificationBadge count={unread} onForest />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 function ClientsStackNavigator() {
-  const notifUnread = useCoachNotificationUnreadCount();
   return (
     <ClientsStack.Navigator
       screenOptions={({ navigation }) => ({
         headerShown: false,
         contentStyle: { backgroundColor: Colors.background },
-        // Phase 9: bell icon in every screen in the Clients stack. The pages that show the bar have it in forest (forestBar),
-        // so the bell is light and its count is ink on a cream round.
-        headerRight: () => (
-          <TouchableOpacity
-            onPress={() => navigation.navigate('NotificationCenter')}
-            style={styles.bellButton}
-            accessibilityRole="button"
-            accessibilityLabel={
-              notifUnread > 0
-                ? `Notifications, ${notifUnread > 99 ? '99+' : notifUnread} unread`
-                : 'Notifications'
-            }
-          >
-            <View style={styles.bellWrap}>
-              <Ionicons name="notifications-outline" size={24} color={forestBar.headerTintColor} />
-              <NotificationBadge count={notifUnread} onForest />
-            </View>
-          </TouchableOpacity>
-        ),
+        // Phase 9: bell icon in every screen in the Clients stack.
+        headerRight: () => <HeaderBell onPress={() => navigation.navigate('NotificationCenter')} />,
       })}
     >
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
@@ -547,6 +558,7 @@ function ClientsStackNavigator() {
         name="InviteCodeRedeemers"
         component={InviteCodeRedeemersScreen}
       />
+      <ClientsStack.Screen name="CoachSetup" component={CoachSetupScreen} />
       {/* iMessage-grade DM — Apple 1.2 contact details surface. */}
       <ClientsStack.Screen name="ContactView" component={ContactView} />
     </ClientsStack.Navigator>
@@ -677,7 +689,7 @@ function MoneyStackNavigator() {
 /**
  * COACHTABS — the Calendar tab: today's booking screens until the K5 calendar
  * lands. They draw their own titles, so the native header carries only Back
- * (and, on the inbox, the gear to Hours and rules) and keeps the safe area.
+ * (and, on the inbox, the bell and the gear to Hours and rules) and keeps the safe area.
  * The header and the strip behind the clock are forest (forestBar.tsx).
  */
 function CalendarStackNavigator() {
@@ -696,21 +708,25 @@ function CalendarStackNavigator() {
         name="CoachBookingInbox"
         component={CoachBookingInboxScreen}
         options={({ navigation }) => ({
-          // The page's own forest top names the tab root; the bar above it holds the gear alone.
+          // The page's own forest top names the tab root; the bar above it holds the bell and the gear alone.
           headerTitle: '',
           headerRight: () => (
-            <Pressable
-              onPress={() => {
-                HapticService.softImpact();
-                navigation.navigate('CoachHours');
-              }}
-              style={styles.headerGear}
-              accessibilityRole="button"
-              accessibilityLabel="Hours and rules"
-              testID="calendar-hours-button"
-            >
-              <Ionicons name="settings-outline" size={22} color={forestBar.headerTintColor} />
-            </Pressable>
+            <View style={styles.headerPair}>
+              {/* The list of notices stands in the Clients tab, with the clients under it for Back, as from Home. */}
+              <HeaderBell besideGear onPress={() => navigation.getParent<NavigationProp<CoachTabParamList>>()?.navigate('ClientsStack', { screen: 'NotificationCenter', initial: false })} />
+              <Pressable
+                onPress={() => {
+                  HapticService.softImpact();
+                  navigation.navigate('CoachHours');
+                }}
+                style={styles.headerGear}
+                accessibilityRole="button"
+                accessibilityLabel="Hours and rules"
+                testID="calendar-hours-button"
+              >
+                <Ionicons name="settings-outline" size={22} color={forestBar.headerTintColor} />
+              </Pressable>
+            </View>
           ),
         })}
       />
@@ -736,6 +752,7 @@ function MessagesStackNavigator() {
       <MessagesStack.Screen name="MessagesInbox" component={MessagesScreen} />
       <MessagesStack.Screen name="ClientMessages" component={ClientMessagesScreen} />
       <MessagesStack.Screen name="ContactView" component={ContactView} />
+      <MessagesStack.Screen name="CoachSetup" component={CoachSetupScreen} />
       <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} options={header('New broadcast')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
@@ -877,6 +894,7 @@ export default function CoachNavigator() {
   );
   return (
     <FirstPaymentWowHost>
+    <UnreadNoticesProvider>
     <CoachTeamEntryContext.Provider value={tabsV2 && showTeamTab}>
     <Tab.Navigator
       initialRouteName={initialTab}
@@ -1094,11 +1112,13 @@ export default function CoachNavigator() {
       />
     </Tab.Navigator>
     </CoachTeamEntryContext.Provider>
+    </UnreadNoticesProvider>
     </FirstPaymentWowHost>
   );
 }
 
 const styles = StyleSheet.create({
+  headerPair: { flexDirection: 'row' },
   headerGear: {
     width: 44,
     height: 44,
@@ -1113,6 +1133,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bellBesideGear: { marginRight: 0 },
   bellWrap: {
     position: 'relative',
     // A row: in a column the phone gives the count no more room than these 28 pt, and "99+" loses its end.

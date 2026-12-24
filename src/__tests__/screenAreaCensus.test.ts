@@ -107,7 +107,7 @@ const KEYBOARD: Record<string, KeyboardRow> = {
   'screens/coach/client-detail/CheckInDraftSheet.tsx': ['MODAL', 1, '<Modal> :184'],
   'screens/coach/client-detail/NudgeModal.tsx': ['MODAL', 1, '<Modal> :41'],
   'screens/coach/client-detail/WearableInsightPanel.tsx': ['MODAL', 1, '<Modal> :506'],
-  'screens/coach/payments/contents/ContentAttachForm.tsx': ['MODAL', 1, '<Modal> :296'],
+  'screens/coach/payments/contents/ContentAttachForm.tsx': ['MODAL', 1, '<Modal> :371'],
   'screens/community/CoachCommunityCohortDetailScreen.tsx': ['MODAL', 1, '<Modal> :294'],
   'screens/community/CoachCommunityCohortsScreen.tsx': ['MODAL', 1, '<Modal> :231'],
   'screens/community/CoachCommunityEventsScreen.tsx': ['MODAL', 2, '<Modal> :437 and :711'],
@@ -177,10 +177,12 @@ const MODAL_TOPS: Record<string, [ModalKind, RegExp, string]> = {
   'screens/coach/client-detail/WearableInsightPanel.tsx': ['MODAL-READS', /const topInset = useWindowInsets\(\)\.top;/, "the insight review sheet's top margin"],
   'screens/community/CoachCommunityEventsScreen.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);[\s\S]*const insets = useWindowInsets\(\);/, 'both event overlays (:404 and :650 at 27fd81d1)'],
   'screens/coach/payments/CoachPackageEditScreen.tsx': ['MODAL-READS', /function PreviewBar[\s\S]*const insets = useWindowInsets\(\);/, "the buyer preview's bar (Android full screen); the editor's own bar keeps the area's"],
+  'screens/coach/CoachCodesScreen.tsx': ['MODAL-READS', /function SmallWindow[\s\S]*const insets = useWindowInsets\(\);/, 'the Replace and QR windows: no higher than the clock; the other top reads are the page, outside both Modals'],
   'screens/coach/SettingsScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ layout\.statusBarGap/, 'the top read (:452-453) is the page header, outside both Modals (:909, :964)'],
   'components/community/SpaceDrawer.tsx': ['MODAL-READS', /const insets = useWindowInsets\(\);/, "the space list drawer: the panel's top (insets.top + 12); m#944 merged (LS-OFFLINE-BAND-ROOT-M-1 B1)"],
   'components/workout/RefusedWorkoutCard.tsx': ['MODAL-READS', /const windowTop = useWindowInsets\(\)\.top;[\s\S]*paddingTop: windowTop \+ 8/, "the refusal sheet's scrim top (m#1000, merged); its bottom keeps the area's (the same)"],
   'screens/client/LogScreen.tsx': ['SCREEN-ONLY', /topForest, \{ height: insets\.top \+ layout\.statusBarGap \}/, "the top read is the page's own forest strip under the status bar, outside its Modal, which reads no top"],
+  'screens/client/CommunityScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ layout\.statusBarGap/, "the top read is the room over the wins page's own Back bar, outside its Modal (Share a win), which reads no top"],
   'screens/client/RoutineBuilderScreen.tsx': ['SCREEN-ONLY', /paddingTop: insets\.top \+ spacing\.xs/, "the top read (:308) is the page's own masthead, outside its Modal (:415), which reads no top"],
 };
 const modalTopHint = (f: string) =>

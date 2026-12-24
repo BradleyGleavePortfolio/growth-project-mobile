@@ -101,12 +101,13 @@ describe.each<[string, SemanticTokens]>([['light', lightTokens], ['dark', darkTo
 });
 
 // Light only: charcoal is light-ground ink (dark uses textMuted), and deep on
-// the dark page (1.34) waits for the owner's dark review (theme README).
+// the dark page (1.34) and missed on the white disc (2.58) wait for the owner's dark review (theme README).
 it.each<[string, string, string, number]>([
   ['charcoal cue text on sage', colors.charcoal, lightTokens.surface.sage, TEXT],
   ['food limits note, Try again', lightTokens.accentText, colors.limitsBg, TEXT],
   ['charcoal legend and history labels on the page', colors.charcoal, lightTokens.bgPrimary, TEXT],
   ['effort 9-10 fill on the page', lightTokens.data.deep, lightTokens.bgPrimary, MARK],
+  ['missed ring on the white disc of the open day', lightTokens.data.missed, lightTokens.textOnAccent, MARK],
 ])('light: %s', (_pair, fg, bg, min) => {
   expect(ratio(fg, bg)).toBeGreaterThanOrEqual(min);
 });

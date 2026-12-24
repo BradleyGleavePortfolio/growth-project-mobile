@@ -85,8 +85,13 @@ export function placeOnPage(page: ScrollView | null, box: Pick<HostInstance, 'me
  * view that lifts itself, and one that did both would lift twice; so this does it there, no further than the top of the
  * box. Android does it by itself as the scroll view gets shorter. A box that grows as it is typed in keeps its end in
  * view, if that is where the page was.
+ *
+ * `under` (COACH-PACKAGES-C-M): room kept under the box too, for what stands there and belongs to it, such as the rule of a
+ * price. A box nearly as tall as the page gets what is left under `above`, what covers the page's top (the clock), so its
+ * first line stays in sight. With it Android is helped as well, which brings up the box alone, and so is a box that is
+ * tapped with the keyboard already up. Left out, a page is as it was on both phones.
  */
-export function useFieldInView() {
+export function useFieldInView(under = 0, above = 0) {
   const scroll = useRef<ScrollView>(null);
   const [room, y, end] = [useRef(0), useRef(0), useRef<number | null>(null)]; // end: of the box in use, null with no keyboard
   const goTo = useCallback((to: number, animated: boolean) => {
@@ -96,24 +101,31 @@ export function useFieldInView() {
   }, [y]);
   const inUse = useCallback(() => {
     const box = placeOnPage(scroll.current, TextInput.State.currentlyFocusedInput());
+    if (box) box.height = Math.max(box.height, Math.min(box.height + under, room.current - above));
     end.current = box && box.top + box.height;
     return box;
-  }, [end]);
+  }, [end, room, under, above]);
+  const bring = useCallback(() => {
+    const box = inUse();
+    if (!box) return;
+    const to = Math.min(box.top, box.top + box.height - room.current);
+    // Asked here and not kept: every page with a footer has this, and few of them ever open a keyboard.
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => goTo(to, !reduced));
+  }, [room, inUse, goTo]);
+  const android = Platform.OS === 'android' && under > 0;
   useEffect(() => {
-    if (Platform.OS !== 'ios') return undefined;
-    const shown = Keyboard.addListener('keyboardDidShow', () => {
-      const box = inUse();
-      if (!box) return;
-      const to = Math.min(box.top, box.top + box.height - room.current);
-      // Asked here and not kept: every page with a footer has this, and few of them ever open a keyboard.
-      void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => goTo(to, !reduced));
-    });
+    if (Platform.OS !== 'ios' && !android) return undefined;
+    const shown = android ? null : Keyboard.addListener('keyboardDidShow', bring);
     const hidden = Keyboard.addListener('keyboardDidHide', () => { end.current = null; });
-    return () => { shown.remove(); hidden.remove(); };
-  }, [room, end, inUse, goTo]);
+    return () => { shown?.remove(); hidden.remove(); };
+  }, [android, end, bring]);
   return {
     ref: scroll,
-    onLayout: (e: LayoutChangeEvent) => { room.current = e.nativeEvent.layout.height; },
+    onLayout: (e: LayoutChangeEvent) => {
+      room.current = e.nativeEvent.layout.height;
+      if (android && Keyboard.isVisible()) bring(); // the page is shorter only now, after the keyboard's own event
+    },
+    ...(under > 0 ? { onFocus: () => { if (room.current > 0 && Keyboard.isVisible()) bring(); } } : null),
     onContentSizeChange: () => {
       const before = end.current;
       if (before === null) return;

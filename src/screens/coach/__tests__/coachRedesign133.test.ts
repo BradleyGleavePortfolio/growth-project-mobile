@@ -67,15 +67,18 @@ describe('workout builder', () => {
   it('every control shows a pressed state (HapticPressable, or a pressed style where the handler already gives a haptic)', () => {
     expect(render.match(/<Pressable\b/g)).toHaveLength(2);
     expect(render.match(/style=\{\(\{ pressed \}\) => \[/g)).toHaveLength(2);
-    expect((render.match(/<HapticPressable/g) ?? []).length).toBeGreaterThanOrEqual(11);
+    // BUILDER-ROWS-M: a row and the page of one exercise are drawn in files of their own.
+    const rows = read('components/coach/workout-builder/BuilderRows.tsx') + read('screens/coach/client-plan/PlanExercisePage.tsx');
+    expect(rows).not.toMatch(/<Pressable\b/);
+    expect(((render + rows).match(/<HapticPressable/g) ?? []).length).toBeGreaterThanOrEqual(11);
   });
 });
 
 describe('programs library', () => {
   const code = read('screens/coach/programs/ProgramsLibraryScreen.tsx');
-  it('cards are rounded hairlines with no fill and tags are text, not tinted chips', () => {
+  // COACH-PROGRAMS-C-M: the title is the green top's own now (mealUi's Masthead), so its old size is not read here.
+  it('cards are rounded hairlines, never the old cream or pale green fill, and tags are text, not tinted chips', () => {
     expect(code).not.toMatch(/backgroundColor:\s*colors\.(surface|primaryPale)/);
     expect(code).toMatch(/borderRadius:\s*radius\.card/);
-    expect(code).toMatch(/title:\s*\{\s*\.\.\.typography\.h1\s*\}/);
   });
 });

@@ -140,16 +140,16 @@ export default function HomeTiles({ day, checkIn, refreshing, noSource }: HomeTi
           <Text style={[styles.chipText, { color: sc.textPrimary }]}>{metric ? `${glass} ml` : `${glass} oz`}</Text>
         </Pressable>
       } />,
-    <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" onPress={() => navigation.navigate('MoreTab', { screen: 'Progress', initial: false })}>
+    <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" onPress={() => navigation.navigate('Progress')}>
       {body.points.length > 1 ? <Sparkline points={body.points} color={sc.accent} /> : null}
     </HomeTile>,
     // OR-1211-1 R1: a filled "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
     <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
-      onPress={() => navigation.navigate('MoreTab', { screen: 'Fast', initial: false })}
+      onPress={() => navigation.navigate('Fast')}
       accessory={fasting.prompt ? (
         <Pressable testID="home-tile-fasting-start"
-          onPress={() => { void HapticService.selection(); navigation.navigate('MoreTab', { screen: 'Fast', initial: false }); }}
+          onPress={() => { void HapticService.selection(); navigation.navigate('Fast'); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"
           style={({ pressed }) => [styles.chip, { borderColor: sc.accent, backgroundColor: sc.accent, opacity: pressed ? 0.7 : 1 }]}>
           <Ionicons name="play" size={16} color={sc.textOnAccent} />

@@ -1,8 +1,8 @@
 /**
  * COACHTABS: the entries that replace the old tabs behind
  * featureFlags.coachTabsV2. Overview's gear opens Settings, Messages opens
- * Community (only while coachCommunity is on), Hours and rules opens the four
- * booking settings, and Money has no Back on its tab root. Flag off, none of
+ * Community (only while coachCommunity is on), Your hours (Hours and rules
+ * before COACH-HOURS-CHART-M) opens the four booking settings, and Money has no Back on its tab root. Flag off, none of
  * this renders. Where (as in InviteCtaWiring) mounting a whole screen drags in
  * too many providers, the wiring is read from source; coachTabsV2.test.tsx
  * proves each target lands in the real navigator.
@@ -21,7 +21,14 @@ jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { softI
 jest.mock('../../../utils/haptics', () => ({ mediumTap: jest.fn() }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1' }) }));
 let mockOptionsMissing = false; // an older server answers 404 for the booking options
-jest.mock('../../../hooks/useCalendar', () => ({ useBookingOptions: () => ({ isError: mockOptionsMissing }), bookingOptionsUnavailable: () => mockOptionsMissing }));
+const mockNotRead = () => ({ isError: false });
+jest.mock('../../../hooks/useCalendar', () => ({
+  useBookingOptions: () => ({ isError: mockOptionsMissing }), bookingOptionsUnavailable: () => mockOptionsMissing,
+  useSchedulingTimezone: () => mockNotRead(), useCoachAppointmentTypes: () => mockNotRead(), useMyAvailabilityOverrides: () => mockNotRead(),
+}));
+jest.mock('../../../hooks/useScheduling', () => ({ useCoachAvailability: () => mockNotRead() }));
+jest.mock('../../../hooks/useRefreshOnOpen', () => ({ useRefreshOnOpen: () => undefined })); // no page focus here: coachHoursPage.test.tsx
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQueryClient: () => ({}) }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('react-native-safe-area-context', () => {
   const R = jest.requireActual<typeof import('react')>('react');
@@ -76,12 +83,18 @@ it('Messages header: Community opens the Community stack only while both flags a
   expect((await render(<CommunityEntry />)).toJSON()).toBeNull();
 });
 
-it('Hours and rules: every row opens its booking screen in the Calendar stack', async () => {
+it('Your hours: every button and row opens its booking screen in the Calendar stack', async () => {
   const view = await render(<CoachHoursScreen />);
-  expect(view.getByText('Hours and rules')).toBeTruthy();
+  expect(view.getByText('Your hours')).toBeTruthy();
   const rows: [string, unknown[]][] = [
-    ['Open availability editor', ['CoachAvailabilityEditor', { coachId: 'coach-1' }]],
-    ['Open booking options', ['CoachBookingOptions']],
+    ['Edit hours', ['CoachAvailabilityEditor', { coachId: 'coach-1' }]],
+    ['Add time off', ['CoachTimeOff']],
+    ['Minimum notice. Edit', ['CoachBookingOptions', { rule: 'min_notice_minutes' }]],
+    ['Book up to. Edit', ['CoachBookingOptions', { rule: 'booking_window_days' }]],
+    ['Break after each session. Edit', ['CoachBookingOptions', { rule: 'buffer_after_minutes' }]],
+    ['Break before. Edit', ['CoachBookingOptions', { rule: 'buffer_before_minutes' }]],
+    ['Most sessions in a day. Edit', ['CoachBookingOptions', { rule: 'daily_max_sessions' }]],
+    ['Clients can move or cancel. Edit', ['CoachBookingOptions', { rule: 'cancel_notice_hours' }]],
     ['Open appointment types', ['CoachAppointmentTypes', { coachId: 'coach-1' }]],
     ['Open time off', ['CoachTimeOff']],
   ];
@@ -93,11 +106,11 @@ it('Hours and rules: every row opens its booking screen in the Calendar stack', 
 });
 
 // COACH-BARS-C-M (owner #DYN-E31, K5 Style C C_availability): the stack's own forest bar with Back sits above this page.
-it.each([false, true])('Hours and rules: the forest top right under the bar, then one white card of rows (older server: %s)', async (olderServer) => {
+it.each([false, true])('Your hours: the forest top right under the bar, then white cards of rows (older server: %s)', async (olderServer) => {
   mockOptionsMissing = olderServer;
   const view = await render(<CoachHoursScreen />);
   const styleOf = (node: unknown) => StyleSheet.flatten((node as { props: { style?: object } }).props.style) as Record<string, unknown>;
-  const title = view.getByRole('header', { name: 'Hours and rules' });
+  const title = view.getByRole('header', { name: 'Your hours' });
   expect(styleOf(title)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 40, color: '#FBF7F0' });
   // No clock inset (47 here) is added a second time: the bar above has it.
   expect(styleOf(title.parent)).toMatchObject({ backgroundColor: '#1C3023', paddingTop: 4, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 });
@@ -105,12 +118,16 @@ it.each([false, true])('Hours and rules: the forest top right under the bar, the
   expect(StyleSheet.flatten(page.props.contentContainerStyle)).toMatchObject({ paddingHorizontal: 24 });
   expect(styleOf(view.getByTestId('coach-hours-pull', { includeHiddenElements: true }))).toMatchObject({ position: 'absolute', top: -1000, height: 1000, left: 0, right: 0, backgroundColor: '#1C3023' });
   expect(styleOf(view.getByTestId('coach-hours-rows'))).toMatchObject({ backgroundColor: '#FFFDF8', borderRadius: 16, marginHorizontal: 0, marginTop: 24 });
-  const labels = ['Availability', 'Booking options', 'Appointment types', 'Time off'];
-  expect(labels.filter((label) => view.queryByText(label))).toEqual(olderServer ? labels.filter((label) => label !== 'Booking options') : labels);
+  const rules = ['Minimum notice', 'Book up to', 'Break after each session', 'Break before', 'Most sessions in a day', 'Clients can move or cancel'];
+  const labels = [...rules, 'Appointment types', 'Time off'];
+  expect(labels.filter((label) => view.queryByText(label))).toEqual(olderServer ? labels.slice(6) : labels);
   // Between two rows, and nowhere else, a hairline that stops 16 pt short of both sides of the card.
-  const lines = view.getByTestId('coach-hours-rows').children.map(styleOf).filter((style) => style.height === StyleSheet.hairlineWidth);
-  expect(lines).toHaveLength(olderServer ? 2 : 3);
-  for (const line of lines) expect(line).toMatchObject({ marginLeft: 16, marginRight: 16 });
+  for (const [card, count] of [['coach-hours-rules', 5], ['coach-hours-rows', 1]] as const) {
+    if (olderServer && card === 'coach-hours-rules') { expect(view.queryByTestId(card)).toBeNull(); continue; }
+    const lines = view.getByTestId(card).children.map(styleOf).filter((style) => style.height === StyleSheet.hairlineWidth);
+    expect([card, lines.length]).toEqual([card, count]);
+    for (const line of lines) expect(line).toMatchObject({ marginLeft: 16, marginRight: 16 });
+  }
   mockOptionsMissing = false;
 });
 

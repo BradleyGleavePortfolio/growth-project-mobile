@@ -65,19 +65,19 @@ for (const match of navSource.matchAll(/^import (?!type\b)[^;]*? from '(\.\.\/sc
   const modulePath = match[1];
   if (REAL.includes(modulePath)) continue;
   jest.doMock(`../../../navigation/${modulePath}`, () => ({
-    __esModule: true, default: () => <Text testID="destination">{modulePath}</Text>,
+    __esModule: true, default: function Screen() { return <Text testID="destination">{modulePath}</Text>; },
   }));
 }
 jest.doMock('../../../navigation/CommunityNavigator', () => ({
-  __esModule: true, default: () => <Text testID="destination">CommunityNavigator</Text>,
+  __esModule: true, default: function Screen() { return <Text testID="destination">CommunityNavigator</Text>; },
 }));
 const ClientNavigator = require('../../../navigation/ClientNavigator').default;
 
 type StateLike = { routes: Array<{ name: string; params?: object; state?: StateLike }> };
-function you(state: StateLike | undefined) {
-  return state?.routes.find((r) => r.name === 'MoreTab')?.state?.routes ?? [];
+function train(state: StateLike | undefined) {
+  return state?.routes.find((r) => r.name === 'WorkoutTab')?.state?.routes ?? [];
 }
-const youStack = (state: unknown) => you(state as StateLike).map((r) => r.name);
+const trainStack = (state: unknown) => train(state as StateLike).map((r) => r.name);
 
 async function openTrain() {
   const ref = createNavigationContainerRef();
@@ -117,8 +117,8 @@ describe('LS-987R3 B1: the owner\'s flow starts at a "Workout plans" button when
     const plans = view.queryByLabelText('Workout plans');
     expect(plans).not.toBeNull();
     await fireEvent.press(plans!);
-    await waitFor(() => expect(youStack(ref.getRootState())).toEqual(['MoreIndex', 'ClientWorkoutViewer']));
-    expect(you(ref.getRootState() as StateLike)[1].params).toBeUndefined();
+    await waitFor(() => expect(trainStack(ref.getRootState())).toEqual(['WorkoutMain', 'ClientWorkoutViewer']));
+    expect(train(ref.getRootState() as StateLike)[1].params).toBeUndefined();
     expect(view.getByRole('button', { name: 'Full program' })).toBeTruthy();
   });
 });

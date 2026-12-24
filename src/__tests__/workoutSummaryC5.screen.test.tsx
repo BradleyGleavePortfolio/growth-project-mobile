@@ -8,8 +8,14 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { StackActions } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+// Only the clock is held, every timer runs: a workout's body carries the whole minutes since START, and S2 compares the
+// bodies of two openings. On the running clock a minute that turned in between failed it (60679 and 60680).
+jest.useFakeTimers({ now: Date.now(), doNotFake: ['hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame',
+  'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval',
+  'clearInterval', 'setTimeout', 'clearTimeout'] });
 const mockFlags = { romanChat: false, shareSheetV2: false, clientTrainV2: true };
 jest.mock('../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 const mockUser = { id: 'client-c5', role: 'student', coach_id: 'coach-sam' };
@@ -260,7 +266,7 @@ describe('S1: Finish workout opens the summary and saves nothing', () => {
     expect(preventDefault).toHaveBeenCalled();
     expect(view.queryByTestId('workout-summary-c5')).toBeNull();
     expect(view.getByTestId('finish-workout')).toBeTruthy();
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
     expect(alertTitles()).not.toContain('Log this workout?');
     // The masthead back control does the same.
     await openSummary(view);
@@ -314,7 +320,7 @@ describe('S2 and S3: Send carries the rating and note in the one completion', ()
     expect(mockComplete).toHaveBeenCalledWith(ASSIGNMENT, expect.objectContaining({ post_rpe: 8, post_notes: 'Squats felt strong.' }));
     expect(mockServer.completions).toHaveLength(1);
     expect(mockHaptic.success).toHaveBeenCalledTimes(1);
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(mockNav.dispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]);
   });
 
   it('S3: no number and a blank note send neither key (the server stores null), never 0 or ""', async () => {
@@ -368,7 +374,7 @@ describe('S6: the server refuses the workout', () => {
     expect(view.queryByTestId('workout-summary-c5')).toBeNull();
     expect(view.getByTestId('finish-workout')).toBeTruthy();
     expect(mockComplete).not.toHaveBeenCalled();
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
   });
 });
 
@@ -394,7 +400,7 @@ describe('S7: one row, one workout, one completion', () => {
     await waitFor(() => expect(view.getByText('Not sent to Sam yet')).toBeTruthy());
     expect(view.getByText('Your sets are safe on this phone. They go to Sam when the connection is back, or you can try now.')).toBeTruthy();
     expect(alertTitles()).not.toContain('Saved on this phone');
-    expect(mockNav.goBack).not.toHaveBeenCalled();
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
     expect(view.queryByTestId('coach-note')).toBeNull();
     await press(view, 'effort-5');
     expect(view.getByTestId('effort-8').props.accessibilityState).toMatchObject({ checked: true, disabled: true });
@@ -419,7 +425,7 @@ describe('S7: one row, one workout, one completion', () => {
     expect(mockHaptic.error).toHaveBeenCalledTimes(1);
     expect(mockHaptic.success).not.toHaveBeenCalled();
     await press(view, 'summary-back');
-    expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(mockNav.dispatch.mock.calls).toEqual([[StackActions.popTo('WorkoutMain')]]);
     mockSaveAnswer = 'ok';
     await act(async () => { await pushQueuedWorkouts(); });
     expect(mockServer.workouts).toHaveLength(1);
