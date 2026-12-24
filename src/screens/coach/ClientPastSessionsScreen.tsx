@@ -4,9 +4,10 @@
  * asks for nothing else: no title, note or link of a session. Nothing it reads is kept once the app has closed.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
+import { RecapSheet } from '../../components/coach/RecapSheet';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useRefreshOnOpen } from '../../hooks/useRefreshOnOpen';
 import { coachApi } from '../../services/api';
@@ -14,10 +15,12 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { colors, layout, radius, spacing, typography, voiceFaces } from '../../theme/tokens';
 import { errorStatus } from '../../types/common';
 import { HapticService } from '../../ui/haptics/haptics.service';
+import { QuietTextButton } from '../../ui/buttons/PrimaryButton';
 import { usePullToRefresh } from '../../ui/layout/StyleCPage';
 import { useCoachItalic } from '../client/workouts/workoutStyleC';
 import { LoadCard } from './client-detail/FollowsBlock';
 import { longDay, NO_SESSIONS, shortDay, stateWord, totalsLine, withWhom, type PastSession, type PastSessions } from './client-detail/follows';
+import { firstOf } from './client-detail/StyleCFile';
 import { Masthead, mealStyles } from './meals/mealUi';
 
 type Props = NativeStackScreenProps<ClientsStackParamList, 'ClientPastSessions'>;
@@ -77,8 +80,13 @@ function usePastSessions(clientId: string) {
     asking.current = false;
   };
 
+  const saved = (id: string, recap: string | null) => {
+    seq.current += 1; // a read that began before the save would bring the old words back
+    setRead((now) => (now.kind === 'ok' ? { ...now, sessions: now.sessions.map((s) => (s.id === id ? { ...s, recap } : s)) } : now));
+  };
+
   useEffect(() => { void load(); }, [load]);
-  return { read, more, load, earlier };
+  return { read, more, load, earlier, saved };
 }
 /** Whether a session comes under these, newest first as the server sorts them: so none stands twice. */
 const isAfter = (these: PastSession[]) => {
@@ -91,13 +99,16 @@ function PastSessionsOf({ navigation, route }: Props) {
   const italic = useCoachItalic();
   const { clientId, clientName } = route.params;
   const name = clientName?.trim() || 'This client';
-  const { read, more, load, earlier } = usePastSessions(clientId);
+  const { read, more, load, earlier, saved } = usePastSessions(clientId);
+  const [writing, setWriting] = useState<PastSession | null>(null);
+  const [answer, setAnswer] = useState<{ id: string; text: string } | null>(null);
+  const unsaved = useRef<Record<string, string | undefined>>({}); // words of a sheet that was closed, while this page is open
   useRefreshOnOpen(() => { void load(); });
   const { pulling, onRefresh } = usePullToRefresh(load);
   const page = useRef<ScrollView>(null);
   const reduced = useReducedMotion();
   const totals = read.kind === 'ok' ? totalsLine(read.totals) : null;
-  return (
+  return (<>
     <ScrollView
       ref={page} style={{ backgroundColor: sc.bgPrimary }} contentContainerStyle={s.column} showsVerticalScrollIndicator={false} testID="past-sessions"
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={sc.textOnAccent} colors={[sc.accentText]} />}
@@ -122,16 +133,37 @@ function PastSessionsOf({ navigation, route }: Props) {
           <View style={[s.card, { backgroundColor: sc.bgSurface }]}><Text style={[typography.body, s.grey]}>{NO_SESSIONS}</Text></View>
         ) : null}
         {read.kind === 'ok' ? read.sessions.map((session, i) => (
-          <SessionRow key={session.id} session={session} italic={italic} last={i === read.sessions.length - 1} />
+          <SessionRow
+            key={session.id} session={session} italic={italic} last={i === read.sessions.length - 1}
+            answer={answer?.id === session.id ? answer.text : null}
+            onRecap={session.status === 'completed' && session.with === 'you' ? () => { setAnswer(null); setWriting(session); } : undefined}
+          />
         )) : null}
         {read.kind === 'ok' && read.more ? <Earlier state={more} onPress={() => void earlier()} onAnswer={() => page.current?.scrollToEnd({ animated: !reduced })} /> : null}
       </View>
     </ScrollView>
-  );
+    {writing ? (
+      <RecapSheet
+        key={writing.id} sessionId={writing.id} first={clientName?.trim() ? firstOf(clientName) : 'this client'} recap={writing.recap} unsaved={unsaved.current[writing.id]}
+        onClose={(words) => { unsaved.current[writing.id] = words; setWriting(null); }}
+        onSaved={(recap) => {
+          const text = recap ? 'Recap saved.' : 'Recap removed.';
+          unsaved.current[writing.id] = undefined;
+          saved(writing.id, recap);
+          setAnswer({ id: writing.id, text });
+          setWriting(null);
+          if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text); // Android says the live region by itself
+        }}
+      />
+    ) : null}
+  </>);
 }
 
 /** One session on the line of time: the dot, the pale line down to the next one, and its words, one stop for a screen reader. */
-function SessionRow({ session, italic, last }: { session: PastSession; italic: ReturnType<typeof useCoachItalic>; last: boolean }) {
+function SessionRow({ session, italic, last, onRecap, answer }: {
+  session: PastSession; italic: ReturnType<typeof useCoachItalic>; last: boolean;
+  /** Only for a completed session of the coach's own. */ onRecap?: () => void; /** What came of the last save. */ answer: string | null;
+}) {
   const sc = useTheme().semanticColors;
   const recap = session.recap?.trim();
   const words = [stateWord(session), withWhom(session.with)].filter(Boolean);
@@ -149,6 +181,8 @@ function SessionRow({ session, italic, last }: { session: PastSession; italic: R
           </Text>
           {recap ? <Text style={[s.recap, italic, { color: sc.textPrimary }]}>{`Recap: ${recap}`}</Text> : null}
         </View>
+        {answer ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, s.grey, s.answer]}>{answer}</Text> : null}
+        {onRecap ? <QuietTextButton label={recap ? 'Edit recap' : 'Write a recap'} accessibilityHint={longDay(session.start_at)} onPress={onRecap} style={s.door} testID={`recap-door-${session.id}`} /> : null}
       </View>
     </View>
   );
@@ -207,6 +241,8 @@ const s = StyleSheet.create({
   apart: { paddingBottom: spacing.sm },
   day: { fontFamily: voiceFaces.semibold, fontWeight: '600' },
   recap: { ...typography.h2, fontSize: 20, lineHeight: 27, letterSpacing: 0.2 },
+  answer: { marginTop: spacing.xs },
+  door: { marginLeft: -4 }, // its words start where the recap's do
   earlier: { marginTop: spacing.lg, gap: spacing.md },
   outline: { minHeight: 48, borderWidth: 1.5, borderRadius: radius.button, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },

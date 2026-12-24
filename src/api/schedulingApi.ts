@@ -436,6 +436,11 @@ export interface CompleteSessionInput {
   coach_notes_md?: string;
 }
 
+/** 1,000 characters at most; null takes the recap away. */
+export interface SaveRecapInput {
+  recap: string | null;
+}
+
 export interface AttachManualVideoLinkInput {
   video_url: string;
 }
@@ -676,6 +681,15 @@ export const schedulingApi = {
   ): Promise<CoachingSession> => {
     const res = await api.post<CoachingSession>(
       `/scheduling/sessions/${encodeURIComponent(id)}/complete`,
+      input,
+    );
+    return res.data;
+  },
+
+  // CLIENT-FOLLOWS-C-M: the coach's words to the client about a completed session. Never coach_notes_md, which is private.
+  saveRecap: async (id: string, input: SaveRecapInput): Promise<CoachingSession> => {
+    const res = await api.put<CoachingSession>(
+      `/scheduling/sessions/${encodeURIComponent(id)}/recap`,
       input,
     );
     return res.data;
