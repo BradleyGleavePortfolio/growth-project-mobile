@@ -1,0 +1,6 @@
+src/navigation/__tests__/loGetPaidTwice.test.tsx
+src/navigation/__tests__/getPaidWayBack.test.tsx
+src/__tests__/inviteStripeStop.table.test.tsx
+src/__tests__/loInviteStop.phone.test.tsx
+src/screens/coach/__tests__/lsRound2At1192.test.tsx
+src/screens/coach/__tests__/loRound2Line1192.test.tsx
