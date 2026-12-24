@@ -14,6 +14,8 @@ jest.mock('@expo/vector-icons', () => {
   const { View } = require('react-native');
   return { Ionicons: ({ size }: { size: number }) => <View style={{ width: size, height: size }} /> };
 });
+// The band "You are offline" of the app's root (OfflineBanner, over every page): drawn here to know how tall it is.
+jest.mock('../../../hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isConnected: false, isInternetReachable: false }), isEffectivelyOnline: () => false }));
 let mockParams: Record<string, unknown> = {};
 const mockNavigation = { navigate: jest.fn(), goBack: jest.fn(), dispatch: jest.fn(), canGoBack: () => true, isFocused: () => true, getState: () => ({ index: 1 }) };
 jest.mock('@react-navigation/native', () => ({
@@ -42,6 +44,7 @@ jest.mock('../../../hooks/useCommunityEvents', () => ({
 }));
 
 import CommunityComposerScreen from '../CommunityComposerScreen';
+import OfflineBanner from '../../../components/OfflineBanner';
 import CommunityEventDetailScreen from '../CommunityEventDetailScreen';
 
 const realOS = Platform.OS;
@@ -60,14 +63,22 @@ const open = (page: React.ReactElement, phone: { os: string; width: number; heig
 
 describe('New message on an iPhone: the words that are being written', () => {
   const ROOT = 'community-composer-screen', BODY = 'community-composer-body';
-  type Kind = 'typed' | 'resumed' | 'taller keyboard';
+  type Kind = 'typed' | 'resumed' | 'taller keyboard' | 'the band';
+  /** How much of the page the band takes: its height under the clock's strip. */
+  const bandOn = async (phone: SmallPhone, text: number) => {
+    const view = await open(<OfflineBanner />, phone, text);
+    const all = placed([view.toJSON() as unknown as Part], { width: phone.width, height: phone.height, fontScale: text, insets: { top: phone.strip, bottom: 0, left: 0, right: 0 } });
+    const band = all.find((p) => p.part.props.accessibilityRole === 'alert');
+    await view.unmount();
+    return Math.round((band?.height ?? NaN) - phone.strip);
+  };
   const IPHONES = SIZES.filter(([, phone]) => phone.os === 'ios');
   /** How far the line at the end of the words is out of sight, in points (0: in sight). */
   const walk = async (phone: SmallPhone, text: number, steps: number[], kind: Kind) => {
+    const cut = kind === 'taller keyboard' ? 44 : kind === 'the band' ? await bandOn(phone, text) : 0;
     mockParams = { mode: 'dm', recipientId: 'coach-1' };
     const view = await open(<CommunityComposerScreen />, phone, text);
     const lines = (n: number) => fireEvent.changeText(view.getByTestId(BODY), Array(n).fill('One more').join('\n'));
-    const cut = kind === 'taller keyboard' ? 44 : 0;
     if (kind === 'resumed') await lines(steps[0]);
     let now = await onPhone(view, ROOT, phone, text, true), y = 0;
     const room = now.frames.get(now.scrollOf(withId(BODY)) as Part) as Frame;
@@ -89,10 +100,11 @@ describe('New message on an iPhone: the words that are being written', () => {
       now = await onPhone(view, ROOT, phone, text, true);
       await tell('onContentSizeChange', phone.width, endOf(now.frame(BODY)));
       look(n);
-      if (cut && n === steps[0]) { // the keyboard with the small pictures is taller by a row
+      if (cut && n === steps[0]) { // the keyboard with the small pictures is taller by a row; the band moves the page down: either way the scroll view is that much shorter
         foot -= cut;
         await tell('onLayout', { nativeEvent: { layout: { ...room, height: room.height - cut } } });
-        await keyboard();
+        if (kind === 'taller keyboard') await keyboard();
+        else mockSignal.gone = true;
         look(n);
       }
     }
@@ -111,6 +123,19 @@ describe('New message on an iPhone: the words that are being written', () => {
   it.each(IPHONES)('C2 %s: 16 lines, then a keyboard that is 44 taller: the line, and the next two, stand over the foot', async (_name, phone, text) => {
     expect(await walk(phone, text, [16, 17, 18], 'taller keyboard')).toEqual([0, 0, 0, 0]);
   }, 60_000);
+
+  it.each(IPHONES)('C2 %s: 12 lines are typed, the signal goes and the app\'s band "You are offline" comes over the page: the line, and the next two, stand over the foot', async (_name, phone, text) => {
+    expect(await bandOn(phone, text)).toBeGreaterThanOrEqual(36);
+    expect(await walk(phone, text, [12, 13, 14], 'the band')).toEqual([0, 0, 0, 0]);
+  }, 60_000);
+
+  it('how tall the band is, for the record', async () => {
+    const out: string[] = [];
+    for (const [name, phone, text] of IPHONES) out.push(`${name}: ${await bandOn(phone, text)}`);
+    // eslint-disable-next-line no-console
+    console.info(out.join('; '));
+    expect(out.join()).not.toMatch(/NaN/);
+  });
 });
 
 describe('one event without a signal, laid out', () => {
