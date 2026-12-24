@@ -1,0 +1,17 @@
+src/navigation/__tests__/LS1214.newWorkoutLostFromHome.btest.test.tsx
+src/screens/coach/__tests__/LS1214.probes2.btest.test.tsx
+src/screens/coach/__tests__/builderAsksBeforeLeaving.test.tsx
+src/screens/coach/__tests__/LS1214m00main.test.tsx
+src/screens/coach/__tests__/LS1214m01noOnce.test.tsx
+src/screens/coach/__tests__/LS1214m02noSaving.test.tsx
+src/screens/coach/__tests__/LS1214m03noNew.test.tsx
+src/screens/coach/__tests__/LS1214m04noRows.test.tsx
+src/screens/coach/__tests__/LS1214m05noType.test.tsx
+src/screens/coach/__tests__/LS1214m06noName.test.tsx
+src/screens/coach/__tests__/LS1214m07noMinutes.test.tsx
+src/screens/coach/__tests__/LS1214m08noTrim.test.tsx
+src/screens/coach/__tests__/LS1214m09noDismiss.test.tsx
+src/screens/coach/__tests__/LS1214m10noStay.test.tsx
+src/screens/coach/__tests__/LS1214m11pullBack.test.tsx
+src/screens/coach/__tests__/LS1214m12leaveNoStay.test.tsx
+src/screens/coach/__tests__/LS1214m13goBack.test.tsx
