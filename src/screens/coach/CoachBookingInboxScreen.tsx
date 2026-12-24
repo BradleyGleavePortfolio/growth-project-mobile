@@ -76,6 +76,7 @@ function useRowOverKeyboard() {
   const body = useRef<View>(null);
   const bodyTop = useRef(0);
   const inUse = useRef<View | null>(null);
+  const pinned = useRef(0); // how high the part is that stays when the page scrolls (COACH-DAY-M)
   const drafts = useRef<Record<string, string>>({}); // a half typed link, by session: it outlives its row while the page stands
   const bring = useCallback(() => {
     const keyboardTop = inUse.current ? Keyboard.metrics()?.screenY : undefined;
@@ -90,25 +91,36 @@ function useRowOverKeyboard() {
     return () => shown.remove();
   }, [bring]);
   const dragged = useRef(false); // by the coach, since an answer to a request was sent
-  /** Brings that answer whole on the screen, unless the coach has moved on: a box of this page is in use, or the page was dragged. `opened`: a row the coach just pressed, always. */
-  const show = useCallback((place: View, opened = false) => {
+  /** Brings that answer whole on the screen, unless the coach has moved on: a box of this page is in use, or the page was dragged. `opened`: a row the coach just pressed, always; 'middle': the page opens with it no lower than its middle, at once. */
+  const show = useCallback((place: View, opened: boolean | 'middle' = false) => {
     if (!body.current || (!opened && (inUse.current || dragged.current))) return;
     place.measureLayout(body.current, (_x, y0, _width, tall) => {
       const top = bodyTop.current + y0;
       const under = top + tall + spacing.xl - (y.current + height.current);
-      const to = Math.min(top - spacing.xl, under > 0 ? y.current + under : y.current);
-      if (height.current > 0 && to !== y.current) scroll.current?.scrollTo({ y: to, animated: !reduced });
+      const to = opened === 'middle' ? Math.max(0, top - height.current / 2) : Math.min(top - spacing.xl - pinned.current, under > 0 ? y.current + under : y.current);
+      if (height.current > 0 && to !== y.current) scroll.current?.scrollTo({ y: to, animated: opened !== 'middle' && !reduced });
     });
   }, [reduced]);
-  const toTop = useCallback(() => scroll.current?.scrollTo({ y: 0, animated: false }), []);
-  return { scroll, y, height, body, bodyTop, inUse, dragged, drafts, bring, show, toTop };
+  const toTop = useCallback(() => { scroll.current?.scrollTo({ y: 0, animated: false }); y.current = 0; }, []); // the phone says so only later
+  return { scroll, y, height, body, bodyTop, inUse, pinned, dragged, drafts, bring, show, toTop };
 }
 type RowOverKeyboard = ReturnType<typeof useRowOverKeyboard>;
 
-/** The page around every state: one scroll, the forest top first in it, forest above it on a pull down. */
-function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKeyboard; top?: React.ReactNode; onPull?: () => Promise<unknown>; children: React.ReactNode }) {
+/**
+ * The page around every state: one scroll, the forest top first in it, forest above it on a pull down. `pinned` stays
+ * under the bar when the top has scrolled away, but not while a keyboard is up: the room goes to the box in use.
+ */
+function CalendarPage({ keyboard, top, pinned, onPull, children }: { keyboard: RowOverKeyboard; top?: React.ReactNode; pinned?: React.ReactNode; onPull?: () => Promise<unknown>; children: React.ReactNode }) {
   const { semanticColors: sc } = useTheme();
   const [pulled, setPulled] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const { pinned: high } = keyboard;
+  const pins = !!pinned;
+  useEffect(() => {
+    if (!pins) return undefined;
+    const heard = ([['keyboardDidShow', true], ['keyboardDidHide', false]] as const).map(([event, up]) => Keyboard.addListener(event, () => setTyping(up)));
+    return () => { heard.forEach((h) => h.remove()); setTyping(false); high.current = 0; };
+  }, [pins, high]);
   const ground = { backgroundColor: sc.bgPrimary };
   return (
     <AndroidKeyboardSpace style={ground}><ScrollView
@@ -120,6 +132,7 @@ function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKe
       onScroll={(e) => { keyboard.y.current = e.nativeEvent.contentOffset.y; }}
       onScrollBeginDrag={() => { keyboard.dragged.current = true; }}
       scrollEventThrottle={16}
+      stickyHeaderIndices={pins && !typing ? [2] : undefined}
       onLayout={(e) => {
         keyboard.height.current = e.nativeEvent.layout.height;
         keyboard.bring(); // Android has made room for the keyboard: there is a way to scroll now
@@ -131,6 +144,7 @@ function CalendarPage({ keyboard, top, onPull, children }: { keyboard: RowOverKe
     >
       <View style={[styles.pull, { backgroundColor: sc.surface.masthead }]} testID="coach-calendar-pull" />
       {top ?? <Masthead underBar title="Calendar" />}
+      {pins ? <View style={[styles.pinned, { backgroundColor: sc.surface.masthead }]} onLayout={(e) => { high.current = e.nativeEvent.layout.height; }} testID="calendar-pinned"><View style={styles.pins}>{pinned}</View></View> : null}
       <View ref={keyboard.body} style={styles.body} onLayout={(e) => { keyboard.bodyTop.current = e.nativeEvent.layout.y; }}>{children}</View>
     </ScrollView></AndroidKeyboardSpace>
   );
@@ -307,8 +321,8 @@ function CoachWeek({ week, navigation }: { week: ShownWeek; navigation?: Calenda
   return (
     <WeekPage
       week={week} navigation={navigation} toTop={keyboard.toTop}
-      show={(block, answer) => { if (!Keyboard.metrics() && !(answer && keyboard.dragged.current)) keyboard.show(block, true); }} // with the keyboard up the box in use goes first (bring)
-      page={(top, onPull, body) => <CalendarPage keyboard={keyboard} top={top} onPull={onPull}>{body}</CalendarPage>}
+      show={(block, how) => { if (!Keyboard.metrics() && !(how === true && keyboard.dragged.current)) keyboard.show(block, how === 'middle' ? how : true); }} // with the keyboard up the box in use goes first (bring)
+      page={(top, onPull, body, pinned) => <CalendarPage keyboard={keyboard} top={top} pinned={pinned} onPull={onPull}>{body}</CalendarPage>}
       linkActions={(s, onCancelled) => <CoachSessionActions key={s.id} session={s} keyboard={keyboard} onCancelled={onCancelled} />}
       outcomeActions={(s, onNotice, lead) => <SessionOutcomeActions session={s} onNotice={onNotice} lead={lead} onSend={() => { keyboard.dragged.current = false; }} />}
       endedCard={(s, children) => ( // day and start on one line, how long it was under it
@@ -485,6 +499,9 @@ export function agendaLine(s: CoachingSession): string {
 const styles = StyleSheet.create({
   container: { paddingHorizontal: layout.gutter, paddingBottom: spacing['3xl'] },
   pull: { position: 'absolute', left: 0, right: 0, top: -1000, height: 1000 },
+  // Over the round foot of the top, with a foot of its own. The scroll takes the style of this part for its own box, so the gap stands inside.
+  pinned: { marginHorizontal: -layout.gutter, marginTop: -radius.sheet, paddingHorizontal: layout.gutter, paddingBottom: 10, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
+  pins: { gap: 6 },
   body: { paddingTop: spacing.lg, gap: spacing.md },
   stack: { gap: 10 },
   word: { minHeight: layout.touchMin, marginVertical: -11, justifyContent: 'center' }, // 44 to the finger, one line of 22 to the row

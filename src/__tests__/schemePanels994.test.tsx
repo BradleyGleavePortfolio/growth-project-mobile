@@ -312,6 +312,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/coach/InviteCodeRedeemersScreen.tsx', 1, "icon circle (a client's letters)"],
   ['screens/coach/InviteCodesScreen.tsx', 1, 'button'],
   ['screens/coach/brief/CoachBriefListScreen.tsx', 1, 'hairline'],
+  ['screens/coach/calendar/DayPage.tsx', 1, 'hairline (the outline of an open field, no fill)'],
   ['screens/coach/calendar/RequestCard.tsx', 1, "icon circle (the round with the client's first letter)"],
   ['screens/coach/client-detail/WeeklySummaryTab.tsx', 1, 'chip'],
   ['screens/coach/client-detail/styles.ts', 4, 'button, progress track'],
