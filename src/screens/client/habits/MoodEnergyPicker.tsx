@@ -38,7 +38,7 @@ function RatingRow({
             accessibilityLabel={labels[val]}
             accessibilityState={{ checked: on }}
           >
-            <Text style={[styles.ratingLabel, on && styles.ratingLabelActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+            <Text style={[styles.ratingLabel, on && styles.ratingLabelActive]} numberOfLines={1}>
               {labels[val]}
             </Text>
           </Pressable>

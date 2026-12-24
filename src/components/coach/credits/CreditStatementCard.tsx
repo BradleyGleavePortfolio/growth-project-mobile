@@ -10,7 +10,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { radius, spacing, typography, withAlpha } from '../../../theme/tokens';
+import { layout, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
+import { FitText } from '../../../ui/text/FitText';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { clampPctForDisplay, type CoachAIBudgetResponse } from '../../../api/types/coachAIBudget';
 import { CREDIT_USAGE_LABEL, renewsLine, usageAmount } from './creditCopy';
@@ -53,16 +54,14 @@ export default function CreditStatementCard({ budget, testID = 'credit-card' }: 
       testID={testID}
     >
       <Text style={[styles.label, { color: quiet }]}>{CREDIT_USAGE_LABEL}</Text>
-      <Text
+      <FitText
         style={[styles.amount, { color: paper }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.6}
+        room={(w) => w - 2 * layout.gutter - 2 * spacing.xl}
         maxFontSizeMultiplier={1.2}
         testID={`${testID}-amount`}
       >
         {amount}
-      </Text>
+      </FitText>
       <View style={[styles.track, { backgroundColor: withAlpha(paper, 0.22) }]}>
         <Animated.View
           style={[styles.fill, { backgroundColor: paper, width: fill.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]}

@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle 
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, radius, typography } from '../../../theme/tokens';
+import { FitText } from '../../../ui/text/FitText';
 import { QuietOverline, TextLink } from '../../../ui';
 import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import LoadFailedNotice from '../../../components/coach/LoadFailedNotice';
@@ -51,12 +52,12 @@ export function EarningsHero({ state, now, onRetry }: { state: EarningsState; no
     const change = changeVsLastMonth(changeCents, currency, now);
     body = (
       <>
-        <Text
-          style={[styles.heroNumber, { color: sc.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}
+        <FitText
+          style={[styles.heroNumber, { color: sc.textPrimary }]} room={(w) => w - 2 * layout.gutter} maxFontSizeMultiplier={1.2}
           accessibilityLabel={`Net to you, ${monthOverline(now)}: ${amount}`} testID="coach-home-hero-amount"
         >
           {amount}
-        </Text>
+        </FitText>
         {change ? <Text style={[styles.change, { color: (changeCents ?? 0) > 0 ? sc.accentText : sc.textMuted }]}>{change}</Text> : null}
         <Text style={[styles.small, { color: sc.textMuted }]}>{paceLine(totals.netCents, currency, now)}</Text>
       </>
@@ -87,9 +88,9 @@ export function StatRow({ cells }: { cells: StatCell[] }) {
           style={[styles.statCell, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: sc.border }]}
         >
           <QuietOverline style={styles.center} numberOfLines={1}>{c.label}</QuietOverline>
-          <Text style={[styles.statValue, { color: sc.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
+          <FitText style={[styles.statValue, { color: sc.textPrimary }]} room={(w) => (w - 2 * layout.gutter) / cells.length - 12} maxFontSizeMultiplier={1.2}>
             {c.value}
-          </Text>
+          </FitText>
           {c.sub ? <Text style={[styles.small, styles.center, { color: sc.textMuted }]} numberOfLines={1} testID={c.subTestID}>{c.sub}</Text> : null}
         </View>
       ))}

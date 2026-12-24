@@ -13,6 +13,7 @@ import { useMyCoaches } from '../../../hooks/useCalendar';
 import { ForestStatusBar } from '../../../components/StatusBarBand';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors, radius, schemeCard, typography } from '../../../theme/tokens';
+import { FitText } from '../../../ui/text/FitText';
 import { Screen, useScreenInsets } from '../../../ui';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../../ui/states/QuietStates';
 import { getTodayString } from '../../../utils/date';
@@ -112,8 +113,8 @@ function WeekReviewPage({ userId, unit, initial, navigation }: { userId?: string
                     {habitFraction > 0 ? <Circle testID="week-habits-fill" cx={44} cy={44} r={38} fill="none" stroke={sc.data.forest} strokeWidth={7}
                       strokeLinecap="round" strokeDasharray={`${habitFraction * HABIT_CIRCUMFERENCE} ${HABIT_CIRCUMFERENCE}`} rotation={-90} origin="44, 44" /> : null}
                   </Svg>
-                  <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
-                    style={[s.centre, { color: sc.textPrimary }]}>{`${count.done}/${count.planned}`}</Text>
+                  <FitText maxFontSizeMultiplier={1.15} room={64}
+                    style={[s.centre, { color: sc.textPrimary }]}>{`${count.done}/${count.planned}`}</FitText>
                 </View> : null}
                 <View style={s.summaryText}>
                   {count?.planned ? <Text style={[typography.h2, { color: sc.textPrimary }]} accessibilityRole="header">Habits this week</Text> : null}

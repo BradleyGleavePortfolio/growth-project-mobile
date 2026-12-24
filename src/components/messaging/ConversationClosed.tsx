@@ -94,21 +94,23 @@ export function useClosedBy(
  * an unblock reopens it. `errors`: read or send errors the screen already holds (react-query). `ready`: the screen's
  * own reads came back, so the server has answered (there is no default: a screen that forgets it never opens).
  * `serverClosed`: the server's own row says closed. `close(err)`: call it with a failed send; it returns true (and
- * switches to closed) when the refusal means closed.
+ * switches to closed) when the refusal means closed. `openAt` (BLOCK-MY-COACH-M-2): the place, in the order of
+ * closedRefusals, of the screen's newest read that said open; a refusal from before it no longer closes anything.
  */
 export function useConversationClosed(
   otherUserId: string | null | undefined,
   errors: unknown[],
   ready: boolean,
   serverClosed?: boolean,
+  openAt = 0,
 ) {
   const blockedByMe = useBlockedUsersStore((s) => !!otherUserId && s.blocked.some((b) => b.id === otherUserId));
-  const remembered = useSyncExternalStore(closedRefusals.subscribe, () => closedRefusals.has(otherUserId));
-  const [refused, setRefused] = useState(false);
+  const remembered = useSyncExternalStore(closedRefusals.subscribe, () => closedRefusals.has(otherUserId, openAt));
+  const [refusedAt, setRefusedAt] = useState(0);
   const wasBlocked = useRef(blockedByMe);
   useEffect(() => {
     if (wasBlocked.current && !blockedByMe) {
-      setRefused(false); // unblocked: open again
+      setRefusedAt(0); // unblocked: open again
       closedRefusals.clear(otherUserId);
     }
     wasBlocked.current = blockedByMe;
@@ -116,11 +118,13 @@ export function useConversationClosed(
   useEffect(() => {
     if (serverClosed === false) closedRefusals.clear(otherUserId); // the server's row says open again
   }, [serverClosed, otherUserId]);
+  useEffect(() => {
+    if (openAt) closedRefusals.clear(otherUserId, openAt); // for Home and every other place that asks
+  }, [openAt, otherUserId]);
   const close = useCallback(
     (err: unknown) => {
       if (!isClosedRefusal(err)) return false;
-      setRefused(true);
-      closedRefusals.add(otherUserId);
+      setRefusedAt(closedRefusals.add(otherUserId));
       void HapticService.warning();
       announceUntil = Date.now() + ANNOUNCE_WINDOW_MS; // the composer that had focus just went away
       return true;
@@ -128,7 +132,7 @@ export function useConversationClosed(
     [otherUserId],
   );
   const closed =
-    blockedByMe || refused || remembered || serverClosed === true || errors.some((e) => isClosedRefusal(e));
+    blockedByMe || refusedAt > openAt || remembered || serverClosed === true || errors.some((e) => isClosedRefusal(e));
   return { closed, open: ready && !closed, close };
 }
 
