@@ -4,7 +4,7 @@
  * left out stays as it is stored, a number cannot be taken away, a null note clears the note.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert, Dimensions, Platform } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Dimensions, Platform } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -21,14 +21,15 @@ const COACHED = { id: 'client-1', role: 'student', firstName: 'Jordan', coach_id
 let mockUser: Record<string, unknown> = COACHED;
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'coach-1', name: 'Sam Carter' }], isLoading: false }) }));
-let mockDay = '2026-10-14';
-jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/date'), getGreeting: () => 'Good morning', getTodayString: () => mockDay }));
+let mockDay: string | null = '2026-10-14'; // null: the clock's own day
+jest.mock('../../../utils/date', () => ({ ...jest.requireActual('../../../utils/date'), getGreeting: () => 'Good morning', getTodayString: () => mockDay ?? jest.requireActual('../../../utils/date').getTodayString() }));
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { habitsRing: false, romanCompetencePill: false, romanChat: true, romanStreakBackendLive: true } }));
 jest.mock('@expo/vector-icons', () => {
   const { View: Box } = jest.requireActual('react-native');
   return { Ionicons: ({ size, name }: { size: number; name: string }) => <Box testID={`icon-${name}`} style={{ width: size, height: size }} /> };
 });
 
+import { clearUserCache, setUserCache } from '../../../lib/userCache';
 import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 import { ENERGY_LABELS, MOOD_LABELS } from '../habits/constants';
 import HabitsScreen from '../HabitsScreen';
@@ -43,6 +44,7 @@ let rows: Record<string, Row>;
 let posted: Sent[]; // each request as it leaves the phone
 let streak: { days: number; milestone: number | null };
 let client: QueryClient;
+let front: Array<(state: string) => void>; // who hears that the app comes to the front, now
 const stored = (date: string, own: Partial<Row> = {}): Row => ({ id: date, date: `${date}T00:00:00.000Z`, mood: null, energy: null, sleep_hours: null, notes: null, coach_reviewed_at: null, ...own });
 /** What the server does with one save, whichever phone it comes from. */
 function keep(body: Sent): { data: Row & { streak: typeof streak } } {
@@ -62,6 +64,11 @@ beforeEach(() => {
   rows = {};
   posted = [];
   streak = { days: 1, milestone: null };
+  front = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((what: string, say: (state: string) => void) => {
+    if (what === 'change') front.push(say);
+    return { remove: () => { front = front.filter((one) => one !== say); } };
+  }) as never);
   mockList.mockReset().mockImplementation(async ({ from }: { from: string }) => ({ data: rows[from] ? [{ ...rows[from], streak }] : [] }));
   mockSave.mockReset().mockImplementation(async (body: Sent) => { const sent = JSON.parse(JSON.stringify(body)) as Sent; posted.push(sent); return keep(sent); });
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -102,8 +109,17 @@ const shown = (view: View_) => {
   return { mood: chosen(MOOD_LABELS), energy: chosen(ENERGY_LABELS), hours: hours.props.children, spoken: hours.props.accessibilityLabel, line: view.getByPlaceholderText(LINE).props.value };
 };
 const NOTHING = { mood: '', energy: '', hours: '\u2014', spoken: 'No hours yet', line: '' };
-/** The page reads today's row again, as at each return to the app, and is drawn with it. */
+/** The page reads today's row again, as at a pull to refresh, and is drawn with it. */
 const wait = () => act(async () => { await client.invalidateQueries({ queryKey: ['check-ins'] }); await new Promise((r) => setTimeout(r, 5)); });
+
+/** The phone comes back to the app on another day, as after a night or in another time zone: the clock is there already, the app is told that it is in front. */
+async function on(view: View_, day: string) {
+  mockDay = day;
+  await act(async () => { [...front].forEach((say) => say('active')); await new Promise((r) => setTimeout(r, 20)); });
+  await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
+}
+const FULL = { mood: 4, energy: 3, sleep_hours: 7, notes: 'A good day' };
+const SAVED = 'Saved for today. Change anything and update.';
 
 it('nothing is chosen until the client chooses it', async () => {
   expect(shown(await open())).toEqual(NOTHING);
@@ -216,6 +232,16 @@ describe('Save with nothing chosen and no line', () => {
     }
   });
 
+  it('goes when a later read brings a check-in from another phone', async () => {
+    const view = await open();
+    await save(view);
+    expect(asks(view)).toBe(true);
+    keep({ date: WED, mood: 5 });
+    await wait();
+    expect(shown(view).mood).toBe('Great');
+    expect(asks(view)).toBe(false);
+  });
+
   it('is gone when the client comes back from Habits', async () => {
     const view = await open();
     await save(view);
@@ -242,6 +268,23 @@ describe('Save with nothing chosen and no line', () => {
     }
     expect(off).toEqual([]);
   });
+
+  // As the coach's line over Send: past 200 percent it grows no further, so with the keyboard up Save stays on the page.
+  it.each([[320, 568, 253], [360, 640, 260]])('its letters end at 200 percent, and Save ends over the keyboard at 310, on %i by %i', async (width, height, keyboard) => {
+    const tall: number[] = [];
+    for (const fontScale of [2, 3.1]) {
+      await act(async () => Dimensions.set({ window: { width, height, scale: 3, fontScale } }));
+      const view = await open();
+      await save(view);
+      const laid = onPhone([view.toJSON() as unknown as Part], { width, height: height - 64 - keyboard, fontScale });
+      const [line, press] = [laid.find((p) => p.part.children?.[0] === ASK), laid.find((p) => p.part.props.testID === 'checkin-save')];
+      if (!line || !press) throw new Error('not drawn');
+      tall.push(Math.round(line.height));
+      expect(press.y + press.height).toBeLessThanOrEqual(height - 64 - keyboard);
+      await view.unmount();
+    }
+    expect(tall[1]).toBe(tall[0]);
+  });
 });
 
 describe('Update on a check-in saved today', () => {
@@ -252,6 +295,25 @@ describe('Update on a check-in saved today', () => {
     await tap(view, 'Energized');
     await saved(view);
     expect(posted).toEqual([{ date: WED, energy: 5, sleep_hours: 6.5, notes: 'Slept well' }]);
+  });
+
+  it('minus and plus go on from the saved hours', async () => {
+    rows[WED] = stored(WED, { sleep_hours: 6.5 });
+    const view = await open();
+    await tap(view, 'Decrease sleep hours');
+    expect(shown(view)).toMatchObject({ hours: '6\u00A0h', spoken: '6 hours' });
+    await saved(view);
+    expect(posted).toEqual([{ date: WED, sleep_hours: 6 }]);
+  });
+
+  it('LS5 plus and minus step from the saved hours, not from 7', async () => {
+    rows[WED] = stored(WED, { sleep_hours: 8 });
+    const view = await open();
+    await tap(view, 'Increase sleep hours');
+    expect(shown(view).hours).toBe('8.5\u00A0h');
+    await tap(view, 'Decrease sleep hours');
+    await tap(view, 'Decrease sleep hours');
+    expect(shown(view).hours).toBe('7.5\u00A0h');
   });
 
   it('a second tap on an answer does nothing: neither takes it back nor makes it a change of its own', async () => {
@@ -350,6 +412,45 @@ describe('what is not saved yet stays', () => {
     expect(button(view)).toBe('Save check-in');
   });
 
+  it('LS6 a read that left before the save and answers after it does not bring the old row back', async () => {
+    rows[WED] = stored(WED, { mood: 2 });
+    const view = await open();
+    let old!: () => void;
+    mockList.mockImplementationOnce(() => new Promise((done) => { const before = [{ ...rows[WED], streak }]; old = () => done({ data: before }); }));
+    await act(async () => { void client.refetchQueries({ queryKey: ['check-ins', 'day', WED] }); });
+    await tap(view, 'Great');
+    await save(view);
+    await waitFor(() => expect(posted).toHaveLength(1));
+    await act(async () => { old(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(shown(view).mood).toBe('Great');
+    expect(client.getQueryData<Row>(['check-ins', 'day', WED])?.mood).toBe(5);
+  });
+
+  it('LS7 a changed answer put back to the saved one while it saves is not lost and not sent wrong', async () => {
+    let answer!: () => void;
+    mockSave.mockImplementationOnce((body: Sent) => new Promise((done) => { posted.push(JSON.parse(JSON.stringify(body))); answer = () => done(keep(posted[0])); }));
+    rows[WED] = stored(WED, { mood: 2 });
+    const view = await open();
+    await tap(view, 'Good');
+    await save(view);
+    await waitFor(() => expect(posted).toHaveLength(1));
+    await tap(view, 'Bad'); // back to what was saved before
+    await act(async () => { answer(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(shown(view).mood).toBe('Bad');
+    await saved(view, 2);
+    expect(rows[WED].mood).toBe(2);
+  });
+
+  it('LS8 two saves one after the other: the second one carries only what stands on the page', async () => {
+    const view = await open();
+    await tap(view, 'Good');
+    await saved(view);
+    await tap(view, 'Low');
+    await write(view, '  ');
+    await saved(view, 2);
+    expect(posted).toEqual([{ date: WED, mood: 4 }, { date: WED, mood: 4, energy: 2 }]);
+  });
+
   it('and what was saved stands on the save\u2019s own answer when the next read fails', async () => {
     rows[WED] = stored(WED, { mood: 2 });
     const view = await open();
@@ -364,14 +465,51 @@ describe('what is not saved yet stays', () => {
   });
 });
 
-describe('the day changes while the page is open', () => {
-  /** The same page, drawn again on another day: past midnight, or in another time zone. */
-  async function on(view: View_, day: string) {
-    mockDay = day;
-    await view.rerender(page());
-    await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
+describe('a save that fails is said once, wherever the client is by then', () => {
+  const SAID = ["Couldn't save check-in", 'No connection'];
+  /** A save on its way, and the way to refuse it. */
+  async function onItsWay() {
+    await setUserCache({ id: 'client-1', email: 'jordan@example.com' });
+    let refuse!: (e: Error) => void;
+    mockSave.mockImplementationOnce(() => new Promise((_, no) => { refuse = no; }));
+    const view = await open();
+    await write(view, 'Keep me');
+    await save(view);
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+    return { view, fail: () => act(async () => { refuse(new Error('No connection')); await new Promise((r) => setTimeout(r, 20)); }) };
   }
+  afterEach(() => clearUserCache());
 
+  it('on the page', async () => {
+    const { view, fail } = await onItsWay();
+    await fail();
+    expect(jest.mocked(Alert.alert).mock.calls).toEqual([SAID]);
+    expect(shown(view).line).toBe('Keep me');
+  });
+
+  it('after the page was left, with the same words', async () => {
+    const { view, fail } = await onItsWay();
+    await view.unmount();
+    await fail();
+    expect(jest.mocked(Alert.alert).mock.calls).toEqual([SAID]);
+  });
+
+  it.each<[string, () => Promise<void>, number]>([
+    ['nobody, once the client has signed out', async () => undefined, 0],
+    ['nobody else who has signed in since', () => setUserCache({ id: 'client-2', email: 'riley@example.com' }), 0],
+    ['the same client, signed in again', () => setUserCache({ id: 'client-1', email: 'jordan@example.com' }), 1],
+  ])('it is said to %s', async (_who, signIn, times) => {
+    const { view, fail } = await onItsWay();
+    await view.unmount();
+    await clearUserCache();
+    client.clear(); // as signing out does
+    await signIn();
+    await fail();
+    expect(Alert.alert).toHaveBeenCalledTimes(times);
+  });
+});
+
+describe('the day changes while the page is open', () => {
   it.each([['past midnight', THU], ['into the day before, in another time zone', TUE]])('%s: the new day starts empty, and one tap sends nothing', async (_name, day) => {
     rows[WED] = stored(WED, { mood: 5, energy: 4, sleep_hours: 8, notes: 'A good day' });
     const view = await open();
@@ -413,6 +551,132 @@ describe('the day changes while the page is open', () => {
     expect(button(view)).toBe('Save check-in');
     expect(client.getQueryData<Row>(['check-ins', 'day', WED])?.mood).toBe(4);
     expect(client.getQueryData(['check-ins', 'day', THU])).toBeNull();
+  });
+
+  describe('B1: the app is opened the next morning on the page that was left open', () => {
+    beforeEach(() => { rows[WED] = stored(WED, FULL); });
+
+    it('LS1 the new day starts empty and does not say that it is saved', async () => {
+      const view = await open();
+      expect(view.getByText(SAVED)).toBeTruthy();
+      await on(view, THU);
+      expect(view.queryByText(SAVED)).toBeNull();
+      expect(shown(view)).toEqual(NOTHING);
+    });
+
+    it('LS2 a word added to the line in the box does not take yesterday\u2019s line into today', async () => {
+      const view = await open();
+      await on(view, THU);
+      await write(view, `${shown(view).line} Tired.`); // the box hands over all that stands in it
+      await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
+      await saved(view);
+      expect(posted).toEqual([{ date: THU, notes: ' Tired.' }]);
+    });
+
+    it('LS3 the same mood as yesterday, tapped today, is an answer for today', async () => {
+      const view = await open();
+      await on(view, THU);
+      await tap(view, 'Good');
+      await waitFor(() => expect(view.getByTestId('checkin-save')).toBeTruthy());
+      expect(shown(view).mood).toBe('Good');
+      await saved(view);
+      expect(posted).toEqual([{ date: THU, mood: 4 }]);
+    });
+
+    it('LS4 Update tapped on that page does not say "Check-in saved" over an empty new day', async () => {
+      const view = await open();
+      await on(view, THU);
+      await save(view);
+      await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+      expect({ posted, says: view.queryByText('Check-in saved') !== null, line: shown(view).line }).toEqual({ posted: [], says: false, line: '' });
+    });
+  });
+
+  // The moment itself: the clock is past midnight, and the page has not been drawn since.
+  describe('a tap on a page that is older than the clock', () => {
+    beforeEach(() => { rows[WED] = stored(WED, FULL); });
+
+    it('on an answer: it counts for the new day, also the same one as yesterday', async () => {
+      const view = await open();
+      mockDay = THU;
+      await tap(view, 'Good');
+      expect(shown(view)).toEqual({ ...NOTHING, mood: 'Good' });
+      await saved(view);
+      expect(posted).toEqual([{ date: THU, mood: 4 }]);
+    });
+
+    it('on Save: it belongs to the day that stands on the page, and leaves nothing on the new one', async () => {
+      const view = await open();
+      await tap(view, 'Great');
+      mockDay = THU;
+      await save(view);
+      await waitFor(() => expect(posted).toEqual([{ date: WED, mood: 5, energy: 3, sleep_hours: 7, notes: 'A good day' }]));
+      await waitFor(() => expect(shown(view)).toEqual(NOTHING));
+      expect(button(view)).toBe('Save check-in');
+      expect(client.getQueryData<Row>(['check-ins', 'day', WED])?.mood).toBe(5);
+    });
+  });
+
+  it('when the new day cannot be read, what is not saved yet stays and can be saved; with nothing chosen the page says so', async () => {
+    const view = await open();
+    await write(view, 'Cannot sleep');
+    mockList.mockRejectedValue(new Error('No connection'));
+    await on(view, THU);
+    expect(shown(view)).toEqual({ ...NOTHING, line: 'Cannot sleep' });
+    await saved(view);
+    expect(posted).toEqual([{ date: THU, notes: 'Cannot sleep' }]);
+    mockDay = '2026-10-16';
+    await act(async () => { [...front].forEach((say) => say('active')); await new Promise((r) => setTimeout(r, 20)); });
+    expect(view.getByText("Today's check-in did not load. Check your connection, then try again.")).toBeTruthy();
+    expect(view.queryByTestId('checkin-save')).toBeNull();
+  });
+
+  describe('at midnight, with the phone in the hand', () => {
+    const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date(2026, 9, 14, 23, 59, 30), doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+      mockDay = null;
+      rows[WED] = stored(WED, FULL);
+    });
+    afterEach(() => { jest.useRealTimers(); });
+
+    it('the page is the new day\u2019s as the day turns, without a tap', async () => {
+      const view = await open();
+      expect(shown(view)).toMatchObject({ mood: 'Good', line: 'A good day' });
+      await pass(40_000);
+      expect(shown(view)).toEqual(NOTHING);
+      expect(view.queryByText(SAVED)).toBeNull();
+      expect(button(view)).toBe('Save check-in');
+    });
+
+    it('nothing is taken from under the finger: the same answers and the same box stand there before the new day is read, and a tap counts', async () => {
+      let read!: () => void;
+      const view = await open();
+      mockList.mockImplementation(() => new Promise((done) => { read = () => done({ data: [] }); }));
+      const [good, box] = [view.getByLabelText('Good'), view.getByPlaceholderText(LINE)];
+      await pass(40_000);
+      expect(mockList).toHaveBeenLastCalledWith(expect.objectContaining({ from: THU }));
+      expect(view.getByLabelText('Good') === good).toBe(true);
+      expect(view.getByPlaceholderText(LINE) === box).toBe(true);
+      await tap(view, 'Good');
+      expect(shown(view)).toEqual({ ...NOTHING, mood: 'Good' });
+      await act(async () => { read(); });
+      await pass(100);
+      expect(shown(view)).toEqual({ ...NOTHING, mood: 'Good' });
+      await save(view);
+      await pass(100);
+      expect(posted).toEqual([{ date: THU, mood: 4 }]);
+    });
+
+    it('no timer and no listener stays behind when the page is left', async () => {
+      const view = await open();
+      expect(front).toHaveLength(1);
+      await pass(40_000);
+      expect(front).toHaveLength(1);
+      await view.unmount();
+      expect(front).toEqual([]);
+      expect(jest.getTimerCount()).toBe(0);
+    });
   });
 });
 
