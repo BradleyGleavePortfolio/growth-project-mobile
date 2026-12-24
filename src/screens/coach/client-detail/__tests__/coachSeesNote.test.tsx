@@ -95,6 +95,7 @@ it.each<[string, unknown, unknown[] | undefined, string[]]>([
   ['a note alone', workout('w', [lift('d')], { post_rpe: null, post_notes: ` ${KNEE}\n` }), [], [`Note for the coach: ${KNEE}`]],
   ['neither', workout('w', [lift('d')], { post_rpe: null, post_notes: null }), [], []],
   ['a rating of 0 and a note of blanks', workout('w', [lift('d')], { post_rpe: 0, post_notes: ' \n ' }), [], []],
+  ['a rating under 0', workout('w', [lift('d')], { post_rpe: -3 }), [], []],
   ['a rating of 11', workout('w', [lift('d')], { post_rpe: 11 }), [], []],
   ['a rating of 7.5', workout('w', [lift('d')], { post_rpe: 7.5 }), [], []],
   ['a rating and a note of another kind', workout('w', [lift('d')], { post_rpe: '9', post_notes: 9 }), [], []],
