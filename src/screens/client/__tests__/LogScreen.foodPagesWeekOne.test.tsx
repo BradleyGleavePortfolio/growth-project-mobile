@@ -190,7 +190,7 @@ describe('part 1: the sheet opens on the foods', () => {
     expect(await screen.findByLabelText(/^Rolled oats, /)).toBeTruthy();
   });
 
-  it('a slow read of a sheet that was closed asks for no keyboard in the next one', async () => {
+  it('a slow read of a sheet that was closed asks for no keyboard in the next one and does not end its loading', async () => {
     yesterday = [];
     await day();
     const answer: (() => void)[] = [];
@@ -202,10 +202,11 @@ describe('part 1: the sheet opens on the foods', () => {
     expect([first.length, answer.length]).toEqual([7, 7]);
     await act(async () => first.forEach((done) => done()));
     await wait(1000);
-    expect(keyboard()).toBe(0); // the first sheet had nothing to choose; this one has not answered yet
+    // The first sheet had nothing to choose; this one has not answered yet, so it says nothing and still shows that it reads.
+    expect([keyboard(), !!screen.queryByText(NOTHING), !!screen.queryByTestId('food-browse-loading')]).toEqual([0, false, true]);
     await act(async () => answer.forEach((done) => done()));
     await wait(1000);
-    expect(keyboard()).toBe(1);
+    expect([keyboard(), !!screen.queryByText(NOTHING), !!screen.queryByTestId('food-browse-loading')]).toEqual([1, true, false]);
   });
 
   it('while the week is read an empty list shows the small spinner; foods that stand there do not', async () => {
@@ -341,6 +342,25 @@ describe('the food just logged stands at the top of Recent', () => {
     expect(keyboard()).toBe(0);
   });
 
+  it('an older read that answers last does not take the food away again', async () => {
+    yesterday = [];
+    await day();
+    let answer = () => undefined as void;
+    const gate = new Promise<void>((done) => { answer = done; });
+    const server = jest.mocked(logApi.getDaily).getMockImplementation()!;
+    jest.mocked(logApi.getDaily).mockImplementation(async () => { await gate; return { data: { entries: [] } } as never; });
+    await open();
+    jest.mocked(logApi.getDaily).mockImplementation(server);
+    await logEggs('quantity-log-food');
+    today = [kept()];
+    await open();
+    await wait(1000);
+    expect(recent()).toEqual(['Eggs, whole: 3 servings']);
+    await act(async () => answer());
+    await wait(1000);
+    expect([recent(), !!screen.queryByText(NOTHING)]).toEqual([['Eggs, whole: 3 servings'], false]);
+  });
+
   it('one day of the week could not be read: the food stays', async () => {
     await day();
     await open();
@@ -359,6 +379,11 @@ describe('the food just logged stands at the top of Recent', () => {
     expect(recent()).toEqual(['Rolled oats: 60 g', 'Eggs, whole: 1 serving']);
     await logEggs();
     expect(recent()).toEqual(['Eggs, whole: 3 servings', 'Rolled oats: 60 g']);
+    await fireEvent.press(screen.getByLabelText(/^Eggs, whole, /));
+    await fireEvent.changeText(screen.getByLabelText('Food quantity'), '4');
+    await fireEvent.press(screen.getByTestId('quantity-add-another'));
+    await wait(100);
+    expect(recent()).toEqual(['Eggs, whole: 4 servings', 'Rolled oats: 60 g']); // logged twice, it stands there once
     jest.mocked(logApi.logFood).mockRejectedValue(new Error('Network Error'));
     answered([bacon]);
     await search('bacon', 'Bacon');
@@ -366,7 +391,7 @@ describe('the food just logged stands at the top of Recent', () => {
     await screen.findByTestId('portion-save-failure');
     await fireEvent(screen.getByTestId('food-search-sheet'), 'requestClose');
     await fireEvent.changeText(box(), '');
-    expect(recent()).toEqual(['Eggs, whole: 3 servings', 'Rolled oats: 60 g']);
+    expect(recent()).toEqual(['Eggs, whole: 4 servings', 'Rolled oats: 60 g']);
   });
 });
 
