@@ -6,7 +6,7 @@
 //   1. Lock-pricing helper copy renders when the package has subscribers, and
 //      is ABSENT when subscriberCount === 0. Fields are NOT over-disabled
 //      (price input stays editable).
-//   2. "Preview as buyer" opens a modal rendering the coachPreview surface
+//   2. "Preview as client" opens a modal rendering the coachPreview surface
 //      with the disabled-checkout banner (built from local draft + original,
 //      no network fetch).
 //   3. A PACKAGE_PRICING_LOCKED save error surfaces the actionable lock alert
@@ -45,6 +45,8 @@ jest.mock('../theme/ThemeProvider', () => {
 });
 
 jest.mock('expo-font', () => ({ isLoaded: () => true }));
+// The green Masthead paints the status bar on focus; no navigator here (COACH-PACKAGES-C-M).
+jest.mock('../components/StatusBarBand', () => ({ ForestStatusBar: () => null }));
 jest.mock('../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../utils/haptics', () => ({
   lightTap: jest.fn(),
@@ -177,18 +179,19 @@ describe('CoachPackageEditScreen — lock-pricing UX', () => {
   });
 });
 
-describe('CoachPackageEditScreen — preview as buyer', () => {
+describe('CoachPackageEditScreen — preview as client', () => {
   it('opens the coachPreview surface with the disabled-checkout banner', async () => {
     const props = makeProps(pkg({ subscriberCount: 0 }));
-    const { getByLabelText, getByText } = await render(
+    const { getByLabelText, getByText, queryByText } = await render(
       <CoachPackageEditScreen navigation={props.navigation} route={props.route} />,
     );
-    await fireEvent.press(getByLabelText('Preview as buyer'));
+    await fireEvent.press(getByLabelText('Preview as client'));
     await waitFor(() =>
       expect(
-        getByText('Buyer preview — checkout is disabled for coaches.'),
+        getByText('Client preview — checkout is disabled for coaches.'),
       ).toBeTruthy(),
     );
+    expect(queryByText(/buyer preview|preview as buyer/i)).toBeNull(); // in the row, the bar and the banner
     // The disabled CTA exists in preview; no functional pay path.
     expect(getByLabelText('Checkout disabled in preview')).toBeTruthy();
   });
@@ -204,7 +207,7 @@ describe('CoachPackageEditScreen — STORE-1TO1 1:1 coaching line', () => {
     expect(getByTestId('package-one-to-one-note').props.children).toBe(
       'Every package includes 1:1 coaching with you.',
     );
-    await fireEvent.press(getByLabelText('Preview as buyer'));
+    await fireEvent.press(getByLabelText('Preview as client'));
     expect((await findByTestId('package-detail-one-to-one')).props.children).toMatch(/^1:1 coaching with \S/);
   });
 });

@@ -165,7 +165,7 @@ it('keeps real package editing, preview and navigation, not a dead share row', a
   } as React.ComponentProps<typeof CoachPackageEditScreen>));
   await waitFor(() => expect(s.getByLabelText('Save changes')).toBeTruthy());
   expect(s.queryByText(/Share links are coming soon/i)).toBeNull();
-  await fireEvent.press(s.getByLabelText('Preview as buyer')); await fireEvent.press(s.getByLabelText('Close preview'));
+  await fireEvent.press(s.getByLabelText('Preview as client')); await fireEvent.press(s.getByLabelText('Close preview'));
   for (const label of ['Manage content', 'View subscribers']) {
     await fireEvent.press(s.getByLabelText(label)); expect(mockNavigate).toHaveBeenCalled();
   }
