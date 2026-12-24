@@ -86,7 +86,8 @@ jobs:
           npx expo prebuild --platform ios --clean --no-install
           plist=$(find ios -name Expo.plist -not -path '*/Pods/*' | head -1)
           /usr/libexec/PlistBuddy -c 'Set :EXUpdatesEnabled false' "$plist"
-          (cd ios && pod install)
+          # The public pod list turns a busy shared address away for a while (429): wait, and ask again.
+          (cd ios; for pause in 60 120 240; do pod install && exit 0; sleep "$pause"; done; pod install)
           workspace=$(find ios -maxdepth 1 -name '*.xcworkspace' | head -1)
           xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" \
             -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
