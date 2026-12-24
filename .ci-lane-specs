@@ -1,0 +1,13 @@
+src/__tests__/planFilesDoor.test.tsx
+src/__tests__/planFilesDoor.NeverPaidShown.test.tsx
+src/__tests__/planFilesDoor.NothingGiven.test.tsx
+src/__tests__/planFilesDoor.RunningCalledPast.test.tsx
+src/__tests__/planFilesDoor.FailedFilesGo.test.tsx
+src/__tests__/planFilesDoor.FailedReadClears.test.tsx
+src/__tests__/planFilesDoor.NameGuessed.test.tsx
+src/__tests__/planFilesDoor.MoreReceipts.test.tsx
+src/__tests__/planFilesDoor.LateAnswer.test.tsx
+src/__tests__/planFilesDoor.SamePerson.test.tsx
+src/__tests__/planFilesDoor.CurrentOnly.test.tsx
+src/__tests__/planFilesDoor.CurrentTwice.test.tsx
+src/__tests__/planFilesDoor.NoCoachNoPull.test.tsx
