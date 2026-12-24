@@ -199,14 +199,14 @@ describe('safe', () => {
     await save();
     expect(onServer).toEqual(['nuts', 'Soy']);
   });
-  it('a failed save changes nothing on the phone and says so', async () => {
+  it('a failed save says so and changes no answer on the phone, which only keeps in mind what the server may hold', async () => {
     await open(['nuts']);
     const before = await readUserCache();
     mockUpdate.mockRejectedValue({ code: 'ERR_NETWORK' });
     await press('Nut Allergy');
     await save();
     expect(alert).toHaveBeenCalledWith("Couldn't save", 'The service could not be reached. Check your connection and try again.');
-    expect(await readUserCache()).toEqual(before);
+    expect(await readUserCache()).toEqual({ ...before, profile: { ...before?.profile, food_unsure: ['nuts'] } });
     expect(onServer).toEqual(['nuts']);
   });
   it('another person signs in while the page is open: that person\'s own values, and no pick of the first one', async () => {
