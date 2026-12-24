@@ -1,0 +1,9 @@
+src/__tests__/planFilesDoor.test.tsx
+src/__tests__/signedInStaysIn.test.tsx
+src/__tests__/installedFakes.guard.test.ts
+src/screens/auth/__tests__/RoleSelectionWheelEnds.test.tsx
+src/__tests__/clientDayM.home.test.tsx
+src/__tests__/clientDayM.train.test.tsx
+src/hooks/__tests__/useCurrentUser.composition.test.tsx
+src/screens/auth/__tests__/signInAnswers.seatLS.test.tsx
+src/screens/consultation/__tests__/clientDayM.targets.test.tsx
