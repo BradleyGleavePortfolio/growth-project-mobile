@@ -49,9 +49,13 @@ const row = (words) => ({ text: `${plain(words)}(,.*)?` });
 /** A tab of the bar, or a button whose whole name is given. */
 const whole = (words) => ({ tapOn: row(words).text });
 const type = (words) => ({ inputText: words });
-/** Scrolls down until it stands above what is pinned to the foot of the page: the tab bar, or the bar given. */
-const to = (what, foot = row('Home')) => ({ scrollUntilVisible: { element: { ...(typeof what === 'string' ? { id: what } : what), above: foot }, timeout: 20000, speed: 40 } });
-const step = (page, route, ...what) => ({ page, route, do: what });
+/** Scrolls down until its top is above what is pinned to the foot of the page (the tab bar, or the bar given); then a slow
+ * push further, for a thing that only peeks out over the foot is tapped in its middle, and that is the foot. */
+const to = (what, foot = row('Home')) => [
+  { scrollUntilVisible: { element: { ...(typeof what === 'string' ? { id: what } : what), above: foot }, timeout: 40000, speed: 40 } },
+  { swipe: { start: '50%,55%', end: '50%,40%', duration: 900 } },
+];
+const step = (page, route, ...what) => ({ page, route, do: what.flat() });
 
 const SETTINGS = { ...row('Settings'), below: row('Fasting') }; // the row, not the heading of the same name
 const BAR = { id: 'active-workout-footer' };
@@ -68,7 +72,7 @@ const CLIENT = [
     step('workout-live', 'ActiveWorkout', tap('train-start'), see('Finish workout')),
     step('workout-weight', 'ActiveWorkout', to('set-weight-0-0', BAR), tap('set-weight-0-0'), { eraseText: 5 }, type('140'), wait({ id: 'set-weight-0-0', text: '140' })),
     step('workout-set-ticked', 'ActiveWorkout', tap('set-done-0-0'), see('Add 30 seconds')),
-    step('workout-all-sets', 'ActiveWorkout', ...['0-1', '0-2', '1-0', '1-1', '1-2'].flatMap((set) => [to(`set-done-${set}`, BAR), tap(`set-done-${set}`)]), to({ text: 'Sets 6' }, BAR)),
+    step('workout-all-sets', 'ActiveWorkout', ...['0-1', '0-2', '1-0', '1-1', '1-2'].flatMap((set) => [...to(`set-done-${set}`, BAR), tap(`set-done-${set}`)]), to({ text: 'Sets 6' }, BAR)),
     step('workout-finished', 'ActiveWorkout', press('Finish workout'), seeId('workout-summary-c5')),
     step('workout-sent', 'WorkoutMain', tap('send-to-coach'), see('2 of 4 done')),
   ] },
@@ -136,7 +140,8 @@ function flowOf(road, first, helper) {
   const tell = (what) => ({ runScript: { file: path.join(__dirname, 'tell.js'), env: { TELL: `${helper}/${what}` } } });
   const names = road.steps.map((step) => step.page);
   const commands = [
-    'stopApp', { openLink: `tgp://screenshot/${road.open}` },
+    // iOS gives a link ten seconds, too few for a busy machine: asked again, for a late one would open in the next road.
+    'stopApp', { retry: { maxRetries: 3, commands: [{ openLink: `tgp://screenshot/${road.open}` }] } },
     // The phone's own question, "Open in ...?", when a link comes from outside.
     { runFlow: { when: { visible: '^Open$' }, commands: [{ tapOn: '^Open$' }] } },
     ...road.steps.flatMap((step, i) => [
