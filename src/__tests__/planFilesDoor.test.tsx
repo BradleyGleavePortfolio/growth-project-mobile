@@ -293,6 +293,24 @@ describe('reading', () => {
     }
   });
 
+  it('an older answer that comes late does not replace a newer one', async () => {
+    server = ended('p1', 'Six-week block');
+    const s = await open();
+    let late: () => void = () => undefined;
+    const answers = mockGet.getMockImplementation();
+    mockGet.mockImplementation((url: string) =>
+      url === dropsOf('p1') ? new Promise((r) => { late = () => r({ data: { drops: [file()] } }); }) : answers?.(url));
+    await act(async () => { mockFocus(); });
+    await settle();
+    server = ended('p2', 'Marathon plan');
+    await act(async () => { mockFocus(); });
+    await settle(); await settle();
+    expect(past(s)).toEqual(['p2']);
+    await act(async () => { late(); });
+    await settle();
+    expect(past(s)).toEqual(['p2']);
+  });
+
   it.each(['coach-1', null])('two people on one phone (coach %s): nothing of the first stays, not even a late answer', async (coach) => {
     mockUser = { id: 'client-1', role: 'student', coach_id: coach };
     server = ended('p1', 'Six-week block');
