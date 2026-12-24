@@ -132,8 +132,14 @@ const away = async () => { for (const s of ['background', 'active']) await say((
 const spoken = (view: RenderResult, id: string) => say(() => (view.getByTestId(id).props.onClick as (e: unknown) => void)({ stopPropagation: () => undefined }));
 /** The question for a piece, answered with "Send to existing clients". */
 const ask = async (view: RenderResult, id = 'r1') => { await tap(view, `content-row-push-${id}`); await later(500); await spoken(view, 'push-prompt-existing'); };
-/** On to the last sheet, which has been there for `ms`. */
-const last = async (ms = 1100) => { const view = await open(); await ask(view); await later(300); await later(ms); expect(seen(view)).toBe('the last sheet'); return view; };
+/** On to the last sheet by way of a slow line, where it always came; it has been there for `ms`. */
+const last = async (ms = 1100, id = 'r1', page?: RenderResult) => {
+  answers[PREVIEW.replace('r1', id)] = after(400, usual('get', PREVIEW.replace('r1', id)));
+  const view = page ?? await open();
+  await ask(view, id); await later(400); await later(ms);
+  expect(seen(view)).toBe('the last sheet');
+  return view;
+};
 
 type Part = { type: string; props: Row; children: (Part | string)[] | null };
 const parts = (tree: (Part | string)[]): Part[] => tree.flatMap((p) => (typeof p === 'string' ? [] : [p, ...parts(p.children ?? [])]));
@@ -217,10 +223,7 @@ describe('a. an iPhone: the last sheet comes when the answer is there and the qu
     expect(view.queryByTestId('push-preview-loading')).toBeNull();
     await later(1000);
     expect(seen(view)).toBe('the page');
-    delete answers[PREVIEW];
-    await ask(view);
-    await later(300);
-    expect(seen(view)).toBe('the last sheet');
+    await last(0, 'r1', view);
   });
 
   it('a late word and a late answer of the first piece open nothing for the second, and leave its key alone', async () => {
@@ -428,8 +431,7 @@ describe('g. the last sheet leaves as it was', () => {
     await fireEvent(view.getByTestId('push-confirm-notify'), 'valueChange', false);
     await tap(view, 'push-confirm-submit');
     await later(500);
-    await ask(view, 'r2');
-    await later(300);
+    await last(0, 'r2', view);
     expect(sheet(view)).toMatch(/This delivers “Second piece” to 3 active clients on Wednesday, December 30\./);
     expect(view.getByTestId('push-confirm-notify').props.value).toBe(true);
     await later(1000);
