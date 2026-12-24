@@ -607,6 +607,21 @@ describe('Profile', () => {
     await savedThen(view, 'has no answer');
     expect([row.current_weight_lbs, says(view, 'Current weight')]).toEqual([150, '150 lbs']);
   });
+  it('a read that began after a save goes before what that save wrote: a change from another phone shows', async () => {
+    const view = await starts();
+    await opens(view); await edits(view);
+    await tap(view, 'Nut Allergy'); await types(view, '145'); await save(view);
+    expect([says(view, FOOD), says(view, 'Current weight')]).toEqual(['Nut Allergy', '145 lbs']);
+    row = { ...row, dietary_restrictions: ['Nut Allergy', 'Fish'], current_weight_lbs: 143 };
+    await tab(view, 'home'); await tab(view, 'you');
+    expect([says(view, FOOD), says(view, 'Current weight')]).toEqual(['Nut Allergy, Fish', '143 lbs']);
+  });
+  it('what is written for another person never stands on the page of the one it shows', async () => {
+    const view = await starts();
+    await opens(view);
+    await act(async () => { await userCache.setUserCache(client('client-B', { ...ROW })); await userCache.patchUserCache({ profile: { diet_restrictions: ['Fish'] } }); });
+    expect(says(view, FOOD)).toBe('None');
+  });
   it('nothing saved: what the server said last stays while it is read again, also when the phone learns the coach', async () => {
     const view = await starts({ current_weight_lbs: 148 }, { current_weight_lbs: 150 });
     await opens(view);
