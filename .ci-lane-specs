@@ -1,0 +1,2 @@
+src/__tests__/zz.hint.test.tsx
+src/components/coach/setup/__tests__/connectCopyStates.test.ts
