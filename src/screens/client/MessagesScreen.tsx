@@ -35,7 +35,7 @@ import MessageBubble, { BubbleMessage } from '../../components/messaging/Message
 import MessageActionSheet from '../../components/messaging/MessageActionSheet';
 import ReplyComposer, { ReplyTarget } from '../../components/messaging/ReplyComposer';
 import { useConversationClosed, useCoachingRow, useClosedBy, closedSideOfHeader, ConversationClosedLine, type ClosedBy } from '../../components/messaging/ConversationClosed';
-import { closedByHeader } from '../../components/messaging/closedRefusal';
+import { closedByHeader, closedRefusals } from '../../components/messaging/closedRefusal';
 import ReportMessageSheet from '../../components/messaging/ReportMessageSheet';
 import CompetencePill from '../../components/roman/CompetencePill';
 import { featureFlags } from '../../config/featureFlags';
@@ -105,27 +105,31 @@ const NOBODY: Coach = { id: '', name: '' };
 
 /**
  * BLOCK-MY-COACH-M: who the coach is, for the name at the top, which leads to the page with Block. Asked once when the chat
- * opens and anew for another coach; after a read that failed or found none, when the chat comes back to the front. Null until
- * the first answer, and nothing the client reads or writes waits for it. The name is '' for a coach without one.
+ * opens and anew for another coach; after a read that failed or found none, when the chat comes back to the front or the signal
+ * does. Null until the first answer, and nothing the client reads or writes waits for it. The name is '' for a coach without one.
  */
 function useCoachOnPage(noCoach: boolean): [Coach | null, (coach: Coach) => void] {
   const saved = useSavedUser();
   const whose = saved ? `${saved.id} ${saved.coach_id ?? ''}` : '';
+  const online = isEffectivelyOnline(useNetworkStatus());
   const [coach, setCoach] = useState<Coach | null>(null);
   const [of, setOf] = useState('');
   if (whose && whose !== of) {
     setOf(whose);
     if (coach?.id !== saved?.coach_id) setCoach(null); // an earlier coach goes in this very draw
   }
-  const asked = useRef('');
+  const known = useRef(''); // whose coach was read: a read that worked is not repeated
+  const asked = useRef(0); // only the newest read counts
+  useEffect(() => { asked.current += 1; }, [whose]); // one still out is about an earlier coach
   useEffect(() => {
     if (!noCoach) return;
-    asked.current = '';
+    known.current = '';
+    asked.current += 1;
     setCoach(NOBODY);
   }, [noCoach]);
   useFocusEffect(useCallback(() => {
-    if (!whose || asked.current === whose) return;
-    asked.current = whose;
+    if (!whose || known.current === whose) return;
+    const turn = ++asked.current;
     void (async () => {
       let found = NOBODY;
       try {
@@ -135,11 +139,12 @@ function useCoachOnPage(noCoach: boolean): [Coach | null, (coach: Coach) => void
       } catch {
         /* the header stays off */
       }
-      if (asked.current !== whose) return; // late: another coach, or none, since it was asked
-      if (!found.id) asked.current = '';
+      if (turn !== asked.current) return; // late: another coach, or none, since it was asked
+      if (found.id) known.current = whose;
       setCoach((was) => (found.id || !was ? found : was));
     })();
-  }, [whose]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- online: asked again when the signal is back
+  }, [whose, online]));
   return [coach, setCoach];
 }
 
@@ -187,18 +192,19 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const { id: coachId, name: coachName } = coach ?? NOBODY;
   // BLOCK-ALL-M: a block either way closes the chat; a refused send keeps its text in the draft (or the outbox).
   // FX-872: nothing to type until the server answered: the inbox row (v2, it carries `closed`) and the first read.
-  const [answered, setAnswered] = useState(false);
-  const [threadClosed, setThreadClosed] = useState(false); // the last thread read carried x-conversation-closed
-  const [threadSide, setThreadSide] = useState<ClosedBy>(null); // BLOCK-TELL #169-5: that header's side
+  // BLOCK-MY-COACH-M-2: `said` is what the newest read of the chat answered: closed (x-conversation-closed) and by whom
+  // (#169-5), and its place among the refused sends. That read alone says open: the inbox row can be from an earlier visit.
+  const [said, setSaid] = useState<{ at: number; closed: boolean; side: ClosedBy } | null>(null);
   const coachingRow = useCoachingRow('client', coachId);
-  const { closed, open, close } = useConversationClosed(
+  const { closed, open, close: refused } = useConversationClosed(
     coachId,
     [],
-    answered && coachingRow.settled,
-    threadClosed || coachingRow.row?.closed,
+    !!said && coachingRow.settled,
+    said?.closed || coachingRow.row?.closed || undefined,
+    said && !said.closed ? said.at : 0,
   );
   // BLOCK-TELL #169-5: `by` picks the line for my side (BAM-2a when I blocked them, BAM-2b when they blocked me).
-  const by = useClosedBy(coachId, closed, { pair: true, mine: coachingRow.row?.blocked_by_me, side: threadSide });
+  const by = useClosedBy(coachId, closed, { pair: true, mine: coachingRow.row?.blocked_by_me, side: said?.side });
   // ED.6 — timestamp of the coach's most-recent review of THIS thread, feeding
   // the CompetencePill at the top of the conversation. Null hides the pill
   // (no review yet, or the backend FEATURE_ROMAN_COACH_REVIEWED_AT flag is OFF).
@@ -244,15 +250,19 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     }
   }, [currentUser?.id]);
 
-  // A block made on another phone: the read of the chat says so and this phone's own list does not yet, so the page behind
-  // the name would offer Block once more, not Unblock.
+  // A block made or lifted on another phone: the read of the chat says so and this phone's own list does not yet, so the
+  // page behind the name would offer the wrong one of Block and Unblock, and a lifted block would go on closing the chat.
   useEffect(() => {
-    if (threadSide !== 'me' || !coachId || !serverHydrationComplete || useBlockedUsersStore.getState().isBlocked(coachId)) return;
+    if (!said || !coachId || !serverHydrationComplete) return;
+    const mine = () => useBlockedUsersStore.getState().blocked.find((b) => b.id === coachId);
+    const before = mine();
+    if (!!before === (said.side === 'me')) return;
     const owner = blockListOwner();
     messagesModerationApi.listBlocked()
-      .then(({ blocked }) => useBlockedUsersStore.getState().addFromServer(blocked, { replace: true, owner }))
+      // Blocked or unblocked here while the list was on its way: it is older than that, and takes nothing back.
+      .then(({ blocked }) => (mine() === before ? useBlockedUsersStore.getState().addFromServer(blocked, { replace: true, owner }) : undefined))
       .catch(() => undefined); // the chat stays closed either way
-  }, [threadSide, coachId, serverHydrationComplete]);
+  }, [said, coachId, serverHydrationComplete]);
 
   // ED.6 — refresh the thread coach-review timestamp. Gated by the mobile flag
   // so no request is made while the feature is OFF; fails open (leaves the pill
@@ -276,11 +286,12 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   /** Reads the newest page. The one way in for every read of it, so what it brings is marked by the one rule. */
   const load = useCallback(async (): Promise<void> => {
     const asked = onPage.current;
+    const at = closedRefusals.next();
     try {
       const res = await messagesApi.list({ limit: THREAD_PAGE });
-      setThreadClosed(closedByHeader(res)); // same batch as `answered`: never a render with a box first
-      setThreadSide(closedSideOfHeader(res));
-      setAnswered(true); // FR-872 (Sol B2): only a read that came back answers; a failed first read leaves no box
+      // FR-872 (Sol B2): only a read that came back answers; a failed first read leaves no box. The newest one asked for counts.
+      const now = { at, closed: closedByHeader(res), side: closedSideOfHeader(res) };
+      setSaid((was) => (was && was.at > at ? was : now));
       const list = normalizeList(res.data, currentUser?.id);
       if (outboxOn() && currentUser?.id) settleOutbox(currentUser.id, list.map((m) => m.v2?.client_message_id));
       const there = onPage.current;
@@ -310,6 +321,24 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       setLoading(false);
     }
   }, [currentUser?.id, loadCoachReview, arrived]);
+
+  /** A refused send closes the chat at once, and the chat is read again: the server says who closed it, or that it is open. */
+  const close = (err: unknown): boolean => {
+    const shut = refused(err);
+    if (shut) void load();
+    return shut;
+  };
+  // My block was lifted, here (perhaps after Back) or on another phone: what the chat heard while it stood no longer counts,
+  // and nothing opens before the server has answered. A list that was emptied because its person left lifts nothing.
+  const mine = blockedIds.includes(coachId);
+  const wasMine = useRef(mine);
+  useEffect(() => {
+    const lifted = wasMine.current && !mine;
+    wasMine.current = mine;
+    if (!lifted || useBlockedUsersStore.getState().userId !== currentUser?.id) return;
+    setSaid((was) => (was?.side === 'me' ? null : was));
+    void load();
+  }, [mine, load, currentUser?.id]);
 
   const onThreadChanged = useCallback((answer: ThreadMessage) => {
     setMessages((prev) => withAnswer(prev, normalizeMessage(answer, currentUser?.id)));
