@@ -228,6 +228,14 @@ describe('left open since 7:05, with a weigh-in at 8:05', () => {
     expect(asked()).toHaveLength(2);
   });
 
+  it('a page read a minute ago asks again too when the hour has turned: opened at 7:59, weighed in at 8:00', async () => {
+    clock(at(22, 7, 59));
+    await open('WearableMetricDetail', WEIGHT);
+    await awayAndBack(() => { clock(at(22, 8, 0) + 20_000); readings.push({ metric: 'BODY_WEIGHT_KG', at: at(22, 8, 0) + 5_000, value: 79.3 }); });
+    await settled();
+    expect(screen.queryAllByText(/79\.3 kg/).length).toBeGreaterThan(0);
+  });
+
   it('in the same hour a return asks nothing, and a pull asks again', async () => {
     await open('Fitness');
     await awayAndBack(() => clock(at(22, 7, 40)));
