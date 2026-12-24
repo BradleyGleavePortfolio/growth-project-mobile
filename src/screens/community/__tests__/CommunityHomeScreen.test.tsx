@@ -118,7 +118,7 @@ describe('Community Home', () => {
   });
 
   it('every row lands on a real route', async () => {
-    Object.assign(mockFlags, { communitySearch: true, communityClassroom: true });
+    Object.assign(mockFlags, { communitySearch: true, communityClassroom: true, learnHub: true });
     await mount(<CommunityHomeScreen />);
     await fireEvent.press(screen.getByTestId('space-row-c-ann'));
     expect(mockNavigate).toHaveBeenLastCalledWith('CommunitySpace', { space: 'cohort', cohortId: 'c-ann' });
