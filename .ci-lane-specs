@@ -1,0 +1,4 @@
+src/__tests__/LS1201r1.attack.test.tsx
+src/__tests__/profileOpenedAgain.cure.test.tsx
+src/screens/client/__tests__/EditProfile.signUpAnswers.cure.test.tsx
+src/__tests__/LS1201r1.attack.cure.test.tsx
