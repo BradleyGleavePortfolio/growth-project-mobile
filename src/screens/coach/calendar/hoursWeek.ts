@@ -95,10 +95,10 @@ export function spokenDay(day: number, hours: Span[], cut: Span[]): string {
   return `${DAYS[day]}: ${listed(hours)}.${off}`;
 }
 
-/** "Off this week: Thu · Fri 1 PM to 5 PM", or null when nothing is taken. */
+/** "Off this week: Thu · Fri 1 PM to 5 PM", or null when nothing is taken. A line never turns between a number and its AM or PM. */
 export function offLine(week: Week, cut: Week): string | null {
   const days = cut.flatMap((off, i) => (off.length === 0 ? [] : [`${DAYS[i].slice(0, 3)}${minutes(off) === minutes(week[i]) ? '' : ` ${listed(off)}`}`]));
-  return days.length ? `Off this week: ${days.join(' \u00B7 ')}` : null;
+  return days.length ? `Off this week: ${days.join(' \u00B7 ')}`.replace(/ (?=[AP]M)/g, '\u00A0') : null;
 }
 
 /** The value of the row Time off; null when none is to come. A part of today that is over does not count. */
