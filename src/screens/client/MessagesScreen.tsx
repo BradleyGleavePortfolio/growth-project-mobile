@@ -121,7 +121,7 @@ function useCoachOnPage(noCoach: boolean): [Coach | null, (coach: Coach) => void
   }
   const known = useRef(''); // whose coach was read: a read that worked is not repeated
   const asked = useRef(0); // only the newest read counts
-  useEffect(() => { asked.current += 1; }, [whose]); // one still out is about an earlier coach
+  useEffect(() => { asked.current += 1; known.current = ''; }, [whose]); // one still out is about an earlier coach, and so is the one that was read
   useEffect(() => {
     if (!noCoach) return;
     known.current = '';
