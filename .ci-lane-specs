@@ -1,0 +1,6 @@
+src/__tests__/LO1195r2.difference.test.tsx
+src/__tests__/LO1195r2.D.test.tsx
+src/__tests__/LO1195r2.main.test.tsx
+src/screens/client/__tests__/LO1195r2.D.EditProfileScreen.test.tsx
+src/screens/client/__tests__/LO1195r2.D.EditProfile.signUpAnswers.test.tsx
+src/screens/client/__tests__/LO1195r2.D.EditProfile.thenProfile.test.tsx
