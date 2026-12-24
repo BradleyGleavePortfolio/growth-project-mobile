@@ -202,6 +202,8 @@ export default function CoachCodesScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const due = useRef(false); // a new failure is brought into view once; a phone tells each later change of its place too
+  const fail = (text: string) => { due.current = true; setBanner(text); };
   const [rotating, setRotating] = useState<CoachCode | null>(null);
   const [qrFor, setQrFor] = useState<CoachCode | null>(null);
 
@@ -229,7 +231,7 @@ export default function CoachCodesScreen({
       setBanner(null);
       await loadSignups();
     } catch (err) {
-      setBanner(coachCodesErrorMessage(err, 'load'));
+      fail(coachCodesErrorMessage(err, 'load'));
     } finally {
       setRefreshing(false);
     }
@@ -262,7 +264,7 @@ export default function CoachCodesScreen({
       applyChange(res.code, res.previous);
       void loadSignups();
     } catch (err) {
-      setBanner(coachCodesErrorMessage(err, 'rotate'));
+      fail(coachCodesErrorMessage(err, 'rotate'));
     } finally {
       setBusyId(null);
     }
@@ -284,7 +286,7 @@ export default function CoachCodesScreen({
               const res = await coachCodesApi.revoke(code.id);
               applyChange(res.code);
             } catch (err) {
-              setBanner(coachCodesErrorMessage(err, 'revoke'));
+              fail(coachCodesErrorMessage(err, 'revoke'));
             } finally {
               setBusyId(null);
             }
@@ -298,12 +300,14 @@ export default function CoachCodesScreen({
     try {
       await Share.share({ message: shareMessage(code), url: code.join_url });
     } catch {
-      setBanner('The share sheet did not open. Copy the code instead: ' + code.code);
+      fail('The share sheet did not open. Copy the code instead: ' + code.code);
     }
   };
 
   /** The answer to a press on a card far down stands at the top of the list: the page goes there when it is out of sight. */
   const seeBanner = ({ nativeEvent: { layout: place } }: LayoutChangeEvent) => {
+    if (!due.current) return;
+    due.current = false;
     bannerRef.current?.measureInWindow((_x, y) => {
       if (y >= insets.top && y + place.height <= height - 100) return; // 100: the tab bar
       scrollRef.current?.scrollTo({ y: place.y - insets.top - layout.statusBarGap, animated: true });
@@ -317,7 +321,7 @@ export default function CoachCodesScreen({
         navigation={navigation}
         scrollRef={scrollRef}
         // Under the clock on an iPhone; Android draws the spinner on a white disc of its own.
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} style={{ zIndex: 1 }} tintColor={sc.textOnAccent} colors={[sc.accent]} />}
         testID="coach-codes-screen"
       >
         <CreateCode onCreated={(c) => applyChange(c)} page={scrollRef} />
