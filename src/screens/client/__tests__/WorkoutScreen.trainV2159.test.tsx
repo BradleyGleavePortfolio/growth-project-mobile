@@ -156,7 +156,7 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     await fireEvent.press(view.getByLabelText('Quick workout'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', { routineName: 'Quick Workout', exercises: '[]' });
     await fireEvent.press(view.getByLabelText('Workout plans'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'ClientWorkoutViewer', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
     expect(view.getByText('1 completed')).toBeTruthy();
   });
 

@@ -211,7 +211,7 @@ describe('Day 10+ lockout keeps the client own logging (owner ruling 23:5x)', ()
       .map((registration) => registration.match(/name="(\w+)"/)![1]);
     expect(ownRoutes).toEqual(expect.arrayContaining(['Log', 'WorkoutMain', 'Fast', 'Habits', 'RoutineBuilder']));
     expect(ownRoutes).not.toContain('AIGuide');
-    expect([...OPEN_FOR_OWN_LOGGING].sort()).toEqual([...ownRoutes, 'WorkoutTab'].sort());
+    expect([...OPEN_FOR_OWN_LOGGING].sort()).toEqual([...new Set(ownRoutes), 'WorkoutTab'].sort()); // some stand in several stacks
     const train = (names: string[]) => ({ type: 'tab', index: 1, routes: [{ name: 'Home' }, { name: 'WorkoutTab', state: { type: 'stack', index: names.length - 1, routes: names.map((name) => ({ name })) } }] });
     expect(backReachesOpenScreen(train(['WorkoutMain', 'ActiveWorkout', 'ExerciseDetail']))).toBe(true);
     expect(backReachesOpenScreen(train(['WorkoutMain', 'ExerciseLibrary', 'ExerciseDetail']))).toBe(false);

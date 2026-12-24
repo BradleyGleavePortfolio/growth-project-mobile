@@ -151,7 +151,7 @@ describe('FIX-987R4 FLOW-1: the Workout plans row in every Train state whose rea
     expect(forestButtons(tree).length).toBeLessThanOrEqual(1);
     mockNavigate.mockClear();
     await fireEvent.press(view.getByLabelText('Workout plans'));
-    expect(mockNavigate).toHaveBeenLastCalledWith('MoreTab', { screen: 'ClientWorkoutViewer', initial: false });
+    expect(mockNavigate).toHaveBeenLastCalledWith('ClientWorkoutViewer');
   });
 
   it.each([
