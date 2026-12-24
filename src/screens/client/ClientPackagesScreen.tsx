@@ -83,7 +83,7 @@ import YourPlansPanel from '../../components/purchase/YourPlansPanel';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
 import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
 import { money, planTerms, priceLabel, sameTerms, type PurchasablePackage } from '../../lib/planTerms';
-import { PastPlans } from './packageDetail/PastPlans';
+import { PastPlans, usePlanFiles } from './packageDetail/PastPlans';
 import { CLIENT_PLAN_COPY, ClientPlanPage, PlanMasthead, PlanOfferCard } from './packageDetail/ClientPlanPresentation';
 import { useCoachlessClient } from '../../hooks/useCoachlessClient';
 import { nameOrNull } from '../../utils/userName';
@@ -250,7 +250,10 @@ export default function ClientPackagesScreen() {
   // FW-MONEY-128 U-7: purchase ids Your plans shows (null until it answers).
   const [shownPlanIds, setShownPlanIds] = useState<string[] | null>(null);
   const [openPlanId, setOpenPlanId] = useState<string | null>(null);
+  const [plansTitled, setPlansTitled] = useState(false); // its title stands, over cards or over a list that failed
+  const onShownPlans = useCallback((ids: string[] | null, titled: boolean) => { setShownPlanIds(ids); setPlansTitled(titled); }, []);
   const [person, setPerson] = useState(0); // another number for each sign-in and sign-out
+  const planFiles = usePlanFiles(featureFlags.deliverables ? plansTick : 0, person);
   // FW-MONEY-128 B-1: the refund line's own support action.
   const refundSupport = useSupportEmail('Refund request');
 
@@ -304,6 +307,7 @@ export default function ClientPackagesScreen() {
       setCoachName(null);
       setCoachRead(false);
       setPerson((n) => n + 1);
+      setPlansTick(0);
       drawnPlan.current = '';
       coachAsk.current += 1;
       signedOut.current = !signedIn;
@@ -437,7 +441,7 @@ export default function ClientPackagesScreen() {
     navigation.navigate('Deliverables', { purchaseId, packageName: packageName ?? undefined });
   /** PLAN-FILES-DOOR-M: the plans with files that have none of these cards. null: the page has no plan cards. */
   const pastPlans = (cards: string[] | null) =>
-    featureFlags.deliverables ? <PastPlans key={person} cards={cards} reloadKey={plansTick} onOpen={openFiles} /> : null;
+    featureFlags.deliverables ? <PastPlans key={person} files={planFiles} cards={cards} titled={plansTitled} onOpen={openFiles} /> : null;
   if (noCoach) {
     return (
       <PayPage title={COACHLESS_TITLE} onBack={onBack} backTestID="client-packages-back"
@@ -485,7 +489,7 @@ export default function ClientPackagesScreen() {
   // PR-13 buyer-facing Deliverables entry, on every plan's card (PLAN-FILES-DOOR-M):
   // gated by `featureFlags.deliverables` and a real purchase id.
   const viewIncluded = (purchaseId: string, packageName: string | null) =>
-    featureFlags.deliverables ? (
+    featureFlags.deliverables && planFiles.listed[purchaseId] !== false ? (
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={`View what's included in your plan${packageName ? `, ${packageName}` : ''}`}
@@ -565,7 +569,7 @@ export default function ClientPackagesScreen() {
         reloadKey={plansTick}
         onUpdateCard={handleUpdateCard}
         onPlanChanged={onPlanChanged}
-        onShownPlans={setShownPlanIds}
+        onShownPlans={onShownPlans}
         renderPlanExtra={(plan) => viewIncluded(plan.purchaseId, plan.packageName)}
       />
 

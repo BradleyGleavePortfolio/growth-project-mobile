@@ -1,20 +1,21 @@
 /**
- * PLAN-FILES-DOOR-M: "Past plans", the door to files a client was given with a plan that has no card on the page: it
+ * PLAN-FILES-DOOR-M: "Your other plans", the door to files a client was given with a plan that has no card on the page: it
  * ended, was refunded, is no longer on sale, or the coach is gone (owner #162-2, #COACH-GONE-FILES). One quiet row for
- * each plan of which something was delivered; no status, no money, no button to buy. It says nothing while it reads
+ * each plan with files, delivered or still to come; no status, no money, no button to buy. It says nothing while it reads
  * and nothing when a read fails: what stood there stays, and the page's own reads ask again.
  */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { clientPaymentsApi, type ClientPurchase } from '../../../api/clientPaymentsApi';
+import { makeStyles as yourPlansStyles, YOUR_PLANS_COPY } from '../../../components/purchase/YourPlansPanel';
 import { listClientPlans } from '../../../lib/packagePayment';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
-import { buyerStatusOf } from '../deliverables/dropRow';
-import { PaySection, payText } from './PayPage';
+import { nothingListed } from '../deliverables/dropRow';
+import { payText } from './PayPage';
 
-export const PLAN_FILES_COPY = { door: "View what's included", past: 'Past plans' };
+export const PLAN_FILES_COPY = { door: "View what's included", other: 'Your other plans' };
 
 /** A checkout that was left, failed or ran out: nothing was paid, so nothing was given. */
 const NEVER_PAID = ['pending', 'payment_failed', 'expired', 'incomplete', 'incomplete_expired'];
@@ -22,17 +23,42 @@ const NEVER_PAID = ['pending', 'payment_failed', 'expired', 'incomplete', 'incom
 const boughtOn = (p: ClientPurchase) =>
   new Date(p.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+type PlanFiles = { paid: ClientPurchase[]; listed: Record<string, boolean>; person?: number };
+const NOTHING: PlanFiles = { paid: [], listed: {} };
+/** The plans that were paid for, and whether the files page lists something for each. Left out: no answer yet. */
+export function usePlanFiles(reloadKey: number, person: number): PlanFiles {
+  const [files, setFiles] = useState(NOTHING);
+  useEffect(() => {
+    let live = reloadKey > 0;
+    const read = async () => {
+      const bought = await clientPaymentsApi.getPurchases();
+      if (!bought.ok || !live) return;
+      const paid = bought.data.filter((p) => !NEVER_PAID.includes(p.status));
+      setFiles((was) => ({ paid, person, listed: was.person === person ? was.listed : {} }));
+      await Promise.all(paid.map(async ({ id }) => {
+        const list = await clientPaymentsApi.getPurchaseDrops(id);
+        if (live && list.ok) setFiles((was) => ({ ...was, listed: { ...was.listed, [id]: !nothingListed(list) } }));
+      }));
+    };
+    if (live) read().catch(() => undefined);
+    return () => { live = false; };
+  }, [reloadKey, person]);
+  return files.person === person ? files : NOTHING;
+}
+
 /**
  * The names of plans that are neither renewing nor on sale. The server's list of purchases carries no name. Its
  * receipts do, though not for which purchase: so a name counts only when all receipts are here and every one of that
- * amount has the same name.
+ * amount has the same name, and no other plan that was paid for cost the same.
  */
-async function namesFromReceipts(rows: ClientPurchase[]): Promise<Map<string, string>> {
+async function namesFromReceipts(rows: ClientPurchase[], paid: ClientPurchase[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   const read = rows.length ? await clientPaymentsApi.getReceipts() : null;
-  if (!read?.ok || read.data.next_cursor) return names;
+  if (!read?.ok || read.data.next_cursor || read.data.receipts.some((r) => r.amount_cents === null)) return names;
   for (const p of rows) {
-    const same = read.data.receipts.filter((r) => r.amount_cents !== null && r.amount_cents === p.first_charge_cents && r.currency === p.currency);
+    const mine = p.first_charge_cents ?? null;
+    if (paid.some((o) => o.package_id !== p.package_id && (o.amount_cents === mine || (o.first_charge_cents ?? mine) === mine))) continue;
+    const same = read.data.receipts.filter((r) => r.amount_cents === mine && r.currency === p.currency);
     const name = same[0]?.plan_name;
     if (name && same.every((r) => r.plan_name === name)) names.set(p.id, name);
   }
@@ -41,58 +67,54 @@ async function namesFromReceipts(rows: ClientPurchase[]): Promise<Map<string, st
 
 type Row = { id: string; name: string | null; day: string };
 
-/** null: not known now, because a read failed. `cards`: see PastPlans. */
-async function readPastPlans(cards: string[] | null, drawn: Row[]): Promise<Row[] | null> {
-  const bought = await clientPaymentsApi.getPurchases();
-  if (!bought.ok) return null;
-  const paid = bought.data.filter((p) => !NEVER_PAID.includes(p.status) && !cards?.includes(p.id));
-  if (!paid.length) return [];
-  const [plans, onSale, files] = await Promise.all([
-    listClientPlans(), clientPaymentsApi.getPackages(), Promise.all(paid.map((p) => clientPaymentsApi.getPurchaseDrops(p.id))),
-  ]);
+/** Shows each row as soon as its name is known; the receipts, which may be slow, hold back only the rows they may name. */
+async function readPastPlans(paid: ClientPurchase[], cards: string[] | null, drawn: Row[], show: (rows: Row[]) => void): Promise<void> {
+  if (paid.every((p) => cards?.includes(p.id))) return show([]);
+  const [plans, onSale] = await Promise.all([listClientPlans(), clientPaymentsApi.getPackages()]);
   const planOf = (p: ClientPurchase) => plans.find((x) => x.purchaseId === p.id);
-  const given = paid.filter((p, i) => {
-    // A renewing plan that runs has its card in Your plans, also when that list did not load a moment ago.
-    if (cards && (planOf(p)?.state ?? 'ended') !== 'ended') return false;
-    const read = files[i];
-    return read.ok ? read.data.some((d) => buyerStatusOf(d) === 'delivered') : drawn.some((r) => r.id === p.id);
-  });
   const known = (p: ClientPurchase) =>
-    planOf(p)?.packageName || (onSale.ok && onSale.data.find((x) => x.id === p.package_id)?.name) || null;
-  const paidFor = await namesFromReceipts(given.filter((p) => !known(p)));
-  return given.map((p) => ({ id: p.id, name: known(p) ?? paidFor.get(p.id) ?? null, day: boughtOn(p) }));
+    planOf(p)?.packageName || (onSale.ok && onSale.data.find((x) => x.id === p.package_id)?.name) || drawn.find((r) => r.id === p.id)?.name || null;
+  const stand = paid.filter((p) => {
+    // A renewing plan that runs has its card in Your plans, also when that list did not load a moment ago.
+    return !cards || cards.includes(p.id) || (planOf(p)?.state ?? 'ended') === 'ended';
+  });
+  const rowsOf = (names: Map<string, string>) => stand.map((p) => ({ id: p.id, name: known(p) ?? names.get(p.id) ?? null, day: boughtOn(p) }));
+  show(rowsOf(new Map()).filter((r) => r.name || drawn.some((d) => d.id === r.id)));
+  show(rowsOf(await namesFromReceipts(stand.filter((p) => !known(p) && !cards?.includes(p.id)), paid)));
 }
 
-export function PastPlans({ cards, reloadKey, onOpen }: {
+export function PastPlans({ files: { paid, listed }, cards, titled, onOpen }: {
+  files: PlanFiles;
   /** The purchases that have a card on this page; null on a page without plan cards (no coach): then every plan is a row. */
   cards: string[] | null;
-  /** Another number reads again. */
-  reloadKey: number;
+  titled: boolean; // "Your plans" stands above
   onOpen: (purchaseId: string, name: string | null) => void;
 }): React.ReactElement | null {
-  const { semanticColors: sc } = useTheme();
+  const { semanticColors: sc, tokens } = useTheme();
   const [rows, setRows] = useState<Row[]>([]);
   const drawn = React.useRef(rows);
   const cardKey = cards && cards.join(' ');
   useEffect(() => {
     let live = true;
-    readPastPlans(cardKey === null ? null : cardKey.split(' '), drawn.current).then(
-      (next) => { if (live && next) { drawn.current = next; setRows(next); } },
-      () => undefined,
-    );
+    readPastPlans(paid, cardKey === null ? null : cardKey.split(' '), drawn.current,
+      (next) => { if (live) { drawn.current = next; setRows(next); } }).catch(() => undefined);
     return () => { live = false; };
-  }, [cardKey, reloadKey]);
+  }, [cardKey, paid]);
 
-  const shown = rows.filter((r) => !cards?.includes(r.id));
+  const ready = rows.filter((r) => listed[r.id] && !cards?.includes(r.id));
+  const order = React.useRef<string[]>([]); // a row that comes later stands under the others, so none moves under a finger
+  order.current = [...new Set([...order.current, ...ready.map((r) => r.id)])];
+  const shown = order.current.flatMap((id) => ready.filter((r) => r.id === id));
+  const says = (r: Row) => (!r.name ? r.day : rows.some((o) => o !== r && o.name === r.name && (cards?.includes(o.id) || shown.includes(o))) ? `${r.name}, ${r.day}` : r.name);
   if (!shown.length) return null;
   return (
     <View style={s.group} testID="past-plans">
-      <PaySection header>{PLAN_FILES_COPY.past}</PaySection>
+      <Text style={yourPlansStyles(sc, tokens).title} accessibilityRole="header">{cards && (titled || cards.length) ? PLAN_FILES_COPY.other : YOUR_PLANS_COPY.title}</Text>
       {shown.map((r) => (
         <TouchableOpacity key={r.id} style={[s.row, { borderBottomColor: sc.border }]} onPress={() => onOpen(r.id, r.name)}
-          accessibilityRole="button" accessibilityLabel={`${PLAN_FILES_COPY.door}, ${r.name ?? r.day}`} testID={`past-plan-${r.id}`}>
+          accessibilityRole="button" accessibilityLabel={`${PLAN_FILES_COPY.door}, ${says(r)}`} testID={`past-plan-${r.id}`}>
           <View style={s.words}>
-            <Text style={[s.name, { color: sc.textPrimary }]}>{r.name ?? r.day}</Text>
+            <Text style={[s.name, { color: sc.textPrimary }]}>{says(r)}</Text>
             <Text style={[payText.small, { color: sc.accentText }]}>{PLAN_FILES_COPY.door}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={sc.textPrimary} />
