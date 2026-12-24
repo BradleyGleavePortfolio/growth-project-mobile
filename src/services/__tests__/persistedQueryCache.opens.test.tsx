@@ -213,7 +213,8 @@ describe('the gate, when a step of its own throws', () => {
   );
   const Page = ({ userId }: { userId: string | null }) => <Text testID="page">{`${userId}: ${JSON.stringify(queryClient.getQueryCache().getAll().map((q) => q.state.data))}`}</Text>;
   const both = async () => {
-    for (const [userId, me] of [['user-A', A], ['user-B', B]] as const) await leaveCache(userId, me, () => undefined, pass);
+    await leaveCache('user-A', A, (client) => void client.setQueryData(['only Ana has this'], A), pass);
+    await leaveCache('user-B', B, () => undefined, pass);
   };
   const open = async (userId: string) => { const r = await render(<App userId={userId} />); await settle(); return r; };
   const page = (r: Awaited<ReturnType<typeof open>>) => r.queryByTestId('page')?.props.children ?? 'shut';
@@ -251,7 +252,7 @@ describe('the gate, when a step of its own throws', () => {
     const clear = jest.spyOn(queryClient, 'clear').mockImplementation(broken);
     await go(r, next);
     await settle(20_000);
-    expect([page(r), names(queryClient)]).toEqual(['shut', ['me']]);
+    expect([page(r), names(queryClient)]).toEqual(['shut', ['me', 'only Ana has this']]);
     clear.mockRestore();
     await go(r, 'user-C');
     expect(page(r)).toBe('user-C: []');
