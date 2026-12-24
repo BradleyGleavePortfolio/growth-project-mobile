@@ -111,13 +111,18 @@ describe('a paid code waits for its payment', () => {
     'an unread notice, %s, comes first; its Continue goes on, once for two quick taps',
     async (_from, params) => {
       await AsyncStorage.setItem(SIGNUP_ROLE_NOTICE_KEY, 'existing_account');
+      let answer: (v: unknown) => void = () => undefined;
+      mockMe.mockReturnValue(new Promise((done) => { answer = done; }));
       presentJoinFrom(ANSWERS.Google(ADA.id));
       const view = await page(params);
       const go = await view.findByTestId('signup-role-notice-acknowledge');
       expect(view.getByText('Before you continue')).toBeTruthy();
       await tick();
       expect(mockEmit).not.toHaveBeenCalled();
-      await Promise.all([fireEvent.press(go), fireEvent.press(go)]);
+      await fireEvent.press(go);
+      await fireEvent.press(go);
+      expect(mockEmit).not.toHaveBeenCalled();
+      answer({ data: { ...ADA, profile: null } });
       await throughOnce();
       expect(mockMe).toHaveBeenCalledTimes(1);
       expect(await AsyncStorage.getItem(SIGNUP_ROLE_NOTICE_KEY)).toBeNull();
