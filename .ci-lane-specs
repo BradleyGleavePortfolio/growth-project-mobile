@@ -1,0 +1,4 @@
+src/utils/log/__tests__/typedServings.ls1184.test.ts
+src/utils/log/__tests__/quickLog.test.ts
+src/screens/client/__tests__/LogScreen.typedSlices.ls1184.test.tsx
+src/screens/client/__tests__/LogScreen.foodPagesWeekOne.test.tsx

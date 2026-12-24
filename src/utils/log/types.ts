@@ -101,16 +101,20 @@ const unitWord = (word: string) => {
   const one = word.toLowerCase().replace(/s$/, '');
   return UNIT_WORDS[one] ?? one;
 };
-// "2 slices (16g)", "1/2 cup dry", "1 large slice": a number, a size or none, and the unit.
-const SERVING_WORDS = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*(?:(?:extra|small|medium|large|thin|thick)\s+)*([a-z]+)/i;
+// "2 slices (16g)", "1/2 cup dry", "1 oz slice", "2 PAN FRIED SLICES": a number and the words after it.
+const SERVING_WORDS = /^\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*([a-z][a-z -]*)/i;
+// A measure in front of the unit is what the number counts ("1 cup slices").
+const MEASURES = new Set(['cup', 'tbsp', 'tsp', 'g', 'ml', 'serving', 'package', 'container']);
 
 /**
  * FOOD-PAGES-WEEK-ONE-M: servings for an amount typed in a unit the food does not offer ("4 slices" of a food whose
  * serving is "2 slices (16g)" is 2). Where its serving words do not count that unit it is 1 serving, never a guess.
  */
 export function typedServings(quantity: number, unit: string, servingWords: string | undefined): number {
-  const [, count, parts = '1', word] = SERVING_WORDS.exec(servingWords ?? '') ?? [];
+  const [, count, parts = '1', after = ''] = SERVING_WORDS.exec(servingWords ?? '') ?? [];
   const each = Number(count) / Number(parts);
-  if (!word || unitWord(word) !== unitWord(unit) || !Number.isFinite(each) || each <= 0) return 1;
+  const words = after.trim().split(/[\s-]+/).map(unitWord);
+  const at = words.indexOf(unitWord(unit));
+  if (at < 0 || words.slice(0, at).some((w) => MEASURES.has(w) || (w === 'oz' && each !== 1)) || !Number.isFinite(each) || each <= 0) return 1;
   return Math.max(0.01, Math.round((quantity / each) * 100) / 100);
 }
